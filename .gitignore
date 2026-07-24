@@ -1,0 +1,87 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+
+# Packaging / build artifacts
+build/
+dist/
+sdist/
+wheels/
+*.egg-info/
+*.egg
+.eggs/
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Note: uv.lock is deliberately NOT ignored — it pins the environment and belongs in the repo.
+
+# Testing / coverage
+.pytest_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.hypothesis/
+
+# Type checkers / linters
+.mypy_cache/
+.dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ---- Windows ----
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+*.stackdump
+
+# ---- Editors ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ---- Claude Code ----
+# Shared agent config under .claude/ stays tracked; only per-machine settings are ignored.
+.claude/settings.local.json
+
+# ---- Microscope image data ----
+# Proprietary acquisition formats are large and frequently not ours to redistribute.
+# Plain .tif/.tiff is deliberately left tracked — small TIFF fixtures are how ImageJ
+# ships its own samples, and this project will want them under version control.
+# Add a `!path/to/file` exception if a specific large file must be committed.
+*.czi
+*.lif
+*.nd2
+*.oib
+*.oif
+*.ims
+*.lsm
+*.vsi
+*.svs
+*.ome.tif
+*.ome.tiff
+data/
+
+# ---- Scratch ----
+.scratch/
+*.log
