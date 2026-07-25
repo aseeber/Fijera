@@ -30,8 +30,14 @@ no Fiji and no Java at all:
 WHAT THIS CANNOT TELL YOU
 
 Nothing about the drop-down menus, which are separate native popups, and nothing
-about *pixels* — item rectangles are geometry, not appearance. The menu bar remains
-the one main-window surface with no reference pixels of either kind, permanently.
+about *pixels* — item rectangles are geometry, not appearance.
+
+~~The menu bar remains the one main-window surface with no reference pixels of either
+kind, permanently.~~ **Not permanently: see `tools/menuband.py`.** `GetWindowDC` plus
+`BitBlt` returns real pixels for a window in our *own* process, so a menu bar we build
+can be captured and AWT's owner-draw rule reproduced into it. This module still owns
+the *horizontal* axis and the numbers read off the running Fiji; that one owns the
+band's pixels and the vertical axis.
 """
 import ctypes as C
 import ctypes.wintypes as W
@@ -163,8 +169,10 @@ def report(out=sys.stdout):
           f"{fiji_menubar.TOTAL_ITEM_WIDTH}  "
           f"{'MATCH' if items == exp else 'delta ' + str([a - b for a, b in zip(items, exp)])}",
           file=out)
-    print(f"  row height    {mh} px against the native band's {fiji_menubar.BAND_HEIGHT}"
-          f"  -- issue 19", file=out)
+    print(f"  row height    {mh} px against the native footprint's "
+          f"{fiji_menubar.FOOTPRINT_H} (band {fiji_menubar.BAND_HEIGHT} + border "
+          f"{fiji_menubar.BORDER_HEIGHT})  "
+          f"{'MATCH' if mh == fiji_menubar.FOOTPRINT_H else 'DELTA'}", file=out)
     print(f"  window        {win[0]}x{win[1]}; the menu bar must stay under the "
           f"toolbar's 609 so the toolbar keeps determining the width", file=out)
 
