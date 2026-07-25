@@ -19,7 +19,7 @@ Fiji's interface is the **specification**, not a starting point for design. Ever
 
 ## What this document is not
 
-- **Not Fiji.** Fiji is ij1 plus a launcher, an updater, the Script Editor, and a large plugin set. This inventory covers ij1 only. Fiji-specific UI is unmeasured — see *Known gaps*.
+- **Not Fiji.** Fiji is ij1 plus a launcher, an updater, the Script Editor, and a large plugin set. This inventory covers ij1 only. ~~Fiji-specific UI is unmeasured — see *Known gaps*.~~ **The Fiji delta has now been measured** against the real install at `C:\Utility\Fiji.app` (Fiji 2.14.0 / ij1 1.54p): see [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md). The headline is that Fiji adds **no** top-level menu and removes **nothing**, so this document's structure holds; what it supersedes is flagged inline below with **▸ Fiji:** notes. Note the version skew — this document was read from ij1 **1.54u**, the measured install runs **1.54p**.
 - **Not a plan.** It records what exists, not what PyFiji should build or in what order.
 - **Not numeric behaviour.** Only what the user sees. Whether `scikit-image` reproduces ij1's arithmetic is a separate open question on the map.
 
@@ -194,6 +194,18 @@ Worth reading as a specimen. Its `dialogItemChanged` reads values back in strict
 
 Widget creation order: `Prefs.load` → `new Menus(...)`/`addMenuBar()` → `installPopupMenu` (image right-click menu) → `BorderLayout` → `Toolbar` → status `Panel` (`BorderLayout`, fg black, bg `#EDEDED`) containing `statusLine` (`javax.swing.JLabel`) in `Center` and `ProgressBar` in `East` → `IJ.init` → key/window listeners → `installStartupMacroSet()` (adds custom tools) → pack/place/show (`ImageJ.java:160-204`). A Windows-specific workaround then calls `pack()` a **second** time after a 10 ms wait when height>108 or Java≥10, and force-enables `Prefs.useJFileChooser` (`ImageJ.java:208-214`).
 
+> **▸ Fiji:** three of these are superseded, measured in
+> [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §2. The **title** is
+> `(Fiji Is Just) ImageJ`, not `"ImageJ"`. The **status `Panel` has four children,
+> not two** — Fiji injects a 142×26 search field
+> (`net.imagej.legacy.search.SearchBarHacker`) and a 20×20 `JProgressBar`
+> (`…legacy.task.TaskMonitorButtonHacker`), which also pushes ij1's
+> `ProgressBar` from x=479 to x=327 and makes the panel 26 px tall instead of 20.
+> The **outer window is therefore 625×116 against ij1's 625×110** — the only
+> geometry difference, and all of it status-bar height. Background `#EDEDED`,
+> insets `t51 l8 b8 r8`, the `JLabel`, and the toolbar's 609×31 were all
+> **confirmed live in both**.
+
 ### Placement, close and quit
 
 `getPreferredLocation()` (`ImageJ.java:296-310`): use saved `ij.x`/`ij.y` prefs if both are inside `GUI.getMaxWindowBounds()` and at least 75 px from its right/bottom edge; otherwise `ijWidth = toolbarPreferredWidth+10` (=619), `percent = maxBounds.width>832 ? 0.8 : 0.9`, `x = (int)(percent*(maxBounds.width-ijWidth))` clamped to ≥10, `y = maxBounds.y`. On a 1920-wide screen that is x≈1040 — the window sits toward the top-right. Location is saved to prefs on quit (`ImageJ.java:723-727`).
@@ -282,6 +294,21 @@ Anything added after startup goes through `addPluginSeparatorIfNeeded` (one auto
 - Adding a 8th+ custom tool grows `ps` by one `buttonWidth` and calls `IJ.getInstance().pack()` (`Toolbar.java:1755-1764`).
 - Painting (`Toolbar.java:289-324`): `ANTIALIASING` and `TEXT_ANTIALIASING` on; stroke = `BasicStroke(scale)` for integer scales, or 1.4f (macOS)/1.25f otherwise when `dscale>1`.
 
+> **▸ Fiji:** every geometry claim in this section was **confirmed live** in both
+> stock ij1 1.54p and Fiji 2.14.0 — 609×31, `NUM_TOOLS=23`, the 9 px gap at
+> position 12, `≫` at 20, and all six colours including `toolColor=(0,25,45)`
+> ([`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §3). The toolbar is one of the very
+> few things Fiji leaves alone dimensionally.
+>
+> Two by-products worth having. The rendered pixels are in
+> [`toolbar-fiji-609x31.png`](toolbar-fiji-609x31.png), which **settles the
+> crisp-versus-soft question ADR 0002 could only infer**: axis-aligned bevels are
+> crisp, diagonal icon strokes are antialiased, exactly as the Java2D contract
+> predicted. And beware a measurement trap — a main window that has not been
+> `pack()`ed reports the toolbar as **599×21**, with icons clipped and the red
+> popup triangles missing. That is a stale layout, not a real size; one `pack()`
+> restores 609×31.
+
 | Colour | RGB | Hex | Use |
 |---|---|---|---|
 | `gray` | 228,228,228 | `#E4E4E4` | raised button face |
@@ -312,6 +339,27 @@ Anything added after startup goes through `addPluginSeparatorIfNeeded` (one auto
 | 12 | `UNUSED`(10) | 9 px gap, no button | hovering shows `""` |
 | 13–19 | `CUSTOM1`…`CUSTOM7` (15–21) | macro/plugin tools; icons from the macro icon language | the tool's own name (`Action Tool`→`Tool`, `Menu Tool`→ truncated) |
 | 20 | tool 22 | `>>` in `#900000`, icon string `C900T0d18>T6d18>` | `"More Tools" menu (switch toolsets or add tools)` |
+
+> **▸ Fiji:** slots 0–11 and 20 are **pixel-identical** to ij1's; slots 13–19 are
+> not. Fiji fills **six** of the seven custom slots against ij1's four, and uses
+> its own icon strings for the two tool names they share
+> ([`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §3,
+> [side-by-side render](toolbar-ij1-vs-fiji.png)):
+>
+> | Slot | ij1 (no `macros/`) | Fiji |
+> |---|---|---|
+> | 13 | `Dev` Developer Menu | `Dev` Developer Menu — *different icon string* |
+> | 14 | Paintbrush — *different icon string* | `Stk` Stacks Menu |
+> | 15 | Flood Fill — *different icon string* | `LUT` LUT Menu |
+> | 16 | **Arrow** | Pencil |
+> | 17–18 | empty | Paintbrush, Flood Fill |
+> | 19 | empty | empty |
+>
+> The mechanism is that Fiji ships `macros/StartupMacros.fiji.ijm` in place of
+> ij1's `macros/StartupMacros.txt`, declaring exactly these six tools. **This is a
+> visible divergence for PyFiji**, which draws slots 13–19 blank. Caveat: the ij1
+> column is ij1's *hard-coded* fallback set, measured with no `macros/` directory
+> present, so it is ij1's floor rather than a stock install's default.
 
 Notes: an *empty* custom slot shows the fallback `ImageJ 1.54u / Java <v> (64-bit)` (`Toolbar.java:693-695`). Tool ids `SPARE1`–`SPARE9` are obsolete aliases (`Toolbar.java:129-130`). `legacyMode` (triggered only by TrakEM2's `Select and Transform Tool` in slot CUSTOM1) shifts all custom ids by one and hides the unused line variants (`Toolbar.java:328-335,1753-1754`). Icon-string mini-language: `B N R F O V/o C L D P G H T` commands with digits `0`–`9` and letters `a`–`n` encoding 0–23 scaled units; `C123` means "use the current foreground colour" (`Toolbar.java:516-612,947-948`); `icon:name.png` loads a PNG from `macros/toolsets/icons/`.
 
@@ -347,6 +395,13 @@ Drawn inside the dropper button (`Toolbar.java:448-468`): the **background** col
 
 ### Status line and progress bar
 
+> **▸ Fiji:** this section describes ij1's two-widget status bar. **Fiji's has
+> four widgets and is 6 px taller** — a search field and a second, Swing progress
+> bar, which also relocate ij1's `ProgressBar` from x=479 to x=327. It is the most
+> visible single thing Fiji adds anywhere. See
+> [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §2. The `ProgressBar` geometry itself,
+> `#EDEDED`, and the `SansSerif` 13 status font were all confirmed live in both.
+
 `ij.gui.ProgressBar` is a `Canvas` sized `WIDTH=120` × `HEIGHT=20`, instantiated as `(int)(120*guiScale)` × `(int)(20*guiScale)` (`ProgressBar.java:14-15`, `ImageJ.java:183`). Internal bar geometry: `x=3, y=5, width=canvasWidth-8` (=112), `height=canvasHeight-7` (=13) (`ProgressBar.java:39-46`).
 
 | Element | Value |
@@ -360,6 +415,14 @@ Drawn inside the dropper button (`Toolbar.java:448-468`): the **background** col
 `IJ.showProgress(double)` → `show(progress,false)`: `progress>=1` (or `<=-1`) erases the bar; a **negative** argument arms "dual display", latching the box at `-progress` and showing subsequent positive calls as the moving dot. `IJ.showProgress(int current,int final)` computes `(|current|+1)/|final|`, erases when `final==0`, and negative `current` selects dot mode (`ProgressBar.java:68-126`, `IJ.java:774-791`). Nothing is drawn in batch mode unless `showInBatchMode` is set. Status text: `IJ.showStatus(s)` → `ImageJ.showStatus` → `statusLine.setText(s)` (`ImageJ.java:312-314`, `IJ.java:452-470`). A leading `!` latches "protected" mode: further `showStatus` calls from other threads are dropped until cleared (`IJ.java:456-462`, `IJ.java:2563-2571`) — `Toolbar.showMessage` honours it and stays silent (`Toolbar.java:614-616`). `IJ.showStatus(msg, options)` flashes the whole status `Panel`'s background: default `Color(255,255,245)` for 500 ms, or a named/`#hex` colour, delay capped at 8000 ms, then restored to `#EDEDED` (`IJ.java:476-531`).
 
 ### No image open vs. image open
+
+> **▸ Fiji:** the startup status text below is superseded. Measured live, stock
+> ij1 1.54p prints `ImageJ 1.54p; Java 1.8.0_322 [64-bit]; 414 commands; 0 macros`
+> — so the format is right but note `414`, not the 416 in `Menus.getCommands()`.
+> Under Fiji `IJ.getVersion()` returns **`2.14.0/1.54p`** and the command count is
+> **913**. Fiji's assembled line was not captured (Fiji's script runner overwrites
+> the label first), so treat the composed Fiji string as reconstruction — see
+> [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §2.
 
 The main window's geometry never changes with images — it is fixed-size and holds only the toolbar and status bar. The observable differences are: the startup status text `ImageJ 1.54u8; Java <v> [64-bit]; <N> commands; <M> macros` (`ImageJ.java:247`); all ten `Image>Type` checkboxes cleared when `WindowManager.getCurrentImage()==null`, and exactly one checked otherwise; the Window menu holding only its 6 fixed items versus one checked `CheckboxMenuItem` per open image; and commands that need an image failing at run time rather than being greyed out — **ImageJ never disables menu items based on image state** (`Menus.java:1252-1317`).
 
@@ -1097,6 +1160,21 @@ Layout / paint facts (`ij/text/TextCanvas.java`): white cell background; `iRowHe
 **Accumulation model**: measurements append to one process-wide `ResultsTable` (`Analyzer.getResultsTable()`), and `ResultsTable.show("Results")` fast-paths the common case — if the panel already has `size()-1` lines and identical headings it appends only the new row (`ij/measure/ResultsTable.java:1086-1091`). Max 150 columns (`:26`), default precision 3 decimals (`:57`), row numbers on for "Results" (`:1073-1077`), row-label column named `Label` (`:268-269`). A non-"Results" title sizes its new window as `100+chars*10` clamped to 180–700 px wide, height 300/400/500 by row count (`:1107-1115`), and appends `(Results)` to the title when it is a row-numbered results table — `TextWindow` then strips it back off (`TextWindow.java:99-104`).
 
 ### Script/macro editor (`ij/plugin/frame/Editor.java`)
+
+> **▸ Fiji: this whole window is REPLACED, and the menu table does not show it.**
+> Every editor command still points at ij1 — `Plugins ▸ New ▸ Macro` is
+> `ij.plugin.NewPlugin("macro")` in Fiji exactly as in stock ij1 — but *running*
+> it opens `net.imagej.legacy.plugin.DefaultLegacyEditor` (Fiji's **Script
+> Editor**), not this class. The hook is
+> `net.imagej.legacy.plugin.LegacyEditor`; the substitution was verified by
+> running the plugin and reading the resulting window's class, not inferred
+> ([`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §5).
+>
+> This is the one *replaced* window that is known to matter: the registry shows
+> the team's Script Editor has 9 recent files and `lastLanguage = ImageJ Macro`.
+> So the detail below documents a window the team does not see, while the macro
+> *language* it edits remains entirely ij1's. The Recorder below is **not**
+> replaced.
 
 Plain AWT `TextArea`, 24 rows x 80 cols default (`:124`), `MAX_SIZE=28000` (`:61`). New editors **cascade**: centred horizontally, top at `screenHeight/6` on Windows, then +10 px x / +18 px y per window, resetting after 8 (`XINC=10, YINC=18`, `:262-277`). Font ladder identical to TextWindow, default 16 pt, prefs `editor.font.size` / `editor.font.mono`.
 
