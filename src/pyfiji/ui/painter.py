@@ -18,13 +18,41 @@ class QtPainter:
     def __init__(self, qp: QPainter):
         self.qp = qp
         self._c = QColor(0, 0, 0)
+        self._aa = False
 
     def set_antialias(self, on):
         """Qt is the only bake-off candidate that could switch this per
         primitive, which is exactly what Java2D's ANTIALIAS_ON plus the default
         STROKE_NORMALIZE produces: crisp 1 px bevels and smoothed diagonal icon
         strokes in the same pass."""
+        self._aa = bool(on)
         self.qp.setRenderHint(QPainter.Antialiasing, on)
+
+    def _crisp(self, draw):
+        """Run `draw` with antialiasing off, then restore.
+
+        This is STROKE_NORMALIZE. Java2D's default KEY_STROKE_CONTROL snaps thin
+        axis-aligned strokes onto the pixel grid even while ANTIALIAS_ON is set,
+        so ij1 gets crisp horizontals and smoothed diagonals from a single pass.
+        Qt has no equivalent hint: with Antialiasing on it centres a 1 px pen on
+        the coordinate, so a horizontal line at y=24 spreads over rows 23 and 24
+        at about 60% coverage each.
+
+        Measured, not theorised. ij1's "more modes" triangle renders as pure
+        (150,0,0) in `docs/wayfinder/toolbar-fiji-609x31.png`; before this,
+        PyFiji drew the same triangle as a four-row smear of 170-209. Every
+        axis-aligned line inside the antialiased icon pass had the same problem.
+        The bevels escaped it only because draw_toolbar turns antialiasing off
+        for that pass entirely.
+        """
+        if not self._aa:
+            draw()
+            return
+        self.qp.setRenderHint(QPainter.Antialiasing, False)
+        try:
+            draw()
+        finally:
+            self.qp.setRenderHint(QPainter.Antialiasing, True)
 
     def set_color(self, rgb):
         self._c = QColor(*rgb)
@@ -35,21 +63,37 @@ class QtPainter:
         self.qp.fillRect(x, y, w, h, self._c)
 
     def draw_line(self, x1, y1, x2, y2):
-        self.qp.drawLine(x1, y1, x2, y2)
+        if x1 == x2 or y1 == y2:
+            self._crisp(lambda: self.qp.drawLine(x1, y1, x2, y2))
+        else:
+            self.qp.drawLine(x1, y1, x2, y2)
 
     def draw_rect(self, x, y, w, h):
-        self.qp.setBrush(Qt.NoBrush)
-        self.qp.drawRect(x, y, w, h)
-        self.qp.setBrush(self._c)
+        def go():
+            self.qp.setBrush(Qt.NoBrush)
+            self.qp.drawRect(x, y, w, h)
+            self.qp.setBrush(self._c)
+        # Every edge is axis-aligned, so a rectangle is never a diagonal case.
+        self._crisp(go)
 
     def draw_oval(self, x, y, w, h):
         self.qp.setBrush(Qt.NoBrush)
         self.qp.drawEllipse(x, y, w, h)
         self.qp.setBrush(self._c)
 
+    def fill_oval(self, x, y, w, h):
+        self.qp.drawEllipse(x, y, w, h)
+
     def draw_polyline(self, pts):
         self.qp.setBrush(Qt.NoBrush)
         self.qp.drawPolyline(QPolygon([QPoint(x, y) for x, y in pts]))
+        self.qp.setBrush(self._c)
+
+    def draw_polygon(self, pts):
+        # Qt's drawPolygon closes the path, as java.awt's drawPolygon does; the
+        # NoBrush is what makes it an outline rather than fill_polygon.
+        self.qp.setBrush(Qt.NoBrush)
+        self.qp.drawPolygon(QPolygon([QPoint(x, y) for x, y in pts]))
         self.qp.setBrush(self._c)
 
     def fill_polygon(self, pts):

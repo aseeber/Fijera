@@ -1,20 +1,26 @@
-"""SCAFFOLDING — the toolbar and progress-bar widgets.
+"""SCAFFOLDING — the toolbar widget.
 
-Both are pure painting surfaces: they own no appearance of their own and forward
-everything to `pyfiji.ij1`.
+A pure painting surface: it owns no appearance of its own and forwards everything
+to `pyfiji.ij1`. The progress bar moved to `pyfiji.ui.status_bar`, where the rest
+of the status row now lives.
 """
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QWidget
 
-from pyfiji.ij1 import imagej, progress_bar, toolbar
+from pyfiji import fiji_toolset
+from pyfiji.ij1 import imagej, toolbar
 from pyfiji.ui.painter import QtPainter
 
 
 class Toolbar(QWidget):
-    def __init__(self, app_win):
+    def __init__(self, app_win, toolset=None):
         super().__init__()
         self.app_win = app_win
         self.current = 0
+        # The toolset a teammate sees. ADR 0005 makes Fiji's the target, so it is
+        # the default rather than something a caller has to opt into.
+        self.toolset = fiji_toolset.MACRO_TOOLS if toolset is None else toolset
+        self._icons = fiji_toolset.icons_for_draw_toolbar(self.toolset)
         self.setFixedSize(toolbar.TOOLBAR_W, toolbar.TOOLBAR_H)
         self.setMouseTracking(True)
 
@@ -28,27 +34,32 @@ class Toolbar(QWidget):
         # draw_toolbar sets its own font where ij1 does (the 19 px ">>"); this is
         # the strip's baseline face for anything that does not.
         p.set_font(imagej.UI_FONT_SIZE)
-        toolbar.draw_toolbar(p, self.current)
+        toolbar.draw_toolbar(p, self.current, macro_tools=self._icons)
+
+    def _status_for(self, t):
+        """ij1 has two status sources: the hard-coded strings for the built-ins
+        and the tool's own name for a custom slot (Toolbar.showMessage checks
+        `names[tool]!=null` first, Toolbar.java:617)."""
+        name = fiji_toolset.name_at(t, self.toolset)
+        if name is not None:
+            return toolbar.macro_tool_status(name)
+        if t < len(toolbar.TOOL_STATUS):
+            return toolbar.TOOL_STATUS[t]
+        return None
 
     def mousePressEvent(self, e):
         t = toolbar.tool_at(e.position().x())
-        if t is not None and t in toolbar.TOOL_ICONS:
+        if t is None or t == toolbar.MORE_TOOLS_INDEX:
+            return
+        if t in toolbar.TOOL_ICONS or t in self.toolset:
             self.current = t
             self.update()
-            self.app_win.set_status(toolbar.TOOL_STATUS[t])
+            self.app_win.set_status(self._status_for(t))
 
     def mouseMoveEvent(self, e):
         t = toolbar.tool_at(e.position().x())
-        if t is not None and t < len(toolbar.TOOL_NAMES):
-            self.app_win.set_status(toolbar.TOOL_STATUS[t])
-
-
-class ProgressBar(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.progress = None
-        self.setFixedSize(progress_bar.PROGRESS_W, progress_bar.PROGRESS_H)
-
-    def paintEvent(self, _):
-        qp = QPainter(self)
-        progress_bar.draw_progress_bar(QtPainter(qp), self.progress)
+        if t is None:
+            return
+        s = self._status_for(t)
+        if s is not None:
+            self.app_win.set_status(s)

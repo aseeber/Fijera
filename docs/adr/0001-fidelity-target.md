@@ -4,6 +4,16 @@ status: accepted
 
 # The fidelity target is Windows ImageJ1 at scale 1.0, judged by eye
 
+> **Narrowed by [ADR 0005](0005-fiji-window-target.md).** Everything below stands —
+> the Windows choice, `gui.scale` 1.0, the perceptual bar, and the whole
+> Windows-branch table. What ADR 0005 changes is the reading of "ImageJ1" in this
+> title: the target application is the **Fiji window a teammate sees**, at Fiji
+> 2.14.0 / ij1 1.54p, not stock ij1. That was never decided here — this ADR asked
+> *which OS*, and at the time the Fiji delta was unmeasured and believed
+> unmeasurable. It has since been measured. The version pin also moves from 1.54u
+> to **1.54p**, so the line references below run one release ahead of the spec
+> until each is re-cited.
+
 ImageJ1's UI contains **128 platform conditionals**, so there is no single "ImageJ appearance" to be identical to, and the team runs both Windows and Linux. We reproduce the **Windows** appearance, render it identically on every OS PyFiji runs on, pin `gui.scale` at **1.0**, and set the fidelity bar at **perceptual** — "no teammate notices" — for window chrome and image pixels alike.
 
 Evidence for the target configuration is empirical, not assumed: `~/.imagej/IJ_Prefs.txt` on the development machine (ImageJ 1.54p, Bio-Formats keys present, 2026-07-17) has **no `gui.scale` key**, so scaling sits at its 1.0 default; both displays are 2560×1440 at 96 DPI with Windows scaling at 100%; and `menu.size=15` is exactly the Windows default (`Menus.java:80`), not a customisation.

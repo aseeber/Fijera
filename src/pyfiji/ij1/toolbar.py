@@ -45,7 +45,7 @@ TOOLBAR_H = BUTTON_HEIGHT                                            # 31
 # Toolbar.java:144 — icons[getNumTools()-1] = "C900T0d18>T6d18>"
 #
 # Decoded through the 'T' handler at Toolbar.java:563-568, where each v() reads one
-# base-16 digit:
+# base-24 digit (see icon_digit — '0'-'9' then 'a'-'n', NOT hex):
 #     x2 = x + v() - 2;  y2 = y + v();  size = v()*10 + v() + 1;  char = next
 #   T 0 d 1 8 >  ->  x-2, y+13, size 1*10+8+1 = 19, '>'
 #   T 6 d 1 8 >  ->  x+4, y+13, size 19,             '>'
@@ -99,8 +99,15 @@ TOOL_ICONS = {
                         0, 12, 0, 4, 4, 0)],
     3: [("OFF", 0, 3), ("PL", 2, 0, 5, 0, 7, 3, 10, 3, 12, 0, 15, 0, 17, 2, 17, 5,
                         16, 8, 13, 10, 11, 11, 6, 11, 4, 10, 1, 8, 0, 6, 0, 2, 2, 0)],
+    # No 'OFF' reset before the triangle, and that is not an omission. ij1 sets
+    # xOffset/yOffset to (x-1, y-1) for this icon and then calls drawTriangle(16,16)
+    # *outside* the if/else (Toolbar.java:392-399), so the triangle inherits the -1
+    # and lands at x+15,y+15 — one pixel up and left of every other tool's. An
+    # earlier transcription reset the offset here; the error was caught by
+    # comparing against Fiji's own pixels, which put this triangle at y=22 where
+    # PyFiji drew y=23.
     4: [("OFF", -1, -1), ("M", 1, 17), ("D", 18, 0), ("DDOT", 0, 16),
-        ("DDOT", 17, 0), ("OFF", 0, 0), ("TRI", 16, 16)],
+        ("DDOT", 17, 0), ("TRI", 16, 16)],
     5: [("OFF", 0, 3), ("M", 0, 11), ("D", 13, -1), ("M", 0, 11), ("D", 16, 11),
         ("M", 10, 11), ("D", 10, 8), ("M", 9, 7), ("D", 9, 6), ("DOT", 8, 5),
         ("DDOT", 13, -2), ("DDOT", 16, 10)],
@@ -141,6 +148,24 @@ TOOL_ICONS = {
 # --------------------------------------------------------------------------
 # Hit-testing
 # --------------------------------------------------------------------------
+def macro_tool_status(name):
+    """Toolbar.showMessage, Toolbar.java:617-627 — the status text for a *named*
+    (custom-slot) tool, which is the tool's own name with its suffix trimmed:
+
+        "Developer Menu Tool"  -> "Developer Menu"     ("Menu Tool" -> "Menu")
+        "Abort ... Action Tool" -> "Abort ... Tool"    ("Action Tool" -> "Tool")
+        "Pencil Tool"          -> "Pencil Tool"        (neither: kept whole)
+
+    Note the two branches are exclusive and "Action Tool" is tested first.
+    """
+    if "Action Tool" in name:
+        return name.replace("Action Tool", "Tool")
+    i = name.find("Menu Tool")
+    if i != -1:
+        return name[:i + 4]
+    return name
+
+
 def button_x(index):
     """Toolbar.java:336-339 — custom slots shift left by buttonWidth-gapSize.
 
@@ -171,7 +196,8 @@ def tool_at(x):
 # --------------------------------------------------------------------------
 # Drawing
 # --------------------------------------------------------------------------
-def draw_toolbar(p: Painter, current_tool=0, fg=(255, 255, 255), bg=(0, 0, 0)):
+def draw_toolbar(p: Painter, current_tool=0, fg=(255, 255, 255), bg=(0, 0, 0),
+                 macro_tools=None):
     """Paint the whole strip.
 
     The antialiasing is toggled mid-pass on purpose: bevels crisp, icons
@@ -180,6 +206,11 @@ def draw_toolbar(p: Painter, current_tool=0, fg=(255, 255, 255), bg=(0, 0, 0)):
     fg/bg are the foreground and background colours the dropper icon shows. The
     defaults match the team's real install (IJ_Prefs.txt: fcolor=#FFFFFF,
     bcolor=#000000).
+
+    `macro_tools` fills the custom slots: {slot: (icon_string, has_menu)}. Pass
+    `pyfiji.fiji_toolset.MACRO_TOOLS` for the toolset a teammate actually sees.
+    Omitted, slots 13-19 draw empty — which is nobody's real configuration, since
+    even stock ij1 ships four built-in macro tools.
     """
     p.set_antialias(False)
     p.set_color(BACKGROUND)
@@ -206,6 +237,12 @@ def draw_toolbar(p: Painter, current_tool=0, fg=(255, 255, 255), bg=(0, 0, 0)):
                 p.draw_string(">", ox + dx, oy + dy)
         elif index in TOOL_ICONS:
             _icon(p, TOOL_ICONS[index], ox, oy, fg, bg)
+        elif macro_tools and index in macro_tools:
+            # Toolbar.java:351-354 — custom slots enter drawIcon at x+1, y+1,
+            # one pixel in from where the built-in icons are drawn. Easy to miss
+            # and it shifts the whole icon.
+            icon, has_menu = macro_tools[index]
+            draw_icon_string(p, icon, ox + 1, oy + 1, fg, has_menu)
 
 
 def _bevel(p: Painter, x, y, w, h, raised):
@@ -288,3 +325,161 @@ def _triangle(p: Painter, tx, ty):
     p.draw_line(tx, ty, tx + 4, ty)
     p.draw_line(tx + 1, ty + 1, tx + 3, ty + 1)
     p.draw_line(tx + 2, ty + 2, tx + 2, ty + 2)
+
+
+# --------------------------------------------------------------------------
+# Macro-tool icon strings — Toolbar.drawIcon, Toolbar.java:496-583
+# --------------------------------------------------------------------------
+# ij1 draws the twelve built-in tools from Java code (drawButton's switch, above)
+# but the custom slots from a *string* mini-language, parsed at run time. Both
+# mechanisms are ij1's; this is the second one, and it is what fills slots 13-19
+# for any toolset — Fiji's `StartupMacros.fiji.ijm`, ij1's own bundled
+# `DeveloperMenuTool.txt`, or a user's own. See `pyfiji.fiji_toolset`.
+#
+# One trap up front: `v()` is **base-24**, not hexadecimal. Digits run '0'-'9'
+# then 'a'-'n' for 10-23, so 'n' is 23 and there is no 'o'. Fiji's own Abort
+# tool contains `Cboo`, whose two 'o's fall through to 0 — a typo in Fiji that
+# renders as (176,0,0) rather than erroring.
+_ICON_DIGITS = {c: i for i, c in enumerate("0123456789abcdefghijklmn")}
+
+
+def icon_digit(c):
+    """Toolbar.v(), Toolbar.java:584-612. Unknown characters return 0, which is
+    ij1's `default:` and the reason malformed icon strings degrade instead of
+    failing. Values are `*scale`, which ADR 0001 pins at 1."""
+    return _ICON_DIGITS.get(c, 0)
+
+
+class _IconReader:
+    """ij1 holds `icon` and `pc` as Toolbar instance fields and `v()` advances
+    `pc` as a side effect. Mirroring that keeps the transcription readable
+    against the source; threading an index through every call would not."""
+
+    def __init__(self, icon):
+        self.icon = icon
+        self.pc = 0
+
+    def v(self):
+        if self.pc >= len(self.icon):
+            return 0
+        c = self.icon[self.pc]
+        self.pc += 1
+        return icon_digit(c)
+
+    def at_end(self):
+        return self.pc >= len(self.icon)
+
+
+def draw_icon_string(p: Painter, icon, x, y, fg=(255, 255, 255), has_menu=False):
+    """Draw one macro-tool icon. Verbatim Toolbar.drawIcon, Toolbar.java:496-583.
+
+    `x`/`y` are the icon origin and are **mutated** by the 'B' and 'N' commands,
+    cumulatively, for every command that follows — unlike the built-in icons'
+    'OFF' op, which re-bases from the origin each time. Getting that wrong shifts
+    everything after the first 'B'.
+
+    Argument evaluation order is load-bearing. ij1 writes
+
+        case 'L': g.drawLine(x+v(), y+v(), x+v(), y+v()); break;
+
+    and relies on Java evaluating those four `v()` calls left to right. Python
+    evaluates arguments left to right too, so the transcription is faithful as
+    written — but hoisting any of them into temporaries in a different order
+    silently reorders the digit stream. Don't.
+
+    Returns False if nothing was drawn, which happens only for the `icon:`
+    form — an external PNG under `macros/toolsets/icons/` (Toolbar.java:502-517).
+    That needs a toolsets tree PyFiji does not have, so it is skipped rather than
+    guessed at.
+    """
+    if not icon:
+        return False
+    if icon.strip().startswith("icon:"):
+        return False
+
+    # drawButton sets toolColor before dispatching (Toolbar.java:342), so an
+    # icon string with no leading 'C' still draws in the tool colour.
+    p.set_color(TB_TOOL)
+    r = _IconReader(icon)
+    while True:
+        command = r.icon[r.pc]
+        r.pc += 1
+        # Toolbar.java:520 — the length check sits BEFORE the switch, so a
+        # command in the final character is read and then never executed.
+        if r.at_end():
+            break
+        if command == "B":                       # adjust base
+            x += r.v()
+            y += r.v()
+        elif command == "N":                     # adjust base negatively
+            x -= r.v()
+            y -= r.v()
+        elif command == "R":
+            p.draw_rect(x + r.v(), y + r.v(), r.v(), r.v())
+        elif command == "F":
+            p.fill_rect(x + r.v(), y + r.v(), r.v(), r.v())
+        elif command == "O":
+            p.draw_oval(x + r.v(), y + r.v(), r.v(), r.v())
+        elif command in ("V", "o"):
+            p.fill_oval(x + r.v(), y + r.v(), r.v(), r.v())
+        elif command == "C":
+            # Toolbar.java:526-536. Three digits, each *16, clamped at 255 — so
+            # 'C037' is (0,48,112), and the nibbles are read with scale forced to
+            # 1 so a scaled UI does not scale the colour. `C123` is a magic
+            # value meaning the foreground colour, NOT rgb(16,32,48).
+            v1, v2, v3 = r.v(), r.v(), r.v()
+            if (v1, v2, v3) == (1, 2, 3):
+                p.set_color(fg)
+            else:
+                p.set_color((min(v1 * 16, 255), min(v2 * 16, 255),
+                             min(v3 * 16, 255)))
+        elif command == "L":
+            p.draw_line(x + r.v(), y + r.v(), x + r.v(), y + r.v())
+        elif command == "D":
+            # fillRect(x+v(), y+v(), scale, scale) — 1x1 at scale 1.
+            p.fill_rect(x + r.v(), y + r.v(), 1, 1)
+        elif command == "P":
+            # Polyline. Terminated by a zero in EITHER coordinate, which is why
+            # no point after the first may sit on x=0 or y=0 (Toolbar.java:540-550).
+            pts = [(x + r.v(), y + r.v())]
+            while True:
+                x2 = r.v()
+                if x2 == 0:
+                    break
+                y2 = r.v()
+                if y2 == 0:
+                    break
+                pts.append((x + x2, y + y2))
+            p.draw_polyline(pts)
+        elif command in ("G", "H"):
+            # Polygon, outline or filled. Different terminator from 'P': BOTH
+            # coordinates zero, and only once past two points, so (0,0) is a
+            # legal vertex early on (Toolbar.java:551-562).
+            pts = [(x + r.v(), y + r.v())]
+            while True:
+                x2, y2 = r.v(), r.v()
+                if x2 == 0 and y2 == 0 and len(pts) > 2:
+                    break
+                pts.append((x + x2, y + y2))
+            (p.draw_polygon if command == "G" else p.fill_polygon)(pts)
+        elif command == "T":
+            # One character of text. The -2 on x and the +1 on size are ij1's,
+            # and the size digits are decimal-ish: v()*10 + v() + 1.
+            x2 = x + r.v() - 2
+            y2 = y + r.v()
+            size = r.v() * 10 + r.v() + 1
+            c = r.icon[r.pc] if r.pc < len(r.icon) else "e"
+            r.pc += 1
+            p.set_font(size)
+            p.draw_string(c, x2, y2)
+        # Anything else is ij1's `default: break` — a no-op. Five of Fiji's six
+        # icon strings begin with a space, which lands here.
+        if r.at_end():
+            break
+
+    # Toolbar.java:580-583 — a tool with a populated popup menu gets the same
+    # "more modes" triangle the built-ins use, positioned from the *current*
+    # (B/N-adjusted) origin.
+    if has_menu:
+        _triangle(p, x + 15, y + 16)
+    return True

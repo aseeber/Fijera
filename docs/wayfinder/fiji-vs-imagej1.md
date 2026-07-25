@@ -338,16 +338,26 @@ Annotated in place in
 
 ## 8. What this means for PyFiji as it stands
 
-Measured against `python -m pyfiji` on the same machine:
+> **Resolved by [ADR 0005](../adr/0005-fiji-window-target.md).** The open question
+> below — is the target ij1's window or Fiji's? — was decided in favour of **Fiji's**,
+> and the two gaps this section deliberately left open are now closed: the status row
+> is 26 px with all four widgets, and slots 13–18 carry Fiji's six icons. The
+> "PyFiji today" column is kept as it was measured, because it is the before-state
+> ADR 0005 argues from. One correction it forced: the claim below that "ADR 0001
+> makes PyFiji correct as it stands" was **wrong about the toolbar** — stock ij1
+> fills four custom slots from resources in its own jar, so seven blank slots
+> matched neither application.
 
-| | PyFiji today | stock ij1 | Fiji |
-|---|---|---|---|
-| toolbar | **609×31** ✓ | 609×31 | 609×31 |
-| status row | **19 px** | **20 px** | 26 px |
-| toolbar + status | **50 px** | **51 px** | 57 px |
-| custom tool slots drawn | **7 blank** | 4 filled | **6 filled** |
-| status-bar widgets | label + progress | label + progress | **+ search bar, + task bar** |
-| background, tool colour, status font | ✓ ✓ ✓ | — | — |
+Measured against `python -m pyfiji` on the same machine, before ADR 0005:
+
+| | PyFiji then | PyFiji now | stock ij1 | Fiji |
+|---|---|---|---|---|
+| toolbar | **609×31** ✓ | 609×31 ✓ | 609×31 | 609×31 |
+| status row | **19 px** | **26 px** ✓ | **20 px** | 26 px |
+| toolbar + status | **50 px** | **57 px** ✓ | **51 px** | 57 px |
+| custom tool slots drawn | **7 blank** | **6 filled** ✓ | 4 filled | **6 filled** |
+| status-bar widgets | label + progress | **all four** ✓ | label + progress | **+ search bar, + task bar** |
+| background, tool colour, status font | ✓ ✓ ✓ | ✓ ✓ ✓ | — | — |
 
 Everything transcribed into `src/pyfiji/ij1/` that this exercise could check came
 out **right**: `TOOLBAR_W=609`, `TOOLBAR_H=31`, `BACKGROUND=(237,237,237)`,
@@ -362,13 +372,32 @@ Two gaps, both in the status bar and both deliberately left open:
 2. **PyFiji draws seven blank custom tool slots.** A teammate's Fiji shows six
    icons there.
 
-Neither is fixed here, because both are answered by the same open question: **is
+Neither was fixed here, because both are answered by the same open question: **is
 the fidelity target ij1's window or the Fiji window the team actually looks at?**
-[ADR 0001](../adr/0001-fidelity-target.md) says Windows ij1, which makes PyFiji
-correct as it stands and makes the search bar, the six tool icons and the 6 px an
-*accepted* divergence from what the team sees. That reading is now cheap to
-revisit precisely because the delta is small and measured — so it is raised as its
-own ticket rather than settled by whoever next touches the layout.
+[ADR 0001](../adr/0001-fidelity-target.md) says Windows ij1, which would make the
+search bar, the six tool icons and the 6 px an *accepted* divergence from what the
+team sees. That reading is now cheap to revisit precisely because the delta is
+small and measured — so it is raised as its own ticket rather than settled by
+whoever next touches the layout.
+
+**ADR 0005 took the other horn**, and in doing so corrected this section twice.
+Comparing PyFiji's render against `toolbar-fiji-609x31.png` — which this note
+produced but never diffed against — turned up two bugs neither reading of ADR 0001
+would have caught, because both are *PyFiji* errors rather than target
+disagreements:
+
+- ij1's "more modes" triangle is pure `(150,0,0)` here; PyFiji drew it as a
+  four-row smear of 170–209, because **Qt has no equivalent of Java2D's
+  `STROKE_NORMALIZE`** and was centring a 1 px pen on the coordinate. Every
+  axis-aligned line in the antialiased icon pass was soft. The bevels escaped only
+  because that pass runs with antialiasing off.
+- The **Line tool's triangle sits one pixel up and left of every other tool's**,
+  because ij1 leaves `xOffset/yOffset` at `(x-1, y-1)` when it calls
+  `drawTriangle` for that icon (`Toolbar.java:392-399`). PyFiji reset the offset.
+
+All 81 triangle pixels across the strip now match this render exactly. That is the
+strongest evidence the project has that its chrome geometry is right — and it is
+worth noting it came from a file that had been sitting in the repo unused.
 
 ## What could not be established
 

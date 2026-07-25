@@ -7,12 +7,17 @@ the toolkits that give a real Win32 menu bar provably cannot set ij1's 15 pt men
 font.
 """
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenuBar, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji.ij1 import imagej, menus
 from pyfiji.ui.fonts import ij_font
-from pyfiji.ui.toolbar import ProgressBar, Toolbar
+from pyfiji.ui.status_bar import StatusBar
+from pyfiji.ui.toolbar import Toolbar
+
+# ADR 0005: the title is the single deliberate divergence from Fiji's window.
+# Fiji's reads "(Fiji Is Just) ImageJ"; PyFiji names itself, so that the two stay
+# distinguishable in the taskbar while both are installed during a swap.
+WINDOW_TITLE = "PyFiji"
 
 # Qt's default QMenuBar item padding is far wider than Win32's — about 34.6 px
 # per item against a tightened 12.6. With the correct Arial-at-15-px font
@@ -36,7 +41,7 @@ MENUBAR_STYLESHEET = (
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("ImageJ")
+        self.setWindowTitle(WINDOW_TITLE)
         self.setStyleSheet(f"background-color: rgb{imagej.BACKGROUND};")
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -52,17 +57,14 @@ class MainWindow(QWidget):
         self.toolbar = Toolbar(self)
         v.addWidget(self.toolbar)
 
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(0)
-        self.status = QLabel("")
-        # ImageJ.java:179 — 13 px. No fudge: the earlier `- 2` existed only to
-        # compensate for point sizing making everything 4/3 too large.
-        self.status.setFont(ij_font(imagej.STATUS_FONT_SIZE))
-        row.addWidget(self.status, 1)
-        self.pbar = ProgressBar()
-        row.addWidget(self.pbar)
-        v.addLayout(row)
+        # Absolute geometry, measured from Fiji — see pyfiji.fiji_status_bar. The
+        # status font is ImageJ.java:179's 13 px, applied inside StatusBar; no
+        # fudge, since the earlier `- 2` only compensated for point sizing making
+        # everything 4/3 too large.
+        self.status_bar = StatusBar()
+        v.addWidget(self.status_bar)
+        self.pbar = self.status_bar.pbar
+        self.status = self.status_bar.label
 
         self.setFixedSize(self.sizeHint())
         self.image_windows = []
@@ -88,7 +90,7 @@ class MainWindow(QWidget):
                     m.addAction(act)
 
     def set_status(self, s):
-        self.status.setText(s)
+        self.status_bar.set_status(s)
 
     def open_image(self, img16, name):
         from pyfiji.ui.image_window import ImageWindow
