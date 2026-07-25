@@ -43,7 +43,14 @@ class ImageWindow(QWidget):
     def paintEvent(self, _):
         qp = QPainter(self)
         qp.fillRect(self.rect(), QColor(*image_window.IMAGE_WINDOW_BG))
-        # MultiLineLabel.java:95 — text antialiasing on, skipped only on Linux.
+        # SUBPIXEL ON PURPOSE — do not route this through
+        # `pyfiji.ui.painter.text_antialias_on`. ImageWindow.drawInfo calls
+        # Java2.setAntialiasedText(g, true) (ImageWindow.java:298), which sets
+        # VALUE_TEXT_ANTIALIAS_LCD_HRGB (Java2.java:26), not the greyscale
+        # VALUE_TEXT_ANTIALIAS_ON that the toolbar asks for. Qt's default on
+        # Windows is subpixel, so this line is already what ij1 draws. An earlier
+        # comment here cited MultiLineLabel.java:95, which is a different surface
+        # (GenericDialog's message text) and is one of the five greyscale ones.
         qp.setRenderHint(QPainter.TextAntialiasing, True)
         # 12 px, and it is an absence rather than a literal: at gui.scale 1.0
         # ImageWindow.drawInfo sets no font and inherits the Graphics default,

@@ -248,6 +248,34 @@ are back at their defaults every launch. `multiPointMode` is a bit in
 reference shows the **five-crosshair multi-point icon**, and that is what both a
 fresh ij1 and the team's install show.
 
+### Java2D can be run directly — `jjs` is in the bundled JRE
+
+> Established by [Match Java2D's greyscale text antialiasing, or accept the divergence](https://github.com/aseeber/PyFiji/issues/16).
+
+`C:\Utility\Fiji.app\java\win64\…\jre\bin\jjs.exe` exists. Java 8 ships the Nashorn
+shell in the **JRE** as well as the JDK, so arbitrary Java2D can be run against the
+same JVM Fiji uses — **without launching Fiji**, which means nothing can touch
+`~/.imagej/IJ_Prefs.txt` and none of the always-on-top capture problems apply:
+
+```
+C:/Utility/Fiji.app/java/win64/zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64/jre/bin/jjs.exe script.js
+```
+
+This is the right tool whenever the question is about **Java2D's behaviour** rather
+than about ij1's state: which antialiasing a hint resolves to, what `FontMetrics`
+returns, how a glyph rasterises. It sits between the two techniques already in
+Notes — cheaper and safer than a Fiji launch, and unlike reading the source it
+produces numbers. It does **not** replace either: it knows nothing about ij1's
+configuration, and it cannot tell you what ij1 *asks for* (that is still a source
+read). `tools/java_text_ref.js` is the first use, and it produced the first
+reference pixels outside the toolbar.
+
+Note what it cannot reach: the **menu bar** is a native `java.awt.MenuBar`
+(`Menus.java:859`), measured and drawn by Windows, so no Java2D probe is evidence
+about it. `java.awt.Label` would have the same problem — but the status line is a
+Swing `JLabel` (`ImageJ.java:177`), which is lightweight and can be painted into a
+`BufferedImage` like `Toolbar` was.
+
 ## 4. Menu additions
 
 No new top-level menu, and **nothing removed**. Per menu, submenus added:
@@ -467,11 +495,28 @@ and every non-text slot's ink extent matches exactly. The sheet is
 [`toolbar-pyfiji-vs-fiji.png`](toolbar-pyfiji-vs-fiji.png), regenerable with
 `python tools/toolbar_diff.py --sheet`.
 
-What is left is **text**: Qt antialiases it with subpixel/ClearType where Java2D uses
+~~What is left is **text**: Qt antialiases it with subpixel/ClearType where Java2D uses
 greyscale, so PyFiji's `Dev`/`Stk`/`LUT`/`≫` carry colour fringes Fiji's do not, and
 all four text slots' ink starts a pixel left of Fiji's. That is the one remaining
 divergence and it is much bigger than the toolbar — it affects the menu bar, the
-status line and the info line too.
+status line and the info line too.~~
+
+**#16 inverted that.** ij1 uses subpixel almost everywhere — `Java2.setAntialiasedText`
+sets `LCD_HRGB` and twenty files call it — and greyscale at only five sites, the
+toolbar among them (see the inventory's *Text antialiasing* section). So Qt's default
+was already **correct** for the status line, the info line, plots, dialogs and text
+windows, and wrong only in the toolbar. The toolbar now paints through an ARGB32
+buffer (`pyfiji.ui.painter.text_antialias_on`): the `≫`'s 91 colour-fringed pixels
+go to **none**, its ink mass from +6.2% to −0.3%, the Developer slot's extent becomes
+exact, and every non-text pixel is unchanged. Two of the four "one pixel left" slots
+were the subpixel filter widening the extent rather than a positioning error.
+
+What #16 left open is **not** antialiasing but **advance widths**:
+`PreferFullHinting` reproduces Java2D's exactly, label for label, at 12, 13 and 15 px,
+where the shipped `PreferNoHinting` is 8 px wide across the menu bar at 15 px and 9 px
+narrow at 12 px. Its own ticket. Java2D's own glyph pixels are now committed at ij1's
+four text sizes in both modes ([`text-java2d-*.png`](.), from `tools/java_text_ref.js`)
+and diffable with `python tools/text_diff.py --sheet`.
 
 ## What could not be established
 

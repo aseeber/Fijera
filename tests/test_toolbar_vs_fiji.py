@@ -125,11 +125,53 @@ NON_TEXT = [i for i in td.SLOTS if i not in (13, 14, 15, 20)]
 
 @pytest.mark.parametrize("index", NON_TEXT)
 def test_ink_extent_matches_fiji_exactly(rendered, index):
-    """Every slot that does not draw text. The four that do are one pixel left,
-    which is Qt's glyph left-bearing rather than PyFiji's geometry, and is tracked
-    separately."""
+    """Every slot that does not draw text. Of the four that do, slot 13 and the
+    left edge of slot 20 are exact and asserted below; slots 14 and 15 still start
+    one pixel left, which is Qt's glyph rasterisation rather than PyFiji's
+    geometry."""
     _, _, sm, sr = rendered
     assert td.ink_stats(sm, index)["bbox"] == td.ink_stats(sr, index)["bbox"]
+
+
+# --------------------------------------------------------------------------
+# Text: greyscale, not subpixel
+# --------------------------------------------------------------------------
+def test_more_tools_glyphs_are_greyscale_like_fijis(rendered):
+    """Toolbar.java:294 sets VALUE_TEXT_ANTIALIAS_ON, which is *greyscale* -- one
+    of only five sites in ij1 that do, against twenty files that install the
+    subpixel LCD_HRGB through Java2.setAntialiasedText. So a blend here is a pure
+    alpha blend of the glyph colour and G==B wherever the ink is red.
+
+    Slot 20 is the only valid place to test this. Its ink is C900 = (144,0,0), a
+    pure red; the three Menu tools' labels are C037 = (0,48,112), a blue, so G!=B
+    is legitimate there and the reference itself scores 192 "fringed".
+    """
+    am, ar, _, _ = rendered
+    x0, x1 = td.slot_span(toolbar.MORE_TOOLS_INDEX)
+    fiji = int((ar[:, x0:x1, 1] != ar[:, x0:x1, 2]).sum())
+    mine = int((am[:, x0:x1, 1] != am[:, x0:x1, 2]).sum())
+    assert fiji == 0, "the reference should have no fringes to begin with"
+    assert mine == 0, ("subpixel text in the toolbar: 91 fringed pixels here is "
+                       "what the widget's own RGB32 backing store produces, so "
+                       "pyfiji.ui.painter.text_antialias_on is not being used")
+
+
+def test_developer_menu_tool_ink_extent_matches_fiji_exactly(rendered):
+    """The one text slot whose extent is exact. HINTING-SENSITIVE: exact under
+    QFont.PreferNoHinting, one pixel left under PreferFullHinting. Whether that
+    trade is worth making is the open hinting question, not a regression here."""
+    _, _, sm, sr = rendered
+    assert td.ink_stats(sm, 13)["bbox"] == td.ink_stats(sr, 13)["bbox"]
+
+
+def test_more_tools_glyphs_start_where_fijis_do_and_are_nine_rows_tall(rendered):
+    """Two of the three edges of the ">>" are exact; the right edge is one pixel
+    wider and is not asserted. HINTING-SENSITIVE: the 9 rows become 10 under
+    PreferFullHinting, which is what made #14 choose PreferNoHinting."""
+    _, _, sm, sr = rendered
+    a, b = td.ink_stats(sm, 20), td.ink_stats(sr, 20)
+    assert (a["bbox"][0], a["bbox"][1]) == (b["bbox"][0], b["bbox"][1])
+    assert a["bbox"][3] - a["bbox"][1] + 1 == b["bbox"][3] - b["bbox"][1] + 1 == 9
 
 
 @pytest.mark.parametrize("index", NON_TEXT)

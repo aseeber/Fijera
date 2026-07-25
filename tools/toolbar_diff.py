@@ -18,7 +18,7 @@ tolerance on the residual, which is what the sheet is for.
 
 TWO THINGS THE REFERENCE IS NOT
 -------------------------------
-**923 of its pixels are black and none of them are ij1's.** `Toolbar.paint()` is
+**909 of its pixels are black and none of them are ij1's.** `Toolbar.paint()` is
 `drawButtons(g)` and nothing else (Toolbar.java:739-741), and there is no
 `clearRect` anywhere in that file, so every pixel no button covers was never
 written and kept the fresh `BufferedImage`'s zero. On screen the AWT peer fills
@@ -95,7 +95,7 @@ def unpainted_mask():
     """True where no button covers, i.e. where the reference holds no ij1 pixel.
 
     Row 0, column 0, the 9 px gap, and whatever of the last button falls off the
-    609 px edge. 923 pixels in total.
+    609 px edge: 609 + 30 + 270 = 909 pixels.
     """
     m = np.ones((H, W), bool)
     for i in SLOTS:

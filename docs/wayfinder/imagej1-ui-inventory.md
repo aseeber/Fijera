@@ -111,6 +111,31 @@ There is essentially one UI font, declared once and shared:
 
 `SansSerif` is a **Java logical font name**, not a real family — the JVM maps it per platform (typically Arial on Windows, Helvetica/Liberation Sans elsewhere). Any reimplementation must choose a concrete family, and that choice changes text metrics, which in turn changes computed widget sizes throughout.
 
+### Text antialiasing: subpixel almost everywhere, greyscale at five sites
+
+**`Java2.setAntialiasedText(g, true)` sets `VALUE_TEXT_ANTIALIAS_LCD_HRGB`, not greyscale** (`ij/util/Java2.java:26`; the greyscale line directly above it is commented out, with a stale `isMacOSX()` guard). **Twenty files call it**, so subpixel is ij1's common case:
+
+`ColorChooser`, `HistogramPlot`, `HistogramWindow`, **`ImageWindow`** (the info line, `:298`), `MultiLineLabel`, `Plot`, `PointRoi`, `TextRoi`, `macro/Functions`, `ParticleAnalyzer`, `StackLabeler`, `ColorPicker`, `HyperStackMaker`, `MontageMaker`, `ScaleBar`, `SurfacePlotter`, `ImageProcessor`, `text/TextCanvas`, `VirtualStack`.
+
+Greyscale `VALUE_TEXT_ANTIALIAS_ON` appears at exactly **five** sites, each naming the constant literally:
+
+| Site | Cite (1.54p) | Note |
+| --- | --- | --- |
+| Toolbar | `ij/gui/Toolbar.java:294` | unconditional |
+| `GenericDialog` message text | `ij/gui/MultiLineLabel.java:105` | via its *own* `setAntialiasedText`, not `Java2`'s; skipped on Linux (`:95`) |
+| Canvas overlay labels | `ij/gui/ImageCanvas.java:406` | only when the label font is **over 12 px** |
+| LUT viewer plot | `ij/plugin/filter/LutViewer.java:50` | |
+| Memory monitor | `ij/plugin/frame/MemoryMonitor.java:50` | |
+
+And one site turns antialiasing **off**: `ij/process/ImageProcessor.java:1477`, which is text burned into pixel data rather than chrome.
+
+Two more text surfaces are not Java2D's at all, and a reimplementation that draws its own widgets has to supply what the platform was supplying:
+
+- **The status line is a Swing `JLabel`** (`ij/ImageJ.java:177`), so it takes `Toolkit.getDesktopProperty("awt.font.desktophints")` — `LCD HRGB, contrast 120` on the measured machine, i.e. subpixel.
+- **The menu bar is a native `java.awt.MenuBar`** (`ij/Menus.java:859`), measured *and* drawn by Windows. So neither its glyph rendering nor its item widths are Java2D's, and a Java2D reference says nothing about it.
+
+Measured with `jjs` from Fiji's bundled JRE — see [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §3 for the recipe, which needs no Fiji launch at all.
+
 ### GUI scale — a global multiplier on 19 UI classes
 
 `Prefs.getGuiScale()` (default `1.0`, `ij/Prefs.java:216`; key `gui.scale`, `ij/Prefs.java:39`) is consulted by **19 classes** across `ij`, `ij/gui` and `ij/plugin/frame` — including `GenericDialog` (6 sites), `GUI` (6), `Toolbar`, `Roi`, `PolygonRoi`, `ScrollbarWithLabel`, `Plot`, `ContrastAdjuster` and `ThresholdAdjuster`.
@@ -310,8 +335,14 @@ Anything added after startup goes through `addPluginSeparatorIfNeeded` (one auto
 > reproducing the crisp half: Qt has no equivalent of Java2D's
 > `STROKE_NORMALIZE`, so with antialiasing on it centred a 1 px pen on the
 > coordinate and smeared every axis-aligned line in the icon pass across two rows
-> at ~60% coverage. `QtPainter` now suppresses antialiasing for those, and the
-> "more modes" triangles match this render pixel for pixel. And beware a measurement trap — a main window that has not been
+> at ~60% coverage. ~~`QtPainter` now suppresses antialiasing for those~~ — that
+> was the first fix and it treated the symptom; `QtPainter` now offsets every
+> stroke by +0.5 with a pen wider than 1.0, which reproduces `STROKE_NORMALIZE`
+> itself and fixes the diagonals too (they had been ~40% too thin all along). See
+> [ADR 0002](../adr/0002-gui-toolkit.md)'s *Revised by #14*. Note also that
+> `TEXT_ANTIALIASING` here is the **greyscale** `VALUE_TEXT_ANTIALIAS_ON`, one of
+> only five such sites in ij1 — see *Text antialiasing* above.
+> And beware a measurement trap — a main window that has not been
 > `pack()`ed reports the toolbar as **599×21**, with icons clipped and the red
 > popup triangles missing. That is a stale layout, not a real size; one `pack()`
 > restores 609×31.
