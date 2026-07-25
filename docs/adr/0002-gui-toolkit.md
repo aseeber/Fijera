@@ -21,7 +21,7 @@ Windows 11, 96 DPI at 100%, `gui.scale` 1.0 per
 | Native Win32 menu bar (`GetMenu(hwnd)`) | no | **yes** | **yes** | no |
 | ij1's 15 pt menu font settable | **yes** | no | no | yes |
 | Main-window client width vs ij1's 609 | **609** † | **609** | **609** | n/a |
-| Per-primitive antialiasing control | **yes** | no | no on `wx.DC` | no |
+| Per-primitive antialiasing control ※ | **yes** | no | no on `wx.DC` | no |
 | Independent OS top-level image windows | yes | yes | yes | **no** |
 | ms/frame, 2048² 16-bit + ROI, mag 1.0 | **3.5** | 34.5 | 17.5 | 6.9 ‡ |
 | ms/frame at mag 2.0 / zoomed out | **1.9 / 1.7** | 20.7 / 12.5 | 6.1 / 6.1 | — |
@@ -44,6 +44,12 @@ image size because zoom and pan are UV changes on an uploaded texture.
 ⁂ Download size, not installed size. [ADR 0004](0004-lgpl-compliance.md) measures
 the installed tree at **647.6 MB**, reduced to ~206 MB by depending on
 `PySide6-Essentials` rather than the metapackage.
+※ Measured correctly, but it turned out **not to be the capability the look
+requires** — see *Revised by #14* below. Reproducing Java2D means normalising
+stroke geometry, which needs float coordinates and a real geometric stroker; the
+per-primitive toggle only ever fixed the axis-aligned half. This row therefore
+overstates its contribution to the decision. It does not change the outcome: Qt
+still wins on the menu font, the 609 px width and the canvas throughput.
 
 ## The trade-off actually being made
 
@@ -77,12 +83,13 @@ Behind and the per-image `CheckboxMenuItem` list all assume real OS windows.
   permanent perceptual divergence from ij1 introduced by this decision, and it
   sits in the most-looked-at widget in the application. It is therefore the first
   thing to put in front of a teammate when the fidelity review is designed.
-- **All custom drawing goes through one `QPainter`,** with antialiasing toggled
-  per primitive. That is what reproducing ij1's look requires: `Toolbar.java:293-294`
+- **All custom drawing goes through one `QPainter`,** with ~~antialiasing toggled
+  per primitive~~ **stroke geometry normalised — see the revision below**. That is
+  what reproducing ij1's look requires: `Toolbar.java:293-294`
   turns `KEY_ANTIALIASING` on, but Java2D's default `KEY_STROKE_CONTROL` is
   `STROKE_NORMALIZE`, which snaps thin axis-aligned strokes to pixel centres — so
-  ij1 renders **crisp 1 px bevels with smoothed diagonal icon strokes**. Qt is the
-  only candidate that can do both in one pass. ~~*This reading is from the Java2D
+  ij1 renders **crisp 1 px bevels with smoothed diagonal icon strokes**. ~~Qt is the
+  only candidate that can do both in one pass.~~ ~~*This reading is from the Java2D
   contract, not from a running Fiji; there is no Fiji install on this machine.*~~
   **Now measured, and correct.** There *is* a Fiji install
   (`C:\Utility\Fiji.app`, Fiji 2.14.0 / ij1 1.54p); ij1's `Toolbar` was made to
@@ -92,9 +99,52 @@ Behind and the per-image `CheckboxMenuItem` list all assume real OS windows.
   method in [`fiji-vs-imagej1.md`](../wayfinder/fiji-vs-imagej1.md). The same run
   confirmed 609×31, `#EDEDED`, `toolColor=(0,25,45)` and the 13 px status font
   against the transcription.
-- **A 1 px axis-aligned line must be drawn with antialiasing off.** With it on,
+- ~~**A 1 px axis-aligned line must be drawn with antialiasing off.** With it on,
   the stroke straddles two pixel rows at 50% each and ij1's `#FFFF00` ROI renders
-  olive. This bit the prototype before it was caught.
+  olive. This bit the prototype before it was caught.~~ **Superseded by the
+  revision below: it is true of Qt's defaults but it is a symptom, not the rule.**
+
+### Revised by [Compare PyFiji's rendered toolbar against Java2D's own pixels](https://github.com/aseeber/PyFiji/issues/14)
+
+The two struck claims above were the right *reading* of Java2D and the wrong
+*implementation* of it, and diffing PyFiji's render against
+[`toolbar-fiji-609x31.png`](../wayfinder/toolbar-fiji-609x31.png) showed it.
+Toggling antialiasing per primitive does produce crisp axis-aligned lines, but it
+is a workaround for the cause rather than a reproduction of it, and it leaves
+every *diagonal* wrong: Java2D lays a 45° stroke down as 0.207 / 1.000 / 0.207 —
+the 1.414 px cross-section of a 1 px pen at that angle — where Qt gave 0.44 / 0.44,
+total coverage 0.88. The icons rendered visibly washed out and nobody had noticed,
+because the only thing anyone had compared was the bevels.
+
+**The rule, which every drawing surface must follow:**
+
+- **Strokes are offset by +0.5 in both axes when antialiasing is on**, which is
+  what `STROKE_NORMALIZE` does — it centres a 1 px stroke on pixel *centres*, and
+  that single change produces crisp axis-aligned lines **and** correctly weighted
+  diagonals. Qt centres the pen on the coordinate, which is a pixel *corner*.
+- **The pen must be wider than 1.0** — `pyfiji.ui.painter.STROKE_WIDTH` is 1.001.
+  Qt's raster engine has a fast path for pens of width ≤ 1 that lays down one pixel
+  per *scanline* regardless of angle, so it never invokes the real stroker.
+- **`SquareCap`, `MiterJoin`** — Java2D's `BasicStroke()` defaults, which ij1 never
+  replaces at `gui.scale` 1.0. Qt matches the cap by default but joins with
+  `BevelJoin`. The cap is load-bearing twice over: it reproduces the two 4%-coverage
+  pixels past the Line tool's endpoint, and the triangle marker's apex is a
+  zero-length line (`m(2,2); d(2,2)`) that renders only under a square cap.
+- **Fills are never offset.** `fillRect`/`fillPolygon` cover whole pixels in both
+  toolkits and already agree.
+- **Fonts are built with `PreferNoHinting`.** Qt's default hinting grid-fits Arial
+  a pixel taller than Java2D does. Measured to move no advance width, so
+  [ADR 0003](0003-font-faces.md)'s geometry is untouched — `PreferFullHinting`
+  *would* move it, and is therefore not an option.
+
+Qt still wins the bake-off, but not for the reason recorded above: the per-primitive
+toggle was never the requirement. What Qt actually needed to provide was float
+coordinates and a real geometric stroker, which the alternatives may well also have.
+The measured result after the change: **all 2318 bevel pixels, the pressed slot, the
+multi-point icon and the empty slot are pixel-identical to Fiji**, 93.7% of
+comparable pixels are exactly equal, and every non-text slot's ink extent matches
+exactly. What remains is text — Qt antialiases it with subpixel/ClearType where
+Java2D uses greyscale — which is its own ticket.
 - **LGPLv3 now sits in the dependency tree,** and the wheel is ~120 MB against
   Tk's zero. Both feed the still-open packaging question; the licence terms are
   raised as their own ticket because an unacceptable answer reopens this ADR.

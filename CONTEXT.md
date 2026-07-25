@@ -61,7 +61,25 @@ GUI toolkit, so it can be tested without a display.
 semantics (`drawRect` spans w+1 pixels, `drawString` takes a baseline). Two
 adapters exist: `pyfiji.ui.painter.QtPainter` draws, and the tests'
 `RecordingPainter` appends operations to a list. The second is what makes
-appearance assertable with no window on screen.
+appearance assertable with no window on screen. "Java semantics" includes Java2D's
+*rasterisation* semantics, not just its coordinate conventions: `QtPainter`
+normalises stroke geometry the way `STROKE_NORMALIZE` does, which is what makes an
+antialiased diagonal weigh the same as Java2D's — see
+[ADR 0002](docs/adr/0002-gui-toolkit.md).
+
+**Reference pixels** — an image of a widget as *Java2D itself rasterised it*,
+obtained by making the real Java component `paint()` into a `BufferedImage`. Not a
+screenshot (`java.awt.Robot` and `PrintWindow` both return solid black on this
+desktop) and not a snapshot of PyFiji's own output, which is why it can be
+*asserted* against rather than merely reviewed: a test that compares to reference
+pixels is testing against the target, not against yesterday's behaviour.
+`docs/wayfinder/toolbar-fiji-609x31.png` is the only one so far;
+`tools/toolbar_diff.py` compares against it and `tests/test_toolbar_vs_fiji.py`
+asserts the exactly-equal subset. The technique works for components and **not** for
+assembled windows — a heavyweight AWT `Frame` painted this way yields a uniform
+fill. Two standing cautions: a reference asset nobody diffs against is not
+evidence, and reference pixels can contain artefacts of the capture (909 of that
+file's are unpainted background, not ij1) as well as one install's configuration.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by
