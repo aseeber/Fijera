@@ -10,16 +10,32 @@ ij1 on Windows sets a 15 pt font on a *native* AWT menu bar (Menus.java:80,
      divergence is tunable rather than permanent.
 
 Run: .venv/Scripts/python.exe prototypes/toolkit-bakeoff/probe_menufont.py
+
+Kept runnable after the rest of this directory was frozen, because ADR 0002 cites
+this probe as the evidence for its central argument.
 """
 import ctypes
 import json
 import os
 import sys
+from types import SimpleNamespace
 
 user32 = ctypes.windll.user32
 HERE = os.path.dirname(__file__)
-sys.path.insert(0, HERE)
-import ij_spec as S                                              # noqa: E402
+
+# The ij_spec.py this was written against has been absorbed into the package
+# (PyFiji issue #11). Rebound so the probe still runs unchanged below.
+from pyfiji.ij1 import fonts as _fonts                           # noqa: E402
+from pyfiji.ij1 import menus as _menus                           # noqa: E402
+from pyfiji.ij1 import toolbar as _toolbar                       # noqa: E402
+
+S = SimpleNamespace(
+    MENU_FONT_FAMILY=_fonts.MENU_FONT_FAMILY,
+    MENU_FONT_SIZE=_menus.MENU_FONT_SIZE,
+    MENUS=_menus.MENUS,
+    TOOLBAR_W=_toolbar.TOOLBAR_W,
+    TOOLBAR_H=_toolbar.TOOLBAR_H,
+)
 
 RESULT = {}
 

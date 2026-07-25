@@ -84,11 +84,18 @@ Behind and the per-image `CheckboxMenuItem` list all assume real OS windows.
 - **The canvas has ~10x headroom** at the realistic 2048² size, so the
   performance envelope left open on the map is no longer a live risk for single
   images at this scale. Stack depth and much larger images remain unmeasured.
-- **The prototype's `ij_spec.py` is validated and must not be re-derived.** It
-  holds the transcribed bevel geometry, all 12 tool-icon vector op-lists, the
-  zoom ladder, the truncate-toward-zero coordinate transforms, the 16-bit
-  display-range formula and ij1's autoscale. Absorbing it into real code is a
-  tracked follow-up; the rest of the prototype is throwaway.
+- **The validated appearance spec is now real code and must not be re-derived.**
+  The transcribed bevel geometry, all 12 tool-icon vector op-lists, the zoom
+  ladder, the truncate-toward-zero coordinate transforms, the 16-bit
+  display-range formula and ij1's autoscale live in [`src/pyfiji/ij1/`](../../src/pyfiji/ij1/),
+  one module per ij1 source class, with the upstream revision pinned in that
+  package's `__init__.py`. Absorbed by
+  [Absorb the validated ij1 appearance spec out of the prototype](https://github.com/aseeber/PyFiji/issues/11),
+  which also corrected three citations that had drifted. The Painter protocol
+  survived the move as [`src/pyfiji/painter.py`](../../src/pyfiji/painter.py):
+  its second adapter is now a recording painter in the tests, which is how the
+  609 px measurement below and the bevel asymmetry are guarded without a
+  screenshot. `prototypes/toolkit-bakeoff/` is frozen as this ADR's evidence.
 
 ## Considered options
 

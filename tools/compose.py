@@ -1,20 +1,25 @@
-"""PROTOTYPE — assemble the four captures into side-by-side comparison sheets.
+"""Assemble captures into side-by-side comparison sheets.
 
-ADR 0001 sets a perceptual fidelity bar and rules screenshot diffing out as the
-acceptance test, so the deliverable of this bake-off is something a human can
-judge by eye. Two sheets:
+ADR 0001 sets a *perceptual* fidelity bar, which rules screenshot diffing out as
+the acceptance test and leaves human side-by-side review. This builds what a human
+reviews. Two sheets:
 
-  compare-main.png    the four main windows at 1:1, stacked and labelled
+  compare-main.png    the main windows at 1:1, stacked and labelled
   compare-toolbar.png the first eight toolbar buttons at 4x, where the
                       antialiasing and bevel differences actually live
+
+Written for the four-way toolkit bake-off, so LABELS still names its four
+captures. Retarget LABELS for a PyFiji-versus-Fiji comparison; the sheet-building
+and the toolbar-locating heuristic are what is worth keeping.
 """
 import os
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-HERE = os.path.dirname(__file__)
-SHOTS = os.path.join(HERE, "shots")
+# Repo-root shots/, matching tools/capture.py's output directory.
+SHOTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "shots")
 LABELS = [
     ("qt-main", "PySide6 / Qt 6 - menu bar DRAWN by Qt at 15pt, window tuned to 609 px"),
     ("tk-main", "Tkinter / Tk 8.6 - NATIVE Win32 menu bar, window 625 px"),

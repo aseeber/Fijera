@@ -1,8 +1,13 @@
-"""PROTOTYPE — window capture, Win32 probes, and measurement recording.
+"""Window capture, Win32 probes, and measurement recording.
+
+Kept out of the toolkit bake-off it was written for, because the problem it solves
+recurs: ADR 0001 sets a *perceptual* fidelity bar, which rules screenshot diffing
+out and leaves human side-by-side review — and that needs reliable captures.
 
 Capture is harder than it looks on this box: the desktop is 6400x2160 across
 three monitors with a browser permanently on top, so a plain screen grab
-captures the browser, not the prototype. Three strategies, tried in order:
+captures the browser, not the window you asked for. Three strategies, tried in
+order:
 
   1. PrintWindow(PW_RENDERFULLCONTENT) — works for GDI-backed toolkits (Tk, wx),
      returns solid black for Qt6 and Dear PyGui, which composite through a
@@ -26,7 +31,11 @@ import os
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
 
-OUT = os.path.join(os.path.dirname(__file__), "shots")
+# Repo-root shots/, gitignored: this is working output. The bake-off's own
+# captures are archived under prototypes/toolkit-bakeoff/shots/ and are cited by
+# ADR 0002 — do not write over them.
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "shots")
 PW_RENDERFULLCONTENT = 0x00000002
 SRCCOPY = 0x00CC0020
 HWND_TOPMOST, HWND_NOTOPMOST = -1, -2

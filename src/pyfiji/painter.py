@@ -1,0 +1,64 @@
+"""The seam between the ij1 transcription and the toolkit that draws it.
+
+Belongs to neither side: `pyfiji.ij1` draws *through* a Painter and never learns
+what implements it, and `pyfiji.ui` implements one without owning the interface.
+
+Every method is specified in **Java** semantics, because the thing being
+reproduced is java.awt.Graphics output. An adapter's job is to make its toolkit
+behave the Java way, and the differences are not cosmetic:
+
+    fill_rect(x, y, w, h)       exactly w x h device pixels
+    draw_line(x1, y1, x2, y2)   INCLUSIVE of both endpoints
+                                (wx excludes the endpoint; Tk stops one short on
+                                 axis-aligned runs. Both need +1 correction.)
+    draw_rect(x, y, w, h)       spans w+1 x h+1 pixels, like java.awt drawRect
+                                (wx's DrawRectangle spans w, so it needs w+1)
+    draw_oval(x, y, w, h)       ditto
+    draw_polyline(pts)          open path, 1 px
+    fill_polygon(pts)
+    draw_string(s, x, y)        x = left edge, y = BASELINE, not top
+                                (wx draws from the top-left)
+
+Those parenthetical corrections are the measured findings of the toolkit
+bake-off, kept here because they are the reason this interface is specified in
+Java terms at all rather than in Qt's.
+
+Two adapters satisfy it, which is what makes the seam real rather than
+hypothetical: `pyfiji.ui.painter.QtPainter` draws, and the tests'
+`RecordingPainter` appends operations to a list so geometry can be asserted with
+no window and no screenshot. That matters more than usual here: on the
+development machine `PrintWindow` returns black for every toolkit tried, so
+capture-and-compare is not a reliable check.
+"""
+from typing import Protocol, Sequence, Tuple, runtime_checkable
+
+RGB = Tuple[int, int, int]
+Point = Tuple[int, int]
+
+
+@runtime_checkable
+class Painter(Protocol):
+    """java.awt.Graphics, narrowed to what reproducing ij1's chrome needs."""
+
+    def set_antialias(self, on: bool) -> None:
+        """Toggle antialiasing for subsequent primitives.
+
+        Required, not optional. ij1 draws the toolbar with KEY_ANTIALIASING ON,
+        but Java2D's default KEY_STROKE_CONTROL is STROKE_NORMALIZE, which snaps
+        thin axis-aligned strokes to pixel centres. The net effect is *crisp
+        bevels and smoothed diagonals in the same pass* — so an adapter that
+        cannot separate the two gets one of them wrong.
+
+        During the bake-off this was probed via getattr, because whether a
+        toolkit could honour it at all was the measurement. Qt can, and Qt is
+        the toolkit, so the optionality is gone.
+        """
+
+    def set_color(self, rgb: RGB) -> None: ...
+    def fill_rect(self, x: int, y: int, w: int, h: int) -> None: ...
+    def draw_line(self, x1: int, y1: int, x2: int, y2: int) -> None: ...
+    def draw_rect(self, x: int, y: int, w: int, h: int) -> None: ...
+    def draw_oval(self, x: int, y: int, w: int, h: int) -> None: ...
+    def draw_polyline(self, pts: Sequence[Point]) -> None: ...
+    def fill_polygon(self, pts: Sequence[Point]) -> None: ...
+    def draw_string(self, s: str, x: int, y: int) -> None: ...
