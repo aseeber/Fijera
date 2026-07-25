@@ -1,0 +1,17 @@
+{
+  "toolkit": "wxPython 4.2.5 msw (phoenix) wxWidgets 3.2.9",
+  "license": "wxWindows Library Licence (LGPL-like, static linking OK)",
+  "toolbar_size": "609x31",
+  "toolbar_target": "609x31",
+  "main_window_client": "609x51",
+  "menu_native_win32": true,
+  "win32_menu_row_height": 20,
+  "menu_font_settable": false,
+  "menu_15pt_advance_n": 11,
+  "menu_15pt_height": 25,
+  "content_scale_factor": 1.0,
+  "ms_per_frame_mag1": 17.12,
+  "ms_per_frame_mag2": 5.81,
+  "ms_per_frame_zoomed_out": 6.0,
+  "image": "2048x2048 16-bit, ROI overlay present"
+}

@@ -1,0 +1,12 @@
+{
+  "toolkit": "Dear PyGui 2.3.1",
+  "license": "MIT",
+  "toolbar_size": "609x31 (drawlist, not a widget)",
+  "os_top_level_windows_supported": 1,
+  "menu_native_win32": false,
+  "antialiasing_disableable": false,
+  "independent_image_windows": false,
+  "ms_per_frame_mag1": 6.93,
+  "image": "2048x2048 16-bit uploaded once as a GPU texture",
+  "note": "zoom/pan are UV changes on the GPU, so frame cost is independent of image size"
+}

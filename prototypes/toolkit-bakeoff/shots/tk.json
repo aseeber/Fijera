@@ -1,0 +1,17 @@
+{
+  "toolkit": "Tkinter / Tk 8.6 (stdlib)",
+  "license": "Python/Tcl-Tk \u2014 no separate licence, no wheel",
+  "toolbar_size": "609x31",
+  "toolbar_target": "609x31",
+  "main_window_client": "609x53",
+  "menu_native_win32": true,
+  "win32_menu_row_height": 20,
+  "menu_font_settable": false,
+  "menu_15pt_advance_n": 11,
+  "menu_15pt_linespace": 25,
+  "toolbar_canvas_items": 176,
+  "ms_per_frame_mag1": 32.9,
+  "ms_per_frame_mag2": 19.58,
+  "ms_per_frame_zoomed_out": 13.0,
+  "image": "2048x2048 16-bit, ROI overlay present"
+}

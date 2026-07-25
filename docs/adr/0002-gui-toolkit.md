@@ -1,0 +1,110 @@
+---
+status: accepted
+---
+
+# The GUI toolkit is PySide6 / Qt
+
+Four candidates built the same ij1 main window and image window from one shared
+instruction stream, and were measured rather than argued about
+(`prototypes/toolkit-bakeoff/`, captures in `prototypes/toolkit-bakeoff/shots/`).
+**PyFiji uses PySide6 / Qt 6.** The decisive argument is not that Qt scored best
+on every axis — it did not — but that **every axis Qt loses is tunable, and the
+axis the alternatives lose is not.**
+
+## What the prototypes measured
+
+Windows 11, 96 DPI at 100%, `gui.scale` 1.0 per
+[ADR 0001](0001-fidelity-target.md). Raw numbers in `shots/*.json`.
+
+| | PySide6 / Qt 6.11 | Tkinter / Tk 8.6 | wxPython 4.2.5 | Dear PyGui 2.3.1 |
+|---|---|---|---|---|
+| Native Win32 menu bar (`GetMenu(hwnd)`) | no | **yes** | **yes** | no |
+| ij1's 15 pt menu font settable | **yes** | no | no | yes |
+| Main-window client width vs ij1's 609 | **609** † | **609** | **609** | n/a |
+| Per-primitive antialiasing control | **yes** | no | no on `wx.DC` | no |
+| Independent OS top-level image windows | yes | yes | yes | **no** |
+| ms/frame, 2048² 16-bit + ROI, mag 1.0 | **3.5** | 34.5 | 17.5 | 6.9 ‡ |
+| ms/frame at mag 2.0 / zoomed out | **1.9 / 1.7** | 20.7 / 12.5 | 6.1 / 6.1 | — |
+| Licence | LGPLv3 / commercial | stdlib | wxWindows | MIT |
+| Wheel weight | ~120 MB | 0 | ~16 MB | ~2 MB |
+
+† 723 px with Qt's default `QMenuBar` item padding; a two-line stylesheet brings
+it to exactly 609. ‡ Vsync-capped at 144 Hz, not a throughput measure — Dear
+PyGui's canvas is the fastest of the four, and its frame cost is independent of
+image size because zoom and pan are UV changes on an uploaded texture.
+
+## The trade-off actually being made
+
+ij1 on Windows puts a **15 pt font on a native AWT menu bar**
+(`Menus.java:80, 268-269`). No Python toolkit does both, and this was verified by
+probe rather than assumed (`prototypes/toolkit-bakeoff/probe_menufont.py`):
+
+- **Tk and wx give real Win32 menus and cannot set the font.** Building the
+  identical menu bar with and without an explicit 15 pt font yields a
+  byte-identical window (Tk: 625×90 either way). wx's `MenuBar.SetFont()` exists,
+  **returns `True`, and changes nothing** — frame height 250 px before and after.
+- **Qt honours the font and draws its own menus.**
+
+So the choice is *native rendering with the wrong font size* versus *the right
+font size with non-native rendering*. We take the latter, because the Qt side of
+the divergence can be tuned — padding, height, colours, fonts are all reachable —
+while an unsettable native menu font is permanent. Everything else follows the
+same pattern: Qt's 120 MB and LGPL are costs to manage, whereas Tk's 34.5 ms
+frame time is structural (there is no way to blit a numpy array to a Tk Canvas;
+every frame round-trips numpy → PIL → `PhotoImage`) and wx's antialiasing gap
+requires a second drawing API with different coordinate semantics.
+
+Dear PyGui is **structurally disqualified** despite the fastest canvas: it has a
+single OS viewport, so ij1's independent image windows become child panels inside
+one window (`shots/dpg-main.png` shows this directly). Window ▸ Cascade, Tile, Put
+Behind and the per-image `CheckboxMenuItem` list all assume real OS windows.
+
+## Consequences
+
+- **PyFiji's menu bar will not be a native Win32 menu.** This is the one knowing,
+  permanent perceptual divergence from ij1 introduced by this decision, and it
+  sits in the most-looked-at widget in the application. It is therefore the first
+  thing to put in front of a teammate when the fidelity review is designed.
+- **All custom drawing goes through one `QPainter`,** with antialiasing toggled
+  per primitive. That is what reproducing ij1's look requires: `Toolbar.java:293-294`
+  turns `KEY_ANTIALIASING` on, but Java2D's default `KEY_STROKE_CONTROL` is
+  `STROKE_NORMALIZE`, which snaps thin axis-aligned strokes to pixel centres — so
+  ij1 renders **crisp 1 px bevels with smoothed diagonal icon strokes**. Qt is the
+  only candidate that can do both in one pass. *This reading is from the Java2D
+  contract, not from a running Fiji; there is no Fiji install on this machine.*
+- **A 1 px axis-aligned line must be drawn with antialiasing off.** With it on,
+  the stroke straddles two pixel rows at 50% each and ij1's `#FFFF00` ROI renders
+  olive. This bit the prototype before it was caught.
+- **LGPLv3 now sits in the dependency tree,** and the wheel is ~120 MB against
+  Tk's zero. Both feed the still-open packaging question; the licence terms are
+  raised as their own ticket because an unacceptable answer reopens this ADR.
+- **HiDPI is delegated to Qt,** which is the strongest of the four here (Qt 6
+  scales per-monitor by default and reported `devicePixelRatio` correctly).
+  Untested on real hardware: this machine is 96 DPI at 100%.
+- **The canvas has ~10x headroom** at the realistic 2048² size, so the
+  performance envelope left open on the map is no longer a live risk for single
+  images at this scale. Stack depth and much larger images remain unmeasured.
+- **The prototype's `ij_spec.py` is validated and must not be re-derived.** It
+  holds the transcribed bevel geometry, all 12 tool-icon vector op-lists, the
+  zoom ladder, the truncate-toward-zero coordinate transforms, the 16-bit
+  display-range formula and ij1's autoscale. Absorbing it into real code is a
+  tracked follow-up; the rest of the prototype is throwaway.
+
+## Considered options
+
+- **wxPython.** The most faithful structural match — native Win32 menus, exactly
+  as ij1's AWT menu bar is native. Rejected on the unsettable menu font, a 5x
+  slower canvas, and needing `wx.DC` plus `wx.GraphicsContext` to cover what
+  `QPainter` does alone.
+- **Tkinter.** Zero dependencies and zero licence exposure, which is a real prize
+  for an internal tool. Rejected on the canvas: 34.5 ms/frame (~29 fps) at the
+  size the team actually works at, structurally rather than fixably, plus no
+  antialiasing at all and the same unsettable menu font.
+- **Dear PyGui.** Fastest canvas, MIT, 2 MB. Rejected on the single-viewport
+  window model, which contradicts ij1's many-independent-windows design.
+- **A web-based shell** (pywebview/Electron-style). Not built. Ruled out ahead of
+  time as strictly worse on the two axes that decided this — pixel-exact 1 px
+  chrome and direct pixel/vector control — while adding a second runtime.
+- **A GPU-backed canvas.** Not needed at present sizes given Qt's ~10x headroom.
+  If canvas throughput ever binds, the move is a `QOpenGLWidget` canvas *inside*
+  the Qt shell, which this decision leaves open rather than foreclosing.

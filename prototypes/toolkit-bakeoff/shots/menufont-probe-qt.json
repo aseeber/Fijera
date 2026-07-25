@@ -1,0 +1,17 @@
+{
+  "qt": {
+    "default": {
+      "menubar_sizehint_w": 707,
+      "menubar_h": 32,
+      "window_client_w": 707
+    },
+    "tightened": {
+      "menubar_sizehint_w": 531,
+      "menubar_h": 29,
+      "window_client_w": 609
+    },
+    "target_toolbar_w": 609,
+    "stylesheet_reaches_609": true,
+    "verdict": "Qt's menu-bar width IS tunable by stylesheet: 707 -> 609 px (target 609); fits"
+  }
+}
