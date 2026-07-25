@@ -23,6 +23,16 @@
 // And `halt(0)` rather than `quit()`: quitting saves IJ_Prefs.txt, which edits the
 // user's recent-command list as a side effect of a measurement. Back the file up
 // before running this in any case.
+//
+// THE SUBMENU IS OPENED FROM OUTSIDE, WITHOUT ANY SYNTHETIC INPUT (#23)
+// Nothing here opens it. `tools/menupopup.py --submenu` posts MN_SELECTITEM and
+// MN_OPENHIERARCHY to this popup's own #32768 window -- the same undocumented family
+// as the MN_GETHMENU the driver already relies on. That is a message to one named
+// window rather than input to the desktop, which is why it works where keybd_event,
+// WM_SYSCOMMAND/SC_KEYMENU and java.awt.Robot all failed. Neither message can
+// *activate* an item -- activation is MN_BUTTONUP and MN_DBLCLK, which the driver
+// never sends -- and every item below is one this script created with no listener
+// attached, so there is nothing for a stray activation to run.
 var IJ = Packages.ij.IJ;
 var Menus = Packages.ij.Menus;
 var ij = IJ.getInstance();
@@ -53,8 +63,19 @@ popup.add(new MenuItem("-"));                       // Menus.java:164's separato
 add("Show Info...", KeyEvent.VK_I, false);
 add("Properties...", KeyEvent.VK_P, true);
 add("a disabled item").setEnabled(false);
+// The submenu's own length is the one thing that varies between runs, because it is
+// what decides whether Windows can honour its first choice of position. Five items fit
+// below the parent item and measure the ordinary rule; forty cannot, and measure the
+// mirror. The popup's OWN item list never changes, so the parent's geometry -- and
+// therefore `menupopup-fiji-169x239.png` and every test indexing its rows -- is the
+// same either way. See `tools/menupopup.py --submenu`.
 var sub = new Menu("Adjust");
-sub.add(new MenuItem("Brightness/Contrast..."));
+var count = parseInt(java.lang.System.getenv("PYFIJI_SUBMENU_ITEMS") || "5", 10);
+var ADJUST = ["Brightness/Contrast...", "Window/Level...", "Color Balance...",
+              "Threshold...", "Size..."];                  // ij1's own Image > Adjust
+for (var i = 0; i < count; i++) {
+    sub.add(new MenuItem(i < ADJUST.length ? ADJUST[i] : ADJUST[0] + " " + i));
+}
 popup.add(sub);
 popup.setFont(Menus.getFont());                     // ij1's 15 px Arial
 ij.add(popup);
@@ -64,5 +85,10 @@ writer.println("popup about to show");
 writer.close();
 java.lang.Thread.sleep(400);
 
-popup.show(ij, 4, 4);                               // modal: nothing below runs yet
+// Where it opens matters for one measurement and nothing else: the submenu's mirrored
+// placement only happens when there is no room *below* the parent item, so that case
+// needs the popup low on the screen. The popup's size is unaffected, which is what the
+// committed reference asset depends on.
+var at = (java.lang.System.getenv("PYFIJI_POPUP_AT") || "4,4").split(",");
+popup.show(ij, parseInt(at[0], 10), parseInt(at[1], 10));   // modal: nothing runs yet
 java.lang.Runtime.getRuntime().halt(0);

@@ -1,9 +1,12 @@
 """Diff PyFiji's drop-down against Fiji's own, and re-measure the native one.
 
-    python tools/menupopup.py                 # PyFiji against the pinned numbers
-    python tools/menupopup.py --reference     # also against the committed capture
-    python tools/menupopup.py --capture       # measure a popup Fiji has open now
-    python tools/menupopup.py --sheet         # write the review sheet
+    python tools/menupopup.py                  # PyFiji against the pinned numbers
+    python tools/menupopup.py --reference      # also against the committed capture
+    python tools/menupopup.py --capture        # measure a popup Fiji has open now
+    python tools/menupopup.py --accel          # owner-draw probe with an accelerator
+    python tools/menupopup.py --submenu        # open and measure Fiji's own submenu
+    python tools/menupopup.py --submenu-probe  # the same rule, three cases, no Fiji
+    python tools/menupopup.py --sheet          # write the review sheet
 
 FIJI'S DROP-DOWNS ARE CLASSIC WINDOWS MENUS
 -------------------------------------------
@@ -90,12 +93,42 @@ The *contents* of the column are a separate question with a much stronger answer
 `DrawSelf` reads them from a Java field, so no Win32 call can reach them — but `jjs`
 can, and `fiji_menubar.accelerator_text` holds what it returned from Fiji's own JVM.
 
+DRIVING FIJI'S OWN SUBMENU OPEN, WITH NO SYNTHETIC INPUT (#23)
+--------------------------------------------------------------
+`--submenu` is the strongest thing in this module, and it is stronger than `--accel`
+by a whole rung: the popup is Fiji's, the submenu inside it is a real `java.awt.Menu`,
+and Windows placed it. Nothing is reproduced.
+
+What makes it possible is that a menu popup answers messages. Alongside `MN_GETHMENU`
+there is **`MN_SELECTITEM` (0x01E5)**, which highlights an item, and
+**`MN_OPENHIERARCHY` (0x01E3)**, which opens the highlighted item's submenu. Both are
+undocumented and both work cross-process. That is categorically different from the
+three things that failed on this desktop — `keybd_event`, `WM_SYSCOMMAND`/`SC_KEYMENU`
+and `java.awt.Robot` — because it is a message to one named window rather than input to
+whatever has the foreground, so nothing has to be taken away from an always-on-top
+browser. And it cannot activate anything: activation is `MN_BUTTONUP` (0x01EF) and
+`MN_DBLCLK` (0x01F1), which this module never sends. So a menu whose items have real
+listeners would still be safe to measure this way.
+
+Two things this had to learn the hard way. A popup is transient, so everything about
+*where* it was has to be read while it is up — `measure_open_popup` records `rect`,
+`origin` and `monitor` for that reason, and the `MN_CANCELMENUS` that lets the Fiji
+script reach its `halt(0)` would otherwise turn a later `GetWindowRect` into a silent
+zero. And the marker file is written *before* `popup.show()` and therefore announces an
+intention rather than a window, so the driver retries rather than sleeping once.
+
+`--submenu-probe` does the same three cases with an owner-draw popup of our own, no
+Fiji involved. Kept because it re-checks `fiji_menubar.submenu_origin` at any screen
+position, which is what a future session needs when the rule itself is in doubt.
+
 WHAT THIS IS STILL NOT
 ----------------------
 No check-mark glyph: that is a 26x26 1-bpp `CHECK_BITMAP` resource inside `awt.dll`,
 `StretchBlt`'d into the gutter, and shipping a glyph derived from it is a licensing
-question before it is a measurement. It has its own ticket. And nothing about submenu
-*placement*, or Windows' menu fade.
+question before it is a measurement. It has its own ticket. Nothing about a popup **too
+tall for the screen**, where Windows clamps it and draws scroll arrows — also its own
+ticket. Nothing about where a **top-level drop-down** sits against its menu-bar item,
+since no drop-down has ever been opened here. And nothing about Windows' menu fade.
 """
 import ctypes as C
 import ctypes.wintypes as W
@@ -110,6 +143,7 @@ from pyfiji import fiji_menubar
 
 REFERENCE = "docs/wayfinder/menupopup-fiji-169x239.png"
 ACCEL_REFERENCE = "docs/wayfinder/menupopup-accel-264x161.png"
+SUBMENU_REFERENCE = "docs/wayfinder/menupopup-submenu-338x343.png"
 SHEET = "docs/wayfinder/menupopup-pyfiji-vs-fiji.png"
 FIJI_TITLE = "(Fiji Is Just) ImageJ"
 MARKER = os.path.join(os.environ.get("TEMP", "."), "pyfiji_menupopup_open.txt")
@@ -148,6 +182,12 @@ for _f, _rt, _at in (
     (u32.GetWindowDC, W.HDC, [W.HWND]),
     (u32.ReleaseDC, C.c_int, [W.HWND, W.HDC]),
     (u32.SendMessageW, C.c_longlong, [W.HWND, W.UINT, C.c_ulonglong, C.c_longlong]),
+    # Cross-process into a *modal* menu loop, so timed rather than blocking: if the
+    # other process were wedged, a bare SendMessageW would wedge this one too.
+    (u32.SendMessageTimeoutW, C.c_longlong,
+     [W.HWND, W.UINT, C.c_ulonglong, C.c_longlong, W.UINT, W.UINT, C.c_void_p]),
+    (u32.MonitorFromWindow, W.HANDLE, [W.HWND, W.DWORD]),
+    (u32.GetMonitorInfoW, W.BOOL, [W.HANDLE, C.c_void_p]),
     (u32.GetMenuItemCount, C.c_int, [W.HMENU]),
     (u32.GetMenuItemRect, W.BOOL, [W.HWND, W.HMENU, W.UINT, C.c_void_p]),
     (u32.GetMenuItemInfoW, W.BOOL, [W.HMENU, W.UINT, W.BOOL, C.c_void_p]),
@@ -195,9 +235,54 @@ for _f, _rt, _at in (
 
 SRCCOPY = 0x00CC0020
 MN_GETHMENU = 0x01E1
-MIIM_TYPE, MFT_SEPARATOR = 0x0010, 0x0800
+#: The two that open a hierarchy. Same undocumented `MN_*` family as `MN_GETHMENU`,
+#: and deliberately *not* `MN_BUTTONUP` (0x01EF) or `MN_DBLCLK` (0x01F1), which are
+#: the ones that would activate an item.
+MN_OPENHIERARCHY, MN_SELECTITEM, MN_CANCELMENUS = 0x01E3, 0x01E5, 0x01E6
+SMTO_ABORTIFHUNG = 0x0002
+MONITOR_DEFAULTTONEAREST = 0x0002
+MIIM_TYPE, MFT_SEPARATOR, MIIM_SUBMENU = 0x0010, 0x0800, 0x0004
 POPUP_CLASS = "#32768"
 ENUMPROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+
+
+class MONITORINFO(C.Structure):
+    _fields_ = [("cbSize", W.DWORD), ("rcMonitor", W.RECT), ("rcWork", W.RECT),
+                ("dwFlags", W.DWORD)]
+
+
+def monitor_rect(hwnd):
+    """The rect of the monitor `hwnd` sits on, right/bottom exclusive.
+
+    Windows flips a submenu at the *monitor* edge, not the desktop's -- measured at
+    x=2380 on a 2560-wide primary with a second screen continuing to 5120, where it
+    flipped rather than spilling across. So the fitting test needs this, not
+    `SM_CXSCREEN`.
+    """
+    mi = MONITORINFO()
+    mi.cbSize = C.sizeof(mi)
+    if not u32.GetMonitorInfoW(u32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                               C.byref(mi)):
+        raise RuntimeError(f"GetMonitorInfo failed: {C.get_last_error()}")
+    r = mi.rcMonitor
+    return (r.left, r.top, r.right, r.bottom)
+
+
+def open_hierarchy(hwnd, index, timeout=2000):
+    """Select item `index` in an open popup and open its submenu. No synthetic input.
+
+    Both messages go to one named `#32768` window rather than to the desktop, which is
+    what makes this work cross-process where `keybd_event`, `WM_SYSCOMMAND`/`SC_KEYMENU`
+    and `java.awt.Robot` all failed on this machine. `MN_SELECTITEM` highlights and
+    `MN_OPENHIERARCHY` opens; neither activates, so a menu whose items have real
+    listeners is still safe to measure this way.
+    """
+    got = C.c_ulonglong()
+    for msg, wp in ((MN_SELECTITEM, index), (MN_OPENHIERARCHY, 0)):
+        if not u32.SendMessageTimeoutW(hwnd, msg, wp, 0, SMTO_ABORTIFHUNG, timeout,
+                                       C.byref(got)):
+            return False
+    return True
 
 
 class BITMAPINFOHEADER(C.Structure):
@@ -309,10 +394,15 @@ def measure_open_popup(hwnd, rect):
     if wdc:
         through_window_dc = blit(wdc, 0, 0, right - left, bottom - top)
         u32.ReleaseDC(hwnd, wdc)
+    # `rect`, `origin` and `monitor` are recorded rather than re-queried later: a popup
+    # is transient, and anything that closes it -- including this module's own
+    # `MN_CANCELMENUS` -- turns a later `GetWindowRect` into a silent zero or an invalid
+    # handle. Everything a caller needs about *where* it was has to be taken now.
     return {"hwnd": hwnd, "hmenu": hmenu, "window": (right - left, bottom - top),
             "client": (client.right, client.bottom), "client_inset": inset,
             "items": items, "pixels": pixels, "margin": margin,
-            "window_dc": through_window_dc}
+            "window_dc": through_window_dc, "rect": (left, top, right, bottom),
+            "origin": (origin.x, origin.y), "monitor": monitor_rect(hwnd)}
 
 
 def capture(timeout=60.0, out=sys.stdout):
@@ -331,6 +421,135 @@ def capture(timeout=60.0, out=sys.stdout):
         print("  the marker is there but no popup window is visible", file=out)
         return None
     return measure_open_popup(*found[0])
+
+
+def submenu_parent_index(hmenu):
+    """The index of the first `MF_POPUP` item in an `HMENU`, or None."""
+    for index in range(u32.GetMenuItemCount(hmenu)):
+        info = MENUITEMINFOW()
+        info.cbSize, info.fMask = C.sizeof(info), MIIM_SUBMENU
+        if u32.GetMenuItemInfoW(hmenu, index, True, C.byref(info)) and info.hSubMenu:
+            return index
+    return None
+
+
+def capture_submenu(timeout=180.0, out=sys.stdout):
+    """Open the submenu of Fiji's *own* popup and measure where Windows put it.
+
+    The strongest rung available for this question: the parent popup is a real
+    `java.awt.PopupMenu`, its child a real `java.awt.Menu`, both `MF_POPUP |
+    MF_OWNERDRAW` exactly as a menu-bar drop-down's would be, and Windows placed the
+    child. Nothing here is our reproduction of AWT's request.
+
+    Returns `(parent, child, parent_index)` where the first two are
+    `measure_open_popup` dicts.
+    """
+    print(f"waiting for {MARKER}\n  run tools/menupopup_fiji.js in Fiji "
+          f"(PYFIJI_SUBMENU_ITEMS sets the submenu's length)", file=out)
+    deadline = time.time() + timeout
+    while time.time() < deadline and not os.path.exists(MARKER):
+        time.sleep(0.25)
+    if not os.path.exists(MARKER):
+        print("  Fiji never reported a popup open", file=out)
+        return None
+    # The marker is written *before* `popup.show()` -- it has to be, since the show is
+    # modal -- so it announces an intention, not a window. A single sleep after it is a
+    # race, and the losing side looks like "the menu never opened".
+    for _ in range(40):
+        time.sleep(0.25)
+        found = open_popups()
+        if found:
+            break
+    if len(found) != 1:
+        print(f"  expected exactly one popup, found {len(found)}", file=out)
+        return None
+    phwnd, prect = found[0]
+    index = submenu_parent_index(u32.SendMessageW(phwnd, MN_GETHMENU, 0, 0))
+    if index is None:
+        print("  that popup has no MF_POPUP item to open", file=out)
+        return None
+    if not open_hierarchy(phwnd, index):
+        print("  MN_SELECTITEM/MN_OPENHIERARCHY were not answered", file=out)
+        return None
+    time.sleep(0.5)
+    found = open_popups()
+    if len(found) != 2:
+        print(f"  expected two popups after opening the hierarchy, found "
+              f"{len(found)}", file=out)
+        return None
+    # FindWindowEx walks the z-order, so identify the parent by its handle rather than
+    # by position in the list -- the child is on top and comes first.
+    parent = next(r for r in found if r[0] == phwnd)
+    child = next(r for r in found if r[0] != phwnd)
+    result = measure_open_popup(*parent), measure_open_popup(*child), index
+    # A picture of *both*, because the finding is a relationship between them and a crop
+    # of either one cannot show it. Composited from the two popups' own `GetWindowDC`
+    # surfaces at their measured offsets rather than read off the screen: a screen read
+    # of the union does work -- both borders land where the measurement says -- but the
+    # gap between the two popups is whatever happened to be behind them, which on this
+    # desktop is the always-on-top browser. So each popup's pixels are its own, the
+    # space between them is the field colour, and the only thing the composite asserts
+    # about that space is the geometry that put the two rectangles there.
+    union = (min(parent[1][0], child[1][0]) - REFERENCE_MARGIN,
+             min(parent[1][1], child[1][1]) - REFERENCE_MARGIN,
+             max(parent[1][2], child[1][2]) + REFERENCE_MARGIN,
+             max(parent[1][3], child[1][3]) + REFERENCE_MARGIN)
+    canvas = np.full((union[3] - union[1], union[2] - union[0], 3),
+                     fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    for measured, (_, rect) in zip(result[:2], (parent, child)):
+        dc = measured["window_dc"]
+        if dc is None or not dc.any():
+            canvas = None
+            break
+        x, y = rect[0] - union[0], rect[1] - union[1]
+        canvas[y:y + dc.shape[0], x:x + dc.shape[1]] = dc
+    result[0]["pair_pixels"] = canvas
+    result[0]["pair_origin"] = (union[0], union[1])
+    # Close it, so `popup.show()` returns and the script reaches its `halt(0)`. Without
+    # this Fiji sits on a modal menu forever and has to be killed -- which is safe for
+    # IJ_Prefs.txt either way, since nothing writes it until `quit()`, but it leaves a
+    # process behind and the next run then finds two popups and gives up.
+    u32.SendMessageTimeoutW(phwnd, MN_CANCELMENUS, 0, 0, SMTO_ABORTIFHUNG, 2000,
+                            C.byref(C.c_ulonglong()))
+    return result
+
+
+def report_submenu(measured, out=sys.stdout, source="Fiji's own popup"):
+    """A parent/child pair against `fiji_menubar.submenu_origin`."""
+    parent, child, index = measured
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    ox, oy = parent["origin"]
+    _, _, ix, iy, iw, ih = parent["items"][index]
+    item = (ox + ix, oy + iy, ox + ix + iw, oy + iy + ih)
+    prect, crect, screen = parent["rect"], child["rect"], parent["monitor"]
+    size = (crect[2] - crect[0], crect[3] - crect[1])
+    want = fiji_menubar.submenu_origin(prect, item, size, screen)
+    got = (crect[0], crect[1])
+    case = ("fits" if got == (item[2] - inset, item[1] - inset)
+            else "flipped" if got[0] < prect[0] else "mirrored")
+    print(f"\nSUBMENU PLACEMENT -- {source}", file=out)
+    print(f"  monitor {screen}", file=out)
+    print(f"  parent window {prect}  item {index} on screen {item}", file=out)
+    print(f"  child  window {crect}  {size[0]}x{size[1]}", file=out)
+    print(f"  client top-left {(got[0] + inset, got[1] + inset)}"
+          f"  item top-right {(item[2], item[1])}"
+          f"   {'abut' if got[0] + inset == item[2] else 'do NOT abut'}", file=out)
+    print(f"  client bottom {got[1] + size[1] - inset}  item bottom {item[3]}"
+          f"   {'abut' if got[1] + size[1] - inset == item[3] else 'do not abut'}",
+          file=out)
+    print(f"  submenu_origin says {want}, Windows did {got}"
+          f"   {'agree' if want == got else 'DISAGREE'}   [{case}]", file=out)
+    arr, at = parent.get("pair_pixels"), parent.get("pair_origin")
+    if arr is not None and arr.any():
+        border = fiji_menubar.POPUP_BORDER
+        corners = {"parent": (prect[0] - at[0], prect[1] - at[1]),
+                   "child": (crect[0] - at[0], crect[1] - at[1])}
+        for which, (cx, cy) in corners.items():
+            pixel = tuple(int(v) for v in arr[cy, cx])
+            print(f"  {which} top-left corner in the capture {pixel}"
+                  f"   {'agree' if pixel == border else f'DISAGREE (pinned {border})'}",
+                  file=out)
+    return want == got
 
 
 def report_native(measured, out=sys.stdout):
@@ -534,6 +753,231 @@ def capture_accel_probe(items=ACCEL_ITEMS, margin=REFERENCE_MARGIN):
         u32.DestroyWindow(hwnd)
         u32.UnregisterClassW(cls, wc.hInstance)
         gdi.DeleteObject(hfont)
+
+
+# --------------------------------------------------------------------------
+# The same probe with a submenu, so the rule is re-checkable without Fiji (#23)
+# --------------------------------------------------------------------------
+MF_POPUP = 0x0010
+
+#: The three cases, as (name, where to open the parent, how many items the child gets).
+#: The positions are against the monitor the parent lands on, since Windows flips at the
+#: monitor edge and not the desktop's; the item count is what makes the child too tall
+#: to fit below, which is the only way to reach the mirrored branch.
+SUBMENU_CASES = (("fits", (240, 240), 3),
+                 ("no room right", (2380, 240), 3),
+                 ("no room below", (240, 1000), 40))
+SUBMENU_ITEMS = ("Brightness/Contrast...", "Window/Level...", "Color Balance...")
+
+
+def submenu_labels(count):
+    """`count` submenu labels, real ij1 ones first and then numbered repeats."""
+    return [SUBMENU_ITEMS[i] if i < len(SUBMENU_ITEMS)
+            else f"{SUBMENU_ITEMS[0]} {i}" for i in range(count)]
+
+
+def probe_submenu(at, sub_items=SUBMENU_ITEMS, out=sys.stdout):
+    """Open an owner-draw popup with a real `MF_POPUP` submenu, and measure both.
+
+    Rung 2 for a question Fiji itself answered at rung 1 -- kept because it re-checks
+    `fiji_menubar.submenu_origin` at any screen position with no Fiji running, which is
+    what a future session needs when the rule is the thing in doubt. Windows still does
+    all the positioning; only the request is ours.
+
+    The submenu is opened with `MN_SELECTITEM` + `MN_OPENHIERARCHY` from a `WM_TIMER`
+    dispatched inside `TrackPopupMenu`'s own modal loop -- the same messages the Fiji
+    driver uses, here going to a window we created.
+    """
+    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
+                          _arial_hfont)
+    k32 = C.WinDLL("kernel32", use_last_error=True)
+    u32.CreateWindowExW.restype = W.HWND
+    u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
+                                    C.c_int, C.c_int, C.c_int, W.HWND, W.HMENU,
+                                    W.HINSTANCE, W.LPVOID]
+    hfont = _arial_hfont()
+    check = u32.GetSystemMetrics(SM_CXMENUCHECK)
+    if check == 15:
+        check = 13
+    parent_items = ["8-bit", "16-bit", "32-bit", "Adjust", "-", "Show Info..."]
+    sub_at = parent_items.index("Adjust")
+    labels = {}
+    result = {}
+
+    def advance(hdc, s):
+        size = W.SIZE()
+        gdi.GetTextExtentPoint32W(hdc, s, len(s), C.byref(size))
+        return size
+
+    def wndproc(hwnd, msg, wp, lp):
+        if msg == WM_MEASUREITEM:
+            mi = MEASUREITEMSTRUCT.from_address(lp)
+            if mi.CtlType == ODT_MENU:
+                hdc = u32.GetDC(hwnd)
+                old = gdi.SelectObject(hdc, hfont)
+                mi.itemWidth = advance(hdc, labels[mi.itemData]).cx + check
+                gdi.SelectObject(hdc, old)
+                u32.ReleaseDC(hwnd, hdc)
+                mi.itemHeight = 20 + 20 // 3
+                return 1
+        if msg == WM_DRAWITEM:
+            di = DRAWITEMSTRUCT.from_address(lp)
+            if di.CtlType == ODT_MENU:
+                label = labels[di.itemData]
+                selected = bool(di.itemState & 0x0001)
+                brush = gdi.CreateSolidBrush(
+                    u32.GetSysColor(13 if selected else COLOR_MENU))
+                u32.FillRect(di.hDC, C.byref(di.rcItem), brush)
+                gdi.DeleteObject(brush)
+                old = gdi.SelectObject(di.hDC, hfont)
+                gdi.SetBkMode(di.hDC, 1)
+                size = advance(di.hDC, label)
+                gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_MENUTEXT))
+                gdi.TextOutW(di.hDC, di.rcItem.left + check,
+                             (di.rcItem.top + di.rcItem.bottom - size.cy) // 2,
+                             label, len(label))
+                gdi.SelectObject(di.hDC, old)
+                return 1
+        if msg == WM_TIMER:
+            u32.KillTimer(hwnd, wp)
+            found = open_popups()
+            if wp == 1 and found:
+                # Recorded now, while there is exactly one popup: once the child is up,
+                # "which is the parent" cannot be told from the rects -- in the flipped
+                # case both of them span the anchor point.
+                result["parent"] = found[0][0]
+                open_hierarchy(found[0][0], sub_at)
+                u32.SetTimer(hwnd, 2, 300, None)
+                return 0
+            if len(found) == 2:
+                result["popups"] = found
+                # Taken while the window still exists: the monitor decides both
+                # fallbacks, and after `EndMenu` there is no handle left to ask.
+                result["monitor"] = monitor_rect(found[0][0])
+            u32.EndMenu()
+            return 0
+        return u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+    proc = WNDPROC(wndproc)
+    cls = "PyFijiSubmenuProbe"
+    wc = _WNDCLASSW()
+    wc.lpfnWndProc = proc
+    wc.hInstance = k32.GetModuleHandleW(None)
+    wc.lpszClassName = cls
+    if not u32.RegisterClassW(C.byref(wc)):
+        raise RuntimeError(f"RegisterClass failed: {C.get_last_error()}")
+    hsub = u32.CreatePopupMenu()
+    for i, label in enumerate(sub_items):
+        labels[100 + i] = label
+        u32.AppendMenuW(hsub, MF_OWNERDRAW, 100 + i, label)
+        mii = MENUITEMINFOW()
+        mii.cbSize, mii.fMask, mii.dwItemData = C.sizeof(mii), MIIM_DATA, 100 + i
+        u32.SetMenuItemInfoW(hsub, i, True, C.byref(mii))
+    hmenu = u32.CreatePopupMenu()
+    for i, label in enumerate(parent_items):
+        if label == "-":
+            u32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
+            continue
+        labels[i] = label
+        # For an MF_POPUP item the third argument is the child HMENU, not an id -- the
+        # trap `fiji-vs-imagej1.md` names, and the reason the index has to ride in
+        # dwItemData for these items as much as for the plain ones.
+        u32.AppendMenuW(hmenu, MF_OWNERDRAW | (MF_POPUP if i == sub_at else 0),
+                        hsub if i == sub_at else i + 1, label)
+        mii = MENUITEMINFOW()
+        mii.cbSize, mii.fMask, mii.dwItemData = C.sizeof(mii), MIIM_DATA, i
+        u32.SetMenuItemInfoW(hmenu, i, True, C.byref(mii))
+    hwnd = u32.CreateWindowExW(0, cls, "submenu probe", 0x00CF0000,
+                               40, 40, 200, 120, None, None, wc.hInstance, None)
+    if not hwnd:
+        raise RuntimeError(f"CreateWindowEx failed: {C.get_last_error()}")
+    try:
+        u32.SetForegroundWindow(hwnd)
+        u32.SetTimer(hwnd, 1, 250, None)
+        u32.TrackPopupMenu(hmenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
+                           at[0], at[1], 0, hwnd, None)
+    finally:
+        u32.DestroyMenu(hmenu)
+        u32.DestroyWindow(hwnd)
+        u32.UnregisterClassW(cls, wc.hInstance)
+        gdi.DeleteObject(hfont)
+    found = result.get("popups")
+    if not found or len(found) != 2:
+        return None
+    parent = next((h, r) for h, r in found if h == result["parent"])
+    child = next((h, r) for h, r in found if h != result["parent"])
+    return parent, child, sub_at, result["monitor"]
+
+
+def render_pyfiji_submenu(name="Image"):
+    """PyFiji's drop-down and its first submenu, composited where the rule puts them.
+
+    The counterpart to `menupopup-submenu-338x343.png`, and the thing that makes the
+    placement reviewable by eye rather than only assertable: the same two rectangles in
+    the same relationship, from PyFiji instead of from Fiji. Needs no Fiji and shows no
+    window -- both menus are `grab()`bed, and `Ij1Menu._windows_origin` supplies the
+    offset, so what is drawn is the position the widget would actually take.
+    """
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ui.main_window import MainWindow
+
+    def grab(menu):
+        menu.ensurePolished()
+        menu.resize(menu.sizeHint())
+        img = menu.grab().toImage().convertToFormat(QImage.Format_RGB32)
+        return np.frombuffer(img.constBits(), np.uint8, img.sizeInBytes()).reshape(
+            img.height(), img.bytesPerLine() // 4, 4)[:, :img.width(), 2::-1].copy()
+
+    QApplication.instance() or QApplication([])
+    win = MainWindow()
+    win.ensurePolished()
+    win.layout().activate()
+    actions = win.menubar.actions()          # keep the wrappers alive; see render_pyfiji
+    menu = next(a.menu() for a in actions if a.text() == name)
+    parent = grab(menu)
+    sub = next((a.menu() for a in menu.actions() if a.menu() is not None), None)
+    if sub is None:
+        return None, (win, actions)
+    child = grab(sub)
+    # Somewhere with room on both axes, so the composite shows the ordinary rule rather
+    # than one of the two fallbacks.
+    menu.move(REFERENCE_MARGIN, REFERENCE_MARGIN)
+    origin = sub._windows_origin()
+    if origin is None:
+        return None, (win, actions)
+    width = max(menu.x() + parent.shape[1], origin[0] + child.shape[1])
+    height = max(menu.y() + parent.shape[0], origin[1] + child.shape[0])
+    canvas = np.full((height + REFERENCE_MARGIN, width + REFERENCE_MARGIN, 3),
+                     fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    for arr, (x, y) in ((parent, (menu.x(), menu.y())), (child, origin)):
+        canvas[y:y + arr.shape[0], x:x + arr.shape[1]] = arr
+    return canvas, (win, actions)
+
+
+def report_submenu_probe(out=sys.stdout):
+    """Every case in `SUBMENU_CASES` against the rule, with no Fiji involved."""
+    print("\nSUBMENU PLACEMENT -- owner-draw probe, all three cases", file=out)
+    for name, at, count in SUBMENU_CASES:
+        measured = probe_submenu(at, submenu_labels(count))
+        if not measured:
+            print(f"  {name:15} the probe did not open two popups", file=out)
+            continue
+        (_, prect), (_, crect), index, screen = measured
+        inset = fiji_menubar.POPUP_CLIENT_INSET
+        size = (crect[2] - crect[0], crect[3] - crect[1])
+        # The parent item's rect is arithmetic rather than another `GetMenuItemRect`
+        # round trip: every item above `Adjust` in the probe's own list is a plain
+        # `POPUP_ITEM_H` one, and each spans the client.
+        top = prect[1] + inset + index * fiji_menubar.POPUP_ITEM_H
+        item = (prect[0] + inset, top, prect[2] - inset,
+                top + fiji_menubar.POPUP_ITEM_H)
+        want = fiji_menubar.submenu_origin(prect, item, size, screen)
+        got = (crect[0], crect[1])
+        print(f"  {name:15} parent {prect} child {crect}"
+              f"   rule {want}   {'agree' if want == got else f'DISAGREE {got}'}",
+              file=out)
 
 
 def _measure_probe_popup(hwnd, rect, margin):
@@ -755,6 +1199,32 @@ if __name__ == "__main__":
         measured = capture()
         if measured:
             report_native(measured)
+    if "--submenu-probe" in sys.argv:
+        report_submenu_probe()
+    if "--submenu" in sys.argv or "--sheet" in sys.argv:
+        # Fiji's pair from the committed capture rather than from a fresh one, so
+        # `--sheet` alone rebuilds the whole sheet without launching anything.
+        if os.path.exists(SUBMENU_REFERENCE):
+            fiji_pair = np.asarray(Image.open(SUBMENU_REFERENCE).convert("RGB"))
+            extra.append((f"Fiji's popup and submenu: {fiji_pair.shape[1]}x"
+                          f"{fiji_pair.shape[0]}", fiji_pair))
+        pair, _keep = render_pyfiji_submenu()
+        if pair is not None:
+            extra.append((f"PyFiji, placed by the rule: "
+                          f"{pair.shape[1]}x{pair.shape[0]}", pair))
+    if "--submenu" in sys.argv:
+        pair = capture_submenu()
+        if pair:
+            report_submenu(pair)
+            arr = pair[0].get("pair_pixels")
+            if arr is not None and arr.any():
+                path = (f"docs/wayfinder/menupopup-submenu-"
+                        f"{arr.shape[1]}x{arr.shape[0]}.png")
+                Image.fromarray(arr).save(path)
+                print(f"wrote {path}")
+                extra.append((f"Fiji's popup and submenu: "
+                              f"{arr.shape[1]}x{arr.shape[0]}"
+                              f" ({REFERENCE_MARGIN} px margin)", arr))
     if "--accel" in sys.argv:
         probe = capture_accel_probe()
         report_accel(probe)

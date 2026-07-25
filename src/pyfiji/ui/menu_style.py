@@ -27,6 +27,11 @@ shortcut at all, so what checks it is the owner-draw probe in `tools/menupopup.p
 where Windows supplies the item rectangle and the popup width and only these eight
 lines are ours.
 
+**Where a submenu goes is not here.** It is a position rather than a paint, and Qt's
+screen fitting is not reachable from a style at any rate — see `pyfiji.ui.menu`, which
+applies `fiji_menubar.submenu_origin` on the widget. This module still draws the arrow
+that says a submenu exists; that is the only part of it a style can own.
+
 **Still not implemented, because still not measured.** The check-mark glyph: a
 resource inside `awt.dll` rather than Windows', with its own ticket.
 """
