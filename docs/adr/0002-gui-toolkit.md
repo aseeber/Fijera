@@ -132,15 +132,18 @@ because the only thing anyone had compared was the bevels.
   zero-length line (`m(2,2); d(2,2)`) that renders only under a square cap.
 - **Fills are never offset.** `fillRect`/`fillPolygon` cover whole pixels in both
   toolkits and already agree.
-- **Fonts are built with `PreferNoHinting`.** Qt's default hinting grid-fits Arial
-  a pixel taller than Java2D does. ~~Measured to move no advance width, so
+- ~~**Fonts are built with `PreferNoHinting`.** Qt's default hinting grid-fits Arial
+  a pixel taller than Java2D does. Measured to move no advance width, so
   [ADR 0003](0003-font-faces.md)'s geometry is untouched — `PreferFullHinting`
-  *would* move it, and is therefore not an option.~~ **Half of that is wrong; see
-  *Revised by #16*.** "Moves no advance width" was measured against Qt's own
-  default, never against Java2D — and Java2D's advances turn out to be the ones
-  `PreferFullHinting` reproduces exactly. The setting stands for now because it is
-  what makes the toolbar's `≫` nine rows, but it is an open question, not a
-  free win.
+  *would* move it, and is therefore not an option.~~ **Struck entirely. Hinting is
+  now [ADR 0003](0003-font-faces.md)'s, in its *Revised by #17* section: full
+  hinting at 16 px and below, none above, which is a measured band rather than a
+  single setting.** The bullet was wrong in both halves. "Moves no advance width"
+  was measured against Qt's own default, never against Java2D — whose advances are
+  precisely the ones `PreferFullHinting` reproduces — and `PreferNoHinting` is not
+  the safe default either: at 10 px it draws `T` eight ink rows where Java2D draws
+  seven, the same defect as the ten-row `≫` it was chosen to avoid. That `≫` is
+  real, and is why the band has an upper end.
 
 Qt still wins the bake-off, but not for the reason recorded above: the per-primitive
 toggle was never the requirement. What Qt actually needed to provide was float
@@ -203,7 +206,11 @@ diffable with `tools/text_diff.py`.
 What that reference immediately showed is **not** about antialiasing:
 `PreferFullHinting` reproduces Java2D's advance widths *exactly*, label for label,
 at 12, 13 and 15 px, where the shipped `PreferNoHinting` is 8 px wide across the
-menu bar at 15 px and 9 px narrow at 12 px. Its own open question.
+menu bar at 15 px and 9 px narrow at 12 px. ~~Its own open question.~~ **Settled by
+[#17](https://github.com/aseeber/PyFiji/issues/17) and recorded in
+[ADR 0003](0003-font-faces.md)** — full hinting turned out exact from 7 to 16 px and
+broken from 17, so the rule is a band, and the accepted non-native menu bar now
+reproduces the real one's item widths item for item.
 - **LGPLv3 now sits in the dependency tree,** and the wheel is ~120 MB against
   Tk's zero. Both feed the still-open packaging question; the licence terms are
   raised as their own ticket because an unacceptable answer reopens this ADR.

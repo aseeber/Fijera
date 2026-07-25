@@ -24,13 +24,23 @@ and `grey` for the toolbar.
 
 ONE THING THIS MEASURES THAT IS NOT ANTIALIASING
 -----------------------------------------------
-Advance widths. Java2D grid-fits them, and PyFiji currently builds fonts with
-`PreferNoHinting`, which does not: the 15 px sample drifts +9 px over 50
-characters. That divergence dominates the pixel-equality figure at 15 px and is
-its own open question — see the hinting ticket. Read the `advance` column before
-reading the `equal` column.
+Advance widths. Java2D grid-fits them, and this is how that got found: the 15 px
+sample used to drift **+9 px** over 50 characters, which dominated the pixel
+agreement figure at that size and had nothing to do with antialiasing. Read the
+`advance` column before reading the `equal` column, always — a tile can look badly
+wrong for a reason that is purely placement.
 
-There is no threshold here and no pass or fail. ADR 0001's bar is perceptual;
+#17 closed it, by hinting per size (`pyfiji.ui.fonts.hinting_for`). The advances now
+match at 12, 13 and 19 px; the pixel left at 15 px is the *sample* rather than the
+font — the tile joins the eight menu labels with spaces, and Qt accumulates the
+space advance fractionally where Java2D grid-fits each one. Per label the match is
+exact, which is what a real menu bar renders and what
+`tests/test_menu_bar_vs_fiji.py` asserts. Closing it took the 12 / 13 / 15 px tiles
+from 91.2 / 89.5 / 74.2 % agreement to 94.2 / 93.4 / 82.1 %.
+
+What is left in the `equal` column is now shading rather than placement: Qt's
+greyscale mask is not Java2D's even at identical advances. There is no threshold
+here and no pass or fail — ADR 0001's bar is perceptual, and
 `tests/test_text_vs_java2d.py` asserts the subset that is exactly equal.
 """
 import sys
@@ -119,8 +129,8 @@ def report(out=sys.stdout):
               f"{eq:>6}/{W*H:<8} {100*eq/(W*H):5.1f}%")
     w("")
     w("  advance and the paired numbers read PyFiji/Java2D. `equal` is exact")
-    w("  pixel agreement over the whole tile; see the docstring on why the")
-    w("  15 px figure is mostly advance drift rather than antialiasing.")
+    w("  pixel agreement over the whole tile. Read `advance` first: it is")
+    w("  placement, and what remains in `equal` is glyph shading.")
 
 
 # From tools/java_text_ref.js's own output — Java2D's FontMetrics.stringWidth for

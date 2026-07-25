@@ -43,12 +43,19 @@ something plausible and will be replaced once the corresponding ij1 class is
 transcribed.
 
 **Measured** — values read out of the **running** install rather than out of
-source: `pyfiji.fiji_toolset` and `pyfiji.fiji_status_bar`. A third provenance
-alongside the two above, and the strongest of the three, because it is what the
-documents get corrected *against* when they disagree. It exists because some of
-what a teammate sees has no ij1 source to cite — Fiji injects it at run time — and
-because measuring caught two errors reading could not: a base-24 digit table
+source: `pyfiji.fiji_toolset`, `pyfiji.fiji_status_bar` and `pyfiji.fiji_menubar`. A
+third provenance alongside the two above, and the strongest of the three, because it
+is what the documents get corrected *against* when they disagree. It exists because
+some of what a teammate sees has no ij1 source to cite — Fiji injects it at run time
+— and because measuring caught two errors reading could not: a base-24 digit table
 mistaken for hexadecimal, and a triangle transcribed one pixel low.
+
+Not everything measured is measured *from Java*. `pyfiji.fiji_menubar` is read from
+**Win32**, because ij1's menu bar is a native `java.awt.MenuBar`: Windows lays it
+out, `MenuBar` reports no geometry, and a native menu bar is drawn in the window's
+non-client area where neither kind of reference pixel reaches. `GetMenuItemRect` on
+the real `HMENU` is the only way to know what it looks like, which makes it the one
+main-window surface whose appearance is measurable but never picturable.
 
 Every module says in its docstring which of the three it is, so the distinction
 never has to be guessed.
