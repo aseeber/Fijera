@@ -120,14 +120,28 @@ is why it works where three kinds of synthetic input failed. So the parent is a 
 `java.awt.PopupMenu`, the child a real `java.awt.Menu`, and the numbers are the real
 application's. `docs/wayfinder/menupopup-submenu-338x343.png` is the pair.
 
+**And a drop-down's position is Windows' alone too, but the only way in was a human
+click (#25).** See `dropdown_origin`. This is the one surface where no message could
+reach the real application, and the reason is in AWT rather than in the technique:
+`AwtMenu::AddItem` passes `(LPCTSTR) this` as `lpNewItem` under `MF_OWNERDRAW`, so a
+Fiji menu item's label is never a *string* in the `HMENU` at all — it is a peer pointer
+— and `SC_KEYMENU` has no mnemonic to match. `WM_NCLBUTTONDOWN`/`HTMENU` and
+`SC_MOUSEMENU` were tried and return instantly even on our own foreground window;
+menu-bar tracking needs real input state, not a message. So `tools/menupopup.py
+--dropdown` parks Fiji low on the screen and measures whatever drop-down a person
+opens, which got both branches of the rule from one click and re-confirmed
+`POPUP_ITEM_H`, `POPUP_SEPARATOR_H` and `POPUP_CLIENT_INSET` besides: the two heights
+came out at exactly the 180 and 1168 px their item counts predict.
+
 What was **not** measured, and so is not claimed here: the horizontal *offset* of
 the first item within the frame (the probe read it at client x=0, but the frame's
 non-client border makes that a derived rather than a directly comparable number);
 the exact **check-mark glyph**, which is a 26x26 1-bpp `CHECK_BITMAP`
 resource inside `awt.dll` rather than anything of Windows'; what Windows does with a
 popup **too tall for the screen**, which is its own surface with scroll arrows on it;
-where a **top-level drop-down** sits against its menu-bar item, which nothing here has
-ever opened; and whether Windows' menu fade applies.
+the two horizontal *clamps* in `dropdown_origin`, which come from a probe rather than
+from Fiji because reaching them needs the bar within a drop-down's width of a monitor
+edge; and whether Windows' menu fade applies.
 """
 
 # GDI and Java2D agree on these to the pixel; see the module docstring. Kept here
@@ -479,4 +493,69 @@ def submenu_origin(parent, item, size, screen):
     y = item[1] - POPUP_CLIENT_INSET
     if y + height > screen[3]:
         y = item[3] + POPUP_CLIENT_INSET - height
+    return x, y
+
+
+def dropdown_origin(item, size, screen):
+    """Where Windows puts a menu-bar drop-down, in screen coordinates (#25).
+
+    `item` is the menu-bar item's rect on screen, `size` is the drop-down window's
+    `(width, height)`, and `screen` is the rect of the monitor it lands on; all rects
+    are `(left, top, right, bottom)` with **right and bottom exclusive**. Returns the
+    drop-down window's `(left, top)`.
+
+    In one sentence, and stated in **window** coordinates: *the drop-down's window
+    top-left is the bar item's bottom-left.* The fallbacks take the axis that ran out:
+
+    ============================  ==================================================
+    won't fit on the monitor      x clamped into it, at either edge
+    won't fit below the item      window bottom = the item's **top**
+    won't fit above it either     window bottom = the monitor's bottom
+    ============================  ==================================================
+
+    **This is not `submenu_origin` rotated, and the difference is the frame of
+    reference.** A submenu is stated in *client* coordinates because its client abuts
+    its parent item, which makes the two *windows* overlap by their two
+    `POPUP_CLIENT_INSET` frames. Here the *windows* abut instead: the drop-down's window
+    top lands on the 1 px border row under the band, so its client starts
+    `POPUP_CLIENT_INSET` clear of the band rather than touching it. Same shape of rule,
+    one inset apart, and neither can be derived from the other.
+
+    **`item` is the 19 px band row and not the 20 px footprint**, which is the whole of
+    Qt's vertical error: `QMenuBarPrivate::popupAction` (qmenubar.cpp:286) offsets from
+    `actionRect.bottomLeft()`, and a `QMenuBar` action rect includes the border row that
+    `BAND_HEIGHT` excludes — so Qt lands one pixel low. `FOOTPRINT_H` is what the bar
+    costs a window; `BAND_HEIGHT` is what a drop-down hangs off.
+
+    MEASURED on **Fiji's own menu bar**, which took a human click: `AwtMenu::AddItem`
+    (awt_Menu.cpp:233-242) passes `(LPCTSTR) this` — the peer pointer — as `lpNewItem`
+    under `MF_OWNERDRAW`, so no Fiji menu item carries a string in the `HMENU` and there
+    is no mnemonic for `SC_KEYMENU` to match. With Fiji parked low on the screen, one
+    click gave both branches at once, and each drop-down's height was predicted exactly
+    from its item count alone:
+
+    ============  ===========================  =========================  ============
+    clicked       bar item                     drop-down window           branch
+    ============  ===========================  =========================  ============
+    ``Window``    ``(1886,1168)-(1953,1187)``  ``(1886,1187)-(2134,1367)``  below
+    ``Plugins``   ``(1824,1168)-(1886,1187)``  ``(1824,0)-(2040,1168)``     above
+    ============  ===========================  =========================  ============
+
+    The two clamps are `tools/menupopup.py --dropdown-probe` rather than Fiji, since
+    reaching them needs the bar within a drop-down's width of a monitor edge. Note they
+    are against the **monitor** and not the desktop, as `submenu_origin`'s are.
+
+    **The rule holds while the drop-down fits on the monitor at all.** Past that Windows
+    clamps its height and draws scroll arrows — a different surface with its own ticket.
+    Fiji's tallest is `Plugins` at 46 items and 1168 px, which fits a 1440-tall screen
+    and does not fit a 1080-tall one.
+    """
+    width, height = size
+    x = max(min(item[0], screen[2] - width), screen[0])
+    if item[3] + height <= screen[3]:
+        y = item[3]
+    elif item[1] - height >= screen[1]:
+        y = item[1] - height
+    else:
+        y = screen[3] - height
     return x, y

@@ -156,7 +156,12 @@ class MainWindow(QWidget):
 
     def _build_menus(self):
         for name, items in menus.MENUS:
-            m = self.menubar.addMenu(name)
+            # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
+            # know its *bar*, because Windows hangs it off the bar item's 19 px band
+            # where Qt measures the 20 px footprint — and shifts it sideways by the
+            # item's width when it fits neither below nor above. See pyfiji.ui.menu.
+            m = Ij1Menu(name, self, parent_bar=self.menubar)
+            self.menubar.addMenu(m)
             m.setFont(self.menu_font)
             m.setStyle(self.menu_style)
             for label in items:

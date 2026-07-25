@@ -1082,19 +1082,14 @@ def test_pyfijis_submenu_lands_where_windows_would_put_it(popups, case):
         assert y + inset == item_top
 
 
-def test_a_top_level_drop_down_is_left_to_qt_on_purpose(popups):
-    """The boundary of this change, asserted so it cannot drift into a silent answer.
+def test_a_menu_told_no_parent_at_all_is_left_to_qt(popups):
+    """`Ij1Menu`'s own default, which both rules are opt-ins to.
 
-    Where a drop-down sits against its *menu-bar* item is a separate question that has
-    never been measured — Fiji's captured popup was shown at an explicit position, so it
-    says nothing about it — and answering it by accident here would be worse than
-    leaving Qt's placement in plain sight. Two halves: the top-level menus are plain
-    QMenus, and an `Ij1Menu` with no parent recorded declines to move even so.
+    Neither rule may be guessed at from a menu that was not told what it hangs off, so
+    the class stays usable as a plain `QMenu` and declines to move.
     """
-    for name, menu, _ in popups:
-        assert not isinstance(menu, Ij1Menu), name
     orphan = Ij1Menu("Adjust")
-    assert orphan.parent_menu is None
+    assert orphan.parent_menu is None and orphan.parent_bar is None
     assert orphan._windows_origin() is None
 
 
@@ -1116,3 +1111,310 @@ def test_a_submenu_too_tall_to_mirror_keeps_qts_position(popups):
     bottom = menu.mapToGlobal(item.topLeft()).y() + item.height()
     assert bottom + inset - sub.height() < screen[1]    # the mirror would go off-screen
     assert sub._windows_origin() is None
+
+
+# --------------------------------------------------------------------------
+# Where a top-level drop-down goes (#25)
+# --------------------------------------------------------------------------
+#: Measured on **Fiji's own menu bar**, and the only rung-1 route to it is a person's
+#: index finger: `AwtMenu::AddItem` passes the peer pointer as `lpNewItem` under
+#: `MF_OWNERDRAW`, so no Fiji menu item's label is a *string* in the `HMENU` and
+#: `SC_KEYMENU` has no mnemonic to match. `WM_NCLBUTTONDOWN`/`HTMENU` and `SC_MOUSEMENU`
+#: do nothing when sent, and #23's `MN_*` messages address a popup window that does not
+#: exist until a menu is already open. Re-measurable with `tools/menupopup.py
+#: --dropdown`, which parks Fiji low enough that one click reaches both branches.
+#:
+#: Each entry is (bar item rect, drop-down window rect, label, items, separators), right
+#: and bottom exclusive, on the same (0, 0, 2560, 1440) monitor as `FIJI_SUBMENU`. The
+#: item counts are `docs/wayfinder/fiji-vs-imagej1.md`'s, gathered for another reason
+#: entirely, and they predict both heights exactly — see the height test.
+FIJI_DROPDOWN = {
+    # `Window` at 180 px still fits below the band with the frame near the screen bottom.
+    "below": ((1886, 1168, 1953, 1187), (1886, 1187, 2134, 1367), "Window", 8, 2),
+    # `Plugins` at 1168 px cannot, and flips above it by exactly its own height.
+    "above": ((1824, 1168, 1886, 1187), (1824, 0, 2040, 1168), "Plugins", 46, 2),
+}
+
+#: The remaining three branches, from `tools/menupopup.py --dropdown-probe` rather than
+#: from Fiji: reaching a clamp needs the menu bar within a drop-down's width of a monitor
+#: edge, which is not a place anybody's Fiji window is. Rung 2 — Windows lays out and
+#: places, and only the request is AWT's, reproduced with `MF_OWNERDRAW` item widths.
+PROBE_DROPDOWN = {
+    # A 100 px drop-down whose item ends 36 px short of the monitor's right edge.
+    "clamped right": ((2481, 71, 2524, 90), (2460, 90, 2560, 200)),
+    # The frame dragged off the left, so the item's own left is negative.
+    "clamped left": ((-92, 71, -55, 90), (0, 90, 100, 200)),
+    # 1306 px against 890 below the item and 531 above it: neither, so it pins to the
+    # monitor's bottom and keeps the item's left edge.
+    "fits neither": ((124, 531, 178, 550), (124, 134, 224, 1440)),
+}
+
+
+def _dropdown_case(table, name):
+    item, popup = table[name][0], table[name][1]
+    return item, popup, (popup[2] - popup[0], popup[3] - popup[1])
+
+
+def _popup_height(items, separators):
+    """What a drop-down of `items` rows, `separators` of them separators, measures."""
+    return ((items - separators) * fiji_menubar.POPUP_ITEM_H
+            + separators * fiji_menubar.POPUP_SEPARATOR_H
+            + 2 * fiji_menubar.POPUP_CLIENT_INSET)
+
+
+@pytest.mark.parametrize("case", list(FIJI_DROPDOWN))
+def test_dropdown_origin_reproduces_where_windows_put_fijis(case):
+    """One rule, and the real application's own numbers on the other side of it."""
+    item, popup, size = _dropdown_case(FIJI_DROPDOWN, case)
+    assert fiji_menubar.dropdown_origin(item, size, FIJI_MONITOR) == popup[:2]
+
+
+@pytest.mark.parametrize("case", list(PROBE_DROPDOWN))
+def test_dropdown_origin_reproduces_the_probes_three_remaining_branches(case):
+    """The branches Fiji's own window cannot be put in a position to reach."""
+    item, popup, size = _dropdown_case(PROBE_DROPDOWN, case)
+    assert fiji_menubar.dropdown_origin(item, size, FIJI_MONITOR) == popup[:2]
+
+
+def test_a_drop_downs_window_abuts_the_bar_where_a_submenus_client_abuts_its_item():
+    """The finding that stops this being `submenu_origin` rotated.
+
+    Both rules put the popup against the item that opened it, but in different frames of
+    reference, and the difference is one `POPUP_CLIENT_INSET`. A submenu's *client* meets
+    its parent item, which is why the two *windows* overlap by 6 px. A drop-down's
+    *window* meets the band, so its client stands 3 px clear of it and nothing overlaps.
+    Asserted side by side, because either one alone reads as arbitrary.
+    """
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    item, popup, _ = _dropdown_case(FIJI_DROPDOWN, "below")
+    assert popup[1] == item[3]                          # window abuts
+    assert popup[1] + inset == item[3] + inset          # so the client is an inset clear
+    assert popup[0] == item[0]
+
+    sub_parent, sub_item, sub_child = FIJI_SUBMENU["fits"]
+    assert sub_child[0] + inset == sub_item[2]          # client abuts
+    assert sub_parent[2] - sub_child[0] == 2 * inset    # so the windows overlap
+
+
+def test_a_drop_down_that_will_not_fit_below_flips_to_the_items_top():
+    """The vertical fallback, and that it is the item's edge rather than the monitor's.
+
+    `Plugins` is 1168 px and the band was 1187 px down a 1440-tall screen, so Windows had
+    1168 px above and 253 below. It put the drop-down's window *bottom* on the item's
+    *top* — not on the monitor's bottom, which would have covered the bar.
+    """
+    item, popup, size = _dropdown_case(FIJI_DROPDOWN, "above")
+    assert popup[3] == item[1]
+    assert item[3] + size[1] > FIJI_MONITOR[3]          # would not have fitted below
+    assert popup[3] != FIJI_MONITOR[3]                  # and it is not the screen edge
+
+
+def test_a_drop_down_that_fits_neither_way_keeps_the_bar_items_left_edge():
+    """The branch Qt gets wrong, and it gets the *x* wrong rather than the y.
+
+    With no room below or above, Windows pins the drop-down to the monitor's bottom and
+    leaves x alone. Qt agrees on the y (`qmenu.cpp:2494-2498`) and then shifts x sideways
+    by the bar item's width (`qmenubar.cpp:309-325`), which for this case is 54 px.
+    """
+    item, popup, size = _dropdown_case(PROBE_DROPDOWN, "fits neither")
+    assert popup[0] == item[0]
+    assert popup[3] == FIJI_MONITOR[3]
+    assert item[3] + size[1] > FIJI_MONITOR[3]         # no room below
+    assert item[1] - size[1] < FIJI_MONITOR[1]         # nor above
+    qts_shift = item[2] - item[0]                      # what popupAction would have added
+    assert qts_shift == 54
+    assert popup[0] + qts_shift != popup[0]
+
+
+@pytest.mark.parametrize("case", ["clamped right", "clamped left"])
+def test_a_drop_down_is_clamped_into_the_monitor_at_either_edge(case):
+    """The horizontal fallbacks, which are the monitor's edges and not the item's.
+
+    Worth pinning as a negative: a classic Windows menu might have right-*aligned* the
+    drop-down to its item instead, and on the measured case the two answers are 21 px
+    apart. It clamps.
+    """
+    item, popup, size = _dropdown_case(PROBE_DROPDOWN, case)
+    if case == "clamped right":
+        assert popup[2] == FIJI_MONITOR[2]
+        assert item[0] + size[0] > FIJI_MONITOR[2]     # would have overflowed
+        assert popup[0] != item[2] - size[0]           # and it is not item-aligned
+    else:
+        assert popup[0] == FIJI_MONITOR[0]
+        assert item[0] < FIJI_MONITOR[0]               # the item itself is off-screen
+
+
+@pytest.mark.parametrize("case", list(FIJI_DROPDOWN))
+def test_the_measured_drop_down_heights_are_their_item_counts_alone(case):
+    """A free confirmation of three popup constants, at two sizes 6.5x apart.
+
+    Both drop-downs came out at exactly the height their item count predicts from
+    `POPUP_ITEM_H`, `POPUP_SEPARATOR_H` and `POPUP_CLIENT_INSET` — 180 px and 1168 px —
+    using counts `docs/wayfinder/fiji-vs-imagej1.md` gathered to compare Fiji with ij1.
+    Nothing about this ticket needed it, which is what makes it evidence: three numbers
+    pinned from a 239 px popup hold on one nearly five times taller.
+    """
+    _, popup, size = _dropdown_case(FIJI_DROPDOWN, case)
+    _, _, _, items, separators = FIJI_DROPDOWN[case]
+    assert size[1] == _popup_height(items, separators)
+
+
+def test_fijis_own_window_drop_down_is_the_width_pyfiji_asks_for():
+    """#21's accelerator chain, confirmed at rung 1 by a capture taken for #25.
+
+    #21 pinned `Ctrl+Close Bracket` from Fiji's JVM and then had to check the *width* it
+    implies against a probe of our own, because no real drop-down could be opened. This
+    ticket opened one, and `Window` -- the menu that carries that accelerator -- came back
+    **248 px** wide, which is exactly what PyFiji lays out. So `accelerator_text`,
+    `ACCEL_ADVANCES`, `popup_item_width`, `popup_width` and `POPUP_WIDTH_PAD` compose to
+    the real application's own number and not merely to a reproduction of its request.
+
+    The width and not the height: PyFiji's `Window` table is scaffolding with fewer rows
+    than Fiji's. The width is set by the widest item, and that item is `Show All` plus its
+    accelerator -- so this test depends on the scaffolding still carrying that one row,
+    which is a dependency worth naming rather than discovering.
+    """
+    from pyfiji.ui.main_window import MainWindow
+    _, popup, _ = _dropdown_case(FIJI_DROPDOWN, "below")
+    assert FIJI_DROPDOWN["below"][2] == "Window"
+    win = MainWindow()
+    win.ensurePolished()
+    win.layout().activate()
+    _KEEP_ALIVE.extend([win] + win.menubar.actions())
+    menu = next(a.menu() for a in win.menubar.actions() if a.text() == "Window")
+    assert any("Show All" in a.text() for a in _live(menu))
+    menu.resize(menu.sizeHint())
+    assert menu.width() == popup[2] - popup[0] == 248
+
+
+@pytest.fixture(scope="module")
+def bar_win(real_fonts):
+    """A MainWindow of this section's own, because these tests move the *window*.
+
+    Every other section reads the shared `win` without caring where it is; these cannot,
+    since a drop-down's position is a function of the bar item's screen rect.
+    """
+    from pyfiji.ui.main_window import MainWindow
+    w = MainWindow()
+    w.ensurePolished()
+    w.layout().activate()
+    _KEEP_ALIVE.extend([w] + w.menubar.actions())
+    return w
+
+
+def _bar_item(bar_win, index, at, height=None):
+    """Move the window to `at` and return (menu, the item's *band* rect, Qt's rect).
+
+    The band and not the footprint, which is the whole of Qt's vertical error: a
+    `QMenuBar` action rect is 20 px including the border row below the band, and Windows
+    hangs the drop-down off the 19 px band. Both are returned so a test can assert the
+    difference rather than assume it.
+    """
+    bar = bar_win.menubar
+    bar_win.move(*at)
+    action = bar.actions()[index]
+    menu = action.menu()
+    hint = menu.sizeHint()
+    menu.resize(hint.width(), height or hint.height())
+    rect = bar.actionGeometry(action)
+    top_left = bar.mapToGlobal(rect.topLeft())
+    band = (top_left.x(), top_left.y(),
+            top_left.x() + rect.width(), top_left.y() + fiji_menubar.BAND_HEIGHT)
+    return menu, band, rect
+
+
+def test_every_pyfiji_drop_down_knows_its_menu_bar(win, popups):
+    """The wiring, which is what makes the rule reachable at all.
+
+    A drop-down built with `addMenu(str)` is a plain QMenu and takes Qt's placement. All
+    eight have to be `Ij1Menu`s that were told the bar, and none may have been told a
+    parent *menu* as well — the two rules are chosen by which parent is set, so a menu
+    holding both would silently take the submenu branch.
+    """
+    assert len(popups) == 8
+    for name, menu, _ in popups:
+        assert isinstance(menu, Ij1Menu), name
+        assert menu.parent_bar is win.menubar, name
+        assert menu.parent_menu is None, name
+
+
+def test_pyfijis_drop_down_hangs_off_the_band_and_not_the_footprint(bar_win):
+    """The ordinary case, and the one-pixel divergence stated as the test's own subject.
+
+    `_windows_origin` has to land on the band's bottom row. Qt's own answer is
+    `actionRect.bottomLeft() + QPoint(0, 1)`, which is one lower because the action rect
+    carries `BORDER_HEIGHT` that the band does not — so the assertion is not just "the
+    rule holds" but "it holds against the rect Windows uses, not the rect Qt uses".
+    """
+    screen = _screen_for_cases()
+    for index in range(8):
+        menu, band, rect = _bar_item(bar_win, index, (screen[0] + 240, screen[1] + 240))
+        origin = menu._windows_origin()
+        assert origin == (band[0], band[3]), index
+        qts_answer = band[1] + rect.height()
+        assert qts_answer - origin[1] == fiji_menubar.BORDER_HEIGHT == 1, index
+
+
+def test_pyfijis_drop_down_flips_above_when_it_will_not_fit_below(bar_win):
+    """The vertical fallback on PyFiji's own widget, asserted as the invariant."""
+    screen = _screen_for_cases()
+    menu, band, _ = _bar_item(bar_win, 2, (screen[0] + 240, screen[3] - 200))
+    origin = menu._windows_origin()
+    assert origin is not None
+    assert band[3] + menu.height() > screen[3]              # would not fit below
+    assert origin[1] + menu.height() == band[1]             # so it flipped to the top
+    assert origin[0] == band[0]
+
+
+def test_pyfijis_drop_down_that_fits_neither_way_is_not_shifted_sideways(bar_win):
+    """The branch the fix exists for, and it is asserted against Qt's answer.
+
+    A drop-down taller than the room above *and* below the bar goes to the monitor's
+    bottom with its x untouched. Qt would have added the bar item's width, so this checks
+    the two answers are different and that ours is the measured one.
+    """
+    screen = _screen_for_cases()
+    height = (screen[3] - screen[1]) - 200
+    middle = screen[1] + (screen[3] - screen[1]) // 2
+    menu, band, rect = _bar_item(bar_win, 2, (screen[0] + 240, middle), height=height)
+    origin = menu._windows_origin()
+    assert origin is not None
+    assert band[3] + menu.height() > screen[3]              # no room below
+    assert band[1] - menu.height() < screen[1]             # nor above
+    assert origin == (band[0], screen[3] - menu.height())
+    assert origin[0] != band[0] + rect.width()             # Qt's sideways shift, refused
+
+
+def test_pyfijis_drop_down_is_clamped_into_the_monitor(bar_win):
+    """Both horizontal fallbacks, on the live screen rather than on pinned numbers."""
+    screen = _screen_for_cases()
+    menu, band, _ = _bar_item(bar_win, 7, (screen[0] + 240, screen[1] + 240))
+    width = menu.width()
+    # Far enough right that `Help`'s drop-down overflows while its item does not.
+    offset = band[0] - (screen[0] + 240)
+    menu, band, _ = _bar_item(bar_win, 7,
+                              (screen[2] - offset - width // 2, screen[1] + 240))
+    origin = menu._windows_origin()
+    assert band[0] + menu.width() > screen[2]              # would have overflowed
+    assert origin == (screen[2] - menu.width(), band[3])
+
+    menu, band, _ = _bar_item(bar_win, 0, (screen[0] - 120, screen[1] + 240))
+    origin = menu._windows_origin()
+    assert band[0] < screen[0]                             # the item itself is off-screen
+    assert origin == (screen[0], band[3])
+
+
+def test_a_drop_down_too_tall_for_the_monitor_keeps_qts_position(bar_win):
+    """The one place this rule stops, and it stops by declining rather than guessing.
+
+    A drop-down taller than the monitor cannot be placed by this rule at all: Windows
+    clamps its *height* and draws its own scroll arrows, which is a different surface with
+    its own ticket. `_windows_origin` returns None and Qt's answer stands, exactly as it
+    does for a submenu too tall to mirror.
+    """
+    screen = _screen_for_cases()
+    height = (screen[3] - screen[1]) + 200
+    menu, band, _ = _bar_item(bar_win, 2, (screen[0] + 240, screen[1] + 240),
+                              height=height)
+    assert menu.height() > screen[3] - screen[1]
+    assert menu._windows_origin() is None
