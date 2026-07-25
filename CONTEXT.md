@@ -102,23 +102,41 @@ can (there is no widget reference for text).
 others can: what *Windows* draws when ij1 asks it to.
 `docs/wayfinder/menubar-native-609x20.png` is a native menu band, from
 `tools/menuband.py`, compared and asserted by `tests/test_menu_bar_vs_fiji.py`. Two
-things make it possible. `GetWindowDC` + `BitBlt` returns real pixels for a window in
-**our own** process, where `PrintWindow` returns black — so a menu bar we build can
-be captured even though it lives in the non-client area. And AWT's drawing rule is
-eight lines of `awt_MenuItem.cpp`, so what ij1 asks for can be reproduced exactly.
-The renderer is genuinely the OS; only the request is transcribed. What makes it
-evidence rather than a plausible picture is that it is falsifiable on three axes
-measured independently of it — the item widths, the label baseline and the 20 px
-footprint — and it passes all three.
+things make it possible. `GetWindowDC` + `BitBlt` returns real pixels where
+`PrintWindow` returns black — so a menu bar can be captured even though it lives in
+the non-client area. And AWT's drawing rule is eight lines of `awt_MenuItem.cpp`, so
+what ij1 asks for can be reproduced exactly. The renderer is genuinely the OS; only
+the request is transcribed. What makes it evidence rather than a plausible picture is
+that it is falsifiable on three axes measured independently of it — the item widths,
+the label baseline and the 20 px footprint — and it passes all three.
 
-Four standing cautions. A reference asset nobody diffs against is not evidence.
+~~That technique needs a window in our own process.~~ **Wrong, and #20 measured why.**
+Ownership is not the gate. Across ten of this desktop's windows, Chrome, UWP and
+`Windows.UI.Core` all return solid **black** while a screen read of the same rectangle
+has content — so it is not a screen read, it reads a per-window surface — and Fiji's
+own menu popup returns real pixels from another process entirely. The rule is **GDI
+versus composited rendering**: `GetWindowDC` reads the window's DWM redirection
+surface, which holds pixels only for a window that actually draws through GDI, and is
+empty for a D3D/DirectComposition renderer. AWT is pure GDI, so *any* AWT window in
+any process is capturable — which is how `docs/wayfinder/menupopup-fiji-169x239.png`
+exists: Fiji's own drop-down, from `tools/menupopup.py` and `tools/menupopup_fiji.js`,
+asserted by `tests/test_menu_popup_vs_fiji.py`. A drop-down has to be *open* to be
+measured at all (`GetMenuItemRect` on a closed popup returns TRUE with a degenerate
+rect), which is a separate problem those tools solve.
+
+Five standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
-sub-pixel phase of its pen, so it is evidence *in place* and not in general. And a
+sub-pixel phase of its pen, so it is evidence *in place* and not in general. A
 platform reference is only as good as the request it reproduces — its Windows half is
 real, its AWT half is a transcription, so it has to keep being checked against
-numbers measured some other way.
+numbers measured some other way. And a pinned platform value may have a **themeable**
+source: `COLOR_HIGHLIGHT` follows the user's accent colour, so
+`fiji_menubar.HIGHLIGHT` is pinned knowing a re-measure on a themed desktop will
+legitimately contradict it — see [ADR 0006](docs/adr/0006-classic-menu-appearance.md).
+Such a value is not a measurement that can be re-run for confirmation, and has to say
+so at the point it is written down.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by

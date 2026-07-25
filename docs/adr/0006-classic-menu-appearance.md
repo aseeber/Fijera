@@ -1,0 +1,78 @@
+---
+status: accepted
+date: 2026-07-25
+deciders: aseeber
+supersedes:
+superseded-by:
+---
+
+# 6. PyFiji reproduces AWT's classic owner-drawn menus, not the host theme
+
+## Context
+
+[#19](https://github.com/aseeber/PyFiji/issues/19) settled how Fiji's menu bar looks at rest and stopped there. Everything a menu does when you *use* it — the highlight under a selected item, the disabled state, and every drop-down — was still Qt's defaults, and none of it had been compared to anything.
+
+[#20](https://github.com/aseeber/PyFiji/issues/20) went to measure it and found a decision nobody knew was there.
+
+`AwtMenu::AddItem` (jdk8u, `src/windows/native/sun/windows/awt_Menu.cpp:235`) does this:
+
+```cpp
+UINT flags = MF_STRING | (enabled ? MF_ENABLED : MF_GRAYED);
+flags |= MF_OWNERDRAW;
+```
+
+Unconditionally, for every AWT menu item ever created. And an owner-draw item takes Windows off the **themed** menu path entirely — Windows stops drawing the item, so none of the theme's item chrome applies, and the popup frame it draws around them is the classic one.
+
+Measured A/B in a single process on the target desktop, with `IsAppThemed()` returning 1 both times:
+
+| items | border | field |
+|---|---|---|
+| plain `MF_STRING` | (229,229,229) | (249,249,249) — Windows 11 |
+| `MF_OWNERDRAW` | (160,160,160) | (240,240,240) — classic |
+
+So **Fiji's drop-downs are 1990s Windows menus running on a Windows 11 desktop**: a 1 px grey border, a hard-edged full-bleed highlight with square corners, an etched separator, and disabled text drawn twice as an emboss. Not a quirk of this install, not a manifest artefact, not something a Windows update will change — a consequence of one line of AWT that has been there for decades.
+
+Confirmed on the real Fiji, not only on a probe. An AWT `PopupMenu` opened inside Fiji's own process measured a 1 px (160,160,160) border, a (240,240,240) field, a 3 px client inset, 26 px items and a 9 px separator — every number identical to the owner-draw probe's, with the emboss visible on a disabled item. Asset: [`docs/wayfinder/menupopup-fiji-169x239.png`](../wayfinder/menupopup-fiji-169x239.png).
+
+That reframes what looked like a numbers question. The question is not "which grey" but whether PyFiji reproduces a deliberately old-looking menu inside a modern desktop, or treats classic-vs-themed as a platform artefact and leaves Qt's modern menu standing.
+
+## Decision
+
+**Reproduce the classic appearance. Pin it as constants, and draw it through a style rather than a stylesheet.**
+
+### 1. Classic, in full
+
+[ADR 0001](0001-fidelity-target.md)'s bar is that a teammate does not notice the swap, and [ADR 0005](0005-fiji-window-target.md)'s rule is that Fiji's defects get reproduced rather than improved on. Both point the same way here, and a third argument decides it: PyFiji's menu **bar** is already pixel-exact against the classic native band. A themed Windows 11 drop-down hanging off a classic menu bar would look wrong as a pair in a way that neither half looks wrong alone.
+
+So: the border, the field, the hard-edged highlight, the 26 px item, the 13 px check gutter, the etched separator, the submenu arrow, and the emboss.
+
+Including the parts that are bad. A disabled item that is also selected gets `COLOR_GRAYTEXT` (109,109,109) on the full `COLOR_HIGHLIGHT` (0,120,215), because `ODS_SELECTED` decides the background before enablement does and the emboss is skipped when selected. Dark grey on saturated blue is barely legible. It is reproduced, and asserted, so that it cannot be quietly fixed into something readable.
+
+### 2. Pinned as constants, including the one a user can theme
+
+`pyfiji.fiji_menubar` holds the values. Every one is fixed on any Windows install **except** `COLOR_HIGHLIGHT`, which follows the user's accent colour — (0,120,215) is the default, and a user who picks orange gets orange.
+
+Pinned anyway, and the reason is ADR 0001 rather than convenience: one appearance rendered identically on every OS, and `GetSysColor` does not exist on the other two. Querying it would mean a platform branch, a fallback constant that has to be chosen anyway, and machine-dependent test expectations — which would dissolve the reference-pixel discipline the whole comparison rests on.
+
+The cost is explicit: on a themed Windows desktop, PyFiji's highlight will differ from the Fiji running beside it. That is a known, bounded divergence in one transient state, recorded at the constant, and it introduces a **new class of caution** to `CONTEXT.md` — a pinned platform value whose source is themeable, where a future re-measure may legitimately contradict the pin without anything having regressed.
+
+### 3. A Qt style, not a stylesheet
+
+Two of the rules cannot be written as a stylesheet at all: the disabled label is drawn *twice*, and the separator is an etch rather than a line. Once a custom `drawControl` exists for those, the rest belongs beside it — so `pyfiji.ui.menu_style.Ij1MenuStyle` owns the whole drop-down.
+
+This is not a free choice, and the trap is worth recording because it half-works. **Any** stylesheet rule matching `QMenu`, however narrow, makes Qt paint menu *items* itself and silently stop calling the style's `drawControl` — while still calling its `sizeFromContents`. The measured heights come out right, the separator still looks etched because `QCommonStyle` draws an etched one too, and only the label's position gives it away. So `MainWindow`'s background is scoped to `MainWindow` instead of cascading, and no stylesheet touches popups.
+
+## Consequences
+
+**The drop-downs become the fourth surface with a real target**, alongside the toolbar's widget reference, text's renderer references and the menu bar's platform reference. Asserted in `tests/test_menu_popup_vs_fiji.py` against numbers measured from Fiji — including several read directly off Fiji's own captured popup — with `tools/menupopup.py` to re-measure and `tools/menupopup_fiji.js` to open the popup being measured.
+
+**The capture rule in `CONTEXT.md` and `tools/menuband.py` was wrong and is corrected here.** Both said `GetWindowDC` + `BitBlt` works "for a window in our own process". Ownership is not the gate. Measured across ten windows: Chrome, UWP and `Windows.UI.Core` come back solid black while a screen read of the same rectangle has content — so it is not a screen read, it reads a per-window surface — and Fiji's popup returns real pixels from another process entirely. The rule is **GDI versus composited rendering**: the DWM redirection surface only holds pixels for a window that draws through GDI. AWT is pure GDI, so any AWT window in any process is capturable. That is a considerably stronger tool than #19 believed it had.
+
+**Two things are deliberately not decided here**, because they were not measured, and each has its own ticket:
+
+- The **accelerator column**. Its position is readable from `DrawSelf` (`TA_RIGHT` at `textRect.right - checkWidth`) but not from pixels: AWT never sets `shortcutLabel` on a `PopupMenu` item, so the only popup this desktop would open is the one kind that cannot show one. Proved rather than assumed — Fiji's popup was granted 147 px where the with-accelerators request would have been 185, and Windows never grants less than it is asked for. PyFiji draws the column from the source read; the pixels behind it are owed.
+- The **check-mark glyph**. It is not Windows': `DrawCheck` loads a 26x26 1-bpp `CHECK_BITMAP` resource out of `awt.dll` and `StretchBlt`s it into the gutter. Where it goes is pinned (its ink starts at gutter column 2 on Fiji's own popup); what it looks like is not, because shipping a glyph derived from a JDK resource is a licensing question of the kind [ADR 0004](0004-lgpl-compliance.md) already had to take seriously, and it should be answered as one.
+
+**The emboss is reproduced now although no PyFiji window can yet reach it.** ij1's main menu bar never disables an item, but ij1 does: `PlotWindow.enableDisableMenuItems` greys items in the plot's `Data>>` and `More>>` popups — `Add from Table...` whenever no Results table is open, which is an everyday state — and `Toolbar` adds a macro tool command prefixed `*` already disabled. Both are `java.awt.PopupMenu`, so both take this path. Pinning it while the measurement was in hand costs two constants; re-measuring later would cost another Fiji launch and another popup-driving session, which was the expensive part.
+
+**What this does not do** is make PyFiji's menus native. [ADR 0002](0002-gui-toolkit.md) ruled a real Win32 menu bar out of scope and that stands: this reproduces what Windows draws, in Qt, from the same request AWT makes.

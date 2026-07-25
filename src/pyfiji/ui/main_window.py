@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMenuBar, QVBoxLayout, QWidget
 from pyfiji import fiji_menubar
 from pyfiji.ij1 import imagej, menus
 from pyfiji.ui.fonts import ij_font
+from pyfiji.ui.menu_style import Ij1MenuStyle
 from pyfiji.ui.status_bar import StatusBar
 from pyfiji.ui.toolbar import Toolbar
 
@@ -66,17 +67,28 @@ WINDOW_TITLE = "PyFiji"
 #
 # WHICH IS WHY THERE IS A `:selected` RULE. A background on the item applies in every
 # state, so without this the highlight under a hovered menu is painted over with the
-# band colour and there is no feedback at all — measured, not feared. It uses
-# `palette(...)` so the colours stay exactly the ones Qt already chose: what they
-# *should* be is https://github.com/aseeber/PyFiji/issues/20, where the answer is
-# probably `COLOR_HIGHLIGHT`/`COLOR_HIGHLIGHTTEXT`, which is what
-# `AwtMenuItem::DrawSelf` uses and which measures (0,120,215) here against Qt's
-# (0,103,192).
+# band colour and there is no feedback at all — measured, not feared.
+#
+# #20 replaced `palette(...)` here with the measured pair. Qt's palette highlight is
+# (0,103,192); `AwtMenuItem::DrawSelf` reads `COLOR_HIGHLIGHT`, which is (0,120,215) on
+# the target desktop. See pyfiji.fiji_menubar for why that is pinned rather than read
+# from `GetSysColor` at run time even though a user can theme it.
+#
+# THE BORDER ROW IS THE ITEM'S MARGIN, NOT ITS PADDING. The item's background covers
+# every row inside its border box, so keeping the footprint's 20th row as padding
+# stretched the highlight over it — and the native highlight stops at the band: measured
+# across all 19 band rows at both edges of a selected item, with the border row below
+# staying the band colour. Margin is outside the background, so the item paints 19 rows
+# and the bar's own background shows through for the 20th. Identical to before while
+# resting, since both rows are the same colour then, and correct while selected.
+#
+# `padding-bottom` on `QMenuBar` does not work for this: it is not added to the bar's
+# height, so the row simply vanished and the footprint became 19.
 #
 # ADR 0002 recorded 723 px for the untightened case; that was measured with the
 # 15-*point* font the bake-off used, before ADR 0003 established pixel sizing.
 _PAD_TOP = fiji_menubar.LABEL_CELL_TOP_Y                    # 1
-_PAD_BOTTOM = (fiji_menubar.FOOTPRINT_H                     # 2
+_PAD_BOTTOM = (fiji_menubar.BAND_HEIGHT                     # 1
                - fiji_menubar.LABEL_CELL_H - _PAD_TOP)
 _PAD_X = fiji_menubar.ITEM_PADDING_X // 2                   # 7
 _BAND = f"rgb{fiji_menubar.BAND_BACKGROUND}"
@@ -85,17 +97,33 @@ MENUBAR_STYLESHEET = (
     f"QMenuBar {{ padding: 0px; margin: 0px; spacing: 0px;"
     f" background-color: {_BAND}; }}"
     f"QMenuBar::item {{ padding: {_PAD_TOP}px {_PAD_X}px {_PAD_BOTTOM}px {_PAD_X}px;"
-    f" margin: 0px; background-color: {_BAND}; }}"
-    f"QMenuBar::item:selected {{ background-color: palette(highlight);"
-    f" color: palette(highlighted-text); }}"
+    f" margin: 0px 0px {fiji_menubar.BORDER_HEIGHT}px 0px;"
+    f" background-color: {_BAND}; }}"
+    f"QMenuBar::item:selected {{ background-color: rgb{fiji_menubar.HIGHLIGHT};"
+    f" color: rgb{fiji_menubar.HIGHLIGHT_TEXT}; }}"
 )
+
+# THE DROP-DOWNS MUST NOT BE STYLED BY A STYLESHEET AT ALL — not even for their
+# background. Any rule matching `QMenu`, however narrow, makes Qt paint menu *items*
+# itself and silently stop calling the style's `drawControl`, while still calling its
+# `sizeFromContents`. That failure mode is nasty precisely because it half-works: the
+# item heights come out at the measured 26 and 9, the separator looks etched because
+# `QCommonStyle` draws an etched one too, and only the label's position gives it away
+# — 4 px right and 1 px low, which reads as a font bug rather than as a style that is
+# never consulted.
+#
+# So MainWindow's own background is scoped to MainWindow instead of cascading. The
+# toolbar and status bar paint their own (`pyfiji.ij1.toolbar`, `progress_bar`), so the
+# cascade was only ever reaching places that did not need it — and one that must not
+# have it, since ij1's (237,237,237) is not a popup's (240,240,240).
+WINDOW_STYLESHEET = f"MainWindow {{ background-color: rgb{imagej.BACKGROUND}; }}"
 
 
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(WINDOW_TITLE)
-        self.setStyleSheet(f"background-color: rgb{imagej.BACKGROUND};")
+        self.setStyleSheet(WINDOW_STYLESHEET)
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
@@ -104,6 +132,9 @@ class MainWindow(QWidget):
         self.menu_font = ij_font(menus.menu_font_size())
         self.menubar.setFont(self.menu_font)
         self.menubar.setStyleSheet(MENUBAR_STYLESHEET)
+        # Held on the instance because `setStyle` does not take ownership: let this go
+        # out of scope and the popups revert mid-session.
+        self.menu_style = Ij1MenuStyle()
         self._build_menus()
         v.addWidget(self.menubar)
 
@@ -126,12 +157,14 @@ class MainWindow(QWidget):
         for name, items in menus.MENUS:
             m = self.menubar.addMenu(name)
             m.setFont(self.menu_font)
+            m.setStyle(self.menu_style)
             for label in items:
                 if label == "-":
                     m.addSeparator()
                 elif label.endswith(">"):
                     sub = m.addMenu(label[:-1])
                     sub.setFont(self.menu_font)
+                    sub.setStyle(self.menu_style)
                     for si in menus.SUBMENU_ITEMS.get(label, ["(contents)"]):
                         sub.addAction(si)
                 else:

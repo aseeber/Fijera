@@ -16,7 +16,8 @@ So this is not readable from ij1's source at any depth.
 ~~And it is the one surface of the main window that can never have reference
 pixels.~~ **Wrong, and #19 found the way in.** `PrintWindow` and `java.awt.Robot`
 both return black here, but `GetWindowDC` + `BitBlt` returns real pixels — frame
-included — for a window in *our own* process. So the band can be captured by
+included — for any window that draws through GDI, in ~~our own~~ **any** process
+(corrected by #20; see `tools/menupopup.py`). So the band can be captured by
 building a Win32 window with a menu bar and asking Windows to draw it, with AWT's
 owner-draw rule reproduced from `awt_MenuItem.cpp`. See `tools/menuband.py`, which
 regenerates `docs/wayfinder/menubar-native-609x20.png`.
@@ -65,11 +66,46 @@ getHeight()/3`, which is 26 for Arial at 15 px — and Windows ignores it for a 
 bar. That is worth knowing because it means #18's Java2D-vs-GDI metrics divergence
 reaches this surface only through a number Windows discards.
 
+**The drop-downs are classic Windows menus, and by construction rather than by
+accident (#20).** `AwtMenu::AddItem` (awt_Menu.cpp:235) does `flags |=
+MF_OWNERDRAW;` with no condition, and an owner-draw item drops Windows out of the
+themed menu path entirely. Measured A/B in one process on this desktop, with
+`IsAppThemed()` returning 1 both times: a popup of plain string items gets a
+(229,229,229) border over (249,249,249), the Windows 11 look; the same popup with
+owner-draw items gets (160,160,160) over (240,240,240), the classic one. So Fiji's
+drop-downs are 1990s Windows menus on a Windows 11 desktop, and reproducing that
+needs no manifest trickery — only the same request.
+[ADR 0006](docs/adr/0006-classic-menu-appearance.md) records the decision to
+reproduce it rather than write it off as a platform artefact.
+
+Confirmed on the **real Fiji**, not only on a probe: an AWT `PopupMenu` opened
+inside Fiji's own process measured a 1 px (160,160,160) border, a (240,240,240)
+field, a 3 px client inset, 26 px items and a 9 px separator — every number
+identical to the probe's, and square corners with no DWM rounding or shadow.
+`PopupMenu` rather than a menu-bar drop-down because nothing on this desktop could
+take the foreground; it is the same renderer either way, the same `#32768` window
+class through the same `IsTopMenu()`-false branch of `DrawSelf`.
+
+**The popup is where #18's metrics divergence finally reaches the pixels, and it
+reaches them from both sides at once.** `MeasureSelf` returns
+`FontMetrics.getHeight() + getHeight()/3` — which the menu bar discards and a popup
+*honours*. Java reports 20 for Arial at a 15 px em, so items are 20 + 20//3 = 26 px
+tall, and every item rect on the real Fiji measured exactly 26. But the same call
+measures *width* with GDI's `getMFStringSize`. One item is therefore measured by two
+different font systems: **height from Java, width from GDI**. Getting that backwards
+is easy and self-consistent, which is why the width formula below is a function with
+the provenance in its docstring rather than a bare number.
+
 What was **not** measured, and so is not claimed here: the horizontal *offset* of
 the first item within the frame (the probe read it at client x=0, but the frame's
-non-client border makes that a derived rather than a directly comparable number),
-anything about the drop-down menus, which are separate native popups, and the
-item hover and pressed states, which no probe here opens a menu to see.
+non-client border makes that a derived rather than a directly comparable number);
+the **accelerator column**, because AWT never sets `shortcutLabel` on a `PopupMenu`
+item — the only popup this desktop would open is the one kind that cannot show one,
+proved by arithmetic, since Fiji's popup was granted 147 px where the
+with-accelerators request would have been 185 and Windows never grants less than it
+is asked for; the exact **check-mark glyph**, which is a 26x26 1-bpp `CHECK_BITMAP`
+resource inside `awt.dll` rather than anything of Windows'; how a **submenu popup**
+is positioned against its parent item; and whether Windows' menu fade applies.
 """
 
 # GDI and Java2D agree on these to the pixel; see the module docstring. Kept here
@@ -162,3 +198,137 @@ FRAME_INSET_TOP = 51
 #: and the two windows' visible edges still coincide. Recorded so the difference is
 #: known rather than discovered as a surprise.
 FRAME_SIZE = (625, 116)
+
+
+# --------------------------------------------------------------------------
+# The state colours both surfaces share (#20)
+# --------------------------------------------------------------------------
+# `DrawSelf` reads one table for the bar and the drop-downs alike: `IsTopMenu()`
+# changes only which *resting* background is read, so everything here applies to both.
+
+#: `COLOR_HIGHLIGHT`. The one value in this module pinned from a **themeable** source:
+#: it follows the user's Windows accent colour, so (0,120,215) is the default rather
+#: than a constant of the OS. Pinned anyway, because ADR 0001 fixes one appearance
+#: rendered identically on every OS and `GetSysColor` does not exist on the other two —
+#: querying it would buy per-machine fidelity at the price of machine-dependent tests.
+#: A re-measure on a themed desktop is *expected* to disagree with this line, and that
+#: is not a regression.
+#:
+#: Not `COLOR_MENUHILIGHT`, which is a different blue — (51,153,255) here — and which
+#: `DrawSelf` never reads.
+HIGHLIGHT = (0, 120, 215)
+HIGHLIGHT_TEXT = (255, 255, 255)
+MENU_TEXT = (0, 0, 0)
+
+#: `COLOR_GRAYTEXT`, reachable in exactly one state: an item that is disabled *and*
+#: selected. Line 388 assigns it for a resting disabled item too and the emboss then
+#: overwrites it, so grey text never appears on a resting item. Dark grey on the
+#: saturated highlight is barely legible; ADR 0005's rule is that Fiji's defects get
+#: reproduced rather than improved on, and this is one of them.
+GRAY_TEXT = (109, 109, 109)
+
+#: The emboss: a disabled item that is **not** selected has its label drawn twice,
+#: `COLOR_BTNHILIGHT` at `EMBOSS_OFFSET` then `COLOR_BTNSHADOW` in place
+#: (awt_MenuItem.cpp:441-447). Its measurable fingerprint is that the ink reaches one
+#: row lower than the same label enabled — `Edit` runs rows 4..15 disabled against
+#: 4..14 enabled, which is how the captured states band confirms it.
+#:
+#: Unreachable in ij1's main menu bar, which never disables an item, but not unreachable
+#: in ij1: `PlotWindow.enableDisableMenuItems` (PlotWindow.java:459) greys items in the
+#: plot's `Data>>` and `More>>` popups — `Add from Table...` whenever no Results table
+#: is open, which is an everyday state — and `Toolbar` (Toolbar.java:1817) adds a macro
+#: tool command prefixed `*` already disabled. Both are `java.awt.PopupMenu`, so both
+#: take this exact path.
+EMBOSS_HIGHLIGHT = (255, 255, 255)
+EMBOSS_SHADOW = (160, 160, 160)
+EMBOSS_OFFSET = (1, 1)
+
+#: The highlight fills the whole item rectangle — hard-edged, full-bleed, no inset and
+#: no rounding — measured at both edge columns across all 19 band rows, with the
+#: footprint's border row below staying `BAND_BACKGROUND`. So a selected top-level item
+#: is band-tall, not footprint-tall: 19 px, not 20.
+HIGHLIGHT_ROWS = (0, BAND_HEIGHT - 1)
+
+
+# --------------------------------------------------------------------------
+# The drop-downs (#20)
+# --------------------------------------------------------------------------
+#: The popup's frame, identical on Fiji's own popup and on the probe: 1 px of border
+#: then 2 px of padding before the first item, every side. Windows' own, not AWT's.
+POPUP_BORDER = (160, 160, 160)
+POPUP_BORDER_W = 1
+POPUP_CLIENT_INSET = 3
+POPUP_PADDING = POPUP_CLIENT_INSET - POPUP_BORDER_W
+
+#: `COLOR_MENU` — *not* `COLOR_MENUBAR`. Equal to `BAND_BACKGROUND` on this desktop and
+#: separately sourced: `DrawSelf` line 382 reads MENUBAR only under `IsTopMenu()`. Kept
+#: as two constants precisely so the coincidence is recorded rather than relied on.
+#: Note it is also not ij1's window background (237,237,237), which is what a Qt
+#: stylesheet on the main window will cascade into a popup if nothing stops it.
+POPUP_BACKGROUND = (240, 240, 240)
+
+#: 26 — see the module docstring. Java's height, honoured here and discarded by the bar.
+POPUP_ITEM_H = 26
+
+#: Windows' own, from a plain `MF_SEPARATOR`: `AwtMenu::AddSeparator` (awt_Menu.cpp:215)
+#: adds no owner-draw flag, so this one row of a drop-down is not AWT's at all. Etched
+#: rather than a single line, and inset 1 px from each side.
+POPUP_SEPARATOR_H = 9
+POPUP_SEPARATOR_ETCH = ((3, POPUP_BORDER), (4, (255, 255, 255)))
+POPUP_SEPARATOR_INSET_X = 1
+
+#: `SM_CXMENUCHECK` is 15, and `AdjustCheckWidth` maps 15 -> 13 on everything from
+#: Vista on (`IS_WINVISTA` is major version >= 6, awt.h:176). So the gutter is 13, and
+#: it sets three things at once: the label's x, the accelerator column's right edge, and
+#: the measured item width. Using the unadjusted 15 would be wrong in all three places
+#: at once, and only by 2 px in each.
+SM_CXMENUCHECK = 15
+POPUP_CHECK_GUTTER = 13
+POPUP_TEXT_X = POPUP_CHECK_GUTTER
+
+#: The same centring arithmetic as the band, over a 26 px item instead of a 19 px one:
+#: `y = (top + bottom - tmHeight) / 2`, with `TextOut` TA_TOP so the baseline is the
+#: cell top plus `tmAscent`. Cap ink therefore runs rows 7..17 and descenders reach 20.
+POPUP_TEXT_CELL_TOP_Y = (POPUP_ITEM_H - LABEL_CELL_H) // 2
+POPUP_BASELINE_Y = POPUP_TEXT_CELL_TOP_Y + LABEL_ASCENT
+POPUP_INK_TOP_Y = 7
+POPUP_DESCENDER_Y = 20
+
+#: What Windows adds to the widest item AWT asked for. Measured twice at different
+#: requests, which is what makes it a constant rather than one popup's arithmetic:
+#: Fiji's own popup was granted 147 for a widest request of 111, and the owner-draw
+#: probe 221 for 185. What Windows spends it on is *not* established — the
+#: submenu-arrow column accounts for part of the right-hand side and no more.
+POPUP_WIDTH_PAD = 36
+
+#: The submenu arrow, right-aligned. Windows', like the separator: an `MF_POPUP` item's
+#: arrow is drawn outside the owner-draw callback. The bounding box is measured — 4
+#: columns ending 7 px short of the item's right edge, over rows 8..14 — and the
+#: triangle *within* it is inferred from that box rather than read pixel by pixel,
+#: which is the one thing in this block softer than the rest.
+POPUP_ARROW_W = 4
+POPUP_ARROW_ROWS = (8, 14)
+POPUP_ARROW_RIGHT_INSET = 7
+
+
+def popup_item_width(label_advance, shortcut_advance=None):
+    """What AWT asks Windows for, from `MeasureSelf` lines 567-580.
+
+    `label_advance` is **GDI's** advance, not Java's `stringWidth`: the same call takes
+    its height from Java and its width from GDI. An accelerator adds its own advance
+    plus a second gutter — which is what reserves the column, since the accelerator is
+    drawn `TA_RIGHT` at `textRect.right - checkWidth`.
+    """
+    width = label_advance + POPUP_CHECK_GUTTER
+    if shortcut_advance:
+        width += shortcut_advance + POPUP_CHECK_GUTTER
+    return width
+
+
+def popup_width(item_requests):
+    """The laid-out width of a whole drop-down: the widest request plus Windows' 36.
+
+    Every item then gets that width — the measured item rects all spanned the full
+    client — so this is equally the width of any one item in the popup.
+    """
+    return max(item_requests) + POPUP_WIDTH_PAD

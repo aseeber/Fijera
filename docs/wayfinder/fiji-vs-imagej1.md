@@ -326,11 +326,17 @@ case — but the 15 px is ij1 asking, not a platform given.
 The section above, and four other places in this repo, said the menu bar could never
 have reference pixels. The argument was that it is drawn in the non-client area and
 that `PrintWindow` and `java.awt.Robot` both return solid black on this desktop. Both
-premises are true. The conclusion is not, and the gap is one word: those techniques
-fail on **another process's** window.
+premises are true. The conclusion is not.
 
-`GetWindowDC` + `BitBlt` returns real pixels — whole frame, non-client included — for
-a window in our *own* process. So build one: a Win32 window with a real `HMENU`, and
+~~The gap is one word: those techniques fail on **another process's** window.~~
+**Corrected by #20 — the gap is not the process, it is the renderer.** `GetWindowDC` +
+`BitBlt` reads the window's DWM redirection surface, which holds pixels for any window
+that draws through **GDI** and is empty for a D3D/DirectComposition one. Chrome and UWP
+windows come back black whoever asks; Fiji's own menu popup comes back with real pixels
+from another process entirely. AWT is pure GDI, so any AWT window anywhere is
+capturable — see `tools/menupopup.py`.
+
+Either way the band can be had by building a window: a Win32 window with a real `HMENU`, and
 let Windows lay it out and paint it. `tools/menuband.py` is the worked example;
 `docs/wayfinder/menubar-native-609x20.png` is the result.
 

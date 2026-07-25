@@ -12,10 +12,17 @@ it in the window's *non-client* area, where a `paint()`-into-a-`BufferedImage`
 widget reference cannot reach and a `jjs` renderer reference knows nothing. And
 `PrintWindow` returns solid black on this desktop, as `java.awt.Robot` does.
 
-What none of that rules out is **capturing a window we own**. `GetWindowDC` plus
-`BitBlt` returns real pixels — the whole frame, non-client included — for a window
-in our own process. So the band can be had by building a Win32 window with a menu
-bar and asking Windows to draw it.
+What none of that rules out is `GetWindowDC` plus `BitBlt`, which returns real
+pixels — the whole frame, non-client included. So the band can be had by building a
+Win32 window with a menu bar and asking Windows to draw it.
+
+This used to say the technique needs "a window we own". It does not, and #20
+measured the actual rule: `GetWindowDC` reads the window's DWM redirection surface,
+which holds pixels only for a window that draws through **GDI**. Chrome and UWP
+windows come back black because they render through D3D/DirectComposition, not
+because they belong to another process — and Fiji's own menu popup comes back with
+real pixels from another process entirely. AWT is pure GDI, so any AWT window
+anywhere is capturable. See `tools/menupopup.py`.
 
 That makes this a reference for *what Windows draws given what AWT asks for*, which
 is exactly the thing Fiji puts on screen. Two halves, and both are cited rather
@@ -49,12 +56,29 @@ caption and border a plain probe window measures.
 A reconstruction that could not be checked would be worth little. This one is
 checked, which is what lets `tests/test_menu_bar_vs_fiji.py` assert against it.
 
+THE SELECTED AND DISABLED STATES, AND WHAT THEY ARE WORTH
+--------------------------------------------------------
+`capture_native_band(selected=, disabled=)` draws them, and `states_report()` checks
+them against `pyfiji.fiji_menubar`'s colour table. They carry weaker evidence than
+the resting band and it is worth being explicit, because the pixels look just as
+authoritative: in the resting band Windows contributes real painting — the 173 px
+past the last item, and the border row — whereas in these states it contributes only
+the item *rectangle*, since `MF_OWNERDRAW` means it draws no part of an item.
+
+They are still the only reference these states can have. ij1 never disables a
+top-level menu, and nothing on this desktop could open a real one to photograph. Two
+things do come out of it that are not just AWT's arithmetic restated: the highlight
+covers all 19 band rows and stops before the footprint's border row, and the
+disabled label's ink reaches one row lower than the enabled one, which is the +1,+1
+emboss copy showing.
+
 WHAT IT IS STILL NOT
 --------------------
 Not a picture of *Fiji's* window: the frame belongs to a probe window of ours, and
 only the band strip is meaningful. Nothing about the drop-down menus, which are
-separate native popups. And the item *hover* and *pressed* states are not drawn,
-because nothing here opens a menu.
+separate native popups — those are `tools/menupopup.py`, and they turned out to be
+capturable on the real Fiji rather than only on a probe. And no *pressed* state,
+which on a menu bar is the same thing as an open drop-down.
 """
 import ctypes as C
 import ctypes.wintypes as W
@@ -67,7 +91,12 @@ from pyfiji import fiji_menubar
 from pyfiji.ij1 import imagej, menus
 
 REFERENCE = "docs/wayfinder/menubar-native-609x20.png"
+STATES = "docs/wayfinder/menubar-native-states-609x20.png"
 SHEET = "docs/wayfinder/menubar-pyfiji-vs-native.png"
+
+#: Which items the states band draws in which state, so the asset and the tests that
+#: read it agree on where to look. `File` selected, `Edit` disabled.
+STATES_SELECTED, STATES_DISABLED = 0, 1
 
 LABELS = list(fiji_menubar.LABEL_WIDTHS)
 W_BAND = fiji_menubar.MENU_BAR_W
@@ -105,7 +134,9 @@ for _f, _rt, _at in (
 ):
     _f.restype, _f.argtypes = _rt, _at
 
-COLOR_MENUBAR, COLOR_MENUTEXT = 30, 7
+COLOR_MENU, COLOR_MENUTEXT = 4, 7
+COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_BTNSHADOW = 13, 14, 16
+COLOR_GRAYTEXT, COLOR_BTNHILIGHT, COLOR_MENUBAR = 17, 20, 30
 SRCCOPY = 0x00CC0020
 MF_POPUP, MF_OWNERDRAW, MIIM_DATA = 0x0010, 0x0100, 0x0020
 WS_OVERLAPPEDWINDOW = 0x00CF0000
@@ -170,11 +201,21 @@ def _arial_hfont():
     return gdi.CreateFontIndirectW(C.byref(lf))
 
 
-def capture_native_band():
+def capture_native_band(selected=None, disabled=()):
     """The band as Windows paints it, with AWT's owner-draw rule reproduced.
 
     Returns (strip, band_top, client_top) where `strip` is FOOTPRINT_H x MENU_BAR_W
     RGB: the band plus the 1 px border row below it.
+
+    `selected` and `disabled` are item indices, and they carry a weaker kind of
+    evidence than the resting band does -- worth saying, because the pixels look
+    exactly as authoritative. In the resting band Windows contributes real painting:
+    the 173 px past the last item, and the border row below. In these states it
+    contributes only the item *rectangle*; everything inside it is AWT's rule and
+    `GetSysColor`, because `MF_OWNERDRAW` means Windows draws no part of an item.
+    So they pin what AWT asks for, checked against the geometry Windows granted, and
+    they are the only reference these states can have -- ij1 never disables a
+    top-level menu, and no probe on this desktop could open a real one.
     """
     hfont = _arial_hfont()
 
@@ -200,17 +241,39 @@ def capture_native_band():
         if msg == WM_DRAWITEM:
             di = DRAWITEMSTRUCT.from_address(lp)
             if di.CtlType == ODT_MENU:
-                label = LABELS[di.itemData % len(LABELS)]
-                brush = gdi.CreateSolidBrush(u32.GetSysColor(COLOR_MENUBAR))
+                index = di.itemData % len(LABELS)
+                label = LABELS[index]
+                # DrawSelf's colour table, lines 369-399. ODS_SELECTED decides the
+                # background before enablement does, so a disabled *selected* item is
+                # grey text on the full highlight -- unreadable, and genuinely what
+                # Windows does. COLOR_MENUBAR rather than COLOR_MENU is the
+                # `IsTopMenu()` branch at line 382: the two are separate system
+                # colours that merely happen to be equal on this desktop.
+                enabled = index not in disabled
+                if index == selected:
+                    back = COLOR_HIGHLIGHT
+                    fore = COLOR_HIGHLIGHTTEXT if enabled else COLOR_GRAYTEXT
+                else:
+                    back, fore = COLOR_MENUBAR, COLOR_MENUTEXT
+                brush = gdi.CreateSolidBrush(u32.GetSysColor(back))
                 u32.FillRect(di.hDC, C.byref(di.rcItem), brush)
                 gdi.DeleteObject(brush)
                 old = gdi.SelectObject(di.hDC, hfont)
                 gdi.SetBkMode(di.hDC, 1)                        # TRANSPARENT
-                gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_MENUTEXT))
                 size = W.SIZE()
                 gdi.GetTextExtentPoint32W(di.hDC, label, len(label), C.byref(size))
                 x = (di.rcItem.left + di.rcItem.right - size.cx) // 2
                 y = (di.rcItem.top + di.rcItem.bottom - size.cy) // 2
+                # Lines 441-447: `bEmboss = !bEnabled && !SELECTED` draws the label
+                # TWICE, offset +1,+1 in COLOR_BTNHILIGHT first. Note COLOR_GRAYTEXT
+                # is assigned at line 388 for this case and then overwritten here, so
+                # a resting disabled label is never grey -- it is embossed.
+                if not enabled and index != selected:
+                    gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_BTNHILIGHT))
+                    gdi.TextOutW(di.hDC, x + 1, y + 1, label, len(label))
+                    gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_BTNSHADOW))
+                else:
+                    gdi.SetTextColor(di.hDC, u32.GetSysColor(fore))
                 gdi.TextOutW(di.hDC, x, y, label, len(label))
                 gdi.SelectObject(di.hDC, old)
                 return 1
@@ -393,11 +456,54 @@ def report(out=sys.stdout):
     return native, mine, nat, ours
 
 
-def sheet(native, mine, path=SHEET, zoom=3):
-    """Three strips at `zoom`x: native, PyFiji, and the two overlaid as a difference."""
+def states_report(out=sys.stdout):
+    """The bar's selected and disabled states (#20), and what the pixels say.
+
+    Reported separately from `report()` because the comparison is different in kind:
+    there is no Fiji-side number to diff against, so this checks the capture against
+    `pyfiji.fiji_menubar`'s pinned colour table instead of against a measurement taken
+    some other way. See `capture_native_band` on why that is the best available here.
+    """
+    band, _, _ = capture_native_band(selected=STATES_SELECTED,
+                                     disabled=(STATES_DISABLED,))
+    left = sum(fiji_menubar.ITEM_WIDTHS[:STATES_SELECTED])
+    width = fiji_menubar.ITEM_WIDTHS[STATES_SELECTED]
+    fill = {tuple(int(v) for v in band[y, x])
+            for y in range(fiji_menubar.BAND_HEIGHT)
+            for x in (left, left + width - 1)}
+    border = {tuple(int(v) for v in band[fiji_menubar.BAND_HEIGHT, x])
+              for x in range(left, left + width)}
+    print("\nTHE BAR'S SELECTED AND DISABLED STATES -- AWT's rule, Windows' rectangle",
+          file=out)
+    print(f"  selected item '{LABELS[STATES_SELECTED]}': edge columns over the whole"
+          f" {fiji_menubar.BAND_HEIGHT} px band are {sorted(fill)}", file=out)
+    print(f"    pinned HIGHLIGHT {fiji_menubar.HIGHLIGHT}"
+          f"   {'agree' if fill == {fiji_menubar.HIGHLIGHT} else 'DISAGREE'}", file=out)
+    print(f"  the border row under it stays {sorted(border)}"
+          f"   {'agree' if border == {fiji_menubar.BAND_BACKGROUND} else 'DISAGREE'}"
+          f"   -- so the highlight is band-tall, not footprint-tall", file=out)
+
+    dleft = sum(fiji_menubar.ITEM_WIDTHS[:STATES_DISABLED])
+    dwidth = fiji_menubar.ITEM_WIDTHS[STATES_DISABLED]
+    cell = band[:, dleft:dleft + dwidth]
+    present = {tuple(int(v) for v in p) for p in cell.reshape(-1, 3)}
+    rows = ink_rows(cell, fiji_menubar.BAND_BACKGROUND)
+    label = LABELS[STATES_DISABLED]
+    embossed = {fiji_menubar.EMBOSS_HIGHLIGHT, fiji_menubar.EMBOSS_SHADOW} <= present
+    print(f"  disabled item '{label}': both emboss colours present"
+          f"   {'yes' if embossed else 'NO'}", file=out)
+    print(f"    ink rows {rows}, against {fiji_menubar.LABEL_INK_ROWS[label]} enabled"
+          f"   -- one row lower, which is the +1,+1 copy showing", file=out)
+    return band
+
+
+def sheet(native, mine, states=None, path=SHEET, zoom=3):
+    """Strips at `zoom`x: native, PyFiji, and the bar's selected/disabled states."""
     label_w, pad = 176, 26
     pairs = [("Fiji: Windows/AWT, 19 px band + 1 px border", native),
              (f"PyFiji: {mine.shape[0]} px menu row", mine)]
+    if states is not None:
+        pairs.append(("Native states: File selected, Edit disabled", states))
     width = label_w + W_BAND * zoom + 20
     height = sum(a.shape[0] * zoom + pad for _, a in pairs) + 20
     out = Image.new("RGB", (width, height), (250, 250, 250))
@@ -417,8 +523,10 @@ def sheet(native, mine, path=SHEET, zoom=3):
 
 if __name__ == "__main__":
     native, mine, _, _ = report()
+    states = states_report()
     if "--write" in sys.argv:
         Image.fromarray(native).save(REFERENCE)
-        print(f"wrote {REFERENCE}")
+        Image.fromarray(states).save(STATES)
+        print(f"wrote {REFERENCE}\nwrote {STATES}")
     if "--sheet" in sys.argv:
-        sheet(native, mine)
+        sheet(native, mine, states)

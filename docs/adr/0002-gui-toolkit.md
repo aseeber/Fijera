@@ -277,8 +277,12 @@ and "match the window height" needed a target:
 **The band is picturable, which four places in this repo said it never could be.**
 The reasoning for that claim was sound as far as it went — non-client, and both
 `PrintWindow` and `java.awt.Robot` return solid black on this desktop. What it missed
-is that `GetWindowDC` + `BitBlt` returns real pixels for a window in **our own**
-process. So `tools/menuband.py` builds a Win32 window with a menu bar, reproduces
+is that `GetWindowDC` + `BitBlt` returns real pixels ~~for a window in **our own**
+process~~ — **Revised by [ADR 0006](0006-classic-menu-appearance.md):** ownership was
+never the gate. It reads the window's DWM redirection surface, which holds pixels for
+any window that draws through **GDI** and is empty for a D3D/DirectComposition one.
+Chrome and UWP come back black; Fiji's own menu popup comes back with real pixels from
+another process entirely. So `tools/menuband.py` builds a Win32 window with a menu bar, reproduces
 AWT's owner-draw rule from `awt_MenuItem.cpp`, and captures what Windows paints:
 [`docs/wayfinder/menubar-native-609x20.png`](../wayfinder/menubar-native-609x20.png).
 The renderer is genuinely the OS; only the request is transcribed, and the
