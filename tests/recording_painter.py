@@ -17,7 +17,9 @@ Ops are recorded as plain tuples so a test can assert on exact coordinates:
     ("rect", x, y, w, h)
     ("oval", x, y, w, h)
     ("polyline", ((x, y), ...))
-    ("polygon", ((x, y), ...))
+    ("draw_polygon", ((x, y), ...))     closed outline
+    ("polygon", ((x, y), ...))          filled
+    ("fill_oval", x, y, w, h)
     ("string", s, x, y)
 """
 
@@ -48,8 +50,14 @@ class RecordingPainter:
     def draw_oval(self, x, y, w, h):
         self.ops.append(("oval", x, y, w, h))
 
+    def fill_oval(self, x, y, w, h):
+        self.ops.append(("fill_oval", x, y, w, h))
+
     def draw_polyline(self, pts):
         self.ops.append(("polyline", tuple(tuple(p) for p in pts)))
+
+    def draw_polygon(self, pts):
+        self.ops.append(("draw_polygon", tuple(tuple(p) for p in pts)))
 
     def fill_polygon(self, pts):
         self.ops.append(("polygon", tuple(tuple(p) for p in pts)))

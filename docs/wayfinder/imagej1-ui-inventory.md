@@ -20,6 +20,8 @@ Fiji's interface is the **specification**, not a starting point for design. Ever
 ## What this document is not
 
 - **Not Fiji.** Fiji is ij1 plus a launcher, an updater, the Script Editor, and a large plugin set. This inventory covers ij1 only. ~~Fiji-specific UI is unmeasured — see *Known gaps*.~~ **The Fiji delta has now been measured** against the real install at `C:\Utility\Fiji.app` (Fiji 2.14.0 / ij1 1.54p): see [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md). The headline is that Fiji adds **no** top-level menu and removes **nothing**, so this document's structure holds; what it supersedes is flagged inline below with **▸ Fiji:** notes. Note the version skew — this document was read from ij1 **1.54u**, the measured install runs **1.54p**.
+
+  **Read the ▸ Fiji notes as the spec, not as trivia.** When they were written, ij1 was the target and they were asides. [ADR 0005](../adr/0005-fiji-window-target.md) has since made **the Fiji window** the fidelity target and pinned the version at **1.54p**, so where a ▸ Fiji note disagrees with the surrounding ij1 text, the note wins and the ij1 text is background. This document stays an ij1 inventory — that is still what it is for, since ij1's classes draw nearly everything — but it is no longer the last word on the main window.
 - **Not a plan.** It records what exists, not what PyFiji should build or in what order.
 - **Not numeric behaviour.** Only what the user sees. Whether `scikit-image` reproduces ij1's arithmetic is a separate open question on the map.
 
@@ -304,7 +306,12 @@ Anything added after startup goes through `addPluginSeparatorIfNeeded` (one auto
 > [`toolbar-fiji-609x31.png`](toolbar-fiji-609x31.png), which **settles the
 > crisp-versus-soft question ADR 0002 could only infer**: axis-aligned bevels are
 > crisp, diagonal icon strokes are antialiased, exactly as the Java2D contract
-> predicted. And beware a measurement trap — a main window that has not been
+> predicted. Diffing PyFiji against that file later showed it was **not**
+> reproducing the crisp half: Qt has no equivalent of Java2D's
+> `STROKE_NORMALIZE`, so with antialiasing on it centred a 1 px pen on the
+> coordinate and smeared every axis-aligned line in the icon pass across two rows
+> at ~60% coverage. `QtPainter` now suppresses antialiasing for those, and the
+> "more modes" triangles match this render pixel for pixel. And beware a measurement trap — a main window that has not been
 > `pack()`ed reports the toolbar as **599×21**, with icons clipped and the red
 > popup triangles missing. That is a stale layout, not a real size; one `pack()`
 > restores 609×31.
@@ -356,10 +363,22 @@ Anything added after startup goes through `addPluginSeparatorIfNeeded` (one auto
 > | 19 | empty | empty |
 >
 > The mechanism is that Fiji ships `macros/StartupMacros.fiji.ijm` in place of
-> ij1's `macros/StartupMacros.txt`, declaring exactly these six tools. **This is a
-> visible divergence for PyFiji**, which draws slots 13–19 blank. Caveat: the ij1
-> column is ij1's *hard-coded* fallback set, measured with no `macros/` directory
-> present, so it is ij1's floor rather than a stock install's default.
+> ij1's `macros/StartupMacros.txt`, declaring exactly these six tools. ~~**This is a
+> visible divergence for PyFiji**, which draws slots 13–19 blank.~~ **Closed by
+> [ADR 0005](../adr/0005-fiji-window-target.md)**: Fiji's six are the target, and
+> PyFiji now draws them from the real icon strings through
+> `pyfiji.ij1.toolbar.draw_icon_string` (the mini-language in *Notes* below,
+> transcribed) with the measured data in `pyfiji.fiji_toolset`.
+>
+> Caveat, and it matters more than it looks: the ij1 column is ij1's set measured
+> with no `macros/` directory present, so it is ij1's floor rather than a stock
+> install's default. That floor is **not** empty, which is the thing to take away —
+> the four tools come from resources inside ij1's own jar
+> (`/macros/DeveloperMenuTool.txt` and `/macros/FloodFillTool.txt` as macro tools,
+> `BrushTool` and `ArrowTool` as `PlugInTool` classes, all named in
+> `Toolbar.builtInTools`). So seven blank slots was never ij1's appearance either,
+> and this was a PyFiji bug under *both* readings of the target rather than a
+> consequence of choosing one.
 
 Notes: an *empty* custom slot shows the fallback `ImageJ 1.54u / Java <v> (64-bit)` (`Toolbar.java:693-695`). Tool ids `SPARE1`–`SPARE9` are obsolete aliases (`Toolbar.java:129-130`). `legacyMode` (triggered only by TrakEM2's `Select and Transform Tool` in slot CUSTOM1) shifts all custom ids by one and hides the unused line variants (`Toolbar.java:328-335,1753-1754`). Icon-string mini-language: `B N R F O V/o C L D P G H T` commands with digits `0`–`9` and letters `a`–`n` encoding 0–23 scaled units; `C123` means "use the current foreground colour" (`Toolbar.java:516-612,947-948`); `icon:name.png` loads a PNG from `macros/toolsets/icons/`.
 
@@ -401,6 +420,13 @@ Drawn inside the dropper button (`Toolbar.java:448-468`): the **background** col
 > visible single thing Fiji adds anywhere. See
 > [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §2. The `ProgressBar` geometry itself,
 > `#EDEDED`, and the `SansSerif` 13 status font were all confirmed live in both.
+>
+> **[ADR 0005](../adr/0005-fiji-window-target.md) makes Fiji's four-widget row the
+> target**, so for the main window this section is background and
+> `pyfiji.fiji_status_bar` is the spec. Everything below about `ProgressBar` still
+> applies unchanged — Fiji relocates that widget without altering it. One Fiji
+> defect is reproduced deliberately: its status `JLabel` is 870 px wide inside a
+> 609 px panel, where ij1 stops at 479.
 
 `ij.gui.ProgressBar` is a `Canvas` sized `WIDTH=120` × `HEIGHT=20`, instantiated as `(int)(120*guiScale)` × `(int)(20*guiScale)` (`ProgressBar.java:14-15`, `ImageJ.java:183`). Internal bar geometry: `x=3, y=5, width=canvasWidth-8` (=112), `height=canvasHeight-7` (=13) (`ProgressBar.java:39-46`).
 
