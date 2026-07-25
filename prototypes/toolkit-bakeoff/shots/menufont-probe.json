@@ -1,0 +1,29 @@
+{
+  "tk": {
+    "default": {
+      "has_native_menu": true,
+      "window_w": 625,
+      "window_h": 90,
+      "client_h": 31,
+      "reqheight": 31
+    },
+    "font_15pt": {
+      "has_native_menu": true,
+      "window_w": 625,
+      "window_h": 90,
+      "client_h": 31,
+      "reqheight": 31
+    },
+    "font_changes_menu_row": false,
+    "verdict": "Tk CANNOT set the native menu-bar font: identical window height with and without a 15 pt font"
+  },
+  "wx": {
+    "menubar_has_SetFont_attr": true,
+    "SetFont_returned_true": true,
+    "frame_h_before": 250,
+    "frame_h_after": 250,
+    "font_changes_menu_row": false,
+    "has_native_menu": true,
+    "verdict": "wx CANNOT set the native menu-bar font: frame height unchanged after SetFont"
+  }
+}

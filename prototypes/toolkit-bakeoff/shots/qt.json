@@ -1,0 +1,18 @@
+{
+  "toolkit": "PySide6 6.11.1 (Qt 6)",
+  "license": "LGPLv3 / commercial",
+  "toolbar_size": "609x31",
+  "toolbar_target": "609x31",
+  "main_window_client": "609x80",
+  "menubar_height": 29,
+  "menu_native_win32": false,
+  "win32_menu_row_height": 20,
+  "menu_15pt_advance_n": 11,
+  "menu_15pt_ascent": 20,
+  "menu_15pt_height": 25,
+  "device_pixel_ratio": 1.0,
+  "ms_per_frame_mag1": 3.45,
+  "ms_per_frame_mag2": 1.84,
+  "ms_per_frame_zoomed_out": 1.71,
+  "image": "2048x2048 16-bit, ROI overlay present (double-buffered path)"
+}
