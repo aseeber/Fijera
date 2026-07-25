@@ -169,10 +169,22 @@ class MainWindow(QWidget):
                         sub.addAction(si)
                 else:
                     txt, _, sc = label.rpartition(" ^")
-                    act = QAction(txt or label, self)
-                    if txt:      # "^^X" in the table means Ctrl+Shift+X
-                        mods = "Ctrl+Shift+" if sc.startswith("^") else "Ctrl+"
-                        act.setShortcut(QKeySequence(mods + sc.lstrip("^")))
+                    if not txt:
+                        m.addAction(QAction(label, self))
+                        continue
+                    # "^^X" in the table means Ctrl+Shift+X
+                    shift = sc.startswith("^")
+                    key = sc.lstrip("^")
+                    # The accelerator's *text* is AWT's, not Qt's. Qt appends
+                    # `QKeySequence::toString(NativeText)` only when the text carries no
+                    # tab of its own, so writing the tab here displaces it — and
+                    # NativeText is per-OS, which ADR 0001 forbids. The QAction keeps
+                    # the real sequence, so key handling is untouched. See
+                    # `fiji_menubar.accelerator_text`.
+                    act = QAction(
+                        f"{txt}\t{fiji_menubar.accelerator_text(key, shift)}", self)
+                    act.setShortcut(QKeySequence(
+                        ("Ctrl+Shift+" if shift else "Ctrl+") + key))
                     m.addAction(act)
 
     def set_status(self, s):

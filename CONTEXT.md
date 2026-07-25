@@ -124,6 +124,15 @@ asserted by `tests/test_menu_popup_vs_fiji.py`. A drop-down has to be *open* to 
 measured at all (`GetMenuItemRect` on a closed popup returns TRUE with a degenerate
 rect), which is a separate problem those tools solve.
 
+Where the real application cannot be made to show something, the probe form of this
+technique is what is left. `docs/wayfinder/menupopup-accel-264x161.png` is an
+owner-draw popup of our own carrying a real accelerator column, because an AWT
+`PopupMenu` item never has one — `WMenuItemPeer.readShortcutLabel` requires a
+`WMenuBarPeer` in the peer's parent chain, deliberately, under JDK bug 6288578 — and no
+menu-bar drop-down could be opened here. It is weaker evidence than Fiji's own popup
+and stronger than nothing: Windows still lays the item out and grants the width, and
+only the eight lines that place the string are transcribed.
+
 Five standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
@@ -131,12 +140,16 @@ only constrains what it actually captures: a glyph's ink extent depends on the
 sub-pixel phase of its pen, so it is evidence *in place* and not in general. A
 platform reference is only as good as the request it reproduces — its Windows half is
 real, its AWT half is a transcription, so it has to keep being checked against
-numbers measured some other way. And a pinned platform value may have a **themeable**
-source: `COLOR_HIGHLIGHT` follows the user's accent colour, so
-`fiji_menubar.HIGHLIGHT` is pinned knowing a re-measure on a themed desktop will
-legitimately contradict it — see [ADR 0006](docs/adr/0006-classic-menu-appearance.md).
-Such a value is not a measurement that can be re-run for confirmation, and has to say
-so at the point it is written down.
+numbers measured some other way. And a pinned platform value may have a
+**configurable** source, which makes it evidence about *one* machine in a way even a
+platform reference usually is not. Two now, from different layers: `COLOR_HIGHLIGHT`
+follows the user's accent colour, so `fiji_menubar.HIGHLIGHT` is pinned knowing a
+re-measure on a themed desktop will legitimately contradict it (see
+[ADR 0006](docs/adr/0006-classic-menu-appearance.md)); and the accelerator key names in
+`fiji_menubar.ACCEL_KEY_TEXT` come from `Toolkit.getProperty("AWT.closeBracket", ...)`,
+so they are `sun.awt.resources.awt` strings and a localised JVM would contradict every
+one of them. Neither is a measurement that can be re-run for confirmation, and each has
+to say so at the point it is written down.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by

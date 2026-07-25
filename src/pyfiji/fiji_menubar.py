@@ -96,14 +96,23 @@ different font systems: **height from Java, width from GDI**. Getting that backw
 is easy and self-consistent, which is why the width formula below is a function with
 the provenance in its docstring rather than a bare number.
 
+**The accelerator column splits in two, and #21 settled both halves separately.** Its
+*contents* are measured exactly — see `accelerator_text` — because they live in a Java
+field and Java can be asked. Its *position* has no Windows contribution at all to
+measure: `DrawSelf` sets `textRect = drawInfo.rcItem` verbatim, with no inset, and
+draws the string `TA_RIGHT` at `textRect.right - checkWidth`, so the OS supplies only
+the item rectangle and `checkWidth`, both already measured. What confirms it is a
+probe rather than a real drop-down: no menu-bar drop-down could be opened here, and a
+`PopupMenu`'s items never carry a `shortcutLabel` — `WMenuItemPeer.readShortcutLabel`
+walks the parent chain for a `WMenuBarPeer` and nulls the field when it finds none,
+which is JDK fix 6288578 suppressing them in popups deliberately. So
+`tools/menupopup.py` reproduces `MeasureSelf`'s accelerator term and `DrawSelf`'s
+eight-line branch, and Windows lays out and photographs the result.
+
 What was **not** measured, and so is not claimed here: the horizontal *offset* of
 the first item within the frame (the probe read it at client x=0, but the frame's
 non-client border makes that a derived rather than a directly comparable number);
-the **accelerator column**, because AWT never sets `shortcutLabel` on a `PopupMenu`
-item — the only popup this desktop would open is the one kind that cannot show one,
-proved by arithmetic, since Fiji's popup was granted 147 px where the
-with-accelerators request would have been 185 and Windows never grants less than it
-is asked for; the exact **check-mark glyph**, which is a 26x26 1-bpp `CHECK_BITMAP`
+the exact **check-mark glyph**, which is a 26x26 1-bpp `CHECK_BITMAP`
 resource inside `awt.dll` rather than anything of Windows'; how a **submenu popup**
 is positioned against its parent item; and whether Windows' menu fade applies.
 """
@@ -309,6 +318,85 @@ POPUP_WIDTH_PAD = 36
 POPUP_ARROW_W = 4
 POPUP_ARROW_ROWS = (8, 14)
 POPUP_ARROW_RIGHT_INSET = 7
+
+
+# --------------------------------------------------------------------------
+# The accelerator column's *contents* (#21)
+# --------------------------------------------------------------------------
+# Position and contents come from different places, and only one of them is
+# reachable from Windows. `DrawSelf` reads the string out of a **Java field** on the
+# peer — `WMenuItemPeer.shortcutLabel` — so it is not in the `HMENU` and no Win32
+# query can ever recover it. Java can, exactly: the strings below were measured by
+# calling `MenuShortcut.toString()` in Fiji's own bundled JVM through `jjs`, which is
+# the same technique that produced the Java2D text references and needs no Fiji
+# running. Re-measurable with `tools/menupopup.py --accel`.
+#
+# `MenuShortcut.toString()` is
+#
+#     KeyEvent.getKeyModifiersText(modifiers) + "+" + KeyEvent.getKeyText(key)
+#
+# with `modifiers` = `Toolkit.getMenuShortcutKeyMask()` (2, i.e. CTRL, on Windows)
+# plus `Event.SHIFT_MASK` when the shortcut uses shift.
+#
+# **Qt cannot supply these strings, and not only because of the spelled-out names.**
+# `QKeySequence::toString(NativeText)` is per-OS by design — macOS renders it with
+# the Command and Shift glyphs — which ADR 0001 rules out outright, one appearance on
+# every OS. So PyFiji names the keys itself, from here.
+ACCEL_MODIFIER = "Ctrl"
+ACCEL_MODIFIER_SHIFT = "Ctrl+Shift"
+ACCEL_JOIN = "+"
+
+#: `getKeyText` for every key ij1 can actually put in the column, and no more.
+#: `Menus.convertShortcutToCode` (Menus.java:1553) accepts only `a-z`, `A-Z`, `0-9`,
+#: `F1`-`F12` and the `N<x>` numeric-keypad forms — and F-keys are zeroed at
+#: `Menus.java:539` before a `MenuShortcut` is ever built, so they reach the *label*
+#: (the `[F1]` bracket stays on it) and never this column. Letters and digits need no
+#: entry: `getKeyText` returns the character itself, upper-cased. That leaves the
+#: keypad, plus one hard-coded exception.
+#:
+#: **`]` is the one spelled-out accelerator in the whole target application.**
+#: `Menus.java:234` passes `KeyEvent.VK_CLOSE_BRACKET` for Window > Show All, and
+#: `getKeyText` renders it "Close Bracket" — so Fiji draws `Ctrl+Close Bracket`, 124 px
+#: of it, where Qt would draw `Ctrl+]` at 36. Nothing else can reach a punctuation key:
+#: `convertShortcutToCode` returns 0 for one, so neither `IJ_Props.txt` nor a Fiji
+#: plugin's `plugins.config` can introduce another, and the tree's only other
+#: `new MenuShortcut` sites are in `Editor.java`, the class Fiji replaces.
+#:
+#: **A caution of the same class as `HIGHLIGHT`'s.** These names are not constants of
+#: AWT: `getKeyText` returns `Toolkit.getProperty("AWT.closeBracket", "Close Bracket")`,
+#: so they come from the `sun.awt.resources.awt` bundle and a localised JVM would
+#: legitimately contradict every one of them. Pinned anyway, under ADR 0001 — the
+#: target is one appearance everywhere, and the team's JVM is the one measured.
+ACCEL_KEY_TEXT = {
+    "]": "Close Bracket",
+    "N0": "NumPad-0", "N1": "NumPad-1", "N2": "NumPad-2", "N3": "NumPad-3",
+    "N4": "NumPad-4", "N5": "NumPad-5", "N6": "NumPad-6", "N7": "NumPad-7",
+    "N8": "NumPad-8", "N9": "NumPad-9",
+    "N/": "NumPad /", "N*": "NumPad *", "N-": "NumPad -", "N+": "NumPad +",
+    "N.": "NumPad .",
+}
+
+#: Measured advances, for the same reason `LABEL_WIDTHS` is pinned: so a font or
+#: hinting regression fails a test instead of quietly agreeing with itself. Java's
+#: `stringWidth` at a 15 px em, which #17 established is GDI's advance too. The
+#: extremes of the alphanumeric set are here rather than all 72 of them.
+ACCEL_ADVANCES = {
+    "Ctrl+I": 35, "Ctrl+O": 44, "Ctrl+W": 47,
+    "Ctrl+Shift+I": 73, "Ctrl+Shift+W": 85,
+    "Ctrl+Close Bracket": 124,
+}
+
+
+def accelerator_text(key, shift=False):
+    """The string AWT draws in the accelerator column, from `MenuShortcut.toString()`.
+
+    `key` is ij1's own shortcut token — a single character, or one of the `N<x>`
+    keypad forms — as it appears in the bracket at the end of an `IJ_Props.txt`
+    command. Case is not the shift flag here: ij1 encodes that separately, by adding
+    200 to the key code (`Menus.java:1587`) and unpacking it at `Menus.java:542`.
+    """
+    name = ACCEL_KEY_TEXT.get(key) or key.upper()
+    return (ACCEL_MODIFIER_SHIFT if shift else ACCEL_MODIFIER) + ACCEL_JOIN + name
 
 
 def popup_item_width(label_advance, shortcut_advance=None):

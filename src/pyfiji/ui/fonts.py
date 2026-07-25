@@ -18,11 +18,21 @@ def ij_font(pixel_size, families=None, bold=False):
     `families` is a preference list, defaulting to `fonts.UI_FONT_FAMILIES`
     (Arial, then metric-compatible substitutes). Qt walks it and takes the first
     available, which is the same thing ij1's FontUtil does by hand.
+
+    **Kerning off, and it is not a preference (#21).** Qt kerns by default; neither
+    of the systems being reproduced does. AWT measures with `GetTextExtentPoint32`
+    and draws with `TextOut`, which sum per-glyph advances, and Java2D applies
+    kerning only when a `TextAttribute.KERNING` is set, which ij1 never sets. The
+    difference is invisible until a string contains a kern pair — which is why #17
+    could prove GDI, Java2D and Qt exactly equal across the menu bar and miss it
+    entirely: all eight of its labels are single words. `Show All` and `Close All`
+    both carry a `" A"` pair, and Qt drew them 55 and 56 against GDI's 56 and 57.
     """
     f = QFont()
     f.setFamilies(list(families or fonts.UI_FONT_FAMILIES))
     f.setPixelSize(pixel_size)
     f.setHintingPreference(hinting_for(pixel_size))
+    f.setKerning(False)
     if bold:
         f.setBold(True)
     return f
