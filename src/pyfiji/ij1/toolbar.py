@@ -44,17 +44,25 @@ TOOLBAR_H = BUTTON_HEIGHT                                            # 31
 
 # Toolbar.java:144 — icons[getNumTools()-1] = "C900T0d18>T6d18>"
 #
-# Decoded through the 'T' handler at Toolbar.java:563-568, where each v() reads one
-# base-24 digit (see icon_digit — '0'-'9' then 'a'-'n', NOT hex):
+# This really is an icon *string*, not a special case, and it is drawn the way
+# every custom slot is drawn: Toolbar.java:351-354 routes any tool from CUSTOM1
+# up through `drawIcon(g, tool, x+1, y+1)`, and the More-Tools slot is
+# getNumTools()-1 = 22, well past CUSTOM1 = 15. So it goes through the
+# interpreter, at the same +1,+1 as Fiji's six tools.
+#
+# Hand-decoding it instead cost a pixel in each axis. Through the 'T' handler at
+# Toolbar.java:562-570, where each v() reads one base-24 digit (see icon_digit —
+# '0'-'9' then 'a'-'n', NOT hex):
 #     x2 = x + v() - 2;  y2 = y + v();  size = v()*10 + v() + 1;  char = next
 #   T 0 d 1 8 >  ->  x-2, y+13, size 1*10+8+1 = 19, '>'
 #   T 6 d 1 8 >  ->  x+4, y+13, size 19,             '>'
+# and since x,y are already (origin+1), the glyphs land at origin-1 and origin+5.
 # So ">>" is two separate glyphs at 19 px, not one two-character string, and it is
 # much larger than the surrounding chrome.
 MORE_TOOLS_INDEX = NUM_BUTTONS - 1     # 20
-MORE_TOOLS_COLOR = (144, 0, 0)         # C900 -> (9,0,0)*16
-MORE_TOOLS_FONT_SIZE = 19
-MORE_TOOLS_GLYPHS = ((-2, 13), (4, 13))
+MORE_TOOLS_ICON = "C900T0d18>T6d18>"
+MORE_TOOLS_COLOR = (144, 0, 0)         # what C900 decodes to: (9,0,0)*16
+MORE_TOOLS_FONT_SIZE = 19              # what 1,8 decodes to: 1*10+8+1
 
 TOOL_NAMES = ["Rectangle", "Oval", "Polygon", "Freehand", "Line", "Angle",
               "Point", "Wand", "Text", "Magnifier", "Hand", "Dropper"]
@@ -113,12 +121,10 @@ TOOL_ICONS = {
         ("DDOT", 13, -2), ("DDOT", 16, 10)],
     # POINT and WAND switch to Roi.getColor() mid-icon — ij1's own dependency
     # (Toolbar.java:417 and :428), which is why this module imports ROI_COLOR
-    # rather than defining a yellow of its own.
-    6: [("OFF", 0, 0), ("M", 1, 8), ("D", 6, 8), ("D", 6, 6), ("D", 10, 6),
-        ("D", 10, 10), ("D", 6, 10), ("D", 6, 9), ("M", 8, 1), ("D", 8, 5),
-        ("M", 11, 8), ("D", 15, 8), ("M", 8, 11), ("D", 8, 15), ("M", 8, 8),
-        ("D", 8, 8), ("C", ROI_COLOR), ("M", 7, 7), ("D", 9, 7), ("M", 7, 8),
-        ("D", 9, 8), ("M", 7, 9), ("D", 9, 9), ("C", TB_TOOL), ("TRI", 16, 16)],
+    # rather than defining a yellow of its own. POINT is the one slot whose icon
+    # depends on a *preference*, so both of its forms live further down and this
+    # entry is filled in from MULTI_POINT_MODE.
+    6: None,
     7: [("OFF", 2, 1), ("DOT", 4, 0), ("M", 2, 0), ("D", 3, 1), ("D", 4, 2),
         ("M", 0, 0), ("D", 1, 1), ("M", 0, 2), ("D", 1, 3), ("D", 2, 4),
         ("DOT", 0, 4), ("M", 3, 3), ("D", 15, 15), ("C", ROI_COLOR),
@@ -143,6 +149,77 @@ TOOL_ICONS = {
          ("C", TB_GRAY), ("PG", 9, 6, 2, 13, 2, 15, 4, 15, 11, 8),
          ("C", TB_TOOL), ("TRI", 12, 21)],
 }
+
+# --------------------------------------------------------------------------
+# The Point tool's two icons — Toolbar.java:408-423
+# --------------------------------------------------------------------------
+# Five of the toolbar's icons depend on tool sub-state, not just on which slot
+# they occupy: rectType (3 ways), ovalType (3), arrowMode (2), which of
+# LINE/POLYLINE/FREELINE occupies slot 4 (Toolbar.java:296 draws `lineType`), and
+# multiPointMode (2). That is 108 combinations of the strip.
+#
+# Only ONE of them persists. `rectType`, `ovalType` and `lineType` are private
+# statics with fixed initialisers (Toolbar.java:106-112) and `arrowMode` is only
+# ever assigned at run time, so all four are back at their defaults every launch —
+# which is what TOOL_ICONS already draws. `multiPointMode` is different: it is
+# `Prefs.multiPointMode`, a bit in `prefs.options`, and MULTI_POINT_MODE is in
+# ij1's own `defaultOptions` (Prefs.java:552). So multi-point is what a fresh ij1
+# shows, and `prefs.options=549601296` in the team's IJ_Prefs.txt has bit 23 set,
+# so it is what they see too. Reproducing the single-point icon at startup was a
+# bug against both.
+#
+# The other four are deliberately not modelled: they cannot be wrong until
+# something can switch them, which needs the alt/long-click interaction PyFiji
+# does not have yet.
+MULTI_POINT_MODE = True                # Prefs.multiPointMode
+
+
+def _point_ops(cx, cy):
+    """Toolbar.drawPoint, Toolbar.java:488-494, verbatim:
+
+        g.setColor(toolColor);
+        m(x-3,y); d(x+3,y);
+        m(x,y-3); d(x,y+3);
+        g.setColor(Roi.getColor());
+        dot(x,y); dot(x-1,y-1);
+
+    The argument is the **centre**, so the cross spans x-3..x+3 — which means
+    drawPoint(9,0) reaches three pixels *above* the icon origin. And there are two
+    ROI-colour dots, not one. Get either wrong and the whole cluster moves.
+    """
+    return [("C", TB_TOOL),
+            ("M", cx - 3, cy), ("D", cx + 3, cy),
+            ("M", cx, cy - 3), ("D", cx, cy + 3),
+            ("C", ROI_COLOR), ("DOT", cx, cy), ("DOT", cx - 1, cy - 1)]
+
+
+# Toolbar.java:411-412 — drawPoint(1,3) (9,0) (15,5) (10,11) (2,13). No colour
+# reset before the triangle: drawTriangle sets triangleColor itself.
+MULTI_POINT_ICON = (
+    [("OFF", 0, 0)]
+    + _point_ops(1, 3) + _point_ops(9, 0) + _point_ops(15, 5)
+    + _point_ops(10, 11) + _point_ops(2, 13)
+    + [("TRI", 16, 16)]
+)
+
+# Toolbar.java:414-420 — the single large crosshair with a 3x3 ROI-colour centre.
+SINGLE_POINT_ICON = [
+    ("OFF", 0, 0), ("M", 1, 8), ("D", 6, 8), ("D", 6, 6), ("D", 10, 6),
+    ("D", 10, 10), ("D", 6, 10), ("D", 6, 9), ("M", 8, 1), ("D", 8, 5),
+    ("M", 11, 8), ("D", 15, 8), ("M", 8, 11), ("D", 8, 15), ("M", 8, 8),
+    ("D", 8, 8), ("C", ROI_COLOR), ("M", 7, 7), ("D", 9, 7), ("M", 7, 8),
+    ("D", 9, 8), ("M", 7, 9), ("D", 9, 9), ("C", TB_TOOL), ("TRI", 16, 16),
+]
+
+TOOL_ICONS[6] = MULTI_POINT_ICON        # ij1's default, and the team's
+
+
+def icon_ops(index):
+    """The op list for a built-in slot, honouring the one piece of tool state that
+    can differ at startup. Returns None for a slot with no built-in icon."""
+    if index == 6:
+        return MULTI_POINT_ICON if MULTI_POINT_MODE else SINGLE_POINT_ICON
+    return TOOL_ICONS.get(index)
 
 
 # --------------------------------------------------------------------------
@@ -231,12 +308,13 @@ def draw_toolbar(p: Painter, current_tool=0, fg=(255, 255, 255), bg=(0, 0, 0),
             ox += 1
             oy += 1
         if index == MORE_TOOLS_INDEX:
-            p.set_color(MORE_TOOLS_COLOR)
-            p.set_font(MORE_TOOLS_FONT_SIZE)
-            for dx, dy in MORE_TOOLS_GLYPHS:
-                p.draw_string(">", ox + dx, oy + dy)
-        elif index in TOOL_ICONS:
-            _icon(p, TOOL_ICONS[index], ox, oy, fg, bg)
+            # Not a special case in ij1 and no longer one here: Toolbar.java:351-354
+            # sends every tool from CUSTOM1 up through drawIcon at x+1, y+1, and
+            # this slot is tool 22. Drawing it by hand at ox,oy put both glyphs a
+            # pixel up and left of Fiji's.
+            draw_icon_string(p, MORE_TOOLS_ICON, ox + 1, oy + 1, fg, False)
+        elif icon_ops(index) is not None:
+            _icon(p, icon_ops(index), ox, oy, fg, bg)
         elif macro_tools and index in macro_tools:
             # Toolbar.java:351-354 — custom slots enter drawIcon at x+1, y+1,
             # one pixel in from where the built-in icons are drawn. Easy to miss

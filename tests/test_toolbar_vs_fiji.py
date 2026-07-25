@@ -1,0 +1,157 @@
+"""Assert the parts of PyFiji's toolbar that are *exactly* Fiji's pixels.
+
+`docs/wayfinder/toolbar-fiji-609x31.png` is ij1's toolbar as Java2D rasterised it,
+so these are not tests against PyFiji's own output — they are tests against the
+target. That is a stronger thing than a snapshot, and it is why they live here
+rather than in a review checklist.
+
+Deliberately no tolerance on what does NOT match exactly. The residual is
+antialiasing coverage in stroke and glyph interiors, ADR 0001 sets a *perceptual*
+bar and declined to name a number, and inventing one here would quietly convert
+that bar into a numeric one. The residual is reviewed instead, on the sheet
+`tools/toolbar_diff.py --sheet` writes. What IS asserted is everything that is
+exactly equal, plus the ink *extents*, because an extent moving by a whole pixel is
+a transcription error rather than a rasteriser disagreement — which is exactly how
+three bugs were caught.
+"""
+import os
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), "tools"))
+
+pytest.importorskip("PySide6")
+from PySide6.QtWidgets import QApplication            # noqa: E402
+
+import toolbar_diff as td                             # noqa: E402
+from pyfiji.ij1 import toolbar                        # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(scope="module")
+def rendered(app):
+    if not os.path.exists(td.REFERENCE):
+        pytest.skip(f"no reference at {td.REFERENCE}")
+    mine, ref = td.render_pyfiji(), td.reference()
+    if mine.size != ref.size:
+        pytest.skip(f"size mismatch {mine.size} vs {ref.size}")
+    return (np.asarray(mine).astype(int), np.asarray(ref).astype(int),
+            td.strength(mine), td.strength(ref))
+
+
+# --------------------------------------------------------------------------
+# Geometry
+# --------------------------------------------------------------------------
+def test_reference_is_the_pinned_size():
+    assert td.reference().size == (toolbar.TOOLBAR_W, toolbar.TOOLBAR_H) == (609, 31)
+
+
+def test_unpainted_region_is_the_dead_space_only():
+    """909 pixels: row 0, column 0, and the 9 px gap. Nothing else, because
+    fill3DRect covers every button from button_x(i) to button_x(i)+29."""
+    m = td.unpainted_mask()
+    assert int(m.sum()) == 909
+    assert m[0].all()                         # row 0 belongs to no button
+    assert m[1:, 0].all()                     # nor does column 0
+    assert m[1:, 361:370].all()               # the gap, GAP_SIZE wide
+    assert not m[1:, 1:31].any()              # slot 0 is painted
+    assert not m[1:, 370:400].any()           # slot 13 is painted
+
+
+def test_reference_dead_space_is_black_and_pyfiji_paints_it_grey(rendered):
+    """The reference's black there is an un-cleared BufferedImage, not ij1:
+    Toolbar.paint() is drawButtons() alone and the file has no clearRect. On
+    screen the peer fills it with ImageJ.backgroundColor. If this ever fails,
+    read tools/toolbar_diff.py before "fixing" PyFiji."""
+    am, ar, _, _ = rendered
+    m = td.unpainted_mask()
+    assert (ar[m] == 0).all()
+    assert (am[m] == np.array(toolbar.BACKGROUND)).all()
+
+
+# --------------------------------------------------------------------------
+# Exact matches
+# --------------------------------------------------------------------------
+def test_every_bevel_pixel_is_exactly_fijis(rendered):
+    """2318 pixels of asymmetric fill3DRect edging, in four flat colours on
+    axis-aligned lines. No rasteriser has any latitude here."""
+    am, ar, _, _ = rendered
+    bev = td.bevel_mask()
+    assert int(bev.sum()) == 2318
+    assert int((bev & (am != ar).any(-1)).sum()) == 0
+
+
+def test_the_gap_is_exactly_nine_pixels_wide_and_holds_no_button(rendered):
+    """Toolbar.java:1084 — the dead slot between the two tool groups. Its width is
+    GAP_SIZE and it is never scaled.
+
+    "Holds no button" is asserted as *uniformity*, not as absence of ink: the two
+    images disagree on the colour of dead space (black in the reference, 237 on
+    screen — see the docstring above), but neither may put a bevel or an icon
+    stroke in it, so each must be a single flat colour across the whole gap.
+    """
+    am, ar, _, _ = rendered
+    x0 = toolbar.button_x(11) + toolbar.BUTTON_WIDTH
+    x1 = toolbar.button_x(13)
+    assert x1 - x0 == toolbar.GAP_SIZE == 9
+    for name, img in (("reference", ar), ("pyfiji", am)):
+        block = img[1:, x0:x1].reshape(-1, 3)
+        assert len(np.unique(block, axis=0)) == 1, f"{name} draws in the gap"
+
+
+@pytest.mark.parametrize("index,why", [
+    (0, "the pressed button: sunken bevel plus an axis-aligned rectangle"),
+    (6, "the multi-point icon: five crosshairs of axis-aligned lines and dots"),
+    (19, "CUSTOM7, empty in the measured install"),
+])
+def test_slot_is_pixel_identical_to_fiji(rendered, index, why):
+    am, ar, _, _ = rendered
+    x0, x1 = td.slot_span(index)
+    assert int((am[1:, x0:x1] != ar[1:, x0:x1]).any(-1).sum()) == 0, why
+
+
+# --------------------------------------------------------------------------
+# Ink extents -- a whole-pixel move here is a transcription error
+# --------------------------------------------------------------------------
+NON_TEXT = [i for i in td.SLOTS if i not in (13, 14, 15, 20)]
+
+
+@pytest.mark.parametrize("index", NON_TEXT)
+def test_ink_extent_matches_fiji_exactly(rendered, index):
+    """Every slot that does not draw text. The four that do are one pixel left,
+    which is Qt's glyph left-bearing rather than PyFiji's geometry, and is tracked
+    separately."""
+    _, _, sm, sr = rendered
+    assert td.ink_stats(sm, index)["bbox"] == td.ink_stats(sr, index)["bbox"]
+
+
+@pytest.mark.parametrize("index", NON_TEXT)
+def test_ink_centroid_is_within_a_third_of_a_pixel(rendered, index):
+    """Not a fidelity tolerance -- a guard that stroke normalisation is still on.
+    Before it, these ran to 0.9 px and the sign was systematic (PyFiji up and
+    left); a regression would show here long before it showed in the extents."""
+    _, _, sm, sr = rendered
+    a, b = td.ink_stats(sm, index), td.ink_stats(sr, index)
+    if not a["mass"] or not b["mass"]:
+        return
+    d = ((a["cx"] - b["cx"]) ** 2 + (a["cy"] - b["cy"]) ** 2) ** .5
+    assert d < 1 / 3, f"slot {index} centroid off by {d:.2f} px"
+
+
+def test_more_tools_icon_decodes_to_the_documented_constants():
+    """The ">>" is an icon *string* and goes through the interpreter, which is
+    what put it in the right place. These constants are now derived facts about
+    that string rather than inputs, so they should agree with it."""
+    from pyfiji.ij1.toolbar import (MORE_TOOLS_COLOR, MORE_TOOLS_FONT_SIZE,
+                                    MORE_TOOLS_ICON, icon_digit)
+    assert MORE_TOOLS_ICON == "C900T0d18>T6d18>"
+    v = [icon_digit(c) for c in "900"]
+    assert tuple(x * 16 for x in v) == MORE_TOOLS_COLOR
+    assert icon_digit("1") * 10 + icon_digit("8") + 1 == MORE_TOOLS_FONT_SIZE

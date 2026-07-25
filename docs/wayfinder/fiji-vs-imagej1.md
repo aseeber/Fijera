@@ -207,6 +207,47 @@ real ij1 chrome pixels this project has: `java.awt.Robot` returns solid black on
 this desktop just as `PrintWindow` does, so the images were produced by asking
 the component to `paint()` into a `BufferedImage`, which is immune to occlusion.
 
+### 909 pixels of `toolbar-fiji-609x31.png` are not ij1
+
+> Established by [Compare PyFiji's rendered toolbar against Java2D's own pixels](https://github.com/aseeber/PyFiji/issues/14).
+
+**Read this before diffing against the file.** Row 0, column 0 and the 9 px gap are
+**black, and that is the capture technique, not ij1's appearance.**
+`Toolbar.paint(Graphics g)` is `drawButtons(g)` and nothing else
+(`Toolbar.java:739-741`), and there is **no `clearRect` anywhere in the file**, so
+every pixel no button covers was never written and kept the fresh `BufferedImage`'s
+zero. On screen the AWT peer fills them from `setBackground(ImageJ.backgroundColor)`
+(`Toolbar.java:139`), and that is `new Color(237,237,237)` (`ImageJ.java:83`) —
+which is what PyFiji draws and what `BACKGROUND` in `pyfiji.ij1.imagej` already
+said.
+
+So a naive whole-image diff reports PyFiji's *correct* background as its single
+largest error, and "fixing" it would be a regression. Note also that the region
+cannot be found by looking for black: black is a legitimate colour here, since the
+dropper's swatch is `bcolor=#000000` in the team's prefs. `tools/toolbar_diff.py`
+computes it from `fill3DRect`'s geometry instead, and
+`tests/test_toolbar_vs_fiji.py` asserts both halves of the fact so it cannot be
+quietly relearned.
+
+The asset is deliberately **not** regenerated or retouched — it stays exactly what
+Java2D emitted. Anyone who does want a caveat-free version should pre-fill the
+`BufferedImage` with `237,237,237` before calling `paint()`.
+
+### The reference carries one install's tool state
+
+Five toolbar icons depend on tool sub-state rather than on slot alone: `rectType`
+(3 ways), `ovalType` (3), `arrowMode` (2), which of `LINE`/`POLYLINE`/`FREELINE`
+occupies slot 4 — `Toolbar.java:296` draws `lineType`, not `LINE` — and
+`multiPointMode` (2). That is 108 possible strips.
+
+Only `multiPointMode` persists: the other four are private statics with fixed
+initialisers (`Toolbar.java:106-112`) or are only ever assigned at run time, so they
+are back at their defaults every launch. `multiPointMode` is a bit in
+`prefs.options`, it is in ij1's own `defaultOptions` (`Prefs.java:552`), and
+`prefs.options=549601296` in the team's `IJ_Prefs.txt` has bit 23 set. So the
+reference shows the **five-crosshair multi-point icon**, and that is what both a
+fresh ij1 and the team's install show.
+
 ## 4. Menu additions
 
 No new top-level menu, and **nothing removed**. Per menu, submenus added:
@@ -398,6 +439,39 @@ disagreements:
 All 81 triangle pixels across the strip now match this render exactly. That is the
 strongest evidence the project has that its chrome geometry is right — and it is
 worth noting it came from a file that had been sitting in the repo unused.
+
+**Then #14 diffed the whole strip rather than the triangles, and found three more.**
+Two were transcription, one was the adapter, and none of them are visible in a
+difference *count* — which is why that ticket reports mass, centroid and ink extent
+per region instead:
+
+- **The Point icon was the wrong branch of `Toolbar.java:410`** — one large
+  crosshair where ij1 draws five small ones. See the tool-state section above: this
+  was wrong against a fresh ij1 *and* against the team's prefs.
+- **The `≫` sat a pixel up and left.** It is an icon *string*
+  (`icons[getNumTools()-1] = "C900T0d18>T6d18>"`) and `Toolbar.java:351-354` routes
+  it through `drawIcon` at `x+1, y+1` like any custom slot. PyFiji special-cased it
+  and hand-decoded the glyph positions, losing the `+1,+1`. It now goes through the
+  interpreter, which is both correct and less code.
+- **Every antialiased stroke was ~40% too thin.** The `STROKE_NORMALIZE` fix above
+  turned antialiasing *off* for axis-aligned lines, which is a workaround for the
+  symptom. The cause is that Qt's width-1 pen never invokes its geometric stroker:
+  a 45° line came out 0.44/0.44 where Java2D gives 0.207/1.000/0.207. Offsetting
+  strokes by +0.5 with a 1.001-wide pen reproduces both halves at once, and let the
+  special case go. Recorded as a revision to
+  [ADR 0002](../adr/0002-gui-toolkit.md).
+
+After those, **93.7% of comparable pixels are exactly equal**; all 2318 bevel
+pixels, the pressed slot, the multi-point icon and the empty slot are pixel-identical;
+and every non-text slot's ink extent matches exactly. The sheet is
+[`toolbar-pyfiji-vs-fiji.png`](toolbar-pyfiji-vs-fiji.png), regenerable with
+`python tools/toolbar_diff.py --sheet`.
+
+What is left is **text**: Qt antialiases it with subpixel/ClearType where Java2D uses
+greyscale, so PyFiji's `Dev`/`Stk`/`LUT`/`≫` carry colour fringes Fiji's do not, and
+all four text slots' ink starts a pixel left of Fiji's. That is the one remaining
+divergence and it is much bigger than the toolbar — it affects the menu bar, the
+status line and the info line too.
 
 ## What could not be established
 

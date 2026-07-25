@@ -22,6 +22,14 @@ def ij_font(pixel_size, families=None, bold=False):
     f = QFont()
     f.setFamilies(list(families or fonts.UI_FONT_FAMILIES))
     f.setPixelSize(pixel_size)
+    # Qt's default hinting grid-fits Arial's outlines a pixel taller than Java2D
+    # does: ij1's 19 px ">>" is 9 rows of ink in
+    # docs/wayfinder/toolbar-fiji-609x31.png, and Qt drew 10. PreferNoHinting
+    # matches the reference row count and — measured, not assumed — moves no
+    # advance width at all, so every dimension ADR 0003 pinned is untouched (the
+    # menu bar's eight labels still total 332 px). PreferFullHinting would move
+    # them, to 324.
+    f.setHintingPreference(QFont.PreferNoHinting)
     if bold:
         f.setBold(True)
     return f

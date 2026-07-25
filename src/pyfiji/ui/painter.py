@@ -5,11 +5,31 @@ semantics into Qt calls. Qt turned out to need almost no correction — its inte
 `drawRect`/`drawEllipse` overloads already use java.awt's corner-to-corner
 convention, spanning w+1 pixels. That one-to-one mapping is part of why Qt won
 the bake-off; the wx adapter needed a +1 on every rectangle and every line.
+
+The one real correction is stroke normalisation — see `_stroke`. It is what makes
+antialiased output match Java2D's, and it was found by diffing against Fiji's own
+pixels rather than by reading a contract.
 """
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygon
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygon, QPolygonF
 
 from pyfiji.ui.fonts import ij_font
+
+# Java2D's default is `BasicStroke()`: 1.0 wide, CAP_SQUARE, JOIN_MITER. ij1
+# never replaces it at gui.scale 1.0 — Toolbar.setStrokeWidth (Toolbar.java:303-309)
+# only calls setStroke when dscale>1.0 — so every stroke in the chrome is that one.
+#
+# The width is 1.001 rather than 1.0 on purpose. Qt's raster engine has a fast
+# path for pens of width <= 1 that lays down one pixel per *scanline* whatever the
+# angle: a 45-degree line comes out as two pixels at 44% each, total coverage
+# 0.88, where the true geometry of a 1 px-wide stroke at 45 degrees is 1/cos45 =
+# 1.414. Any width above 1 goes through the real stroker instead. 1.001 is
+# geometrically indistinguishable from 1.0 and escapes the fast path.
+#
+# CAP_SQUARE is not cosmetic either: the triangle marker's apex is a zero-length
+# line (`m(2,2); d(2,2)`, Toolbar.java:481), which renders as a single pixel under
+# a square cap and vanishes entirely under a flat one.
+STROKE_WIDTH = 1.001
 
 
 class QtPainter:
@@ -21,83 +41,107 @@ class QtPainter:
         self._aa = False
 
     def set_antialias(self, on):
-        """Qt is the only bake-off candidate that could switch this per
-        primitive, which is exactly what Java2D's ANTIALIAS_ON plus the default
-        STROKE_NORMALIZE produces: crisp 1 px bevels and smoothed diagonal icon
-        strokes in the same pass."""
+        """ij1 turns KEY_ANTIALIASING on for the whole toolbar pass
+        (Toolbar.java:293-294) and still gets crisp bevels, because Java2D's
+        default KEY_STROKE_CONTROL is STROKE_NORMALIZE. `_stroke` is how that is
+        reproduced, so callers toggle this to say *what kind of geometry* they are
+        drawing, not to work around a rasteriser."""
         self._aa = bool(on)
         self.qp.setRenderHint(QPainter.Antialiasing, on)
 
-    def _crisp(self, draw):
-        """Run `draw` with antialiasing off, then restore.
+    def _stroke(self, normalized, plain):
+        """Java2D's STROKE_NORMALIZE, which Qt has no rendering hint for.
 
-        This is STROKE_NORMALIZE. Java2D's default KEY_STROKE_CONTROL snaps thin
-        axis-aligned strokes onto the pixel grid even while ANTIALIAS_ON is set,
-        so ij1 gets crisp horizontals and smoothed diagonals from a single pass.
-        Qt has no equivalent hint: with Antialiasing on it centres a 1 px pen on
-        the coordinate, so a horizontal line at y=24 spreads over rows 23 and 24
-        at about 60% coverage each.
+        Java2D snaps stroke geometry onto the pixel grid even with ANTIALIAS_ON,
+        so one pass gives crisp axis-aligned lines *and* smoothed diagonals. Its
+        effect is to centre a 1 px stroke on pixel centres: an axis-aligned line
+        then covers exactly one row, and a 45-degree line covers 0.207/1.000/0.207
+        across three columns. Qt centres the pen on the coordinate itself, which
+        is a pixel *corner*, so both come out spread across two pixels.
 
-        Measured, not theorised. ij1's "more modes" triangle renders as pure
-        (150,0,0) in `docs/wayfinder/toolbar-fiji-609x31.png`; before this,
-        PyFiji drew the same triangle as a four-row smear of 170-209. Every
-        axis-aligned line inside the antialiased icon pass had the same problem.
-        The bevels escaped it only because draw_toolbar turns antialiasing off
-        for that pass entirely.
+        Adding 0.5 to every coordinate reproduces both halves at once. Measured
+        against `docs/wayfinder/toolbar-fiji-609x31.png`: the Line tool's diagonal
+        matches Java2D within +/-1 per channel, including the two 4%-coverage
+        pixels its square cap leaves past the endpoint.
+
+        Only the antialiased path needs it. With antialiasing off, integer
+        coordinates and a width-1 pen already match Java2D exactly — all 20 bevel
+        frames are pixel-identical to Fiji's — so that path is left alone.
         """
         if not self._aa:
-            draw()
+            plain()
             return
-        self.qp.setRenderHint(QPainter.Antialiasing, False)
+        pen = QPen(self._c, STROKE_WIDTH)
+        pen.setJoinStyle(Qt.MiterJoin)      # Qt defaults to Bevel, Java to Miter
+        self.qp.setPen(pen)
         try:
-            draw()
+            normalized()
         finally:
-            self.qp.setRenderHint(QPainter.Antialiasing, True)
+            self.qp.setPen(QPen(self._c, 1))
 
     def set_color(self, rgb):
         self._c = QColor(*rgb)
         self.qp.setPen(QPen(self._c, 1))
         self.qp.setBrush(self._c)
 
+    # -- fills: never normalized. java.awt's fillRect/fillPolygon cover whole
+    # -- pixels with no antialiasing, and so do Qt's, so they already agree.
     def fill_rect(self, x, y, w, h):
         self.qp.fillRect(x, y, w, h, self._c)
-
-    def draw_line(self, x1, y1, x2, y2):
-        if x1 == x2 or y1 == y2:
-            self._crisp(lambda: self.qp.drawLine(x1, y1, x2, y2))
-        else:
-            self.qp.drawLine(x1, y1, x2, y2)
-
-    def draw_rect(self, x, y, w, h):
-        def go():
-            self.qp.setBrush(Qt.NoBrush)
-            self.qp.drawRect(x, y, w, h)
-            self.qp.setBrush(self._c)
-        # Every edge is axis-aligned, so a rectangle is never a diagonal case.
-        self._crisp(go)
-
-    def draw_oval(self, x, y, w, h):
-        self.qp.setBrush(Qt.NoBrush)
-        self.qp.drawEllipse(x, y, w, h)
-        self.qp.setBrush(self._c)
 
     def fill_oval(self, x, y, w, h):
         self.qp.drawEllipse(x, y, w, h)
 
+    def fill_polygon(self, pts):
+        self.qp.drawPolygon(QPolygon([QPoint(x, y) for x, y in pts]))
+
+    # -- strokes: normalized when antialiasing is on.
+    def draw_line(self, x1, y1, x2, y2):
+        self._stroke(
+            lambda: self.qp.drawLine(QPointF(x1 + .5, y1 + .5),
+                                     QPointF(x2 + .5, y2 + .5)),
+            lambda: self.qp.drawLine(x1, y1, x2, y2))
+
+    def draw_rect(self, x, y, w, h):
+        # The normalized path must build a QRectF explicitly: PySide6 resolves
+        # drawRect(float, float, float, float) to the *integer* overload, which
+        # silently drops the 0.5 and smears every edge over two rows. Caught when
+        # slot 0 regressed from an exact match.
+        self._stroke(lambda: self._outline(lambda: self.qp.drawRect(
+                                 QRectF(x + .5, y + .5, w, h))),
+                     lambda: self._outline(lambda: self.qp.drawRect(x, y, w, h)))
+
+    def draw_oval(self, x, y, w, h):
+        self._stroke(lambda: self._outline(lambda: self.qp.drawEllipse(
+                                 QRectF(x + .5, y + .5, w, h))),
+                     lambda: self._outline(lambda: self.qp.drawEllipse(x, y, w, h)))
+
     def draw_polyline(self, pts):
-        self.qp.setBrush(Qt.NoBrush)
-        self.qp.drawPolyline(QPolygon([QPoint(x, y) for x, y in pts]))
-        self.qp.setBrush(self._c)
+        self._stroke(lambda: self._outline(lambda: self.qp.drawPolyline(
+                                 self._polyf(pts))),
+                     lambda: self._outline(lambda: self.qp.drawPolyline(
+                                 self._poly(pts))))
 
     def draw_polygon(self, pts):
         # Qt's drawPolygon closes the path, as java.awt's drawPolygon does; the
         # NoBrush is what makes it an outline rather than fill_polygon.
+        self._stroke(lambda: self._outline(lambda: self.qp.drawPolygon(
+                                 self._polyf(pts))),
+                     lambda: self._outline(lambda: self.qp.drawPolygon(
+                                 self._poly(pts))))
+
+    def _outline(self, draw):
         self.qp.setBrush(Qt.NoBrush)
-        self.qp.drawPolygon(QPolygon([QPoint(x, y) for x, y in pts]))
+        draw()
         self.qp.setBrush(self._c)
 
-    def fill_polygon(self, pts):
-        self.qp.drawPolygon(QPolygon([QPoint(x, y) for x, y in pts]))
+    @staticmethod
+    def _poly(pts):
+        return QPolygon([QPoint(x, y) for x, y in pts])
+
+    @staticmethod
+    def _polyf(pts):
+        return QPolygonF([QPointF(x + .5, y + .5) for x, y in pts])
 
     def set_font(self, pixel_size, bold=False):
         # ij_font, never QFont(family, size): the latter reads size as points.
@@ -105,4 +149,5 @@ class QtPainter:
 
     def draw_string(self, s, x, y):
         # Qt's drawText(x, y, s) takes a baseline, same as java.awt drawString.
+        # No 0.5 offset: text positioning is the font engine's, not the stroker's.
         self.qp.drawText(x, y, s)

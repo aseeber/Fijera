@@ -347,6 +347,23 @@ Anything added after startup goes through `addPluginSeparatorIfNeeded` (one auto
 | 13–19 | `CUSTOM1`…`CUSTOM7` (15–21) | macro/plugin tools; icons from the macro icon language | the tool's own name (`Action Tool`→`Tool`, `Menu Tool`→ truncated) |
 | 20 | tool 22 | `>>` in `#900000`, icon string `C900T0d18>T6d18>` | `"More Tools" menu (switch toolsets or add tools)` |
 
+**Of the five mode switches in that table, only one can be wrong at startup.**
+`rectType`, `ovalType` and `lineType` are private statics with fixed initialisers
+(`Toolbar.java:106-112`) and `arrowMode` is only ever assigned at run time, so all
+four return to their defaults every launch — nothing persists them.
+**`multiPointMode` is the exception**: it is `Prefs.multiPointMode`, bit 23 of
+`prefs.options`, and it is in ij1's own `defaultOptions` (`Prefs.java:552`). So
+`POINT` draws the **five-crosshair multi-point icon** out of the box, not the single
+crosshair, and reproducing the single one is a bug. `drawPoint` (`Toolbar.java:488-494`)
+takes the **centre**, so each cross spans `x-3..x+3` — and `drawPoint(9,0)` reaches
+three pixels above the icon origin — with **two** `Roi.getColor()` dots, at `(x,y)`
+and `(x-1,y-1)`.
+
+**Slot 20 is not a special case.** `Toolbar.java:351-354` sends every tool from
+`CUSTOM1` (15) up through `drawIcon(g, tool, x+1, y+1)`, and the More-Tools slot is
+tool 22, so its icon string runs through the same interpreter as a macro tool's — at
+the same `+1,+1`. Hand-decoding it instead of running it costs a pixel in each axis.
+
 > **▸ Fiji:** slots 0–11 and 20 are **pixel-identical** to ij1's; slots 13–19 are
 > not. Fiji fills **six** of the seven custom slots against ij1's four, and uses
 > its own icon strings for the two tool names they share
