@@ -85,3 +85,8 @@ data/
 # ---- Scratch ----
 .scratch/
 *.log
+
+# Working output of tools/capture.py and tools/compose.py. The bake-off's own
+# captures live under prototypes/toolkit-bakeoff/shots/ and ARE tracked — ADR 0002
+# cites them as evidence.
+/shots/

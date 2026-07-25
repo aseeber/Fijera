@@ -1,35 +1,38 @@
-# PROTOTYPE — Python GUI toolkit bake-off
+# ARCHIVE — Python GUI toolkit bake-off
+
+> **This directory is frozen.** It is kept as the evidence behind
+> [ADR 0002](../../docs/adr/0002-gui-toolkit.md), which cites the captures in
+> `shots/` and the probe in `probe_menufont.py`. Nothing here is production code
+> and nothing here should be extended.
+>
+> **The code that lived on moved** when
+> [Absorb the validated ij1 appearance spec out of the prototype](https://github.com/aseeber/PyFiji/issues/11)
+> resolved:
+>
+> | Was | Is now |
+> |---|---|
+> | `ij_spec.py` | `src/pyfiji/ij1/` — one module per ij1 source class, plus `src/pyfiji/painter.py` for the Painter protocol |
+> | `run_qt.py` | `src/pyfiji/ui/` — run it with `python -m pyfiji --demo` |
+> | `shots.py` | `tools/capture.py` |
+> | `compose.py` | `tools/compose.py` |
+> | `run_tk.py`, `run_wx.py`, `run_dpg.py` | deleted — their findings are recorded below and in ADR 0002 |
+>
+> Three citations in `ij_spec.py` had drifted against the pinned ij1 commit and
+> were corrected during the absorb; see `src/pyfiji/ij1/__init__.py` for the pin.
 
 Throwaway code answering [Choose the Python GUI toolkit by reproducing Fiji's
 main window and one image window](https://github.com/aseeber/PyFiji/issues/4).
-Delete or absorb it once the choice is recorded; nothing here is production.
 
-Four candidates build the **same** target from the **same** instruction stream:
+Four candidates built the **same** target from the **same** instruction stream:
 ij1's main window (native-style menu bar, 609×31 toolbar with hand-drawn bevels
 and real vector icons, status line, progress bar) plus one independent image
 window showing a 2048×2048 16-bit image with working zoom, pan and a yellow ROI
 with handles.
 
-```bash
-.venv/Scripts/python.exe prototypes/toolkit-bakeoff/run_qt.py
-```
-
-`run_tk.py`, `run_wx.py`, `run_dpg.py` likewise. Keys: `+`/`-` zoom, arrows pan,
-`r` toggle ROI, `p` benchmark; drag to draw a ROI, scroll to pan, ctrl+scroll to
-zoom. Add `--shot` to capture, measure and exit.
-
-| File | Role |
-|---|---|
-| `ij_spec.py` | The ij1 appearance spec — every constant cited to 1.54u source. No toolkit imports. Defines the Painter protocol. |
-| `run_qt.py` / `run_tk.py` / `run_wx.py` / `run_dpg.py` | One Painter adapter + window set per toolkit. |
-| `probe_menufont.py` | The two probes the decision turns on (see below). |
-| `shots.py` | Capture and Win32 probes. |
-| `compose.py` | Builds `shots/compare-main.png` and `shots/compare-toolbar.png`. |
-
-**Why one shared instruction stream.** `ij_spec.draw_toolbar()` issues identical
-primitives to every toolkit, so the only variable is the adapter. Adapter
-awkwardness *is* the measurement — see the docstring of each `*Painter` class for
-what each toolkit made hard.
+**Why one shared instruction stream.** `ij_spec.draw_toolbar()` issued identical
+primitives to every toolkit, so the only variable was the adapter. Adapter
+awkwardness *was* the measurement — the frictions each toolkit imposed are
+recorded below and in ADR 0002.
 
 ## Results
 

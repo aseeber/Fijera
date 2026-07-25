@@ -1,0 +1,53 @@
+"""TRANSCRIPTION — ImageJ1's appearance and behaviour, read from ij1 source.
+
+One module per ij1 source file, named after it, so any citation resolves to
+exactly one module here:
+
+    imagej.py            ij/ImageJ.java
+    menus.py             ij/Menus.java
+    toolbar.py           ij/gui/Toolbar.java
+    progress_bar.py      ij/gui/ProgressBar.java
+    image_canvas.py      ij/gui/ImageCanvas.java
+    image_window.py      ij/gui/ImageWindow.java
+    image_plus.py        ij/ImagePlus.java
+    roi.py               ij/gui/Roi.java
+    short_processor.py   ij/process/ShortProcessor.java
+    contrast_adjuster.py ij/plugin/frame/ContrastAdjuster.java
+    fonts.py             NOT a transcription — see its docstring
+
+Colours and constants live in the module transcribing the class that *defines*
+them, never collected into a shared colours module: that is what keeps a citation
+checkable by opening one file. Where one module imports another, it is because
+ij1 has the same dependency (toolbar.py imports ROI_COLOR because
+Toolbar.drawButton calls Roi.getColor()).
+
+
+THE PIN
+=======
+
+Every citation in this package is a repo-relative path and line number in:
+
+    repo     https://github.com/imagej/ImageJ
+    version  1.54u  (ij/ImageJ.java, VERSION)
+    commit   4c4975d6df7cf89334e7bc7bb56c48f7b204f244   (2026-07-22)
+
+Open any one of them at:
+
+    https://github.com/imagej/ImageJ/blob/4c4975d/<path>#L<line>
+
+**Line numbers are pinned to that commit and drift against master.** Moving the
+pin means re-checking every citation; do not bump it casually.
+
+ImageJ 1.x is **public domain** — developed at the NIH by a federal employee,
+so not subject to copyright under 17 U.S.C. §105 (upstream `LICENSE.txt`).
+Nothing restricts quoting its source, which is why the load-bearing
+transcriptions below quote the original Java verbatim rather than only citing it.
+
+The team's own install is Fiji/ImageJ2 2.14.0 wrapping ij1 **1.54p**, running in
+legacy mode — so the windows on screen are these classes. The 1.54u/1.54p gap is
+not known to touch anything transcribed here, but it is unverified: there is no
+Fiji install on the development machine.
+
+Related: docs/adr/0001-fidelity-target.md fixes the Windows branch at
+gui.scale 1.0, and every per-platform fork below is resolved that way.
+"""
