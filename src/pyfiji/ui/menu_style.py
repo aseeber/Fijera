@@ -17,12 +17,18 @@ separator and the submenu arrow come from `MF_SEPARATOR` and `MF_POPUP` rather t
 from the owner-draw callback, so they are reproduced here from the captured pixels
 instead of from that source.
 
-**Not implemented, because not measured.** The accelerator column's *contents* are
-positioned by the rule below (`TA_RIGHT` at `textRect.right - checkWidth`), which is
-read from source and not from pixels — AWT never sets `shortcutLabel` on a
-`PopupMenu` item, so the only popup this desktop would open is the one kind that
-cannot show one. The check-mark glyph is absent for the same reason plus one more:
-it is a resource inside `awt.dll`, not Windows'. Both have their own tickets.
+**The accelerator column comes from two different kinds of evidence (#21).** Its text
+is `fiji_menubar.accelerator_text`, measured out of Fiji's own JVM, because AWT keeps
+it in a Java field where no Win32 query reaches — and *not* Qt's
+`QKeySequence::toString(NativeText)`, which is per-OS and so barred by ADR 0001. Its
+position is the rule below, `TA_RIGHT` at `textRect.right - checkWidth`, read from
+source; no real drop-down could be opened here and a `PopupMenu`'s items never carry a
+shortcut at all, so what checks it is the owner-draw probe in `tools/menupopup.py`,
+where Windows supplies the item rectangle and the popup width and only these eight
+lines are ours.
+
+**Still not implemented, because still not measured.** The check-mark glyph: a
+resource inside `awt.dll` rather than Windows', with its own ticket.
 """
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QKeySequence

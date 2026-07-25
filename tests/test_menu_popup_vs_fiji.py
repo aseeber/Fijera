@@ -18,10 +18,17 @@ border colour, and the emboss visible on a disabled item. `tools/menupopup.py`
 re-measures it.
 
 So these tests compare PyFiji's rendered popup against numbers measured from Fiji,
-not against yesterday's output. Two things are deliberately **not** asserted,
-because they were not measured: the accelerator column's position, which is read
-from `DrawSelf` and not from pixels since AWT never puts an accelerator in a
-`PopupMenu`, and the check-mark glyph, which is a resource inside `awt.dll`.
+not against yesterday's output.
+
+**The accelerator column has a second, weaker reference (#21), and the last section
+uses it.** No AWT `PopupMenu` item can carry an accelerator —
+`WMenuItemPeer.readShortcutLabel` nulls the field unless the peer's parent chain
+reaches a `WMenuBarPeer`, which is JDK 6288578 suppressing them in popups on purpose
+— and nothing on this desktop opens a drop-down. So the target there is an owner-draw
+probe of our own: Windows lays the items out and grants the width, and the eight lines
+of `DrawSelf` that place the string are transcribed. The column's *contents* are the
+firmer half, measured out of Fiji's own JVM. One thing stays unasserted for want of a
+measurement: the check-mark glyph, which is a resource inside `awt.dll`.
 """
 import numpy as np
 import pytest
@@ -100,17 +107,23 @@ def _ink(strip, background):
     return int(rows.min()), int(rows.max()), int(cols.min()), int(cols.max())
 
 
-def _draw_item(text, *, selected=False, enabled=True, submenu=False):
+def _draw_item(text, *, selected=False, enabled=True, submenu=False, width=None):
     """One item through the style, at the measured item size.
 
     `QStyle.drawControl` directly rather than opening a menu, for the reason
     `test_a_hovered_menu_is_still_distinguishable` gives: driving Qt's own
     selection on a menu that has never been shown is not safe here.
+
+    `width` overrides the derived one, for the accelerator tests: an item in a real
+    popup is as wide as the *widest* item, not as wide as its own request, and the
+    accelerator's column is a function of that width.
     """
     style = Ij1MenuStyle()
     font = ij_font(menus.MENU_FONT_SIZE)
-    width = fiji_menubar.popup_item_width(QFontMetrics(font).horizontalAdvance(text))
-    width += fiji_menubar.POPUP_WIDTH_PAD
+    if width is None:
+        width = fiji_menubar.popup_item_width(
+            QFontMetrics(font).horizontalAdvance(_split(text)[0]))
+        width += fiji_menubar.POPUP_WIDTH_PAD
     img = QImage(width, fiji_menubar.POPUP_ITEM_H, QImage.Format_RGB32)
     img.fill(Qt.magenta)                    # so an unpainted pixel is obvious
     painter = QPainter(img)
@@ -672,3 +685,211 @@ def test_the_states_reference_band_agrees_with_the_pinned_colours():
     disabled = arr[:, width:width + fiji_menubar.ITEM_WIDTHS[1]]
     present = {tuple(int(v) for v in p) for p in disabled.reshape(-1, 3)}
     assert {fiji_menubar.EMBOSS_HIGHLIGHT, fiji_menubar.EMBOSS_SHADOW} <= present
+
+
+# --------------------------------------------------------------------------
+# The accelerator column (#21)
+# --------------------------------------------------------------------------
+#: How to read `menupopup-accel-264x161.png`: `tools/menupopup.py --accel` builds an
+#: owner-draw popup, `TrackPopupMenu`s it and photographs it through its own
+#: `GetWindowDC`. Windows granted a 242 px client; item 3 is the separator. Neither
+#: Fiji's own popup nor any menu-bar drop-down can supply this — a `PopupMenu` item
+#: never carries a shortcut (`WMenuItemPeer.readShortcutLabel` nulls it when the peer
+#: chain has no `WMenuBarPeer`, JDK 6288578) and nothing here opens a drop-down.
+ACCEL_POPUP = "menupopup-accel-264x161.png"
+ACCEL_MARGIN, ACCEL_ITEM_W, ACCEL_SEPARATOR = 8, 242, 3
+ACCEL_ITEMS = [("Open...", "o", False), ("Open Next", "o", True),
+               ("Show Info...", None, False), ("-", None, False),
+               ("Show All", "]", False), ("a disabled item", "w", False)]
+
+#: Where the label can no longer reach, so ink past it is the accelerator's. The
+#: widest label here is `a disabled item` at 95 px from column 13.
+ACCEL_SPLIT_X = 120
+
+
+def _accel_popup():
+    import os
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "docs", "wayfinder", ACCEL_POPUP)
+    if not os.path.exists(path):
+        pytest.skip(f"no reference at {path}")
+    from PIL import Image
+    return np.asarray(Image.open(path).convert("RGB"))
+
+
+def _accel_cell(arr, index):
+    origin = ACCEL_MARGIN + fiji_menubar.POPUP_CLIENT_INSET
+    y = origin + sum(fiji_menubar.POPUP_SEPARATOR_H if i == ACCEL_SEPARATOR
+                     else fiji_menubar.POPUP_ITEM_H for i in range(index))
+    height = (fiji_menubar.POPUP_SEPARATOR_H if index == ACCEL_SEPARATOR
+              else fiji_menubar.POPUP_ITEM_H)
+    return arr[y:y + height, origin:origin + ACCEL_ITEM_W]
+
+
+def test_the_accelerator_strings_are_awts_and_not_qts():
+    """`MenuShortcut.toString()`, measured in Fiji's own JVM through `jjs`.
+
+    Qt cannot supply these for two independent reasons, and the second is the one that
+    would have gone unnoticed. `getKeyText` spells punctuation out, so ij1's Window >
+    Show All reads `Ctrl+Close Bracket` where `QKeySequence` reads `Ctrl+]` — 124 px
+    against 36. And `QKeySequence::toString(NativeText)` is *per-OS* by design, which
+    ADR 0001 forbids outright whatever the key is.
+    """
+    assert fiji_menubar.accelerator_text("o") == "Ctrl+O"
+    assert fiji_menubar.accelerator_text("o", True) == "Ctrl+Shift+O"
+    assert fiji_menubar.accelerator_text("5") == "Ctrl+5"
+    assert fiji_menubar.accelerator_text("]") == "Ctrl+Close Bracket"
+    assert fiji_menubar.accelerator_text("N1", True) == "Ctrl+Shift+NumPad-1"
+    # A key ij1 cannot reach falls through to the character itself rather than
+    # inventing a name: `convertShortcutToCode` returns 0 for punctuation, so no
+    # `MenuShortcut` is ever built for one and there is nothing to be faithful to.
+    assert fiji_menubar.accelerator_text("q") == "Ctrl+Q"
+
+
+def test_the_pinned_accelerator_advances_are_the_fonts_own(real_fonts):
+    """The same net `LABEL_WIDTHS` is: a hinting or font-substitution regression fails
+    here instead of quietly agreeing with itself."""
+    fm = QFontMetrics(ij_font(menus.MENU_FONT_SIZE))
+    for text, want in fiji_menubar.ACCEL_ADVANCES.items():
+        assert fm.horizontalAdvance(text) == want, text
+
+
+def test_kerning_is_off_because_neither_gdi_nor_java2d_kerns(real_fonts):
+    """The bug #17 could not have found: all eight of its labels are single words.
+
+    Qt kerns by default. `GetTextExtentPoint32` and `TextOut` do not, and Java2D only
+    does with an explicit `TextAttribute.KERNING` that ij1 never sets. `Show All`
+    carries a `" A"` pair, so with kerning on Qt measured 55 where GDI measures 56 —
+    and the drop-down came out a pixel narrow for it. Asserted as the sum of the parts,
+    which is what an unkerned advance *is*.
+    """
+    fm = QFontMetrics(ij_font(menus.MENU_FONT_SIZE))
+    for whole, parts in (("Show All", ("Show", " ", "All")),
+                         ("Close All", ("Close", " ", "All"))):
+        assert fm.horizontalAdvance(whole) == sum(
+            fm.horizontalAdvance(p) for p in parts), whole
+    assert fm.horizontalAdvance("Show All") == 56
+
+
+def test_every_drop_down_carries_awts_accelerator_text(win):
+    """No `QKeySequence` string reaches an item's label, in any menu.
+
+    Qt appends `toString(NativeText)` to the text it lays out whenever that text has
+    no tab of its own, so this is not a cosmetic check: an item that lost its explicit
+    accelerator would silently fall back to Qt's spelling *and* to Qt's width.
+    """
+    seen = 0
+    for action in win.menubar.actions():
+        for item in action.menu().actions():
+            if item.shortcut().isEmpty():
+                continue
+            label, accel = _split(item.text())
+            assert accel, f"{label!r} has a shortcut but no explicit accelerator text"
+            key = item.shortcut().toString(QKeySequence.PortableText).split("+")[-1]
+            shift = "Shift" in item.shortcut().toString(QKeySequence.PortableText)
+            assert accel == fiji_menubar.accelerator_text(key.lower(), shift), label
+            seen += 1
+    assert seen >= 20
+
+
+def test_the_close_bracket_widens_the_window_menu_by_the_measured_amount(popups):
+    """The one item in the target application where the two spellings disagree.
+
+    Worth asserting the *consequence* rather than just the string: the accelerator is
+    inside `MeasureSelf`'s width, and `Show All` is not the Window menu's widest label,
+    so this is also the case Qt's own layout gets wrong — it would add the widest
+    accelerator to the widest label, which here belong to different items.
+    """
+    menu = next(m for name, m, _ in popups if name == "Window")
+    action = next(a for a in menu.actions() if _split(a.text())[0] == "Show All")
+    assert _split(action.text())[1] == "Ctrl+Close Bracket"
+    requests = [_request(menu, a) for a in _live(menu) if not a.isSeparator()]
+    assert _request(menu, action) == max(requests)
+    assert fiji_menubar.popup_width(requests) == 242
+
+
+def test_the_width_pad_survives_a_real_accelerator_column():
+    """#20 measured the 36 twice with no accelerator rendered; this is with one.
+
+    Windows only ever sees the integer `WM_MEASUREITEM` returns, so it cannot know an
+    accelerator is inside it — but that was an argument, and this is the measurement.
+    Granted 242 for a widest request of 206.
+    """
+    arr = _accel_popup()
+    assert arr.shape[:2] == (161, 264)
+    window_w = arr.shape[1] - 2 * ACCEL_MARGIN
+    assert window_w == ACCEL_ITEM_W + 2 * fiji_menubar.POPUP_CLIENT_INSET
+    fm = QFontMetrics(ij_font(menus.MENU_FONT_SIZE))
+    requests = [fiji_menubar.popup_item_width(
+        fm.horizontalAdvance(label),
+        fm.horizontalAdvance(fiji_menubar.accelerator_text(key, shift)) if key else None)
+        for label, key, shift in ACCEL_ITEMS if label != "-"]
+    assert max(requests) == 206
+    assert fiji_menubar.popup_width(requests) == ACCEL_ITEM_W
+
+
+def test_the_accelerator_ends_one_gutter_short_of_the_item_edge():
+    """`DrawSelf` line 460: `TA_RIGHT` at `textRect.right - checkWidth`.
+
+    `textRect` is `drawInfo.rcItem` verbatim — line 319, no inset — so the column is a
+    function of the item rectangle and the check gutter alone, and both are measured.
+    Win32's `RECT.right` is exclusive, so the last painted column is one less.
+    """
+    arr = _accel_popup()
+    background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    want = ACCEL_ITEM_W - fiji_menubar.POPUP_CHECK_GUTTER - 1
+    seen = 0
+    for index, (label, key, _) in enumerate(ACCEL_ITEMS):
+        if key is None:
+            continue
+        cell = _accel_cell(arr, index)[:, ACCEL_SPLIT_X:]
+        cols = np.nonzero(np.any(cell != background, axis=2))[1]
+        assert cols.max() + ACCEL_SPLIT_X == want == 228, label
+        seen += 1
+    assert seen == 4
+
+
+def test_pyfijis_accelerator_lands_on_the_column_windows_drew():
+    """PyFiji's own rendering against the probe's pixels, column for column.
+
+    The one thing in the chain that could differ: GDI positions the string with
+    `SetTextAlign(TA_RIGHT)` and Qt is given a left x computed from the advance. They
+    agree only if Qt's advance is GDI's, which is what #17 established for labels and
+    what `ACCEL_ADVANCES` keeps true for these strings.
+    """
+    arr = _accel_popup()
+    background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    for index, (label, key, shift) in enumerate(ACCEL_ITEMS):
+        if key is None:
+            continue
+        text = f"{label}\t{fiji_menubar.accelerator_text(key, shift)}"
+        mine = _draw_item(text, enabled=index != len(ACCEL_ITEMS) - 1,
+                          width=ACCEL_ITEM_W)[:, ACCEL_SPLIT_X:]
+        native = _accel_cell(arr, index)[:, ACCEL_SPLIT_X:]
+        for name, cell in (("pyfiji", mine), ("native", native)):
+            assert np.any(cell != background), f"{label}: no {name} accelerator ink"
+        m = np.nonzero(np.any(mine != background, axis=2))
+        n = np.nonzero(np.any(native != background, axis=2))
+        assert (m[1].min(), m[1].max()) == (n[1].min(), n[1].max()), label
+        assert (m[0].min(), m[0].max()) == (n[0].min(), n[0].max()), label
+
+
+def test_a_disabled_items_accelerator_is_drawn_once_and_not_embossed():
+    """An asymmetry inside one item, and it is `DrawSelf`'s control flow showing.
+
+    The emboss is lines 441-447 and draws the *label* twice; the shortcut is lines
+    449-465 and draws once, in whatever colour the emboss's second `SetTextColor` left
+    behind. So on `a disabled item` the label reaches row 18 and `Ctrl+W` — which has
+    no descender either — stops at 17.
+    """
+    arr = _accel_popup()
+    background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    cell = _accel_cell(arr, ACCEL_ITEMS.index(("a disabled item", "w", False)))
+    label = np.nonzero(np.any(cell[:, :ACCEL_SPLIT_X] != background, axis=2))[0]
+    accel = np.nonzero(np.any(cell[:, ACCEL_SPLIT_X:] != background, axis=2))[0]
+    assert label.max() == fiji_menubar.POPUP_BASELINE_Y == 18
+    assert accel.max() == fiji_menubar.POPUP_BASELINE_Y - 1 == 17
+    present = {tuple(int(v) for v in p)
+               for p in cell[:, ACCEL_SPLIT_X:].reshape(-1, 3)}
+    assert fiji_menubar.EMBOSS_SHADOW in present
+    assert fiji_menubar.EMBOSS_HIGHLIGHT not in present

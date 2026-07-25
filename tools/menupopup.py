@@ -65,16 +65,37 @@ through GDI. D3D/DirectComposition renderers leave it empty. AWT is pure GDI, so
 *any* AWT window in any process is capturable this way — which is a good deal more
 than #19 thought it had.
 
+THE ACCELERATOR COLUMN, AND WHY IT NEEDS A PROBE (#21)
+------------------------------------------------------
+`--accel` builds an owner-draw popup of our own and photographs it, because Fiji's
+own popup cannot carry an accelerator and no menu-bar drop-down could be opened.
+That is not an accident of this desktop. `WMenuItemPeer.readShortcutLabel` walks the
+peer's *parent* chain looking for a `WMenuBarPeer` and sets `shortcutLabel = null`
+when it finds none — and `WPopupMenuPeer` never assigns that parent field at all. The
+comment beside it names the bug: **6288578, "Shortcuts displayed for the menuitems in
+a popup menu"**, so suppressing them in popups was a deliberate fix. The gate is
+therefore *ancestry*, not popup-ness, which also means a probe frame with a real
+`MenuBar` would show one.
+
+What the probe does and does not establish. Windows supplies the item rectangles and
+the popup's granted width, so `POPUP_WIDTH_PAD` gets tested with an accelerator
+actually present rather than argued for from arithmetic. The eight lines that place
+the string are ours, transcribed from `AwtMenuItem::DrawSelf` lines 449-465 — and
+there is nothing of Windows' in them to measure: `textRect` starts as `drawInfo.rcItem`
+verbatim with no inset, and the string goes `TA_RIGHT` at `textRect.right -
+checkWidth`. Same standing caution as every platform reference, from CONTEXT.md: the
+Windows half is real, the AWT half is a transcription.
+
+The *contents* of the column are a separate question with a much stronger answer.
+`DrawSelf` reads them from a Java field, so no Win32 call can reach them — but `jjs`
+can, and `fiji_menubar.accelerator_text` holds what it returned from Fiji's own JVM.
+
 WHAT THIS IS STILL NOT
 ----------------------
-No accelerator column: AWT never sets `shortcutLabel` on a `PopupMenu` item, so the
-one kind of popup that can be opened here is the one kind that cannot show one.
-Proved by arithmetic rather than assumed — Fiji's popup was granted 147 px where the
-with-accelerators request would have been 185, and Windows never grants less than it
-is asked for. No check-mark glyph either; that is a 26x26 1-bpp `CHECK_BITMAP`
-resource inside `awt.dll`, `StretchBlt`'d into the gutter, and shipping a glyph
-derived from it is a licensing question before it is a measurement. Both have their
-own tickets. And nothing about submenu *placement*, or Windows' menu fade.
+No check-mark glyph: that is a 26x26 1-bpp `CHECK_BITMAP` resource inside `awt.dll`,
+`StretchBlt`'d into the gutter, and shipping a glyph derived from it is a licensing
+question before it is a measurement. It has its own ticket. And nothing about submenu
+*placement*, or Windows' menu fade.
 """
 import ctypes as C
 import ctypes.wintypes as W
@@ -88,9 +109,23 @@ from PIL import Image, ImageDraw
 from pyfiji import fiji_menubar
 
 REFERENCE = "docs/wayfinder/menupopup-fiji-169x239.png"
+ACCEL_REFERENCE = "docs/wayfinder/menupopup-accel-264x161.png"
 SHEET = "docs/wayfinder/menupopup-pyfiji-vs-fiji.png"
 FIJI_TITLE = "(Fiji Is Just) ImageJ"
 MARKER = os.path.join(os.environ.get("TEMP", "."), "pyfiji_menupopup_open.txt")
+
+#: What the `--accel` probe puts in its popup, as (label, shortcut key, shift,
+#: enabled). Chosen so the widest *item* is not the one with the widest label:
+#: `Show All` + `Ctrl+Close Bracket` requests 56 + 13 + 124 + 13 = 206 where
+#: `Open Next` + `Ctrl+Shift+O` requests only 177. That is the case Qt's own layout
+#: gets wrong — it adds the widest accelerator in the menu to the widest label in the
+#: menu, which are different items here — so it is the case worth photographing.
+ACCEL_ITEMS = [("Open...", "o", False, True),
+               ("Open Next", "o", True, True),
+               ("Show Info...", None, False, True),
+               ("-", None, False, True),
+               ("Show All", "]", False, True),
+               ("a disabled item", "w", False, False)]
 
 #: How to read `REFERENCE`. It is Fiji's own popup with an 8 px margin around a
 #: 153x223 window whose client began 3 px in, so the first item's top-left is at
@@ -124,6 +159,28 @@ for _f, _rt, _at in (
     (u32.GetClassNameW, C.c_int, [W.HWND, W.LPWSTR, C.c_int]),
     (u32.GetWindowTextW, C.c_int, [W.HWND, W.LPWSTR, C.c_int]),
     (u32.EnumWindows, W.BOOL, [C.c_void_p, W.LPARAM]),
+    # The owner-draw probe's own calls. `DefWindowProcW` is the one that actually bit:
+    # undeclared, its HWND argument raised OverflowError from inside the callback, where
+    # the traceback names the wndproc and says nothing about a handle.
+    (u32.DefWindowProcW, C.c_longlong, [W.HWND, W.UINT, C.c_ulonglong, C.c_longlong]),
+    (u32.FillRect, C.c_int, [W.HDC, C.c_void_p, W.HBRUSH]),
+    (u32.SetTimer, C.c_ulonglong, [W.HWND, C.c_ulonglong, W.UINT, C.c_void_p]),
+    (u32.KillTimer, W.BOOL, [W.HWND, C.c_ulonglong]),
+    (u32.EndMenu, W.BOOL, []),
+    (u32.CreatePopupMenu, W.HMENU, []),
+    (u32.AppendMenuW, W.BOOL, [W.HMENU, W.UINT, C.c_ulonglong, W.LPCWSTR]),
+    (u32.SetMenuItemInfoW, W.BOOL, [W.HMENU, W.UINT, W.BOOL, C.c_void_p]),
+    (u32.TrackPopupMenu, W.BOOL, [W.HMENU, W.UINT, C.c_int, C.c_int, C.c_int,
+                                  W.HWND, C.c_void_p]),
+    (u32.DestroyMenu, W.BOOL, [W.HMENU]),
+    (u32.DestroyWindow, W.BOOL, [W.HWND]),
+    (u32.SetForegroundWindow, W.BOOL, [W.HWND]),
+    (gdi.CreateSolidBrush, W.HBRUSH, [W.DWORD]),
+    (gdi.SetBkMode, C.c_int, [W.HDC, C.c_int]),
+    (gdi.SetTextColor, W.DWORD, [W.HDC, W.DWORD]),
+    (gdi.SetTextAlign, W.UINT, [W.HDC, W.UINT]),
+    (gdi.TextOutW, W.BOOL, [W.HDC, C.c_int, C.c_int, W.LPCWSTR, C.c_int]),
+    (gdi.GetTextExtentPoint32W, W.BOOL, [W.HDC, W.LPCWSTR, C.c_int, C.c_void_p]),
     (gdi.CreateCompatibleDC, W.HDC, [W.HDC]),
     (gdi.CreateCompatibleBitmap, W.HBITMAP, [W.HDC, C.c_int, C.c_int]),
     (gdi.SelectObject, W.HGDIOBJ, [W.HDC, W.HGDIOBJ]),
@@ -314,6 +371,248 @@ def report_native(measured, out=sys.stdout):
           f"   -- ownership is not the gate, GDI-vs-composited is", file=out)
 
 
+# --------------------------------------------------------------------------
+# The owner-draw probe, which is the only popup here that can show an accelerator
+# --------------------------------------------------------------------------
+WM_MEASUREITEM, WM_DRAWITEM, WM_TIMER, ODT_MENU = 0x002C, 0x002B, 0x0113, 1
+MF_OWNERDRAW, MF_SEPARATOR, MF_GRAYED = 0x0100, 0x0800, 0x0001
+MIIM_DATA = 0x0020
+TPM_LEFTALIGN, TPM_TOPALIGN, TPM_RETURNCMD = 0x0000, 0x0000, 0x0100
+SM_CXMENUCHECK = 71
+COLOR_MENU, COLOR_MENUTEXT, COLOR_BTNHILIGHT, COLOR_BTNSHADOW = 4, 7, 20, 16
+TA_RIGHT = 2
+PROBE_AT = (240, 240)          # where on screen to open it
+
+
+def capture_accel_probe(items=ACCEL_ITEMS, margin=REFERENCE_MARGIN):
+    """An owner-draw popup with a real accelerator column, as Windows lays it out.
+
+    Reproduces `AwtMenuItem::MeasureSelf` lines 563-583 and `DrawSelf` lines 428-465
+    for the `IsTopMenu()`-false branch, then `TrackPopupMenu`s the result and
+    photographs it. Returns a dict shaped like `measure_open_popup`'s.
+
+    `TrackPopupMenu` is modal, so the measurement runs from a `WM_TIMER` dispatched
+    inside its own message loop and calls `EndMenu` when it is done. Capture goes
+    through the popup's `GetWindowDC` rather than the screen, so an always-on-top
+    window over the probe cannot corrupt it.
+    """
+    # Imported here rather than at module scope so the rest of this module keeps
+    # working when `tools/` is not on the path -- the tests import neither.
+    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
+                          _arial_hfont)
+    k32 = C.WinDLL("kernel32", use_last_error=True)
+    u32.CreateWindowExW.restype = W.HWND
+    u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
+                                    C.c_int, C.c_int, C.c_int, W.HWND, W.HMENU,
+                                    W.HINSTANCE, W.LPVOID]
+    hfont = _arial_hfont()
+    check = u32.GetSystemMetrics(SM_CXMENUCHECK)
+    # awt_MenuItem.cpp:480 -- AdjustCheckWidth maps Vista's 15 back to XP's 13, and it
+    # sets the label's x, the accelerator's right edge and the measured width at once.
+    if check == 15:
+        check = 13
+    accel = {i: (fiji_menubar.accelerator_text(key, shift) if key else None)
+             for i, (_, key, shift, _) in enumerate(items)}
+    result = {}
+
+    def advance(hdc, s):
+        size = W.SIZE()
+        gdi.GetTextExtentPoint32W(hdc, s, len(s), C.byref(size))
+        return size
+
+    def wndproc(hwnd, msg, wp, lp):
+        if msg == WM_MEASUREITEM:
+            mi = MEASUREITEMSTRUCT.from_address(lp)
+            if mi.CtlType == ODT_MENU:
+                index = mi.itemData
+                label = items[index][0]
+                hdc = u32.GetDC(hwnd)
+                old = gdi.SelectObject(hdc, hfont)
+                width = advance(hdc, label).cx + check
+                if accel[index]:
+                    # MeasureSelf:578-580 -- the accelerator's own advance *plus a
+                    # second gutter*, which is what reserves the column.
+                    width += advance(hdc, accel[index]).cx + check
+                gdi.SelectObject(hdc, old)
+                u32.ReleaseDC(hwnd, hdc)
+                mi.itemWidth = width
+                # Java's FontMetrics.getHeight(), not GDI's tmHeight: `SanSerif`
+                # resolves to Dialog, whose height is 20 where Arial's is 18. A popup
+                # honours this where the menu bar discards it.
+                mi.itemHeight = 20 + 20 // 3
+                return 1
+        if msg == WM_DRAWITEM:
+            di = DRAWITEMSTRUCT.from_address(lp)
+            if di.CtlType == ODT_MENU:
+                index = di.itemData
+                label, _, _, enabled = items[index]
+                selected = bool(di.itemState & 0x0001)          # ODS_SELECTED
+                back = 13 if selected else COLOR_MENU           # COLOR_HIGHLIGHT
+                brush = gdi.CreateSolidBrush(u32.GetSysColor(back))
+                u32.FillRect(di.hDC, C.byref(di.rcItem), brush)
+                gdi.DeleteObject(brush)
+                old = gdi.SelectObject(di.hDC, hfont)
+                gdi.SetBkMode(di.hDC, 1)                        # TRANSPARENT
+                size = advance(di.hDC, label)
+                # DrawSelf:431-438. textRect starts as rcItem verbatim; only `left`
+                # moves, by the check gutter. `right` is untouched, which is what makes
+                # the accelerator's edge a function of the item rectangle alone.
+                left = di.rcItem.left + check
+                y = (di.rcItem.top + di.rcItem.bottom - size.cy) // 2
+                if not enabled and not selected:
+                    gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_BTNHILIGHT))
+                    gdi.TextOutW(di.hDC, left + 1, y + 1, label, len(label))
+                    gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_BTNSHADOW))
+                else:
+                    gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_MENUTEXT))
+                gdi.TextOutW(di.hDC, left, y, label, len(label))
+                if accel[index]:
+                    # DrawSelf:449-465, the whole of it. Note the emboss above does
+                    # NOT apply here -- AWT draws the shortcut once, in whatever colour
+                    # the label's last SetTextColor left behind. Measured on the
+                    # capture: `a disabled item` reaches row 18 and its `Ctrl+W`
+                    # stops at 17.
+                    #
+                    # A latent AWT bug lives one call down and does not reach the
+                    # target, recorded so nobody re-derives it. `AwtFont::drawMFString`
+                    # (awt_Font.cpp:711-793) loops over the segments of a multi-font
+                    # string doing `x += temp.cx` after each -- which under TA_RIGHT
+                    # would right-align every segment at a *larger* x than the last.
+                    # Harmless here because an accelerator string is ASCII and
+                    # converts to a single segment, and every string ij1 can produce
+                    # is.
+                    text = accel[index]
+                    prev = gdi.SetTextAlign(di.hDC, TA_RIGHT)
+                    gdi.TextOutW(di.hDC, di.rcItem.right - check, y, text, len(text))
+                    gdi.SetTextAlign(di.hDC, prev)
+                gdi.SelectObject(di.hDC, old)
+                return 1
+        if msg == WM_TIMER:
+            u32.KillTimer(hwnd, wp)
+            found = open_popups()
+            if found:
+                phwnd, prect = found[0]
+                result.update(_measure_probe_popup(phwnd, prect, margin))
+            u32.EndMenu()
+            return 0
+        return u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+    proc = WNDPROC(wndproc)
+    cls = "PyFijiMenuPopupProbe"
+    wc = _WNDCLASSW()
+    wc.lpfnWndProc = proc
+    wc.hInstance = k32.GetModuleHandleW(None)
+    wc.lpszClassName = cls
+    if not u32.RegisterClassW(C.byref(wc)):
+        raise RuntimeError(f"RegisterClass failed: {C.get_last_error()}")
+    hmenu = u32.CreatePopupMenu()
+    for index, (label, _, _, enabled) in enumerate(items):
+        if label == "-":
+            u32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
+            continue
+        flags = MF_OWNERDRAW | (0 if enabled else MF_GRAYED)
+        u32.AppendMenuW(hmenu, flags, index + 1, label)
+        # `itemID` is not a position, so the index has to travel in `dwItemData` --
+        # the same problem AWT has and the same solution, stashing the peer pointer
+        # there. Get it wrong and the labels land in the wrong slots, which still
+        # looks like a plausible menu.
+        mii = MENUITEMINFOW()
+        mii.cbSize, mii.fMask, mii.dwItemData = C.sizeof(mii), MIIM_DATA, index
+        u32.SetMenuItemInfoW(hmenu, index, True, C.byref(mii))
+    hwnd = u32.CreateWindowExW(0, cls, "menu popup probe", 0x00CF0000,
+                               40, 40, 200, 120, None, None, wc.hInstance, None)
+    if not hwnd:
+        raise RuntimeError(f"CreateWindowEx failed: {C.get_last_error()}")
+    try:
+        u32.SetForegroundWindow(hwnd)
+        u32.SetTimer(hwnd, 1, 250, None)
+        u32.TrackPopupMenu(hmenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
+                           PROBE_AT[0], PROBE_AT[1], 0, hwnd, None)
+        return result or None
+    finally:
+        u32.DestroyMenu(hmenu)
+        u32.DestroyWindow(hwnd)
+        u32.UnregisterClassW(cls, wc.hInstance)
+        gdi.DeleteObject(hfont)
+
+
+def _measure_probe_popup(hwnd, rect, margin):
+    """`measure_open_popup` plus a `GetWindowDC` capture with a synthetic margin.
+
+    The margin is drawn rather than read: the popup's own DC covers the window and
+    nothing outside it, so the surrounding rows are filled with the field colour so the
+    image indexes the same way `REFERENCE` does.
+    """
+    measured = measure_open_popup(hwnd, rect)
+    left, top, right, bottom = rect
+    ww, wh = right - left, bottom - top
+    dc = measured["window_dc"]
+    if dc is None or not dc.any():
+        return measured
+    framed = np.full((wh + 2 * margin, ww + 2 * margin, 3),
+                     fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    framed[margin:margin + wh, margin:margin + ww] = dc
+    measured["pixels"] = framed
+    measured["margin"] = margin
+    return measured
+
+
+def report_accel(measured, out=sys.stdout):
+    """The probe against the width formula, with an accelerator actually present."""
+    if measured is None:
+        print("\nACCEL PROBE -- no popup was captured", file=out)
+        return
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ui.fonts import ij_font
+    QApplication.instance() or QApplication([])
+    fm = QFontMetrics(ij_font(15))
+    requests = []
+    for label, key, shift, _ in ACCEL_ITEMS:
+        if label == "-":
+            continue
+        text = fiji_menubar.accelerator_text(key, shift) if key else None
+        requests.append(fiji_menubar.popup_item_width(
+            fm.horizontalAdvance(label),
+            fm.horizontalAdvance(text) if text else None))
+    want = fiji_menubar.popup_width(requests)
+    client = measured["client"][0]
+    print("\nACCEL PROBE -- owner-draw popup with a real shortcutLabel", file=out)
+    print(f"  window {measured['window'][0]}x{measured['window'][1]}"
+          f"  client {measured['client'][0]}x{measured['client'][1]}", file=out)
+    print(f"  widest request {max(requests)} + pad {fiji_menubar.POPUP_WIDTH_PAD}"
+          f" = {want}   granted {client}   "
+          f"{'agree' if client == want else 'DISAGREE'}", file=out)
+    print(f"  -- so POPUP_WIDTH_PAD survives an accelerator; #20 measured it at "
+          f"requests of 111 and 185 with none rendered", file=out)
+    heights = sorted({h for _, k, _, _, _, h in measured["items"] if k == "item"})
+    print(f"  item heights {heights}   "
+          f"{'agree' if heights == [fiji_menubar.POPUP_ITEM_H] else 'DISAGREE'}",
+          file=out)
+    pixels, margin = measured["pixels"], measured["margin"]
+    if pixels is None or not pixels.any():
+        print("  CAPTURE FAILED", file=out)
+        return
+    background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    ox = margin + fiji_menubar.POPUP_CLIENT_INSET
+    y = margin + fiji_menubar.POPUP_CLIENT_INSET
+    for label, key, shift, _ in ACCEL_ITEMS:
+        height = (fiji_menubar.POPUP_SEPARATOR_H if label == "-"
+                  else fiji_menubar.POPUP_ITEM_H)
+        cell = pixels[y:y + height, ox:ox + client]
+        ink = np.any(cell != background, axis=2)
+        if ink.any():
+            rows, cols = np.nonzero(ink)
+            text = fiji_menubar.accelerator_text(key, shift) if key else ""
+            edge = client - fiji_menubar.POPUP_CHECK_GUTTER
+            print(f"  {label:16s} ink rows {rows.min():2d}..{rows.max():2d}"
+                  f"  cols {cols.min():3d}..{cols.max():3d}"
+                  + (f"   accel {text!r} right edge should be < {edge}" if text else ""),
+                  file=out)
+        y += height
+
+
 def read_reference(path=REFERENCE):
     """The committed capture of Fiji's own popup, as (array, first item's origin)."""
     if not os.path.exists(path):
@@ -418,13 +717,18 @@ def report_pyfiji(out=sys.stdout):
     return arr
 
 
-def sheet(pyfiji, reference=None, path=SHEET, zoom=2):
-    """PyFiji's popup beside Fiji's, for the by-eye half of ADR 0001's bar."""
+def sheet(pyfiji, reference=None, extra=(), path=SHEET, zoom=2):
+    """PyFiji's popup beside Fiji's, for the by-eye half of ADR 0001's bar.
+
+    `extra` is further (title, array) pairs appended below — the accelerator pair,
+    when `--accel` ran, since neither of the first two can show that column.
+    """
     label_w, pad = 210, 26
     pairs = [(f"PyFiji: {pyfiji.shape[1]}x{pyfiji.shape[0]}", pyfiji)]
     if reference is not None:
         pairs.append((f"Fiji: {reference.shape[1]}x{reference.shape[0]}"
                       f" ({REFERENCE_MARGIN} px margin)", reference))
+    pairs.extend(extra)
     width = label_w + max(a.shape[1] for _, a in pairs) * zoom + 20
     height = sum(a.shape[0] * zoom + pad for _, a in pairs) + 20
     out = Image.new("RGB", (width, height), (250, 250, 250))
@@ -444,11 +748,24 @@ def sheet(pyfiji, reference=None, path=SHEET, zoom=2):
 
 if __name__ == "__main__":
     mine = report_pyfiji()
+    extra = []
     if "--reference" in sys.argv or "--sheet" in sys.argv:
         report_reference()
     if "--capture" in sys.argv:
         measured = capture()
         if measured:
             report_native(measured)
+    if "--accel" in sys.argv:
+        probe = capture_accel_probe()
+        report_accel(probe)
+        if probe and probe["pixels"] is not None and probe["pixels"].any():
+            arr = probe["pixels"]
+            path = f"docs/wayfinder/menupopup-accel-{arr.shape[1]}x{arr.shape[0]}.png"
+            Image.fromarray(arr).save(path)
+            print(f"wrote {path}")
+            extra.append((f"native, accelerators: {arr.shape[1]}x{arr.shape[0]}"
+                          f" ({REFERENCE_MARGIN} px margin)", arr))
+            window = render_pyfiji("Window")[0]
+            extra.append((f"PyFiji Window: {window.shape[1]}x{window.shape[0]}", window))
     if "--sheet" in sys.argv:
-        sheet(mine, read_reference()[0])
+        sheet(mine, read_reference()[0], extra)

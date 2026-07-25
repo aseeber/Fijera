@@ -14,7 +14,20 @@ tables rather than from Menus.java, sufficient to put a plausible menu bar on
 screen and to measure the menu font. Porting the real mechanism is its own piece
 of work; until then, do not cite this table as ij1 behaviour.
 
-Shortcut encoding used below: `^X` = Ctrl+X, `^^X` = Ctrl+Shift+X.
+Shortcut encoding used below: `^X` = Ctrl+X, `^^X` = Ctrl+Shift+X. That is this
+module's own notation, not ij1's — ij1 puts the key in a bracket at the end of the
+command string and encodes Ctrl+Shift by adding 200 to the key code
+(`Menus.java:1587`, unpacked at `Menus.java:542`). Porting that grammar is part of
+the same work as porting the table.
+
+**The shortcuts here are incomplete, so no drop-down's width is a measurement.** There
+are 25 below; stock ij1 has roughly 50, because `IJ_Props.txt` supplies about half of
+them through the bracket grammar this module does not implement, and Fiji adds more
+again. Since a popup is as wide as its widest *item* and an accelerator sits inside
+that width (`fiji_menubar.popup_item_width`), a missing shortcut makes a drop-down too
+narrow. What #21 did assert is the *rule* — the width formula against a native popup
+with a real accelerator column, and every accelerator's text against AWT's own — not
+that this table is ij1's.
 """
 import math
 
