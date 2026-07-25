@@ -6,6 +6,8 @@
     python tools/menupopup.py --accel          # owner-draw probe with an accelerator
     python tools/menupopup.py --submenu        # open and measure Fiji's own submenu
     python tools/menupopup.py --submenu-probe  # the same rule, three cases, no Fiji
+    python tools/menupopup.py --dropdown       # measure a drop-down a PERSON opens
+    python tools/menupopup.py --dropdown-probe # every drop-down branch, no Fiji
     python tools/menupopup.py --sheet          # write the review sheet
 
 FIJI'S DROP-DOWNS ARE CLASSIC WINDOWS MENUS
@@ -121,14 +123,44 @@ intention rather than a window, so the driver retries rather than sleeping once.
 Fiji involved. Kept because it re-checks `fiji_menubar.submenu_origin` at any screen
 position, which is what a future session needs when the rule itself is in doubt.
 
+A MENU-BAR DROP-DOWN, WHERE THE LADDER RUNS OUT OF MESSAGES (#25)
+----------------------------------------------------------------
+`--dropdown` measures a drop-down on Fiji's own menu bar, and the last rung is a
+person's index finger. That is not a shortcut taken for convenience; it is the only
+rung there is, and the reason is in AWT.
+
+`AwtMenu::AddItem` passes `(LPCTSTR) this` — the peer pointer — as `lpNewItem`, under
+`MF_OWNERDRAW`. For an owner-draw item that parameter is opaque application data, so a
+Fiji menu item's label is **never a string in the `HMENU` at all**, and there is no
+mnemonic for `SC_KEYMENU` to match. `MF_STRING` is 0x0000 and changes nothing.
+
+Nor is there a message to send instead. `WM_NCLBUTTONDOWN` with `HTMENU` and
+`WM_SYSCOMMAND`/`SC_MOUSEMENU` were both tried and return instantly even on our own
+foreground window: menu-bar tracking wants real input state. And #23's
+`MN_SELECTITEM`/`MN_OPENHIERARCHY` do not apply, because they address a `#32768` window
+that exists only once a menu is *already* open — which is exactly the thing being asked
+for. So the ladder is: the real application's pixels *(--submenu, and --dropdown with a
+human)* → the platform's pixels for our reproduction of the request *(--accel,
+--submenu-probe, --dropdown-probe)* → the request read from source.
+
+One click measures two branches when Fiji is parked low on the screen, which is what
+`menubar_fiji.js` is for: a short drop-down still fits below the band and a tall one has
+to flip above it. It also re-confirmed three popup constants for free — `Window` and
+`Plugins` came out at exactly the 180 px and 1168 px their item counts predict at the
+pinned 26 px item, 9 px separator and 3 px inset.
+
+`--dropdown-probe` covers all four branches without Fiji, including the two horizontal
+clamps, which need the bar within a drop-down's width of a monitor edge and so cannot be
+had from a window a person is using.
+
 WHAT THIS IS STILL NOT
 ----------------------
 No check-mark glyph: that is a 26x26 1-bpp `CHECK_BITMAP` resource inside `awt.dll`,
 `StretchBlt`'d into the gutter, and shipping a glyph derived from it is a licensing
 question before it is a measurement. It has its own ticket. Nothing about a popup **too
 tall for the screen**, where Windows clamps it and draws scroll arrows — also its own
-ticket. Nothing about where a **top-level drop-down** sits against its menu-bar item,
-since no drop-down has ever been opened here. And nothing about Windows' menu fade.
+ticket, and the boundary both placement rules stop at. And nothing about Windows' menu
+fade.
 """
 import ctypes as C
 import ctypes.wintypes as W
@@ -144,6 +176,7 @@ from pyfiji import fiji_menubar
 REFERENCE = "docs/wayfinder/menupopup-fiji-169x239.png"
 ACCEL_REFERENCE = "docs/wayfinder/menupopup-accel-264x161.png"
 SUBMENU_REFERENCE = "docs/wayfinder/menupopup-submenu-338x343.png"
+DROPDOWN_REFERENCE = "docs/wayfinder/menubar-dropdown-641x215.png"
 SHEET = "docs/wayfinder/menupopup-pyfiji-vs-fiji.png"
 FIJI_TITLE = "(Fiji Is Just) ImageJ"
 MARKER = os.path.join(os.environ.get("TEMP", "."), "pyfiji_menupopup_open.txt")
@@ -215,6 +248,8 @@ for _f, _rt, _at in (
     (u32.DestroyMenu, W.BOOL, [W.HMENU]),
     (u32.DestroyWindow, W.BOOL, [W.HWND]),
     (u32.SetForegroundWindow, W.BOOL, [W.HWND]),
+    (u32.GetMenu, W.HMENU, [W.HWND]),
+    (u32.CreateMenu, W.HMENU, []),
     (gdi.CreateSolidBrush, W.HBRUSH, [W.DWORD]),
     (gdi.SetBkMode, C.c_int, [W.HDC, C.c_int]),
     (gdi.SetTextColor, W.DWORD, [W.HDC, W.DWORD]),
@@ -316,6 +351,45 @@ def blit(src, sx, sy, w, h):
     gdi.DeleteObject(hbm)
     gdi.DeleteDC(mem)
     return arr if ok else None
+
+
+def rect_tuple(fn, *args):
+    """`fn(*args, &RECT)` as an exclusive `(left, top, right, bottom)`."""
+    r = W.RECT()
+    fn(*args, C.byref(r))
+    return (r.left, r.top, r.right, r.bottom)
+
+
+def window_rect(hwnd):
+    return rect_tuple(u32.GetWindowRect, hwnd)
+
+
+def client_rect(hwnd):
+    """The client area in SCREEN coordinates, which `GetClientRect` alone never gives."""
+    org = W.POINT(0, 0)
+    u32.ClientToScreen(hwnd, C.byref(org))
+    _, _, width, height = rect_tuple(u32.GetClientRect, hwnd)
+    return (org.x, org.y, org.x + width, org.y + height)
+
+
+def painted_window_pixels(hwnd, rect, tries=20, delay=0.05):
+    """A window's own `GetWindowDC` pixels, retried until it has actually painted.
+
+    A `#32768` exists and reports its geometry before it has drawn anything, and until
+    then the redirection surface is all zero -- which looks exactly like the black
+    `PrintWindow` returns for a composited window and is nothing of the kind. Same
+    validate-the-capture habit as `tools/capture.py`, for a different reason.
+    """
+    for _ in range(tries):
+        dc = u32.GetWindowDC(hwnd)
+        try:
+            arr = blit(dc, 0, 0, rect[2] - rect[0], rect[3] - rect[1])
+        finally:
+            u32.ReleaseDC(hwnd, dc)
+        if arr is not None and arr.any():
+            return arr
+        time.sleep(delay)
+    return None
 
 
 def find_frame(title=FIJI_TITLE):
@@ -1105,6 +1179,323 @@ def report_reference(out=sys.stdout):
 
 
 # --------------------------------------------------------------------------
+# Where a MENU-BAR DROP-DOWN goes: a probe of our own, and Fiji driven by a person (#25)
+# --------------------------------------------------------------------------
+WM_NCLBUTTONDOWN, HTMENU = 0x00A1, 5
+WM_SYSCOMMAND, SC_KEYMENU, SC_MOUSEMENU = 0x0112, 0xF100, 0xF090
+MIIM_FTYPE, MFT_OWNERDRAW = 0x0100, 0x0100
+# COLOR_MENUBAR rather than COLOR_MENU for the band: separate system colours that merely
+# happen to be equal here. Same distinction `tools/menuband.py` draws.
+COLOR_MENUBAR, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT = 30, 13, 14
+DROPDOWN_MARKER = os.path.join(os.environ.get("TEMP", "."),
+                               "pyfiji_dropdown_ready.txt")
+DROPDOWN_DONE = os.path.join(os.environ.get("TEMP", "."),
+                             "pyfiji_dropdown_done.txt")
+BAR_LABELS = ("File", "Edit", "Image", "Process", "Analyze", "Plugins",
+              "Window", "Help")
+#: Indices 3 and 5 are absent on purpose: `Process` and `Plugins` share the mnemonic
+#: `p`, and SC_KEYMENU with a duplicate cycles the bar's selection instead of dropping
+#: a menu. Nothing about the rule depends on which item is used.
+BAR_UNIQUE = (0, 1, 2, 4, 6, 7)
+#: (name, where the probe window goes, which bar item, how many drop-down items).
+#: The four cases are the four branches of `fiji_menubar.dropdown_origin`, and the
+#: positions are chosen against a 2560x1440 primary: item 7 at x=2080 leaves the bar
+#: wholly on the monitor while the drop-down would overflow it, which is the only way to
+#: tell "clamped to the monitor" apart from "right-aligned to the item".
+DROPDOWN_CASES = (("below", (40, 40), 2, 4),
+                  ("clamped right", (2080, 40), 7, 4),
+                  ("clamped left", (-100, 40), 0, 4),
+                  ("above", (40, 1200), 2, 30),
+                  ("fits neither", (40, 500), 2, 50))
+
+
+def dropdown_items(count):
+    """`count` drop-down labels, ij1's own `Image > Type` first."""
+    base = ("8-bit", "16-bit", "32-bit", "8-bit Color")
+    return tuple(base[i] if i < len(base) else f"{base[0]} {i}" for i in range(count))
+
+
+def capture_dropdown_probe(index=2, at=(40, 40), items=None):
+    """Open one bar item's drop-down on a probe window we own, and measure both rects.
+
+    Returns a dict with the frame's `window`/`client`, every bar `item` rect, and the
+    drop-down's `popup_window`/`popup_client`/`monitor` -- or None if nothing opened.
+
+    Two things here are load-bearing and neither is obvious.
+
+    **The bar item is appended with `MF_POPUP` and turned owner-draw afterwards**, with
+    `MIIM_FTYPE`/`MFT_OWNERDRAW`. Append it as `MF_OWNERDRAW` in one step, as AWT does,
+    and `lpNewItem` becomes opaque item data rather than a string -- so the item has no
+    label for Windows to find a mnemonic in, and `SC_KEYMENU` can never open it. Doing it
+    in two steps keeps AWT's widths (they come from WM_MEASUREITEM either way) while
+    leaving a real string behind for the mnemonic. The `&` never appears on screen.
+
+    **`SC_KEYMENU` is the only message that works.** `WM_NCLBUTTONDOWN` with `HTMENU`
+    and `WM_SYSCOMMAND`/`SC_MOUSEMENU` both return instantly even on our own foreground
+    window: menu-bar tracking wants real input state, where the `MN_*` family #23 used
+    talks to an *already open* popup window. That asymmetry is why Fiji's own drop-down
+    needs a human -- see `watch_fiji_dropdown`.
+
+    Like the accelerator probe, the measurement runs from a `WM_TIMER` dispatched inside
+    the menu's own modal loop, and calls `EndMenu` when it is done.
+    """
+    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
+                          _arial_hfont)
+    k32 = C.WinDLL("kernel32", use_last_error=True)
+    u32.CreateWindowExW.restype = W.HWND
+    u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
+                                    C.c_int, C.c_int, C.c_int, W.HWND, W.HMENU,
+                                    W.HINSTANCE, W.LPVOID]
+    items = items or dropdown_items(4)
+    hfont = _arial_hfont()
+    check = u32.GetSystemMetrics(SM_CXMENUCHECK)
+    if check == 15:                                  # AdjustCheckWidth; see --accel
+        check = 13
+    result = {}
+
+    def advance(hdc, s):
+        size = W.SIZE()
+        gdi.GetTextExtentPoint32W(hdc, s, len(s), C.byref(size))
+        return size
+
+    def wndproc(hwnd, msg, wp, lp):
+        if msg == WM_MEASUREITEM:
+            mi = MEASUREITEMSTRUCT.from_address(lp)
+            if mi.CtlType == ODT_MENU:
+                if mi.itemData >= 100:               # a drop-down item
+                    hdc = u32.GetDC(hwnd)
+                    old = gdi.SelectObject(hdc, hfont)
+                    mi.itemWidth = fiji_menubar.popup_item_width(
+                        advance(hdc, items[mi.itemData - 100]).cx)
+                    gdi.SelectObject(hdc, old)
+                    u32.ReleaseDC(hwnd, hdc)
+                else:                                # a bar item; AWT's own request
+                    mi.itemWidth = fiji_menubar.LABEL_WIDTHS[BAR_LABELS[mi.itemData]]
+                mi.itemHeight = 20 + 20 // 3
+                return 1
+        if msg == WM_DRAWITEM:
+            di = DRAWITEMSTRUCT.from_address(lp)
+            if di.CtlType == ODT_MENU:
+                top = di.itemData < 100
+                label = (BAR_LABELS[di.itemData] if top
+                         else items[di.itemData - 100])
+                selected = bool(di.itemState & 0x0001)          # ODS_SELECTED
+                back = COLOR_HIGHLIGHT if selected else (
+                    COLOR_MENUBAR if top else COLOR_MENU)
+                brush = gdi.CreateSolidBrush(u32.GetSysColor(back))
+                u32.FillRect(di.hDC, C.byref(di.rcItem), brush)
+                gdi.DeleteObject(brush)
+                old = gdi.SelectObject(di.hDC, hfont)
+                gdi.SetBkMode(di.hDC, 1)                        # TRANSPARENT
+                size = advance(di.hDC, label)
+                # A bar item centres its label; a popup item indents by the gutter.
+                x = ((di.rcItem.left + di.rcItem.right - size.cx) // 2 if top
+                     else di.rcItem.left + check)
+                y = (di.rcItem.top + di.rcItem.bottom - size.cy) // 2
+                gdi.SetTextColor(di.hDC, u32.GetSysColor(
+                    COLOR_HIGHLIGHTTEXT if selected else COLOR_MENUTEXT))
+                gdi.TextOutW(di.hDC, x, y, label, len(label))
+                gdi.SelectObject(di.hDC, old)
+                return 1
+        if msg == WM_TIMER:
+            u32.KillTimer(hwnd, wp)
+            found = open_popups(minimum=8)
+            if found:
+                phwnd, prect = found[0]
+                result["popup_window"] = prect
+                result["popup_client"] = client_rect(phwnd)
+                result["monitor"] = monitor_rect(phwnd)
+            u32.EndMenu()
+            return 0
+        return u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+    proc = WNDPROC(wndproc)
+    cls = "PyFijiDropDownProbe"
+    wc = _WNDCLASSW()
+    wc.lpfnWndProc = proc
+    wc.hInstance = k32.GetModuleHandleW(None)
+    wc.lpszClassName = cls
+    wc.hbrBackground = gdi.CreateSolidBrush(0x00EDEDED)
+    if not u32.RegisterClassW(C.byref(wc)):
+        raise RuntimeError(f"RegisterClass failed: {C.get_last_error()}")
+    hmenu = u32.CreateMenu()
+    for i, label in enumerate(BAR_LABELS):
+        sub = u32.CreatePopupMenu()
+        for j, item in enumerate(items):
+            u32.AppendMenuW(sub, MF_OWNERDRAW, 1000 + j, item)
+            mii = MENUITEMINFOW()
+            mii.cbSize, mii.fMask, mii.dwItemData = C.sizeof(mii), MIIM_DATA, 100 + j
+            u32.SetMenuItemInfoW(sub, j, True, C.byref(mii))
+        u32.AppendMenuW(hmenu, MF_POPUP, sub, "&" + label)
+        mii = MENUITEMINFOW()
+        mii.cbSize = C.sizeof(mii)
+        mii.fMask = MIIM_DATA | MIIM_FTYPE
+        mii.fType, mii.dwItemData = MFT_OWNERDRAW, i
+        u32.SetMenuItemInfoW(hmenu, i, True, C.byref(mii))
+    hwnd = u32.CreateWindowExW(0, cls, "drop-down probe", 0x00CF0000,
+                               at[0], at[1], fiji_menubar.MENU_BAR_W + 16, 140,
+                               None, hmenu, wc.hInstance, None)
+    if not hwnd:
+        raise RuntimeError(f"CreateWindowEx failed: {C.get_last_error()}")
+    try:
+        u32.ShowWindow(hwnd, 5)                      # SW_SHOW; needed for a real paint
+        u32.UpdateWindow(hwnd)
+        msgbuf = C.create_string_buffer(64)
+        for _ in range(50):                          # drain, so WM_MEASUREITEM has run
+            while u32.PeekMessageW(msgbuf, hwnd, 0, 0, 1):
+                pass
+        u32.SetForegroundWindow(hwnd)
+        result["window"] = window_rect(hwnd)
+        result["client"] = client_rect(hwnd)
+        result["items"] = [rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, i)
+                           for i in range(len(BAR_LABELS))]
+        result["item"] = result["items"][index]
+        u32.SetTimer(hwnd, 1, 250, None)
+        u32.SendMessageW(hwnd, WM_SYSCOMMAND, SC_KEYMENU,
+                         ord(BAR_LABELS[index][0].lower()))
+        return result if "popup_window" in result else None
+    finally:
+        u32.DestroyMenu(hmenu)
+        u32.DestroyWindow(hwnd)
+        u32.UnregisterClassW(cls, wc.hInstance)
+        gdi.DeleteObject(hfont)
+
+
+def report_dropdown_probe(out=sys.stdout):
+    """Every branch of `dropdown_origin` against the probe, with no Fiji involved."""
+    print("\nDROP-DOWN PLACEMENT -- owner-draw probe, every branch", file=out)
+    for name, at, index, count in DROPDOWN_CASES:
+        got = capture_dropdown_probe(index, at, dropdown_items(count))
+        if not got:
+            print(f"  {name:14} nothing opened", file=out)
+            continue
+        item, pw, mon = got["item"], got["popup_window"], got["monitor"]
+        size = (pw[2] - pw[0], pw[3] - pw[1])
+        want = fiji_menubar.dropdown_origin(item, size, mon)
+        ok = "OK  " if want == (pw[0], pw[1]) else "WRONG"
+        print(f"  {name:14} item {str(item):26} popup {str(pw):26} "
+              f"{size[0]}x{size[1]}  rule {str(want):14} {ok}", file=out)
+    print("\n  (the bar item rect Windows reports is the 19 px band, which is what\n"
+          "   `dropdown_origin` takes -- not the 20 px footprint Qt measures)", file=out)
+
+
+def watch_fiji_dropdown(timeout=900.0, grace=10.0, out=sys.stdout):
+    """Measure whatever drop-down a PERSON opens on Fiji's own menu bar (#25, rung 1).
+
+    Pairs with `tools/menubar_fiji.js`, which keeps Fiji up and parks its window where
+    the caller asks. Returns a dict of the bar's geometry plus a list of every distinct
+    popup seen, each with its window and client rects and its own pixels.
+
+    **A person, and not a message, because AWT leaves nothing to talk to.**
+    `AwtMenu::AddItem` passes `(LPCTSTR) this` -- the peer pointer -- as `lpNewItem`
+    under `MF_OWNERDRAW`, so a Fiji menu item's label is never a string in the `HMENU`
+    and `SC_KEYMENU` has no mnemonic to match. `WM_NCLBUTTONDOWN`/`HTMENU` and
+    `SC_MOUSEMENU` do nothing when sent. #23's `MN_SELECTITEM`/`MN_OPENHIERARCHY` are no
+    help either: they address a popup window that only exists once the menu is *already*
+    open. So the ladder stops here, and the last rung is somebody's index finger.
+
+    Park Fiji low on the screen and one click measures two branches at once: a short
+    drop-down still fits below the band and a tall one has to flip above it.
+
+    Two things read while the popup is up, because a popup is transient: its rectangles,
+    and its pixels. The capture is retried, because a `#32768` exists before it has
+    painted and `GetWindowDC` returns an all-zero surface until then -- which looks like
+    the black `PrintWindow` gives and is nothing of the kind.
+    """
+    deadline = time.time() + timeout
+    while not os.path.exists(DROPDOWN_MARKER):
+        if time.time() > deadline:
+            print("Fiji never wrote its marker", file=out)
+            return None
+        time.sleep(0.25)
+    hwnd = find_frame()
+    if not hwnd:
+        print("no Fiji frame", file=out)
+        return None
+    hmenu = u32.GetMenu(hwnd)
+    if not hmenu:
+        print("Fiji's frame reports no menu", file=out)
+        return None
+    frame = window_rect(hwnd)
+    result = {"frame": frame, "client": client_rect(hwnd),
+              "monitor": monitor_rect(hwnd), "labels": list(BAR_LABELS),
+              "items": [rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, i)
+                        for i in range(len(BAR_LABELS))],
+              "popups": []}
+    print("Fiji's own menu bar:", file=out)
+    for label, r in zip(BAR_LABELS, result["items"]):
+        print(f"  {label:9} {r}  w={r[2]-r[0]} h={r[3]-r[1]}", file=out)
+    print("  pinned ITEM_WIDTHS "
+          f"{fiji_menubar.ITEM_WIDTHS}   BAND_HEIGHT {fiji_menubar.BAND_HEIGHT}",
+          file=out)
+    print("\nOpen a drop-down on it, then press Escape.", file=out, flush=True)
+
+    seen, last = set(), None
+    while time.time() < deadline:
+        for phwnd, prect in open_popups(minimum=8):
+            if prect in seen:
+                continue
+            seen.add(prect)
+            rec = {"window": prect, "client": client_rect(phwnd),
+                   "monitor": monitor_rect(phwnd),
+                   "pixels": painted_window_pixels(phwnd, prect),
+                   "frame_pixels": painted_window_pixels(hwnd, frame)}
+            result["popups"].append(rec)
+            print(f"  popup {len(result['popups']) - 1}: window={prect} "
+                  f"client={rec['client']}", file=out, flush=True)
+            last = time.time()
+        if last is not None and time.time() - last > grace:
+            break
+        time.sleep(0.2)
+    with open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:    # lets Fiji reach halt(0)
+        fh.write("done\n")
+    return result if result["popups"] else None
+
+
+def report_fiji_dropdown(measured, out=sys.stdout):
+    """Every drop-down the person opened, against `fiji_menubar.dropdown_origin`."""
+    print("\nDROP-DOWN PLACEMENT -- Fiji's own menu bar", file=out)
+    items = dict(zip(measured["labels"], measured["items"]))
+    for i, p in enumerate(measured["popups"]):
+        pw, mon = p["window"], p["monitor"]
+        size = (pw[2] - pw[0], pw[3] - pw[1])
+        hits = [name for name, it in items.items()
+                if fiji_menubar.dropdown_origin(it, size, mon) == (pw[0], pw[1])]
+        below = [name for name in hits if items[name][3] == pw[1]]
+        print(f"  popup {i}: {size[0]}x{size[1]} at {pw[:2]}  "
+              f"rule holds for {hits or 'NO ITEM'}"
+              f"{'  (below)' if below else '  (above or clamped)'}", file=out)
+
+
+def dropdown_asset(measured, index=0, margin=REFERENCE_MARGIN):
+    """Fiji's menu band and one of its drop-downs, composited at the measured offset.
+
+    Both halves are the real application's own `GetWindowDC` pixels; the only thing
+    claimed about the space between them is the geometry that put the two rectangles
+    there. Same reasoning as `menupopup-submenu-338x343.png`: a screen read of the union
+    would contain whatever was behind, which on this desktop is an always-on-top browser.
+    """
+    p = measured["popups"][index]
+    band, pop = p.get("frame_pixels"), p.get("pixels")
+    if band is None or pop is None:
+        return None
+    frame, pw = measured["frame"], p["window"]
+    # The frame's own band strip: the caption is neither measured nor interesting here.
+    top = fiji_menubar.FRAME_CAPTION_H
+    band = band[top:top + fiji_menubar.FOOTPRINT_H]
+    xs = [frame[0], pw[0]]
+    ys = [frame[1] + top, pw[1]]
+    left, topmost = min(xs) - margin, min(ys) - margin
+    width = max(frame[0] + band.shape[1], pw[2]) - left + margin
+    height = max(frame[1] + top + band.shape[0], pw[3]) - topmost + margin
+    canvas = np.full((height, width, 3), fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    for arr, (x, y) in ((band, (frame[0], frame[1] + top)), (pop, (pw[0], pw[1]))):
+        canvas[y - topmost:y - topmost + arr.shape[0],
+               x - left:x - left + arr.shape[1]] = arr
+    return canvas
+
+
+# --------------------------------------------------------------------------
 # PyFiji's side
 # --------------------------------------------------------------------------
 def render_pyfiji(name="Image"):
@@ -1201,6 +1592,31 @@ if __name__ == "__main__":
             report_native(measured)
     if "--submenu-probe" in sys.argv:
         report_submenu_probe()
+    if "--dropdown-probe" in sys.argv:
+        report_dropdown_probe()
+    if "--dropdown" in sys.argv:
+        measured = watch_fiji_dropdown()
+        if measured:
+            report_fiji_dropdown(measured)
+            arr = dropdown_asset(measured)
+            if arr is not None:
+                path = (f"docs/wayfinder/menubar-dropdown-"
+                        f"{arr.shape[1]}x{arr.shape[0]}.png")
+                Image.fromarray(arr).save(path)
+                print(f"wrote {path}")
+                extra.append((f"Fiji's band and drop-down: "
+                              f"{arr.shape[1]}x{arr.shape[0]}", arr))
+    if "--accel" not in sys.argv and "--sheet" in sys.argv:
+        # From the committed capture rather than from a fresh probe, so `--sheet` alone
+        # rebuilds the WHOLE sheet. It used to rebuild a shorter one, silently dropping
+        # these two panes -- an output that looks like a sheet and is missing evidence.
+        if os.path.exists(ACCEL_REFERENCE):
+            arr = np.asarray(Image.open(ACCEL_REFERENCE).convert("RGB"))
+            extra.append((f"native, accelerators: {arr.shape[1]}x{arr.shape[0]}"
+                          f" ({REFERENCE_MARGIN} px margin)", arr))
+            window = render_pyfiji("Window")[0]
+            extra.append((f"PyFiji Window: {window.shape[1]}x{window.shape[0]}",
+                          window))
     if "--submenu" in sys.argv or "--sheet" in sys.argv:
         # Fiji's pair from the committed capture rather than from a fresh one, so
         # `--sheet` alone rebuilds the whole sheet without launching anything.
@@ -1212,6 +1628,11 @@ if __name__ == "__main__":
         if pair is not None:
             extra.append((f"PyFiji, placed by the rule: "
                           f"{pair.shape[1]}x{pair.shape[0]}", pair))
+    if "--dropdown" not in sys.argv and "--sheet" in sys.argv:
+        if os.path.exists(DROPDOWN_REFERENCE):
+            arr = np.asarray(Image.open(DROPDOWN_REFERENCE).convert("RGB"))
+            extra.append((f"Fiji's band and drop-down: "
+                          f"{arr.shape[1]}x{arr.shape[0]}", arr))
     if "--submenu" in sys.argv:
         pair = capture_submenu()
         if pair:

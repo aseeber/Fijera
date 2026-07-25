@@ -27,10 +27,13 @@ shortcut at all, so what checks it is the owner-draw probe in `tools/menupopup.p
 where Windows supplies the item rectangle and the popup width and only these eight
 lines are ours.
 
-**Where a submenu goes is not here.** It is a position rather than a paint, and Qt's
-screen fitting is not reachable from a style at any rate — see `pyfiji.ui.menu`, which
-applies `fiji_menubar.submenu_origin` on the widget. This module still draws the arrow
-that says a submenu exists; that is the only part of it a style can own.
+**Where a menu goes is not here** — neither a submenu against its parent item nor a
+drop-down against its bar item. Both are positions rather than paints, and neither is
+reachable from a style at any rate: Qt's screen fitting is inside `QMenuPrivate::popup`
+and the menu bar's sideways shift inside `QMenuBarPrivate::popupAction`, with no metric
+or hint in front of either. See `pyfiji.ui.menu`, which applies
+`fiji_menubar.submenu_origin` and `dropdown_origin` on the widget. This module still
+draws the arrow that says a submenu exists; that is the only part of it a style can own.
 
 **Still not implemented, because still not measured.** The check-mark glyph: a
 resource inside `awt.dll` rather than Windows', with its own ticket.

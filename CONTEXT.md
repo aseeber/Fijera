@@ -129,9 +129,9 @@ technique is what is left. `docs/wayfinder/menupopup-accel-264x161.png` is an
 owner-draw popup of our own carrying a real accelerator column, because an AWT
 `PopupMenu` item never has one — `WMenuItemPeer.readShortcutLabel` requires a
 `WMenuBarPeer` in the peer's parent chain, deliberately, under JDK bug 6288578 — and no
-menu-bar drop-down could be opened here. It is weaker evidence than Fiji's own popup
-and stronger than nothing: Windows still lays the item out and grants the width, and
-only the eight lines that place the string are transcribed.
+menu-bar drop-down can be opened from code here. It is weaker evidence than Fiji's own
+popup and stronger than nothing: Windows still lays the item out and grants the width,
+and only the eight lines that place the string are transcribed.
 
 But reach for the probe *second*, because "the real application cannot be made to show
 it" is a claim that has now been wrong twice. A menu popup answers messages: alongside
@@ -144,7 +144,23 @@ because a message goes to one named window rather than to whatever holds the
 foreground, so nothing has to be taken from an always-on-top browser; and it cannot
 activate anything, since activation is `MN_BUTTONUP`/`MN_DBLCLK`. **A popup is
 transient**, so read everything about *where* it was while it is up — `rect`, `origin`,
-`monitor` — or a later `GetWindowRect` returns a silent zero.
+`monitor` — or a later `GetWindowRect` returns a silent zero. And validate the *pixels*
+too, for a different reason than `tools/capture.py` has: a `#32768` reports its geometry
+before it has painted, and until then `GetWindowDC` gives an all-zero surface that looks
+exactly like the black a composited window returns.
+
+**And there is a rung between those two, which is to ask a person (#25).** Where a
+top-level drop-down sits against its menu-bar item could not be had by any message, and
+the reason is in AWT rather than in the technique: `AwtMenu::AddItem` passes the peer
+pointer as `lpNewItem` under `MF_OWNERDRAW`, so a Fiji menu item's label is never a
+*string* in the `HMENU` and `SC_KEYMENU` has no mnemonic to match, while
+`WM_NCLBUTTONDOWN`/`HTMENU` and `SC_MOUSEMENU` do nothing when sent and the `MN_*` family
+addresses a window that does not exist until a menu is already open. So `tools/menupopup.py
+--dropdown` holds the real application still and measures whatever a human opens. Worth
+knowing as a technique rather than as one ticket's workaround: it costs somebody five
+seconds, it beats a probe outright, and the setup is what earns it — parking Fiji low on
+the screen made one click reach two branches of the rule and confirm three unrelated
+constants on the way.
 
 Five standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
