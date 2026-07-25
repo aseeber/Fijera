@@ -1093,13 +1093,14 @@ def test_a_menu_told_no_parent_at_all_is_left_to_qt(popups):
     assert orphan._windows_origin() is None
 
 
-def test_a_submenu_too_tall_to_mirror_keeps_qts_position(popups):
-    """The one place the rule stops, and it stops by declining rather than by guessing.
+def test_a_submenu_too_tall_to_mirror_goes_to_the_monitors_bottom(popups):
+    """The third fallback, which #23's cases never reached and #24 measured (#24).
 
-    Mirroring a submenu taller than the space above its parent item would put it off the
-    top of the monitor. Windows clamps and scrolls instead, which is a different surface
-    and a different ticket, so `_windows_origin` returns None and Qt's answer stands.
-    Reached live at 1280 px, which is what PyFiji's `Image > Type` measures at 49 items.
+    When mirroring would put the submenu off the top of the monitor, Windows pins its
+    window bottom to the monitor's bottom. This used to return None and let Qt's answer
+    stand — correct by accident, since Qt lands on the same pixel — and the rule now says
+    so out loud. Reached live at 1280 px, which is what PyFiji's `Image > Type` measures
+    at 49 items, and it is where Fiji's 53-row `File ▸ Import` lands too.
     """
     inset = fiji_menubar.POPUP_CLIENT_INSET
     screen = _screen_for_cases()
@@ -1110,7 +1111,8 @@ def test_a_submenu_too_tall_to_mirror_keeps_qts_position(popups):
     item = menu.actionGeometry(sub.menuAction())
     bottom = menu.mapToGlobal(item.topLeft()).y() + item.height()
     assert bottom + inset - sub.height() < screen[1]    # the mirror would go off-screen
-    assert sub._windows_origin() is None
+    assert sub._windows_origin() == (
+        menu.mapToGlobal(item.topRight()).x() + 1 - inset, screen[3] - sub.height())
 
 
 # --------------------------------------------------------------------------
@@ -1404,17 +1406,479 @@ def test_pyfijis_drop_down_is_clamped_into_the_monitor(bar_win):
     assert origin == (screen[0], band[3])
 
 
-def test_a_drop_down_too_tall_for_the_monitor_keeps_qts_position(bar_win):
-    """The one place this rule stops, and it stops by declining rather than guessing.
+def test_a_drop_down_is_never_placed_at_a_height_the_monitor_cannot_hold(bar_win):
+    """The height case no longer reaches this rule at all, and that is worth asserting.
 
-    A drop-down taller than the monitor cannot be placed by this rule at all: Windows
-    clamps its *height* and draws its own scroll arrows, which is a different surface with
-    its own ticket. `_windows_origin` returns None and Qt's answer stands, exactly as it
-    does for a submenu too tall to mirror.
+    Before #24 a drop-down taller than the monitor got `None` from `_windows_origin` and
+    kept Qt's position. It cannot arise now: `_clamp_to_monitor` shortens the popup first,
+    and `dropdown_origin`'s answer for the clamped height is always on the monitor. Both
+    halves are checked here -- that the unclamped height would have gone off-screen, and
+    that the clamp never produces one.
     """
     screen = _screen_for_cases()
     height = (screen[3] - screen[1]) + 200
     menu, band, _ = _bar_item(bar_win, 2, (screen[0] + 240, screen[1] + 240),
                               height=height)
-    assert menu.height() > screen[3] - screen[1]
-    assert menu._windows_origin() is None
+    off_screen = fiji_menubar.dropdown_origin(band, (menu.width(), height), screen)
+    assert off_screen[1] < screen[1]                    # what it used to decline over
+    granted = fiji_menubar.scrolled_popup_height(
+        [fiji_menubar.POPUP_ITEM_H] * 200, screen[3] - screen[1])
+    assert granted <= screen[3] - screen[1]
+    on_screen = fiji_menubar.dropdown_origin(band, (menu.width(), granted), screen)
+    assert on_screen[1] >= screen[1] and on_screen[0] >= screen[0]
+
+
+# --------------------------------------------------------------------------
+# A popup taller than the monitor (#24)
+# --------------------------------------------------------------------------
+#: Measured with `tools/menupopup.py --scroll-probe`: rows, separator indices, the height
+#: asked for, and the window height, client height and vertical inset Windows granted.
+#: The fourth case is the one that says the rule counts *rows* and not pixels, because its
+#: rows are two different heights; the first two are the boundary either side of one row.
+SCROLL_PROBE = {
+    "fits whole": (55, (), 1436, 1436, 1430, 3),
+    "exactly the monitor": (63, tuple(range(4, 63, 5)), 1440, 1440, 1434, 3),
+    "one row too many": (56, (), 1462, 1418, 1378, 20),
+    "far too many": (200, (), 5206, 1418, 1378, 20),
+    "mixed row heights": (70, tuple(range(3, 70, 4)), 1537, 1432, 1392, 20),
+}
+
+#: Rung 1, from `tools/menupopup.py --scroll` against Fiji's own 70-row AWT submenu on a
+#: 2560x1440 monitor. `docs/wayfinder/menupopup-scrolled-211x1434.png` is its own pixels.
+FIJI_SCROLLED = {
+    "parent": (1556, 4, 1709, 227), "item": (1559, 198, 1706, 224),
+    "window": (195, 1418), "at": (1703, 22), "client": (189, 1378),
+    "inset": (3, 20), "rows": 70, "visible": 53, "asked": 1826,
+}
+
+#: The other measured branch of `submenu_origin`'s third row, at 53 rows: a popup that
+#: *fits* the monitor whole (1384 px on 1440) and still cannot be mirrored. Windows put it
+#: at the monitor's bottom, exactly as it does a clamped one, which is what makes the third
+#: row one rule and not two.
+PROBE_MIRROR_FAILS = {"parent": (240, 40, 376, 211), "item": (243, 121, 373, 147),
+                      "size": (183, 1384), "origin": (370, 56)}
+
+SCROLL_MONITOR = (0, 0, 2560, 1440)
+SCROLL_REFERENCE = "docs/wayfinder/menupopup-scrolled-211x1434.png"
+#: The margin `scrolled_asset` puts round the capture, so a test can index the popup.
+SCROLL_ASSET_MARGIN = 8
+
+
+def _scroll_rows(count, separators=()):
+    return [fiji_menubar.POPUP_SEPARATOR_H if i in separators
+            else fiji_menubar.POPUP_ITEM_H for i in range(count)]
+
+
+def _scroll_reference():
+    import os
+    if not os.path.exists(SCROLL_REFERENCE):
+        pytest.skip(f"{SCROLL_REFERENCE} is not in the tree")
+    img = QImage(SCROLL_REFERENCE).convertToFormat(QImage.Format_RGB32)
+    # `.copy()`, and not for tidiness: `constBits()` hands out a view of memory the
+    # QImage owns, and reading it after the QImage is collected is an access violation
+    # rather than an exception.
+    arr = np.frombuffer(img.constBits(), np.uint8).reshape(img.height(), -1, 4)
+    arr = arr[:, :img.width(), 2::-1].copy()
+    m = SCROLL_ASSET_MARGIN
+    return arr[m:img.height() - m, m:img.width() - m]
+
+
+@pytest.mark.parametrize("case", sorted(SCROLL_PROBE))
+def test_scrolled_popup_height_reproduces_every_case_windows_granted(case):
+    """The clamp against all four measured requests, the boundary row included."""
+    count, separators, asked, window, _, _ = SCROLL_PROBE[case]
+    rows = _scroll_rows(count, separators)
+    assert fiji_menubar.popup_height(rows) == asked
+    assert fiji_menubar.scrolled_popup_height(
+        rows, SCROLL_MONITOR[3] - SCROLL_MONITOR[1]) == window
+
+
+def test_the_clamp_is_against_the_monitor_and_not_the_work_area():
+    """One measurement decides this, and getting it wrong would be invisible in code.
+
+    A 1436 px popup was granted whole on a monitor 1440 tall whose *work area* is 1392,
+    so a scrolled Windows menu covers the taskbar. Qt asks `availableGeometry()` for some
+    things and the full screen for popups; the clamp has to take the monitor.
+    """
+    from PySide6.QtGui import QGuiApplication
+    rows = _scroll_rows(55)
+    monitor = SCROLL_MONITOR[3] - SCROLL_MONITOR[1]
+    assert fiji_menubar.scrolled_popup_height(rows, monitor) == 1436
+    screen = QGuiApplication.primaryScreen()
+    if screen.availableGeometry().height() >= screen.geometry().height():
+        pytest.skip("this screen has no reserved area, so the two cannot be told apart")
+    assert fiji_menubar.popup_height(rows) > screen.availableGeometry().height()
+    assert (fiji_menubar.scrolled_popup_height(rows, monitor)
+            == fiji_menubar.popup_height(rows))
+
+
+def test_a_popup_exactly_the_monitors_height_is_granted_whole():
+    """The boundary itself, and the only request that can settle which way it falls.
+
+    51 items and 12 separators is 1440 px on a 1440-tall monitor. Windows granted all of
+    it with the ordinary 3 px inset and no arrows, so the test is `<= monitor` and not
+    `< monitor` — a difference no other measured case can see, because none of them lands
+    on the boundary exactly.
+    """
+    count, separators, asked, window, _, inset = SCROLL_PROBE["exactly the monitor"]
+    monitor = SCROLL_MONITOR[3] - SCROLL_MONITOR[1]
+    rows = _scroll_rows(count, separators)
+    assert asked == monitor == window
+    assert inset == fiji_menubar.POPUP_CLIENT_INSET      # no arrow band
+    assert fiji_menubar.scrolled_popup_height(rows, monitor) == monitor
+
+
+def test_the_clamp_keeps_whole_rows_where_a_pixel_rule_would_not():
+    """The mixed-height case, and it is here to rule out the obvious wrong rule.
+
+    "Fill the monitor minus two bands" would have granted 1400 px of client. Windows
+    granted 1392 - sixteen whole 26+26+26+9 groups - because the seventeenth row would
+    have overflowed by 18 px. Any rule stated in pixels gets this popup wrong.
+    """
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    count, separators, _, window, client, inset = SCROLL_PROBE["mixed row heights"]
+    rows = _scroll_rows(count, separators)
+    monitor = SCROLL_MONITOR[3] - SCROLL_MONITOR[1]
+    granted = fiji_menubar.scrolled_popup_height(rows, monitor)
+    assert granted == window and granted - 2 * band == client and inset == band
+    used, taken = 0, 0
+    for height in rows:
+        if used + height > client:
+            break
+        used, taken = used + height, taken + 1
+    assert used == client and taken == 64          # an exact sum of leading rows
+    assert used + rows[taken] > monitor - 2 * band  # and one more would not fit
+    assert monitor - 2 * band != client             # so the pixel rule differs
+
+
+def test_scrolled_popup_height_reproduces_fijis_own_clamped_submenu():
+    """Rung 1: the same arithmetic against the real application's own popup."""
+    rows = _scroll_rows(FIJI_SCROLLED["rows"])
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    assert fiji_menubar.popup_height(rows) == FIJI_SCROLLED["asked"]
+    granted = fiji_menubar.scrolled_popup_height(
+        rows, SCROLL_MONITOR[3] - SCROLL_MONITOR[1])
+    assert granted == FIJI_SCROLLED["window"][1]
+    assert granted - 2 * band == FIJI_SCROLLED["client"][1]
+    assert FIJI_SCROLLED["client"][1] == (FIJI_SCROLLED["visible"]
+                                          * fiji_menubar.POPUP_ITEM_H)
+    assert FIJI_SCROLLED["inset"][1] == band
+    assert FIJI_SCROLLED["inset"][0] == fiji_menubar.POPUP_CLIENT_INSET   # x unchanged
+
+
+@pytest.mark.parametrize("case", ("fiji clamped", "probe fits but cannot mirror"))
+def test_submenu_origin_reaches_the_monitors_bottom_on_both_measured_cases(case):
+    """The third fallback, one clamped popup and one that fits the monitor whole.
+
+    Both are the same rule, and having both is the point: the fallback is not "what to do
+    when a popup was clamped", it is "what to do when neither the item's top nor its
+    bottom leaves room" - which a 1384 px popup on a 1440 monitor reaches with no clamping
+    at all.
+    """
+    if case == "fiji clamped":
+        pinned, size, want = (FIJI_SCROLLED, FIJI_SCROLLED["window"],
+                              FIJI_SCROLLED["at"])
+    else:
+        pinned, size, want = (PROBE_MIRROR_FAILS, PROBE_MIRROR_FAILS["size"],
+                              PROBE_MIRROR_FAILS["origin"])
+    parent, item = pinned["parent"], pinned["item"]
+    assert fiji_menubar.submenu_origin(parent, item, size, SCROLL_MONITOR) == want
+    assert want[1] == SCROLL_MONITOR[3] - size[1]                 # the monitor's bottom
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    assert item[1] - inset + size[1] > SCROLL_MONITOR[3]          # no room below
+    assert item[3] + inset - size[1] < SCROLL_MONITOR[1]          # nor above
+
+
+def test_the_arrow_bands_in_fijis_own_capture_are_the_pinned_geometry():
+    """The two bands read off Fiji's own pixels, against the constants pinned from them,
+    so the numbers cannot drift away from the picture that justifies them."""
+    arr = _scroll_reference()
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    assert arr.shape[:2] == (FIJI_SCROLLED["window"][1], FIJI_SCROLLED["window"][0])
+    field = fiji_menubar.POPUP_BACKGROUND
+    centre = fiji_menubar.POPUP_SCROLL_ARROW_CENTRE_X
+    width = fiji_menubar.POPUP_SCROLL_ARROW_W
+    rows = fiji_menubar.POPUP_SCROLL_ARROW_ROWS
+
+    def ink(y):
+        return [x for x in range(1, arr.shape[1] - 1)
+                if tuple(int(v) for v in arr[y, x]) != field]
+
+    for down, top in ((False, fiji_menubar.POPUP_SCROLL_ARROW_UP_TOP),
+                      (True, fiji_menubar.POPUP_SCROLL_ARROW_DOWN_TOP)):
+        base = arr.shape[0] - band if down else 0
+        for i in range(rows):
+            half = (width // 2 - i) if down else i
+            got = ink(base + top + i)
+            assert got, (down, i)
+            assert min(got) <= centre - half and max(got) >= centre + half, (down, i)
+        # one row past each end of the glyph is plain field, so the box is 5 rows not 6
+        for offset in (top - 1, top + rows + 1):
+            if 0 < offset < band - 1:
+                assert not ink(base + offset), (down, offset)
+
+
+def test_the_disabled_up_arrow_is_the_emboss_awt_uses_for_a_disabled_label():
+    """Measured, and it is the finding rather than a convenience.
+
+    The popup is scrolled to the top, so its *up* arrow has nothing to reach and Windows
+    draws it embossed - the shape in `EMBOSS_SHADOW` over a copy offset by `EMBOSS_OFFSET`
+    in `EMBOSS_HIGHLIGHT`, which is `awt_MenuItem.cpp:441-447`'s rule for a disabled label
+    arriving from Windows' own menu code instead. The *down* arrow in the same capture is
+    solid `MENU_TEXT`, which is what says the difference is the state and not the glyph.
+    """
+    arr = _scroll_reference()
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    rows = fiji_menubar.POPUP_SCROLL_ARROW_ROWS
+    up_top = fiji_menubar.POPUP_SCROLL_ARROW_UP_TOP
+    dx, dy = fiji_menubar.EMBOSS_OFFSET
+
+    def colours(band_top, first, count):
+        found = set()
+        for y in range(band_top + first, band_top + first + count):
+            for x in range(1, arr.shape[1] - 1):
+                pixel = tuple(int(v) for v in arr[y, x])
+                if pixel != fiji_menubar.POPUP_BACKGROUND:
+                    found.add(pixel)
+        return found
+
+    assert colours(0, up_top, rows) == {fiji_menubar.EMBOSS_SHADOW}
+    assert colours(arr.shape[0] - band,
+                   fiji_menubar.POPUP_SCROLL_ARROW_DOWN_TOP,
+                   rows) == {fiji_menubar.MENU_TEXT}
+
+    # The highlight copy shows only on the one row the shadow copy does not cover, and
+    # that row is the shadow's own base shifted by EMBOSS_OFFSET -- which is what makes
+    # this the emboss rule rather than two unrelated triangles.
+    def pixels_of(y, colour):
+        return [x for x in range(1, arr.shape[1] - 1)
+                if tuple(int(v) for v in arr[y, x]) == colour]
+
+    highlight = pixels_of(up_top + rows - 1 + dy, fiji_menubar.EMBOSS_HIGHLIGHT)
+    shadow = pixels_of(up_top + rows - 1, fiji_menubar.EMBOSS_SHADOW)
+    assert highlight and shadow
+    assert [x - dx for x in highlight] == shadow
+
+
+def _scrolling_menu(rows=70, parent_at=None):
+    """A parent popup and a submenu long enough to overflow, shown but never mapped.
+
+    `Qt::WA_DontShowOnScreen` is the whole trick, and it buys two things at once. The real
+    `showEvent` runs — so these tests exercise the hook rather than calling
+    `_clamp_to_monitor` by hand — and `isVisible()` is true, which is what makes
+    `QMenu::changeEvent`'s `resize(sizeHint())` fire and the two-pass relayout observable.
+    No platform window is created, so the file's standing rule holds: nothing is shown.
+    That rule is not only tidiness here. `popup()` makes Windows raise 0x8001010d on this
+    desktop — an outgoing call during an input-synchronous call — which faulthandler prints
+    as a fatal exception in the middle of an otherwise passing run.
+    """
+    screen = _screen_for_cases()
+    style = Ij1MenuStyle()
+    _KEEP_ALIVE.append(style)          # setStyle does not take ownership
+    parent = Ij1Menu("Image")
+    parent.setStyle(style)
+    parent.setFont(ij_font(15))
+    for label in ("8-bit", "16-bit", "32-bit", "Adjust"):
+        parent.addAction(label)
+    parent.resize(parent.sizeHint())
+    parent.move(*(parent_at or (screen[0] + 1556, screen[1] + 4)))
+    child = Ij1Menu("Adjust", parent_menu=parent)
+    child.setStyle(style)
+    child.setFont(ij_font(15))
+    for i in range(rows):
+        child.addAction(f"Brightness/Contrast... {i}")
+    parent.addMenu(child)
+    child.resize(child.sizeHint())
+    _KEEP_ALIVE.extend([parent, child])
+    return parent, child, screen
+
+
+def _show_unmapped(menu):
+    """Run `menu`'s real `showEvent` without putting a window on the screen."""
+    menu.setAttribute(Qt.WA_DontShowOnScreen, True)
+    menu.show()
+    return menu
+
+
+def test_pyfijis_clamped_popup_is_the_geometry_windows_gave_fijis(real_fonts):
+    """The whole thing through the real `showEvent`, against Fiji's own popup's numbers.
+
+    One column and not two is the headline: Qt's default for a menu this tall is to wrap,
+    which on the measured case is 310 px wide against Windows' 157 and pinned to the top
+    of the screen rather than its bottom. Then the height, the position, where the first
+    row starts, how many rows fit, and which arrow is live.
+    """
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    parent, child, screen = _scrolling_menu()
+    assert len({child.actionGeometry(a).x() for a in child.actions()}) == 2, \
+        "Qt no longer wraps a too-tall menu into columns; the fix may be moot"
+
+    _show_unmapped(child)
+    assert child.scrolling
+    rows = child._rows()
+    assert len({rect.x() for rect in rows}) == 1                   # one column
+    # ...and one column wide, which is a separate claim: a single relayout pass leaves
+    # the *rects* in one column while the widget keeps the width the wrapped layout
+    # asked for -- 310 px round a 157 px column, measured.
+    assert child.width() == rows[0].width() + 2 * fiji_menubar.POPUP_CLIENT_INSET
+    expected = fiji_menubar.scrolled_popup_height(
+        [rect.height() for rect in rows], screen[3] - screen[1])
+    assert child.height() == expected
+    assert child.geometry().y() == screen[3] - expected             # monitor's bottom
+    assert rows[0].top() == band                                   # first row after it
+    inside = sum(1 for rect in rows if rect.bottom() <= child.height() - band - 1)
+    assert inside == (expected - 2 * band) // fiji_menubar.POPUP_ITEM_H
+    # scrolled to the top: nothing above, so the up arrow is the embossed one
+    assert child._can_scroll(False) is False
+    assert child._can_scroll(True) is True
+
+
+def test_pyfijis_arrow_bands_are_fijis_own_pixels(real_fonts):
+    """The two bands, diffed against the real application's capture column by column.
+
+    Over the shared columns only, since the two popups are different widths — the arrow
+    sits at a fixed offset from the left edge, measured at three widths, so every pixel of
+    it is inside the comparison. This is the assertion the whole ticket rests on.
+    """
+    reference = _scroll_reference()
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    _parent, child, _screen = _scrolling_menu()
+    _show_unmapped(child)
+    img = child.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    mine = np.frombuffer(img.constBits(), np.uint8).reshape(img.height(), -1, 4)
+    mine = mine[:, :img.width(), 2::-1].copy()
+    assert mine.shape[0] == reference.shape[0]
+    shared = min(mine.shape[1], reference.shape[1]) - 1     # -1: the narrower's border
+    for name, sl in (("top", slice(0, band)), ("bottom", slice(-band, None))):
+        a, b = reference[sl, :shared], mine[sl, :shared]
+        assert (a == b).all(), (name, np.argwhere(~(a == b).all(axis=2))[:8])
+
+
+def test_a_popup_that_fits_is_left_exactly_as_it_was(real_fonts):
+    """The other side of the branch, because the clamp must not touch an ordinary popup.
+
+    Eight rows is what Fiji's `Window` menu has, and it has to come out at `popup_height`
+    with the 3 px inset and no band — the scroll path changes four style metrics, so a menu
+    that wrongly thought it was scrolling would be 34 px taller.
+    """
+    _parent, child, _screen = _scrolling_menu(rows=8)
+    _show_unmapped(child)
+    assert child.scrolling is False
+    rows = child._rows()
+    assert child.height() == fiji_menubar.popup_height(
+        [rect.height() for rect in rows])
+    assert rows[0].top() == fiji_menubar.POPUP_CLIENT_INSET
+
+
+def test_the_same_menu_scrolls_or_not_by_the_monitor_it_lands_on(real_fonts):
+    """Decided per show and not latched, which is what a mixed-display team needs.
+
+    A 40-row popup is 1046 px: it scrolls on a 900-tall screen and fits a 1440-tall one, and
+    the same menu shown on both in either order has to get both answers. Latching it would
+    leave a popup on the taller screen with 20 px reserved at each end and two arrows drawn
+    with nothing to reach. Nobody's display is measured yet -- that is the map's *HiDPI in
+    practice* entry -- so this is the case to be robust about rather than to assume away.
+    """
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    _parent, child, _screen = _scrolling_menu(rows=40)
+    _show_unmapped(child)
+    natural = fiji_menubar.popup_height(child._row_heights())
+    for height, scrolls in ((natural - 200, True), (natural + 200, False),
+                            (natural - 200, True)):
+        child._clamp_to_monitor((0, 0, 2560, height))
+        assert child.scrolling is scrolls, height
+        assert child._rows()[0].top() == (band if scrolls else inset), height
+        assert child.height() == fiji_menubar.scrolled_popup_height(
+            child._row_heights(), height), height
+
+
+def test_a_menu_wider_than_the_monitor_keeps_qts_position(real_fonts):
+    """What is left of `_clamped` now that #24 has taken the height case away from it.
+
+    Nothing too *tall* reaches `_windows_origin` any more: the clamp shortens it first, and
+    both third fallbacks then land on the monitor. A popup **wider** than the monitor still
+    computes a position off the left edge, and nothing has measured what Windows does with
+    one, so that case keeps Qt's answer rather than a guess.
+    """
+    _parent, child, screen = _scrolling_menu(rows=8)
+    child.resize((screen[2] - screen[0]) + 200, child.height())
+    assert child._windows_origin() is None
+
+
+# ---- the three Qt internals this leans on, pinned so an upgrade fails loudly ----
+def test_qts_hover_band_is_exactly_the_arrow_band(real_fonts):
+    """Why `PM_MenuScrollerHeight` can be 0 without costing hover-to-scroll.
+
+    `QMenuPrivate::mouseEventTaken` treats a hover as a scroll when
+    `pos.y() >= height - scrollerHeight - fw - vmargin`, and the mirror of that at the top.
+    With the scroller height 0 that is `height - (fw + vmargin)` — and `fw + vmargin` is
+    `POPUP_SCROLL_BAND` exactly, because the band is where the margin came from. So both
+    arrows still scroll on hover even though Qt draws neither. A coincidence, and pinned
+    here because the whole choice rests on it.
+    """
+    from pyfiji.ui import menu_style
+    _parent, child, _screen = _scrolling_menu()
+    _show_unmapped(child)
+    pm = QStyle.PixelMetric
+    style = child.style()
+    scroller = style.pixelMetric(pm.PM_MenuScrollerHeight, None, child)
+    frame = style.pixelMetric(pm.PM_MenuPanelWidth, None, child)
+    vmargin = style.pixelMetric(pm.PM_MenuVMargin, None, child)
+    assert scroller == menu_style.SCROLLER_HEIGHT == 0
+    assert scroller + frame + vmargin == fiji_menubar.POPUP_SCROLL_BAND
+
+
+def test_qt_is_stopped_from_growing_a_scrolling_popup(real_fonts):
+    """Why `PM_MenuDesktopFrameWidth` is not 0 while scrolling.
+
+    `QMenuPrivate::scrollMenu` only touches the popup's own geometry inside
+    `if (q->height() < screen.height() - desktopFrame*2 - 1)`, and what it does there is
+    grow the popup upward until it fills the monitor rather than scroll it. Windows keeps
+    the window still and moves only the content. The clamp fills whole rows, so it can
+    leave up to `POPUP_ITEM_H - 1` px of the monitor unused — half of that, rounded up,
+    always fails the guard, which is where the value comes from.
+    """
+    from pyfiji.ui import menu_style
+    _parent, child, screen = _scrolling_menu()
+    _show_unmapped(child)
+    monitor = screen[3] - screen[1]
+    frame = child.style().pixelMetric(
+        QStyle.PixelMetric.PM_MenuDesktopFrameWidth, None, child)
+    assert frame == menu_style.SCROLL_DESKTOP_FRAME
+    assert not child.height() < monitor - 2 * frame - 1
+    # and it is enough for the worst clamp the rule can produce
+    worst = monitor - (fiji_menubar.POPUP_ITEM_H - 1)
+    assert not worst < monitor - 2 * frame - 1
+
+
+def test_the_relayout_takes_two_passes_and_the_second_is_the_one_that_works(real_fonts):
+    """Why `_clamp_to_monitor` sends the style change twice.
+
+    `QMenu::changeEvent` dirties the action rects, calls `resize(sizeHint())`, and only
+    *then* creates the scroller — so the first pass re-lays out with `d->scroll` still null
+    and wraps into columns anyway. Two things are needed to see it. The menu must be
+    visible to Qt, since that `resize` is guarded by `isVisible()`, which is what
+    `WA_DontShowOnScreen` buys; and it must enter with no scroller yet, which is the state
+    `QMenuPrivate::popup` really leaves behind. Setting `scrolling` before the first show
+    produces exactly that — the hint is on and nothing has acted on it, which the first two
+    assertions confirm is not enough on its own.
+
+    A Qt that reorders those three statements makes the second event harmless. A Qt that
+    needs a third breaks `test_pyfijis_clamped_popup_is_the_geometry_windows_gave_fijis`,
+    which is where the consequence is asserted rather than the mechanism.
+    """
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+    _parent, child, _screen = _scrolling_menu()
+    child.scrolling = True                     # the hint on, but no scroller created yet
+    _show_unmapped(child)
+
+    def columns():
+        return len({child.actionGeometry(a).x() for a in child.actions()})
+
+    assert columns() == 2, "the style hint alone now keeps one column; this is moot"
+    QApplication.sendEvent(child, QEvent(QEvent.Type.StyleChange))
+    assert columns() == 2, "one style change now suffices; the second is harmless"
+    QApplication.sendEvent(child, QEvent(QEvent.Type.StyleChange))
+    assert columns() == 1

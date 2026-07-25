@@ -162,6 +162,17 @@ seconds, it beats a probe outright, and the setup is what earns it — parking F
 the screen made one click reach two branches of the rule and confirm three unrelated
 constants on the way.
 
+**And when the real application will not show a surface, consider asking it for a bigger
+one (#24).** What Windows does with a popup taller than the monitor looked like a probe
+question, because nothing Fiji *ships* overflows a 1440-tall screen — its longest menu is
+`File ▸ Import` at 53 rows and 1384 px. But `tools/menupopup_fiji.js` already builds the
+submenu it measures, so asking it for 70 rows instead of 5 overflowed any monitor here and
+#23's message route opened it unchanged. That is a third way past "the real application
+cannot be made to show this", after finding a message that works and after asking a person:
+**the surface may be one instance away rather than out of reach**, and enlarging what the
+application is asked to build costs nothing and stays at rung 1. Worth trying before a
+probe of our own, because the answer is then the real renderer's on the real request.
+
 Five standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
