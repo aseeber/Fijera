@@ -142,7 +142,7 @@ All persisted in `IJ_Prefs.txt` (`ij/Prefs.java:28`), searched for in the workin
 | `noBorder` | off (`ij/Prefs.java:102`) | Removes the image border |
 | `useInvertingLut` | off (`ij/Prefs.java:90`) | New 8-bit images get an inverting LUT (white=0) |
 | `antialiasedText` | off (`ij/Prefs.java:70`) | Text antialiasing |
-| `antialiasedTools` | **on** (`ij/Prefs.java:92`) | Toolbar icon antialiasing — the one that defaults true |
+| `antialiasedTools` | **vestigial — always `true`** (`ij/Prefs.java:92`) | *Not a live knob.* Declared `true` and included in `defaultOptions` (`:552`), but never decoded from the options bitfield, never saved back, and never read by any drawing code — its only other reference in the tree is a diagnostics dump (`ij/plugin/JavaProperties.java:109`). Toolbar antialiasing is unconditional (`ij/gui/Toolbar.java:293-294`) |
 | `alwaysOnTop` | — | Main window floats above others |
 | `autoContrast` | — | Auto-contrast when opening stacks |
 | `nonBlockingFilterDialogs` | off (`ij/Prefs.java:191`) | Filter dialogs become non-modal — changes dialog *behaviour*, not just looks |
@@ -152,6 +152,8 @@ All persisted in `IJ_Prefs.txt` (`ij/Prefs.java:28`), searched for in the workin
 | Menu font size | — | **Not macOS**; Windows warns above 17pt (`ij/plugin/AppearanceOptions.java:44-48`) |
 
 ### There is no single ImageJ appearance — 128 platform conditionals
+
+> **Resolved:** the target is now the **Windows** branch at `gui.scale` 1.0, rendered identically on every OS, judged perceptually. See [`docs/adr/0001-fidelity-target.md`](../adr/0001-fidelity-target.md) for the decision and a table of what the Windows branch means concretely. When this document describes a per-platform fork, read the Windows arm as the specification and the others as background.
 
 `IJ.isWindows()` / `isMacOSX()` / `isLinux()` appear **128 times** in the UI packages (`ij`, `ij/gui`, `ij/plugin/frame`, `ij/text`), concentrated in:
 
@@ -586,6 +588,7 @@ After a successful close: `closed=true`, the window is removed from the manager,
 `paint()` — `ij/gui/ImageCanvas.java:212-247`:
 1. Set `painted = true`. Fetch `roi = imp.getRoi()`, `overlay = imp.getOverlay()`.
 2. **Route decision.** If `roi!=null || overlay!=null || showAllOverlay!=null || Prefs.paintDoubleBuffered || (IJ.isLinux() && magnification<0.25)` → `roi.updatePaste()` then, if `imageWidth!=0`, `paintDoubleBuffered(g)`; `setPaintPending(false)`; return.
+   **Two of those five terms are dead.** `Prefs.paintDoubleBuffered` is declared (`ij/Prefs.java:160`) and read here, but **never assigned anywhere in the tree** — so it is always `false`. The `DOUBLE_BUFFER` options bit is written from a *different* field, `Prefs.doubleBuffer` (`ij/Prefs.java:96`, saved at `:610`), which is itself never read; setting the preference therefore has no effect. And the `IJ.isLinux()` term never fires on a Windows target. Effectively: **double-buffer exactly when a ROI or overlay exists**, take the direct path otherwise.
 3. Otherwise, direct path: if `imageUpdated` → clear flag and `imp.updateImage()` (which does `img = ip.createImage()`, `ij/ImagePlus.java:446-453`).
 4. `setInterpolation(g, Prefs.interpolateScaledImages)`.
 5. `g.drawImage(img, 0, 0, (int)(srcRect.width*magnification+0.5), (int)(srcRect.height*magnification+0.5), srcRect.x, srcRect.y, srcRect.x+srcRect.width, srcRect.y+srcRect.height, null)` — note the **+0.5 rounding on the destination extent only**; the source rect is exact integers.
@@ -1208,7 +1211,8 @@ Visibly UI-changing prefs and where the user sets them:
 | `requireControlKey` | **turns off all single-letter shortcuts** | Edit>Options>Misc (`ij/plugin/Options.java:39`) |
 | `usePointerCursor`, `enhancedLineTool`, `reverseNextPreviousOrder`, `nonBlockingFilterDialogs`, `moveToMisc`, `setIJMenuBar`, `doNotSaveWindowLocations` | cursor, tool behaviour, `<`/`>` direction, dialog modality, menu placement, whether window positions persist at all | Edit>Options>Misc |
 | `copyColumnHeaders`, `noRowNumbers`, `dontSaveHeaders`, `dontSaveRowNumbers`, `defaultResultsExtension()` (.csv/.tsv/.txt) | Results table copy/save shape | Edit>Options>Input/Output (`ij/plugin/Options.java:116-137`) |
-| `blackBackground`, `useJFileChooser`, `antialiasedTools`, `showAllSliceOnly`, `noPointLabels`, `multiPointMode`, `subPixelResolution`, `disableUndo`, `keepUndoBuffers`, `noClickToGC`, `mouseWheelStackScrolling` | scattered behavioural switches, each visible | various |
+| `blackBackground`, `useJFileChooser`, `showAllSliceOnly`, `noPointLabels`, `multiPointMode`, `subPixelResolution`, `disableUndo`, `keepUndoBuffers`, `noClickToGC`, `mouseWheelStackScrolling` | scattered behavioural switches, each visible | various |
+| ~~`antialiasedTools`~~, ~~`paintDoubleBuffered`~~ | **neither is live** — see the preference table above and the canvas route decision; do not implement them as settings | — |
 | per-window `*.loc` / `*.width` / `*.height` keys | `results.loc`, `log.loc`, `debug.loc`, `b&c.loc`, `threshold.loc`, `cp.loc`, `line.loc`, `commands.loc`, `tw.font.size`, `editor.font.size`, `recorder.mode`, `command-finder.close` | implicit, saved on window close |
 
 ### Reimplementation notes
