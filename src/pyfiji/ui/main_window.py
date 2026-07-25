@@ -6,19 +6,27 @@ drawn by Qt instead — the one knowing divergence in ADR 0002, accepted because
 the toolkits that give a real Win32 menu bar provably cannot set ij1's 15 pt menu
 font.
 """
-from PySide6.QtGui import QAction, QFont, QKeySequence
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenuBar, QVBoxLayout,
                                QWidget)
 
-from pyfiji.ij1 import fonts, imagej, menus
+from pyfiji.ij1 import imagej, menus
+from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.toolbar import ProgressBar, Toolbar
 
-# Qt's default QMenuBar item padding is wider than Win32's and pushes the main
-# window to 723 px against ij1's 609. Tightening it brings the client width to
-# exactly 609 — probed, not assumed, and the probe is preserved at
-# prototypes/toolkit-bakeoff/probe_menufont.py with its result in
-# shots/menufont-probe-qt.json. This stylesheet IS the fidelity fix; changing it
-# changes the window's width, and tests/test_main_window.py guards the number.
+# Qt's default QMenuBar item padding is far wider than Win32's — about 34.6 px
+# per item against a tightened 12.6. With the correct Arial-at-15-px font
+# (ADR 0003) the default padding gives a bare sizeHint of exactly 609, which is
+# coincidentally ij1's toolbar width and therefore exactly at the limit: one Qt
+# style change or a longer menu label and the menu bar starts driving the window.
+#
+# Tightening brings it to 433 px so the **toolbar** always determines the window
+# width, which is what ij1 does (Toolbar.java:163 sets the toolbar's preferred
+# size, and the frame packs around it). tests/test_main_window.py guards both the
+# resulting 609 and the fact that the menu bar stays under it.
+#
+# ADR 0002 recorded 723 px for the untightened case; that was measured with the
+# 15-*point* font the bake-off used, before ADR 0003 established pixel sizing.
 MENUBAR_STYLESHEET = (
     "QMenuBar { padding: 0px; margin: 0px; spacing: 0px; }"
     "QMenuBar::item { padding: 2px 6px; margin: 0px; }"
@@ -35,7 +43,8 @@ class MainWindow(QWidget):
         v.setSpacing(0)
 
         self.menubar = QMenuBar()
-        self.menubar.setFont(QFont(fonts.MENU_FONT_FAMILY, menus.MENU_FONT_SIZE))
+        self.menu_font = ij_font(menus.menu_font_size())
+        self.menubar.setFont(self.menu_font)
         self.menubar.setStyleSheet(MENUBAR_STYLESHEET)
         self._build_menus()
         v.addWidget(self.menubar)
@@ -47,8 +56,9 @@ class MainWindow(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
         self.status = QLabel("")
-        self.status.setFont(QFont(fonts.UI_FONT_FAMILY,
-                                  imagej.STATUS_FONT_SIZE - 2))
+        # ImageJ.java:179 — 13 px. No fudge: the earlier `- 2` existed only to
+        # compensate for point sizing making everything 4/3 too large.
+        self.status.setFont(ij_font(imagej.STATUS_FONT_SIZE))
         row.addWidget(self.status, 1)
         self.pbar = ProgressBar()
         row.addWidget(self.pbar)
@@ -60,14 +70,13 @@ class MainWindow(QWidget):
     def _build_menus(self):
         for name, items in menus.MENUS:
             m = self.menubar.addMenu(name)
-            m.setFont(QFont(fonts.MENU_FONT_FAMILY, menus.MENU_FONT_SIZE))
+            m.setFont(self.menu_font)
             for label in items:
                 if label == "-":
                     m.addSeparator()
                 elif label.endswith(">"):
                     sub = m.addMenu(label[:-1])
-                    sub.setFont(QFont(fonts.MENU_FONT_FAMILY,
-                                      menus.MENU_FONT_SIZE))
+                    sub.setFont(self.menu_font)
                     for si in menus.SUBMENU_ITEMS.get(label, ["(contents)"]):
                         sub.addAction(si)
                 else:

@@ -16,11 +16,47 @@ of work; until then, do not cite this table as ij1 behaviour.
 
 Shortcut encoding used below: `^X` = Ctrl+X, `^^X` = Ctrl+Shift+X.
 """
+import math
 
 # Menus.java:80 — `private static int defaultFontSize = IJ.isWindows()?15:0;`
-# 15 pt on Windows, and 0 (meaning "platform default") everywhere else. ADR 0001
-# pins the Windows branch, so 15.
+# 15 on Windows, and 0 (meaning "platform default") everywhere else. ADR 0001
+# pins the Windows branch, so 15 — and this is a **pixel** size, per ADR 0003.
+#
+# Confirmed against the team's own install rather than taken as a platform
+# default: ~/.imagej/IJ_Prefs.txt contains `menu.size=15`, and no `gui.scale` key.
 MENU_FONT_SIZE = 15
+
+
+def menu_font_size(pref_size=MENU_FONT_SIZE, scale=1.0, check_size=True):
+    """Menus.getFont, Menus.java:1688-1700 — the size the menu bar actually uses.
+
+        int size = fontSize==0?13:fontSize;
+        if (size<7) size = 7;
+        if (scale>1.0 && !checkSize) size = 13;
+        size = (int)Math.round(size*scale);
+        if (checkSize && IJ.isWindows() && size>17)
+            size = 17; // On Windows, the menu bar font size is set 12 if you set it to >17
+
+    Two clamps that only show up off the default. The Windows-only ceiling of 17
+    is a workaround for a native menu bar that silently drops to 12 above it —
+    PyFiji's menu bar is drawn by Qt, so the underlying misbehaviour does not
+    apply, but the *size* it produces is what ij1 renders and so is reproduced.
+
+    `pref_size` is the `menu.size` preference; 0 means "platform default", which
+    ij1 turns into 13. Callers should also honour setFontSize's clamp of any
+    user-supplied value into [9, 24] (Menus.java:1672-1676).
+    """
+    size = 13 if pref_size == 0 else pref_size
+    if size < 7:
+        size = 7
+    if scale > 1.0 and not check_size:
+        size = 13
+    # Java's Math.round is floor(x+0.5); Python's round() is banker's rounding
+    # and differs on every .5 boundary. Same trap as image_canvas.off_screen_x2.
+    size = int(math.floor(size * scale + 0.5))
+    if check_size and size > 17:
+        size = 17
+    return size
 
 MENUS = [
     ("File", ["New>", "Open... ^O", "Open Next ^^O", "Open Samples>",

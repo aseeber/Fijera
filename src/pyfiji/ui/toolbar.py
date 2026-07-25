@@ -3,10 +3,10 @@
 Both are pure painting surfaces: they own no appearance of their own and forward
 everything to `pyfiji.ij1`.
 """
-from PySide6.QtGui import QFont, QPainter
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QWidget
 
-from pyfiji.ij1 import fonts, progress_bar, toolbar
+from pyfiji.ij1 import imagej, progress_bar, toolbar
 from pyfiji.ui.painter import QtPainter
 
 
@@ -24,8 +24,11 @@ class Toolbar(QWidget):
         # unconditional in ij1; plain ANTIALIASING is toggled per primitive by
         # draw_toolbar through the adapter.
         qp.setRenderHint(QPainter.TextAntialiasing, True)
-        qp.setFont(QFont(fonts.UI_FONT_FAMILY, 11))
-        toolbar.draw_toolbar(QtPainter(qp), self.current)
+        p = QtPainter(qp)
+        # draw_toolbar sets its own font where ij1 does (the 19 px ">>"); this is
+        # the strip's baseline face for anything that does not.
+        p.set_font(imagej.UI_FONT_SIZE)
+        toolbar.draw_toolbar(p, self.current)
 
     def mousePressEvent(self, e):
         t = toolbar.tool_at(e.position().x())

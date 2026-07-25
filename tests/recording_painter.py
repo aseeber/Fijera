@@ -11,6 +11,7 @@ Ops are recorded as plain tuples so a test can assert on exact coordinates:
 
     ("aa", bool)                    set_antialias
     ("color", (r, g, b))            set_color
+    ("font", pixel_size, bold)      set_font
     ("fill_rect", x, y, w, h)
     ("line", x1, y1, x2, y2)
     ("rect", x, y, w, h)
@@ -28,6 +29,9 @@ class RecordingPainter:
     # -- Painter --------------------------------------------------------
     def set_antialias(self, on):
         self.ops.append(("aa", bool(on)))
+
+    def set_font(self, pixel_size, bold=False):
+        self.ops.append(("font", pixel_size, bool(bold)))
 
     def set_color(self, rgb):
         self.ops.append(("color", tuple(rgb)))

@@ -29,7 +29,16 @@ Windows 11, 96 DPI at 100%, `gui.scale` 1.0 per
 | Wheel weight | ~120 MB | 0 | ~16 MB | ~2 MB |
 
 † 723 px with Qt's default `QMenuBar` item padding; a two-line stylesheet brings
-it to exactly 609. ‡ Vsync-capped at 144 Hz, not a throughput measure — Dear
+it to exactly 609. **Revised by [ADR 0003](0003-font-faces.md):** that 723 was
+measured with a 15-*point* menu font, which is 20 px and 4/3 too large — ij1's
+sizes are pixels. With the correct Arial at 15 px the untightened menu bar wants
+609 px exactly, i.e. it sits precisely at the limit rather than overflowing. The
+stylesheet is still kept, because Qt's default padding is genuinely wide (≈34.6 px
+per item against a tightened 12.6) and only tightening guarantees the *toolbar*
+determines the window width, as `Toolbar.java:163` has it. The conclusion — Qt's
+menu bar diverges but is tunable, and the alternatives' font is not settable at
+all — is unaffected; only this magnitude was inflated.
+‡ Vsync-capped at 144 Hz, not a throughput measure — Dear
 PyGui's canvas is the fastest of the four, and its frame cost is independent of
 image size because zoom and pan are UV changes on an uploaded texture.
 
