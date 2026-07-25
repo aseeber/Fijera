@@ -276,6 +276,46 @@ about it. `java.awt.Label` would have the same problem — but the status line i
 Swing `JLabel` (`ImageJ.java:177`), which is lightweight and can be painted into a
 `BufferedImage` like `Toolbar` was.
 
+### And a fourth technique, which reaches the menu bar — ask Windows
+
+> Established by [Match Java2D's grid-fitted advance widths, or keep the nine-row chevron](https://github.com/aseeber/PyFiji/issues/17).
+
+The menu bar looked like a permanent dead end: native, so Java has no geometry to
+report, and non-client, so neither reference-pixel technique sees it. But the thing
+that lays it out is Win32, and Win32 answers questions. `tools/native_menubar.py`
+is the worked example; `pyfiji.fiji_menubar` holds what it found.
+
+Two halves, and the cheap one is cheap indeed:
+
+- **No Fiji, no Java at all.** `GetTextExtentPoint32W` and `GetTextMetricsW` via
+  `ctypes` report what GDI makes of a font. This produced the finding the whole
+  hinting decision turned on: **GDI's Arial advances at a 15 px em are identical to
+  Java2D's** — `23 25 40 55 51 48 53 29` for ij1's eight menu labels, from both. So
+  "what ij1 draws" and "what Windows lays out" are one target rather than two.
+  Watch `lfHeight`: **negative** is the em size, positive is the cell height, and
+  `+15` yields Java2D's *12 px* advances, which is an easy way to measure the wrong
+  thing convincingly.
+- **With a running Fiji.** `GetMenu(hwnd)` returns the real `HMENU` and
+  `GetMenuItemRect` gives each top-level item's laid-out rectangle. Measured:
+
+  ```
+  File 37  Edit 39  Image 54  Process 69  Analyze 65  Plugins 62  Window 67  Help 43  = 436
+  band height 19 px      client area 609x57  (toolbar 31 + status panel 26)
+  ```
+
+  Every item is its label width **+ 14 px**, uniformly — 7 a side. And note the
+  client area **excludes** the menu bar, because on Windows a native menu bar lives
+  in the non-client region: Fiji's window height and PyFiji's are not measuring the
+  same thing.
+
+ij1 does set that font, contrary to what a quick read of `Menus.java:268` suggests —
+the call is guarded by `fontSize!=0 || scale>1.0`, but `defaultFontSize =
+IJ.isWindows()?15:0` (`Menus.java:80`) makes it unconditional on the target
+platform. On a platform where that default is 0 and no `menu.size` preference
+exists, `mbar.setFont` is **never called** and the bar uses the desktop's own menu
+font (Segoe UI at 12 px here). ADR 0001 pins Windows, so PyFiji never meets that
+case — but the 15 px is ij1 asking, not a platform given.
+
 ## 4. Menu additions
 
 No new top-level menu, and **nothing removed**. Per menu, submenus added:
@@ -513,10 +553,22 @@ were the subpixel filter widening the extent rather than a positioning error.
 
 What #16 left open is **not** antialiasing but **advance widths**:
 `PreferFullHinting` reproduces Java2D's exactly, label for label, at 12, 13 and 15 px,
-where the shipped `PreferNoHinting` is 8 px wide across the menu bar at 15 px and 9 px
-narrow at 12 px. Its own ticket. Java2D's own glyph pixels are now committed at ij1's
+where `PreferNoHinting` was 8 px wide across the menu bar at 15 px and 9 px
+narrow at 12 px. Java2D's own glyph pixels are committed at ij1's
 four text sizes in both modes ([`text-java2d-*.png`](.), from `tools/java_text_ref.js`)
 and diffable with `python tools/text_diff.py --sheet`.
+
+**#17 then closed it, and the fix was a band rather than a setting.** Full hinting is
+exact from 7 to 16 px and breaks at 17, so `pyfiji.ui.fonts.hinting_for` uses it below
+17 and keeps `PreferNoHinting` above — which is every size ij1 asks for except the
+19 px `≫`, the one size where full hinting also costs an ink row. `PreferNoHinting`
+turned out not to be the safe default it was taken for: at 10 px it draws `T` eight
+ink rows where Java2D draws seven. The text tiles went from 91.2 / 89.5 / 74.2 %
+pixel agreement at 12 / 13 / 15 px to 94.2 / 93.4 / 82.1 %, the toolbar from 16844
+exactly-equal pixels to 16893, and PyFiji's menu bar now reproduces the native bar's
+item widths **item for item** — which needed the padding corrected to 7 px a side in
+the same change, because the old 433-against-436 total was two errors cancelling.
+Recorded in [ADR 0003](../adr/0003-font-faces.md); swept by `tools/hinting_sweep.py`.
 
 ## What could not be established
 

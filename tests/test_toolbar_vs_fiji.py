@@ -156,18 +156,38 @@ def test_more_tools_glyphs_are_greyscale_like_fijis(rendered):
                        "pyfiji.ui.painter.text_antialias_on is not being used")
 
 
-def test_developer_menu_tool_ink_extent_matches_fiji_exactly(rendered):
-    """The one text slot whose extent is exact. HINTING-SENSITIVE: exact under
-    QFont.PreferNoHinting, one pixel left under PreferFullHinting. Whether that
-    trade is worth making is the open hinting question, not a regression here."""
+@pytest.mark.parametrize("index", (13, 14, 15))
+def test_menu_tool_ink_extents_match_fiji_on_every_edge_but_the_left(rendered, index):
+    """Three of the four edges, and the row count, for each of Fiji's Menu tools.
+
+    The left edge is deliberately **not** asserted, and #17 is why. These slots are
+    icon strings drawing a 12 px capital and two 10 px lowercase letters, and at
+    12 px Qt's grid-fitting puts `D`, `S` and `L` one pixel left of Java2D's while
+    getting their advances exactly right. That is a residual in the glyph mask, not
+    a transcription error -- the other three edges and the height all land -- so it
+    goes on the review sheet (`tools/toolbar_diff.py --sheet`) for eyes.
+
+    Pinning the left edge at its *current* value was the tempting alternative and
+    is what #14 ruled out: it would convert a known divergence into an
+    expectation, which is assertion against yesterday's output rather than against
+    Java2D. Slot 13's left edge did match under `PreferNoHinting`; buying it back
+    would cost the 10 px `T`'s row count and every advance width in the bar.
+    """
     _, _, sm, sr = rendered
-    assert td.ink_stats(sm, 13)["bbox"] == td.ink_stats(sr, 13)["bbox"]
+    a, b = td.ink_stats(sm, index), td.ink_stats(sr, index)
+    assert a["bbox"][1:] == b["bbox"][1:], f"slot {index}: top/right/bottom moved"
+    assert a["bbox"][3] - a["bbox"][1] == b["bbox"][3] - b["bbox"][1]
 
 
 def test_more_tools_glyphs_start_where_fijis_do_and_are_nine_rows_tall(rendered):
     """Two of the three edges of the ">>" are exact; the right edge is one pixel
-    wider and is not asserted. HINTING-SENSITIVE: the 9 rows become 10 under
-    PreferFullHinting, which is what made #14 choose PreferNoHinting."""
+    wider and is not asserted.
+
+    The 9 rows are why 19 px is the one size `pyfiji.ui.fonts.hinting_for` leaves
+    on PreferNoHinting: full hinting draws this chevron **ten** rows. #17 kept
+    that, so this is no longer a hostage to an open question -- it is the assertion
+    the hinting band's upper end exists to protect.
+    """
     _, _, sm, sr = rendered
     a, b = td.ink_stats(sm, 20), td.ink_stats(sr, 20)
     assert (a["bbox"][0], a["bbox"][1]) == (b["bbox"][0], b["bbox"][1])

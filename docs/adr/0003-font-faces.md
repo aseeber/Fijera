@@ -66,7 +66,7 @@ Never falling through to a generic family — ij1's author warns in the same fil
 
 - **Everything font-derived changes size.** The bake-off used 15-point fonts throughout, so every text dimension in the prototype was 4/3 too large. Absorbed code inherited that, including a `STATUS_FONT_SIZE - 2` fudge that existed only to compensate; the fudge is deleted.
 - **The image window's info line is 12 px, not 9.** At scale 1.0 `ImageWindow.drawInfo` sets no font at all and inherits the `Graphics` default, which the JDK fixes at `new Font(Font.DIALOG, Font.PLAIN, 12)` (`SunGraphics2D.java:211`). This was previously wrong in `pyfiji.ui.image_window`.
-- **ADR 0002's "723 px" needs re-reading, though its conclusion holds.** That number was measured with the oversized font. With Arial at 15 px, Qt's *default* menu-bar padding gives a bare `sizeHint` of exactly 609 — coincidentally ij1's toolbar width, and therefore exactly at the limit. The tightened stylesheet is kept, now for a better-stated reason: it brings the menu bar to 433 px so that **the toolbar always determines the window width**, which is what `Toolbar.java:163` says ij1 does. Qt's padding is genuinely wide (≈34.6 px per item against a tightened 12.6), so the finding that Qt's menu bar needs tuning survives; only the magnitude was inflated.
+- **ADR 0002's "723 px" needs re-reading, though its conclusion holds.** That number was measured with the oversized font. With Arial at 15 px, Qt's *default* menu-bar padding gives a bare `sizeHint` of exactly 609 — coincidentally ij1's toolbar width, and therefore exactly at the limit. The tightened stylesheet is kept, now for a better-stated reason: it brings the menu bar under 609 so that **the toolbar always determines the window width**, which is what `Toolbar.java:163` says ij1 does. Qt's padding is genuinely wide (≈34.6 px per item), so the finding that Qt's menu bar needs tuning survives; only the magnitude was inflated. ~~433 px~~ — the tightened figure is **436**, and the padding is 7 px a side rather than ~6.3, both fixed by *Revised by #17* below against the native bar's own measurements.
 - **A Linux teammate sees metric-identical but subtly different letterforms** where Arial is absent. Accepted, and strictly better than the alternative: any non-metric-compatible fallback would break the derived dimensions, not just the shapes. This is the same trade ADR 0001 already accepted for chrome.
 - **Bundling adds a licence obligation.** SIL OFL 1.1 requires the licence to ship with the font. Small next to the LGPL question in [Confirm PySide6's LGPL terms](https://github.com/aseeber/PyFiji/issues/10), but it lands in the same place — the packaging decision.
 - **`MS Sans Serif` is ruled out permanently.** It is a raster font: a request for 15 px snaps to a 16 px strike, an untunable 1 px error. The bake-off's use of it rested on JDK 1.4-era behaviour that no relevant Java version has.
@@ -82,3 +82,46 @@ Never falling through to a generic family — ij1's author warns in the same fil
 **`Microsoft Sans Serif`.** Metrically identical to Arial at the sizes in play (measured: 14 / 3 / 17 / 8 at 15 px, matching Arial exactly) and present on Windows. Rejected because it is not what the JDK names, and choosing a face that merely happens to match is weaker than choosing the one ij1 actually gets.
 
 **Keep point sizes and apply a 0.75 correction factor.** Rejected as strictly worse than pixel sizing: it reintroduces rounding at every call site, and Qt already exposes the exact primitive Java's semantics call for.
+
+## Revised by #17 — hinting, per size, in a measured band
+
+[Match Java2D's grid-fitted advance widths, or keep the nine-row chevron](https://github.com/aseeber/PyFiji/issues/17) added the one property of a font this ADR never named: **which hinting preference it is built with.** It belongs here because `pyfiji.ui.fonts.ij_font` is the single place any font is built, and because it decides *advance widths* — the thing this ADR opens by saying every derived dimension comes from.
+
+### The rule
+
+**`QFont.PreferFullHinting` at 16 px and below; `PreferNoHinting` above.** `ij_font` applies it; `pyfiji.ui.fonts.hinting_for` states it with the evidence.
+
+Java2D grid-fits its advances, and Qt's full hinting reproduces them **exactly** at every em size from 7 to 16 px — all twelve sample strings, bar one pixel on one string at 10 px — then breaks immediately at 17:
+
+```
+size:   7  8  9 10 11 12 13 14 15 16 | 17 18 19 20 21 22 23 24
+full:   0  0  0  1  0  0  0  0  0  0 |  9  4  6  6  9  7  9  7
+none:  10  9 10 10 11 10  9  7 10  9 | 11  5  6  9  9 10 12  9
+                                       (mismatches of 12; tools/hinting_sweep.py)
+```
+
+Every size ij1 asks for is inside that band — 9, 10, 12, 13, 15 — except the 19 px `≫` in the toolbar, which is also the one size where full hinting costs an ink row, drawing the chevron **ten** rows where Fiji's reference pixels have nine. A size above the band gets the conservative preference and no promise: measure it before assuming the band extends.
+
+### One target, not two — Java2D's grid-fitting *is* Windows'
+
+The finding that made this decidable. GDI's `GetTextExtentPoint32` for Arial at a 15 px em returns `23 25 40 55 51 48 53 29` for ij1's eight menu labels, which is byte-for-byte what `FontMetrics.stringWidth` returns inside Fiji's own JVM. So there is no tension between matching what ij1 *draws* and matching what Windows *lays out* for the native menu bar — and the native bar's item widths become reproducible rather than merely approachable. See `pyfiji.fiji_menubar`.
+
+### What this strikes
+
+- **ADR 0002's `PreferNoHinting` bullet**, already half-struck by #16, is now replaced outright by the rule above. #14 chose it because it "moves no advance width, so it was free" — measured against **Qt's own default, never against Java2D**. It is not free: at 10 px it makes `k` a pixel too wide and `T` a pixel too narrow *and* eight ink rows where Java2D's is seven, which is the same class of defect as the ten-row chevron it was chosen to avoid.
+- **"Windows' own 20"**, in the pixel-sizing consequence above. That was `GetSystemMetrics(SM_CYMENU)`. The bar Fiji actually draws measures **19 px** (`GetMenuItemRect`, and `NONCLIENTMETRICS.iMenuHeight` agrees). PyFiji's row is 21, which is [issue 19](https://github.com/aseeber/PyFiji/issues/19).
+
+### What this does *not* settle, and one thing it qualifies
+
+**"No correction factor is needed" is proved for advances and unproved for vertical metrics.** This ADR verified Qt's `setPixelSize(15)` against `arial.ttf`'s own tables and got 14 / 3 / 17. Java2D reports **16 / 4 / 20** for the same font, and GDI reports 14 / 3 / 17 — so Qt matches the TTF and GDI, and **Java2D is the outlier at every size**:
+
+| em size | GDI `TEXTMETRIC` | Java2D `FontMetrics` | Qt |
+|---|---|---|---|
+| 12 px | 12/3/15 | **13/3/16** | 11/3/14 |
+| 13 px | 13/3/16 | **14/3/18** | 12/3/15 |
+| 15 px | 14/3/17 | **16/4/20** | 14/3/17 |
+| 19 px | 18/4/22 | **20/5/25** | 17/4/21 |
+
+Hinting moves none of it — Qt's vertical metrics are byte-identical under both preferences — so this is a separate axis, raised as [issue 18](https://github.com/aseeber/PyFiji/issues/18). It is inert for everything PyFiji paints, because every baseline PyFiji draws to is a transcribed ij1 constant rather than something derived from metrics. It will not stay inert: `GenericDialog` sizes text fields as `columns × char-width` and plot axes are laid out from `FontMetrics`, and there Java2D's numbers are the target.
+
+Also unchanged: the **glyph masks**. Qt's greyscale coverage is not Java2D's even at identical advances. That is shading, not placement, and ADR 0001 declined to name a tolerance for it — `tools/text_diff.py --sheet` is where it goes.

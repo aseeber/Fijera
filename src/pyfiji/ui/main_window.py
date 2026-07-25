@@ -9,6 +9,7 @@ font.
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenuBar, QVBoxLayout, QWidget
 
+from pyfiji import fiji_menubar
 from pyfiji.ij1 import imagej, menus
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.status_bar import StatusBar
@@ -20,21 +21,34 @@ from pyfiji.ui.toolbar import Toolbar
 WINDOW_TITLE = "PyFiji"
 
 # Qt's default QMenuBar item padding is far wider than Win32's — about 34.6 px
-# per item against a tightened 12.6. With the correct Arial-at-15-px font
-# (ADR 0003) the default padding gives a bare sizeHint of exactly 609, which is
-# coincidentally ij1's toolbar width and therefore exactly at the limit: one Qt
-# style change or a longer menu label and the menu bar starts driving the window.
+# per item. With the correct Arial-at-15-px font (ADR 0003) the default gives a
+# bare sizeHint of exactly 609, which is coincidentally ij1's toolbar width and
+# therefore exactly at the limit: one Qt style change or a longer menu label and
+# the menu bar starts driving the window.
 #
-# Tightening brings it to 433 px so the **toolbar** always determines the window
-# width, which is what ij1 does (Toolbar.java:163 sets the toolbar's preferred
-# size, and the frame packs around it). tests/test_main_window.py guards both the
-# resulting 609 and the fact that the menu bar stays under it.
+# Tightening keeps the **toolbar** determining the window width, which is what ij1
+# does (Toolbar.java:163 sets the toolbar's preferred size, and the frame packs
+# around it). tests/test_main_window.py guards both the resulting 609 and the fact
+# that the menu bar stays under it.
+#
+# The horizontal 7 px is not a taste: Fiji's menu bar is a native Win32 menu, and
+# every one of its items measured exactly its label width plus 14 px — 7 a side.
+# See pyfiji.fiji_menubar, which pins the measurement. With that padding and the
+# hinting rule in pyfiji.ui.fonts, PyFiji's item widths equal the native bar's
+# 37 39 54 69 65 62 67 43 item for item.
+#
+# Getting there needed both halves. Before #17 the bar totalled 433 against
+# native's 436 — but only because too-wide advances were cancelling too-small
+# padding; correcting the advances alone would have taken it to 420.
+#
+# The vertical 2 px is NOT matched: it makes the row 21 px where the native band
+# is 19, which is https://github.com/aseeber/PyFiji/issues/19.
 #
 # ADR 0002 recorded 723 px for the untightened case; that was measured with the
 # 15-*point* font the bake-off used, before ADR 0003 established pixel sizing.
 MENUBAR_STYLESHEET = (
     "QMenuBar { padding: 0px; margin: 0px; spacing: 0px; }"
-    "QMenuBar::item { padding: 2px 6px; margin: 0px; }"
+    f"QMenuBar::item {{ padding: 2px {fiji_menubar.ITEM_PADDING_X // 2}px; margin: 0px; }}"
 )
 
 

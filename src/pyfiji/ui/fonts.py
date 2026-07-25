@@ -22,17 +22,56 @@ def ij_font(pixel_size, families=None, bold=False):
     f = QFont()
     f.setFamilies(list(families or fonts.UI_FONT_FAMILIES))
     f.setPixelSize(pixel_size)
-    # Qt's default hinting grid-fits Arial's outlines a pixel taller than Java2D
-    # does: ij1's 19 px ">>" is 9 rows of ink in
-    # docs/wayfinder/toolbar-fiji-609x31.png, and Qt drew 10. PreferNoHinting
-    # matches the reference row count and — measured, not assumed — moves no
-    # advance width at all, so every dimension ADR 0003 pinned is untouched (the
-    # menu bar's eight labels still total 332 px). PreferFullHinting would move
-    # them, to 324.
-    f.setHintingPreference(QFont.PreferNoHinting)
+    f.setHintingPreference(hinting_for(pixel_size))
     if bold:
         f.setBold(True)
     return f
+
+
+#: Above this em size Qt's grid-fitting stops agreeing with Java2D's. Measured,
+#: not guessed — see `hinting_for`.
+EXACT_HINTING_MAX_PX = 16
+
+
+def hinting_for(pixel_size):
+    """Which hinting preference reproduces Java2D's advance widths at this size.
+
+    Java2D grid-fits its advances, and on Windows it grid-fits them to the same
+    integers GDI does: `GetTextExtentPoint32` for Arial at a 15 px em returns
+    `23 25 40 55 51 48 53 29` for ij1's eight menu labels, which is exactly what
+    `FontMetrics.stringWidth` returns in Fiji's own JVM. So there is one target
+    here, not two.
+
+    `QFont.PreferFullHinting` hits that target on **every** one of twelve sample
+    strings at every em size from 7 to 16 px, bar a single pixel on one string at
+    10 px — and then stops dead:
+
+        size:   7  8  9 10 11 12 13 14 15 16 | 17 18 19 20 21 22 23 24
+        full:   0  0  0  1  0  0  0  0  0  0 |  9  4  6  6  9  7  9  7
+        none:  10  9 10 10 11 10  9  7 10  9 | 11  5  6  9  9 10 12  9
+                                  (mismatches of 12 strings; tools/hinting_sweep.py)
+
+    Every size ij1 asks PyFiji for is inside that band — 9, 10, 12, 13, 15 —
+    except one: the 19 px `>>` in the toolbar's "more tools" slot. And 19 px is
+    the one size where full hinting also costs a row, drawing the chevron **ten**
+    ink rows where `docs/wayfinder/toolbar-fiji-609x31.png` has nine. So above
+    the band we keep `PreferNoHinting`, which is what #14 chose for the whole
+    application on the strength of that chevron alone.
+
+    #14's stated reason for `PreferNoHinting` — that it "moves no advance width,
+    so it was free" — was measured against **Qt's own default, never against
+    Java2D**. It is not free: at 10 px it makes `k` a pixel too wide and `T` a
+    pixel too narrow *and* eight rows tall where Java2D's is seven, which is the
+    same class of defect as the ten-row chevron it was chosen to avoid.
+
+    A size outside the band inherits the conservative preference and no promise;
+    if a new one appears, measure it with `tools/hinting_sweep.py` before assuming
+    the band extends. Hinting is honoured per `QFont` and the choice does not
+    leak between font objects in a process — verified, because #16 found that
+    Qt's *antialiasing* mode does.
+    """
+    return (QFont.PreferFullHinting if pixel_size <= EXACT_HINTING_MAX_PX
+            else QFont.PreferNoHinting)
 
 
 def mono_font(pixel_size, bold=False):

@@ -9,43 +9,15 @@ a screenshot nobody re-takes.
 
 Widgets are constructed but never shown, so this displays nothing.
 
-The width assertion needs a real font database — see the skip guard below and the
-note in conftest.py about why the offscreen platform cannot provide one.
+The width assertion needs a real font database — see the `real_fonts` fixture in
+conftest.py, and the note there about why the offscreen platform cannot provide one.
 """
 import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtGui import QFontInfo                       # noqa: E402
-from PySide6.QtWidgets import QApplication                # noqa: E402
-
-from pyfiji.ij1 import fonts, menus                       # noqa: E402
 from pyfiji.ij1.toolbar import TOOLBAR_W                  # noqa: E402
-from pyfiji.ui.fonts import ij_font                       # noqa: E402
 from pyfiji.ui.main_window import MainWindow              # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def app():
-    return QApplication.instance() or QApplication([])
-
-
-@pytest.fixture(scope="module")
-def real_fonts(app):
-    """Skip, loudly, when the platform cannot supply ij1's menu font.
-
-    Without this the suite would quietly assert a fallback font's metrics and
-    report a passing test that measured nothing.
-    """
-    f = ij_font(menus.menu_font_size())
-    info = QFontInfo(f)
-    if info.pixelSize() != menus.menu_font_size() or not info.family():
-        pytest.skip(f"no font database: {fonts.UI_FONT_FAMILIES[0]} "
-                    f"{menus.menu_font_size()}px resolved to "
-                    f"{info.family()!r} at {info.pixelSize()}px")
-    if info.family() not in fonts.UI_FONT_FAMILIES:
-        pytest.skip(f"no metric-compatible face: resolved to {info.family()!r}")
-    return f
 
 
 def test_main_window_client_width_matches_ij1(real_fonts):
