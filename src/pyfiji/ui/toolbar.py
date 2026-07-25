@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QWidget
 
 from pyfiji import fiji_toolset
 from pyfiji.ij1 import imagej, toolbar
-from pyfiji.ui.painter import QtPainter
+from pyfiji.ui.painter import QtPainter, text_antialias_on
 
 
 class Toolbar(QWidget):
@@ -25,16 +25,22 @@ class Toolbar(QWidget):
         self.setMouseTracking(True)
 
     def paintEvent(self, _):
-        qp = QPainter(self)
-        # Toolbar.java:293-294 sets both hints. TEXT_ANTIALIASING is
-        # unconditional in ij1; plain ANTIALIASING is toggled per primitive by
-        # draw_toolbar through the adapter.
-        qp.setRenderHint(QPainter.TextAntialiasing, True)
-        p = QtPainter(qp)
-        # draw_toolbar sets its own font where ij1 does (the 19 px ">>"); this is
-        # the strip's baseline face for anything that does not.
-        p.set_font(imagej.UI_FONT_SIZE)
-        toolbar.draw_toolbar(p, self.current, macro_tools=self._icons)
+        # Toolbar.java:293-294 sets both hints. TEXT_ANTIALIASING is unconditional
+        # in ij1; plain ANTIALIASING is toggled per primitive by draw_toolbar
+        # through the adapter.
+        #
+        # The hint ij1 uses here is VALUE_TEXT_ANTIALIAS_ON — *greyscale*, and one
+        # of only five sites in ij1 that ask for it rather than for the subpixel
+        # LCD_HRGB that Java2.setAntialiasedText installs everywhere else. Qt has
+        # no hint for that, so the buffer is how it is reached; see
+        # `pyfiji.ui.painter.text_antialias_on`.
+        with text_antialias_on(self) as qp:
+            qp.setRenderHint(QPainter.TextAntialiasing, True)
+            p = QtPainter(qp)
+            # draw_toolbar sets its own font where ij1 does (the 19 px ">>"); this
+            # is the strip's baseline face for anything that does not.
+            p.set_font(imagej.UI_FONT_SIZE)
+            toolbar.draw_toolbar(p, self.current, macro_tools=self._icons)
 
     def _status_for(self, t):
         """ij1 has two status sources: the hard-coded strings for the built-ins

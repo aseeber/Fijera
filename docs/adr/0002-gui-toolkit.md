@@ -133,9 +133,14 @@ because the only thing anyone had compared was the bevels.
 - **Fills are never offset.** `fillRect`/`fillPolygon` cover whole pixels in both
   toolkits and already agree.
 - **Fonts are built with `PreferNoHinting`.** Qt's default hinting grid-fits Arial
-  a pixel taller than Java2D does. Measured to move no advance width, so
+  a pixel taller than Java2D does. ~~Measured to move no advance width, so
   [ADR 0003](0003-font-faces.md)'s geometry is untouched — `PreferFullHinting`
-  *would* move it, and is therefore not an option.
+  *would* move it, and is therefore not an option.~~ **Half of that is wrong; see
+  *Revised by #16*.** "Moves no advance width" was measured against Qt's own
+  default, never against Java2D — and Java2D's advances turn out to be the ones
+  `PreferFullHinting` reproduces exactly. The setting stands for now because it is
+  what makes the toolbar's `≫` nine rows, but it is an open question, not a
+  free win.
 
 Qt still wins the bake-off, but not for the reason recorded above: the per-primitive
 toggle was never the requirement. What Qt actually needed to provide was float
@@ -143,8 +148,62 @@ coordinates and a real geometric stroker, which the alternatives may well also h
 The measured result after the change: **all 2318 bevel pixels, the pressed slot, the
 multi-point icon and the empty slot are pixel-identical to Fiji**, 93.7% of
 comparable pixels are exactly equal, and every non-text slot's ink extent matches
-exactly. What remains is text — Qt antialiases it with subpixel/ClearType where
-Java2D uses greyscale — which is its own ticket.
+exactly. ~~What remains is text — Qt antialiases it with subpixel/ClearType where
+Java2D uses greyscale — which is its own ticket.~~ **That framing was wrong in an
+important way; see *Revised by #16*.** Java2D uses greyscale in the toolbar and
+*subpixel almost everywhere else*, so this is not one divergence to close but a
+per-surface rule to follow.
+
+### Revised by [Match Java2D's greyscale text antialiasing, or accept the divergence](https://github.com/aseeber/PyFiji/issues/16)
+
+**ij1 renders text with subpixel antialiasing almost everywhere.**
+`Java2.setAntialiasedText(g, true)` sets `VALUE_TEXT_ANTIALIAS_LCD_HRGB`
+(`Java2.java:26` — the greyscale line above it is commented out), and twenty ij1
+files call it. Greyscale appears at exactly five sites, which name it literally:
+`Toolbar.java:294`, `MultiLineLabel.java:105` (GenericDialog messages, skipped on
+Linux), `ImageCanvas.java:406` (overlay labels, and only above 12 px),
+`LutViewer.java:50`, `MemoryMonitor.java:50`. Two more surfaces are not Java2D's at
+all: the status line is a Swing `JLabel` (`ImageJ.java:177`) taking the desktop's
+hints, which on this machine report `LCD HRGB, contrast 120`, and the menu bar is a
+native `java.awt.MenuBar` (`Menus.java:859`) that Windows draws.
+
+**So Qt's default subpixel output is correct for most of PyFiji's text**, and the
+greyscale surfaces are the exception. The rule:
+
+- **Greyscale is reached by the paint target, not by a render hint.** In Qt 6's
+  raster engine the glyph format comes from the paint device's format:
+  `QFont.NoSubpixelAntialias`, `QFont.PreferAntialias` and even
+  `setRenderHint(TextAntialiasing, False)` all leave the output *byte-identical*.
+  `Format_ARGB32`, `Format_RGB888` and `Format_Grayscale8` give greyscale;
+  `Format_RGB32` and `Format_ARGB32_Premultiplied` give subpixel, and a widget's
+  backing store is one of those two. `Grayscale8` also loses 23% of the ink on
+  every stroke, so `ARGB32` is the one.
+- **A surface that ij1 draws greyscale paints through
+  `pyfiji.ui.painter.text_antialias_on`** — an ARGB32 buffer blitted to the widget.
+  Opt-in per surface, mirroring ij1's own per-call-site structure. Everything else
+  keeps Qt's default. Do not reach for a global switch: the FreeType font engine
+  (`QT_QPA_PLATFORM=windows:fontengine=freetype`) makes *all* text greyscale, which
+  would break the status line, info line, plots, histograms, dialogs and text
+  windows to fix the toolbar — and it moves advance widths besides.
+- **A glyph's ink extent is only evidence in place.** It depends on the sub-pixel
+  phase of the pen: the same `≫` matches Java2D's left edge and 9-row height at the
+  toolbar's baseline and matches neither at a different one. Subpixel filtering also
+  widens the extent a pixel on each side, which is what made three of the toolbar's
+  four text slots look like they started a pixel left of Fiji's — the filter, not
+  the geometry.
+
+Measured on the toolbar: the `≫` goes from 91 colour-fringed pixels to **none** and
+from +6.2% ink to −0.3%, the Developer slot's extent becomes exact, and every
+non-text pixel including all 2318 bevel pixels is unchanged. One repaint of the
+609×31 strip goes from 2.07 ms to 2.24 ms. Java2D's own glyph pixels are now
+committed at ij1's four text sizes in both modes
+([`text-java2d-*.png`](../wayfinder/), regenerable with `tools/java_text_ref.js`),
+diffable with `tools/text_diff.py`.
+
+What that reference immediately showed is **not** about antialiasing:
+`PreferFullHinting` reproduces Java2D's advance widths *exactly*, label for label,
+at 12, 13 and 15 px, where the shipped `PreferNoHinting` is 8 px wide across the
+menu bar at 15 px and 9 px narrow at 12 px. Its own open question.
 - **LGPLv3 now sits in the dependency tree,** and the wheel is ~120 MB against
   Tk's zero. Both feed the still-open packaging question; the licence terms are
   raised as their own ticket because an unacceptable answer reopens this ADR.

@@ -6,12 +6,14 @@ semantics into Qt calls. Qt turned out to need almost no correction — its inte
 convention, spanning w+1 pixels. That one-to-one mapping is part of why Qt won
 the bake-off; the wx adapter needed a +1 on every rectangle and every line.
 
-The one real correction is stroke normalisation — see `_stroke`. It is what makes
-antialiased output match Java2D's, and it was found by diffing against Fiji's own
-pixels rather than by reading a contract.
+Two real corrections, both found by diffing against Fiji's own pixels rather than
+by reading a contract: stroke normalisation (see `_stroke`) and greyscale text
+(see `text_antialias_on`).
 """
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygon, QPolygonF
+from contextlib import contextmanager
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygon, QPolygonF
 
 from pyfiji.ui.fonts import ij_font
 
@@ -30,6 +32,57 @@ from pyfiji.ui.fonts import ij_font
 # line (`m(2,2); d(2,2)`, Toolbar.java:481), which renders as a single pixel under
 # a square cap and vanishes entirely under a flat one.
 STROKE_WIDTH = 1.001
+
+
+@contextmanager
+def text_antialias_on(widget):
+    """Paint a widget through an alpha-capable buffer, so Qt renders text in
+    greyscale — Java2D's `VALUE_TEXT_ANTIALIAS_ON`.
+
+    **ij1 is subpixel almost everywhere, and this is the exception.**
+    `Java2.setAntialiasedText(g, true)` sets `VALUE_TEXT_ANTIALIAS_LCD_HRGB`
+    (Java2.java:26 — the greyscale line above it is commented out) and twenty files
+    call it, the image window's info line among them. Only five sites ask for
+    greyscale, and they name it literally: `Toolbar.java:294`,
+    `MultiLineLabel.java:105` (GenericDialog messages, skipped on Linux),
+    `ImageCanvas.java:406` (overlay labels, and only when the font is over 12 px),
+    `LutViewer.java:50`, `MemoryMonitor.java:50`. So Qt's default subpixel output
+    is *correct* for PyFiji's other text and this is opt-in per surface, matching
+    ij1's own per-call-site structure. Do not reach for a global switch.
+
+    **A buffer rather than a render hint, because no hint works.** In Qt 6's raster
+    engine the glyph format is chosen from the paint device's format, not from
+    `QPainter`: `QFont.NoSubpixelAntialias`, `QFont.PreferAntialias` and even
+    `setRenderHint(TextAntialiasing, False)` all leave the output byte-identical.
+    `Format_ARGB32`, `Format_RGB888` and `Format_Grayscale8` give greyscale;
+    `Format_RGB32` and `Format_ARGB32_Premultiplied` give subpixel, and a widget's
+    backing store is one of those two. `Grayscale8` also costs 23% of the ink on
+    every *stroke*, so `ARGB32` is the one to use.
+
+    Measured on the toolbar against `docs/wayfinder/toolbar-fiji-609x31.png`: the
+    `>>` glyphs go from 91 colour-fringed pixels to none and from +6.2% ink to
+    -0.3%, the Developer slot's ink extent becomes exact, and every non-text pixel
+    including all 2318 bevel pixels is unchanged. One full repaint of the 609x31
+    strip goes from 2.07 ms to 2.24 ms.
+
+    **The comparison must run through this same path.** Rendering the *diff* into
+    an ARGB32 image while the widget keeps painting into its backing store would
+    make the test pass while the screen still fringed. `tools/toolbar_diff.py`
+    grabs the real widget for exactly that reason.
+    """
+    dpr = widget.devicePixelRatioF()
+    buf = QImage(QSize(round(widget.width() * dpr), round(widget.height() * dpr)),
+                 QImage.Format_ARGB32)
+    buf.setDevicePixelRatio(dpr)
+    buf.fill(0)
+    qp = QPainter(buf)
+    try:
+        yield qp
+    finally:
+        qp.end()
+        out = QPainter(widget)
+        out.drawImage(QPoint(0, 0), buf)
+        out.end()
 
 
 class QtPainter:

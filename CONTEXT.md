@@ -67,19 +67,35 @@ normalises stroke geometry the way `STROKE_NORMALIZE` does, which is what makes 
 antialiased diagonal weigh the same as Java2D's — see
 [ADR 0002](docs/adr/0002-gui-toolkit.md).
 
+Not everything rasterisation-related belongs on the `Painter`, though, and text is
+the case that shows why. Which antialiasing a glyph gets is a property of the *paint
+target*, not of any drawing call, so it cannot be expressed as a Painter operation:
+`pyfiji.ui.painter.text_antialias_on` is a widget-level context manager instead, used
+by the surfaces where ij1 asks for greyscale text and by no others.
+
 **Reference pixels** — an image of a widget as *Java2D itself rasterised it*,
 obtained by making the real Java component `paint()` into a `BufferedImage`. Not a
 screenshot (`java.awt.Robot` and `PrintWindow` both return solid black on this
 desktop) and not a snapshot of PyFiji's own output, which is why it can be
 *asserted* against rather than merely reviewed: a test that compares to reference
 pixels is testing against the target, not against yesterday's behaviour.
-`docs/wayfinder/toolbar-fiji-609x31.png` is the only one so far;
-`tools/toolbar_diff.py` compares against it and `tests/test_toolbar_vs_fiji.py`
-asserts the exactly-equal subset. The technique works for components and **not** for
-assembled windows — a heavyweight AWT `Frame` painted this way yields a uniform
-fill. Two standing cautions: a reference asset nobody diffs against is not
-evidence, and reference pixels can contain artefacts of the capture (909 of that
-file's are unpainted background, not ij1) as well as one install's configuration.
+Two kinds exist. **Widget references** come from a real ij1 component:
+`docs/wayfinder/toolbar-fiji-609x31.png`, compared by `tools/toolbar_diff.py` and
+asserted by `tests/test_toolbar_vs_fiji.py`. The technique works for components and
+**not** for assembled windows — a heavyweight AWT `Frame` painted this way yields a
+uniform fill. **Renderer references** come from driving Java2D directly through
+`jjs` in Fiji's bundled JRE, with no Fiji running at all:
+`docs/wayfinder/text-java2d-*.png`, from `tools/java_text_ref.js`, compared by
+`tools/text_diff.py`. They pin what Java2D *does* — glyph masks, advance widths —
+rather than what a widget looks like, so they reach surfaces no component reference
+can (there is no widget reference for text, and there can never be one for the menu
+bar, which Windows draws).
+
+Three standing cautions. A reference asset nobody diffs against is not evidence.
+Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
+unpainted background, not ij1) as well as one install's configuration. And a
+reference only constrains what it actually captures: a glyph's ink extent depends on
+the sub-pixel phase of its pen, so it is evidence *in place* and not in general.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by
