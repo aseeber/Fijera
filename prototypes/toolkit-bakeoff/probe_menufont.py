@@ -25,12 +25,15 @@ HERE = os.path.dirname(__file__)
 
 # The ij_spec.py this was written against has been absorbed into the package
 # (PyFiji issue #11). Rebound so the probe still runs unchanged below.
-from pyfiji.ij1 import fonts as _fonts                           # noqa: E402
 from pyfiji.ij1 import menus as _menus                           # noqa: E402
 from pyfiji.ij1 import toolbar as _toolbar                       # noqa: E402
 
+# NB the family and size below are what the BAKE-OFF used, kept verbatim so the
+# archived probe still reproduces its recorded result. ADR 0003 later established
+# that both were wrong — the face is Arial, not MS Sans Serif, and 15 is a pixel
+# size, not a point size. Do not copy these values into new code.
 S = SimpleNamespace(
-    MENU_FONT_FAMILY=_fonts.MENU_FONT_FAMILY,
+    MENU_FONT_FAMILY="MS Sans Serif",
     MENU_FONT_SIZE=_menus.MENU_FONT_SIZE,
     MENUS=_menus.MENUS,
     TOOLBAR_W=_toolbar.TOOLBAR_W,

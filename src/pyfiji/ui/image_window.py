@@ -1,10 +1,11 @@
 """SCAFFOLDING — one image's window, standing in for ij.gui.ImageWindow."""
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 
 from pyfiji.ij1 import fonts, image_plus, image_window
 from pyfiji.ui.canvas import Canvas
+from pyfiji.ui.fonts import ij_font
 
 
 class ImageWindow(QWidget):
@@ -44,7 +45,10 @@ class ImageWindow(QWidget):
         qp.fillRect(self.rect(), QColor(*image_window.IMAGE_WINDOW_BG))
         # MultiLineLabel.java:95 — text antialiasing on, skipped only on Linux.
         qp.setRenderHint(QPainter.TextAntialiasing, True)
-        qp.setFont(QFont(fonts.MENU_FONT_FAMILY, 9))
+        # 12 px, and it is an absence rather than a literal: at gui.scale 1.0
+        # ImageWindow.drawInfo sets no font and inherits the Graphics default,
+        # which the JDK fixes at Dialog 12. An earlier version used 9.
+        qp.setFont(ij_font(fonts.INFO_LINE_FONT_SIZE))
         qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
         ih, iw = self.canvas.img16.shape
         qp.drawText(5, image_window.TEXT_GAP,

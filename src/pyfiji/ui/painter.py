@@ -9,6 +9,8 @@ the bake-off; the wx adapter needed a +1 on every rectangle and every line.
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygon
 
+from pyfiji.ui.fonts import ij_font
+
 
 class QtPainter:
     """Wraps a live QPainter. Cheap to construct — one per paintEvent is fine."""
@@ -52,6 +54,10 @@ class QtPainter:
 
     def fill_polygon(self, pts):
         self.qp.drawPolygon(QPolygon([QPoint(x, y) for x, y in pts]))
+
+    def set_font(self, pixel_size, bold=False):
+        # ij_font, never QFont(family, size): the latter reads size as points.
+        self.qp.setFont(ij_font(pixel_size, bold=bold))
 
     def draw_string(self, s, x, y):
         # Qt's drawText(x, y, s) takes a baseline, same as java.awt drawString.

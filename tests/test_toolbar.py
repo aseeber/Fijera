@@ -96,5 +96,20 @@ def test_point_and_wand_icons_use_the_roi_colour():
         assert ROI_COLOR in p.colors()
 
 
+def test_more_tools_is_two_glyphs_at_19px_not_one_string():
+    """Toolbar.java:144's icon string "C900T0d18>T6d18>" decodes through the 'T'
+    handler (Toolbar.java:563-568) to two separate '>' glyphs at 19 px, offset 6 px
+    apart — much larger than the rest of the strip."""
+    p = RecordingPainter()
+    tb.draw_toolbar(p)
+    strings = p.of("string")
+    assert len(strings) == 2
+    assert [s[1] for s in strings] == [">", ">"]       # not one ">>" string
+    assert strings[1][2] - strings[0][2] == 6          # the T0/T6 x offsets
+    assert strings[0][3] == strings[1][3]              # same baseline
+    assert p.of("font")[-1] == ("font", tb.MORE_TOOLS_FONT_SIZE, False)
+    assert tb.MORE_TOOLS_FONT_SIZE == 19
+
+
 def test_status_text_exists_for_every_built_in_tool():
     assert len(tb.TOOL_STATUS) == len(tb.TOOL_NAMES) == len(tb.TOOL_ICONS) == 12

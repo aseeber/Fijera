@@ -18,6 +18,9 @@ behave the Java way, and the differences are not cosmetic:
     fill_polygon(pts)
     draw_string(s, x, y)        x = left edge, y = BASELINE, not top
                                 (wx draws from the top-left)
+    set_font(pixel_size, bold)  size is in PIXELS — ij1's sizes are pixel ems,
+                                see pyfiji.ij1.fonts and ADR 0003. An adapter
+                                must not pass this to a point-size API.
 
 Those parenthetical corrections are the measured findings of the toolkit
 bake-off, kept here because they are the reason this interface is specified in
@@ -52,6 +55,18 @@ class Painter(Protocol):
         During the bake-off this was probed via getattr, because whether a
         toolkit could honour it at all was the measurement. Qt can, and Qt is
         the toolkit, so the optionality is gone.
+        """
+
+    def set_font(self, pixel_size: int, bold: bool = False) -> None:
+        """Select the UI face at `pixel_size` **pixels**.
+
+        ij1 changes font mid-drawing — the toolbar's ">>" is drawn at 19 px
+        inside a strip whose other text is not — so this belongs at the seam
+        rather than being set once on a widget.
+
+        The family is not a parameter: every family ij1 asks for in its chrome
+        resolves to the same physical face on the target platform (ADR 0003).
+        Surfaces needing Monospaced or Serif will need this widened.
         """
 
     def set_color(self, rgb: RGB) -> None: ...

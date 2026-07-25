@@ -43,8 +43,18 @@ TOOLBAR_W = BUTTON_WIDTH * NUM_BUTTONS - (BUTTON_WIDTH - GAP_SIZE)   # 609
 TOOLBAR_H = BUTTON_HEIGHT                                            # 31
 
 # Toolbar.java:144 — icons[getNumTools()-1] = "C900T0d18>T6d18>"
+#
+# Decoded through the 'T' handler at Toolbar.java:563-568, where each v() reads one
+# base-16 digit:
+#     x2 = x + v() - 2;  y2 = y + v();  size = v()*10 + v() + 1;  char = next
+#   T 0 d 1 8 >  ->  x-2, y+13, size 1*10+8+1 = 19, '>'
+#   T 6 d 1 8 >  ->  x+4, y+13, size 19,             '>'
+# So ">>" is two separate glyphs at 19 px, not one two-character string, and it is
+# much larger than the surrounding chrome.
 MORE_TOOLS_INDEX = NUM_BUTTONS - 1     # 20
 MORE_TOOLS_COLOR = (144, 0, 0)         # C900 -> (9,0,0)*16
+MORE_TOOLS_FONT_SIZE = 19
+MORE_TOOLS_GLYPHS = ((-2, 13), (4, 13))
 
 TOOL_NAMES = ["Rectangle", "Oval", "Polygon", "Freehand", "Line", "Angle",
               "Point", "Wand", "Text", "Magnifier", "Hand", "Dropper"]
@@ -191,7 +201,9 @@ def draw_toolbar(p: Painter, current_tool=0, fg=(255, 255, 255), bg=(0, 0, 0)):
             oy += 1
         if index == MORE_TOOLS_INDEX:
             p.set_color(MORE_TOOLS_COLOR)
-            p.draw_string(">>", ox - 3, oy + 13)
+            p.set_font(MORE_TOOLS_FONT_SIZE)
+            for dx, dy in MORE_TOOLS_GLYPHS:
+                p.draw_string(">", ox + dx, oy + dy)
         elif index in TOOL_ICONS:
             _icon(p, TOOL_ICONS[index], ox, oy, fg, bg)
 
