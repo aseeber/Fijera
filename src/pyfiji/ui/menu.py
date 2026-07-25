@@ -1,9 +1,11 @@
-"""Where a menu goes: a drop-down against its bar item (#25), a submenu against its
-parent item (#23). Qt gets both nearly right and neither exactly.
+"""Where a menu goes, and how tall it is allowed to be: a drop-down against its bar item
+(#25), a submenu against its parent item (#23), and either of them clamped to the monitor
+with scroll arrows (#24). Qt gets all three nearly right and none of them exactly.
 
 SCAFFOLDING in structure, MEASURED in content: the rules themselves are
-`pyfiji.fiji_menubar.dropdown_origin` and `submenu_origin`, measured from Fiji's own
-menu bar and its own popup; this module is only the hook that applies them.
+`pyfiji.fiji_menubar.dropdown_origin`, `submenu_origin` and `scrolled_popup_height`,
+measured from Fiji's own menu bar and its own popups; this module is only the hook that
+applies them, plus the two arrow bands Qt will not draw on its own.
 
 **One class, two rules, chosen by which parent it was given.** A menu is a drop-down if
 it was told its menu *bar* and a submenu if it was told its parent *menu*; told neither,
@@ -40,6 +42,16 @@ the menu bar's sideways shift are inside `QMenuPrivate::popup` and
 `QMenuBarPrivate::popupAction`, with no metric or hint in front of either — so all four
 are done here instead, in one place, from two rules.
 
+**And when neither rule can be honoured because the popup is too tall, the answer is a
+different height rather than a different position (#24).** Windows shortens the popup to
+two 20 px arrow bands plus whole rows and then places *that* by the ordinary rule — so
+neither rule needed a new branch, and `_clamp_to_monitor` runs first so both get the right
+`size`. Qt would instead **wrap into two columns**: 310 px wide against Windows' 157 on
+the measured case, pinned to the top of the screen rather than its bottom. Not a subtle
+divergence and not a rare one — Fiji's `Plugins` is 1168 px, which overflows any 1080-tall
+display. Four style metrics and one paint make it exact; `pyfiji.ui.menu_style` carries
+the two that are trades rather than measurements.
+
 **`showEvent` is the hook because it runs before the window is mapped.**
 `QWidgetPrivate::show_helper` sends the show event and *then* calls `show_sys()`, under
 a comment saying so (qwidget.cpp:8128), so moving the popup here costs no flicker.
@@ -55,8 +67,9 @@ because testing it needs synthetic mouse movement. Windows has the same geometry
 own hit-testing copes, so the worst case is a submenu that closes a little eagerly when
 the pointer cuts a corner — a behaviour, not an appearance.
 """
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QMenu
+from PySide6.QtCore import QEvent, QRect
+from PySide6.QtGui import QGuiApplication, QPainter
+from PySide6.QtWidgets import QApplication, QMenu, QStyle, QStyleOptionMenuItem
 
 from pyfiji import fiji_menubar
 
@@ -67,8 +80,15 @@ class Ij1Menu(QMenu):
     Pass `parent_bar` when this menu is a top-level drop-down — the `QMenuBar` it sits
     in — and `parent_menu` when it is a submenu — the menu it hangs off. A menu told
     neither is left entirely to Qt, which keeps this class usable as a plain `QMenu` and
-    makes the two rules opt-in rather than guessed at.
+    makes the two rules opt-in rather than guessed at. The height clamp below is tied to
+    the same condition on purpose: shortening a popup without also placing it would put
+    it somewhere neither toolkit chose.
     """
+
+    #: Set on the way through `showEvent` when this popup will not fit the monitor, and
+    #: read by `Ij1MenuStyle` through four pixel metrics. A class attribute so a menu
+    #: that never overflows never grows an instance one.
+    scrolling = False
 
     def __init__(self, title="", parent=None, parent_menu=None, parent_bar=None):
         super().__init__(title, parent)
@@ -76,10 +96,103 @@ class Ij1Menu(QMenu):
         self.parent_bar = parent_bar
 
     def showEvent(self, event):
+        screen = self._target_screen()
+        if screen is not None:
+            self._clamp_to_monitor(screen)
         super().showEvent(event)
         origin = self._windows_origin()
         if origin is not None:
             self.move(*origin)
+
+    # ---- taller than the monitor (#24) -----------------------------------
+    def _clamp_to_monitor(self, screen):
+        """Take Windows' height when Qt's will not fit, and its layout with it.
+
+        Windows keeps two `POPUP_SCROLL_BAND` bands and whole rows in between; Qt would
+        instead **wrap into two columns** — 310 px wide against Windows' 157 on the
+        measured case, which is a different widget rather than a misplaced one. Turning
+        `SH_Menu_Scrollable` on is the only thing that stops the wrap, and it is a style
+        hint, so this sets `scrolling` and then makes Qt lay out again.
+
+        **The event goes twice, and the order inside `QMenu::changeEvent` is why:** it
+        dirties the action rects, calls `resize(sizeHint())`, and only *then* creates the
+        scroller. So the first pass re-lays out with `d->scroll` still null and wraps
+        anyway; the second finds the scroller there and keeps one column. Both happen
+        before `QWidgetPrivate::show_helper` calls `show_sys()`, so no intermediate
+        layout is ever mapped — the same property of `showEvent` the placement relies on.
+        """
+        monitor = screen[3] - screen[1]
+        rows = self._row_heights()
+        # Decided fresh on every show rather than latched, because the monitor can change
+        # between two shows of the same menu and a popup left with its bands reserved on a
+        # taller screen would draw two arrows with nothing to scroll to. The test is on the
+        # height the popup would ask for *unclamped*, which is a function of its rows alone
+        # and so gives the same answer whichever layout it is currently in.
+        scrolling = fiji_menubar.popup_height(rows) > monitor
+        if scrolling != self.scrolling:
+            self.scrolling = scrolling
+            for _ in range(2):
+                QApplication.sendEvent(self, QEvent(QEvent.Type.StyleChange))
+            rows = self._row_heights()
+        granted = fiji_menubar.scrolled_popup_height(rows, monitor)
+        if granted != self.height():
+            self.resize(self.width(), granted)
+
+    def _rows(self):
+        """Every laid-out row's rect, in order, as Qt made them.
+
+        Qt's own rects rather than the action list, because Qt decides which separators
+        collapse and which actions count as visible, and both the clamp and the arrows'
+        state have to agree with the layout that will be painted rather than hold a
+        second opinion about it.
+        """
+        return [rect for rect in (self.actionGeometry(action)
+                                  for action in self.actions())
+                if not rect.isEmpty()]
+
+    def _row_heights(self):
+        return [rect.height() for rect in self._rows()]
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if not self.scrolling:
+            return
+        band = fiji_menubar.POPUP_SCROLL_BAND
+        painter = QPainter(self)
+        for rect, down in ((QRect(0, 0, self.width(), band), False),
+                           (QRect(0, self.height() - band, self.width(), band), True)):
+            option = QStyleOptionMenuItem()
+            option.initFrom(self)
+            option.rect = rect
+            option.menuItemType = QStyleOptionMenuItem.MenuItemType.Scroller
+            option.state = QStyle.StateFlag.State_None
+            if down:
+                option.state |= QStyle.StateFlag.State_DownArrow
+            if self._can_scroll(down):
+                option.state |= QStyle.StateFlag.State_Enabled
+            self.style().drawControl(QStyle.ControlElement.CE_MenuScroller, option,
+                                     painter, self)
+
+    def _can_scroll(self, down):
+        """Whether there is anything that way, which is what decides the emboss.
+
+        Qt keeps the answer in `QMenuPrivate::scroll->scrollFlags`, which is private, so
+        this reads it off the layout instead: nothing is off the top exactly while the
+        first row starts on the band's inner edge, and nothing is off the bottom exactly
+        while the last row ends on the other one.
+
+        Half measured, half symmetry, and worth saying which. Every capture of a real
+        scrolled popup — the probe's and Fiji's — is of one scrolled to the **top**, so
+        an *up* arrow with nothing above it being embossed is measured. The down arrow at
+        the far end is the same rule mirrored, and is not.
+        """
+        rows = self._rows()
+        if not rows:
+            return False
+        band = fiji_menubar.POPUP_SCROLL_BAND
+        if down:
+            return rows[-1].top() + rows[-1].height() > self.height() - band
+        return rows[0].top() < band
 
     def _windows_origin(self):
         """Where Windows would put this menu, or None to leave Qt's answer standing.
@@ -87,10 +200,13 @@ class Ij1Menu(QMenu):
         None rather than a guess whenever the answer would be invented: no parent
         recorded; the parent item having no rect, which is Qt's way of saying this menu
         is not in that parent after all; no screen to measure against; and a computed
-        position that falls off the top or left of the monitor. That last one is the
-        honest boundary — past it Windows clamps the popup's *height* and draws its own
-        scroll arrows, which is a different surface with its own ticket, and putting the
-        menu somewhere unreachable would be worse than Qt's answer.
+        position that falls off the top or left of the monitor.
+
+        That last one used to be reached by anything too tall to mirror, and #24 took the
+        height case away from it: the popup is clamped to the monitor before this runs, so
+        `submenu_origin`'s third fallback and `dropdown_origin`'s always land on it. What
+        is left is a popup **wider** than the monitor, which nothing has measured, so it
+        keeps the same answer — Qt's — rather than a guess.
 
         Deliberately a function of widget state and nothing else — no check that the
         parent is on screen — so it can be asserted without showing a window, which the
@@ -112,13 +228,32 @@ class Ij1Menu(QMenu):
             return None
         return x, y
 
+    def _target_screen(self):
+        """The monitor this menu will land on, as an exclusive (l, t, r, b), or None.
+
+        Its *parent's* monitor, not its own: a menu has no screen of its own until it is
+        mapped, and Windows measures both the height clamp and the placement fallbacks
+        against the monitor the thing it hangs off is on. Shared by the clamp and the two
+        origin rules so they cannot disagree about which screen they meant.
+        """
+        if self.parent_bar is not None:
+            rect = self.parent_bar.actionGeometry(self.menuAction())
+            if rect.isEmpty():
+                return None
+            return self._screen(self.parent_bar.mapToGlobal(rect.topLeft()),
+                                self.parent_bar)
+        if self.parent_menu is not None:
+            return self._screen(self.parent_menu.geometry().topLeft(),
+                                self.parent_menu)
+        return None
+
     def _dropdown_origin(self):
         bar = self.parent_bar
         rect = bar.actionGeometry(self.menuAction())
         if rect.isEmpty():
             return None
         top_left = bar.mapToGlobal(rect.topLeft())
-        screen = self._screen(top_left, bar)
+        screen = self._target_screen()
         if screen is None:
             return None
         # BAND_HEIGHT and not `rect.height()`: Qt's action rect is the whole 20 px
@@ -139,8 +274,8 @@ class Ij1Menu(QMenu):
                 top_left.x() + rect.width(), top_left.y() + rect.height())
         pg = parent.geometry()
         # Windows flips at the *monitor* edge, not the desktop's, and the monitor that
-        # counts is the parent popup's.
-        screen = self._screen(pg.topLeft(), parent)
+        # counts is the parent popup's — see `_target_screen`.
+        screen = self._target_screen()
         if screen is None:
             return None
         return fiji_menubar.submenu_origin(

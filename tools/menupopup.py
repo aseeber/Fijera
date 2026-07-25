@@ -8,7 +8,11 @@
     python tools/menupopup.py --submenu-probe  # the same rule, three cases, no Fiji
     python tools/menupopup.py --dropdown       # measure a drop-down a PERSON opens
     python tools/menupopup.py --dropdown-probe # every drop-down branch, no Fiji
+    python tools/menupopup.py --scroll         # Fiji's own popup, clamped and scrolling
+    python tools/menupopup.py --scroll-probe   # the clamp's four cases, no Fiji
     python tools/menupopup.py --sheet          # write the review sheet
+
+`--scroll` needs `PYFIJI_SUBMENU_ITEMS=70` on the Fiji side; see `capture_scrolled`.
 
 FIJI'S DROP-DOWNS ARE CLASSIC WINDOWS MENUS
 -------------------------------------------
@@ -505,6 +509,19 @@ def submenu_parent_index(hmenu):
         if u32.GetMenuItemInfoW(hmenu, index, True, C.byref(info)) and info.hSubMenu:
             return index
     return None
+
+
+def capture_scrolled(timeout=240.0, out=sys.stdout):
+    """`capture_submenu` again, for a submenu long enough that Windows has to clamp it.
+
+    Not a second mechanism, deliberately: run `menupopup_fiji.js` with
+    `PYFIJI_SUBMENU_ITEMS=70` and the same `MN_OPENHIERARCHY` route opens a submenu whose
+    natural height is 1826 px on a 1440-tall monitor, so Windows shortens it and puts its
+    own scroll arrows on. Nothing Fiji *ships* overflows a 1440 screen — its longest is
+    `File ▸ Import` at 53 rows and 1384 px — so asking Fiji for a longer one is the only
+    way to reach the surface at rung 1 here. See `report_scrolled`.
+    """
+    return capture_submenu(timeout=timeout, out=out)
 
 
 def capture_submenu(timeout=180.0, out=sys.stdout):
@@ -1496,8 +1513,276 @@ def dropdown_asset(measured, index=0, margin=REFERENCE_MARGIN):
 
 
 # --------------------------------------------------------------------------
+# A POPUP TALLER THAN THE MONITOR (#24)
+# --------------------------------------------------------------------------
+SCROLL_REFERENCE = "docs/wayfinder/menupopup-scrolled-211x1434.png"
+
+#: How many rows of each end the review sheet shows. The popup is 1418 px of mostly
+#: identical item rows; everything this ticket settled is in the first and last 140.
+SCROLL_CROP = 140
+
+#: The submenu labels `tools/menupopup_fiji.js` builds, so PyFiji's rendering of the
+#: same popup is a like-for-like comparison and not two different strings.
+SCROLL_LABELS = ("Brightness/Contrast...", "Window/Level...", "Color Balance...",
+                 "Threshold...", "Size...")
+
+#: (name, rows, index of every separator) — the four cases that pin the clamp's grain.
+#: 55 fits a 1440 monitor at 1436 px and 56 cannot at 1462; the fourth has rows of two
+#: different heights, which is what says the rule counts *rows* and not pixels.
+#: The fifth is the boundary itself: 51 items and 12 separators is 1440 px exactly, which
+#: is the only request that can tell "fits when it is <= the monitor" apart from "< it".
+SCROLL_CASES = (("fits whole", 55, ()),
+                ("exactly the monitor", 63, tuple(range(4, 63, 5))),
+                ("one row too many", 56, ()),
+                ("far too many", 200, ()),
+                ("mixed row heights", 70, tuple(range(3, 70, 4))))
+
+
+def scroll_labels(count, separators=()):
+    return tuple("-" if i in separators else
+                 (SCROLL_LABELS[i] if i < len(SCROLL_LABELS)
+                  else f"{SCROLL_LABELS[0]} {i}")
+                 for i in range(count))
+
+
+def capture_scroll_probe(count, separators=(), at=(240, 40)):
+    """A tall owner-draw popup of our own, so the clamp can be measured without Fiji.
+
+    Rung 2, and it exists for the cases Fiji cannot be made to show: a popup whose rows
+    are not all the same height, and the boundary either side of a single row. Same
+    request AWT makes — `MF_OWNERDRAW`, `MeasureSelf`'s height — so Windows takes the
+    same path it takes for Fiji, which `--scroll` then confirms at rung 1.
+    """
+    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
+                          _arial_hfont)
+    k32 = C.WinDLL("kernel32", use_last_error=True)
+    u32.CreateWindowExW.restype = W.HWND
+    u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
+                                    C.c_int, C.c_int, C.c_int, W.HWND, W.HMENU,
+                                    W.HINSTANCE, W.LPVOID]
+    hfont = _arial_hfont()
+    check = u32.GetSystemMetrics(SM_CXMENUCHECK)
+    if check == 15:
+        check = fiji_menubar.POPUP_CHECK_GUTTER
+    labels, result = {}, {}
+    spec = scroll_labels(count, separators)
+
+    def advance(hdc, text):
+        size = W.SIZE()
+        gdi.GetTextExtentPoint32W(hdc, text, len(text), C.byref(size))
+        return size
+
+    def wndproc(hwnd, msg, wparam, lparam):
+        if msg == WM_MEASUREITEM:
+            mi = MEASUREITEMSTRUCT.from_address(lparam)
+            if mi.CtlType == ODT_MENU:
+                hdc = u32.GetDC(hwnd)
+                old = gdi.SelectObject(hdc, hfont)
+                mi.itemWidth = advance(hdc, labels[mi.itemData]).cx + check
+                gdi.SelectObject(hdc, old)
+                u32.ReleaseDC(hwnd, hdc)
+                mi.itemHeight = fiji_menubar.POPUP_ITEM_H
+                return 1
+        if msg == WM_DRAWITEM:
+            di = DRAWITEMSTRUCT.from_address(lparam)
+            if di.CtlType == ODT_MENU:
+                label = labels[di.itemData]
+                brush = gdi.CreateSolidBrush(u32.GetSysColor(COLOR_MENU))
+                u32.FillRect(di.hDC, C.byref(di.rcItem), brush)
+                gdi.DeleteObject(brush)
+                old = gdi.SelectObject(di.hDC, hfont)
+                gdi.SetBkMode(di.hDC, 1)                        # TRANSPARENT
+                size = advance(di.hDC, label)
+                gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_MENUTEXT))
+                gdi.TextOutW(di.hDC, di.rcItem.left + check,
+                             (di.rcItem.top + di.rcItem.bottom - size.cy) // 2,
+                             label, len(label))
+                gdi.SelectObject(di.hDC, old)
+                return 1
+        if msg == WM_TIMER:
+            u32.KillTimer(hwnd, wparam)
+            for handle, rect in open_popups(minimum=0):
+                measured = measure_open_popup(handle, rect)
+                measured["window_dc"] = painted_window_pixels(handle, rect)
+                result["popup"] = measured
+            u32.EndMenu()
+            return 0
+        return u32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+    proc = WNDPROC(wndproc)
+    cls = f"PyFijiScrollProbe{count}{len(separators)}"
+    wc = _WNDCLASSW()
+    wc.lpfnWndProc = proc
+    wc.hInstance = k32.GetModuleHandleW(None)
+    wc.lpszClassName = cls
+    if not u32.RegisterClassW(C.byref(wc)):
+        raise RuntimeError(f"RegisterClass failed: {C.get_last_error()}")
+    hmenu = u32.CreatePopupMenu()
+    for index, label in enumerate(spec):
+        if label == "-":
+            u32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
+            continue
+        labels[index] = label
+        u32.AppendMenuW(hmenu, MF_OWNERDRAW, index + 1, label)
+        info = MENUITEMINFOW()
+        info.cbSize, info.fMask, info.dwItemData = C.sizeof(info), MIIM_DATA, index
+        u32.SetMenuItemInfoW(hmenu, index, True, C.byref(info))
+    hwnd = u32.CreateWindowExW(0, cls, "scroll probe", 0x00CF0000, 40, 40, 200, 120,
+                               None, None, wc.hInstance, None)
+    try:
+        u32.SetForegroundWindow(hwnd)
+        u32.SetTimer(hwnd, 1, 350, None)
+        u32.TrackPopupMenu(hmenu, 0x0100, at[0], at[1], 0, hwnd, None)
+    finally:
+        u32.DestroyMenu(hmenu)
+        u32.DestroyWindow(hwnd)
+        u32.UnregisterClassW(cls, wc.hInstance)
+        gdi.DeleteObject(hfont)
+    return result.get("popup")
+
+
+def report_scroll_probe(out=sys.stdout):
+    """Every case of `scrolled_popup_height` against the probe, with no Fiji involved."""
+    print("\nA POPUP TALLER THAN THE MONITOR -- owner-draw probe", file=out)
+    for name, count, separators in SCROLL_CASES:
+        got = capture_scroll_probe(count, separators)
+        if not got:
+            print(f"  {name:20} nothing opened", file=out)
+            continue
+        rows = [height for _, _, _, _, _, height in got["items"]]
+        screen = got["monitor"][3] - got["monitor"][1]
+        want = fiji_menubar.scrolled_popup_height(rows, screen)
+        window, client, inset = got["window"], got["client"], got["client_inset"]
+        band = fiji_menubar.POPUP_SCROLL_BAND
+        scrolled = inset[1] == band
+        print(f"  {name:20} asked {fiji_menubar.popup_height(rows):5}  "
+              f"granted {window[1]:5}  client {client[1]:5}  inset {inset}  "
+              f"{'scrolls' if scrolled else 'fits   '}  rule {want:5} "
+              f"{'OK' if want == window[1] else 'WRONG'}", file=out)
+        if scrolled:
+            print(f"  {'':20} client is {client[1]} = the first "
+                  f"{sum(1 for _ in _leading_rows(rows, client[1]))} whole rows; "
+                  f"the next would have overflowed", file=out)
+
+
+def _leading_rows(rows, room):
+    used = 0
+    for height in rows:
+        if used + height > room:
+            return
+        used += height
+        yield height
+
+
+def report_scrolled(measured, out=sys.stdout):
+    """Fiji's own clamped submenu against `scrolled_popup_height` and `submenu_origin`."""
+    parent, child, index = measured
+    band = fiji_menubar.POPUP_SCROLL_BAND
+    rows = [height for _, _, _, _, _, height in child["items"]]
+    screen = child["monitor"]
+    print("\nFIJI'S OWN POPUP, CLAMPED -- rung 1", file=out)
+    print(f"  monitor {screen}   parent {parent['rect']}", file=out)
+    print(f"  child window {child['window']} at {child['rect'][:2]}   "
+          f"client {child['client']}   inset {child['client_inset']}", file=out)
+    print(f"  asked {fiji_menubar.popup_height(rows)}   "
+          f"rule says {fiji_menubar.scrolled_popup_height(rows, screen[3] - screen[1])}"
+          f"   Windows gave {child['window'][1]}", file=out)
+    visible = sum(1 for _ in _leading_rows(rows, child["client"][1]))
+    print(f"  {visible} of {len(rows)} rows fit the client, exactly filling it: "
+          f"{sum(_leading_rows(rows, child['client'][1])) == child['client'][1]}",
+          file=out)
+    origin_x, origin_y = parent["origin"]
+    _, _, ix, iy, iw, ih = parent["items"][index]
+    item = (origin_x + ix, origin_y + iy, origin_x + ix + iw, origin_y + iy + ih)
+    want = fiji_menubar.submenu_origin(parent["rect"], item,
+                                       (child["window"][0], child["window"][1]), screen)
+    print(f"  parent item {item}", file=out)
+    print(f"  submenu_origin says {want}, Windows said {child['rect'][:2]}   "
+          f"{'OK' if want == child['rect'][:2] else 'WRONG'}", file=out)
+    print(f"  the arrow bands are rows 0..{band - 1} and "
+          f"{child['window'][1] - band}..{child['window'][1] - 1}", file=out)
+
+
+def scrolled_asset(child, margin=REFERENCE_MARGIN):
+    """The clamped popup's own `GetWindowDC` surface, on a field-coloured margin.
+
+    One window, so unlike the submenu pair there is nothing composited and nothing
+    claimed about a gap: every pixel inside the border is that popup's own.
+    """
+    arr = child.get("window_dc")
+    if arr is None or not arr.any():
+        return None
+    canvas = np.full((arr.shape[0] + 2 * margin, arr.shape[1] + 2 * margin, 3),
+                     fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    canvas[margin:margin + arr.shape[0], margin:margin + arr.shape[1]] = arr
+    return canvas
+
+
+def scroll_crop(arr, rows=SCROLL_CROP, gap=8):
+    """The first and last `rows` of a tall popup, joined by a visible gap.
+
+    The sheet is for eyes and a 1418 px pane is for nothing. Everything #24 settled is
+    at the two ends, so the middle is dropped rather than scaled — and the gap is drawn
+    in a colour the popup does not contain, so nobody reads the join as a border.
+    """
+    if arr.shape[0] <= 2 * rows + gap:
+        return arr
+    spacer = np.full((gap, arr.shape[1], 3), (250, 250, 250), np.uint8)
+    return np.concatenate([arr[:rows], spacer, arr[-rows:]])
+
+
+# --------------------------------------------------------------------------
 # PyFiji's side
 # --------------------------------------------------------------------------
+def render_pyfiji_scrolled(count=70):
+    """PyFiji's own popup of the same 70 rows, so the two ends can be compared by eye.
+
+    A synthetic menu rather than one of PyFiji's own, for the same reason the Fiji side
+    is synthetic: nothing Fiji ships overflows a 1440-tall monitor, so the only way to
+    photograph this surface here is to ask both applications for the same long popup.
+
+    The style has to be installed on each menu, because `pyfiji.ui.main_window` installs
+    it that way rather than on the application — and without it none of the four metrics
+    #24 depends on apply, so the popup comes back in two columns with Qt's own chevrons on
+    it. That is exactly the pane this function first produced, which is worth a sentence
+    here: an output that looks like a menu and is not the one under test.
+
+    `WA_DontShowOnScreen` then `show()` runs the real `showEvent` — which is where the
+    clamp and the placement live — without mapping a window. `popup()` also works and also
+    makes Windows raise 0x8001010d on this desktop.
+    """
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ui import fonts
+    from pyfiji.ui.menu import Ij1Menu
+    from pyfiji.ui.menu_style import Ij1MenuStyle
+    QApplication.instance() or QApplication([])
+    font = fonts.ij_font(15)          # ij1's menu font; see pyfiji.ij1.fonts
+    style = Ij1MenuStyle()            # setStyle does not take ownership; see the return
+    parent = Ij1Menu("Image")
+    parent.setStyle(style)
+    parent.setFont(font)
+    for label in ("8-bit", "16-bit", "32-bit", "Adjust"):
+        parent.addAction(label)
+    parent.resize(parent.sizeHint())
+    parent.move(1556, 4)
+    child = Ij1Menu("Adjust", parent_menu=parent)
+    child.setStyle(style)
+    child.setFont(font)
+    for label in scroll_labels(count):
+        child.addAction(label)
+    parent.addMenu(child)
+    child.resize(child.sizeHint())
+    child.setAttribute(Qt.WA_DontShowOnScreen, True)
+    child.show()
+    img = child.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    arr = np.frombuffer(img.constBits(), np.uint8).reshape(
+        img.height(), img.bytesPerLine() // 4, 4)[:, :img.width(), 2::-1].copy()
+    return arr, (parent, child, style)
+
+
 def render_pyfiji(name="Image"):
     """One of PyFiji's drop-downs through the real widget, so a real paint runs.
 
@@ -1633,6 +1918,43 @@ if __name__ == "__main__":
             arr = np.asarray(Image.open(DROPDOWN_REFERENCE).convert("RGB"))
             extra.append((f"Fiji's band and drop-down: "
                           f"{arr.shape[1]}x{arr.shape[0]}", arr))
+    if "--scroll-probe" in sys.argv:
+        report_scroll_probe()
+    if "--scroll" in sys.argv or "--sheet" in sys.argv:
+        # Crops, and the label says so: the popup is 1418 px of largely identical rows
+        # and everything #24 settled is at the two ends. From the committed capture
+        # unless `--scroll` is asking for a fresh one, so `--sheet` alone rebuilds all
+        # of the sheet -- the bug #25 found in this very block.
+        fresh = None
+        if "--scroll" in sys.argv:
+            fresh = capture_scrolled()
+            if fresh:
+                report_scrolled(fresh)
+                arr = scrolled_asset(fresh[1])
+                if arr is not None:
+                    path = (f"docs/wayfinder/menupopup-scrolled-"
+                            f"{arr.shape[1]}x{arr.shape[0]}.png")
+                    Image.fromarray(arr).save(path)
+                    print(f"wrote {path}")
+        if fresh is None and os.path.exists(SCROLL_REFERENCE):
+            arr = np.asarray(Image.open(SCROLL_REFERENCE).convert("RGB"))
+        elif fresh is not None:
+            arr = scrolled_asset(fresh[1])
+        else:
+            arr = None
+        if arr is not None:
+            margin = 2 * REFERENCE_MARGIN
+            extra.append((f"Fiji, clamped: first and last {SCROLL_CROP} rows of a "
+                          f"{arr.shape[1] - margin}x{arr.shape[0] - margin} popup",
+                          scroll_crop(arr)))
+        mine_scrolled, _keep_scroll = render_pyfiji_scrolled()
+        # The widths differ by 22 px and #24 is not the reason: Windows granted the widest
+        # item request + 14 here where `POPUP_WIDTH_PAD` adds 36, and 36 is what reproduces
+        # Fiji's own `Window` drop-down exactly. Its own ticket; see `POPUP_WIDTH_PAD`.
+        extra.append((f"PyFiji, clamped: first and last {SCROLL_CROP} rows of a "
+                      f"{mine_scrolled.shape[1]}x{mine_scrolled.shape[0]} popup "
+                      f"(22 px wider -- see POPUP_WIDTH_PAD, not #24)",
+                      scroll_crop(mine_scrolled)))
     if "--submenu" in sys.argv:
         pair = capture_submenu()
         if pair:

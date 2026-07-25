@@ -27,6 +27,15 @@ shortcut at all, so what checks it is the owner-draw probe in `tools/menupopup.p
 where Windows supplies the item rectangle and the popup width and only these eight
 lines are ours.
 
+**The scroll-arrow bands are here, and this is the one part of the popup Qt has a
+control element for (#24).** Where a menu *goes* was not reachable from a style at all;
+what a popup taller than the monitor looks like mostly is. `SH_Menu_Scrollable` decides
+whether Qt keeps one column or wraps into two, `PM_MenuVMargin` opens the 20 px band the
+first row starts after, and `CE_MenuScroller` draws the arrow. The one thing that is not
+reachable is *when*: Qt's scroller overlays the items rather than sitting outside them, so
+`PM_MenuScrollerHeight` is 0 and `pyfiji.ui.menu` calls `CE_MenuScroller` itself once the
+items are down. See `SCROLLER_HEIGHT`, which is where that trade is written out.
+
 **Where a menu goes is not here** — neither a submenu against its parent item nor a
 drop-down against its bar item. Both are positions rather than paints, and neither is
 reachable from a style at any rate: Qt's screen fitting is inside `QMenuPrivate::popup`
@@ -45,6 +54,41 @@ from PySide6.QtWidgets import QProxyStyle, QStyle, QStyleOptionMenuItem
 from pyfiji import fiji_menubar
 
 _ITEM = QStyleOptionMenuItem.MenuItemType
+
+#: Zero, and both halves of that are deliberate (#24).
+#:
+#: Qt's scroller *overlays* the bottom of the item area and clips the items to it, where
+#: Windows reserves a band outside them — so a non-zero value here would eat a row and
+#: put the arrow 20 px inside the popup's edge. Zeroing it makes Qt reserve nothing,
+#: clip nothing and draw nothing, and `pyfiji.ui.menu.Ij1Menu` paints both bands itself
+#: over the top; the space they occupy comes from `PM_MenuVMargin` instead.
+#:
+#: It costs nothing behaviourally, which is not luck but is a coincidence worth naming.
+#: Qt's hover test is `pos.y() >= height - scrollerHeight - fw - vmargin` (qmenu.cpp
+#: ~1330), and with 0 + 1 + 19 that is exactly `height - POPUP_SCROLL_BAND` — the band.
+#: Both arrows scroll on hover, and `scrollMenu`'s two `- vmargin` corrections then put
+#: the last row's bottom exactly on the client bottom. Asserted, so a Qt that moves
+#: either fails loudly.
+SCROLLER_HEIGHT = 0
+
+#: Big enough to fail qmenu.cpp:1183's `if (q->height() < screen.height() - df*2 - 1)`,
+#: which otherwise *grows* a scrolling popup upward on the first scroll until it fills
+#: the monitor. Windows keeps the window still and moves only the content.
+#:
+#: Derived rather than picked: the clamp fills whole rows, so it leaves at most
+#: `POPUP_ITEM_H - 1` px of the monitor unused, and half of that rounded up always
+#: fails the guard. Only returned while scrolling, where `Ij1Menu` sets the geometry
+#: itself, so nothing else Qt computes from this metric survives to be seen.
+SCROLL_DESKTOP_FRAME = fiji_menubar.POPUP_ITEM_H // 2
+
+
+def _scrolling(widget):
+    """Whether `widget` is an `Ij1Menu` laid out as a scrolling popup.
+
+    `getattr` rather than `isinstance` on purpose: these metrics are asked for every
+    `QMenu` in the application, and a plain one has to keep Qt's answers.
+    """
+    return bool(getattr(widget, "scrolling", False))
 
 
 def _split(text):
@@ -99,12 +143,30 @@ class Ij1MenuStyle(QProxyStyle):
     """
 
     # ---- metrics ---------------------------------------------------------
+    def styleHint(self, hint, option=None, widget=None, returnData=None):
+        if hint == QStyle.StyleHint.SH_Menu_Scrollable:
+            # Off by default, which is what makes a too-tall menu wrap into two
+            # columns. On for a menu that has told us it is scrolling, which is the
+            # only way to get Qt to keep one column at all. See `_scrolling`.
+            return 1 if _scrolling(widget) else 0
+        return super().styleHint(hint, option, widget, returnData)
+
     def pixelMetric(self, metric, option=None, widget=None):
         pm = QStyle.PixelMetric
         if metric == pm.PM_MenuPanelWidth:
             return fiji_menubar.POPUP_BORDER_W
-        if metric in (pm.PM_MenuHMargin, pm.PM_MenuVMargin):
+        if metric == pm.PM_MenuHMargin:
             return fiji_menubar.POPUP_PADDING
+        if metric == pm.PM_MenuVMargin:
+            # The top and bottom insets, and the *only* knob that moves where Qt puts
+            # the first row: `updateActionRects`' `base_y` is `vmargin + fw`. Windows
+            # opens a 20 px arrow band there once it has to scroll (#24).
+            return (fiji_menubar.POPUP_SCROLL_BAND - fiji_menubar.POPUP_BORDER_W
+                    if _scrolling(widget) else fiji_menubar.POPUP_PADDING)
+        if metric == pm.PM_MenuScrollerHeight and _scrolling(widget):
+            return SCROLLER_HEIGHT
+        if metric == pm.PM_MenuDesktopFrameWidth and _scrolling(widget):
+            return SCROLL_DESKTOP_FRAME
         return super().pixelMetric(metric, option, widget)
 
     def sizeFromContents(self, contents, option, size, widget=None):
@@ -151,6 +213,10 @@ class Ij1MenuStyle(QProxyStyle):
 
     # ---- the items -------------------------------------------------------
     def drawControl(self, element, option, painter, widget=None):
+        if (element == QStyle.ControlElement.CE_MenuScroller
+                and isinstance(option, QStyleOptionMenuItem)):
+            self._scroll_band(option, painter)
+            return
         if (element != QStyle.ControlElement.CE_MenuItem
                 or not isinstance(option, QStyleOptionMenuItem)):
             super().drawControl(element, option, painter, widget)
@@ -195,6 +261,52 @@ class Ij1MenuStyle(QProxyStyle):
                              baseline, accel)
         if option.menuItemType == _ITEM.SubMenu:
             self._arrow(rect, painter, selected, enabled)
+
+    def _scroll_band(self, option, painter):
+        """One 20 px scroll-arrow band, as `CE_MenuScroller` (#24).
+
+        Qt never calls this, because `PM_MenuScrollerHeight` is 0 — `pyfiji.ui.menu`
+        invokes it directly for both bands after the items are painted. Implemented as
+        the control element Qt *would* have used rather than as a private helper, so it
+        stays the right answer if a later Qt reaches it on its own.
+
+        `option.rect` is the whole band in the popup's own coordinates, `State_DownArrow`
+        picks the direction and `State_Enabled` says there is something that way. The fill
+        skips the popup's border row on the band's outer edge and one column each side, so
+        the frame `PE_FrameMenu` drew survives; every other pixel here is this band's.
+        """
+        rect, state = option.rect, option.state
+        down = bool(state & QStyle.StateFlag.State_DownArrow)
+        border = fiji_menubar.POPUP_BORDER_W
+        painter.fillRect(rect.adjusted(border, 0 if down else border,
+                                       -border, -border if down else 0),
+                         QColor(*fiji_menubar.POPUP_BACKGROUND))
+
+        top = rect.top() + (fiji_menubar.POPUP_SCROLL_ARROW_DOWN_TOP if down
+                            else fiji_menubar.POPUP_SCROLL_ARROW_UP_TOP)
+        centre = rect.left() + fiji_menubar.POPUP_SCROLL_ARROW_CENTRE_X
+        rows = []
+        for i in range(fiji_menubar.POPUP_SCROLL_ARROW_ROWS):
+            half = (fiji_menubar.POPUP_SCROLL_ARROW_W // 2 - i) if down else i
+            rows.append((top + i, half))
+        if state & QStyle.StateFlag.State_Enabled:
+            self._triangle(painter, rows, centre, (0, 0), fiji_menubar.MENU_TEXT)
+        else:
+            # Windows' own disabled glyph, and it is the emboss `awt_MenuItem.cpp`
+            # uses for a disabled label: the highlight copy goes down first so the
+            # shadow copy sits on top of it. Measured on the up arrow of a popup
+            # scrolled to the top, where there is nothing above to reach.
+            self._triangle(painter, rows, centre, fiji_menubar.EMBOSS_OFFSET,
+                           fiji_menubar.EMBOSS_HIGHLIGHT)
+            self._triangle(painter, rows, centre, (0, 0),
+                           fiji_menubar.EMBOSS_SHADOW)
+
+    @staticmethod
+    def _triangle(painter, rows, centre, offset, colour):
+        dx, dy = offset
+        painter.setPen(QColor(*colour))
+        for y, half in rows:
+            painter.drawLine(centre - half + dx, y + dy, centre + half + dx, y + dy)
 
     def _separator(self, rect, painter):
         """Windows' etch: two rows inside a 9 px item, inset 1 px each side."""

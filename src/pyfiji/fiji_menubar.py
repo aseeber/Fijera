@@ -133,15 +133,29 @@ opens, which got both branches of the rule from one click and re-confirmed
 `POPUP_ITEM_H`, `POPUP_SEPARATOR_H` and `POPUP_CLIENT_INSET` besides: the two heights
 came out at exactly the 180 and 1168 px their item counts predict.
 
+**And when a popup will not fit on the monitor, Windows shortens it rather than moving
+it (#24).** See `scrolled_popup_height`. It keeps two 20 px bands for scroll arrows and
+fills what is left with *whole rows*, then places that height by the ordinary rule — so
+neither `submenu_origin` nor `dropdown_origin` needed a new branch for it, though
+`submenu_origin` did turn out to be missing the monitor-bottom fallback that gets used
+the moment a popup is tall enough to want it. The arrows are Windows' own, like the
+separator and the submenu arrow, and the disabled one is drawn with exactly the
+`EMBOSS_*` rule AWT uses for a disabled label. Rung 1 again, and by #23's route rather
+than #25's: a `java.awt.Menu` given 70 items overflows any monitor here, and
+`MN_OPENHIERARCHY` opens it with no synthetic input, so the real application's own
+clamped popup could be measured and photographed. Its bands are pixel-identical to the
+owner-draw probe's.
+
 What was **not** measured, and so is not claimed here: the horizontal *offset* of
 the first item within the frame (the probe read it at client x=0, but the frame's
 non-client border makes that a derived rather than a directly comparable number);
 the exact **check-mark glyph**, which is a 26x26 1-bpp `CHECK_BITMAP`
-resource inside `awt.dll` rather than anything of Windows'; what Windows does with a
-popup **too tall for the screen**, which is its own surface with scroll arrows on it;
-the two horizontal *clamps* in `dropdown_origin`, which come from a probe rather than
-from Fiji because reaching them needs the bar within a drop-down's width of a monitor
-edge; and whether Windows' menu fade applies.
+resource inside `awt.dll` rather than anything of Windows'; the two horizontal *clamps*
+in `dropdown_origin`, which come from a probe rather than from Fiji because reaching them
+needs the bar within a drop-down's width of a monitor edge; what a scrolled popup looks
+like **part-way down**, where the up arrow turns solid and the down one may emboss, since
+every capture so far is of one scrolled to the top; and whether Windows' menu fade
+applies.
 """
 
 # GDI and Java2D agree on these to the pixel; see the module docstring. Kept here
@@ -331,10 +345,17 @@ POPUP_INK_TOP_Y = 7
 POPUP_DESCENDER_Y = 20
 
 #: What Windows adds to the widest item AWT asked for. Measured twice at different
-#: requests, which is what makes it a constant rather than one popup's arithmetic:
-#: Fiji's own popup was granted 147 for a widest request of 111, and the owner-draw
-#: probe 221 for 185. What Windows spends it on is *not* established — the
-#: submenu-arrow column accounts for part of the right-hand side and no more.
+#: requests, which is what made it look like a constant: Fiji's own popup was granted 147
+#: for a widest request of 111, and the owner-draw probe 221 for 185.
+#:
+#: **It is not one constant, and #24 found the counter-example.** A popup whose items all
+#: ask for the same thing was granted request **+ 14**, not + 36 — measured on Fiji's own
+#: 70-row submenu (175 → 189) and reproduced by the probe on the same labels. So this is
+#: 22 px too wide for such a popup. It is right for every menu ij1 defines, because those
+#: all mix accelerator and plain items, and it reproduces Fiji's own `Window` drop-down at
+#: 248 px exactly; the counter-example only appears on a synthetic popup. The submenu-arrow
+#: column and the accelerator column are both ruled out as the cause by measurement. See
+#: [#26](https://github.com/aseeber/PyFiji/issues/26), which is where the rule gets found.
 POPUP_WIDTH_PAD = 36
 
 #: The submenu arrow, right-aligned. Windows', like the separator: an `MF_POPUP` item's
@@ -345,6 +366,43 @@ POPUP_WIDTH_PAD = 36
 POPUP_ARROW_W = 4
 POPUP_ARROW_ROWS = (8, 14)
 POPUP_ARROW_RIGHT_INSET = 7
+
+
+# --------------------------------------------------------------------------
+# The scrolled popup — taller than the monitor (#24)
+# --------------------------------------------------------------------------
+#: What the client inset becomes, top and bottom, once Windows has to scroll: **20**
+#: where `POPUP_CLIENT_INSET` is 3, the extra 17 being the arrow band. The left and right
+#: insets stay 3. Measured on Fiji's own 70-item AWT submenu and on the owner-draw probe,
+#: which agreed to the pixel.
+#:
+#: `GetSystemMetrics(SM_CYMENU)` is also 20 on this desktop, and that is *not* treated as
+#: a derivation — #19 already found `SM_CYMENU` reporting 20 for a band that is 19, so the
+#: equality is a coincidence until something proves otherwise. Kept separate for the same
+#: reason `POPUP_BACKGROUND` is kept separate from `BAND_BACKGROUND`.
+POPUP_SCROLL_BAND = 20
+
+#: The arrow inside a band: a solid triangle 9 px across the base and 5 rows deep, apex
+#: at the band's outer end. The down arrow's base row is 7 rows into its band and the up
+#: arrow's apex is 8 rows into its own — the same triangle mirrored about the pair, since
+#: a 20 px band with a 5-row glyph leaves 7 above and 8 below or the other way round.
+POPUP_SCROLL_ARROW_W = 9
+POPUP_SCROLL_ARROW_ROWS = 5
+POPUP_SCROLL_ARROW_DOWN_TOP = 7
+POPUP_SCROLL_ARROW_UP_TOP = 8
+
+#: The arrow's centre column, **window**-relative — and it does **not** move with the
+#: popup's width. Measured at 25 on three popups 135, 143 and 195 px wide, the last of
+#: them Fiji's own. So it is a fixed offset and not centred, which is the opposite of what
+#: a scroll*bar*'s arrow does and the sort of thing one width alone would have got wrong.
+POPUP_SCROLL_ARROW_CENTRE_X = 25
+
+#: An arrow with nothing to scroll to is drawn *embossed*, with no new colour: the
+#: triangle in `EMBOSS_SHADOW` over a copy of itself in `EMBOSS_HIGHLIGHT` offset by
+#: `EMBOSS_OFFSET` — the identical rule `awt_MenuItem.cpp:441-447` uses for a disabled
+#: label, arriving here from Windows' own menu code instead. Worth recording as a
+#: finding rather than a convenience: the two surfaces were pinned from different
+#: sources and land on the same three constants.
 
 
 # --------------------------------------------------------------------------
@@ -449,6 +507,59 @@ def popup_width(item_requests):
     return max(item_requests) + POPUP_WIDTH_PAD
 
 
+def popup_height(row_heights):
+    """The height a popup asks Windows for: every row, plus the frame's two insets.
+
+    `row_heights` is one height per row in order — `POPUP_ITEM_H` for an item,
+    `POPUP_SEPARATOR_H` for a separator. Re-derives the numbers #25 predicted from item
+    counts alone: `Window` (6 items, 2 separators) 180, `Plugins` (44, 2) 1168.
+    """
+    return sum(row_heights) + 2 * POPUP_CLIENT_INSET
+
+
+def scrolled_popup_height(row_heights, screen_height):
+    """The height Windows *grants*, which is `popup_height` unless it had to scroll (#24).
+
+    `screen_height` is the **monitor's**, not the work area's — the test is against the
+    monitor and a scrolled popup covers the taskbar. Measured on this 1440-tall screen
+    whose work area is 1392: a 1436 px request was granted whole.
+
+    Once the request will not fit, Windows keeps two `POPUP_SCROLL_BAND` bands for the
+    arrows and fills what is left with **whole leading rows** — never a part row:
+
+    ==================================  =========  ==========================  =======
+    request                             asked for  granted window / client     rows
+    ==================================  =========  ==========================  =======
+    55 plain items                      1436       1436 / 1430, inset (3,3)    all 55
+    51 items and 12 separators          1440       1440 / 1434, inset (3,3)    all 63
+    56 plain items                      1462       1418 / 1378, inset (3,20)   53
+    70 rows, a separator every fourth   1537       1432 / 1392, inset (3,20)   64
+    Fiji's own 70-item submenu          1826       1418 / 1378, inset (3,20)   53
+    ==================================  =========  ==========================  =======
+
+    Three of those five earn their place. The **second** is the boundary itself and the
+    only request that can settle which way it falls: 1440 px on a 1440 monitor was granted
+    whole, so the test is `<=` and not `<`. The **fourth** is the one that says *rows*
+    rather than *pixels* — 1392 is 16 whole 26+26+26+9 groups and the next row would have
+    overflowed by 18 px, so a height-in-pixels rule of any kind gets it wrong. The
+    **fifth** is rung 1: Fiji's own AWT popup, opened cross-process with
+    `MN_OPENHIERARCHY` and no synthetic input, landing on the probe's numbers exactly,
+    which is what says AWT contributes nothing here.
+
+    It scrolls exactly when this returns less than `popup_height(row_heights)`, and that
+    is the test `pyfiji.ui.menu` uses to decide which of two layouts it is in.
+    """
+    natural = popup_height(row_heights)
+    if natural <= screen_height:
+        return natural
+    room, used = screen_height - 2 * POPUP_SCROLL_BAND, 0
+    for height in row_heights:
+        if used + height > room:
+            break
+        used += height
+    return used + 2 * POPUP_SCROLL_BAND
+
+
 def submenu_origin(parent, item, size, screen):
     """Where Windows puts a submenu popup, in screen coordinates (#23).
 
@@ -467,7 +578,17 @@ def submenu_origin(parent, item, size, screen):
     ============================  ==================================================
     no room to the right          submenu window right = parent's client left
     no room below                 submenu client bottom = parent item's bottom
+    no room above it either       submenu window bottom = the monitor's bottom
     ============================  ==================================================
+
+    The third row was added by [#24](https://github.com/aseeber/PyFiji/issues/24) and it
+    is not an edge case: it is where `File ▸ Import` lands. #23's cases never reached it,
+    so this function used to return a position off the top of the monitor and
+    `pyfiji.ui.menu` declined rather than use it — correct by accident, because Qt's own
+    answer happens to be the same pixel. Measured twice, both on the mirror failing:
+    a 53-item submenu (1384 px, which *fits* a 1440 monitor) whose parent item bottom was
+    at y=347 went to y=**56**, and Fiji's own 70-item submenu, clamped to 1418, went to
+    y=**22**. Both are `screen[3] - height`.
 
     Note the horizontal test is against the **monitor**, not the desktop: measured at
     x=2380 on a 2560-wide primary screen with a second screen continuing to 5120,
@@ -480,11 +601,10 @@ def submenu_origin(parent, item, size, screen):
     --submenu` opens the submenu of Fiji's *own* AWT popup, cross-process and with no
     synthetic input, and gets these numbers from the real application.
 
-    **The rule holds while the submenu fits on the screen at all.** Past that Windows
-    clamps the popup to the monitor and draws scroll arrows, which is a different
-    surface and has its own ticket; `Image > Lookup Tables` at 52 items (1358 px) is
-    inside a 1440-tall screen and outside a 1080-tall one, so it is a real case rather
-    than a hypothetical one.
+    **The rule holds at any height, including a clamped one.** When the submenu is taller
+    than the monitor Windows shortens it — see `scrolled_popup_height` — and then places
+    *that* height by this same rule, landing on the third row above. So nothing here
+    changes for a scrolling popup; only the `size` it is given does.
     """
     width, height = size
     x = item[2] - POPUP_CLIENT_INSET
@@ -493,6 +613,8 @@ def submenu_origin(parent, item, size, screen):
     y = item[1] - POPUP_CLIENT_INSET
     if y + height > screen[3]:
         y = item[3] + POPUP_CLIENT_INSET - height
+        if y < screen[1]:
+            y = screen[3] - height
     return x, y
 
 
@@ -545,10 +667,13 @@ def dropdown_origin(item, size, screen):
     reaching them needs the bar within a drop-down's width of a monitor edge. Note they
     are against the **monitor** and not the desktop, as `submenu_origin`'s are.
 
-    **The rule holds while the drop-down fits on the monitor at all.** Past that Windows
-    clamps its height and draws scroll arrows — a different surface with its own ticket.
-    Fiji's tallest is `Plugins` at 46 items and 1168 px, which fits a 1440-tall screen
-    and does not fit a 1080-tall one.
+    **The rule holds at any height, including a clamped one**, and needed no change for
+    it: the third row above is already where a drop-down too tall for the monitor goes.
+    Confirmed against the probe at 60 and 200 items, both clamped to 1418 px and both
+    placed at the bar item's left edge and the monitor's bottom whatever the bar's own
+    y was. What a scrolling drop-down changes is the `size` it is handed — see
+    `scrolled_popup_height`. Fiji's tallest is `Plugins` at 46 rows and 1168 px, which
+    fits a 1440-tall screen whole and scrolls on a 1080-tall one.
     """
     width, height = size
     x = max(min(item[0], screen[2] - width), screen[0])
