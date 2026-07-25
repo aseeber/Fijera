@@ -9,9 +9,16 @@ description = "A pure-Python ImageJ/Fiji with an identical GUI"
 readme = "CONTEXT.md"
 requires-python = ">=3.10"
 dependencies = [
-    # PySide6 per docs/adr/0002-gui-toolkit.md. LGPLv3; see PyFiji issue #10 for
-    # whether the licence terms permit the intended distribution.
-    "PySide6>=6.5",
+    # Qt per docs/adr/0002-gui-toolkit.md, under LGPLv3 per ADR 0004.
+    #
+    # *Essentials*, deliberately, not the `PySide6` metapackage: PyFiji imports
+    # only QtCore, QtGui and QtWidgets, and nothing from PySide6-Addons loads at
+    # run time. Addons is 436.7 MB of the 647.6 MB installed tree, including a
+    # 195 MB Chromium (Qt6WebEngineCore) and a bundled FFmpeg — none of it used.
+    #
+    # The cost is the .pyi type stubs, which ship ONLY in the metapackage and
+    # cannot be had without addons. Accepted; see ADR 0004.
+    "PySide6-Essentials>=6.5",
     "numpy>=1.24",
 ]
 
@@ -25,6 +32,9 @@ pyfiji = "pyfiji.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyfiji"]
+# LGPLv3 s4(a)/(b) and OFL 1.1 both require their notices to travel with the
+# artifact, so licences/ is not optional packaging metadata — see ADR 0004.
+force-include = { "licenses" = "pyfiji/licenses" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
