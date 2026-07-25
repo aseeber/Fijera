@@ -42,6 +42,7 @@ from PySide6.QtWidgets import QStyle, QStyleOptionMenuItem   # noqa: E402
 from pyfiji import fiji_menubar                          # noqa: E402
 from pyfiji.ij1 import imagej, menus                     # noqa: E402
 from pyfiji.ui.fonts import ij_font                      # noqa: E402
+from pyfiji.ui.menu import Ij1Menu                    # noqa: E402
 from pyfiji.ui.menu_style import Ij1MenuStyle, _split    # noqa: E402
 
 
@@ -893,3 +894,225 @@ def test_a_disabled_items_accelerator_is_drawn_once_and_not_embossed():
                for p in cell[:, ACCEL_SPLIT_X:].reshape(-1, 3)}
     assert fiji_menubar.EMBOSS_SHADOW in present
     assert fiji_menubar.EMBOSS_HIGHLIGHT not in present
+
+
+# --------------------------------------------------------------------------
+# Where a submenu goes (#23)
+# --------------------------------------------------------------------------
+#: The three cases, measured on **Fiji's own popup** — the strongest rung this map has,
+#: because the parent is a real `java.awt.PopupMenu`, the child a real `java.awt.Menu`,
+#: and Windows placed the child. Opened cross-process with `MN_SELECTITEM` +
+#: `MN_OPENHIERARCHY` and no synthetic input; re-measurable with `tools/menupopup.py
+#: --submenu`, and re-checkable without Fiji at all with `--submenu-probe`.
+#:
+#: Each entry is (parent window rect, parent item rect, child window rect), right and
+#: bottom exclusive throughout, all on a monitor of (0, 0, 2560, 1440). The parent item
+#: is index 8, `Adjust`, in every case; only where the popup opened and how long the
+#: submenu was differ.
+FIJI_MONITOR = (0, 0, 2560, 1440)
+FIJI_SUBMENU = {
+    # 5 items: 136 px of submenu with room below it.
+    "fits": ((1556, 4, 1709, 227), (1559, 198, 1706, 224), (1703, 195, 1878, 331)),
+    # 20 items: 526 px, opened from a popup Windows had already flipped upwards.
+    "no room below": ((1556, 1077, 1709, 1300), (1559, 1271, 1706, 1297),
+                      (1703, 774, 1898, 1300)),
+    # The same 526 px submenu, from a popup 175 px short of the monitor's right edge.
+    "no room right": ((2232, 4, 2385, 227), (2235, 198, 2382, 224),
+                      (2040, 195, 2235, 721)),
+}
+
+
+def _fiji_case(name):
+    parent, item, child = FIJI_SUBMENU[name]
+    return parent, item, child, (child[2] - child[0], child[3] - child[1])
+
+
+def _sub_and_parent(popups):
+    """The first drop-down in the scaffolding table that has a submenu, and that
+    submenu. Its own geometry is overwritten by every test that uses it, which is why
+    they set it rather than assuming it."""
+    menu = next(m for _, m, _ in popups
+                if any(a.menu() is not None for a in _live(m)))
+    return menu, next(a.menu() for a in _live(menu) if a.menu() is not None)
+
+
+@pytest.mark.parametrize("case", list(FIJI_SUBMENU))
+def test_submenu_origin_reproduces_where_windows_put_fijis(case):
+    """One rule, three cases, and Fiji's own numbers on the other side of it."""
+    parent, item, child, size = _fiji_case(case)
+    assert fiji_menubar.submenu_origin(parent, item, size, FIJI_MONITOR) == child[:2]
+
+
+def test_the_two_client_areas_abut_with_neither_gap_nor_overlap():
+    """The whole rule in one sentence, and the 6 px window overlap explained.
+
+    Two popups overlapping by 6 px looks like a deliberate tuck-under until you notice
+    that 6 is `2 * POPUP_CLIENT_INSET` — the frames overlap exactly so far that the
+    *client* areas meet. Nothing here is a chosen number.
+    """
+    parent, item, child, _ = _fiji_case("fits")
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    assert (child[0] + inset, child[1] + inset) == (item[2], item[1])
+    assert parent[2] - child[0] == 2 * inset == 6
+
+
+def test_a_submenu_with_no_room_below_is_mirrored_not_dropped_to_the_screen_edge():
+    """The case Qt gets wrong, and by how much.
+
+    Windows aligns the submenu's client *bottom* with the parent item's bottom — the
+    fitting rule mirrored on the axis that ran out. Qt instead pushes the submenu's
+    bottom to the bottom of the screen (`qmenu.cpp:2494-2498`), which for this measured
+    case is 140 px lower. Not a rare branch: Fiji's `Image > Lookup Tables` has 52
+    items, which overflows a 1080-tall screen.
+    """
+    parent, item, child, size = _fiji_case("no room below")
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    assert child[1] + size[1] - inset == item[3]
+    assert child[1] + size[1] < FIJI_MONITOR[3]
+    assert (FIJI_MONITOR[3] - size[1]) - child[1] == 140
+
+
+def test_a_submenu_flips_at_the_monitor_edge_and_not_the_desktops():
+    """The horizontal fallback, and the reason it is a monitor test.
+
+    The submenu's *window* right edge takes the parent's *client* left edge. Measured
+    with the parent 175 px from the primary monitor's right edge on a desktop that
+    continues past it — Windows flipped rather than spilling across, so the bound is
+    `MonitorFromWindow`'s and not `SM_CXVIRTUALSCREEN`'s.
+    """
+    parent, item, child, size = _fiji_case("no room right")
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    assert child[2] == parent[0] + inset
+    assert item[2] - inset + size[0] > FIJI_MONITOR[2]      # would not have fitted
+    assert child[0] < parent[0]                             # so it went left instead
+
+
+def test_every_pyfiji_submenu_knows_the_menu_it_hangs_off(popups):
+    """The wiring, which is what makes the rule reachable at all.
+
+    A submenu built with `addMenu(str)` is a plain QMenu and takes Qt's placement; only
+    an `Ij1Menu` that was told its parent can apply Windows'. The scaffolding table has
+    submenus, so this asserts something rather than passing vacuously.
+    """
+    seen = 0
+    for name, menu, _ in popups:
+        for action in _live(menu):
+            sub = action.menu()
+            if sub is None:
+                continue
+            assert isinstance(sub, Ij1Menu), f"{name} > {action.text()}"
+            assert sub.parent_menu is menu, f"{name} > {action.text()}"
+            seen += 1
+    assert seen >= 3
+
+
+#: PyFiji's own three cases. Positions are PyFiji's rather than Fiji's, because PyFiji's
+#: drop-down is 227 px wide where Fiji's popup was 153 and forcing Fiji's geometry onto
+#: it would relayout every item and measure a window that does not exist. What transfers
+#: between the two is the rule, not the numbers.
+#:
+#: Derived from the *live* primary screen rather than pinned, because `_windows_origin`
+#: reads the live one: a hardcoded 2560x1440 would turn a smaller display into three
+#: confusing failures instead of an honest skip.
+PYFIJI_SUBMENU_CASES = ("fits", "no room right", "no room below")
+SUBMENU_CASE_MIN_SCREEN = (1200, 1200)
+
+
+def _screen_for_cases():
+    from PySide6.QtGui import QGuiApplication
+    g = QGuiApplication.primaryScreen().geometry()
+    if g.width() < SUBMENU_CASE_MIN_SCREEN[0] or g.height() < SUBMENU_CASE_MIN_SCREEN[1]:
+        pytest.skip(f"needs a screen of at least {SUBMENU_CASE_MIN_SCREEN}, "
+                    f"this one is {g.width()}x{g.height()}")
+    return (g.left(), g.top(), g.left() + g.width(), g.top() + g.height())
+
+
+def _case_geometry(case, menu, sub, screen):
+    """Where to put the parent, and how tall to make the submenu, to reach `case`.
+
+    The mirrored case has to satisfy two inequalities at once — the submenu must not fit
+    below the parent item, and must fit above it once mirrored — so its height is a third
+    of the screen and the parent goes two thirds of the way down.
+    """
+    if case == "no room right":
+        return (screen[2] - menu.width() - 10, screen[1] + 100), None
+    if case == "no room below":
+        height = (screen[3] - screen[1]) // 3
+        return (screen[0] + 240, screen[3] - height + 60), height
+    return (screen[0] + 240, screen[1] + 240), None
+
+
+@pytest.mark.parametrize("case", PYFIJI_SUBMENU_CASES)
+def test_pyfijis_submenu_lands_where_windows_would_put_it(popups, case):
+    """PyFiji's own widget, asserted against the *invariant* of each branch.
+
+    Deliberately not against `submenu_origin`'s return value, which would only restate
+    the function: each case checks the geometric relationship Fiji's own popup was
+    measured to have, so the hook has to be reading the right item rect and the right
+    size to satisfy it.
+
+    Driven by positioning the parent rather than by opening menus for real: showing a
+    QMenu installs a popup grab, and a suite that steals the pointer is worse than one
+    that asserts the arithmetic the hook actually runs. `_windows_origin` *is* what
+    `showEvent` moves to, so nothing here is stubbed.
+    """
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    screen = _screen_for_cases()
+    menu, sub = _sub_and_parent(popups)
+    menu.resize(menu.sizeHint())
+    at, height = _case_geometry(case, menu, sub, screen)
+    menu.move(*at)
+    sub.resize(sub.sizeHint().width(), height or sub.sizeHint().height())
+    item = menu.actionGeometry(sub.menuAction())
+    top_left = menu.mapToGlobal(item.topLeft())
+    item_right, item_top = top_left.x() + item.width(), top_left.y()
+    item_bottom = item_top + item.height()
+    origin = sub._windows_origin()
+    assert origin is not None, case
+    x, y = origin
+    if case == "no room right":
+        assert item_right - inset + sub.width() > screen[2]         # would not fit
+        assert x + sub.width() == menu.x() + inset                  # so it mirrored
+    else:
+        assert x + inset == item_right
+    if case == "no room below":
+        assert item_top - inset + sub.height() > screen[3]          # would not fit
+        assert y + sub.height() - inset == item_bottom              # so it mirrored
+    else:
+        assert y + inset == item_top
+
+
+def test_a_top_level_drop_down_is_left_to_qt_on_purpose(popups):
+    """The boundary of this change, asserted so it cannot drift into a silent answer.
+
+    Where a drop-down sits against its *menu-bar* item is a separate question that has
+    never been measured — Fiji's captured popup was shown at an explicit position, so it
+    says nothing about it — and answering it by accident here would be worse than
+    leaving Qt's placement in plain sight. Two halves: the top-level menus are plain
+    QMenus, and an `Ij1Menu` with no parent recorded declines to move even so.
+    """
+    for name, menu, _ in popups:
+        assert not isinstance(menu, Ij1Menu), name
+    orphan = Ij1Menu("Adjust")
+    assert orphan.parent_menu is None
+    assert orphan._windows_origin() is None
+
+
+def test_a_submenu_too_tall_to_mirror_keeps_qts_position(popups):
+    """The one place the rule stops, and it stops by declining rather than by guessing.
+
+    Mirroring a submenu taller than the space above its parent item would put it off the
+    top of the monitor. Windows clamps and scrolls instead, which is a different surface
+    and a different ticket, so `_windows_origin` returns None and Qt's answer stands.
+    Reached live at 1280 px, which is what PyFiji's `Image > Type` measures at 49 items.
+    """
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    screen = _screen_for_cases()
+    menu, sub = _sub_and_parent(popups)
+    menu.resize(menu.sizeHint())
+    menu.move(screen[0] + 240, screen[3] - 340)
+    sub.resize(sub.sizeHint().width(), (screen[3] - screen[1]) - 100)
+    item = menu.actionGeometry(sub.menuAction())
+    bottom = menu.mapToGlobal(item.topLeft()).y() + item.height()
+    assert bottom + inset - sub.height() < screen[1]    # the mirror would go off-screen
+    assert sub._windows_origin() is None

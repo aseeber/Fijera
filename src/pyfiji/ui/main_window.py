@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMenuBar, QVBoxLayout, QWidget
 from pyfiji import fiji_menubar
 from pyfiji.ij1 import imagej, menus
 from pyfiji.ui.fonts import ij_font
+from pyfiji.ui.menu import Ij1Menu
 from pyfiji.ui.menu_style import Ij1MenuStyle
 from pyfiji.ui.status_bar import StatusBar
 from pyfiji.ui.toolbar import Toolbar
@@ -162,7 +163,12 @@ class MainWindow(QWidget):
                 if label == "-":
                     m.addSeparator()
                 elif label.endswith(">"):
-                    sub = m.addMenu(label[:-1])
+                    # Ij1Menu rather than addMenu(str): a submenu has to know the menu
+                    # it hangs off, because Windows places it against that menu's *item*
+                    # and Qt's own answer is a pixel out horizontally and much further
+                    # out when the submenu will not fit below. See pyfiji.ui.menu.
+                    sub = Ij1Menu(label[:-1], self, parent_menu=m)
+                    m.addMenu(sub)
                     sub.setFont(self.menu_font)
                     sub.setStyle(self.menu_style)
                     for si in menus.SUBMENU_ITEMS.get(label, ["(contents)"]):

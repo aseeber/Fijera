@@ -109,12 +109,25 @@ which is JDK fix 6288578 suppressing them in popups deliberately. So
 `tools/menupopup.py` reproduces `MeasureSelf`'s accelerator term and `DrawSelf`'s
 eight-line branch, and Windows lays out and photographs the result.
 
+**A submenu's position is Windows' alone, and #23 got it from Fiji itself.** See
+`submenu_origin`. `AwtMenu::AddItem` sets `MF_POPUP | MF_OWNERDRAW` and no position
+flags, so there is no AWT contribution to separate out — and unlike the accelerator
+column, this one did not need a probe of our own. Fiji's popup can be *made* to open
+its submenu from outside, with `MN_SELECTITEM` and `MN_OPENHIERARCHY` posted to its own
+`#32768` window: undocumented, but the same family as the `MN_GETHMENU` the driver
+already used, and a message to one named window rather than input to the desktop, which
+is why it works where three kinds of synthetic input failed. So the parent is a real
+`java.awt.PopupMenu`, the child a real `java.awt.Menu`, and the numbers are the real
+application's. `docs/wayfinder/menupopup-submenu-338x343.png` is the pair.
+
 What was **not** measured, and so is not claimed here: the horizontal *offset* of
 the first item within the frame (the probe read it at client x=0, but the frame's
 non-client border makes that a derived rather than a directly comparable number);
 the exact **check-mark glyph**, which is a 26x26 1-bpp `CHECK_BITMAP`
-resource inside `awt.dll` rather than anything of Windows'; how a **submenu popup**
-is positioned against its parent item; and whether Windows' menu fade applies.
+resource inside `awt.dll` rather than anything of Windows'; what Windows does with a
+popup **too tall for the screen**, which is its own surface with scroll arrows on it;
+where a **top-level drop-down** sits against its menu-bar item, which nothing here has
+ever opened; and whether Windows' menu fade applies.
 """
 
 # GDI and Java2D agree on these to the pixel; see the module docstring. Kept here
@@ -420,3 +433,50 @@ def popup_width(item_requests):
     client — so this is equally the width of any one item in the popup.
     """
     return max(item_requests) + POPUP_WIDTH_PAD
+
+
+def submenu_origin(parent, item, size, screen):
+    """Where Windows puts a submenu popup, in screen coordinates (#23).
+
+    All four rects are `(left, top, right, bottom)` with **right and bottom
+    exclusive**: `parent` is the parent popup's *window* rect, `item` is the parent
+    item's rect on screen, `size` is the submenu window's `(width, height)`, and
+    `screen` is the rect of the monitor the parent sits on. Returns the submenu
+    window's `(left, top)`.
+
+    Stated in **client** coordinates the whole thing is one sentence: *the submenu's
+    client top-left is the parent item's top-right.* The two client areas abut with
+    neither gap nor overlap, and the 6 px overlap between the two *windows* is nothing
+    but their two `POPUP_CLIENT_INSET` frames. Both fallbacks are that rule mirrored —
+    on the axis that ran out of room, the far edge takes the item's far edge:
+
+    ============================  ==================================================
+    no room to the right          submenu window right = parent's client left
+    no room below                 submenu client bottom = parent item's bottom
+    ============================  ==================================================
+
+    Note the horizontal test is against the **monitor**, not the desktop: measured at
+    x=2380 on a 2560-wide primary screen with a second screen continuing to 5120,
+    Windows flipped rather than spilling across the boundary.
+
+    AWT contributes nothing here, which is why this is Windows' rule and not AWT's:
+    `AwtMenu::AddItem` (awt_Menu.cpp:238-243) sets `MF_POPUP | MF_OWNERDRAW` and **no
+    position flags**, so an `MF_POPUP` item's child window is placed entirely by
+    Windows' own menu code. Confirmed rather than assumed — `tools/menupopup.py
+    --submenu` opens the submenu of Fiji's *own* AWT popup, cross-process and with no
+    synthetic input, and gets these numbers from the real application.
+
+    **The rule holds while the submenu fits on the screen at all.** Past that Windows
+    clamps the popup to the monitor and draws scroll arrows, which is a different
+    surface and has its own ticket; `Image > Lookup Tables` at 52 items (1358 px) is
+    inside a 1440-tall screen and outside a 1080-tall one, so it is a real case rather
+    than a hypothetical one.
+    """
+    width, height = size
+    x = item[2] - POPUP_CLIENT_INSET
+    if x + width > screen[2]:
+        x = parent[0] + POPUP_CLIENT_INSET - width
+    y = item[1] - POPUP_CLIENT_INSET
+    if y + height > screen[3]:
+        y = item[3] + POPUP_CLIENT_INSET - height
+    return x, y

@@ -133,6 +133,19 @@ menu-bar drop-down could be opened here. It is weaker evidence than Fiji's own p
 and stronger than nothing: Windows still lays the item out and grants the width, and
 only the eight lines that place the string are transcribed.
 
+But reach for the probe *second*, because "the real application cannot be made to show
+it" is a claim that has now been wrong twice. A menu popup answers messages: alongside
+the `MN_GETHMENU` that recovers its `HMENU`, **`MN_SELECTITEM` and `MN_OPENHIERARCHY`**
+open a submenu, cross-process, and that is how
+`docs/wayfinder/menupopup-submenu-338x343.png` — Fiji's own popup and its own submenu,
+placed by Windows — exists (#23). It is categorically unlike the `keybd_event`,
+`WM_SYSCOMMAND`/`SC_KEYMENU` and `java.awt.Robot` attempts that all failed here,
+because a message goes to one named window rather than to whatever holds the
+foreground, so nothing has to be taken from an always-on-top browser; and it cannot
+activate anything, since activation is `MN_BUTTONUP`/`MN_DBLCLK`. **A popup is
+transient**, so read everything about *where* it was while it is up — `rect`, `origin`,
+`monitor` — or a later `GetWindowRect` returns a silent zero.
+
 Five standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
