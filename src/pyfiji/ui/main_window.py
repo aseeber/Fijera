@@ -41,14 +41,53 @@ WINDOW_TITLE = "PyFiji"
 # native's 436 — but only because too-wide advances were cancelling too-small
 # padding; correcting the advances alone would have taken it to 420.
 #
-# The vertical 2 px is NOT matched: it makes the row 21 px where the native band
-# is 19, which is https://github.com/aseeber/PyFiji/issues/19.
+# The vertical is asymmetric, 1 px over 2, and every term is derived rather than
+# tuned (#19).
+#
+# 20 px rather than 19, because a native menu bar costs a window the band *plus* a
+# border row below it. At 20 PyFiji's toolbar sits at frame-relative y 51, which is
+# Fiji's own `Frame.getInsets().top`. See pyfiji.fiji_menubar for all three
+# independent confirmations of that 20.
+#
+# Within it, a styled QMenuBar puts the text cell's top at `padding-top` and the
+# baseline at `padding-top + ascent` — exactly the arithmetic
+# `AwtMenuItem::DrawSelf` uses, where `y` is the cell top and `TextOut` is TA_TOP so
+# the baseline falls at `y + tmAscent`. AWT centres a 17 px cell in the 19 px band,
+# giving a cell top of 1, so `padding-top` is 1 and the remainder of the footprint
+# is below. With that, PyFiji's label ink lands on the native band's rows exactly,
+# every label, both edges.
+#
+# THE BACKGROUND IS LOAD-BEARING, NOT DECORATION. Without `background-color` on the
+# **item**, Qt takes a different paint path and rasterises the same font into 250 ink
+# pixels instead of 287, one row short — measured, and it is what made the labels
+# look unmatchable at any padding. The bar's own background does not substitute: with
+# it alone the labels land at rows 3..12 instead of 4..14. So both rules are needed,
+# the item's for the glyphs and the bar's for the 173 px to the right of the last item.
+#
+# WHICH IS WHY THERE IS A `:selected` RULE. A background on the item applies in every
+# state, so without this the highlight under a hovered menu is painted over with the
+# band colour and there is no feedback at all — measured, not feared. It uses
+# `palette(...)` so the colours stay exactly the ones Qt already chose: what they
+# *should* be is https://github.com/aseeber/PyFiji/issues/20, where the answer is
+# probably `COLOR_HIGHLIGHT`/`COLOR_HIGHLIGHTTEXT`, which is what
+# `AwtMenuItem::DrawSelf` uses and which measures (0,120,215) here against Qt's
+# (0,103,192).
 #
 # ADR 0002 recorded 723 px for the untightened case; that was measured with the
 # 15-*point* font the bake-off used, before ADR 0003 established pixel sizing.
+_PAD_TOP = fiji_menubar.LABEL_CELL_TOP_Y                    # 1
+_PAD_BOTTOM = (fiji_menubar.FOOTPRINT_H                     # 2
+               - fiji_menubar.LABEL_CELL_H - _PAD_TOP)
+_PAD_X = fiji_menubar.ITEM_PADDING_X // 2                   # 7
+_BAND = f"rgb{fiji_menubar.BAND_BACKGROUND}"
+
 MENUBAR_STYLESHEET = (
-    "QMenuBar { padding: 0px; margin: 0px; spacing: 0px; }"
-    f"QMenuBar::item {{ padding: 2px {fiji_menubar.ITEM_PADDING_X // 2}px; margin: 0px; }}"
+    f"QMenuBar {{ padding: 0px; margin: 0px; spacing: 0px;"
+    f" background-color: {_BAND}; }}"
+    f"QMenuBar::item {{ padding: {_PAD_TOP}px {_PAD_X}px {_PAD_BOTTOM}px {_PAD_X}px;"
+    f" margin: 0px; background-color: {_BAND}; }}"
+    f"QMenuBar::item:selected {{ background-color: palette(highlight);"
+    f" color: palette(highlighted-text); }}"
 )
 
 

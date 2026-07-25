@@ -83,6 +83,8 @@ Behind and the per-image `CheckboxMenuItem` list all assume real OS windows.
   permanent perceptual divergence from ij1 introduced by this decision, and it
   sits in the most-looked-at widget in the application. It is therefore the first
   thing to put in front of a teammate when the fidelity review is designed.
+  **Its cost is now measured rather than accepted on faith — see
+  *Revised by #19* below, which also settles what PyFiji's window height means.**
 - **All custom drawing goes through one `QPainter`,** with ~~antialiasing toggled
   per primitive~~ **stroke geometry normalised — see the revision below**. That is
   what reproducing ij1's look requires: `Toolbar.java:293-294`
@@ -239,6 +241,80 @@ reproduces the real one's item widths item for item.
   its second adapter is now a recording painter in the tests, which is how the
   609 px measurement below and the bevel asymmetry are guarded without a
   screenshot. `prototypes/toolkit-bakeoff/` is frozen as this ADR's evidence.
+
+### Revised by [Match the native menu bar's 19 px row, and decide what the window height should be](https://github.com/aseeber/PyFiji/issues/19)
+
+**The non-native menu bar's cost is one pixel of window height and eight pixels of
+glyph shading, and it is now measured rather than assumed.** The consequence above
+called it "the one knowing, permanent perceptual divergence"; that is still true of
+*how* the bar is built, but the appearance it produces turns out to be reproducible
+to 99.9% of the band's pixels.
+
+**What PyFiji's window height means, which had to be defined before it could be
+matched.** On Windows a native menu bar is **non-client**: Fiji's client rect is
+609×57 — the toolbar's 31 plus the status panel's 26 — with the menu bar *above* it,
+in the frame. PyFiji draws its bar as a child widget, so PyFiji's client area
+necessarily **includes** what Fiji's excludes. The two numbers were never comparable,
+and "match the window height" needed a target:
+
+- **The footprint a native menu bar occupies is 20 px, not 19.** The band Windows
+  draws the labels in is 19; there is one further row of border below it before the
+  client area begins. Confirmed three ways that share no mechanism: a plain Win32
+  probe window measures 19 + 1; Fiji's own `Frame.getInsets().top` is **51**, which
+  is 31 px of caption and border plus exactly 19 + 1; and Fiji's `Toolbar` sits at
+  frame-relative y 51.
+- **So PyFiji's client is 609×77** = 20 + 31 + 26, and its toolbar begins at
+  frame-relative y 51 exactly as Fiji's does. Matching the footprint gets the outer
+  height, the toolbar offset and the label rows all at once, so the two candidate
+  targets — total outer height, or client height below the bar — turned out to
+  coincide rather than compete. The map's headline 609×78 is retargeted to 609×77.
+- **`GetSystemMetrics(SM_CYMENU)` was right, and so was the correction to it.** It
+  returns 20 and counts the footprint; `NONCLIENTMETRICS.iMenuHeight` returns 19 and
+  is the band alone. [ADR 0003](0003-font-faces.md) originally cited 20,
+  [#17](https://github.com/aseeber/PyFiji/issues/17) struck it for 19, and both were
+  describing something real. Both are pinned in `pyfiji.fiji_menubar` now.
+
+**The band is picturable, which four places in this repo said it never could be.**
+The reasoning for that claim was sound as far as it went — non-client, and both
+`PrintWindow` and `java.awt.Robot` return solid black on this desktop. What it missed
+is that `GetWindowDC` + `BitBlt` returns real pixels for a window in **our own**
+process. So `tools/menuband.py` builds a Win32 window with a menu bar, reproduces
+AWT's owner-draw rule from `awt_MenuItem.cpp`, and captures what Windows paints:
+[`docs/wayfinder/menubar-native-609x20.png`](../wayfinder/menubar-native-609x20.png).
+The renderer is genuinely the OS; only the request is transcribed, and the
+reconstruction is falsifiable on three axes measured independently of it — the item
+widths, the label baseline, and the footprint. This is a **third kind of reference
+pixel** alongside widget and renderer references; `CONTEXT.md` names it.
+
+**Two things the geometry rests on, both from source rather than from fitting.**
+`AwtMenuItem::DrawSelf` centres the label in its item rect both ways —
+`x = (left + right - size.cx) / 2`, `y = (top + bottom - size.cy) / 2` with `size.cy`
+GDI's `tmHeight` of 17 — and `TextOut` is TA_TOP, so the baseline falls at the cell
+top plus `tmAscent`: band row **15**. That same rule gives `x = left + 7`, which is
+the padding #17 measured on the running Fiji, so the vertical prediction arrives
+already confirmed on the horizontal axis. And the band height is the *desktop's*
+rather than ij1's: `AwtMenuItem::MeasureSelf` asks for
+`FontMetrics.getHeight() + getHeight()/3` — 26 px for Arial at 15 — and Windows
+ignores it for a menu bar, which is why
+[#18](https://github.com/aseeber/PyFiji/issues/18)'s Java2D-vs-GDI divergence reaches
+this surface only through a number that is discarded.
+
+**The item's `background-color` is load-bearing, and this is the trap worth
+recording.** Without it a styled `QMenuBar::item` takes a different paint path and
+rasterises the same font into **250** ink pixels instead of 287 — one row short — and
+no padding can then align both edges of a label. It looked for most of #19 like the
+cap height was simply unmatchable and a residual would have to be accepted. Setting
+the background fixes it. So the colour in `MENUBAR_STYLESHEET` is not decoration, and
+`padding: 1px 7px 2px 7px` is not tuning: `padding-top` is AWT's cell top of 1, and
+the remainder of the footprint goes below.
+
+**Result.** Menu row 21 → 20 px, client 609×78 → 609×77, background ij1's
+(237,237,237) → Windows' (240,240,240), and every label's ink extent equal to the
+native band's on **both** edges. **12172 of the band's 12180 pixels are exactly
+equal**; the 8 that differ are subpixel fringe shades on `Analyze` and `Edit`,
+because Qt's subpixel filter is not ClearType's. No tolerance is asserted on those,
+following #14 — they are on the sheet `tools/menuband.py --sheet` writes. 203 tests,
+up from 194.
 
 ## Considered options
 

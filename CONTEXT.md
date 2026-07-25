@@ -54,8 +54,9 @@ Not everything measured is measured *from Java*. `pyfiji.fiji_menubar` is read f
 **Win32**, because ij1's menu bar is a native `java.awt.MenuBar`: Windows lays it
 out, `MenuBar` reports no geometry, and a native menu bar is drawn in the window's
 non-client area where neither kind of reference pixel reaches. `GetMenuItemRect` on
-the real `HMENU` is the only way to know what it looks like, which makes it the one
-main-window surface whose appearance is measurable but never picturable.
+the real `HMENU` is how its geometry is known. ~~Which makes it the one main-window
+surface whose appearance is measurable but never picturable.~~ **It is picturable —
+see the third kind of reference below.**
 
 Every module says in its docstring which of the three it is, so the distinction
 never has to be guessed.
@@ -86,7 +87,7 @@ screenshot (`java.awt.Robot` and `PrintWindow` both return solid black on this
 desktop) and not a snapshot of PyFiji's own output, which is why it can be
 *asserted* against rather than merely reviewed: a test that compares to reference
 pixels is testing against the target, not against yesterday's behaviour.
-Two kinds exist. **Widget references** come from a real ij1 component:
+Three kinds exist. **Widget references** come from a real ij1 component:
 `docs/wayfinder/toolbar-fiji-609x31.png`, compared by `tools/toolbar_diff.py` and
 asserted by `tests/test_toolbar_vs_fiji.py`. The technique works for components and
 **not** for assembled windows — a heavyweight AWT `Frame` painted this way yields a
@@ -95,14 +96,29 @@ uniform fill. **Renderer references** come from driving Java2D directly through
 `docs/wayfinder/text-java2d-*.png`, from `tools/java_text_ref.js`, compared by
 `tools/text_diff.py`. They pin what Java2D *does* — glyph masks, advance widths —
 rather than what a widget looks like, so they reach surfaces no component reference
-can (there is no widget reference for text, and there can never be one for the menu
-bar, which Windows draws).
+can (there is no widget reference for text).
 
-Three standing cautions. A reference asset nobody diffs against is not evidence.
+**Platform references** are the third, and they reach the surface neither of the
+others can: what *Windows* draws when ij1 asks it to.
+`docs/wayfinder/menubar-native-609x20.png` is a native menu band, from
+`tools/menuband.py`, compared and asserted by `tests/test_menu_bar_vs_fiji.py`. Two
+things make it possible. `GetWindowDC` + `BitBlt` returns real pixels for a window in
+**our own** process, where `PrintWindow` returns black — so a menu bar we build can
+be captured even though it lives in the non-client area. And AWT's drawing rule is
+eight lines of `awt_MenuItem.cpp`, so what ij1 asks for can be reproduced exactly.
+The renderer is genuinely the OS; only the request is transcribed. What makes it
+evidence rather than a plausible picture is that it is falsifiable on three axes
+measured independently of it — the item widths, the label baseline and the 20 px
+footprint — and it passes all three.
+
+Four standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
-unpainted background, not ij1) as well as one install's configuration. And a
-reference only constrains what it actually captures: a glyph's ink extent depends on
-the sub-pixel phase of its pen, so it is evidence *in place* and not in general.
+unpainted background, not ij1) as well as one install's configuration. A reference
+only constrains what it actually captures: a glyph's ink extent depends on the
+sub-pixel phase of its pen, so it is evidence *in place* and not in general. And a
+platform reference is only as good as the request it reproduces — its Windows half is
+real, its AWT half is a transcription, so it has to keep being checked against
+numbers measured some other way.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by

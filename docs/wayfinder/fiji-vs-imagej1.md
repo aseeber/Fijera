@@ -285,6 +285,9 @@ report, and non-client, so neither reference-pixel technique sees it. But the th
 that lays it out is Win32, and Win32 answers questions. `tools/native_menubar.py`
 is the worked example; `pyfiji.fiji_menubar` holds what it found.
 
+*This section still said the dead end held for pixels. It does not — see the fifth
+technique below, which gets those too.*
+
 Two halves, and the cheap one is cheap indeed:
 
 - **No Fiji, no Java at all.** `GetTextExtentPoint32W` and `GetTextMetricsW` via
@@ -315,6 +318,54 @@ platform. On a platform where that default is 0 and no `menu.size` preference
 exists, `mbar.setFont` is **never called** and the bar uses the desktop's own menu
 font (Segoe UI at 12 px here). ADR 0001 pins Windows, so PyFiji never meets that
 case — but the 15 px is ij1 asking, not a platform given.
+
+### And a fifth, which gets the menu bar's *pixels* — capture a window you own
+
+> Established by [Match the native menu bar's 19 px row, and decide what the window height should be](https://github.com/aseeber/PyFiji/issues/19).
+
+The section above, and four other places in this repo, said the menu bar could never
+have reference pixels. The argument was that it is drawn in the non-client area and
+that `PrintWindow` and `java.awt.Robot` both return solid black on this desktop. Both
+premises are true. The conclusion is not, and the gap is one word: those techniques
+fail on **another process's** window.
+
+`GetWindowDC` + `BitBlt` returns real pixels — whole frame, non-client included — for
+a window in our *own* process. So build one: a Win32 window with a real `HMENU`, and
+let Windows lay it out and paint it. `tools/menuband.py` is the worked example;
+`docs/wayfinder/menubar-native-609x20.png` is the result.
+
+What makes it Fiji's menu bar rather than merely *a* menu bar is that AWT's drawing
+rule is short enough to reproduce exactly. `AwtMenuItem::DrawSelf` owner-draws every
+item (jdk8u, `src/windows/native/sun/windows/awt_MenuItem.cpp`):
+
+```
+FillRect(rcItem, GetSysColor(COLOR_MENUBAR))
+size = GetTextExtentPoint32(hDC, label)        // cx advance, cy tmHeight
+x    = (rcItem.left + rcItem.right - size.cx) / 2
+y    = (rcItem.top  + rcItem.bottom - size.cy) / 2
+TextOut(hDC, x, y, label)                      // TA_TOP: baseline at y + tmAscent
+```
+
+with the font built at `lfQuality = DEFAULT_QUALITY` (`awt_Font.cpp:420`). So the
+renderer is genuinely the OS and only the *request* is transcribed — which is a
+weaker claim than a capture of Fiji itself, and it has to be earned. It is: the same
+rule predicts `x = rcItem.left + 7`, which is the padding #17 measured on the running
+Fiji, and a baseline at band row 15, which is where the captured labels' ink sits.
+Three axes measured independently, three agreements.
+
+**Two findings that needed the pixels.** The band is 19 px but a native menu bar costs
+a window **20** — there is a border row below it, and it is the same
+`GetSysColor(COLOR_MENUBAR)` grey. Fiji's own `Frame.getInsets().top` of **51** is the
+independent confirmation: 31 px of caption and border, plus 19 + 1. And the whole
+footprint is **(240,240,240)**, not ij1's window background of (237,237,237) — the
+menu bar is Windows' surface, so PyFiji was painting the wrong grey across the row.
+
+**Two traps.** `itemID` is meaningless for an `MF_POPUP` item — it carries the submenu
+handle, not a position — so the label has to travel in `dwItemData`; getting it wrong
+scrambles which label lands in which slot and still produces a plausible-looking menu
+bar. And declare `argtypes` on every GDI call: without them `ctypes` passes handles as
+C `int`, and a handle above 2³¹ raises `OverflowError` partway through a run, which
+reads as a bug in the drawing rather than in the binding.
 
 ## 4. Menu additions
 

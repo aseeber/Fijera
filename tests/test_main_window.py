@@ -16,13 +16,29 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from pyfiji.ij1.toolbar import TOOLBAR_W                  # noqa: E402
+from pyfiji import fiji_menubar, fiji_status_bar          # noqa: E402
+from pyfiji.ij1.toolbar import TOOLBAR_H, TOOLBAR_W      # noqa: E402
 from pyfiji.ui.main_window import MainWindow              # noqa: E402
 
 
 def test_main_window_client_width_matches_ij1(real_fonts):
     win = MainWindow()
     assert win.width() == TOOLBAR_W == 609
+
+
+def test_main_window_client_height_is_the_three_rows_it_should_be(real_fonts):
+    """609x77, and every term of the 77 is measured (#19).
+
+    PyFiji's client area necessarily *includes* the menu bar, where Fiji's excludes
+    it — a native menu bar is non-client on Windows. So this does not disagree with
+    Fiji's 609x57: it is that 57 plus the 20 px a native menu bar occupies above it.
+    Asserted as a sum rather than as the literal 77, so a change to any one row says
+    which row moved.
+    """
+    win = MainWindow()
+    assert (fiji_menubar.FOOTPRINT_H, TOOLBAR_H, fiji_status_bar.STATUS_H) == (20, 31, 26)
+    assert win.height() == (fiji_menubar.FOOTPRINT_H + TOOLBAR_H
+                            + fiji_status_bar.STATUS_H) == 77
 
 
 def test_menu_bar_fits_inside_the_toolbar_width(real_fonts):
