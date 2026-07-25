@@ -15,8 +15,9 @@ was measured to use. Without that equivalence there would be nothing here but a
 hard-coded snapshot.
 
 **And the vertical axis is now pixels too, from #19.** `GetWindowDC` + `BitBlt`
-returns real pixels for a window in our *own* process, where `PrintWindow` returns
-black, so `tools/menuband.py` builds a Win32 window with a menu bar, reproduces
+returns real pixels where `PrintWindow` returns black -- for any GDI-drawn window in
+any process, which is #20's correction to what #19 wrote here -- so
+`tools/menuband.py` builds a Win32 window with a menu bar, reproduces
 AWT's owner-draw rule from `awt_MenuItem.cpp`, and captures what Windows paints.
 `docs/wayfinder/menubar-native-609x20.png` is that band. So the surface this file
 once called permanently unpicturable has a reference image after all, and the row
@@ -227,15 +228,19 @@ def test_labels_without_a_descender_stop_at_the_baseline(bar):
         assert bottom == expected, label
 
 
-def test_a_hovered_menu_is_still_distinguishable(bar):
-    """The regression the band colour nearly shipped.
+def test_a_hovered_menu_is_the_highlight_awt_asks_for(bar):
+    """The regression the band colour nearly shipped, now with the colour named.
 
     A `background-color` on `QMenuBar::item` applies in *every* state, so setting it
-    for the resting band silently painted over the highlight under a hovered menu --
-    a menu bar with no feedback at all. Asserted as "not the band colour" rather than
-    as a specific colour, because which colour it should be is
-    https://github.com/aseeber/PyFiji/issues/20; `AwtMenuItem::DrawSelf` uses
-    `COLOR_HIGHLIGHT`, which is not quite Qt's palette highlight.
+    for the resting band silently painted over the highlight under a hovered menu -- a
+    menu bar with no feedback at all. #19 could only assert "not the band colour"; #20
+    measured what it should be. `AwtMenuItem::DrawSelf` reads `COLOR_HIGHLIGHT`, which
+    is (0,120,215) here against Qt's palette highlight of (0,103,192) -- close enough
+    to look deliberate and wrong by ADR 0001's standard.
+
+    The vertical extent of that highlight is asserted in
+    `tests/test_menu_popup_vs_fiji.py`, which also covers the drop-downs sharing this
+    colour table.
 
     Drawn through the style the way `QMenuBar::paintEvent` does. `setActiveAction` on
     a bar that has never been shown tries to open the popup and segfaults, so do not
@@ -263,8 +268,17 @@ def test_a_hovered_menu_is_still_distinguishable(bar):
     arr = np.frombuffer(img.constBits(), np.uint8, img.sizeInBytes()).reshape(
         img.height(), img.bytesPerLine() // 4, 4)[:, :geo.width(), 2::-1].copy()
     values, counts = np.unique(arr.reshape(-1, 3), axis=0, return_counts=True)
+    present = {tuple(int(v) for v in v_) for v_ in values}
     dominant = tuple(int(v) for v in values[int(np.argmax(counts))])
-    assert dominant not in (fiji_menubar.BAND_BACKGROUND, (255, 0, 255)), dominant
+    assert dominant == fiji_menubar.HIGHLIGHT
+    assert fiji_menubar.HIGHLIGHT_TEXT in present
+    # The magenta fill survives on exactly one row -- the 20th. The item's bottom row of
+    # the footprint is a *margin*, outside the background it paints, which is how the
+    # highlight comes out band-tall like the native one instead of covering the border
+    # row too. In the real widget the bar's own background fills it.
+    untouched = (arr == np.array((255, 0, 255), np.uint8)).all(axis=2)
+    assert not untouched[:fiji_menubar.BAND_HEIGHT].any(), "the item was not painted"
+    assert untouched[fiji_menubar.BAND_HEIGHT].all(), "the border row was painted over"
 
 
 # --------------------------------------------------------------------------

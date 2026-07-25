@@ -34,8 +34,9 @@ about *pixels* — item rectangles are geometry, not appearance.
 
 ~~The menu bar remains the one main-window surface with no reference pixels of either
 kind, permanently.~~ **Not permanently: see `tools/menuband.py`.** `GetWindowDC` plus
-`BitBlt` returns real pixels for a window in our *own* process, so a menu bar we build
-can be captured and AWT's owner-draw rule reproduced into it. This module still owns
+`BitBlt` returns real pixels for any GDI-drawn window — in ~~our own~~ **any** process,
+which is #20's correction — so a menu bar we build can be captured and AWT's
+owner-draw rule reproduced into it. This module still owns
 the *horizontal* axis and the numbers read off the running Fiji; that one owns the
 band's pixels and the vertical axis.
 """
