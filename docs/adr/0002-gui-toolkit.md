@@ -82,8 +82,16 @@ Behind and the per-image `CheckboxMenuItem` list all assume real OS windows.
   turns `KEY_ANTIALIASING` on, but Java2D's default `KEY_STROKE_CONTROL` is
   `STROKE_NORMALIZE`, which snaps thin axis-aligned strokes to pixel centres — so
   ij1 renders **crisp 1 px bevels with smoothed diagonal icon strokes**. Qt is the
-  only candidate that can do both in one pass. *This reading is from the Java2D
-  contract, not from a running Fiji; there is no Fiji install on this machine.*
+  only candidate that can do both in one pass. ~~*This reading is from the Java2D
+  contract, not from a running Fiji; there is no Fiji install on this machine.*~~
+  **Now measured, and correct.** There *is* a Fiji install
+  (`C:\Utility\Fiji.app`, Fiji 2.14.0 / ij1 1.54p); ij1's `Toolbar` was made to
+  paint itself into a `BufferedImage` in both stock ij1 and Fiji, and the result
+  shows exactly this — crisp axis-aligned bevels, antialiased diagonals. Pixels in
+  [`docs/wayfinder/toolbar-fiji-609x31.png`](../wayfinder/toolbar-fiji-609x31.png),
+  method in [`fiji-vs-imagej1.md`](../wayfinder/fiji-vs-imagej1.md). The same run
+  confirmed 609×31, `#EDEDED`, `toolColor=(0,25,45)` and the 13 px status font
+  against the transcription.
 - **A 1 px axis-aligned line must be drawn with antialiasing off.** With it on,
   the stroke straddles two pixel rows at 50% each and ij1's `#FFFF00` ROI renders
   olive. This bit the prototype before it was caught.
