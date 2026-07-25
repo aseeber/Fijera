@@ -26,7 +26,7 @@ Windows 11, 96 DPI at 100%, `gui.scale` 1.0 per
 | ms/frame, 2048² 16-bit + ROI, mag 1.0 | **3.5** | 34.5 | 17.5 | 6.9 ‡ |
 | ms/frame at mag 2.0 / zoomed out | **1.9 / 1.7** | 20.7 / 12.5 | 6.1 / 6.1 | — |
 | Licence | LGPLv3 / commercial | stdlib | wxWindows | MIT |
-| Wheel weight | ~120 MB | 0 | ~16 MB | ~2 MB |
+| Wheel weight | ~120 MB ⁂ | 0 | ~16 MB | ~2 MB |
 
 † 723 px with Qt's default `QMenuBar` item padding; a two-line stylesheet brings
 it to exactly 609. **Revised by [ADR 0003](0003-font-faces.md):** that 723 was
@@ -41,6 +41,9 @@ all — is unaffected; only this magnitude was inflated.
 ‡ Vsync-capped at 144 Hz, not a throughput measure — Dear
 PyGui's canvas is the fastest of the four, and its frame cost is independent of
 image size because zoom and pan are UV changes on an uploaded texture.
+⁂ Download size, not installed size. [ADR 0004](0004-lgpl-compliance.md) measures
+the installed tree at **647.6 MB**, reduced to ~206 MB by depending on
+`PySide6-Essentials` rather than the metapackage.
 
 ## The trade-off actually being made
 
@@ -87,6 +90,13 @@ Behind and the per-image `CheckboxMenuItem` list all assume real OS windows.
 - **LGPLv3 now sits in the dependency tree,** and the wheel is ~120 MB against
   Tk's zero. Both feed the still-open packaging question; the licence terms are
   raised as their own ticket because an unacceptable answer reopens this ADR.
+  **Both figures revised by [ADR 0004](0004-lgpl-compliance.md):** the licence is
+  fine and does not reopen this ADR, but ~120 MB was the compressed download, not
+  the installed tree, which measures **647.6 MB**. Depending on
+  `PySide6-Essentials` instead of the `PySide6` metapackage drops that to ~206 MB
+  by removing addons — 436.7 MB that PyFiji never loads, including a 195 MB
+  Chromium. ADR 0004 also rules out one-file bundling, which the packaging
+  question can no longer consider.
 - **HiDPI is delegated to Qt,** which is the strongest of the four here (Qt 6
   scales per-monitor by default and reported `devicePixelRatio` correctly).
   Untested on real hardware: this machine is 96 DPI at 100%.
