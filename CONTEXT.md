@@ -61,6 +61,37 @@ see the third kind of reference below.**
 Every module says in its docstring which of the three it is, so the distinction
 never has to be guessed.
 
+**Declared divergence** — a module marked **transcription** whose *internals* are
+deliberately not ij1's, with the departure named in its own docstring. Behaviour stays
+ij1's and stays cited; only the shape underneath differs, and only where ij1's shape
+is invisible. Two exist: the non-native menu bar ([ADR 0002](docs/adr/0002-gui-toolkit.md))
+and `ij1/image_plus.py`'s axis layout ([ADR 0007](docs/adr/0007-image-data-model.md)).
+Not a licence to improve on ij1 generally — [ADR 0005](docs/adr/0005-fiji-window-target.md)
+still says Fiji's *pixel* defects get reproduced.
+
+**Plane** — one 2-D image at one (channel, slice, frame). What the canvas paints, and
+the unit `PlaneSource` hands out. ij1 calls the object holding it an `ImageProcessor`;
+PyFiji has none, because `ij1/short_processor.py` and its siblings are free functions
+over arrays, so a plane *is* a `numpy` array. `ImagePlus.plane()` stands in for
+`getProcessor()`.
+
+**Canonical order** — `(nT, nZ, nC, H, W)`, always five axes, degenerate ones kept at
+length 1. Chosen because ij1's `getStackIndex` is exactly a C-order flat index into it
+plus one (`ImagePlus.java:1916-1924`), so the arithmetic is *derived* rather than
+transcribed and `c×z×t ≠ stackSize` cannot arise — which is why there is no
+`verify_dimensions`, where ij1 needs one on every `getDimensions()` call. ADR 0007.
+
+**PlaneSource** — where planes come from, standing in for `ij.ImageStack`.
+`ArrayPlanes` returns a **view** into one in-memory array; `FilePlanes` reads on demand.
+The seam is ij1's own — `VirtualStack extends ImageStack` — and it is reachable from the
+UI, since `Import Image Sequence` offers "Use virtual stack" (`FolderOpener.java:603`).
+
+**Broadcast display range** — for a non-composite image, setting the display range
+writes **every** channel's `Lut`. Not a simplification: ij1 stores one range on one
+processor and swaps pixel arrays through it, so one range genuinely covers every slice,
+channels included. `CompositeImage` is the only thing that makes it per-channel, so
+`composite` is a *mode* rather than a subclass with its own store. ADR 0007.
+
 **Appearance spec** — the transcribed subset that decides pixels: colours,
 geometry, icon paths, coordinate transforms, display-range maths. It imports no
 GUI toolkit, so it can be tested without a display.
@@ -288,6 +319,24 @@ save, and if either end appears only inside a comment then it is a session varia
 a preference's name. Sibling to the ninth in spirit — don't model the other library — and
 the exact inverse of #27's lesson: there, a comment named an API that never existed; here,
 real code was moved *into* a comment and left the API around it looking healthy.
+
+**And commenting out is only one of the ways, so run the check rather than pattern-matching
+on comments ([#6](https://github.com/aseeber/PyFiji/issues/6)).** Two more turned up while
+settling the data model, and neither has a commented-out line anywhere. `Prefs.autoContrast`
+is declared at `Prefs.java:154` with **no bit constant, no key, and no load or save at all** —
+yet it is read and written by `Edit ▸ Options ▸ Appearance`
+(`AppearanceOptions.java:36,120`) and settable from macros (`Functions.java:4767`), so it has
+*four* corroborating traces. The "16-bit range" choice in the same dialog is worse: it routes
+through `ContrastAdjuster.set16bitRange` (`:1005-1013`) into a private static on `ImagePlus`
+(`:98`), touching `Prefs` nowhere. Five instances now, failing the check four different ways —
+load commented, both ends commented, never written, never plumbed — which is why the durable
+form is **count live load and save sites**, not "look for a comment". Both of these move the
+display range, so both change what a 16→8-bit conversion exports; the count of *persisted*
+preferences known to reach milestone 1's pixels stays at one, `useInvertingLut`. And a dead
+preference is the same shape: `Prefs.subpixelResolution` still exists and "has no effect any
+more" since 1.52t (`Roi.java:44-45`). `pyfiji.ij1.prefs` encodes the rule as a type — a
+`Key`'s `persisted` is *computed* from a live load and a live save both existing, so a key
+cannot assert it.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

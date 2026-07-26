@@ -1,18 +1,87 @@
-"""TRANSCRIPTION — ij/gui/Roi.java, the selection outline and its handles."""
+"""TRANSCRIPTION — ij/gui/Roi.java, the selection and its outline.
 
+Two parts: the `Roi` value object ADR 0007 settled on, and the drawing the
+canvas does with it.
+
+**A Roi holds no reference to its image or canvas**, where ij1's holds three —
+`imp`, `imageID` and `ic` (`Roi.java:91-94`) — because ij1's Roi draws itself and
+reads `mag` and the canvas offset off itself to do it. Here the image owns the
+Roi, the canvas turns image coordinates into screen ones, and `draw_roi` is
+handed the result. That keeps the ~40 Roi subclasses transcribable as pure
+geometry and keeps the cycle out of the object graph.
+"""
+from dataclasses import dataclass
+
+from pyfiji.ij1 import prefs
 from pyfiji.painter import Painter
+
+# Roi.java:63-74 — the type constants. Only the two currently drawn are needed;
+# the rest of the eleven arrive with the tools that make them.
+RECTANGLE = 0
+OVAL = 1
 
 # Roi.java:72 — `protected static Color ROIColor =
 #                    Prefs.getColor(Prefs.ROICOLOR, Color.yellow);`
-# so yellow is the *default*, read from prefs at startup and settable by the
-# user. The team's own install keeps the default (IJ_Prefs.txt: roicolor=#FFFF00),
-# which is why hard-coding it here is safe for now — but this is a preference,
-# not a constant, and will need to become one when prefs are read.
+# A *preference* with yellow as its default, and one that genuinely persists:
+# live load through Prefs.getColor (Prefs.java:809) and live save at
+# Prefs.java:499. Read through the registry rather than hard-coded, so the seam
+# is where it will be needed; `prefs` reads no file yet, so the value is still
+# the default — which the team's own install keeps (roicolor=#FFFF00).
+#
+# Note ij1 reads it in a *static initialiser*, so a mid-session change does not
+# reach ROIs already made. That is ij1's behaviour, not an accident to fix.
 #
 # Static, solid, 1 px. ij1 has NO "marching ants": there is no dash pattern and
 # no timer anywhere in Roi's drawing path, so animating the outline would itself
 # be the fidelity bug. This is trap #1 in the UI inventory.
-ROI_COLOR = (255, 255, 0)
+ROI_COLOR = prefs.get(prefs.ROICOLOR)
+
+
+@dataclass
+class Roi:
+    """A selection: geometry, appearance, and which plane it belongs to.
+
+    **Coordinates are integer image pixels, never calibrated** — calibration is
+    applied at measurement time only. `Roi.java:30-45` pins two *different*
+    conventions in the one class, and they are half a pixel apart:
+
+      * **area ROIs** — an integer coordinate is the **top-left corner** of that
+        pixel, so pixel (0,0) is the rectangle spanned by (0,0) and (1,1);
+      * **line and point ROIs** — an integer coordinate is the **pixel centre**,
+        so a line from (0,0) to (1,0) runs through the middle of both pixels.
+
+    `bounds` carries subpixel resolution where a type supports it; rectangles
+    and non-rotated ovals do not support it at all (`Roi.java:45-46`). One dead
+    preference sits here: `Prefs.subpixelResolution` "has no effect any more"
+    since 1.52t, so a PyFiji that read it would be reproducing a setting ij1
+    ignores — `CONTEXT.md`'s tenth caution.
+
+    `channel`/`slice`/`frame` are ij1's (`Roi.java:117`), one-based, and are how
+    an *overlay* Roi knows which plane to appear on. Zero means "every plane",
+    which is what a Roi made without a position gets.
+    """
+    x: int = 0
+    y: int = 0
+    width: int = 0
+    height: int = 0
+    type: int = RECTANGLE
+    bounds: tuple[float, float, float, float] | None = None
+    channel: int = 0
+    slice: int = 0
+    frame: int = 0
+    name: str | None = None
+    stroke_color: tuple[int, int, int] | None = None
+    fill_color: tuple[int, int, int] | None = None
+
+    def color(self):
+        """Roi.getStrokeColor falling back to Roi.getColor — the per-Roi colour
+        when one is set, otherwise the preference."""
+        return self.stroke_color if self.stroke_color is not None else ROI_COLOR
+
+    def on_plane(self, c, z, t):
+        """Whether this Roi shows on plane (c, z, t). Zero means every plane."""
+        return ((self.channel in (0, c)) and (self.slice in (0, z))
+                and (self.frame in (0, t)))
 
 # Roi.java:1444-1486 (drawHandle) — a black square with a white square inside.
 HANDLE_OUTER = (0, 0, 0)             # Roi.java:1473 — g.setColor(Color.black)
