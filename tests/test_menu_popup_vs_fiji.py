@@ -27,8 +27,12 @@ reaches a `WMenuBarPeer`, which is JDK 6288578 suppressing them in popups on pur
 — and nothing on this desktop opens a drop-down. So the target there is an owner-draw
 probe of our own: Windows lays the items out and grants the width, and the eight lines
 of `DrawSelf` that place the string are transcribed. The column's *contents* are the
-firmer half, measured out of Fiji's own JVM. One thing stays unasserted for want of a
-measurement: the check-mark glyph, which is a resource inside `awt.dll`.
+firmer half, measured out of Fiji's own JVM. ~~One thing stays unasserted for want of a
+measurement: the check-mark glyph, which is a resource inside `awt.dll`.~~ **The glyph is
+asserted now, and it never wanted a measurement — the measurement was in the reference
+all along (#22).** Its 21 pixels are the checked `16-bit` row of the same capture, so the
+last section here diffs PyFiji's against Fiji's own rather than against a transcription of
+`check.bmp`.
 """
 import numpy as np
 import pytest
@@ -773,13 +777,13 @@ def test_fijis_own_separator_is_the_pinned_etch():
     assert tuple(int(v) for v in band[3, 0]) == fiji_menubar.POPUP_BACKGROUND
 
 
-def test_the_check_mark_sits_in_the_gutter_it_is_not_drawn_from():
-    """The one thing measured here and deliberately not reproduced.
+def test_the_check_mark_sits_in_the_gutter_the_labels_leave_empty():
+    """Where the glyph goes, which is all #20 read out of this row.
 
     `16-bit` is checked, and its ink starts at column 2 -- inside the 13 px gutter,
-    where every unchecked label starts at 13. That is enough to pin *where* the glyph
-    goes without pinning the glyph, which comes from a 26x26 1-bpp `CHECK_BITMAP`
-    resource inside `awt.dll` and has its own ticket.
+    where every unchecked label starts at 13. #20 stopped here and split the glyph out
+    as a licensing question, which it was; what it did not notice is that the same row
+    carries all 21 pixels of the thing. See the last section, which asserts them.
     """
     arr = _fiji_popup()
     background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
@@ -2311,3 +2315,231 @@ def test_the_relayout_takes_two_passes_and_the_second_is_the_one_that_works(real
     assert columns() == 2, "one style change now suffices; the second is harmless"
     QApplication.sendEvent(child, QEvent(QEvent.Type.StyleChange))
     assert columns() == 1
+
+
+# --------------------------------------------------------------------------
+# The check mark, which was in the reference all along (#22)
+# --------------------------------------------------------------------------
+# The glyph is a *measurement of Fiji*, not a transcription of `check.bmp`, so every
+# assertion here diffs against the captured pixels rather than against a table someone
+# typed. Four routes agree on those pixels exactly -- `awt.rc:36` declares
+# `CHECK_BITMAP BITMAP DISCARDABLE "check.bmp"`, that file is 166 bytes of 26x26 1-bpp
+# JDK source with 84 ink pixels, the resource in the `awt.dll` Fiji loads is the same
+# bitmap, and GDI's own `StretchBlt` called the way `DrawCheck` calls it reproduces the
+# captured row byte for byte. 84 is 4x21 because the 26x26 is a doubled 13x13. Only the
+# cheapest of the four is a test, because it is the only one needing no JRE -- and ADR
+# 0005 pins the install anyway, so there is no version for a re-run to catch drifting.
+
+def _glyph_cell(colour=None):
+    """The pinned glyph rendered into a bare `POPUP_ITEM_H` x gutter cell."""
+    colour = colour or fiji_menubar.MENU_TEXT
+    cell = np.tile(np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8),
+                   (fiji_menubar.POPUP_ITEM_H, fiji_menubar.POPUP_CHECK_GUTTER, 1))
+    top, _height = fiji_menubar.check_square()
+    for dy, row in enumerate(fiji_menubar.POPUP_CHECK_GLYPH):
+        for dx, on in enumerate(row):
+            if on == "#":
+                cell[top + dy, dx] = colour
+    return cell
+
+
+def _pyfiji_gutter(checked="16-bit", disabled="a disabled item", selected=None):
+    """One rendered popup of `FIJI_ITEMS`, and a function giving any item's gutter."""
+    menu = Ij1Menu()
+    menu.setStyle(Ij1MenuStyle())
+    menu.setFont(ij_font(menus.MENU_FONT_SIZE))
+    for label in FIJI_ITEMS:
+        if label == "-":
+            menu.addSeparator()
+            continue
+        action = menu.addAction(label)
+        if label in ("8-bit", "16-bit", "32-bit", "8-bit Color") or label == checked:
+            action.setCheckable(True)
+            action.setChecked(label == checked)
+        if label == disabled:
+            action.setEnabled(False)
+        if label == selected:
+            menu.setActiveAction(action)
+    _KEEP_ALIVE.append(menu)
+    menu.resize(menu.sizeHint())
+    image = menu.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    arr = np.frombuffer(image.constBits(), np.uint8, image.sizeInBytes()).reshape(
+        image.height(), image.bytesPerLine() // 4, 4)[:, :image.width(), 2::-1].copy()
+
+    def gutter(label):
+        index = FIJI_ITEMS.index(label)
+        origin = fiji_menubar.POPUP_CLIENT_INSET
+        y = origin + sum(fiji_menubar.POPUP_SEPARATOR_H if i == FIJI_SEPARATOR
+                         else fiji_menubar.POPUP_ITEM_H for i in range(index))
+        return arr[y:y + fiji_menubar.POPUP_ITEM_H,
+                   origin:origin + fiji_menubar.POPUP_CHECK_GUTTER]
+
+    return gutter
+
+
+def test_the_pinned_glyph_is_fijis_own_captured_pixels():
+    """`POPUP_CHECK_GLYPH` against the row it was read off, byte for byte.
+
+    The whole 26x13 gutter cell, not just the ink: 338 pixels, of which 21 are the mark
+    and 317 are the item background the blit's white bits left alone. Asserting the
+    background too is what makes this a check on `check_square` as well -- a glyph one
+    row out would still have 21 pixels and would fail here.
+    """
+    arr = _fiji_popup()
+    theirs = _fiji_cell(arr, FIJI_ITEMS.index("16-bit"))[
+        :, :fiji_menubar.POPUP_CHECK_GUTTER]
+    assert theirs.shape == (fiji_menubar.POPUP_ITEM_H,
+                            fiji_menubar.POPUP_CHECK_GUTTER, 3)
+    assert np.array_equal(theirs, _glyph_cell())
+    assert sum(row.count("#") for row in fiji_menubar.POPUP_CHECK_GLYPH) == 21
+
+
+def test_draw_checks_squaring_is_asymmetric_and_lands_where_the_capture_does():
+    """awt_MenuItem.cpp:656-661, including the rounding that is easy to get wrong.
+
+    `diff` is 13 for a 26 px item, so 6 comes off the bottom and 7 off the top and the
+    square sits one row *below* centre. An even `diff` splits evenly, and an item
+    shorter than the gutter is not squared at all -- `max(..., 0)` in the source.
+    """
+    assert fiji_menubar.check_square() == (7, 13)
+    assert fiji_menubar.check_square(item_h=27, width=13) == (7, 13)   # diff 14, even
+    assert fiji_menubar.check_square(item_h=13, width=13) == (0, 13)   # nothing to do
+    assert fiji_menubar.check_square(item_h=10, width=13) == (0, 10)   # no squaring
+    # the square is always the gutter's own width once the item is at least that tall
+    for item_h in range(13, 40):
+        top, height = fiji_menubar.check_square(item_h=item_h)
+        assert height == fiji_menubar.POPUP_CHECK_GUTTER == len(
+            fiji_menubar.POPUP_CHECK_GLYPH)
+        assert top + height <= item_h
+
+
+def test_pyfijis_check_mark_is_fijis_own_pixels(real_fonts):
+    """Through the real widget and the real style, against the real application.
+
+    Both rows: the checked one's gutter and an unchecked neighbour's, each 338 of 338.
+    The unchecked one matters as much -- it is what says the style draws nothing when
+    `checked` is false, which no amount of glyph fidelity would catch.
+    """
+    arr = _fiji_popup()
+    gutter = _pyfiji_gutter()
+    for label in ("16-bit", "32-bit"):
+        theirs = _fiji_cell(arr, FIJI_ITEMS.index(label))[
+            :, :fiji_menubar.POPUP_CHECK_GUTTER]
+        assert np.array_equal(gutter(label), theirs), label
+    background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    assert np.any(gutter("16-bit") != background, axis=2).sum() == 21
+    assert not np.any(gutter("32-bit") != background)
+
+
+def test_the_check_mark_takes_the_labels_colour_but_never_its_emboss(real_fonts):
+    """`DrawCheck` runs before the emboss, and the emboss only re-draws the string.
+
+    So a disabled checked row's mark is plain `GRAY_TEXT`, one colour and 21 pixels --
+    where the tempting symmetry, embossing the glyph the way the label is embossed,
+    would give two colours and up to 42. A selected row's mark takes `HIGHLIGHT_TEXT`,
+    because the blit is monochrome with `SetBkMode(OPAQUE)` and so picks up whatever
+    `SetTextColor` was last given.
+    """
+    background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    cases = {
+        "8-bit": (dict(checked="8-bit"), fiji_menubar.MENU_TEXT),
+        "a disabled item": (dict(checked="a disabled item"), fiji_menubar.GRAY_TEXT),
+    }
+    for label, (kw, colour) in cases.items():
+        cell = _pyfiji_gutter(**kw)(label)
+        ink = np.any(cell != background, axis=2)
+        assert ink.sum() == 21, label
+        assert {tuple(int(v) for v in p) for p in cell[ink]} == {colour}, label
+
+    highlight = np.array(fiji_menubar.HIGHLIGHT, np.uint8)
+    selected = _pyfiji_gutter(checked="8-bit", selected="8-bit")("8-bit")
+    ink = np.any(selected != highlight, axis=2)
+    assert ink.sum() == 21
+    assert {tuple(int(v) for v in p) for p in selected[ink]} == \
+        {fiji_menubar.HIGHLIGHT_TEXT}
+
+    # The fourth state -- selected *and* disabled -- goes grey rather than
+    # highlight-white, and it is the one combination the widget cannot produce:
+    # `setActiveAction` on a disabled action is a no-op in Qt, so the row never
+    # highlights. AWT's `DrawItem` does have the branch (`COLOR_GRAYTEXT` on
+    # `COLOR_HIGHLIGHT`), so it is asserted where it is reachable, at the style.
+    assert _pyfiji_gutter(checked="a disabled item",
+                          selected="a disabled item")("a disabled item")[
+        fiji_menubar.check_square()[0] + 3, 8].tolist() == \
+        list(fiji_menubar.GRAY_TEXT), "the widget was expected not to highlight it"
+    for state, colour in (
+            (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_Enabled,
+             fiji_menubar.HIGHLIGHT_TEXT),
+            (QStyle.StateFlag.State_Selected, fiji_menubar.GRAY_TEXT)):
+        image = QImage(fiji_menubar.POPUP_CHECK_GUTTER, fiji_menubar.POPUP_ITEM_H,
+                       QImage.Format.Format_RGB32)
+        image.fill(QColor(*fiji_menubar.POPUP_BACKGROUND))
+        painter = QPainter(image)
+        option = QStyleOptionMenuItem()
+        option.rect = image.rect()
+        option.state = state
+        option.text = "8-bit"
+        option.font = ij_font(menus.MENU_FONT_SIZE)
+        option.checkType = QStyleOptionMenuItem.CheckType.NonExclusive
+        option.checked = True
+        Ij1MenuStyle().drawControl(QStyle.ControlElement.CE_MenuItem, option,
+                                   painter, None)
+        painter.end()
+        cell = np.frombuffer(image.constBits(), np.uint8, image.sizeInBytes()).reshape(
+            image.height(), image.bytesPerLine() // 4, 4)[
+                :, :fiji_menubar.POPUP_CHECK_GUTTER, 2::-1]
+        ink = np.any(cell != highlight, axis=2)
+        assert ink.sum() == 21, colour
+        assert {tuple(int(v) for v in p) for p in cell[ink]} == {colour}
+
+
+def test_qts_own_check_mark_is_not_the_one_awt_draws(real_fonts):
+    """Pinned so that reaching for `super()` here, or a Qt that changes, fails loudly.
+
+    Qt's `PE_IndicatorMenuCheckMark` is 38 antialiased pixels in six colours where AWT's
+    is 21 pure-black ones, a row higher and a column right, sharing only 16. It is also
+    unreachable from `Ij1MenuStyle`, which paints `CE_MenuItem` itself -- so "accept Qt's
+    own" was never the free option it looks like.
+    """
+    image = QImage(fiji_menubar.POPUP_CHECK_GUTTER, fiji_menubar.POPUP_ITEM_H,
+                   QImage.Format.Format_RGB32)
+    image.fill(QColor(*fiji_menubar.POPUP_BACKGROUND))
+    painter = QPainter(image)
+    option = QStyleOptionMenuItem()
+    option.rect = image.rect()
+    option.state = QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_On
+    option.checkType = QStyleOptionMenuItem.CheckType.NonExclusive
+    option.checked = True
+    Ij1MenuStyle().drawPrimitive(
+        QStyle.PrimitiveElement.PE_IndicatorMenuCheckMark, option, painter, None)
+    painter.end()
+    qt = np.frombuffer(image.constBits(), np.uint8, image.sizeInBytes()).reshape(
+        image.height(), image.bytesPerLine() // 4, 4)[
+            :, :fiji_menubar.POPUP_CHECK_GUTTER, 2::-1]
+
+    background = np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8)
+    theirs = np.any(_glyph_cell() != background, axis=2)
+    qt_ink = np.any(qt != background, axis=2)
+    assert qt_ink.sum() == 38 and theirs.sum() == 21
+    assert (qt_ink & theirs).sum() == 16
+    assert len({tuple(int(v) for v in p) for p in qt[qt_ink]}) == 6
+
+
+def test_image_type_has_the_ten_rows_fijis_dump_recorded(real_fonts):
+    """`Menus.java:164`'s separator, missing from the scaffolding table until #22.
+
+    #8's dump of the running Fiji reads ten rows for `Image>Type` -- nine
+    `CheckboxMenuItem`s and a `SEP` after `RGB Color` -- against the inventory's count of
+    ten checkboxes, which is what hid it. Nine rows made the submenu 240 px where the
+    pinned rule gives 249 for ten.
+    """
+    rows = menus.SUBMENU_ITEMS["Type>"]
+    assert len(rows) == 10
+    assert rows.index("-") == 5
+    assert rows[4] == "RGB Color" and rows[6] == "RGB Stack"
+    assert rows.count("-") == 1
+    assert fiji_menubar.popup_height(_row_heights(rows)) == 249
+    # and through the widget, so the row is one Qt lays out rather than only a table entry
+    menu = _menu_of(tuple(rows))
+    assert len([a for a in menu.actions() if menu.actionGeometry(a).height()]) == 10
+    assert menu.sizeHint().height() == 249

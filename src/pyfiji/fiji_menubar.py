@@ -157,11 +157,21 @@ row count and the checked item were each ruled out. The one confound Fiji's own 
 cannot resolve — its two popups differ in *both* separator and submenu-ness — the probe
 settles as a 2x2 cross, and each popup turns out to depend only on its own rows.
 
+**And the check mark was in that capture all along (#22).** ~~The exact check-mark
+glyph is not claimed here.~~ It is: `POPUP_CHECK_GLYPH`, 21 pixels of a 13x13 box, read
+off the checked `16-bit` row of the same popup capture that gave the separator etch and
+the emboss. #20 measured only that its ink starts at gutter column 2 and split the glyph
+out as a licensing question, which it is — but the question was never *whether the
+pattern could be had*, and the answer to that had been committed a ticket earlier.
+Four independent routes agree on it exactly, and the one that matters is the cheapest:
+diff against the pixels already in the tree. The glyph is Java's rather than Windows'
+(`DrawCheck` blits a `CHECK_BITMAP` out of `awt.dll`), and both of the things that
+follow from the blit being monochrome are recorded on the constant.
+
 What was **not** measured, and so is not claimed here: the horizontal *offset* of
 the first item within the frame (the probe read it at client x=0, but the frame's
 non-client border makes that a derived rather than a directly comparable number);
-the exact **check-mark glyph**, which is a 26x26 1-bpp `CHECK_BITMAP`
-resource inside `awt.dll` rather than anything of Windows'; the two horizontal *clamps*
+the two horizontal *clamps*
 in `dropdown_origin`, which come from a probe rather than from Fiji because reaching them
 needs the bar within a drop-down's width of a monitor edge; what a scrolled popup looks
 like **part-way down**, where the up arrow turns solid and the down one may emboss, since
@@ -346,6 +356,69 @@ POPUP_SEPARATOR_INSET_X = 1
 SM_CXMENUCHECK = 15
 POPUP_CHECK_GUTTER = 13
 POPUP_TEXT_X = POPUP_CHECK_GUTTER
+
+#: The check mark itself, 13x13 with 21 pixels of ink, and it is **a measurement of
+#: Fiji rather than a resource** (#27). `#` is drawn in the item's text colour; every
+#: other cell is left alone, because the blit's white is the item background.
+#:
+#: Read off the checked `16-bit` row of `docs/wayfinder/menupopup-fiji-169x239.png`, the
+#: same capture that gave the separator etch and the emboss — so this constant has the
+#: provenance every other number in this module has, and `--check` diffs it back against
+#: those pixels. What #20 pinned was only that the ink starts at column 2; the glyph was
+#: in the same file all along, unexamined.
+#:
+#: Windows draws none of it. `AwtMenuItem::DrawCheck` (awt_MenuItem.cpp:645) `StretchBlt`s
+#: a 26x26 1-bpp `CHECK_BITMAP` out of `awt.dll` into the squared gutter, so the glyph is
+#: Java's. Two things follow from the blit being monochrome with `SetBkMode(OPAQUE)`: the
+#: 0 bits take the DC's **text** colour, which is why the mark inverts with the label on a
+#: selected row and greys with it on a disabled one; and the 1 bits take the background,
+#: which is why nothing of the glyph's own white is visible.
+#:
+#: Confirmed four ways, all agreeing exactly, in case the pin ever needs re-earning:
+#: `awt.rc:36` declares `CHECK_BITMAP BITMAP DISCARDABLE "check.bmp"`; that file is 166
+#: bytes of JDK source, 26x26 1-bpp with **84** ink pixels; the resource inside the
+#: `awt.dll` Fiji loads is the same bitmap; and GDI's own `StretchBlt`, called the way
+#: `DrawCheck` calls it, reproduces Fiji's captured row byte for byte. 84 is 4x21 because
+#: the 26x26 is a *doubled* 13x13 — every 2x2 block is uniform — so the 26 -> 13 shrink
+#: loses nothing and does not depend on the DC's stretch mode.
+POPUP_CHECK_GLYPH = (
+    ".............",
+    ".............",
+    ".............",
+    "........#....",
+    ".......##....",
+    "..#...###....",
+    "..##.###.....",
+    "..#####......",
+    "...###.......",
+    "....#........",
+    ".............",
+    ".............",
+    ".............",
+)
+
+
+def check_square(item_h=POPUP_ITEM_H, width=POPUP_CHECK_GUTTER):
+    """Where `DrawCheck` puts the glyph in an item, as `(top, height)`.
+
+        int width = rect.right - rect.left;
+        int diff = max(rect.bottom - rect.top - width, 0);
+        int bottom = diff / 2;
+        rect.bottom -= bottom;
+        rect.top += diff - bottom;
+
+    awt_MenuItem.cpp:656-661, on a rect that starts as the item's own. The comment
+    there says "square the rectangle, so the check is proportional", and the rounding
+    is **asymmetric**: `diff` is 13 for a 26 px item, so 6 comes off the bottom and 7
+    off the top and the square sits a row below centre. Rows 7..19 of a 26 px item,
+    which is what walking the capture lands on.
+
+    Returned rather than folded into a constant because it is the arithmetic that is
+    transcribed; a lone 7 would look like a measurement and hide the asymmetry.
+    """
+    diff = max(item_h - width, 0)
+    bottom = diff // 2
+    return diff - bottom, item_h - bottom - (diff - bottom)
 
 #: The same centring arithmetic as the band, over a 26 px item instead of a 19 px one:
 #: `y = (top + bottom - tmHeight) / 2`, with `TextOut` TA_TOP so the baseline is the

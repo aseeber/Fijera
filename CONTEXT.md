@@ -173,7 +173,7 @@ cannot be made to show this", after finding a message that works and after askin
 application is asked to build costs nothing and stays at rung 1. Worth trying before a
 probe of our own, because the answer is then the real renderer's on the real request.
 
-Seven standing cautions. A reference asset nobody diffs against is not evidence.
+Eight standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -216,7 +216,25 @@ whether it is there (`hasattr(QStyle.StyleHint, ...)` took one line and is now a
 assertion), and prefer citing the source that *implements* a behaviour over the knob that
 looks like it should control it. Its sibling is the same fact about assets: the evidence
 that settled #27 was already committed, captured by #25 for a different question — so
-before reaching for a new measurement, look at what the tree already holds.
+before reaching for a new measurement, look at what the tree already holds. **That sibling
+now has a second instance and is the stronger of the two (#22).** The check-mark glyph was
+carried for two tickets as the one thing "not measured", and all 21 of its pixels were in
+the popup capture ADR 0006 was written from — the same file whose separator etch, emboss
+and check *gutter* were all read off and asserted. One row of it was simply never looked
+at. So the habit is not only "look before measuring" but **look at the asset you already
+cite, in full**: a reference gets mined for the question that motivated it and then filed,
+and what it answers next is not indexed anywhere.
+
+**And a ticket carries the assumptions of the session that wrote it (#22, #27).** Both of
+these tickets stated their own mechanism, and both were wrong in a way that no amount of
+care *inside* the plan would have caught. #27 named a `SH_Menu_CollapseSeparators` style
+hint that does not exist, so its written plan would have failed outright. #22 offered three
+options — extract the pattern from `awt.dll`, redraw it by hand from the measurement, or
+accept Qt's — and every one of them presupposed the pattern had to be obtained from the
+JDK, which is the premise that was false. A ticket is a question worth trusting and a set
+of answers worth checking: read its framing as evidence about what was known then, and
+verify the load-bearing claim in it before building on it. Both times one runtime check or
+one look at the tree overturned the plan in minutes.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by

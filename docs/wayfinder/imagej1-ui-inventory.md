@@ -274,7 +274,7 @@ Menu font: `defaultFontSize = IJ.isWindows()?15:0`; `fontSize = Prefs.getInt(Pre
 |---|---|
 | File | `New>`, Open… (^O), Open Next (^⇧O), `Open Samples>`, `Open Recent>`, `Import>`, `Show Folder>`, —, Close (^W), Close All (^⇧W), Save (^S), `Save As>`, Revert (^⇧R), —, Page Setup…, Print… (^P), [plugins], —, Quit |
 | Edit | Undo (^Z), —, Cut (^X), Copy (^C), Copy to System, Paste (^V), Paste Control…, —, Clear, Clear Outside, Fill (^F), Draw (^D), Invert (^⇧I), —, `Selection>`, `Options>` |
-| Image | `Type>` (10 `CheckboxMenuItem`s), —, `Adjust>`, Show Info… (^I), Properties… (^⇧P), `Color>`, `Stacks>`, `Hyperstacks>`, —, Crop (^⇧X), Duplicate… (^⇧D), Rename…, Scale… (^E), `Transform>`, `Zoom>`, `Overlay>`, —, `Lookup Tables>` |
+| Image | `Type>` (9 `CheckboxMenuItem`s and a — after `RGB Color`, so **10 rows**; the "10 `CheckboxMenuItem`s" here was wrong and cost PyFiji that row until #22), —, `Adjust>`, Show Info… (^I), Properties… (^⇧P), `Color>`, `Stacks>`, `Hyperstacks>`, —, Crop (^⇧X), Duplicate… (^⇧D), Rename…, Scale… (^E), `Transform>`, `Zoom>`, `Overlay>`, —, `Lookup Tables>` |
 | Process | Smooth (^⇧S), Sharpen, Find Edges, Find Maxima…, Enhance Contrast…, `Noise>`, `Shadows>`, `Binary>`, `Math>`, `FFT>`, `Filters>`, —, `Batch>`, Image Calculator…, Subtract Background…, Repeat Command (^R) |
 | Analyze | Measure (^M), Analyze Particles…, Summarize, Distribution…, Label, Clear Results, Set Measurements…, —, Set Scale…, Calibrate…, Histogram (^H), Plot Profile (^K), Surface Plot…, `Gels>`, `Tools>` |
 | Plugins | `Macros>`, `Shortcuts>`, `Utilities>`, `New>`, Compile and Run…, `Install… ` (^⇧M), then a separator + user plugins/macros inserted alphabetically |
