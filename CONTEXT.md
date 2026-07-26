@@ -173,7 +173,7 @@ cannot be made to show this", after finding a message that works and after askin
 application is asked to build costs nothing and stays at rung 1. Worth trying before a
 probe of our own, because the answer is then the real renderer's on the real request.
 
-Eight standing cautions. A reference asset nobody diffs against is not evidence.
+Nine standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -243,6 +243,33 @@ The corollary #18 adds is about *scope* rather than mechanism. A ticket that say
 bites in exactly two places" has done arithmetic on the reach, and reach is the easiest
 thing to get wrong from a reading: enumerate it from the source tree, and then check each
 site by rendering it. Two of #18's three claims fell to the second step and not the first.
+
+**[#5](https://github.com/aseeber/PyFiji/issues/5) adds a fourth shape, and it is about the
+*layer* rather than the mechanism or the reach.** Its question — "without Bio-Formats, what
+can and cannot be opened?" — presupposes that Bio-Formats is what opens files in Fiji. It is
+the **third** of four fallbacks: `ij.io.Opener` sniffs 19 types itself and hands off in
+exactly four named places, `HandleExtraFileTypes` tries 29 of Fiji's own reader plugins
+next, and only then comes `loci.plugins.LociImporter` — whose call site says so in a
+comment, `always check this last!`. The component named was real, and was not the one in
+the path. So the framing to check is not only *is this mechanism right* and *is this reach
+right* but **is this the layer that actually runs**: follow the dispatch from the entry
+point the user touches, rather than from the component the ticket names.
+
+**Ninth: measure the other library, never model it — three instances now, and each wore a
+different disguise.** ij1's rounding is `floor(x+0.5)` where Python's `round` is banker's,
+which `menus.menu_font_size` and `image_canvas.off_screen_x2` both carry a comment about;
+[#18](https://github.com/aseeber/PyFiji/issues/18) met it again inside a *test*, where
+`round((box - height) / 2)` stood in for Qt's centring and invented four disagreements that
+rendering the widget and reading its ink showed were not there; and
+[#5](https://github.com/aseeber/PyFiji/issues/5) met it as an **axis order**, where an
+ordered plane-by-plane comparison stood in for `bioio`'s layout and scored it 6/30 on a
+file it reads perfectly — 6 being exactly what a Z↔C transposition yields on a 5×3 grid, so
+the false finding came with corroborating arithmetic. The disguise changes; the shape does
+not. Whenever a comparison needs to know what the other side *would* do, make the other
+side do it and read the answer — and where the modelled thing is a *convention* rather than
+a value, split the question so the convention cannot hide inside the result
+(`tools/reader_survey.py` reports plane content as an order-blind multiset and plane order
+separately, for exactly this reason).
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by
