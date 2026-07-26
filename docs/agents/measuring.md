@@ -1,0 +1,142 @@
+# Measuring Fiji on this machine
+
+How to get a trustworthy answer about what the team's Fiji looks like, and what
+will fool you on the way. Read this before any measuring or capture work.
+
+**There IS a Fiji install, and it runs.** `C:\Utility\Fiji.app` — **Fiji 2.14.0
+wrapping `ij-1.54p.jar`**, with a bundled Zulu JDK 8.0.322 at
+`java/win64/…/jre/bin/java.exe`. Two early sessions recorded "no Fiji install",
+and every *"cannot be verified without a running Fiji"* caveat in the documents
+rested on that. **Prefer measuring to reading** — and where a document disagrees
+with a running Fiji, Fiji wins: correct the document in place.
+
+## Four techniques, cheapest one that answers the actual question
+
+### 1. Run the real thing
+
+`ImageJ-win64.exe -Dfoo=bar -- --allow-multiple --run <script.js>` runs a Nashorn
+script inside Fiji. `--dry-run` prints the java command. Property names must be
+**dotless** — the launcher mangles `-Da.b=1`.
+
+Stock ij1 for comparison:
+`java -cp jars/ij-1.54p.jar -Dplugins.dir=<empty tree> -Duser.home=<throwaway> ij.ImageJ -macro <m.ijm>`,
+where the macro does `eval("script", File.openAsString(...))`. Same JVM, same
+jar — so a difference is Fiji's doing and nothing else's.
+
+- **Back up `~/.imagej/IJ_Prefs.txt` first, and exit with
+  `Runtime.getRuntime().halt(0)`**, which bypasses ij1's `quit()` so prefs are
+  never rewritten. Five launches left it byte-identical.
+- **Launch via the Bash tool, not PowerShell**, which mangles native-command
+  arguments.
+- **`pack()` before believing any geometry.** An unpacked main window reports its
+  toolbar as 599×21 with clipped icons and missing popup triangles; the real
+  value is 609×31.
+
+### 2. Read the source — the bundled JDK is a JRE
+
+`java/win64/…` contains **only `jre/`**, so there is no `javap` and the jar gives
+you bytecode, not semantics. When what you need is a *rule* rather than a value —
+ij1's icon-string grammar, an argument-evaluation order, a loop's break condition
+— measurement can only confirm a guess, and fitting a grammar to six samples is
+how you get it subtly wrong.
+
+Fetch at the pinned tag:
+
+```
+curl -sL https://raw.githubusercontent.com/imagej/ImageJ/v1.54p/ij/gui/Toolbar.java
+```
+
+Better still, fetch the **whole tree** when the question is "where else does this
+happen" — `codeload.github.com/imagej/ImageJ/tar.gz/refs/tags/v1.54p`, 5.9 MB.
+Grepping all of `ij/` is what turned "Java2D antialiases text in greyscale" from
+a plausible claim into a list of twenty callers and five exceptions; reading one
+file would have confirmed the wrong answer.
+
+**Measure values, read rules — and read the whole tree when the rule might have
+exceptions.**
+
+### 3. `jjs` is in the bundled JRE
+
+Java 8 ships the Nashorn shell in the JRE as well as the JDK, so
+`jre/bin/jjs.exe script.js` runs arbitrary Java2D against the same JVM Fiji uses
+**without launching Fiji**: nothing can touch `IJ_Prefs.txt`, and the
+always-on-top capture problems do not apply.
+
+Use it whenever the question is about **Java2D's own behaviour** rather than ij1's
+state: which antialiasing a hint resolves to, what `FontMetrics` returns, how a
+glyph rasterises. `tools/java_text_ref.js` is the worked example. It replaces
+neither of the others — it knows nothing about ij1's configuration, and it cannot
+tell you what ij1 *asks for*.
+
+### 4. Ask Windows, not Java
+
+Some of what a teammate sees is laid out by the OS rather than by ij1, and there
+Java has nothing to report: the menu bar is a native `java.awt.MenuBar`, so
+`MenuBar` exposes no geometry and neither kind of Java reference pixel reaches
+it. Win32 does. `GetMenu(hwnd)` plus `GetMenuItemRect` gave the real item
+rectangles, and `GetTextExtentPoint32W`/`GetTextMetricsW` give what GDI makes of
+a font with **no Fiji and no Java at all**.
+
+`tools/native_menubar.py` is the worked example, `pyfiji.fiji_menubar` holds what
+it found, and [`fiji-vs-imagej1.md`](../wayfinder/fiji-vs-imagej1.md) §3 carries
+the recipe.
+
+The finding that justified the whole detour: **GDI's grid-fitted advances for
+Arial are byte-for-byte Java2D's**, so "what ij1 draws" and "what Windows lays
+out" are one target. Watch `lfHeight` — negative is the em size, positive is the
+cell height, and `+15` returns Java2D's *12 px* advances, which is an easy way to
+measure the wrong thing convincingly.
+
+## Reference pixels
+
+Three kinds — **widget** (a real ij1 component painted into a `BufferedImage`;
+components yes, assembled windows no), **renderer** (Java2D driven through `jjs`)
+and **platform** (what Windows itself draws). [`CONTEXT.md`](../../CONTEXT.md)
+describes all three, along with the rungs *below* asking the real application —
+ask a person, ask it for a bigger surface, then a probe of our own — and the nine
+standing cautions that attach to them.
+
+Two rules worth carrying in before reading it:
+
+- **A reference asset nobody diffs against is not evidence.**
+  `toolbar-fiji-609x31.png` sat in the repo unused for a whole ticket. The first
+  session to compare against it found **two bugs in ten minutes**; the second,
+  diffing the whole strip instead of the triangles, found **three more**.
+- **Diff per region, reporting mass, centroid and ink extent** — never a
+  difference count, which reports all 20 toolbar slots as different and hides
+  everything.
+
+`tools/toolbar_diff.py`, `tools/text_diff.py`, `tools/menuband.py` and
+`tools/menupopup.py` make each comparison a command rather than an act of
+archaeology.
+
+## Environment
+
+Python 3.10 (`C:\Program Files\Python310`) and `uv` are present. The repo-root
+`.venv` has PySide6, wxPython, Dear PyGui, numpy, Pillow, tifffile and pytest,
+but **no `pip`** — it was made with `uv`, so use `uv pip install`, not
+`python -m pip`. No `java`, `mvn` or `conda` **on the PATH**; Fiji's bundled JRE
+is the one to use.
+
+## Hazards
+
+- **PowerShell 5.1 splits here-strings passed to native commands** whenever the
+  text contains quotes. This has bitten both `gh issue comment --body` and
+  `git commit -m`. Write the text to a file and use `--body-file` / `-F`.
+- **This desktop is two monitors** — a 2560×1440 primary at 100% and a second
+  2560×1440 at 150% beside it — so the desktop is 5120 wide and a *monitor* bound
+  is never the desktop's.
+- **A browser sits permanently on top**, `PrintWindow` returns black for every
+  toolkit tried, and each toolkit needs its *own* always-on-top call.
+  [`tools/capture.py`](../../tools/capture.py) solves this and validates every
+  capture against a signature colour; [`tools/compose.py`](../../tools/compose.py)
+  builds the side-by-side sheets. Reuse both rather than rediscovering them.
+- **Do not force `QT_QPA_PLATFORM=offscreen` for tests.** The offscreen QPA
+  plugin ships **no font database** on Windows: `MS Sans Serif` 15 pt resolves to
+  family `''` at size `-1`, Qt substitutes a wider fallback, and the main window
+  measures **976 px instead of 609**. Every font-dependent measurement is
+  meaningless there, including the one [ADR 0002](../adr/0002-gui-toolkit.md)
+  rests on — a suite forced offscreen passes while measuring nothing. Construct
+  widgets without `show()` instead: nothing appears, and metrics are real.
+  Anything that needs font metrics should skip loudly when the font will not
+  resolve.
