@@ -9,7 +9,12 @@ exactly one module here:
     progress_bar.py      ij/gui/ProgressBar.java
     image_canvas.py      ij/gui/ImageCanvas.java
     image_window.py      ij/gui/ImageWindow.java
-    image_plus.py        ij/ImagePlus.java
+    image_plus.py        ij/ImagePlus.java  (also stands in for ij/ImageStack.java
+                                            — see ADR 0007 on why the stack is a
+                                            PlaneSource and not its own module)
+    lut.py               ij/process/LUT.java
+    calibration.py       ij/measure/Calibration.java
+    prefs.py             ij/Prefs.java
     roi.py               ij/gui/Roi.java
     short_processor.py   ij/process/ShortProcessor.java
     contrast_adjuster.py ij/plugin/frame/ContrastAdjuster.java
@@ -38,15 +43,26 @@ Open any one of them at:
 **Line numbers are pinned to that commit and drift against master.** Moving the
 pin means re-checking every citation; do not bump it casually.
 
+**There are two pins, and the newer one is the correct one.** ADR 0005 fixes the
+spec at ij1 **1.54p**, the release the team's Fiji actually wraps, so the modules
+added while resolving #6 — `image_plus.py`, `lut.py`, `calibration.py`,
+`prefs.py`, and the `Roi` value object in `roi.py` — cite **1.54p** and were read
+against that tree. Everything older cites 1.54u and so runs one release ahead
+until re-cited. Bumping the whole package to 1.54p is the right end state and is
+a re-checking job, not an edit to this docstring.
+
 ImageJ 1.x is **public domain** — developed at the NIH by a federal employee,
 so not subject to copyright under 17 U.S.C. §105 (upstream `LICENSE.txt`).
 Nothing restricts quoting its source, which is why the load-bearing
 transcriptions below quote the original Java verbatim rather than only citing it.
 
 The team's own install is Fiji/ImageJ2 2.14.0 wrapping ij1 **1.54p**, running in
-legacy mode — so the windows on screen are these classes. The 1.54u/1.54p gap is
-not known to touch anything transcribed here, but it is unverified: there is no
-Fiji install on the development machine.
+legacy mode — so the windows on screen are these classes.
+
+**There IS a Fiji install on this machine and it runs** — `C:\\Utility\\Fiji.app`.
+An earlier version of this docstring said otherwise, and that claim is withdrawn:
+several of these modules are now asserted against Fiji's own pixels. Prefer
+measuring to reading, and see `docs/agents/measuring.md` first.
 
 Related: docs/adr/0001-fidelity-target.md fixes the Windows branch at
 gui.scale 1.0, and every per-platform fork below is resolved that way.
