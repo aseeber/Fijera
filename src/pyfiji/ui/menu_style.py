@@ -98,6 +98,31 @@ def _split(text):
     return label, accel
 
 
+def _has_separator(menu):
+    """Whether this popup contains a separator, which Windows charges 22 px for (#26).
+
+    Asked of the popup rather than of the item, because that is how Windows works it out:
+    the pad goes on the widest *item* request, and every item then gets the popup's width.
+    So the answer is the same for every item in the menu and has to be, or the items would
+    come out different widths.
+
+    Qt draws everything itself, so a separator is the only row PyFiji has that stands for
+    the one Windows measures — see `fiji_menubar.POPUP_SEPARATOR_WIDTH_PAD`, where the
+    broader predicate is recorded.
+
+    From `actions()` and not from the laid-out rows, for two reasons. Qt declines to lay out
+    a trailing or repeated separator (`SH_Menu_CollapseSeparators`) where Windows has no
+    such rule, so a collapsed separator still earns its 22 px — the `Window` menu's does,
+    and Fiji's own `Window` is 248 px because of it. And it could not be done the other way
+    even deliberately: `actionGeometry` calls `updateActionRects`, which calls this style
+    back, so asking about geometry from inside `sizeFromContents` recurses until the stack
+    goes. Tried, as a mutation.
+    """
+    if menu is None:
+        return False
+    return any(action.isSeparator() for action in menu.actions())
+
+
 def _tab_width(menu):
     """The term Qt adds to every item's width on top of the style's, reproduced so it
     can be subtracted back off.
@@ -118,6 +143,11 @@ def _tab_width(menu):
     went negative kept a null rect and vanished from the menu entirely. Measured: with
     `Ctrl+Shift+P` in the Image menu, `Type` computed 31 + 13 + 36 - 81 = -1 and simply
     was not there. Hence the clamp in `sizeFromContents`.
+
+    The *widest* item can never be the clamped one, which is what keeps the popup width
+    exact and matters more now the pad can be as small as 14 (#26): whichever item owns the
+    widest accelerator asks for at least `T + 2 * POPUP_CHECK_GUTTER`, so the maximum
+    request is at least `T + 26` and comes out at 40 or more after the subtraction.
     """
     if menu is None:
         return 0
@@ -182,19 +212,21 @@ class Ij1MenuStyle(QProxyStyle):
                 return QSize(size.width(), fiji_menubar.POPUP_SEPARATOR_H)
             label, accel = _split(option.text)
             fm = option.fontMetrics
-            # `MeasureSelf`'s request, plus the 36 px Windows adds to the widest of
-            # them. Added to *every* item rather than to the popup, because Qt takes
-            # the widest item as the content width and then gives every item that
-            # width -- which is what Windows does too, so the two agree by the time
-            # anything is drawn. See `fiji_menubar.popup_width`.
+            # `MeasureSelf`'s request, plus what Windows adds to the widest of them.
+            # Added to *every* item rather than to the popup, because Qt takes the
+            # widest item as the content width and then gives every item that width --
+            # which is what Windows does too, so the two agree by the time anything is
+            # drawn. See `fiji_menubar.popup_width`, whose pad this is spelling out
+            # per item: the separator term is a property of the popup, so it has to be
+            # asked of `widget` and not of this item.
             request = fiji_menubar.popup_item_width(
                 fm.horizontalAdvance(label),
                 fm.horizontalAdvance(accel) if accel else None)
+            pad = (fiji_menubar.popup_width_pad(_has_separator(widget))
+                   - _tab_width(widget))
             # Clamped at 1: a non-positive width makes Qt drop the item. See
             # `_tab_width`, which is where the subtraction and the trap are explained.
-            return QSize(max(1, request + fiji_menubar.POPUP_WIDTH_PAD
-                             - _tab_width(widget)),
-                         fiji_menubar.POPUP_ITEM_H)
+            return QSize(max(1, request + pad), fiji_menubar.POPUP_ITEM_H)
         return super().sizeFromContents(contents, option, size, widget)
 
     # ---- the frame -------------------------------------------------------

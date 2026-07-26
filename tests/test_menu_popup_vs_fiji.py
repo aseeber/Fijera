@@ -124,7 +124,7 @@ def _draw_item(text, *, selected=False, enabled=True, submenu=False, width=None)
     if width is None:
         width = fiji_menubar.popup_item_width(
             QFontMetrics(font).horizontalAdvance(_split(text)[0]))
-        width += fiji_menubar.POPUP_WIDTH_PAD
+        width += fiji_menubar.popup_width_pad()      # one item, so no separator
     img = QImage(width, fiji_menubar.POPUP_ITEM_H, QImage.Format_RGB32)
     img.fill(Qt.magenta)                    # so an unpainted pixel is obvious
     painter = QPainter(img)
@@ -213,18 +213,103 @@ def test_the_check_gutter_is_adjusted_down_from_the_system_metric():
 
 
 # --------------------------------------------------------------------------
-# The width formula, against the two popups it was measured from
+# The width formula, and the two terms Windows' pad is made of (#26)
 # --------------------------------------------------------------------------
-def test_the_width_formula_reproduces_both_measured_popups():
-    """The 36 is a constant because two popups with different content agree on it.
+#: `tools/menupopup.py --width-probe`, as name -> (widest item request, whether the popup
+#: has a row Windows measures itself, granted client width). One case is one popup, and the
+#: names say what each one changes against the case above it.
+WIDTH_PROBE = {
+    "nine labels, one separator": (111, True, 147),
+    "nine labels, no separator": (111, False, 125),
+    "nine labels, five separators": (111, True, 147),
+    "three wide labels": (155, False, 169),
+    "...and a separator": (155, True, 191),
+    "...and a STRING row instead": (155, True, 191),
+    "...and an MF_POPUP item": (155, False, 169),
+    "...and a checked item": (155, False, 169),
+    "...and twelve more rows": (155, False, 169),
+    "accelerators on some items": (206, False, 220),
+    "accelerators on every item": (215, False, 229),
+    "one item 'A', no separator": (41, False, 55),
+    "one item 'A', separator": (41, True, 77),
+    "one item 'Adjust', no separator": (53, False, 67),
+    "one item 'Adjust', separator": (53, True, 89),
+    "one item 'a disabled item', no separator": (111, False, 125),
+    "one item 'a disabled item', separator": (111, True, 147),
+    "one item 'Brightness/Contrast...', no separator": (155, False, 169),
+    "one item 'Brightness/Contrast...', separator": (155, True, 191),
+}
 
-    Fiji's own `PopupMenu` was granted 147 px for a widest request of 111, and the
-    owner-draw probe 221 for 185. One of those alone would leave 36 indistinguishable
-    from that popup's arithmetic.
+#: The same probe with a real `MF_POPUP` child opened by `MN_OPENHIERARCHY`, as
+#: (parent has a separator, child has one) -> (parent client, child client). The parent's
+#: widest request is 111 throughout and the child's 155.
+WIDTH_CROSS = {(False, False): (125, 169), (False, True): (125, 191),
+               (True, False): (147, 169), (True, True): (147, 191)}
+
+
+def test_the_width_pad_is_two_terms_and_not_one():
+    """Windows adds 14, and 22 more to a popup that has a separator in it.
+
+    Every popup measured for this project, and they no longer need two rules between them:
+    Fiji's own `PopupMenu` 111 -> 147 and the accelerator probe 206 -> 242 both have a
+    separator; Fiji's 70-row submenu 175 -> 189 does not.
+
+    The single 36 that stood here was not carelessly derived, and how it survived is worth
+    keeping: it was measured on two popups that *both* had a separator, and the test that
+    confirmed it at a second request asserted `popup_width([185]) == 221` -- arithmetic, and
+    185 was never a measurement at all but the request ADR 0006 computed for a popup that
+    could not carry accelerators. A pad measured once and re-derived once reads exactly like
+    a pad measured twice.
     """
-    assert fiji_menubar.popup_width([111]) == 147
-    assert fiji_menubar.popup_width([185]) == 221
-    assert fiji_menubar.POPUP_WIDTH_PAD == 36
+    assert fiji_menubar.POPUP_WIDTH_PAD == 14
+    assert fiji_menubar.POPUP_SEPARATOR_WIDTH_PAD == 22
+    assert fiji_menubar.popup_width([111], separator=True) == 147
+    assert fiji_menubar.popup_width([206], separator=True) == 242
+    assert fiji_menubar.popup_width([175]) == 189
+    # and the pair that isolates it: the same nine labels, separator taken out
+    assert fiji_menubar.popup_width([111]) == 125
+
+
+def test_the_probe_sweep_reproduces_every_width_windows_granted():
+    """All nineteen cases, each changing one thing against a fixed item set.
+
+    What they rule out, every one of them by measurement rather than by argument: an
+    `MF_POPUP` item's arrow column, an accelerator column on some items or on all of them,
+    a checked item's gutter, the row count, the request's magnitude, and how many
+    separators there are. What they rule *in* is broader than a separator -- a plain
+    `MF_STRING` row does it too, and a separator is simply the only row AWT ever leaves for
+    Windows to measure.
+    """
+    for name, (request, separator, granted) in WIDTH_PROBE.items():
+        assert fiji_menubar.popup_width([request], separator) == granted, name
+
+
+def test_the_separator_term_widens_the_popup_rather_than_flooring_it():
+    """A flat 22 px at every magnitude, which is what says it is not a minimum width.
+
+    The distinction is the whole shape of the rule: a separator with a large intrinsic
+    width would pin a narrow popup and leave a wide one alone, so the two hypotheses agree
+    on the case it was first seen in and disagree everywhere else. Measured from 41 to 206.
+    """
+    pairs = [(request, granted) for request, separator, granted in WIDTH_PROBE.values()
+             if separator]
+    assert len({granted - request for request, granted in pairs}) == 1
+    assert len({request for request, _ in pairs}) >= 4      # not one magnitude repeated
+    assert min(granted for _, granted in pairs) < max(request for request, _ in pairs)
+
+
+def test_each_popup_gets_the_pad_its_own_rows_earn():
+    """The 2x2 cross, which is here because Fiji's own evidence cannot settle it.
+
+    Fiji's two popups differ in *two* ways at once -- a `PopupMenu` with a separator got 36
+    and a submenu without one got 14 -- so on that evidence alone "is a submenu" explains
+    the difference as well as "has a separator" does. A parent and a real `MF_POPUP` child,
+    with the separator put in one, the other, both or neither, separates them: each popup
+    depends only on its own rows, and being a submenu costs nothing.
+    """
+    for (parent_sep, child_sep), (parent, child) in WIDTH_CROSS.items():
+        assert fiji_menubar.popup_width([111], parent_sep) == parent
+        assert fiji_menubar.popup_width([155], child_sep) == child
 
 
 def test_the_item_request_is_measureselfs_arithmetic():
@@ -236,20 +321,60 @@ def test_the_item_request_is_measureselfs_arithmetic():
 
 
 def test_every_drop_down_is_as_wide_as_awt_would_have_asked_for(popups):
-    """The headline. Every popup's item width is `max(request) + 36`.
+    """The headline. Every popup's item width is `max(request)` plus Windows' own pad.
 
     Note what this rules out, and would not have caught as a total: Qt adds the
     widest accelerator in the menu *on top of* whatever the style returns, where AWT
     puts each accelerator inside its own item's width. Those coincide only when the
     widest label and the widest accelerator are the same item, which in these eight
     menus they never are -- so the naive version is 36 to 85 px too wide, per menu.
+
+    The separator term is per popup (#26), so it is read off each menu rather than passed
+    in: seven of these eight have a separator and `Plugins` does not, which is the case the
+    old single pad drew 22 px too wide.
+
+    Read off `actions()` and not off `_live`, which is a distinction with a reason. Qt
+    declines to lay out a trailing or repeated separator (`SH_Menu_CollapseSeparators`) and
+    Windows has no such rule, so the `Window` table's trailing separator earns its 22 px in
+    a menu Windows would have measured even though Qt draws no row for it. Taking the
+    predicate from the laid-out rows instead would make PyFiji's `Window` 226 px where
+    Fiji's own is 248.
     """
     for name, menu, _ in popups:
         live = _live(menu)
-        want = fiji_menubar.popup_width([_request(menu, a) for a in live
-                                         if not a.isSeparator()])
+        want = fiji_menubar.popup_width(
+            [_request(menu, a) for a in live if not a.isSeparator()],
+            any(a.isSeparator() for a in menu.actions()))
         got = {menu.actionGeometry(a).width() for a in live}
         assert got == {want}, f"{name}: {sorted(got)} against {want}"
+
+
+def test_a_separator_widens_a_drop_down_by_the_measured_amount(real_fonts):
+    """The term through Qt's own layout, not just through the arithmetic.
+
+    Two menus of the same items, one with a separator, and the widths must differ by
+    exactly `POPUP_SEPARATOR_WIDTH_PAD`. This is the assertion a style that ignored the
+    term would fail -- `test_every_drop_down_...` would still pass if `_has_separator` were
+    stubbed to a constant, because then both sides of it would be wrong together.
+    """
+    from PySide6.QtWidgets import QMenu
+    widths = []
+    for separator in (False, True):
+        menu = QMenu()
+        menu.setStyle(Ij1MenuStyle())
+        menu.setFont(ij_font(menus.MENU_FONT_SIZE))
+        for label in ("Brightness/Contrast...", "Window/Level...", "Color Balance..."):
+            menu.addAction(label)
+        if separator:
+            menu.addSeparator()
+        _KEEP_ALIVE.append(menu)
+        menu.resize(menu.sizeHint())
+        widths.append(menu.width())
+    assert widths[1] - widths[0] == fiji_menubar.POPUP_SEPARATOR_WIDTH_PAD
+    # ...and both against Windows: the probe was granted 169 and 191 for these labels.
+    inset = 2 * fiji_menubar.POPUP_CLIENT_INSET
+    assert widths == [WIDTH_PROBE["three wide labels"][2] + inset,
+                      WIDTH_PROBE["...and a separator"][2] + inset]
 
 
 def test_no_item_is_dropped_from_a_drop_down(popups):
@@ -806,15 +931,17 @@ def test_the_close_bracket_widens_the_window_menu_by_the_measured_amount(popups)
     assert _split(action.text())[1] == "Ctrl+Close Bracket"
     requests = [_request(menu, a) for a in _live(menu) if not a.isSeparator()]
     assert _request(menu, action) == max(requests)
-    assert fiji_menubar.popup_width(requests) == 242
+    assert fiji_menubar.popup_width(requests, separator=True) == 242
 
 
 def test_the_width_pad_survives_a_real_accelerator_column():
-    """#20 measured the 36 twice with no accelerator rendered; this is with one.
+    """#20 measured the pad with no accelerator rendered; this is with one.
 
     Windows only ever sees the integer `WM_MEASUREITEM` returns, so it cannot know an
     accelerator is inside it — but that was an argument, and this is the measurement.
-    Granted 242 for a widest request of 206.
+    Granted 242 for a widest request of 206, and this popup's item 3 is a separator, so it
+    is a `separator=True` case (#26). The accelerator column is separately ruled out as a
+    cause of the 22 in `WIDTH_PROBE`, which holds it on some items and then on all of them.
     """
     arr = _accel_popup()
     assert arr.shape[:2] == (161, 264)
@@ -826,7 +953,8 @@ def test_the_width_pad_survives_a_real_accelerator_column():
         fm.horizontalAdvance(fiji_menubar.accelerator_text(key, shift)) if key else None)
         for label, key, shift in ACCEL_ITEMS if label != "-"]
     assert max(requests) == 206
-    assert fiji_menubar.popup_width(requests) == ACCEL_ITEM_W
+    assert any(label == "-" for label, _, _ in ACCEL_ITEMS)
+    assert fiji_menubar.popup_width(requests, separator=True) == ACCEL_ITEM_W
 
 
 def test_the_accelerator_ends_one_gutter_short_of_the_item_edge():
@@ -1721,6 +1849,9 @@ def test_pyfijis_clamped_popup_is_the_geometry_windows_gave_fijis(real_fonts):
     # the *rects* in one column while the widget keeps the width the wrapped layout
     # asked for -- 310 px round a 157 px column, measured.
     assert child.width() == rows[0].width() + 2 * fiji_menubar.POPUP_CLIENT_INSET
+    # And Fiji's own width, which #24 left 22 px out and #26 closed: these 70 rows have
+    # no separator among them, so the pad is 14 and not 36.
+    assert child.width() == FIJI_SCROLLED["window"][0]
     expected = fiji_menubar.scrolled_popup_height(
         [rect.height() for rect in rows], screen[3] - screen[1])
     assert child.height() == expected
@@ -1736,9 +1867,11 @@ def test_pyfijis_clamped_popup_is_the_geometry_windows_gave_fijis(real_fonts):
 def test_pyfijis_arrow_bands_are_fijis_own_pixels(real_fonts):
     """The two bands, diffed against the real application's capture column by column.
 
-    Over the shared columns only, since the two popups are different widths — the arrow
-    sits at a fixed offset from the left edge, measured at three widths, so every pixel of
-    it is inside the comparison. This is the assertion the whole ticket rests on.
+    Over the **whole** width now: #24 could only compare the shared columns, because
+    PyFiji's popup came out 217 px against Fiji's 195 and this test had to state that as a
+    known divergence. #26 found the missing rule -- these 70 rows have no separator, so
+    Windows' pad is 14 and not 36 -- and the two popups are now the same width, which turns
+    a comparison over most of the band into one over all of it, border included.
     """
     reference = _scroll_reference()
     band = fiji_menubar.POPUP_SCROLL_BAND
@@ -1747,10 +1880,9 @@ def test_pyfijis_arrow_bands_are_fijis_own_pixels(real_fonts):
     img = child.grab().toImage().convertToFormat(QImage.Format_RGB32)
     mine = np.frombuffer(img.constBits(), np.uint8).reshape(img.height(), -1, 4)
     mine = mine[:, :img.width(), 2::-1].copy()
-    assert mine.shape[0] == reference.shape[0]
-    shared = min(mine.shape[1], reference.shape[1]) - 1     # -1: the narrower's border
+    assert mine.shape == reference.shape
     for name, sl in (("top", slice(0, band)), ("bottom", slice(-band, None))):
-        a, b = reference[sl, :shared], mine[sl, :shared]
+        a, b = reference[sl], mine[sl]
         assert (a == b).all(), (name, np.argwhere(~(a == b).all(axis=2))[:8])
 
 
