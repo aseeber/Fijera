@@ -11,6 +11,7 @@
     python tools/menupopup.py --scroll         # Fiji's own popup, clamped and scrolling
     python tools/menupopup.py --scroll-probe   # the clamp's four cases, no Fiji
     python tools/menupopup.py --width-probe    # what the width pad is made of, no Fiji
+    python tools/menupopup.py --separator-probe # which separators Windows lays out, no Fiji
     python tools/menupopup.py --sheet          # write the review sheet
 
 `--scroll` needs `PYFIJI_SUBMENU_ITEMS=70` on the Fiji side; see `capture_scrolled`.
@@ -1987,6 +1988,110 @@ def report_width_probe(out=sys.stdout):
 
 
 # --------------------------------------------------------------------------
+# WHICH SEPARATORS WINDOWS LAYS OUT (#27)
+# --------------------------------------------------------------------------
+#: Qt drops a leading, trailing or repeated separator and Windows draws every one of
+#: them, which is a *row count* difference rather than a paint. The cases are stated as
+#: positions rather than as contents, because position is the whole variable: the same
+#: separator is kept or dropped by Qt depending only on where in the list it sits.
+#:
+#: Rung 2 -- Windows lays the popup out and `GetMenuItemRect` reports it, and only the
+#: request is ours. Rung 1 is `docs/wayfinder/menubar-dropdown-641x215.png`, which is
+#: Fiji's own `Window` drop-down with two adjacent etches in it; see the test suite's
+#: `FIJI_WINDOW_ROWS`. This exists so the claim is re-runnable rather than archaeology.
+SEPARATOR_CASES = (
+    ("three items then a separator", ("8-bit", "16-bit", "32-bit", "-")),
+    ("an item, two separators, an item", ("8-bit", "-", "-", "16-bit")),
+    ("a separator then two items", ("-", "8-bit", "16-bit")),
+    ("three trailing separators", ("8-bit", "-", "-", "-")),
+    ("Fiji's own Window rows", ("Show All", "Main Window [enter]", "Put Behind [tab]",
+                                "Cascade", "Tile", "-", "-", "Console")),
+)
+
+
+def report_separator_probe(out=sys.stdout):
+    """Every case's laid-out rows, against `fiji_menubar.popup_height` over all of them.
+
+    The check is deliberately "Windows laid out as many rows as were appended", because
+    that is the whole finding: Windows has no collapsing rule, so the row list and the
+    item list are the same list. Qt's answer is printed beside it for the size of the gap.
+    """
+    print("\nWHICH SEPARATORS WINDOWS LAYS OUT -- owner-draw probe", file=out)
+    for name, labels in SEPARATOR_CASES:
+        got = capture_width_probe(_width_spec(labels))
+        if not got:
+            print(f"  {name:34} nothing opened", file=out)
+            continue
+        measured, _requests = got
+        rows = [(kind, h) for _i, kind, _x, _y, _w, h in measured["items"]]
+        want = fiji_menubar.popup_height(
+            [fiji_menubar.POPUP_SEPARATOR_H if lab == "-" else fiji_menubar.POPUP_ITEM_H
+             for lab in labels])
+        # The *window*, because `popup_height` includes the frame's two insets where
+        # `client` is the rows alone. Both are printed so the 6 px is visible.
+        window, client = measured["window"][1], measured["client"][1]
+        # What Qt would have laid out, from `QMenuPrivate::getLastVisibleAction` and
+        # `updateActionRects` -- trailing separators dropped, then any that follows another.
+        last = len(labels) - 1
+        while last >= 0 and labels[last] == "-":
+            last -= 1
+        kept, previous_was_separator = [], True
+        for lab in labels[:last + 1]:
+            if previous_was_separator and lab == "-":
+                continue
+            previous_was_separator = (lab == "-")
+            kept.append(lab)
+        qt = fiji_menubar.popup_height(
+            [fiji_menubar.POPUP_SEPARATOR_H if lab == "-" else fiji_menubar.POPUP_ITEM_H
+             for lab in kept])
+        print(f"  {name:34} {len(labels)} appended, {len(rows)} laid out  "
+              f"window {window:5} (client {client:4})  rule {want:5} "
+              f"{'OK   ' if want == window and len(rows) == len(labels) else 'WRONG'}  "
+              f"Qt would give {len(kept)} rows / {qt} px", file=out)
+        print(f"     {'  '.join(f'{k[:3]}{h}' for k, h in rows)}", file=out)
+
+
+#: Fiji's own `Window` drop-down, row for row, from the menu dump #8 took out of the
+#: running application with nothing open. `Show All` carries the accelerator #21 pinned.
+FIJI_WINDOW_ROWS = ("Show All\tCtrl+Close Bracket", "Main Window [enter]",
+                    "Put Behind [tab]", "Cascade", "Tile", "-", "-", "Console")
+
+
+def render_fiji_window_rows():
+    """PyFiji's popup for Fiji's own `Window` rows, so the two can be looked at together.
+
+    Fiji's rows rather than one of PyFiji's menus, because `pyfiji.ij1.menus` is
+    scaffolding without a window list — `Console` and the second separator are runtime
+    entries. Feeding the measured rows straight in is the only way to put the same popup
+    on both sides, and it stays here in the tool rather than in the table for that reason.
+
+    The style has to be installed on the menu, not the application: see
+    `render_pyfiji_scrolled`, whose first pane came out as the wrong widget for exactly
+    that reason.
+    """
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ui.fonts import ij_font
+    from pyfiji.ui.menu import Ij1Menu
+    from pyfiji.ui.menu_style import Ij1MenuStyle
+    from pyfiji.ij1 import menus as ij1_menus
+    QApplication.instance() or QApplication([])
+    style = Ij1MenuStyle()
+    menu = Ij1Menu("Window")
+    menu.setStyle(style)
+    menu.setFont(ij_font(ij1_menus.MENU_FONT_SIZE))
+    for label in FIJI_WINDOW_ROWS:
+        menu.addSeparator() if label == "-" else menu.addAction(label)
+    menu.ensurePolished()
+    menu.resize(menu.sizeHint())
+    img = menu.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    arr = np.frombuffer(img.constBits(), np.uint8, img.sizeInBytes()).reshape(
+        img.height(), img.bytesPerLine() // 4, 4)[:, :img.width(), 2::-1].copy()
+    return arr, (menu, style)
+
+
+# --------------------------------------------------------------------------
 # PyFiji's side
 # --------------------------------------------------------------------------
 def render_pyfiji_scrolled(count=70):
@@ -2132,6 +2237,8 @@ if __name__ == "__main__":
             report_native(measured)
     if "--submenu-probe" in sys.argv:
         report_submenu_probe()
+    if "--separator-probe" in sys.argv:
+        report_separator_probe()
     if "--dropdown-probe" in sys.argv:
         report_dropdown_probe()
     if "--dropdown" in sys.argv:
@@ -2173,6 +2280,13 @@ if __name__ == "__main__":
             arr = np.asarray(Image.open(DROPDOWN_REFERENCE).convert("RGB"))
             extra.append((f"Fiji's band and drop-down: "
                           f"{arr.shape[1]}x{arr.shape[0]}", arr))
+    if "--sheet" in sys.argv:
+        # The pane this ticket is about: the two adjacent separators in the capture above,
+        # against PyFiji drawing the same rows. #27 -- Qt collapsed the second one until
+        # `Ij1Menu` stopped it, which took 9 px off the popup and moved `Console` up a row.
+        rows, _keep_rows = render_fiji_window_rows()
+        extra.append((f"PyFiji, Fiji's own Window rows: "
+                      f"{rows.shape[1]}x{rows.shape[0]}", rows))
     if "--width-probe" in sys.argv:
         report_width_probe()
     if "--scroll-probe" in sys.argv:

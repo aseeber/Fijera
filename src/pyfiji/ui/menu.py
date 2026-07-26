@@ -52,6 +52,14 @@ divergence and not a rare one — Fiji's `Plugins` is 1168 px, which overflows a
 display. Four style metrics and one paint make it exact; `pyfiji.ui.menu_style` carries
 the two that are trades rather than measurements.
 
+**And one rule that is neither a position nor a height, but a row count (#27).** Qt
+declines to lay out a leading, trailing or repeated separator; Windows draws all three,
+measured. That is not a corner: Fiji's `Window` drop-down ends with two adjacent
+separators and a `Console` row, and its own captured pixels
+(`docs/wayfinder/menubar-dropdown-641x215.png`) carry both etches 9 px apart inside the
+180 px #25 measured. So `__init__` turns the collapse off, and every separator earns a
+row. See the comment there for why it is a property rather than a style hint.
+
 **`showEvent` is the hook because it runs before the window is mapped.**
 `QWidgetPrivate::show_helper` sends the show event and *then* calls `show_sys()`, under
 a comment saying so (qwidget.cpp:8128), so moving the popup here costs no flicker.
@@ -92,6 +100,21 @@ class Ij1Menu(QMenu):
 
     def __init__(self, title="", parent=None, parent_menu=None, parent_bar=None):
         super().__init__(title, parent)
+        # Windows has no collapsing rule: every separator appended is a 9 px row, wherever
+        # it sits (#27). Qt drops a leading, a trailing and a repeated one -- and this is a
+        # *property* rather than a style hint, which matters because three places in this
+        # repo used to name a `SH_Menu_CollapseSeparators` that does not exist. The
+        # behaviour is `QMenuPrivate::collapsibleSeparators`, read by
+        # `getLastVisibleAction` for the trailing case and by `updateActionRects`
+        # (`previousWasSeparator`, initialised true so a leading one goes too) for the
+        # rest; `QMenu::setSeparatorsCollapsible` is the only way in.
+        #
+        # Here rather than in the style because it decides which rows *exist*, which is
+        # behaviour and not paint -- the same split that put placement in this class and
+        # the etch in `Ij1MenuStyle`. It costs nothing else: Qt skips separators in
+        # keyboard navigation by `isSeparator()` and not by rect, so the extra rows are
+        # still unfocusable, and the width term is unaffected. Both asserted.
+        self.setSeparatorsCollapsible(False)
         self.parent_menu = parent_menu
         self.parent_bar = parent_bar
 
@@ -141,10 +164,13 @@ class Ij1Menu(QMenu):
     def _rows(self):
         """Every laid-out row's rect, in order, as Qt made them.
 
-        Qt's own rects rather than the action list, because Qt decides which separators
-        collapse and which actions count as visible, and both the clamp and the arrows'
-        state have to agree with the layout that will be painted rather than hold a
-        second opinion about it.
+        Qt's own rects rather than the action list, because Qt decides which actions count
+        as visible, and both the clamp and the arrows' state have to agree with the layout
+        that will be painted rather than hold a second opinion about it.
+
+        Since #27 turned the collapse off, the two lists agree for separators as well --
+        which is the point, not a reason to stop reading the rects. A hidden action still
+        gets a null rect, and this way the clamp keeps measuring what will be painted.
         """
         return [rect for rect in (self.actionGeometry(action)
                                   for action in self.actions())

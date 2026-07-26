@@ -20,6 +20,14 @@ command string and encodes Ctrl+Shift by adding 200 to the key code
 (`Menus.java:1587`, unpacked at `Menus.java:542`). Porting that grammar is part of
 the same work as porting the table.
 
+**And the `Window` table's trailing separator is now a drawn row (#27).** It is ij1's own
+— `Menus.java:240` ends the menu with `addSeparator()` and the window list is inserted
+after it — and Qt used to swallow it, so PyFiji drew nothing there. It does now. That
+still leaves the menu 35 px shorter than Fiji's 180 px, because Fiji lists its `Console`
+window after a second separator and a window list is a runtime thing rather than a table
+row; Fiji's measured rows are pinned in the test suite as reference data instead of being
+copied in here, so nothing in this file pretends to be the real mechanism.
+
 **The shortcuts here are incomplete, so no drop-down's width is a measurement.** There
 are 25 below; stock ij1 has roughly 50, because `IJ_Props.txt` supplies about half of
 them through the bracket grammar this module does not implement, and Fiji adds more

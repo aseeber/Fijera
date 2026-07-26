@@ -110,13 +110,20 @@ def _has_separator(menu):
     the one Windows measures — see `fiji_menubar.POPUP_SEPARATOR_WIDTH_PAD`, where the
     broader predicate is recorded.
 
-    From `actions()` and not from the laid-out rows, for two reasons. Qt declines to lay out
-    a trailing or repeated separator (`SH_Menu_CollapseSeparators`) where Windows has no
-    such rule, so a collapsed separator still earns its 22 px — the `Window` menu's does,
-    and Fiji's own `Window` is 248 px because of it. And it could not be done the other way
+    From `actions()` and not from the laid-out rows, and it could not be done the other way
     even deliberately: `actionGeometry` calls `updateActionRects`, which calls this style
     back, so asking about geometry from inside `sizeFromContents` recurses until the stack
     goes. Tried, as a mutation.
+
+    #26 gave a second reason that #27 has since retired, and it is worth recording because
+    the mechanism it named was wrong. Qt used to drop a leading, trailing or repeated
+    separator from the *layout* while Windows charged for it anyway, so the row list would
+    have given the wrong width — and the comment here blamed a
+    `SH_Menu_CollapseSeparators` style hint, which does not exist. It is
+    `QMenu::separatorsCollapsible`, a widget property, and `pyfiji.ui.menu.Ij1Menu` now
+    turns it off, so the two lists agree. Reading `actions()` is still the only thing that
+    works, and it now also holds for a plain `QMenu` this style is installed on, which
+    would still collapse.
     """
     if menu is None:
         return False

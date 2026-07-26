@@ -173,7 +173,7 @@ cannot be made to show this", after finding a message that works and after askin
 application is asked to build costs nothing and stays at rung 1. Worth trying before a
 probe of our own, because the answer is then the real renderer's on the real request.
 
-Six standing cautions. A reference asset nobody diffs against is not evidence.
+Seven standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -204,6 +204,19 @@ arithmetic, and its 185 was not even a measurement — it was a request ADR 0006
 for a popup that cannot show accelerators, quoted back later as though it had been
 observed. A number's provenance has to travel with it, because in a table of measurements
 one computed row is invisible.
+
+**And nothing executes a comment, so a plausible API name in one is never checked (#27).**
+`Ij1MenuStyle` explained a real Qt behaviour by naming a `SH_Menu_CollapseSeparators`
+style hint that does not exist; the test suite repeated it, an issue was written on it, and
+the wrong mechanism survived two tickets because every claim *around* it was true and
+tested. The behaviour is `QMenu::separatorsCollapsible`, a widget property, which a style
+could never have reached — so the plan the wrong name implied would have failed outright.
+The habit is cheap: when a comment names a symbol from someone else's API, ask the runtime
+whether it is there (`hasattr(QStyle.StyleHint, ...)` took one line and is now an
+assertion), and prefer citing the source that *implements* a behaviour over the knob that
+looks like it should control it. Its sibling is the same fact about assets: the evidence
+that settled #27 was already committed, captured by #25 for a different question — so
+before reaching for a new measurement, look at what the tree already holds.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by
