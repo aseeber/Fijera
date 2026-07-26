@@ -1,5 +1,15 @@
 # Fiji workflow survey
 
+> **This instrument was not used, and the ticket it belongs to is closed.** The two
+> workflows PyFiji reproduces first were named directly as typical rather than observed,
+> and the framing this survey assumed — that the chosen slice fixes the scope of the whole
+> map — has been withdrawn. See [`first-milestones.md`](first-milestones.md) for what was
+> decided and on what evidence.
+>
+> It is kept unfilled, not deleted: the reasoning below for why recording beats interviewing
+> stands on its own, and a later milestone that genuinely needs the team's distribution of
+> workflows — rather than one representative one — can pick it up as written.
+
 Collection instrument for [Enumerate the team's Fiji workflows and choose the first slice](https://github.com/aseeber/PyFiji/issues/2).
 
 One `## Workflow` block per workflow. Aim for **5–8 blocks** — enough to choose a first slice from, not a complete audit of the team. Stop when adding another workflow stops changing which one you'd pick.
