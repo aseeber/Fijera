@@ -44,8 +44,14 @@ or hint in front of either. See `pyfiji.ui.menu`, which applies
 `fiji_menubar.submenu_origin` and `dropdown_origin` on the widget. This module still
 draws the arrow that says a submenu exists; that is the only part of it a style can own.
 
-**Still not implemented, because still not measured.** The check-mark glyph: a
-resource inside `awt.dll` rather than Windows', with its own ticket.
+**And the check mark is here now, measured rather than extracted (#22).** ~~Still not
+implemented, because still not measured.~~ It was measured all along — the checked
+`16-bit` row of the popup capture #20 committed carries all 21 pixels of it, and
+`fiji_menubar.POPUP_CHECK_GLYPH` is those pixels. See `_check`. The glyph is Java's and
+not Windows' (`DrawCheck` blits a `CHECK_BITMAP` out of `awt.dll`), which is why it is a
+pixel loop here rather than a path, and why its colour follows the label's without the
+emboss. Qt's own `PE_IndicatorMenuCheckMark` is unreachable from this class and would
+have been the wrong glyph anyway: 38 antialiased pixels against 21.
 """
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QKeySequence
@@ -271,6 +277,18 @@ class Ij1MenuStyle(QProxyStyle):
         painter.fillRect(rect, QColor(*(fiji_menubar.HIGHLIGHT if selected
                                         else fiji_menubar.POPUP_BACKGROUND)))
 
+        # awt_MenuItem.cpp:411-425, and in this order: the check goes down after the
+        # fill and before the string. It takes `crText`, which is the colour the *label*
+        # would have had were it not embossed — so it inverts on a selected row and greys
+        # on a disabled one, but is never drawn twice. Kept separate from the label's pen
+        # below rather than shared, because the emboss is exactly what does not apply.
+        if (option.checkType != QStyleOptionMenuItem.CheckType.NotCheckable
+                and option.checked):
+            self._check(rect, painter,
+                        fiji_menubar.HIGHLIGHT_TEXT if selected and enabled
+                        else (fiji_menubar.MENU_TEXT if enabled
+                              else fiji_menubar.GRAY_TEXT))
+
         # The painter arrives carrying the *application's* font, not the menu's, so
         # without this every label renders in Segoe UI 9pt while measuring as Arial 15
         # px — which looks like a one-row baseline error rather than a wrong typeface.
@@ -300,6 +318,29 @@ class Ij1MenuStyle(QProxyStyle):
                              baseline, accel)
         if option.menuItemType == _ITEM.SubMenu:
             self._arrow(rect, painter, selected, enabled)
+
+    def _check(self, rect, painter, colour):
+        """One check mark, `fiji_menubar.POPUP_CHECK_GLYPH`, where AWT blits it (#22).
+
+        A pixel loop rather than a path, because the glyph is a 1-bpp bitmap and not a
+        stroke: `DrawCheck` `StretchBlt`s it with `SRCCOPY`, so every pixel is either
+        the text colour or the background and there is nothing to antialias. Drawing it
+        as two diagonals instead would be a different glyph that happens to look like
+        this one — the ink is 3 px thick on the long arm and 2 on the short, which is
+        what halving a doubled 26x26 hand-drawn asset gives you.
+
+        `Qt`'s own `PE_IndicatorMenuCheckMark` is never reached: `drawControl` paints
+        `CE_MenuItem` itself. That is deliberate — Qt's mark is 38 antialiased pixels
+        against these 21, a row higher and a column right, sharing only 16 of them.
+        """
+        top, _ = fiji_menubar.check_square(rect.height(),
+                                          fiji_menubar.POPUP_CHECK_GUTTER)
+        painter.setPen(QColor(*colour))
+        for dy, row in enumerate(fiji_menubar.POPUP_CHECK_GLYPH):
+            y = rect.top() + top + dy
+            for dx, cell in enumerate(row):
+                if cell == "#":
+                    painter.drawPoint(rect.left() + dx, y)
 
     def _scroll_band(self, option, painter):
         """One 20 px scroll-arrow band, as `CE_MenuScroller` (#24).

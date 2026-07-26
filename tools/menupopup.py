@@ -12,6 +12,7 @@
     python tools/menupopup.py --scroll-probe   # the clamp's four cases, no Fiji
     python tools/menupopup.py --width-probe    # what the width pad is made of, no Fiji
     python tools/menupopup.py --separator-probe # which separators Windows lays out, no Fiji
+    python tools/menupopup.py --check          # the check mark against Fiji's own, no Fiji
     python tools/menupopup.py --sheet          # write the review sheet
 
 `--scroll` needs `PYFIJI_SUBMENU_ITEMS=70` on the Fiji side; see `capture_scrolled`.
@@ -161,9 +162,13 @@ had from a window a person is using.
 
 WHAT THIS IS STILL NOT
 ----------------------
-No check-mark glyph: that is a 26x26 1-bpp `CHECK_BITMAP` resource inside `awt.dll`,
+~~No check-mark glyph: that is a 26x26 1-bpp `CHECK_BITMAP` resource inside `awt.dll`,
 `StretchBlt`'d into the gutter, and shipping a glyph derived from it is a licensing
-question before it is a measurement. It has its own ticket. Nothing about a popup **too
+question before it is a measurement. It has its own ticket.~~ **`--check` has it (#22),
+and it needed nothing from `awt.dll`:** the glyph is 21 pixels of the checked `16-bit`
+row of `REFERENCE`, so the pane diffs PyFiji's against those pixels and no JRE is
+involved. The licensing question was real and is answered in ADR 0006; it was just never
+the obstacle to *knowing the pattern*. Nothing about a popup **too
 tall for the screen**, where Windows clamps it and draws scroll arrows — also its own
 ticket, and the boundary both placement rules stop at. And nothing about Windows' menu
 fade.
@@ -2197,6 +2202,125 @@ def report_pyfiji(out=sys.stdout):
     return arr
 
 
+# --------------------------------------------------------------------------
+# THE CHECK MARK (#22)
+# --------------------------------------------------------------------------
+# No probe and no JRE. The glyph is a measurement of `REFERENCE` — 21 pixels of the
+# checked `16-bit` row — so the way to check it is to diff PyFiji's against those same
+# pixels. The four-point chain behind the pin (`check.bmp` -> the `CHECK_BITMAP` in the
+# `awt.dll` Fiji loads -> GDI's own `StretchBlt` -> this capture, all agreeing byte for
+# byte) was walked once and is written up in ADR 0006; it is deliberately not a tool
+# here, because ADR 0005 pins the Fiji install and therefore its bundled JRE, so there
+# is no version for a re-run to catch drifting — and a script in the tree that loads
+# `awt.dll` would misrepresent where this constant comes from.
+def render_pyfiji_reference_rows(checked="16-bit"):
+    """PyFiji's popup of `REFERENCE_ITEMS`, with the same row checked Fiji's has.
+
+    The sheet's own `Image` pane cannot show this: nothing in `pyfiji.ij1.menus` is
+    checkable yet, because which of `Image ▸ Type`'s nine is checked comes from the
+    current image and there is no image model. So this feeds the reference's rows in
+    directly, the same move `render_fiji_window_rows` makes and for the same reason.
+
+    Style on the menu, not the application — see `render_pyfiji_scrolled`, whose first
+    pane came out as the wrong widget for exactly that reason.
+    """
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ij1 import menus as ij1_menus
+    from pyfiji.ui.fonts import ij_font
+    from pyfiji.ui.menu import Ij1Menu
+    from pyfiji.ui.menu_style import Ij1MenuStyle
+    QApplication.instance() or QApplication([])
+    style = Ij1MenuStyle()
+    menu = Ij1Menu("Image")
+    menu.setStyle(style)
+    menu.setFont(ij_font(ij1_menus.MENU_FONT_SIZE))
+    keep = []
+    for label in REFERENCE_ITEMS:
+        if label == "-":
+            menu.addSeparator()
+        elif label == "Adjust":                  # a submenu in the reference, arrow and all
+            sub = Ij1Menu(label, menu)
+            sub.setStyle(style)
+            sub.setFont(menu.font())
+            sub.addAction("Brightness/Contrast...")
+            menu.addMenu(sub)
+            keep.append(sub)
+        else:
+            action = menu.addAction(label)
+            if label in ("8-bit", "16-bit", "32-bit", "8-bit Color") or label == checked:
+                action.setCheckable(True)
+                action.setChecked(label == checked)
+            if label == "a disabled item":
+                action.setEnabled(False)
+    menu.ensurePolished()
+    menu.resize(menu.sizeHint())
+    img = menu.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    arr = np.frombuffer(img.constBits(), np.uint8, img.sizeInBytes()).reshape(
+        img.height(), img.bytesPerLine() // 4, 4)[:, :img.width(), 2::-1].copy()
+    return arr, (menu, style, keep)
+
+
+def _gutter(arr, origin, index):
+    """The `POPUP_CHECK_GUTTER`-wide column of item `index`, whole item height."""
+    return arr[origin[0] + reference_rows(index):
+               origin[0] + reference_rows(index) + fiji_menubar.POPUP_ITEM_H,
+               origin[1]:origin[1] + fiji_menubar.POPUP_CHECK_GUTTER]
+
+
+def report_check(out=sys.stdout):
+    """PyFiji's check mark against Fiji's own, and the two states that are not black."""
+    print("\nTHE CHECK MARK -- against Fiji's own captured pixels", file=out)
+    reference, ref_origin = read_reference()
+    if reference is None:
+        print(f"  {REFERENCE} missing -- nothing to diff against", file=out)
+        return None
+    mine, _keep = render_pyfiji_reference_rows()
+    mine_origin = (fiji_menubar.POPUP_CLIENT_INSET,) * 2
+    glyph = sum(row.count("#") for row in fiji_menubar.POPUP_CHECK_GLYPH)
+    top, height = fiji_menubar.check_square()
+    print(f"  pinned glyph {glyph} px in {len(fiji_menubar.POPUP_CHECK_GLYPH)}x"
+          f"{len(fiji_menubar.POPUP_CHECK_GLYPH[0])}, square rows {top}..{top + height - 1}"
+          f" of a {fiji_menubar.POPUP_ITEM_H} px item", file=out)
+    for label in ("16-bit", "32-bit"):
+        index = REFERENCE_ITEMS.index(label)
+        theirs = _gutter(reference, ref_origin, index)
+        ours = _gutter(mine, mine_origin, index)
+        same = int((theirs == ours).all(axis=2).sum())
+        total = theirs.shape[0] * theirs.shape[1]
+        ink = int(np.any(theirs != np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8),
+                         axis=2).sum())
+        print(f"  {label:8s} {'checked' if ink else 'unchecked':9s} gutter: "
+              f"{same}/{total} identical, {ink} px of ink   "
+              f"{'OK' if same == total else 'DELTA'}", file=out)
+    # `DrawCheck` runs before the emboss and the emboss only re-draws the string, so a
+    # disabled checked row's mark is plain `GRAY_TEXT` — one colour, drawn once. The
+    # tempting symmetry (emboss the glyph too) is the thing this line exists to catch.
+    disabled, _k = render_pyfiji_reference_rows(checked="a disabled item")
+    cell = _gutter(disabled, mine_origin, REFERENCE_ITEMS.index("a disabled item"))
+    ink = np.any(cell != np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8), axis=2)
+    seen = sorted({tuple(int(v) for v in p) for p in cell[ink]})
+    print(f"  checked + disabled: {int(ink.sum())} px in {seen}   "
+          f"{'OK' if seen == [fiji_menubar.GRAY_TEXT] and int(ink.sum()) == glyph else 'DELTA'}"
+          f"   (GRAY_TEXT, and not embossed)", file=out)
+    return mine
+
+
+def check_pair(reference, mine, index=1, zoom=10):
+    """The one row, both sides, magnified enough that 21 pixels are countable."""
+    _, ref_origin = read_reference()
+    rows = []
+    for arr, origin in ((mine, (fiji_menubar.POPUP_CLIENT_INSET,) * 2),
+                        (reference, ref_origin)):
+        y = origin[0] + reference_rows(index)
+        rows.append(arr[y:y + fiji_menubar.POPUP_ITEM_H,
+                        origin[1]:origin[1] + 2 * fiji_menubar.POPUP_CHECK_GUTTER])
+    return [(f"PyFiji's check mark, x{zoom}", np.repeat(np.repeat(rows[0], zoom, 0),
+                                                        zoom, 1)),
+            (f"Fiji's own, x{zoom}", np.repeat(np.repeat(rows[1], zoom, 0), zoom, 1))]
+
+
 def sheet(pyfiji, reference=None, extra=(), path=SHEET, zoom=2):
     """PyFiji's popup beside Fiji's, for the by-eye half of ADR 0001's bar.
 
@@ -2239,6 +2363,10 @@ if __name__ == "__main__":
         report_submenu_probe()
     if "--separator-probe" in sys.argv:
         report_separator_probe()
+    if "--check" in sys.argv or "--sheet" in sys.argv:
+        checked = report_check()
+        if checked is not None:
+            extra.extend(check_pair(read_reference()[0], checked))
     if "--dropdown-probe" in sys.argv:
         report_dropdown_probe()
     if "--dropdown" in sys.argv:

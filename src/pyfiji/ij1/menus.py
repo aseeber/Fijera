@@ -28,6 +28,13 @@ window after a second separator and a window list is a runtime thing rather than
 row; Fiji's measured rows are pinned in the test suite as reference data instead of being
 copied in here, so nothing in this file pretends to be the real mechanism.
 
+**And `Image ▸ Type` has ten rows, not nine (#22).** The separator at `Menus.java:164` is
+transcribed from that line — the one row of this table that is — because the check-mark
+work rendered that submenu and it came out 240 px against Fiji's 269. It is not a
+correction to the inventory's *tables* but to its count: it calls `Type>` ten
+`CheckboxMenuItem`s where the source has nine and a separator. Nothing else here gained
+a row; do not read this as the table having been checked.
+
 **The shortcuts here are incomplete, so no drop-down's width is a measurement.** There
 are 25 below; stock ij1 has roughly 50, because `IJ_Props.txt` supplies about half of
 them through the bracket grammar this module does not implement, and Fiji adds more
@@ -110,7 +117,19 @@ MENUS = [
 ]
 
 SUBMENU_ITEMS = {           # one level down, enough to judge native rendering
-    "Type>": ["8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color",
+    # The separator is `Menus.java:164` — `imageType.add(new MenuItem("-"))`, between
+    # the four grey types plus RGB Color and the four stack types. Transcribed from
+    # that line rather than from the inventory's table, which counts the nine
+    # `CheckboxMenuItem`s as ten and so loses it; #8's dump of the running Fiji reads
+    # ten rows with `SEP` in exactly this position. Missing it made this submenu 240 px
+    # against Fiji's 269 (#22).
+    #
+    # The nine items either side of it are the only `CheckboxMenuItem`s in ij1's menu
+    # bar apart from `Help ▸ Examples ▸ Autorun Examples` — 10 of Fiji's 1053 rows, and
+    # `Menus.updateMenus` checks exactly one of these nine from the current image's
+    # type, or none at all when no image is open. Which one is checked therefore waits
+    # on an image model; the *glyph* does not, and is pinned.
+    "Type>": ["8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color", "-",
               "RGB Stack", "HSB Stack", "HSB (32-bit)", "Lab Stack"],
     "Lookup Tables>": ["Fire", "Grays", "Ice", "Spectrum", "3-3-2 RGB", "Red",
                        "Green", "Blue", "Cyan", "Magenta", "Yellow", "Red/Green"],
