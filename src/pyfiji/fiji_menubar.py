@@ -146,6 +146,17 @@ than #25's: a `java.awt.Menu` given 70 items overflows any monitor here, and
 clamped popup could be measured and photographed. Its bands are pixel-identical to the
 owner-draw probe's.
 
+**And what Windows adds to a popup's width is two terms, not one (#26).** See
+`popup_width`. `POPUP_WIDTH_PAD` is 14, and a popup that contains **a row Windows measures
+itself** — in AWT always a separator — is given 22 px more. The single 36 this replaced was
+measured on two popups that both had a separator, so it was right about them and 22 px too
+wide for the ~15 ij1 submenus that have none, `Image ▸ Adjust` and `File ▸ Import` among
+them. Nothing here needed a new mechanism: the sweep is the same owner-draw probe with one
+thing changed at a time, which is also how the arrow column, the accelerator column, the
+row count and the checked item were each ruled out. The one confound Fiji's own evidence
+cannot resolve — its two popups differ in *both* separator and submenu-ness — the probe
+settles as a 2x2 cross, and each popup turns out to depend only on its own rows.
+
 What was **not** measured, and so is not claimed here: the horizontal *offset* of
 the first item within the frame (the probe read it at client x=0, but the frame's
 non-client border makes that a derived rather than a directly comparable number);
@@ -344,19 +355,41 @@ POPUP_BASELINE_Y = POPUP_TEXT_CELL_TOP_Y + LABEL_ASCENT
 POPUP_INK_TOP_Y = 7
 POPUP_DESCENDER_Y = 20
 
-#: What Windows adds to the widest item AWT asked for. Measured twice at different
-#: requests, which is what made it look like a constant: Fiji's own popup was granted 147
-#: for a widest request of 111, and the owner-draw probe 221 for 185.
+#: What Windows adds to the widest item AWT asked for, and it is **two terms** (#26).
+#: This one is unconditional; the next applies only to a popup that has a separator in it.
+#: Between them they reproduce every popup measured here — Fiji's own 9-item `PopupMenu`
+#: at 111 → 147, its 70-row submenu at 175 → 189, the owner-draw probe's accelerator
+#: popup at 206 → 242, and Fiji's `Window` drop-down at 248.
 #:
-#: **It is not one constant, and #24 found the counter-example.** A popup whose items all
-#: ask for the same thing was granted request **+ 14**, not + 36 — measured on Fiji's own
-#: 70-row submenu (175 → 189) and reproduced by the probe on the same labels. So this is
-#: 22 px too wide for such a popup. It is right for every menu ij1 defines, because those
-#: all mix accelerator and plain items, and it reproduces Fiji's own `Window` drop-down at
-#: 248 px exactly; the counter-example only appears on a synthetic popup. The submenu-arrow
-#: column and the accelerator column are both ruled out as the cause by measurement. See
-#: [#26](https://github.com/aseeber/PyFiji/issues/26), which is where the rule gets found.
-POPUP_WIDTH_PAD = 36
+#: The single 36 this replaced looked like a constant for a reason worth recording: it was
+#: measured on two popups that *both* had a separator, and the test that confirmed it
+#: across a second request used arithmetic (`popup_width([185]) == 221`) rather than a
+#: second measurement. A pad measured once and re-derived once reads exactly like a pad
+#: measured twice.
+#:
+#: Note this is **not** `ITEM_PADDING_X`, which is also 14 and is the menu *bar*'s padding
+#: per item. Separately sourced and separately measured; kept as two names for the same
+#: reason `POPUP_BACKGROUND` is kept apart from `BAND_BACKGROUND`.
+POPUP_WIDTH_PAD = 14
+
+#: The extra a popup gets for containing **a row Windows measures itself**. Flat: 22 px at
+#: every request magnitude, measured from 41 to 206, and the same for one separator or
+#: five — so it widens the popup rather than acting as a floor, which is what a separator
+#: with a large intrinsic width would have looked like.
+#:
+#: The predicate is not really "a separator": a plain `MF_STRING` item does it too, and an
+#: `MF_SEPARATOR` is simply the only row AWT ever leaves for Windows to measure
+#: (`AwtMenu::AddSeparator`, awt_Menu.cpp:215, adds no owner-draw flag where
+#: `AwtMenu::AddItem` always does). Every other candidate is ruled out by measurement with
+#: the item set held fixed: an `MF_POPUP` item's arrow column, an accelerator column on
+#: some items or on all of them, a checked item, the row count, and whether the popup is a
+#: submenu or a top-level one — that last as a 2x2 cross, because Fiji's own two popups
+#: differ in both respects at once and cannot separate them.
+#:
+#: **Not derived.** `SM_CXMENUCHECK + SM_CXMENUSIZE + SM_CXEDGE` is 15 + 19 + 2 = 36 on
+#: this desktop, which is tempting and unfounded — #19 already found `SM_CYMENU` reporting
+#: 20 for a band that is 19. Pinned as measured, like `POPUP_SCROLL_BAND`.
+POPUP_SEPARATOR_WIDTH_PAD = 22
 
 #: The submenu arrow, right-aligned. Windows', like the separator: an `MF_POPUP` item's
 #: arrow is drawn outside the owner-draw callback. The bounding box is measured — 4
@@ -498,13 +531,36 @@ def popup_item_width(label_advance, shortcut_advance=None):
     return width
 
 
-def popup_width(item_requests):
-    """The laid-out width of a whole drop-down: the widest request plus Windows' 36.
+def popup_width_pad(separator=False):
+    """What Windows adds to the widest request. Its own function because the drop-down
+    style has to spell the pad out per item, and one arithmetic is easier to keep true
+    than two."""
+    return POPUP_WIDTH_PAD + (POPUP_SEPARATOR_WIDTH_PAD if separator else 0)
+
+
+def popup_width(item_requests, separator=False):
+    """The laid-out width of a whole drop-down: the widest request plus Windows' pad.
 
     Every item then gets that width — the measured item rects all spanned the full
     client — so this is equally the width of any one item in the popup.
+
+    `separator` is whether the popup contains one, which is worth 22 px more (#26). Pass
+    the requests of the *items* only: a separator does not ask for a width, it changes
+    what the popup does with the widest request it has.
+
+    ============================================  =======  =======  =====
+    popup                                         widest   granted    pad
+    ============================================  =======  =======  =====
+    Fiji's 9-item ``PopupMenu``, one separator         111      147     36
+    the probe's accelerator popup, one separator       206      242     36
+    the probe on the same nine labels, no separator    111      125     14
+    Fiji's 70-row submenu, no separator                175      189     14
+    ============================================  =======  =======  =====
+
+    The third row is the one that isolates it — the same nine labels as the first, with
+    the separator taken out and nothing else changed.
     """
-    return max(item_requests) + POPUP_WIDTH_PAD
+    return max(item_requests) + popup_width_pad(separator)
 
 
 def popup_height(row_heights):

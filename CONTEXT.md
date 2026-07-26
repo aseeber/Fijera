@@ -173,7 +173,7 @@ cannot be made to show this", after finding a message that works and after askin
 application is asked to build costs nothing and stays at rung 1. Worth trying before a
 probe of our own, because the answer is then the real renderer's on the real request.
 
-Five standing cautions. A reference asset nobody diffs against is not evidence.
+Six standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -190,6 +190,20 @@ re-measure on a themed desktop will legitimately contradict it (see
 so they are `sun.awt.resources.awt` strings and a localised JVM would contradict every
 one of them. Neither is a measurement that can be re-run for confirmation, and each has
 to say so at the point it is written down.
+
+**And a value measured twice can still be measured once, if both specimens were the same
+kind of thing (#26).** `POPUP_WIDTH_PAD` stood at 36 through four tickets on two
+measurements — Fiji's own popup and an owner-draw probe — and both popups happened to
+contain a **separator**, which is the thing the pad turns out to depend on. The sample was
+one kind of specimen measured twice rather than two kinds measured once, and nothing about
+the numbers showed it. Two habits follow. When pinning a value, ask what it might depend on
+and make the specimens differ in *that*, one thing at a time, which is what
+`tools/menupopup.py --width-probe` does. And **never let a test re-derive a constant from
+itself**: `popup_width([185]) == 221` read like a confirmation at a second request and was
+arithmetic, and its 185 was not even a measurement — it was a request ADR 0006 *computed*
+for a popup that cannot show accelerators, quoted back later as though it had been
+observed. A number's provenance has to travel with it, because in a table of measurements
+one computed row is invisible.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by

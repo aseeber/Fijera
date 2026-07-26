@@ -10,6 +10,7 @@
     python tools/menupopup.py --dropdown-probe # every drop-down branch, no Fiji
     python tools/menupopup.py --scroll         # Fiji's own popup, clamped and scrolling
     python tools/menupopup.py --scroll-probe   # the clamp's four cases, no Fiji
+    python tools/menupopup.py --width-probe    # what the width pad is made of, no Fiji
     python tools/menupopup.py --sheet          # write the review sheet
 
 `--scroll` needs `PYFIJI_SUBMENU_ITEMS=70` on the Fiji side; see `capture_scrolled`.
@@ -87,7 +88,7 @@ therefore *ancestry*, not popup-ness, which also means a probe frame with a real
 `MenuBar` would show one.
 
 What the probe does and does not establish. Windows supplies the item rectangles and
-the popup's granted width, so `POPUP_WIDTH_PAD` gets tested with an accelerator
+the popup's granted width, so the width pad gets tested with an accelerator
 actually present rather than argued for from arithmetic. The eight lines that place
 the string are ours, transcribed from `AwtMenuItem::DrawSelf` lines 449-465 — and
 there is nothing of Windows' in them to measure: `textRect` starts as `drawInfo.rcItem`
@@ -1111,16 +1112,18 @@ def report_accel(measured, out=sys.stdout):
         requests.append(fiji_menubar.popup_item_width(
             fm.horizontalAdvance(label),
             fm.horizontalAdvance(text) if text else None))
-    want = fiji_menubar.popup_width(requests)
+    # This popup has a separator in it (index 3), which #26 found is worth 22 px.
+    want = fiji_menubar.popup_width(requests, separator=True)
     client = measured["client"][0]
     print("\nACCEL PROBE -- owner-draw popup with a real shortcutLabel", file=out)
     print(f"  window {measured['window'][0]}x{measured['window'][1]}"
           f"  client {measured['client'][0]}x{measured['client'][1]}", file=out)
-    print(f"  widest request {max(requests)} + pad {fiji_menubar.POPUP_WIDTH_PAD}"
+    print(f"  widest request {max(requests)} + pad "
+          f"{fiji_menubar.popup_width_pad(separator=True)}"
           f" = {want}   granted {client}   "
           f"{'agree' if client == want else 'DISAGREE'}", file=out)
-    print(f"  -- so POPUP_WIDTH_PAD survives an accelerator; #20 measured it at "
-          f"requests of 111 and 185 with none rendered", file=out)
+    print(f"  -- so the pad survives an accelerator; #20 measured it on a popup with a "
+          f"separator too, and --width-probe is where the two terms come from", file=out)
     heights = sorted({h for _, k, _, _, _, h in measured["items"] if k == "item"})
     print(f"  item heights {heights}   "
           f"{'agree' if heights == [fiji_menubar.POPUP_ITEM_H] else 'DISAGREE'}",
@@ -1732,6 +1735,258 @@ def scroll_crop(arr, rows=SCROLL_CROP, gap=8):
 
 
 # --------------------------------------------------------------------------
+# WHAT WINDOWS ADDS TO A POPUP'S WIDTH (#26)
+# --------------------------------------------------------------------------
+#: One case is one popup, as (name, spec, what the case is for). A spec entry is a dict:
+#:
+#:   label    the item's text
+#:   accel    an accelerator, folded into the request the way `MeasureSelf` does
+#:   kind     "owner" (the default, what `AwtMenu::AddItem` always produces), "string"
+#:            (what it never produces), or "sep"
+#:   sub      child labels, which makes the item `MF_POPUP`
+#:   checked  `MF_CHECKED`
+#:
+#: The cases exist to change one thing at a time against a fixed item set. `POPUP_WIDTH_PAD`
+#: was measured on two popups that both had a separator in them, so the pair that isolates
+#: it is the third and fourth here: the same nine labels, with the separator taken out.
+WIDTH_ITEMS = ("8-bit", "16-bit", "32-bit", "8-bit Color", "Show Info...",
+               "Properties...", "a disabled item")
+WIDTH_WIDE = ("Brightness/Contrast...", "Window/Level...", "Color Balance...")
+
+#: A window class cannot be registered twice, so each probe needs its own name. A counter
+#: rather than `id(spec)`, which is reused the moment a spec is collected.
+_WIDTH_SEQ = [0]
+
+
+def _width_spec(labels, **kw):
+    return [{"label": lab, "kind": "sep"} if lab == "-" else dict(label=lab, **kw)
+            for lab in labels]
+
+
+def width_cases():
+    """The sweep, built rather than spelled out so the item set is visibly held fixed."""
+    accel = [dict(label=lab, accel=(fiji_menubar.accelerator_text(key, shift)
+                                    if key else None))
+             for lab, key, shift, _ in ACCEL_ITEMS if lab != "-"]
+    cases = [
+        ("nine labels, one separator", _width_spec(WIDTH_ITEMS[:4] + ("-",)
+                                                   + WIDTH_ITEMS[4:]),
+         "what #20 measured: 111 -> 147"),
+        ("nine labels, no separator", _width_spec(WIDTH_ITEMS),
+         "the same request, 22 px narrower -- the pair that isolates the term"),
+        ("nine labels, five separators",
+         _width_spec(WIDTH_ITEMS[:1] + ("-",) * 5 + WIDTH_ITEMS[1:]),
+         "per popup and not per separator"),
+        ("three wide labels", _width_spec(WIDTH_WIDE), "155 -> 169"),
+        ("...and a separator", _width_spec(WIDTH_WIDE + ("-",)),
+         "the same 22 at a different magnitude, so it widens rather than floors"),
+        ("...and a STRING row instead",
+         _width_spec(WIDTH_WIDE) + [dict(label="x", kind="string")],
+         "the real predicate: any row Windows measures itself"),
+        ("...and an MF_POPUP item",
+         _width_spec(WIDTH_WIDE) + [dict(label="Adjust", sub=list(WIDTH_WIDE))],
+         "the arrow column ruled out"),
+        ("...and a checked item",
+         _width_spec(WIDTH_WIDE) + [dict(label="Size...", checked=True)],
+         "the check column ruled out"),
+        ("...and twelve more rows", _width_spec(WIDTH_WIDE + WIDTH_ITEMS + WIDTH_ITEMS[:5]),
+         "the row count ruled out"),
+        ("accelerators on some items", accel, "#21's items with its separator removed"),
+        ("accelerators on every item",
+         [dict(label=lab, accel="Ctrl+W") for lab in WIDTH_WIDE],
+         "the accelerator column ruled out"),
+    ]
+    for text in ("A", "Adjust", "a disabled item", "Brightness/Contrast..."):
+        cases.append((f"one item {text!r}, no separator", _width_spec(("8-bit", text)),
+                      "the magnitude sweep"))
+        cases.append((f"one item {text!r}, separator", _width_spec(("8-bit", "-", text)),
+                      "the same, 22 px wider"))
+    return tuple(cases)
+
+
+def capture_width_probe(spec, at=(240, 240), sub_at=None):
+    """One popup from `spec`, measured. Returns (measured, requests) or None.
+
+    Generalises `capture_scroll_probe` in the one direction #26 needs -- the *contents* of
+    the request rather than the number of them -- and records what `WM_MEASUREITEM`
+    actually returned, so the granted width is compared against a measurement of the
+    request rather than a recomputation of it.
+
+    With `sub_at` the item at that index is opened as a real submenu (`MN_SELECTITEM` +
+    `MN_OPENHIERARCHY`, #23's route) and both popups come back, which is what crosses "has
+    a separator" against "is a submenu" -- the one confound Fiji's own two popups cannot
+    separate, since they differ in both at once.
+    """
+    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
+                          _arial_hfont)
+    k32 = C.WinDLL("kernel32", use_last_error=True)
+    u32.CreateWindowExW.restype = W.HWND
+    u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
+                                    C.c_int, C.c_int, C.c_int, W.HWND, W.HMENU,
+                                    W.HINSTANCE, W.LPVOID]
+    hfont = _arial_hfont()
+    check = fiji_menubar.POPUP_CHECK_GUTTER
+    labels = {i: item.get("label", "") for i, item in enumerate(spec)}
+    for i, item in enumerate(spec):
+        for j, name in enumerate(item.get("sub") or ()):
+            labels[1000 * (i + 1) + j] = name
+    requests, result, children = {}, {}, []
+
+    def advance(hdc, text):
+        size = W.SIZE()
+        gdi.GetTextExtentPoint32W(hdc, text, len(text), C.byref(size))
+        return size
+
+    def wndproc(hwnd, msg, wp, lp):
+        if msg == WM_MEASUREITEM:
+            mi = MEASUREITEMSTRUCT.from_address(lp)
+            if mi.CtlType == ODT_MENU:
+                key = mi.itemData
+                item = (spec[key] if key < 1000 else {})
+                hdc = u32.GetDC(hwnd)
+                old = gdi.SelectObject(hdc, hfont)
+                width = advance(hdc, labels[key]).cx + check
+                if item.get("accel"):
+                    width += advance(hdc, item["accel"]).cx + check
+                gdi.SelectObject(hdc, old)
+                u32.ReleaseDC(hwnd, hdc)
+                mi.itemWidth, mi.itemHeight = width, fiji_menubar.POPUP_ITEM_H
+                requests[key] = width
+                return 1
+        if msg == WM_DRAWITEM:
+            di = DRAWITEMSTRUCT.from_address(lp)
+            if di.CtlType == ODT_MENU:
+                label = labels[di.itemData]
+                brush = gdi.CreateSolidBrush(u32.GetSysColor(COLOR_MENU))
+                u32.FillRect(di.hDC, C.byref(di.rcItem), brush)
+                gdi.DeleteObject(brush)
+                old = gdi.SelectObject(di.hDC, hfont)
+                gdi.SetBkMode(di.hDC, 1)                        # TRANSPARENT
+                size = advance(di.hDC, label)
+                gdi.SetTextColor(di.hDC, u32.GetSysColor(COLOR_MENUTEXT))
+                gdi.TextOutW(di.hDC, di.rcItem.left + check,
+                             (di.rcItem.top + di.rcItem.bottom - size.cy) // 2,
+                             label, len(label))
+                gdi.SelectObject(di.hDC, old)
+                return 1
+        if msg == WM_TIMER:
+            u32.KillTimer(hwnd, wp)
+            found = open_popups(minimum=0)
+            if wp == 1 and sub_at is not None and found:
+                # Recorded while there is exactly one popup, for the reason
+                # `probe_submenu` gives: once the child is up the rects cannot say which
+                # is which.
+                result["parent"] = found[0][0]
+                open_hierarchy(found[0][0], sub_at)
+                u32.SetTimer(hwnd, 2, 300, None)
+                return 0
+            result["popups"] = [(h, measure_open_popup(h, r)) for h, r in found]
+            u32.EndMenu()
+            return 0
+        return u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+    proc = WNDPROC(wndproc)
+    _WIDTH_SEQ[0] += 1
+    cls = f"PyFijiWidthProbe{_WIDTH_SEQ[0]}"
+    wc = _WNDCLASSW()
+    wc.lpfnWndProc = proc
+    wc.hInstance = k32.GetModuleHandleW(None)
+    wc.lpszClassName = cls
+    if not u32.RegisterClassW(C.byref(wc)):
+        raise RuntimeError(f"RegisterClass failed: {C.get_last_error()}")
+    hmenu = u32.CreatePopupMenu()
+    for index, item in enumerate(spec):
+        kind = item.get("kind", "owner")
+        if kind == "sep":
+            u32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
+            continue
+        flags = MF_OWNERDRAW if kind == "owner" else 0
+        if item.get("checked"):
+            flags |= 0x0008                                     # MF_CHECKED
+        if item.get("sub"):
+            child = u32.CreatePopupMenu()
+            children.append(child)
+            for j, name in enumerate(item["sub"]):
+                if name == "-":
+                    u32.AppendMenuW(child, MF_SEPARATOR, 0, None)
+                    continue
+                key = 1000 * (index + 1) + j
+                u32.AppendMenuW(child, flags, key, name)
+                info = MENUITEMINFOW()
+                info.cbSize, info.fMask = C.sizeof(info), MIIM_DATA
+                info.dwItemData = key
+                u32.SetMenuItemInfoW(child, j, True, C.byref(info))
+            u32.AppendMenuW(hmenu, flags | MF_POPUP, child, item["label"])
+        else:
+            u32.AppendMenuW(hmenu, flags, index + 1, item["label"])
+        info = MENUITEMINFOW()
+        info.cbSize, info.fMask, info.dwItemData = C.sizeof(info), MIIM_DATA, index
+        u32.SetMenuItemInfoW(hmenu, index, True, C.byref(info))
+    hwnd = u32.CreateWindowExW(0, cls, "width probe", 0x00CF0000, 40, 40, 200, 120,
+                               None, None, wc.hInstance, None)
+    try:
+        u32.SetForegroundWindow(hwnd)
+        u32.SetTimer(hwnd, 1, 300, None)
+        u32.TrackPopupMenu(hmenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
+                           at[0], at[1], 0, hwnd, None)
+    finally:
+        for child in children:
+            u32.DestroyMenu(child)
+        u32.DestroyMenu(hmenu)
+        u32.DestroyWindow(hwnd)
+        u32.UnregisterClassW(cls, wc.hInstance)
+        gdi.DeleteObject(hfont)
+    found = result.get("popups")
+    if not found:
+        return None
+    if sub_at is None:
+        return found[0][1], requests
+    if len(found) != 2:
+        return None
+    which = [h for h, _ in found].index(result["parent"])
+    return found[which][1], found[1 - which][1], requests
+
+
+def report_width_probe(out=sys.stdout):
+    """The whole sweep against `fiji_menubar.popup_width`, with no Fiji involved."""
+    print("\nWHAT WINDOWS ADDS TO A POPUP'S WIDTH -- owner-draw probe", file=out)
+    for name, spec, why in width_cases():
+        got = capture_width_probe(spec)
+        if not got:
+            print(f"  {name:34} nothing opened", file=out)
+            continue
+        measured, requests = got
+        separator = any(item.get("kind") == "sep" or item.get("kind") == "string"
+                        for item in spec)
+        items = [w for key, w in requests.items() if key < 1000]
+        want = fiji_menubar.popup_width(items, separator)
+        client = measured["client"][0]
+        print(f"  {name:34} request {max(items):4}  granted {client:4}  "
+              f"pad {client - max(items):3}  rule {want:4} "
+              f"{'OK   ' if want == client else 'WRONG'}  {why}", file=out)
+    print("\n  and the cross, because Fiji's own two popups differ in both at once",
+          file=out)
+    for parent_sep in (False, True):
+        for child_sep in (False, True):
+            parent = (_width_spec(WIDTH_ITEMS + (("-",) if parent_sep else ()))
+                      + [dict(label="Adjust",
+                              sub=list(WIDTH_WIDE) + (["-"] if child_sep else []))])
+            got = capture_width_probe(parent, sub_at=len(parent) - 1)
+            name = (f"parent {'sep' if parent_sep else '---'}, "
+                    f"child {'sep' if child_sep else '---'}")
+            if not got:
+                print(f"  {name:34} nothing opened", file=out)
+                continue
+            top, child, requests = got
+            pitems = [w for key, w in requests.items() if key < 1000]
+            citems = [w for key, w in requests.items() if key >= 1000]
+            print(f"  {name:34} parent {max(pitems):4} -> {top['client'][0]:4} "
+                  f"(rule {fiji_menubar.popup_width(pitems, parent_sep):4})"
+                  f"   child {max(citems):4} -> {child['client'][0]:4} "
+                  f"(rule {fiji_menubar.popup_width(citems, child_sep):4})", file=out)
+
+
+# --------------------------------------------------------------------------
 # PyFiji's side
 # --------------------------------------------------------------------------
 def render_pyfiji_scrolled(count=70):
@@ -1918,6 +2173,8 @@ if __name__ == "__main__":
             arr = np.asarray(Image.open(DROPDOWN_REFERENCE).convert("RGB"))
             extra.append((f"Fiji's band and drop-down: "
                           f"{arr.shape[1]}x{arr.shape[0]}", arr))
+    if "--width-probe" in sys.argv:
+        report_width_probe()
     if "--scroll-probe" in sys.argv:
         report_scroll_probe()
     if "--scroll" in sys.argv or "--sheet" in sys.argv:
@@ -1948,12 +2205,11 @@ if __name__ == "__main__":
                           f"{arr.shape[1] - margin}x{arr.shape[0] - margin} popup",
                           scroll_crop(arr)))
         mine_scrolled, _keep_scroll = render_pyfiji_scrolled()
-        # The widths differ by 22 px and #24 is not the reason: Windows granted the widest
-        # item request + 14 here where `POPUP_WIDTH_PAD` adds 36, and 36 is what reproduces
-        # Fiji's own `Window` drop-down exactly. Its own ticket; see `POPUP_WIDTH_PAD`.
+        # This pane used to be 22 px wider than Fiji's and said so, because the width pad
+        # was one constant measured on popups that all had a separator. #26 split it, and
+        # these 70 rows have no separator, so the two are now the same width.
         extra.append((f"PyFiji, clamped: first and last {SCROLL_CROP} rows of a "
-                      f"{mine_scrolled.shape[1]}x{mine_scrolled.shape[0]} popup "
-                      f"(22 px wider -- see POPUP_WIDTH_PAD, not #24)",
+                      f"{mine_scrolled.shape[1]}x{mine_scrolled.shape[0]} popup",
                       scroll_crop(mine_scrolled)))
     if "--submenu" in sys.argv:
         pair = capture_submenu()
