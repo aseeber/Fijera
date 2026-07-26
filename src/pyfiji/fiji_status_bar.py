@@ -31,6 +31,16 @@ bar begins. ADR 0005 reproduces Fiji's defects rather than improving on them, so
 the width is transcribed as measured; the 261 px overhang lands under the
 right-hand widgets, which paint over it.
 
+**And `JLabel` in that dump is load-bearing, not incidental (#18).** Being Swing
+rather than a native AWT `Label` is what makes the status row the one place in the
+current application whose text position is laid out from Java2D's `FontMetrics`
+instead of from a constant measured here — Swing centres `fm.getHeight()` and adds
+`fm.getAscent()`, and those are the *composite* numbers, 2 and 3 px away from what
+Qt reports for the face that draws the glyphs. The baseline lands at 14 inside this
+18 px box, PyFiji's Qt label agrees, and the agreement is a cancellation rather than
+a match: see `pyfiji.ij1.fonts.swing_label_baseline` and
+`docs/wayfinder/statuslabel-swing-300x18.png`, which is Swing's own pixels for it.
+
 What was **not** measured, and so is not claimed here: the search field's own font
 and border style. `pyfiji.ui.status_bar` uses the UI face and Qt's default frame,
 which is a guess flagged as one, not a transcription.

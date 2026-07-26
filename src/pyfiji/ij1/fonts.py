@@ -38,6 +38,12 @@ Verified against `arial.ttf` parsed byte-wise — at a 15 px em the TTF gives
 ascent 13.58, descent 3.18, height 17.25, advance('n') 8.34; Qt's
 `setPixelSize(15)` reports 14 / 3 / 17 / 8, and `setPointSize(15)` reports
 18 / 4 / 22 / 11.
+
+**Those are Arial's numbers, and ij1 never asks for Arial.** It asks for
+`SansSerif`, which resolves to Arial for *glyphs* and to something else entirely
+for *metrics* — `FontMetrics` at a 15 px em reports 16 / 4 / 20 rather than
+14 / 3 / 17. See `java_font_metrics` below (#18), which is where that comes from
+and what to use wherever a dimension is derived rather than drawn.
 """
 
 # Arial is proprietary and cannot be bundled. Liberation Sans is metric-compatible
@@ -72,3 +78,144 @@ INFO_LINE_FONT_SIZE = 12
 
 #: ImageCanvas.java:386 — smallFont, for overlay and ROI labels.
 SMALL_FONT_SIZE = 9
+
+
+# --------------------------------------------------------------------------
+# What FontMetrics reports, which is not what the face says (#18)
+# --------------------------------------------------------------------------
+# Wherever ij1 derives a dimension from `FontMetrics` rather than drawing to a
+# transcribed constant, THESE are the numbers, and they are 2-3 px larger than the
+# ones Qt reports for the face that actually draws the glyphs. Two independent
+# mechanisms, both read from jdk8u rather than fitted to the observations:
+#
+# 1. A LOGICAL FAMILY IS A COMPOSITE, AND ONLY ITS FIRST FEW SLOTS DEFINE METRICS.
+#    `new Font("SansSerif", ...)` is a `CompositeFont` of fifteen physical faces on
+#    this desktop. `CompositeStrike.getFontMetrics` merges slots `0` through
+#    `numMetricsSlots` and `StrikeMetrics.merge` takes the **max** of ascent,
+#    descent and leading; the rest are fallback slots and contribute nothing
+#    ("Only the first numMetricsSlots slots are used for font metrics",
+#    CompositeFont.java:82-85). `sequence.allfonts=alphabetic/default,dingbats,symbol`
+#    makes those three Arial, Wingdings and **Symbol** — and Symbol is the tallest,
+#    so the ascent of every ij1 label comes from a face whose glyphs ij1 never
+#    draws. `allfonts.symbols=Segoe UI Symbol` is taller still at 2210/2048, and is
+#    correctly absent: the plural key belongs to the *fallback* sequences.
+#
+# 2. FONTMETRICS ROUNDS UP, WITH A 0.95 DEAD ZONE. `roundingUpValue = 0.95f`, and
+#    each public accessor is `(int)(roundingUpValue + <float>)` — a ceiling that
+#    stops just short of one. That alone puts Arial's own descent at 4 where Qt and
+#    GDI both say 3, so even a physical-face target would not have matched.
+#
+# The scaling underneath is plain linear — `hhea` value times size over unitsPerEm,
+# with no grid-fitting — which is why hinting moves none of this and why the whole
+# rule is exact arithmetic rather than a table. `tools/text_diff.py --metrics`
+# checks it against Java2D's own answers, and the tests assert every size 1..64 px.
+#
+# Line numbers are from the openjdk/jdk8u mirror's master. Fiji bundles 8u322; the
+# files are stable across the release, but read them as file+method citations first
+# and line numbers second, the same reading rule the UI inventory carries for 1.54u.
+
+#: `hhea` ascender / -descender / lineGap in 2048ths of an em, parsed byte-wise from
+#: the faces `fontconfig.properties` names. Arial's 2048 is its own unitsPerEm;
+#: Courier New and Times New Roman are likewise 2048, so these are verbatim.
+METRICS_SLOTS_2048 = {
+    "Arial": (1854, 434, 67),
+    "Wingdings": (1841, 432, 0),
+    "Symbol": (2059, 450, 0),
+    "Courier New": (1705, 615, 0),
+    "Times New Roman": (1825, 443, 87),
+}
+
+#: `sequence.allfonts=alphabetic/default,dingbats,symbol` (fontconfig.properties:189)
+#: with `allfonts.dingbats=Wingdings` and `allfonts.symbol=Symbol` (lines 40, 42).
+#: Every logical family shares the last two and differs only in its alphabetic slot,
+#: which is the same mapping the module docstring quotes.
+METRICS_SLOTS = {
+    "SansSerif": ("Arial", "Wingdings", "Symbol"),
+    "Dialog": ("Arial", "Wingdings", "Symbol"),
+    "Monospaced": ("Courier New", "Wingdings", "Symbol"),
+    "Serif": ("Times New Roman", "Wingdings", "Symbol"),
+}
+
+UNITS_PER_EM = 2048
+
+
+def metrics_em(family="SansSerif"):
+    """The per-2048 triple `FontMetrics` is built from, for a logical family.
+
+    `StrikeMetrics.merge`, StrikeMetrics.java:128-149 — max of each term
+    independently, so the three can and do come from different faces. For
+    `SansSerif` that is Symbol's 2059 and 450 with Arial's 67 line gap; for
+    `Monospaced`, Symbol's ascent above Courier New's much deeper 615 descent.
+
+    A physical face name is accepted too, and simply returns its own triple —
+    which is what ij1 gets when a user picks a real face in a font dialog.
+    """
+    slots = METRICS_SLOTS.get(family)
+    if slots is None:
+        return METRICS_SLOTS_2048[family]
+    return tuple(max(METRICS_SLOTS_2048[s][i] for s in slots) for i in range(3))
+
+
+def java_font_metrics(size, family="SansSerif"):
+    """`FontMetrics.getAscent/getDescent/getLeading/getHeight` at a pixel size.
+
+    FontDesignMetrics.java:118 and 554-588, transcribed:
+
+        private static float roundingUpValue = 0.95f;
+        public int getAscent()  { return (int)(roundingUpValue + this.ascent); }
+        public int getDescent() { return (int)(roundingUpValue + this.descent); }
+        public int getLeading() { return (int)(roundingUpValue + descent + leading)
+                                       - (int)(roundingUpValue + descent); }
+        public int getHeight()  { return getAscent()
+                                       + (int)(roundingUpValue + descent + leading); }
+
+    Leading is a **residual** and height is the sum of two separately rounded
+    terms, not of three — the JDK's own comment says why: clients use the ascent to
+    pick a baseline, so the height has to leave whole-pixel room below it. Deriving
+    leading directly from the line gap gets a different answer at 13 px and again at
+    17, which is the trap this shape exists to avoid.
+
+    Returns a plain 4-tuple in `FontMetrics`' own order.
+    """
+    asc, desc, gap = metrics_em(family)
+    a = asc * size / UNITS_PER_EM
+    d = desc * size / UNITS_PER_EM
+    below = int(0.95 + d + gap * size / UNITS_PER_EM)
+    ascent, descent = int(0.95 + a), int(0.95 + d)
+    return ascent, descent, below - descent, ascent + below
+
+
+def swing_label_baseline(box_h, size, family="SansSerif"):
+    """Where a `JLabel` with `VerticalAlignment.CENTER` puts its baseline.
+
+    ij1's status line is one — `private JLabel statusLine` (ImageJ.java:113,177) —
+    so this is the one surface in the current application whose text position is
+    laid out from the numbers above rather than from a measured constant.
+
+        textR.height = fm.getHeight();                        SwingUtilities:1030
+        dy = (viewR.y + (viewR.height / 2))
+             - (labelR_y + (labelR_height / 2));              SwingUtilities:1093
+        int textY = paintTextR.y + fm.getAscent();            BasicLabelUI:195
+
+    Two separate truncating divisions, not one of the difference, which is what
+    makes the odd box heights come out where they do.
+
+    **Qt lands on the same integer, and it is a cancellation rather than
+    agreement.** Qt centres the line box by its own *height*, and its ascent is 2 px
+    smaller here while its height is 3 px smaller — two wrong numbers whose errors
+    cancel. Measured to hold at every box height from 13 to 32 px at this size, so
+    the 18 px box Fiji actually uses is not a lucky one. Pinned by test all the same,
+    because nothing about it is robust: change the status font size and the two
+    formulas can part company with no other symptom.
+
+    Qt's half of that comparison is **rendered and read back**, never modelled — the
+    obvious `round((box_h - height) / 2)` reports four spurious disagreements in
+    Python, whose `round` is banker's where Qt's is not. Same trap as
+    `menus.menu_font_size` and `image_canvas.off_screen_x2`, and it caught this
+    function's first draft.
+
+    Both divisions floor rather than round, and Java's `/` on positive ints
+    truncates, so `//` is the faithful operator here and not merely the closest one.
+    """
+    ascent, _, _, height = java_font_metrics(size, family)
+    return box_h // 2 - height // 2 + ascent

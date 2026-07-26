@@ -180,7 +180,52 @@ On Windows that is not the case — logical `SansSerif` *is* Arial — but it is
 
 Neither Liberation Sans nor any metric-compatible alternative (DejaVu Sans, Arimo, Helvetica) is installed on the development machine; Arial and `micross.ttf` are. So the Linux path is **unverified by measurement here** and rests on the Liberation project's compatibility claim.
 
+## 6. And resolution is only half of it: `FontMetrics` reports a *different* face (#18)
+
+Everything above answers "which face draws the glyphs". It does not answer "which face's numbers does `FontMetrics` report", and those turn out to be different questions — which is why section 4's Qt column matches `arial.ttf` and Java2D's does not.
+
+Measured against Fiji's own bundled JRE this time rather than read from source: `jjs` out of `C:\Utility\Fiji.app\java\win64\…\jre\bin` prints the composite's slots by name and file.
+
+```
+** Composite Font: Family=SansSerif Name=SansSerif.plain
+    Slot[0]=** TrueType Font: Family=Arial       fileName=C:\WINDOWS\Fonts\ARIAL.TTF
+    Slot[1]=** TrueType Font: Family=Wingdings   fileName=C:\WINDOWS\Fonts\WINGDING.TTF
+    Slot[2]=** TrueType Font: Family=Symbol      fileName=C:\WINDOWS\Fonts\SYMBOL.TTF
+    Slot[3..14]  Arial, Segoe UI Symbol, SimSun, MS Gothic, MingLiU-ExtB,
+                 SimSun-ExtB, Sylfaen
+```
+
+Fifteen slots, and **only the first three define metrics** — `numMetricsSlots`, from `sequence.allfonts=alphabetic/default,dingbats,symbol` (`fontconfig.properties:189`, with `allfonts.dingbats=Wingdings` at line 40 and `allfonts.symbol=Symbol` at line 42). `CompositeStrike.getFontMetrics` merges exactly those, and `StrikeMetrics.merge` takes the maximum of each term independently:
+
+| face | `hhea` ascender | descender | lineGap |
+|---|---|---|---|
+| Arial | 1854 | −434 | **67** |
+| Wingdings | 1841 | −432 | 0 |
+| **Symbol** | **2059** | **−450** | 0 |
+| *merged* | **2059** | **−450** | **67** |
+
+per 2048 units of em. Two consequences worth stating plainly:
+
+- **Symbol supplies the ascent of every label ij1 draws**, and its glyphs are never on screen. Slot 0 covers Latin, so the letterforms are Arial's and the vertical box is Symbol's.
+- **`Segoe UI Symbol` is taller still** — 2210/2048, which would give 17 px of ascent at a 15 px em rather than 16 — and does not participate, because `allfonts.symbols` (plural) is a *fallback* key. The two keys differ by one letter and by 151 units.
+
+On top of that, `FontMetrics` rounds **up**, with a 0.05 dead zone: `roundingUpValue = 0.95f`, and each accessor is `(int)(roundingUpValue + value)` (`FontDesignMetrics.java:118,554-588`). That is why 9 px reports an ascent of 9 — the float is 9.0483 and a true ceiling would say 10 — while 10 px reports 11 from 10.0537. Leading is the residual of two rounded sums, and height is their sum rather than the sum of three rounded terms.
+
+The scaling underneath is plain linear: value × size ÷ 2048, no grid-fitting, which is why hinting moves none of it. So the whole thing is exact arithmetic, transcribed in `pyfiji.ij1.fonts.java_font_metrics` and checked against Java2D's own answers at every size from 1 to 64 px for all four logical families.
+
+### Section 4's comparison, completed
+
+| em size | GDI `TEXTMETRIC` | Qt (`Arial`) | Java2D `Arial` | Java2D `SansSerif` |
+|---|---|---|---|---|
+| 12 px | 12/3/15 | 11/3/14 | 11/3/14 | **13/3/16** |
+| 13 px | 13/3/16 | 12/3/15 | 12/3/16 | **14/3/18** |
+| 15 px | 14/3/17 | 14/3/17 | 14/4/18 | **16/4/20** |
+| 19 px | 18/4/22 | 17/4/21 | 18/4/23 | **20/5/25** |
+
+ascent/descent/height throughout. The last column is the one ij1's own layout arithmetic uses. Note the third: asking Java2D for *Arial itself* still does not reproduce Qt, because of the 0.95 round-up — so the divergence was never one thing, and no single correction factor could have closed it.
+
 ## What could not be established
 
+- ~~**No Fiji install is reachable.**~~ **There is one, and the resolution chain has now been measured against its own JRE** — see section 6, which runs `jjs` out of `C:\Utility\Fiji.app` and gets the composite by name and by file. The rest of this bullet is left as written, because its reasoning was sound on what it knew:
 - **No Fiji install is reachable.** No `Fiji*` or `ImageJ*` directory on any mounted drive (C, D, E, F, G) and no JRE registered under `HKLM\SOFTWARE\JavaSoft`. The registry proves Fiji *ran* here, but its bundled JRE is gone, so the resolution chain above is read from the JDK sources rather than measured against the JRE that actually rendered those windows. Both JDK versions agree, which makes the risk small but not zero.
 - **Rendered pixels.** Everything here concerns face selection and metrics. Whether Qt's rasteriser puts the same ink on the screen as Java2D's at 15 px is a separate question, and it is the kind of claim the map already flags as needing a live Fiji.

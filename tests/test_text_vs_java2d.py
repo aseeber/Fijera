@@ -4,7 +4,7 @@
 ij1's sizes, produced by `tools/java_text_ref.js`. As with the toolbar reference,
 these are tests against the target rather than against PyFiji's own output.
 
-Two things are asserted and one deliberately is not.
+Three things are asserted and one deliberately is not.
 
 Asserted: **which antialiasing mode each path produces.** That is a hard fact with
 no rasteriser wiggle room — a greyscale blend cannot have G!=B — and it is the
@@ -16,6 +16,11 @@ per size — Java2D grid-fits its advances and Qt's `PreferFullHinting` reproduc
 them at every em size from 7 to 16 px, which is every size ij1 asks for except the
 19 px chevron. Before that this file could only *record* PyFiji's own numbers and
 say they were wrong.
+
+Asserted: **the status label's placement**, which is the third section and the only
+one about a *widget*. ij1's status line is a Swing `JLabel`, so Swing lays it out from
+Java2D's composite `FontMetrics` (#18) — numbers Qt does not report and PyFiji has to
+land on anyway. That one is an ink-mask equality, not a tolerance.
 
 Not asserted: **any residual tolerance on the glyph masks.** ADR 0001's bar is
 perceptual and named no number. The samples still do not match pixel-for-pixel,
@@ -38,6 +43,9 @@ from PySide6.QtWidgets import QApplication            # noqa: E402
 
 import hinting_sweep as hs                            # noqa: E402
 import text_diff as tx                                # noqa: E402
+
+from pyfiji import fiji_status_bar as fsb              # noqa: E402
+from pyfiji.ij1 import imagej                          # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -218,3 +226,96 @@ def test_the_reference_says_nothing_about_the_menu_bar():
     text Windows draws. So this reference constrains PyFiji's *painted* text only.
     """
     assert np.asarray(_need(15, "lcd")).shape == (30, 400, 3)
+
+
+# --------------------------------------------------------------------------
+# THE STATUS LABEL, WHICH IS A WIDGET AND NOT A PEN STROKE (#18)
+# --------------------------------------------------------------------------
+# `docs/wayfinder/statuslabel-swing-300x18.png` is the one reference here produced
+# by asking a *widget* to paint itself rather than by drawing a string: ij1's status
+# line is a JLabel (ImageJ.java:113,177), so Swing positions it from the composite
+# FontMetrics in pyfiji.ij1.fonts and PyFiji has to land on the same row without
+# access to those numbers through Qt.
+#
+# Asserted here: the ink's placement. Not asserted: its shading, for the same
+# reason as the tiles above -- and with one extra reason of its own, that
+# BasicLabelUI draws through the desktop's antialiasing hints rather than a mode
+# ij1 chose, so this asset is not evidence about which mode is right.
+
+LABEL_REF = "docs/wayfinder/statuslabel-swing-300x18.png"
+
+
+def _label_ref():
+    if not os.path.exists(LABEL_REF):
+        pytest.skip(f"no reference at {LABEL_REF} -- tools/java_text_ref.js")
+    from PIL import Image
+    return Image.open(LABEL_REF).convert("RGB")
+
+
+def _ink(img):
+    return (np.asarray(img).astype(int) != tx.BG[0]).any(-1)
+
+
+def test_the_status_label_reference_is_the_pinned_tile():
+    """So a regenerated asset cannot silently move the target: Fiji's own measured
+    label box is 18 px (fiji_status_bar.LABEL_H), and 300 is the crop."""
+    ref = _label_ref()
+    assert (ref.width, ref.height) == (300, fsb.LABEL_H)
+    rows = np.flatnonzero(_ink(ref).any(axis=1))
+    assert (rows.min(), rows.max()) == (4, 16)
+
+
+def test_pyfijis_status_label_lands_on_swings_own_rows(app):
+    """The assertion this ticket exists for. Not a tolerance: every inked pixel is
+    in the same place, so the baseline, the cap top and both descenders agree."""
+    ref = _label_ref()
+    mine = tx.render_status_label(ref.height, ref.width)
+    assert _ink(mine).shape == _ink(ref).shape
+    assert np.array_equal(_ink(mine), _ink(ref))
+
+
+def test_the_agreement_is_a_cancellation_of_two_wrong_numbers(app):
+    """And is worth knowing as one. Swing centres `fm.getHeight()` and adds
+    `fm.getAscent()`; Qt centres its own smaller height and adds its own smaller
+    ascent. Neither of Qt's two numbers is Java2D's, and the errors cancel."""
+    from PySide6.QtGui import QFontMetrics
+    from pyfiji.ij1 import fonts as ij_fonts
+    from pyfiji.ui.fonts import ij_font
+
+    qfm = QFontMetrics(ij_font(imagej.STATUS_FONT_SIZE))
+    java = ij_fonts.java_font_metrics(imagej.STATUS_FONT_SIZE)
+    assert qfm.ascent() == java[0] - 2
+    assert qfm.height() == java[3] - 3
+    assert ij_fonts.swing_label_baseline(fsb.LABEL_H, imagej.STATUS_FONT_SIZE) == 14
+
+
+def test_the_cancellation_holds_at_every_box_height_a_status_row_could_have(app):
+    """Rendered and read back at each height rather than modelled -- Qt's rounding of
+    the half pixel is not Python's, and `round((box - height) / 2)` reports four
+    spurious disagreements because Python's round is banker's. Same trap as
+    ij1.menus.menu_font_size.
+
+    The cap-top offset is calibrated from the reference itself, so the only thing
+    assumed is that the glyph shape does not change with the box -- which the equal
+    ink masks at four heights in the tool's own report show it does not.
+    """
+    from pyfiji.ij1 import fonts as ij_fonts
+
+    ref = _label_ref()
+    cap = (ij_fonts.swing_label_baseline(ref.height, imagej.STATUS_FONT_SIZE)
+           - int(np.flatnonzero(_ink(ref).any(axis=1))[0]))
+    for box in range(13, 33):
+        rows = np.flatnonzero(_ink(tx.render_status_label(box, ref.width)).any(axis=1))
+        assert len(rows), box
+        assert int(rows[0]) + cap == ij_fonts.swing_label_baseline(
+            box, imagej.STATUS_FONT_SIZE), box
+
+
+def test_the_reference_says_nothing_about_which_antialiasing_is_right():
+    """The boundary, asserted the way the menu-bar one above is. This tile's shading
+    is the desktop's, because SwingUtilities2 honours `awt.font.desktophints` -- so
+    it is fringed, and that fact is not evidence that ij1 asked for subpixel here.
+    """
+    ref = _label_ref()
+    a = np.asarray(ref).astype(int)
+    assert int((a[:, :, 1] != a[:, :, 2]).sum()) > 0
