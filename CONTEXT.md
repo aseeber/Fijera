@@ -173,7 +173,7 @@ cannot be made to show this", after finding a message that works and after askin
 application is asked to build costs nothing and stays at rung 1. Worth trying before a
 probe of our own, because the answer is then the real renderer's on the real request.
 
-Nine standing cautions. A reference asset nobody diffs against is not evidence.
+Ten standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -271,6 +271,28 @@ a value, split the question so the convention cannot hide inside the result
 (`tools/reader_survey.py` reports plane content as an order-blind multiset and plane order
 separately, for exactly this reason).
 
+**Tenth: a feature disabled by commenting it out leaves every other trace intact
+([#2](https://github.com/aseeber/PyFiji/issues/2)).** `Edit ▸ Options ▸ Conversions`'
+two flags are not persisted in 1.54p, and nothing about the code's surface says so: the
+`CALIBRATE_CONVERSIONS=1<<14` bit is still defined (`Prefs.java:62`), the public field is
+still declared (`:197`), `ImageConverter.setDoScaling` is still public and still called
+from the macro layer, and the dialog still offers both. What is gone is only the *load* and
+the *save* — `Prefs.java:600` and `:633` for one, `ImageConverter.java:14` for the other,
+all three commented out rather than deleted, with a hard-coded `true` on the next line. A
+reading that goes name → field → setter concludes "this is a preference" with four pieces of
+corroboration and no contradiction, and `useInvertingLut` beside it loads at `:567` and
+saves at `:609` normally, so "options here don't persist" is not available as a shortcut
+either. **The check that settles it is grep for the key across the whole tree and count
+*live* sites**: a preference must be read somewhere at startup and written somewhere on
+save, and if either end appears only inside a comment then it is a session variable wearing
+a preference's name. Sibling to the ninth in spirit — don't model the other library — and
+the exact inverse of #27's lesson: there, a comment named an API that never existed; here,
+real code was moved *into* a comment and left the API around it looking healthy.
+
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
-of work PyFiji must make run end to end. Scope is defined by a slice, not by
-feature area.
+of work PyFiji must make run end to end. **A slice does not define scope**
+([#2](https://github.com/aseeber/PyFiji/issues/2)): the goal is all of Fiji's
+functionality, and a slice is the next thing made to run, so nothing is out of scope
+merely because the current slice does not touch it. Work is out of scope only on its
+own evidence. The earlier reading — that the first slice fixed the scope of the whole
+map — is withdrawn; see [`docs/wayfinder/first-milestones.md`](docs/wayfinder/first-milestones.md).
