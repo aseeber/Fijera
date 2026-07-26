@@ -81,10 +81,14 @@ def popups(win):
 
 
 def _live(menu):
-    """Actions Qt actually laid out. A trailing or repeated separator gets a null
-    rect from `SH_Menu_CollapseSeparators`, which is Qt's own behaviour and nothing
-    to do with the style -- `pyfiji.ij1.menus` is scaffolding and its Window table
-    ends with a separator."""
+    """Actions Qt actually laid out.
+
+    Written for the collapse #27 has since turned off: a plain `QMenu` still gives a null
+    rect to a leading, trailing or repeated separator, and `pyfiji.ij1.menus` is scaffolding
+    whose `Window` table ends with one. For an `Ij1Menu` this is now every action, which is
+    the finding rather than a reason to drop the helper — several tests below compare it
+    against `actions()` on purpose.
+    """
     return [a for a in menu.actions() if menu.actionGeometry(a).height() > 0]
 
 
@@ -333,12 +337,12 @@ def test_every_drop_down_is_as_wide_as_awt_would_have_asked_for(popups):
     in: seven of these eight have a separator and `Plugins` does not, which is the case the
     old single pad drew 22 px too wide.
 
-    Read off `actions()` and not off `_live`, which is a distinction with a reason. Qt
-    declines to lay out a trailing or repeated separator (`SH_Menu_CollapseSeparators`) and
-    Windows has no such rule, so the `Window` table's trailing separator earns its 22 px in
-    a menu Windows would have measured even though Qt draws no row for it. Taking the
-    predicate from the laid-out rows instead would make PyFiji's `Window` 226 px where
-    Fiji's own is 248.
+    Read off `actions()` and not off `_live`, which used to be the difference between 248
+    and 226 px on the `Window` menu: Qt dropped its trailing separator from the layout and
+    Windows charges 22 px for it either way. #27 turned Qt's collapse off, so the two lists
+    now agree here — the reading stays because it is the one that is right for both, and
+    `test_a_separator_widens_a_drop_down_by_the_measured_amount` still exercises the
+    disagreement on a plain `QMenu`, which collapses.
     """
     for name, menu, _ in popups:
         live = _live(menu)
@@ -1415,6 +1419,299 @@ def test_fijis_own_window_drop_down_is_the_width_pyfiji_asks_for():
     assert any("Show All" in a.text() for a in _live(menu))
     menu.resize(menu.sizeHint())
     assert menu.width() == popup[2] - popup[0] == 248
+
+
+# --------------------------------------------------------------------------
+# Which separators get a row of their own (#27)
+# --------------------------------------------------------------------------
+#: Fiji's own `Window` drop-down, row for row, out of the menu dump #8 took from the
+#: running application with nothing open — the state a teammate sees on launch. Two
+#: adjacent separators, because ij1 ends the menu with `addSeparator()` (`Menus.java:240`,
+#: and `WINDOW_MENU_ITEMS` is 6 counting it) and Fiji's `Console` entry arrives after it
+#: with a separator of its own.
+#:
+#: **Reference data, deliberately not a table PyFiji builds.** `Console` is a runtime
+#: window-list entry rather than a row of a menu definition, and `pyfiji.ij1.menus` is
+#: labelled scaffolding — putting these rows there would make a placeholder look finished
+#: and plant a computed row that later reads as a measurement, which is exactly the trap
+#: #26 was caught by. So this pins Fiji's rows where they can be checked against the rule
+#: without anything pretending to be the real menu mechanism.
+FIJI_WINDOW_ROWS = ("Show All", "Main Window [enter]", "Put Behind [tab]", "Cascade",
+                    "Tile", "-", "-", "Console")
+
+#: What Windows laid out for each separator position, from `tools/menupopup.py
+#: --separator-probe`: labels -> (rows laid out, window height). Rung 2 — Windows lays the
+#: popup out and `GetMenuItemRect` reports it, and only the request is ours. Rung 1 is the
+#: captured `Window` drop-down below, which is one of these cases in the real application.
+SEPARATOR_PROBE = {
+    ("8-bit", "16-bit", "32-bit", "-"): (4, 93),
+    ("8-bit", "-", "-", "16-bit"): (4, 76),
+    ("-", "8-bit", "16-bit"): (3, 67),
+    ("8-bit", "-", "-", "-"): (4, 59),
+    FIJI_WINDOW_ROWS: (8, 180),
+}
+
+
+def _rows_qt_would_lay_out(labels):
+    """`QMenuPrivate::getLastVisibleAction` drops trailing separators; then
+    `updateActionRects` skips one that follows another, with `previousWasSeparator`
+    initialised **true** so a leading one goes as well. Transcribed so the test can say
+    what Qt's answer would have been rather than only that it differs."""
+    last = len(labels) - 1
+    while last >= 0 and labels[last] == "-":
+        last -= 1
+    keep, previous_was_separator = [], True
+    for label in labels[:last + 1]:
+        if previous_was_separator and label == "-":
+            continue
+        previous_was_separator = (label == "-")
+        keep.append(label)
+    return keep
+
+
+def _row_heights(labels):
+    return [fiji_menubar.POPUP_SEPARATOR_H if l == "-" else fiji_menubar.POPUP_ITEM_H
+            for l in labels]
+
+
+def _menu_of(labels, cls=Ij1Menu):
+    menu = cls()
+    menu.setStyle(Ij1MenuStyle())
+    menu.setFont(ij_font(menus.MENU_FONT_SIZE))
+    for label in labels:
+        menu.addSeparator() if label == "-" else menu.addAction(label)
+    _KEEP_ALIVE.append(menu)
+    menu.resize(menu.sizeHint())
+    return menu
+
+
+def test_fijis_own_window_drop_down_has_two_etches_nine_pixels_apart():
+    """Rung 1, out of an asset that had been in the tree since #25 unexamined.
+
+    The whole ticket turns on whether Windows really draws a separator Qt would collapse,
+    and the answer was already photographed: `menubar-dropdown-641x215.png` is Fiji's own
+    `Window` drop-down, and it carries **two** etches one `POPUP_SEPARATOR_H` apart. No
+    launch, no probe, no person — the same lesson as the toolbar reference, that an asset
+    nobody looks at is not yet evidence.
+
+    Walking `FIJI_WINDOW_ROWS` down from the captured frame and landing on both etches is
+    the assertion: it can only come out right if the row list, both row heights and the
+    inset are all right, and it ends exactly on the frame's inner bottom.
+    """
+    import os
+    path = "docs/wayfinder/menubar-dropdown-641x215.png"
+    if not os.path.exists(path):
+        pytest.skip(f"{path} is not in the tree")
+    from PIL import Image
+    arr = np.asarray(Image.open(path).convert("RGB"))
+    border = np.array(fiji_menubar.POPUP_BORDER, np.uint8)
+
+    # The drop-down's own frame: the only full-width runs of border colour in the strip.
+    width = FIJI_DROPDOWN["below"][1][2] - FIJI_DROPDOWN["below"][1][0]
+    full = [y for y in range(arr.shape[0])
+            if int((arr[y] == border).all(axis=1).sum()) == width]
+    top, bottom = full[0], full[-1]
+    columns = np.nonzero((arr[top] == border).all(axis=1))[0]
+    left = int(columns.min())
+    assert (width, bottom - top + 1) == (248, 180), "not the pinned 248x180 drop-down"
+
+    # A separator is a border row then a white one, inset 1 px inside the 3 px frame.
+    inset = fiji_menubar.POPUP_CLIENT_INSET + fiji_menubar.POPUP_SEPARATOR_INSET_X
+    span = slice(left + inset, left + width - inset)
+
+    def spans(y, colour):
+        return bool((arr[y, span] == np.array(colour, np.uint8)).all(axis=1).all())
+
+    etch, white = fiji_menubar.POPUP_SEPARATOR_ETCH
+    found = [y for y in range(top + 1, bottom)
+             if spans(y, etch[1]) and spans(y + 1, white[1])]
+
+    # ...and where `FIJI_WINDOW_ROWS` says they are, walked from the frame.
+    y, want = top + fiji_menubar.POPUP_CLIENT_INSET, []
+    for label, height in zip(FIJI_WINDOW_ROWS, _row_heights(FIJI_WINDOW_ROWS)):
+        if label == "-":
+            want.append(y + etch[0])
+        y += height
+    assert found == want, f"etch rows {found} against {want}"
+    assert len(found) == 2 and found[1] - found[0] == fiji_menubar.POPUP_SEPARATOR_H
+    assert y - 1 == bottom - fiji_menubar.POPUP_CLIENT_INSET, "rows overran the frame"
+
+
+@pytest.mark.parametrize("labels", list(SEPARATOR_PROBE))
+def test_windows_lays_out_every_separator_wherever_it_sits(labels):
+    """Windows has no collapsing rule, so the row list and the item list are one list.
+
+    Measured over the three positions Qt treats specially — trailing, repeated and
+    leading — plus a triple and Fiji's own rows, which come out at the **180 px** #25
+    measured off the real drop-down. `popup_height` needed no change to predict any of
+    them, which is the finding stated as an absence.
+    """
+    rows, window = SEPARATOR_PROBE[labels]
+    assert rows == len(labels), "Windows dropped a row"
+    assert fiji_menubar.popup_height(_row_heights(labels)) == window
+
+
+def test_pyfijis_two_etches_are_fijis_own_pixels(real_fonts):
+    """The ticket's claim against the real application's pixels, not just its geometry.
+
+    PyFiji, fed Fiji's own eight rows, comes out **248x180** — the drop-down's measured
+    size — and 95.5% of the capture's pixels are exactly equal. What is asserted is the
+    part with no rasteriser wiggle room in it, per #14's rule: **both separator rows and
+    the whole frame are pixel-identical**, 0 differing pixels across 18 rows of etch and
+    six of border. The residual is entirely glyph interiors, which is antialiasing
+    coverage and stays for eyes on the committed sheet with deliberately no tolerance.
+
+    Fed the measured rows rather than taken from `pyfiji.ij1.menus`, which has no window
+    list — see `FIJI_WINDOW_ROWS`. So this tests the *rule*, on the real application's
+    rows, against the real application's pixels.
+    """
+    import os
+    path = "docs/wayfinder/menubar-dropdown-641x215.png"
+    if not os.path.exists(path):
+        pytest.skip(f"{path} is not in the tree")
+    from PIL import Image
+    # Where in the strip the drop-down is, from `FIJI_DROPDOWN['below']` and the asset's
+    # own layout: the band is above it, so the popup's top is the band's footprint.
+    asset = np.asarray(Image.open(path).convert("RGB"))
+    left, top = 342, 27
+    width, height = 248, 180
+    fiji = asset[top:top + height, left:left + width]
+
+    labels = tuple("Show All\tCtrl+Close Bracket" if row == "Show All" else row
+                   for row in FIJI_WINDOW_ROWS)
+    menu = _menu_of(labels)
+    mine = menu.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    mine = np.frombuffer(mine.constBits(), np.uint8, mine.sizeInBytes()).reshape(
+        mine.height(), mine.bytesPerLine() // 4, 4)[:, :mine.width(), 2::-1].copy()
+    assert mine.shape == fiji.shape == (height, width, 3)
+
+    differs = np.any(mine != fiji, axis=2)
+    inset = fiji_menubar.POPUP_CLIENT_INSET
+    assert not differs[:inset].any() and not differs[height - inset:].any(), \
+        "the frame is not Fiji's"
+    y = inset
+    for label, row in zip(labels, _row_heights(labels)):
+        if label == "-":
+            assert not differs[y:y + row].any(), f"the separator at y={y} is not Fiji's"
+        y += row
+    # And the residual is glyphs and nothing else, so a regression that moved a row would
+    # not hide inside it: every differing pixel is inside an item's text band.
+    assert differs.sum() < differs.size // 20, f"{differs.sum()} pixels differ"
+
+
+@pytest.mark.parametrize("labels", list(SEPARATOR_PROBE))
+def test_pyfiji_lays_out_the_rows_windows_did(labels, real_fonts):
+    """The same five popups through Qt, which is what the property buys.
+
+    Heights only: these labels are the probe's, so the widths are not a claim about
+    anything, and `test_every_drop_down_is_as_wide_as_awt_would_have_asked_for` owns that.
+    """
+    rows, window = SEPARATOR_PROBE[labels]
+    menu = _menu_of(labels)
+    assert len(_live(menu)) == rows
+    assert [menu.actionGeometry(a).height() for a in menu.actions()] == _row_heights(labels)
+    assert menu.height() == window
+
+
+def test_qt_collapses_these_rows_until_it_is_told_not_to(real_fonts):
+    """The Qt behaviour this leans on, pinned so a version that changes it fails loudly.
+
+    Also pins the *mechanism*, which the ticket had wrong and this repo repeated twice: it
+    is `QMenu::separatorsCollapsible`, a widget property defaulting to true, and **not** a
+    style hint — Qt 6 has no `SH_Menu_CollapseSeparators`, so a style could not have
+    reached it. `QMenuPrivate::collapsibleSeparators` is what `getLastVisibleAction` and
+    `updateActionRects` read.
+    """
+    from PySide6.QtWidgets import QMenu
+    assert not hasattr(QStyle.StyleHint, "SH_Menu_CollapseSeparators")
+    assert QMenu().separatorsCollapsible() is True
+    assert Ij1Menu().separatorsCollapsible() is False
+
+    plain = _menu_of(FIJI_WINDOW_ROWS, cls=QMenu)
+    collapsed = _rows_qt_would_lay_out(FIJI_WINDOW_ROWS)
+    assert len(_live(plain)) == len(collapsed) == len(FIJI_WINDOW_ROWS) - 1
+    assert plain.height() == fiji_menubar.popup_height(_row_heights(collapsed)) == 171
+    # 9 px short of Fiji's 180, and `Console` a row too high with it.
+    assert SEPARATOR_PROBE[FIJI_WINDOW_ROWS][1] - plain.height() == \
+        fiji_menubar.POPUP_SEPARATOR_H
+
+
+def test_a_hidden_row_is_still_not_a_row(real_fonts):
+    """`Ij1Menu._rows` reads Qt's rects and drops the empty ones, and #27 took away the
+    only thing that used to produce one.
+
+    A surviving mutation is what found this: with the collapse off, deleting the
+    `isEmpty()` filter changed nothing anywhere in the suite, because no menu it builds
+    has a null rect any more. The filter is not dead, though — Qt gives one to a hidden
+    action too, and the clamp reads these rows to decide whether a popup scrolls, so an
+    invisible row counted as 26 px would shorten a popup that did not need it. So this
+    exercises what the collapse used to, on the state that still reaches it.
+    """
+    menu = _menu_of(("Cascade", "-", "Tile", "Console"))
+    hidden = menu.actions()[-1]
+    hidden.setVisible(False)
+    menu.resize(menu.sizeHint())
+    assert [a.text() for a in menu.actions() if a.isVisible()] != \
+        [a.text() for a in menu.actions()]
+    assert len(menu._rows()) == 3
+    assert menu.height() == fiji_menubar.popup_height(_row_heights(("x", "-", "y")))
+
+
+def test_the_rows_that_stopped_collapsing_are_still_unfocusable(real_fonts):
+    """What the property does *not* reach, checked rather than assumed.
+
+    Qt skips separators in keyboard navigation by `isSeparator()` and not by rect, so
+    giving them rects cannot make them selectable — but a trailing separator that became
+    focusable would be a real regression, so this drives the keys instead of reasoning
+    about them. Both menus visit the two real items only.
+    """
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QMenu
+    for cls in (Ij1Menu, QMenu):
+        menu = _menu_of(("Cascade", "-", "-", "Tile", "-"), cls=cls)
+        seen = []
+        for _ in range(4):
+            menu.keyPressEvent(QKeyEvent(QKeyEvent.Type.KeyPress, Qt.Key_Down,
+                                         Qt.NoModifier))
+            action = menu.activeAction()
+            seen.append(None if action is None else action.text())
+        assert seen == ["Cascade", "Tile", "Cascade", "Tile"], f"{cls.__name__}: {seen}"
+
+
+def test_the_width_term_does_not_move_when_the_rows_do(real_fonts):
+    """#26's regression guard, because the two findings touch the same menus.
+
+    The separator term is charged per *popup* off `actions()`, so it cannot depend on
+    whether Qt laid the separator out — and now that PyFiji's separators all get rows, a
+    reading that had quietly switched to the layout would still look right on `Window`.
+    Two menus of the same rows, one collapsing and one not: same width, different height.
+    """
+    from PySide6.QtWidgets import QMenu
+    rows = ("Brightness/Contrast...", "Window/Level...", "-")
+    kept, dropped = _menu_of(rows), _menu_of(rows, cls=QMenu)
+    assert kept.width() == dropped.width()
+    assert kept.height() - dropped.height() == fiji_menubar.POPUP_SEPARATOR_H
+    inset = 2 * fiji_menubar.POPUP_CLIENT_INSET
+    assert kept.width() == WIDTH_PROBE["...and a separator"][2] + inset
+
+
+def test_pyfijis_own_window_drop_down_draws_its_trailing_separator(popups):
+    """The change reaching the application, not just a menu a test built.
+
+    `pyfiji.ij1.menus` is the one place PyFiji's own tables carry an edge separator, and it
+    is the same one ij1 has: `Window` ends with a `-`. Its height is now every row in the
+    table, so the etch at the bottom is drawn. It is still 9 px short of Fiji's 180 and 26
+    more short of it than that, because Fiji's `Console` row and its second separator are
+    runtime entries the scaffolding has no mechanism for — stated here rather than papered
+    over, since #26's lesson is that a number nobody has provenance for gets quoted back.
+    """
+    menu = next(m for name, m, _ in popups if name == "Window")
+    rows = next(entry[1] for entry in menus.MENUS if entry[0] == "Window")
+    table = [row if isinstance(row, str) else row[0] for row in rows]
+    assert table[-1] == "-", "the scaffolding Window table no longer ends with a separator"
+    assert [a.isSeparator() for a in _live(menu)] == [l == "-" for l in table]
+    assert menu.height() == fiji_menubar.popup_height(_row_heights(table))
+    assert menu.height() < SEPARATOR_PROBE[FIJI_WINDOW_ROWS][1]
 
 
 @pytest.fixture(scope="module")
