@@ -11,6 +11,14 @@ The 1 px error this replaces is worth recording: the previous QHBoxLayout produc
 a 19 px row where ij1's panel is 20 and Fiji's is 26, because the height came from
 Qt's sizeHint rather than from a measured constant.
 
+**The label's baseline inside that box is the one thing here Qt is trusted to place,
+and it is checked rather than trusted (#18).** Fiji's is a Swing `JLabel`, so its
+baseline comes from Java2D's composite `FontMetrics` — 14 in this 18 px box — while
+`AlignVCenter` computes it from Qt's, which are 2 px shorter in the ascent and 3 px
+shorter in the height. Those two errors cancel, at every box height from 13 to 32 px.
+`tests/test_text_vs_java2d.py` asserts PyFiji's ink against Swing's own pixels, so
+the day the cancellation stops holding it fails there rather than looking fine.
+
 Two widgets here are Fiji's, not ij1's, and both are chrome-only for now — ADR 0005
 wires their behaviour to the command table and the long-operation machinery, and
 neither of those exists yet. Tracked in

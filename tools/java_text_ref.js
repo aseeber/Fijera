@@ -64,9 +64,51 @@ function render(size, text, mode) {
           " ascent=" + fm.getAscent() + " descent=" + fm.getDescent());
 }
 
+// THE STATUS LABEL (#18)
+// ----------------------
+// The one reference here that is a *widget* rather than a pen stroke, and the only
+// place the current application lays text out from FontMetrics instead of from a
+// transcribed constant: ij1's status line is a JLabel (ImageJ.java:113,177), so
+// Swing centres it with the composite metrics described in pyfiji.ij1.fonts.
+//
+// A JLabel is lightweight, so paint() needs no peer and no window -- the same move
+// that got the toolbar reference, and immune to the always-on-top capture problem.
+// The bounds are Fiji's own measured ones (fiji_status_bar.LABEL_H is 18); the width
+// is cropped to 300 because Fiji's 870 px label is mostly empty.
+//
+// No antialiasing hint is set, deliberately: BasicLabelUI draws through
+// SwingUtilities2, which honours the desktop's own hints, and that is exactly what
+// Fiji's status line does. So this asset pins *placement*, and its shading is the
+// desktop's rather than a mode ij1 chose.
+function label(size, box_h, path) {
+    var JLabel = Java.type('javax.swing.JLabel');
+    var SwingConstants = Java.type('javax.swing.SwingConstants');
+    var LW = 300;
+    var img = new BufferedImage(LW, box_h, BufferedImage.TYPE_INT_RGB);
+    var g = img.createGraphics();
+    g.setColor(BG);
+    g.fillRect(0, 0, LW, box_h);
+    var l = new JLabel("ImageJ 1.54p; Java 1.8.0_322");
+    l.setFont(new Font("SansSerif", Font.PLAIN, size));
+    l.setForeground(Color.black);
+    l.setHorizontalAlignment(SwingConstants.LEFT);
+    l.setVerticalAlignment(SwingConstants.CENTER);
+    l.setSize(LW, box_h);
+    l.paint(g);
+    var fm = g.getFontMetrics(l.getFont());
+    g.dispose();
+    ImageIO.write(img, "png", new File(path));
+    print("  JLabel " + size + "px in " + box_h + "px box -> " + LW + "x" + box_h +
+          "   FontMetrics " + fm.getAscent() + "/" + fm.getDescent() + "/" +
+          fm.getLeading() + "/" + fm.getHeight() +
+          "   baseline " + (box_h / 2 - fm.getHeight() / 2 + fm.getAscent()));
+}
+
 print("Java2D text reference, " + PEN_X + "," + BASELINE + " on " + W + "x" + H +
       " of " + BG);
 for (var i = 0; i < SAMPLES.length; i++) {
     render(SAMPLES[i][0], SAMPLES[i][1], 'grey');
     render(SAMPLES[i][0], SAMPLES[i][1], 'lcd');
 }
+print("Swing's own status label");
+label(13, 18, "docs/wayfinder/statuslabel-swing-300x18.png");

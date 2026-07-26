@@ -8,6 +8,11 @@ reference does and does not cover). Run this:
     python tools/text_diff.py             # the per-sample report
     python tools/text_diff.py --sheet     # also write the review sheet
 
+Three reports, and only the first is about antialiasing. The second checks the
+*vertical metrics* — what `FontMetrics` reports rather than what a pen draws — and
+the third diffs the one widget in the application whose text position is laid out
+from them. See `pyfiji.ij1.fonts.java_font_metrics` (#18).
+
 WHY BOTH MODES ARE REAL, AND WHICH ONE PyFiji SHOULD BE IN
 ---------------------------------------------------------
 `Java2.setAntialiasedText(g, true)` sets `VALUE_TEXT_ANTIALIAS_LCD_HRGB`
@@ -43,6 +48,7 @@ greyscale mask is not Java2D's even at identical advances. There is no threshold
 here and no pass or fail — ADR 0001's bar is perceptual, and
 `tests/test_text_vs_java2d.py` asserts the subset that is exactly equal.
 """
+import os
 import sys
 
 import numpy as np
@@ -138,6 +144,148 @@ def report(out=sys.stdout):
 # cannot move them silently.
 JAVA_ADVANCE = {12: 147, 13: 171, 15: 352, 19: 22}
 
+# --------------------------------------------------------------------------
+# THE VERTICAL METRICS, AND THE ONE WIDGET LAID OUT FROM THEM (#18)
+# --------------------------------------------------------------------------
+# Everything above is a pen stroke at a baseline this repo chose. These two
+# sections are the other half: what `FontMetrics` *reports*, which is what ij1
+# uses wherever it computes a dimension instead of drawing to a constant.
+#
+# Neither needs Fiji, and the metrics section needs no reference asset either --
+# `pyfiji.ij1.fonts.java_font_metrics` is exact arithmetic, so this recomputes
+# Java2D's answers rather than looking them up. Regenerate the numbers it is
+# checked against with `tools/java_text_ref.js`, or verify independently in one
+# line of jjs: `new Font("SansSerif", 0, 15)` reports 16/4/0/20.
+
+LABEL_REF = "docs/wayfinder/statuslabel-swing-300x18.png"
+
+#: Java2D's own `FontMetrics` at the sizes ij1 draws with, from `jjs`. Here so a
+#: mistake in the derivation cannot hide behind the derivation being self-consistent.
+JAVA_METRICS = {                          # size -> ascent/descent/leading/height
+    "SansSerif": {9: (9, 2, 1, 12), 10: (11, 3, 0, 14), 12: (13, 3, 0, 16),
+                  13: (14, 3, 1, 18), 15: (16, 4, 0, 20), 19: (20, 5, 0, 25)},
+    "Monospaced": {12: (13, 4, 0, 17), 13: (14, 4, 0, 18)},
+    "Arial": {12: (11, 3, 0, 14), 13: (12, 3, 1, 16), 15: (14, 4, 0, 18)},
+}
+
+
+def report_metrics(out=sys.stdout):
+    """The derived rule against Java2D's own numbers, and against Qt's."""
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ij1 import fonts as ij_fonts
+    from pyfiji.ui.fonts import ij_font
+
+    QApplication.instance() or QApplication([])
+
+    def w(*a):
+        print(*a, file=out)
+
+    w("VERTICAL METRICS -- the derived rule against Java2D's own answers")
+    w(f"  {'family':<11}{'per 2048':<20}{'size':>5}  {'derived':<14}"
+      f"{'Java2D':<14}{'Qt (Arial)':<14}")
+    bad = 0
+    for family, table in JAVA_METRICS.items():
+        em = ij_fonts.metrics_em(family)
+        for size, want in sorted(table.items()):
+            got = ij_fonts.java_font_metrics(size, family)
+            fm = QFontMetrics(ij_font(size))
+            qt = (fm.ascent(), fm.descent(), fm.leading(), fm.height())
+            flag = "OK" if got == want else "DELTA"
+            bad += got != want
+            w(f"  {family:<11}{str(em):<20}{size:>5}  "
+              f"{'/'.join(map(str, got)):<14}{'/'.join(map(str, want)):<14}"
+              f"{'/'.join(map(str, qt)):<14}{flag}")
+    w(f"  {'all exact' if not bad else str(bad) + ' MISMATCHES'}"
+      f"   -- Qt's column is the face that draws the glyphs, and is not the target")
+    return bad
+
+
+def render_status_label(box_h=18, width=300, text="ImageJ 1.54p; Java 1.8.0_322"):
+    """PyFiji's own status label, at Fiji's measured box, into an image."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor, QImage
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from pyfiji.ij1 import imagej
+    from pyfiji.ui.fonts import ij_font
+
+    QApplication.instance() or QApplication([])
+    lab = QLabel(text)
+    lab.setFont(ij_font(imagej.STATUS_FONT_SIZE))
+    lab.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    lab.setGeometry(0, 0, width, box_h)
+    # The widget's own palette, not the image's fill: `render` paints the background
+    # first, so filling the QImage alone leaves Qt's 240 grey over every pixel and
+    # the whole tile reads as ink.
+    pal = lab.palette()
+    pal.setColor(lab.backgroundRole(), QColor(*BG))
+    lab.setPalette(pal)
+    lab.setAutoFillBackground(True)
+    q = QImage(width, box_h, QImage.Format_RGB32)
+    q.fill(QColor(*BG))
+    lab.render(q)
+    arr = np.frombuffer(q.constBits(), np.uint8).reshape(
+        box_h, width, 4)[:, :, :3][:, :, ::-1]
+    return Image.fromarray(arr.copy(), "RGB")
+
+
+def report_label(out=sys.stdout):
+    """PyFiji's status label against Swing's own pixels, in the same currency
+    as the tiles above: extent and mass, not a difference count."""
+    def w(*a):
+        print(*a, file=out)
+
+    w("THE STATUS LABEL -- against Swing's own pixels")
+    if not os.path.exists(LABEL_REF):
+        w(f"  no reference at {LABEL_REF} -- regenerate with tools/java_text_ref.js")
+        return None
+    ref = Image.open(LABEL_REF).convert("RGB")
+    mine = render_status_label(ref.height, ref.width)
+    a, b = stats(mine), stats(ref)
+    ra = np.asarray(ref).astype(int)
+    ma = np.asarray(mine).astype(int)
+    same_ink = bool((((ra != BG[0]).any(-1)) == ((ma != BG[0]).any(-1))).all())
+    eq = int((ra == ma).all(-1).sum())
+    total = ref.width * ref.height
+    w(f"  {ref.width}x{ref.height}, box {ref.height} px, 13 px SansSerif")
+    w(f"  ink bbox   {a['bbox']} / {b['bbox']}"
+      f"   {'OK' if a['bbox'] == b['bbox'] else 'DELTA'}")
+    w(f"  ink mask   {'identical' if same_ink else 'DIFFERS'}"
+      f"   every inked pixel in the same place")
+    w(f"  mass       {a['mass']} / {b['mass']}")
+    w(f"  fringed    {a['fringed']} / {b['fringed']}")
+    w(f"  exact      {eq}/{total}  {100 * eq / total:.1f}%"
+      f"   -- the remainder is glyph shading, as in the tiles above")
+
+    # And the cancellation itself, across every box height a status row could
+    # plausibly have. MEASURED on Qt's side, not modelled: Qt's own rounding of the
+    # half-pixel is not Python's, and `round(0.5)` here would report four spurious
+    # disagreements -- the same banker's-rounding trap `ij1.menus.menu_font_size`
+    # and `ij1.image_canvas.off_screen_x2` both carry a comment about.
+    from pyfiji.ij1 import fonts as ij_fonts
+
+    ra_ink = (np.asarray(ref).astype(int) != BG[0]).any(-1)
+    cap = (ij_fonts.swing_label_baseline(ref.height, 13)
+           - int(np.flatnonzero(ra_ink.any(axis=1))[0]))
+    w("")
+    w(f"  baseline vs box height, 13 px -- Swing's arithmetic against PyFiji's ink"
+      f" (cap top is {cap} px above the baseline)")
+    line, off = [], 0
+    for box in range(13, 33):
+        a = (np.asarray(render_status_label(box, ref.width)).astype(int)
+             != BG[0]).any(-1)
+        rows = np.flatnonzero(a.any(axis=1))
+        mine = int(rows[0]) + cap if len(rows) else None
+        want = ij_fonts.swing_label_baseline(box, 13)
+        off += mine != want
+        line.append(f"{box}:{want}" + ("" if mine == want else f"!={mine}"))
+    w("    " + "  ".join(line))
+    w(f"    {'all agree' if not off else str(off) + ' DISAGREE'}"
+      f"   -- two different formulas, one integer at every height")
+    return same_ink and not off
+
 
 def _font(sz, bold=False):
     for n in (("arialbd.ttf",) if bold else ()) + ("arial.ttf", "segoeui.ttf"):
@@ -187,6 +335,10 @@ def sheet(path=SHEET, scale=4):
 
 if __name__ == "__main__":
     report()
+    print()
+    report_metrics()
+    print()
+    report_label()
     if "--sheet" in sys.argv:
         print()
         sheet()

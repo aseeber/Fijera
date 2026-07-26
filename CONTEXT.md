@@ -225,16 +225,24 @@ at. So the habit is not only "look before measuring" but **look at the asset you
 cite, in full**: a reference gets mined for the question that motivated it and then filed,
 and what it answers next is not indexed anywhere.
 
-**And a ticket carries the assumptions of the session that wrote it (#22, #27).** Both of
-these tickets stated their own mechanism, and both were wrong in a way that no amount of
-care *inside* the plan would have caught. #27 named a `SH_Menu_CollapseSeparators` style
+**And a ticket carries the assumptions of the session that wrote it (#18, #22, #27).** All
+three of these tickets stated their own mechanism, and each was wrong in a way that no
+amount of care *inside* the plan would have caught. #27 named a `SH_Menu_CollapseSeparators` style
 hint that does not exist, so its written plan would have failed outright. #22 offered three
 options — extract the pattern from `awt.dll`, redraw it by hand from the measurement, or
 accept Qt's — and every one of them presupposed the pattern had to be obtained from the
-JDK, which is the premise that was false. A ticket is a question worth trusting and a set
-of answers worth checking: read its framing as evidence about what was known then, and
-verify the load-bearing claim in it before building on it. Both times one runtime check or
-one look at the tree overturned the plan in minutes.
+JDK, which is the premise that was false. #18 named the two surfaces its divergence
+was live on, and both were wrong — one is drawn by Windows rather than by Java2D so the
+number it cited was never the target there, and the other is right by a cancellation the
+ticket had no way to know about. A ticket is a question worth trusting and a set of answers
+worth checking: read its framing as evidence about what was known then, and verify the
+load-bearing claim in it before building on it. Every time, one runtime check or one look at
+the tree overturned the plan in minutes.
+
+The corollary #18 adds is about *scope* rather than mechanism. A ticket that says "this
+bites in exactly two places" has done arithmetic on the reach, and reach is the easiest
+thing to get wrong from a reading: enumerate it from the source tree, and then check each
+site by rendering it. Two of #18's three claims fell to the second step and not the first.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. Scope is defined by a slice, not by

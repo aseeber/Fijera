@@ -127,3 +127,48 @@ Hinting moves none of it — Qt's vertical metrics are byte-identical under both
 **One surface has now picked a column, and it is GDI's.** [#19](https://github.com/aseeber/PyFiji/issues/19) placed the menu bar's labels, and the menu bar is the case where Java2D's numbers are the wrong ones: AWT owner-draws the items through `GetTextExtentPoint32` and `TextOut` (`awt_MenuItem.cpp`), so the cell height that positions the text is GDI's `tmHeight` of **17**, not Java2D's 20. Qt agrees with GDI, so the baseline lands exactly. Java2D's 20 does reach this surface — `AwtMenuItem::MeasureSelf` asks Windows for `getHeight() + getHeight()/3` = 26 px per item — but Windows discards it for a menu bar and uses the desktop's menu height. So the divergence is present and inert here for a reason worth stating: **which rasteriser's metrics are the target depends on which rasteriser actually draws the surface**, and that is the question #18 has to answer per site rather than once.
 
 Also unchanged: the **glyph masks**. Qt's greyscale coverage is not Java2D's even at identical advances. That is shading, not placement, and ADR 0001 declined to name a tolerance for it — `tools/text_diff.py --sheet` is where it goes.
+
+## Revised by #18 — where Java2D's vertical metrics come from
+
+[Decide where Java2D's font metrics come from, since Qt's are 2–3 px smaller](https://github.com/aseeber/PyFiji/issues/18) answers the question the section above left open, and the answer changes its shape rather than its numbers.
+
+### ~~"unproved for vertical metrics"~~ — proved, and there is no correction factor
+
+The table above is right and the framing around it was wrong. **There is nothing to correct, because the numbers are not Arial's at all.** Two mechanisms, both read from `jdk8u` rather than fitted to the observations:
+
+1. **A logical family is a composite, and only its first slots define metrics.** `new Font("SansSerif", …)` is a `CompositeFont` of fifteen physical faces on the target desktop. `CompositeStrike.getFontMetrics` merges slots `0` through `numMetricsSlots` and `StrikeMetrics.merge` takes the **maximum** of ascent, descent and leading independently; everything past that is a fallback slot and contributes nothing — *"Only the first numMetricsSlots slots are used for font metrics"* (`CompositeFont.java:82-85`). `sequence.allfonts=alphabetic/default,dingbats,symbol` makes those three **Arial, Wingdings and Symbol**, and Symbol is the tallest:
+
+   | face | `hhea` ascender | descender | lineGap | contributes |
+   |---|---|---|---|---|
+   | Arial | 1854 | −434 | 67 | the line gap |
+   | Wingdings | 1841 | −432 | 0 | nothing |
+   | **Symbol** | **2059** | **−450** | 0 | **the ascent and the descent** |
+
+   All per 2048 units of em. So **the ascent of every ij1 label comes from a face whose glyphs ij1 never draws** — the glyphs come from slot 0, the metrics from slot 2. `allfonts.symbols=Segoe UI Symbol` is taller still at 2210 and is correctly absent: the plural key belongs to the fallback sequences.
+
+2. **`FontMetrics` rounds up, with a dead zone.** `roundingUpValue = 0.95f`, and each accessor is `(int)(roundingUpValue + value)` (`FontDesignMetrics.java:118,554-588`). That alone puts *Arial's own* descent at 4 where Qt and GDI both say 3 — so even a physical-face target would not have matched Qt. Leading is a residual and height is the sum of two separately rounded terms rather than three, for the reason the JDK's own comment gives: clients pick a baseline from the ascent, so the height must leave whole-pixel room beneath it.
+
+The scaling underneath is plain linear, with no grid-fitting, which is why hinting moves none of it. Reproducing both mechanisms gives **64/64 exact at every size from 1 to 64 px for `SansSerif`, `Dialog`, `Monospaced` and `Serif`**, and for the three physical faces alone. It is arithmetic, so `pyfiji.ij1.fonts.java_font_metrics` derives it rather than tabulating it; `tools/text_diff.py` checks it against Java2D's own answers.
+
+### Which rasteriser's metrics are the target, per site
+
+The previous section said this has to be answered per surface rather than once. It does, and the answer is a property of **who draws the widget**, which is now stateable in full:
+
+| what draws it | metrics that position the text | in ij1 |
+|---|---|---|
+| Windows, via an AWT peer's owner-draw | GDI's `TEXTMETRIC` | the menu bar and its drop-downs |
+| Swing | Java2D's **composite** `FontMetrics` | the status line, which is a `JLabel` |
+| ij1 itself, into a `Graphics2D` | Java2D's **composite** `FontMetrics` | plots, `TextRoi`, `TextWindow`, `MultiLineLabel`, `CalibrationBar`, `ImageProcessor.drawString` |
+
+Thirteen ij1 files consume `FontMetrics`; the vertical consumers are the third row. One of them is not chrome at all — `ImageProcessor.drawString` sizes and positions text **burned into the image raster**, so an ascent 2 px out changes pixel data rather than appearance.
+
+**The standing rule that follows: no Qt vertical metric may reach a layout decision.** Qt's ascent and height are correct for the face that draws the glyphs and are the wrong numbers for anything ij1 derives. Advances are the opposite case and are settled — #17 made Qt's exactly Java2D's inside the hinting band — so `QFontMetrics.horizontalAdvance` stays the right instrument for widths and is used as one throughout `pyfiji.ui.menu_style`.
+
+### Two of this ADR's own examples were wrong
+
+- **`GenericDialog` does not lay out from `FontMetrics`.** It is not among the thirteen files. `columns × char-width` is AWT's `TextField` peer sizing itself, which is a different mechanism and not ij1's code — so the example stands as a *consequence* of the metrics and not as a citation. Plot axes, the other example, are genuine (`Plot.java:2511,2892,3607`).
+- **The status line was named as a live defect and is not one.** ij1's is a `JLabel` (`ImageJ.java:113,177`), so Swing centres it as `box/2 − height/2 + ascent`, both divisions truncating — 9 − 9 + 14 = **14** in the 18 px box Fiji's own status panel measures at. Qt centres its own smaller line box and adds its own smaller ascent: **two wrong numbers whose errors cancel**, measured to land on the same integer at every box height from 13 to 32 px. `docs/wayfinder/statuslabel-swing-300x18.png` is Swing's own pixels for it — a *widget* reference rather than a pen stroke, obtained by asking a lightweight `JLabel` to `paint()` itself — and PyFiji's label reproduces its ink mask exactly. Pinned by test, because the cancellation is not robust to a change in either number.
+
+### And this makes the Liberation Sans substitution safer, not weaker
+
+The consequence above accepts metric-identical letterforms on Linux because advances drive layout. That is now only half the story, and the other half favours it: since the vertical metrics come from Symbol and Wingdings rather than from the drawing face, **substituting the drawing face cannot move them at all.** PyFiji pins the Windows composite's numbers as constants and never reads them from installed fonts — which is what ADR 0001 requires anyway, and is also the only workable choice, since neither Symbol nor Wingdings exists on a Linux box.
