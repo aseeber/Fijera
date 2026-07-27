@@ -25,22 +25,54 @@ jar — so a difference is Fiji's doing and nothing else's.
 
 - **Back up `~/.imagej/IJ_Prefs.txt` first, and exit with
   `Runtime.getRuntime().halt(0)`**, which bypasses ij1's `quit()` so prefs are
-  never rewritten. Ten launches left it byte-identical.
+  never rewritten. Seventeen launches left it byte-identical.
 - **`Java.type("ij.IJ")`, not `importClass(ij.IJ)`.** Fiji's Nashorn runs without
   the `mozilla_compat` shim, so `importClass` dies with `"ij" is not defined` —
   and it dies *after* the launcher has spent a minute starting up, which reads as
-  a hang. `tools/undo_reference.js`, `tools/prefs_reference.js` and
-  `tools/tiff_reference.js` all use `Java.type`.
+  a hang. `tools/undo_reference.js`, `tools/prefs_reference.js`,
+  `tools/tiff_reference.js`, `tools/searchbar.js`, `tools/taskmonitor.js` and
+  `tools/startup_line.js` all use `Java.type`.
 - **Make Fiji *write* the specimen, not only read one.** The strongest reference for
   "what does an ij1 file contain" is a file ij1 has just saved: build the image in
   ij1's own classes, `FileSaver.saveAsTiff` it, reopen it and record what came back.
   `tools/tiff_reference.js` does that five times, which is how the ImageJ TIFF
   header stopped being a spec reading and became a diffable asset — and how a field
   the writer *omits* shows up as an absence rather than as a guess.
-- **Write output with a hardcoded `FileWriter` path, not `-Doutput=…`.** The
-  launcher swallowed a `-D` whose value was an absolute Windows path; the script
-  then ran to a null filename and blocked until the timeout. Dotless property
-  names are necessary but not sufficient.
+- **Write output to a hardcoded path, not `-Doutput=…`.** The launcher swallowed a
+  `-D` whose value was an absolute Windows path; the script then ran to a null
+  filename and blocked until the timeout. Dotless property names are necessary but
+  not sufficient.
+- **`new FileWriter(path)` writes the *platform* charset, not UTF-8.** On this box
+  that is windows-1252, so a reference carrying one non-ASCII character is committed
+  in an encoding nothing else in the repo uses and a Python `encoding="utf-8"` read
+  of it raises `UnicodeDecodeError`. It stayed hidden for four tickets because every
+  earlier dump was pure ASCII; Fiji's Quick Search pane, which separates menu levels
+  with `›` (U+203A), is what found it. Use
+  `new OutputStreamWriter(new FileOutputStream(p), "UTF-8")`.
+- **A `FileWriter` only flushes on `close()`, so a throw loses the whole run.** One
+  bad accessor left a five-minute launch having written **0 bytes** — the worst
+  outcome available, since it is indistinguishable from a launch that never started.
+  Flush after every row and guard each read, so a partial dump survives and names
+  what failed.
+- **Nashorn prints a Java `double` as a *JavaScript* number**, so a `1.0` written
+  into a TSV comes out as `1` and a `0.5` as `0.5`. Anything parsing a reference
+  back has to reproduce JS's formatting rather than Java's `Double.toString`, or
+  every integral value mismatches for a formatting reason while nothing is wrong —
+  the sort of failure that gets a real assertion deleted.
+  `tests/test_readers.py`'s `_js` is the two-line version.
+- **Sample a change with a control, or the reading says nothing.** *"Does Fiji's task
+  monitor move while a command runs"* was first answered by sampling a widget at 0 —
+  which is also what it reads when nothing is running, and the filter being sampled
+  had already finished in 1.5 s. The answer only became evidence when ij1's own
+  progress bar was sampled in the same loop and seen to climb 0→1. Make the work long
+  enough to sample (a 120-slice stack, not one plane), and read the thing you expect
+  to move beside the thing you expect not to.
+- **A private *method* can be called, not just reconstructed.** `ImageJ.version()`
+  builds the startup status line and is private; reconstructing it from the values it
+  reads was wrong twice — once on which count (`getPluginCount`, not the command
+  table) and once on a `(Fiji Is Just) ` prefix Fiji patches in and no readable field
+  carries. `getDeclaredMethod(...).setAccessible(true).invoke(instance)` is three
+  lines and ends the guessing.
 - **Nashorn prints a Java `double` as a *JavaScript* number**, so a `1.0` written
   into a TSV comes out as `1` and a `0.5` as `0.5`. Anything parsing a reference
   back has to reproduce JS's formatting rather than Java's `Double.toString`, or
@@ -50,6 +82,12 @@ jar — so a difference is Fiji's doing and nothing else's.
 - **A private field lands where its class puts it, not where you reach for it.**
   `TiffDecoder.dInfo` is private (`:73`) and the debug dump is copied onto
   `info[0].debugInfo` (`:841`), so `fi.debugInfo` is the readable end of it.
+- **A getter that reads a static may still be an instance method.**
+  `Menus.getPluginCount()` and `getMacroCount()` sit over `private static int
+  nPlugins, nMacros` (`Menus.java:65,1223,1227`), so `Menus.getPluginCount()` throws
+  `TypeError: not a function` from Nashorn and the *fields* are the readable end.
+  `fiji-vs-imagej1.md` recorded the macro count as unobtainable on exactly this
+  stumble.
 - **Reflection reaches ij1's package-private statics.** `Prefs.ijPrefs` and
   `Prefs.props` are the two `Properties` objects the whole preferences
   architecture rests on, and `getDeclaredField(...).setAccessible(true)` from

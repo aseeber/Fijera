@@ -12,3 +12,106 @@ BACKGROUND = (237, 237, 237)
 
 STATUS_FONT_SIZE = 13     # ImageJ.java:179 — (int)(13*guiScale), so 13 at 1.0
 UI_FONT_SIZE = 12         # ImageJ.SansSerif12
+
+#: ADR 0005's pin — the ij1 release the team's Fiji wraps, and what the version
+#: string reports after the slash. Not read from anywhere at run time: it is the
+#: version this package was *transcribed against*, so a constant is the honest form.
+IJ1_VERSION = "1.54p"
+
+
+def version():
+    """ImageJ.version, ImageJ.java:416-417 — the prefix of both status strings.
+
+        private String version() {
+            return "ImageJ "+VERSION+BUILD + "; "+"Java "+System.getProperty("java.version")
+                   +(IJ.is64Bit()?" [64-bit]; ":" [32-bit]; ");
+        }
+
+    **Fiji does not run that method, and finding out cost two wrong answers.**
+    `docs/wayfinder/fiji-vs-imagej1.md` recorded this line as never captured, because
+    `--run` overwrites the status label before a script can read it, and offered a
+    reconstruction. Calling the private method by reflection inside Fiji
+    (`tools/startup_line.js`) gives:
+
+        (Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit];
+
+    So Fiji patches `version()` bodily — `ImageJ.VERSION` still reads `1.54p` there
+    and `IJ.getVersion()` reads `2.14.0/1.54p`, and **neither** is what the line
+    shows. Reconstructing from either was wrong: once on the count, once on the
+    `(Fiji Is Just) ` prefix, which is the same string as the window title.
+
+    PyFiji keeps the shape and every field is true (ADR 0013):
+
+        PyFiji 0.0.1/1.54p; Python 3.10.11 [64-bit];
+
+    Two substitutions, both deliberate. The application's own name replaces ij1's
+    literal `"ImageJ "`, which is **the window-title divergence appearing a second
+    time** — ADR 0005 allowed it once for the title, and this is the same call in
+    the same spirit: claiming to be ImageJ 2.14.0 is the one thing worse than
+    admitting not to be. And the runtime clause names Python where ij1 names the
+    JVM, because there is no JVM and a blank there would read as a missing value
+    rather than an absent one.
+    """
+    import sys
+    from pyfiji import __version__
+
+    bits = " [64-bit]; " if sys.maxsize > 2 ** 32 else " [32-bit]; "
+    return f"PyFiji {__version__}/{IJ1_VERSION}; Python {_python_version()}{bits}"
+
+
+def _python_version():
+    """`platform.python_version()`, isolated so a test can pin the whole string.
+
+    ij1 reads `System.getProperty("java.version")`, which is a fixed property of a
+    running JVM; this is the same fact about a running interpreter. Separated only
+    because `version()` is otherwise pure and a test that asserts the format should
+    not also have to know which Python is running it.
+    """
+    import platform
+
+    return platform.python_version()
+
+
+def startup_status(command_count=None, macro_count=0):
+    """ImageJ.java:242-247 — the line the window shows before anything else does.
+
+        String str = m.getMacroCount()==1?" macro":" macros";
+        ...
+        IJ.showStatus(version()+ m.getPluginCount() + " commands; " + m.getMacroCount() + str);
+
+    **The count is `getPluginCount()`, not the command table's size**, which is why
+    stock ij1's line reads `414 commands` while `Menus.getCommands()` holds 416.
+    `fiji-vs-imagej1.md` recorded that discrepancy as unexplained and reconstructed
+    Fiji's line with the wrong accessor: Fiji's real figure is **843**, not the 913
+    its command table holds. Both are `private static int` on `Menus` (`:65`) behind
+    instance getters (`:1223,1227`), which is how they were measured.
+
+    PyFiji's analogue of "plugins registered" is the command registry, since that is
+    the whole of what it can run — 10 today, and it moves when ADR 0008's registry
+    does rather than needing a second count kept in step.
+
+    The singular branch is reproduced even though `macro_count` is always 0 here:
+    PyFiji has no macro interpreter, and a `" macros"` that could never read
+    `" macro"` would be a plural hard-coded as a plural rather than ij1's rule.
+    """
+    from pyfiji.ij1 import executer
+
+    if command_count is None:
+        command_count = len(executer.COMMANDS)
+    unit = " macro" if macro_count == 1 else " macros"
+    return f"{version()}{command_count} commands; {macro_count}{unit}"
+
+
+def click_status():
+    """ImageJ.mousePressed's visible half, ImageJ.java:407 — `version()+IJ.freeMemory()`.
+
+    The reason anyone clicks the status bar on purpose. The other two things that
+    handler does are `Undo.reset()`, which `ui/status_bar.py` already has, and a
+    `System.gc()` unless `Prefs.noClickToGC` — which has no counterpart worth
+    writing: `gc.collect()` on a reference-counted interpreter is not the same
+    operation, and the memory figure this line reports would then be reporting the
+    effect of a collection PyFiji had just invented.
+    """
+    from pyfiji.ij1.ij import free_memory
+
+    return f"{version()}{free_memory()}"

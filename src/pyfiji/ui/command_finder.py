@@ -1,0 +1,133 @@
+"""SCAFFOLDING — the Command Finder window, Qt over `ij1/command_finder.py`.
+
+Scaffolding rather than measured, and the distinction is worth being exact about.
+Everything that decides *content* is transcribed and lives next door — the row set,
+the four columns, their widths, the match rule, the ordering. What is here is Qt
+assembling those into a window, and **the window's own pixels have no reference**:
+ij1's is a Swing `JFrame` (`CommandFinder.java:476`) laid out by a `BorderLayout`
+and `pack()`ed (`:608`), and nothing has captured what that comes out as. So the
+table's 640 px width and 18 visible rows are transcribed constants, and the
+chrome around them is Qt's.
+
+**This is not what Fiji opens.** Typing in Fiji's search field opens SciJava's
+816×339 "Quick Search" dialog; [ADR 0013](../../../docs/adr/0013-search-and-tasks.md)
+puts that out of scope and routes the field here instead, to ij1's own finder. The
+divergence is deliberate and recorded there.
+"""
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView,
+                               QLabel, QLineEdit, QPushButton, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
+
+from pyfiji.ij1 import command_finder, imagej
+from pyfiji.ui.fonts import ij_font
+
+
+class CommandFinderWindow(QWidget):
+    """`Plugins ▸ Utilities ▸ Find Commands…`, and what the search field opens.
+
+    ij1's layout, north to south (`CommandFinder.java:513-580`): a `" Search:"`
+    label beside a 20-column text field, the table in the centre, then the buttons.
+    Its two checkboxes and its Source/Help/Commands buttons are named absences in
+    `ij1/command_finder.py` — none of them has anything to act on here.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent, Qt.Window)
+        self.setWindowTitle("Command Finder")     # CommandFinder.java:476
+        self._actions = command_finder.command_actions()
+        #: The thread of the last row Run started, for tests to join.
+        self.last_thread = None
+
+        outer = QVBoxLayout(self)
+
+        north = QHBoxLayout()
+        label = QLabel(" Search:")                # :515 — the leading space is ij1's
+        label.setFont(ij_font(imagej.UI_FONT_SIZE))
+        north.addWidget(label)
+        self.prompt = QLineEdit()
+        self.prompt.setFont(ij_font(imagej.UI_FONT_SIZE))
+        self.prompt.textChanged.connect(self._repopulate)   # PromptDocumentListener
+        north.addWidget(self.prompt)
+        outer.addLayout(north)
+
+        self.table = QTableWidget(0, len(command_finder.COLUMNS))
+        self.table.setHorizontalHeaderLabels(list(command_finder.COLUMNS))
+        self.table.setFont(ij_font(imagej.UI_FONT_SIZE))
+        self.table.verticalHeader().setVisible(False)
+        # :532-533 — row selection, no column selection.
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        header = self.table.horizontalHeader()
+        for i, width in enumerate(command_finder.COLUMN_WIDTHS):
+            self.table.setColumnWidth(i, width)
+        # `setColumnWidths` sets *preferred* widths that then stretch to the table's
+        # 640 (`:709-712`), so Interactive-with-stretch is the same arrangement.
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.setStretchLastSection(True)
+        self.table.doubleClicked.connect(self._run_selected)   # :16-17 of the header
+        outer.addWidget(self.table)
+
+        buttons = QHBoxLayout()
+        self.run_button = QPushButton("Run")               # :570
+        self.run_button.setFont(ij_font(imagej.UI_FONT_SIZE))
+        self.run_button.clicked.connect(self._run_selected)
+        self.close_button = QPushButton("Close")           # :573
+        self.close_button.setFont(ij_font(imagej.UI_FONT_SIZE))
+        self.close_button.clicked.connect(self.close)
+        buttons.addWidget(self.run_button)
+        buttons.addWidget(self.close_button)
+        outer.addLayout(buttons)
+
+        self._repopulate("")
+        self.resize(command_finder.TABLE_WIDTH,
+                    self.sizeHint().height())
+
+    def search(self, text):
+        """Put a query in the prompt, as `run(initialSearch)` does (`:562-563`).
+
+        ij1 rebuilds the whole frame for a new initial search (`:437-444`); one
+        window that re-queries is the same visible result with no dispose cycle,
+        and the dispose cycle is only there to move the frame to a new location.
+        """
+        self.prompt.setText(text)
+
+    def _repopulate(self, text):
+        """`populateList` then `prompt.requestFocus()` (`:102-123`).
+
+        The focus call is ij1's last line and it is a widget call, which is why it
+        lives here and not in the transcription. It matters: without it, typing in
+        the field that opened this window would lose the caret on the first
+        keystroke.
+        """
+        rows = command_finder.populate_list(text, self._actions)
+        self.table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            for c, value in enumerate(row):
+                self.table.setItem(r, c, QTableWidgetItem(value))
+        if rows:
+            self.table.selectRow(0)
+        self.prompt.setFocus()
+
+    def _run_selected(self):
+        """`actionPerformed`'s Run branch, `:126-133`.
+
+        ij1 errors with *"Please select a command to run"* on no selection; that is
+        an `IJ.error` dialog, which PyFiji records rather than draws (`ij1/ij.py`),
+        so the guard is here and the message is ij1's.
+        """
+        row = self.table.currentRow()
+        if row < 0:
+            from pyfiji.ij1.ij import IJ
+            IJ.error("Please select a command to run")
+            return
+        item = self.table.item(row, 0)
+        if item is not None:
+            # Kept so a test can join it. The application never waits: ij1's
+            # `Executer` is fire-and-forget from a menu, and so is this.
+            self.last_thread = command_finder.run_command(item.text())
+
+    def row_count(self):
+        """What the table currently shows — the seam a test asserts through."""
+        return self.table.rowCount()

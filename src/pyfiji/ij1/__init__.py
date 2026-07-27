@@ -18,7 +18,11 @@ exactly one module here:
     window_manager.py    ij/WindowManager.java
     executer.py          ij/Executer.java
     commands.py          ij/plugin/Commands.java  (only its `undo` argument; the
-                                            other 30 raise, see its docstring)
+                                            other ten raise, see its docstring)
+    command_finder.py    ij/plugin/CommandFinder.java  (the row set, the four
+                                            columns and the match rule; the
+                                            window is ui/command_finder.py and
+                                            the boundary is ADR 0013)
     undo.py              ij/Undo.java
     opener.py            ij/io/Opener.java  (and the header half of
                                             ij/io/FileOpener.java — the seam
@@ -107,7 +111,9 @@ pin means re-checking every citation; do not bump it casually.
 spec at ij1 **1.54p**, the release the team's Fiji actually wraps, so the modules
 added while resolving #6 — `image_plus.py`, `lut.py`, `calibration.py`,
 `prefs.py`, and the `Roi` value object in `roi.py` — cite **1.54p** and were read
-against that tree, as do `opener.py` and `pgm_reader.py` from #31, whose citations
+against that tree, as do `command_finder.py` from #15 and the `version`/`freeMemory`
+additions to `imagej.py` and `ij.py` beside it, and `opener.py` and `pgm_reader.py`
+from #31, whose citations
 into `Opener`, `FileOpener`, `TiffDecoder`, `TiffEncoder`, `ImageReader`,
 `CompositeImage`, `ColorProcessor` and `PGM_Reader` were all read there. Everything
 older cites 1.54u and so runs one release ahead until re-cited. Bumping the whole

@@ -1,0 +1,16 @@
+ImageJ.VERSION	1.54p
+ImageJ.BUILD	
+IJ.getVersion()	2.14.0/1.54p
+java.version	1.8.0_322
+IJ.is64Bit()	true
+Menus.nPlugins	843
+Menus.nMacros	17
+Menus.getCommands().size()	913
+static getPluginCount() reachable?	ERR:TypeError: Menus.getPluginCount is not a function
+ImageJ.version() [reflected]	(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; 
+reassembled via IJ.getVersion()	ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; 
+version() == reassembled?	false
+
+startup.line	(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; 843 commands; 17 macros
+click.readout	(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; 256MB of 98086MB (<1%)
+IJ.freeMemory()	256MB of 98086MB (<1%)

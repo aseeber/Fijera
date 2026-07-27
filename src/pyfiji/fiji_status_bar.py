@@ -41,9 +41,30 @@ Qt reports for the face that draws the glyphs. The baseline lands at 14 inside t
 a match: see `pyfiji.ij1.fonts.swing_label_baseline` and
 `docs/wayfinder/statuslabel-swing-300x18.png`, which is Swing's own pixels for it.
 
-What was **not** measured, and so is not claimed here: the search field's own font
-and border style. `pyfiji.ui.status_bar` uses the UI face and Qt's default frame,
-which is a guess flagged as one, not a transcription.
+**The search field's own look is measured now (#15)**, closing the one gap this
+docstring used to name. `tools/searchbar.js` walked the live panel:
+
+    net.imagej.legacy.search.SearchBarHacker$1LegacySearchBar
+      extends org.scijava.ui.swing.search.SwingSearchBar extends JTextField
+      font        Segoe UI 12, plain
+      foreground  rgb(150,150,150)          <- grey, and see below
+      background  rgb(255,255,255)
+      border      javax.swing.border.CompoundBorder, insets 5,5,5,5
+      opaque      false
+      getText()   "Click here to search"    <- REAL TEXT, not a placeholder
+
+**The placeholder is not a placeholder.** `getText()` returns the prompt and
+`isEditable()` is true, so the string is live content in a `PlainDocument` shown in
+grey, and `SwingSearchBar$2` — one of the field's four `FocusListener`s — is what
+clears it. Qt's `setPlaceholderText` is a different mechanism with the same
+appearance at rest and a different one under a caret, so `ui/status_bar` reproduces
+ij1's arrangement instead.
+
+**Segoe UI is FlatLaf's face, not ij1's.** Fiji themes its Swing surfaces FlatLaf
+Light (`fiji-vs-imagej1.md` §5) while leaving ij1's AWT windows alone, so this one
+widget in the status row is set in a different font from everything beside it. ADR
+0005 makes what Fiji shows the spec, so the divergence is transcribed rather than
+harmonised with the row it sits in.
 """
 
 # The panel. ij1's height is progress_bar.PROGRESS_H (20); Fiji's is 6 px more,
@@ -59,4 +80,21 @@ PROGRESS_X, PROGRESS_Y = 327, 3
 SEARCH_X, SEARCH_Y, SEARCH_W, SEARCH_H = 447, 0, 142, 26
 SEARCH_PLACEHOLDER = "Click here to search"
 
+# The field's own look, measured (#15). Segoe UI is FlatLaf's default face; the
+# size is a Java font size and so is a **pixel** em, per ADR 0003.
+SEARCH_FONT_FAMILIES = ("Segoe UI",)
+SEARCH_FONT_SIZE = 12
+SEARCH_PROMPT_FG = (150, 150, 150)      # the greyed prompt text
+SEARCH_TEXT_FG = (0, 0, 0)              # what a typed query is drawn in
+SEARCH_BG = (255, 255, 255)
+SEARCH_BORDER_INSETS = (5, 5, 5, 5)     # CompoundBorder.getBorderInsets
+SEARCH_SELECTION_BG = (38, 117, 191)
+
 TASK_X, TASK_Y, TASK_W, TASK_H = 589, 3, 20, 20
+
+# The task monitor's own colours, measured (#15) — FlatLaf's blue on its track grey.
+# Both are the *idle* values, which are also the only values PyFiji ever shows:
+# Fiji's monitor stays at 0 through a running ij1 command, so an empty bar is the
+# faithful state and not an unfinished one. See ADR 0013 and `ui/status_bar`.
+TASK_FG = (34, 133, 225)
+TASK_BG = (209, 209, 209)

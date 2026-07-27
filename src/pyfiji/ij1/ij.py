@@ -79,6 +79,142 @@ def d2s(n, decimal_places=2):
     return f"{n:.{decimal_places}f}"
 
 
+def current_memory():
+    """IJ.currentMemory, IJ.java:942-946 — `totalMemory() - freeMemory()`.
+
+    ij1 means *JVM heap in use*. There is no heap here, so this reports the
+    process's resident set, which is the nearest thing that answers the same
+    question a teammate asks by clicking the status bar: how much is this using.
+    Windows only, via `psapi`; anywhere else it returns 0 and the caller degrades
+    the same way ij1 does when it cannot tell (see `max_memory`).
+
+    Deliberately not a new dependency. `psutil` would give this in one line and
+    15 MB; ADR 0012's fourteenth caution is that a dependency's cost is measured
+    against the manifest, and `ctypes` is in the standard library.
+    """
+    import ctypes
+    import ctypes.wintypes as wt
+
+    class _Counters(ctypes.Structure):
+        _fields_ = [("cb", wt.DWORD), ("PageFaultCount", wt.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t)]
+
+    try:
+        counters = _Counters()
+        counters.cb = ctypes.sizeof(_Counters)
+        # **`argtypes` is what makes this work, and leaving it out is a silent wrong
+        # answer rather than an error.** Without it ctypes passes
+        # `GetCurrentProcess`'s -1 pseudo-handle as a 32-bit int, so a 64-bit HANDLE
+        # parameter receives `0x00000000FFFFFFFF` — invalid, the call fails, and the
+        # `return 0` below then reads as "this platform cannot tell" when in fact the
+        # call was malformed. With `argtypes` declared, ctypes converts the Python
+        # int to a pointer-sized handle and the call succeeds.
+        #
+        # A `restype = wt.HANDLE` on `GetCurrentProcess` was here too, credited with
+        # the fix; a mutation removed it and nothing failed, because the callee's
+        # `argtypes` already does the conversion. It was redundant, so it is gone —
+        # a line that documents a mechanism it does not implement is worse than no
+        # line (`CONTEXT.md`'s twelfth caution).
+        kernel32 = ctypes.windll.kernel32
+        psapi = ctypes.windll.psapi
+        psapi.GetProcessMemoryInfo.argtypes = [wt.HANDLE,
+                                               ctypes.POINTER(_Counters),
+                                               wt.DWORD]
+        psapi.GetProcessMemoryInfo.restype = wt.BOOL
+        if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(),
+                                          ctypes.byref(counters), counters.cb):
+            return 0
+        return int(counters.WorkingSetSize)
+    except (AttributeError, OSError):
+        return 0
+
+
+def max_memory():
+    """IJ.maxMemory, IJ.java:950-957 — *"or zero if ImageJ is unable to determine"*.
+
+    ij1 reads `Memory.getMemorySetting()`, the `-Xmx` in its own launcher config,
+    and falls back to `Runtime.maxMemory()`. Neither exists here: Python has no
+    heap ceiling, so the honest ceiling is the machine's physical memory.
+
+    **The zero return is the load-bearing part**, and it is ij1's own: `freeMemory`
+    tests `max>0` before it appends *" of N MB (x%)"* (`IJ.java:933-937`), so a
+    platform this cannot read degrades to the bare in-use figure rather than
+    printing a fabricated percentage.
+    """
+    import ctypes
+
+    class _Status(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+    try:
+        status = _Status()
+        status.dwLength = ctypes.sizeof(_Status)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return 0
+        return int(status.ullTotalPhys)
+    except (AttributeError, OSError):
+        return 0
+
+
+def free_memory(in_use=None, max_bytes=None):
+    """IJ.freeMemory, IJ.java:929-939 — the string a status-bar click shows.
+
+        long inUse = currentMemory();
+        String inUseStr = inUse<10000*1024?inUse/1024L+"K":inUse/1048576L+"MB";
+        String maxStr="";
+        long max = maxMemory();
+        if (max>0L) {
+            double percent = inUse*100/max;
+            maxStr = " of "+max/1048576L+"MB ("+(percent<1.0?"<1":d2s(percent,0)) + "%)";
+        }
+        return  inUseStr + maxStr;
+
+    Three details worth transcribing exactly rather than approximating:
+
+    * The unit switches at **`10000*1024`**, which is 10,240,000 bytes and *not*
+      10 MB. Below it the figure is kibibytes, above it mebibytes, and both are
+      integer division — so 10,239,999 bytes prints `9999K` and one byte more
+      prints `9MB`, going *down* as the memory goes up. That is ij1's, and ADR 0005
+      reproduces its defects.
+    * **`inUse*100/max` is integer arithmetic in Java**, so `percent` is a whole
+      number before it is ever compared to 1.0 — the `<1.0` test can only be true
+      when the true share is under one percent, but any fractional part is already
+      gone. `//` reproduces it; `/` would not.
+    * `d2s(percent, 0)` is half-even (see above), so a share of exactly 2.5 prints
+      `2`. Reached only through the integer division, which makes it unobservable
+      here — recorded because it is the sort of thing a later change exposes.
+
+    The arguments exist so the formatter can be tested without a machine: pass
+    nothing and it reads this process.
+    """
+    in_use = current_memory() if in_use is None else in_use
+    max_bytes = max_memory() if max_bytes is None else max_bytes
+    if in_use < 10000 * 1024:
+        in_use_str = f"{in_use // 1024}K"
+    else:
+        in_use_str = f"{in_use // 1048576}MB"
+    if max_bytes <= 0:
+        return in_use_str
+    percent = in_use * 100 // max_bytes
+    percent_str = "<1" if percent < 1.0 else d2s(percent, 0)
+    return f"{in_use_str} of {max_bytes // 1048576}MB ({percent_str}%)"
+
+
 class Ij:
     """The bits of `ij.IJ` a command reaches for.
 
