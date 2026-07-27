@@ -1,0 +1,182 @@
+---
+status: accepted
+date: 2026-07-27
+deciders: aseeber
+supersedes:
+superseded-by:
+---
+
+# 11. PyFiji reads ij1's IJ_Prefs.txt, never writes it, and only for keys the registry names
+
+## Context
+
+[Decide whether PyFiji reads IJ_Prefs.txt, and which keys are behaviour](https://github.com/aseeber/PyFiji/issues/30)
+asked three questions in order: which file, which keys, and when. `ij1/prefs.py`
+already held the *shape* — `Key(name, default, load, save)` with `persisted` computed
+from a live load and a live save both existing ([ADR
+0007](0007-image-data-model.md)) — and deliberately read nothing.
+
+Four facts constrain the answer, and three of them were not in the ticket.
+
+**`Prefs` reads two files through one chained lookup.** `Prefs.java:207-208` is
+`ijPrefs = new Properties()` and `props = new Properties(ijPrefs)`, so `props` holds
+`IJ_Props.txt` — 378 keys, shipped inside `ij.jar` — with the user's file as its
+*fallback*. `getInt`/`getColor`/`getString` therefore see both files with the shipped
+one winning, while `Prefs.get(key, …)` reads only `ijPrefs` under `"." + key` and
+cannot see `IJ_Props.txt` at all. Both halves are measured
+([`prefs-reference.txt`](../wayfinder/prefs-reference.txt)): `props_own_size: 378`,
+`ijPrefs_size: 196`, `getInt("prefs.options")` returning the user's value through the
+chain, and `Prefs.get("images.location")` returning `<absent>`. **Overlap between the
+two files today: zero keys**, so the precedence is real in the code and unexercised in
+practice.
+
+**The dot decides which namespace, and it decides persistence too.** `savePluginPrefs`
+(`Prefs.java:674-680`) copies every dot-prefixed key straight back, whether or not its
+plugin is even loaded, so **144 of the team's 196 keys round-trip on the leading dot
+alone**. The other 52 survive only because a named saver owns them; an undotted key no
+saver owns is silently dropped on the next save.
+
+**Of 196 keys, 10 hold a value the team chose** — the whole audit is
+[`ij-prefs-audit.md`](../wayfinder/ij-prefs-audit.md), regenerable with
+`tools/prefs_audit.py`, one row per key with the ij1 read site and the literal default
+at it so `is_default` is computed rather than asserted. The categories:
+
+| category | keys | what it can change |
+| --- | --- | --- |
+| recent-commands | 101 | Fiji's own list; [#15](https://github.com/aseeber/PyFiji/issues/15)'s |
+| behaviour | 34 | a setting a command reads |
+| bio-formats | 24 | nothing — no JVM, so no `loci.plugins` |
+| recent-files | 15 | `File ▸ Open Recent`'s rows |
+| geometry | 13 | where a window opens |
+| hotkey | 4 | **menu rows and accelerators** |
+| last-path | 3 | which folder or file a dialog starts at |
+| bitfield | 2 | 46 packed bits, 11 of them inert |
+
+**And `prefs.options` is not configuration.** The team's `549601296` differs from ij1's
+default in four of 31 bits, and `loadOptions` reads **none** of the four:
+
+    549457938 - (1<<1) - (1<<12) + (1<<14) + (1<<17) == 549601296
+
+which is ij1's own default put through exactly one save. One of the four is a live
+trap: the file has `ANTIALIASED_TOOLS` **clear** while the running Fiji reports
+`Prefs.antialiasedTools: true`, so a reader reproducing the file bit by bit would
+switch off the toolbar antialiasing [#16](https://github.com/aseeber/PyFiji/issues/16)
+and [#17](https://github.com/aseeber/PyFiji/issues/17) spent two tickets matching.
+That is now `CONTEXT.md`'s thirteenth caution.
+
+Nothing in the file reaches milestone 1: `useInvertingLut: false`,
+`ImageConverter.getDoScaling: true`, `Prefs.getGuiScale: 1`, `Menus.getFontSize: 15`,
+`Roi.getColor: #FFFF00` — every one a default, every one measured.
+
+## Decision
+
+**1. Read `~/.imagej/IJ_Prefs.txt`. Never write it.** `prefs.load(path=None)` runs
+ij1's own search (`Prefs.getPrefsDir`, `Prefs.java:411-440`) minus the ImageJ-directory
+rung PyFiji has not got; the current-directory rung *is* reproduced, because that is
+how a portable install works and skipping it would make PyFiji read a different file
+from a Fiji launched beside it. There is no `save`, and `test_the_registry_never_writes`
+pins its absence. Writing was rejected twice over: a PyFiji save would rewrite the file
+Fiji reads during exactly the transition the fidelity target exists for, and ij1's own
+save is lossy in ways now measured — it drops undotted keys no saver owns and rewrites
+`prefs.options` to the fixed point above.
+
+**No PyFiji file either.** Layering one on top would mirror ij1's props-over-prefs
+chain, but nothing yet needs to persist anything, and inventing a precedence order for
+the dotted namespace — which ij1 has no equivalent of — is a decision with no evidence
+behind it.
+
+**2. Read the keys a built surface consumes, plus the four hotkeys.** Six keys are read
+— `roicolor`, `showcolor`, `fcolor`, `bcolor`, `menu.size`, `gui.scale` — and the three
+`prefs.options` bits PyFiji already cited. Everything else stays a registry entry with
+no `parse`, which is the audit's line drawn in the type: `Key.read_from_file` is
+`parse is not None and load is not None`, so a key ij1 does not load cannot be read
+here whatever parser it carries.
+
+The hotkeys earn their place by being **the only part of this file visible in a
+screenshot**. `plugin00`–`plugin03` add four rows to `Plugins ▸ Shortcuts` with
+`Ctrl+U`, `Ctrl+Shift+J`, `Ctrl+0` and `Ctrl+9`, so that submenu has ten rows on the
+team's machine and six on a fresh one — and since a popup is as wide as its widest
+item and an accelerator sits inside that width ([#26](https://github.com/aseeber/PyFiji/issues/26)),
+the rows are a pixel fact rather than a nicety. A row nothing backs is already the norm:
+PyFiji's menu has some 900 of them.
+
+**3. Reproduce both of ij1's read timings, and make the ordering loud.** `Key.timing`
+is `CLASS_LOAD` or `CALL_SITE`, cited against the `load` site. Almost every core key is
+a static initialiser read once at class load — `Roi.ROIColor` (`Roi.java:71`),
+`Toolbar.foregroundColor` (`:102`), `Analyzer` (`:40`), `NewImage` (`:26-30`) — while
+the dotted plugin keys are read per invocation, `ZProjector.method` being an *instance*
+field initialiser (`ZProjector.java:27`) whose dialog writes the choice back with
+`Prefs.set` (`:174`).
+
+`ImageJ.java:160` calls `Prefs.load` as the opening statement of its constructor, ahead
+of `Menus` (`:162`) and `Toolbar` (`:168`), so in ij1 every static initialiser runs
+after the file is in memory *by construction*. Python has no such guarantee: a module
+body runs at import, and `roi.py` and `toolbar.py` both read there. So `get` records
+what it has served and **`load` raises `PrefsLoadedTooLate` if the file arrives after a
+read** — the message names the keys that were already served from their defaults. It
+fired twice while this was being built, once in a test.
+
+**4. The Java `Preferences` store is not read** — `HKCU\Software\JavaSoft\Prefs`. Not a
+new ruling but a derivation from two on the map: every key in it (`net.imagej.legacy`,
+`net.imagej.ops`, `net.imagej.updater`, `firstRun-2.14.0\1.54p`) belongs to ImageJ2's
+backend or its SciJava UI, both already out of scope. Recorded here so the derivation is
+findable rather than re-done.
+
+## Consequences
+
+**Five docstrings stop hand-copying facts about a file nothing read.** `menus.py:54`
+(`menu.size=15`, no `gui.scale`), `toolbar.py` (bit 23), `undo.py` and
+`window_manager.py` (bit 30) and `executer.py` (`options2`) each asserted something
+about the team's install in prose. `menu.size` and bit 23 are now read; the rest point
+at the registry entry that carries the evidence.
+
+**`gui.scale` refuses rather than diverges.** ADR 0001 pins it at 1.0 and every size in
+the UI is derived there, so a file asking for 1.5 can be neither honoured nor ignored
+quietly: `load` raises `NotTranscribed`, and `strict_gui_scale=False` is the explicit
+way to proceed at 1.0 anyway.
+
+**The application is machine-dependent and the test suite is not.** `prefs.load` is
+called from `pyfiji.__main__` and nowhere else, with `--no-prefs` to skip it — which is
+what a fidelity review on a differently-configured machine wants. The tests read a
+committed fixture, [`ij-prefs-fixture.txt`](../wayfinder/ij-prefs-fixture.txt): the
+team's file with the 18 filesystem-path values replaced and every other value intact,
+so the parser meets all 196 keys and every escape without the repository carrying a
+listing of anyone's drive.
+
+**One defect of ij1's is reproduced deliberately.** `getColor` reads the key with
+`getInt(key, 0xaaa)` and treats `0xaaa` as "absent" (`Prefs.java:810-811`) — but
+`0xaaa` is a reachable colour, so a file saying `roicolor=#000AAA` gets the default
+instead. ADR 0005 reproduces Fiji's defects rather than improving on them, and this one
+costs a branch.
+
+**A Properties file is not an INI file**, and `split("=")` gets the team's own file
+wrong in four ways: escaped `#` `=` `:` and leading whitespace, double-escaped Windows
+paths, three legal separators, and backslash line continuation. `parse_int` is
+`Integer.decode`, which means a leading zero is **octal** — `jpeg=085` would be 69.
+
+**The bracket-shortcut grammar exists now**, for one source of rows.
+`menus.shortcut_code` is `convertShortcutToCode` verbatim and `parse_plugin_entry` is
+`addPluginItem`, including the cases nothing in the team's file exercises: a function
+key takes no menu accelerator and keeps its bracket, an unparseable bracket stays in the
+label, and `lastIndexOf(',')` means a label may contain a comma where a class name may
+not. `ij1/menus.py`'s table still does **not** use the grammar and its 25 hand-written
+shortcuts are still a known gap.
+
+**`main_window._build_menus` grew a shared row builder.** Accelerator handling was the
+top-level branch's alone; the four hotkey rows are the first accelerators inside a
+submenu, and a submenu that ignored the suffix would have rendered `*Tile ^^J` as
+literal text and measured the popup too wide.
+
+**597 tests pass** (595 before this ticket's last two), **55 of 55 mutants caught**.
+Four survived a first pass and all four were plain test gaps rather than inert code —
+notably the separator branch of `parse_plugin_entry`, which looked redundant because the
+fallthrough finds the same label and differs only in the **class name**: ij1 returns
+before `pluginsTable.put`, so a separator must not register a command.
+
+**What this does not decide.** Whether PyFiji ever persists anything of its own, and
+where; window geometry as a feature, which needs an image window that survives a
+restart; the recent-commands list and the recent-files rows, which belong to
+[#15](https://github.com/aseeber/PyFiji/issues/15) and to `File ▸ Open Recent`; and the
+28 behaviour keys still unread, each of which arrives with the command that reads it —
+`.zproject.method` first, since it is milestone 2's dialog default and the team's value
+is **Max Intensity** where a PyFiji reading nothing would offer Average.

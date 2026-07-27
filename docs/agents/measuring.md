@@ -25,7 +25,22 @@ jar — so a difference is Fiji's doing and nothing else's.
 
 - **Back up `~/.imagej/IJ_Prefs.txt` first, and exit with
   `Runtime.getRuntime().halt(0)`**, which bypasses ij1's `quit()` so prefs are
-  never rewritten. Five launches left it byte-identical.
+  never rewritten. Six launches left it byte-identical.
+- **`Java.type("ij.IJ")`, not `importClass(ij.IJ)`.** Fiji's Nashorn runs without
+  the `mozilla_compat` shim, so `importClass` dies with `"ij" is not defined` —
+  and it dies *after* the launcher has spent a minute starting up, which reads as
+  a hang. `tools/undo_reference.js` and `tools/prefs_reference.js` both use
+  `Java.type`.
+- **Write output with a hardcoded `FileWriter` path, not `-Doutput=…`.** The
+  launcher swallowed a `-D` whose value was an absolute Windows path; the script
+  then ran to a null filename and blocked until the timeout. Dotless property
+  names are necessary but not sufficient.
+- **Reflection reaches ij1's package-private statics.** `Prefs.ijPrefs` and
+  `Prefs.props` are the two `Properties` objects the whole preferences
+  architecture rests on, and `getDeclaredField(...).setAccessible(true)` from
+  Nashorn is how their sizes were measured. Dumping every public static field of a
+  class by reflection is also how "which of these 46 bits does ij1 actually read"
+  became a measurement instead of a source read.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its
@@ -96,7 +111,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fourteen standing cautions that
+files without Fiji or Python being the judge). And the fifteen standing cautions that
 attach to them.
 
 Two rules worth carrying in before reading it:

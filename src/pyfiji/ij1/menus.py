@@ -6,8 +6,9 @@ ij1 builds its menu bar imperatively in Menus.addMenuBar, with IJ_Props.txt
 supplying only submenu contents, labels acting as primary keys in one flat table
 (so trailing spaces are load-bearing disambiguators — "Install... " really does
 differ from "Install..."), and uppercase letters in the shortcut column meaning
-Ctrl+Shift via a keyCode+200 encoding. That is trap #11 in the UI inventory, and
-none of it is reproduced here.
+Ctrl+Shift via a keyCode+200 encoding. That is trap #11 in the UI inventory. The
+bracket grammar IS reproduced now, for the rows the preferences file supplies (see
+below); the *table* and its labels-as-keys mechanism are not.
 
 What is here is a hand-written table, transcribed from the inventory's submenu
 tables rather than from Menus.java, sufficient to put a plausible menu bar on
@@ -17,8 +18,15 @@ of work; until then, do not cite this table as ij1 behaviour.
 Shortcut encoding used below: `^X` = Ctrl+X, `^^X` = Ctrl+Shift+X. That is this
 module's own notation, not ij1's — ij1 puts the key in a bracket at the end of the
 command string and encodes Ctrl+Shift by adding 200 to the key code
-(`Menus.java:1587`, unpacked at `Menus.java:542`). Porting that grammar is part of
-the same work as porting the table.
+(`Menus.java:1587`, unpacked at `Menus.java:542`).
+
+**That grammar is now transcribed, for one source of rows** (#30):
+`shortcut_code` is `Menus.convertShortcutToCode` verbatim and `parse_plugin_entry`
+is `addPluginItem`, because `Plugins ▸ Shortcuts` gains four rows with real
+accelerators from the team's own `IJ_Prefs.txt` and a row rendered as literal
+`*Tile[J]` would measure the popup wrong. So the *table* below still does not use
+the grammar and its 25 shortcuts are still hand-written; what changed is that the
+bracket parser exists and is asserted against Fiji's own ten-row menu.
 
 **And the `Window` table's trailing separator is now a drawn row (#27).** It is ij1's own
 — `Menus.java:240` ends the menu with `addSeparator()` and the window list is inserted
@@ -52,10 +60,14 @@ import math
 #
 # Confirmed against the team's own install rather than taken as a platform
 # default: ~/.imagej/IJ_Prefs.txt contains `menu.size=15`, and no `gui.scale` key.
+# **That is no longer a hand-copied fact** (#30): `prefs.MENU_SIZE` reads the key
+# and `prefs.GUI_SCALE` refuses any scale but 1.0, so a machine that disagrees
+# fails loudly instead of rendering every drop-down at the wrong size. This
+# constant is the default the key falls back to, which is ij1's own for Windows.
 MENU_FONT_SIZE = 15
 
 
-def menu_font_size(pref_size=MENU_FONT_SIZE, scale=1.0, check_size=True):
+def menu_font_size(pref_size=None, scale=1.0, check_size=True):
     """Menus.getFont, Menus.java:1688-1700 — the size the menu bar actually uses.
 
         int size = fontSize==0?13:fontSize;
@@ -73,7 +85,15 @@ def menu_font_size(pref_size=MENU_FONT_SIZE, scale=1.0, check_size=True):
     `pref_size` is the `menu.size` preference; 0 means "platform default", which
     ij1 turns into 13. Callers should also honour setFontSize's clamp of any
     user-supplied value into [9, 24] (Menus.java:1672-1676).
+
+    `None` reads the preference, which is what the application wants and what
+    `Menus.java:93` does. Read here rather than in a module-level default, because
+    a default argument is evaluated at *import* and `prefs.load` has to come first
+    — see `prefs.PrefsLoadedTooLate`.
     """
+    if pref_size is None:
+        from pyfiji.ij1 import prefs
+        pref_size = prefs.get(prefs.MENU_SIZE)
     size = 13 if pref_size == 0 else pref_size
     if size < 7:
         size = 7
@@ -133,7 +153,195 @@ SUBMENU_ITEMS = {           # one level down, enough to judge native rendering
               "RGB Stack", "HSB Stack", "HSB (32-bit)", "Lab Stack"],
     "Lookup Tables>": ["Fire", "Grays", "Ice", "Spectrum", "3-3-2 RGB", "Red",
                        "Green", "Blue", "Cyan", "Magenta", "Yellow", "Red/Green"],
+    # `shortcuts01`-`shortcuts06` of IJ_Props.txt, which is the file ij1 ships
+    # inside ij.jar — so unlike the tables above these six rows are transcribed
+    # from a source rather than from the inventory. The trailing spaces on the
+    # first two are the file's, and they are load-bearing: `Menus.getMenu`
+    # matches a label exactly, which is why Fiji has two `Plugins ▸ Utilities`
+    # menus. `#30` needed this submenu because the team's own IJ_Prefs.txt
+    # appends four more rows to it — see `hotkey_rows`.
+    "Shortcuts>": ["Add Shortcut... ", "Add Shortcut by Name... ",
+                   "Remove Shortcut...", "List Shortcuts", "List Commands", "-"],
 }
+
+
+# ---------------------------------------------------------------------------
+# IJ_Prefs.txt's plugin00..plugin99 rows — TRANSCRIPTION, unlike the tables
+# ---------------------------------------------------------------------------
+# `Menus.installPlugins` (`Menus.java:594-660`) walks `plugin00`..`plugin99` out
+# of the preferences file and inserts each into one of eight menus by a leading
+# character code, then `addPluginItem` (`:517-555`) splits the row into a label, a
+# keyboard shortcut and a class name. The team's file holds four, all with code
+# `h` = SHORTCUTS_MENU (`:32`, and the comment there really does say `'h'=hotkey`),
+# so `Plugins ▸ Shortcuts` has ten rows on their machine and six on a fresh one.
+#
+# This is the one part of `IJ_Prefs.txt` visible in a screenshot, which is why
+# #30 built it: the rows change the popup's measured width by #26's rule, and a
+# missing accelerator makes a drop-down too narrow.
+#
+# Java key codes, from `java.awt.event.KeyEvent`. VK_A..VK_Z and VK_0..VK_9
+# coincide with the ASCII codes of the uppercase forms, which is what makes
+# `convertShortcutToCode`'s arithmetic work.
+VK_A, VK_Z = 65, 90
+VK_0, VK_9 = 48, 57
+VK_F1, VK_F9, VK_F10, VK_F12 = 112, 120, 121, 123
+VK_NUMPAD0, VK_NUMPAD9 = 96, 105
+VK_MULTIPLY, VK_ADD, VK_SUBTRACT, VK_DECIMAL, VK_DIVIDE = 106, 107, 109, 110, 111
+
+#: `Menus.java:542` — a code in this range is a letter that was written in
+#: UPPERCASE, meaning Shift. `convertShortcutToCode` adds 200 rather than
+#: returning a modifier, so the encoding and its unpacking are 1000 lines apart.
+SHIFT_ENCODED = range(265, 291)
+
+
+def shortcut_code(shortcut):
+    """`Menus.convertShortcutToCode`, `Menus.java:1553-1594`, verbatim.
+
+    Returns a Java key code, or **0** for anything it cannot read — which is not
+    an error but a decision: `addPluginItem` leaves the bracket in the label when
+    the code is 0, so `Foo[ctrl]` becomes a menu row literally called `Foo[ctrl]`.
+
+    Four grammars. `F1`-`F9`, `F10`-`F12`, `N0`-`N9` plus five keypad symbols,
+    and a single character: lowercase letters and digits map to their key code,
+    **uppercase letters map to the code plus 200**.
+    """
+    n = len(shortcut)
+    if n == 2 and shortcut[0] == "F":
+        code = VK_F1 + ord(shortcut[1]) - 49
+        return code if VK_F1 <= code <= VK_F9 else 0
+    if n == 3 and shortcut[0] == "F":
+        code = VK_F10 + ord(shortcut[2]) - 48
+        return code if VK_F10 <= code <= VK_F12 else 0
+    if n == 2 and shortcut[0] == "N":              # numeric keypad
+        code = VK_NUMPAD0 + ord(shortcut[1]) - 48
+        if VK_NUMPAD0 <= code <= VK_NUMPAD9:
+            return code
+        return {"/": VK_DIVIDE, "*": VK_MULTIPLY, "-": VK_SUBTRACT,
+                "+": VK_ADD, ".": VK_DECIMAL}.get(shortcut[1], 0)
+    if n != 1:
+        return 0
+    c = ord(shortcut[0])
+    if VK_A <= c <= VK_Z:                          # A-Z
+        return VK_A + c - 65 + 200
+    if 97 <= c <= 122:                             # a-z
+        return VK_A + c - 97
+    if VK_0 <= c <= VK_9:                          # 0-9
+        return VK_0 + c - 48
+    return 0
+
+
+def parse_plugin_entry(value):
+    """One `plugin<NN>` value, as `installPlugins` plus `addPluginItem` read it.
+
+    Returns `(menu_code, label, token, shift, class_name)`, or `None` for a row
+    that adds nothing. `token` is ij1's own shortcut character for
+    `fiji_menubar.accelerator_text`, empty when there is no accelerator.
+
+    The steps are ij1's, in ij1's order:
+
+      * `menuCode = value.charAt(0)` and `value.substring(2)` drop the code and
+        its comma (`Menus.java:601-618`).
+      * `lastIndexOf(',')` splits label from class name (`:523`) — so a class
+        name containing a comma would break the parse. ij1's fragility, left in.
+      * `substring(1, lastComma-1)` strips the quotes around the label (`:526`).
+      * a trailing `[x]` is a shortcut, and the bracket is removed from the label
+        **only if the code parsed and is not a function key** (`:529-537`). A
+        function key takes no menu accelerator at all: it goes into ij1's own
+        `shortcuts` table and `keyCode` is reset to 0 (`:539-541`).
+      * a code in `SHIFT_ENCODED` loses 200 and sets shift (`:542-545`).
+    """
+    if len(value) < 3 or value[1] != ",":
+        return None
+    menu_code, s = value[0], value[2:]
+    if s.startswith('"-"'):                        # `:518-522`, a separator row
+        return (menu_code, "-", "", False, "")
+    last_comma = s.rfind(",")
+    if last_comma <= 0:
+        return None
+    label = s[1:last_comma - 1]
+    token, code, shift = "", 0, False
+    if label.endswith("]"):
+        open_bracket = label.rfind("[")
+        if open_bracket > 0:
+            token = label[open_bracket + 1:-1]
+            code = shortcut_code(token)
+            function_key = VK_F1 <= code <= VK_F12
+            if code > 0 and not function_key:
+                label = label[:open_bracket]
+    if VK_F1 <= code <= VK_F12:
+        code, token = 0, ""                        # `:539-541`
+    elif code in SHIFT_ENCODED:
+        code -= 200
+        shift = True
+    if code == 0:
+        token = ""
+    class_name = s[last_comma + 1:].lstrip(" ")    # `:547-549`
+    return (menu_code, label, token, shift, class_name)
+
+
+def hotkeys():
+    """Every `plugin<NN>` row of the preferences file, parsed, in file order.
+
+    `installPlugins` stops at the first missing index (`Menus.java:604-605`), so
+    a gap truncates the list — reproduced, because a file with `plugin00` and
+    `plugin02` really does lose the second row in Fiji.
+    """
+    from pyfiji.ij1 import prefs
+    out = []
+    for index in range(100):
+        raw = prefs.file_value(f"plugin{index // 10 % 10}{index % 10}")
+        if raw is None:
+            break
+        entry = parse_plugin_entry(raw)
+        if entry is not None:
+            out.append(entry)
+    return out
+
+
+def hotkey_rows(menu_code="h"):
+    """The rows one menu gains from the preferences file, in this module's own
+    `^X` / `^^X` notation so the existing table machinery renders them.
+
+    `h` is `SHORTCUTS_MENU` (`Menus.java:32`). The other seven codes reach menus
+    PyFiji's table has, so they would work; nothing has produced one to test
+    against, which is why the argument exists rather than a hardcoded `h`.
+    """
+    rows = []
+    for code, label, token, shift, _class_name in hotkeys():
+        if code != menu_code:
+            continue
+        if not token:
+            rows.append(label)
+            continue
+        rows.append(f"{label} {'^^' if shift else '^'}{token.upper()}")
+    return rows
+
+
+def row_command(row):
+    """The command label of a table row: the row minus its accelerator suffix.
+
+    ij1 keys its command table by the label with the bracket already stripped
+    (`Menus.java:526-536`, then `:553`), so the row `*Tile ^^J` is the command
+    `*Tile`. Splitting this out of the UI keeps the two branches agreeing about
+    what a row's command is.
+    """
+    txt, _, _sc = row.rpartition(" ^")
+    return txt or row
+
+
+def submenu_items(label):
+    """`SUBMENU_ITEMS` plus whatever the preferences file adds to that submenu.
+
+    One function rather than a dict lookup because `Plugins ▸ Shortcuts` is the
+    first submenu whose contents are not a constant: six rows come from
+    `IJ_Props.txt` and the rest from the user's own file, which is the two-file
+    architecture showing up in one popup. `("(contents)",)` is the placeholder
+    the UI used before, kept so an untabled submenu still renders.
+    """
+    items = list(SUBMENU_ITEMS.get(label, ["(contents)"]))
+    if label == "Shortcuts>":
+        items += hotkey_rows()
+    return items
 
 
 # ---------------------------------------------------------------------------

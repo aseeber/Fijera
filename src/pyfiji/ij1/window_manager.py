@@ -74,8 +74,9 @@ class WindowManagerState:
         Not transcribed: `imp.trimProcessor()` on the *outgoing* image unless
         `Prefs.keepUndoBuffers` (`:41-46`), which nulls that image's snapshot
         pixels. There is nothing to null — snapshots are `FILTER`'s mechanism and
-        PyFiji has none. The pref is off on the team's install anyway
-        (`prefs.options=549601296`, bit 30 clear), so their Fiji does trim.
+        PyFiji has none. The pref is off on the team's install anyway —
+        `prefs.bit(prefs.KEEP_UNDO_BUFFERS_BIT)`, read rather than copied since
+        #30 — so their Fiji does trim.
         Also not transcribed: `imp.saveRoi()`, `activations`, `Menus.updateMenus()`
         and the `Recorder` call — the window bookkeeping this class does not do.
         """

@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Fourteen standing cautions. A reference asset nobody diffs against is not evidence.
+Fifteen standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -430,6 +430,29 @@ exact value `Undo` uses for an empty slot — because by the time the test runs,
 already walked the shared counter far from its starting point. **A global counter's initial
 value cannot be observed from inside a suite that has already used it**, so pin it with the
 counter reset, separately from any test of its behaviour thereafter.
+
+**Thirteenth: a value in a config file can be an artifact of the writer rather than a
+choice ([#30](https://github.com/aseeber/PyFiji/issues/30)).** The team's
+`prefs.options=549601296` differs from ij1's default in four of 31 bits, which reads as four
+settings somebody changed. Not one of them is: `Prefs.loadOptions` reads none of the four, so
+`549457938 - (1<<1) - (1<<12) + (1<<14) + (1<<17)` is exactly `549601296` and the number is a
+**fixed point of ij1's own save**. One of the four is actively dangerous — the file has
+`ANTIALIASED_TOOLS` clear while the running Fiji reports `Prefs.antialiasedTools: true`, so a
+reader reproducing the file would switch off the toolbar antialiasing
+[#16](https://github.com/aseeber/PyFiji/issues/16) and
+[#17](https://github.com/aseeber/PyFiji/issues/17) spent two tickets matching. **So before
+treating a stored value as a setting, check the program still reads it, and prefer the value
+the running program reports to the value on disk.** The two disagree exactly where a load line
+has been commented out, which is where a file-reading transcription is most confident. Sibling
+to the tenth: there a *name* had corroborating traces and no persistence, here a *persisted
+value* has no reader.
+
+Two corollaries. A **default** can itself be a preference — `.threshold.dark`'s is
+`Prefs.blackBackground` (`ThresholdAdjuster.java:211`) — so "is this at its default?" is not
+always answerable from one line. And **a file can be lossy in the writer's direction too**:
+ij1's `savePreferences` builds a fresh `Properties` and only `savePluginPrefs` copies
+anything back wholesale, so an undotted key no named saver owns is dropped on the next save
+while all 144 dot-prefixed keys survive whether or not their plugin is loaded.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

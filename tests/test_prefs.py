@@ -1,14 +1,36 @@
-"""The preferences registry, and the rule it encodes.
+"""The preferences registry, the file reader, and the rules both encode.
 
-`CONTEXT.md`'s tenth caution says a preference must be read at startup *and*
-written on save, and that a setting missing either end is a session variable
-wearing a preference's name. `prefs.Key` computes `persisted` from exactly that,
-so these tests check the rule holds rather than that someone typed the right
-boolean.
+Four tiers that fail differently, so a failure says which kind of claim broke:
+
+  0. **against the running Fiji.** `docs/wayfinder/prefs-reference.txt` is a dump
+     of every `Prefs` static field and every effective value after Fiji loaded the
+     team's own file (`tools/prefs_reference.js`). It is **parsed**, not quoted:
+     `docs/agents/measuring.md`'s rule is that a reference nobody diffs against is
+     not evidence, and the whole point of `Bit.loaded` is a claim only this file
+     can settle.
+  1. **against the fixture.** `docs/wayfinder/ij-prefs-fixture.txt` is the team's
+     file with filesystem paths redacted and nothing else changed, so the parser
+     meets all 196 keys and every escape. The suite never reads the developer's
+     own file — that would make a test machine-dependent, which is the cost ADR
+     0011 accepted for the *application* and declined for the tests.
+  2. **against ij1's source**, for the rules no measurement reaches: `Integer.decode`'s
+     octal branch, `getColor`'s `0xaaa` sentinel, the bracket grammar's function-key
+     and invalid cases, and `Bit.loaded` itself.
+  3. **against arithmetic**, for the one identity that carries the ticket's finding:
+     ij1's default put through one save is exactly the team's `prefs.options`.
 """
+from pathlib import Path
+
 import pytest
 
-from pyfiji.ij1 import prefs
+from pyfiji.ij1 import menus, prefs
+
+DOCS = Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
+REFERENCE = DOCS / "prefs-reference.txt"
+FIXTURE = DOCS / "ij-prefs-fixture.txt"
+
+#: The value in the team's file, and the subject of tier 3.
+TEAM_OPTIONS = 549601296
 
 
 @pytest.fixture(autouse=True)
@@ -17,6 +39,216 @@ def clean():
     yield
     prefs.reset()
 
+
+def measured():
+    """The Fiji dump as a dict. Parsed rather than pasted, so a stale reference
+    fails here instead of silently agreeing with itself."""
+    rows = {}
+    for line in REFERENCE.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        key, _, value = line.partition(": ")
+        rows[key] = value
+    return rows
+
+
+# ===========================================================================
+# Tier 0 — against the running Fiji
+# ===========================================================================
+
+def test_the_reference_is_the_teams_own_fiji():
+    m = measured()
+    assert m["ijPrefs_size"] == "196"           # the team's file
+    assert m["props_own_size"] == "378"         # IJ_Props.txt, inside ij.jar
+    assert m["prefs_dir"].endswith(".imagej")
+
+
+def test_the_two_properties_objects_really_chain():
+    """`props = new Properties(ijPrefs)` (`Prefs.java:208`) — the architecture the
+    whole module rests on, and it cannot be read off the file.
+
+    `prefs.options` exists only in `IJ_Prefs.txt`, and `getInt` reads `props`; a
+    value coming back proves the fallback is live. The reverse does not hold: an
+    `IJ_Props.txt` key is invisible to the dotted API, which is why the two
+    namespaces are separate rather than one lookup with a prefix.
+    """
+    m = measured()
+    assert m["chain_proof_getInt_prefs.options"] == str(TEAM_OPTIONS)
+    assert m["chain_proof_props_getProperty"] == str(TEAM_OPTIONS)
+    assert m["dotted_api_sees_props_key"] == "<absent>"
+
+
+@pytest.mark.parametrize("bit", prefs.OPTIONS_BITS, ids=lambda b: b.name)
+def test_every_bit_agrees_with_the_field_fiji_reports(bit):
+    """The measurement `Bit.loaded` exists for.
+
+    For a loaded bit, PyFiji's masked value must equal the field. For an unloaded
+    one it must equal the *declared* value and ignore the file — and one of the
+    four unloaded bits proves the two can differ: `ANTIALIASED_TOOLS` is clear in
+    the file and `Prefs.antialiasedTools` is `true`.
+    """
+    prefs.load(FIXTURE)
+    fiji = measured()[f"Prefs.{bit.field.split('.')[1]}"] == "true"
+    assert prefs.bit(bit) is fiji, (
+        f"{bit.name}: PyFiji says {prefs.bit(bit)}, Fiji reports {fiji}")
+
+
+def test_the_trap_bit_disagrees_with_the_file_and_that_is_the_point():
+    """Without this, `Bit.loaded` could be deleted and every other test would pass:
+    the other three unloaded bits happen to agree with the file."""
+    prefs.load(FIXTURE)
+    in_file = bool(prefs.get(prefs.OPTIONS) & prefs.ANTIALIASED_TOOLS_BIT.mask)
+    assert in_file is False
+    assert prefs.bit(prefs.ANTIALIASED_TOOLS_BIT) is True
+    assert measured()["Prefs.antialiasedTools"] == "true"
+
+
+def test_the_colours_and_the_menu_size_match_fijis_own_getters():
+    prefs.load(FIXTURE)
+    m = measured()
+    assert _hex(prefs.get(prefs.ROICOLOR)) == m["Roi.getColor"]
+    assert _hex(prefs.get(prefs.SHOW_ALL_COLOR)) == m["ImageCanvas.getShowAllColor"]
+    assert _hex(prefs.get(prefs.FCOLOR)) == m["Toolbar.getForegroundColor"]
+    assert _hex(prefs.get(prefs.BCOLOR)) == m["Toolbar.getBackgroundColor"]
+    assert prefs.get(prefs.MENU_SIZE) == int(m["Menus.getFontSize"])
+    assert prefs.get(prefs.GUI_SCALE) == float(m["Prefs.getGuiScale"])
+
+
+def _hex(rgb):
+    return "#%02X%02X%02X" % rgb
+
+
+def test_the_shortcuts_submenu_matches_fijis_ten_rows():
+    """The only part of `IJ_Prefs.txt` visible in a screenshot: six rows from
+    `IJ_Props.txt` and four the user's own file appends, with accelerators."""
+    from pyfiji import fiji_menubar
+    prefs.load(FIXTURE)
+    m = measured()
+    rows = menus.submenu_items("Shortcuts>")
+    assert len(rows) == int(m["shortcuts_item_count"]) == 10
+    for i, row in enumerate(rows):
+        label, _, sc = row.rpartition(" ^")
+        if not label:                       # no accelerator on this row
+            label, accel = row, "none"
+        else:
+            accel = fiji_menubar.accelerator_text(sc.lstrip("^"),
+                                                  sc.startswith("^"))
+        assert m[f"shortcuts_item{i}"] == f"{label} | shortcut={accel}"
+
+
+def test_each_hotkey_runs_the_class_fiji_records():
+    prefs.load(FIXTURE)
+    m = measured()
+    for _code, label, _token, _shift, class_name in menus.hotkeys():
+        assert m[f"command[{label}]"] == class_name
+
+
+def test_two_of_the_four_hotkeys_would_be_wrong_without_the_grammar():
+    """`[u]` must become Ctrl+U and `[J]` Ctrl+Shift+J. Get the +200 rule wrong and
+    the accelerator column is wrong on two of the four rows, which changes the
+    popup's measured width by #26's rule."""
+    prefs.load(FIXTURE)
+    got = {label: (token, shift)
+           for _c, label, token, shift, _n in menus.hotkeys()}
+    assert got["*Z Project..."] == ("u", False)
+    assert got["*Tile"] == ("J", True)
+    assert got["*PNG..."] == ("0", False)
+    assert got["*recent commands"] == ("9", False)
+
+
+# ===========================================================================
+# Tier 1 — against the fixture
+# ===========================================================================
+
+def test_the_fixture_is_the_teams_file_key_for_key():
+    prefs.load(FIXTURE)
+    assert len(prefs.file_keys()) == int(measured()["ijPrefs_size"]) == 196
+
+
+def test_the_dotted_and_undotted_split_is_144_and_52():
+    """144 keys round-trip on the leading dot alone, through `savePluginPrefs`
+    (`Prefs.java:674-680`); the other 52 survive only if a named saver owns them."""
+    prefs.load(FIXTURE)
+    dotted = [k for k in prefs.file_keys() if k.startswith(".")]
+    assert len(dotted) == 144
+    assert len(prefs.file_keys()) - len(dotted) == 52
+
+
+def test_the_escapes_come_back():
+    """`roicolor=\\#FFFF00` and `C\\:\\\\fixture` are Properties escapes, not text.
+    `split("=")` gets the first one wrong by a character and the second by four."""
+    prefs.load(FIXTURE)
+    assert prefs.file_value("roicolor") == "#FFFF00"
+    assert prefs.file_value("recent00").startswith("C:\\fixture\\")
+    assert "\\\\" not in prefs.file_value("recent00")
+
+
+def test_no_file_found_is_not_an_error_but_a_named_one_missing_is():
+    """`loadPrefs` swallows every exception and returns false (`Prefs.java:479-487`),
+    so a machine with no Fiji simply runs on defaults — which is what `load()` with
+    no argument does when the search finds nothing.
+
+    An *explicit* path is the other case and deliberately diverges: the caller
+    named a file, and silently ignoring a typo would hide the whole decision.
+    """
+    missing = FIXTURE.with_name("no-such-IJ_Prefs.txt")
+    assert not missing.exists()
+    with pytest.raises(FileNotFoundError):
+        prefs.load(missing)
+    prefs.reset()
+    assert prefs.get(prefs.ROICOLOR) == (255, 255, 0)
+    assert prefs.loaded_path() is None
+
+
+def test_load_after_a_read_raises_rather_than_serving_a_stale_default():
+    """ij1 cannot hit this; Python can, because `roi.py` reads at import."""
+    prefs.get(prefs.ROICOLOR)
+    with pytest.raises(prefs.PrefsLoadedTooLate) as e:
+        prefs.load(FIXTURE)
+    assert "roicolor" in str(e.value)
+
+
+def test_the_gui_scale_probe_does_not_trip_its_own_guard():
+    """`load` reads `gui.scale` to check it. That read must not make a second
+    `load` — after a `reset` — impossible, and must not appear as a consumer."""
+    prefs.load(FIXTURE)
+    assert prefs.read_log() == ()
+    prefs.reset()
+    prefs.load(FIXTURE)
+
+
+def test_a_session_set_beats_the_file():
+    prefs.load(FIXTURE)
+    assert prefs.get(prefs.MENU_SIZE) == 15
+    prefs.set(prefs.MENU_SIZE, 9)
+    assert prefs.get(prefs.MENU_SIZE) == 9
+
+
+def test_the_menu_font_size_reads_the_preference():
+    prefs.load(FIXTURE)
+    assert menus.menu_font_size() == 15
+    prefs.set(prefs.MENU_SIZE, 0)              # "platform default"
+    assert menus.menu_font_size() == 13
+    prefs.set(prefs.MENU_SIZE, 24)
+    assert menus.menu_font_size() == 17        # the Windows ceiling still applies
+
+
+def test_a_gui_scale_the_ui_cannot_render_refuses_to_load(tmp_path):
+    """ADR 0001 pins 1.0 and every size is derived there, so honouring 1.5 would be
+    wrong and ignoring it silently would be worse."""
+    from pyfiji.ij1.image_converter import NotTranscribed
+    p = tmp_path / "IJ_Prefs.txt"
+    p.write_text("gui.scale=1.5\n", encoding="latin-1")
+    with pytest.raises(NotTranscribed) as e:
+        prefs.load(p)
+    assert "gui.scale" in str(e.value)
+    prefs.reset()
+    assert prefs.load(p, strict_gui_scale=False) == p
+
+
+# ===========================================================================
+# Tier 2 — against ij1's source
+# ===========================================================================
 
 def test_persistence_is_derived_from_both_ends_existing():
     """The rule as a type, not as a comment. A key with a load and no save cannot
@@ -27,12 +259,27 @@ def test_persistence_is_derived_from_both_ends_existing():
     assert not prefs.Key("k", 0).persisted
 
 
-def test_the_two_persisted_keys_cite_both_ends():
-    persisted = [k for k in prefs.REGISTRY if k.persisted]
-    assert {k.name for k in persisted} == {
-        "roicolor", "prefs.options bit USE_INVERTING_LUT"}
-    for k in persisted:
+def test_reading_the_file_needs_a_load_site_as_well_as_a_parser():
+    """`read_from_file` is the audit's line in the type: a key ij1 does not load
+    cannot be read here, whatever parser it carries."""
+    assert prefs.Key("k", 0, load="a:1", parse=prefs.parse_int).read_from_file
+    assert not prefs.Key("k", 0, parse=prefs.parse_int).read_from_file
+    assert not prefs.Key("k", 0, load="a:1").read_from_file
+    assert not prefs.DO_SCALING.read_from_file      # load commented out in ij1
+
+
+def test_the_read_keys_are_the_six_the_decision_named():
+    read = {k.name for k in prefs.REGISTRY if k.read_from_file}
+    assert read == {"roicolor", "showcolor", "fcolor", "bcolor", "menu.size",
+                    "gui.scale"}
+
+
+def test_every_persisted_key_cites_both_ends_and_a_timing():
+    for k in prefs.REGISTRY:
+        if not k.persisted:
+            continue
         assert k.load and k.save
+        assert k.timing in (prefs.CLASS_LOAD, prefs.CALL_SITE), k.name
 
 
 def test_every_session_scoped_key_says_why_it_is_not_persisted():
@@ -42,6 +289,163 @@ def test_every_session_scoped_key_says_why_it_is_not_persisted():
     assert len(session) == 4
     for k in session:
         assert k.note, f"{k.name} claims to be session-scoped without saying why"
+        assert not k.read_from_file
+
+
+def test_the_dotted_property_reports_the_namespace():
+    """`Prefs.set` throws unless the key has a dot at index >= 1 and stores under
+    `"." + key`, so a leading dot in the file marks the plugin namespace."""
+    assert prefs.Key(".zproject.method", 0).dotted
+    assert not prefs.MENU_SIZE.dotted
+
+
+def test_getInt_is_Integer_decode_and_not_int():
+    """Three radix prefixes. The octal branch is the one that bites: `085` is 69."""
+    assert prefs.parse_int("85") == 85
+    assert prefs.parse_int("0755") == 493
+    assert prefs.parse_int("#FFFF00") == 0xFFFF00
+    assert prefs.parse_int("0xff") == 255
+    assert prefs.parse_int("-12") == -12
+    for bad in ("", "12 ", " 12", "#", "zz", "1_0", "1.5", "09"):
+        with pytest.raises(ValueError):
+            prefs.parse_int(bad)
+
+
+def test_getColor_treats_0xaaa_as_absent_which_is_a_reachable_colour():
+    """`Prefs.java:810-811`. ij1's own defect: a file asking for `#000AAA` gets the
+    default instead. ADR 0005 reproduces Fiji's defects rather than improving them."""
+    assert prefs.parse_color("#000AAA") is None
+    assert prefs.parse_color("#000AAB") == (0, 10, 171)
+    assert prefs.parse_color("nonsense") is None      # getInt swallows and defaults
+
+
+def test_a_colour_the_file_cannot_express_falls_back_to_the_default():
+    prefs.load(FIXTURE)
+    prefs._file["roicolor"] = "#000AAA"
+    assert prefs.get(prefs.ROICOLOR) == (255, 255, 0)
+
+
+def test_getBoolean_is_equals_true_and_nothing_else():
+    """`Prefs.java:805`. `TRUE`, `1` and `yes` are all false, and none is an error."""
+    assert prefs.parse_bool("true") is True
+    for other in ("TRUE", "True", "1", "yes", "", "false"):
+        assert prefs.parse_bool(other) is False
+
+
+def test_the_properties_reader_handles_what_split_equals_cannot():
+    text = ("# a comment\n"
+            "! also a comment\n"
+            "\n"
+            "plain=value\n"
+            "colon:value\n"
+            "space value\n"
+            "esc\\=key=v\n"
+            "trailing=two words \n"
+            "continued=one \\\n"
+            "    two\n"
+            "unicode=\\u00e9\n"
+            "tabbed=a\\tb\n"
+            "newline=a\\nb\n"
+            "win=C\\:\\\\dir\\\\f.tif\n")
+    got = prefs.parse_properties(text)
+    assert got == {"plain": "value", "colon": "value", "space": "value",
+                   "esc=key": "v", "trailing": "two words ",
+                   "continued": "one two", "unicode": "é",
+                   "tabbed": "a\tb", "newline": "a\nb",
+                   "win": "C:\\dir\\f.tif"}
+
+
+def test_convertShortcutToCode_is_transcribed_including_its_zeros():
+    """`Menus.java:1553-1594`. A 0 is not an error: `addPluginItem` then leaves the
+    bracket in the label, so `Foo[ctrl]` really is a menu row called `Foo[ctrl]`."""
+    assert menus.shortcut_code("u") == 85               # VK_U
+    assert menus.shortcut_code("J") == 274              # VK_J + 200
+    assert menus.shortcut_code("0") == 48               # VK_0
+    assert menus.shortcut_code("F1") == 112
+    assert menus.shortcut_code("F9") == 120
+    assert menus.shortcut_code("F10") == 121
+    assert menus.shortcut_code("F12") == 123
+    assert menus.shortcut_code("N5") == 101             # VK_NUMPAD5
+    assert menus.shortcut_code("N/") == 111             # VK_DIVIDE
+    for none in ("F13", "F0", "N?", "ctrl", "", "$", "ab"):
+        assert menus.shortcut_code(none) == 0
+
+
+def test_a_function_key_takes_no_menu_accelerator_and_keeps_its_bracket():
+    """`Menus.java:535-541`: the label is only trimmed when the code is not a
+    function key, and the code is then reset to 0 so no `MenuShortcut` is made."""
+    entry = menus.parse_plugin_entry('h,"Thing[F5]",ij.plugin.Thing')
+    assert entry == ("h", "Thing[F5]", "", False, "ij.plugin.Thing")
+
+
+def test_an_unparseable_bracket_stays_in_the_label():
+    entry = menus.parse_plugin_entry('h,"Thing[ctrl]",ij.plugin.Thing')
+    assert entry[1] == "Thing[ctrl]"
+    assert entry[2] == ""
+
+
+def test_a_bracket_at_position_zero_is_not_a_shortcut():
+    """`openBracket>0`, `Menus.java:531` — a label that is nothing but a bracket
+    keeps it."""
+    assert menus.parse_plugin_entry('h,"[u]",ij.plugin.Thing')[1] == "[u]"
+
+
+def test_a_separator_row_records_no_class_name():
+    """`addPluginItem` returns before `pluginsTable.put` for a separator
+    (`Menus.java:518-522`), so a separator must not register a command. Without the
+    class name asserted, the whole early return looks redundant: the fallthrough
+    finds the same label.
+    """
+    assert menus.parse_plugin_entry('h,"-",ij.plugin.Thing') ==         ("h", "-", "", False, "")
+
+
+def test_an_uppercase_A_is_the_bottom_of_the_shift_encoded_range():
+    """265 is `VK_A + 200` (`Menus.java:542`), so `A` is the boundary the range has
+    to include — and the team's own `J` is comfortably inside it, which is why only
+    this case can catch an off-by-one at the low end."""
+    assert menus.shortcut_code("A") == 265
+    assert menus.parse_plugin_entry('h,"Thing[A]",ij.plugin.Thing') ==         ("h", "Thing", "A", True, "ij.plugin.Thing")
+
+
+def test_a_comma_in_the_label_splits_on_the_LAST_comma():
+    """`lastIndexOf(',')` (`Menus.java:523`), which is why a label may contain a
+    comma and a class name may not. All four of the team's rows have a comma in
+    neither, so nothing else can tell the two directions apart."""
+    assert menus.parse_plugin_entry('h,"Foo, bar[u]",ij.plugin.Thing') ==         ("h", "Foo, bar", "u", False, "ij.plugin.Thing")
+
+
+def test_a_gap_in_the_plugin_numbering_truncates_the_list():
+    """`Menus.java:604-605` breaks at the first absent index, so a file with
+    `plugin00` and `plugin02` loses the second row in Fiji too."""
+    prefs.load(FIXTURE)
+    del prefs._file["plugin02"]
+    assert [e[1] for e in menus.hotkeys()] == ["*Z Project...", "*Tile"]
+
+
+def test_the_command_of_a_row_is_the_row_without_its_accelerator():
+    assert menus.row_command("*Tile ^^J") == "*Tile"
+    assert menus.row_command("8-bit") == "8-bit"
+
+
+def test_an_untabled_submenu_still_renders():
+    assert menus.submenu_items("Macros>") == ["(contents)"]
+
+
+def test_the_shortcuts_table_keeps_its_load_bearing_trailing_spaces():
+    """`Menus.getMenu` matches a label exactly, which is why Fiji has two
+    `Plugins ▸ Utilities` menus. `IJ_Props.txt` writes two of these six with a
+    trailing space and Fiji's own menu reports them that way."""
+    rows = menus.SUBMENU_ITEMS["Shortcuts>"]
+    assert rows[0] == "Add Shortcut... "
+    assert rows[1] == "Add Shortcut by Name... "
+    assert rows[2] == "Remove Shortcut..."
+
+
+def test_the_inert_bits_are_the_four_that_differ_from_ij1s_default():
+    differ = [b for b in prefs.OPTIONS_BITS
+              if bool(TEAM_OPTIONS & b.mask) != bool(prefs.OPTIONS_DEFAULT & b.mask)]
+    assert {b.name for b in differ} == {b.name for b in prefs.INERT_DIFFERENCES}
+    assert not any(b.loaded for b in differ)
 
 
 def test_defaults_match_what_ij1_serves_with_no_prefs_file():
@@ -50,6 +454,7 @@ def test_defaults_match_what_ij1_serves_with_no_prefs_file():
     assert prefs.get(prefs.DO_SCALING) is True          # hard-coded true, :15
     assert prefs.get(prefs.AUTO_CONTRAST) is False
     assert prefs.get(prefs.DEFAULT_16BIT_RANGE) == 0    # 0 = autoscaling
+    assert prefs.get(prefs.OPTIONS) == prefs.OPTIONS_DEFAULT
 
 
 def test_a_session_set_is_visible_and_a_reset_undoes_it():
@@ -59,11 +464,12 @@ def test_a_session_set_is_visible_and_a_reset_undoes_it():
     assert prefs.get(prefs.DEFAULT_16BIT_RANGE) == 0
 
 
-def test_the_registry_reads_no_file():
-    """Whether PyFiji reads ~/.imagej/IJ_Prefs.txt is still an open question on
-    the map, so this module must not have quietly answered it."""
-    assert not hasattr(prefs, "load")
+def test_the_registry_never_writes():
+    """ADR 0011 rules writing out: a PyFiji save would rewrite the file Fiji reads,
+    and ij1's own save is lossy — it drops undotted keys no saver owns and rewrites
+    `prefs.options` to its fixed point."""
     assert not hasattr(prefs, "save")
+    assert not hasattr(prefs, "save_preferences")
 
 
 def test_the_legal_16bit_ranges_are_ij1s():
@@ -72,3 +478,89 @@ def test_the_legal_16bit_ranges_are_ij1s():
     from pyfiji.ij1.image_plus import LEGAL_16BIT_RANGES
     assert LEGAL_16BIT_RANGES == (0, 8, 10, 12, 14, 15, 16)
     assert 11 not in LEGAL_16BIT_RANGES
+
+
+# ===========================================================================
+# Tier 3 — arithmetic
+# ===========================================================================
+
+def test_the_teams_options_word_is_ij1s_default_put_through_one_save():
+    """The ticket's finding as one identity. Clear the two bits `saveOptions` has no
+    term for, set the two it writes from a field `loadOptions` never fills, and
+    ij1's default becomes the team's value exactly — so `prefs.options=549601296`
+    is not configuration, it is a fixed point of ij1's own save.
+    """
+    word = prefs.OPTIONS_DEFAULT
+    word &= ~prefs.ANTIALIASING_BIT.mask        # forced false at Prefs.java:557
+    word &= ~prefs.ANTIALIASED_TOOLS_BIT.mask   # no term in saveOptions at all
+    word |= prefs.DOUBLE_BUFFER_BIT.mask        # saved from a field, never loaded
+    word |= prefs.SHOW_ALL_SLICE_ONLY_BIT.mask  # load commented out at :570
+    assert word == TEAM_OPTIONS
+
+
+def test_ij1s_default_options_word_is_the_sum_of_its_six_named_bits():
+    """`Prefs.java:552-553` on the non-Mac branch."""
+    assert prefs.OPTIONS_DEFAULT == 549457938
+    assert prefs.OPTIONS2_DEFAULT == 2
+
+
+def test_the_masks_are_the_bit_positions():
+    for b in prefs.OPTIONS_BITS:
+        assert b.mask == 1 << b.position
+        assert 0 <= b.position <= 30
+
+
+# ===========================================================================
+# The reads happen where ij1's do — at class load for a static, in the UI for a row
+# ===========================================================================
+
+def test_the_toolbar_constants_are_read_at_import_not_assumed():
+    """`Toolbar.foregroundColor` and `Prefs.multiPointMode` are statics, so ij1 fixes
+    them at class load and PyFiji fixes them at import. Their *values* on this
+    machine are ij1's defaults, so only a reload against a different file can tell a
+    read from a hardcoded constant.
+    """
+    import importlib
+
+    # `prefs.load` FIRST, and the import after it — importing `toolbar` reads four
+    # keys, so the other order raises `PrefsLoadedTooLate`. That is the guard
+    # working, and this test tripped it while being written.
+    prefs.load(FIXTURE)
+    toolbar = importlib.import_module("pyfiji.ij1.toolbar")
+    prefs._file["fcolor"] = "#123456"
+    prefs._file["prefs.options"] = str(prefs.OPTIONS_DEFAULT
+                                       & ~prefs.MULTI_POINT_MODE_BIT.mask)
+    try:
+        importlib.reload(toolbar)
+        assert toolbar.FOREGROUND_COLOR == (0x12, 0x34, 0x56)
+        assert toolbar.MULTI_POINT_MODE is False
+    finally:
+        prefs.reset()
+        importlib.reload(toolbar)
+    assert toolbar.FOREGROUND_COLOR == (255, 255, 255)
+    assert toolbar.MULTI_POINT_MODE is True
+
+
+def test_the_hotkey_rows_render_with_their_accelerators(app):
+    """The submenu branch of `_build_menus` had no accelerator handling until #30,
+    so this is the assertion that `_add_row` is shared rather than duplicated: a
+    submenu that ignored the suffix would show `*Tile ^^J` as literal text.
+    """
+    from pyfiji.ui.main_window import MainWindow
+    prefs.load(FIXTURE)
+    win = MainWindow()
+    rows = None
+    for top in win.menubar.actions():
+        if top.text() != "Plugins":
+            continue
+        for item in top.menu().actions():
+            if item.text() == "Shortcuts":
+                rows = item.menu().actions()
+    assert rows is not None, "Plugins > Shortcuts is not in the menu bar"
+    assert len(rows) == 10
+    assert rows[5].isSeparator()
+    assert rows[6].text() == "*Z Project...\tCtrl+U"
+    assert rows[7].text() == "*Tile\tCtrl+Shift+J"
+    assert rows[7].shortcut().toString() == "Ctrl+Shift+J"
+    assert rows[8].shortcut().toString() == "Ctrl+0"
+    assert rows[9].shortcut().toString() == "Ctrl+9"

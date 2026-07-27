@@ -122,9 +122,10 @@ It lives in `ui/` because it is a widget event; everything else here is `ij1/`'s
 
 `setCurrentWindow` also calls `imp.trimProcessor()` on the *outgoing* image unless
 `Prefs.keepUndoBuffers` (`:43`), which nulls that image's snapshot pixels. The
-team's install has it off — `prefs.options=549601296` leaves bit 30
-(`KEEP_UNDO_BUFFERS`, `Prefs.java:51`) clear — but PyFiji has no snapshot pixels
-to trim, since that is `FILTER`'s mechanism, so there is nothing to reproduce yet.
+team's install has it off — read, not copied, since #30:
+`prefs.bit(prefs.KEEP_UNDO_BUFFERS_BIT)` is false there — but PyFiji has no
+snapshot pixels to trim, since that is `FILTER`'s mechanism, so there is nothing to
+reproduce yet.
 
 The other 18 sites are in classes PyFiji does not have. Two are worth naming
 because the class *does* exist here in part:

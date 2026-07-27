@@ -9,6 +9,7 @@ module out of the bake-off prototype; two had drifted and are corrected
 (fill3DRect is 311-325, not 326-338; the geometry block is 60-65, not 57-65).
 """
 
+from pyfiji.ij1 import prefs
 from pyfiji.ij1.imagej import BACKGROUND
 from pyfiji.ij1.roi import ROI_COLOR
 from pyfiji.painter import Painter
@@ -164,14 +165,25 @@ TOOL_ICONS = {
 # which is what TOOL_ICONS already draws. `multiPointMode` is different: it is
 # `Prefs.multiPointMode`, a bit in `prefs.options`, and MULTI_POINT_MODE is in
 # ij1's own `defaultOptions` (Prefs.java:552). So multi-point is what a fresh ij1
-# shows, and `prefs.options=549601296` in the team's IJ_Prefs.txt has bit 23 set,
-# so it is what they see too. Reproducing the single-point icon at startup was a
-# bug against both.
+# shows, and the team's own file has bit 23 set too. Reproducing the single-point
+# icon at startup was a bug against both.
+#
+# Since #30 that is **read rather than copied**: `prefs.bit` masks the loaded word,
+# and it consults the file only for a bit ij1 itself loads. Read at import, which
+# is the transcription — `Prefs.multiPointMode` is a static, so ij1 fixes it at
+# class load too.
 #
 # The other four are deliberately not modelled: they cannot be wrong until
 # something can switch them, which needs the alt/long-click interaction PyFiji
 # does not have yet.
-MULTI_POINT_MODE = True                # Prefs.multiPointMode
+MULTI_POINT_MODE = prefs.bit(prefs.MULTI_POINT_MODE_BIT)   # Prefs.multiPointMode
+
+# `Toolbar.foregroundColor` and `backgroundColor` (Toolbar.java:102-103), which are
+# the two colours the dropper icon in slot 19 shows. Static initialisers there and
+# module constants here, which is the same timing. Not to be confused with
+# `BACKGROUND` above, which is the panel's own grey and not a preference at all.
+FOREGROUND_COLOR = prefs.get(prefs.FCOLOR)
+BACKGROUND_COLOR = prefs.get(prefs.BCOLOR)
 
 
 def _point_ops(cx, cy):
@@ -273,22 +285,30 @@ def tool_at(x):
 # --------------------------------------------------------------------------
 # Drawing
 # --------------------------------------------------------------------------
-def draw_toolbar(p: Painter, current_tool=0, fg=(255, 255, 255), bg=(0, 0, 0),
+def draw_toolbar(p: Painter, current_tool=0, fg=None, bg=None,
                  macro_tools=None):
     """Paint the whole strip.
 
     The antialiasing is toggled mid-pass on purpose: bevels crisp, icons
     smoothed. See Painter.set_antialias for why that is what ij1 actually does.
 
-    fg/bg are the foreground and background colours the dropper icon shows. The
-    defaults match the team's real install (IJ_Prefs.txt: fcolor=#FFFFFF,
-    bcolor=#000000).
+    fg/bg are the foreground and background colours the dropper icon shows.
+    `None` takes `FOREGROUND_COLOR` / `BACKGROUND_COLOR`, which since #30 are read
+    from the preferences file rather than assumed — the team's own values are
+    ij1's defaults (`fcolor=#FFFFFF`, `bcolor=#000000`), measured back through
+    `Toolbar.getForegroundColor`, so nothing about the strip moves today. Read
+    here and not in the signature: a default argument is evaluated at import and
+    `prefs.load` has to come first.
 
     `macro_tools` fills the custom slots: {slot: (icon_string, has_menu)}. Pass
     `pyfiji.fiji_toolset.MACRO_TOOLS` for the toolset a teammate actually sees.
     Omitted, slots 13-19 draw empty — which is nobody's real configuration, since
     even stock ij1 ships four built-in macro tools.
     """
+    if fg is None:
+        fg = FOREGROUND_COLOR
+    if bg is None:
+        bg = BACKGROUND_COLOR
     p.set_antialias(False)
     p.set_color(BACKGROUND)
     p.fill_rect(0, 0, TOOLBAR_W, TOOLBAR_H)

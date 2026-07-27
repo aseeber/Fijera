@@ -200,37 +200,53 @@ class MainWindow(QWidget):
                     m.addMenu(sub)
                     sub.setFont(self.menu_font)
                     sub.setStyle(self.menu_style)
-                    for si in menus.SUBMENU_ITEMS.get(label, ["(contents)"]):
+                    # submenu_items, not the SUBMENU_ITEMS dict: `Shortcuts>` is
+                    # the first submenu whose rows are not a constant — six come
+                    # from IJ_Props.txt and the rest from the user's own
+                    # IJ_Prefs.txt (ADR 0011).
+                    for si in menus.submenu_items(label):
                         if si == "-":
                             sub.addSeparator()
                             continue
-                        act = sub.addAction(si)
+                        act = self._add_row(sub, si)
                         # `Image ▸ Type`'s nine rows are the checkable ones — the
                         # only CheckboxMenuItems in ij1's menu bar besides
                         # `Help ▸ Examples ▸ Autorun Examples` (`Menus.java:1236`).
-                        if si in menus.TYPE_ITEMS:
+                        if menus.row_command(si) in menus.TYPE_ITEMS:
                             act.setCheckable(True)
-                            self._type_actions[si] = act
-                        self._connect_command(act, si)
+                            self._type_actions[menus.row_command(si)] = act
+                        # The command is the row without its accelerator —
+                        # ij1 strips the bracket before keying its table.
+                        self._connect_command(act, menus.row_command(si))
                 else:
-                    txt, _, sc = label.rpartition(" ^")
-                    if not txt:
-                        m.addAction(QAction(label, self))
-                        continue
-                    # "^^X" in the table means Ctrl+Shift+X
-                    shift = sc.startswith("^")
-                    key = sc.lstrip("^")
-                    # The accelerator's *text* is AWT's, not Qt's. Qt appends
-                    # `QKeySequence::toString(NativeText)` only when the text carries no
-                    # tab of its own, so writing the tab here displaces it — and
-                    # NativeText is per-OS, which ADR 0001 forbids. The QAction keeps
-                    # the real sequence, so key handling is untouched. See
-                    # `fiji_menubar.accelerator_text`.
-                    act = QAction(
-                        f"{txt}\t{fiji_menubar.accelerator_text(key, shift)}", self)
-                    act.setShortcut(QKeySequence(
-                        ("Ctrl+Shift+" if shift else "Ctrl+") + key))
-                    m.addAction(act)
+                    self._add_row(m, label)
+
+    def _add_row(self, menu, label):
+        """One menu row from this module's `Label ^X` / `Label ^^X` notation.
+
+        Shared by the top-level and submenu branches. It was the top-level
+        branch's alone until [#30](https://github.com/aseeber/PyFiji/issues/30),
+        which put the first accelerator inside a submenu — the four
+        `Plugins ▸ Shortcuts` rows the team's preferences file adds — so a
+        submenu that ignored the suffix would have rendered `*Tile ^^J` as
+        literal text and measured the popup too wide.
+        """
+        txt, _, sc = label.rpartition(" ^")
+        if not txt:
+            act = QAction(label, self)
+            menu.addAction(act)
+            return act
+        shift = sc.startswith("^")      # "^^X" in the table means Ctrl+Shift+X
+        key = sc.lstrip("^")
+        # The accelerator's *text* is AWT's, not Qt's. Qt appends
+        # `QKeySequence::toString(NativeText)` only when the text carries no tab of
+        # its own, so writing the tab here displaces it — and NativeText is per-OS,
+        # which ADR 0001 forbids. The QAction keeps the real sequence, so key
+        # handling is untouched. See `fiji_menubar.accelerator_text`.
+        act = QAction(f"{txt}\t{fiji_menubar.accelerator_text(key, shift)}", self)
+        act.setShortcut(QKeySequence(("Ctrl+Shift+" if shift else "Ctrl+") + key))
+        menu.addAction(act)
+        return act
 
     # -- the command layer's UI end ---------------------------------------
     def _connect_command(self, act, label):
