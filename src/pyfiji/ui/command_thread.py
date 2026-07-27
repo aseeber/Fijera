@@ -1,0 +1,101 @@
+"""SCAFFOLDING — the hop from a command's worker thread to Qt's GUI thread.
+
+Since #32 a menu command runs on its own `threading.Thread`
+(`ij1/executer.py`), so every notification a command sends — status text, a log
+line, progress, a beep, a repaint, the stack sliders greying — is raised on that
+thread. **ij1 needs none of this.** `ImageJ.showStatus` is a bare
+`statusLine.setText` (`ImageJ.java:312-314`) called straight from the worker, and
+AWT tolerates it. Qt does not tolerate it, so the difference is real rather than a
+translation, and ADR 0009 put the hop *here* rather than in `ij1/`: the
+transcription calls its listeners synchronously exactly as ij1 does, and what `ui/`
+installs is what marshals.
+
+**The connections are `AutoConnection` on purpose.** Qt delivers a same-thread
+emit directly and a cross-thread emit through the receiver's event queue, which is
+precisely the semantics wanted: a synchronous `executer.run` — a test, or a future
+macro — still sees its effects immediately, while a threaded `do_command` gets them
+queued. Forcing `QueuedConnection` would defer the synchronous case too, and
+`open_image`'s check-mark update happens on that path.
+
+**The throttle stays on the worker's side of the hop, where ij1 has it.**
+`ProgressBar.show` drops any call inside 90 ms of the last (`ProgressBar.java:104`),
+and a filter reporting progress per row calls it thousands of times. Deciding that
+on the GUI thread would mean posting thousands of events to discard them; deciding
+it before the emit posts twenty. So `_progress` below runs the state machine on the
+calling thread — it touches plain Python and no widget — and emits only when ij1
+would have repainted.
+"""
+from PySide6.QtCore import QObject, Signal
+
+from pyfiji.ij1 import progress_bar
+from pyfiji.ij1.ij import IJ
+
+
+class Marshal(QObject):
+    """One object per application, holding a signal per seam.
+
+    Not a transcription of anything. Its shape is the seam list: what `ij1/` can
+    tell the outside world.
+    """
+
+    status = Signal(str)
+    log = Signal(str)
+    progress = Signal(object)       # float, or None for "no bar at all"
+    beep = Signal()
+    repaint = Signal(object)        # the ImagePlus
+    sliders_enabled = Signal(object, bool)
+
+    def __init__(self):
+        super().__init__()
+        #: ProgressBar's state, ij1's `ImageJ.progressBar`. See the module
+        #: docstring on why this lives on the emitting side.
+        self.pbar_state = progress_bar.ProgressBar()
+
+    # -- the ij1 -> Qt direction ------------------------------------------
+    def install_ij(self):
+        """Point the four `IJ` seams at this object's signals.
+
+        Called once, by the main window. A test that wants none of this simply
+        never calls it, and `IJ` keeps recording into its lists.
+        """
+        IJ.status_listener = self.status.emit
+        IJ.log_listener = self.log.emit
+        IJ.progress_listener = self._progress
+        IJ.beep_listener = self.beep.emit
+
+    def install_image(self, imp):
+        """Point an `ImagePlus`'s two seams at this object's signals.
+
+        Per image rather than global, because ij1's are: `repaintWindow` and
+        `setSlidersEnabled` both go through the image's own window
+        (`ImagePlus.java:1466-1469`, `:216-217`).
+        """
+        imp.repaint_listener = self.repaint.emit
+        imp.sliders_enabled_listener = \
+            lambda enabled, i=imp: self.sliders_enabled.emit(i, enabled)
+
+    def _progress(self, value):
+        """`IJ.showProgress` -> `ProgressBar.show`, then emit if it would repaint.
+
+        `pbar_state.progress` is `None` once the bar has finished, which is ij1's
+        idle state — a flat background and no widget, not an empty trough
+        (`progress_bar.draw_progress_bar`).
+        """
+        if self.pbar_state.show(value):
+            self.progress.emit(self.pbar_state.progress)
+
+
+_marshal = None
+
+
+def marshal():
+    """The application's one `Marshal`, created on first use.
+
+    Lazy because a `QObject` gets its thread affinity from whoever constructs it,
+    and constructing one at import time would bind it to whichever thread happened
+    to import the module first.
+    """
+    global _marshal
+    if _marshal is None:
+        _marshal = Marshal()
+    return _marshal

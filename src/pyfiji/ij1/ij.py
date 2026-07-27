@@ -27,10 +27,20 @@ calls `Undo.setup(Undo.TYPE_CONVERSION, imp)` on the single-image path
 PyFiji. That is a real gap, recorded as such rather than papered over with a
 no-op that would make the call site look complete: `Edit ▸ Undo` is not wired to
 anything either, so nothing currently *could* observe it.
+
+`showStatus`'s **status-bar protection** is not here either, and it is the same
+call — a message beginning `!` claims the bar and suppresses that *same thread's*
+later plain messages until another thread writes (`IJ.java:452-462`, over
+`protectStatusBar` and `statusBarThread` at `:87-88`). It is thread-keyed, so #32
+is the first ticket where it could mean anything; no PyFiji command sends a `!`
+message, so by this module's own rule it waits for one that does. The mechanism is
+written down here because the *absence* is the thing a later reader needs — a
+command whose important message keeps being overwritten is looking for this.
 """
 from __future__ import annotations
 
 import math
+import threading
 
 
 def d2s(n, decimal_places=2):
@@ -64,18 +74,35 @@ def d2s(n, decimal_places=2):
 class Ij:
     """The bits of `ij.IJ` a command reaches for.
 
-    `status_listener` and `log_listener` are the seam: the UI sets them, tests
-    read the recorded lists. With neither set, everything is still recorded, so a
-    command run headless is fully observable — which is how `tests/test_convert.py`
-    checks that `Converter` shows `Converting to 8-bit...` at all.
+    The `*_listener` attributes are the seam: the UI sets them, tests read the
+    recorded lists. With none set, everything is still recorded, so a command run
+    headless is fully observable — which is how `tests/test_convert.py` checks that
+    `Converter` shows `Converting to 8-bit...` at all.
+
+    **Since #32 a command runs on its own thread, so every listener here is called
+    from one.** ij1 needs no equivalent care — `ImageJ.showStatus` is a bare
+    `statusLine.setText` (`ImageJ.java:312-314`) and AWT tolerates it — but Qt
+    forbids touching a widget off the GUI thread. The hop is deliberately *not*
+    here: this class calls its listeners synchronously, exactly as ij1 does, and
+    the listeners `pyfiji.ui` installs are what marshal (ADR 0009). So `ij1/` stays
+    thread-unaware and a test still sees a plain function call.
+
+    **The escape flag is the exception that is genuinely shared state.**
+    `escape_pressed` is written by the GUI thread — a key press — and read by the
+    worker, which is the whole point of it.
     """
 
     def __init__(self):
         self.status_listener = None
         self.log_listener = None
+        self.progress_listener = None
+        self.beep_listener = None
         self.statuses: list[str] = []
         self.logs: list[str] = []
         self.progress: list[float] = []
+        self.beeps = 0
+        # IJ.java:75 — `private static boolean escapePressed`.
+        self._escape_pressed = False
 
     # -- IJ.showStatus, IJ.java:519 ---------------------------------------
     def show_status(self, s):
@@ -83,9 +110,101 @@ class Ij:
         if self.status_listener is not None:
             self.status_listener(s)
 
-    # -- IJ.showProgress, IJ.java:456 -------------------------------------
+    # -- IJ.showProgress, IJ.java:774-776 ---------------------------------
     def show_progress(self, progress):
+        """`if (progressBar!=null) progressBar.show(progress, false)` — no more.
+
+        Every rule about *whether* the bar redraws lives in `ProgressBar.show`
+        (`ij1/progress_bar.py`), which is where ij1 has it: the 90 ms throttle, the
+        `progress >= 1` erase, and the dual-display dot. So this records the call
+        unconditionally and the throttle happens downstream — a test can therefore
+        count what a command *reported*, which is a property of the command, and
+        separately check what would be *drawn*, which is a property of the clock.
+        """
         self.progress.append(float(progress))
+        if self.progress_listener is not None:
+            self.progress_listener(float(progress))
+
+    # -- IJ.showProgress(int,int), IJ.java:785-791 -------------------------
+    def show_progress_index(self, current_index, final_index):
+        """The two-argument overload, which is a **different fraction**.
+
+        `ProgressBar.show(int,int)` computes `(abs(current)+1)/abs(final)`
+        (`ProgressBar.java:118-131`) — note the `+1`, so a zero-based loop index
+        reports `1/n` on its first pass and reaches `1.0` on its last. Callers use
+        it with a bare loop counter (`Opener.java:889` passes `i` and `info.length`),
+        and computing `i/n` instead would leave the bar one slice short of full for
+        the whole read.
+
+        ij1's `setBatchMode(false)` when the two are equal (`:788-789`) has no
+        counterpart: PyFiji has no batch mode.
+        """
+        self.show_progress((abs(current_index) + 1.0) / abs(final_index))
+
+    # -- IJ.beep, IJ.java:920-922 -----------------------------------------
+    def beep(self):
+        """`Toolkit.getDefaultToolkit().beep()`.
+
+        A fifth seam, and the lock is what needed it: `ImagePlus.lock` beeps when
+        another thread holds the image (`ImagePlus.java:206`), and `Opener`'s escape
+        poll beeps on cancel (`Opener.java:850`). Counted rather than sounded here
+        for the same reason the others are recorded — a beep is observable
+        behaviour, and a test that cannot see it cannot tell a refused lock from a
+        silently skipped one.
+        """
+        self.beeps += 1
+        if self.beep_listener is not None:
+            self.beep_listener()
+
+    # -- IJ.escapePressed / IJ.resetEscape, IJ.java:2388-2397 -------------
+    def escape_pressed(self):
+        """True if Escape was pressed since the last command started.
+
+        **This is the whole of ij1's cancel protocol as a callee sees it**, and it
+        is a poll rather than an interrupt: 28 sites in 22 files check it inside
+        their loops, and a loop that does not check cannot be stopped. The
+        obligation is per command, cheap to forget, and invisible when forgotten —
+        which is stated here because there is nowhere else it would be read.
+
+        Two of those sites disagree about what stopping *means*, so "reproduce the
+        cancel" is a decision per loop and not once:
+
+          * `Opener.openTiffStack:849-853` beeps, clears the progress bar and
+            **returns null** — the open is abandoned and there is no image.
+          * `FolderOpener:376-377` beeps and **breaks** — the stack keeps whatever
+            slices were already read.
+        """
+        return self._escape_pressed
+
+    def reset_escape(self):
+        """`escapePressed = false`, IJ.java:2395-2397.
+
+        Called by `Executer`'s *threaded* constructor (`Executer.java:46`) and not
+        by its same-thread one — so a command run through `IJ.run` inherits whatever
+        escape state was left behind, where a menu click always starts clear. That
+        asymmetry is ij1's, and `executer.py` reproduces it rather than tidying it.
+        """
+        self._escape_pressed = False
+
+    def set_escape_pressed(self):
+        """`IJ.setKeyDown(KeyEvent.VK_ESCAPE)`'s one effect, IJ.java:1120-1122.
+
+        Not a method ij1 has: its `setKeyDown` is a switch over every modifier, and
+        Escape is one case. PyFiji has no modifier tracking to hang the rest on, so
+        the case is named directly — the alternative is a `set_key_down` that
+        handles one key and looks like it handles six.
+
+        **The escape *flag* is only one of three things ij1 does with the key.**
+        `ImageJ.abortPluginOrMacro` (`ImageJ.java:645-663`) runs as well, and its
+        precedence is: a ROI mid-modification wins and returns — so Escape cancels
+        a *drag* and no command hears about it — then `win.running`/`running2` go
+        false, then `Macro.abort()` and `Interpreter.abort()`, and it beeps only if
+        an interpreter is running. PyFiji has no ROI modification state machine and
+        no interpreter, so two of the three branches have nothing to act on; the
+        window flags are polled by `ParticleAnalyzer` and `ImageCanvas` alone
+        (`:608,640` and `:1117-1121`), neither of which exists here.
+        """
+        self._escape_pressed = True
 
     # -- IJ.log, IJ.java:405 ----------------------------------------------
     def log(self, s):

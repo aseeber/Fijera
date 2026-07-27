@@ -22,7 +22,9 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QApplication, QScrollBar, QWidget
 
 from pyfiji.ij1 import fonts, image_plus, image_window
+from pyfiji.ij1.ij import IJ
 from pyfiji.ui.canvas import Canvas
+from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
 #: Not ij1's. See the class docstring — `StackWindow`'s scrollbar has not been
@@ -52,10 +54,36 @@ class ImageWindow(QWidget):
         self._place()
         self.setStyleSheet(
             f"background-color: rgb{image_window.IMAGE_WINDOW_BG};")
-        # ImagePlus.repaintWindow's listener seam, so a command that finishes ends
-        # up repainting this window without knowing Qt exists.
-        imp.repaint_listener = lambda _imp: self.image_changed()
+        # `ImagePlus.repaintWindow` and `StackWindow.setSlidersEnabled` are the
+        # image's own two listener seams, and since #32 a command raises both from
+        # its worker thread — so they arrive through the Marshal's signals rather
+        # than as direct calls. `install_image` is what points the ImagePlus at
+        # them; see `ui/command_thread.py`.
+        #
+        # **ij1 marshals this one too**, and it is the only place it marshals
+        # anything: `setSlidersEnabled` wraps its body in `EventQueue.invokeLater`
+        # (`StackWindow.java:117-127`) because AWT will not have a `Scrollbar`
+        # enabled off the event thread, where it tolerates `statusLine.setText`.
+        m = marshal()
+        m.repaint.connect(self._repainted)
+        m.sliders_enabled.connect(self._sliders_enabled)
         self.refresh()
+
+    def _repainted(self, imp):
+        """`ImagePlus.repaintWindow`'s far end. One signal, every window."""
+        if imp is self.imp:
+            self.image_changed()
+
+    def _sliders_enabled(self, imp, enabled):
+        """`StackWindow.setSlidersEnabled`, StackWindow.java:117-127.
+
+        Locking an image greys its slice sliders out and unlocking restores them, so
+        a stack being converted *looks* busy rather than merely being unresponsive.
+        A single image has no sliders, which is ij1's `win instanceof StackWindow`
+        guard and here is `self.slider is None`.
+        """
+        if imp is self.imp and self.slider is not None:
+            self.slider.setEnabled(enabled)
 
     def _slice_changed(self, n):
         self.imp.set_slice(n)
@@ -117,6 +145,14 @@ class ImageWindow(QWidget):
             qp.drawRect(c.x() - 1, c.y() - 1, c.width() + 1, c.height() + 1)
 
     def keyPressEvent(self, e):
+        # ij1 forwards an image window's keys to the main window's handler —
+        # `ImageWindow.java:98` and `ImageCanvas.java:107` both `addKeyListener(ij)` —
+        # so Escape typed over an image reaches the same flag as Escape typed over
+        # the main window. Handled here rather than delegated because PyFiji's own
+        # zoom and pan keys below are this window's, not ij1's.
+        if e.key() == Qt.Key_Escape:
+            IJ.set_escape_pressed()
+            return
         k = e.text()
         if k in "+=":
             self.canvas.zoom(True)

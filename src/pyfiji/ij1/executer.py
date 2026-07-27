@@ -3,7 +3,7 @@
 **The label is the key.** ij1 looks a command up in `Menus.getCommands()`, a
 `Hashtable<String,String>` whose key is the exact menu text and whose value is a
 class name with the argument in parentheses — `"ij.plugin.Converter(\\"8-bit\\")"` —
-which `IJ.runPlugIn` then parses and reflects on (`Executer.java:130-150`,
+which `IJ.runPlugIn` then parses and reflects on (`Executer.java:126-152`,
 `IJ.java:210-260`). Two consequences PyFiji inherits and neither is incidental:
 
   * **A label's trailing space is load-bearing**, because it is part of a primary
@@ -20,16 +20,52 @@ parse a class name out of a string.
 **This is the home for every later command.** A new menu row becomes an entry
 here; nothing in `ui/` should ever hold a command's identity.
 
-NOT TRANSCRIBED: `Executer` is also a `Thread` (`Executer.java:22`) and ij1 runs
-each command on its own, which is what lets a long filter be interrupted and is
-why ij1 has a `Cancel`/`Escape` protocol at all. PyFiji runs commands on the Qt
-thread, so a slow one blocks the UI. Named rather than hidden: the 2048x2048
-conversion takes about 30 ms, so nothing in milestone 1 shows it, and threading is
-a decision that wants its own ticket rather than a guess here.
+
+TWO ENTRY POINTS WITH OPPOSITE THREADING
+========================================
+
+`Executer` **is not a `Thread`** — it `implements Runnable` (`:17`), and an earlier
+version of this docstring cited `:22` for the claim, which is a `Vector` of command
+listeners. What is true is stranger and is #32's finding: **the threading is per
+entry point, not per command.** Two constructors:
+
+  * `Executer(cmd)` (`:29-31`), whose javadoc says *"in this thread"* — no thread,
+    and no `resetEscape()`. `IJ.run(cmd, options)` uses this one and calls
+    `e.run()` directly (`IJ.java:325-326`), which is why its own javadoc can
+    promise it *"does not return until the command has finished executing"*.
+  * `Executer(cmd, imp)` (`:36-52`) — spawns a `Thread`, at lowered priority, after
+    `IJ.resetEscape()` and after keying the temp current image **to that thread**.
+    Every menu click and every keyboard shortcut arrives here
+    (`ImageJ.java:331, 383`).
+
+So the *same* command threads when clicked and does not when scripted. PyFiji
+reproduces the split rather than picking one (ADR 0009): `run` below is the
+synchronous entry point and `do_command` the threaded one, and the UI calls
+`do_command`. That the two exist is also why #29's evidence still means what it
+said — `tools/convert_reference.js` drives `IJ.run`, so it measured Fiji's
+synchronous path, and so does the test suite.
+
+Python has no equivalent of `thread.setPriority(getPriority()-2)` (`:48`): the
+interpreter exposes no portable thread priority at all. **Declared divergence** —
+a PyFiji command competes with the UI on equal terms where ij1's yields to it.
+What makes that tolerable is that numpy releases the GIL for the array work, so
+the Qt thread is not starved of the interpreter for the duration.
+
+NOT TRANSCRIBED, and each would be a lie if stubbed: the `CommandListener` chain
+(`:57-63`), the `Recorder` bracket (`:65-69`), `IJ.setKeyUp(ALL_KEYS)` on success
+(`:71-73`, and PyFiji tracks no modifier keys to set up), the whole `runCommand`
+fallback ladder — macros, LUT files, Open Recent, Help examples (`:153-184`) — and
+`Prefs.nonBlockingFilterDialogs`'s locked-image whitelist (`:138-147`, `:202-208`),
+which is **off on the team's own install**: their `prefs.options2=2` leaves
+`NON_BLOCKING_DIALOGS` (`1<<12`) clear, so ij1 never runs that check for them.
 """
 from __future__ import annotations
 
+import threading
+import traceback
+
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
 
 #: label -> (factory, argument). Populated by `register`; see `_register_builtins`.
 COMMANDS: dict[str, tuple] = {}
@@ -41,31 +77,123 @@ def register(label, factory, arg=""):
 
 
 class Executer:
-    """Executer, Executer.java:19-160. `run()` executes the command."""
+    """Executer, Executer.java:17-185. Construct, then either `run` or `start`."""
 
     def __init__(self, command):
+        """Executer(String), Executer.java:29-31 — *"in this thread"*.
+
+        The same-thread constructor. `start` below is the other one's body; ij1
+        distinguishes them by overload, which Python cannot, so the distinction
+        moves from the constructor to the call that follows it. Nothing else moves:
+        `run` is the same method both reach.
+        """
         self.command = command
+        self.thread = None      # :24 — non-null only on the threaded path
+
+    def start(self, imp=None):
+        """Executer(String, ImagePlus), Executer.java:36-52 — the threaded one.
+
+        Three things happen before the thread starts, and the order is the point:
+
+        1. **`IJ.resetEscape()`** (`:46`) — so Escape means *this* command, not one
+           the user cancelled a minute ago. The synchronous path does not do this,
+           which is an asymmetry reproduced rather than tidied.
+        2. The thread is created (`:47`).
+        3. **The temp current image is keyed to the new thread** (`:49-51`), before
+           it runs. That is why `WindowManager.setTempCurrentImage` takes a thread:
+           the image has to be in the table before the thread can look itself up.
+
+        `imp=None` is ij1's `Executer(cmd, null)`, which is what `IJ.doCommand` and
+        every menu click use — still threaded, just with no image pinned, so the
+        command reads whatever window is current.
+
+        Daemon, where ij1's is not: a Java non-daemon thread keeps the JVM alive and
+        ij1 relies on that to finish a save; PyFiji's Qt loop exiting should not wait
+        on a half-run command it cannot show the user anyway. Declared, and it is the
+        second divergence on this path.
+        """
+        IJ.reset_escape()
+        self.thread = threading.Thread(target=self._run_reporting,
+                                       name=self.command, daemon=True)
+        if imp is not None:
+            WindowManager.set_temp_current_image(imp, self.thread)
+        self.thread.start()
+        return self.thread
+
+    def _run_reporting(self):
+        """`run`, plus the one thing a thread cannot leave to its caller.
+
+        Not ij1's — ij1 has no `NotTranscribed`. `run` deliberately lets it escape,
+        so a test and a scripted call both see it; but on a thread there is no caller
+        left to catch it and Python's default hook prints to stderr, where a teammate
+        will never look. So the threaded path reports it in the same words the UI used
+        to, through `IJ` and therefore through the same listeners as everything else.
+
+        Everything ij1 *does* catch is still handled inside `run`, where ij1 handles
+        it; this wrapper adds one branch and does not duplicate the recovery.
+        """
+        from pyfiji.ij1.image_converter import NotTranscribed
+
+        try:
+            return self.run()
+        except NotTranscribed as e:
+            IJ.show_status(f"Not built yet: {self.command}")
+            IJ.log(f"<<PyFiji: {self.command} is not transcribed — {e}>>")
+            return None
 
     def run(self):
-        """Executer.run, Executer.java:64-128 — reduced to the lookup and the call.
+        """Executer.run, Executer.java:54-123 — the lookup, the call, the recovery.
 
-        ij1's method is mostly a long `if` chain of built-in commands handled before
-        the table is consulted at all — `"Quit"`, `"Undo"`, `"Cut"`, `"Close"` and
-        about thirty more — plus the macro-abort and exception plumbing. None of
-        those commands exists in PyFiji yet, so what is here is the general path,
-        which is the one a plugin takes.
+        **The recovery is the part worth having.** ij1 wraps every command in
+        `catch (Throwable)` (`:74-118`) and does four things before reporting:
+        clears the status, forces the progress bar to full, **unlocks the current
+        image**, and shows the traceback. So a command that dies with the lock held
+        does not wedge the image — ij1's guarantee lives here, one level *above*
+        `Converter`, which is worth knowing because ADR 0008 recorded PyFiji's
+        `try/finally` unlock in `Converter.run` as a divergence. It is nearer the
+        same guarantee by a different route than that said, and both now exist.
+
+        The `finally` (`:119-122`) clears the temp current image **only when this is
+        the threaded path** (`if (thread!=null)`) — the synchronous caller set it and
+        the synchronous caller restores it (`IJ.java:413-417`).
 
         An **unknown label is silently ignored**, as ij1's is: `runPlugIn` with no
-        table entry returns null and nothing happens (`Executer.java:145-149`). That
-        matters because `ij1/menus.py` is a hand-written table with rows no command
-        backs — clicking one has to be a no-op rather than a traceback.
+        table entry returns null and nothing happens. That matters because
+        `ij1/menus.py` is a hand-written table with rows no command backs — clicking
+        one has to be a no-op rather than a traceback.
+
+        `NotTranscribed` is deliberately **not** caught here. It is not a command
+        failing, it is PyFiji not having built one, and the UI says so in words
+        (`ui/main_window.py`); routing it through this handler would file PyFiji's
+        own shortfall as an ij1 exception report.
         """
+        from pyfiji.ij1.image_converter import NotTranscribed
+
         entry = COMMANDS.get(self.command)
         if entry is None:
             return None
         factory, arg = entry
         plugin = factory()
-        plugin.run(arg)
+        try:
+            plugin.run(arg)
+        except NotTranscribed:
+            raise
+        except Exception:                                   # :74 — catch(Throwable)
+            IJ.show_status("")                              # :75
+            IJ.show_progress(1.0)                           # :76 — showProgress(1,1)
+            imp = WindowManager.current_image               # :77
+            if imp is not None:
+                imp.unlock()                                # :78
+            # :85-117 opens a TextWindow("Exception", ..., 500, 340). PyFiji has no
+            # text window, so the trace goes to IJ.log, which the UI sinks. Not
+            # swallowed and not re-raised: re-raising from a worker thread prints to
+            # stderr and dies where nobody looks, which is the failure this handler
+            # exists to prevent.
+            IJ.log("Exception\n \n" + traceback.format_exc())
+            return plugin
+        finally:
+            if self.thread is not None:                     # :119-122
+                WindowManager.set_temp_current_image(None, self.thread)
         return plugin
 
 
@@ -89,8 +217,25 @@ _register_builtins()
 def run(label):
     """IJ.run(String command) reduced to its Executer call, IJ.java:325-326.
 
-    Catches nothing. A `NotTranscribed` reaching the UI is the intended behaviour —
-    the alternative is a click that appears to work.
+    **Synchronous, and that is the transcription** — ij1's javadoc promises the
+    command has finished when this returns. Catches nothing: a `NotTranscribed`
+    reaching the UI is the intended behaviour, since the alternative is a click that
+    appears to work.
+
+    An earlier version cleared the status bar first. ij1 does not, and a status
+    message in ij1 really is sticky until something replaces it, so the line is
+    gone.
     """
-    IJ.show_status("")
     return Executer(label).run()
+
+
+def do_command(label, imp=None):
+    """IJ.doCommand / ImageJ.doCommand — *"Starts executing a menu command in a
+    separate thread"* (`IJ.java:287-293`, `ImageJ.java:330-332`).
+
+    Returns the thread, immediately, having run nothing. This is the path a menu
+    click and a keyboard shortcut take, and the *only* reason both exist is that a
+    command which takes seconds must not freeze the window — so what makes this
+    entry point correct is not what it does but what it does not wait for.
+    """
+    return Executer(label).start(imp)

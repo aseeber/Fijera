@@ -10,8 +10,20 @@ is how a command that reads `getCurrentImage()` can be driven against an image
 that was never shown. `getCurrentImage` checks it first (`:100-104`), so a
 scripted run and a menu click reach the same code — and `tools/convert_reference.js`
 depends on exactly that to measure Fiji without displaying a window.
+
+**And it is keyed by thread, which is why it can be one store for both.**
+`tempImageTable` is a `Hashtable<Thread,ImagePlus>` with two setters — one for the
+calling thread (`:81-87`) and one naming a thread explicitly (`:90-97`) — and
+`getCurrentImage` looks up `Thread.currentThread()`. `Executer`'s threaded
+constructor uses the second, *before* starting the thread
+(`Executer.java:49-51`), which is the only way to hand a not-yet-running thread
+its image. PyFiji held a single slot until #32, where it stopped being equivalent:
+a menu click and a scripted run now really are two threads, and one slot would let
+either see the other's image.
 """
 from __future__ import annotations
+
+import threading
 
 
 class WindowManagerState:
@@ -27,18 +39,21 @@ class WindowManagerState:
     def __init__(self):
         self._images: list = []
         self._current = None
-        self._temp = None
+        #: WindowManager.java:29 — `tempImageTable`, keyed by thread.
+        self._temp: dict = {}
 
     # -- WindowManager.getCurrentImage, WindowManager.java:96-105 ----------
     @property
     def current_image(self):
-        """The temp current image if one is set, otherwise the current one.
+        """The temp current image for *this thread* if one is set, else the current.
 
         The precedence is ij1's and it matters: a command driven through
         `IJ.run(imp, ...)` must see `imp` and not whatever window happens to be
-        in front.
+        in front. The per-thread lookup is ij1's too — see the module docstring on
+        why one slot stopped being equivalent.
         """
-        return self._temp if self._temp is not None else self._current
+        temp = self._temp.get(threading.current_thread())
+        return temp if temp is not None else self._current
 
     # -- WindowManager.setCurrentWindow / setTempCurrentImage --------------
     def set_current_image(self, imp):
@@ -48,10 +63,23 @@ class WindowManagerState:
 
     @property
     def temp_current_image(self):
-        return self._temp
+        """This thread's entry, which is what `current_image` consults."""
+        return self._temp.get(threading.current_thread())
 
-    def set_temp_current_image(self, imp):
-        self._temp = imp
+    def set_temp_current_image(self, imp, thread=None):
+        """setTempCurrentImage, WindowManager.java:81-97 — both overloads.
+
+        `thread=None` means the calling thread, as ij1's one-argument form does;
+        naming a thread is the two-argument form, and `imp=None` **removes** the
+        entry rather than storing a null — so a thread that has finished leaves no
+        row behind.
+        """
+        if thread is None:
+            thread = threading.current_thread()
+        if imp is None:
+            self._temp.pop(thread, None)
+        else:
+            self._temp[thread] = imp
 
     # -- WindowManager.getImageCount, WindowManager.java:70 ---------------
     @property
@@ -67,15 +95,15 @@ class WindowManagerState:
             self._images.remove(imp)
         if self._current is imp:
             self._current = self._images[-1] if self._images else None
-        if self._temp is imp:
-            self._temp = None
+        for thread in [t for t, i in self._temp.items() if i is imp]:
+            del self._temp[thread]
 
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because
         quitting the application is how ij1 does it. Tests need one."""
         self._images.clear()
         self._current = None
-        self._temp = None
+        self._temp.clear()
 
 
 #: The module-level instance. See `ij.py`'s docstring.

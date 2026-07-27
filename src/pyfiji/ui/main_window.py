@@ -8,14 +8,15 @@ font.
 """
 import sys
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QMenuBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_menubar
 from pyfiji.ij1 import executer, imagej, menus
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
 from pyfiji.ui.menu_style import Ij1MenuStyle
@@ -164,8 +165,17 @@ class MainWindow(QWidget):
         # The seams `ij1.ij` and `ij1.menus` expose, wired once. A command reaches
         # the status bar and the check mark without knowing Qt exists, which is what
         # lets `tests/test_convert.py` drive the whole command with no event loop.
-        IJ.status_listener = self.set_status
-        IJ.log_listener = self._log
+        #
+        # Since #32 a command runs on its own thread, so `IJ`'s four go through the
+        # Marshal rather than straight to a widget — see `ui/command_thread.py`.
+        # `update_menus_listener` does not: `Menus.updateMenus` is called from the
+        # UI's own `open_image`, never from inside a command.
+        self.marshal = marshal()
+        self.marshal.install_ij()
+        self.marshal.status.connect(self.set_status)
+        self.marshal.log.connect(self._log)
+        self.marshal.progress.connect(self._show_progress)
+        self.marshal.beep.connect(self._beep)
         menus.update_menus_listener = self._check_type_row
 
     def _build_menus(self):
@@ -236,24 +246,64 @@ class MainWindow(QWidget):
         act.triggered.connect(lambda _checked=False, l=label: self._run(l))
 
     def _run(self, label):
-        """Run a command and report what PyFiji has not built, rather than dying.
+        """Start a command on its own thread and return at once.
 
-        `NotTranscribed` means Fiji supports this and PyFiji does not — the one
-        thing that must never be silent and must never masquerade as ij1's own
-        *unsupported conversion* dialog, which is a different statement. It goes to
-        the status bar and the log with the ij1 method named.
+        `IJ.doCommand` (`IJ.java:287-293`), which is the entry point every ij1 menu
+        click and keyboard shortcut uses (`ImageJ.java:331, 383`). The click handler
+        must not be where a command is *waited* for; that is the whole difference
+        between this and `executer.run`, which is ij1's synchronous entry point and
+        still exists for scripts and tests.
+
+        Nothing is caught here any more. A command's own failures are handled where
+        ij1 handles them, in `Executer.run`'s `catch (Throwable)`, and `NotTranscribed`
+        — PyFiji's own shortfall, which must never be silent — is reported by
+        `Executer._run_reporting`, because a `try` around a thread start would catch
+        nothing at all.
         """
-        try:
-            executer.run(label)
-        except NotTranscribed as e:
-            IJ.show_status(f"Not built yet: {label}")
-            IJ.log(f"<<PyFiji: {label} is not transcribed — {e}>>")
+        executer.do_command(label)
 
     def _log(self, s):
         """`IJ.log`'s sink. ij1 opens a Log window; PyFiji has none, so this goes to
         stderr rather than nowhere — a swallowed `<<Converter: image is locked>>`
         would be a silent failure."""
         print(s, file=sys.stderr)
+
+    def _show_progress(self, value):
+        """`ProgressBar.paint`'s end of it — the state machine already ran.
+
+        `value` is `None` when the bar has finished, which draws ij1's idle state:
+        flat background, no widget (`ij1/progress_bar.py`).
+        """
+        self.pbar.progress = value
+        self.pbar.update()
+
+    def _beep(self):
+        """`IJ.beep` -> `Toolkit.beep()`. Qt's nearest is the application alert.
+
+        Routed through the Marshal like the rest because `ImagePlus.lock` beeps when
+        another thread holds the image (`ImagePlus.java:206`) — so this really is
+        raised off the GUI thread.
+        """
+        QApplication.beep()
+
+    def keyPressEvent(self, e):
+        """`ImageJ.keyPressed`, ImageJ.java:425-579 — reduced to the one key that
+        reaches a running command.
+
+        `IJ.setKeyDown(keyCode)` runs for every key in ij1 (`:429`) and Escape is one
+        case of it, setting the flag 28 loops poll. The rest of that method — the
+        shortcut tables, the bracket grammar, the ROI nudges — is the menu-bar work
+        that `ij1/menus.py`'s docstring already lists as a known gap, and none of it
+        is this ticket's.
+
+        `abortPluginOrMacro`'s other two branches (`:645-663`) have nothing to act on
+        here: PyFiji has no ROI modification state and no macro interpreter. See
+        `IJ.set_escape_pressed`.
+        """
+        if e.key() == Qt.Key_Escape:
+            IJ.set_escape_pressed()
+            return
+        super().keyPressEvent(e)
 
     def _check_type_row(self, label):
         """`Menus.updateMenus`'s sink — tick one of the nine rows, or none.
@@ -267,17 +317,28 @@ class MainWindow(QWidget):
     def set_status(self, s):
         self.status_bar.set_status(s)
 
-    def open_image(self, imp):
+    def open_image(self, imp, show=True):
         """Show an `ImagePlus` and make it the current image.
 
         Takes an `ImagePlus` rather than an array and a name: a command asks
         `WindowManager` what to act on, so an image that is not registered there is
         an image no menu row can reach.
+
+        `show=False` builds and registers the window without displaying it, which is
+        a split ij1 already has: `Opener.openImage` returns an `ImagePlus` and
+        displays nothing (`Opener.java:239`), and `ImagePlus.show()` is the separate
+        step. It is what the Qt tests use — they assert against real widgets and must
+        put no window on anyone's screen, and `processEvents` while a window is being
+        shown raises `RPC_E_CANTCALLOUT_ININPUTSYNCCALL` on Windows.
         """
         from pyfiji.ui.image_window import ImageWindow
         w = ImageWindow(self, imp)
         self.image_windows.append(w)
+        # The image's own two seams — repaint and the stack sliders — marshalled the
+        # same way `IJ`'s are, because a command raises both from its worker thread.
+        self.marshal.install_image(imp)
         WindowManager.set_current_image(imp)
         menus.update_menus()
-        w.show()
+        if show:
+            w.show()
         return w

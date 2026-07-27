@@ -432,12 +432,60 @@ def test_file_planes_rejects_a_plane_of_the_wrong_shape():
 
 def test_lock_refuses_a_second_holder():
     """What Converter.run tests before giving up with
-    `<<Converter: image is locked>>`."""
+    `<<Converter: image is locked>>` — and it takes **another thread**.
+
+    This test asserted `img.lock()` twice on one thread until #32, which is a
+    nested lock and succeeds. The assertion needed a second thread all along; there
+    simply was not one, so the mistake could not show.
+    """
+    from conftest import lock_held_elsewhere
+
+    img = stack()
+    with lock_held_elsewhere(img):
+        assert img.lock() is False
+        assert img.is_locked_by_another_thread() is True
+    assert img.lock() is True
+    # **And False while *this* thread holds it**, which is the half that separates
+    # `isLockedByAnotherThread` from `isLocked` (`ImagePlus.java:242-249`). A mutation
+    # returning plain `_locked` survived until this line existed: with the lock held
+    # elsewhere, both answers are True.
+    assert img.locked is True
+    assert img.is_locked_by_another_thread() is False
+
+
+def test_the_same_thread_may_lock_again_and_the_first_unlock_does_not_release():
+    """ImagePlus.java:199-201 and :229-230 — the counter, which is the whole point.
+
+    A command that locks and calls another that locks must not deadlock, and the
+    inner `unlock` must not free the image under the outer one. Both halves are
+    asserted, because a `lock` that merely returned True without counting would pass
+    the first and fail the second.
+    """
     img = stack()
     assert img.lock() is True
-    assert img.lock() is False
+    assert img.lock() is True          # nested, not refused
     img.unlock()
-    assert img.lock() is True
+    assert img.locked is True          # the outer hold survives
+    img.unlock()
+    assert img.locked is False
+
+
+def test_locking_greys_the_stack_sliders_and_unlocking_restores_them():
+    """`((StackWindow)win).setSlidersEnabled(...)`, ImagePlus.java:216-217, :235-236.
+
+    A visible effect of locking, not bookkeeping — and it fires on the *outer*
+    lock/unlock only, so a nested pair does not flicker the sliders.
+    """
+    img = stack()
+    seen = []
+    img.sliders_enabled_listener = seen.append
+    img.lock()
+    img.lock()
+    assert seen == [False]
+    img.unlock()
+    assert seen == [False]
+    img.unlock()
+    assert seen == [False, True]
 
 
 def test_changes_starts_false():
