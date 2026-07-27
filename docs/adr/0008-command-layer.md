@@ -93,11 +93,23 @@ an exception class ij1 does not — `NotTranscribed` — and one escaping with t
 held would wedge the image for the rest of the session with no UI way to clear it.
 A declared divergence, tested.
 
-**Commands run on the Qt thread.** ij1's `Executer` *is* a `Thread`
-(`Executer.java:22`), which is what lets a long filter be interrupted and why ij1
-has an Escape protocol at all. The 2048² conversion takes ~30 ms so nothing in
-milestone 1 shows it, but a filter will. Named rather than hidden, and it wants its
-own ticket rather than a guess here.
+> **Revised by [#32](https://github.com/aseeber/PyFiji/issues/32).** Half of this is
+> withdrawn: ij1 *does* unlock after a failure, one level up. `Executer.run` wraps
+> every command in `catch (Throwable)` and calls `imp.unlock()` on the current image
+> (`Executer.java:74-78`), so the guarantee exists in ij1 by a different route and
+> PyFiji now has both — the `finally` in `Converter.run` and the transcribed handler
+> in `Executer.run`. What survives is narrower and still true: `NotTranscribed` is
+> deliberately *not* caught by that handler, so the `finally` is what covers it.
+
+**~~Commands run on the Qt thread.~~** ~~ij1's `Executer` *is* a `Thread`
+(`Executer.java:22`), which is what lets a long filter be interrupted.~~
+
+> **Superseded by [ADR 0009](0009-command-threading.md), and the premise was wrong.**
+> `Executer` `implements Runnable` (`:17`); `:22` is a `Vector` of command listeners.
+> ij1's threading is **per entry point, not per command** — `Executer(cmd)` runs in the
+> caller's thread and `Executer(cmd, imp)` spawns one — and PyFiji now reproduces the
+> split. The observation that milestone 1 shows none of it stands: the 2048²
+> conversion is 0.11 s.
 
 **`Undo` is absent, not stubbed.** `Converter.convert` calls
 `Undo.setup(Undo.TYPE_CONVERSION, imp)` (`:96`); a converted image is undoable in
@@ -105,6 +117,8 @@ Fiji and is not in PyFiji. `Edit ▸ Undo` is not wired either, so nothing can o
 it — recorded in `ij1/ij.py`'s docstring rather than given a no-op that would make
 the call site look finished.
 
-**What this does not decide.** Threading; the Recorder, which is macro-facing and
-still fog; `GenericDialog`, which milestone 1 never shows and milestone 2 needs; and
-how a command reports progress for an operation long enough to need cancelling.
+**What this does not decide.** ~~Threading;~~ the Recorder, which is macro-facing and
+still fog; `GenericDialog`, which milestone 1 never shows and milestone 2 needs;
+~~and how a command reports progress for an operation long enough to need
+cancelling.~~ Threading, cancelling and progress are all [ADR
+0009](0009-command-threading.md)'s.

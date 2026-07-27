@@ -1,0 +1,155 @@
+---
+status: accepted
+date: 2026-07-27
+deciders: aseeber
+supersedes:
+superseded-by:
+---
+
+# 9. A command threads per entry point as ij1's does, cancels through a polled flag, and marshals at the ui/ boundary
+
+## Context
+
+[Decide whether a command runs off the UI thread, and how the user stops one](https://github.com/aseeber/PyFiji/issues/32)
+is the question [ADR 0008](0008-command-layer.md) deliberately left open when it
+fixed the command layer's shape. Milestone 1's conversion is 0.11 s and shows
+nothing; a filter will, and every command built after this one inherits the answer.
+
+**ADR 0008's own premise about ij1 was wrong, and correcting it changed the
+question.** It recorded that `Executer` *is* a `Thread`, citing `Executer.java:22`.
+`Executer` `implements Runnable` (`:17`); `:22` is a `Vector` of command listeners.
+What is true is more interesting: **ij1 threads per entry point, not per command.**
+
+| | constructor | thread | `resetEscape` | reached from |
+| --- | --- | --- | --- | --- |
+| synchronous | `Executer(cmd)` (`:29-31`) | none — javadoc says *"in this thread"* | no | `IJ.run(cmd, opts)` (`IJ.java:325-326`) |
+| threaded | `Executer(cmd, imp)` (`:36-52`) | yes, at `getPriority()-2` | yes (`:46`) | every menu click and shortcut (`ImageJ.java:331, 383`) |
+
+So the *same* command threads when clicked and does not when scripted, and
+`IJ.run`'s javadoc can promise it *"does not return until the command has finished
+executing"*. PyFiji had only the synchronous form, which means `executer.run` was
+already a faithful transcription of one of the two — and it is the one
+`tools/convert_reference.js` drove, so #29's evidence still measures what it said.
+
+Three further facts constrain the answer:
+
+**Escape is not one flag.** `ImageJ.abortPluginOrMacro` (`:645-663`) has a
+precedence order: a ROI mid-modification wins and *returns*, so Escape cancels a
+drag and no command hears of it; otherwise `win.running`/`running2` go false; then
+`Macro.abort()` and `Interpreter.abort()`; and it beeps only if an interpreter is
+running. `IJ.escapePressed()` is set separately, by `IJ.setKeyDown` (`:429` →
+`IJ.java:1120`), and it is what **28 poll sites in 22 files** consult.
+
+**Two of those sites disagree about what cancelling means.**
+`Opener.openTiffStack:849-853` beeps, clears the progress bar and **returns null** —
+no image at all. `FolderOpener:376-377` beeps and **breaks**, keeping every slice
+already read. Both are "Escape cancels".
+
+**ij1 marshals in exactly one place, and it is not the obvious one.**
+`ImageJ.showStatus` is a bare `statusLine.setText` called straight from the worker
+(`:312-314`), and AWT tolerates it. `StackWindow.setSlidersEnabled` wraps its body in
+`EventQueue.invokeLater` (`StackWindow.java:117-127`), because AWT will *not* have a
+`Scrollbar` enabled off the event thread. So ij1 marshals where its toolkit forces it
+and nowhere else. Qt forces it everywhere.
+
+**And the team's own usage argues both ways.** Their last 101 commands are 11 labels
+and not one is slow: 50 `In [+]`, 23 `Out [-]`, 10 `Close`, 7
+`Brightness/Contrast...`, 4 `Quit`, then single LUTs, `Make Composite`, `Channels
+Tool...`, `16-bit`. Nothing there could ever need cancelling — and 80 of the 101 are
+`ij.plugin.Zoom` and `ij.plugin.frame.ContrastAdjuster`, two of the five classes
+`Executer.allowedWithLockedImage` whitelists (`:202-208`) precisely so the
+interactive display commands stay usable while something else holds the lock. That
+whitelist never runs on their install: it is gated on
+`Prefs.nonBlockingFilterDialogs`, and their `prefs.options2=2` leaves bit 12 clear.
+
+## Decision
+
+**1. Reproduce ij1's split rather than picking one side.** `executer.run(label)` stays
+synchronous — it is `IJ.run`'s entry point, and what a test, a script and a future
+macro interpreter use. `executer.do_command(label, imp=None)` is new and threaded:
+`IJ.doCommand`'s entry point (`IJ.java:287-293`), and what the UI calls. The
+threading lives in `Executer.start`, which is the second constructor's body; ij1
+distinguishes the two by overload, which Python cannot, so the distinction moves from
+the constructor to the call after it.
+
+**2. The worker is a `threading.Thread`, made inside `ij1/`.** `threading` is
+stdlib, not a toolkit, so `ij1/`'s no-GUI rule holds and the citation lands in the
+module named after the file. `Executer.start` resets escape, keys the temp current
+image to the new thread, and starts it — in that order, because the image has to be
+in the table before the thread can look itself up.
+
+**3. Cancel is ij1's polled flag, and its meaning is decided per site.**
+`IJ.escape_pressed()` / `IJ.reset_escape()` on the singleton; the **callee** polls,
+at the same place ij1's does, so every poll is a citation rather than an invention.
+`ij1/opener.py`'s read loop abandons and returns `None`, as `Opener` does.
+`ij1/stack_converter.py` does **not** poll, because ij1's does not — so `8-bit` on a
+68-slice stack is uncancellable in PyFiji exactly as it is in Fiji.
+
+**4. The hop to the GUI thread is `ui/`'s, at the listener boundary.** `ij1/` calls
+its listeners synchronously, as ij1 does. `ui/command_thread.py` holds one `Marshal`
+per application with a signal per seam — status, log, progress, beep, repaint,
+sliders — and the connections are `AutoConnection`: Qt delivers a same-thread emit
+directly and a cross-thread emit through the receiver's queue, which is exactly the
+semantics wanted.
+
+**5. The progress throttle stays on the emitting side.** `ProgressBar.show`'s state
+machine is transcribed into `ij1/progress_bar.py` and runs on the worker, where ij1
+runs it. A filter reporting progress per row calls it thousands of times; deciding on
+the GUI thread would mean posting thousands of events to discard them.
+
+## Consequences
+
+**A menu click no longer waits.** `ui/main_window._run` is one line and catches
+nothing: a command's own failures are handled where ij1 handles them, and
+`NotTranscribed` — which has no caller left to catch it on a thread — is reported by
+`Executer._run_reporting` in the words the UI used to use.
+
+**`Executer.run` is now PyFiji's global command error handler**, transcribing
+`catch (Throwable)` (`:74-118`): clear the status, finish the progress bar, unlock the
+current image, report the traceback through `IJ.log`. This **revises ADR 0008**, which
+recorded PyFiji's `finally` unlock in `Converter.run` as a divergence — ij1 has the
+same guarantee one level up. Both now exist, and the `finally` is what covers
+`NotTranscribed`, which this handler deliberately re-raises.
+
+**Three things that were equivalent under one thread are not any more**, and all three
+were transcribed as the degenerate case in #29:
+
+- **The lock is a counter owned by a thread**, not a flag (`ImagePlus.java:62-64`,
+  `:186-249`). A nested lock by the same thread **succeeds**; a lock from another
+  thread beeps, shows `"title" is locked`, and fails. Two tests asserted a refusal
+  that ij1 does not give, because a same-thread double lock was the only refusal
+  reachable.
+- **Locking greys the stack sliders** (`:216-217`, `:235-236`) — a visible effect, and
+  the one thing ij1 itself marshals.
+- **The temp current image is keyed by thread** (`WindowManager.java:81-97`). One slot
+  would let a threaded command and its caller see each other's image.
+
+**No thread priority.** ij1 lowers a command's (`:48`) and Python exposes none
+portably. Declared divergence; what makes it tolerable is that numpy releases the GIL
+for the array work, asserted rather than asserted-of — the caller got 9 event turns
+during the 2048² conversion, and a test requires >100 turns during a 6×512² one.
+
+**Daemon threads, where ij1's are not.** A Java non-daemon thread keeps the JVM alive
+and ij1 relies on that; PyFiji's Qt loop exiting should not wait on a half-run command
+it can no longer show anyone.
+
+**`open_image` gained a `show=False`**, which is a split ij1 already has —
+`Opener.openImage` displays nothing and `ImagePlus.show()` is separate. The Qt tests
+need it: `processEvents` while a window is being shown raises
+`RPC_E_CANTCALLOUT_ININPUTSYNCCALL` on Windows, and conftest's rule is that the suite
+puts no window on anyone's screen.
+
+**Every transcribed loop now carries an obligation** to poll `IJ.escape_pressed()`,
+cheap to forget and invisible when forgotten. It is written down in
+`executer.py` and in `IJ.escape_pressed`'s docstring, which is where a command's
+author will be, and the two poll sites' disagreement is written there too so that
+"reproduce the cancel" is never read as one rule.
+
+**What this does not decide.** ij1's `win.running`/`running2` pair and
+`abortPluginOrMacro`'s ROI branch, neither of which PyFiji has anything to act on
+(`ParticleAnalyzer` and `ImageCanvas` are their only pollers); `showStatus`'s
+thread-keyed `!` protection (`IJ.java:452-462`), recorded as a named absence in
+`ij1/ij.py` because no PyFiji command sends such a message; `Undo`, which is
+[#33](https://github.com/aseeber/PyFiji/issues/33); and `GenericDialog`'s modality
+from a worker thread, which is milestone 2's and is where the AWT-to-Qt difference
+will be sharpest.

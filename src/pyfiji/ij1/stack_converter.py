@@ -29,6 +29,18 @@ storage rather than from ij1's docs, and `docs/wayfinder/convert-reference.tsv`
 holds both digests so the difference is asserted rather than described —
 `stack_open` plane 2 and `plane2_reset` are different bytes from the same input.
 
+ESCAPE DOES NOT STOP THIS, IN FIJI EITHER
+=========================================
+
+`StackConverter` is **not** one of the 22 files that poll `IJ.escapePressed()`, so
+converting a 68-slice stack cannot be cancelled in Fiji — the progress bar moves and
+Escape does nothing. That is reproduced rather than improved on, which is ADR 0005's
+rule about Fiji's defects applied to a behaviour rather than a pixel; adding a poll
+here would make PyFiji's `8-bit` interruptible where Fiji's is not, and a teammate
+who learned that Escape works would then find it fails on the next command. The
+absence is the transcription, and it is stated because a reader arriving from
+`ij1/opener.py` — which does poll — would otherwise read it as an oversight.
+
 A composite image is the exception (`:59, 65-69`): `luts[(i-1)%luts.length]`
 supplies a per-channel range. In PyFiji's canonical `(nT, nZ, nC, H, W)` order the
 C-order flat index's fastest axis *is* the channel, so `(i-1) % nC` is the channel

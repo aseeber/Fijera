@@ -39,6 +39,21 @@ also fixes what a **command** is — a class named after its ij1 plugin, reached
 menu label through `executer.py` — which is the shape every command after
 `converter.py` follows, and it is why the UI holds no command identity of its own.
 
+**A command runs on its own thread, and this package makes it** —
+`threading.Thread`, in `executer.py`, because ij1's `Executer` makes its own
+(`Executer.java:47`) and `threading` is stdlib rather than a toolkit. So `ij1/`
+is where the threading lives and *not* where the Qt hop lives: every listener here
+is called synchronously exactly as ij1 calls its own, and `pyfiji.ui.command_thread`
+marshals. docs/adr/0009-command-threading.md is the whole of it, including why
+`executer.run` and `executer.do_command` both exist and differ.
+
+**Three modules here read `threading.current_thread()`, and each is transcribing a
+place ij1 reads `Thread.currentThread()`**: `image_plus.py`'s lock, which is a
+counter owned by a thread; `window_manager.py`'s temp current image, which is a table
+keyed by one; and `executer.py`, which names the thread it is about to start. All
+three looked like simpler things while PyFiji had one thread — `CONTEXT.md`'s
+eleventh caution.
+
 Colours and constants live in the module transcribing the class that *defines*
 them, never collected into a shared colours module: that is what keeps a citation
 checkable by opening one file. Where one module imports another, it is because

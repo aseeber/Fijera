@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Twelve standing cautions. A reference asset nobody diffs against is not evidence.
+Thirteen standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -388,6 +388,24 @@ preference is the same shape: `Prefs.subpixelResolution` still exists and "has n
 more" since 1.52t (`Roi.java:44-45`). `pyfiji.ij1.prefs` encodes the rule as a type — a
 `Key`'s `persisted` is *computed* from a live load and a live save both existing, so a key
 cannot assert it.
+
+**Eleventh: a mechanism that coordinates plural things is invisible while PyFiji has one
+of them ([#32](https://github.com/aseeber/PyFiji/issues/32)).** Three of ij1's mechanisms
+were transcribed correctly-looking and wrongly while there was a single thread, because with
+one thread each **collapses to its degenerate case and nothing distinguishes them**:
+`ImagePlus.lock` is a reentrant counter owned by a thread (`ImagePlus.java:62-64, 186-249`)
+and became a bare boolean; `WindowManager`'s `tempImageTable` is keyed by thread (`:81-97`)
+and became a single slot; and `IJ.showStatus`'s protection remembers *which* thread claimed
+the bar (`:87-88, 452-462`) and was not noticed at all. None of the three is wrong in a way a
+review of the transcription would show — the collapsed form is a faithful rendering of what
+the code does when the plural count is one — and each became wrong the moment a second thread
+existed. **So before transcribing a mechanism, name the plural thing it coordinates, and check
+whether PyFiji has more than one of them yet**; where it does not, write down what the
+mechanism will mean when it does, because the transcription itself cannot carry that. Two
+tests here asserted a lock refusal ij1 does not give, for exactly this reason: a same-thread
+double lock was the only refusal a one-threaded suite could reach, so the assertion looked
+like the right one. Sibling to the tenth in shape — a name with corroborating traces and no
+contradiction — but the missing evidence is a *second instance* rather than a live call site.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

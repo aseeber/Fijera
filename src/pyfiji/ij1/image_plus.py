@@ -32,6 +32,7 @@ always taken a plain array.
 from __future__ import annotations
 
 import math
+import threading
 
 import numpy as np
 
@@ -267,7 +268,11 @@ class ImagePlus:
         # need, and inventing half an Overlay would be worse than saying so.
         self.overlay = None
         self.changes = False        # ImagePlus.java:50 — closing prompts to save
+        # ImagePlus.java:62-64 — see the lock section on why this is three fields.
         self._locked = False
+        self._locked_count = 0
+        self._locking_thread = None
+        self._lock_mutex = threading.RLock()
         # ImageProcessor.java:47-48 — the threshold lives on the processor in ij1.
         # See `is_threshold`: nothing sets these yet, and `Converter` asks.
         self.min_threshold = NO_THRESHOLD
@@ -276,6 +281,9 @@ class ImagePlus:
         #: `repaint_window` calls it. `ImagePlus.repaintWindow` is a no-op when
         #: `win==null` (`ImagePlus.java:1466-1469`), and so is this.
         self.repaint_listener = None
+        #: Set by a window that has slice sliders. See `_set_sliders_enabled`:
+        #: locking an image greys them out in ij1, and that is visible.
+        self.sliders_enabled_listener = None
         # ImagePlus.java:104 — setDefaultDisplayRange's pair, per image.
         self._default_min = 0.0
         self._default_max = 0.0
@@ -654,21 +662,105 @@ class ImagePlus:
         del self.luts[nC:]
 
     # -- lock --------------------------------------------------------------
+    # ImagePlus.java:62-64,186-249. **The lock is a counter owned by a thread, not
+    # a flag** — which #29 could not tell, because there was only ever one thread
+    # and every field below collapses to `locked` when that is true. #32 made a
+    # menu command a real thread, so all three fields now do something:
+    #
+    #   * `_locked`         — ImagePlus.java:62, the answer `is_locked()` gives.
+    #   * `_locked_count`   — :63, so the **same** thread can lock a nested call's
+    #                        worth of times and the first `unlock` does not undo
+    #                        the outer one.
+    #   * `_locking_thread` — :64, so `is_locked_by_another_thread()` can be asked
+    #                        at all; `Executer.runCommand` asks it (`:141`).
+    #
+    # `synchronized` on all three methods is an `RLock` here. It is not decoration:
+    # two threads racing `lock()` on the same image is exactly the state the lock
+    # exists to prevent, and without the mutex both can see `_locked` false.
     @property
     def locked(self):
+        """ImagePlus.isLocked, :242-244."""
         return self._locked
 
     def lock(self):
-        """ImagePlus.lock — False if it was already locked, which is how
-        `Converter.run` decides to log `<<Converter: image is locked>>` and give
-        up rather than convert."""
-        if self._locked:
-            return False
-        self._locked = True
-        return True
+        """ImagePlus.lock, :186-188 — the loud form, via `_lock(True)`."""
+        return self._lock(True)
+
+    def lock_silently(self):
+        """ImagePlus.lockSilently, :193-195.
+
+        Same lock, no beep and no status line. ij1 has this because a *poll* for
+        the lock is not a failure a user should hear about.
+        """
+        return self._lock(False)
+
+    def _lock(self, loud):
+        """ImagePlus.lock(boolean), :197-222.
+
+        Three outcomes, and the middle one is the one a flag cannot express:
+
+          * unlocked → take it, `count = 1`, remember the thread, and **grey out
+            the stack sliders** (`:216-217`). That is a visible effect of locking,
+            not a bookkeeping detail; `ui/image_window.py` is what shows it.
+          * locked **by this thread** → `count += 1` and return **True**. A nested
+            lock succeeds, so a command that locks and calls another that locks is
+            not a deadlock.
+          * locked by another thread → beep, `"<title>" is locked` in the status
+            bar, and return False. ij1 also waits 500 ms when a macro is running
+            (`:210-211`), which PyFiji has no interpreter to be running — the one
+            line of this method not transcribed, and named here rather than
+            silently dropped.
+        """
+        with self._lock_mutex:
+            if self._locked:
+                if threading.current_thread() is self._locking_thread:
+                    self._locked_count += 1
+                    return True
+                if loud:
+                    from pyfiji.ij1.ij import IJ
+                    IJ.beep()
+                    IJ.show_status(f'"{self.title}" is locked')
+                return False
+            self._locked = True
+            self._locked_count = 1
+            self._locking_thread = threading.current_thread()
+            self._set_sliders_enabled(False)
+            return True
 
     def unlock(self):
-        self._locked = False
+        """ImagePlus.unlock, :228-239 — decrement, or release and re-enable.
+
+        The guard is `currentThread()==lockingThread && lockedCount>1`, so an
+        unlock from the *wrong* thread releases the lock outright rather than
+        decrementing someone else's count. That is ij1's behaviour and it is what
+        makes `Executer.run`'s error handler work: it unlocks the current image
+        from whatever thread caught the exception (`Executer.java:77-78`).
+        """
+        with self._lock_mutex:
+            if (threading.current_thread() is self._locking_thread
+                    and self._locked_count > 1):
+                self._locked_count -= 1
+                return
+            self._locked = False
+            self._locked_count = 0
+            self._locking_thread = None
+            self._set_sliders_enabled(True)
+
+    def is_locked_by_another_thread(self):
+        """ImagePlus.isLockedByAnotherThread, :247-249."""
+        return self._locked and threading.current_thread() is not self._locking_thread
+
+    def _set_sliders_enabled(self, enabled):
+        """`((StackWindow)win).setSlidersEnabled(...)`, :216-217 and :235-236.
+
+        ij1 reaches into the window; PyFiji cannot, because `ij1/` imports no
+        toolkit. So this is a listener the window installs, in the same shape as
+        `repaint_listener`. `win instanceof StackWindow` is the `is not None`
+        check: a single image has no sliders to disable, and PyFiji only sets the
+        listener from a window that has one.
+        """
+        if self.sliders_enabled_listener is not None:
+            self.sliders_enabled_listener(enabled)
 
     # -- title -------------------------------------------------------------
     def set_title(self, title):

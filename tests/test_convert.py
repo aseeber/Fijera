@@ -75,6 +75,11 @@ def _clean():
     IJ.statuses.clear()
     IJ.logs.clear()
     IJ.progress.clear()
+    # #32's additions. The escape flag especially: it is set by a key press and
+    # cleared by `Executer`, so a test that leaves it set would abandon the *next*
+    # test's read with no obvious connection between the two.
+    IJ.beeps = 0
+    IJ.reset_escape()
     yield
     (IJ.status_listener, IJ.log_listener,
      menus.update_menus_listener) = saved
@@ -430,13 +435,37 @@ def test_the_command_shows_the_status_text_fiji_shows():
 
 def test_a_locked_image_is_not_converted_and_says_so():
     """`Converter.run:32-33`. The log line is ij1's exact text, and the image is
-    left 16-bit — a conversion that silently proceeded would be the bug."""
+    left 16-bit — a conversion that silently proceeded would be the bug.
+
+    **The lock has to be held by another thread**, which this test did not do before
+    #32 and could not, there being only one. `Converter.run` calls the reentrant
+    `imp.lock()` (`Converter.java:32`), so a same-thread hold returns True and Fiji
+    converts — the old setup asserted a refusal ij1 does not give.
+    """
+    from conftest import lock_held_elsewhere
+
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    with lock_held_elsewhere(imp):
+        Converter().run("8-bit")
+    assert imp.image_type == GRAY16
+    assert any("<<Converter: image is locked" in m for m in IJ.logs)
+
+
+def test_a_lock_this_thread_already_holds_does_not_stop_the_conversion():
+    """The other half, and it is Fiji's behaviour rather than a nicety.
+
+    `Converter.run`'s `imp.lock()` is the reentrant one, so a command reached while
+    this thread already holds the image proceeds. Asserted so that "a locked image is
+    not converted" cannot quietly become "a lock always refuses" — which is what the
+    test above was really checking until it was given a second thread.
+    """
     imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
     imp.lock()
     WindowManager.set_current_image(imp)
     Converter().run("8-bit")
-    assert imp.image_type == GRAY16
-    assert any("<<Converter: image is locked" in m for m in IJ.logs)
+    assert imp.image_type == GRAY8
+    assert not any("is locked" in m for m in IJ.logs)
 
 
 def test_the_command_unlocks_even_when_the_conversion_raises():

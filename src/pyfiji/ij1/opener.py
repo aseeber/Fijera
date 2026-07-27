@@ -39,6 +39,16 @@ holds both the global minimum and the global maximum. A specimen with a uniform
 first slice settled it at rung 1: it opens at `7..7`, so the fallback does not run.
 See `tools/convert_survey.py --write-synth`.
 
+ESCAPE ABANDONS THE OPEN, WHERE ELSEWHERE IT TRUNCATES
+======================================================
+
+`openTiffStack`'s read loop polls `IJ.escapePressed()` and on a hit beeps, clears
+the progress bar and **`return null`** (`Opener.java:849-853`) — there is no image
+at all, not a short one. `FolderOpener`'s loop beeps and **`break`s**
+(`FolderOpener.java:376-377`), keeping every slice already read. Both are "Escape
+cancels" and they are not the same behaviour, which is why #32 decided the cancel
+per site rather than once; see `IJ.escape_pressed`.
+
 NOT TRANSCRIBED: format sniffing, the other 18 formats, `HandleExtraFileTypes`,
 calibration from the TIFF tags beyond the unit, ROI and overlay decoding, and the
 ImageJ-header branch (`FileOpener.java:458-461`) that restores a **saved** display
@@ -48,28 +58,65 @@ from __future__ import annotations
 
 import numpy as np
 
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY16, ArrayPlanes, ImagePlus
 
 
-def read_tiff_planes(path):
+def read_tiff_planes(path, silent_mode=False):
     """Every page of a TIFF, in file order. The one place `tifffile` is used.
 
     Returns a list of 2-D arrays rather than a stacked one, because pages of
     different shapes are a real TIFF and the caller should be the thing that
-    rejects them.
+    rejects them. **Returns `None` if Escape was pressed** — see below.
+
+    The loop is `Opener.openTiffStack`'s (`Opener.java:844-890`), and three of its
+    lines are the reason this is a loop at all rather than one call into `tifffile`:
+
+        IJ.resetEscape();                                          // :844
+        for (...) {
+            if (!silentMode) IJ.showStatus("Reading: "+(i+1)+"/"+n);  // :848-849
+            if (IJ.escapePressed()) {IJ.beep(); IJ.showProgress(1.0); return null;}
+            ...
+            IJ.showProgress(i, info.length);                       // :889
+        }
+        IJ.showProgress(1.0);                                      // :901
+
+    `resetEscape` here is not redundant with `Executer`'s: a file can be opened by
+    something that is not a menu command, and a stale flag would abandon the read
+    before it started. `silentMode` is ij1's own field (`Opener.java:57`), set when a
+    scripted open should not narrate.
     """
     import tifffile
 
+    IJ.reset_escape()                                             # :844
+    out = []
     with tifffile.TiffFile(str(path)) as tf:
-        return [p.asarray() for p in tf.pages]
+        pages = tf.pages
+        n = len(pages)
+        for i, page in enumerate(pages):
+            if not silent_mode:
+                IJ.show_status(f"Reading: {i + 1}/{n}")            # :848-849
+            if IJ.escape_pressed():                               # :850-854
+                IJ.beep()
+                IJ.show_progress(1.0)
+                return None
+            out.append(page.asarray())
+            IJ.show_progress_index(i, n)                          # :889
+    IJ.show_progress(1.0)                                         # :901
+    return out
 
 
-def open_image(path):
+def open_image(path, silent_mode=False):
     """Opener.openImage, Opener.java:239 — an ImagePlus, not shown.
 
     `Opener.openImage` returns without displaying anything, which is why a scripted
     measurement can drive it with no window (`tools/convert_reference.js` depends on
     that). Showing is the caller's job.
+
+    **Returns `None` if the read was cancelled**, which is not an error and is not
+    raised: `openTiffStack` returns null and its caller reports the file as
+    unopenable (`Opener.java:851-853`, `:902-903`). A malformed file still raises —
+    the difference is that the user asked for one and not the other.
     """
     import pathlib
 
@@ -78,7 +125,9 @@ def open_image(path):
         raise NotImplementedError(
             f"{path.suffix!r}: only TIFF is transcribed. `Opener` sniffs 19 "
             "formats (Opener.java:1390-1428) and PGM is milestone 2's")
-    pages = read_tiff_planes(path)
+    pages = read_tiff_planes(path, silent_mode)
+    if pages is None:
+        return None
     if not pages:
         raise ValueError(f"{path.name}: no pages")
     shapes = {p.shape for p in pages}
