@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Fifteen standing cautions. A reference asset nobody diffs against is not evidence.
+Sixteen standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -431,6 +431,26 @@ already walked the shared counter far from its starting point. **A global counte
 value cannot be observed from inside a suite that has already used it**, so pin it with the
 counter reset, separately from any test of its behaviour thereafter.
 
+[#31](https://github.com/aseeber/PyFiji/issues/31) adds a **third** instance and two ways the
+run itself can lie. The instance: `TiffHeader.white_is_zero` was set from a TIFF's photometric
+and read by nothing, so inverting its comparison changed no behaviour — dead field rather than
+missing test, and the fix was to *use* it (`FileOpener.createColorModel` makes it the fallback
+palette's argument). But two of that pass's nine survivors were artifacts of the harness and
+not of the code. **A mutant can hang instead of failing**: switching off a tokenizer's comment
+branch left a scan that returned an empty token without advancing, so the suite spun rather
+than failed and stalled the whole run — a caught mutation that looks exactly like a slow one,
+which is why the runner needs a per-mutation timeout. And **a mutation can be a no-op you
+wrote yourself**: one meant to *repair* an ij1 defect copied the array and then went on reading
+the copy it was mutating, reproducing the defect it claimed to remove, so it "survived" without
+ever changing behaviour. **Before believing a survivor, check that the mutation changes what
+you think it changes** — the cheapest version is to look at whether the mutated expression is
+even the one the code reads.
+
+One more shape, from the same pass: **a test can pass on somebody else's exception.** A guard
+raising `ValueError("…the stack has 6")` was asserted with `"6" in str(e)`, and with the guard
+deleted numpy's own reshape error — *"cannot reshape array of size 96"* — satisfies it. When a
+guard's whole value is its message, assert the message.
+
 **Thirteenth: a value in a config file can be an artifact of the writer rather than a
 choice ([#30](https://github.com/aseeber/PyFiji/issues/30)).** The team's
 `prefs.options=549601296` differs from ij1's default in four of 31 bits, which reads as four
@@ -453,6 +473,23 @@ always answerable from one line. And **a file can be lossy in the writer's direc
 ij1's `savePreferences` builds a fresh `Properties` and only `savePluginPrefs` copies
 anything back wholesale, so an undotted key no named saver owns is dropped on the next save
 while all 144 dot-prefixed keys survive whether or not their plugin is loaded.
+
+**Fourteenth: what is installed is not what ships, and a dependency's cost is measured
+against the manifest ([#31](https://github.com/aseeber/PyFiji/issues/31)).** Two documents
+recorded Pillow as *"already a baseline dependency"* and priced it at **0 MB**, on the
+strength of its being importable in the repo's `.venv`. It is a `tools` extra, imported
+nowhere in `src/`, so the real figure is **15.1 MB** — ten times the 1.5 MB of the package it
+was being weighed against, which inverted the comparison it was there to inform. #28 had
+already met the mirror image and not generalised it: `imageio` is named in #5's table and is
+**not** installed here, so those rows describe some other environment.
+
+**So when weighing a dependency, read `pyproject.toml` and grep `src/` — never
+`site-packages`.** A development environment accumulates whatever any tool, test or
+measurement script ever needed, and every one of those is free to import at the moment you
+check. The two errors are the same error: an environment is evidence about what a machine
+has, and a manifest is evidence about what a user gets. Sibling to the thirteenth in shape —
+there a stored value had no reader, here an installed package had no importer — and the same
+fix applies, which is to ask what *reads* the thing rather than what holds it.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

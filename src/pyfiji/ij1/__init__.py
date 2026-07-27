@@ -20,7 +20,13 @@ exactly one module here:
     commands.py          ij/plugin/Commands.java  (only its `undo` argument; the
                                             other 30 raise, see its docstring)
     undo.py              ij/Undo.java
-    opener.py            ij/io/Opener.java
+    opener.py            ij/io/Opener.java  (and the header half of
+                                            ij/io/FileOpener.java — the seam
+                                            between tifffile and transcription
+                                            is ADR 0012)
+    pgm_reader.py        ij/plugin/PGM_Reader.java  (four greyscale branches of
+                                            six; ij1 reaches it by
+                                            IJ.runPlugIn, not by a method)
     converter.py         ij/plugin/Converter.java
     image_converter.py   ij/process/ImageConverter.java
     stack_converter.py   ij/process/StackConverter.java
@@ -71,6 +77,15 @@ checkable by opening one file. Where one module imports another, it is because
 ij1 has the same dependency (toolbar.py imports ROI_COLOR because
 Toolbar.drawButton calls Roi.getColor()).
 
+**One third-party reader, in one place.** `tifffile` is imported by `opener.py` and
+by nothing else (docs/adr/0012-reader-packages.md), and PGM is transcribed rather
+than delegated. The seam is worth knowing before adding a format: tifffile supplies
+the file's *structure* and its tags, and this package transcribes what ij1 does with
+them — so `TiffDecoder`'s IFD walk is absent by decision while
+`FileOpener.setCalibration` is present line by line. The one thing tifffile's own
+parse gets wrong for an ij1 file is the `ImageDescription`, which is a Java
+`Properties` document with `\\uXXXX` escapes; that goes through `prefs.parse_properties`.
+
 
 THE PIN
 =======
@@ -92,9 +107,12 @@ pin means re-checking every citation; do not bump it casually.
 spec at ij1 **1.54p**, the release the team's Fiji actually wraps, so the modules
 added while resolving #6 — `image_plus.py`, `lut.py`, `calibration.py`,
 `prefs.py`, and the `Roi` value object in `roi.py` — cite **1.54p** and were read
-against that tree. Everything older cites 1.54u and so runs one release ahead
-until re-cited. Bumping the whole package to 1.54p is the right end state and is
-a re-checking job, not an edit to this docstring.
+against that tree, as do `opener.py` and `pgm_reader.py` from #31, whose citations
+into `Opener`, `FileOpener`, `TiffDecoder`, `TiffEncoder`, `ImageReader`,
+`CompositeImage`, `ColorProcessor` and `PGM_Reader` were all read there. Everything
+older cites 1.54u and so runs one release ahead until re-cited. Bumping the whole
+package to 1.54p is the right end state and is a re-checking job, not an edit to
+this docstring.
 
 ImageJ 1.x is **public domain** — developed at the NIH by a federal employee,
 so not subject to copyright under 17 U.S.C. §105 (upstream `LICENSE.txt`).

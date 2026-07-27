@@ -1,7 +1,7 @@
 """Entry point.
 
     python -m pyfiji                  the main window alone, as ij1 opens
-    python -m pyfiji --open FILE.tif  plus that image, then Image > Type > 8-bit
+    python -m pyfiji --open FILE      plus that image, then Image > Type > 8-bit
     python -m pyfiji --demo           plus one window on a synthetic image
     python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
 
@@ -10,9 +10,11 @@ premise is that visible deviation from Fiji is a bug should not open one either.
 
 **`--open` is milestone 1** (`docs/wayfinder/first-milestones.md`): open a 16-bit
 image and convert it with `Image ▸ Type ▸ 8-bit`, matching ij1's pixels exactly.
-Only TIFF is read so far; PGM is milestone 2's. `--demo` stays for now because it
-is the one input that needs no file on disk, which is what a fidelity review on
-another machine has — but it is no longer the only way to see the canvas.
+**TIFF and PGM are read** (ADR 0012) — both formats the team's own folder holds, and
+the format is decided by the file's first bytes rather than by its name, as
+`Opener.getFileType` does it. `--demo` stays for now because it is the one input that
+needs no file on disk, which is what a fidelity review on another machine has — but
+it is no longer the only way to see the canvas.
 
 **The preferences file is read here and nowhere else** (ADR 0011). Read, never
 written; `--no-prefs` skips it, which is what a fidelity review on a machine whose
@@ -28,7 +30,7 @@ def main(argv=None):
         prog="pyfiji",
         description="PyFiji — a pure-Python ImageJ/Fiji with an identical GUI.")
     ap.add_argument("--open", metavar="FILE",
-                    help="open a 16-bit TIFF (milestone 1's fixture, or any)")
+                    help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
                     help="also open a synthetic 2048x2048 16-bit image")
     ap.add_argument("--no-prefs", action="store_true",

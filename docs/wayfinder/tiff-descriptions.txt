@@ -1,0 +1,178 @@
+=== composite.tif ===
+ImageJ=1.54p
+images=12
+channels=2
+slices=3
+frames=2
+hyperstack=true
+mode=composite
+unit=micron
+finterval=0.25
+spacing=1.5
+loop=false
+min=500.0
+max=9000.0
+
+
+--- TiffDecoder debug dump ---
+
+  composite.tif: opening
+    254, "NewSubfileType", value=0
+    256, "ImageWidth", value=64
+    257, "ImageLength", value=64
+    258, "BitsPerSample", value=16
+    259, "Compression", value=1
+    262, "PhotoInterp", value=1
+    270, "ImageDescription", value=206, count=155
+    273, "StripOffsets", value=2499
+    277, "SamplesPerPixel", value=1
+    278, "RowsPerStrip", value=64
+    279, "StripByteCount", value=8192
+    282, "XResolution", value=361
+    283, "YResolution", value=369
+    296, "ResolutionUnit", value=1
+    50838, "MetaDataByteCounts", value=377, count=19
+    50839, "MetaData", value=453, count=2046
+Metadata:
+   Entries: 18
+   Types: 5
+   0, type=Info property, count=1, length=86
+   1, type=slice labels, count=12, length[0]=26
+   2, type=display ranges, count=1, length=32
+   3, type=luts, count=2, length[0]=768
+   4, type=properties, count=2, length[0]=20
+nextIFD=100803
+number of IFDs: 1
+offset to first image: 2499
+gap between images: 0
+little-endian byte order: false
+
+
+=== single.tif ===
+ImageJ=1.54p
+unit=inch
+min=100.0
+max=900.0
+
+
+--- TiffDecoder debug dump ---
+
+  single.tif: opening
+    254, "NewSubfileType", value=0
+    256, "ImageWidth", value=64
+    257, "ImageLength", value=64
+    258, "BitsPerSample", value=16
+    259, "Compression", value=1
+    262, "PhotoInterp", value=0
+    270, "ImageDescription", value=218, count=44
+    273, "StripOffsets", value=2234
+    277, "SamplesPerPixel", value=1
+    278, "RowsPerStrip", value=64
+    279, "StripByteCount", value=8192
+    282, "XResolution", value=262
+    283, "YResolution", value=270
+    296, "ResolutionUnit", value=2
+    320, "ColorMap", value=278, count=768
+    50838, "MetaDataByteCounts", value=1814, count=4
+    50839, "MetaData", value=1830, count=404
+Metadata:
+   Entries: 3
+   Types: 2
+   0, type=roi, count=1, length=128
+   1, type=overlay, count=2, length[0]=128
+nextIFD=0
+number of IFDs: 1
+offset to first image: 2234
+gap between images: 0
+little-endian byte order: false
+
+
+=== micron.tif ===
+ImageJ=1.54p
+images=3
+slices=3
+unit=\u00B5m
+finterval=2.5
+zunit=nm
+spacing=0.5
+loop=false
+min=3.0
+max=1700.0
+
+
+--- TiffDecoder debug dump ---
+
+  micron.tif: opening
+    254, "NewSubfileType", value=0
+    256, "ImageWidth", value=64
+    257, "ImageLength", value=64
+    258, "BitsPerSample", value=16
+    259, "Compression", value=1
+    262, "PhotoInterp", value=1
+    270, "ImageDescription", value=182, count=110
+    273, "StripOffsets", value=308
+    277, "SamplesPerPixel", value=1
+    278, "RowsPerStrip", value=64
+    279, "StripByteCount", value=8192
+    282, "XResolution", value=292
+    283, "YResolution", value=300
+    296, "ResolutionUnit", value=1
+nextIFD=24884
+number of IFDs: 1
+offset to first image: 308
+gap between images: 0
+little-endian byte order: false
+
+
+=== float.tif ===
+ImageJ=1.54p
+min=0.5
+max=60.25
+
+
+--- TiffDecoder debug dump ---
+
+  float.tif: opening
+    254, "NewSubfileType", value=0
+    256, "ImageWidth", value=64
+    257, "ImageLength", value=64
+    258, "BitsPerSample", value=32
+    259, "Compression", value=1
+    262, "PhotoInterp", value=1
+    270, "ImageDescription", value=158, count=32
+    273, "StripOffsets", value=190
+    277, "SamplesPerPixel", value=1
+    278, "RowsPerStrip", value=64
+    279, "StripByteCount", value=16384
+    339, "SampleFormat", value=3
+nextIFD=0
+number of IFDs: 1
+offset to first image: 190
+gap between images: 0
+little-endian byte order: false
+
+
+=== rgb.tif ===
+ImageJ=1.54p
+
+
+--- TiffDecoder debug dump ---
+
+  rgb.tif: opening
+    254, "NewSubfileType", value=0
+    256, "ImageWidth", value=64
+    257, "ImageLength", value=64
+    258, "BitsPerSample", value=146, count=3
+    259, "Compression", value=1
+    262, "PhotoInterp", value=2
+    270, "ImageDescription", value=152, count=14
+    273, "StripOffsets", value=166
+    277, "SamplesPerPixel", value=3
+    278, "RowsPerStrip", value=64
+    279, "StripByteCount", value=12288
+nextIFD=0
+number of IFDs: 1
+offset to first image: 166
+gap between images: 0
+little-endian byte order: false
+

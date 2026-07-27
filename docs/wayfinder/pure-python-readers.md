@@ -223,6 +223,14 @@ Four readings worth carrying forward:
 On-disk, with **numpy + Pillow (58.2 MB) excluded** as PyFiji's existing
 baseline — otherwise every row reads as 44 MB about a 1.2 MB reader:
 
+> **Corrected 2026-07-27 by [#31](https://github.com/aseeber/PyFiji/issues/31): Pillow
+> was never part of PyFiji's baseline.** `pyproject.toml` shipped PySide6-Essentials and
+> numpy; Pillow was a `tools` extra, imported nowhere in `src/`, and being importable in
+> the repo's `.venv` is not the same thing. So Pillow's own **15.1 MB** belongs in the
+> marginal column, which matters because it was being weighed against `tifffile`'s 1.2.
+> Every *other* row below stands — they exclude numpy too, and numpy really is baseline.
+> `CONTEXT.md`'s fourteenth caution, and [ADR 0012](../adr/0012-reader-packages.md).
+
 | candidate | itself | marginal | added deps | the dependency that dominates |
 | --- | --- | --- | --- | --- |
 | `tifffile` | 1.2 MB | **1.2 MB** | 0 | — |

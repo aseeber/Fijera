@@ -1,0 +1,180 @@
+---
+status: accepted
+date: 2026-07-27
+deciders: aseeber
+supersedes:
+superseded-by:
+---
+
+# 12. PyFiji ships tifffile, reads PGM itself, and refuses LZW by name
+
+## Context
+
+[Decide which reader packages PyFiji ships, and which formats it reads itself](https://github.com/aseeber/PyFiji/issues/31)
+asked three questions: whether PGM needs a dependency, `tifffile` or Pillow for TIFF,
+and whether `imagecodecs` ships at 68.1 MB. [#28](https://github.com/aseeber/PyFiji/issues/28)
+had removed the reason it could not be asked — every file in the slice is layer 1 and
+every plane comes back byte-identical — so it was a trade-off between weight and
+fidelity rather than a coverage gap.
+
+The ticket also named the one thing #28 had not measured: the metadata an ij1-written
+TIFF carries in `ImageDescription` and in private tags 50838/50839. The slice's TIFF
+was written by `tifffile.py` and has no such header, so *"no measurement here covers
+it"*.
+
+Measuring it first changed the question. `tools/tiff_reference.js` writes five
+specimens through Fiji's own `FileSaver` and records what Fiji recovers from each; the
+whole of it is [`reader-packages.md`](../wayfinder/reader-packages.md). **Four of the
+ticket's premises were wrong.**
+
+**Pillow is not a baseline dependency.** `pyproject.toml` shipped PySide6-Essentials
+and numpy; Pillow was a `tools` extra, imported nowhere in `src/`. So its marginal cost
+is **15.1 MB installed** and tifffile's is **1.5 MB** with numpy its only requirement —
+the cheaper package, and also the more capable one. `slice-readers.md` §8 and
+`pure-python-readers.md` both said otherwise and are corrected.
+
+**Pillow cannot open an ij1-written 16-bit TIFF with an inverting LUT.**
+`ImagePlus.java:2387` sets `fi.whiteIsZero = isInvertedLut()`, `TiffEncoder.java:43`
+writes `photometric=0`, and Pillow's `OPEN_INFO` has no 16-bit MINISWHITE entry — so
+`Image.open` raises `UnidentifiedImageError` on a file Fiji saved. Not a metadata
+shortfall: a whole file class, produced by a menu item
+(`Image ▸ Lookup Tables ▸ Invert LUT`) and by the `Prefs.useInvertingLut` default that
+`ImageConverter`'s postlude already reads.
+
+**`imagecodecs` is needed for LZW and for nothing else in scope.** ij1's codec set is
+closed and four entries long — `ImageReader.uncompress` dispatches on PackBits, LZW,
+LZW-with-differencing, ZIP and ZIP-with-differencing and has no `else`
+(`ImageReader.java:946-952`). Of those, tifffile does Deflate through stdlib `zlib` and
+PackBits in pure Python, both exact and both with a horizontal predictor. Only LZW
+fails. And `TiffEncoder.java:292` writes `COMPRESSION = 1` unconditionally, so **a TIFF
+Fiji wrote is never compressed** and a Fiji→PyFiji round trip cannot need a codec at
+all.
+
+**JPEG-in-TIFF is not in the fidelity target.** `TiffDecoder` never assigns
+`FileInfo.JPEG`; compression 7 hits its error branch — *"ImageJ cannot open TIFF files
+compressed in this fashion"* — except below 500 px wide, where it is exempted for "Spot
+camera compressed thumbnails" (`TiffDecoder.java:437-443`) and the JPEG stream is read
+as samples. Measured: Fiji opens the 64×64 specimen and shows garbage.
+
+Two things measured on the other side. tifffile recovers the **whole** ImageJ header
+including the private tag parsed into `Ranges`, `LUTs`, `Labels`, `Info`,
+`Properties`, `ROI` and `Overlays`, and its `series[0].axes` is `TZCYX` — ADR 0007's
+canonical plane order exactly. And a transcribed LZW decoder is refuted on speed: a
+straight port of `lzwUncompress` took **26.8 s** for one 2048² plane against libtiff's
+**0.05 s**, where reading the whole 1.6 GB slice takes 26 s.
+
+## Decision
+
+**1. `tifffile` ships, and the seam is: tifffile supplies the structure and the tags,
+`ij1/` transcribes what ij1 *does with* them.** So `TiffDecoder`'s 881 lines of IFD
+walking are not reproduced and `FileOpener.setCalibration` is — the calibration, the
+`spacing`/`finterval` the tags do not carry, the dimension product test, the
+`min=`/`max=` override, the slice-label and channel-LUT guards. Pillow is not a
+dependency; the `tools` extra stays.
+
+**The condition on taking tifffile's metadata was that it be asserted against Fiji's
+own read of the same file, and the assertion fired immediately.**
+`FileSaver.appendEscapedLine` writes every character outside `0x20..0x7e` as `\uXXXX`
+and `decodeDescriptionString` parses the header back with `Properties.load`
+(`FileOpener.java:613`); tifffile splits on `=` and does no unescaping. Since
+`Calibration.sanitizeUnit` turns `"um"` into `"µm"`, a micron image's `unit` comes back
+from tifffile as seven literal characters. So the **description** goes through
+`prefs.parse_properties` — ADR 0011's parser, which exists because `IJ_Prefs.txt` is a
+Properties file too — and only the *binary* metadata comes from `imagej_metadata`,
+where there is no escaping to get wrong. The divergence is pinned by a test rather than
+only routed around, so a future tifffile that starts unescaping fails loudly instead of
+silently double-handling.
+
+**2. PGM is transcribed, four greyscale branches of six.** P1/P4 bitmap and P2/P5
+graymap, ASCII and raw, 8- and 16-bit, in `ij1/pgm_reader.py`; P3/P6 colour is
+recognised by magic number and refused by name, because ij1 packs it through
+`ColorProcessor`'s `(r*255/maxValue)<<16` and a 48-bit PPM through three
+`ShortProcessor` slices — arrangements nothing else in PyFiji exercises and no file the
+team owns would test. Pillow was rejected here twice over: 15.1 MB for a format that
+needs nothing, and its mode `I` is int32, which would double a 1.6 GB stack's peak
+footprint behind an easily-forgotten cast.
+
+**3. An LZW page refuses by name and points at `pyfiji[codecs]`.** Nothing ships:
+`imagecodecs` is 68.1 MB against a ~206 MB install, no file in evidence needs it, and
+whether it belongs in the artifact is the open packaging question's arithmetic rather
+than this one's. `CompressionNotAvailable` says LZW *is* something ij1 reads, so the
+message states a gap rather than blaming the file. Anything outside ij1's four codecs —
+JPEG included — raises `NotTranscribed`, which makes PyFiji **stricter than Fiji by one
+branch**: the sub-500 px JPEG exemption is not reproduced, because its output is
+whatever bytes the JPEG stream holds and there is nothing to be faithful to.
+
+## Consequences
+
+**`python -m pyfiji --open` works on both formats the team has.** Dispatch is
+`Opener.getFileType`'s byte sniff and never an extension, so a `.dat` holding a `P5` is
+a PGM. The team's own `.tif` and all 68 `.pgm` files come back byte-identical to Fiji's
+read, and the TIFF still opens at `0..10870`.
+
+**The display range on open is three rules, and which applies is the file's doing.**
+Slice 1's extent for a foreign TIFF (`Opener.java:905-911`), the header's `min=`/`max=`
+where there is one (`FileOpener.java:453-461`), and the whole stack's extent when slice
+1 is uniform (`FileOpener.java:301-303`). `micron.tif` is the specimen that separates
+the first two: it opens at `3..1700` where its plane 1 runs `0..4095`.
+
+**`ImagePlus` grew three things and refused a fourth.** `set_dimensions` (over
+`PlaneSource.reshaped`, a relabelling rather than a reordering — legitimate because
+`stack_index` is already a C-order flat index into the canonical axes), `slice_labels`,
+and `info`. It did **not** grow a composite *mode*: ADR 0007's single `composite` flag
+means "per-channel ranges are independent", which all three of ij1's modes share, so
+`mode=color` and `mode=grayscale` are a named gap in `opener.MODES` rather than a
+represented one. ROI and overlay bytes are recovered onto `TiffHeader` and dropped —
+`RoiDecoder` is 700 lines — so a TIFF saved with a selection reopens without one.
+
+**RGB has a fixed display range, and finding that out was this ticket's doing.**
+`ColorProcessor.java:18` is `protected int min=0, max=255`, a field initialiser with no
+`findMinAndMax` behind it, so `display_range` returns 0..255 for `COLOR_RGB` instead of
+the extent of the packed `0xFFrrggbb` ints — which for the specimen is about 4.28
+billion. Nothing could open an RGB image before, so nothing had asked.
+
+**Two ij1 defects reproduced and three deliberately not, each with a stated reason.**
+Reproduced: `getColor`'s reachable sentinel is ADR 0011's, and here a raw PBM's first
+eight pixels come out uniform because the unpack loop reads what it has just written
+(`PGM_Reader.java:139-145`) — deterministic, so ADR 0005 applies. Not reproduced:
+`Opener.types`' missing name, because nothing calls `getFileFormat` and reproducing it
+would mean shipping the defect *and* dead API to hold it; `openRawImage`'s running
+offset, because whether it fires is a property of Java's stream chunking; and the
+sub-500 px JPEG exemption, because its output is undefined rather than
+wrong-but-fixed. **A defect whose output is arbitrary cannot be reproduced, only
+imitated** — which is a narrower rule than ADR 0005's and does not weaken it.
+
+**708 tests pass** (597 before), and `tests/test_readers.py` has six tiers that fail
+differently: against Fiji's own read of a file Fiji wrote, against the codec table,
+against the two divergences the decision rests on, against `PGM_Reader`'s arithmetic
+for the branches no real file exercises, against the guards, and against tags Fiji's
+own writer never produces. The specimens are committed (261 KB) so all of it runs with
+no Fiji.
+
+**67 mutations, all caught — and three of them were caught by changing the code.**
+Nine of the first sixty-one survived, and unlike [#33](https://github.com/aseeber/PyFiji/issues/33)
+most were plain test gaps; but three were not, and the third arrived while writing the
+test for the second:
+
+- `white_is_zero` was **dead** — set from photometric and read by nothing, which is
+  #33's lesson recurring. `FileOpener.createColorModel` makes it the fallback
+  palette's argument, so it now selects `lut.inverting()` and a MINISWHITE TIFF with
+  no ColorMap opens inverted, as ij1's does.
+- `display_range`'s fallback **scanned the data for every type**, so ij1's deliberate
+  exclusion of 8-bit from the open-time autoscale was unobservable — putting GRAY8
+  inside the gate or leaving it out gave the same numbers. Fixed as above, and then a
+  second mutation caught the fix's own bug: returning 0..255 *before* consulting the
+  LUT would have made `Brightness/Contrast` a no-op on every 8-bit image.
+- tifffile's **single-page "shaped" layout** — a 3-D array written as one page with
+  `{"shape": [...]}` — reached `ArrayPlanes` and produced an error about "4
+  dimensions" three calls downstream. Refused by name now, with the reason stated:
+  ij1 would read the first plane only and nothing here has measured that.
+
+Two survivors were artifacts of the run rather than of the code, and both are now
+`CONTEXT.md`'s twelfth caution: one mutant **hung** instead of failing (a tokenizer
+whose comment branch is off returns an empty token without advancing), and one was a
+**no-op I wrote myself** — a mutation meant to repair ij1's PBM defect that went on
+reading the array it was mutating, so it reproduced the defect it claimed to remove.
+
+**What this does not decide.** Whether `imagecodecs` ships in the packaged artifact,
+which belongs to the packaging question along with the Qt prune; the other 17 formats
+`Opener` sniffs; writing anything at all; and the three composite modes, which need
+something that renders more than one channel.

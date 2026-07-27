@@ -20,12 +20,29 @@ dependencies = [
     # cannot be had without addons. Accepted; see ADR 0004.
     "PySide6-Essentials>=6.5",
     "numpy>=1.24",
+    # TIFF per docs/adr/0012-reader-packages.md. 1.5 MB installed and its only
+    # dependency is numpy, which is already here — so it is the *cheaper* of the
+    # two candidates as well as the only one that reads an ij1-written TIFF: it
+    # recovers the whole ImageJ header including private tag 50839, where Pillow
+    # (15.1 MB) cannot open a 16-bit TIFF carrying an inverting LUT at all.
+    "tifffile>=2023.7.10",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 # tools/ only — the capture and comparison harness, not the application.
+#
+# Pillow is NOT a baseline dependency, and two documents used to say it was
+# (#31): nothing in `src/` imports it, so choosing it for a format costs its full
+# 15.1 MB rather than nothing.
 tools = ["Pillow>=10"]
+# The one codec inside ij1's own set that tifffile cannot decode alone is LZW.
+# `ImageReader.uncompress` handles PackBits, LZW and Deflate and nothing else
+# (`ImageReader.java:946-952`), and of those tifffile does Deflate through stdlib
+# zlib and PackBits in pure Python — measured, `tools/tiff_compressed.py`. So this
+# extra buys exactly LZW, for 68.1 MB, and without it `opener` refuses an LZW page
+# by name instead of guessing. ADR 0012.
+codecs = ["imagecodecs>=2024.12.30"]
 
 [project.scripts]
 pyfiji = "pyfiji.__main__:main"
