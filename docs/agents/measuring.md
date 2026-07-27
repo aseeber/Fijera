@@ -93,8 +93,11 @@ Three kinds — **widget** (a real ij1 component painted into a `BufferedImage`;
 components yes, assembled windows no), **renderer** (Java2D driven through `jjs`)
 and **platform** (what Windows itself draws). [`CONTEXT.md`](../../CONTEXT.md)
 describes all three, along with the rungs *below* asking the real application —
-ask a person, ask it for a bigger surface, then a probe of our own — and the nine
-standing cautions that attach to them.
+ask a person, ask it for a bigger surface, then a probe of our own — plus one that
+sits *above* them all where it exists: **the data's own record**, written by
+whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
+files without Fiji or Python being the judge). And the ten standing cautions that
+attach to them.
 
 Two rules worth carrying in before reading it:
 

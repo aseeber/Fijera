@@ -203,7 +203,11 @@ Four readings worth carrying forward:
   channel count and all three physical sizes.
 - **`tifffile.asarray()` returns series 0 only** — 30 of 60 planes, silently, with
   `len(TiffFile.series) == 2` sitting right there. Asked per series it is 60/60
-  exact. Any code that reads a multi-series file must pass `series=`.
+  exact. Any code that reads a multi-series file must pass `series=`. **This is
+  the one finding here that has since fired on the team's own data**: the fixture
+  milestone 1 names has two pages carrying their own shapes, so `imread()` hands
+  back one plane of two and Fiji reads a two-slice stack
+  ([`slice-readers.md`](slice-readers.md) §4).
 - **`pydicom` recovers the calibration and imageio cannot open the file at all.**
   The calibration is not a top-level attribute: Bio-Formats writes slide
   microscopy (`Modality=SM`), so it lands in `PixelMeasuresSequence` nested in
@@ -279,13 +283,16 @@ command.
 
 ## 6. What this does not say
 
-- **Nothing about the team's actual files.** That needs the file list from
-  [Enumerate the team's Fiji workflows and choose the first slice](https://github.com/aseeber/PyFiji/issues/2),
-  whose collection instrument
-  ([`workflow-survey.md`](workflow-survey.md)) is still blank. `IJ_Prefs.txt`
-  names `.tif`, `.pgm` and `.avi` — all layer 1 — and holds 24 `.bioformats.*`
-  keys with `firstTime=false`, which says the importer's options have been
-  persisted at least once but not which files went through it.
+- **Nothing about the team's actual files** — and that gap is now closed
+  elsewhere, not here. [`slice-readers.md`](slice-readers.md) measures the slice's
+  own 71 files against this same three-column method
+  ([Verify the slice's own files open under the surveyed pure-Python readers](https://github.com/aseeber/PyFiji/issues/28)):
+  every one is layer 1, every plane comes back byte-identical to Fiji's, and the
+  slice needs no dependency this survey did not already weigh. Read that for the
+  team's data and this for the format space around it. `IJ_Prefs.txt` names
+  `.tif`, `.pgm` and `.avi` — all layer 1 — and holds 24 `.bioformats.*` keys with
+  `firstTime=false`, which says the importer's options have been persisted at
+  least once but not which files went through it.
 - **Nothing about 169 of the 177 readers at rung 1.** Bio-Formats writes fifteen
   formats, so eight of its registry are measured here and the rest are source
   readings. Which of the 98 uncovered formats matters is a question about the

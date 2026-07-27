@@ -1,0 +1,37 @@
+what	input	result
+Opener.types.length		19
+Opener constant count		20
+Opener.types[i]	0 UNKNOWN	unknown
+Opener.types[i]	1 TIFF	tif
+Opener.types[i]	2 DICOM	dcm
+Opener.types[i]	3 FITS	fits
+Opener.types[i]	4 PGM	pgm
+Opener.types[i]	5 JPEG	jpg
+Opener.types[i]	6 GIF	gif
+Opener.types[i]	7 LUT	lut
+Opener.types[i]	8 BMP	bmp
+Opener.types[i]	9 ZIP	zip
+Opener.types[i]	10 JAVA_OR_TEXT	java/txt
+Opener.types[i]	11 ROI	roi
+Opener.types[i]	12 TEXT	txt
+Opener.types[i]	13 PNG	png
+Opener.types[i]	14 TIFF_AND_DICOM	t&d
+Opener.types[i]	15 CUSTOM	custom
+Opener.types[i]	16 AVI	ojj
+Opener.types[i]	17 OJJ	table
+Opener.types[i]	18 TABLE	raw
+Opener.types[i]	19 RAW	THROWS ArrayIndexOutOfBoundsException
+Opener.getFileFormat	probe.avi	getFileType=16 getFileFormat=ojj
+Opener.getFileFormat	probe.ojj	getFileType=17 getFileFormat=table
+Opener.getFileFormat	probe.csv	getFileType=18 getFileFormat=raw
+Opener.getFileFormat	probe.raw	getFileType=19 getFileFormat=THROWS ArrayIndexOutOfBoundsException
+ResultsTable.open	zstack_index.csv	rows=69 lastColumn=29
+ResultsTable headings	zstack_index.csv	# instrument m06066 compensator down focus_mirror img zmin 35000 zmax 39000 nplanes 17 zstep 250 exposure_ms_default 1000.0 exposures (uniform) green_mA 2000.0 red_mA 4000.0 temps_c (uncontrolled) temp_tol_c 0.3 temp_soak_s 10.0 y_now_counts 136481
+ResultsTable row 0	zstack_index.csv	z_dac compensator led camera exposure_ms mean max signal_p999_minus_med focus_score file temp_c_target temp_c_meas NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+FolderOpener.trimFileList	10 names	kept=10
+FolderOpener.trimFileList kept		[run_args.json, z35000_green_cam0.pgm, z35000_green_cam1.pgm, z35000_red_cam0.pgm, z35000_red_cam1.pgm, z35250_green_cam0.pgm, z35250_green_cam1.pgm, z35250_red_cam0.pgm, z35250_red_cam1.pgm, zstack_index.csv]
+StringSorter.sortNumerically[0]		run_args.json
+FolderOpener.excludedFileType	run_args.json	false
+FolderOpener.excludedFileType	zstack_index.csv	false
+FolderOpener.excludedFileType	notes.txt	true
+FolderOpener.open	the replica folder	4x3x8 16-bit

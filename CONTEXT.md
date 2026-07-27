@@ -204,6 +204,16 @@ cannot be made to show this", after finding a message that works and after askin
 application is asked to build costs nothing and stays at rung 1. Worth trying before a
 probe of our own, because the answer is then the real renderer's on the real request.
 
+**And sometimes the data carries its own record, which outranks every rung above (#28).**
+Whether a pure-Python reader recovers the team's PGM pixels was going to be settled by Fiji
+against Python, with no way to break a tie. `zstack_index.csv`, sitting unopened in the same
+folder, holds the **acquisition tool's own** `mean` and `max` for each of the 68 files — a
+third party that wrote the pixels and is neither of the two under test. 68/68 agree, to two
+decimal places on the mean and exactly on the max, and it cost one CSV parse. So before
+building a reference, **ask whether the subject already ships one**: instrument logs, sidecar
+indices, embedded checksums and provenance files are written by whatever produced the data,
+which makes them independent in the one way a reference most needs to be.
+
 Ten standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
@@ -255,6 +265,18 @@ and check *gutter* were all read off and asserted. One row of it was simply neve
 at. So the habit is not only "look before measuring" but **look at the asset you already
 cite, in full**: a reference gets mined for the question that motivated it and then filed,
 and what it answers next is not indexed anywhere.
+
+**And a comment can be right and still not run, which is worse (#28).** `Opener.java:30-34`
+declares twenty file-type constants and a parallel `types` array of **nineteen** names, with
+`// don't forget to also update 'types'` on the same line. Somebody forgot. `"avi"` is
+missing, so every name from `AVI` upward is off by one — `getFileFormat` reports an `.avi` as
+`"ojj"` and a `.csv` as `"raw"` — and `types[RAW]` throws
+`ArrayIndexOutOfBoundsException` outright, in public API a macro can call. This ticket's own
+reference script printed `raw` for a table before the constants were counted. Two habits.
+**Read the numeric constant, never the name derived from it**, whenever a source keeps an
+enumeration in two places. And treat a *maintenance* comment as a live signal rather than
+documentation: "don't forget to also update X" is written by someone who expects X to fall
+behind, and checking whether it has costs one `len()`.
 
 **And a ticket carries the assumptions of the session that wrote it (#18, #22, #27).** All
 three of these tickets stated their own mechanism, and each was wrong in a way that no

@@ -87,7 +87,7 @@ Already built and asserted against Fiji's own pixels:
 Still needed:
 
 - **`ImagePlus` as a data model.** `ij1/image_plus.py` is window-title formatting only; the model is [Decide how images, stacks, calibration, and ROIs are represented](https://github.com/aseeber/PyFiji/issues/6). Milestone 1 needs the *minimum* of it: one 2D image, a bit depth, a display range, a LUT.
-- **A reader for the opened file**, cross-checked against [Map pure-Python image reading against the formats Bio-Formats covers](https://github.com/aseeber/PyFiji/issues/5).
+- **A reader for the opened file.** The cross-check is done: [`slice-readers.md`](slice-readers.md) measured every file in the folder against Fiji's own planes, and both `tifffile` (per page) and Pillow recover this TIFF byte-for-byte. What is left is writing PyFiji's, and choosing which package it leans on ([#31](https://github.com/aseeber/PyFiji/issues/31)).
 - **`ij1/type_converter.py`** transcribing the arithmetic above.
 - **The command layer's first member** — something that plays `Converter`'s part, including the lock, the title refresh and the status message.
 - **A ByteProcessor** and the type/LUT change reflected in the window's subtitle.
@@ -95,6 +95,8 @@ Still needed:
 ### Fixture
 
 `z35250_green_cam0_l12decon.tif` from the z-stack folder below: 2048×2048, 16-bit, uncompressed, `photometric=1`, 2 IFDs. Any of the `.pgm` files serve as a larger case.
+
+**Fiji opens it as a two-slice stack, and the two planes are different images** — plane 1 max 10870, plane 2 max 992 ([Verify the slice's own files open under the surveyed pure-Python readers](https://github.com/aseeber/PyFiji/issues/28), measured in [`slice-readers.md`](slice-readers.md)). So "open a 16-bit image" opens a stack here, and `Image ▸ Type ▸ 8-bit` takes `ImageConverter`'s stack branch. Two consequences milestone 1 has to face rather than discover: the display range it scales by is **plane 1's** (`0..10870`, one range covering both slices), and **`tifffile.imread()` returns plane 1 alone**, silently, because each page carries its own `ImageDescription` shape and tifffile therefore sees two series. Read `pages[]`, or `imread(key=…)`. Whether the milestone keeps this fixture or takes one plane of it is [#29](https://github.com/aseeber/PyFiji/issues/29)'s call.
 
 ## Milestone 2 — z-stack max projection
 
@@ -156,7 +158,9 @@ Note that unlike the Conversions flags, `zproject.method` **is** persisted — `
 | Shape | **17 z positions × 4 channel/camera combos** — `green_cam0`, `green_cam1`, `red_cam0`, `red_cam1` |
 | Acquisition | `run_args.json`: z 35000→39000 step 250, exposure 1000, `channels=green:0,green:1,red:0,red:1` |
 
-PGM is one of ij1's own formats, which [#5](https://github.com/aseeber/PyFiji/issues/5) found covered entirely by pure Python. Header parsing must tolerate PGM comments, which may appear between any two header tokens.
+PGM is one of ij1's own formats, which [#5](https://github.com/aseeber/PyFiji/issues/5) found covered entirely by pure Python and [#28](https://github.com/aseeber/PyFiji/issues/28) confirmed against these 68 files: twenty lines of numpy reproduce `PGM_Reader`'s bytes exactly, and 68/68 also match the `mean` and `max` the acquisition tool recorded in `zstack_index.csv`. Three details decide it, in `slice-readers.md` §5: **samples are big-endian** (`PGM_Reader.java:283`) and a little-endian read produces plausible wrong values rather than an error; header comments may appear between any two tokens, so the 19-byte header these files happen to have must not be hard-coded; and ij1 rescales an 8-bit PGM by `maxval` but a 16-bit one not at all.
+
+A sequence import over this folder passes `run_args.json` and `zstack_index.csv` through `FolderOpener`'s filter — neither extension is excluded, and the JSON sorts first — but survives them, because the dimension-establishing loop scans to the first file that opens rather than trusting `list[0]`.
 
 ## Provenance, and what this is not
 
