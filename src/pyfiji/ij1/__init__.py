@@ -17,6 +17,9 @@ exactly one module here:
                                             PlaneSource and not its own module)
     window_manager.py    ij/WindowManager.java
     executer.py          ij/Executer.java
+    commands.py          ij/plugin/Commands.java  (only its `undo` argument; the
+                                            other 30 raise, see its docstring)
+    undo.py              ij/Undo.java
     opener.py            ij/io/Opener.java
     converter.py         ij/plugin/Converter.java
     image_converter.py   ij/process/ImageConverter.java
@@ -31,10 +34,14 @@ exactly one module here:
     contrast_adjuster.py ij/plugin/frame/ContrastAdjuster.java
     fonts.py             NOT a transcription — see its docstring
 
-**Two of these hold a module-level singleton**, `ij.py` and `window_manager.py`,
-because ij1's `IJ` and `WindowManager` are classes of static methods over static
-state. They are *instances* behind a module name so that a test can swap one; the
-reasoning is in `ij.py`'s docstring and in docs/adr/0008-command-layer.md. That ADR
+**Three of these hold a module-level singleton**, `ij.py`, `window_manager.py` and
+`undo.py`, because ij1's `IJ`, `WindowManager` and `Undo` are classes of static
+methods over static state. They are *instances* behind a module name so that a test
+can swap one; the reasoning is in `ij.py`'s docstring and in
+docs/adr/0008-command-layer.md. `undo.py` is the one where the staticness is itself
+the decision rather than an accident of ij1's style: **there is one undo slot for the
+whole application**, so undo does not survive switching windows, and reproducing that
+is docs/adr/0010-undo.md. That ADR
 also fixes what a **command** is — a class named after its ij1 plugin, reached by
 menu label through `executer.py` — which is the shape every command after
 `converter.py` follows, and it is why the UI holds no command identity of its own.

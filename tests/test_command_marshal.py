@@ -23,6 +23,7 @@ from PySide6.QtWidgets import QApplication                    # noqa: E402
 from pyfiji.ij1 import executer, prefs                        # noqa: E402
 from pyfiji.ij1.ij import IJ                                  # noqa: E402
 from pyfiji.ij1.image_plus import GRAY8, ImagePlus            # noqa: E402
+from pyfiji.ij1.undo import NOTHING, Undo  # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager           # noqa: E402
 from pyfiji.ui import command_thread                          # noqa: E402
 from pyfiji.ui.main_window import MainWindow                  # noqa: E402
@@ -41,6 +42,11 @@ def _clean(app):
     """
     prefs.reset()
     WindowManager.reset()
+    # #33: `Undo` is a module singleton too, and `set_current_image` now empties it,
+    # so a slot left behind would make the *next* test's first switch look like the
+    # reset under test. `setup(NOTHING, None)` rather than `reset()` because reset
+    # refuses for two types (`Undo.java:109-110`).
+    Undo.setup(NOTHING, None)
     command_thread._marshal = None
     saved = dict(executer.COMMANDS)
     IJ.statuses.clear()

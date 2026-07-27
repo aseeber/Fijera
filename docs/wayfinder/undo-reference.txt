@@ -1,0 +1,16 @@
+# ij1 2.14.0/1.54p -- Edit > Undo, measured
+plane_before: bits=16 md5=0c4731fc5b6fd40cddb4bbef7970dd61 4302x2862 slices=1 slice=1 range=[245.0000,2965.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=false
+plane_converted: bits=8 md5=af2b9a155e7689b89eca73949b1a357f 4302x2862 slices=1 slice=1 range=[0.0000,255.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=true
+plane_undone: bits=16 md5=0c4731fc5b6fd40cddb4bbef7970dd61 4302x2862 slices=1 slice=1 range=[245.0000,2965.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=true
+plane_VERDICT: DIFFERS from before
+stack_before: bits=16 md5=c76ad8619291bca7c31e2cf897bf2971 2048x2048 slices=2 slice=1 range=[0.0000,10870.0000] invLut=false cal=false pw=1.000000 unit=' ' changes=false
+stack_converted: bits=8 md5=8db394482063de9e4c3e43b69a29e705 2048x2048 slices=2 slice=1 range=[0.0000,255.0000] invLut=false cal=false pw=1.000000 unit=' ' changes=true
+stack_undone: bits=8 md5=8db394482063de9e4c3e43b69a29e705 2048x2048 slices=2 slice=1 range=[0.0000,255.0000] invLut=false cal=false pw=1.000000 unit=' ' changes=true
+stack_VERDICT: UNDO DID NOTHING -- still 8-bit, as the source read says
+twice_after_1: bits=16 md5=0c4731fc5b6fd40cddb4bbef7970dd61 4302x2862 slices=1 slice=1 range=[245.0000,2965.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=true
+twice_after_2: bits=16 md5=0c4731fc5b6fd40cddb4bbef7970dd61 4302x2862 slices=1 slice=1 range=[245.0000,2965.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=true
+twice_VERDICT: NO REDO -- the second undo is a no-op
+foreign_other_before: bits=16 md5=34817a45aeb2caadf6ef723e96ca8b01 4302x2862 slices=1 slice=1 range=[243.0000,3009.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=false
+foreign_other_after: bits=16 md5=34817a45aeb2caadf6ef723e96ca8b01 4302x2862 slices=1 slice=1 range=[243.0000,3009.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=false
+foreign_c_after: bits=8 md5=af2b9a155e7689b89eca73949b1a357f 4302x2862 slices=1 slice=1 range=[0.0000,255.0000] invLut=false cal=false pw=1.000000 unit='pixel' changes=true
+foreign_VERDICT: other UNTOUCHED; c stayed 8-bit
