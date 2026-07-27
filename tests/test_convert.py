@@ -38,6 +38,7 @@ from pyfiji.ij1.image_converter import (ImageConverter,           # noqa: E402
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus, java_round  # noqa: E402
 from pyfiji.ij1.stack_converter import StackConverter             # noqa: E402
 from pyfiji.ij1.type_converter import convert_short_to_byte       # noqa: E402
+from pyfiji.ij1.undo import NOTHING, Undo  # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager               # noqa: E402
 
 REFERENCE = (pathlib.Path(__file__).resolve().parent.parent
@@ -71,6 +72,11 @@ def _clean():
     design (#29), so this is the price of that decision and it is one fixture."""
     prefs.reset()
     WindowManager.reset()
+    # #33: `Undo` is a module singleton too, and `set_current_image` now empties it,
+    # so a slot left behind would make the *next* test's first switch look like the
+    # reset under test. `setup(NOTHING, None)` rather than `reset()` because reset
+    # refuses for two types (`Undo.java:109-110`).
+    Undo.setup(NOTHING, None)
     saved = IJ.status_listener, IJ.log_listener, menus.update_menus_listener
     IJ.statuses.clear()
     IJ.logs.clear()

@@ -111,11 +111,21 @@ A declared divergence, tested.
 > split. The observation that milestone 1 shows none of it stands: the 2048²
 > conversion is 0.11 s.
 
-**`Undo` is absent, not stubbed.** `Converter.convert` calls
+~~**`Undo` is absent, not stubbed.** `Converter.convert` calls
 `Undo.setup(Undo.TYPE_CONVERSION, imp)` (`:96`); a converted image is undoable in
-Fiji and is not in PyFiji. `Edit ▸ Undo` is not wired either, so nothing can observe
+Fiji and is not in PyFiji.~~ `Edit ▸ Undo` is not wired either, so nothing can observe
 it — recorded in `ij1/ij.py`'s docstring rather than given a no-op that would make
 the call site look finished.
+
+> **Superseded by [ADR 0010](0010-undo.md), and half the premise was wrong.** `Undo`
+> exists now, as `ij1/undo.py`, and `Edit ▸ Undo` runs through `ij1/commands.py` —
+> `Menus.java:140` registers it as `ij.plugin.Commands("undo")`, so it needed a
+> registry line and nothing new. The wrong half: `Undo.setup` is inside `Converter`'s
+> **single-image** branch and the stack branch has none, so a *stack* conversion is not
+> undoable in Fiji either — measured, `tools/undo_reference.js`. Milestone 1's own
+> fixture is a stack, so the gap that really existed was one path on single-plane
+> images. `TYPE_CONVERSION` and `NOTHING` are built; the other eight types are named
+> absences.
 
 **What this does not decide.** ~~Threading;~~ the Recorder, which is macro-facing and
 still fog; `GenericDialog`, which milestone 1 never shows and milestone 2 needs;

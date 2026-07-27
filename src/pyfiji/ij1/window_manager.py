@@ -20,6 +20,13 @@ constructor uses the second, *before* starting the thread
 its image. PyFiji held a single slot until #32, where it stopped being equivalent:
 a menu click and a scripted run now really are two threads, and one slot would let
 either see the other's image.
+
+**Two methods here empty the undo slot**, because ij1's do (`:48`, `:431`) — see
+each one. `ij1/undo.py` imports this module at the top and this module imports it
+inside those two methods: the cycle is ij1's own (`Undo` reads
+`WindowManager.getCurrentImage()`, `WindowManager` calls `Undo.reset()`) and Java
+does not mind, so the lazy side is the *caller* rather than the reader, which keeps
+the direction of the eager import pointing the way the dependency really runs.
 """
 from __future__ import annotations
 
@@ -57,6 +64,24 @@ class WindowManagerState:
 
     # -- WindowManager.setCurrentWindow / setTempCurrentImage --------------
     def set_current_image(self, imp):
+        """setCurrentWindow, WindowManager.java:35-55 — reduced to the image half.
+
+        **`Undo.reset()` (`:48`) is the load-bearing line here**, and it is why
+        undo does not survive switching windows in Fiji. One global slot means
+        activating another image has to discard it, since the slot cannot say
+        which image it belongs to and be right about two.
+
+        Not transcribed: `imp.trimProcessor()` on the *outgoing* image unless
+        `Prefs.keepUndoBuffers` (`:41-46`), which nulls that image's snapshot
+        pixels. There is nothing to null — snapshots are `FILTER`'s mechanism and
+        PyFiji has none. The pref is off on the team's install anyway
+        (`prefs.options=549601296`, bit 30 clear), so their Fiji does trim.
+        Also not transcribed: `imp.saveRoi()`, `activations`, `Menus.updateMenus()`
+        and the `Recorder` call — the window bookkeeping this class does not do.
+        """
+        from pyfiji.ij1.undo import Undo    # imports this module; see below
+
+        Undo.reset()                                      # :48
         self._current = imp
         if imp is not None and imp not in self._images:
             self._images.append(imp)
@@ -91,12 +116,23 @@ class WindowManagerState:
             self._images.append(imp)
 
     def remove_image(self, imp):
+        """removeWindow, WindowManager.java:410-433 — reduced to the image half.
+
+        `Undo.reset()` is `:431`, and it is the **last** thing ij1 does, after the
+        current window has already been reassigned. The order matters for a global
+        slot: resetting first and reassigning after would let the reassignment's own
+        `setCurrentWindow` be the thing that cleared it, which is the same outcome
+        by accident rather than by rule.
+        """
+        from pyfiji.ij1.undo import Undo
+
         if imp in self._images:
             self._images.remove(imp)
         if self._current is imp:
             self._current = self._images[-1] if self._images else None
         for thread in [t for t, i in self._temp.items() if i is imp]:
             del self._temp[thread]
+        Undo.reset()                                      # :431
 
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because

@@ -30,6 +30,7 @@ from pyfiji.ij1.executer import Executer
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus
+from pyfiji.ij1.undo import NOTHING, Undo
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -37,6 +38,11 @@ from pyfiji.ij1.window_manager import WindowManager
 def _clean():
     prefs.reset()
     WindowManager.reset()
+    # #33: `Undo` is a module singleton too, and `set_current_image` now empties it,
+    # so a slot left behind would make the *next* test's first switch look like the
+    # reset under test. `setup(NOTHING, None)` rather than `reset()` because reset
+    # refuses for two types (`Undo.java:109-110`).
+    Undo.setup(NOTHING, None)
     saved_commands = dict(executer.COMMANDS)
     IJ.statuses.clear()
     IJ.logs.clear()

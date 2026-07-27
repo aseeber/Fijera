@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirteen standing cautions. A reference asset nobody diffs against is not evidence.
+Fourteen standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -406,6 +406,30 @@ tests here asserted a lock refusal ij1 does not give, for exactly this reason: a
 double lock was the only refusal a one-threaded suite could reach, so the assertion looked
 like the right one. Sibling to the tenth in shape — a name with corroborating traces and no
 contradiction — but the missing evidence is a *second instance* rather than a live call site.
+
+**Twelfth: a surviving mutant sometimes means the line does nothing, not that a test is
+missing ([#33](https://github.com/aseeber/PyFiji/issues/33)).** The reflex on a survivor is to
+write the test that kills it. Two of nine survivors here could not be killed, because the
+mutated code was inert and its comment said otherwise. A Qt event filter guarded on
+`watched in (self.label, self.pbar)` and read as the thing scoping the handler to the two
+widgets ij1 listens on — but `installEventFilter` had already done that, so the guard could
+never be false; the *install list* was the specification and the guard was decoration. And
+`undo.py` restored the calibration before the pixels with a comment claiming the order was
+load-bearing; it is not, because the saved calibration's `bit_depth` always matches the type
+being restored. Both were removed or reworded rather than tested. **So on a survivor, ask
+first whether the mutated line can affect anything, and only then write the test** — a
+redundant guard reads as a specification without being one, and the comment beside it is
+where the untrue claim lives.
+
+The corollary is about tests that pass for the wrong reason, which is the same failure seen
+from the other end and which only the mutation exposes. A test here pressed Fiji's search
+field and asserted undo survived, reading as a check that the handler is scoped; it passed
+because the filter was never installed there at all. Another asserted every image id is
+negative and passed under a mutation that gives the process's **first** image id `0` — the
+exact value `Undo` uses for an empty slot — because by the time the test runs, a suite has
+already walked the shared counter far from its starting point. **A global counter's initial
+value cannot be observed from inside a suite that has already used it**, so pin it with the
+counter reset, separately from any test of its behaviour thereafter.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

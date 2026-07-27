@@ -39,14 +39,30 @@ and put back on both failure paths (`:124`, `:136`), so an unsupported conversio
 leaves a pristine image pristine. Setting the flag without the restore would make
 every rejected click dirty the document.
 
+UNDO IS ON ONE OF THE TWO BRANCHES, AND NOT THE ONE THE FIXTURE TAKES
+=====================================================================
+
+`Undo.setup(Undo.TYPE_CONVERSION, imp)` (`:96`) sits inside the **single-image**
+`else` — the stack branch above it (`:59-93`) calls neither `setup` nor `reset`. So
+**converting a stack to 8-bit is not undoable in Fiji**, which means milestone 1's
+own two-slice fixture is one Fiji cannot undo either. Measured, not only read:
+`tools/undo_reference.js`, case `stack_undo`.
+
+It is still reachable with the team's own files, because the 68 PGMs in the slice
+are single-plane — so one PGM converted to 8-bit *is* undoable, and that is the case
+this call site serves. `ij1/undo.py` has the rest of it.
+
+`Undo.reset()` on the failure path is `:135`, in ij1's own order — after
+`unsupportedConversion` and `showStatus("")`, before `changes` is restored.
+
+The four **reversible** conversions reset instead of setting up (`:105, 108, 111,
+114`: `RGB Stack`, `HSB Stack`, `HSB (32-bit)`, `Lab Stack`), ij1's comment being
+*"Reversible; no need for Undo"*. All four raise `NotTranscribed` below, so the
+reset is unreachable and is recorded here rather than written as a line no test can
+reach.
+
 NOT TRANSCRIBED, AND NAMED RATHER THAN SILENT
 =============================================
-
-`Undo.setup(Undo.TYPE_CONVERSION, imp)` (`:96`) — `ij/Undo.java` does not exist in
-PyFiji, so a converted image is undoable in Fiji and is not here. `Edit ▸ Undo` is
-not wired to anything either, so nothing can currently observe the gap; it is
-recorded in `ij.py`'s docstring rather than stubbed with a no-op that would make
-this call site look finished.
 
 `Recorder` (`ImageConverter.record()`) — the macro Recorder is fog on the map.
 
@@ -63,6 +79,7 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import (ImageConverter, NotTranscribed,
                                         UnsupportedConversion)
 from pyfiji.ij1.stack_converter import StackConverter
+from pyfiji.ij1.undo import TYPE_CONVERSION, Undo
 from pyfiji.ij1.window_manager import WindowManager
 
 #: Converter.java:40 — the nine labels this command implements, in the order the
@@ -152,7 +169,7 @@ class Converter:
                         f"Converter.convert's stack {item!r} branch "
                         "(Converter.java:74-92)")
             else:
-                # :96 — Undo.setup(Undo.TYPE_CONVERSION, imp). See the docstring.
+                Undo.setup(TYPE_CONVERSION, imp)                  # :96
                 if item == "8-bit":
                     ImageConverter(imp).convert_to_gray8()       # :98-99
                 elif item in LABELS:
@@ -173,6 +190,7 @@ class Converter:
             # :132-140, in ij1's order.
             IJ.error("Converter", SUPPORTED_CONVERSIONS)
             IJ.show_status("")
+            Undo.reset()                                          # :135
             imp.changes = save_changes
             menus.update_menus()
             return

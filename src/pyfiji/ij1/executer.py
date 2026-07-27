@@ -204,11 +204,17 @@ def _register_builtins():
     `8-bit` is transcribed: the other eight raise `NotTranscribed` naming the ij1
     method, which is a better answer to a click than a menu row that does nothing
     and gives no reason.
+
+    `Edit ▸ Undo` is `ij.plugin.Commands("undo")` — `Menus.java:140` is where ij1
+    says so. Registered under only that one of `Commands`' 31 arguments, for the
+    same reason: an argument with no branch raises rather than pretending.
     """
+    from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
 
     for label in LABELS:
         register(label, Converter, label)
+    register("Undo", Commands, "undo")               # Menus.java:140
 
 
 _register_builtins()

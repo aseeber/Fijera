@@ -23,13 +23,29 @@ Two widgets here are Fiji's, not ij1's, and both are chrome-only for now — ADR
 wires their behaviour to the command table and the long-operation machinery, and
 neither of those exists yet. Tracked in
 [#15](https://github.com/aseeber/PyFiji/issues/15).
+
+**Clicking this row throws away the undo buffer, and that is ij1's behaviour rather
+than an accident** — `ImageJ.mousePressed` calls `Undo.reset()` (`ImageJ.java:404`)
+and the listener is registered on `statusLine` and `progressBar` (`:181, 185`), *not*
+on the toolbar and not on the frame, so picking a tool does not do it. It is the one
+`Undo.reset()` site that lives in `ui/` rather than in `ij1/`, because it is a widget
+event; docs/adr/0010-undo.md is the decision to keep it and `ij1/undo.py` lists the
+other three.
+
+The same handler does two more things, both absent and both named here rather than
+discovered later: `System.gc()` unless `Prefs.noClickToGC` (`:405-406`), and
+`IJ.showStatus(version() + IJ.freeMemory())` (`:407`) — which is the *visible* half,
+and the reason anyone clicks here on purpose. It needs a version string and a memory
+readout PyFiji does not have; it belongs with the rest of this row's behaviour in
+[#15](https://github.com/aseeber/PyFiji/issues/15).
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QLabel, QLineEdit, QProgressBar, QWidget
 
 from pyfiji import fiji_status_bar as fsb
 from pyfiji.ij1 import imagej, progress_bar, toolbar
+from pyfiji.ij1.undo import Undo
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.painter import QtPainter
 
@@ -96,6 +112,31 @@ class StatusBar(QWidget):
 
         self.search = SearchBar(self)
         self.task = TaskMonitor(self)
+
+        # ImageJ.java:181, 185 — `statusLine.addMouseListener(this)` and
+        # `progressBar.addMouseListener(this)`. An event filter rather than a
+        # subclass so the two widgets stay exactly what they were; a filter is what
+        # `addMouseListener` is, an observer bolted on from outside.
+        self.label.installEventFilter(self)
+        self.pbar.installEventFilter(self)
+
+    def eventFilter(self, _watched, event):
+        """ImageJ.mousePressed, ImageJ.java:403-410 — the undo reset only.
+
+        **Which widgets this covers is the install list above, not a test in here**,
+        which is what makes it the same shape as `addMouseListener`: ij1 attaches the
+        listener to two of this panel's children and Fiji's injected search field is
+        a third that never gets one. A `watched in (...)` guard was here first and a
+        mutation showed it could never fire — a filter only receives events for the
+        widgets it is installed on — so it was scoping nothing and reading as though
+        it were.
+
+        Returns False so the press still reaches the widget. `addMouseListener`
+        observes; it does not consume.
+        """
+        if event.type() == QEvent.MouseButtonPress:
+            Undo.reset()                                  # ImageJ.java:404
+        return False
 
     def set_status(self, s):
         self.label.setText("" if s is None else s)

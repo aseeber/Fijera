@@ -21,12 +21,20 @@ transcribed: `showStatus`, `showProgress`, `log`, `error`, `showTime`, `d2s`, an
 `noImage`. Adding the rest as stubs would make `ij1/` look more finished than it
 is; each is added when a command needs it.
 
-`Undo` (`ij/Undo.java`) is **not** here and not stubbed. `Converter.convert`
-calls `Undo.setup(Undo.TYPE_CONVERSION, imp)` on the single-image path
-(`Converter.java:96`), so a converted image is undoable in Fiji and is not in
-PyFiji. That is a real gap, recorded as such rather than papered over with a
-no-op that would make the call site look complete: `Edit ▸ Undo` is not wired to
-anything either, so nothing currently *could* observe it.
+`Undo` (`ij/Undo.java`) has its own module now, `ij1/undo.py`, and `Edit ▸ Undo`
+runs (`ij1/commands.py`, docs/adr/0010-undo.md). This docstring used to say it was
+absent and that *"a converted image is undoable in Fiji and is not in PyFiji"* —
+**half of that was wrong and the correction is worth keeping.**
+`Undo.setup(Undo.TYPE_CONVERSION, imp)` sits inside `Converter`'s single-image
+branch (`Converter.java:96`) and the stack branch has no `setup` at all, so a
+*stack* conversion is not undoable in Fiji either — measured on the team's own
+install, `tools/undo_reference.js`. The gap that really existed was one path on
+single-plane images, which is reachable with the slice's own PGMs.
+
+`IJ.outOfMemory` (`IJ.java:752-753`) is one of the two `Undo.reset()` sites this
+module would own, and it is absent along with the rest of `IJ`'s error plumbing.
+The other is `ImageJ.mousePressed` (`ImageJ.java:404`), which is `ui/`'s because it
+is a widget event; `ij1/undo.py` lists all four reachable reset sites in one place.
 
 `showStatus`'s **status-bar protection** is not here either, and it is the same
 call — a message beginning `!` claims the bar and suppresses that *same thread's*

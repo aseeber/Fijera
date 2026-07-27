@@ -229,6 +229,26 @@ class FilePlanes(PlaneSource):
 # ImagePlus
 # ---------------------------------------------------------------------------
 
+#: ImagePlus.java:77 — `private static int currentID = -1`. Every image gets a
+#: **negative** id, counting down, so the first is -2 and no id is ever 0 or
+#: positive. `ij1/undo.py` relies on that: it uses 0 as its empty value, exactly
+#: as `Undo.java:112` does, and only a real id can therefore match.
+_current_id = -1
+
+
+def _next_id() -> int:
+    """ImagePlus.setID, ImagePlus.java:166-168 — `ID = --currentID`.
+
+    NOT transcribed: `setTemporary` (`:171-176`), which hands the counter back and
+    uses `-Integer.MAX_VALUE` for every temporary image. Nothing in PyFiji makes
+    one, and `WindowManager.getImage(id)` — the other reason ij1 needs ids at all —
+    is still fog on the map along with the `Window` menu.
+    """
+    global _current_id
+    _current_id -= 1
+    return _current_id
+
+
 class ImagePlus:
     """ij1's central image type: planes, dimensions, display range, ROI, title.
 
@@ -245,6 +265,10 @@ class ImagePlus:
             planes = ArrayPlanes(planes)
         self.planes = planes
         self.title = title
+        #: ImagePlus.java:78, assigned by every constructor through `setID()`.
+        #: Identity, not a handle: `Undo` compares it to know whether the image in
+        #: front is the one its buffer belongs to (`Undo.java:56, 124`).
+        self.id = _next_id()
         if image_type is None:
             image_type = type_for_dtype(planes.dtype)
         elif np.dtype(planes.dtype) != np.dtype(DTYPE[image_type]):
