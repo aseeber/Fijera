@@ -27,7 +27,7 @@ exactly one module here:
     type_converter.py    ij/process/TypeConverter.java
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
-    prefs.py             ij/Prefs.java
+    prefs.py             ij/Prefs.java  (reads IJ_Prefs.txt; ADR 0011)
     roi.py               ij/gui/Roi.java
     byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java
@@ -41,7 +41,11 @@ can swap one; the reasoning is in `ij.py`'s docstring and in
 docs/adr/0008-command-layer.md. `undo.py` is the one where the staticness is itself
 the decision rather than an accident of ij1's style: **there is one undo slot for the
 whole application**, so undo does not survive switching windows, and reproducing that
-is docs/adr/0010-undo.md. That ADR
+is docs/adr/0010-undo.md. `prefs.py` holds module state too but is not one of the
+three: it is a registry of *values* with module-level functions over it, matching
+`Prefs`'s own shape, and the state includes the loaded file — which is why
+`prefs.load` belongs to the entry point and to nothing else (docs/adr/0011-preferences.md).
+ADR 0010
 also fixes what a **command** is — a class named after its ij1 plugin, reached by
 menu label through `executer.py` — which is the shape every command after
 `converter.py` follows, and it is why the UI holds no command identity of its own.

@@ -127,6 +127,14 @@ the call site look finished.
 > images. `TYPE_CONVERSION` and `NOTHING` are built; the other eight types are named
 > absences.
 
+> **And a command's *preferences* have a decision now, [ADR 0011](0011-preferences.md).**
+> `Converter.run` reaches its world through statics, and two of them are preference-backed
+> (`ImageConverter.doScaling`, `Prefs.useInvertingLut`). `~/.imagej/IJ_Prefs.txt` is read —
+> never written — for the keys `ij1/prefs.py` names, so a new command either adds its key to
+> that registry with the ij1 site that reads it, or records why the key is inert. Nothing in
+> the file reaches this first command: every value it would consult is at ij1's default,
+> measured.
+
 **What this does not decide.** ~~Threading;~~ the Recorder, which is macro-facing and
 still fog; `GenericDialog`, which milestone 1 never shows and milestone 2 needs;
 ~~and how a command reports progress for an operation long enough to need

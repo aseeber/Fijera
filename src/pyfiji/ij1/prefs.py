@@ -2,33 +2,115 @@
 
 ij1 keeps preferences as ~90 public static fields on `Prefs` plus keys read
 lazily at their call sites, and **nothing in the type says which of them survive
-a restart**. Four have now been caught looking persisted and not being — see
+a restart**. Four have been caught looking persisted and not being — see
 `CONTEXT.md`'s tenth caution — so this module makes the distinction structural:
 a `Key` cites where its *live* load and save sites are, and `persisted` is
 **computed** from both existing rather than declared by hand. A key with a load
 and no save cannot claim to persist, because the type will not let it.
 
-Two persistence mechanisms in ij1, and the caution's grep has to cover both:
+**The file is read now** (`load` below), which it was not before
+[#30](https://github.com/aseeber/PyFiji/issues/30) — read only, never written,
+and only for the keys this registry already names. `docs/adr/0011-preferences.md`
+holds the decision and `docs/wayfinder/ij-prefs-audit.md` the per-key evidence for
+all 196 keys in the team's own file.
 
-    a packed bitfield   `prefs.options` / `prefs.options2`, loaded once at
-                        startup (`Prefs.loadOptions`) and written once
-                        (`Prefs.saveOptions`). A member is a bit constant, so
-                        the grep target is the constant's name, not a key.
-    an individual key   read lazily at the call site through `Prefs.get`,
-                        `Prefs.getColor` (`Prefs.java:809`), and written by
-                        `Prefs.savePreferences` (`Prefs.java:491`).
+TWO FILES, ONE CHAINED LOOKUP
+-----------------------------
+`Prefs.java:207-208` is the whole architecture and it is easy to miss:
 
-**No file is read.** Whether PyFiji reads `~/.imagej/IJ_Prefs.txt` at all, writes
-one of its own, and which of the team's 196 keys are behaviour rather than window
-geometry is still open — a fog patch on the map, deliberately left there by
-ADR 0007. So every key below serves its default, which is exactly what ij1 serves
-on a machine with no prefs file. `set` exists because a *session*-scoped setting
-is changed by a dialog at run time and has to be changeable here too.
+    static Properties ijPrefs = new Properties();
+    static Properties props = new Properties(ijPrefs);
+
+`props` holds `IJ_Props.txt` — 378 keys, shipped inside `ij.jar` — with `ijPrefs`
+as its *defaults chain*, so `Prefs.getInt`/`getColor`/`getString` try the shipped
+file **first** and fall back to the user's. Overlap between the two on this
+install is **zero keys**, measured, so the precedence is unexercised; a future
+`IJ_Props.txt` key would silently win over the user's setting. PyFiji's
+equivalent of `IJ_Props.txt` is its own hardcoded tables (`ij1/menus.py`), which
+is why the chain collapses here to *session set > file > default*.
+
+TWO NAMESPACES, AND THE DOT DECIDES WHICH
+-----------------------------------------
+    undotted    `Prefs.getInt("menu.size", 15)` reads `props`, so it sees both
+                files. Written only by a named saver in `savePreferences`
+                (`Prefs.java:495-520` plus seven delegates); an undotted key no
+                saver owns is dropped from the file on the next save.
+    dotted      `Prefs.get("zproject.method", 0)` reads `ijPrefs` under
+                `"." + key` (`Prefs.java:266`) and cannot see `IJ_Props.txt` at
+                all — measured. `Prefs.set` writes the same way and **throws**
+                unless the key has a dot at index >= 1 (`:227-228`). Every dotted
+                key round-trips automatically, because `savePluginPrefs`
+                (`:674-680`) copies each one back whether or not its plugin is
+                loaded. 144 of the team's 196 keys survive by that rule alone.
+
+TWO TIMINGS, AND THEY ARE OBSERVABLY DIFFERENT
+----------------------------------------------
+Every `Key` cites which one it has, because the difference shows up as soon as
+anything can change a setting mid-session:
+
+    CLASS_LOAD  a static initialiser: `Roi.ROIColor` (`Roi.java:71`),
+                `Toolbar.foregroundColor` (`:102`), `Analyzer` (`:40`),
+                `NewImage` (`:26-30`), `ImportDialog` (`:32-37`),
+                `PlotWindow` (`:52`, `:106-109`), `ParticleAnalyzer` (`:98`),
+                `FileSaver` (`:24`), `Animator` (`:12`), `FloatBlitter` (`:15`).
+                The file reaches the field once; the field then reaches its
+                readers on every access — `Roi.java:1302` picks `ROIColor` up at
+                *draw* time, so `Roi.setColor` does reach ROIs already made. What
+                cannot happen is the file being consulted twice.
+    CALL_SITE   read per invocation: `ZProjector.method` is an *instance* field
+                initialiser (`ZProjector.java:27`) and the dialog writes the
+                choice back with `Prefs.set` (`:174`), so a second Z-projection
+                in one session sees the first one's answer where a second ROI
+                would not see a re-read file. `CanvasResizer.java:14` is the same
+                shape.
+
+`ImageJ.java:160` calls `Prefs.load` as the **first** statement of its
+constructor, before `Menus` (`:162`) and `Toolbar` (`:168`), so in ij1 every
+static initialiser runs after the file is in memory by construction. Python has
+no such luck: `roi.py`'s `ROI_COLOR = prefs.get(prefs.ROICOLOR)` runs at *import*.
+So `get` records what it has served and `load` raises `PrefsLoadedTooLate` if the
+file arrives after a read — ij1's implicit guarantee, made loud instead of
+silently serving a default.
+
+THE BITFIELD IS NOT A SET OF SETTINGS
+-------------------------------------
+`prefs.options` and `options2` are packed ints loaded once (`Prefs.loadOptions`,
+`:551-601`). Eleven of the 46 bits have no live load line: the load is commented
+out, or there is no load at all. Their fields hold whatever the declaration says
+**regardless of the file**, so a reader that reproduced the file bit by bit would
+be wrong. `Bit.loaded` makes that structural — `bit()` refuses to consult the
+file for a bit ij1 does not.
+
+The team's own value is the proof. `prefs.options=549601296` differs from ij1's
+default in four bits — ANTIALIASING, ANTIALIASED_TOOLS, DOUBLE_BUFFER,
+SHOW_ALL_SLICE_ONLY — and not one is loaded, so all four are artifacts of
+`saveOptions` and `loadOptions` disagreeing:
+
+    549457938 - (1<<1) - (1<<12) + (1<<14) + (1<<17) == 549601296
+
+which is ij1's default put through exactly one save. Nobody chose any of it. One
+of the four is a live trap: the file has ANTIALIASED_TOOLS **off** while the
+running Fiji reports `Prefs.antialiasedTools: true` (measured), so a faithful
+reader would switch off the toolbar antialiasing #16 and #17 matched.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
+
+CLASS_LOAD = "class-load"       # a static initialiser; the file is read once
+CALL_SITE = "call-site"         # read per invocation, as the dotted keys are
+
+
+class PrefsLoadedTooLate(RuntimeError):
+    """`load` was called after a preference had already been served.
+
+    ij1 cannot hit this — `ImageJ.java:160` loads before the classes with
+    preference static initialisers are touched. Python can, because a module body
+    runs at import, so this is the guarantee ij1 gets from ordering, enforced.
+    """
 
 
 @dataclass(frozen=True)
@@ -38,12 +120,19 @@ class Key:
     `load` and `save` are citations of the sites that *actually run* — a line
     inside a comment is not a site. `None` means there is none, and the reason
     belongs in `note`.
+
+    `parse` is what turns the file's string into the value, and its presence is
+    the audit's line: a key with no `parse` is in this registry for the evidence
+    it carries, not to be read. `timing` says which of ij1's two read timings the
+    key has and is meaningless without a `load` to cite it against.
     """
     name: str
     default: Any
     load: str | None = None
     save: str | None = None
     note: str = ""
+    timing: str = ""
+    parse: Callable[[str], Any] | None = None
 
     @property
     def persisted(self) -> bool:
@@ -51,35 +140,424 @@ class Key:
         missing either end is a session variable wearing a preference's name."""
         return self.load is not None and self.save is not None
 
+    @property
+    def read_from_file(self) -> bool:
+        """Whether `get` will consult the file. A key ij1 does not load cannot
+        be read here either, whatever the file says."""
+        return self.parse is not None and self.load is not None
+
+    @property
+    def dotted(self) -> bool:
+        """Which namespace the key lives in. `Prefs.set` requires a dot at index
+        >= 1 (`Prefs.java:227-228`) and stores under `"." + key`, so a key that
+        appears in the file with a leading dot is reached by that API and is
+        invisible to `getInt`/`getColor`."""
+        return self.name.startswith(".")
+
+
+@dataclass(frozen=True)
+class Bit:
+    """One member of `prefs.options` or `prefs.options2`.
+
+    Not a `Key`: it has no name in the file, only a position in a shared int, and
+    the thing worth knowing about it is whether `loadOptions` still reads it.
+    `field` is the `Prefs` static it lands in, and `default` is that field's
+    declared value — which is what ij1 uses when `loaded` is false, *ignoring the
+    file*.
+    """
+    name: str
+    position: int
+    field: str
+    loaded: bool
+    default: bool
+    note: str = ""
+
+    @property
+    def mask(self) -> int:
+        return 1 << self.position
+
 
 # ---------------------------------------------------------------------------
-# Persisted: a live load and a live save.
+# Value parsers, transcribed rather than approximated. `Prefs.getInt` is
+# `Integer.decode`, which is not `int(s)`.
+# ---------------------------------------------------------------------------
+
+def parse_int(s: str) -> int:
+    """java.lang.Integer.decode, as `Prefs.getInt` calls it (`Prefs.java:769`).
+
+    Three radix prefixes and no whitespace tolerance:
+
+        #FF or 0xFF or 0XFF   hex          (this is how a colour is stored)
+        0755                  **octal**    — so `jpeg=085` is 69, not 85
+        85                    decimal
+
+    A leading `+` or `-` is allowed before the prefix. Raises `ValueError` where
+    Java raises `NumberFormatException`; the caller decides what that means,
+    because `getInt` swallows it and returns its default (`:775-776`).
+    """
+    if not s:
+        raise ValueError("empty")
+    sign, body = 1, s
+    if body[0] in "+-":
+        sign = -1 if body[0] == "-" else 1
+        body = body[1:]
+    if body.startswith(("0x", "0X")):
+        radix, digits = 16, body[2:]
+    elif body.startswith("#"):
+        radix, digits = 16, body[1:]
+    elif body.startswith("0") and len(body) > 1:
+        radix, digits = 8, body[1:]
+    else:
+        radix, digits = 10, body
+    if not digits:
+        raise ValueError(s)
+    # int(x, radix) accepts underscores and a sign inside the digits; Java's
+    # Integer.valueOf(String, int) accepts neither, so check before converting.
+    legal = "0123456789abcdef"[:radix]
+    if not all(c.lower() in legal for c in digits):
+        raise ValueError(s)
+    return sign * int(digits, radix)
+
+
+def parse_double(s: str) -> float:
+    """`Prefs.getDouble` is `Double.valueOf` (`Prefs.java:783`), which does trim
+    and does accept `Infinity` and `NaN` — `div-by-zero=Infinity` relies on it."""
+    return float(s.strip())
+
+
+def parse_bool(s: str) -> bool:
+    """`Prefs.getBoolean` (`:799-805`) and the dotted `get` (`:291-296`) are both
+    `value.equals("true")`, so anything else at all is false — not an error."""
+    return s == "true"
+
+
+def parse_color(s: str) -> tuple[int, int, int] | None:
+    """`Prefs.getColor`, `Prefs.java:809-814`, sentinel and all:
+
+        int i = getInt(key, 0xaaa);
+        if (i == 0xaaa) return defaultColor;
+        return new Color((i>>16)&0xFF, (i>>8)&0xFF, i&0xFF);
+
+    `None` means "use the default", which is what ij1 does — and reproduces its
+    one defect: `0xaaa` is a *reachable* colour, so a file saying
+    `roicolor=#000AAA` is read as though the key were absent. ADR 0005 says
+    Fiji's defects are reproduced rather than improved on.
+
+    An undecodable value takes the same path, because `getInt` returns its
+    default when `Integer.decode` throws.
+    """
+    try:
+        i = parse_int(s)
+    except ValueError:
+        return None
+    if i == 0xaaa:
+        return None
+    return ((i >> 16) & 0xFF, (i >> 8) & 0xFF, i & 0xFF)
+
+
+# ---------------------------------------------------------------------------
+# The file. A java.util.Properties reader, because that is what it is.
+# ---------------------------------------------------------------------------
+
+def parse_properties(text: str) -> dict[str, str]:
+    """`java.util.Properties.load`, enough of it for this file.
+
+    `IJ_Prefs.txt` is written by `Properties.store` (`Prefs.savePrefs`,
+    `Prefs.java:683-688`), so it is **not** an INI file and `split("=")` is wrong
+    in four ways the team's own file exercises:
+
+      * `#` `=` `:` and leading whitespace in a value are backslash-escaped —
+        `roicolor=\\#FFFF00` is the colour `#FFFF00`.
+      * a Windows path is double-escaped: `C\\:\\\\Users` is `C:\\Users`.
+      * the separator may be `=`, `:`, or whitespace, and the first *unescaped*
+        one wins.
+      * a line ending in a single backslash continues onto the next.
+
+    `\\uXXXX` is legal and handled. Lines starting `#` or `!` are comments.
+    """
+    out: dict[str, str] = {}
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i].rstrip("\r")
+        i += 1
+        s = line.lstrip(" \t\f")
+        if not s or s[0] in "#!":
+            continue
+        while _ends_with_odd_backslash(s) and i < len(lines):
+            s = s[:-1] + lines[i].rstrip("\r").lstrip(" \t\f")
+            i += 1
+        j, esc = 0, False
+        while j < len(s):
+            c = s[j]
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c in "=: \t\f":
+                break
+            j += 1
+        key = _unescape(s[:j])
+        rest = s[j:].lstrip(" \t\f")
+        if rest[:1] in ("=", ":"):
+            rest = rest[1:].lstrip(" \t\f")
+        out[key] = _unescape(rest)
+    return out
+
+
+def _ends_with_odd_backslash(s: str) -> bool:
+    n = 0
+    while n < len(s) and s[len(s) - 1 - n] == "\\":
+        n += 1
+    return n % 2 == 1
+
+
+def _unescape(s: str) -> str:
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c != "\\" or i + 1 >= len(s):
+            out.append(c)
+            i += 1
+            continue
+        n = s[i + 1]
+        if n == "u":
+            out.append(chr(int(s[i + 2:i + 6], 16)))
+            i += 6
+            continue
+        out.append({"n": "\n", "t": "\t", "r": "\r", "f": "\f"}.get(n, n))
+        i += 2
+    return "".join(out)
+
+
+def prefs_path() -> Path | None:
+    """`Prefs.getPrefsDir`, `Prefs.java:411-440`, minus the rung PyFiji has not got.
+
+    ij1 looks in the current directory, then the ImageJ directory, then
+    `~/.imagej`. The middle rung needs an ImageJ installation directory, which
+    PyFiji has none of, so it is skipped rather than guessed at. The cwd rung is
+    reproduced because it is how a portable install works and because leaving it
+    out would make PyFiji read a different file from Fiji launched beside it.
+    """
+    here = Path(os.getcwd()) / "IJ_Prefs.txt"
+    if here.exists():
+        return here
+    home = Path.home() / ".imagej" / "IJ_Prefs.txt"
+    return home if home.exists() else None
+
+
+_file: dict[str, str] = {}
+_loaded_path: Path | None = None
+_session: dict[str, Any] = {}
+_read: list[str] = []
+
+
+def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Path | None:
+    """Read the preferences file. Never writes one — see ADR 0011.
+
+    Call this **first**, from the application entry point, as `ImageJ.java:160`
+    does. Raises `PrefsLoadedTooLate` if anything has already read a preference,
+    because that value came from a default and will not be revisited.
+
+    `path=None` runs ij1's own search (`prefs_path`); a missing file is not an
+    error, and leaves every key on its default exactly as ij1 does
+    (`loadPrefs` returns false and nothing complains, `:479-487`).
+
+    `strict_gui_scale` is PyFiji's, not ij1's. ADR 0001 pins `gui.scale` at 1.0
+    and every dimension in the UI is derived at that scale, so a file asking for
+    another one cannot be honoured *or* ignored quietly.
+    """
+    global _loaded_path
+    if _read:
+        # dict.fromkeys, not set(): this module defines its own `set`, and
+        # calling the builtin here would call `prefs.set` instead.
+        raise PrefsLoadedTooLate(
+            "prefs.load() after these keys were already served from their "
+            f"defaults: {sorted(dict.fromkeys(_read))}. Load the file before importing "
+            "anything that reads a preference at import time — ij1's ordering "
+            "guarantee is ImageJ.java:160.")
+    p = Path(path) if path is not None else prefs_path()
+    if p is None:
+        _file.clear()
+        _loaded_path = None
+        return None
+    _file.clear()
+    _file.update(parse_properties(p.read_text(encoding="latin-1")))
+    _loaded_path = p
+    if strict_gui_scale:
+        scale = get(GUI_SCALE)
+        # The log is empty here by construction — the guard above raised
+        # otherwise — so popping and clearing are the same thing. Popping is
+        # the narrower of the two, not the load-bearing one.
+        _read.pop()
+        if scale != 1.0:
+            from pyfiji.ij1.image_converter import NotTranscribed
+            raise NotTranscribed(
+                f"{p} sets gui.scale={scale}. ADR 0001 pins it at 1.0 and every "
+                "size in the UI is derived there, so PyFiji cannot render this "
+                "machine's Fiji faithfully. Pass strict_gui_scale=False to "
+                "proceed at 1.0 anyway.")
+    return p
+
+
+def loaded_path() -> Path | None:
+    """Which file `load` read, or `None` if none was found or none was asked for."""
+    return _loaded_path
+
+
+def file_value(name: str) -> str | None:
+    """The raw string the file holds for `name`, or `None`. Dotted keys are stored
+    under their leading dot, as `ijPrefs` stores them."""
+    return _file.get(name)
+
+
+def file_keys() -> tuple[str, ...]:
+    return tuple(sorted(_file))
+
+
+def get(key: Key) -> Any:
+    """The value in force: a session `set`, else the file, else the default.
+
+    Records the read, so `load` can refuse to arrive afterwards.
+    """
+    _read.append(key.name)
+    if key.name in _session:
+        return _session[key.name]
+    if key.read_from_file:
+        raw = _file.get(key.name)
+        if raw is not None:
+            value = key.parse(raw)
+            if value is not None:      # parse_color's "use the default" sentinel
+                return value
+    return key.default
+
+
+def set(key: Key, value: Any) -> None:      # noqa: A001 — ij1's name is setValue
+    """Change a setting for this session. Never written to disk: ADR 0011 rules
+    writing out, and for the session-scoped keys ij1 does not write either."""
+    _session[key.name] = value
+
+
+def bit(b: Bit) -> bool:
+    """The value in force for one member of `prefs.options`.
+
+    Consults the file **only if ij1 does**. For the eleven bits whose load line
+    is commented out or absent, the field holds its declared value however the
+    file is set — which is why `Prefs.antialiasedTools` reads `true` on a machine
+    whose file has that bit clear.
+    """
+    if not b.loaded:
+        return b.default
+    word = OPTIONS2 if b in OPTIONS2_BITS else OPTIONS
+    return bool(get(word) & b.mask)
+
+
+def reset() -> None:
+    """Back to defaults with no file — a fresh launch on a machine with no prefs.
+    Tests rely on this, and on it clearing the read log so `load` can be called."""
+    _session.clear()
+    _file.clear()
+    _read.clear()
+    global _loaded_path
+    _loaded_path = None
+
+
+def read_log() -> tuple[str, ...]:
+    """Which keys have been served since the last `reset`. The ordering guard's
+    evidence, and what its error message names."""
+    return tuple(_read)
+
+
+# ---------------------------------------------------------------------------
+# Persisted and read: a live load, a live save, and a parser.
 # ---------------------------------------------------------------------------
 
 ROICOLOR = Key(
     "roicolor", (255, 255, 0),
-    load="Roi.java:72 via Prefs.getColor, Prefs.java:809",
+    load="Roi.java:71 via Prefs.getColor, Prefs.java:809",
     save="Prefs.java:499",
-    note="Roi.ROIColor is a static initialiser, so ij1 reads it once at class "
-         "load and a mid-session change does not reach existing ROIs. The team's "
-         "own file records the default (roicolor=#FFFF00).",
+    timing=CLASS_LOAD,
+    parse=parse_color,
+    note="Roi.ROIColor is a static initialiser, so ij1 reads the file once at "
+         "class load; Roi.java:1302 then picks the field up at draw time, so "
+         "Roi.setColor does reach ROIs already made. The team's own file records "
+         "the default (roicolor=#FFFF00), measured back as #FFFF00.",
 )
+
+SHOW_ALL_COLOR = Key(
+    "showcolor", (0, 255, 255),
+    load="ImageCanvas.java:50 via Prefs.getColor",
+    save="Prefs.java:500",
+    timing=CLASS_LOAD,
+    parse=parse_color,
+    note="The ROI Manager's Show All outline colour. Team's file: #00FFFF, the "
+         "default. Nothing draws it yet.",
+)
+
+FCOLOR = Key(
+    "fcolor", (255, 255, 255),
+    load="Toolbar.java:102 via Prefs.getColor",
+    save="Prefs.java:501",
+    timing=CLASS_LOAD,
+    parse=parse_color,
+    note="The foreground colour the toolbar's dropper icon shows "
+         "(ij1/toolbar.py's fg). Team's file: #FFFFFF, the default.",
+)
+
+BCOLOR = Key(
+    "bcolor", (0, 0, 0),
+    load="Toolbar.java:103 via Prefs.getColor",
+    save="Prefs.java:502",
+    timing=CLASS_LOAD,
+    parse=parse_color,
+    note="The background colour of the same icon. Team's file: #000000, the "
+         "default.",
+)
+
+MENU_SIZE = Key(
+    "menu.size", 15,
+    load="Menus.java:93, default IJ.isWindows()?15:0 at Menus.java:80",
+    save="Menus.java:1702",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The menu font size in PIXELS, and the single most fidelity-relevant "
+         "key in the file: every menu measurement PyFiji asserts is at 15. The "
+         "team's file says 15, which is ij1's own Windows default — measured "
+         "back as Menus.getFontSize: 15 — so nothing moves today. A teammate who "
+         "changed it moves every drop-down. 0 means 'platform default', which "
+         "menus.menu_font_size turns into 13.",
+)
+
+GUI_SCALE = Key(
+    "gui.scale", 1.0,
+    load="Prefs.java:333, inside Prefs.load itself",
+    save="Prefs.java:730 via Prefs.set — a DOTTED write of an UNDOTTED key",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="ADR 0001 pins this at 1.0 and PyFiji derives every size there, so "
+         "`load` raises NotTranscribed rather than honour another value. Absent "
+         "from the team's file; measured back as Prefs.getGuiScale: 1. Note the "
+         "asymmetry: it is read undotted at :333 and written by setGuiScale "
+         "through Prefs.set (:730), which stores `.gui.scale` — so a scale set "
+         "from the GUI lands under a key the loader cannot see.",
+)
+
+# ---------------------------------------------------------------------------
+# In the registry for the evidence, not read: no `parse`.
+# ---------------------------------------------------------------------------
 
 USE_INVERTING_LUT = Key(
     "prefs.options bit USE_INVERTING_LUT", False,
     load="Prefs.java:567",
     save="Prefs.java:609",
-    note="Bit 1<<11, Prefs.java:45. Changes exported pixels: after a 16->8-bit "
-         "conversion ImageConverter.java:51-54 inverts both the LUT and the data. "
-         "Absent from the team's file, so false. The only persisted preference "
-         "known to reach milestone 1's pixel values.",
+    timing=CLASS_LOAD,
+    note="Bit 1<<11, Prefs.java:45 — read through `bit(USE_INVERTING_LUT_BIT)` "
+         "rather than as a key, since it has no name of its own in the file. "
+         "Changes exported pixels: after a 16->8-bit conversion "
+         "ImageConverter.java:51-54 inverts both the LUT and the data. Clear in "
+         "the team's value and measured back as Prefs.useInvertingLut: false. "
+         "The only persisted preference known to reach milestone 1's pixels.",
 )
-
-# ---------------------------------------------------------------------------
-# Session-scoped: they look like preferences and are not. Each was found by the
-# tenth caution's check — grep the name tree-wide, count *live* load and save
-# sites — and each is a different way of failing it.
-# ---------------------------------------------------------------------------
 
 DO_SCALING = Key(
     "scale.conversions", True,
@@ -87,7 +565,8 @@ DO_SCALING = Key(
          "Never written. Reading `scale.conversions` out of IJ_Prefs.txt would "
          "reproduce a preference ij1 does not have, which is why the key is "
          "absent from the team's file. Edit > Options > Conversions still offers "
-         "it, and setDoScaling is still public and still called from macros.",
+         "it, and setDoScaling is still public and still called from macros. "
+         "Measured back as ImageConverter.getDoScaling: true.",
 )
 
 CALIBRATE_CONVERSIONS = Key(
@@ -123,24 +602,110 @@ DEFAULT_16BIT_RANGE = Key(
 )
 
 REGISTRY: tuple[Key, ...] = (
-    ROICOLOR, USE_INVERTING_LUT,
+    ROICOLOR, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
+    USE_INVERTING_LUT,
     DO_SCALING, CALIBRATE_CONVERSIONS, AUTO_CONTRAST, DEFAULT_16BIT_RANGE,
 )
 
-_session: dict[str, Any] = {}
+# ---------------------------------------------------------------------------
+# The two bitfields. Only the members PyFiji cites are listed — the point of the
+# table is `loaded`, not completeness, and `docs/wayfinder/ij-prefs-audit.md`
+# carries all 46 bits with the same flag.
+# ---------------------------------------------------------------------------
 
+#: Prefs.loadOptions:552-553, with IJ.isMacOSX() false on the target platform:
+#: ANTIALIASING + AVOID_RESLICE_INTERPOLATION + ANTIALIASED_TOOLS +
+#: MULTI_POINT_MODE + RUN_SOCKET_LISTENER + BLACK_BACKGROUND.
+OPTIONS_DEFAULT = (1 << 1) | (1 << 29) | (1 << 12) | (1 << 23) | (1 << 22) | (1 << 4)
 
-def get(key: Key) -> Any:
-    """The value in force. Its default until something in this session set it."""
-    return _session.get(key.name, key.default)
+#: Prefs.loadOptions:584 — USE_FILE_CHOOSER, again on the non-Mac branch.
+OPTIONS2_DEFAULT = 1 << 1
 
+OPTIONS = Key(
+    "prefs.options", OPTIONS_DEFAULT,
+    load="Prefs.java:554 loadOptions",
+    save="Prefs.java:620 saveOptions",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The packed word itself. Read as a key so `bit` can mask it; never "
+         "interpreted bit by bit without consulting `loaded`.",
+)
 
-def set(key: Key, value: Any) -> None:      # noqa: A001 — ij1's name is setValue
-    """Change a setting for this session. Never written to disk: nothing here
-    writes a file, and for the four session-scoped keys ij1 does not either."""
-    _session[key.name] = value
+OPTIONS2 = Key(
+    "prefs.options2", OPTIONS2_DEFAULT,
+    load="Prefs.java:585 loadOptions",
+    save="Prefs.java:634 saveOptions",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The team's value is 2, which is ij1's own default. Every live bit in "
+         "it is at default.",
+)
 
+MULTI_POINT_MODE_BIT = Bit(
+    "MULTI_POINT_MODE", 23, "Prefs.multiPointMode", loaded=True, default=False,
+    note="Prefs.java:575. In ij1's own defaultOptions, so multi-point is what a "
+         "fresh ij1 shows and what the team sees; ij1/toolbar.py draws that icon "
+         "and used to draw the single-point one, which was a bug against both.",
+)
 
-def reset() -> None:
-    """Back to defaults — a fresh launch. Tests rely on this."""
-    _session.clear()
+KEEP_UNDO_BUFFERS_BIT = Bit(
+    "KEEP_UNDO_BUFFERS", 30, "Prefs.keepUndoBuffers", loaded=True, default=False,
+    note="Prefs.java:582. Clear in the team's value, measured back as false, so "
+         "their Fiji does trimProcessor() the outgoing image on a window switch "
+         "(WindowManager.java:43). See ij1/window_manager.py and ADR 0010.",
+)
+
+USE_INVERTING_LUT_BIT = Bit(
+    "USE_INVERTING_LUT", 11, "Prefs.useInvertingLut", loaded=True, default=False,
+    note="Prefs.java:567. See the USE_INVERTING_LUT key for what it changes.",
+)
+
+ANTIALIASED_TOOLS_BIT = Bit(
+    "ANTIALIASED_TOOLS", 12, "Prefs.antialiasedTools", loaded=False, default=True,
+    note="THE TRAP. In ij1's defaultOptions (Prefs.java:552) but saveOptions has "
+         "no term for it, so the first save clears the bit — the team's file has "
+         "it clear. loadOptions never reads it and Prefs.java:92 declares the "
+         "field `true` with the comment 'always true'; nothing but "
+         "JavaProperties' Show Info dump ever reads the field. Measured: "
+         "Prefs.antialiasedTools: true against a file bit of 0. Reproducing the "
+         "file here would switch off what #16 and #17 matched.",
+)
+
+ANTIALIASING_BIT = Bit(
+    "ANTIALIASING", 1, "Prefs.antialiasedText", loaded=False, default=False,
+    note="Load commented at Prefs.java:556 with :557 forcing false. In "
+         "defaultOptions, so a fresh ij1 sets the bit and the first save clears "
+         "it again. Prefs.java:70 calls the field 'No longer used'.",
+)
+
+DOUBLE_BUFFER_BIT = Bit(
+    "DOUBLE_BUFFER", 14, "Prefs.doubleBuffer", loaded=False, default=True,
+    note="Saved (Prefs.java:610) and never loaded; the field is declared true "
+         "and read by nothing at all, so the bit is set in every saved file and "
+         "means nothing. Prefs.java:96 calls it 'No longer used'.",
+)
+
+SHOW_ALL_SLICE_ONLY_BIT = Bit(
+    "SHOW_ALL_SLICE_ONLY", 17, "Prefs.showAllSliceOnly", loaded=False, default=True,
+    note="Load commented at Prefs.java:570; saved at :612. The field IS read "
+         "(ImageCanvas.java:331, ImagePlus.java:3259) and the RoiManager dialog "
+         "writes it, so this bit is the one of the four whose file value happens "
+         "to agree with the declared field — right by accident, which is the "
+         "reason to key off `loaded` and not off agreement.",
+)
+
+OPTIONS_BITS: tuple[Bit, ...] = (
+    MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
+    ANTIALIASED_TOOLS_BIT, ANTIALIASING_BIT, DOUBLE_BUFFER_BIT,
+    SHOW_ALL_SLICE_ONLY_BIT,
+)
+
+OPTIONS2_BITS: tuple[Bit, ...] = ()
+
+#: The four bits of the team's `prefs.options` that differ from ij1's default,
+#: none of which is loaded. Their arithmetic is asserted in the test suite:
+#: OPTIONS_DEFAULT with these four applied is exactly 549601296.
+INERT_DIFFERENCES: tuple[Bit, ...] = (
+    ANTIALIASING_BIT, ANTIALIASED_TOOLS_BIT, DOUBLE_BUFFER_BIT,
+    SHOW_ALL_SLICE_ONLY_BIT,
+)

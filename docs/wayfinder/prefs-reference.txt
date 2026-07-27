@@ -1,0 +1,110 @@
+# Fiji 2.14.0/1.54p -- the team's IJ_Prefs.txt, in force
+prefs_dir: C:\Users\Andrew\.imagej
+custom_prefs_path: null
+custom_props_path: null
+ijPrefs_size: 196
+props_own_size: 378
+chain_proof_getInt_prefs.options: 549601296
+chain_proof_props_getProperty: 549601296
+dotted_api_sees_props_key: <absent>
+Prefs.alwaysOnTop: false
+Prefs.antialiasedText: false
+Prefs.antialiasedTools: true
+Prefs.autoContrast: false
+Prefs.autoLivePlots: false
+Prefs.autoRunExamples: false
+Prefs.avoidResliceInterpolation: true
+Prefs.blackBackground: true
+Prefs.blackCanvas: false
+Prefs.calibrateConversions: false
+Prefs.closingAll: false
+Prefs.convertToMicrons: true
+Prefs.copyColumnHeaders: false
+Prefs.dialogCancelButtonOnRight: false
+Prefs.disableUndo: false
+Prefs.doNotSaveWindowLocations: false
+Prefs.dontSaveHeaders: false
+Prefs.dontSaveRowNumbers: false
+Prefs.doubleBuffer: true
+Prefs.enhancedLineTool: false
+Prefs.fixedDicomScaling: false
+Prefs.flipXZ: false
+Prefs.fullRange16bitInversions: false
+Prefs.ignoreRescaleSlope: false
+Prefs.intelByteOrder: false
+Prefs.interpolateScaledImages: false
+Prefs.jFileChooserSettingChanged: false
+Prefs.keepArrowSelections: false
+Prefs.keepUndoBuffers: false
+Prefs.mouseWheelStackScrolling: true
+Prefs.moveToMisc: false
+Prefs.multiPointMode: true
+Prefs.noBorder: false
+Prefs.noClickToGC: false
+Prefs.noPointLabels: false
+Prefs.noRowNumbers: false
+Prefs.nonBlockingFilterDialogs: false
+Prefs.open100Percent: false
+Prefs.openDicomsAsFloat: false
+Prefs.openGrayscaleJpegsAsRGB: false
+Prefs.padEdges: false
+Prefs.paintDoubleBuffered: false
+Prefs.pointAddToManager: false
+Prefs.pointAddToOverlay: false
+Prefs.pointAutoMeasure: false
+Prefs.pointAutoNextSlice: false
+Prefs.reflexAngle: false
+Prefs.requireControlKey: false
+Prefs.reverseNextPreviousOrder: false
+Prefs.rotateYZ: false
+Prefs.runSocketListener: true
+Prefs.setIJMenuBar: false
+Prefs.showAllPoints: false
+Prefs.showAllSliceOnly: true
+Prefs.skipRawDialog: false
+Prefs.smoothWand: false
+Prefs.splineFitLines: false
+Prefs.subPixelResolution: false
+Prefs.supportMacroUndo: false
+Prefs.useFileChooser: true
+Prefs.useInvertingLut: false
+Prefs.useJFileChooser: false
+Prefs.useNamesAsLabels: false
+Prefs.usePointerCursor: false
+Prefs.useSystemProxies: false
+Prefs.verticalProfile: false
+Prefs.weightedColor: false
+Roi.getColor: #FFFF00
+ImageCanvas.getShowAllColor: #00FFFF
+Toolbar.getForegroundColor: #FFFFFF
+Toolbar.getBackgroundColor: #000000
+Analyzer.getMeasurements: 19
+Analyzer.precision: 3
+Menus.getFontSize: 15
+FileSaver.getJpegQuality: 85
+Animator.getFrameRate: 60
+FloatBlitter.divideByZeroValue: Infinity
+Prefs.getGuiScale: 1
+ImageConverter.getDoScaling: true
+dotted.zproject.method: 1
+dotted.resizer.zero: true
+dotted.threshold.mode: 0
+dotted.threshold.dark: true
+dotted.threshold.no-reset: true
+dotted.threshold.raw: false
+shortcuts_item_count: 10
+shortcuts_item0: Add Shortcut...  | shortcut=none
+shortcuts_item1: Add Shortcut by Name...  | shortcut=none
+shortcuts_item2: Remove Shortcut... | shortcut=none
+shortcuts_item3: List Shortcuts | shortcut=none
+shortcuts_item4: List Commands | shortcut=none
+shortcuts_item5: - | shortcut=none
+shortcuts_item6: *Z Project... | shortcut=Ctrl+U
+shortcuts_item7: *Tile | shortcut=Ctrl+Shift+J
+shortcuts_item8: *PNG... | shortcut=Ctrl+0
+shortcuts_item9: *recent commands | shortcut=Ctrl+9
+command[*Z Project...]: ij.plugin.Hotkeys("Z Project...")
+command[*Tile]: ij.plugin.Hotkeys("Tile")
+command[*PNG...]: ij.plugin.Hotkeys("PNG...")
+command[*recent commands]: fiji.util.Recent_Commands
+menu_command_count: 913

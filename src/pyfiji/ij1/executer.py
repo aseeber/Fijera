@@ -56,8 +56,11 @@ NOT TRANSCRIBED, and each would be a lie if stubbed: the `CommandListener` chain
 (`:71-73`, and PyFiji tracks no modifier keys to set up), the whole `runCommand`
 fallback ladder — macros, LUT files, Open Recent, Help examples (`:153-184`) — and
 `Prefs.nonBlockingFilterDialogs`'s locked-image whitelist (`:138-147`, `:202-208`),
-which is **off on the team's own install**: their `prefs.options2=2` leaves
-`NON_BLOCKING_DIALOGS` (`1<<12`) clear, so ij1 never runs that check for them.
+which is **off on the team's own install**: their `prefs.options2` is ij1's own
+default of 2, which leaves `NON_BLOCKING_DIALOGS` (`1<<12`) clear, so ij1 never runs
+that check for them. Every live bit of both words is at ij1's default there —
+`docs/wayfinder/ij-prefs-audit.md`, and `ij1/prefs.py` reads the three PyFiji cites
+rather than restating the number.
 """
 from __future__ import annotations
 

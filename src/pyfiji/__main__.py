@@ -3,6 +3,7 @@
     python -m pyfiji                  the main window alone, as ij1 opens
     python -m pyfiji --open FILE.tif  plus that image, then Image > Type > 8-bit
     python -m pyfiji --demo           plus one window on a synthetic image
+    python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
 
 The default is deliberately faithful: ij1 opens with no image, and a project whose
 premise is that visible deviation from Fiji is a bug should not open one either.
@@ -12,6 +13,11 @@ image and convert it with `Image ▸ Type ▸ 8-bit`, matching ij1's pixels exac
 Only TIFF is read so far; PGM is milestone 2's. `--demo` stays for now because it
 is the one input that needs no file on disk, which is what a fidelity review on
 another machine has — but it is no longer the only way to see the canvas.
+
+**The preferences file is read here and nowhere else** (ADR 0011). Read, never
+written; `--no-prefs` skips it, which is what a fidelity review on a machine whose
+Fiji is configured differently wants. On the team's own install it changes exactly
+one visible thing: `Plugins ▸ Shortcuts` gains four rows with accelerators.
 """
 import argparse
 import sys
@@ -25,7 +31,21 @@ def main(argv=None):
                     help="open a 16-bit TIFF (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
                     help="also open a synthetic 2048x2048 16-bit image")
+    ap.add_argument("--no-prefs", action="store_true",
+                    help="ignore IJ_Prefs.txt and run on ij1's own defaults")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
+
+    # FIRST, before importing anything that reads a preference at import time —
+    # `ij1/roi.py` and `ij1/toolbar.py` both do, which is the transcription of
+    # ij1's static initialisers. `ImageJ.java:160` calls `Prefs.load` as the
+    # opening statement of its constructor for the same reason, ahead of `Menus`
+    # (`:162`) and `Toolbar` (`:168`). Get it wrong and `prefs.load` raises
+    # `PrefsLoadedTooLate` rather than quietly serving defaults. ADR 0011.
+    from pyfiji.ij1 import prefs
+    if not args.no_prefs:
+        loaded = prefs.load()
+        if loaded is not None:
+            print(f"prefs: {loaded}", file=sys.stderr)
 
     from PySide6.QtWidgets import QApplication
 
