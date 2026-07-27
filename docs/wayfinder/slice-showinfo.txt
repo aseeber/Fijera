@@ -1,0 +1,9 @@
+=== z35250_green_cam0_l12decon.tif ===
+getInfoProperty: ImageDescription: {"shape": [2048, 2048]}
+Software: tifffile.py
+
+getOriginalFileInfo: name=z35250_green_cam0_l12decon.tif, dir=<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures/, width=2048, height=2048, nImages=1, offset=256, gap=0, type=, byteOrder=little, format=2, url=, whiteIsZero=f, lutSize=0, comp=1, ranges=null, samples=1
+
+=== z35250_green_cam0.pgm ===
+getInfoProperty: (none)
+getOriginalFileInfo: name=z35250_green_cam0.pgm, dir=<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures/, width=0, height=0, nImages=1, offset=0, gap=0, type=byte, byteOrder=big, format=8, url=, whiteIsZero=f, lutSize=0, comp=1, ranges=null, samples=1
