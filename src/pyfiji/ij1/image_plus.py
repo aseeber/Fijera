@@ -31,11 +31,16 @@ always taken a plain array.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.lut import Lut, grayscale
+
+# ImageProcessor.NO_THRESHOLD, ImageProcessor.java:48.
+NO_THRESHOLD = -808080.0
 
 # ImagePlus.java:32-45 — the five image types. A closed set, and not derivable
 # from a numpy dtype: uint8 backs both GRAY8 and COLOR_256, so the tag carries
@@ -62,6 +67,27 @@ BIT_DEPTH = {GRAY8: 8, GRAY16: 16, GRAY32: 32, COLOR_256: 8, COLOR_RGB: 24}
 # ImagePlus.setDefault16bitRange, ImagePlus.java:3193-3197 — the legal values.
 # Anything else falls back to 0 rather than raising.
 LEGAL_16BIT_RANGES = (0, 8, 10, 12, 14, 15, 16)
+
+
+#: The types whose processor stores its display range as `int`. `ShortProcessor`
+#: (`:272-273`) and `ByteProcessor` (`ByteProcessor.java:436-437`) both apply
+#: `Math.round` to whatever `setMinAndMax` is handed; `FloatProcessor` keeps a
+#: float. So the quantisation is a property of the pixel type and not of one
+#: class, which is why this is a set rather than a special case — see
+#: `ImagePlus.set_display_range`.
+INTEGER_RANGE_TYPES = frozenset({GRAY8, GRAY16, COLOR_256})
+
+
+def java_round(x) -> int:
+    """`java.lang.Math.round` — floor(x + 0.5), which is round-**half-up**.
+
+    Not Python's `round`, which rounds halves to even: `round(2.5)` is 2 where
+    `Math.round(2.5)` is 3. `CONTEXT.md`'s ninth standing caution exists because
+    this has been got wrong three times, and it reaches pixels here — a display
+    range of 200.5 quantising down instead of up changes the scale factor and so
+    every exported byte.
+    """
+    return int(math.floor(float(x) + 0.5))
 
 
 def type_for_dtype(dtype) -> int:
@@ -242,6 +268,14 @@ class ImagePlus:
         self.overlay = None
         self.changes = False        # ImagePlus.java:50 — closing prompts to save
         self._locked = False
+        # ImageProcessor.java:47-48 — the threshold lives on the processor in ij1.
+        # See `is_threshold`: nothing sets these yet, and `Converter` asks.
+        self.min_threshold = NO_THRESHOLD
+        self.max_threshold = NO_THRESHOLD
+        #: Set by the UI to whatever should redraw when a command finishes;
+        #: `repaint_window` calls it. `ImagePlus.repaintWindow` is a no-op when
+        #: `win==null` (`ImagePlus.java:1466-1469`), and so is this.
+        self.repaint_listener = None
         # ImagePlus.java:104 — setDefaultDisplayRange's pair, per image.
         self._default_min = 0.0
         self._default_max = 0.0
@@ -384,6 +418,33 @@ class ImagePlus:
         """ImagePlus.getBitDepth, ImagePlus.java:1376-1396. 24 for RGB, not 32."""
         return BIT_DEPTH[self.image_type]
 
+    def display_plane(self):
+        """The 8-bit image actually drawn — ImagePlus.getImage, ImagePlus.java:410.
+
+        ij1 gets the per-type behaviour from polymorphism: `getImage` calls
+        `ip.createImage()` and each processor has its own `create8BitImage`. There
+        is no processor object here, so the dispatch is explicit — and it has to
+        exist somewhere, because **the three types use three different formulas**
+        and not one formula with a bit depth substituted:
+
+            16-bit  rescales the samples      `256.0/(max-min+1)`, `+0.5`
+            8-bit   remaps the 256-entry LUT  `256.0*(i-min)/(max-min)`, no `+0.5`
+            32-bit  rescales as float
+
+        Putting it here rather than in `ui/canvas.py` keeps the type knowledge in
+        the transcription layer, where a citation can be checked.
+        """
+        from pyfiji.ij1 import byte_processor, short_processor
+
+        lo, hi = self.display_range()
+        plane = self.plane()
+        if self.image_type == GRAY16:
+            return short_processor.to_display(plane, lo, hi)
+        if self.image_type in (GRAY8, COLOR_256):
+            return byte_processor.to_display(plane, lo, hi)
+        raise NotImplementedError(
+            f"no create8BitImage transcription for image type {self.image_type}")
+
     # -- display range -----------------------------------------------------
     @property
     def lut(self):
@@ -417,10 +478,25 @@ class ImagePlus:
         non-composite image a single range covers every slice, channels included.
         Only `CompositeImage` makes it per-channel (`CompositeImage.java:26`), so
         `composite` decides whether this reaches one LUT or all of them.
+
+        **An integer-typed image quantises the range on the way in.**
+        `ShortProcessor.setMinAndMax` stores `(int)Math.round(minimum)`
+        (`:272-273`), so a 16-bit image asked for 10.4..200.6 holds 10..201 — and
+        since the conversion scales by `256.0/(max-min+1)`, storing the floats
+        instead would scale by 256/191 where ij1 scales by 256/192 and produce
+        different bytes for every pixel. Measured against Fiji at rung 1:
+        `docs/wayfinder/eight-bit-conversion.md`'s `*_set_frac` rows.
         """
         if lo == 0 and hi == 0:
             self.reset_display_range()
             return
+        self._store_range(lo, hi)
+
+    def _store_range(self, lo, hi):
+        """Write a display range to the target LUTs, quantising if the pixel type
+        does. The one place the rounding lives, so no caller can skip it."""
+        if self.image_type in INTEGER_RANGE_TYPES:
+            lo, hi = java_round(lo), java_round(hi)
         targets = ([self.position[0] - 1] if self.composite
                    else range(self.n_channels))
         for i in targets:
@@ -455,6 +531,16 @@ class ImagePlus:
         walk is what the B&C window's Auto button does; opening an image does
         this. Two different numbers, and conflating them changes what a 16->8-bit
         conversion exports.
+
+        **That third branch is per pixel type, and an 8-bit image does not scan
+        its data at all.** `ByteProcessor.resetMinAndMax` is
+        `setMinAndMax(0, 255)` (`ByteProcessor.java:476-478`) where
+        `ShortProcessor`'s and `FloatProcessor`'s call `findMinAndMax`
+        (`:282-286`, `FloatProcessor.java:138-142`). So resetting the range of an
+        image PyFiji has just converted gives 0..255 and not the converted
+        plane's 3..247 — which is what Fiji shows, and what the `dispmax_after`
+        column of `docs/wayfinder/convert-reference.tsv` records for all 17 rows.
+        Treating the branch as one rule made this wrong for every 8-bit image.
         """
         if self._default_min != 0.0 or self._default_max != 0.0:
             self.set_display_range(self._default_min, self._default_max)
@@ -464,12 +550,108 @@ class ImagePlus:
                 and not self.calibration.is_signed_16bit()):
             self.set_display_range(0, 2 ** r - 1)
             return
+        if self.image_type in (GRAY8, COLOR_256):
+            self._store_range(0, 255)
+            return
         p = self.plane()
-        lo, hi = float(p.min()), float(p.max())
-        targets = ([self.position[0] - 1] if self.composite
-                   else range(self.n_channels))
-        for i in targets:
-            self.luts[i].min, self.luts[i].max = lo, hi
+        self._store_range(float(p.min()), float(p.max()))
+
+    # -- ROI and threshold, as `Converter` uses them -----------------------
+    def delete_roi(self):
+        """ImagePlus.deleteRoi, ImagePlus.java:1710-1723.
+
+        `Converter.convert` deletes the ROI before converting and puts it back
+        afterwards (`Converter.java:49-50, 141-142`), so a selection survives a
+        type change. ij1 also saves it to `Roi.previousRoi` so `Edit ▸ Selection ▸
+        Restore Selection` can recover it; there is no such command here yet, so
+        the save is not reproduced and the round trip through `Converter` is.
+        """
+        self.roi = None
+
+    def is_threshold(self):
+        """ImagePlus.isThreshold, ImagePlus.java:3060-3062.
+
+        Always False for now, and the fields exist so that it can stop being.
+        Nothing in PyFiji sets a threshold — `Image ▸ Adjust ▸ Threshold` is not
+        built — but `Converter` asks, and a call site that reads
+        `if imp.is_threshold()` is honest where a dropped call would quietly lose
+        the reset once thresholds arrive.
+        """
+        return self.min_threshold != NO_THRESHOLD
+
+    def reset_threshold(self):
+        """ImageProcessor.resetThreshold, ImageProcessor.java:598-602."""
+        self.min_threshold = NO_THRESHOLD
+        self.max_threshold = NO_THRESHOLD
+
+    # -- replacing the pixels ----------------------------------------------
+    def set_processor(self, title, arr, image_type=None):
+        """ImagePlus.setProcessor, ImagePlus.java:754-771 + setProcessor2 :773-815.
+
+        The single-image path: replace the plane and take the type from it. ij1
+        derives the type from the processor's Java *class* (`:793-801`), which is
+        the one thing that cannot be transcribed directly — PyFiji has no
+        processor object — so the caller passes it, defaulting to what the dtype
+        implies. `uint8` is ambiguous between GRAY8 and COLOR_256, which is why
+        the parameter exists at all.
+
+        Observable behaviour reproduced: `title=None` leaves the title unchanged
+        (`:774`), a single-image call resets the current slice to 1 (`:767-768`),
+        and the ROI is dropped only when the dimensions change (`:792`).
+        """
+        arr = np.asarray(arr)
+        if arr.ndim != 2:
+            raise ValueError(f"expected a 2-D plane, got {arr.ndim} dimensions")
+        dimensions_changed = (arr.shape != (self.height, self.width))
+        if title is not None:
+            self.title = title
+        if image_type is None:
+            image_type = type_for_dtype(arr.dtype)
+        self.planes = ArrayPlanes(arr)
+        self._set_type(image_type)
+        if dimensions_changed:
+            self.roi = None
+        self._position = [1, 1, 1]
+
+    def set_stack(self, title, planes, image_type=None):
+        """ImagePlus.setStack, ImagePlus.java:824-852.
+
+        The stack path, which is what `StackConverter` calls. The current slice is
+        **preserved** unless it would fall off the end of the new stack
+        (`:843-845`), which is how a conversion leaves the user looking at the
+        slice they were on.
+        """
+        if not isinstance(planes, PlaneSource):
+            planes = ArrayPlanes(planes)
+        if planes.shape[0] * planes.shape[1] * planes.shape[2] == 0:
+            raise ValueError("Stack is empty")
+        if title is not None:
+            self.title = title
+        if image_type is None:
+            image_type = type_for_dtype(planes.dtype)
+        c, z, t = self.position
+        self.planes = planes
+        self._set_type(image_type)
+        self.set_position(c, z, t)          # clamps, so an overrun lands on the last
+
+    def _set_type(self, image_type):
+        """ImagePlus.setType, ImagePlus.java:1409-1430 — the type and the LUT count.
+
+        A type change can change the channel count (a conversion never does, but
+        `RGB Stack` does), so the LUT list is resized to match rather than assumed
+        to still fit. New channels get a grayscale LUT, which is
+        `ImageProcessor.makeDefaultColorModel`'s ramp.
+        """
+        if np.dtype(self.planes.dtype) != np.dtype(DTYPE[image_type]):
+            raise ValueError(
+                f"image type {image_type} is {np.dtype(DTYPE[image_type])}, "
+                f"but the planes are {np.dtype(self.planes.dtype)}")
+        self.image_type = image_type
+        self.calibration.bit_depth = BIT_DEPTH[image_type]
+        nC = self.planes.shape[2]
+        while len(self.luts) < nC:
+            self.luts.append(grayscale())
+        del self.luts[nC:]
 
     # -- lock --------------------------------------------------------------
     @property
@@ -489,6 +671,24 @@ class ImagePlus:
         self._locked = False
 
     # -- title -------------------------------------------------------------
+    def set_title(self, title):
+        """ImagePlus.setTitle, ImagePlus.java:1184-1200.
+
+        `Converter.run` calls `imp.setTitle(imp.getTitle())` — the same string
+        back — for one reason, stated in its own comment at `Converter.java:31`:
+        *"updates size in Window menu"*. The title is unchanged; what the call is
+        for is the side effect. Reproduced as a listener call rather than dropped,
+        because the `Window` menu's size column is a real surface and dropping the
+        call would leave it stale with nothing to point at.
+        """
+        self.title = title
+        self.repaint_window()
+
+    def repaint_window(self):
+        """ImagePlus.repaintWindow, ImagePlus.java:1466-1469 — no-op with no window."""
+        if self.repaint_listener is not None:
+            self.repaint_listener(self)
+
     def window_title(self, mag=1.0):
         return title_bar(self.title, mag)
 

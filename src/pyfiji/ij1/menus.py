@@ -134,3 +134,67 @@ SUBMENU_ITEMS = {           # one level down, enough to judge native rendering
     "Lookup Tables>": ["Fire", "Grays", "Ice", "Spectrum", "3-3-2 RGB", "Red",
                        "Green", "Blue", "Cyan", "Magenta", "Yellow", "Red/Green"],
 }
+
+
+# ---------------------------------------------------------------------------
+# updateMenus — TRANSCRIPTION, unlike the table above
+# ---------------------------------------------------------------------------
+# `Menus.updateMenus` is genuine ij1 behaviour read from `Menus.java:1234-1280`,
+# and it is the one thing in this module besides the font size and `Type>`'s
+# separator that may be cited. It is here rather than in its own module because
+# ij1 puts it here.
+
+#: Menus.java:1236-1244, 1260-1280 — the nine `CheckboxMenuItem`s of `Image ▸ Type`
+#: keyed by the type they answer to. `ImagePlus`'s five image types plus four
+#: **stack** pseudo-types that are not `ImagePlus` types at all: ij1 derives them
+#: from the stack (`:1249-1259`) and they have no `ImagePlus` constant, which is
+#: why this maps labels rather than being indexed by `image_type`.
+TYPE_ITEMS = ("8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color",
+              "RGB Stack", "HSB Stack", "Lab Stack", "HSB (32-bit)")
+
+#: Set by the UI to a callable taking the checked label, or `None` for none.
+#: ij1 reaches its nine menu items through static fields; this is the seam.
+update_menus_listener = None
+
+
+def checked_type_label():
+    """Which row of `Image ▸ Type` carries the check mark, or None.
+
+    Menus.java:1234-1280. Three details:
+
+      * **All nine are cleared first, and no image leaves them all clear**
+        (`:1236-1247`). So "nothing open" is a real state with no check mark, not
+        a fallback to 8-bit.
+      * **A stack can report a type `ImagePlus` does not have** (`:1249-1259`):
+        an RGB, HSB, Lab or 32-bit-HSB *stack* checks its own row instead of the
+        pixel type's. A 16-bit stack is none of those, so milestone 1's fixture
+        checks `16-bit` before the conversion and `8-bit` after.
+      * `imp.getType()` and not `getBitDepth()` — GRAY8 and COLOR_256 share a bit
+        depth and check different rows.
+
+    The stack pseudo-types need `ImageStack.isRGB`/`isHSB`/`isLab`/`isHSB32`,
+    which read slice labels PyFiji's `PlaneSource` does not carry; none is
+    reachable until a command creates one, and each raises there rather than here.
+    """
+    from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16,
+                                       GRAY32)
+    from pyfiji.ij1.window_manager import WindowManager
+
+    imp = WindowManager.current_image
+    if imp is None:
+        return None
+    return {GRAY8: "8-bit", GRAY16: "16-bit", GRAY32: "32-bit",
+            COLOR_256: "8-bit Color", COLOR_RGB: "RGB Color"}.get(imp.image_type)
+
+
+def update_menus():
+    """Menus.updateMenus, Menus.java:1234.
+
+    Takes no argument, as ij1's does: it asks `WindowManager` which image is
+    current rather than being told. A command that converted the wrong image would
+    otherwise still tick the right row.
+    """
+    label = checked_type_label()
+    if update_menus_listener is not None:
+        update_menus_listener(label)
+    return label

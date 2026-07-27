@@ -1,29 +1,33 @@
 """SCAFFOLDING — the image canvas, standing in for ij.gui.ImageCanvas.
 
-Takes one 2D array. That is not a simplification pending a data model: ij1's
-canvas paints a single slice at a time by construction — ImagePlus.getImage()
-returns the current slice even for a hyperstack — so this contract survives
-whichever image data model PyFiji eventually adopts.
+Paints one 2D slice at a time. That is not a simplification pending a data model:
+ij1's canvas paints a single slice by construction — ImagePlus.getImage() returns
+the current slice even for a hyperstack — so this contract survived the data model
+arriving (ADR 0007) and survives the type changing under it (#29).
+
+**It takes an `ImagePlus`, not an array.** It used to take a bare `uint16` plane,
+which was fine while nothing could change an image's type; `Image ▸ Type ▸ 8-bit`
+can, so the canvas has to be able to ask what type it is now. The bytes to draw
+come from `imp.display_plane()`, which does the per-type dispatch in the
+transcription layer.
 """
 import numpy as np
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from pyfiji.ij1 import image_canvas, roi, short_processor
-from pyfiji.ij1.contrast_adjuster import auto_range
+from pyfiji.ij1 import image_canvas, roi
 from pyfiji.ui.painter import QtPainter
 
 
 class Canvas(QWidget):
-    def __init__(self, win, img16):
+    def __init__(self, win, imp):
         super().__init__()
         self.win = win
-        self.img16 = img16
-        self.ih, self.iw = img16.shape
+        self.imp = imp
+        self.ih, self.iw = imp.height, imp.width
         self.mag = 1.0
         self.src = [0, 0, self.iw, self.ih]
-        self.dmin, self.dmax = auto_range(img16)
         self.roi = None                       # image coords (x, y, w, h)
         self._drag_from = None
         self._qimg = None
@@ -31,13 +35,24 @@ class Canvas(QWidget):
         self.setMouseTracking(True)
 
     def _rebuild(self):
-        """Re-apply the display range. A LUT rewrite, never a pixel change: the
-        16-bit source is untouched, so widening the range recovers everything."""
-        disp = np.ascontiguousarray(
-            short_processor.to_display(self.img16, self.dmin, self.dmax))
+        """Rebuild the drawn bytes from the image's current type and range.
+
+        For 16-bit this is a LUT rewrite and never a pixel change (trap #2) — the
+        source samples are untouched, so widening the range recovers everything.
+        **After a conversion it is a pixel change**, because the conversion already
+        rewrote the samples; that is the whole point of `Image ▸ Type ▸ 8-bit` and
+        why this has to be re-run rather than merely repainted.
+        """
+        disp = np.ascontiguousarray(self.imp.display_plane())
         self._disp = disp                     # keep the buffer alive for QImage
         self._qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
                             QImage.Format_Grayscale8)
+
+    def refresh_pixels(self):
+        """Re-read the image after a command changed it, and repaint."""
+        self.ih, self.iw = self.imp.height, self.imp.width
+        self._rebuild()
+        self.update()
 
     def fit(self, dst_w, dst_h):
         self.setFixedSize(dst_w, dst_h)
@@ -117,7 +132,7 @@ class Canvas(QWidget):
         oy = image_canvas.off_screen_x(self.src[1], e.position().y(), self.mag)
         if 0 <= ox < self.iw and 0 <= oy < self.ih:
             self.win.app.set_status(
-                f"x={ox}, y={oy}, value={self.img16[oy, ox]}")
+                f"x={ox}, y={oy}, value={self.imp.plane()[oy, ox]}")
         if self._drag_from and (e.buttons() & Qt.LeftButton):
             x0, y0 = self._drag_from
             x1 = image_canvas.off_screen_x2(self.src[0], e.position().x(), self.mag)
