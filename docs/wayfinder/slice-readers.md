@@ -43,9 +43,18 @@ comes back byte-identical to Fiji's:
 
 So no format needs a reader written, no conversion step, and no scope cut. What
 *is* now a live decision is the opposite one — whether to take `tifffile` at all,
-given that PGM needs nothing and Pillow is already a baseline dependency. That is
+given that PGM needs nothing. That is
 [Decide which reader packages PyFiji ships, and which formats it reads itself](https://github.com/aseeber/PyFiji/issues/31),
 and §7 is the evidence it starts from.
+
+> **Corrected 2026-07-27 by [#31](https://github.com/aseeber/PyFiji/issues/31).** This
+> section said *"Pillow is already a baseline dependency"* and §8 priced it at 0 MB.
+> **It was not one:** `pyproject.toml` shipped PySide6-Essentials and numpy, and Pillow
+> was a `tools` extra imported nowhere in `src/`. Its real marginal cost is **15.1 MB**
+> against `tifffile`'s **1.5 MB**, which reverses the weighing this passage was
+> setting up. The error and its mirror image — §5's note that `imageio` is *not*
+> installed here though #5 names it — are one error, now `CONTEXT.md`'s fourteenth
+> caution. `tifffile` ships; Pillow does not ([ADR 0012](../adr/0012-reader-packages.md)).
 
 ## 2. What is actually in the folder
 
@@ -226,19 +235,27 @@ reimplementation could get wrong while still passing on this folder.
 
 ## 8. Weight, for the dependency decision this hands off
 
-From #5's measurements, with numpy + Pillow excluded as PyFiji's existing baseline:
+From #5's measurements, with **numpy alone** excluded as PyFiji's existing baseline —
+see the correction in §1, which is why Pillow is a row here rather than the baseline:
 
 | candidate | marginal | added deps | what it buys the slice |
 | --- | --- | --- | --- |
 | nothing | 0 MB | 0 | **all 68 PGM, exactly** — twenty lines of numpy |
-| Pillow | 0 MB (baseline) | 0 | the TIFF too, both planes, exactly |
-| `tifffile` | 1.2 MB | 0 | the TIFF, and ImageJ-TIFF metadata Pillow does not read |
-| `imagecodecs` | 68.1 MB | — | optional for tifffile; needed for compressed segments |
+| `tifffile` | 1.5 MB | 0 (numpy only) | the TIFF, and ImageJ-TIFF metadata Pillow does not read |
+| Pillow | 15.1 MB | 0 | the TIFF too, both planes, exactly, after an int32 cast |
+| `imagecodecs` | 68.1 MB | — | optional for tifffile; needed for LZW segments |
 
 The slice's TIFF is **uncompressed**, so `imagecodecs` buys nothing here and
-everything on a real microscope TIFF that uses LZW or Deflate. That is the tension
-the next ticket resolves; this one only establishes that nothing in the slice
-forces the choice.
+everything on a real microscope TIFF that uses LZW. That is the tension
+[#31](https://github.com/aseeber/PyFiji/issues/31) resolved; this ticket only
+establishes that nothing in the slice forces the choice.
+
+> **#31 corrected the last row too.** `imagecodecs` is needed for **LZW only**, not
+> for "compressed segments" generally: tifffile decodes Deflate through stdlib `zlib`
+> and PackBits in pure Python, both exact and both with a horizontal predictor. And
+> the Pillow row's cast is not a detail — mode `I` is int32, so an unguarded read
+> doubles a 1.6 GB stack's peak footprint. See
+> [`reader-packages.md`](reader-packages.md) §3.
 
 ## 9. What this does not say
 

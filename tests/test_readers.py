@@ -1,0 +1,1119 @@
+"""What PyFiji makes of a TIFF and a PGM, against what Fiji makes of the same file.
+
+#31 / ADR 0012. Five tiers, and they fail differently on purpose:
+
+**Tier 0 — against Fiji's own read.** `docs/wayfinder/tiff-reference.tsv` is what
+the team's Fiji recovered from five files it had just written itself
+(`tools/tiff_reference.js`), and `docs/wayfinder/tiff-specimens/` holds those
+files. These tests parse the TSV, so a failure names the field Fiji and PyFiji
+disagree about. This is the tier that makes ADR 0012's chosen seam honest: the
+decision was to take tifffile's metadata *and assert it*, and the assertion found
+a divergence on the first run — see tier 2.
+
+**Tier 1 — the codec table.** Which compressions open, which refuse by name, and
+that Fiji itself reads all six specimens to one digest.
+
+**Tier 2 — the two divergences the decision rests on.** tifffile does not unescape
+ij1's `\\uXXXX`, and Pillow cannot open an ij1-written 16-bit TIFF with an
+inverting LUT. Both are asserted rather than described, because both are the
+reason the code is shaped as it is and a future upgrade could quietly fix either.
+
+**Tier 3 — PGM, against ij1's source.** No file the team owns exercises the ASCII,
+8-bit or bitmap branches, so these are bytes built here and checked against
+`PGM_Reader`'s arithmetic. Including its defect.
+
+**Tier 4 — rules no measurement reaches.** The guards: a header disagreeing with
+the page count, a dimension product that does not divide, `set_dimensions`.
+
+**Tier 5 — tags Fiji's own writer never produces.** MINISWHITE with no ColorMap, an
+8-bit file, a ResolutionUnit of none, tifffile's single-page layout. Written here
+rather than by Fiji, because these are files *other* programs produce and there is
+nothing for Fiji to be the reference for; what ij1 would do with them is read out of
+`FileOpener` and `Opener`. Every test in that tier closes a mutation survivor, and
+three of them needed the code changed rather than a test added — see
+`docs/wayfinder/reader-packages.md` §8.
+"""
+from __future__ import annotations
+
+import hashlib
+import pathlib
+
+import numpy as np
+import pytest
+
+from pyfiji.ij1 import lut as lut_mod, opener, pgm_reader
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+
+WAYFINDER = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder"
+SPECIMENS = WAYFINDER / "tiff-specimens"
+COMPR = SPECIMENS / "compr"
+REFERENCE = WAYFINDER / "tiff-reference.tsv"
+DESCRIPTIONS = WAYFINDER / "tiff-descriptions.txt"
+
+NAMES = ["composite", "single", "micron", "float", "rgb"]
+
+
+# ---------------------------------------------------------------------------
+# Tier 0 — against Fiji's own read of a file Fiji wrote
+# ---------------------------------------------------------------------------
+def measured() -> dict[tuple[str, str], str]:
+    """`tiff-reference.tsv` as {(specimen, what): value}.
+
+    Parsed rather than restated, so nothing here can drift from the measurement
+    while still passing. The script writes `\\n` for an embedded newline, since a
+    raw one would shift every later column.
+    """
+    out = {}
+    lines = REFERENCE.read_text(encoding="utf-8").splitlines()
+    for line in lines[1:]:
+        spec, what, value = line.split("\t")
+        out[(spec, what)] = value
+    return out
+
+
+REF = measured()
+
+
+def opened(name):
+    return opener.open_image(SPECIMENS / f"{name}.tif")
+
+
+def test_the_reference_covers_every_specimen_and_the_compressed_set():
+    """A reference asleep in the repo is not evidence (docs/agents/measuring.md)."""
+    for name in NAMES:
+        assert (name, "bytes") in REF, name
+        assert int(REF[(name, "bytes")]) == (SPECIMENS / f"{name}.tif").stat().st_size
+    assert len([k for k in REF if k[0] == "compr"]) == 7
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_dimensions_match_fijis(name):
+    imp = opened(name)
+    assert f"{imp.n_channels}/{imp.n_slices}/{imp.n_frames}" == REF[(name, "imp c/z/t")]
+    assert imp.stack_size() == int(REF[(name, "imp stackSize")])
+    assert imp.bit_depth() == int(REF[(name, "imp bitDepth")])
+    assert f"{imp.width}x{imp.height}" == REF[(name, "fi.width x height")]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_every_plane_is_byte_identical_to_fijis(name):
+    """The digest convention is #28's: little-endian samples, ij1's row order.
+
+    RGB is hashed as the packed `0xFFrrggbb` int per pixel, which is what ij1's
+    `ColorProcessor` holds and what the reference script's `asIntBuffer` wrote.
+    """
+    imp = opened(name)
+    dtypes = {GRAY8: np.uint8, GRAY16: "<u2", GRAY32: "<f4", COLOR_RGB: "<u4"}
+    got = []
+    for i in range(1, imp.stack_size() + 1):
+        c, z, t = imp.position_from_index(i)
+        plane = imp.planes.plane(t - 1, z - 1, c - 1)
+        got.append(hashlib.md5(plane.astype(dtypes[imp.image_type]).tobytes())
+                   .hexdigest())
+    assert ",".join(got) == REF[(name, "imp planeMd5")]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_display_range_matches_fijis(name):
+    """Which of three rules applied is Fiji's answer to give, not this test's.
+
+    `micron` is the one that separates them: its plane 1 runs 0..4095, and Fiji
+    reports 3..1700 because the header's `min=`/`max=` override the autoscale
+    (`FileOpener.java:453-461`). The team's own fixture, which has no ImageJ
+    header, keeps its plane-1 extent — asserted in `test_slice_readers.py`.
+    """
+    imp = opened(name)
+    lo, hi = imp.display_range()
+    if imp.composite:
+        # Fiji reports a composite's range per channel; `imp.display_range` is
+        # channel 1's because `position` starts at (1,1,1).
+        expected = REF[(name, "imp ch1 range")]
+    else:
+        expected = REF[(name, "imp range")]
+    want_lo, want_hi = (float(v) for v in expected.split(".."))
+    assert (lo, hi) == (want_lo, want_hi)
+
+
+def test_the_composites_two_channels_keep_their_own_ranges_and_luts():
+    """Private tag 50839's `Ranges` and `LUTs`, one pair and one palette each.
+
+    The LUT digest is over **planar** bytes — R[256] then G[256] then B[256] —
+    because that is the layout ij1's `LUT` exposes through `getReds`/`getGreens`/
+    `getBlues` and therefore what the reference script hashed. PyFiji stores 256x3
+    interleaved (ADR 0007's `Lut.palette`), so the transpose is the whole of the
+    difference and hashing without it would fail while nothing was wrong.
+    """
+    imp = opened("composite")
+    assert imp.composite and imp.n_channels == 2
+    for c in (1, 2):
+        lut = imp.luts[c - 1]
+        lo, hi = (float(v) for v in REF[("composite", f"imp ch{c} range")].split(".."))
+        assert (lut.min, lut.max) == (lo, hi)
+        planar = lut.palette.T.tobytes()
+        assert hashlib.md5(planar).hexdigest() == REF[("composite", f"imp ch{c} lut md5")]
+
+
+def test_the_inverting_lut_comes_back_and_reads_as_inverted():
+    """A ColorMap tag on a 16-bit image, which is how ij1 stores an inverted LUT.
+
+    `fi.reds` is the tag's red ramp and `Lut.is_inverted` is `ImageProcessor`'s own
+    any-ascending-step test — so this asserts both that the palette survived the
+    round trip and that PyFiji draws the same conclusion from it Fiji does.
+    """
+    imp = opened("single")
+    assert REF[("single", "imp isInvertedLut")] == "true"
+    assert imp.luts[0].is_inverted()
+    reds = imp.luts[0].palette[:, 0].tobytes()
+    assert hashlib.md5(reds).hexdigest() == REF[("single", "fi.reds md5")]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_calibration_matches_fijis(name):
+    """`imp cal` is `pixelWidth/pixelHeight/pixelDepth unit fi=frameInterval`.
+
+    Two of those never come off a tag: `pixelDepth` is the description's `spacing`
+    and `frameInterval` is its `finterval`, so a reader that stopped at the TIFF
+    tags would report 1.0 and 0.0 for both — which is exactly what `fi.pixelDepth`
+    and `fi.frameInterval` say in the same reference.
+    """
+    cal = opened(name).calibration
+    got = (f"{_js(cal.pixel_width)}/{_js(cal.pixel_height)}/{_js(cal.pixel_depth)} "
+           f"{cal.unit} fi={_js(cal.frame_interval)}")
+    assert got == REF[(name, "imp cal")]
+
+
+def _js(x: float) -> str:
+    """How the reference script printed a number, which is **JavaScript's** way.
+
+    `tools/tiff_reference.js` concatenates Java `double`s into JS strings, and
+    Nashorn converts through a JS number first — so an integral value prints with
+    no decimal point at all: `1`, not Java's `1.0`. Getting this wrong makes every
+    uncalibrated specimen fail for a formatting reason while nothing is wrong,
+    which is the sort of failure that gets a real assertion deleted.
+    """
+    x = float(x)
+    return str(int(x)) if x == int(x) else repr(x)
+
+
+def test_the_pixel_size_round_trip_is_lossy_in_ij1s_own_writer():
+    """0.325 comes back as 0.32500000812500024, and that is not a PyFiji artifact.
+
+    The loss is in the **writer**, and it is a truncation rather than a rounding:
+    `TiffEncoder.java:339-341` computes `xscale = 1.0/pixelWidth` and stores
+    `(int)(xscale*1000000)` over `1000000`, so 0.325 becomes the rational
+    `3076923/1000000` and the discarded `.07…` never comes back.
+
+    **And the last digit depends on how the reader spells the reciprocal.** ij1
+    divides twice — `1.0/getRational(value)` (`TiffDecoder.java:472-478`) — where
+    the one-division form `den/num` gives `0.3250000081250002`, one digit short of
+    what Fiji reports. So this pins `_reciprocal`'s shape too, which nothing else
+    could distinguish.
+    """
+    cal = opened("composite").calibration
+    assert cal.pixel_width == float(REF[("composite", "fi.pixelWidth")])
+    assert cal.pixel_width != 0.325
+    num, den = 3076923, 1000000                         # what the file holds
+    assert num == int(1.0 / 0.325 * den)                # the writer's truncation
+    assert cal.pixel_width == 1.0 / (num / den)
+    assert cal.pixel_width != den / num                 # the one-division form
+
+
+def test_the_slice_labels_and_the_info_property_survive():
+    imp = opened("composite")
+    assert imp.slice_labels == REF[("composite", "imp sliceLabels")].split("|")
+    assert len(imp.slice_labels) == 12
+    # The reference escapes an embedded newline as a literal backslash-n.
+    assert imp.info.replace("\n", "\\n") in REF[("composite", "imp Info")]
+
+
+def test_the_micron_specimen_recovers_the_character_and_not_the_escape():
+    """The whole reason the description is parsed as a Properties document.
+
+    On disk this file says `unit=\\u00B5m`; Fiji's calibration says `µm`. A reader
+    that split the header on `=` would report the seven-character escape, which is
+    what `test_tifffile_does_not_unescape_ij1s_header` asserts it does.
+    """
+    cal = opened("micron").calibration
+    assert cal.unit == "µm"
+    assert "µm" in REF[("micron", "imp cal")]
+    assert "unit=\\u00B5m" in DESCRIPTIONS.read_text(encoding="utf-8")
+
+
+def test_the_second_unit_and_the_spacing_come_from_the_description_only():
+    cal = opened("micron").calibration
+    assert cal.z_unit == "nm"
+    assert cal.pixel_depth == 0.5
+    assert cal.frame_interval == 2.5
+    # The tag-level view has neither, which is what makes the point.
+    assert REF[("micron", "fi.pixelDepth")] == "1"
+    assert REF[("micron", "fi.frameInterval")] == "0"
+
+
+def test_rgb_has_a_fixed_display_range_rather_than_its_data_extent():
+    """ColorProcessor.java:18 — `protected int min=0, max=255`, never derived.
+
+    The packed pixels of this specimen run from 0xFF000000 to 0xFF3F3F7E, so a
+    data-derived range would report about 4.28 billion.
+    """
+    imp = opened("rgb")
+    assert imp.image_type == COLOR_RGB
+    assert imp.display_range() == (0.0, 255.0)
+    assert REF[("rgb", "imp range")] == "0..255"
+    assert float(imp.planes.plane(0, 0, 0).max()) > 4e9
+
+
+def test_a_tiff_fiji_wrote_is_never_compressed():
+    """TiffEncoder.java:292 — `writeEntry(COMPRESSION, 3, 1, 1)`, unconditional.
+
+    One line, and it is why the codec question is about foreign files only: a
+    round trip through Fiji cannot produce one. Asserted over all five specimens
+    rather than read off the source.
+    """
+    for name in NAMES:
+        assert REF[(name, "fi.compression")] == "1", name
+
+
+# ---------------------------------------------------------------------------
+# Tier 1 — the codec table
+# ---------------------------------------------------------------------------
+CODECS = [
+    ("none", None),
+    ("packbits", None),
+    ("deflate", None),
+    ("deflate_pred", None),
+    ("lzw", opener.CompressionNotAvailable),
+    ("lzw_pred", opener.CompressionNotAvailable),
+    ("jpeg", opener.NotTranscribed),
+]
+
+
+@pytest.mark.parametrize("name,raises", CODECS)
+def test_each_compression_either_opens_or_refuses_by_name(name, raises):
+    path = COMPR / f"{name}.tif"
+    if raises is None:
+        imp = opener.open_image(path)
+        source = np.load(COMPR / "source.npy")
+        assert np.array_equal(imp.planes.plane(0, 0, 0), source)
+        return
+    with pytest.raises(raises) as e:
+        opener.open_image(path)
+    assert "page 1" in str(e.value)
+
+
+def test_the_lzw_refusal_names_the_extra_and_says_ij1_reads_it():
+    """A gap stated as a gap. The message is the only place a user meets ADR 0012."""
+    with pytest.raises(opener.CompressionNotAvailable) as e:
+        opener.open_image(COMPR / "lzw.tif")
+    msg = str(e.value)
+    assert "imagecodecs" in msg and "pyfiji[codecs]" in msg
+    assert "ij1 reads it" in msg
+
+
+def test_fiji_reads_every_16_bit_compression_to_the_same_digest():
+    """So the LZW refusal is a gap against Fiji rather than a shared limit.
+
+    Six specimens, one digest: `fi.compression` differs per file — 1, 5, 2, 3, 6,
+    7 for none, packbits, lzw, lzw+pred, deflate, deflate+pred — and the pixels do
+    not.
+    """
+    rows = {k[1]: v for k, v in REF.items() if k[0] == "compr"}
+    digests = {}
+    for name in ("none", "packbits", "lzw", "lzw_pred", "deflate", "deflate_pred"):
+        row = rows[name]
+        assert "md5=" in row, row
+        digests[name] = row.split("md5=")[1]
+    assert len(set(digests.values())) == 1, digests
+    codes = {n: rows[n].split("fi.compression=")[1].split()[0]
+             for n in digests}
+    assert sorted(codes.values()) == ["1", "2", "3", "5", "6", "7"]
+
+
+def test_ij1_reads_a_jpeg_in_tiff_as_raw_bytes_and_this_refuses_instead():
+    """The one place PyFiji is deliberately *stricter* than Fiji.
+
+    `TiffDecoder.java:437-443` exempts compression 7 from its error when
+    `fi.width<500`, so this 64x64 specimen opens in Fiji with `fi.compression=1`
+    and the JPEG stream read as samples. The digest Fiji produced is not the
+    image — it is not even close — so there is no behaviour to reproduce; see
+    `opener.refuse_compression`.
+    """
+    rows = {k[1]: v for k, v in REF.items() if k[0] == "compr"}
+    assert "fi.compression=1" in rows["jpeg"]          # not 4, not 7
+    fiji = rows["jpeg"].split("md5=")[1]
+    truth = hashlib.md5((np.load(COMPR / "source.npy") >> 8).astype(np.uint8)
+                        .tobytes()).hexdigest()
+    assert fiji != truth
+    with pytest.raises(opener.NotTranscribed):
+        opener.open_image(COMPR / "jpeg.tif")
+
+
+def test_the_two_compression_sets_are_disjoint_and_cover_ij1s():
+    """ImageReader.java:946-952 — PackBits, LZW(+diff) and ZIP(+diff), and no else.
+
+    Named so that adding a codec to one set cannot silently move it out of the
+    other, and so that the claim "ij1's codec set is four entries long" is a test.
+    """
+    assert not (opener.COMPRESSION_SUPPORTED & opener.COMPRESSION_NEEDS_CODECS)
+    ij1_reads = {opener.TIFF_NONE, opener.TIFF_PACKBITS, opener.TIFF_LZW,
+                 opener.TIFF_DEFLATE, opener.TIFF_DEFLATE_ADOBE}
+    assert ij1_reads == (opener.COMPRESSION_SUPPORTED
+                         | opener.COMPRESSION_NEEDS_CODECS)
+    assert opener.TIFF_JPEG not in ij1_reads
+
+
+# ---------------------------------------------------------------------------
+# Tier 2 — the two divergences ADR 0012 rests on
+# ---------------------------------------------------------------------------
+def test_tifffile_does_not_unescape_ij1s_header():
+    """The assertion the chosen seam demanded, and it fires.
+
+    ADR 0012 took tifffile's metadata *on condition* it be asserted against Fiji's
+    own read. This is that condition earning its place: tifffile's own parse of a
+    file Fiji wrote reports the escape, so the description is put through
+    `prefs.parse_properties` instead. If a future tifffile starts unescaping, this
+    test fails and `imagej_props` can be reconsidered — which is the point of
+    pinning a divergence rather than only routing around it.
+    """
+    import tifffile
+
+    with tifffile.TiffFile(SPECIMENS / "micron.tif") as tf:
+        # Uppercase hex, from `Tools.int2hex` — and tifffile passes the seven
+        # characters through exactly as the file spells them.
+        assert tf.imagej_metadata["unit"] == "\\u00B5m"
+    assert opened("micron").calibration.unit == "µm"
+
+
+def test_pillow_cannot_open_an_ij1_tiff_with_an_inverting_lut():
+    """15.1 MB against tifffile's 1.5, and it refuses a file class Fiji writes.
+
+    `ImagePlus.java:2387` sets `fi.whiteIsZero = isInvertedLut()`,
+    `TiffEncoder.java:43` writes `photometric = whiteIsZero?0:1`, and Pillow's
+    `OPEN_INFO` has no 16-bit MINISWHITE entry. So this is not a metadata
+    shortfall — the file does not open at all.
+
+    Skipped where Pillow is absent: it is a `tools` extra, not a dependency, which
+    is itself one of the ticket's corrections.
+    """
+    Image = pytest.importorskip("PIL.Image")
+    with pytest.raises(Image.UnidentifiedImageError):
+        Image.open(SPECIMENS / "single.tif")
+    # And the same reader takes the specimens whose photometric Pillow knows, so
+    # the failure is about this file rather than about ij1's writer in general.
+    assert np.asarray(Image.open(SPECIMENS / "rgb.tif")).shape == (64, 64, 3)
+    # PyFiji opens it, with the LUT.
+    assert opened("single").luts[0].is_inverted()
+
+
+# ---------------------------------------------------------------------------
+# Tier 3 — PGM, against PGM_Reader's own arithmetic
+# ---------------------------------------------------------------------------
+def pgm_bytes(magic, w, h, maxval, body, comment=b""):
+    head = magic + b"\n" + comment + f"{w} {h}\n".encode()
+    if magic not in (b"P1", b"P4"):
+        head += f"{maxval}\n".encode()
+    return head + body
+
+
+def write_pgm(tmp_path, name, *args, **kw):
+    p = tmp_path / name
+    p.write_bytes(pgm_bytes(*args, **kw))
+    return p
+
+
+def test_the_raster_starts_one_byte_past_maxval(tmp_path):
+    """19 bytes for the slice's own header, and the reason it is 19.
+
+    `StreamTokenizer` consumes the character that ends a number, so exactly one
+    whitespace byte is eaten after `maxval` — which is why netpbm allows exactly
+    one there. A second newline shifts the raster and the first sample becomes
+    0x0a00.
+    """
+    h = pgm_reader.open_header(b"P5\n4302 2862\n65535\n")
+    assert h.data_offset == 19
+    assert (h.width, h.height, h.max_value) == (4302, 2862, 65535)
+
+    shifted = pgm_reader.open_file(
+        write_pgm(tmp_path, "two.pgm", b"P5", 1, 1, 65535, b"\n\x01\x02"))
+    assert shifted[0][0, 0] == 0x0a01                     # not 0x0102
+
+
+def test_a_comment_is_legal_between_any_two_header_tokens():
+    """`commentChar('#')`, so not merely on line two (#28 named this as a risk)."""
+    for text in [b"P5\n# a\n2 2\n65535\n", b"P5 2 # b\n2 65535\n",
+                 b"# lead\nP5\n2 2\n#c\n65535\n"]:
+        h = pgm_reader.open_header(text)
+        assert (h.width, h.height, h.max_value) == (2, 2, 65535), text
+        assert h.data_offset == len(text)
+
+
+def test_16_bit_raw_samples_are_big_endian(tmp_path):
+    """PGM_Reader.java:283, commented `//big endian`.
+
+    Read the other way nothing crashes and nothing looks obviously wrong — 254
+    becomes 65024, a plausible 16-bit value — which is why this is asserted rather
+    than assumed (#28).
+    """
+    body = np.array([[1, 2], [300, 65535]], dtype=">u2").tobytes()
+    pixels, image_type, h = pgm_reader.open_file(
+        write_pgm(tmp_path, "be.pgm", b"P5", 2, 2, 65535, body))
+    assert image_type == GRAY16 and h.sixteen_bits
+    assert pixels.tolist() == [[1, 2], [300, 65535]]
+    assert np.frombuffer(body, dtype="<u2")[0] == 256      # what the other way gives
+
+
+def test_ascii_and_raw_16_bit_agree(tmp_path):
+    """P2 and P5 are the same image differently spelled, so they must land equal."""
+    body = np.array([[1, 2], [300, 65535]], dtype=">u2").tobytes()
+    raw = pgm_reader.open_file(
+        write_pgm(tmp_path, "r.pgm", b"P5", 2, 2, 65535, body))[0]
+    ascii_ = pgm_reader.open_file(
+        write_pgm(tmp_path, "a.pgm", b"P2", 2, 2, 65535, b"1 2\n300 65535\n"))[0]
+    assert np.array_equal(raw, ascii_)
+
+
+def test_the_8_bit_branch_rescales_by_maxval_and_the_16_bit_one_does_not(tmp_path):
+    """PGM_Reader.java:146 against :114-125 — the asymmetry, and it is integer.
+
+        pixels[i] = (byte)(0xff & (255*(int)(0xff&pixels[i])/maxValue));
+
+    Two things fall out. 50/100 scales to **127** and not 128, because the division
+    truncates. And a sample *above* `maxval` is masked rather than clipped: 200
+    with maxval 100 is 510, which becomes 254.
+    """
+    eight = pgm_reader.open_file(
+        write_pgm(tmp_path, "8.pgm", b"P5", 2, 2, 100, bytes([0, 50, 100, 200])))
+    assert eight[1] == GRAY8
+    assert eight[0].tolist() == [[0, 127], [255, 254]]
+
+    body = np.array([[0, 50], [100, 200]], dtype=">u2").tobytes()
+    sixteen = pgm_reader.open_file(
+        write_pgm(tmp_path, "16.pgm", b"P5", 2, 2, 1000, body))
+    assert sixteen[1] == GRAY16
+    assert sixteen[0].tolist() == [[0, 50], [100, 200]]    # untouched by maxval
+
+
+def test_maxval_255_makes_the_rescale_the_identity(tmp_path):
+    """Which is why dropping it passes every test that uses only ordinary files."""
+    vals = bytes([0, 1, 128, 254, 255])
+    got = pgm_reader.open_file(
+        write_pgm(tmp_path, "id.pgm", b"P5", 5, 1, 255, vals))[0]
+    assert got.tolist() == [[0, 1, 128, 254, 255]]
+
+
+def test_an_ascii_bitmap_inverts_its_sense(tmp_path):
+    """PBM's 1 is black, so ij1 maps 0 to 255 (`PGM_Reader.java:143`)."""
+    got = pgm_reader.open_file(
+        write_pgm(tmp_path, "b.pbm", b"P1", 4, 2, 0, b"0 1 1 0\n1 0 0 1\n"))[0]
+    assert got.tolist() == [[255, 0, 0, 255], [0, 255, 255, 0]]
+
+
+def test_a_raw_bitmaps_first_eight_pixels_are_all_the_same(tmp_path):
+    """The defect, reproduced: PGM_Reader.java:139-145 reads what it just wrote.
+
+    `8*0 + 7-7` is 0, so byte 0's `bit=7` pass overwrites `pixels[0]` before the
+    `bit=6` pass reads it — and from then on every bit tests against 0x00 or 0xff.
+    So the first eight pixels come out uniform, decided by bit 7 alone: black then
+    seven white where bit 7 was set, and the mirror image where it was clear.
+
+    Byte 1 is expanded correctly, which is what makes the first byte's behaviour a
+    defect rather than a misreading of the format.
+    """
+    data = bytes([0b10101010, 0b11110000, 0, 255])
+    got = pgm_reader.open_file(
+        write_pgm(tmp_path, "raw.pbm", b"P4", 16, 2, 0, data))[0]
+    assert got[0].tolist()[:8] == [0] + [255] * 7          # bit 7 set: 0, then all 255
+    assert got[0].tolist()[8:] == [0, 0, 0, 0, 255, 255, 255, 255]   # byte 1, correct
+
+    clear = bytes([0b01010101, 0, 0, 0])
+    got2 = pgm_reader.open_file(
+        write_pgm(tmp_path, "raw2.pbm", b"P4", 16, 2, 0, clear))[0]
+    assert got2[0].tolist()[:8] == [255] + [0] * 7         # bit 7 clear: the mirror
+
+
+def test_bytes_above_an_eighth_of_the_way_in_are_left_as_read(tmp_path):
+    """`if (i < pixels.length/8)` — the rest of the over-long read is never expanded.
+
+    ij1 asks for `width*height` bytes where a PBM holds `ceil(width/8)*height`, so
+    for anything but a tiny image the loop reads well past the raster — and then
+    expands only the first eighth of what it read. The tail is left exactly as it
+    arrived, so those pixels are **file bytes shown as grey values**.
+
+    20 pixels here, so only bytes 0 and 1 are expanded and bytes 16..19 survive
+    untouched. They are also the pixels a fixed reader would have got right, which
+    is the reason this is asserted rather than described.
+    """
+    body = bytes([0xFF, 0x0F] + [0] * 14 + [11, 22, 33, 44])
+    got = pgm_reader.open_file(
+        write_pgm(tmp_path, "tail.pbm", b"P4", 5, 4, 0, body))[0]
+    flat = got.reshape(-1).tolist()
+    assert flat[:8] == [0] + [255] * 7             # byte 0, the self-clobber
+    assert flat[8:16] == [255] * 4 + [0] * 4       # byte 1 (0x0F), expanded right
+    assert flat[16:] == [11, 22, 33, 44]           # never expanded, never touched
+
+
+def test_the_six_magic_numbers_pair_up_two_ways():
+    """PGM_Reader.java:212-238 — raw against ASCII, and three pixel kinds."""
+    assert pgm_reader.MAGIC["P1"] == (False, False, True)
+    assert pgm_reader.MAGIC["P4"] == (True, False, True)
+    assert pgm_reader.MAGIC["P2"] == (False, False, False)
+    assert pgm_reader.MAGIC["P5"] == (True, False, False)
+    assert pgm_reader.MAGIC["P3"] == (False, True, False)
+    assert pgm_reader.MAGIC["P6"] == (True, True, False)
+    for magic, (raw, colour, bw) in pgm_reader.MAGIC.items():
+        assert raw == (magic in ("P4", "P5", "P6")), magic
+        assert not (colour and bw), magic
+
+
+@pytest.mark.parametrize("magic", [b"P3", b"P6"])
+def test_a_pixmap_is_recognised_and_refused_by_name(tmp_path, magic):
+    """Refused, not unrecognised: `open_header` parses it and `open_file` declines."""
+    path = write_pgm(tmp_path, "c.ppm", magic, 2, 2, 255, b"1 2 3 " * 4)
+    h = pgm_reader.open_header(path.read_bytes())
+    assert h.is_color and h.magic == magic.decode()
+    with pytest.raises(pgm_reader.NotTranscribed) as e:
+        pgm_reader.open_file(path)
+    assert "portable pixmap" in str(e.value)
+
+
+def test_a_bitmap_header_has_no_maxval_and_gets_255(tmp_path):
+    """:246-248 — the third number is read only for the non-bitmap branches.
+
+    So `sixteenBits` is never even considered for a PBM, and the guard two lines
+    later cannot fire on one.
+    """
+    h = pgm_reader.open_header(b"P1\n4 2\n0 1 1 0 1 0 0 1\n")
+    assert h.max_value == 255 and not h.sixteen_bits
+    # The "0" that looks like a maxval is the first pixel, and it is read as one.
+    got = pgm_reader.open_file(
+        write_pgm(tmp_path, "nomax.pbm", b"P1", 4, 1, 0, b"0 1 1 0\n"))[0]
+    assert got.tolist() == [[255, 0, 0, 255]]
+
+
+def test_a_bad_magic_number_carries_ij1s_own_message():
+    with pytest.raises(ValueError) as e:
+        pgm_reader.open_header(b"P7\n2 2\n255\n")
+    assert 'must start with "P1"' in str(e.value)
+
+
+def test_more_ascii_samples_than_pixels_is_an_error(tmp_path):
+    """ij1 walks off the end of the array — its loop runs to EOF, not to `size`.
+
+    `ArrayIndexOutOfBoundsException` is not an `IOException`, so `PGM_Reader.run`'s
+    catch does not see it and Fiji shows an exception window. A named `IndexError`
+    is the same refusal with a sentence attached.
+    """
+    with pytest.raises(IndexError) as e:
+        pgm_reader.open_file(
+            write_pgm(tmp_path, "long.pgm", b"P2", 2, 1, 255, b"1 2 3 4 5"))
+    assert "ArrayIndexOutOfBounds" in str(e.value)
+
+
+def test_fewer_samples_than_pixels_leaves_zeros(tmp_path):
+    """The other side of the same loop, and it is silent in ij1 too."""
+    got = pgm_reader.open_file(
+        write_pgm(tmp_path, "short.pgm", b"P2", 4, 1, 255, b"7 8"))[0]
+    assert got.tolist() == [[7, 8, 0, 0]]
+
+
+def test_a_truncated_raw_raster_leaves_zeros_rather_than_raising(tmp_path):
+    """ij1's read loop exits when `read` returns -1 and the array keeps its zeros."""
+    body = np.array([1, 2], dtype=">u2").tobytes()          # 2 of 4 samples
+    got = pgm_reader.open_file(
+        write_pgm(tmp_path, "trunc.pgm", b"P5", 2, 2, 65535, body))[0]
+    assert got.tolist() == [[1, 2], [0, 0]]
+
+
+def test_the_pgm_dispatch_is_by_bytes_and_not_by_extension(tmp_path):
+    """`Opener.getFileType` sniffs; a `.dat` holding a P5 is a PGM."""
+    p = write_pgm(tmp_path, "mystery.dat", b"P5", 2, 1, 255, bytes([9, 10]))
+    assert opener.get_file_type(p) == opener.PGM
+    imp = opener.open_image(p)
+    assert imp.image_type == GRAY8 and imp.planes.plane(0, 0, 0).tolist() == [[9, 10]]
+
+
+@pytest.mark.parametrize("magic", [b"P1", b"P2", b"P3", b"P4", b"P5", b"P6"])
+@pytest.mark.parametrize("ws,name", [(b"\n", "lf"), (b"\r", "cr"),
+                                     (b" ", "space"), (b"\t", "tab")])
+def test_the_pgm_sniff_takes_all_six_magics_and_all_four_whitespace_bytes(magic, ws,
+                                                                         name):
+    """Opener.java:1366-1368 — `b2` is one of 10, 13, 32 or **9**.
+
+    The tab is the one nothing else exercises: every file in evidence uses a
+    newline, so dropping 9 from the set changed no measurable behaviour and the
+    mutation survived. It is in ij1's list, so it is in this one.
+    """
+    assert opener.get_file_type_bytes(magic + ws + b"2 2\n255\n") == opener.PGM
+
+
+def test_the_pgm_sniff_rejects_a_magic_number_ij1_does_not_know():
+    """`P0` and `P7` (the PAM format) are not in ij1's list, so they are not PGM —
+    `getFileType` falls through and `open_image` refuses by name."""
+    for magic in (b"P0", b"P7", b"PX"):
+        assert opener.get_file_type_bytes(magic + b"\n2 2\n") == opener.UNKNOWN
+
+
+def test_get_file_type_recognises_both_tiff_byte_orders_and_the_dicom_pair():
+    """Opener.java:1327-1345, in ij1's order — TIFF_AND_DICOM is tested first."""
+    assert opener.get_file_type_bytes(b"II*\x00" + b"\x00" * 128) == opener.TIFF
+    assert opener.get_file_type_bytes(b"MM\x00*" + b"\x00" * 128) == opener.TIFF
+    both = bytearray(b"II*\x00" + b"\x00" * 128)
+    both[128:132] = b"DICM"
+    assert opener.get_file_type_bytes(bytes(both)) == opener.TIFF_AND_DICOM
+    assert opener.get_file_type_bytes(b"random bytes") == opener.UNKNOWN
+
+
+def test_a_short_file_is_padded_rather_than_throwing():
+    """`is.read(buf, 0, 132)` ignores its return, so the tail stays zero — which is
+    the only reason the DICOM test at `buf[128]` does not throw on a 4-byte file."""
+    assert opener.get_file_type_bytes(b"II*\x00") == opener.TIFF
+    assert opener.get_file_type_bytes(b"") == opener.UNKNOWN
+
+
+def test_an_unreadable_format_is_refused_by_name(tmp_path):
+    p = tmp_path / "x.jpg"
+    p.write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 128)
+    with pytest.raises(opener.NotTranscribed) as e:
+        opener.open_image(p)
+    assert "only TIFF and PGM are transcribed" in str(e.value)
+
+
+# ---------------------------------------------------------------------------
+# Tier 4 — the guards, which no file in evidence exercises
+# ---------------------------------------------------------------------------
+def test_a_description_that_is_not_ij1s_yields_no_props():
+    """Both guards, and the length one runs first (`FileOpener.java:606-611`)."""
+    assert opener.imagej_props(None) == ({}, False)
+    assert opener.imagej_props("ImageJ") == ({}, False)        # 6 chars, too short
+    assert opener.imagej_props("{\"shape\": [2048, 2048]}") == ({}, False)
+    props, by_ij = opener.imagej_props("ImageJ=1.54p\nimages=2\n")
+    assert by_ij and props["images"] == "2"
+
+
+def test_the_header_trailing_nul_becomes_a_harmless_key():
+    """`getDescriptionString` ends with `(char)0`; Properties gives it its own line.
+
+    Tidying it away would be a divergence, so this pins the untidy behaviour.
+    """
+    props, _ = opener.imagej_props("ImageJ=1.54p\nmin=3.0\n\x00")
+    assert props["min"] == "3.0"
+    assert "\x00" in props
+
+
+def test_an_unparseable_number_leaves_the_default():
+    """FileOpener.getNumber returns null on a NumberFormatException (`:653-660`)."""
+    h = opener.TiffHeader(props={"spacing": "x", "min": "1.5"})
+    assert h.number("spacing") is None
+    assert h.double("spacing") == 0.0
+    assert h.number("min") == 1.5
+
+
+def test_only_the_exact_string_true_is_true():
+    h = opener.TiffHeader(props={"a": "true", "b": "True", "c": "1"})
+    assert h.boolean("a")
+    assert not h.boolean("b") and not h.boolean("c") and not h.boolean("d")
+
+
+def test_display_ranges_are_discarded_whole_when_the_channel_count_disagrees():
+    """CompositeImage.java:151-152, and the asymmetry with the LUT loop.
+
+        if (displayRanges!=null && channels!=displayRanges.length/2)
+            displayRanges = null;
+
+    So a header claiming three channels' ranges for a two-channel file loses **all**
+    of them rather than getting two applied. The LUT loop has no such test and is
+    bounded by its own length instead (`:158`), so LUTs *are* applied partially —
+    ij1's asymmetry, and the reason these are asserted separately.
+    """
+    imp = ImagePlus("t", np.zeros((2, 4, 4), np.uint16))
+    imp.set_dimensions(2, 1, 1)
+    # Red-only, so it cannot be confused with the grayscale ramp a fresh LUT has.
+    palette = np.zeros((256, 3), np.uint8)
+    palette[:, 0] = np.arange(256, dtype=np.uint8)
+    h = opener.TiffHeader(display_ranges=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+                          channel_luts=(palette,))
+    opener.apply_channel_luts(imp, h)
+    assert imp.luts[0].min is None and imp.luts[1].min is None    # all discarded
+    assert np.array_equal(imp.luts[0].palette, palette)           # applied anyway
+    assert not np.array_equal(imp.luts[1].palette, palette)       # only channel 1
+
+    h2 = opener.TiffHeader(display_ranges=(1.0, 2.0, 3.0, 4.0))
+    opener.apply_channel_luts(imp, h2)
+    assert (imp.luts[0].min, imp.luts[1].max) == (1.0, 4.0)
+
+
+def test_set_dimensions_refuses_a_product_that_is_not_the_stack_size():
+    """ij1 *repairs* here (`verifyDimensions`); ADR 0007 made the invariant hold by
+    construction instead, so there is nothing to repair and a wrong call is an error.
+
+    `Opener` tests the product before calling (`FileOpener.java:477`), so this
+    guard is never what fires in normal use — which is why the test builds the bad
+    call by hand.
+    """
+    imp = ImagePlus("t", np.zeros((6, 4, 4), np.uint16))
+    imp.set_dimensions(2, 3, 1)
+    assert (imp.n_channels, imp.n_slices, imp.n_frames) == (2, 3, 1)
+    with pytest.raises(ValueError) as e:
+        imp.set_dimensions(2, 2, 1)
+    # The *message* is what the guard buys, and asserting it is what makes the
+    # guard testable: numpy raises a ValueError of its own from the reshape a
+    # moment later, so a looser assertion passes with the guard deleted — which is
+    # how the first version of this test let a mutation survive. "cannot reshape
+    # array of size 96" even contains a 6.
+    assert "but the stack has 6" in str(e.value)
+
+
+def test_set_dimensions_relabels_and_does_not_reorder():
+    """The planes keep ij1's stack order, c fastest — so plane n is plane n after.
+
+    That is what makes the reshape legitimate rather than a guess: `stack_index` is
+    a C-order flat index into the canonical axes, so re-cutting them cannot move
+    anything (`PlaneSource.reshaped`).
+    """
+    arr = np.arange(6 * 2 * 2, dtype=np.uint16).reshape(6, 2, 2)
+    imp = ImagePlus("t", arr)
+    before = [imp.planes.plane(*_zero(imp.position_from_index(i)))[0, 0]
+              for i in range(1, 7)]
+    imp.set_dimensions(2, 3, 1)
+    after = [imp.planes.plane(*_zero(imp.position_from_index(i)))[0, 0]
+             for i in range(1, 7)]
+    assert before == after
+    assert len(imp.luts) == 2
+
+
+def _zero(czt):
+    c, z, t = czt
+    return t - 1, z - 1, c - 1
+
+
+def test_a_hyperstack_header_that_does_not_divide_leaves_the_stack_flat():
+    """FileOpener.java:477 — `if (channels*slices*frames==stackSize)`.
+
+    A header claiming 2x3x2 for a five-plane file gets none of it, and the image
+    stays the z-stack `ArrayPlanes` made it. Nothing in evidence produces such a
+    file; the guard is ij1's and so is the silence.
+    """
+    imp = ImagePlus("t", np.zeros((5, 4, 4), np.uint16))
+    h = opener.TiffHeader(props={"channels": "2", "slices": "3", "frames": "2"},
+                          created_by_imagej=True)
+    opener.set_calibration(imp, h)
+    assert (imp.n_channels, imp.n_slices, imp.n_frames) == (1, 5, 1)
+    assert not imp.composite
+
+
+def test_a_partial_dimension_header_is_completed_with_ones():
+    """`if (channels==0) channels = 1` (`FileOpener.java:472-474`) is what makes the
+    product test pass for a header naming only some of the three.
+
+    A six-plane file whose header says `channels=2 slices=3` and nothing about
+    frames must come out 2x3x1. Without the `or 1` the product is 0, the guard
+    rejects the header, and the stack stays a flat z-stack of six — which is why
+    this test asks for a *partial* header: the earlier version used `slices=6`
+    alone, and 1x6x1 is also what a **rejected** header leaves, so it could not
+    tell the two apart and a mutation survived it.
+    """
+    # One case per omitted key, because the three `or 1`s are three separate
+    # lines: a test that omits only `frames` leaves the other two untested, and a
+    # mutation dropping *channels*' default survived exactly that.
+    for props, want in [({"channels": "2", "slices": "3"}, (2, 3, 1)),
+                        ({"slices": "3", "frames": "2"}, (1, 3, 2)),
+                        ({"channels": "2", "frames": "3"}, (2, 1, 3)),
+                        ({"slices": "6"}, (1, 6, 1))]:
+        imp = ImagePlus("t", np.zeros((6, 4, 4), np.uint16))
+        opener.set_calibration(imp, opener.TiffHeader(props=props,
+                                                     created_by_imagej=True))
+        got = (imp.n_channels, imp.n_slices, imp.n_frames)
+        assert got == want, (props, got)
+        # A rejected header would leave the flat z-stack of six, so the composite
+        # flag is the second half of the assertion rather than decoration.
+        assert imp.composite == (want[0] > 1), props
+
+
+def test_the_frame_interval_guard_protects_a_value_already_set():
+    """FileOpener.java:429-430 — `if (fi.frameInterval!=0.0)`.
+
+    `getDouble` returns 0.0 for an absent key, so an unguarded assignment would
+    *clear* an interval the Calibration already carried. **On the open path the
+    guard is inert in ij1 too** — `FileOpener` builds a fresh `ImagePlus` whose
+    calibration starts at 0.0 either way — so this documents what the line means
+    rather than protecting a behaviour PyFiji currently reaches. Stated plainly
+    because a mutation removing the guard survived, and the honest reading is that
+    the line is defensive rather than that a test was missing (#33's lesson: a
+    survivor can mean the code says less than its comment claims).
+    """
+    imp = ImagePlus("t", np.zeros((4, 4), np.uint16))
+    imp.calibration.frame_interval = 7.5
+    opener.set_calibration(imp, opener.TiffHeader(props={"min": "1"},
+                                                 created_by_imagej=True))
+    assert imp.calibration.frame_interval == 7.5
+    opener.set_calibration(imp, opener.TiffHeader(props={"finterval": "2.5"},
+                                                 created_by_imagej=True))
+    assert imp.calibration.frame_interval == 2.5
+
+
+def test_a_zero_min_and_max_pair_cannot_be_told_from_an_absent_header():
+    """FileOpener.java:455 — `if (!(displayMin==0.0&&displayMax==0.0))`.
+
+    So an image genuinely saved at 0..0 keeps whatever the autoscale left. The pair
+    is guarded together, which means 0..500 *is* applied.
+    """
+    imp = ImagePlus("t", np.arange(16, dtype=np.uint16).reshape(4, 4))
+    imp.set_display_range(1.0, 9.0)
+    opener.set_calibration(imp, opener.TiffHeader(props={"min": "0.0", "max": "0.0"},
+                                                 created_by_imagej=True))
+    assert imp.display_range() == (1.0, 9.0)
+    opener.set_calibration(imp, opener.TiffHeader(props={"min": "0.0", "max": "500.0"},
+                                                 created_by_imagej=True))
+    assert imp.display_range() == (0.0, 500.0)
+
+
+def test_a_negative_spacing_is_stored_as_its_magnitude():
+    """FileOpener.java:640-644. ij1 writes a negative one for a top-down stack."""
+    imp = ImagePlus("t", np.zeros((2, 4, 4), np.uint16))
+    opener.set_calibration(imp, opener.TiffHeader(
+        props={"spacing": "-1.5", "unit": "micron"}, created_by_imagej=True))
+    assert imp.calibration.pixel_depth == 1.5
+
+
+def test_an_ij1_header_with_no_unit_line_still_enables_the_calibration():
+    """`props.getProperty("unit","")` — the empty string, not the tag's value.
+
+    Which matters because the branch is gated on `fi.unit!=null`: an ij1 file
+    without a unit line gets `""`, passes the gate, and `sanitizeUnit` turns that
+    into `"pixel"`. A *non*-ij1 file keeps the tag's unit instead.
+    """
+    imp = ImagePlus("t", np.zeros((4, 4), np.uint16))
+    opener.set_calibration(imp, opener.TiffHeader(
+        props={"min": "0", "max": "1"}, created_by_imagej=True, unit=" ",
+        pixel_width=0.5))
+    assert imp.calibration.unit == "pixel"
+    assert imp.calibration.pixel_width == 0.5
+
+    imp2 = ImagePlus("t", np.zeros((4, 4), np.uint16))
+    opener.set_calibration(imp2, opener.TiffHeader(unit=" ", pixel_width=0.5))
+    assert imp2.calibration.unit == " "
+
+
+def test_um_becomes_the_micron_sign_on_the_way_in():
+    """Calibration.sanitizeUnit — so the string on disk and on screen differ."""
+    assert opener._sanitize_unit("um") == "µm"
+    assert opener._sanitize_unit("") == "pixel"
+    assert opener._sanitize_unit(None) == "pixel"
+    assert opener._sanitize_unit("micron") == "micron"
+
+
+def test_an_uncalibrated_file_keeps_the_defaults_rather_than_being_given_them():
+    """`if (fi.pixelWidth>0.0 && fi.unit!=null)` (`FileOpener.java:398`).
+
+    The distinction is observable through `Calibration.scaled`, which is what
+    decides whether ij1 shows a size in units or in pixels.
+    """
+    imp = ImagePlus("t", np.zeros((4, 4), np.uint16))
+    opener.set_calibration(imp, opener.TiffHeader(pixel_width=0.0, unit=None))
+    assert not imp.calibration.scaled()
+    assert imp.calibration.unit == "pixel"
+
+
+def test_the_three_composite_modes_are_named_even_though_none_is_rendered():
+    """`mode=` in the header. ADR 0007 kept one flag, so the mode is a known gap
+    rather than an unknown one — `MODES` is where a future ticket starts."""
+    assert opener.MODES["composite"] == opener.COMPOSITE
+    assert opener.MODES["color"] == opener.COLOR
+    assert opener.MODES["grayscale"] == opener.GRAYSCALE
+    # FileOpener.java:137-141 tests `indexOf("mode=gray")`, so the prefix matches.
+    assert opener.MODES["gray"] == opener.GRAYSCALE
+
+
+def test_slice_labels_are_all_or_nothing_and_fewer_is_allowed():
+    """FileOpener.java:285 — `<=`, not `==`, and the direction decides.
+
+    More labels than slices discards every one; fewer applies what there is and
+    leaves the tail unlabelled. Which is the opposite side of the line from
+    `apply_channel_luts`'s ranges, where a mismatch discards — the two guards in
+    the same function disagree, and that is ij1's doing.
+    """
+    imp = ImagePlus("t", np.zeros((2, 4, 4), np.uint16))
+    assert imp.slice_labels is None
+    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("a", "b", "c")))
+    assert imp.slice_labels is None                       # three for two: dropped
+    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("a",)))
+    assert imp.slice_labels == ["a"]                      # one for two: applied
+    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("x", "y")))
+    assert imp.slice_labels == ["x", "y"]
+
+
+# ---------------------------------------------------------------------------
+# Tier 5 — tags and photometrics Fiji's own writer never produces
+# ---------------------------------------------------------------------------
+# These are written by tifffile rather than by Fiji, deliberately: the rules
+# below are about files *other* programs produce, so there is nothing for Fiji to
+# be the reference for. What ij1 would do with them is read out of `FileOpener`
+# and `Opener` instead — the second technique in docs/agents/measuring.md, and the
+# honest rung for a rule rather than a value.
+#
+# Every test here closes a mutation survivor, and the two that needed a code
+# change rather than a test say which.
+def written_tiff(tmp_path, name, arr, **kw):
+    import tifffile
+
+    path = tmp_path / name
+    tifffile.imwrite(path, arr, **kw)
+    return path
+
+
+def test_photometric_miniswhite_with_no_colormap_gives_an_inverted_lut(tmp_path):
+    """FileOpener.createColorModel, FileOpener.java:508-514.
+
+        if (fi.lutSize>0)
+            return new IndexColorModel(8, fi.lutSize, fi.reds, fi.greens, fi.blues);
+        else
+            return LookUpTable.createGrayscaleColorModel(fi.whiteIsZero);
+
+    So `whiteIsZero` is the *fallback* palette's argument and reaches anything only
+    when there is no ColorMap tag — which is why `single.tif` could not test it:
+    that file has both, and the ColorMap wins.
+
+    **A code change, not a test.** `TiffHeader.white_is_zero` was set from
+    photometric and then read by nothing, so inverting its comparison changed no
+    behaviour at all — dead code rather than a missing test, which is
+    `CONTEXT.md`'s twelfth caution. Now it selects the palette, and
+    `createGrayscaleColorModel(true)` fills `rLUT[255-i]=i` (`LookUpTable.java`),
+    which is `lut.inverting()`'s descending ramp exactly.
+    """
+    arr = np.arange(16, dtype=np.uint16).reshape(4, 4)
+    plain = opener.open_image(written_tiff(tmp_path, "plain.tif", arr))
+    assert not plain.luts[0].is_inverted()
+
+    inv = opener.open_image(written_tiff(tmp_path, "inv.tif", arr,
+                                        photometric="miniswhite"))
+    assert inv.luts[0].is_inverted()
+    assert np.array_equal(inv.luts[0].palette, lut_mod.inverting().palette)
+    # The palette, not the pixels: this is a display rule and not an inversion.
+    assert np.array_equal(inv.planes.plane(0, 0, 0), arr)
+
+
+def test_an_8_bit_image_never_derives_its_range_from_its_data(tmp_path):
+    """ByteProcessor.java:20 — `private int min=0, max=255`, and `getMin` returns
+    the field. `ShortProcessor.getMin` calls `findMinAndMax` when unset
+    (`:248-256`); `ByteProcessor.getMin` has no such call, the same absence
+    `resetMinAndMax` shows at `:476-478` and that #29 pinned for the reset path.
+
+    So `Opener`'s slice-1 autoscale skips 8-bit deliberately — `Opener.java:905-907`
+    lists GRAY16, GRAY12, GRAY32_FLOAT, RGB48 and GRAY10, and not GRAY8 — and an
+    8-bit file opens at 0..255 whatever its pixels are.
+
+    **A code change, not a test.** `display_range`'s fallback scanned the data for
+    every type, so putting 8-bit inside the autoscale gate and leaving it out
+    produced the same numbers and nothing could tell them apart. The fallback is
+    now per type, as ij1's is; until #31 the gap was unreachable, because nothing
+    could open an 8-bit or an RGB file.
+    """
+    arr = np.full((4, 4), 200, np.uint8)
+    arr[0, 0] = 10
+    imp = opener.open_image(written_tiff(tmp_path, "eight.tif", arr))
+    assert imp.image_type == GRAY8
+    assert imp.display_range() == (0.0, 255.0)            # not 10..200
+    # 16-bit is the other side of the same branch, and it does scan.
+    wide = opener.open_image(written_tiff(tmp_path, "wide.tif",
+                                         arr.astype(np.uint16)))
+    assert wide.display_range() == (10.0, 200.0)
+
+
+def test_slice_1s_range_is_broadcast_over_the_whole_stack(tmp_path):
+    """`stack.update(ip)` is the second half of Opener.java:905-911, and it is what
+    makes the autoscale observable at all.
+
+    Plane 1 here runs 0..100 and plane 2 runs 0..900. ij1 puts plane 1's range on
+    the `ImageStack`, so a later plane inherits *that* rather than autoscaling to
+    its own extent; PyFiji stores one range per channel (ADR 0007), so the
+    broadcast is what the store already does.
+
+    **This closes a survivor.** Deleting the autoscale call changed nothing
+    measurable, because the fallback gives plane 1's extent anyway — the difference
+    shows only on plane 2, which no test had looked at.
+    """
+    planes = np.zeros((2, 4, 4), np.uint16)
+    planes[0, 0, 0] = 100
+    planes[1, 0, 0] = 900
+    # Two IFDs needs *both* kwargs: `metadata=None` alone makes tifffile
+    # guess `photometric=RGB` and pack the planes as samples. See the next
+    # test for the layout this avoids.
+    imp = opener.open_image(written_tiff(
+        tmp_path, "two.tif", planes, metadata=None,
+        photometric="minisblack"))
+    assert imp.stack_size() == 2
+    assert imp.display_range() == (0.0, 100.0)
+    imp.set_slice(2)
+    assert int(np.asarray(imp.plane()).max()) == 900      # the plane really differs
+    assert imp.display_range() == (0.0, 100.0)            # and the range does not
+
+
+def test_the_resolution_unit_of_none_becomes_a_single_space(tmp_path):
+    """TiffDecoder.java:479-481 — ResolutionUnit 1 sets `fi.unit = " "`.
+
+        if (value==1&&fi.unit==null)
+            fi.unit = " ";
+
+    Not ij1's default `"pixel"` and not left null, which matters because the
+    calibration branch is gated on `fi.unit!=null` (`FileOpener.java:398`) — so the
+    single space is what *enables* a pixel size to be applied at all. The team's own
+    TIFF lands here (`slice-readers.md` §3); this is the general case with the tag
+    written on purpose.
+    """
+    imp = opener.open_image(written_tiff(tmp_path, "res.tif",
+                                        np.zeros((4, 4), np.uint16),
+                                        resolution=(2.0, 2.0), resolutionunit=1))
+    assert imp.calibration.unit == " "
+    assert imp.calibration.pixel_width == 0.5
+
+
+def test_tifffiles_single_page_shaped_layout_is_refused_by_name(tmp_path):
+    """`tifffile.imwrite` of a 3-D array writes **one** page holding every plane,
+    with `{"shape": [2, 4, 4]}` in the description, unless `metadata=None`.
+
+    That is a tifffile convention rather than a TIFF one, and it is not the layout
+    the team's own fixture uses: theirs is two IFDs each carrying its own
+    `{"shape": [2048, 2048]}` (#28). ij1 would see one IFD whose `ImageLength`
+    describes a single plane and read the first plane only — plausible, and
+    unmeasured, so `open_tiff` refuses instead of guessing.
+
+    Found by writing the previous test, which produced this layout by accident and
+    got an error from `ArrayPlanes` about "4 dimensions" three calls later.
+    """
+    planes = np.zeros((2, 4, 4), np.uint16)
+    shaped = written_tiff(tmp_path, "shaped.tif", planes)
+    import tifffile
+    with tifffile.TiffFile(shaped) as tf:
+        assert len(tf.pages) == 1                    # the layout under test
+        assert tf.pages[0].shape == (2, 4, 4)
+    with pytest.raises(opener.NotTranscribed) as e:
+        opener.open_image(shaped)
+    assert "unmeasured" in str(e.value)
+
+    # And the two-IFD form of the same pixels opens.
+    two = written_tiff(tmp_path, "twoifd.tif", planes, metadata=None,
+                       photometric="minisblack")
+    assert opener.open_image(two).stack_size() == 2
+
+
+def test_an_explicit_8_bit_range_still_wins_over_the_fixed_fallback(tmp_path):
+    """The *fallback* is per type; the answer is not.
+
+    `ByteProcessor.setMinAndMax` stores what it is given like every other
+    processor, so `Brightness/Contrast` works on an 8-bit image — only an **unset**
+    range falls back to 0..255 rather than to the data. Ordering the two branches
+    the other way round passes every other test in this file and silently ignores
+    every deliberate range, which is what the first version of this fix did and
+    what a mutation caught.
+    """
+    arr = np.full((4, 4), 200, np.uint8)
+    arr[0, 0] = 10
+    imp = opener.open_image(written_tiff(tmp_path, "set8.tif", arr))
+    assert imp.display_range() == (0.0, 255.0)         # unset: the fixed pair
+    imp.set_display_range(10, 200)
+    assert imp.display_range() == (10.0, 200.0)        # set: honoured
+    # And RGB the same way, where the numbers are a display range over the
+    # channels rather than over the packed ints.
+    rgb = opened("rgb")
+    assert rgb.display_range() == (0.0, 255.0)
+    rgb.set_display_range(20, 240)
+    assert rgb.display_range() == (20.0, 240.0)

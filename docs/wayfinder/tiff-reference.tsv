@@ -1,0 +1,194 @@
+specimen	what	value
+composite	bytes	102717
+composite	IFDs	1
+composite	fi.fileType	2
+composite	fi.compression	1
+composite	fi.nImages	12
+composite	fi.width x height	64x64
+composite	fi.intelByteOrder	false
+composite	fi.unit	 
+composite	fi.pixelWidth	0.32500000812500024
+composite	fi.pixelDepth	1
+composite	fi.frameInterval	0
+composite	fi.displayRanges	[10.0, 3000.0, 500.0, 9000.0]
+composite	fi.sliceLabels	12 [plane-1-label, plane-2-label, plane-3-label, plane-4-label, plane-5-label, plane-6-label, plane-7-label, plane-8-label, plane-9-label, plane-10-label, plane-11-label, plane-12-label]
+composite	fi.channelLuts	2 luts
+composite	fi.channelLuts[0] md5	e3f44161a790b4bd0cf86e4684a4ca78
+composite	fi.channelLuts[1] md5	be797c73cb68ed302656f246d4e5179f
+composite	fi.lutSize	0
+composite	fi.reds md5	(null)
+composite	fi.roi	(null)
+composite	fi.overlay	(null)
+composite	fi.info	"acquired-by: tiff_reference.js\nline2: kept?"
+composite	fi.properties	[CurrentLUT, green]
+composite	fi.plot	(null)
+composite	fi.samplesPerPixel	1
+composite	fi.metaDataTypes	[]
+composite	fi.description length	154
+composite	imp c/z/t	2/3/2
+composite	imp stackSize	12
+composite	imp bitDepth	16
+composite	imp isComposite	true
+composite	imp compositeMode	1
+composite	imp isInvertedLut	false
+composite	imp ch1 range	10..3000
+composite	imp ch1 lut md5	e3f44161a790b4bd0cf86e4684a4ca78
+composite	imp ch2 range	500..9000
+composite	imp ch2 lut md5	be797c73cb68ed302656f246d4e5179f
+composite	imp cal	0.32500000812500024/0.32500000812500024/1.5 micron fi=0.25
+composite	imp Info	"acquired-by: tiff_reference.js\nline2: kept?"
+composite	imp roi	(null)
+composite	imp overlay	(null)
+composite	imp sliceLabels	plane-1-label|plane-2-label|plane-3-label|plane-4-label|plane-5-label|plane-6-label|plane-7-label|plane-8-label|plane-9-label|plane-10-label|plane-11-label|plane-12-label
+composite	imp planeMd5	50192f68c95c3fc7350871f62bedf64b,6540781b3890852e82c67f309eb103b8,1f3f3c495259f461ebdc4fd23da2bdad,211a6eda0c68436d00ec9f2172d0434d,6ca583b03f112d59975fc6343454ea5c,ea88b1cda357836b8bfac7b3ae24d81f,5e2f2615e66fa12bf080115ec0ae5f81,e4e861a0d2970c313a758b9743675e4f,22f46776bc273dbdff85788906dd599d,e3beebf362447076d7a5faf6aaf48bec,c95cfeebf63c094bfa91ce9e1af1c325,9950821ec40431711f43ff5d30f0d946
+single	bytes	10426
+single	IFDs	1
+single	fi.fileType	2
+single	fi.compression	1
+single	fi.nImages	1
+single	fi.width x height	64x64
+single	fi.intelByteOrder	false
+single	fi.unit	inch
+single	fi.pixelWidth	1
+single	fi.pixelDepth	1
+single	fi.frameInterval	0
+single	fi.displayRanges	(null)
+single	fi.sliceLabels	(null)
+single	fi.channelLuts	(null)
+single	fi.lutSize	256
+single	fi.reds md5	ec6df70f2569891eae50321a9179eb82
+single	fi.roi	128 bytes
+single	fi.overlay	2 rois
+single	fi.info	(null)
+single	fi.properties	(null)
+single	fi.plot	(null)
+single	fi.samplesPerPixel	1
+single	fi.metaDataTypes	[]
+single	fi.description length	43
+single	imp c/z/t	1/1/1
+single	imp stackSize	1
+single	imp bitDepth	16
+single	imp isComposite	false
+single	imp isInvertedLut	true
+single	imp range	100..900
+single	imp cal	1/1/1 inch fi=0
+single	imp Info	(null)
+single	imp roi	Roi[Rectangle, x=8, y=12, width=20, height=30]
+single	imp overlay	2 rois: Roi[Rectangle, x=1, y=2, width=3, height=4]
+single	imp sliceLabels	
+single	imp planeMd5	bda3f09a073f83c50be60fcdeee65f43
+micron	bytes	25232
+micron	IFDs	1
+micron	fi.fileType	2
+micron	fi.compression	1
+micron	fi.nImages	3
+micron	fi.width x height	64x64
+micron	fi.intelByteOrder	false
+micron	fi.unit	 
+micron	fi.pixelWidth	0.16250000406250012
+micron	fi.pixelDepth	1
+micron	fi.frameInterval	0
+micron	fi.displayRanges	(null)
+micron	fi.sliceLabels	(null)
+micron	fi.channelLuts	(null)
+micron	fi.lutSize	0
+micron	fi.reds md5	(null)
+micron	fi.roi	(null)
+micron	fi.overlay	(null)
+micron	fi.info	(null)
+micron	fi.properties	(null)
+micron	fi.plot	(null)
+micron	fi.samplesPerPixel	1
+micron	fi.metaDataTypes	(null)
+micron	fi.description length	109
+micron	imp c/z/t	1/3/1
+micron	imp stackSize	3
+micron	imp bitDepth	16
+micron	imp isComposite	false
+micron	imp isInvertedLut	false
+micron	imp range	3..1700
+micron	imp cal	0.16250000406250012/0.16250000406250012/0.5 µm fi=2.5
+micron	imp Info	(null)
+micron	imp roi	(null)
+micron	imp overlay	(null)
+micron	imp sliceLabels	||
+micron	imp planeMd5	9fbfcce9421e3a2b5b14ff2925945d6f,67eb48757ef0d553e42946e329e696f7,a699dd317e84b7071e94d3bf478b0748
+float	bytes	16574
+float	IFDs	1
+float	fi.fileType	4
+float	fi.compression	1
+float	fi.nImages	1
+float	fi.width x height	64x64
+float	fi.intelByteOrder	false
+float	fi.unit	(null)
+float	fi.pixelWidth	1
+float	fi.pixelDepth	1
+float	fi.frameInterval	0
+float	fi.displayRanges	(null)
+float	fi.sliceLabels	(null)
+float	fi.channelLuts	(null)
+float	fi.lutSize	0
+float	fi.reds md5	(null)
+float	fi.roi	(null)
+float	fi.overlay	(null)
+float	fi.info	(null)
+float	fi.properties	(null)
+float	fi.plot	(null)
+float	fi.samplesPerPixel	1
+float	fi.metaDataTypes	(null)
+float	fi.description length	31
+float	imp c/z/t	1/1/1
+float	imp stackSize	1
+float	imp bitDepth	32
+float	imp isComposite	false
+float	imp isInvertedLut	false
+float	imp range	0.5..60.25
+float	imp cal	1/1/1 pixel fi=0
+float	imp Info	(null)
+float	imp roi	(null)
+float	imp overlay	(null)
+float	imp sliceLabels	
+float	imp planeMd5	0a3a630bbe624fca220ae24b6011eafe
+rgb	bytes	12454
+rgb	IFDs	1
+rgb	fi.fileType	6
+rgb	fi.compression	1
+rgb	fi.nImages	1
+rgb	fi.width x height	64x64
+rgb	fi.intelByteOrder	false
+rgb	fi.unit	(null)
+rgb	fi.pixelWidth	1
+rgb	fi.pixelDepth	1
+rgb	fi.frameInterval	0
+rgb	fi.displayRanges	(null)
+rgb	fi.sliceLabels	(null)
+rgb	fi.channelLuts	(null)
+rgb	fi.lutSize	0
+rgb	fi.reds md5	(null)
+rgb	fi.roi	(null)
+rgb	fi.overlay	(null)
+rgb	fi.info	(null)
+rgb	fi.properties	(null)
+rgb	fi.plot	(null)
+rgb	fi.samplesPerPixel	3
+rgb	fi.metaDataTypes	(null)
+rgb	fi.description length	13
+rgb	imp c/z/t	1/1/1
+rgb	imp stackSize	1
+rgb	imp bitDepth	24
+rgb	imp isComposite	false
+rgb	imp isInvertedLut	false
+rgb	imp range	0..255
+rgb	imp cal	1/1/1 pixel fi=0
+rgb	imp Info	(null)
+rgb	imp roi	(null)
+rgb	imp overlay	(null)
+rgb	imp sliceLabels	
+rgb	imp planeMd5	50d5f73a3fc64249af9e1350e4f971d9
+compr	none	fi.compression=1 64x64 16-bit md5=629f60630a73663c1dbff2661064a737
+compr	packbits	fi.compression=5 64x64 16-bit md5=629f60630a73663c1dbff2661064a737
+compr	lzw	fi.compression=2 64x64 16-bit md5=629f60630a73663c1dbff2661064a737
+compr	lzw_pred	fi.compression=3 64x64 16-bit md5=629f60630a73663c1dbff2661064a737
+compr	deflate	fi.compression=6 64x64 16-bit md5=629f60630a73663c1dbff2661064a737
+compr	deflate_pred	fi.compression=7 64x64 16-bit md5=629f60630a73663c1dbff2661064a737
+compr	jpeg	fi.compression=1 64x64 8-bit md5=083416f08cdc09468427e62aeee37c72

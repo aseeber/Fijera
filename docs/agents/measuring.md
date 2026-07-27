@@ -25,16 +25,31 @@ jar — so a difference is Fiji's doing and nothing else's.
 
 - **Back up `~/.imagej/IJ_Prefs.txt` first, and exit with
   `Runtime.getRuntime().halt(0)`**, which bypasses ij1's `quit()` so prefs are
-  never rewritten. Six launches left it byte-identical.
+  never rewritten. Ten launches left it byte-identical.
 - **`Java.type("ij.IJ")`, not `importClass(ij.IJ)`.** Fiji's Nashorn runs without
   the `mozilla_compat` shim, so `importClass` dies with `"ij" is not defined` —
   and it dies *after* the launcher has spent a minute starting up, which reads as
-  a hang. `tools/undo_reference.js` and `tools/prefs_reference.js` both use
-  `Java.type`.
+  a hang. `tools/undo_reference.js`, `tools/prefs_reference.js` and
+  `tools/tiff_reference.js` all use `Java.type`.
+- **Make Fiji *write* the specimen, not only read one.** The strongest reference for
+  "what does an ij1 file contain" is a file ij1 has just saved: build the image in
+  ij1's own classes, `FileSaver.saveAsTiff` it, reopen it and record what came back.
+  `tools/tiff_reference.js` does that five times, which is how the ImageJ TIFF
+  header stopped being a spec reading and became a diffable asset — and how a field
+  the writer *omits* shows up as an absence rather than as a guess.
 - **Write output with a hardcoded `FileWriter` path, not `-Doutput=…`.** The
   launcher swallowed a `-D` whose value was an absolute Windows path; the script
   then ran to a null filename and blocked until the timeout. Dotless property
   names are necessary but not sufficient.
+- **Nashorn prints a Java `double` as a *JavaScript* number**, so a `1.0` written
+  into a TSV comes out as `1` and a `0.5` as `0.5`. Anything parsing a reference
+  back has to reproduce JS's formatting rather than Java's `Double.toString`, or
+  every integral value mismatches for a formatting reason while nothing is wrong —
+  the sort of failure that gets a real assertion deleted.
+  `tests/test_readers.py`'s `_js` is the two-line version.
+- **A private field lands where its class puts it, not where you reach for it.**
+  `TiffDecoder.dInfo` is private (`:73`) and the debug dump is copied onto
+  `info[0].debugInfo` (`:841`), so `fi.debugInfo` is the readable end of it.
 - **Reflection reaches ij1's package-private statics.** `Prefs.ijPrefs` and
   `Prefs.props` are the two `Properties` objects the whole preferences
   architecture rests on, and `getDeclaredField(...).setAccessible(true)` from

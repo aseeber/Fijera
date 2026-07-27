@@ -141,6 +141,17 @@ class PlaneSource:
         """
         raise NotImplementedError
 
+    def reshaped(self, nT: int, nZ: int, nC: int) -> "PlaneSource":
+        """The same planes, re-cut into (nT, nZ, nC) — `ImagePlus.setDimensions`.
+
+        A pure re-labelling, not a reordering: ij1's `setDimensions` changes three
+        integers over a flat `ImageStack` whose order never moves
+        (`ImagePlus.java:1349-1362`). It works here for the same reason
+        `stack_index` is derivable — the canonical axes are in ij1's own stack
+        order, c fastest and t slowest, so C-order reshaping *is* the relabelling.
+        """
+        raise NotImplementedError
+
 
 class ArrayPlanes(PlaneSource):
     """Planes out of one in-memory array. The default.
@@ -180,6 +191,13 @@ class ArrayPlanes(PlaneSource):
 
     def plane(self, t, z, c):
         return self._arr[t, z, c]                 # a view; nothing copies
+
+    def reshaped(self, nT, nZ, nC):
+        h, w = self._shape_hw()
+        return ArrayPlanes(self._arr.reshape(nT, nZ, nC, h, w))
+
+    def _shape_hw(self):
+        return self._arr.shape[3], self._arr.shape[4]
 
 
 class FilePlanes(PlaneSource):
@@ -223,6 +241,11 @@ class FilePlanes(PlaneSource):
             raise ValueError(f"{self._paths[i]}: expected {(h, w)}, "
                              f"got {arr.shape}")
         return arr
+
+    def reshaped(self, nT, nZ, nC):
+        h, w = self._shape[3], self._shape[4]
+        return FilePlanes(self._paths, (nT, nZ, nC, h, w), self._dtype,
+                          self._read)
 
 
 # ---------------------------------------------------------------------------
@@ -291,6 +314,16 @@ class ImagePlus:
         # properties this does not have; a list of Roi is what both milestones
         # need, and inventing half an Overlay would be worse than saying so.
         self.overlay = None
+        #: One label per plane in canonical order, or None. ij1 keeps these on the
+        #: `ImageStack` (`ImageStack.setSliceLabel`) and this module stands in for
+        #: it (ADR 0007); they are user-visible in the image window's subtitle and
+        #: an ij1-written TIFF carries them in private tag 50839 (ADR 0012).
+        self.slice_labels = None
+        #: `imp.getProperty("Info")` — what `Image ▸ Show Info...` prints above
+        #: ij1's own dimension block (`ImagePlus.java:1655`). ij1 has a whole
+        #: property map; this is the one entry anything reads, and a TIFF's
+        #: `fi.info` lands here (`FileOpener.java:290-291`).
+        self.info = None
         self.changes = False        # ImagePlus.java:50 — closing prompts to save
         # ImagePlus.java:62-64 — see the lock section on why this is three fields.
         self._locked = False
@@ -349,6 +382,35 @@ class ImagePlus:
         """
         return (self.width, self.height,
                 self.n_channels, self.n_slices, self.n_frames)
+
+    def set_dimensions(self, nC, nZ, nT):
+        """ImagePlus.setDimensions, ImagePlus.java:1349-1362 — c, z, t in that order.
+
+        ij1 sets three integers and calls `verifyDimensions`, which *repairs* them
+        when the product disagrees with the stack size — quietly making an
+        unlabelled stack `nSlices=stackSize, nChannels=1, nFrames=1`. Here there is
+        nothing to repair and so nothing to trust: the product must equal the
+        stack, and a caller who has it wrong gets an error rather than a silent
+        reinterpretation. `Opener` tests the product before calling
+        (`FileOpener.java:477`), so the guard is never the thing that fires in
+        normal use.
+
+        The planes are relabelled, not moved — see `PlaneSource.reshaped`. Argument
+        order is ij1's own `(nChannels, nSlices, nFrames)`, which is the reverse of
+        the canonical axis order; keeping ij1's order here and the array's order
+        there is deliberate, because both appear in citations.
+        """
+        n = self.stack_size()
+        if nC * nZ * nT != n:
+            raise ValueError(
+                f"{nC}x{nZ}x{nT} is {nC * nZ * nT} planes, but the stack has {n}")
+        self.planes = self.planes.reshaped(nT, nZ, nC)
+        if len(self.luts) != nC:
+            # One LUT per channel is ADR 0007's invariant; re-cutting the axes can
+            # change how many channels there are, so the store follows.
+            base = self.luts[0]
+            self.luts = [base.copy() for _ in range(nC)]
+        self._position = [1, 1, 1]
 
     def stack_size(self):
         """ImagePlus.getStackSize — nC * nZ * nT."""
@@ -490,10 +552,40 @@ class ImagePlus:
         (`:248-256`: `if (!minMaxSet) findMinAndMax()`). Note *which* data: ij1
         walks the **current plane only**, not the whole stack, because
         `findMinAndMax` runs on one processor's `pixels`.
+
+        **The fallback is per pixel type, and two types have none.**
+        `ByteProcessor.java:20` and `ColorProcessor.java:18` are both
+        `int min=0, max=255` — plain field initialisers whose `getMin` returns the
+        field with no `findMinAndMax` behind it — where `ShortProcessor.getMin`
+        scans when unset (`:248-256`). So an 8-bit or RGB image's range is 0..255
+        whatever its pixels are, and only 16- and 32-bit derive.
+
+        This is the same absence `reset_display_range` already documents for the
+        *reset* path (`ByteProcessor.resetMinAndMax` is `setMinAndMax(0, 255)`,
+        `:476-478`), and #29 pinned it there. It belongs here too, and until #31
+        nothing had noticed: the fallback was reachable only through an image
+        somebody had built by hand, since nothing could yet *open* an 8-bit or an
+        RGB file. For RGB it is not merely a rule but the only sane answer — those
+        pixels are packed `0xFFrrggbb` ints, so their extent is an artifact of the
+        packing rather than a brightness.
+
+        **It is the *fallback* that is per type, not the answer.** `setMinAndMax` on
+        a `ByteProcessor` or a `ColorProcessor` stores what it is given like any
+        other, so an explicitly set range is honoured on every type — the
+        difference is only what an *unset* one falls back to. Getting that wrong
+        the other way makes `Brightness/Contrast` a no-op on 8-bit images, and it
+        is what a mutation caught here: returning 0..255 before consulting the LUT
+        passed every test and silently ignored every deliberate range.
+
+        One consequence for whoever transcribes `ContrastAdjuster` further: ij1's
+        `min`/`max` are `int` on these two types where every other processor's are
+        `double`, so `setMinAndMax` truncates on them alone.
         """
         lut = self.lut
         if lut.is_set:
             return lut.min, lut.max
+        if self.image_type in (GRAY8, COLOR_256, COLOR_RGB):
+            return 0.0, 255.0
         p = self.plane()
         return float(p.min()), float(p.max())
 
