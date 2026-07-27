@@ -9,7 +9,7 @@ font.
 import sys
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_menubar
@@ -26,6 +26,11 @@ from pyfiji.ui.toolbar import Toolbar
 # ADR 0005: the title is the single deliberate divergence from Fiji's window.
 # Fiji's reads "(Fiji Is Just) ImageJ"; PyFiji names itself, so that the two stay
 # distinguishable in the taskbar while both are installed during a swap.
+#
+# **That same string turns up in a second place (#15).** Fiji patches
+# `ImageJ.version()` to return `(Fiji Is Just) ImageJ 2.14.0/1.54p; …`, so the status
+# line carries the window title's text — which makes `imagej.version()`'s `PyFiji`
+# the same divergence applied a second time rather than a new one.
 WINDOW_TITLE = "PyFiji"
 
 # Qt's default QMenuBar item padding is far wider than Win32's — about 34.6 px
@@ -161,6 +166,20 @@ class MainWindow(QWidget):
 
         self.setFixedSize(self.sizeHint())
         self.image_windows = []
+
+        # Fiji's search field, wired to ij1's finder rather than SciJava's Quick
+        # Search dialog (ADR 0013). The window is made on demand and kept, which is
+        # `CommandFinder`'s own `private static JFrame frame` (`:48`) — one instance,
+        # re-queried rather than rebuilt.
+        self.command_finder = None
+        self.status_bar.search_requested.connect(self._open_command_finder)
+
+        # `Plugins ▸ Utilities ▸ Focus Search Bar` owns keycode 76 in Fiji, measured;
+        # `Find Commands…` is left unbound there. A QShortcut on the window rather
+        # than a menu action, because `ij1/menus.py` is scaffolding and adding Fiji's
+        # row to it would be citing that table for a row it has never held.
+        self._focus_search = QShortcut(QKeySequence("Ctrl+L"), self)
+        self._focus_search.activated.connect(self.status_bar.focus_search)
 
         # The seams `ij1.ij` and `ij1.menus` expose, wired once. A command reaches
         # the status bar and the check mark without knowing Qt exists, which is what
@@ -329,6 +348,31 @@ class MainWindow(QWidget):
         """
         for name, act in self._type_actions.items():
             act.setChecked(name == label)
+
+    def _open_command_finder(self, query):
+        """Open ij1's finder on the field's query, making it once and keeping it.
+
+        Fiji opens a SciJava `JDialog` here instead; that divergence is ADR 0013's,
+        and it is the whole of what the boundary between "the widget is in scope" and
+        "its result surface is not" costs on screen.
+        """
+        from pyfiji.ui.command_finder import CommandFinderWindow
+
+        if self.command_finder is None:
+            self.command_finder = CommandFinderWindow(self)
+        self.command_finder.search(query)
+        self.command_finder.show()
+        self.command_finder.raise_()
+
+    def show_startup_status(self):
+        """`ImageJ.java:247`'s line, shown once when the window opens.
+
+        Called by the entry point rather than from `__init__`, for the same reason
+        `prefs.load` is (`ImageJ.java:160`): it reports a count that only exists once
+        the command registry is populated, and a constructor that reports state is a
+        constructor that can report it too early.
+        """
+        self.set_status(imagej.startup_status())
 
     def set_status(self, s):
         self.status_bar.set_status(s)

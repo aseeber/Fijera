@@ -58,6 +58,12 @@ def main(argv=None):
     win.move(60, 60)
     win.show()
 
+    # ImageJ.java:247 — the startup line, written once the registry is populated.
+    # Here rather than in the constructor for the same reason `prefs.load` is here:
+    # it reports a count, and a constructor that reports state can report it early.
+    # Whatever opens next overwrites it, exactly as in Fiji.
+    win.show_startup_status()
+
     below = win.y() + win.frameGeometry().height() + 5
     if args.open:
         from pyfiji.ij1.opener import open_image

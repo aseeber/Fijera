@@ -77,13 +77,35 @@ def test_the_label_is_added_before_the_widgets_that_paint_over_it(app):
 
 
 def test_the_search_field_carries_fijis_prompt(app):
-    assert StatusBar().search.placeholderText() == "Click here to search"
+    """And carries it as **text**, which is the mechanism Fiji uses.
+
+    This asserted `placeholderText()` until #15 measured the field: Fiji's
+    `getText()` returns `Click here to search` with the foreground greyed and the
+    field editable, so the prompt is content in the document rather than a
+    placeholder Qt paints when the document is empty. The two look the same at rest
+    and differ the moment there is a caret, so the assertion has to name which one.
+    """
+    # The bar is bound, not just its child: `StatusBar().search` leaves the parent a
+    # temporary, and once Python drops it the C++ child goes with it and the next
+    # attribute access raises. It only shows up in a test that touches the child more
+    # than once, which is why this line changed when the assertions multiplied.
+    bar = StatusBar()
+    search = bar.search
+    assert search.text() == "Click here to search"
+    assert search.placeholderText() == ""
+    assert search.showing_prompt()
+    assert search.isReadOnly() is False          # `isEditable()` was true
     assert fsb.SEARCH_PLACEHOLDER == "Click here to search"
 
 
 def test_the_task_monitor_is_empty_when_idle(app):
-    """Idle is its normal state, and an empty progress bar is what Fiji's looks
-    like then — so chrome-only is pixel-honest until something runs."""
+    """Idle is its normal state — and #15 measured that it is its *only* state.
+
+    Fiji's monitor held 0 through 6.1 s of a real ij1 stack filter while ij1's own
+    bar ran 0→1, so an empty bar is what a teammate sees while a command runs and
+    not merely what they see at rest. `tests/test_search_and_tasks.py` pins that
+    across a PyFiji command run.
+    """
     assert StatusBar().task.value() == 0
 
 

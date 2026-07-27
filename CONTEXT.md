@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Sixteen standing cautions. A reference asset nobody diffs against is not evidence.
+Seventeen standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -451,6 +451,33 @@ raising `ValueError("…the stack has 6")` was asserted with `"6" in str(e)`, an
 deleted numpy's own reshape error — *"cannot reshape array of size 96"* — satisfies it. When a
 guard's whole value is its message, assert the message.
 
+[#15](https://github.com/aseeber/PyFiji/issues/15) adds a **fourth** instance of the dead-line
+shape and two more ways to be misled. The instance: `command_finder.menu_paths` looked up
+`menus.SUBMENU_ITEMS` by the stripped label where the table's keys keep their trailing `>`
+(`Type>`), so **the whole branch matched nothing** — and it read as working because a second
+block special-cased `TYPE_ITEMS` and supplied the nine paths anyone would check. A mutation on
+the dead branch survived; the fix was to repair the key and delete the special case. Note what
+made it invisible: the ten commands that reach the function cannot exercise that branch at all,
+so the test had to assert the function's own contract rather than the callers' view of it.
+
+The two ways to be misled are both about the *survivor list* rather than the code. **A survivor
+can be a redundant line whose comment claims the mechanism**: a `restype = wt.HANDLE` on
+`GetCurrentProcess` was credited with fixing a truncated pseudo-handle, and removing it changed
+nothing, because the callee's `argtypes` already does the conversion. Deleted, with the comment
+moved to the line that works — a comment attached to an inert line is worse than no comment,
+which is this caution's own point turned on itself. And **a survivor can be the target list's
+fault**: `Undo.reset()` looked untested until the runner was pointed at
+`tests/test_undo.py`, which covers it. Before calling a survivor a gap, check that the tests
+which would catch it were in the run.
+
+Last, from the same pass: **an assertion containing `or` can be true of every implementation.**
+`assert search.hasFocus() or not win.isActiveWindow()` reads as a focus check with an
+allowance for headless runs; under a test runner the window is never active, so the second
+clause is always true and the assertion tests nothing. A mutation that gutted the focus call
+sailed through it. Rewritten against `focusWidget()`, which does not need an active window.
+**An `or` added to make an assertion pass in one environment usually removes it in every
+environment.**
+
 **Thirteenth: a value in a config file can be an artifact of the writer rather than a
 choice ([#30](https://github.com/aseeber/PyFiji/issues/30)).** The team's
 `prefs.options=549601296` differs from ij1's default in four of 31 bits, which reads as four
@@ -490,6 +517,25 @@ check. The two errors are the same error: an environment is evidence about what 
 has, and a manifest is evidence about what a user gets. Sibling to the thirteenth in shape —
 there a stored value had no reader, here an installed package had no importer — and the same
 fix applies, which is to ask what *reads* the thing rather than what holds it.
+
+**Fifteenth: a widget that does nothing can be finished
+([#15](https://github.com/aseeber/PyFiji/issues/15)).** Fiji's task monitor was drawn as an
+empty 20×20 progress bar and marked chrome-only, waiting for the long-operation machinery to
+exist. It existed by [#32](https://github.com/aseeber/PyFiji/issues/32) — and measuring found
+the widget wants nothing from it: through 6.1 s of a real ij1 stack filter, Fiji's monitor held
+`value=0` and `indeterminate=false` while ij1's own bar ran 0→1, because it tracks SciJava
+`Task`s and a legacy command never creates one. So the honest implementation is *no
+implementation*, and wiring it to `executer.do_command` would have made PyFiji **differ** from
+the target on the one operation both can do.
+
+**Before building the behaviour a widget's name implies, measure whether the target has it.**
+Two habits follow. Distinguish *unbuilt* from *inert* in the docstring, because they look
+identical on screen and only one is a gap — a reader who cannot tell will eventually "finish"
+the inert one. And **pin inertness with a test that has a control**: `value == 0` after a
+command proves nothing unless the same test shows the command ran, which is the same
+control-or-nothing rule the measurement itself needed (`docs/agents/measuring.md`). Sibling to
+the eleventh — there a mechanism was invisible because PyFiji had only one of the things it
+coordinates; here a mechanism is invisible because the *target* never triggers it.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

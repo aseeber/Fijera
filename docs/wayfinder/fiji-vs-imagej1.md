@@ -147,7 +147,7 @@ Stock ij1, captured live:
 ImageJ 1.54p; Java 1.8.0_322 [64-bit]; 414 commands; 0 macros
 ```
 
-**Fiji's startup line was not captured**, because `--run` replaces the label with
+~~**Fiji's startup line was not captured**, because `--run` replaces the label with
 `Running command: script:…` before any introspection can read it. What *is*
 measured is every substitution ij1's format takes: `IJ.getVersion()` is
 `2.14.0/1.54p` and `Menus.getCommands().size()` is 913 (against ij1's 416, and
@@ -155,11 +155,34 @@ note ij1's status line printed 414, so the status count is not exactly the table
 size). The macro count was not obtained — `Menus.getMacroCount` is not a static
 method in 1.54p — but Fiji's `Menus.getMacrosPath()` is a real populated
 directory (`C:\Utility\Fiji.app\macros\`) where configuration A's was empty, so
-Fiji's figure is non-zero where ij1's read `0 macros`.
+Fiji's figure is non-zero where ij1's read `0 macros`.~~
 
-So the visible change is that the version reads `2.14.0/1.54p` and the counts
+~~So the visible change is that the version reads `2.14.0/1.54p` and the counts
 more than double. The assembled string is **reconstruction from measured parts,
-not a captured value** — don't quote it as one.
+not a captured value** — don't quote it as one.~~
+
+**Corrected by [#15](https://github.com/aseeber/PyFiji/issues/15) — the line is
+capturable, and the reconstruction above was wrong twice.** The label is gone by the
+time a script runs, but the method that builds it is not: `ImageJ.version()` is
+*private* (`ImageJ.java:416`), and calling it by reflection gives the real string.
+`tools/startup_line.js` does that, and the whole reading is in
+[`search-and-tasks.md`](search-and-tasks.md) §5:
+
+```
+(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; 843 commands; 17 macros
+```
+
+Two errors in what it replaces. **The count is `Menus.getPluginCount()`, not the
+command table's size** — `ImageJ.java:247` reads `m.getPluginCount()`, which is the
+whole of the "414 against 416" puzzle above rather than an anomaly, and Fiji's figure
+is **843**, not 913. And Fiji patches `version()` bodily, so the line carries the
+**`(Fiji Is Just) `** prefix — the same string as the window title — which neither
+`ImageJ.VERSION` (`1.54p`) nor `IJ.getVersion()` (`2.14.0/1.54p`) contains. The macro
+count is **17**, measured, not merely "non-zero".
+
+Both counts are `private static int` on `Menus` (`:65`) behind *instance* getters
+(`:1223,1227`), so the static call this section assumed does not exist — which is why
+it was never obtained. Reflection on the statics is how they were read.
 
 ## 3. The toolbar
 
@@ -451,7 +474,11 @@ frame, though that specific reading is inference, not measurement.
 Two more Swing frames exist from startup, both **invisible** until asked for, so
 they cost nothing perceptually: `Console` (576×478,
 `org.scijava.ui.swing.console.ShowConsole`, reachable from `Window ▸ Console`)
-and `Tasks` (216×304).
+and `Tasks` (216×304) — which [#15](https://github.com/aseeber/PyFiji/issues/15) opened:
+a `JScrollPane` over a **2-column `JTable`**, empty at rest and still empty through a
+6-second ij1 filter, because Fiji's task monitor tracks SciJava `Task`s and a legacy
+command never creates one ([`search-and-tasks.md`](search-and-tasks.md) §3). Both
+windows are FlatLaf-themed, like the search dialog.
 
 **`Help ▸ About ImageJ…` is *not* replaced** — it opens `ij.gui.ImageWindow`
 titled `About ImageJ`, ij1's own about box, which is an image window backed by
@@ -476,7 +503,7 @@ The full list, measured:
 | **`IJ.getVersion()`** | `1.54p` → `2.14.0/1.54p`; visible wherever the version is shown, including the startup status line |
 | **The window title** | `ImageJ` → `(Fiji Is Just) ImageJ` |
 | **2 commands re-targeted** | `Compile and Run…` → `sc.fiji.compat.Compile_and_Run`; `Memory & Threads…` → `sc.fiji.compat.Memory` |
-| **1 shortcut dropped** | `Plugins ▸ Utilities ▸ Find Commands…` loses ij1's `L`, which Fiji's search bar takes |
+| **1 shortcut dropped, 1 added** | `Plugins ▸ Utilities ▸ Find Commands…` loses ij1's `L` and gets **none**; Fiji does not reassign it to the search bar but **adds a row that owns it** — `Plugins ▸ Utilities ▸ Focus Search Bar` holds keycode 76, while `Commands…` keeps 276 (Ctrl+Shift+L). Measured in [#15](https://github.com/aseeber/PyFiji/issues/15) |
 | **1 script overridden at startup** | logged every launch: `Overriding Stack Deflicker; identifier: script:wrmtrck/Stack_Deflicker.java` |
 
 That is the whole set. **416 of 416 ij1 commands survive**, and no menu item is
@@ -491,7 +518,7 @@ Annotated in place in
 |---|---|
 | `ij.ImageJ` titled `"ImageJ"` | **superseded** — `(Fiji Is Just) ImageJ` |
 | status `Panel` = `JLabel` + `ProgressBar` | **superseded** — four children in Fiji, panel 26 px not 20 |
-| startup status text `ImageJ <v>; …; N commands; M macros` | **superseded** — version reads `2.14.0/1.54p`, and the counts more than double |
+| startup status text `ImageJ <v>; …; N commands; M macros` | **superseded** — the whole line is `(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; 843 commands; 17 macros`, captured by reflection in [#15](https://github.com/aseeber/PyFiji/issues/15). The count is `getPluginCount()`, not the command table's size |
 | toolbar 609×31, `NUM_BUTTONS=21`, gap at 12, `≫` at 20 | **confirmed live in both** |
 | toolbar colours incl. `toolColor=(0,25,45)` | **confirmed live** |
 | frame background `#EDEDED` | **confirmed live** |

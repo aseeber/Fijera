@@ -1,0 +1,176 @@
+== environment
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+commands	913
+macros.path	C:\Utility\Fiji.app\macros\
+free.memory	248MB of 98086MB (<1%)
+
+== main window
+frame.bounds	625x116
+frame.child	0	ij.gui.Toolbar	8,51	609x31
+frame.child	1	java.awt.Panel	8,82	609x26
+
+== status panel tree
+status	0	java.awt.Panel	8,82	609x26	visible=true	text=	font=Dialog/12	fg=rgb(0,0,0)a=255	bg=rgb(237,237,237)a=255
+status	1	javax.swing.JLabel	0,4	255x18	visible=true	text=Running command: script:tools\searchbar.js	font=SansSerif/13	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+status	1	ij.gui.ProgressBar	327,3	120x20	visible=true	text=	font=Dialog/12	fg=rgb(0,0,0)a=255	bg=rgb(237,237,237)a=255
+status	1	net.imagej.legacy.search.SearchBarHacker$1LegacySearchBar	447,0	142x26	visible=true	text=Click here to search	font=Segoe UI/12	fg=rgb(150,150,150)a=255	bg=rgb(255,255,255)a=255
+status	1	javax.swing.JProgressBar	589,3	20x20	visible=true	text=	font=Segoe UI/10	fg=rgb(34,133,225)a=255	bg=rgb(209,209,209)a=255
+
+== search field
+field.class	net.imagej.legacy.search.SearchBarHacker$1LegacySearchBar
+field.super	net.imagej.legacy.search.SearchBarHacker$1LegacySearchBar
+field.super	org.scijava.ui.swing.search.SwingSearchBar
+field.super	javax.swing.JTextField
+field.super	javax.swing.text.JTextComponent
+field.super	javax.swing.JComponent
+field.super	java.awt.Container
+field.super	java.awt.Component
+field.super	java.lang.Object
+field.font	Segoe UI	Segoe UI	12	style=0	bold=false	italic=false
+field.bounds	447,0	142x26
+field.fg	rgb(150,150,150)a=255
+field.bg	rgb(255,255,255)a=255
+field.border	javax.swing.border.CompoundBorder
+field.border.insets	5,5,5,5
+field.opaque	false
+field.text	[Click here to search]
+field.editable	true
+field.caret.colour	rgb(0,0,0)a=255
+field.selected.bg	rgb(38,117,191)a=255
+field.focus.listener	javax.swing.text.JTextComponent$MutableCaretEvent
+field.focus.listener	org.scijava.ui.swing.search.SwingSearchBar$2
+field.focus.listener	com.formdev.flatlaf.ui.FlatCaret
+field.focus.listener	com.formdev.flatlaf.ui.FlatUIUtils$RepaintFocusListener
+field.key.listener	org.scijava.ui.swing.search.SwingSearchBar$SearchBarKeyAdapter
+field.mouse.listener	javax.swing.text.JTextComponent$MutableCaretEvent
+field.mouse.listener	javax.swing.plaf.basic.BasicTextUI$DragListener
+field.mouse.listener	com.formdev.flatlaf.ui.FlatCaret
+field.document	javax.swing.text.PlainDocument
+
+== windows before typing
+window.before	ij.ImageJ@1552,0 625x116	visible=true
+window.before	javax.swing.JFrame@0,0 216x304	visible=false
+window.before	javax.swing.JFrame@0,0 576x478	visible=false
+
+== windows after typing 8-bit
+window.after	ij.ImageJ@1552,0 625x116	visible=true	new=false
+window.after	javax.swing.JFrame@0,0 216x304	visible=false	new=false
+window.after	javax.swing.JFrame@0,0 576x478	visible=false	new=false
+window.after	javax.swing.JDialog@1552,117 816x339	visible=true	new=true
+
+== NEW VISIBLE WINDOW: javax.swing.JDialog@1552,117 816x339
+popup	0	javax.swing.JDialog	1552,117	816x339	visible=true	text=	font=Dialog/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	1	javax.swing.JRootPane	8,0	800x331	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	2	javax.swing.JPanel	0,31	800x300	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	2	javax.swing.JLayeredPane	0,0	800x331	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	3	org.scijava.ui.swing.search.SwingSearchBar$SwingSearchPanel	0,31	800x300	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	4	javax.swing.JSplitPane	0,0	800x300	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	5	com.formdev.flatlaf.ui.FlatSplitPaneUI$FlatSplitPaneDivider	256,0	5x300	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	5	javax.swing.JScrollPane	0,0	256x300	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(245,245,245)a=255
+popup	6	javax.swing.JViewport	0,0	256x300	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	7	javax.swing.JList	0,0	407x300	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	7	  JList model	9 elements
+popup	7	  item 0	org.scijava.ui.swing.search.SwingSearchBar$SearchResultHeader@623c5609
+popup	7	  item 1	org.scijava.search.module.ModuleSearchResult@26ae9fef
+popup	7	  item 2	org.scijava.search.module.ModuleSearchResult@31a7a74d
+popup	7	  item 3	org.scijava.search.module.ModuleSearchResult@5ab7ba91
+popup	7	  item 4	org.scijava.ui.swing.search.SwingSearchBar$SearchResultHeader@83407cf
+popup	7	  item 5	org.scijava.ui.swing.search.SwingSearchBar$SearchResultHeader@4a5444b
+popup	7	  item 6	org.scijava.ui.swing.search.SwingSearchBar$SearchResultHeader@7035a35
+popup	7	  item 7	org.scijava.search.DefaultSearchOperation$SearchAttempt$1@60870b76
+popup	7	  item 8	org.scijava.ui.swing.search.SwingSearchBar$SearchResultHeader@48a562d6
+popup	8	javax.swing.CellRendererPane	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	6	javax.swing.JScrollPane$ScrollBar	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	7	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	7	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	6	javax.swing.JScrollPane$ScrollBar	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	7	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	7	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	5	javax.swing.JPanel	261,0	539x300	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	6	javax.swing.JToolBar	514,0	25x32	visible=true	text=	font=Dialog/12	fg=rgb(51,51,51)a=255	bg=rgb(238,238,238)a=255
+popup	7	javax.swing.JButton	2,1	21x28	visible=true	text=...	font=Dialog/12	fg=rgb(51,51,51)a=255	bg=rgb(238,238,238)a=255
+popup	6	javax.swing.JLabel	5,0	509x41	visible=true	text=<html><h2><u>8-bit</u></h2>	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	6	javax.swing.JScrollPane	5,48	529x184	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(245,245,245)a=255
+popup	7	javax.swing.JViewport	0,0	529x184	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	8	javax.swing.JPanel	0,0	529x184	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	9	javax.swing.JLabel	0,0	529x25	visible=true	text=<html><strong style="color: gray;">Menu path&nbsp;&nbsp;</strong>	font=Segoe UI/11	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	9	javax.swing.JTextArea	0,22	529x16	visible=true	text= Image › Type › 8-bit	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	9	javax.swing.JLabel	0,45	529x25	visible=true	text=<html><strong style="color: gray;">Identifier&nbsp;&nbsp;</strong>	font=Segoe UI/11	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	9	javax.swing.JTextArea	0,67	529x16	visible=true	text=legacy:ij.plugin.Converter("8-bit")	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	9	javax.swing.JLabel	0,90	529x25	visible=true	text=<html><strong style="color: gray;">Location&nbsp;&nbsp;</strong>	font=Segoe UI/11	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	9	javax.swing.JTextArea	0,112	529x16	visible=true	text=/C:/Utility/Fiji.app/jars/ij-1.54p.jar	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	7	javax.swing.JScrollPane$ScrollBar	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	8	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	8	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	7	javax.swing.JScrollPane$ScrollBar	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	8	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	8	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	6	javax.swing.JPanel	5,239	529x56	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	7	javax.swing.JButton	0,5	529x22	visible=true	text=Run	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	7	javax.swing.JButton	0,34	261x22	visible=true	text=Help	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	7	javax.swing.JButton	268,34	261x22	visible=true	text=Source	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	3	com.formdev.flatlaf.ui.FlatTitlePane	0,0	800x31	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+popup	4	javax.swing.JPanel	0,1	32x30	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	5	javax.swing.JLabel	0,4	32x22	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	5	com.formdev.flatlaf.ui.FlatTitlePane$2	32,0	0x30	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	4	com.formdev.flatlaf.ui.FlatTitlePane$1	32,1	724x30	visible=true	text=Quick Search	font=Segoe UI/12	fg=rgb(140,140,140)a=255	bg=rgb(242,242,242)a=255
+popup	4	com.formdev.flatlaf.ui.FlatTitlePane$4	756,1	44x30	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+popup	5	com.formdev.flatlaf.ui.FlatTitlePane$5	0,0	44x30	visible=true	text=	font=Segoe UI/12	fg=rgb(140,140,140)a=255	bg=rgb(255,255,255)a=255
+
+field.text.after	[8-bit]
+
+== Tasks window
+tasks.window	javax.swing.JFrame	Tasks	216x304	visible=false
+tasks	0	javax.swing.JFrame	0,0	216x304	visible=false	text=	font=Dialog/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	1	javax.swing.JRootPane	8,0	200x296	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	2	javax.swing.JPanel	0,31	200x265	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	2	javax.swing.JLayeredPane	0,0	200x296	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	3	javax.swing.JPanel	0,31	200x265	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	4	javax.swing.JScrollPane	0,0	200x265	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(245,245,245)a=255
+tasks	5	javax.swing.JViewport	1,1	198x263	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	6	javax.swing.JTable	0,0	198x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+tasks	6	  JTable model	0 rows	2 cols
+tasks	7	javax.swing.CellRendererPane	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+tasks	5	javax.swing.JScrollPane$ScrollBar	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	6	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+tasks	6	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+tasks	5	javax.swing.JScrollPane$ScrollBar	0,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	6	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+tasks	6	com.formdev.flatlaf.ui.FlatScrollBarUI$FlatScrollBarButton	0,0	0x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+tasks	5	javax.swing.JViewport	1,1	198x0	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	3	com.formdev.flatlaf.ui.FlatTitlePane	0,0	200x31	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(255,255,255)a=255
+tasks	4	javax.swing.JPanel	0,1	8x30	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	5	javax.swing.JLabel	8,0	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	5	com.formdev.flatlaf.ui.FlatTitlePane$2	8,0	0x30	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	4	com.formdev.flatlaf.ui.FlatTitlePane$1	8,1	60x30	visible=true	text=Tasks	font=Segoe UI/12	fg=rgb(140,140,140)a=255	bg=rgb(242,242,242)a=255
+tasks	4	com.formdev.flatlaf.ui.FlatTitlePane$4	68,1	132x30	visible=true	text=	font=Segoe UI/12	fg=rgb(0,0,0)a=255	bg=rgb(242,242,242)a=255
+tasks	5	com.formdev.flatlaf.ui.FlatTitlePane$5	0,0	44x30	visible=true	text=	font=Segoe UI/12	fg=rgb(140,140,140)a=255	bg=rgb(255,255,255)a=255
+tasks	5	com.formdev.flatlaf.ui.FlatTitlePane$5	44,0	44x30	visible=true	text=	font=Segoe UI/12	fg=rgb(140,140,140)a=255	bg=rgb(255,255,255)a=255
+tasks	5	com.formdev.flatlaf.ui.FlatTitlePane$5	88,15	0x0	visible=false	text=	font=Segoe UI/12	fg=rgb(140,140,140)a=255	bg=rgb(255,255,255)a=255
+tasks	5	com.formdev.flatlaf.ui.FlatTitlePane$5	88,0	44x30	visible=true	text=	font=Segoe UI/12	fg=rgb(140,140,140)a=255	bg=rgb(255,255,255)a=255
+
+== finder menu rows
+menu.row	Edit > Options > Search Bar...	shortcut=none	cmd=command:net.imagej.legacy.search.SearchOptions
+menu.row	Process > Find Edges	shortcut=none	cmd=ij.plugin.filter.Filters("edge")
+menu.row	Process > Find Maxima...	shortcut=none	cmd=ij.plugin.filter.MaximumFinder
+menu.row	Process > Repeat Command	shortcut=Ctrl+R	cmd=null
+menu.row	Plugins > Shortcuts > List Commands	shortcut=none	cmd=ij.plugin.Hotkeys("list")
+menu.row	Plugins > Utilities > Find Commands...	shortcut=none	cmd=ij.plugin.CommandFinder
+menu.row	Plugins > Utilities > Commands...	shortcut=Ctrl+Shift+L	cmd=ij.plugin.frame.Commands
+menu.row	Plugins > Utilities > Search...	shortcut=none	cmd=ij.plugin.SimpleCommands("search")
+menu.row	Plugins > Utilities > Find Ops...	shortcut=none	cmd=command:net.imagej.ui.swing.ops.FindOps
+menu.row	Plugins > Utilities > Find Jar For Class	shortcut=none	cmd=script:Plugins/Utilities/Find_Jar_For_Class.bsh
+menu.row	Plugins > Utilities > Focus Search Bar	shortcut=none	cmd=command:net.imagej.legacy.search.FocusSearchBar
+menu.row	Plugins > Analyze > Find differences	shortcut=none	cmd=FindIt_
+menu.row	Plugins > Examples > Command Launchers > Command Launcher BeanShell	shortcut=none	cmd=script:Examples/Command_Launchers/Command_Launcher_BeanShell.bsh
+menu.row	Plugins > Examples > Command Launchers > Command Launcher Clojure	shortcut=none	cmd=script:Examples/Command_Launchers/Command_Launcher_Clojure.clj
+menu.row	Plugins > Examples > Command Launchers > Command Launcher Javascript	shortcut=none	cmd=script:Examples/Command_Launchers/Command_Launcher_Javascript.js
+menu.row	Plugins > Examples > Command Launchers > Command Launcher Python	shortcut=none	cmd=script:Examples/Command_Launchers/Command_Launcher_Python.py
+menu.row	Plugins > Examples > Command Launchers > Command Launcher Ruby	shortcut=none	cmd=script:Examples/Command_Launchers/Command_Launcher_Ruby.rb
+menu.row	Plugins > Examples > Find Dimension of Raw Image	shortcut=none	cmd=script:Examples/Find_Dimension_of_Raw_Image.py
+menu.row	Plugins > Process > Find Connected Regions	shortcut=none	cmd=util.Find_Connected_Regions
+menu.row	Plugins > Utilities > Repeat a Recent Command	shortcut=none	cmd=fiji.util.Recent_Commands
+commands.total	913
+shortcut	276	Commands...
+shortcut	76	Focus Search Bar

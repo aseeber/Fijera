@@ -209,8 +209,10 @@ def _register_builtins():
     and gives no reason.
 
     `Edit ▸ Undo` is `ij.plugin.Commands("undo")` — `Menus.java:140` is where ij1
-    says so. Registered under only that one of `Commands`' 31 arguments, for the
-    same reason: an argument with no branch raises rather than pretending.
+    says so. Registered under only that one of `Commands`' **eleven** arguments, for
+    the same reason: an argument with no branch raises rather than pretending. (The
+    count read 31 here until #15 counted the `cmd.equals` chain; `ij1/commands.py`
+    holds the correction and the two others beside it.)
     """
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
