@@ -1,0 +1,666 @@
+"""`Image ▸ Type ▸ 8-bit` against Fiji's own bytes (#29).
+
+Four tiers, which fail differently on purpose:
+
+  1. **Against the committed reference** — `docs/wayfinder/convert-reference.tsv`,
+     what the team's Fiji did to the milestone-1 fixture and to three specimens
+     built to discriminate rules the fixture cannot. Needs nothing installed.
+  2. **Against the real fixture's bytes** — skips loudly when the folder is not on
+     this machine, because it lives in one teammate's Downloads.
+  3. **Against the synthetic specimens**, which any machine can rebuild, so the
+     discriminating cases run everywhere.
+  4. **Against arithmetic built in the test** — the formula's own edges, where no
+     reference is needed to know the answer.
+
+The reference is Fiji driven through `IJ.run(imp, "8-bit", "")`, so it covers the
+whole command and not the arithmetic: the lock, the status text, the `changes`
+flag and the post-conversion range are all in it. See `tools/convert_reference.js`.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import convert_survey as cs                                       # noqa: E402
+
+from pyfiji.ij1 import menus, prefs                               # noqa: E402
+from pyfiji.ij1.converter import Converter, SUPPORTED_CONVERSIONS  # noqa: E402
+from pyfiji.ij1.ij import IJ, Ij, d2s                             # noqa: E402
+from pyfiji.ij1.image_converter import (ImageConverter,           # noqa: E402
+                                        NotTranscribed,
+                                        UnsupportedConversion)
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus, java_round  # noqa: E402
+from pyfiji.ij1.stack_converter import StackConverter             # noqa: E402
+from pyfiji.ij1.type_converter import convert_short_to_byte       # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager               # noqa: E402
+
+REFERENCE = (pathlib.Path(__file__).resolve().parent.parent
+             / "docs" / "wayfinder" / "convert-reference.tsv")
+
+
+def _load():
+    with REFERENCE.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+ref = _load()
+
+
+def by_case():
+    out = {}
+    for r in ref:
+        out.setdefault(r["case"], []).append(r)
+    return out
+
+
+#: The tool's own digest, deliberately **not** a second implementation here. A
+#: private copy in the test file is how `convert_survey.md5` goes unchecked — a
+#: mutation making it walk columns survived until this line replaced it.
+md5 = cs.md5
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    """Every test starts on a fresh world. The singletons are module-level by
+    design (#29), so this is the price of that decision and it is one fixture."""
+    prefs.reset()
+    WindowManager.reset()
+    saved = IJ.status_listener, IJ.log_listener, menus.update_menus_listener
+    IJ.statuses.clear()
+    IJ.logs.clear()
+    IJ.progress.clear()
+    yield
+    (IJ.status_listener, IJ.log_listener,
+     menus.update_menus_listener) = saved
+
+
+def fixture_planes():
+    if not cs.FIXTURE.exists():
+        pytest.skip(f"the fixture is not on this machine: {cs.FIXTURE}")
+    import tifffile
+    with tifffile.TiffFile(cs.FIXTURE) as tf:
+        return [p.asarray() for p in tf.pages]
+
+
+def run_8bit(planes, scale_range, source="stack"):
+    """Drive the whole command, as the reference did."""
+    arr = np.stack(planes) if source == "stack" else planes[0][None]
+    imp = ImagePlus.from_array("specimen", arr)
+    imp.set_display_range(*scale_range)
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    return imp
+
+
+# --------------------------------------------------- 1. the committed reference
+
+def test_the_reference_covers_both_branches_and_five_range_setups():
+    cases = by_case()
+    assert len(cases) == 15                # 12 from the fixture, 3 synthetic
+    assert {r["source"] for r in ref} == {"stack", "plane1", "plane2"}
+    # Both `Converter.convert` branches: `stack_in > 1` takes StackConverter,
+    # `== 1` takes ImageConverter's single-image body.
+    assert {r["stack_in"] for r in ref} == {"1", "2"}
+    setups = {c.split("_", 1)[1] for c in cases if not c.startswith("synth_")}
+    assert setups == {"open", "reset", "set_int", "set_frac", "set_nar"}
+    assert sum(1 for c in cases if c.startswith("synth_")) == 3
+    assert len(ref) == 23                  # one row per (case, plane)
+
+
+def test_every_reference_row_converted_to_8_bit_and_set_the_changes_flag():
+    for r in ref:
+        assert r["bitdepth_after"] == "8", r["case"]
+        assert r["type_after"] == str(GRAY8), r["case"]
+        assert r["changes_after"] == "true", r["case"]
+
+
+def test_the_display_range_after_a_conversion_is_always_0_to_255():
+    """`ByteProcessor` declares `private int min=0, max=255` (:20) and nothing in
+    the conversion path touches it, so the converted image shows its full range
+    whatever the 16-bit range had been — including the 7..7 of `p1blank`."""
+    for r in ref:
+        assert (r["dispmin_after"], r["dispmax_after"]) == ("0.0000", "255.0000"), \
+            r["case"]
+
+
+def test_the_stack_scales_every_slice_by_the_displayed_slices_range():
+    """StackConverter reads `imp.getProcessor().getMin()` once, before the loop
+    (:55-56), and applies it to every slice (:70). So plane 2 is scaled by plane
+    1's range, and its own 0..992 never enters into it."""
+    cases = by_case()
+    stack = {r["plane"]: r for r in cases["stack_open"]}
+    assert stack["1"]["scale_max"] == stack["2"]["scale_max"] == "10870.0000"
+    assert stack["2"]["in_max"] == "992"          # its own extent, unused
+
+
+def test_the_broadcast_changes_the_exported_bytes_and_is_not_cosmetic():
+    """The same input plane, converted under the stack's range and under its own,
+    gives different bytes. This is ADR 0007's broadcast decision being observable
+    rather than a modelling preference."""
+    cases = by_case()
+    under_stack = [r for r in cases["stack_open"] if r["plane"] == "2"][0]
+    under_own = cases["plane2_reset"][0]
+    assert under_stack["in_md5"] == under_own["in_md5"]      # same input
+    assert under_stack["scale_max"] != under_own["scale_max"]
+    assert under_stack["out_md5"] != under_own["out_md5"]    # different output
+
+
+def test_a_fractional_display_range_is_rounded_before_it_reaches_the_formula():
+    """10.4..200.6 was asked for; Fiji scaled by 10..201. `ShortProcessor.
+    setMinAndMax` applies `Math.round` on the way in (:272-273), so truncating the
+    floats instead would scale by 256/191 where ij1 uses 256/192."""
+    for case in ("stack_set_frac", "plane2_set_frac"):
+        r = by_case()[case][0]
+        assert (r["scale_min"], r["scale_max"]) == ("10.0000", "201.0000")
+    assert (java_round(10.4), java_round(200.6)) == (10, 201)
+
+
+def test_the_specimens_discriminate_the_two_open_time_range_rules():
+    """`p2max`'s plane 2 has the larger extent, so "slice 1's range" and "the whole
+    stack's range" give different answers — and Fiji chose slice 1's. The fixture
+    cannot show this, because its plane 1 holds both the global min and max."""
+    cases = by_case()
+    r = cases["synth_p2max_open"][0]
+    assert (r["scale_min"], r["scale_max"]) == ("0.0000", "500.0000")   # slice 1's
+    assert r["in_max"] == "500"
+    whole_stack_max = max(int(x["in_max"]) for x in cases["synth_p2max_open"])
+    assert whole_stack_max == 4000
+    assert float(r["scale_max"]) != whole_stack_max
+
+
+def test_a_uniform_first_slice_does_not_trigger_the_whole_stack_fallback():
+    """`FileOpener.openStack:301-303` says it should — *"find stack min and max if
+    first slice is blank"* — and on a multi-IFD TIFF it does not, because that
+    method is for a contiguous stack (`Opener.java:821-822`). Measured: 7..7."""
+    r = by_case()["synth_p1blank_open"][0]
+    assert (r["scale_min"], r["scale_max"]) == ("7.0000", "7.0000")
+    assert r["in_min"] == r["in_max"] == "7"
+
+
+# ----------------------------------------------- 2. against the fixture's bytes
+
+def test_pyfiji_matches_fijis_bytes_on_the_fixture_for_every_case():
+    planes = fixture_planes()
+    checked = 0
+    for case, group in by_case().items():
+        if case.startswith("synth_"):
+            continue
+        source = group[0]["source"]
+        src = {"plane1": [planes[0]], "plane2": [planes[1]]}.get(source, planes)
+        rng = (float(group[0]["scale_min"]), float(group[0]["scale_max"]))
+        imp = run_8bit(src, rng, source)
+        assert imp.image_type == GRAY8, case
+        assert imp.display_range() == (0.0, 255.0), case
+        for r in group:
+            assert md5(imp.plane(z=int(r["plane"]))) == r["out_md5"], \
+                f"{case} plane {r['plane']}"
+            checked += 1
+    # 5 stack cases x 2 planes + 4 plane1 + 3 plane2.
+    assert checked == 17
+
+
+def test_the_arithmetic_probes_hold_pixel_by_pixel():
+    """The digests could agree while a probe disagreed only if the TSV were
+    inconsistent with itself; asserting them separately is what makes a failure
+    legible — a wrong scale factor names the pixel it went wrong on."""
+    planes = fixture_planes()
+    for case, group in by_case().items():
+        if case.startswith("synth_"):
+            continue
+        source = group[0]["source"]
+        src = {"plane1": [planes[0]], "plane2": [planes[1]]}.get(source, planes)
+        rng = (float(group[0]["scale_min"]), float(group[0]["scale_max"]))
+        imp = run_8bit(src, rng, source)
+        for r in group:
+            out = imp.plane(z=int(r["plane"]))
+            for probe in r["vprobes"].split(";"):
+                if not probe:
+                    continue
+                xy, vals = probe.split(":")
+                x, y = (int(v) for v in xy.split(","))
+                vin, vout = (int(v) for v in vals.split("->"))
+                assert out[y, x] == vout, f"{case} at {x},{y} (in {vin})"
+
+
+def test_the_fixture_opens_at_the_range_fiji_opens_it_at():
+    """PyFiji's own `Opener` rule, not a pinned value: `opener.set_open_display_range`
+    against what Fiji recorded."""
+    from pyfiji.ij1.opener import open_image
+    if not cs.FIXTURE.exists():
+        pytest.skip(f"the fixture is not on this machine: {cs.FIXTURE}")
+    imp = open_image(cs.FIXTURE)
+    r = by_case()["stack_open"][0]
+    assert imp.display_range() == (float(r["scale_min"]), float(r["scale_max"]))
+    assert imp.stack_size() == 2 and imp.n_slices == 2
+    assert imp.bit_depth() == 16
+
+
+def test_the_opener_reads_both_pages_where_imread_would_return_one():
+    """#28's hazard, asserted on the reader rather than on the survey tool: the
+    fixture's pages each carry their own shape, so tifffile sees two series and
+    `imread()` returns series 0 alone."""
+    import tifffile
+    from pyfiji.ij1.opener import read_tiff_planes
+    if not cs.FIXTURE.exists():
+        pytest.skip(f"the fixture is not on this machine: {cs.FIXTURE}")
+    assert len(read_tiff_planes(cs.FIXTURE)) == 2
+    assert tifffile.imread(cs.FIXTURE).shape == (2048, 2048)     # one plane
+
+
+# ------------------------------------------------- 3. the synthetic specimens
+
+@pytest.mark.parametrize("name", sorted(cs.SPECIMENS))
+def test_pyfiji_matches_fiji_on_each_discriminating_specimen(name):
+    group = by_case()[f"synth_{name}_open"]
+    planes = list(cs.SPECIMENS[name]())
+    rng = (float(group[0]["scale_min"]), float(group[0]["scale_max"]))
+    imp = run_8bit(planes, rng)
+    for r in group:
+        assert md5(imp.plane(z=int(r["plane"]))) == r["out_md5"], \
+            f"{name} plane {r['plane']}"
+
+
+@pytest.mark.parametrize("name", sorted(cs.SPECIMENS))
+def test_the_open_time_range_rule_matches_fiji_on_each_specimen(name):
+    """`cs.open_display_range` is slice 1's extent with no fallback. Run against all
+    three specimens, one of which would expose a fallback if there were one."""
+    r = by_case()[f"synth_{name}_open"][0]
+    imp = ImagePlus.from_array("x", np.stack(cs.SPECIMENS[name]()))
+    cs.open_display_range(imp)
+    assert imp.display_range() == (float(r["scale_min"]), float(r["scale_max"]))
+
+
+# --------------------------------------------- 4. the formula's own edges
+
+def test_the_scale_factor_is_256_over_range_plus_one():
+    """`256.0/(max-min+1)`. With min=0, max=255 the factor is exactly 1, so an
+    8-bit-valued 16-bit image passes through unchanged — which `255.0/(max-min)`
+    would not manage."""
+    a = np.arange(256, dtype=np.uint16).reshape(16, 16)
+    assert np.array_equal(convert_short_to_byte(a, 0, 255), a.astype(np.uint8))
+
+
+def test_the_plus_one_is_load_bearing():
+    """Swept over the whole range rather than sampled, because a sample is how
+    this passes by accident: `[0, 500, 1000]` agrees under both formulas, while
+    369 of the 1001 values in 0..1000 do not. On the fixture's own 0..10870 range
+    the two disagree on 5284 values."""
+    hi = 10870                                   # the fixture's own display max
+    a = np.arange(hi + 1, dtype=np.uint16)[None, :]
+    right = convert_short_to_byte(a, 0, hi)
+    wrong = np.clip((a.astype(np.float64) * 255.0 / hi + 0.5).astype(np.int64),
+                    0, 255).astype(np.uint8)
+    assert int((right != wrong).sum()) == 5284
+
+
+def test_rounding_is_half_up_and_not_bankers():
+    """`(int)(v*scale+0.5)`. With scale exactly 0.5, an input of 1 gives 1.0 -> 1
+    and an input of 3 gives 2.0 -> 2; `numpy.round` would send 0.5 to 0 and 1.5 to
+    2. CONTEXT.md's ninth caution is this, three times over."""
+    assert java_round(2.5) == 3 and java_round(3.5) == 4
+    assert round(2.5) == 2                       # Python's, for contrast
+    a = np.array([[1, 3, 5, 7]], dtype=np.uint16)
+    got = convert_short_to_byte(a, 0, 511)       # scale = 256/512 = 0.5
+    assert list(got[0]) == [1, 2, 3, 4]          # 0.5->1, 1.5->2, 2.5->3, 3.5->4
+
+
+def test_the_low_clamp_happens_before_the_multiply_and_the_high_one_after():
+    a = np.array([[0, 50, 100, 4000]], dtype=np.uint16)
+    got = convert_short_to_byte(a, 100, 200)
+    assert got[0][0] == 0 and got[0][1] == 0     # below min, clamped pre-scale
+    assert got[0][3] == 255                      # far above, clamped post-scale
+
+
+def _both_clamps_after(a, lo, hi):
+    """The tempting simplification: one `clip(0, 255)` at the end."""
+    scale = 256.0 / (hi - lo + 1)
+    v = ((a.astype(np.int64) - lo) * scale + 0.5).astype(np.int64)
+    return np.clip(v, 0, 255).astype(np.uint8)
+
+
+def test_collapsing_the_two_clamps_agrees_for_every_range_a_user_can_set():
+    """So the split is *not* justified by ordinary pixels, and saying it is would
+    be a claim the code does not support. Swept over six ranges including the
+    fixture's own and the `p1blank` degenerate 7..7."""
+    a = np.arange(4001, dtype=np.uint16)[None, :]
+    for lo, hi in [(0, 10870), (0, 1000), (100, 500), (7, 7), (500, 3000),
+                   (0, 255)]:
+        assert np.array_equal(convert_short_to_byte(a, lo, hi),
+                              _both_clamps_after(a, lo, hi)), (lo, hi)
+
+
+def test_the_clamp_order_decides_the_pixels_once_the_range_is_reversed():
+    """And here it earns its place. `max < min` makes `scale` negative, and
+    `ShortProcessor.setMinAndMax` does **not** guard against it — `ByteProcessor`'s
+    returns early instead (`ByteProcessor.java:434-435`), so this is an asymmetry
+    between the two processors and not dead input."""
+    a = np.arange(4001, dtype=np.uint16)[None, :]
+    right = convert_short_to_byte(a, 100, 50)
+    collapsed = _both_clamps_after(a, 100, 50)
+    assert int((right != collapsed).sum()) == 4000
+    # ij1's order: everything at or below `min` is clamped to 0 first, so a
+    # negative scale can only ever be applied to values above it.
+    assert right[0][0] == 0 and right[0][50] == 0
+
+
+def test_a_fractional_range_set_through_the_command_reaches_the_formula_rounded():
+    """The reference records the range *after* `Math.round`, so pinning a test to
+    `scale_min`/`scale_max` asks PyFiji to round nothing. This one asks for
+    10.4..200.6 and compares against Fiji's `set_frac` bytes, which is the only way
+    the rounding is on the path being measured."""
+    planes = fixture_planes()
+    group = by_case()["stack_set_frac"]
+    imp = ImagePlus.from_array("specimen", np.stack(planes))
+    imp.set_display_range(10.4, 200.6)
+    assert imp.display_range() == (10.0, 201.0)
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    for r in group:
+        assert md5(imp.plane(z=int(r["plane"]))) == r["out_md5"], r["plane"]
+
+
+def test_a_fractional_range_rounds_on_a_specimen_too_so_it_runs_everywhere():
+    """The test above needs one teammate's Downloads folder. This one needs
+    nothing, and pins the same rule: 10.4..200.6 must scale by 256/192, which is
+    what an unrounded 10.4..200.6 would not do."""
+    a = np.arange(4001, dtype=np.uint16)[None, :]
+    imp = ImagePlus.from_array("s", a)
+    imp.set_display_range(10.4, 200.6)
+    lo, hi = imp.display_range()
+    assert (lo, hi) == (10.0, 201.0)
+    rounded = convert_short_to_byte(a, lo, hi)
+    unrounded = convert_short_to_byte(a, 10.4, 200.6)   # 256/191, not 256/192
+    assert not np.array_equal(rounded, unrounded)
+
+
+def test_the_digest_follows_row_major_order_which_is_ij1s():
+    """`md5` is the tool's, shared with the reference script. What is load-bearing
+    is `tobytes()`'s **C order**, which is ij1's own: a reader handing back an
+    axis-swapped plane must digest differently rather than silently matching."""
+    a = np.arange(12, dtype=np.uint8).reshape(3, 4)
+    assert md5(a) != hashlib.md5(a.tobytes(order="F")).hexdigest()
+    assert md5(a) == hashlib.md5(a.tobytes()).hexdigest()
+    assert md5(a.T) != md5(a)
+
+
+def test_a_zero_width_display_range_scales_by_256_rather_than_dividing_by_zero():
+    """The `p1blank` specimen opens at 7..7, so this is a reachable state and not a
+    hypothetical: `256.0/(7-7+1)` is 256, so everything above the min saturates."""
+    a = np.array([[0, 6, 7, 8, 4000]], dtype=np.uint16)
+    got = convert_short_to_byte(a, 7, 7)
+    assert list(got[0]) == [0, 0, 0, 255, 255]
+
+
+def test_the_conversion_is_the_same_arithmetic_the_screen_already_used():
+    """`TypeConverter.convertShortToByte` and `ShortProcessor.create8BitImage` are
+    the same seven lines (`TypeConverter.java:53-63`, `ShortProcessor.java:125-145`),
+    so converting exports exactly the bytes that were on screen. Asserted so that
+    if either drifts upstream the suite says which."""
+    from pyfiji.ij1 import short_processor
+    rng = np.random.default_rng(11)
+    a = rng.integers(0, 4000, (64, 64)).astype(np.uint16)
+    for lo, hi in [(0, 4000), (100, 500), (7, 7), (0, 255), (10, 201)]:
+        assert np.array_equal(convert_short_to_byte(a, lo, hi),
+                              short_processor.to_display(a, lo, hi)), (lo, hi)
+
+
+def test_not_scaling_truncates_instead_of_rescaling():
+    """`doScaling=False`, `TypeConverter.java:64-72`. Unreachable from the menu in
+    1.54p — the load is commented out at `ImageConverter.java:14` — but
+    `setDoScaling` is public and macros call it."""
+    a = np.array([[0, 200, 255, 256, 65535]], dtype=np.uint16)
+    assert list(convert_short_to_byte(a, 0, 1000, do_scaling=False)[0]) == \
+        [0, 200, 255, 255, 255]
+
+
+# ---------------------------------------------- the command's own side effects
+
+def test_the_command_shows_the_status_text_fiji_shows():
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert "Converting to 8-bit..." in IJ.statuses
+
+
+def test_a_locked_image_is_not_converted_and_says_so():
+    """`Converter.run:32-33`. The log line is ij1's exact text, and the image is
+    left 16-bit — a conversion that silently proceeded would be the bug."""
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    imp.lock()
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert imp.image_type == GRAY16
+    assert any("<<Converter: image is locked" in m for m in IJ.logs)
+
+
+def test_the_command_unlocks_even_when_the_conversion_raises():
+    """Not ij1's structure — ij1 unlocks on the normal path only (`:29-30`) and
+    relies on `convert` catching. PyFiji uses `finally`, because a
+    `NotTranscribed` escaping with the lock held would wedge the image for the
+    rest of the session with no way to clear it from the UI."""
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.float32))
+    WindowManager.set_current_image(imp)
+    with pytest.raises(NotTranscribed):
+        Converter().run("8-bit")
+    assert not imp.locked
+
+
+def test_a_selection_survives_the_type_change():
+    """`Converter.convert` deletes the ROI at :50 and restores it at :141-142."""
+    imp = ImagePlus.from_array("s", np.zeros((8, 8), np.uint16))
+    imp.roi = (1, 2, 3, 4)
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert imp.roi == (1, 2, 3, 4)
+    assert imp.image_type == GRAY8
+
+
+def test_an_unknown_label_leaves_the_image_and_the_changes_flag_alone():
+    """`:123-126` — a label the command does not implement restores `changes` and
+    returns, with no error dialog. A different exit from `:132-140`."""
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    conv = Converter()
+    conv.imp = imp
+    conv.convert("Not A Real Label")
+    assert imp.changes is False
+    assert imp.image_type == GRAY16
+    assert not any("Supported Conversions" in m for m in IJ.logs)
+
+
+def test_an_unsupported_conversion_restores_changes_and_shows_the_list(monkeypatch):
+    """`:132-140`, in ij1's order: the dialog, then a blank status, then `changes`
+    back, then `updateMenus`.
+
+    The exception is injected, because **no image type can reach it via the 8-bit
+    label**: ij1 supports 8-bit from all five types, so `unsupportedConversion` is
+    unreachable from this row and only labels like `16-bit` (which
+    `convertToGray16` rejects for `COLOR_256`) can trigger it. Injecting is what
+    lets the handler be tested without pretending an unsupported 8-bit conversion
+    exists — an RGB image raises `NotTranscribed` here, which is a different claim.
+    """
+    class Raiser:
+        def __init__(self, imp):
+            pass
+
+        def convert_to_gray8(self):
+            raise UnsupportedConversion("injected")
+
+    monkeypatch.setattr("pyfiji.ij1.converter.ImageConverter", Raiser)
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    conv = Converter()
+    conv.imp = imp
+    conv.convert("8-bit")
+    assert imp.changes is False
+    assert any("Supported Conversions" in m for m in IJ.logs)
+    assert IJ.statuses[-1] == ""
+    assert "16-bit -> 8-bit*" in SUPPORTED_CONVERSIONS
+
+
+def test_an_rgb_image_is_not_reported_as_an_unsupported_conversion():
+    """ij1 converts RGB to 8-bit grayscale, so saying "unsupported" would be a
+    fidelity lie that looks like faithfulness — the distinction
+    `NotTranscribed`/`UnsupportedConversion` exists for exactly this."""
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint32))   # COLOR_RGB
+    with pytest.raises(NotTranscribed):
+        ImageConverter(imp).convert_to_gray8()
+    assert not issubclass(NotTranscribed, UnsupportedConversion)
+
+
+def test_no_image_open_reports_it_rather_than_raising():
+    Converter().run("8-bit")
+    assert any("no images open" in m for m in IJ.logs)
+
+
+def test_the_title_is_set_again_after_converting():
+    """`:31` — the same string back, for the Window menu's size column. Observable
+    only as the repaint it triggers, which is what is asserted."""
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    seen = []
+    imp.repaint_listener = seen.append
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert len(seen) >= 2          # repaintWindow at :144, then setTitle at :31
+
+
+def test_updating_the_menus_moves_the_check_mark_to_the_new_type():
+    got = []
+    menus.update_menus_listener = got.append
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    assert menus.update_menus() == "16-bit"
+    Converter().run("8-bit")
+    assert got[-1] == "8-bit"
+
+
+def test_no_image_leaves_every_type_row_unchecked():
+    """`Menus.java:1236-1247` clears all nine and returns. Not a fallback to
+    8-bit, which is what a `dict.get` with a default would have produced."""
+    assert menus.checked_type_label() is None
+    assert len(menus.TYPE_ITEMS) == 9
+
+
+def test_the_stack_status_text_says_8_bits_where_the_command_said_8_bit():
+    """Two user-visible strings that differ by one letter: `Converter.convert:46`
+    builds "Converting to 8-bit..." and `StackConverter:74` shows
+    "Converting to 8-bits: i/n". Both are reproduced verbatim."""
+    imp = ImagePlus.from_array("s", np.zeros((2, 4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert "Converting to 8-bit..." in IJ.statuses
+    assert any(s.startswith("Converting to 8-bits: ") for s in IJ.statuses)
+
+
+def test_the_current_slice_survives_a_stack_conversion():
+    """`StackConverter:28, 89` — `setSlice(currentSlice)` at the end, so the user is
+    left looking at the slice they were on."""
+    imp = ImagePlus.from_array("s", np.zeros((3, 4, 4), np.uint16))
+    imp.set_slice(2)
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert imp.current_slice == 2
+    assert imp.image_type == GRAY8
+
+
+def test_a_single_image_conversion_does_not_take_the_stack_branch():
+    """`ImageConverter.convertToGray8:25-28` delegates and returns *before* the
+    inverting-LUT postlude at `:51-54`, so the two branches differ by more than
+    the loop. With the preference on, a single image raises and a stack does not."""
+    prefs.set(prefs.USE_INVERTING_LUT, True)
+    one = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    with pytest.raises(NotTranscribed):
+        ImageConverter(one).convert_to_gray8()
+    assert one.image_type == GRAY8            # it converted, then hit the postlude
+
+    many = ImagePlus.from_array("s", np.zeros((2, 4, 4), np.uint16))
+    ImageConverter(many).convert_to_gray8()   # no raise: the postlude is skipped
+    assert many.image_type == GRAY8
+
+
+def test_stackconverter_refuses_a_single_image():
+    """`StackConverter`'s constructor throws "Stack required" (:19-20)."""
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    with pytest.raises(UnsupportedConversion):
+        StackConverter(imp)
+
+
+def test_progress_is_reported_about_twenty_times_however_long_the_stack():
+    """`inc = nSlices/20`, integer division, floored at 1 (:57-58), then one final
+    `showProgress(1.0)` from `StackConverter:90`.
+
+    The count is 21 and not 22: `Converter.convert`'s own `showProgress(1.0)` sits
+    **inside** the single-image branch (`:127`), so a stack does not get it. That
+    off-by-one is the reason this test counts rather than merely checking the last
+    value."""
+    imp = ImagePlus.from_array("s", np.zeros((40, 4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert len(IJ.progress) == 21
+    assert len([p for p in IJ.progress if p < 1.0]) == 19   # i=40 reports 1.0
+    assert IJ.progress[-1] == 1.0
+
+
+def test_a_short_stack_still_reports_progress_every_slice():
+    """`if (inc<1) inc = 1` — a 3-slice stack reports 3 times, not zero."""
+    imp = ImagePlus.from_array("s", np.zeros((3, 4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert len(IJ.progress) == 4          # 3 in the loop, 1 final
+
+
+def test_the_singletons_are_swappable_which_is_what_the_seam_is_for():
+    """#29's decision: `IJ` is an instance behind a module name, so a command's
+    world can be replaced without a Qt event loop or a global reset."""
+    import pyfiji.ij1.ij as ij_mod
+    real, fake = ij_mod.IJ, Ij()
+    try:
+        ij_mod.IJ = fake
+        fake.show_status("hello")
+        assert fake.statuses == ["hello"]
+        assert "hello" not in real.statuses
+    finally:
+        ij_mod.IJ = real
+
+
+def test_d2s_rounds_half_to_even_where_java_round_rounds_half_up():
+    """ij1 rounds two different ways. `IJ.d2s` goes through a `DecimalFormat` built
+    with no `setRoundingMode` (`IJ.java:113-117`), so it takes Java's HALF_EVEN
+    default; `ShortProcessor.setMinAndMax` uses `Math.round`, which is half-up.
+    Only exactly-representable halves are asserted — 2.345 is not 2.345 in a
+    double, and the two languages' formatters may differ in the last digit there.
+    """
+    assert (d2s(0.5, 0), d2s(1.5, 0), d2s(2.5, 0)) == ("0", "2", "2")
+    assert d2s(-2.5, 0) == "-2"
+    assert (java_round(0.5), java_round(1.5), java_round(2.5)) == (1, 2, 3)
+    assert d2s(1.25, 1) == "1.2"
+
+
+def test_the_executer_looks_a_command_up_by_its_menu_label():
+    """The label *is* the key (`Executer.java:130-150`), and an unregistered label
+    is a silent no-op — which `ij1/menus.py`'s many unbacked rows depend on."""
+    from pyfiji.ij1 import executer
+    assert "8-bit" in executer.COMMANDS
+    assert executer.run("No Such Command") is None
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    executer.run("8-bit")
+    assert imp.image_type == GRAY8
+
+
+def test_every_type_row_is_registered_even_where_it_is_not_transcribed():
+    """A menu row that silently does nothing gives the user no reason; the eight
+    unbuilt labels raise with the ij1 method named instead."""
+    from pyfiji.ij1 import executer
+    for label in menus.TYPE_ITEMS:
+        assert label in executer.COMMANDS, label
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
+    WindowManager.set_current_image(imp)
+    with pytest.raises(NotTranscribed):
+        executer.run("32-bit")

@@ -6,11 +6,16 @@ drawn by Qt instead — the one knowing divergence in ADR 0002, accepted because
 the toolkits that give a real Win32 menu bar provably cannot set ij1's 15 pt menu
 font.
 """
+import sys
+
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_menubar
-from pyfiji.ij1 import imagej, menus
+from pyfiji.ij1 import executer, imagej, menus
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
 from pyfiji.ui.menu_style import Ij1MenuStyle
@@ -136,6 +141,8 @@ class MainWindow(QWidget):
         # Held on the instance because `setStyle` does not take ownership: let this go
         # out of scope and the popups revert mid-session.
         self.menu_style = Ij1MenuStyle()
+        #: label -> QAction, for the nine checkable `Image ▸ Type` rows.
+        self._type_actions = {}
         self._build_menus()
         v.addWidget(self.menubar)
 
@@ -153,6 +160,13 @@ class MainWindow(QWidget):
 
         self.setFixedSize(self.sizeHint())
         self.image_windows = []
+
+        # The seams `ij1.ij` and `ij1.menus` expose, wired once. A command reaches
+        # the status bar and the check mark without knowing Qt exists, which is what
+        # lets `tests/test_convert.py` drive the whole command with no event loop.
+        IJ.status_listener = self.set_status
+        IJ.log_listener = self._log
+        menus.update_menus_listener = self._check_type_row
 
     def _build_menus(self):
         for name, items in menus.MENUS:
@@ -177,7 +191,17 @@ class MainWindow(QWidget):
                     sub.setFont(self.menu_font)
                     sub.setStyle(self.menu_style)
                     for si in menus.SUBMENU_ITEMS.get(label, ["(contents)"]):
-                        sub.addAction(si)
+                        if si == "-":
+                            sub.addSeparator()
+                            continue
+                        act = sub.addAction(si)
+                        # `Image ▸ Type`'s nine rows are the checkable ones — the
+                        # only CheckboxMenuItems in ij1's menu bar besides
+                        # `Help ▸ Examples ▸ Autorun Examples` (`Menus.java:1236`).
+                        if si in menus.TYPE_ITEMS:
+                            act.setCheckable(True)
+                            self._type_actions[si] = act
+                        self._connect_command(act, si)
                 else:
                     txt, _, sc = label.rpartition(" ^")
                     if not txt:
@@ -198,12 +222,62 @@ class MainWindow(QWidget):
                         ("Ctrl+Shift+" if shift else "Ctrl+") + key))
                     m.addAction(act)
 
+    # -- the command layer's UI end ---------------------------------------
+    def _connect_command(self, act, label):
+        """Point a menu row at `ij1.executer`, which owns the label -> command map.
+
+        The UI holds no command identity of its own — it passes the label through,
+        exactly as `Executer` does. A row with no registered command is a no-op, as
+        ij1's is (`executer.Executer.run`), which matters because `ij1/menus.py` is a
+        hand-written table with many rows nothing backs yet.
+        """
+        if label not in executer.COMMANDS:
+            return
+        act.triggered.connect(lambda _checked=False, l=label: self._run(l))
+
+    def _run(self, label):
+        """Run a command and report what PyFiji has not built, rather than dying.
+
+        `NotTranscribed` means Fiji supports this and PyFiji does not — the one
+        thing that must never be silent and must never masquerade as ij1's own
+        *unsupported conversion* dialog, which is a different statement. It goes to
+        the status bar and the log with the ij1 method named.
+        """
+        try:
+            executer.run(label)
+        except NotTranscribed as e:
+            IJ.show_status(f"Not built yet: {label}")
+            IJ.log(f"<<PyFiji: {label} is not transcribed — {e}>>")
+
+    def _log(self, s):
+        """`IJ.log`'s sink. ij1 opens a Log window; PyFiji has none, so this goes to
+        stderr rather than nowhere — a swallowed `<<Converter: image is locked>>`
+        would be a silent failure."""
+        print(s, file=sys.stderr)
+
+    def _check_type_row(self, label):
+        """`Menus.updateMenus`'s sink — tick one of the nine rows, or none.
+
+        All nine are cleared first and no image leaves them all clear, which is
+        ij1's own behaviour (`Menus.java:1236-1247`) and not a fallback to 8-bit.
+        """
+        for name, act in self._type_actions.items():
+            act.setChecked(name == label)
+
     def set_status(self, s):
         self.status_bar.set_status(s)
 
-    def open_image(self, img16, name):
+    def open_image(self, imp):
+        """Show an `ImagePlus` and make it the current image.
+
+        Takes an `ImagePlus` rather than an array and a name: a command asks
+        `WindowManager` what to act on, so an image that is not registered there is
+        an image no menu row can reach.
+        """
         from pyfiji.ui.image_window import ImageWindow
-        w = ImageWindow(self, img16, name)
+        w = ImageWindow(self, imp)
         self.image_windows.append(w)
+        WindowManager.set_current_image(imp)
+        menus.update_menus()
         w.show()
         return w

@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Ten standing cautions. A reference asset nobody diffs against is not evidence.
+Twelve standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -277,6 +277,35 @@ reference script printed `raw` for a table before the constants were counted. Tw
 enumeration in two places. And treat a *maintenance* comment as a live signal rather than
 documentation: "don't forget to also update X" is written by someone who expects X to fall
 behind, and checking whether it has costs one `len()`.
+
+**And a fixture that cannot separate two candidate rules will pass under the wrong one
+(#29).** An opened 16-bit stack's display range is slice 1's extent
+(`Opener.openTiffStack`, `Opener.java:905-911`). `FileOpener.openStack` has a *different*
+rule for a contiguous stack — slice 1's extent, falling back to the **whole stack's** when
+slice 1 is uniform (`FileOpener.java:301-303`) — and reading that method is how the wrong
+one got transcribed. The milestone fixture agrees with both, because its plane 1 happens to
+hold the global minimum *and* the global maximum, so a wrong transcription reproduced the
+team's own file byte-for-byte. Three 64×64 specimens separated them in one Fiji run: one
+whose second plane is brighter refutes the whole-stack rule, and one whose **first plane is
+uniform** refutes the fallback — it opens at `7..7`, so the branch demonstrably never runs.
+Two habits. **Before trusting a rule read from source, ask what specimen would fail if the
+rule were the other plausible one**, and build that specimen — it is usually a few lines and
+one more row in the reference. And when two methods in the same class implement the same
+concept differently, the question is not which is right but **which one this input reaches**;
+here it is decided by TIFF layout, one `FileInfo` per page versus one with `nImages>1`, which
+nothing in the pixel data hints at. This is the measured sibling of #26's caution: there the
+two specimens were the same kind of thing, here the one specimen could not distinguish the
+two hypotheses.
+
+**And a reference that records a value *after* a transformation cannot test the
+transformation (#29).** Fiji's reference stores the display range each conversion actually
+scaled by — which is the range **after** `ShortProcessor.setMinAndMax`'s `Math.round`. Pinning
+a test to that column and comparing pixels asserts the arithmetic beautifully and asks PyFiji
+to round *nothing*: a mutation deleting the rounding survived a suite that compared 23 plane
+digests against Fiji. The fix is to drive the *input* the user gives (10.4..200.6) and compare
+against the reference's bytes, not to feed the reference's own numbers back in. So when a
+reference column is derived, note which side of the derivation it sits on, and keep at least
+one test that starts upstream of it.
 
 **And a ticket carries the assumptions of the session that wrote it (#18, #22, #27).** All
 three of these tickets stated their own mechanism, and each was wrong in a way that no

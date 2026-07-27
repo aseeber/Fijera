@@ -1,28 +1,72 @@
-"""SCAFFOLDING — one image's window, standing in for ij.gui.ImageWindow."""
+"""SCAFFOLDING — one image's window, standing in for ij.gui.ImageWindow.
+
+**Takes an `ImagePlus`.** It used to take a bare `uint16` plane and a name, which
+was enough while nothing could change an image; `Image ▸ Type ▸ 8-bit` changes the
+type, the subtitle and the drawn bytes, so the window has to hold the image and
+re-read it.
+
+THE SLICE SCROLLBAR IS SCAFFOLDING AND NOT MEASURED
+===================================================
+
+ij1 uses a **different class** for a stack — `ij.gui.StackWindow` extends
+`ImageWindow` and adds AWT `Scrollbar`s — and none of its geometry has been
+measured against Fiji. What is here is a `QScrollBar` sized to the canvas so that
+opening the milestone-1 fixture shows both of its slices and the `1/2` in the
+subtitle, rather than silently showing plane 1 as though the file had one image.
+`docs/wayfinder/first-milestones.md` already assigns the slice scrollbar to
+**milestone 2**, which is where its fidelity work belongs; do not read this widget
+as a transcription of `StackWindow`, and do not cite any of its dimensions.
+"""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QScrollBar, QWidget
 
 from pyfiji.ij1 import fonts, image_plus, image_window
 from pyfiji.ui.canvas import Canvas
 from pyfiji.ui.fonts import ij_font
 
+#: Not ij1's. See the class docstring — `StackWindow`'s scrollbar has not been
+#: measured, and naming this as a constant keeps it findable when it is.
+SCROLLBAR_HEIGHT = 16
+
 
 class ImageWindow(QWidget):
-    def __init__(self, app, img16, name):
+    def __init__(self, app, imp):
         super().__init__()
         self.app = app
-        self.name = name
-        self.canvas = Canvas(self, img16)
+        self.imp = imp
+        self.canvas = Canvas(self, imp)
         self.canvas.setParent(self)
-        ih, iw = img16.shape
+        iw, ih = imp.width, imp.height
         scr = QApplication.primaryScreen().availableGeometry()
         mag = image_window.initial_mag(iw, ih, scr.width(), scr.height())
         self.canvas.mag = mag
         self.canvas.fit(int(iw * mag), int(ih * mag))
+        self.slider = None
+        if imp.stack_size() > 1:
+            self.slider = QScrollBar(Qt.Horizontal, self)
+            self.slider.setRange(1, imp.stack_size())
+            self.slider.setValue(imp.current_slice)
+            self.slider.setPageStep(1)
+            self.slider.valueChanged.connect(self._slice_changed)
         self._place()
         self.setStyleSheet(
             f"background-color: rgb{image_window.IMAGE_WINDOW_BG};")
+        # ImagePlus.repaintWindow's listener seam, so a command that finishes ends
+        # up repainting this window without knowing Qt exists.
+        imp.repaint_listener = lambda _imp: self.image_changed()
+        self.refresh()
+
+    def _slice_changed(self, n):
+        self.imp.set_slice(n)
+        self.canvas.refresh_pixels()
+        self.update()                        # the subtitle carries the slice number
+
+    def image_changed(self):
+        """A command has altered the image: re-read type, pixels and subtitle."""
+        if self.slider is not None and self.imp.stack_size() != self.slider.maximum():
+            self.slider.setRange(1, self.imp.stack_size())
+        self.canvas.refresh_pixels()
         self.refresh()
 
     def _place(self):
@@ -32,12 +76,18 @@ class ImageWindow(QWidget):
         # not a widget, so it does not participate in the layout.
         self.canvas.move(image_window.HGAP,
                          image_window.TEXT_GAP + image_window.VGAP)
+        extra = 0
+        if self.slider is not None:
+            self.slider.setGeometry(image_window.HGAP,
+                                    image_window.TEXT_GAP + image_window.VGAP + ch,
+                                    cw, SCROLLBAR_HEIGHT)
+            extra = SCROLLBAR_HEIGHT
         self.resize(cw + 2 * image_window.HGAP,
-                    ch + image_window.TEXT_GAP + 2 * image_window.VGAP)
+                    ch + extra + image_window.TEXT_GAP + 2 * image_window.VGAP)
 
     def refresh(self):
         self._place()
-        self.setWindowTitle(image_plus.title_bar(self.name, self.canvas.mag))
+        self.setWindowTitle(image_plus.title_bar(self.imp.title, self.canvas.mag))
         self.update()
 
     def paintEvent(self, _):
@@ -57,9 +107,10 @@ class ImageWindow(QWidget):
         # which the JDK fixes at Dialog 12. An earlier version used 9.
         qp.setFont(ij_font(fonts.INFO_LINE_FONT_SIZE))
         qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
-        ih, iw = self.canvas.img16.shape
+        imp = self.imp
         qp.drawText(5, image_window.TEXT_GAP,
-                    image_window.subtitle(iw, ih, 16))
+                    image_window.subtitle(imp.width, imp.height, imp.bit_depth(),
+                                          imp.stack_size(), imp.current_slice))
         c = self.canvas
         if image_window.draws_border(c.width(), c.height()):
             qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))

@@ -300,7 +300,27 @@ def test_the_16bit_range_does_not_apply_to_8_bit_images():
     img = ImagePlus.from_array("s", np.full((4, 4), 7, np.uint8))
     prefs.set(prefs.DEFAULT_16BIT_RANGE, 12)
     img.reset_display_range()
-    assert img.display_range() == (7.0, 7.0)
+    # Not 0..4095, which is what the 16-bit range would have given.
+    assert img.display_range() != (0.0, 4095.0)
+    # And 0..255 rather than the data's own 7..7: the third branch is per pixel
+    # type, and `ByteProcessor.resetMinAndMax` is `setMinAndMax(0, 255)`
+    # (ByteProcessor.java:476-478) where ShortProcessor's scans the data. This
+    # assertion read (7.0, 7.0) until #29, which is the value the shared
+    # data-scanning path produced; every `dispmax_after` in
+    # docs/wayfinder/convert-reference.tsv says 255, so Fiji settles it.
+    assert img.display_range() == (0.0, 255.0)
+
+
+def test_an_8_bit_reset_ignores_the_data_entirely():
+    """`ByteProcessor.resetMinAndMax` never looks at the pixels, so two 8-bit
+    images with wildly different content reset to the same range. Separated from
+    the test above because that one is about a *preference* not applying and this
+    one is about the branch being per-type."""
+    dark = ImagePlus.from_array("d", np.full((4, 4), 3, np.uint8))
+    bright = ImagePlus.from_array("b", np.full((4, 4), 200, np.uint8))
+    dark.reset_display_range()
+    bright.reset_display_range()
+    assert dark.display_range() == bright.display_range() == (0.0, 255.0)
 
 
 def test_reset_falls_back_to_the_true_data_range_not_autos_histogram_walk():

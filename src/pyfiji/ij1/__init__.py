@@ -4,6 +4,9 @@ One module per ij1 source file, named after it, so any citation resolves to
 exactly one module here:
 
     imagej.py            ij/ImageJ.java
+    ij.py                ij/IJ.java          (two different upstream files:
+                                            ij/ImageJ.java is the AWT Frame,
+                                            ij/IJ.java the static facade)
     menus.py             ij/Menus.java
     toolbar.py           ij/gui/Toolbar.java
     progress_bar.py      ij/gui/ProgressBar.java
@@ -12,13 +15,29 @@ exactly one module here:
     image_plus.py        ij/ImagePlus.java  (also stands in for ij/ImageStack.java
                                             — see ADR 0007 on why the stack is a
                                             PlaneSource and not its own module)
+    window_manager.py    ij/WindowManager.java
+    executer.py          ij/Executer.java
+    opener.py            ij/io/Opener.java
+    converter.py         ij/plugin/Converter.java
+    image_converter.py   ij/process/ImageConverter.java
+    stack_converter.py   ij/process/StackConverter.java
+    type_converter.py    ij/process/TypeConverter.java
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
     prefs.py             ij/Prefs.java
     roi.py               ij/gui/Roi.java
+    byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java
     contrast_adjuster.py ij/plugin/frame/ContrastAdjuster.java
     fonts.py             NOT a transcription — see its docstring
+
+**Two of these hold a module-level singleton**, `ij.py` and `window_manager.py`,
+because ij1's `IJ` and `WindowManager` are classes of static methods over static
+state. They are *instances* behind a module name so that a test can swap one; the
+reasoning is in `ij.py`'s docstring and in docs/adr/0008-command-layer.md. That ADR
+also fixes what a **command** is — a class named after its ij1 plugin, reached by
+menu label through `executer.py` — which is the shape every command after
+`converter.py` follows, and it is why the UI holds no command identity of its own.
 
 Colours and constants live in the module transcribing the class that *defines*
 them, never collected into a shared colours module: that is what keeps a citation

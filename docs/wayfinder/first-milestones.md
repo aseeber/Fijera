@@ -38,6 +38,17 @@ Around the conversion, `Converter.run` does five things worth reproducing (`Conv
 - sets `imp.changes = true` (so closing prompts to save)
 - shows `Converting to 8-bit...` in the status bar
 
+**Which class does the work depends on the stack size, and the fixture is a stack.** `Converter.convert` splits at `Converter.java:44-45`, and `ImageConverter.convertToGray8` *returns* at `:25-28` before its own body runs:
+
+```java
+if (imp.getStackSize()>1) {
+    new StackConverter(imp).convertToGray8();
+    return;
+}
+```
+
+So a click on the fixture reaches `StackConverter.convertToGray8`, which reads the display range **once** from the current slice and applies it to every slice (`StackConverter.java:55-56, 70`). One thing turns on the `return`: the `Prefs.useInvertingLut` postlude below is after it, so **converting a stack does not apply the inverting LUT and converting a single image does**. An earlier version of this section described the fixture as taking "`ImageConverter`'s stack branch", which reads as though the body ran; corrected in [#29](https://github.com/aseeber/PyFiji/issues/29).
+
 For a single 16-bit image, `ImageConverter.convertToGray8` (`ImageConverter.java:24-55`) reaches `ip.convertToByte(doScaling)` at line 36, which lands in `TypeConverter.convertShortToByte` (`TypeConverter.java:49-73`):
 
 ```java
@@ -56,8 +67,8 @@ Four details that are easy to get wrong and each change pixels:
 
 - **The divisor is `256.0/(max-min+1)`, not `255.0/(max-min)`.** Off-by-one here shifts every value.
 - **`min`/`max` are the display range, not the data range.** `ShortProcessor.getMin`/`getMax` (`ShortProcessor.java:248,254`) return the values `setMinAndMax` stored, falling back to `findMinAndMax` only when unset. So **the result of a 16→8-bit conversion depends on where Brightness/Contrast was left.** This is the single most consequential fact about milestone 1.
-- **`+0.5` then integer truncation** is round-half-up, not banker's rounding, and not `numpy.round`.
-- **Clamping is one-sided in the loop**: negatives are clamped *before* scaling, overflow *after*.
+- **`+0.5` then integer truncation** is round-half-up, not banker's rounding, and not `numpy.round`. And it is not the only rounding on the path: `setMinAndMax` has *already* applied `Math.round` to the display range on the way in (`:272-273`), so a range of 10.4..200.6 arrives here as 10..201 and not 10..200. Meanwhile `IJ.d2s` rounds **half-even**, because its `DecimalFormat` is built with no `setRoundingMode` (`IJ.java:113-117`) — two roundings in one codebase, going opposite ways.
+- **Clamping is one-sided in the loop**: negatives are clamped *before* scaling, overflow *after*. Measured in [#29](https://github.com/aseeber/PyFiji/issues/29): collapsing the two into a single `clip(0, 255)` changes **nothing** for any range a user would normally set, and changes 4000 of 4001 pixels once `max < min` makes the scale negative — which `ShortProcessor.setMinAndMax` permits where `ByteProcessor`'s returns early (`ByteProcessor.java:434-435`).
 - The scaling branch keeps `ip.getCurrentColorModel()`; the non-scaling branch keeps `ip.getColorModel()` (`TypeConverter.java:63,71`). Not the same call.
 
 Then `Prefs.useInvertingLut` can invert the LUT and the pixels afterwards (`ImageConverter.java:51-54`).
@@ -75,7 +86,13 @@ Then `Prefs.useInvertingLut` can invert the LUT and the pixels afterwards (`Imag
 
 **Consequence for PyFiji:** a `scale.conversions` key read out of `IJ_Prefs.txt` would be reproducing a preference ij1 does not have. `doScaling` starts `true` every launch and only a mid-session visit to the Conversions dialog changes it. This is why the key is absent from the team's own prefs file.
 
-### What PyFiji already has, and what milestone 1 needs
+### Milestone 1 is done
+
+**Built and asserted against Fiji's own bytes** — [#29](https://github.com/aseeber/PyFiji/issues/29), findings in [`eight-bit-conversion.md`](eight-bit-conversion.md). `python -m pyfiji --open <file>.tif` then `Image ▸ Type ▸ 8-bit` produces 23 of 23 plane digests identical to the team's Fiji, across both `Converter` branches and five display-range setups. The command layer's shape is [ADR 0008](../adr/0008-command-layer.md).
+
+Two things the checklist below asked for are deliberately **not** done, and both are recorded rather than quietly dropped: `Undo` (so a converted image is undoable in Fiji and is not in PyFiji), and the slice scrollbar's *fidelity* — a scrollbar exists so that a two-slice file is not presented as one image, but `ij.gui.StackWindow`'s geometry is unmeasured and belongs to milestone 2 below.
+
+The original checklist follows, since it is what the milestone was scoped against.
 
 Already built and asserted against Fiji's own pixels:
 
@@ -96,7 +113,9 @@ Still needed:
 
 `z35250_green_cam0_l12decon.tif` from the z-stack folder below: 2048×2048, 16-bit, uncompressed, `photometric=1`, 2 IFDs. Any of the `.pgm` files serve as a larger case.
 
-**Fiji opens it as a two-slice stack, and the two planes are different images** — plane 1 max 10870, plane 2 max 992 ([Verify the slice's own files open under the surveyed pure-Python readers](https://github.com/aseeber/PyFiji/issues/28), measured in [`slice-readers.md`](slice-readers.md)). So "open a 16-bit image" opens a stack here, and `Image ▸ Type ▸ 8-bit` takes `ImageConverter`'s stack branch. Two consequences milestone 1 has to face rather than discover: the display range it scales by is **plane 1's** (`0..10870`, one range covering both slices), and **`tifffile.imread()` returns plane 1 alone**, silently, because each page carries its own `ImageDescription` shape and tifffile therefore sees two series. Read `pages[]`, or `imread(key=…)`. Whether the milestone keeps this fixture or takes one plane of it is [#29](https://github.com/aseeber/PyFiji/issues/29)'s call.
+**Fiji opens it as a two-slice stack, and the two planes are different images** — plane 1 max 10870, plane 2 max 992 ([Verify the slice's own files open under the surveyed pure-Python readers](https://github.com/aseeber/PyFiji/issues/28), measured in [`slice-readers.md`](slice-readers.md)). So "open a 16-bit image" opens a stack here, and `Image ▸ Type ▸ 8-bit` takes `StackConverter` (see above — *not* `ImageConverter`'s body, as an earlier version of this file said). Two consequences milestone 1 has to face rather than discover: the display range it scales by is **plane 1's** (`0..10870`, one range covering both slices), and **`tifffile.imread()` returns plane 1 alone**, silently, because each page carries its own `ImageDescription` shape and tifffile therefore sees two series. Read `pages[]`, or `imread(key=…)`.
+
+[#29](https://github.com/aseeber/PyFiji/issues/29) **kept the fixture as it opens** and built both of `Converter`'s branches rather than narrowing the milestone to one plane. It also established *why* the range is plane 1's, which is less obvious than it looks: the rule is `Opener.openTiffStack`'s slice-1 autoscale (`Opener.java:905-911`), and `FileOpener.openStack` has a **different** rule for contiguous stacks that falls back to the whole stack's extent (`FileOpener.java:301-303`). This fixture cannot tell the two apart, because its plane 1 holds both the global minimum and the global maximum — so three synthetic specimens settle it. See [`eight-bit-conversion.md`](eight-bit-conversion.md).
 
 ## Milestone 2 — z-stack max projection
 
