@@ -1,0 +1,59 @@
+table	code	shift	key_text	label	in_menubar	has_command
+shortcuts	284	yes	T	Threshold...	yes	yes
+shortcuts	93		Close Bracket	Show All	yes	yes
+shortcuts	283	yes	S	Smooth	yes	yes
+shortcuts	282	yes	R	Revert	yes	yes
+shortcuts	90		Z	Undo	yes	yes
+shortcuts	280	yes	P	Properties...	yes	yes
+shortcuts	89		Y	Properties... 	yes	yes
+shortcuts	279	yes	O	Open Next	yes	yes
+shortcuts	88		X	Cut	yes	yes
+shortcuts	278	yes	N	Text Window	yes	yes
+shortcuts	277	yes	M	Install... 	yes	yes
+shortcuts	87		W	Close	yes	yes
+shortcuts	276	yes	L	Commands...	yes	yes
+shortcuts	86		V	Paste	yes	yes
+shortcuts	85		U	*Z Project...	yes	yes
+shortcuts	275	yes	K	Color Picker...	yes	yes
+shortcuts	274	yes	J	*Tile	yes	yes
+shortcuts	84		T	Add to Manager	yes	yes
+shortcuts	83		S	Save	yes	yes
+shortcuts	273	yes	I	Invert	yes	yes
+shortcuts	82		R	Repeat Command	yes	
+shortcuts	272	yes	H	Orthogonal Views	yes	yes
+shortcuts	271	yes	G	Capture Screen	yes	yes
+shortcuts	270	yes	F	Flatten	yes	yes
+shortcuts	80		P	Print...	yes	yes
+shortcuts	79		O	Open...	yes	yes
+shortcuts	269	yes	E	Restore Selection	yes	yes
+shortcuts	78		N	Image...	yes	yes
+shortcuts	268	yes	D	Duplicate...	yes	yes
+shortcuts	77		M	Measure	yes	yes
+shortcuts	267	yes	C	Brightness/Contrast...	yes	yes
+shortcuts	76		L	Focus Search Bar	yes	yes
+shortcuts	266	yes	B	Blobs	yes	yes
+shortcuts	75		K	Plot Profile	yes	yes
+shortcuts	265	yes	A	Select None	yes	yes
+shortcuts	74		J	Interactive Interpreter...	yes	yes
+shortcuts	73		I	Show Info...	yes	yes
+shortcuts	72		H	Histogram	yes	yes
+shortcuts	70		F	Fill	yes	yes
+shortcuts	69		E	Scale...	yes	yes
+shortcuts	68		D	Draw	yes	yes
+shortcuts	67		C	Copy	yes	yes
+shortcuts	66		B	Add Selection...	yes	yes
+shortcuts	65		A	Select All	yes	yes
+shortcuts	57		9	*recent commands	yes	yes
+shortcuts	53		5	View 100%	yes	yes
+shortcuts	52		4	Original Scale	yes	yes
+shortcuts	51		3	Plot Lanes	yes	yes
+shortcuts	50		2	Select Next Lane	yes	yes
+shortcuts	49		1	Select First Lane	yes	yes
+shortcuts	48		0	*PNG...	yes	yes
+shortcuts	290	yes	Z	Channels Tool...	yes	yes
+shortcuts	289	yes	Y	Overlay Options...	yes	yes
+shortcuts	288	yes	X	Crop	yes	yes
+shortcuts	287	yes	W	Close All	yes	yes
+shortcuts	286	yes	V	System Clipboard	yes	yes
+shortcuts	285	yes	U	Control Panel...	yes	yes
+macroShortcuts	74		J	^Save As JPEG... [j]		

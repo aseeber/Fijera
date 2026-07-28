@@ -1,0 +1,19 @@
+what	value
+base types resolved	5 of 5
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+macros.path	<fiji>/macros/
+Menus.getCommands().size()	913
+mbar.getMenuCount()	8
+mbar.getHelpMenu()	Help
+Menus.getPopupMenu()	13 items
+menu leaves	1065
+recent-file leaves redacted	15
+separators	101
+submenus	107
+leaves with no command-table entry	123
+classes resolved	820
+classes not loadable	107
+table entries with no menu row	2
+Menus.getShortcuts() size	57
+Menus.getMacroShortcuts() size	1
