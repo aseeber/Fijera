@@ -137,6 +137,32 @@ jar — so a difference is Fiji's doing and nothing else's.
   would have measured the script. The prize is
   `((GridBagLayout)dlg.getLayout()).getConstraints(comp)` per component —
   `getConstraints` returns a clone, so reading it cannot disturb the dialog.
+- **The Log is a column of the reference, not a diagnostic.** `FolderOpener` records a
+  file it skipped for being the wrong size with `IJ.log` and nothing else — the returned
+  stack simply has one slice fewer. So two imports can agree on slice count, dimensions,
+  bit depth, display range, title and every label and differ **only** in whether a line
+  was logged, which is exactly the difference between reproducing a rule and reproducing
+  its outcome. Clear the Log window before each case (`IJ.log("\\Clear")`) and record
+  `IJ.getLog()` after, with the newlines flattened so one case stays one TSV row.
+  Generalise it: before writing a reference, ask what the subject reports *only* in
+  passing, and give that its own column.
+- **Vary a parameter the dialog cannot reach by using the plugin's static entry point —
+  and record which door you used.** `FolderOpener.open(path, options)` skips `showDialog`
+  outright, which is the only practical way to sweep ten `start`/`step`/`count`
+  combinations in one launch; driving the click path would mean ten dialogs. The cost is
+  that `setOptions` reads *its own* keys with *its own* defaults, so the two doors are not
+  interchangeable: it takes `bitdepth=` where the dialog takes a `Type:` choice, and it
+  leaves `sortFileNames` at the field initialiser where a macro-mode checkbox would read
+  **false** unless its key is present. Sweep through the static door, keep the click path
+  as the control (which is what an earlier ticket had already measured), and name the one
+  row that cannot be replayed rather than dropping it — a row that vanishes is how a
+  divergence becomes invisible.
+- **A bare substring test in an options parser will fire on your filter.**
+  `setOptions` computes `openAsVirtualStack = options.contains("virtual") ||
+  options.contains("use")` over the *whole* string, so an options string whose filter
+  happens to contain the letters `use` silently imports a virtual stack. Check every
+  options string against the flags the parser sniffs for before sending it, and have the
+  script skip and *say* rather than send a case it cannot trust.
 - **Validate a capture against a widget it contains, not a signature colour.** The
   stack window's band is a native Win32 scrollbar, so only a screen capture has
   its pixels — but its left 12×17 is the play-pause icon, which Java2D paints into

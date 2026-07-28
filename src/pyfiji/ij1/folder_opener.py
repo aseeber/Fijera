@@ -1,11 +1,9 @@
 """TRANSCRIPTION — ij/plugin/FolderOpener.java, `File ▸ Import ▸ Image Sequence…`.
 
-**The dialog, and not the import.** This module transcribes `showDialog` and everything
-that feeds it, and then refuses the opening by name. That split is deliberate and it is
-the one [#40](https://github.com/aseeber/PyFiji/issues/40) owns: the dialog is 27
-components across seven classes and needs six `GenericDialog` widget kinds that did not
-exist, which is a ticket's worth on its own, and
-[#41](https://github.com/aseeber/PyFiji/issues/41) replaces the refusal with the stack.
+The dialog arrived with [#40](https://github.com/aseeber/PyFiji/issues/40) and the
+opening with [#41](https://github.com/aseeber/PyFiji/issues/41). The split was
+deliberate: the dialog is 27 components across seven classes and needed six
+`GenericDialog` widget kinds that did not exist, which was a ticket's worth on its own.
 
 The eleven `add*` calls live **here** rather than in a test, for the reason
 `CONTEXT.md`'s twenty-second caution records: every live bug #39 found was in a path
@@ -27,31 +25,75 @@ behaviour — open everything. Reproduced rather than smoothed over, because a `
 would import nothing and look tidier.
 
 
+THE FOUR THINGS THE IMPORT IS NOT
+=================================
+
+`run` narrows `File.list()` four times and then walks it twice, and each of those has a
+shape a plausible reading gets wrong. All four are measured, in
+`docs/wayfinder/import-sequence.tsv` and `import-filter.tsv`.
+
+**The dimension-establishing loop does not establish the dimensions.** `:200-215` scans
+to the first file that opens and sets `width`/`height` from it; `:257-258` then assigns
+both again from the first file the *main* loop opens, which is `list[start-1]`. So
+`start` chooses what counts as the right size — at `start=3` the fixture folder's
+reference becomes the deconvolved TIFF's 2048x2048 and the fifteen PGMs after it are
+all logged as the wrong size. What the first loop lives for is the "no images here"
+error, `bitDepth`/`defaultBitDepth`, and the DICOM sniff.
+
+**`getFilteredList`'s regex arm is not an `else`.** A name the regex rejects still gets
+a plain `contains` test against the *paren-stripped* filter, so legacy
+`(green_cam0)` keeps eighteen names through the substring arm after `matches` has
+rejected all of them. See `get_filtered_list`.
+
+**The size skip is what makes the milestone seventeen slices, and the count alone
+cannot show it.** `(green_cam0\\.pgm$)` also reaches seventeen — with an empty Log,
+because it never offers the TIFF to be skipped. A PyFiji that filtered harder would
+pass the slice count and diverge on the next folder.
+
+**The slice labels are blank because of PGM, not because of `FolderOpener`.**
+`PGM_Reader.openFile` writes `addSlice("", ip)`, `useInfo("")` is true, and the
+filename is thrown away for the empty string. A folder of TIFFs keeps its names, and
+the fixture's own 2-page TIFF shows the other branch. See `_read_planes`.
+
+
 WHAT IS NOT HERE, each named at its site
 ========================================
 
-  * **The whole of the opening** — `run`'s directory walk, `openAsVirtualStack`, the
-    `FileInfo` stack assembly, `openAsSeparateImages` and the scale pass. `run` raises
-    with the list of what a #41 would need.
-  * **`sortFileNames`'s comparator** (`StringSorter.sortNumerically`) and
-    `sortByMetaData`, which reads each file's TIFF description. Both feed the import
-    rather than the dialog.
-  * **The macro key rewrites** at `:552-561` — `open=` to `dir=`, `file=` to `filter=`,
-    and four more — which exist so a macro recorded by an older ImageJ still runs.
-    Transcribed, because they run *before* the dialog reads anything and so are part of
-    what the dialog sees.
+  * **Four dialog answers**, each refused where ij1 branches and each naming what it
+    would need: `Use virtual stack`, `Open as separate images`, `Scale` below 100 and
+    `Type:` other than `default`. See `_read_planes`' guards.
+  * **DICOM**, twice — the unconditional re-sort at `:224-225` and `DicomTools.sort`
+    on the finished stack at `:410-424`. ADR 0012 has no DICOM reader, so nothing can
+    reach either with real files; the *branches* are reachable through an `Info`
+    property alone, which is why they raise rather than being absent.
+  * **`sortByMetaData`**, which reads each file's TIFF description. Only DICOM uses it.
+  * **An `Overlay` on any opened file** (`:320-331`), and `RoiSet.zip` by name
+    (`:244-246`).
+  * **The macro Recorder** (`:454-484`), which is what `defaultBitDepth` exists for.
+  * **`textValueChanged`** (`:788-802`) — the live Count update as a path or filter is
+    typed. It relists the directory on every keystroke and the count it maintains is
+    read only by the import, so a teammate typing a path and watching `---` stay put is
+    looking for this.
   * `IJ.getDir("downloads")`, the preference's default. See `prefs.IMPORT_SEQUENCE_DIR`.
-  * `directorySet` and the two `static` fields are here because `run` reads them and
-    their values are observable in the dialog; nothing in PyFiji sets them yet.
+  * `directorySet` and the two `static` fields are here because `run` reads them;
+    nothing in PyFiji sets them yet.
 """
 from __future__ import annotations
 
 import os
+import re
+import time
+from dataclasses import replace
+from functools import cmp_to_key
 
-from pyfiji.ij1 import macro, prefs
+import numpy as np
+
+from pyfiji.ij1 import macro, opener, prefs
+from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import FONT10, IJ
+from pyfiji.ij1.ij import FILE_SEPARATOR, FONT10, IJ
 from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.image_plus import GRAY16, GRAY32, ArrayPlanes, ImagePlus
 
 #: `types`, FolderOpener.java:20 — the `Type:` choice, in order.
 TYPES = ("default", "16-bit", "32-bit", "RGB")
@@ -126,6 +168,234 @@ def type_to_bit_depth(type_name):
     return {"16-bit": 16, "32-bit": 32, "RGB": 24}.get(type_name, 0)
 
 
+def trim_title(title):
+    """trimTitle, FolderOpener.java:487-501 — a path to the window's name.
+
+    Four things happen and only the first is obvious. **One** trailing separator is
+    stripped, not all of them. The backslash is searched for *first* and the
+    forward slash only if there is no backslash at all, so a path mixing both
+    splits on the last backslash. And a name left ending in `:` loses it, which is
+    what turns `C:\\` into `C` — measured, `import-quirks.tsv`.
+    """
+    if title.endswith(FILE_SEPARATOR) or title.endswith("/"):   # :488-489
+        title = title[:-1]
+    index = title.rfind(FILE_SEPARATOR)                         # :490
+    if index != -1:
+        title = title[index + 1:]
+    else:                                                          # :493-497
+        index = title.rfind("/")
+        if index != -1:
+            title = title[index + 1:]
+    if title.endswith(":"):                                        # :498-499
+        title = title[:-1]
+    return title
+
+
+def contains_regex(name, regex, legacy):
+    """containsRegex, FolderOpener.java:689-706 — and it is not a `match`.
+
+    Two arms and a swallow:
+
+      * **legacy** is `name.matches(regex)`, a **whole-string** match, reached only
+        when the caller's plugin name contains `"(legacy)"` — which happens exactly
+        when a macro passed `or=` (`:131-134,178-180`).
+      * **non-legacy** is `name.replaceAll(regex,"").length()!=name.length()`, a
+        *find* written as a substitution. So an unanchored regex behaves like a
+        search, and one that can only match the empty string reports **false**
+        because deleting nothing changes no length.
+      * a malformed regex is caught and returns **true** (`:697-704`), so every
+        name is kept and the only record is a status-line message. Measured:
+        `([)` keeps all 71 (`import-filter.tsv`).
+
+    **The regex flavour is a declared divergence.** `re` is not
+    `java.util.regex`, so a pattern using one syntax and not the other will
+    disagree here — Java's `\\p{Alpha}`, possessive quantifiers and its different
+    treatment of `\\Q…\\E` have no `re` equivalent. Behaviour is ij1's for every
+    pattern both engines accept, which covers the parenthesised-substring idiom the
+    dialog's own hint suggests.
+    """
+    try:
+        if legacy:
+            return re.fullmatch(regex, name) is not None           # :692-693
+        return len(re.sub(regex, "", name)) != len(name)           # :694-695
+    except re.error:                                               # :697-704
+        return True
+
+
+def get_filtered_list(file_list, filter_text, title):
+    """getFilteredList, FolderOpener.java:645-687 — **the regex arm is not an else**.
+
+    This is the method the ticket's *"plain substring, or the parenthesised regex"*
+    turns out to be wrong about, and the shape is the reason:
+
+        if (isRegex && containsRegex(...))  filteredImages++;
+        else if (list[i].contains(filter))  filteredImages++;
+        else                                list[i] = null;
+
+    `isRegex` does not switch arms, it **adds** one — and it adds it *after* the
+    parentheses have already been stripped off `filter`. So a name the regex
+    rejects still gets a plain `contains` test against the paren-free filter, and
+    the two ways of reaching seventeen slices are not the two the ticket named.
+    Measured (`import-filter.tsv`): legacy `(green_cam0)` keeps **18**, because
+    `matches` fails on every name and `contains("green_cam0")` then succeeds on
+    eighteen.
+
+    `""` and `"*"` both become `None` (`:647-648`) and a `None` filter returns the
+    list untouched — so *no filter* and *filter everything* are the same request,
+    and `"*"` is not a glob.
+
+    **It nulls entries of the array it is given.** ij1 copies first only when
+    `title==null` (`:651-656`), which inverts what a reader expects: the *silent*
+    call is the safe one and the one that can report an error mutates its input.
+    The import passes a plugin name, so it mutates; `textValueChanged` passes null,
+    so it does not. Reproduced by taking a copy on the same condition, because a
+    caller reusing a list would otherwise get a shorter answer the second time for
+    reasons that look like a filter bug.
+
+    Returns `None` when nothing matched (`:670-678`), and pops ij1's own error
+    dialog on the way out when `title` is not `None`.
+    """
+    if filter_text is not None and (filter_text == "" or filter_text == "*"):
+        filter_text = None                                         # :647-648
+    if file_list is None or filter_text is None:                   # :649-650
+        return file_list
+    is_regex = False
+    if title is None:                                              # :651-656
+        file_list = list(file_list)
+    # `length()>=2` and both parens, so `()` strips to the empty regex — which
+    # `containsRegex` reports false for and `contains("")` then keeps everything.
+    if len(filter_text) >= 2 and filter_text.startswith("(") \
+            and filter_text.endswith(")"):                         # :657-660
+        filter_text = filter_text[1:-1]
+        is_regex = True
+    legacy = title is not None and "(legacy)" in title             # :663
+    kept = []
+    for name in file_list:
+        if is_regex and contains_regex(name, filter_text, legacy):
+            kept.append(name)
+        elif filter_text in name:                                  # :665-666
+            kept.append(name)
+    if not kept:                                                   # :670-678
+        if title is not None:
+            if is_regex:
+                _error_titled(title, "None of the file names contain the regular "
+                                     f"expression '{filter_text}'.")
+            else:
+                _error_titled(title, f"None of the {len(file_list)} files contain "
+                                     f"'{filter_text}' in the name.")
+        return None
+    return kept
+
+
+def rank(data):
+    """Tools.rank(String[]), Tools.java:305-319 — and it is **case-insensitive**.
+
+    The comparator is `String.compareToIgnoreCase`, which nothing about
+    `sortNumerically`'s name suggests, so a folder mixing `A.tif` and `a.tif` sorts
+    differently from `Arrays.sort`. Transcribed as Java's own two-stage compare
+    rather than as a `str.lower()` key, for two reasons: `lower()` on some
+    codepoints changes a string's *length* (`İ` becomes two characters) and would
+    stop the comparison being character-by-character, and the tail is a **length**
+    difference rather than a character one.
+
+    `Arrays.sort` on an `Integer[]` with a comparator is TimSort and therefore
+    **stable**, so names that fold equal keep their input order. `sorted` is
+    TimSort too, which is why this is a plain sort of indices and not a tie-break.
+    """
+    return sorted(range(len(data)), key=cmp_to_key(
+        lambda i, j: _compare_ignore_case(data[i], data[j])))
+
+
+def _compare_ignore_case(s1, s2):
+    """String.CASE_INSENSITIVE_ORDER — upper, then lower, then the length."""
+    for c1, c2 in zip(s1, s2):
+        u1, u2 = c1.upper(), c2.upper()
+        if u1 != u2:
+            l1, l2 = u1.lower(), u2.lower()
+            if l1 != l2:
+                return (ord(l1[0]) > ord(l2[0])) - (ord(l1[0]) < ord(l2[0]))
+    return (len(s1) > len(s2)) - (len(s1) < len(s2))
+
+
+def padded_names(names):
+    """StringSorter.getPaddedNames, StringSorter.java:49-110 — **per ordinal**.
+
+    Each name's *n*-th run of digits is zero-padded to the widest *n*-th run
+    anywhere in the set — not to a single global width. So `a1b22` and `a11b2` pad
+    to `a01b022` and `a11b002`, which is what puts `a2b111` between them. Measured:
+    `import-quirks.tsv`'s `sortNumerically per-ordinal padding`.
+
+    A name with no digits contributes nothing to any width and passes through
+    unchanged, because `numberLengths` stays 0 and the pad loop runs zero times.
+
+    `maxNums = maxLen/2 + 1` (`:59`) is exactly enough and the `+1` is what makes
+    it so: a name holding *k* digit runs needs 2k−1 characters, and one with
+    anything *after* its last run needs 2k, so k < maxNums whenever the pad loop
+    can still advance past the final run. Sized the same way here, so a name that
+    would overrun ij1's array overruns this list at the same place.
+    """
+    n_names = len(names)
+    max_len = max((len(name) for name in names), default=0)
+    max_nums = max_len // 2 + 1
+    number_starts = [[0] * max_nums for _ in range(n_names)]
+    number_lengths = [[0] * max_nums for _ in range(n_names)]
+    max_digits = [0] * max_nums
+
+    # (a) where each digit run starts and how long it is. The run is closed by a
+    # non-digit **or by the last character** (`:75`), which is why a name ending in
+    # a digit does not lose its final run.
+    for jj, name in enumerate(names):
+        in_number = False
+        n_numbers = 0
+        n_digits = 0
+        for pos, ch in enumerate(name):
+            is_digit = "0" <= ch <= "9"
+            if is_digit:
+                n_digits += 1
+                if not in_number:
+                    number_starts[jj][n_numbers] = pos
+                    in_number = True
+            if in_number and (not is_digit or pos == len(name) - 1):
+                in_number = False
+                if max_digits[n_numbers] < n_digits:
+                    max_digits[n_numbers] = n_digits
+                number_lengths[jj][n_numbers] = n_digits
+                n_numbers += 1
+                n_digits = 0
+
+    # (b) the padding. `numIndex` advances on reaching a recorded start, so after
+    # the last run it points at a defaulted 0 that no later position can equal.
+    out = []
+    for jj, name in enumerate(names):
+        num_index = 0
+        dest = []
+        for src_ptr, ch in enumerate(name):
+            if src_ptr == number_starts[jj][num_index]:
+                num_len = number_lengths[jj][num_index]
+                if num_len > 0:
+                    dest.append("0" * (max_digits[num_index] - num_len))
+                num_index += 1
+            dest.append(ch)
+        out.append("".join(dest))
+    return out
+
+
+def sort_numerically(names):
+    """StringSorter.sortNumerically, StringSorter.java:38-46 — pad, rank, permute.
+
+    Returns a new list; ij1's returns a new array and leaves its argument alone,
+    unlike `Arrays.sort`. The padded names are only ever the sort *key* — what comes
+    back is the originals in the padded order.
+
+    The fixture folder cannot test this: its z values are all five digits, so
+    numeric and lexical order agree and #35 measured them agreeing. The
+    discriminating case is a four-digit name beside a five-digit one, which
+    `import-quirks.tsv` carries three of.
+    """
+    padded = padded_names(names)
+    return [names[i] for i in rank(padded)]
+
+
 class FolderOpener:
     """FolderOpener, FolderOpener.java:17-808 — the dialog half."""
 
@@ -139,10 +409,28 @@ class FolderOpener:
         self.legacy_regex = None                             # :31
         self.open_as_separate_images = False
         self.bit_depth = 0                                   # :37
+        #: `defaultBitDepth` (`:38`) — set beside `bitDepth` by the dimension loop
+        #: and read only by the macro recorder, to decide whether `bitdepth=` is
+        #: worth recording (`:456-457`). PyFiji has no Recorder, so nothing reads
+        #: it; kept because it is *set* on a path that runs, and a reader looking
+        #: for why `bitDepth` is assigned twice needs it.
+        self.default_bit_depth = 0
         self.n_files = 0                                     # :39
         self.start = 1
         self.step = 1
         self.scale = 100.0
+        #: `image` (`:33`) — where `open(path)` leaves its result (`:69`). The
+        #: static entry points read it; `run` alone does not need it.
+        self.image = None
+        # The five the two loops carry between them. ij1 has them as locals of
+        # `run` (`:186-193`); they are fields here only because #41 split that
+        # 130-line method into `_read_planes` and `_finish` for readability, which
+        # is a shape divergence and not a behaviour one.
+        self._min = float("inf")
+        self._max = float("-inf")
+        self._calibration = Calibration()
+        self._all_same_calibration = True                    # :191
+        self._info1 = None
 
     # -- the dialog ---------------------------------------------------------
     def show_dialog(self):
@@ -286,21 +574,398 @@ class FolderOpener:
         if self.directory is None or len(self.directory) == 0:  # :140-143
             _error("No directory specified.     ")
             return None
-        raise NotTranscribed(
-            "FolderOpener.run opens the folder from here on (FolderOpener.java:144-244) "
-            "and none of it is built: the directory walk and its parent-directory "
-            "retry (:145-158), the subdirectory filter (:163-170), trimTitle, "
-            "getFilteredList's regex branch, the FileInfo stack assembly (:180-244), "
-            "openAsVirtualStack's VirtualStack, openAsSeparateImages and the scale "
-            f"pass. The dialog ran and answered: dir={self.directory!r} "
-            f"filter={self.filter!r} start={self.start} step={self.step} "
-            f"scale={self.scale} bit_depth={self.bit_depth} "
-            f"sort={self.sort_file_names} virtual={self.open_as_virtual_stack} "
-            f"separate={self.open_as_separate_images}")
+
+        # -- the walk, :144-158 --------------------------------------------
+        # `File.list()` is null for a path that is missing *and* for one that is a
+        # plain file, and both take the retry: ij1 tries the **parent** and adopts
+        # it as the directory if that works. So dragging a file in imports its
+        # folder, which is the behaviour and not a fallback worth tidying.
+        file_list = _listing(self.directory)
+        if file_list is None:                                  # :146-158
+            parent = _parent(self.directory)
+            if parent is not None:
+                file_list = _listing(parent)
+            if file_list is not None:
+                self.directory = parent
+            else:
+                _error("Directory not found: " + self.directory)
+                return None
+        if not (self.directory.endswith("/")
+                or self.directory.endswith("\\")):             # :159-160
+            self.directory += "/"
+        # :161-162. **A declared divergence, and a small one** — ADR 0011 keeps
+        # every write in the session, so PyFiji never commits a directory over the
+        # team's own. Smaller here than for `.zproject.method` because the guard
+        # already excludes both scripted doors: `arg==null` fails when a path was
+        # passed and `!isMacro` fails under macro options, so only a real click
+        # reaches it.
+        if arg is None and not is_macro:
+            prefs.set(prefs.IMPORT_SEQUENCE_DIR, self.directory)
+
+        # -- the four narrowings, :164-185 ---------------------------------
+        # Subdirectories out. ij1 rebuilds the array only when something was
+        # dropped (`:169-170`), which is invisible from outside and kept because
+        # the `<` is the kind of comparison a mutation lands on.
+        kept = [name for name in file_list
+                if not os.path.isdir(self.directory + name)]   # :165-168
+        if len(kept) < len(file_list):                         # :169-170
+            file_list = kept
+        title = trim_title(self.directory)                     # :172-174
+        file_list = trim_file_list(file_list)                  # :175
+        if file_list is None:                                  # :176-177
+            return None
+        plugin_name = "Sequence Reader"                        # :178
+        if self.legacy_regex is not None:                      # :179-180
+            plugin_name += "(legacy)"
+        file_list = get_filtered_list(file_list, self.filter, plugin_name)  # :181
+        if file_list is None:                                  # :182-183
+            return None
+        # `sortFileNames || IJ.isMacOSX()` (`:184`) — the checkbox, *or* the
+        # platform unconditionally. ADR 0001 pins Windows, so the second term is
+        # false here and the checkbox decides; on a Mac the checkbox cannot turn
+        # the sort off at all, which is a divergence between two of ij1's own
+        # platforms rather than one of PyFiji's.
+        if self.sort_file_names:                               # :184-185
+            file_list = sort_numerically(file_list)
+
+        IJ.reset_escape()                                      # :195
+        # `:197-198`, and it is **dead**: `:227-228` assigns the same thing under
+        # `nFiles<1` with nothing between the two reading it, so breaking this one is
+        # repaired by that one. Reproduced as ij1 wrote it with the redundancy named,
+        # which is what #40 settled for its own two no-op lines. It also survived a
+        # mutation for exactly that reason — see `import-sequence.md` §7.
+        if self.n_files == 0:                                  # :197-198
+            self.n_files = len(file_list)
+
+        # -- the loop that does not establish the dimensions, :200-215 ------
+        # It reads as the loop that finds `width`/`height`, and both are **dead**:
+        # the main loop reassigns them at `:257-258` from the first file *it*
+        # opens, which is a different file whenever `start > 1`. Measured — with
+        # `start=3` the reference size becomes the deconvolved TIFF's 2048x2048 and
+        # the fifteen PGMs after it are all skipped (`import-sequence.tsv`).
+        #
+        # What it does live for is the three things nothing else does: the
+        # "no images here" error, `bitDepth`/`defaultBitDepth`, and the DICOM
+        # sniff. Kept as ij1 wrote it, dead assignment included, because deleting
+        # it would hide why `start` can invert which files are skipped.
+        width = height = 0
+        dicom_images = False
+        for name in file_list:                                 # :201-215
+            imp = self._open(name)
+            if imp is not None:
+                width = imp.width                              # dead; see above
+                height = imp.height                            # dead; see above
+                if self.bit_depth == 0:                        # :207-210
+                    self.bit_depth = imp.bit_depth()
+                    self.default_bit_depth = self.bit_depth
+                info = imp.info                                # :211-213
+                if info is not None and "7FE0,0010" in info:
+                    dicom_images = True
+                break
+        if width == 0:                                         # :216-221
+            _error("This folder does not appear to contain\n"
+                   "any TIFF, JPEG, BMP, DICOM, GIF, FITS or PGM files.\n \n"
+                   f'   "{self.directory}"')
+            return None
+        IJ.show_status("")                                     # :222
+        t0 = time.monotonic()                                  # :223
+        if dicom_images and not self.sort_file_names:           # :224-225
+            raise NotTranscribed(
+                "FolderOpener re-sorts a DICOM folder numerically whatever the "
+                "checkbox says (FolderOpener.java:224-225) and then sorts the "
+                "finished stack by series number through DicomTools.sort "
+                "(:411-412). Neither is transcribed, and neither can be: ADR 0012 "
+                "has no DICOM reader, so nothing can reach this with real DICOM "
+                "files. Named because the *branch* is reachable — an Info property "
+                "containing 7FE0,0010 is all it takes")
+
+        if self.n_files < 1:                                   # :227-228
+            self.n_files = len(file_list)
+        if self.start < 1 or self.start > len(file_list):      # :229-230
+            self.start = 1
+        if self.start + self.n_files - 1 > len(file_list):     # :231-232
+            self.n_files = len(file_list) - self.start + 1
+
+        # -- the loop that does, :237-372 ----------------------------------
+        planes, labels = self._read_planes(file_list, title)
+        if not planes:
+            # `stack!=null && stack.size()>0` (`:376`) — nothing built, nothing
+            # shown, and no error either. A folder whose every file failed to open
+            # after the first one succeeded exits silently.
+            IJ.show_progress(1.0)                              # :453
+            return None
+        return self._finish(planes, labels, title, file_list, arg, t0)
+
+    # -- the two halves of the opening -------------------------------------
+    def _open(self, name):
+        """`opener.setSilentMode(true); openTempImage(directory, list[i])`.
+
+        `IJ.redirectErrorMessages(true)` wraps both call sites (`:197-199`,
+        `:274-276`) so a file that fails to open writes to the Log window instead
+        of popping a dialog. PyFiji has no redirection because `IJ.error` already
+        only logs (`ij1/ij.py`), so the wrapper has nothing to switch — named here
+        rather than left as a silent absence.
+        """
+        return opener.open_temp_image(self.directory, name)
+
+    def _read_planes(self, file_list, title):
+        """The main loop, FolderOpener.java:237-372 — planes and labels, in order.
+
+        Four things in here are not what they look like.
+
+        **`width`/`height` are set from the first file *this* loop opens**
+        (`:257-258`), which is `list[start-1]` and not `list[0]`. Everything after
+        it is measured against that, so `start` chooses what counts as the right
+        size. See `run`'s comment on the dimension loop.
+
+        **The stride counter advances before the size check.** `(counter++ %
+        step) != 0` (`:238-239`) runs at the top of every iteration, and the
+        wrong-size `continue` is further down (`:301`), so a skipped file still
+        consumes its place in the stride. With 18 names, one bad size at index 2
+        and `step=2`, that is 9 taken and 8 kept — measured, `import-sequence.tsv`.
+
+        **`count` counts slices added, not files looked at**, so `nFiles` bounds
+        the stack and not the walk (`:369-371`).
+
+        **The label is thrown away for an empty string.** `label = imp.getTitle()`
+        (`:304`), then for a single-plane file `useInfo(getSliceLabel(1))` decides
+        whether to replace it (`:310-313`) — and `PGM_Reader.openFile` writes
+        `addSlice("", ip)` (`PGM_Reader.java:117-118,122-123,148-149,170-171`), so
+        the label is `""`, `useInfo("")` is true, and the filename is discarded.
+        **That is PGM's doing, not `FolderOpener`'s**: a folder of TIFFs whose
+        slice labels are null keeps its filenames. The 2-page TIFF in the fixture
+        folder shows the other branch — `stackSize>1` never reaches the
+        replacement and its labels come back `…tif:1` and `…tif:2`.
+        """
+        # ij1 branches on these inside the loop, at `:266-283` and `:361-362`. The
+        # guards are in front of it because nothing in the loop is observable
+        # before the first branch is reached, and a folder half-read and then
+        # refused is worse than a folder refused.
+        if self.open_as_virtual_stack:                         # :266-280
+            forced = " — forced on by `Open as separate images` (:636-637)" \
+                if self.open_as_separate_images else ""
+            raise NotTranscribed(
+                f"`Use virtual stack` is ticked{forced}, and FolderOpener answers "
+                "it with a VirtualStack or a FileInfoVirtualStack "
+                "(FolderOpener.java:266-280, openAsFileInfoStack at :525-551). "
+                "ADR 0007's `FilePlanes` is the seam it would route to and nothing "
+                "routes to it yet")
+        if self.open_as_separate_images:                       # :433-444
+            raise NotTranscribed(
+                "`Open as separate images` opens one window per slice "
+                "(FolderOpener.openAsSeparateImages, FolderOpener.java:507-519), "
+                f"with a confirmation over {MAX_SEPARATE} of them (:435-441). It "
+                "reads the stack back through a VirtualStack's own file names, so "
+                "it needs the branch above first")
+        if self.scale < 100.0:                                 # :281-282, :361-362
+            raise NotTranscribed(
+                f"`Scale` is {self.scale}, and FolderOpener resizes every plane "
+                "with ImageProcessor.resize (FolderOpener.java:281-282,361-362). "
+                "That is bilinear interpolation plus a separate averaging pass when "
+                "downsizing (ImageProcessor.java:1638-1717), which is its own "
+                "transcription with its own reference and has neither")
+        # `Type:` gets **no guard here**, and the first live run of this method is
+        # what showed why: `stack.setBitDepth(bitDepth)` (`:283-284`) is guarded by
+        # `bitDepth!=0`, and the dimension loop has already made it non-zero for
+        # every import — so it fires on `default` too and marks nothing. The state
+        # a `Type:` other than the file's own actually produces is the
+        # `bitDepth2!=bitDepth` case in the slice loop below, which is where the
+        # refusal is. `default_bit_depth` is the field that distinguishes the two,
+        # and only the Recorder reads it.
+
+        width = height = 0
+        stack_started = False                                  # ij1's `stack==null`
+        planes = []
+        labels = []
+        count = 0
+        counter = 0
+        for i in range(self.start - 1, len(file_list)):         # :237
+            if (counter % self.step) != 0:                     # :238-239
+                counter += 1
+                continue
+            counter += 1
+            name = file_list[i]
+            if name == "RoiSet.zip":                           # :244-246
+                raise NotTranscribed(
+                    "a file called exactly `RoiSet.zip` is opened as ROIs through "
+                    "IJ.open rather than added to the stack "
+                    "(FolderOpener.java:244-246), and ADR 0012 has no ROI reader")
+            imp = self._open(name)
+            stack_size = imp.stack_size() if imp is not None else 1  # :249-250
+            if imp is not None and not stack_started:          # :252-286
+                stack_started = True
+                width = imp.width                              # :257-258
+                height = imp.height
+                if self.bit_depth == 0:                        # :263-264
+                    self.bit_depth = imp.bit_depth()
+                lo, hi = imp.display_range()                   # :267-269
+                self._min, self._max = float(lo), float(hi)
+                self._calibration = imp.calibration            # :270
+                self._info1 = imp.info                         # :285
+            if imp is None:                                    # :288-289
+                continue
+            if imp.width != width or imp.height != height:     # :290-302
+                # :300 — the only record that this happened. A stack one slice
+                # short and a log line, and nothing else.
+                IJ.log(f"{name}: wrong size; {width}x{height} expected, "
+                       f"{imp.width}x{imp.height} found")
+                continue
+            label = name                                       # :304, via getTitle
+            if stack_size == 1:                                # :305-315
+                info = imp.info
+                if info is not None:                           # :306-309
+                    if use_info(info):
+                        label += "\n" + info
+                elif imp.stack_size() > 0:                     # :310-314
+                    slice_label = _slice_label(imp, 1)
+                    if use_info(slice_label):
+                        label = slice_label
+            if abs(imp.calibration.pixel_width
+                   - self._calibration.pixel_width) > 0.0000000001:   # :316-317
+                self._all_same_calibration = False
+            if imp.overlay is not None:                        # :320-331
+                raise NotTranscribed(
+                    f"{name} carries an Overlay, which FolderOpener merges into "
+                    "the stack's own, repositioning any Roi at position 0 to this "
+                    "slice (FolderOpener.java:320-331). `ImagePlus.overlay` here "
+                    "is a list of Roi and nothing constructs one")
+            for slice_n in range(1, stack_size + 1):           # :339-370
+                label2 = label
+                if stack_size > 1:                             # :343-349
+                    slice_label = _slice_label(imp, slice_n)
+                    # `<=15` and not `<15`, and the else arm needs a *non-empty*
+                    # label2 — so a file whose own label was blanked above gets
+                    # neither the label nor the `:n`.
+                    if slice_label is not None and len(slice_label) <= 15:
+                        label2 += ":" + slice_label
+                    elif label2 is not None and label2 != "":
+                        label2 += ":" + str(slice_n)
+                if imp.bit_depth() != self.bit_depth:          # :351-360
+                    # ij1 does **nothing** here unless the folder is DICOM: the
+                    # plane is added at its own depth into a stack declared at
+                    # another, and `ImageStack.getProcessor` dispatches on the
+                    # pixel array's runtime type (`ImageStack.java:262-288`), so
+                    # `setBitDepth` never took effect. Measured: `bitdepth=32`
+                    # gives an ImagePlus reporting 32-bit over 17 unconverted
+                    # 16-bit planes (`import-sequence.tsv`). Two ways in — a
+                    # `Type:` other than the files' own depth, and a folder of
+                    # mixed depths under `default`. ADR 0007 makes that state
+                    # unrepresentable and #41 chose to refuse over weakening the
+                    # check.
+                    raise NotTranscribed(
+                        f"{name} is {imp.bit_depth()}-bit where the stack is "
+                        f"{self.bit_depth}-bit"
+                        + (f" because `Type:` asked for "
+                           f"{bit_depth_to_type(self.bit_depth)}"
+                           if self.default_bit_depth == 0
+                           else " because an earlier file was")
+                        + ". FolderOpener converts neither (FolderOpener.java:"
+                        "351-360 does nothing outside its DICOM arm) and builds a "
+                        "stack whose declared depth contradicts its pixels, because "
+                        "ImageStack.getProcessor dispatches on the pixel array's "
+                        "runtime type (ImageStack.java:262-288) and setBitDepth is "
+                        "therefore advisory")
+                c, z, t = imp.position_from_index(slice_n)
+                plane = imp.plane(c, z, t)
+                # :364-365 — the running min/max, over every slice of every file.
+                # This is what makes the imported display range global and not
+                # slice 1's: measured 244..2966 across 17 planes, and 245..2966
+                # when `count=5` stops it early (`import-sequence.tsv`).
+                self._min = min(self._min, float(plane.min()))
+                self._max = max(self._max, float(plane.max()))
+                planes.append(plane)
+                labels.append(label2)
+            count += 1                                         # :367
+            IJ.show_status(f"!{count}/{self.n_files}")         # :368
+            IJ.show_progress_index(count, self.n_files)        # :369
+            if count >= self.n_files:                          # :370-371
+                break
+            if IJ.escape_pressed():                            # :372
+                IJ.beep()
+                break
+        return planes, labels
+
+    def _finish(self, planes, labels, title, file_list, arg, t0):
+        """The assembly, FolderOpener.java:376-455 — and then `show`.
+
+        The display range is set **only for 16- and 32-bit** (`:378-379`). An 8-bit
+        stack keeps whatever `ImageStack.addSlice` recorded from its *first* slice
+        (`ImageStack.java:60-63`), which `getProcessor` then applies to every one —
+        so the rule is not "no range" but "slice one's range", and PyFiji's
+        `reset_display_range` is the equivalent because the model has one range.
+
+        `fi.fileFormat = UNKNOWN` and `fi.fileName = ""` (`:382-384`) deliberately
+        break the link back to any one file: an imported stack cannot be saved over
+        its source. There is no `FileInfo` here (ADR 0012), so what carries is the
+        absence — nothing in the result names a source file, which is also why
+        `Slice_Label` is only set for a one-slice stack.
+        """
+        arr = np.stack(planes)                                 # :376-377
+        imp2 = ImagePlus(title, ArrayPlanes(arr))
+        if imp2.image_type in (GRAY16, GRAY32):                # :378-379
+            imp2.set_display_range(self._min, self._max)
+        else:
+            imp2.reset_display_range()
+        imp2.slice_labels = labels
+        if self._all_same_calibration:                         # :400-409
+            cal = replace(self._calibration)
+            # :405-407 — a calibrated width with an uncalibrated depth adopts the
+            # width. The scale term above it is unreachable while scale<100 raises.
+            if cal.pixel_width != 1.0 and cal.pixel_depth == 1.0:
+                cal.pixel_depth = cal.pixel_width
+            imp2.calibration = cal
+        if self._info1 is not None and self._info1.rfind("7FE0,0010") > 0:
+            raise NotTranscribed(                              # :410-424
+                "the first file's Info contains 7FE0,0010, so FolderOpener sorts "
+                "the finished stack with DicomTools.sort and reads a voxel depth "
+                "out of it (FolderOpener.java:410-424). ADR 0012 has no DICOM "
+                "reader")
+        if imp2.stack_size() == 1:                             # :425-431
+            # `list[start-1]`, clamped — the one place the *file name* survives
+            # into the result, and only when there is exactly one slice.
+            idx = self.start - 1
+            if idx < 0 or idx >= len(file_list):
+                idx = 0
+            imp2.slice_label_prop = file_list[idx]
+            if self._info1 is not None:
+                imp2.info = self._info1
+        if arg is None:                                        # :432-450
+            # `(System.currentTimeMillis()-t0)/1000.0 + " seconds"` (`:433-434`).
+            # Two details make the string ij1's rather than merely similar: the
+            # elapsed time is **integer milliseconds** before the divide, so the
+            # value has at most three decimals; and Java's `Double.toString` prints
+            # the shortest form that round-trips, which is what Python's `str` of a
+            # float does too — so `0.49 seconds`, not `0.490 seconds`.
+            ms = int((time.monotonic() - t0) * 1000)
+            imp2.show(f"{ms / 1000.0} seconds")                # :433-434, :445
+        IJ.show_progress(1.0)                                  # :453
+        # `:454-484` records the call for the macro recorder. PyFiji has no
+        # Recorder (ADR 0008), so the whole block is absent — including the
+        # `bitDepth!=defaultBitDepth` test that `defaultBitDepth` exists for.
+        self.image = imp2
+        return imp2
+
+
+def use_info(info):
+    """useInfo, FolderOpener.java:521-523 — **and it is true for `""`**.
+
+        return info!=null && !(info.startsWith("Software")||info.startsWith("ImageDescription"));
+
+    The empty string is not null and starts with neither word, so it passes — and
+    that one line is why every slice of an imported PGM folder has a blank label.
+    See `_read_planes`' label block for the chain it sits in.
+    """
+    return info is not None and not (info.startswith("Software")
+                                     or info.startswith("ImageDescription"))
+
+
+def _error_titled(title, msg):
+    """`IJ.error(title, msg)` with a caller-supplied title — `getFilteredList`'s."""
+    IJ.error(title, msg)
 
 
 def _error(msg):
-    """FolderOpener.error, FolderOpener.java:717-719 — note the title.
+    """FolderOpener.error, FolderOpener.java:503-505 — note the title.
 
     `"Import>Image Sequence"` with a bare `>` and no spaces, which is neither the
     menu path as displayed nor the command name. Reproduced verbatim: it is what a
@@ -320,6 +985,40 @@ def _listing(directory):
         return sorted(os.listdir(directory))
     except OSError:
         return None
+
+
+def _slice_label(imp, n):
+    """`imp.getStack().getSliceLabel(n)` — the **raw** label, not the short one.
+
+    `ImageStack.getSliceLabel` returns `label[n-1]` verbatim (`ImageStack.java:262
+    -267`); `getShortSliceLabel` is the one that truncates and strips a suffix, and
+    `FolderOpener` does not use it. So an empty label arrives here as `""` and a
+    missing one as `None`, which is the distinction `use_info` turns on.
+    """
+    labels = imp.slice_labels
+    if not labels or not (1 <= n <= len(labels)):
+        return None
+    return labels[n - 1]
+
+
+def _parent(directory):
+    """`new File(directory).getParent()` — `None` at a filesystem root.
+
+    Java's is *lexical*: it returns the text before the last separator without
+    touching the disk, and `null` when there is none. Two things have to be
+    reproduced rather than delegated. `File`'s constructor **normalises away a
+    trailing separator**, so `getParent()` of `C:/a/b/` is `C:/a` and not `C:/a/b`;
+    and at a root it is `null` where `os.path.dirname` gives `""`, which would then
+    be listed as the *current working directory* — a silently wrong import in place
+    of ij1's "Directory not found".
+    """
+    stripped = directory.rstrip("/\\")
+    if not stripped or stripped.endswith(":"):
+        return None
+    parent = os.path.dirname(stripped)
+    if not parent or parent == stripped:
+        return None
+    return parent
 
 
 def _parse_double(s):

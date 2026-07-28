@@ -1,0 +1,54 @@
+idx	kind	label	shortcut	props_key	props_value
+1	item	Image Sequence...		import01	"Image Sequence...",ij.plugin.FolderOpener
+2	item	Raw...		import02	"Raw...",ij.plugin.Raw
+3	item	LUT... 		import03	"LUT... ",ij.plugin.LutLoader
+4	item	Text Image... 		import04	"Text Image... ",ij.plugin.TextReader
+5	item	Text File... 		import05	"Text File... ",ij.plugin.TextFileReader
+6	item	Results... 		import06	"Results... ",ij.plugin.SimpleCommands("import")
+7	item	Table... 		import07	"Table... ",ij.plugin.SimpleCommands("table")
+8	item	URL...		import08	"URL...",ij.plugin.URLOpener
+9	item	Stack From List...		import09	"Stack From List...",ij.plugin.ListVirtualStack
+10	item	TIFF Virtual Stack...		import10	"TIFF Virtual Stack...",ij.plugin.FileInfoVirtualStack
+11	item	AVI...		import11	"AVI...",ij.plugin.AVI_Reader
+12	item	XY Coordinates... 		import12	"XY Coordinates... ",ij.plugin.XY_Reader
+13	separator	-		import13	
+14	item	Movie (FFMPEG)...		import14	
+15	item	Janelia H265 Reader		import15	
+16	item	HDF5...		import16	
+17	item	Analyze...		import17	
+18	item	MHD/MHA...		import18	
+19	item	Koala Binary...		import19	
+20	item	DF3...		import20	
+21	item	FIB-SEM ...		import21	
+22	item	MRC Leginon ...		import22	
+23	item	PDF ...		import23	
+24	item	Extract Images From PDF...		import24	
+25	item	DAT EMMENU ...		import25	
+26	item	DM3 Reader...		import26	
+27	item	TorstenRaw GZ Reader...		import27	
+28	item	Nrrd ...		import28	
+29	item	ICO...		import29	
+30	item	Icns...		import30	
+31	item	SVG...		import31	
+32	item	LSS16...		import32	
+33	item	IPLab Reader...		import33	
+34	item	Animated Gif...		import34	
+35	item	LSM...		import35	
+36	submenu	QuickPALM		import36	
+37	item	Read Reconstruct Project...		import37	
+38	item	SPIM		import38	
+39	item	TrakEM2 XML...		import39	
+40	item	Amira as TrakEM2...		import40	
+41	item	Amira...		import41	
+42	item	Biorad...		import42	
+43	item	Leica SP...		import43	
+44	item	Show Amira Surface		import44	
+45	item	Vaa3d...		import45	
+46	separator	-		import46	
+47	item	Bio-Formats		import47	
+48	item	Bio-Formats (Remote)		import48	
+49	item	Bio-Formats (Windowless)		import49	
+50	item	N5		import50	
+51	separator	-		import51	
+52	item	Image... 		import52	
+53	item	BigDataViewer...		import53	

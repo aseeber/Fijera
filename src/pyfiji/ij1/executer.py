@@ -287,22 +287,28 @@ def _register_builtins():
     # dialog is built and answered; `run` then refuses at the opening (#40), which is
     # `FolderOpener.run`'s own boundary and what #41 replaces.
     #
-    # **Registered, and not yet in a menu.** `File ▸ Import`'s rows are not built:
-    # `submenu_items("Import>")` still returns the `("(contents)",)` placeholder,
-    # because unlike `Image ▸ Stacks` — whose 27 rows #36 measured before #39 built
-    # them — no reference covers what Fiji puts in that submenu, and the map's Notes
-    # rule out putting an unevidenced surface on screen. So this row answers `IJ.run`
-    # and `Plugins ▸ Utilities ▸ Find Commands` (Ctrl+L) and nothing else until #41
-    # measures the submenu. Said here rather than left to be discovered.
+    # **And it is in the menu as of #41**, which measured the submenu #40 had to
+    # leave empty: `File ▸ Import` has **53** rows in Fiji, ij1's twelve and
+    # forty-one of Fiji's own (`docs/wayfinder/import-menu.tsv`). So this row is now
+    # reachable by click as well as by `IJ.run` and Ctrl+L, and it is the only one of
+    # the fifty-three that does anything.
     register("Image Sequence...", FolderOpener)            # import01
 
-    # Every remaining row of the `Image ▸ Stacks` tree that ij1 names a class for,
-    # refused **by that name** — see `NotBuilt` for why this rather than ten modules
-    # or thirty silent rows. Registered **last and only into gaps**, so the six
-    # `Animator` rows and `Z Project...` above keep their own registrations: theirs
-    # name the unbuilt *branch* (`Animator.run`'s `set` arm) where this can only name
-    # the class, which is the more useful of the two messages.
-    for name in ("Stacks", "Animation_", "Tools_"):         # Menus.java:176-178
+    # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
+    # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this
+    # rather than ten modules or thirty silent rows. Registered **last and only into
+    # gaps**, so the six `Animator` rows, `Z Project...` and `Image Sequence...`
+    # above keep their own registrations: theirs name the unbuilt *branch*
+    # (`Animator.run`'s `set` arm) where this can only name the class, which is the
+    # more useful of the two messages.
+    #
+    # `Import` joins the three `Menus.java:176-178` names for a reason worth stating:
+    # it is read by the same `addSubMenu` loop but reached through
+    # `getMenu("File>Import", true)` at `:118` — see `menus.CODE_SUBMENUS`. Its
+    # forty-one Fiji rows get **no** registration at all, because no props value
+    # names their classes; they are labelled, enabled and silent, which is exactly
+    # what #39 found `Edit ▸ Undo` had been and is why the sweep test exists.
+    for name in ("Import", "Stacks", "Animation_", "Tools_"):
         for label, ij1_class in menus.props_commands(name).items():
             if label not in COMMANDS:
                 register(label, NotBuilt, ij1_class)

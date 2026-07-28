@@ -349,7 +349,14 @@ carried unchanged from map #1 and is the one method surface both maps have close
 So this says the projection is computed correctly and displayed at all, not that it is
 displayed correctly.
 
-And the **import** is still #41's: `tests/test_zproject.py`'s `imported` fixture stands in
-for `FolderOpener` with exactly the facts #35 measured — 4302×2862×17, 16-bit, the folder's
-name, `1,17,1`, display range 244..2966 — and nothing more, so the projection is what is
-under test rather than a half-built importer.
+And the **import** arrived with #41. `tests/test_zproject.py`'s `imported` fixture still
+stands in for `FolderOpener` with exactly the facts #35 measured — 4302×2862×17, 16-bit,
+the folder's name, `1,17,1`, display range 244..2966 — and it stays that way on purpose:
+the projection is what those tests are about, and a fixture that reads 400 MB off disk to
+prove it would be asserting the importer twice. What changed is that the *real* importer
+now produces those same facts and is asserted against the same digests in
+`tests/test_import_sequence.py`, so the fixture is a shortcut rather than a stand-in for
+something absent. See [`import-sequence.md`](import-sequence.md), and note the one thing
+it moved here: #35's blank slice labels turn out to be **PGM's** doing rather than
+`FolderOpener`'s, so a folder of TIFFs would give the projection's source stack real
+labels and a different window subtitle.

@@ -333,6 +333,16 @@ class ImagePlus:
         #: property map; this is the one entry anything reads, and a TIFF's
         #: `fi.info` lands here (`FileOpener.java:290-291`).
         self.info = None
+        #: `setProp("Slice_Label", …)` — the **second** entry of ij1's property map
+        #: to arrive, after `Info`, and the first one a command writes.
+        #: `FolderOpener` sets it when an import came out one slice long
+        #: (`FolderOpener.java:425-431`), so the single file behind a one-slice
+        #: stack is named where a longer one names nothing. Distinct from
+        #: `slice_labels`: ij1 reads this only in `ImagePlus.getStack()`, to label
+        #: the stack it builds for an image that has none (`ImagePlus.java:1487`),
+        #: so on a stack that already exists it is inert and merely recorded.
+        #: Measured null for the milestone's 17-slice import (`import-quirks.tsv`).
+        self.slice_label_prop = None
         self.changes = False        # ImagePlus.java:50 — closing prompts to save
         # ImagePlus.java:62-64 — see the lock section on why this is three fields.
         self._locked = False

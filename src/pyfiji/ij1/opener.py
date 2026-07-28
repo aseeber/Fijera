@@ -125,20 +125,69 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from pyfiji.ij1 import prefs
+from pyfiji.ij1 import image_converter, prefs
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import (BIT_DEPTH, GRAY8, GRAY16, GRAY32, COLOR_RGB,
                                    ArrayPlanes, ImagePlus)
 from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut, inverting
 
-# Opener.java:30-34. The four PyFiji can reach are named; the rest are here so a
-# `get_file_type` return value can be reported by number without a lookup that
-# lies. `Opener.types` itself is not reproduced — see the docstring.
+# Opener.java:30-34, all twenty. Until #41 only the four PyFiji can *act* on were
+# named and everything else collapsed to `UNKNOWN`, which made two different facts
+# print the same: "ij1 has no reader for this either" and "ij1 opens this and
+# PyFiji has not built it". `folder_opener` has to tell them apart — a file of the
+# first kind is silently skipped by the import (`FolderOpener.java:288-289`) and
+# one of the second is a missing reader that should say so — so the whole switch
+# is here now. See `TYPE_NAMES` and `READER_TYPES`.
 UNKNOWN = 0
 TIFF = 1
+DICOM = 2
+FITS = 3
 PGM = 4
+JPEG = 5
+GIF = 6
+LUT = 7
+BMP = 8
+ZIP = 9
+JAVA_OR_TEXT = 10
+ROI = 11
+TEXT = 12
+PNG = 13
 TIFF_AND_DICOM = 14
+CUSTOM = 15
+AVI = 16
+OJJ = 17
+TABLE = 18
+RAW = 19
+
+#: `Opener.types`, Opener.java:33-34 — **and it is one short**. Nineteen entries
+#: for twenty constants: `AVI=16` has no name, so `types[16]` is `"ojj"` and every
+#: type from `AVI` on reads back as its successor, with `types[19]` for `RAW` off
+#: the end. ij1 only indexes it from a debug log (`Opener.java:332`), so the bug
+#: never shows in normal use. Reproduced as ij1 wrote it, with the shift named,
+#: because a corrected copy would silently disagree with any log a teammate pastes.
+TYPE_NAMES = ("unknown", "tif", "dcm", "fits", "pgm", "jpg", "gif", "lut", "bmp",
+              "zip", "java/txt", "roi", "txt", "png", "t&d", "custom", "ojj",
+              "table", "raw")
+
+#: The types `Opener.openImage`'s switch hands to a **reader** (`:333-386`), as
+#: against the ones that fall through to `return null`. A file of a reader type
+#: that PyFiji has not transcribed is a missing reader and raises; anything else
+#: returns `None`, which is what the import treats as "skip this file".
+#:
+#: `JAVA_OR_TEXT` is in neither set on its own: `:371-374` opens it only when the
+#: name ends `.txt`, and returns null otherwise. `TEXT` and `UNKNOWN` route to
+#: Bio-Formats and then `HandleExtraFileTypes` (`:375-384`), neither of which is in
+#: scope (ADR 0012), and both come back null for the fixture folder's two
+#: sidecars — measured, `docs/wayfinder/import-sequence.tsv`'s `no filter` row.
+READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG,
+                          BMP, ZIP, AVI})
+
+#: Of those, the two with readers here (ADR 0012). `TIFF_AND_DICOM` is *not* one:
+#: its bytes are a readable TIFF but `openImage` sends it to `ij.plugin.DICOM`
+#: (`:336-338`), so treating it as a TIFF would open the wrong image rather than
+#: fail to open one.
+TRANSCRIBED_TYPES = frozenset({TIFF, PGM})
 
 #: CompositeImage.java:20-22 — the three display modes `mode=` can name.
 COMPOSITE = 1
@@ -148,11 +197,20 @@ MODES = {"composite": COMPOSITE, "color": COLOR, "grayscale": GRAYSCALE,
          "gray": GRAYSCALE}
 
 
-class NotTranscribed(NotImplementedError):
+class NotTranscribed(image_converter.NotTranscribed):
     """A file PyFiji could read but has not been taught to.
 
-    Distinct from a malformed file: the caller asked for something real. Named
-    after `image_converter.NotTranscribed`, which draws the same line.
+    Distinct from a malformed file: the caller asked for something real.
+
+    **A subclass rather than a namesake, as of #41.** It used to be an independent
+    `NotImplementedError` "named after `image_converter.NotTranscribed`, which draws
+    the same line" — and `Executer.run` catches *that* class by name to report a
+    PyFiji shortfall in words rather than as an ij1 exception report
+    (`executer.py:142,182`). Two unrelated classes with one name meant only one of
+    them got that treatment, which cost nothing while nothing reachable from a
+    command raised this one. `Image Sequence...` does: a folder holding a JPEG now
+    raises from `open_temp_image` inside a running command. So the inheritance is
+    what makes the message land where it was always meant to.
     """
 
 
@@ -431,21 +489,44 @@ def read_tiff_planes(path, silent_mode=False):
 
 
 def get_file_type(path) -> int:
-    """Opener.getFileType, Opener.java:1305-1428 — the two formats with readers."""
-    return get_file_type_bytes(pathlib.Path(path).read_bytes()[:132])
+    """Opener.getFileType, Opener.java:1305-1428 — the whole switch.
+
+    `IOException` is `UNKNOWN` and not a raise (`:1315-1317`), which is how a
+    directory or an unreadable file reaches the import's skip rather than its
+    error.
+    """
+    path = pathlib.Path(path)
+    try:
+        buf = path.read_bytes()[:132]
+    except OSError:
+        return UNKNOWN                                    # :1315-1317
+    return get_file_type_bytes(buf, path.name)
 
 
-def get_file_type_bytes(buf: bytes) -> int:
-    """The sniff itself, on the 132 bytes ij1 reads.
+def get_file_type_bytes(buf: bytes, name: str = "") -> int:
+    """The sniff itself, on the 132 bytes ij1 reads plus the file's own name.
 
     Split out from the file access so it can be tested without one — ij1 has no
     such split, and the byte order of the tests below is why it is worth having.
+    `name` defaults to empty rather than being required: every branch that reads it
+    is a suffix test, and an empty name matches none of them, so a caller with only
+    bytes still gets every byte-decided answer.
 
-    ij1 sniffs in a fixed order and the order matters: the combined TIFF-and-DICOM
-    test comes *before* the TIFF one, and a `.msr` returns UNKNOWN by name before
-    any byte is looked at. Only the branches PyFiji can act on are reproduced;
-    everything else returns `UNKNOWN` rather than a number this module would then
-    have to refuse.
+    **The order is the rule.** ij1 sniffs in one fixed sequence and several
+    branches only ever fire because an earlier one did not: the combined
+    TIFF-and-DICOM test precedes the TIFF one, `.msr` returns `UNKNOWN` before any
+    byte is looked at, and the printable-prefix `TEXT` test at `:1408-1416` sits
+    *below* every suffix test — so a `.csv` is a `TABLE` and a `.json` holding the
+    same characters is `TEXT`. Both come back null from `openImage` and the import
+    skips them either way, which is why the fixture folder's two sidecars behave
+    identically for two different reasons.
+
+    Four flags are **not** transcribed, and each would only ever *widen*
+    `UNKNOWN`: `openUsingPlugins` (`:1305-1306`), `bioformats` and
+    `doNotUseBioFormats` (`:1334-1341`) and `Prefs.skipRawDialog` (`:1425`). With
+    Bio-Formats out of scope (ADR 0012) the `.ome.tif` and `.flex` arms would
+    misroute a file PyFiji can read to a reader it does not have, so they are left
+    off and named here instead.
 
     `is.read(buf, 0, 132)` ignores its return value, so a file shorter than 132
     bytes leaves the tail zero-filled — which is the only reason the DICOM test at
@@ -454,20 +535,71 @@ def get_file_type_bytes(buf: bytes) -> int:
     buf = buf[:132] + b"\0" * max(0, 132 - len(buf))
     b0, b1, b2, b3 = buf[0], buf[1], buf[2], buf[3]
 
+    # Opener.java:1323-1324 — by name, before any byte.
+    if name.endswith(".msr") or name.endswith(".MSR"):
+        return UNKNOWN
     # Opener.java:1327-1329 — GE Senographe's TIFF+DICOM, tested first.
     if (buf[128:132] == b"DICM"
             and ((b0 == 73 and b1 == 73) or (b0 == 77 and b1 == 77))):
         return TIFF_AND_DICOM
+    if name.endswith(".lsm"):                             # :1332-1333
+        return UNKNOWN
     # Opener.java:1340-1345. ij1's two comments here are swapped; these are "II"
     # little-endian and "MM" big-endian respectively.
     if b0 == 73 and b1 == 73 and b2 == 42 and b3 == 0:
         return TIFF
     if b0 == 77 and b1 == 77 and b2 == 0 and b3 == 42:
         return TIFF
+    if b0 == 255 and b1 == 216 and b2 == 255:             # :1348-1349
+        return JPEG
+    if b0 == 71 and b1 == 73 and b2 == 70 and b3 == 56:   # :1352-1353 — "GIF8"
+        return GIF
+
+    # :1355 — and everything below it tests the **lowercased** name. So a `.CSV`
+    # is a TABLE from here on but a `.MSR` had to be spelled both ways above.
+    lower = name.lower()
+
+    if buf[128:132] == b"DICM" or lower.endswith(".dcm"):  # :1358-1360
+        return DICOM
+    # :1363-1364 — ACR/NEMA by its first tag, with two name exceptions.
+    if ((b0 == 8 or b0 == 2) and b1 == 0 and b3 == 0
+            and not lower.endswith(".spe") and lower != "fid"):
+        return DICOM
     # Opener.java:1366-1368 — "P1", "P4", "P2", "P5", "P3" or "P6" followed by
     # one of four whitespace bytes.
     if b0 == 80 and b1 in (49, 52, 50, 53, 51, 54) and b2 in (10, 13, 32, 9):
         return PGM
+    if lower.endswith(".lut"):                            # :1371-1372
+        return LUT
+    if b0 == 137 and b1 == 80 and b2 == 78 and b3 == 71:  # :1375-1376
+        return PNG
+    if lower.endswith(".zip"):                            # :1379-1380
+        return ZIP
+    # :1383-1384 — "SIMP", or a gzipped FITS by name only.
+    if ((b0 == 83 and b1 == 73 and b2 == 77 and b3 == 80)
+            or lower.endswith(".fts.gz") or lower.endswith(".fits.gz")):
+        return FITS
+    if lower.endswith((".java", ".txt", ".ijm", ".js", ".bsh", ".py",
+                       ".html")):                         # :1387-1389
+        return JAVA_OR_TEXT
+    if b0 == 73 and b1 == 111:                            # :1392-1393 — "Io"
+        return ROI
+    # :1396-1397 — "ojj\0", or the suffix. ij1's comment says ObjectJ project.
+    if (b0 == 111 and b1 == 106 and b2 == 106 and b3 == 0) or lower.endswith(".ojj"):
+        return OJJ
+    if lower.endswith((".xls", ".csv", ".tsv")):          # :1400-1401
+        return TABLE
+    if lower.endswith(".avi"):                            # :1404-1405
+        return AVI
+    # :1408-1416 — printable-prefix TEXT, over the **first ten bytes** and not the
+    # whole 132. Tab, LF and CR are allowed; the padding a short file gets is not,
+    # so `b""` is UNKNOWN rather than TEXT.
+    if all(c == 9 or c == 10 or c == 13 or 32 <= c <= 126 for c in buf[:10]):
+        return TEXT
+    if (b0 == 66 and b1 == 77) or lower.endswith(".dib"):  # :1419-1420 — "BM"
+        return BMP
+    if lower.endswith(".raw"):                            # :1423-1424
+        return RAW
     return UNKNOWN
 
 
@@ -495,8 +627,62 @@ def open_image(path, silent_mode=False):
     if file_type == PGM:
         return pgm_reader.run(path)
     raise NotTranscribed(
-        f"{path.name}: getFileType returned {file_type}; only TIFF and PGM are "
-        "transcribed. `Opener` sniffs 19 formats (Opener.java:1305-1428)")
+        f"{path.name}: getFileType returned {type_name(file_type)} "
+        f"({file_type}); only TIFF and PGM are transcribed. `Opener.openImage` "
+        "switches over twenty types (Opener.java:333-386)")
+
+
+def type_name(file_type: int) -> str:
+    """`Opener.types[fileType]`, with the off-by-one it has (see `TYPE_NAMES`).
+
+    Returns `"?"` where ij1 would throw, so a refusal message can name the type it
+    refused without the naming being the thing that fails.
+    """
+    if 0 <= file_type < len(TYPE_NAMES):
+        return TYPE_NAMES[file_type]
+    return "?"
+
+
+def open_temp_image(directory, name, silent_mode=True):
+    """Opener.openTempImage, Opener.java:393-398 — `openImage` plus `setTemporary`.
+
+    ij1's two lines are `openImage(directory,name)` and `imp.setTemporary()`, and
+    the flag only tells `ImagePlus.close` not to prompt about unsaved changes — no
+    window is ever made from one of these, so PyFiji has nothing to set. What is
+    worth having is the *return contract*, which is the whole reason
+    `FolderOpener` calls this and not `open_image`.
+
+    **`None` means "not an image", and it is not an error.** `openImage`'s switch
+    falls through to `return null` for `LUT`, `ROI`, `OJJ`, `TABLE`, a
+    `JAVA_OR_TEXT` that is not a `.txt`, and — after Bio-Formats and
+    `HandleExtraFileTypes` both decline — `TEXT` and `UNKNOWN`. The import's loops
+    treat that null as "skip this file" (`FolderOpener.java:288-289`,
+    `:210-212`), which is what lets a folder with sidecars import at all: the
+    fixture folder's `run_args.json` (`TEXT`) and `zstack_index.csv` (`TABLE`)
+    both arrive here and both come back `None`.
+
+    **A missing reader still raises.** #41 chose this split rather than swallowing
+    everything: a format ij1 *would* have opened and PyFiji has not transcribed —
+    JPEG, GIF, PNG, BMP, DICOM, FITS, ZIP, AVI — is a gap in this repo and not a
+    property of the file, so it says so. Swallowing it would make a folder of
+    JPEGs indistinguishable from an empty one, and the message naming the absent
+    reader would reach nobody. That is a **declared divergence** from ij1's
+    control flow in the one direction that cannot lose data.
+
+    `silent_mode` defaults to `True` because both of `FolderOpener`'s callers set
+    it (`:198`, `:275`) and nothing else calls this.
+    """
+    path = pathlib.Path(directory) / name if directory else pathlib.Path(name)
+    file_type = get_file_type(path)
+    if file_type in TRANSCRIBED_TYPES:
+        return open_image(path, silent_mode)
+    if file_type in READER_TYPES:
+        raise NotTranscribed(
+            f"{name}: getFileType returned {type_name(file_type)} ({file_type}), "
+            "which ij1 opens (Opener.java:333-386) and PyFiji has no reader for. "
+            "ADR 0012 names the two that are built. Returning None here would "
+            "make this file indistinguishable from a sidecar the import skips")
+    return None                                            # `openImage` -> null
 
 
 def open_tiff(path, silent_mode=False):

@@ -659,7 +659,63 @@ def test_get_file_type_recognises_both_tiff_byte_orders_and_the_dicom_pair():
     both = bytearray(b"II*\x00" + b"\x00" * 128)
     both[128:132] = b"DICM"
     assert opener.get_file_type_bytes(bytes(both)) == opener.TIFF_AND_DICOM
-    assert opener.get_file_type_bytes(b"random bytes") == opener.UNKNOWN
+    # `b"random bytes"` used to be UNKNOWN here, and that was PyFiji's reduction
+    # rather than ij1's answer: #41 needed the whole switch, and ij1's has a
+    # printable-prefix `TEXT` arm at `:1408-1416` that any ASCII buffer reaches. The
+    # change matters because `openImage` sends TEXT to Bio-Formats and then
+    # `HandleExtraFileTypes`, both of which decline — so it still ends as `None` from
+    # `open_temp_image` and the import still skips such a file.
+    assert opener.get_file_type_bytes(b"random bytes") == opener.TEXT
+
+
+def test_the_whole_getfiletype_switch_arrives_with_41(tmp_path):
+    """Opener.java:1305-1428 — every arm PyFiji can now name, in ij1's order.
+
+    The order is the rule, and three of these only answer as they do because an
+    earlier arm did not fire: `.msr` beats every byte test, the lowercasing at `:1355`
+    is why `.CSV` is a TABLE but `.MSR` had to be spelled twice, and `TEXT` sits below
+    every suffix so a `.csv` of digits is a TABLE while a `.json` of the same bytes is
+    TEXT. The fixture folder's two sidecars are one of each, which is why the import
+    skips both for two different reasons.
+    """
+    g = opener.get_file_type_bytes
+    assert g(b"II*\x00", "x.msr") == opener.UNKNOWN     # by name, before any byte
+    assert g(b"II*\x00", "x.MSR") == opener.UNKNOWN     # both spellings, :1323
+    # And **only** those two spellings. `:1323` is two `endsWith` calls on the *raw*
+    # name, above the `toLowerCase` at `:1355`, so a mixed-case `.Msr` matches neither
+    # and falls through to the TIFF bytes. A lowercasing version of that line would
+    # answer UNKNOWN, which is the ij1 behaviour it would be inventing.
+    assert g(b"II*\x00", "x.Msr") == opener.TIFF
+    assert g(b"II*\x00", "x.lsm") == opener.UNKNOWN
+    assert g(b"\xff\xd8\xff\xe0") == opener.JPEG
+    assert g(b"GIF8") == opener.GIF
+    assert g(b"\x89PNG") == opener.PNG
+    assert g(b"SIMP") == opener.FITS
+    assert g(b"\x00" * 4, "scan.dcm") == opener.DICOM
+    assert g(b"\x08\x00\x00\x00") == opener.DICOM    # ACR/NEMA first tag
+    assert g(b"\x08\x00\x00\x00", "fid") == opener.UNKNOWN     # the name exception
+    assert g(b"\x00" * 4, "t.lut") == opener.LUT
+    assert g(b"\x00" * 4, "t.zip") == opener.ZIP
+    assert g(b"\x00" * 4, "t.avi") == opener.AVI
+    assert g(b"Iout") == opener.ROI
+    assert g(b"ojj\x00") == opener.OJJ
+    assert g(b"\x00" * 4, "r.CSV") == opener.TABLE      # lowercased at :1355
+    assert g(b"\x00" * 4, "m.txt") == opener.JAVA_OR_TEXT
+    # The sidecar's own arm — and **ten bytes are needed to reach it**. `:1409` walks
+    # `buf[0..9]` unconditionally, so the zero padding a shorter file gets fails the
+    # printable test: an 8-byte JSON is UNKNOWN and a 16-byte one is TEXT. Both end as
+    # `None` from `open_temp_image`, which is why the fixture folder does not care.
+    assert g(b'{"a": 1}') == opener.UNKNOWN                       # 8 bytes
+    assert g(b"123456789") == opener.UNKNOWN                      # 9 bytes
+    assert g(b"1234567890") == opener.TEXT                        # exactly 10
+    assert g(b'{"a": 1, "b": 2}') == opener.TEXT                  # 16 bytes
+    assert g(b"BM\x00\x00\x00\x00\x00\x00\x00\x00") == opener.BMP
+    assert g(b"\x00" * 4, "raw.raw") == opener.RAW
+    # And `types` is one entry short of the constants, which `type_name` reports
+    # rather than throwing on: `AVI=16` has no name, so everything from it reads back
+    # as its successor.
+    assert opener.type_name(opener.AVI) == "ojj"
+    assert opener.type_name(opener.RAW) == "?"
 
 
 def test_a_short_file_is_padded_rather_than_throwing():

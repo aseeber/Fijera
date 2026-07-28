@@ -195,14 +195,17 @@ def test_rows_are_sorted_and_every_one_is_a_real_command():
     assert set(labels) == set(executer.COMMANDS)
     # Ten until #38, which registered `Animator`'s six rows — two built, four
     # refusing by name — then 41 in #39, which added `Z Project...` and refusals for
-    # every other `Image ▸ Stacks` row `IJ_Props.txt` names a class for, and 42 in #40
-    # with `Image Sequence...`. The literal is here rather than
+    # every other `Image ▸ Stacks` row `IJ_Props.txt` names a class for, 42 in #40
+    # with `Image Sequence...`, and 53 in #41 with the other eleven `File ▸ Import`
+    # rows once their submenu had been measured. The literal is here rather than
     # `len(executer.COMMANDS)` on purpose; see
     # `test_the_command_count_comes_from_the_registry_and_not_a_constant`.
-    assert len(labels) == 42
-    # And #40's row is reachable from *here* while not being in a menu at all, which is
-    # the gap `executer`'s registration names: `File ▸ Import`'s rows are #41's.
+    assert len(labels) == 53
+    # The finder searches the *registry*, so Fiji's forty-one injected import rows are
+    # absent from it while being on screen — the inverse of #40's gap, where the row
+    # was findable and unclickable. Both are facts about where a row comes from.
     assert "Image Sequence..." in labels
+    assert "Bio-Formats" not in labels
 
 
 def test_the_class_column_names_pyfijis_own_code():
@@ -251,17 +254,20 @@ def test_the_command_count_comes_from_the_registry_and_not_a_constant():
     is here rather than `len(executer.COMMANDS)` because a mutation replacing that call
     with a constant survived, and only a literal on this side can tell the two apart.
 
-    **That the literal has now needed changing three times is the evidence the count is
-    live** — 16 in #38, 41 in #39, 42 here. A test whose number never moves while the
-    registry grows is a test measuring the constant it was written to catch.
+    **That the literal has now needed changing four times is the evidence the count is
+    live** — 16 in #38, 41 in #39, 42 in #40, 53 here. A test whose number never moves
+    while the registry grows is a test measuring the constant it was written to catch.
+    The jump of eleven is `File ▸ Import`'s other ij1 rows, each registered against a
+    named refusal now that #41 has measured the submenu they live in — and *only*
+    eleven, because Fiji's forty-one have no props value to name a class from.
     """
-    assert "42 commands" in imagej.startup_status()
+    assert "53 commands" in imagej.startup_status()
     executer.register("Mutation Probe", object)
     try:
-        assert "43 commands" in imagej.startup_status()
+        assert "54 commands" in imagej.startup_status()
     finally:
         del executer.COMMANDS["Mutation Probe"]
-    assert "42 commands" in imagej.startup_status()
+    assert "53 commands" in imagej.startup_status()
 
 
 def test_the_window_shows_the_startup_line_when_asked(app):
