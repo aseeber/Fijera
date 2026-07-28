@@ -61,11 +61,12 @@ def read_tsv(name):
     p = WAYFINDER / name
     if not p.exists():
         raise SystemExit(f"missing reference {p} -- run tools/command_inventory.js in Fiji")
-    # No .strip() anywhere: ij1 disambiguates duplicate labels with a trailing
-    # space, so stripping merges eight distinct commands into four.
-    lines = p.read_text(encoding="utf-8").split("\n")
-    while lines and lines[-1] == "":
-        lines.pop()
+    # `splitlines()`, not `split("\n")`: git converts these files to CRLF on a fresh
+    # checkout, and splitting on the newline alone leaves a `\r` welded to the last
+    # column of every row -- so `super` and `value` would silently stop matching.
+    # Still no `.strip()` anywhere: ij1 disambiguates duplicate labels with a
+    # *trailing space*, and trimming merges five distinct commands into two.
+    lines = [l for l in p.read_text(encoding="utf-8").splitlines() if l != ""]
     header = lines[0].split("\t")
     return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
 
