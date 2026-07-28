@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Seventeen standing cautions. A reference asset nobody diffs against is not evidence.
+Eighteen standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -536,6 +536,24 @@ command proves nothing unless the same test shows the command ran, which is the 
 control-or-nothing rule the measurement itself needed (`docs/agents/measuring.md`). Sibling to
 the eleventh — there a mechanism was invisible because PyFiji had only one of the things it
 coordinates; here a mechanism is invisible because the *target* never triggers it.
+
+**Sixteenth: a fixture can be blind to the rule you are asserting
+([#35](https://github.com/aseeber/PyFiji/issues/35)).** `ZProjector` writes
+`(short)(value+0.5f)` — round half **up** — and the milestone's own stack cannot tell that from
+round half to **even**. The mean of **17** integers has a fractional part that is a multiple of
+1/17, so it lands on 8/17 or 9/17 and never on 0.5; float32 against float64 is invisible for
+the same reason. `np.round` therefore reproduces all 12,312,324 pixels of the 17-slice average
+exactly, and moves **3,078,775** of a two-slice one. A suite asserting only the real workflow
+would have shipped the wrong rounding rule with a green tick.
+
+So **before asserting a rule against a fixture, work out what the fixture can discriminate**,
+and where it cannot, add the case that can — here two extra projections over an even slice
+count, which cost one line each. The tell is arithmetic, not intuition: ask which inputs would
+make the two candidate rules disagree, then check whether the data contains any. This is the
+data-side sibling of the control-or-nothing rule: there the *measurement* was null, here the
+*fixture* is degenerate, and both read as a passing test. The corollary is that a measured
+licence is not a general one — float64 is safe on these slice counts and the reference says so
+in those words, rather than concluding that the precision never matters.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

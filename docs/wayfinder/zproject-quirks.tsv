@@ -1,0 +1,48 @@
+what	input	result
+File.list	<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	71 entries
+FolderOpener.trimFileList	71 entries	71 kept
+getFilteredList	filter=green_cam0	18 kept
+getFilteredList kept	filter=green_cam0	[z35000_green_cam0.pgm, z35250_green_cam0.pgm, z35250_green_cam0_l12decon.tif, z35500_green_cam0.pgm, z35750_green_cam0.pgm, z36000_green_cam0.pgm, z36250_green_cam0.pgm, z36500_green_cam0.pgm, z36750_green_cam0.pgm, z37000_green_cam0.pgm, z37250_green_cam0.pgm, z37500_green_cam0.pgm, z37750_green_cam0.pgm, z38000_green_cam0.pgm, z38250_green_cam0.pgm, z38500_green_cam0.pgm, z38750_green_cam0.pgm, z39000_green_cam0.pgm]
+StringSorter.sortNumerically	the filtered list	[z35000_green_cam0.pgm, z35250_green_cam0.pgm, z35250_green_cam0_l12decon.tif, z35500_green_cam0.pgm, z35750_green_cam0.pgm, z36000_green_cam0.pgm, z36250_green_cam0.pgm, z36500_green_cam0.pgm, z36750_green_cam0.pgm, z37000_green_cam0.pgm, z37250_green_cam0.pgm, z37500_green_cam0.pgm, z37750_green_cam0.pgm, z38000_green_cam0.pgm, z38250_green_cam0.pgm, z38500_green_cam0.pgm, z38750_green_cam0.pgm, z39000_green_cam0.pgm]
+Arrays.sort	the filtered list	[z35000_green_cam0.pgm, z35250_green_cam0.pgm, z35250_green_cam0_l12decon.tif, z35500_green_cam0.pgm, z35750_green_cam0.pgm, z36000_green_cam0.pgm, z36250_green_cam0.pgm, z36500_green_cam0.pgm, z36750_green_cam0.pgm, z37000_green_cam0.pgm, z37250_green_cam0.pgm, z37500_green_cam0.pgm, z37750_green_cam0.pgm, z38000_green_cam0.pgm, z38250_green_cam0.pgm, z38500_green_cam0.pgm, z38750_green_cam0.pgm, z39000_green_cam0.pgm]
+numeric order == lexical order	the filtered list	true
+sortNumerically discriminating	[z9000_green_cam0.pgm, z10000_green_cam0.pgm, z8000_green_cam0.pgm]	[z8000_green_cam0.pgm, z9000_green_cam0.pgm, z10000_green_cam0.pgm]
+Arrays.sort discriminating	[z9000_green_cam0.pgm, z10000_green_cam0.pgm, z8000_green_cam0.pgm]	[z10000_green_cam0.pgm, z8000_green_cam0.pgm, z9000_green_cam0.pgm]
+filter matched slices vs files	filter=green_cam0	18 files matched, 17 are .pgm
+filter matches that are not .pgm	filter=green_cam0	z35250_green_cam0_l12decon.tif
+options string	IJ.run("Image Sequence...")	dir=[<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures] filter=green_cam0 sort
+IJ.getLog after the import		z35250_green_cam0_l12decon.tif: wrong size; 4302x2862 expected, 2048x2048 found | 
+imported title		zstack_Y65p498_bottom_fine_1000exposures
+imported stackSize		17
+imported dimensions		4302x2862 16-bit
+imported nC,nZ,nT		1,17,1
+imported display range		244..2966
+imported isHyperStack		false
+imported calibration		1,1,1,pixel
+imported Slice_Label prop		null
+stack class		ij.ImageStack
+getSliceLabel(1)		
+getShortSliceLabel(1)		
+getSliceLabel(17)		
+Opener.openTempImage title	z35000_green_cam0.pgm	z35000_green_cam0.pgm
+display range rule	FolderOpener.java:364-365,387	global min/max across all slices
+ZProjector.METHODS		[Average Intensity, Max Intensity, Min Intensity, Sum Slices, Standard Deviation, Median]
+makeTitle prefixes under test		AVG_,MAX_,MIN_,SUM_,STD_,MED_
+prefs zproject.method before any projection		1
+why an even slice count is included	mean of 17 integers	frac is a multiple of 1/17, so it is never exactly 0.5 and round-half-up never fires
+makeTitle	AVG	AVG_zstack_Y65p498_bottom_fine_1000exposures
+FileSaver.saveAsTiff	AVG_zstack_Y65p498_bottom_fine_1000exposures	true
+makeTitle	MAX	MAX_zstack_Y65p498_bottom_fine_1000exposures
+FileSaver.saveAsTiff	MAX_zstack_Y65p498_bottom_fine_1000exposures	true
+makeTitle	MIN	MIN_zstack_Y65p498_bottom_fine_1000exposures
+makeTitle	SUM	SUM_zstack_Y65p498_bottom_fine_1000exposures
+makeTitle	SD	STD_zstack_Y65p498_bottom_fine_1000exposures
+makeTitle	MEDIAN	MED_zstack_Y65p498_bottom_fine_1000exposures
+makeTitle	AVG@1-2	AVG_zstack_Y65p498_bottom_fine_1000exposures-1  [uniquified from AVG_zstack_Y65p498_bottom_fine_1000exposures]
+makeTitle	MAX@1-2	MAX_zstack_Y65p498_bottom_fine_1000exposures-1  [uniquified from MAX_zstack_Y65p498_bottom_fine_1000exposures]
+probe scan	stride=1499	8214 pixels sampled
+pixels within 0.01 of the AVG rounding boundary	8214 sampled	0
+closest sampled pixel to the rounding boundary	|frac-0.5|	0.029411764705855603
+sampled pixels whose 2-slice mean ends in .5	8214 sampled	4116
+prefs zproject.method at exit		1
+exit		halt(0) -- prefs never written to disk
