@@ -101,6 +101,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pyfiji.ij1 import image_converter
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ArrayPlanes, ImagePlus
 
@@ -115,8 +116,13 @@ MAGIC = {
 }
 
 
-class NotTranscribed(NotImplementedError):
-    """A PxM variant ij1 opens and this does not. P3 and P6."""
+class NotTranscribed(image_converter.NotTranscribed):
+    """A PxM variant ij1 opens and this does not. P3 and P6.
+
+    A subclass rather than a namesake for the reason `opener.NotTranscribed` records:
+    `Executer.run` catches `image_converter.NotTranscribed` by name, and #41 made a
+    reader's refusal reachable from a running command.
+    """
 
 
 @dataclass
@@ -403,7 +409,20 @@ def run(path):
     anything reading dimensions back out of it gets **zeros** for a 4302x2862
     image (#28). There is no `FileInfo` here to be a stub of, which is the same
     absence with nothing pretending otherwise.
+
+    **The slice label is the empty string, and that is load-bearing.** All four
+    greyscale branches build their stack with `stack.addSlice("", ip)`
+    (`:117-118,122-123,148-149,170-171`) — not `null`, and not the file's name. It
+    looks inert, because `ImageWindow`'s subtitle skips a zero-length label, and it
+    is not: `FolderOpener` asks `useInfo(getSliceLabel(1))` before deciding whether
+    to keep the file name as a slice label, `useInfo("")` is **true**
+    (`FolderOpener.java:521-522`), and so every slice of an imported PGM folder ends
+    up unlabelled. Measured — `import-labels.tsv` records the chain link by link,
+    and #35's 17 source rows have the blank column it produces. A folder of TIFFs
+    does *not* behave this way, which is how the difference was found.
     """
     path = pathlib.Path(path)
     pixels, image_type, _ = open_file(path)
-    return ImagePlus(path.name, ArrayPlanes(pixels), image_type=image_type)
+    imp = ImagePlus(path.name, ArrayPlanes(pixels), image_type=image_type)
+    imp.slice_labels = [""] * imp.stack_size()               # :118, and three more
+    return imp

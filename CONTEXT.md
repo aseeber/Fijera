@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Twenty-two standing cautions. A reference asset nobody diffs against is not evidence.
+Twenty-seven standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -727,6 +727,105 @@ wrong by a factor of nine on one ray and **zero** on the other three, because th
 comes out negative and takes ij1's own guard. Same tell as the first four instances: ask
 which inputs would make the two candidate rules disagree, then check whether the fixture
 contains any.
+
+**The sixteenth caution gets a sixth and seventh instance, and the seventh is a new
+shape of it ([#41](https://github.com/aseeber/PyFiji/issues/41)).** The sixth is the
+familiar form: `FolderOpener`'s import reaches seventeen slices two different ways, and
+the *stack* is identical either way — same count, size, depth, display range, title and
+labels. Only the **Log** differs, because one route skips an oddly-sized file and the
+other never offers it. A transcription that filtered harder would have passed nine
+columns of ten. Same habit as the first five: ask which inputs make the two candidate
+rules disagree, then check whether the reference records the column that shows it.
+
+The seventh is about a rule whose *specimens all came from one direction*. `getFilteredList`
+was read as "plain substring, **or** the parenthesised regex", and it is neither: the regex
+arm is an extra test rather than an alternative, so a name the regex rejects still gets a
+substring test against the paren-stripped filter. Every case anyone would think to try —
+a plain filter, a regex that matches — agrees with the wrong reading. The case that
+separates them is a regex that matches **nothing**, which then keeps eighteen names
+anyway. So the tell is not "one specimen" but *"every specimen I chose is one where the
+two readings agree"*, and the fix is to look for the input that makes a rule's arms
+disagree rather than for another input of the same kind.
+
+**And a name shared by three classes is not a shared class
+([#41](https://github.com/aseeber/PyFiji/issues/41)).** `image_converter`, `opener` and
+`pgm_reader` each defined an independent `NotTranscribed(NotImplementedError)`, one of them
+explicitly "named after" another — and `Executer.run` catches `image_converter`'s *by
+identity* to report a PyFiji shortfall in words instead of as an ij1 exception report. So
+two of the three silently missed that treatment. It cost nothing for four tickets because
+nothing reachable from a command raised them; `Image Sequence...` raises both, and the
+defect appeared the moment a decision made a reader's refusal travel up through a running
+command. The habit: when a comment says a class is *named after* another that a `catch`
+selects on, the comment is describing an inheritance that ought to exist. Sibling of the
+twenty-seventh caution — nothing executes a comment — with the twist that here the comment
+was accurate about intent and wrong about mechanism.
+
+**And the mutation *harness* can be the thing that is wrong (#41).** Two rounds over the
+same 34 mutations both scored 27/34 and disagreed about **six** of them — which is the tell,
+because adding tests between rounds can only turn survivors into kills, never the reverse.
+The harness was running a five-file subset with `-x`, and both halves of that were deciding
+outcomes: `-x` stops at the first failure, so which *file* fails first matters and the
+witness for a mutation in one module may sit behind an unrelated failure in another; and a
+subset scores a mutation as surviving whenever its only witness lives outside the subset.
+The fix is unglamorous — whole suite, no `-x` — and it costs 45 s a mutation instead of 10.
+Two habits follow. **Run the same mutation set twice before believing either number**, since
+a disagreement is free evidence about the harness. And **when tests share process-global
+state** — `IJ.logs`, macro options, preferences, a module-level static a dialog writes — a
+subset is not a smaller version of the suite, it is a different fixture.
+
+**And killing a mutation harness leaves the mutation in the tree — repair *all* of them,
+not the one the failure points at (#41).** An external kill does not run the `finally` that
+restores the file, so the next test failure looks like a genuine defect in code that was
+correct ten minutes ago. It happened twice in one session. First `directory` had lost its
+trailing separator and a brand-new test failed, which read exactly like a bug in the test.
+Then — having "learned" the lesson — only that line was repaired, and a second live mutation
+from the same kill sat in the tree for several suite runs: `nFiles == 0` as `nFiles < 0`,
+invisible because it is a genuinely dead line, until the next mutation pass reported its own
+anchor missing. So the habit is not "diff the file the failure points at" but **assert every
+mutation's original text at once**, mechanically, before believing anything.
+
+Its own postscript: the first version of that checker was wrong too. It also tested that the
+*replacement* text was absent, which sounds like belt and braces and is worse than useless —
+in two of these mutations the replacement is a **substring** of the original (`is_regex =
+True`, `return parent`), so it always appears in a clean file. A verifier that cries wolf on
+correct code is one you stop trusting exactly when you need it.
+
+**Two more ways a mutation can be a no-op, both from #41's triage.** #40 added the first
+— a mutation shadowed by a guard standing in front of the line it targets. These are:
+
+- **A mutation can leave a second copy of the rule behind.** Replacing
+  `compareToIgnoreCase`'s `upper()` stage left its `lower()` stage still folding case, so
+  a "case-sensitive rank" mutation still sorted case-insensitively. When a rule is a
+  two-stage fold, one stage is not the rule.
+- **A mutation can be unreachable code.** Adding a `count > nFiles` break beside the
+  existing `count >= nFiles` one could never fail, because the original always fires
+  first. Check that the mutated line is on a path the original does not already close.
+
+And the reverse failure, twice: **a mutation can survive because the input chosen to catch
+it is one where the two rules agree.** `replaceAll(regex,"").length()!=length()` differs
+from a `search` only for a pattern that can *only* match the empty string — and `x*`
+against `xabcx.tif` deletes real characters, so it does not qualify; `q*` against names
+with no `q` does. Likewise a `<=15` bound needs a specimen of exactly fifteen. The habit is
+the sixteenth caution's, applied to the mutation rather than to the rule: name the input
+that makes the two versions disagree *before* running it, and if none exists the mutation
+is not testing what its label says.
+
+**One survivor was left alive on purpose, because the line is genuinely dead.**
+`FolderOpener` sets `nFiles = list.length` twice — at `:197-198` under `nFiles==0` and
+again at `:227-228` under `nFiles<1` — with nothing between them reading it. Breaking the
+first changes no behaviour because the second repairs it. Reproduced with the redundancy
+named rather than collapsed, which is the resolution #40 reached for its own two no-op
+lines: assert the *rule* the pair enforces, not the line.
+
+**And a guard can be shadowed by the assignment that runs before it
+([#41](https://github.com/aseeber/PyFiji/issues/41)).** `FolderOpener`'s `Type:` choice
+looked like it was marked by `if (bitDepth!=0) stack.setBitDepth(bitDepth)` — and that
+condition is true for *every* import, because a loop 70 lines earlier has already set
+`bitDepth` from the first file that opened. The line always runs and therefore
+distinguishes nothing; the state the choice actually produces is a later
+`bitDepth2!=bitDepth`. Found by the first live run of the method, not by reading it, which
+is the twenty-second caution paying out again: a guard written from source and never
+driven is a guard nobody has watched fire.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

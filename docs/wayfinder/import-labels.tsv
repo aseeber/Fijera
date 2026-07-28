@@ -1,0 +1,12 @@
+link	value
+openTempImage getTitle()	[z35000_green_cam0.pgm] len=21
+getStackSize()	[1] len=1
+getProperty(Info)	<null>
+getProp(Slice_Label)	<null>
+getStack() class	[ij.ImageStack] len=13
+getStack().getSliceLabel(1)	[] len=0
+getStack().getShortSliceLabel(1)	[] len=0
+useInfo(getSliceLabel(1))	[true] len=4
+useInfo(null)	[false] len=5
+useInfo("")	[true] len=4
+useInfo("Software x")	[false] len=5

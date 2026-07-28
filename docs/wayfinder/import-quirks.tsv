@@ -1,0 +1,31 @@
+what	input	result
+import.sequence.dir at entry	Prefs.get	[C:/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/yy] len=64   (REDACTED: the team's own project path, same length)
+Prefs.props size	IJ_Props.txt, with IJ_Prefs.txt behind it as defaults	378
+File item count		23
+Import class		java.awt.Menu
+Import item count		53
+Import index within File	0-based	5
+IJ_Props import01		"Image Sequence...",ij.plugin.FolderOpener
+IJ_Props import02		"Raw...",ij.plugin.Raw
+IJ_Props import03		"LUT... ",ij.plugin.LutLoader
+IJ_Props import04		"Text Image... ",ij.plugin.TextReader
+IJ_Props import05		"Text File... ",ij.plugin.TextFileReader
+IJ_Props import06		"Results... ",ij.plugin.SimpleCommands("import")
+IJ_Props import07		"Table... ",ij.plugin.SimpleCommands("table")
+IJ_Props import08		"URL...",ij.plugin.URLOpener
+IJ_Props import09		"Stack From List...",ij.plugin.ListVirtualStack
+IJ_Props import10		"TIFF Virtual Stack...",ij.plugin.FileInfoVirtualStack
+IJ_Props import11		"AVI...",ij.plugin.AVI_Reader
+IJ_Props import12		"XY Coordinates... ",ij.plugin.XY_Reader
+File.list	C:/Users/Andrew/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	71 entries
+trimFileList	71 entries	71 kept
+sortNumerically per-ordinal padding	[a1b22.pgm, a11b2.pgm, a2b111.pgm]	[a1b22.pgm, a2b111.pgm, a11b2.pgm]
+sortNumerically with a digitless name	[nodigits.pgm, z9.pgm, z10.pgm]	[nodigits.pgm, z9.pgm, z10.pgm]
+sortNumerically leading digits	[1.pgm, 10.pgm, 2.pgm]	[1.pgm, 2.pgm, 10.pgm]
+trimTitle	C:/Users/Andrew/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	zstack_Y65p498_bottom_fine_1000exposures
+trimTitle trailing slash	C:/Users/Andrew/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures/	zstack_Y65p498_bottom_fine_1000exposures
+trimTitle backslashes	C:\a\b\	b
+trimTitle drive only	C:\	C
+trimTitle no separator	plain	plain
+import.sequence.dir at exit	Prefs.get	[C:/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/yy] len=64   (REDACTED: the team's own project path, same length)
+exit		halt(0) -- prefs never written to disk

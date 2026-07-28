@@ -631,7 +631,15 @@ IMPORT_SEQUENCE_DIR = Key(
          "**Written after a successful open, not by the dialog** (`:162`) — unlike "
          "`.zproject.method`, which is written on every run before the work. So the "
          "session-scoped `set` this module provides is a smaller divergence here: "
-         "nothing writes it until an import succeeds, and #40 does not import.",
+         "nothing writes it until an import succeeds, and a cancelled import never "
+         "had a value to lose.\n"
+         "\n"
+         "**Written as of #41, and by one door only.** The guard is `arg==null && "
+         "!isMacro` (`:161-162`), and both scripted entry points fail it: a path "
+         "passed as the argument makes `arg` non-null, and `IJ.run` sets macro "
+         "options. So only a real click reaches the write — which is why #41's "
+         "reference run read the key at entry and at exit and found it unchanged, "
+         "and why that reading is an assertion rather than a precaution.",
 )
 
 # ---------------------------------------------------------------------------

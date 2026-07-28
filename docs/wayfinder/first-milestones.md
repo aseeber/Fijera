@@ -131,8 +131,14 @@ prefix switch is `:608-614` and `:615` is the `WindowManager.makeUniqueName` the
 
 **Step 2 runs, since [#39](https://github.com/aseeber/PyFiji/issues/39)** — all six
 methods, byte-identical to Fiji on the team's own 17 slices, opening a second window
-through `ImagePlus.show`. Step 1 is still
-[#41](https://github.com/aseeber/PyFiji/issues/41)'s.
+through `ImagePlus.show`. **And step 1 runs, since
+[#41](https://github.com/aseeber/PyFiji/issues/41)**: `File ▸ Import ▸ Image Sequence…`
+opens the folder as the same 17-slice stack, verified against #35's per-plane digests, so
+the two halves of the milestone now meet without a fixture standing between them. What
+the import still refuses is four of the dialog's own answers — `Use virtual stack`,
+`Open as separate images`, `Scale` below 100 and `Type:` other than `default` — each by
+name, and none of them on the workflow's path. See
+[`import-sequence.md`](import-sequence.md).
 
 ### What ij1 does
 

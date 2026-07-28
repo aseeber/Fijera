@@ -733,8 +733,10 @@ def test_the_import_command_runs_end_to_end_through_the_installed_application(
     from pyfiji.ui import generic_dialog as gdui_mod
     from pyfiji.ui.main_window import MainWindow
 
-    for name in ("a.tif", "b.tif"):
-        (tmp_path / name).write_bytes(b"x")
+    # Real PGMs, because #41 made the command open what the dialog names: a `b"x"`
+    # placeholder would now reach the reader and be skipped as a non-image.
+    for name in ("a.pgm", "b.pgm"):
+        (tmp_path / name).write_bytes(b"P5\n2 1\n255\n\x07\x09")
     prefs.set(prefs.IMPORT_SEQUENCE_DIR, str(tmp_path))
 
     MainWindow()                        # installs the measurer and the show listener
@@ -747,7 +749,7 @@ def test_the_import_command_runs_end_to_end_through_the_installed_application(
         seen["client"] = dlg.gd.client_size
         seen["count"] = dlg._widgets[id(dlg.gd.string_field[2])].text()
         dlg._widgets[id(dlg.gd.string_field[0])].setText(chosen)
-        dlg._widgets[id(dlg.gd.string_field[1])].setText(".tif")
+        dlg._widgets[id(dlg.gd.string_field[1])].setText(".pgm")
         dlg._widgets[id(dlg.gd.checkbox[1])].setChecked(True)   # Use virtual stack
         dlg._ok_clicked()
         return 1
@@ -762,10 +764,11 @@ def test_the_import_command_runs_end_to_end_through_the_installed_application(
     assert seen["count"] == "2"
     assert seen["client"][1] == 376                     # height does not depend on it
     # And every answer reached the command, including the one inside the Browse panel.
+    # `Use virtual stack` is what this asserts through now: #40 refused the whole
+    # opening, so any answer would have shown up in that message; #41 opens the folder,
+    # so the surviving refusal has to be one of the four that are still unbuilt, and
+    # the ticked checkbox is the one that proves the panel's field was read as well.
     msg = str(e.value)
-    assert "FolderOpener.run opens the folder" in msg
-    assert f"dir={chosen!r}" in msg
-    assert "filter='.tif'" in msg
-    assert "virtual=True" in msg
-    assert "scale=100.0" in msg          # the virtual stack pinned it back (`:633-634`)
+    assert "Use virtual stack" in msg and "FilePlanes" in msg
+    assert "forced on by" not in msg     # the checkbox itself, not the separate-images
     assert folder_opener.HELP_URL not in msg

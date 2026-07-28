@@ -24,8 +24,9 @@ exactly one module here:
                                             window is ui/command_finder.py and
                                             the boundary is ADR 0013)
     undo.py              ij/Undo.java
-    opener.py            ij/io/Opener.java  (and the header half of
-                                            ij/io/FileOpener.java — the seam
+    opener.py            ij/io/Opener.java  (getFileType's whole switch and two of
+                                            its twenty readers, plus the header half
+                                            of ij/io/FileOpener.java — the seam
                                             between tifffile and transcription
                                             is ADR 0012)
     pgm_reader.py        ij/plugin/PGM_Reader.java  (four greyscale branches of
@@ -42,8 +43,9 @@ exactly one module here:
                                             read-back queues and the layout, over a
                                             `measure(text, font=None)` seam; the
                                             widgets are ui/generic_dialog.py)
-    folder_opener.py     ij/plugin/FolderOpener.java  (showDialog and what feeds it;
-                                            the opening itself raises by name — #41)
+    folder_opener.py     ij/plugin/FolderOpener.java  (showDialog, the four list
+                                            narrowings and both walks; four dialog
+                                            answers and DICOM raise by name — #41)
     macro.py             ij/Macro.java  (only the options protocol a dialog reads —
                                             no interpreter; see its docstring)
     animator.py          ij/plugin/Animator.java  (the plain-stack branch; the two

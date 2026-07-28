@@ -1,0 +1,293 @@
+"""Reads back what Fiji recorded about `File ▸ Import ▸ Image Sequence…` (#41).
+
+    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
+        --run tools/import_reference.js
+    python tools/import_survey.py --check
+
+`tools/import_reference.js` records the submenu's 53 rows, `getFilteredList`'s three
+arms, the slice-label chain and ten (start, step, count, filter) imports. This parses
+the five TSVs it writes and, with `--check`, verifies PyFiji against them.
+
+Needs Fiji *once*, to write the reference. After that the five TSVs are committed under
+`docs/wayfinder/` and everything here runs anywhere — except the four checks that need
+the team's own folder, which say so and skip.
+
+WHAT `--check` ADDS OVER THE TEST SUITE
+=====================================
+`tests/test_import_sequence.py` asserts the same files, so this is not the gate — it is
+the thing you run *while* changing the import, because it prints the whole table side by
+side instead of stopping at the first mismatch. Four panes:
+
+  menu      the 53 rows, ij1's twelve against `IJ_Props.txt` and Fiji's 41 against
+            nothing, so "Fiji injected this row" stays a subtraction
+  filter    eleven filter cases, with the legacy fall-through that is the finding
+  labels    the label chain link by link, quoted and with lengths, because a `""`, a
+            `None` and a dropped column print identically
+  sequence  ten imports, and the Log beside the slice count — the only column that
+            separates the two ways of reaching seventeen slices
+
+`--pane` limits it. Exit status is 0 when every comparable row agrees.
+
+THE ONE ROW THAT CANNOT BE REPLAYED, AND WHY IT IS STILL CHECKED
+==============================================================
+`bitdepth=32` reached Fiji through `FolderOpener.open(path, options)`, whose
+`setOptions` reads a key the dialog does not have (`FolderOpener.java:93` against
+`:581,612-613`). PyFiji drives the *dialog*, so the equivalent request is
+`type=32-bit` — and it raises, because ij1's answer is a stack that reports 32-bit over
+unconverted 16-bit pixels (`stack.setBitDepth` is advisory; `ImageStack.getProcessor`
+dispatches on the pixel array's runtime type). So the row is checked as a **refusal
+naming the measured outcome** rather than as a match, and it is printed as `REFUSED`
+rather than skipped — an unreplayable row that vanishes from the table is how a
+divergence becomes invisible.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+WAYFINDER = ROOT / "docs" / "wayfinder"
+BUILD = ROOT / "build" / "import-reference"
+
+FOLDER = pathlib.Path(
+    "C:/Users/Andrew/Downloads/"
+    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/"
+    "zstack_Y65p498_bottom_fine_1000exposures")
+
+#: The reference's options strings respelled for the macro door. See the module
+#: docstring on the one that is absent.
+SWEEP = {
+    "filter only": "filter=green_cam0 sort",
+    "start=3": "filter=green_cam0 start=3 sort",
+    "start=2": "filter=green_cam0 start=2 sort",
+    "step=2": "filter=green_cam0 step=2 sort",
+    "count=5": "filter=green_cam0 count=5 sort",
+    "start=2 count=3 step=2": "filter=green_cam0 start=2 count=3 step=2 sort",
+    "start=999": "filter=green_cam0 start=999 sort",
+    "no filter": "sort",
+    "regex .pgm suffix": "filter=(green_cam0\\.pgm$) sort",
+    "bitdepth=32": None,                      # see the module docstring
+}
+
+
+def read_tsv(name):
+    """One reference TSV, preferring the committed copy over a fresh `build/` one."""
+    for base in (WAYFINDER, BUILD):
+        path = base / name
+        if path.exists():
+            lines = path.read_text(encoding="utf-8").splitlines()
+            header = lines[0].split("\t")
+            return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+    raise SystemExit(f"{name} is in neither {WAYFINDER} nor {BUILD}; run the .js first")
+
+
+def quoted(value):
+    """The reference's own `[text] len=N` form, so a comparison is on both halves."""
+    return f"[{value}] len={len(value)}"
+
+
+class Report:
+    def __init__(self):
+        self.failures = 0
+
+    def row(self, label, got, want, note=""):
+        ok = got == want
+        if not ok:
+            self.failures += 1
+        mark = "  ok " if ok else "FAIL"
+        print(f"  {mark}  {label:<34} {got!r}")
+        if not ok:
+            print(f"        {'':<34} want {want!r}")
+        elif note:
+            print(f"        {'':<34} {note}")
+
+    def note(self, text):
+        print(f"        {text}")
+
+
+def pane_menu(report):
+    from pyfiji.ij1 import executer, menus
+    from pyfiji.ij1.executer import NotBuilt
+
+    print("\n== menu: File > Import, 53 rows ==")
+    measured = read_tsv("import-menu.tsv")
+    want = []
+    for row in measured:
+        if row["kind"] == "separator":
+            want.append("-")
+        elif row["kind"] == "submenu":
+            want.append(row["label"] + ">")
+        else:
+            want.append(row["label"])
+    got = menus.submenu_items("Import>")
+    report.row("row count", len(got), len(want))
+    for i, (g, w) in enumerate(zip(got, want), 1):
+        if g != w:
+            report.row(f"row {i}", g, w)
+    if got == want:
+        print(f"  ok    all {len(want)} rows identical, in order")
+
+    # ij1's twelve carry a props value and can be refused by class; Fiji's 41 carry
+    # none, so nothing in ij1 names them and they are registered against nothing.
+    ij1_rows = [r for r in measured if r["props_value"]]
+    fiji_rows = [r for r in measured if not r["props_value"]]
+    report.row("rows IJ_Props.txt names", len(ij1_rows), 12)
+    report.row("rows only Fiji names", len(fiji_rows), 41)
+    built = [r["label"] for r in ij1_rows if r["label"] in executer.COMMANDS
+             and executer.COMMANDS[r["label"]][0] is not NotBuilt]
+    refused = [r["label"] for r in ij1_rows
+               if executer.COMMANDS.get(r["label"], (None,))[0] is NotBuilt]
+    unregistered = [r["label"] for r in fiji_rows
+                    if r["kind"] == "item" and r["label"] in executer.COMMANDS]
+    report.row("built", built, ["Image Sequence..."])
+    report.row("refused by ij1 class", len(refused), 11)
+    report.row("Fiji rows registered", unregistered, [])
+
+
+def pane_filter(report):
+    from pyfiji.ij1 import folder_opener as fo
+
+    print("\n== filter: getFilteredList's three arms ==")
+    if not FOLDER.exists():
+        print(f"  skip  the fixture folder is not on this machine: {FOLDER}")
+        return
+    names = fo.trim_file_list(fo._listing(FOLDER))
+    for row in read_tsv("import-filter.tsv"):
+        text = None if row["filter"] == "<null>" else \
+            row["filter"][1:row["filter"].rindex("]")]
+        title = None if row["title"] == "<null>" else row["title"]
+        got = fo.get_filtered_list(list(names), text, title)
+        if row["kept"] == "null":
+            report.row(row["case"], None if got is None else len(got), None)
+            continue
+        report.row(row["case"], len(got) if got is not None else None,
+                   int(row["kept"]))
+        if got is not None and got != row["names"].split(","):
+            report.row(row["case"] + " (names)", got[:3], row["names"].split(",")[:3])
+
+
+def pane_labels(report):
+    from pyfiji.ij1 import folder_opener as fo, opener
+
+    print("\n== labels: the chain, link by link ==")
+    if not FOLDER.exists():
+        print(f"  skip  the fixture folder is not on this machine: {FOLDER}")
+        return
+    link = {r["link"]: r["value"] for r in read_tsv("import-labels.tsv")}
+    imp = opener.open_temp_image(str(FOLDER), "z35000_green_cam0.pgm")
+    report.row("openTempImage getTitle()", quoted(imp.title),
+               link["openTempImage getTitle()"])
+    report.row("getStackSize()", quoted(str(imp.stack_size())),
+               link["getStackSize()"])
+    report.row("getProperty(Info)",
+               "<null>" if imp.info is None else quoted(imp.info),
+               link["getProperty(Info)"])
+    report.row("getProp(Slice_Label)",
+               "<null>" if imp.slice_label_prop is None
+               else quoted(imp.slice_label_prop),
+               link["getProp(Slice_Label)"])
+    label = fo._slice_label(imp, 1)
+    report.row("getSliceLabel(1)",
+               "<null>" if label is None else quoted(label),
+               link["getStack().getSliceLabel(1)"],
+               "the empty string PGM_Reader writes, not null")
+    report.row("useInfo(getSliceLabel(1))", quoted(str(fo.use_info(label)).lower()),
+               link["useInfo(getSliceLabel(1))"],
+               "true, which is what discards the file name")
+    report.row('useInfo("")', quoted(str(fo.use_info("")).lower()),
+               link['useInfo("")'])
+    report.row("useInfo(null)", quoted(str(fo.use_info(None)).lower()),
+               link["useInfo(null)"])
+    report.row('useInfo("Software x")',
+               quoted(str(fo.use_info("Software x")).lower()),
+               link['useInfo("Software x")'])
+
+
+def pane_sequence(report, digests=False):
+    from pyfiji.ij1 import folder_opener as fo, image_plus, macro
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.image_converter import NotTranscribed
+
+    print("\n== sequence: ten imports, with the Log ==")
+    if not FOLDER.exists():
+        print(f"  skip  the fixture folder is not on this machine: {FOLDER}")
+        return
+    image_plus.show_listener = lambda imp: object()
+    want_rows = {r["case"]: r for r in read_tsv("import-sequence.tsv")}
+    for case, options in SWEEP.items():
+        want = want_rows[case]
+        IJ.logs.clear()
+        if options is None:
+            macro.set_options(
+                f"dir=[{FOLDER.as_posix()}] filter=green_cam0 type=32-bit sort")
+            try:
+                fo.FolderOpener().run("")
+            except NotTranscribed as e:
+                print(f"  ok    {case:<24} REFUSED  ({str(e)[:60]}…)")
+                report.note(f"Fiji gave {want['slices']} slices at "
+                            f"{want['bitDepth']}-bit over unconverted 16-bit planes")
+            else:
+                report.row(case, "no refusal", "REFUSED")
+            finally:
+                macro.set_options(None)
+            continue
+        macro.set_options(f"dir=[{FOLDER.as_posix()}] {options}")
+        try:
+            imp = fo.FolderOpener().run("")
+        finally:
+            macro.set_options(None)
+        lo, hi = imp.display_range()
+        got = (imp.stack_size(), imp.width, imp.height, imp.bit_depth(), lo, hi,
+               imp.title, quoted(imp.slice_labels[0]),
+               quoted(imp.slice_labels[-1]))
+        exp = (int(want["slices"]), int(want["w"]), int(want["h"]),
+               int(want["bitDepth"]), float(want["dispMin"]), float(want["dispMax"]),
+               want["title"], want["label1"], want["labelLast"])
+        report.row(case, got, exp)
+        want_log = [] if want["log"].strip() in ("", "(empty)") else [
+            s.strip() for s in want["log"].split("|") if s.strip()]
+        report.row(case + " (Log)", IJ.logs, want_log,
+                   f"{len(want_log)} line(s) — the only column that separates "
+                   "the two routes to 17" if case in ("filter only",
+                                                      "regex .pgm suffix") else "")
+        if digests and case == "filter only":
+            want_md5 = [r["planeMd5"] for r in read_tsv("zproject-source.tsv")]
+            got_md5 = [hashlib.md5(imp.planes.plane(0, z, 0).tobytes()).hexdigest()
+                       for z in range(imp.n_slices)]
+            report.row("17 source digests (#35)", got_md5 == want_md5, True,
+                       "the only asset that can catch a wrong slice order")
+
+
+PANES = {"menu": pane_menu, "filter": pane_filter, "labels": pane_labels,
+         "sequence": pane_sequence}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true",
+                    help="compare PyFiji against the reference and set the exit status")
+    ap.add_argument("--pane", choices=sorted(PANES), action="append",
+                    help="run only these panes (repeatable)")
+    ap.add_argument("--digests", action="store_true",
+                    help="also digest the 17 source planes against #35's reference")
+    args = ap.parse_args(argv)
+
+    sys.path.insert(0, str(ROOT / "src"))
+    report = Report()
+    for name in (args.pane or list(PANES)):
+        if name == "sequence":
+            PANES[name](report, digests=args.digests)
+        else:
+            PANES[name](report)
+    print()
+    if report.failures:
+        print(f"{report.failures} mismatch(es) against the reference")
+        return 1
+    print("every comparable row agrees with Fiji")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

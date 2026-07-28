@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from pyfiji.ij1 import executer, folder_opener as fo, generic_dialog as gd, macro, prefs
+from pyfiji.ij1 import (executer, folder_opener as fo, generic_dialog as gd,
+                        image_plus, macro, prefs)
 from pyfiji.ij1.ij import IJ, add_separator
 from pyfiji.ij1.image_converter import NotTranscribed
 
@@ -264,34 +265,63 @@ def test_clearing_sort_names_numerically_also_clears_sort_by_metadata():
     assert answered("dir=D:/x/ sort").sort_by_meta_data is True
 
 
-def test_a_legacy_or_pattern_wraps_the_filter_in_parens():
+def test_a_legacy_or_pattern_wraps_the_filter_in_parens(tmp_path):
     """`:615-616`, and it *replaces* whatever `Filter:` said. The `or` key is read in
-    `run` (`:131-135`), not in `showDialog`, so this needs the entry point."""
-    macro.set_options("dir=D:/x/ filter=abc or=a.b")
+    `run` (`:131-135`), not in `showDialog`, so this needs the entry point.
+
+    Two consequences of the wrap are asserted here that #40 could not see, because it
+    stopped before the filter ran. The parens make it a **regex** (`:657-660`), and the
+    `(legacy)` suffix on the plugin name makes that regex a whole-string `matches`
+    (`:663`, `:692-693`) — so `a.b` matches nothing among these names, and
+    `getFilteredList` reports it with the parens already stripped off.
+    """
+    (tmp_path / "abc.tif").write_bytes(b"II*\x00")
+    macro.set_options(f"dir={tmp_path.as_posix()}/ filter=abc or=a.b")
     opener = fo.FolderOpener()
-    with pytest.raises(NotTranscribed):
-        opener.run("")
+    assert opener.run("") is None
     assert opener.filter == "(a.b)"
+    assert any("Sequence Reader(legacy)" in line for line in IJ.logs), IJ.logs
+    assert any("regular expression 'a.b'" in line for line in IJ.logs), IJ.logs
 
 
 # ---------------------------------------------------------------------------
 # The boundary
 # ---------------------------------------------------------------------------
 
-def test_running_the_command_refuses_at_the_opening_and_says_what_is_missing():
-    """The dialog runs and answers; `run` then stops where #41 begins.
+def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
+    """#40 refused the whole opening; #41 refuses exactly four of the dialog answers.
 
-    The message carries the answered values, so a teammate who clicked the row learns
-    both what is unbuilt and that everything before it worked.
+    Each raises where ij1 branches and each names what it would need. `Scale` is the
+    one that costs the most to build — `ImageProcessor.resize` is bilinear plus a
+    separate averaging pass when downsizing — and `Type:` is the one whose *outcome*
+    was measured before it was refused: 32-bit reported over unconverted 16-bit planes.
     """
-    macro.set_options("dir=D:/x/ filter=.tif start=2 step=3 scale=50 sort")
+    (tmp_path / "a.pgm").write_bytes(b"P5\n2 1\n255\n\x01\x02")
+    d = f"dir={tmp_path.as_posix()}/"
+
+    macro.set_options(d + " use")                     # `use` alone ticks virtual
+    with pytest.raises(NotTranscribed) as e:
+        fo.FolderOpener().run("")
+    assert "Use virtual stack" in str(e.value) and "FilePlanes" in str(e.value)
+
+    macro.set_options(d + " open")
+    with pytest.raises(NotTranscribed) as e:
+        fo.FolderOpener().run("")
+    # `Open as separate images` forces virtual on (`:636-637`), so the virtual guard
+    # fires first — and it says which checkbox put it there rather than the wrong one.
+    assert "forced on by `Open as separate images`" in str(e.value)
+
+    macro.set_options(d + " scale=50")
+    with pytest.raises(NotTranscribed) as e:
+        fo.FolderOpener().run("")
+    assert "ImageProcessor.resize" in str(e.value) and "50" in str(e.value)
+
+    macro.set_options(d + " type=32-bit")
     with pytest.raises(NotTranscribed) as e:
         fo.FolderOpener().run("")
     msg = str(e.value)
-    assert "FolderOpener.run opens the folder from here on" in msg
-    assert "FolderOpener.java:144-244" in msg
-    assert "dir='D:/x/'" in msg and "filter='.tif'" in msg
-    assert "start=2" in msg and "step=3" in msg and "scale=50.0" in msg
+    assert "is 8-bit where the stack is 32-bit" in msg
+    assert "`Type:` asked for 32-bit" in msg
 
 
 def test_a_directory_as_the_argument_skips_the_dialog_entirely():
@@ -304,9 +334,13 @@ def test_a_directory_as_the_argument_skips_the_dialog_entirely():
         raise AssertionError("showDialog ran for an argument-driven call")
 
     gd.show_listener = boom
-    with pytest.raises(NotTranscribed) as e:
-        fo.FolderOpener().run("D:/given/")
-    assert "dir='D:/given/'" in str(e.value)
+    opener = fo.FolderOpener()
+    # The directory does not exist, so the walk takes the parent retry and then ij1
+    # own "Directory not found" or "does not appear to contain" error and returns.
+    # Enough to prove the dialog was skipped, with no folder of real images needed.
+    assert opener.run("D:/given/") is None
+    assert opener.directory is not None
+    assert any("Import>Image Sequence" in line for line in IJ.logs), IJ.logs
 
 
 def test_no_directory_at_all_is_an_error_and_not_a_refusal():
@@ -325,25 +359,46 @@ def test_no_directory_at_all_is_an_error_and_not_a_refusal():
 def test_the_command_is_registered_against_folder_opener():
     """`import01`, and the second row whose props value is a bare class name.
 
-    **And it is deliberately not in a menu yet.** `File ▸ Import`'s rows are #41's,
-    because no measurement covers what Fiji puts in that submenu — so this row answers
-    `IJ.run` and Ctrl+L and nothing else. Asserted, so the gap is a fact rather than a
-    comment.
+    **And it is in the menu as of #41**, which measured the submenu #40 had to leave
+    empty. The row is first of fifty-three and the only one that does anything; eleven
+    of ij1 twelve are registered against a named refusal, and Fiji forty-one are
+    registered against nothing at all, because no props value names their classes.
     """
     from pyfiji.ij1 import menus
+    from pyfiji.ij1.executer import NotBuilt
 
     factory, arg = executer.COMMANDS["Image Sequence..."]
     assert (factory, arg) == (fo.FolderOpener, "")
-    assert menus.submenu_items("Import>") == ["(contents)"]
+    rows = menus.submenu_items("Import>")
+    assert len(rows) == 53 and rows[0] == "Image Sequence..."
+    for label in ("Raw...", "LUT... ", "URL...", "AVI...", "XY Coordinates... "):
+        assert executer.COMMANDS[label][0] is NotBuilt
+    for label in ("Bio-Formats", "HDF5...", "BigDataViewer..."):
+        assert label not in executer.COMMANDS
 
 
-def test_running_it_through_ij_run_reaches_the_same_refusal():
+def test_running_it_through_ij_run_imports_the_folder(tmp_path):
     """Through `executer`, which is the path a click takes — so the registration, the
-    lock and the error handler are all in it."""
-    macro.set_options("dir=D:/x/")
-    with pytest.raises(NotTranscribed) as e:
-        executer.run("Image Sequence...")
-    assert "FolderOpener.run opens the folder" in str(e.value)
+    lock and the error handler are all in it.
+
+    Two 2x1 PGMs written here rather than the team folder, so this stays a test of the
+    *path*; the pixels are asserted against Fiji own reference in
+    `test_import_sequence.py`.
+    """
+    for name, body in (("z1.pgm", b"\x01\x02"), ("z2.pgm", b"\x03\x04")):
+        (tmp_path / name).write_bytes(b"P5\n2 1\n255\n" + body)
+    shown = []
+    image_plus.show_listener = lambda imp: shown.append(imp) or object()
+    macro.set_options(f"dir={tmp_path.as_posix()}/ sort")
+    # `executer.run` returns the *plugin*, so the stack is read off `image` (`:33`) —
+    # the field ij1 has for exactly this, populated by `_finish`.
+    plugin = executer.run("Image Sequence...")
+    imp = plugin.image
+    assert imp is not None and imp.stack_size() == 2
+    assert imp.title == tmp_path.name
+    assert [s is imp for s in shown] == [True]
+    assert imp.planes.plane(0, 0, 0).tolist() == [[1, 2]]
+    assert imp.planes.plane(0, 1, 0).tolist() == [[3, 4]]
 
 
 # ---------------------------------------------------------------------------

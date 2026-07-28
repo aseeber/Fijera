@@ -391,6 +391,23 @@ def row_command(row):
 # user's file; this table stands in for `ij.jar`'s copy of `IJ_Props.txt`, which
 # PyFiji does not ship.
 IJ_PROPS = {
+    # `import01`-`import12`, IJ_Props.txt:59-70. Five of the twelve labels end in a
+    # **trailing space** and it survives onto the screen — `LUT... `, `Text Image... `,
+    # `Text File... `, `Results... `, `Table... ` and `XY Coordinates... `, six in
+    # fact, measured in `docs/wayfinder/import-menu.tsv`. `addPluginItem` strips
+    # nothing (`Menus.java:509-530`), so a label is whatever the quotes hold.
+    "import01": '"Image Sequence...",ij.plugin.FolderOpener',
+    "import02": '"Raw...",ij.plugin.Raw',
+    "import03": '"LUT... ",ij.plugin.LutLoader',
+    "import04": '"Text Image... ",ij.plugin.TextReader',
+    "import05": '"Text File... ",ij.plugin.TextFileReader',
+    "import06": '"Results... ",ij.plugin.SimpleCommands("import")',
+    "import07": '"Table... ",ij.plugin.SimpleCommands("table")',
+    "import08": '"URL...",ij.plugin.URLOpener',
+    "import09": '"Stack From List...",ij.plugin.ListVirtualStack',
+    "import10": '"TIFF Virtual Stack...",ij.plugin.FileInfoVirtualStack',
+    "import11": '"AVI...",ij.plugin.AVI_Reader',
+    "import12": '"XY Coordinates... ",ij.plugin.XY_Reader',
     # `stacks01`-`stacks17`, IJ_Props.txt:147-163
     "stacks01": '"Add Slice",ij.plugin.StackEditor("add")',
     "stacks02": '"Delete Slice",ij.plugin.StackEditor("delete")',
@@ -441,10 +458,20 @@ IJ_PROPS = {
 #: load-bearing trailing space this module's docstring warns about, arriving
 #: from the mechanism rather than from a typo.
 CODE_SUBMENUS = {
+    "Import>": "Import",          # :118 — see below
     "Stacks>": "Stacks",          # :176
     "Animation >": "Animation_",  # :177
     "Tools >": "Tools_",          # :178
 }
+
+#: `File ▸ Import` reaches the same mechanism by a **different route**, which is why
+#: it is in the table above with a comment rather than beside the other three.
+#: `Menus.java:118` is `getMenu("File>Import", true)`, and the `readFromProps` flag
+#: is what sends `getMenu` into `addSubMenu` (`:874-875`) — so the twelve
+#: `import01`-`import12` rows are read by exactly the loop `Stacks` uses, without
+#: `addSubMenu` being called by name anywhere near the File menu. Four other
+#: submenus take the same route and are **not** here because nothing has measured
+#: them: `File>New`, `File>Open Samples`, `File>Save As` and `Image>Adjust`.
 
 #: The two submenus ij1 appends to `Image ▸ Stacks` **in code**, after the
 #: seventeen table rows (`Menus.java:177-178`). Not Fiji's, and not table rows:
@@ -459,6 +486,34 @@ NESTED_SUBMENUS = {"Stacks>": ["Animation >", "Tools >"]}
 FIJI_SUBMENU_ITEMS = {
     "Stacks>": ["-", "Radial Reslice", "Dynamic Reslice", "Series Labeler",
                 "Kalman Stack Filter", "Time Stamper", "Reslice Z", "View5D>"],
+    # `File ▸ Import`, rows 13-53 of `docs/wayfinder/import-menu.tsv` (#41). **Forty
+    # -one rows against ij1's twelve** — the largest thing Fiji adds to any ij1 menu,
+    # and the reason `File ▸ Import` is Fiji's longest at 53 rows (CONTEXT.md's
+    # overflow note measured it at 1384 px).
+    #
+    # Three separators, and they are the shape of the submenu: ij1's twelve, then
+    # every reader Fiji bundles, then the Bio-Formats block, then two rows that are
+    # neither. A row with no `importNN` value in the measurement is a row ij1 does
+    # not name, so all forty-one are unrefusable **by class** — the same absence
+    # `Image ▸ Stacks`'s last seven have, at six times the size.
+    #
+    # The trailing spaces are load-bearing and measured. Two shapes of them, and the
+    # first was transcribed wrong at the first attempt: `FIB-SEM ...`,
+    # `MRC Leginon ...`, `PDF ...`, `DAT EMMENU ...` and `Nrrd ...` put the space
+    # *before* the ellipsis, and `Image... ` puts it after — as `LUT... ` and five
+    # more of ij1's own twelve do. See this module's docstring on labels as keys.
+    "Import>": ["-", "Movie (FFMPEG)...", "Janelia H265 Reader", "HDF5...",
+                "Analyze...", "MHD/MHA...", "Koala Binary...", "DF3...",
+                "FIB-SEM ...", "MRC Leginon ...", "PDF ...",
+                "Extract Images From PDF...", "DAT EMMENU ...", "DM3 Reader...",
+                "TorstenRaw GZ Reader...", "Nrrd ...", "ICO...", "Icns...", "SVG...",
+                "LSS16...", "IPLab Reader...", "Animated Gif...", "LSM...",
+                "QuickPALM>", "Read Reconstruct Project...", "SPIM",
+                "TrakEM2 XML...", "Amira as TrakEM2...", "Amira...", "Biorad...",
+                "Leica SP...", "Show Amira Surface", "Vaa3d...",
+                "-", "Bio-Formats", "Bio-Formats (Remote)",
+                "Bio-Formats (Windowless)", "N5",
+                "-", "Image... ", "BigDataViewer..."],
 }
 
 
