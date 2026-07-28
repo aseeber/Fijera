@@ -324,11 +324,31 @@ def test_free_memory_degrades_when_the_ceiling_is_unknown():
     assert free_memory(15 * 1048576, -1) == "15MB"
 
 
-def test_the_click_readout_is_the_version_plus_the_memory():
-    """ImageJ.java:407 — `version()+IJ.freeMemory()`."""
-    readout = imagej.click_status()
-    assert readout.startswith(imagej.version())
-    assert readout.endswith(free_memory())
+def test_the_click_readout_is_the_version_plus_the_memory(monkeypatch):
+    """ImageJ.java:407 — `version()+IJ.freeMemory()`.
+
+    **The concatenation is pinned with an injected figure, not two live reads**, which
+    is a fix rather than a convenience: this test used to call `click_status()` and then
+    `free_memory()` and compare, so it was asserting that the process's resident set had
+    not moved between two calls. It held for four tickets and then failed about one full
+    run in four, because #39's projection tests allocate hundreds of megabytes and
+    pytest-randomly sometimes lands them next to this one. It passed every time under
+    `-p no:randomly`, which is the shape of a flake worth fixing at the cause.
+
+    Injecting is also strictly stronger. Two live reads agreed only by luck about the
+    *suffix*; this pins the composition exactly, and the live call is checked separately
+    for its shape — which is the part that can genuinely vary.
+    """
+    from pyfiji.ij1 import ij as ij_module
+
+    monkeypatch.setattr(ij_module, "free_memory", lambda: "1234K of 5MB (1%)")
+    assert imagej.click_status() == imagej.version() + "1234K of 5MB (1%)"
+
+    monkeypatch.undo()
+    live = imagej.click_status()
+    assert live.startswith(imagej.version())
+    assert re.fullmatch(r"\d+(K|MB)( of \d+MB \((<1|\d+)%\))?",
+                        live[len(imagej.version()):]), live
 
 
 # -- tier 4: the field's mechanism ---------------------------------------------
