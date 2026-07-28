@@ -5,12 +5,17 @@ was enough while nothing could change an image; `Image ▸ Type ▸ 8-bit` chang
 type, the subtitle and the drawn bytes, so the window has to hold the image and
 re-read it.
 
-THE SLICE SCROLLBAR IS SCAFFOLDING AND NOT MEASURED
-===================================================
+THE SLICE SCROLLBAR IS SCAFFOLDING, AND NOW THE MEASUREMENT EXISTS
+==================================================================
 
 ij1 uses a **different class** for a stack — `ij.gui.StackWindow` extends
-`ImageWindow` and adds AWT `Scrollbar`s — and none of its geometry has been
-measured against Fiji. What is here is a `QScrollBar` sized to the canvas so that
+`ImageWindow` and adds AWT `Scrollbar`s. Its geometry **has now been measured**
+against the running Fiji ([#36](https://github.com/aseeber/PyFiji/issues/36),
+`docs/wayfinder/stack-window.md`): the band is **22 px** — a 17-px selector plus
+`VGAP` — with a 12×17 play-pause icon west of the bar, and the total is a *sum*
+over selectors rather than a constant. This widget does not use any of that yet;
+applying it is [#38](https://github.com/aseeber/PyFiji/issues/38)'s work. What is
+here is a `QScrollBar` sized to the canvas so that
 opening the milestone-1 fixture shows both of its slices and the `1/2` in the
 subtitle, rather than silently showing plane 1 as though the file had one image.
 `docs/wayfinder/first-milestones.md` already assigns the slice scrollbar to
@@ -27,8 +32,10 @@ from pyfiji.ui.canvas import Canvas
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
-#: Not ij1's. See the class docstring — `StackWindow`'s scrollbar has not been
-#: measured, and naming this as a constant keeps it findable when it is.
+#: Not ij1's, and now known to be wrong: Fiji's band is **22** (17 + `VGAP`), and
+#: it is a sum over the selectors rather than one number. See the class docstring.
+#: `tests/test_stack_window_reference.py` asserts this 16 against the measured 22 so
+#: the gap cannot be forgotten; that test is where #38 starts.
 SCROLLBAR_HEIGHT = 16
 
 

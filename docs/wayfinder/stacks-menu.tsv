@@ -1,0 +1,28 @@
+idx	kind	label	shortcut	props_key	props_value
+1	item	Add Slice		stacks01	"Add Slice",ij.plugin.StackEditor("add")
+2	item	Delete Slice		stacks02	"Delete Slice",ij.plugin.StackEditor("delete")
+3	item	Next Slice [>]		stacks03	"Next Slice [>]",ij.plugin.Animator("next")
+4	item	Previous Slice [<]		stacks04	"Previous Slice [<]",ij.plugin.Animator("previous")
+5	item	Set Slice...		stacks05	"Set Slice...",ij.plugin.Animator("set")
+6	separator	-		stacks06	-
+7	item	Images to Stack		stacks07	"Images to Stack",ij.plugin.ImagesToStack
+8	item	Stack to Images		stacks08	"Stack to Images",ij.plugin.StackEditor("toimages")
+9	item	Make Montage...		stacks09	"Make Montage...",ij.plugin.MontageMaker
+10	item	Reslice [/]...		stacks10	"Reslice [/]...",ij.plugin.Slicer
+11	item	Orthogonal Views	Ctrl+Shift+H	stacks11	"Orthogonal Views[H]",ij.plugin.Orthogonal_Views
+12	item	Z Project...		stacks12	"Z Project...",ij.plugin.ZProjector
+13	item	3D Project...		stacks13	"3D Project...",ij.plugin.Projector
+14	item	Plot Z-axis Profile		stacks14	"Plot Z-axis Profile",ij.plugin.ZAxisProfiler
+15	item	Measure Stack...		stacks15	"Measure Stack...",ij.plugin.SimpleCommands("measure")
+16	item	Label...		stacks16	"Label...",ij.plugin.filter.StackLabeler
+17	item	Statistics		stacks17	"Statistics",ij.plugin.Stack_Statistics
+18	submenu	Animation 		stacks18	
+19	submenu	Tools 		stacks19	
+20	separator	-		stacks20	
+21	item	Radial Reslice		stacks21	
+22	item	Dynamic Reslice		stacks22	
+23	item	Series Labeler		stacks23	
+24	item	Kalman Stack Filter		stacks24	
+25	item	Time Stamper		stacks25	
+26	item	Reslice Z		stacks26	
+27	submenu	View5D		stacks27	

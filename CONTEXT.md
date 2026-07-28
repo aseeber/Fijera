@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Eighteen standing cautions. A reference asset nobody diffs against is not evidence.
+Nineteen standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -554,6 +554,24 @@ data-side sibling of the control-or-nothing rule: there the *measurement* was nu
 *fixture* is degenerate, and both read as a passing test. The corollary is that a measured
 licence is not a general one — float64 is safe on these slice counts and the reference says so
 in those words, rather than concluding that the precision never matters.
+
+**Nineteenth: a difference two coincident colours hide is still a difference
+([#36](https://github.com/aseeber/PyFiji/issues/36)).** The play-pause icon on a stack
+window returns 12×14 from `getPreferredSize` and fills exactly that white, but
+`BorderLayout.WEST` stretches its Canvas to **12×17** and the peer clears the whole box
+to the component's *background* before `paint` runs. Three rows are therefore background
+and not fill — invisible here only because the window background is also white, and
+visible the moment `Prefs.blackCanvas` is set, which this team does not set. A widget
+reference painted at the preferred size would have been committed as "the icon" while
+being three rows short of the screen, and every test would have agreed with it.
+
+So **measure a widget at the size the layout gives it, not the size it asks for**, and
+when two values coincide, say which is which rather than letting the coincidence stand in
+for a rule: this reference commits both PNGs and asserts the 12×17 is the 12×14 *plus
+three rows of the recorded background*. Sibling to the sixteenth — there a fixture could
+not discriminate between two rules, here the *display* cannot — and the same tell applies:
+ask what input would separate the two, and if the answer is a preference nobody sets, that
+is a finding to write down, not a reason to skip it.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

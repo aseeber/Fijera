@@ -124,6 +124,39 @@ jar — so a difference is Fiji's doing and nothing else's.
   probe set that cannot distinguish anything. Track the extremes over the whole
   strided scan instead: the widest ray, the brightest, and the closest approach to
   the rounding boundary you are trying to pin.
+- **A modal dialog can be measured from inside its own JVM.** `IJ.doCommand` runs
+  the command on its own thread, so the script's thread stays free: poll
+  `java.awt.Window.getWindows()` for the new `GenericDialog`, measure it, capture
+  it, then cancel it by dispatching an `ActionEvent` to the dialog's own Cancel
+  button — which runs ij1's `actionPerformed`, so the command exits the way a
+  cancel exits. `dispose()` alone leaves the command believing it was OK'd. This
+  is what let both of milestone 2's dialogs be measured *as shown* rather than
+  rebuilt: `ZProjector.buildControlDialog` is `protected` and returns the dialog
+  unshown, but `FolderOpener.showDialog()` builds and shows in one
+  package-private method, and transcribing its eleven `add*` calls into the script
+  would have measured the script. The prize is
+  `((GridBagLayout)dlg.getLayout()).getConstraints(comp)` per component —
+  `getConstraints` returns a clone, so reading it cannot disturb the dialog.
+- **Validate a capture against a widget it contains, not a signature colour.** The
+  stack window's band is a native Win32 scrollbar, so only a screen capture has
+  its pixels — but its left 12×17 is the play-pause icon, which Java2D paints into
+  a `BufferedImage` on demand. Byte-identical means nothing occluded the window
+  *and* the widget reference is what reaches the screen: two kinds of reference
+  pixel, each the other's witness, and the comparison re-runs later off the
+  committed files.
+- **A component's preferred size is not the box the layout gives it.**
+  `ScrollbarWithLabel.Icon` returns 12×14 and fills exactly that, but
+  `BorderLayout.WEST` stretches the Canvas to 12×17 and the peer clears the whole
+  box to the *background* first. So paint at `getBounds()` with
+  `getBackground()` as the pre-fill, not at `getPreferredSize()` with a probe
+  colour, or the asset is missing the rows the screen has. Pre-filling with
+  magenta and counting what survives is still the right way to prove `paint`
+  covered what it claims to.
+- **`IJ_Props.txt` is in `Prefs.props`, not `Menus.menus`.** `Menus.menus` maps
+  menu *paths* to the `java.awt.Menu` objects `getMenu` has built
+  (`Menus.java:104`) — 378 property entries against 90 built menus, and a
+  `getProperty("stacks01")` on the wrong one returns null for every row while
+  looking like an empty column rather than a bug.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its
@@ -194,7 +227,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the eighteen standing cautions that
+files without Fiji or Python being the judge). And the nineteen standing cautions that
 attach to them.
 
 Two rules worth carrying in before reading it:
