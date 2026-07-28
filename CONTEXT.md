@@ -501,6 +501,36 @@ the **sixteenth** caution again: `pageStep` set from `blockIncrement` is indisti
 literal `1` on a 17-slice stack, because `17//10` is 1. A 100-slice case costs one line and kills
 it.
 
+[#40](https://github.com/aseeber/PyFiji/issues/40) adds a **new way a mutation can lie about
+itself, and a sixth instance of the sixteenth**. The new one: **a mutation can be shadowed by a
+guard standing in front of the line it targets.** `peer_row_height` raises on an unswept font
+size and then indexes a table; a mutation replacing the index with an interpolating `.get`
+survived, because the raise above it fires first and the mutated expression is never evaluated.
+It reads exactly like a missing test. Three more survived for the neighbouring reason — the
+mutated *input* never reaches the term: `isMatch`'s bracket-literal check, its
+not-preceded-by-`=` check and its `i > 1` bound all sit behind a word-boundary test that already
+rejected every case in the suite, so `title=[sort b]` proves nothing about brackets and
+`mode=sort` nothing about `=`. The discriminating inputs need a space *inside* the construct —
+`title=[a sort b]`, `mode= sort`, `= sort`. **So extend "check the mutation changes what you
+think it changes" upward as well as sideways: look at what runs before the mutated line, not
+only at whether anything reads its result.**
+
+The sixteenth's sixth instance is the whole reason this ticket was worth its size. A **second
+dialog killed four coincidences at once** that the first could not touch: which cell sets a
+column's width (widest, not last), that `columns -= 2` is one method's and not the layout's,
+that `FlowLayout`'s `LEFT` and `CENTER` agree at a panel's preferred width, and that the peer
+row height depends on the component's font. All four were latent in a transcription that
+reproduced its one measured dialog perfectly. **When a rule has one specimen, the cheapest way
+to find out what you got wrong is a second specimen — not a second look.**
+
+Two survivors were real gaps of a shape worth naming too: **a line can be a no-op because every
+reachable caller has its term at zero.** `c.insets.left = 0` on a string field and `getInsets`
+forcing the right inset to 0 are both faithful transcriptions that no built dialog can
+distinguish, because every string row's left inset and every custom row's right inset are
+already 0. Kept, with the assertion moved onto the *rule* — `insets(1,2,3,4,custom=(9,8,7))`
+directly — rather than onto a dialog that cannot show it. Same resolution as #38's
+`setFocusPolicy`, arrived at from the other direction.
+
 **Thirteenth: a value in a config file can be an artifact of the writer rather than a
 choice ([#30](https://github.com/aseeber/PyFiji/issues/30)).** The team's
 `prefs.options=549601296` differs from ij1's default in four of 31 bits, which reads as four

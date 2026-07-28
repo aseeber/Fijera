@@ -225,6 +225,19 @@ def parse_double(s: str) -> float:
     return float(s.strip())
 
 
+def parse_string(s: str) -> str:
+    """`Prefs.get(String,String)` (`:265-271`) — the value, verbatim.
+
+    Not `str.strip()`, and that is the point of having the function at all rather
+    than passing `str`: the `double` overload trims because `Double.valueOf` does,
+    and this one cannot, because a trailing space in a path is a trailing space in a
+    path. `parse_properties` has already removed the line's own leading whitespace
+    and resolved its escapes, so what arrives here is what ij1's `Properties` gives
+    `getProperty`.
+    """
+    return s
+
+
 def parse_bool(s: str) -> bool:
     """`Prefs.getBoolean` (`:799-805`) and the dotted `get` (`:291-296`) are both
     `value.equals("true")`, so anything else at all is false — not an error."""
@@ -588,6 +601,37 @@ ZPROJECT_METHOD = Key(
          "the safer direction and still a difference. It is what made `halt(0)` "
          "load-bearing rather than hygiene while #35 measured the six methods; "
          "`docs/agents/measuring.md` carries the hazard.",
+)
+
+IMPORT_SEQUENCE_DIR = Key(
+    ".import.sequence.dir", "",
+    load="FolderOpener.java:569, inside showDialog",
+    save="FolderOpener.java:162, Prefs.set(DIR_KEY, directory) after a successful open",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The folder `File ▸ Import ▸ Image Sequence...` opens on, and **the first "
+         "key here whose value is a string** — so it is the first to use the "
+         "`Prefs.get(key,String)` overload (`:265-271`), which differs from the "
+         "`double` one by not swallowing an unparseable value: there is nothing to "
+         "parse, so any bytes in the file are the answer.\n"
+         "\n"
+         "The team's file says `C:\\...\\` and **that directory no longer exists**, "
+         "which is not a defect in the reference — it is what puts `---` in the "
+         "measured dialog's Count field. `File.list()` on a missing directory returns "
+         "null, `showDialog` falls back to the literal `\"---\"` (`:570-575`), and "
+         "`Tools.parseDouble(\"---\")` is NaN so `nFiles` keeps the whole list "
+         "(`:618-620`). Three lines apart in ij1 and visible as one string on screen.\n"
+         "\n"
+         "ij1's default is `IJ.getDir(\"downloads\")+\"stack/\"` — DECLARED "
+         "DIVERGENCE, `\"\"` here: `IJ.getDir` resolves a per-user folder and PyFiji "
+         "has no transcription of it, so a default that guessed would be a path this "
+         "repo invented. Unreachable with the team's file present, which is why it is "
+         "a named divergence rather than a gap worth closing.\n"
+         "\n"
+         "**Written after a successful open, not by the dialog** (`:162`) — unlike "
+         "`.zproject.method`, which is written on every run before the work. So the "
+         "session-scoped `set` this module provides is a smaller divergence here: "
+         "nothing writes it until an import succeeds, and #40 does not import.",
 )
 
 # ---------------------------------------------------------------------------

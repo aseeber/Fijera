@@ -68,10 +68,13 @@ holds why.
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **The hyperstack branch** (`doHyperStackProjection`, `:414-464`) and the
-    `All time frames` checkbox that feeds it (`:298-299`). Hyperstacks are the map's
-    fog, and `GenericDialog.add_checkbox` raises for the same reason. **The raise is
-    reachable**: the team's fixture folder imported whole is 17 z x 4 channels.
+  * **The hyperstack branch** (`doHyperStackProjection`, `:414-464`). Hyperstacks are
+    the map's fog. **The raise is reachable**: the team's fixture folder imported whole
+    is 17 z x 4 channels. Its `All time frames` checkbox (`:298-299`) is **no longer
+    part of this absence** — #40 built `add_checkbox` for `FolderOpener`, so the
+    checkbox is added and read where ij1 adds and reads it, and what is left missing
+    is only the projection. Until then the two were one gap, and a hyperstack with
+    more than one frame stopped at the dialog rather than at the arithmetic.
   * **RGB** (`doRGBProjection`, `:244-288`) and its `ChannelSplitter` /
     `RGBStackMerge` round trip, plus `simpleComposite`'s `IJ.run(projImage, "Grays")`
     (`:181-182`) — `Grays` is a lookup table row nothing backs.
@@ -439,10 +442,13 @@ class ZProjector:
             self.method = gd.get_next_choice_index()       # :173
             prefs.set(prefs.ZPROJECT_METHOD, float(self.method))    # :174
             if self.is_hyperstack:                         # :175-176
-                raise NotTranscribed(
-                    "ZProjector's hyperstack branch reads an All time frames "
-                    "checkbox (ZProjector.java:176) and projects through "
-                    "doHyperStackProjection (:414-464); neither is built")
+                # **The read is now real, as of #40.** The same condition the dialog
+                # built the checkbox under, so the positional queue lines up: no
+                # checkbox means no read, and reading one that was never added would
+                # return `False` from an empty queue rather than raise.
+                self.all_time_frames = (
+                    gd.get_next_boolean()
+                    if imp.n_frames > 1 and imp.n_slices > 1 else False)
             self.do_projection(True)                       # :177
 
             if arg == "" and self.proj_image is not None:  # :179
@@ -544,6 +550,16 @@ class ZProjector:
         imp = self.imp
         if imp is None:
             return
+        if self.is_hyperstack:                             # :383-384
+            # `doProjection(boolean)` dispatches here before anything else, and PyFiji
+            # merges ij1's two `doProjection` overloads into this one method — so the
+            # raise sits at the top rather than in `run2`, which is where it was until
+            # #40 built `add_checkbox` and the checkbox stopped being the blocker.
+            raise NotTranscribed(
+                "ZProjector.doHyperStackProjection (ZProjector.java:414-464) "
+                "projects each channel separately and reassembles a hyperstack; the "
+                "All time frames checkbox that feeds it is built and read, but this "
+                "is not")
         if not (AVG_METHOD <= self.method <= MEDIAN_METHOD):    # :307-308
             self.method = AVG_METHOD
         if imp.bit_depth() == 24:                          # :309-312

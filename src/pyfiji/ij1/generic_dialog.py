@@ -75,21 +75,49 @@ measured on one surface and written down about all of them is how the stroke wid
 away, and a quantifier that outruns its citation is the tell.
 
 
+THE NINE KINDS, AND THE TWO THINGS #40 CHANGED ABOUT THE LAYOUT
+==============================================================
+
+Six more `add*` arrived with `FolderOpener`'s dialog (#40): `addStringField`,
+`addDirectoryField`, `addMessage`, `addCheckbox`, `addHelp` and `addNumericField`'s
+units panel. Two of them moved the *layout* rather than just adding a widget, and both
+are worth knowing before reading `arrange_grid`:
+
+  * **`fill = HORIZONTAL`**, which `addMessage` alone sets (`:805`). It is the only
+    thing anywhere in this layout that makes a component wider than its peer asked for,
+    and it is why the Import dialog's two hint labels are 495 px where their text wants
+    about 110.
+  * **A component can have its own font.** `addMessage(text, IJ.font10, …)` gives a
+    `Label` a 10 px font, and the peers are 21 px tall there against 23 at 12 — so
+    `PEER_ROW_HEIGHTS` is a table and `measure` takes an optional second argument. See
+    `advance` on why the seam widened by one *optional* parameter rather than being
+    changed for every caller.
+
+`setInsets` (`:1081-1086`) arrived with them, and it accounts for **three of the Import
+dialog's twelve rows**: a one-shot flag, so a value set applies to the next `add*` and
+no other, and there is no right inset at all.
+
+
 NOT TRANSCRIBED, each a named absence rather than a stub: the `Recorder` bracket and
 `saveLabel`'s recording gate (`:219-220`, `:774-775`) — the label table is built
 unconditionally here, because PyFiji has no `Recorder` to gate on and a table nobody
 fills makes the macro branch dead; `addDialogListener` and the whole `PlugInFilter`
-preview machinery (`:1169-1173`); sliders, radio buttons, text areas, string fields,
-checkbox groups, image panels and `addHelp`; `Prefs.getGuiScale()`'s font derivation
+preview machinery (`:1169-1173`); `addToSameRow` (`:1095`) and therefore every
+`c.insets.left` mutation that only it can observe; `MultiLineLabel`, for an
+`addMessage` whose text has a newline (`:794-795`) — a `Canvas` whose height is its own
+line count rather than a peer's; sliders, radio buttons, text areas, checkbox groups,
+image panels, `addButton`, `addFileField` and `addImageChoice`; `enableYesNoCancel`'s
+`No` button (`:1522-1525`); `setEchoChar`; `Prefs.getGuiScale()`'s font derivation
 (`:1555-1559`), which ADR 0001 puts out of reach; `centerOnImageJScreen` (`:1566`),
 whose measured effect is recorded in `stackwin-geometry.tsv` and which `ui/` applies;
-and the `Interpreter` fallbacks in `getNextNumber` and `getNextChoiceIndex`, which read
-a macro *variable* where a literal was expected and have nothing to read from.
+and the `Interpreter` fallbacks in `getNextNumber`, `getNextString` and
+`getNextChoiceIndex`, which read a macro *variable* where a literal was expected and
+have nothing to read from.
 """
 from __future__ import annotations
 
 from pyfiji.ij1 import macro
-from pyfiji.ij1.ij import IJ, d2s
+from pyfiji.ij1.ij import IJ, add_separator, d2s
 # The *same* class, not a parallel one. `Executer.run` re-raises `NotTranscribed` by
 # identity so the UI reports PyFiji's own shortfall in words (`:168-171` of
 # executer.py); a second class with the same name would be caught by the
@@ -98,16 +126,29 @@ from pyfiji.ij1.ij import IJ, d2s
 # mistake it already avoided once.
 from pyfiji.ij1.image_converter import NotTranscribed
 
-# -- java.awt.GridBagConstraints, the four values ij1 actually sets -------------
+# -- java.awt.GridBagConstraints, the six values ij1 actually sets -------------
 EAST = 13
 WEST = 17
 RELATIVE = -1
 REMAINDER = 0
+#: `fill`. `GenericDialog` sets it on exactly one kind — `addMessage` (`:805`), which
+#: also restores `NONE` immediately afterwards (`:815`) — so a dialog with no message
+#: never leaves `NONE` and #37 could reproduce a whole dialog without it.
+NONE = 0
+HORIZONTAL = 2
+
+# -- java.awt.FlowLayout's two alignments, the only ones GenericDialog uses -----
+#: `FlowLayout(LEFT, 0, 0)` — `addDirectoryField`'s panel (`:340`) and
+#: `addNumericField`'s units panel (`:215`).
+LEFT = 0
+#: `FlowLayout(CENTER, 5, 0)` — the button row, and nothing else (`:1516`).
+CENTER = 1
 
 # -- the peer model -----------------------------------------------------------
 # Measured, `docs/wayfinder/awt-peer-metrics.tsv`. Widths are rules across the swept
-# font sizes; heights are values at `Dialog 12`, which is the only size a dialog can
-# have (see the docstring).
+# font sizes; heights are read from the sweep **per size**, because a dialog turns out
+# to reach two of them: `addMessage(text, IJ.font10, …)` gives a `Label` its own font,
+# and the measured hint rows are 21 px tall where every other row is 23.
 
 #: `Label` and `Button` alike: the advance plus this. 22 specimens at 12 px, and the
 #: same 14 at every size from 11 to 16.
@@ -120,10 +161,25 @@ PEER_CHOICE_PAD = 28
 #: `Checkbox`: the advance plus this. Five more than a `Label` — that is the box.
 PEER_CHECKBOX_PAD = 19
 
+#: The one font size a `GenericDialog` itself can have: it takes the ImageJ frame's
+#: font (`:107-108`) and ADR 0001 pins `gui.scale` at 1.0. A *component* inside it can
+#: still have another, which is what `PEER_ROW_HEIGHTS` is for.
+DIALOG_FONT_SIZE = 12
+
+#: `Label`, `Button`, `TextField` and `Checkbox` — all four agree at every swept size,
+#: which is worth more than one of them measured seven times. Not a formula: the
+#: sequence 21,22,23,24,**24**,25,27 repeats 24 and then jumps two, so interpolating it
+#: would be wrong at 14 and at 16.
+PEER_ROW_HEIGHTS = {10: 21, 11: 22, 12: 23, 13: 24, 14: 24, 15: 25, 16: 27}
+#: `Choice`, which is `PEER_ROW_HEIGHTS` minus two at every size — stated as its own
+#: table rather than as `row - 2`, because two tables agreeing is the measurement and
+#: the subtraction would be a rule nothing here tests.
+PEER_CHOICE_HEIGHTS = {10: 19, 11: 20, 12: 21, 13: 22, 14: 22, 15: 23, 16: 25}
+
 #: `Label`, `Button`, `TextField`, `Checkbox` at `Dialog 12`.
-PEER_ROW_HEIGHT = 23
+PEER_ROW_HEIGHT = PEER_ROW_HEIGHTS[DIALOG_FONT_SIZE]
 #: What `GridBagLayout` lays a `Choice` out as — `getPreferredSize().height`.
-PEER_CHOICE_HEIGHT = 21
+PEER_CHOICE_HEIGHT = PEER_CHOICE_HEIGHTS[DIALOG_FONT_SIZE]
 #: What the realised `Choice` peer actually occupies. **Two pixels' worth of story:**
 #: the peer reports 21 and takes 22, measured on the same component with
 #: `setLayout(null)` and no layout manager in the picture at all, so the peer is what
@@ -153,6 +209,52 @@ INSET_GROWTH = 10
 #: edit that moves the whole button row (`:109-110`).
 OK_LABEL = "  OK  "
 CANCEL_LABEL = "Cancel"
+#: `helpLabel`, `GenericDialog.java:54`. A field rather than a constant in ij1 because
+#: `setHelpLabel` can change it (`:1112`); no measured dialog does.
+HELP_LABEL = "Help"
+#: `new TrimmedButton("Browse", …)`, `GenericDialog.java:342`. Shared by
+#: `addDirectoryField` and `addFileField`.
+BROWSE_LABEL = "Browse"
+
+
+def is_match(s1, s2):
+    """isMatch, GenericDialog.java:1355-1382 — `s2` present in `s1` and not quoted.
+
+    The checkbox protocol's whole parser, and it is **not** `Macro.getValue`: a
+    checkbox is ticked by its key being *present*, with no `=value` at all. Four
+    things in twenty lines, and three of them are invisible on happy input.
+
+      * A **prefix** matches outright (`:1356-1357`). Otherwise a space is prepended
+        to `s2`, so `sort ` only matches at a word boundary and `resort ` does not
+        answer a lookup of `sort `.
+      * A `[bracketed literal]` is skipped, because a *value* may contain spaces and
+        `title=[sort by name]` must not tick `sort`. The flag flips on the character
+        being examined, so the `[` itself is already "in" the literal and the `]` is
+        already out.
+      * A candidate immediately after `=` is skipped (`:1370`) — so `mode=sort ` does
+        not tick `sort` either. **Guarded by `i>1`, not `i>0`**: at `i == 1` the
+        preceding character is not consulted, so a one-character option name followed
+        by `=` would not be excluded. Faithfully reproduced; it is ij1's own
+        off-by-one and nothing in a real options string reaches it.
+      * The scan stops at `len(s1) - len(s2) + 1`, so a key at the very end still
+        matches and one that would run past the end does not.
+    """
+    if s1.startswith(s2):                                            # :1356-1357
+        return True
+    s2 = " " + s2                                                    # :1358
+    len1, len2 = len(s1), len(s2)
+    in_literal = False
+    for i in range(0, len1 - len2 + 1):                              # :1364
+        c = s1[i]
+        if in_literal and c == "]":                                  # :1366-1367
+            in_literal = False
+        elif c == "[":                                               # :1368-1369
+            in_literal = True
+        if c != s2[0] or in_literal or (i > 1 and s1[i - 1] == "="):  # :1370
+            continue
+        if s1[i:i + len2] == s2:                                     # :1372-1376
+            return True
+    return False
 
 
 def insets(top, left, bottom, right, custom=None):
@@ -171,60 +273,129 @@ def insets(top, left, bottom, right, custom=None):
 
 # -- the peer preferred sizes -------------------------------------------------
 
-def label_size(text, measure):
+def advance(text, measure, font=None):
+    """The seam, and the one place a second argument is passed to it.
+
+    #37 built the measurer as `measure(text) -> px` for the dialog's own font and
+    said so, because nothing then reached a second font. `addMessage(text, IJ.font10)`
+    does, so the seam widens by exactly one **optional** argument and only for the
+    cells that carry a font: `measure(text)` is still what every other call makes, so
+    a one-argument measurer — which is what most of the suite passes — keeps working
+    unchanged. Widening it unconditionally would have been the tidier signature and
+    would have made every existing caller lie about what it needs.
+    """
+    return measure(text, font) if font is not None else measure(text)
+
+
+def peer_row_height(font=None):
+    """`Label`/`Button`/`TextField`/`Checkbox`'s height at a component's own font.
+
+    `font` is `(family, pixel_size)` — `ij1/ij.py`'s `FONT10` is the only one any
+    built dialog passes. Raises rather than extrapolating outside the swept range,
+    because the sequence is not linear (24 twice, then a jump of two) and a guessed
+    value there would move a whole dialog's height for a reason no measurement backs.
+    """
+    size = DIALOG_FONT_SIZE if font is None else font[1]
+    if size not in PEER_ROW_HEIGHTS:
+        raise NotTranscribed(
+            f"no measured peer height at {size} px; docs/wayfinder/awt-peer-metrics.tsv "
+            f"sweeps {min(PEER_ROW_HEIGHTS)}-{max(PEER_ROW_HEIGHTS)} and the sequence "
+            "is not linear, so this cannot be interpolated")
+    return PEER_ROW_HEIGHTS[size]
+
+
+def label_size(text, measure, font=None):
     """`java.awt.Label`'s preferred size. Measured; no ij1 source owns it."""
-    return (measure(text) + PEER_TEXT_PAD, PEER_ROW_HEIGHT)
+    return (advance(text, measure, font) + PEER_TEXT_PAD, peer_row_height(font))
 
 
-def button_size(text, measure):
+def button_size(text, measure, font=None):
     """`java.awt.Button`'s. The same rule as a `Label`, measured separately — two
-    peer classes agreeing is worth more than one measured twice."""
-    return (measure(text) + PEER_TEXT_PAD, PEER_ROW_HEIGHT)
+    peer classes agreeing is worth more than one measured twice.
+
+    **`ij.gui.TrimmedButton` is this too, on this platform.** It overrides
+    `getPreferredSize` to return `super.getMinimumSize()` minus a trim, and the trim
+    is `IJ.isMacOSX()?10:0` at its one call site (`GenericDialog.java:342`) — so on
+    the branch ADR 0001 pins the subtraction is zero and the `Browse` button is an
+    ordinary `Button`. Named here rather than given a function of its own, because a
+    second function computing the identical number is the kind of line
+    `CONTEXT.md`'s twelfth caution is about.
+    """
+    return (advance(text, measure, font) + PEER_TEXT_PAD, peer_row_height(font))
 
 
-def text_field_size(columns, measure):
+def text_field_size(columns, measure, font=None):
     """`java.awt.TextField(text, columns)`'s. The **text does not enter it.**"""
-    return (measure("0") * columns + PEER_TEXTFIELD_PAD, PEER_ROW_HEIGHT)
+    return (advance("0", measure, font) * columns + PEER_TEXTFIELD_PAD,
+            peer_row_height(font))
 
 
-def choice_size(items, measure):
+def choice_size(items, measure, font=None):
     """`java.awt.Choice`'s, from the longest item. Height is the *layout* one."""
-    widest = max((measure(i) for i in items), default=0)
-    return (widest + PEER_CHOICE_PAD, PEER_CHOICE_HEIGHT)
+    widest = max((advance(i, measure, font) for i in items), default=0)
+    size = DIALOG_FONT_SIZE if font is None else font[1]
+    return (widest + PEER_CHOICE_PAD, PEER_CHOICE_HEIGHTS[size])
 
 
-def checkbox_size(text, measure):
-    """`java.awt.Checkbox`'s. Not reachable from a built `add*` yet — the metric is
-    measured so #40 has it, and `add_checkbox` is a named absence below."""
-    return (measure(text) + PEER_CHECKBOX_PAD, PEER_ROW_HEIGHT)
+def checkbox_size(text, measure, font=None):
+    """`java.awt.Checkbox`'s. Five more than a `Label` — that is the box."""
+    return (advance(text, measure, font) + PEER_CHECKBOX_PAD, peer_row_height(font))
 
 
-def button_panel_size(labels, measure):
-    """The button `Panel` under `FlowLayout(CENTER, hgap, 0)`.
+def panel_size(sizes, hgap):
+    """A `Panel` under `FlowLayout(align, hgap, 0)`, from its children's own sizes.
 
     `sum(widths) + hgap * (n + 1)` — the gap at both ends as well as between, which
     `FlowLayout.preferredLayoutSize` does and which a reading of "gap between items"
-    gets wrong by two gaps.
+    gets wrong by two gaps. Height is the tallest child; `vgap` is 0 at all three
+    call sites, so it never adds a row.
+
+    Takes sizes rather than cells so the caller decides how each child is measured —
+    the three panels ij1 builds here hold, between them, a `Button`, a `TrimmedButton`,
+    two `TextField`s and a `Label`, and only the button row is homogeneous.
     """
-    widths = [button_size(s, measure)[0] for s in labels]
-    return (sum(widths) + BUTTON_HGAP * (len(widths) + 1), PEER_ROW_HEIGHT)
+    if not sizes:
+        return (hgap * 2, 0)
+    return (sum(w for w, _ in sizes) + hgap * (len(sizes) + 1),
+            max(h for _, h in sizes))
 
 
-def flow_layout_x(panel_width, labels, measure):
-    """Where `FlowLayout(CENTER, hgap, 0)` puts each child, left to right.
+def flow_layout_positions(panel_width, widths, hgap, align):
+    """Where `FlowLayout` puts each child, left to right — `layoutContainer`.
 
-    Centres the run — `(panel - used) // 2` where `used` counts the gap only
-    *between* children. At the panel's own preferred width that lands on `hgap`,
-    which is the measured OK at x=5 and Cancel at x=53.
+    Two terms, and the measured dialogs cannot tell them apart. AWT lays the run out
+    inside `maxwidth = width - hgap*2` starting at `insets.left + hgap`, and `CENTER`
+    then adds **half the leftover** (`FlowLayout.moveComponents`). At a panel's own
+    *preferred* width the leftover is zero, so `LEFT` and `CENTER` coincide — which is
+    why the naive `(panel - used)//2` #37 wrote reproduces the measured OK at 5 and
+    Cancel at 53, and would also have reproduced this ticket's two `LEFT` panels by
+    accident. Written as AWT's two terms because that is the rule; the coincidence is
+    recorded here rather than left looking like coverage.
     """
-    widths = [button_size(s, measure)[0] for s in labels]
-    used = sum(widths) + BUTTON_HGAP * (len(widths) - 1) if widths else 0
-    x = (panel_width - used) // 2
+    if not widths:
+        return []
+    used = sum(widths) + hgap * (len(widths) - 1)
+    x = hgap
+    if align == CENTER:
+        x += (panel_width - hgap * 2 - used) // 2
     out = []
     for w in widths:
         out.append(x)
-        x += w + BUTTON_HGAP
+        x += w + hgap
     return out
+
+
+def button_panel_size(labels, measure):
+    """`showDialog`'s button row (`:1515-1516`) — `panel_size` for the one homogeneous
+    case, kept as a name because the button row is where the rule was measured."""
+    return panel_size([button_size(s, measure) for s in labels], BUTTON_HGAP)
+
+
+def flow_layout_x(panel_width, labels, measure):
+    """The button row's positions — `flow_layout_positions` at `CENTER`."""
+    return flow_layout_positions(
+        panel_width, [button_size(s, measure)[0] for s in labels],
+        BUTTON_HGAP, CENTER)
 
 
 # -- the cells, and GridBagLayout's two-column anchored case -------------------
@@ -238,11 +409,14 @@ class Cell:
     """
 
     __slots__ = ("kind", "text", "items", "columns", "selected", "children",
-                 "gridx", "gridy", "gridwidth", "anchor", "insets",
+                 "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
+                 "font", "color", "state", "hgap", "align", "browse", "drop_target",
                  "x", "y", "w", "h", "screen_h")
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
-                 text=None, items=None, columns=None, selected=0, children=()):
+                 text=None, items=None, columns=None, selected=0, children=(),
+                 fill=NONE, font=None, color=None, state=False,
+                 hgap=0, align=LEFT, browse=None, drop_target=False):
         self.kind = kind
         self.text = text
         self.items = list(items) if items is not None else None
@@ -254,20 +428,47 @@ class Cell:
         self.gridwidth = gridwidth
         self.anchor = anchor
         self.insets = insets
+        self.fill = fill
+        #: `(family, pixel_size)`, or None for the dialog's own font. Only
+        #: `addMessage(text, font, color)` sets it.
+        self.font = font
+        #: `(r, g, b)`, or None for the inherited foreground. Same one caller.
+        self.color = color
+        #: A `Checkbox`'s. `selected` is the `Choice`'s index and they are separate
+        #: fields because a cell is one kind and reusing the slot would make
+        #: `getNextBoolean` and `getNextChoiceIndex` read the same attribute.
+        self.state = state
+        #: The `FlowLayout` a `Panel` cell holds. Not a `GridBagConstraint` — it is
+        #: the panel's *own* layout, and the three ij1 builds differ in both terms.
+        self.hgap = hgap
+        self.align = align
+        #: `BrowseButtonListener`'s two fields (`:2019-2028`), as `(label, mode)` — the
+        #: raw label, not the dialog title, because the title is derived in
+        #: `actionPerformed` at click time (`:2032-2037`) and `ui/` is where the click
+        #: lands. `None` on every button that is not a Browse.
+        self.browse = browse
+        #: `tf.setDropTarget(null); new DropTarget(tf, new TextDropTarget(tf))`
+        #: (`:308-309`). True on every `addStringField` field and no other, which is
+        #: where ij1 puts it — *not* only on the one the Import dialog's hint labels.
+        self.drop_target = drop_target
         self.x = self.y = self.w = self.h = None
         self.screen_h = None
 
     def preferred_size(self, measure):
         if self.kind == "Label":
-            return label_size(self.text, measure)
+            return label_size(self.text, measure, self.font)
+        # `Button` covers `ij.gui.TrimmedButton` as well — see `button_size`.
+        if self.kind == "Button":
+            return button_size(self.text, measure, self.font)
         if self.kind == "TextField":
-            return text_field_size(self.columns, measure)
+            return text_field_size(self.columns, measure, self.font)
         if self.kind == "Choice":
-            return choice_size(self.items, measure)
+            return choice_size(self.items, measure, self.font)
         if self.kind == "Checkbox":
-            return checkbox_size(self.text, measure)
+            return checkbox_size(self.text, measure, self.font)
         if self.kind == "Panel":
-            return button_panel_size([c.text for c in self.children], measure)
+            return panel_size([c.preferred_size(measure) for c in self.children],
+                              self.hgap)
         raise NotTranscribed(f"no peer metric for a {self.kind}")
 
     def __repr__(self):
@@ -360,17 +561,26 @@ def arrange_grid(cells, measure):
             right = col_x[col] + sum(col_w[col:col + span]) - cell.insets[3]
             top = y + cell.insets[0]
             bottom = y + row_h - cell.insets[2]
+            if cell.fill == HORIZONTAL:
+                # `fill` beats `anchor` in the axis it fills: the cell takes the whole
+                # inset-shrunk band and the anchor has nothing left to place. This is
+                # the *only* thing that makes a component wider than its preferred
+                # size anywhere in this layout, and it is why the measured hint labels
+                # are 495 px — `550 - 55` of left inset — rather than the ~120 their
+                # text asks for.
+                w = right - left
             cell.w, cell.h = w, h
             cell.x = (right - w) if cell.anchor == EAST else left
             cell.y = top + (bottom - top - h) // 2
             cell.screen_h = (PEER_CHOICE_SCREEN_HEIGHT if cell.kind == "Choice"
                              else h)
-        # the button panel's children, laid out by its own FlowLayout
+        # a Panel's children, laid out by the Panel's own FlowLayout
         for cell in band:
             if cell.kind == "Panel" and cell.children:
-                xs = flow_layout_x(cell.w, [c.text for c in cell.children], measure)
-                for child, cx in zip(cell.children, xs):
-                    cw, ch = button_size(child.text, measure)
+                child_sizes = [c.preferred_size(measure) for c in cell.children]
+                xs = flow_layout_positions(cell.w, [s[0] for s in child_sizes],
+                                           cell.hgap, cell.align)
+                for child, (cw, ch), cx in zip(cell.children, child_sizes, xs):
                     child.x, child.y, child.w, child.h = cx, 0, cw, ch
                     child.screen_h = ch
         y += row_h
@@ -421,16 +631,33 @@ class GenericDialog:
         self.macro = self.macro_options is not None         # :121
 
         self.number_field = []          # :47, the six Vectors
+        self.string_field = []
+        self.checkbox = []
         self.choice = []
         self.default_values = []
         self.default_text = []
+        self.default_strings = []
         self.default_choice_indexes = []
         self.labels = {}                # :62, keyed by component
         self.cells = []
 
         self.nf_index = 0               # :56, the five counters
+        self.sf_index = 0
+        self.cb_index = 0
         self.choice_index = 0
         self.invalid_number = False
+        #: `setInsets`'s three values and its flag (`:1081-1086`). One-shot: the next
+        #: `add*` consumes it. `FolderOpener` uses it three times and it is the only
+        #: reason three of that dialog's measured inset quadruples are not the ones
+        #: the `add*` methods would have produced.
+        self.top_inset = 0
+        self.left_inset = 0
+        self.bottom_inset = 0
+        self.custom_insets = False
+        #: `addHelp`'s URL, and the whole of its state (`:1912-1915`). `None` means no
+        #: Help button; `""` means a button that does nothing, which is ij1's own
+        #: documented way of getting one.
+        self.help_url = None
         self.error_message = None
         self.was_canceled = False       # :55
         self.was_oked = False
@@ -440,6 +667,34 @@ class GenericDialog:
         self.client_size = None
 
     # -- adding ------------------------------------------------------------
+    def set_insets(self, top, left, bottom):
+        """setInsets, GenericDialog.java:1081-1086.
+
+        Three values and a flag; **there is no right inset**, which is why
+        `getInsets(int,int,int,int)` returns `0` for it and why every custom-inset row
+        in the measured dialog ends `,0`. The flag is consumed by the next `add*`
+        (`insets` above), so this applies to exactly one row and a caller that sets it
+        and then adds nothing has changed nothing.
+        """
+        self.top_inset = top
+        self.left_inset = left
+        self.bottom_inset = bottom
+        self.custom_insets = True
+
+    def _insets(self, top, left, bottom, right):
+        """`getInsets(int,int,int,int)` as an instance method, which is what it is.
+
+        The module-level `insets` is the pure rule and this is the stateful half: it
+        hands over the custom values once and clears the flag. Split that way so the
+        rule stays assertable without a dialog, which is the same split the whole
+        module uses.
+        """
+        if self.custom_insets:
+            custom = (self.top_inset, self.left_inset, self.bottom_inset)
+            self.custom_insets = False                          # :1154
+            return insets(top, left, bottom, right, custom)
+        return insets(top, left, bottom, right)
+
     def _make_label(self, text):
         """makeLabel, GenericDialog.java:223-227.
 
@@ -486,11 +741,6 @@ class GenericDialog:
         not from 6. Getting this backwards is a 14 px error in the second column and
         therefore in the whole dialog's width.
         """
-        if units is not None:
-            raise NotTranscribed(
-                "addNumericField's units argument wraps the field in a "
-                "FlowLayout(LEFT,0,0) Panel with a second Label "
-                "(GenericDialog.java:212-218); no measured dialog uses it")
         if digits is None:                                          # :131-136
             digits = 0 if int(default_value) == default_value else 3
             columns = 8 if digits == 3 else 6
@@ -500,26 +750,201 @@ class GenericDialog:
         field_label = self._make_label(text)
 
         self._gridy += 1                                            # :165
+        row_insets = (self._insets(5, 0, 3, 0) if self.first_numeric_field  # :166-169
+                      else self._insets(0, 0, 3, 0))
         self.cells.append(Cell(
             "Label", gridx=0, gridy=self._gridy, gridwidth=1, anchor=EAST,
-            insets=insets(5, 0, 3, 0) if self.first_numeric_field   # :166-169
-            else insets(0, 0, 3, 0),
-            text=field_label))
+            insets=row_insets, text=field_label))
 
         columns -= 2                                                # :184
         if columns < 1:
             columns = 1                                             # :185
         default_string = d2s(default_value, digits)                  # :191
         tf = Cell("TextField", gridx=RELATIVE, gridy=self._gridy, gridwidth=1,
-                  anchor=WEST, insets=self.cells[-1].insets,
+                  anchor=WEST, insets=row_insets,
                   text=default_string, columns=columns)
-        self.cells.append(tf)
         self.number_field.append(tf)
         self.default_values.append(float(default_value))             # :203
         self.default_text.append(default_string)                     # :204
         self.first_numeric_field = False                             # :209
+        if units is None or units == "":                             # :210-211
+            # The field goes in bare. **`""` is this branch, not the panel one** —
+            # `FolderOpener` passes `""` for `Start:` and `Step:` and `"%"` only for
+            # `Scale:`, so the two of three that look like they should have a units
+            # panel do not, and the measured dialog agrees: two bare 52 px fields and
+            # one 80 px panel.
+            self.cells.append(tf)
+        else:                                                       # :212-218
+            # `new Label(" "+units)` — the leading space is part of the label and is
+            # 3 px of the measured 28.
+            self.cells.append(Cell(
+                "Panel", gridx=RELATIVE, gridy=self._gridy, gridwidth=1,
+                anchor=WEST, insets=row_insets, hgap=0, align=LEFT,
+                children=[tf, Cell("Label", 0, 0, 1, WEST, (0, 0, 0, 0),
+                                   text=" " + units)]))
         self._save_label(tf, label)
         return tf
+
+    def add_string_field(self, label, default_text, columns=8):
+        """addStringField, GenericDialog.java:256-311 — both overloads.
+
+        Three things that separate it from `add_numeric_field`, and the measured
+        dialog discriminates all three.
+
+        **No `columns -= 2`.** Only the numeric field narrows itself on Windows
+        (`:184`), so `addStringField("Count:", …, 6)` is a **66 px** field where
+        `addNumericField("Start:", …, 0, 6, "")` is 52. One specimen of each would
+        not have separated the two rules; this dialog has both, four rows apart.
+
+        **`gridwidth` depends on the column count** (`:300`): `columns <= 8` gives 1
+        and anything wider gives `REMAINDER`, which is ij1's own javadoc warning that
+        such a field "must be the last item of a row". `Filter:` at 10 columns and
+        `Dir:` at 60 are both `REMAINDER`; `Count:` at 6 is not.
+
+        **The insets are `(5,0,5,0)`/`(0,0,5,0)`** — a 5 px bottom where the numeric
+        field has 3 (`:280-282`), which is 2 px per row of dialog height.
+
+        The `DropTarget` (`:308-309`) is here in ij1 and therefore on **every** string
+        field, not on the one the Import dialog's hint points at. `ui/` installs it;
+        see that module for the drop rule.
+        """
+        text = label.replace("_", " ") if "_" in label else label    # :268-269
+        field_label = self._make_label(text)
+        self._gridy += 1                                            # :277
+        row_insets = (self._insets(5, 0, 5, 0) if not self.string_field  # :279-282
+                      else self._insets(0, 0, 5, 0))
+        self.cells.append(Cell(
+            "Label", gridx=0, gridy=self._gridy, gridwidth=1, anchor=EAST,
+            insets=row_insets, text=field_label))
+        tf = Cell("TextField", gridx=RELATIVE, gridy=self._gridy,
+                  gridwidth=1 if columns <= 8 else REMAINDER,        # :300
+                  anchor=WEST,
+                  # `c.insets.left = 0` (`:301`) — the *field* loses the row's left
+                  # inset while the label keeps it. Invisible in this dialog, whose
+                  # custom-inset rows all have left 0 anyway on the field side, and
+                  # load-bearing the moment a caller sets a left inset on a string row.
+                  insets=(row_insets[0], 0, row_insets[2], row_insets[3]),
+                  text=default_text, columns=columns, drop_target=True)  # :308-309
+        self.cells.append(tf)
+        self.string_field.append(tf)
+        self.default_strings.append(default_text)                    # :305
+        self._save_label(tf, label)
+        return tf
+
+    def add_directory_field(self, label, default_path, columns=None):
+        """addDirectoryField, GenericDialog.java:328-350 — both overloads.
+
+        **The field's width comes from the path's length**, clamped to `[25, 60]`
+        columns (`:329-331`) — so the measured 444 px is `7*60 + 24`, and it would
+        have been 444 for any remembered directory longer than 60 characters. A
+        shorter one gives a narrower field and therefore a **narrower dialog**: this
+        one row sets column 1, so `586x435` is a fact about the team's stored path and
+        not about the dialog. Said plainly because it is the one measured number here
+        that a different machine would legitimately contradict.
+
+        Then the two-step ij1 does and PyFiji has to reproduce as one: `addStringField`
+        adds the label and the field, and this method **reparents the field into a
+        `Panel`** with a `Browse` button and copies the field's own constraints onto
+        the panel (`:344-348`). In AWT that is a real move — a `Component` has one
+        parent — so the dialog's child list ends up `Label, Panel`, which is exactly
+        what the measurement shows. Here it is a list edit.
+
+        `IJ.addSeparator` runs first (`:335`), and it appends `File.separator` rather
+        than `/` when the path already contains one — so on Windows a stored
+        `C:\\x\\y` becomes `C:\\x\\y\\` and not `C:\\x\\y/`.
+        """
+        if columns is None:                                          # :328-332
+            columns = max(len(default_path), 25) if default_path is not None else 25
+            if columns > 60:
+                columns = 60
+        default_path = add_separator(default_path)                   # :335
+        tf = self.add_string_field(label, default_path, columns)
+        # `GraphicsEnvironment.isHeadless()` returns before the button (`:336-337`).
+        # PyFiji has no headless mode — ADR 0002 makes Qt the only front end — so the
+        # branch is named rather than reproduced.
+        button = Cell("Button", 0, 0, 1, WEST, (0, 0, 0, 0), text=BROWSE_LABEL,
+                      browse=(label, "dir"))                  # :343
+        panel = Cell("Panel", gridx=tf.gridx, gridy=tf.gridy,
+                     gridwidth=tf.gridwidth, anchor=tf.anchor, insets=tf.insets,
+                     hgap=0, align=LEFT, children=[tf, button])
+        self.cells[-1] = panel                                       # the reparent
+        self._save_label(panel, label)                               # :349-350
+        return tf
+
+    def add_message(self, text, font=None, color=None):
+        """addMessage, GenericDialog.java:779-816 — all three overloads.
+
+        The only kind that sets **`fill = HORIZONTAL`** (`:805`) and the only one that
+        puts its component in a font of its own. Both are why this method changed the
+        layout rather than just adding a widget: `fill` makes a cell wider than its
+        preferred size, and a `Label` in `IJ.font10` is 21 px tall where the dialog's
+        own rows are 23.
+
+        `fill` is restored to `NONE` on the way out (`:815`), which is what keeps it
+        from leaking onto the next row — and is why a dialog with no message never
+        sees a non-`NONE` fill at all.
+
+        The default inset is `(10, 20, 0, 0)`, with a **0 top for empty text**
+        (`:802`) — an `addMessage("")` is a spacer and gets no leading gap. Neither
+        measured row uses either: `FolderOpener` calls `setInsets` before both.
+
+        `MultiLineLabel` for text containing a newline (`:794-795`) is a named
+        absence: it is a `Canvas` that measures its own lines, so its height is not
+        the peer's, and no measured dialog has one.
+        """
+        if "\n" in text:
+            raise NotTranscribed(
+                "addMessage with a newline builds an ij.gui.MultiLineLabel "
+                "(GenericDialog.java:794-795), a Canvas whose height is its own line "
+                "count rather than the peer's; no measured dialog has one")
+        self._gridy += 1                                            # :801
+        self.cells.append(Cell(
+            "Label", gridx=0, gridy=self._gridy, gridwidth=REMAINDER,  # :804
+            anchor=WEST, fill=HORIZONTAL,                              # :805-806
+            insets=self._insets(0 if text == "" else 10, 20, 0, 0),     # :802
+            text=text, font=font, color=color))
+        return self.cells[-1]
+
+    def add_checkbox(self, label, default_value):
+        """addCheckbox, GenericDialog.java:534-570.
+
+        `gridwidth = 2` and `anchor = WEST` (`:557-558`), so it starts at column 0 and
+        spans the pair — which means a checkbox never widens either column, and the
+        measured 149 px `Sort names numerically` sits inside a 550 px client without
+        affecting it. Its insets carry a **left of 20** (`:553-555`), which is the
+        indent the three measured rows show at x=38.
+
+        `c.insets.left = 0` afterwards (`:562`) mutates the shared constraints for the
+        next `add*`. Every `add*` here assigns `c.insets` wholesale in its own
+        not-same-row branch, so the write is only observable through `addToSameRow`,
+        which PyFiji does not have — named rather than reproduced.
+        """
+        text = label.replace("_", " ") if "_" in label else label    # :544-546
+        self._gridy += 1                                            # :552
+        cb = Cell("Checkbox", gridx=0, gridy=self._gridy, gridwidth=2,
+                  anchor=WEST,
+                  insets=(self._insets(15, 20, 0, 0) if not self.checkbox  # :553-555
+                          else self._insets(0, 20, 0, 0)),
+                  text=text, state=bool(default_value))
+        self.cells.append(cb)
+        self.checkbox.append(cb)
+        self._save_label(cb, label)
+        return cb
+
+    def add_help(self, url):
+        """addHelp, GenericDialog.java:1912-1915 — two assignments and no widget.
+
+        The `Button` is built here in ij1 but only *added* in `showDialog`
+        (`:1529-1533`), which is why a dialog's Help button is the last of its four
+        and why `helpURL != null` is what decides whether there is one at all. PyFiji
+        keeps only the URL: the cell is built in `_add_buttons` where the row is.
+
+        What clicking it does is `ui/`'s, and it is **not a request PyFiji makes**:
+        `showHelp` (`:1917-1929`) runs `BrowserLauncher.open`, which hands the URL to
+        the OS shell to open in the user's own browser. The `<html>` branch, which
+        builds an `HTMLDialog` instead, is refused by name there.
+        """
+        self.help_url = url
 
     def add_choice(self, label, items, default_item=None):
         """addChoice, GenericDialog.java:736-775.
@@ -531,8 +956,8 @@ class GenericDialog:
         text = label.replace("_", " ") if "_" in label else label
         field_label = self._make_label(text)
         self._gridy += 1                                            # :746
-        row_insets = (insets(5, 0, 5, 0) if not self.choice           # :747-750
-                      else insets(0, 0, 5, 0))
+        row_insets = (self._insets(5, 0, 5, 0) if not self.choice     # :747-750
+                      else self._insets(0, 0, 5, 0))
         self.cells.append(Cell(
             "Label", gridx=0, gridy=self._gridy, gridwidth=1, anchor=EAST,
             insets=row_insets, text=field_label))
@@ -549,22 +974,6 @@ class GenericDialog:
         self._save_label(ch, label)
         return ch
 
-    def add_checkbox(self, label, default_value):
-        """addCheckbox, GenericDialog.java:534 — **not built.**
-
-        `checkbox_size` above has the peer metric, measured, so the arithmetic is
-        ready; what is missing is the queue, the `cbIndex` counter and
-        `getNextBoolean`'s macro branch, which reads the *presence* of a bare key
-        rather than a value and so is not the same parse as the other kinds. Raising
-        rather than half-building it, because `ZProjector` reaches this only on the
-        hyperstack branch the map still has in fog, and
-        [#40](https://github.com/aseeber/PyFiji/issues/40) owns the two dialogs that
-        need it for real.
-        """
-        raise NotTranscribed(
-            "addCheckbox (GenericDialog.java:534-618); the peer metric is measured "
-            "in checkbox_size but the queue and getNextBoolean are not built")
-
     # -- showing -----------------------------------------------------------
     def _add_buttons(self):
         """showDialog's button row, GenericDialog.java:1515-1553.
@@ -574,16 +983,28 @@ class GenericDialog:
         ADR 0001 pins this arm. And `gridwidth` is `addToSameRowCalled ? REMAINDER :
         2` (`:1551`), so this dialog's panel spans **2** and not `REMAINDER`. The
         distinction is invisible here — a 2-column grid makes them the same span —
-        but it is what `REMAINDER` means, and `REMAINDER` really does appear on four
-        rows of the Import-Image-Sequence dialog, where it is #40's to reproduce.
+        and `REMAINDER` really does appear on **four** rows of the Import-Image-Sequence
+        dialog: `add_string_field` puts it on `Dir:` and `Filter:`, and `add_message` on
+        both hints.
+
+        **Help is what `helpURL != null` decides** (`:1528`), and it lands *last* on
+        this platform. The measured Import dialog's row is 156 px against the
+        ZProjection dialog's 111, which is Help's 40 plus one more 5 px gap; the
+        panel is `EAST`-anchored, so all three buttons move left by 45 and the
+        client width does not change at all.
+
+        The `No` button (`:1522-1525`, `enableYesNoCancel`) is a named absence: no
+        measured dialog has one, and it would sit between OK and Cancel.
         """
         self._gridy += 1                                            # :1548
+        labels = [OK_LABEL, CANCEL_LABEL]                            # :1533-1538
+        if self.help_url is not None:                                # :1528, :1537
+            labels.append(HELP_LABEL)
         panel = Cell("Panel", gridx=0, gridy=self._gridy, gridwidth=2,
                      anchor=EAST, insets=(15, 0, 0, 0),             # :1550-1552
-                     children=[Cell("Button", 0, 0, 1, WEST, (0, 0, 0, 0),
-                                    text=OK_LABEL),
-                               Cell("Button", 0, 0, 1, WEST, (0, 0, 0, 0),
-                                    text=CANCEL_LABEL)])
+                     hgap=BUTTON_HGAP, align=CENTER,                # :1516
+                     children=[Cell("Button", 0, 0, 1, WEST, (0, 0, 0, 0), text=s)
+                               for s in labels])
         self.cells.append(panel)
         return panel
 
@@ -660,6 +1081,8 @@ class GenericDialog:
     def reset_counters(self):
         """resetCounters, GenericDialog.java:1598-1606."""
         self.nf_index = 0
+        self.sf_index = 0
+        self.cb_index = 0
         self.choice_index = 0
         self.invalid_number = False
 
@@ -710,6 +1133,70 @@ class GenericDialog:
                              f'   Value or variable name: "{text}"')
         self.nf_index += 1                                           # :1233
         return value
+
+    def get_next_string(self):
+        """getNextString, GenericDialog.java:1306-1337.
+
+        The plainest of the five: no default-comparison shortcut, no parse. The macro
+        branch is `Macro.getValue` like the others, and then ij1 asks the
+        `Interpreter` whether the answer is a **variable name** rather than a value
+        (`:1315-1322`) under three conditions — a leading `&`, a value that starts
+        with a digit or `-` where a number was expected, or a label that *starts with*
+        the value read. PyFiji has no interpreter, so the lookup is a named absence and
+        the raw string is returned; the three conditions are still computed nowhere,
+        because computing a flag nothing reads is `CONTEXT.md`'s twelfth caution.
+
+        `Recorder.fixString` and the Windows backslash rewrite (`:1326-1333`) belong to
+        recording, which PyFiji does not have.
+        """
+        if not self.string_field:
+            return ""                                                # :1308-1309
+        tf = self.string_field[self.sf_index]
+        text = tf.text
+        if self.macro:                                               # :1314
+            label = self.labels.get(id(tf))
+            text = macro.get_value(self.macro_options, label, text)
+        self.sf_index += 1                                           # :1335
+        return text
+
+    def get_next_boolean(self):
+        """getNextBoolean, GenericDialog.java:1340-1352 — the odd one out.
+
+        **Its macro branch reads a bare key's *presence*, not a value** (`:1348-1350`):
+        `Macro.getValue` is not called at all. So `"sort use"` ticks both
+        `Sort names numerically` and `Use virtual stack`, and **omitting the key is the
+        only way to leave one clear** — there is no `false` spelling.
+
+        Which makes `sort=false` a live hazard rather than a curiosity, and it fails
+        in the surprising direction: the lookup is for `sort` followed by a **space**,
+        so `sort=false` matches nothing and the box comes back **clear**, exactly as
+        `sort=true` would. Both spellings say `False`. Harmless in ij1, where
+        `Recorder` writes checkbox keys bare; a real trap for PyFiji, whose option
+        strings are hand-written — the same shape as the `getValue` lower-casing hazard
+        `docs/wayfinder/generic-dialog.md` already records.
+
+        A bare key at the very **end** of the options string does tick, and only
+        because `Macro.getOptions` appends a space (`Macro.java:90`). Without that
+        padding `key + " "` could never match the last option, so a rule that looks
+        local to this method depends on one two files away.
+
+        It then runs `Macro.trimKey` over the **already-trimmed** saved label (`:1349`).
+        That is a no-op — `trim_key` truncates at a space or a colon and lower-cases,
+        and a saved key has none of the three left — so the `_0` uniquifier
+        `saveLabel` applies *is* what gets looked up, and two checkboxes sharing a
+        first word do not collide. Written out because the double call reads like it
+        might undo the uniquifier, and it does not.
+        """
+        if not self.checkbox:
+            return False                                             # :1341-1342
+        cb = self.checkbox[self.cb_index]
+        state = cb.state                                             # :1346
+        if self.macro:                                               # :1347-1351
+            label = self.labels.get(id(cb)) or ""
+            key = macro.trim_key(label)                               # :1349
+            state = is_match(self.macro_options, key + " ")           # :1350
+        self.cb_index += 1
+        return state
 
     def get_next_choice(self):
         """getNextChoice, GenericDialog.java:1384-1399 — the selected *item*."""

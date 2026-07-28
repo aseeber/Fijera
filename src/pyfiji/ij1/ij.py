@@ -48,8 +48,43 @@ command whose important message keeps being overwritten is looking for this.
 from __future__ import annotations
 
 import math
+import ntpath
 import threading
 import time
+
+#: `IJ.font10`, `IJ.java:35` — `new Font("SansSerif", Font.PLAIN, 10)`, as
+#: `(family, pixel_size)`. The only font any built dialog names, and the only reason
+#: `generic_dialog`'s peer heights are a table rather than one number: a `Label` in
+#: this font is 21 px where the dialog's own rows are 23. `ij1/fonts.py` resolves
+#: `SansSerif` to Arial on this platform, and `docs/wayfinder/font-faces.md` records
+#: that ij1's sizes are **pixels**, not points.
+FONT10 = ("SansSerif", 10)
+
+#: `File.separator` on the branch ADR 0001 pins. `ntpath.sep` rather than `os.sep`
+#: so the rule is the Windows one wherever this runs, which matters because the tests
+#: assert a path shape and a POSIX CI box would otherwise assert a different one.
+FILE_SEPARATOR = ntpath.sep
+
+
+def add_separator(path):
+    """IJ.addSeparator, IJ.java:1915-1925 — a trailing separator, in one of two flavours.
+
+    **Which separator depends on what the path already contains.** A path with a
+    `File.separator` in it gets another one; anything else gets `/`. So on Windows
+    `C:\\x\\y` becomes `C:\\x\\y\\` while a bare `stack` becomes `stack/` — the same
+    method producing both spellings, which is worth knowing before asserting on the
+    result of one.
+
+    `None` passes through, and so does a path already ending in either flavour.
+    """
+    if path is None:
+        return None
+    if len(path) > 0 and not (path.endswith(FILE_SEPARATOR) or path.endswith("/")):
+        if FILE_SEPARATOR in path:                                  # IJ.java:1918
+            path += FILE_SEPARATOR
+        else:
+            path += "/"                                             # IJ.java:1921
+    return path
 
 
 def d2s(n, decimal_places=2):

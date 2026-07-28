@@ -259,6 +259,7 @@ def _register_builtins():
     from pyfiji.ij1.animator import Animator
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
+    from pyfiji.ij1.folder_opener import FolderOpener
     from pyfiji.ij1.z_projector import ZProjector
 
     for label in LABELS:
@@ -282,6 +283,18 @@ def _register_builtins():
     # (`ZProjector.java:179`); a non-empty argument means a caller wants the
     # projection without a window.
     register("Z Project...", ZProjector)                   # stacks12
+    # `import01`, and the second command whose props value is a bare class name. Its
+    # dialog is built and answered; `run` then refuses at the opening (#40), which is
+    # `FolderOpener.run`'s own boundary and what #41 replaces.
+    #
+    # **Registered, and not yet in a menu.** `File ▸ Import`'s rows are not built:
+    # `submenu_items("Import>")` still returns the `("(contents)",)` placeholder,
+    # because unlike `Image ▸ Stacks` — whose 27 rows #36 measured before #39 built
+    # them — no reference covers what Fiji puts in that submenu, and the map's Notes
+    # rule out putting an unevidenced surface on screen. So this row answers `IJ.run`
+    # and `Plugins ▸ Utilities ▸ Find Commands` (Ctrl+L) and nothing else until #41
+    # measures the submenu. Said here rather than left to be discovered.
+    register("Image Sequence...", FolderOpener)            # import01
 
     # Every remaining row of the `Image ▸ Stacks` tree that ij1 names a class for,
     # refused **by that name** — see `NotBuilt` for why this rather than ten modules
