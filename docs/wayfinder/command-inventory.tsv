@@ -1,0 +1,1173 @@
+menu	path	label	trailing	kind	enabled	accel	accel_shift	entry	klass	arg	origin	iface	super
+File	File > New	New		submenu	yes								
+File	File > New > Image...	Image...		item	yes	78		ij.plugin.Commands("new")	ij.plugin.Commands	new	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > New > Hyperstack...	Hyperstack...		item	yes			ij.plugin.HyperStackMaker	ij.plugin.HyperStackMaker		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > New > Text Window	Text Window		item	yes	78	yes	ij.plugin.NewPlugin("text")	ij.plugin.NewPlugin	text	null	PlugIn	java.lang.Object
+File	File > New > Internal Clipboard	Internal Clipboard		item	yes			ij.plugin.Clipboard("show")	ij.plugin.Clipboard	show	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > New > System Clipboard	System Clipboard		item	yes	86	yes	ij.plugin.Clipboard("showsys")	ij.plugin.Clipboard	showsys	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > New > TrakEM2 (blank)	TrakEM2 (blank)		item	yes			ini.trakem2.New_Project("blank")	ini.trakem2.New_Project	blank	TrakEM2_-1.3.8.jar	PlugIn	java.lang.Object
+File	File > New > TrakEM2 (from template)	TrakEM2 (from template)		item	yes			ini.trakem2.New_Project	ini.trakem2.New_Project		TrakEM2_-1.3.8.jar	PlugIn	java.lang.Object
+File	File > New > Script...	Script...		item	yes			command:org.scijava.ui.swing.script.ScriptEditor	command:org.scijava.ui.swing.script.ScriptEditor		NOT_LOADED	NOT_LOADED	
+File	File > Open...	Open...		item	yes	79		ij.plugin.Commands("open")	ij.plugin.Commands	open	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Next	Open Next		item	yes	79	yes	ij.plugin.NextImageOpener	ij.plugin.NextImageOpener		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples	Open Samples		submenu	yes								
+File	File > Open Samples > AuPbSn 40	AuPbSn 40		item	yes			ij.plugin.URLOpener("AuPbSn40.jpg")	ij.plugin.URLOpener	AuPbSn40.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Bat Cochlea Volume	Bat Cochlea Volume		item	yes			ij.plugin.URLOpener("bat-cochlea-volume.zip")	ij.plugin.URLOpener	bat-cochlea-volume.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Bat Cochlea Renderings	Bat Cochlea Renderings		item	yes			ij.plugin.URLOpener("bat-cochlea-renderings.zip")	ij.plugin.URLOpener	bat-cochlea-renderings.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Blobs	Blobs		item	yes	66	yes	ij.plugin.URLOpener("blobs.gif")	ij.plugin.URLOpener	blobs.gif	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Boats	Boats		item	yes			ij.plugin.URLOpener("boats.gif")	ij.plugin.URLOpener	boats.gif	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Cardio (RGB DICOM)	Cardio (RGB DICOM)		item	yes			ij.plugin.URLOpener("cardio.dcm.zip")	ij.plugin.URLOpener	cardio.dcm.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Cell Colony	Cell Colony		item	yes			ij.plugin.URLOpener("Cell_Colony.jpg")	ij.plugin.URLOpener	Cell_Colony.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Clown	Clown		item	yes			ij.plugin.URLOpener("clown.jpg")	ij.plugin.URLOpener	clown.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Confocal Series	Confocal Series		item	yes			ij.plugin.URLOpener("confocal-series.zip")	ij.plugin.URLOpener	confocal-series.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > CT (16-bit DICOM)	CT (16-bit DICOM)		item	yes			ij.plugin.URLOpener("ct.dcm.zip")	ij.plugin.URLOpener	ct.dcm.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Dot Blot	Dot Blot		item	yes			ij.plugin.URLOpener("Dot_Blot.jpg")	ij.plugin.URLOpener	Dot_Blot.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Embryos	Embryos		item	yes			ij.plugin.URLOpener("embryos.jpg")	ij.plugin.URLOpener	embryos.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Fluorescent Cells	Fluorescent Cells		item	yes			ij.plugin.URLOpener("FluorescentCells.zip")	ij.plugin.URLOpener	FluorescentCells.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Fly Brain	Fly Brain		item	yes			ij.plugin.URLOpener("flybrain.zip")	ij.plugin.URLOpener	flybrain.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Gel	Gel		item	yes			ij.plugin.URLOpener("gel.gif")	ij.plugin.URLOpener	gel.gif	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > HeLa Cells (48-bit RGB)	HeLa Cells (48-bit RGB)		item	yes			ij.plugin.URLOpener("hela-cells.zip")	ij.plugin.URLOpener	hela-cells.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Image with Overlay	Image with Overlay		item	yes			ij.plugin.URLOpener("ImageWithOverlay.zip")	ij.plugin.URLOpener	ImageWithOverlay.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Leaf	Leaf		item	yes			ij.plugin.URLOpener("leaf.jpg")	ij.plugin.URLOpener	leaf.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Line Graph	Line Graph		item	yes			ij.plugin.URLOpener("LineGraph.jpg")	ij.plugin.URLOpener	LineGraph.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Mitosis (5D stack)	Mitosis (5D stack)		item	yes			ij.plugin.URLOpener("Spindly-GFP.zip")	ij.plugin.URLOpener	Spindly-GFP.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > MRI Stack	MRI Stack		item	yes			ij.plugin.URLOpener("mri-stack.zip")	ij.plugin.URLOpener	mri-stack.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > M51 Galaxy (16-bits)	M51 Galaxy (16-bits)		item	yes			ij.plugin.URLOpener("m51.zip")	ij.plugin.URLOpener	m51.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Neuron (5 channels)	Neuron (5 channels)		item	yes			ij.plugin.URLOpener("Rat_Hippocampal_Neuron.zip")	ij.plugin.URLOpener	Rat_Hippocampal_Neuron.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Nile Bend	Nile Bend		item	yes			ij.plugin.URLOpener("NileBend.jpg")	ij.plugin.URLOpener	NileBend.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Organ of Corti (4D stack)	Organ of Corti (4D stack)		item	yes			ij.plugin.URLOpener("organ-of-corti.zip")	ij.plugin.URLOpener	organ-of-corti.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Particles	Particles		item	yes			ij.plugin.URLOpener("particles.gif")	ij.plugin.URLOpener	particles.gif	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > T1 Head (16-bits)	T1 Head (16-bits)		item	yes			ij.plugin.URLOpener("t1-head.zip")	ij.plugin.URLOpener	t1-head.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > T1 Head Renderings	T1 Head Renderings		item	yes			ij.plugin.URLOpener("t1-rendering.zip")	ij.plugin.URLOpener	t1-rendering.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > TEM Filter	TEM Filter		item	yes			ij.plugin.URLOpener("TEM_filter_sample.jpg")	ij.plugin.URLOpener	TEM_filter_sample.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Tree Rings	Tree Rings		item	yes			ij.plugin.URLOpener("Tree_Rings.jpg")	ij.plugin.URLOpener	Tree_Rings.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Cache Sample Images 	Cache Sample Images 	yes	item	yes			ij.plugin.URLOpener("cache")	ij.plugin.URLOpener	cache	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Malaria Sporozoites (9.2MB)	Malaria Sporozoites (9.2MB)		item	yes			ij.plugin.URLOpener("http://samples.fiji.sc/_malaria_parasites.tif")	ij.plugin.URLOpener	http://samples.fiji.sc/_malaria_parasites.tif	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > First-instar brain (6.3MB)	First-instar brain (6.3MB)		item	yes			ij.plugin.URLOpener("http://samples.fiji.sc/first-instar-brain.zip")	ij.plugin.URLOpener	http://samples.fiji.sc/first-instar-brain.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Centipede Drawing (45KB)	Centipede Drawing (45KB)		item	yes			ij.plugin.URLOpener("http://imagej.net/media/centipede-drawing.jpg")	ij.plugin.URLOpener	http://imagej.net/media/centipede-drawing.jpg	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Centipede Mivart (43KB)	Centipede Mivart (43KB)		item	yes			ij.plugin.URLOpener("http://imagej.net/media/centipede-mivart.png")	ij.plugin.URLOpener	http://imagej.net/media/centipede-mivart.png	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Sintered Alumina (2.6MB)	Sintered Alumina (2.6MB)		item	yes			ij.plugin.URLOpener("http://fiji.sc/samples/Sintered_Alumina.tif.zip")	ij.plugin.URLOpener	http://fiji.sc/samples/Sintered_Alumina.tif.zip	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Tracks for TrackMate (807K)	Tracks for TrackMate (807K)		item	yes			ij.plugin.URLOpener("http://fiji.sc/samples/FakeTracks.tif")	ij.plugin.URLOpener	http://fiji.sc/samples/FakeTracks.tif	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Open Samples > Adelsons Squares	Adelsons Squares		item	yes			script:File/Open_Samples/Adelsons_Squares.ijm	script:File/Open_Samples/Adelsons_Squares.ijm		NOT_LOADED	NOT_LOADED	
+File	File > Open Samples > Comparing Lengths	Comparing Lengths		item	yes			script:File/Open_Samples/Comparing_Lengths.ijm	script:File/Open_Samples/Comparing_Lengths.ijm		NOT_LOADED	NOT_LOADED	
+File	File > Open Samples > Spirals 	Spirals 	yes	item	yes			script:File/Open_Samples/Spirals_.ijm	script:File/Open_Samples/Spirals_.ijm		NOT_LOADED	NOT_LOADED	
+File	File > Open Samples > Straight Lines	Straight Lines		item	yes			script:File/Open_Samples/Straight_Lines.ijm	script:File/Open_Samples/Straight_Lines.ijm		NOT_LOADED	NOT_LOADED	
+File	File > Open Samples > Striped Circles	Striped Circles		item	yes			script:File/Open_Samples/Striped_Circles.ijm	script:File/Open_Samples/Striped_Circles.ijm		NOT_LOADED	NOT_LOADED	
+File	File > Open Recent	Open Recent		submenu	yes								
+File	File > Open Recent > <recent 1>	<recent 1>		item	yes			NONE					
+File	File > Open Recent > <recent 2>	<recent 2>		item	yes			NONE					
+File	File > Open Recent > <recent 3>	<recent 3>		item	yes			NONE					
+File	File > Open Recent > <recent 4>	<recent 4>		item	yes			NONE					
+File	File > Open Recent > <recent 5>	<recent 5>		item	yes			NONE					
+File	File > Open Recent > <recent 6>	<recent 6>		item	yes			NONE					
+File	File > Open Recent > <recent 7>	<recent 7>		item	yes			NONE					
+File	File > Open Recent > <recent 8>	<recent 8>		item	yes			NONE					
+File	File > Open Recent > <recent 9>	<recent 9>		item	yes			NONE					
+File	File > Open Recent > <recent 10>	<recent 10>		item	yes			NONE					
+File	File > Open Recent > <recent 11>	<recent 11>		item	yes			NONE					
+File	File > Open Recent > <recent 12>	<recent 12>		item	yes			NONE					
+File	File > Open Recent > <recent 13>	<recent 13>		item	yes			NONE					
+File	File > Open Recent > <recent 14>	<recent 14>		item	yes			NONE					
+File	File > Open Recent > <recent 15>	<recent 15>		item	yes			NONE					
+File	File > Import	Import		submenu	yes								
+File	File > Import > Image Sequence...	Image Sequence...		item	yes			ij.plugin.FolderOpener	ij.plugin.FolderOpener		null	PlugIn	java.lang.Object
+File	File > Import > Raw...	Raw...		item	yes			ij.plugin.Raw	ij.plugin.Raw		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Import > LUT... 	LUT... 	yes	item	yes			ij.plugin.LutLoader	ij.plugin.LutLoader		ij-1.54p.jar	PlugIn	ij.ImagePlus
+File	File > Import > Text Image... 	Text Image... 	yes	item	yes			ij.plugin.TextReader	ij.plugin.TextReader		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Import > Text File... 	Text File... 	yes	item	yes			ij.plugin.TextFileReader	ij.plugin.TextFileReader		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Import > Results... 	Results... 	yes	item	yes			ij.plugin.SimpleCommands("import")	ij.plugin.SimpleCommands	import	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Import > Table... 	Table... 	yes	item	yes			ij.plugin.SimpleCommands("table")	ij.plugin.SimpleCommands	table	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Import > URL...	URL...		item	yes			ij.plugin.URLOpener	ij.plugin.URLOpener		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Import > Stack From List...	Stack From List...		item	yes			ij.plugin.ListVirtualStack	ij.plugin.ListVirtualStack		null	PlugIn	ij.VirtualStack
+File	File > Import > TIFF Virtual Stack...	TIFF Virtual Stack...		item	yes			ij.plugin.FileInfoVirtualStack	ij.plugin.FileInfoVirtualStack		ij-1.54p.jar	PlugIn	ij.VirtualStack
+File	File > Import > AVI...	AVI...		item	yes			ij.plugin.AVI_Reader	ij.plugin.AVI_Reader		ij-1.54p.jar	PlugIn	ij.VirtualStack
+File	File > Import > XY Coordinates... 	XY Coordinates... 	yes	item	yes			ij.plugin.XY_Reader	ij.plugin.XY_Reader		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Import > Movie (FFMPEG)...	Movie (FFMPEG)...		item	yes			fiji.ffmpeg.Importer	fiji.ffmpeg.Importer		FFMPEG_IO.jar	PlugIn	ij.ImagePlus
+File	File > Import > Janelia H265 Reader	Janelia H265 Reader		item	yes			org.janelia.it.fiji.plugins.h5j.H5j_Reader	org.janelia.it.fiji.plugins.h5j.H5j_Reader		H5J_Loader_Plugin-1.1.5.jar	PlugIn	ij.ImagePlus
+File	File > Import > HDF5...	HDF5...		item	yes			sc.fiji.hdf5.HDF5_Reader_Vibez	sc.fiji.hdf5.HDF5_Reader_Vibez		HDF5_Vibez-1.1.1.jar	PlugIn	javax.swing.JFrame
+File	File > Import > Analyze...	Analyze...		item	yes			sc.fiji.io.Analyze_Reader	sc.fiji.io.Analyze_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > MHD/MHA...	MHD/MHA...		item	yes			sc.fiji.io.MetaImage_Reader	sc.fiji.io.MetaImage_Reader		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Import > Koala Binary...	Koala Binary...		item	yes			sc.fiji.io.Koala_Bin_Reader	sc.fiji.io.Koala_Bin_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > DF3...	DF3...		item	yes			sc.fiji.io.Open_DF3	sc.fiji.io.Open_DF3		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Import > FIB-SEM ...	FIB-SEM ...		item	yes			sc.fiji.io.FIBSEM_Reader	sc.fiji.io.FIBSEM_Reader		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Import > MRC Leginon ...	MRC Leginon ...		item	yes			sc.fiji.io.Open_MRC_Leginon	sc.fiji.io.Open_MRC_Leginon		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > PDF ...	PDF ...		item	yes			sc.fiji.io.PDF_Viewer	sc.fiji.io.PDF_Viewer		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > Extract Images From PDF...	Extract Images From PDF...		item	yes			sc.fiji.io.Extract_Images_From_PDF	sc.fiji.io.Extract_Images_From_PDF		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Import > DAT EMMENU ...	DAT EMMENU ...		item	yes			sc.fiji.io.Open_DAT_EMMENU	sc.fiji.io.Open_DAT_EMMENU		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > DM3 Reader...	DM3 Reader...		item	yes			sc.fiji.io.DM3_Reader	sc.fiji.io.DM3_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > TorstenRaw GZ Reader...	TorstenRaw GZ Reader...		item	yes			sc.fiji.io.TorstenRaw_GZ_Reader	sc.fiji.io.TorstenRaw_GZ_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > Nrrd ...	Nrrd ...		item	yes			sc.fiji.io.Nrrd_Reader	sc.fiji.io.Nrrd_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > ICO...	ICO...		item	yes			sc.fiji.io.ICO_Reader	sc.fiji.io.ICO_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > Icns...	Icns...		item	yes			sc.fiji.io.Icns_Reader	sc.fiji.io.Icns_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > SVG...	SVG...		item	yes			sc.fiji.io.SVG_Reader	sc.fiji.io.SVG_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > LSS16...	LSS16...		item	yes			sc.fiji.io.LSS16_Reader	sc.fiji.io.LSS16_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > IPLab Reader...	IPLab Reader...		item	yes			sc.fiji.io.IPLab_Reader	sc.fiji.io.IPLab_Reader		IO_-4.2.1.jar	PlugIn	ij.ImagePlus
+File	File > Import > Animated Gif...	Animated Gif...		item	yes			sc.fiji.io.Animated_Gif_Reader	sc.fiji.io.Animated_Gif_Reader		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Import > LSM...	LSM...		item	yes			LSM_Reader	LSM_Reader		LSM_Reader-4.1.2.jar	PlugIn	ij.ImagePlus
+File	File > Import > QuickPALM	QuickPALM		submenu	yes								
+File	File > Import > QuickPALM >  Open VirtualStack	 Open VirtualStack		item	yes			QuickPALM.Run_MyMacro("Fast_VirtualStack_Opener.txt")	QuickPALM.Run_MyMacro	Fast_VirtualStack_Opener.txt	QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+File	File > Import > QuickPALM >  Load Particles (.tif file - fast)	 Load Particles (.tif file - fast)		item	yes			QuickPALM.Load_particles_tableFromImg	QuickPALM.Load_particles_tableFromImg		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+File	File > Import > QuickPALM >  Save Particles (.tif file - fast)	 Save Particles (.tif file - fast)		item	yes			QuickPALM.Save_particles_table2img	QuickPALM.Save_particles_table2img		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+File	File > Import > Read Reconstruct Project...	Read Reconstruct Project...		item	yes			edu.utexas.clm.reconstructreader.reconstruct.Reconstruct_Reader	edu.utexas.clm.reconstructreader.reconstruct.Reconstruct_Reader		Reconstruct_Reader-2.0.5.jar	PlugIn	java.lang.Object
+File	File > Import > SPIM	SPIM		item	yes			spimopener.SPIM_Opener	spimopener.SPIM_Opener		SPIM_Opener-2.0.2.jar	PlugIn	java.lang.Object
+File	File > Import > TrakEM2 XML...	TrakEM2 XML...		item	yes			ini.trakem2.Open_Project	ini.trakem2.Open_Project		TrakEM2_-1.3.8.jar	PlugIn	java.lang.Object
+File	File > Import > Amira as TrakEM2...	Amira as TrakEM2...		item	yes			ini.trakem2.New_Project("amira")	ini.trakem2.New_Project	amira	TrakEM2_-1.3.8.jar	PlugIn	java.lang.Object
+File	File > Import > Amira...	Amira...		item	yes			AmiraMeshReader_	AmiraMeshReader_		VIB_-3.0.4.jar	PlugIn	ij.ImagePlus
+File	File > Import > Biorad...	Biorad...		item	yes			Biorad_Reader	Biorad_Reader		VIB_-3.0.4.jar	PlugIn	ij.ImagePlus
+File	File > Import > Leica SP...	Leica SP...		item	yes			leica.Leica_SP_Reader	leica.Leica_SP_Reader		VIB_-3.0.4.jar	PlugIn	leica.LeicaSPReader
+File	File > Import > Show Amira Surface	Show Amira Surface		item	yes			isosurface.AmiraSurface	isosurface.AmiraSurface		3D_Viewer-4.0.5.jar	PlugIn	java.lang.Object
+File	File > Import > Vaa3d...	Vaa3d...		item	yes			org.janelia.vaa3d.reader.Vaa3d_Reader	org.janelia.vaa3d.reader.Vaa3d_Reader		Vaa3d_Reader-2.0.3.jar	PlugIn	ij.ImagePlus
+File	File > Import > Bio-Formats	Bio-Formats		item	yes			loci.plugins.LociImporter("location=[Local machine] windowless=false ")	loci.plugins.LociImporter	location=[Local machine] windowless=false 	bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+File	File > Import > Bio-Formats (Remote)	Bio-Formats (Remote)		item	yes			loci.plugins.LociImporter("location=[Internet]")	loci.plugins.LociImporter	location=[Internet]	bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+File	File > Import > Bio-Formats (Windowless)	Bio-Formats (Windowless)		item	yes			loci.plugins.LociImporter("location=[Local machine] windowless=true ")	loci.plugins.LociImporter	location=[Local machine] windowless=true 	bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+File	File > Import > N5	N5		item	yes			org.janelia.saalfeldlab.n5.ij.N5Importer	org.janelia.saalfeldlab.n5.ij.N5Importer		n5-ij-3.2.3.jar	PlugIn	java.lang.Object
+File	File > Import > Image... 	Image... 	yes	item	yes			command:io.scif.commands.OpenDataset	command:io.scif.commands.OpenDataset		NOT_LOADED	NOT_LOADED	
+File	File > Import > BigDataViewer...	BigDataViewer...		item	yes			command:bdv.ij.ImportPlugIn	command:bdv.ij.ImportPlugIn		NOT_LOADED	NOT_LOADED	
+File	File > Show Folder	Show Folder		submenu	yes								
+File	File > Show Folder > Image	Image		item	yes			ij.plugin.SimpleCommands("showdirImage")	ij.plugin.SimpleCommands	showdirImage	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Show Folder > Plugins	Plugins		item	yes			ij.plugin.SimpleCommands("showdirPlugins")	ij.plugin.SimpleCommands	showdirPlugins	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Show Folder > Macros	Macros		item	yes			ij.plugin.SimpleCommands("showdirMacros")	ij.plugin.SimpleCommands	showdirMacros	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Show Folder > LUTs	LUTs		item	yes			ij.plugin.SimpleCommands("showdirLuts")	ij.plugin.SimpleCommands	showdirLuts	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Show Folder > ImageJ	ImageJ		item	yes			ij.plugin.SimpleCommands("showdirImageJ")	ij.plugin.SimpleCommands	showdirImageJ	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Show Folder > temp	temp		item	yes			ij.plugin.SimpleCommands("showdirTemp")	ij.plugin.SimpleCommands	showdirTemp	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Show Folder > Home	Home		item	yes			ij.plugin.SimpleCommands("showdirHome")	ij.plugin.SimpleCommands	showdirHome	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Close	Close		item	yes	87		ij.plugin.Commands("close")	ij.plugin.Commands	close	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Close All	Close All		item	yes	87	yes	ij.plugin.Commands("close-all")	ij.plugin.Commands	close-all	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Save	Save		item	yes	83		ij.plugin.Commands("save")	ij.plugin.Commands	save	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Save As	Save As		submenu	yes								
+File	File > Save As > Tiff...	Tiff...		item	yes			ij.plugin.filter.Writer("tiff")	ij.plugin.filter.Writer	tiff	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Gif...	Gif...		item	yes			ij.plugin.filter.Writer("gif")	ij.plugin.filter.Writer	gif	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Jpeg...	Jpeg...		item	yes			ij.plugin.filter.Writer("jpeg")	ij.plugin.filter.Writer	jpeg	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Text Image...	Text Image...		item	yes			ij.plugin.filter.Writer("text")	ij.plugin.filter.Writer	text	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > ZIP...	ZIP...		item	yes			ij.plugin.filter.Writer("zip")	ij.plugin.filter.Writer	zip	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Raw Data...	Raw Data...		item	yes			ij.plugin.filter.Writer("raw")	ij.plugin.filter.Writer	raw	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Image Sequence... 	Image Sequence... 	yes	item	yes			ij.plugin.StackWriter	ij.plugin.StackWriter		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Save As > AVI... 	AVI... 	yes	item	yes			ij.plugin.filter.AVI_Writer	ij.plugin.filter.AVI_Writer		ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > BMP...	BMP...		item	yes			ij.plugin.filter.Writer("bmp")	ij.plugin.filter.Writer	bmp	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > PNG...	PNG...		item	yes			ij.plugin.filter.Writer("png")	ij.plugin.filter.Writer	png	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > PGM...	PGM...		item	yes			ij.plugin.filter.Writer("pgm")	ij.plugin.filter.Writer	pgm	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > FITS...	FITS...		item	yes			ij.plugin.filter.Writer("fits")	ij.plugin.filter.Writer	fits	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > LUT...	LUT...		item	yes			ij.plugin.filter.Writer("lut")	ij.plugin.filter.Writer	lut	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Selection...	Selection...		item	yes			ij.plugin.filter.RoiWriter	ij.plugin.filter.RoiWriter		ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > XY Coordinates...	XY Coordinates...		item	yes			ij.plugin.filter.XYWriter	ij.plugin.filter.XYWriter		ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Results...	Results...		item	yes			ij.plugin.MeasurementsWriter	ij.plugin.MeasurementsWriter		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Save As > Text...	Text...		item	yes			ij.plugin.TextWriter	ij.plugin.TextWriter		ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Save As > Movie (FFMPEG)... 	Movie (FFMPEG)... 	yes	item	yes			fiji.ffmpeg.Exporter	fiji.ffmpeg.Exporter		FFMPEG_IO.jar	PlugIn	java.lang.Object
+File	File > Save As > HDF5 (new or replace)...	HDF5 (new or replace)...		item	yes			sc.fiji.hdf5.HDF5_Writer_Vibez("replace")	sc.fiji.hdf5.HDF5_Writer_Vibez	replace	HDF5_Vibez-1.1.1.jar	PlugInFilter	java.awt.Frame
+File	File > Save As > HDF5 (append)...	HDF5 (append)...		item	yes			sc.fiji.hdf5.HDF5_Writer_Vibez("append")	sc.fiji.hdf5.HDF5_Writer_Vibez	append	HDF5_Vibez-1.1.1.jar	PlugInFilter	java.awt.Frame
+File	File > Save As > Analyze... 	Analyze... 	yes	item	yes			sc.fiji.io.Analyze_Writer	sc.fiji.io.Analyze_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > MHD/MHA ...	MHD/MHA ...		item	yes			sc.fiji.io.MetaImage_Writer	sc.fiji.io.MetaImage_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > MHD/MHA compressed ...	MHD/MHA compressed ...		item	yes			sc.fiji.io.MetaImage_CWriter	sc.fiji.io.MetaImage_CWriter		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > DF3 ...	DF3 ...		item	yes			sc.fiji.io.Save_DF3	sc.fiji.io.Save_DF3		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > Nrrd ... 	Nrrd ... 	yes	item	yes			sc.fiji.io.Nrrd_Writer	sc.fiji.io.Nrrd_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > ICO ...	ICO ...		item	yes			sc.fiji.io.ICO_Writer	sc.fiji.io.ICO_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > Icns ...	Icns ...		item	yes			sc.fiji.io.Icns_Writer	sc.fiji.io.Icns_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > XPM ...	XPM ...		item	yes			sc.fiji.io.XPM_Writer	sc.fiji.io.XPM_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > LSS16 ...	LSS16 ...		item	yes			sc.fiji.io.LSS16_Writer	sc.fiji.io.LSS16_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > PDF ... 	PDF ... 	yes	item	yes			sc.fiji.io.PDF_Writer	sc.fiji.io.PDF_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > Animated Gif ... 	Animated Gif ... 	yes	item	yes			sc.fiji.io.Gif_Stack_Writer	sc.fiji.io.Gif_Stack_Writer		IO_-4.2.1.jar	PlugIn	java.lang.Object
+File	File > Save As > EPS ...	EPS ...		item	yes			sc.fiji.io.Export_EPS	sc.fiji.io.Export_EPS		IO_-4.2.1.jar	PlugInFilter	java.lang.Object
+File	File > Save As > AmiraMesh ...	AmiraMesh ...		item	yes			AmiraMeshWriter_	AmiraMeshWriter_		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+File	File > Save As > AmiraTable ...	AmiraTable ...		item	yes			AmiraTableWriter_	AmiraTableWriter_		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+File	File > Save As > Biorad ...	Biorad ...		item	yes			Biorad_Writer	Biorad_Writer		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+File	File > Save As > Wavefront .OBJ ...	Wavefront .OBJ ...		item	yes			marchingcubes.ExportMesh_	marchingcubes.ExportMesh_		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+File	File > Save As > Leica SP ...	Leica SP ...		item	yes			leica.Leica_SP_Writer	leica.Leica_SP_Writer		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+File	File > Save As > V3Draw...	V3Draw...		item	yes			Vaa3d_Writer	Vaa3d_Writer		Vaa3d_Writer-1.0.3.jar	PlugIn	java.lang.Object
+File	File > Save As > OME-TIFF...	OME-TIFF...		item	yes			loci.plugins.LociExporter("")	loci.plugins.LociExporter		bio-formats_plugins-7.0.0.jar	PlugInFilter	java.lang.Object
+File	File > Save As > Export N5	Export N5		item	yes			command:org.janelia.saalfeldlab.n5.ij.N5Exporter	command:org.janelia.saalfeldlab.n5.ij.N5Exporter		NOT_LOADED	NOT_LOADED	
+File	File > Revert	Revert		item	yes	82	yes	ij.plugin.Commands("revert")	ij.plugin.Commands	revert	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Page Setup...	Page Setup...		item	yes			ij.plugin.filter.Printer("setup")	ij.plugin.filter.Printer	setup	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Print...	Print...		item	yes	80		ij.plugin.filter.Printer("print")	ij.plugin.filter.Printer	print	ij-1.54p.jar	PlugInFilter	java.lang.Object
+File	File > Export	Export		submenu	yes								
+File	File > Export > Write Reconstruct Project...	Write Reconstruct Project...		item	yes			edu.utexas.clm.reconstructreader.trakem2.Reconstruct_Writer	edu.utexas.clm.reconstructreader.trakem2.Reconstruct_Writer		Reconstruct_Reader-2.0.5.jar	PlugIn	java.lang.Object
+File	File > Export > Image...  	Image...  	yes	item	yes			command:io.scif.commands.SaveDataset	command:io.scif.commands.SaveDataset		NOT_LOADED	NOT_LOADED	
+File	File > Export > Table...  	Table...  	yes	item	yes			command:org.scijava.table.io.ExportTableCommand	command:org.scijava.table.io.ExportTableCommand		NOT_LOADED	NOT_LOADED	
+File	File > Quit	Quit		item	yes			ij.plugin.Commands("quit")	ij.plugin.Commands	quit	ij-1.54p.jar	PlugIn	java.lang.Object
+File	File > Fix Funny Filenames	Fix Funny Filenames		item	yes			script:File/Fix_Funny_Filenames.ijm	script:File/Fix_Funny_Filenames.ijm		NOT_LOADED	NOT_LOADED	
+File	File > Make Screencast	Make Screencast		item	yes			script:File/Make_Screencast.bsh	script:File/Make_Screencast.bsh		NOT_LOADED	NOT_LOADED	
+Edit	Edit > Undo	Undo		item	yes	90		ij.plugin.Commands("undo")	ij.plugin.Commands	undo	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Cut	Cut		item	yes	88		ij.plugin.Clipboard("cut")	ij.plugin.Clipboard	cut	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Copy	Copy		item	yes	67		ij.plugin.Clipboard("copy")	ij.plugin.Clipboard	copy	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Copy to System	Copy to System		item	yes			ij.plugin.Clipboard("scopy")	ij.plugin.Clipboard	scopy	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Paste	Paste		item	yes	86		ij.plugin.Clipboard("paste")	ij.plugin.Clipboard	paste	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Paste Control...	Paste Control...		item	yes			ij.plugin.frame.PasteController	ij.plugin.frame.PasteController		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Edit	Edit > Clear	Clear		item	yes			ij.plugin.filter.Filler("clear")	ij.plugin.filter.Filler	clear	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Clear Outside	Clear Outside		item	yes			ij.plugin.filter.Filler("outside")	ij.plugin.filter.Filler	outside	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Fill	Fill		item	yes	70		ij.plugin.filter.Filler("fill")	ij.plugin.filter.Filler	fill	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Draw	Draw		item	yes	68		ij.plugin.filter.Filler("draw")	ij.plugin.filter.Filler	draw	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Invert	Invert		item	yes	73	yes	ij.plugin.filter.Filters("invert")	ij.plugin.filter.Filters	invert	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Selection	Selection		submenu	yes								
+Edit	Edit > Selection > Select All	Select All		item	yes	65		ij.plugin.Selection("all")	ij.plugin.Selection	all	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Select None	Select None		item	yes	65	yes	ij.plugin.Selection("none")	ij.plugin.Selection	none	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Restore Selection	Restore Selection		item	yes	69	yes	ij.plugin.Selection("restore")	ij.plugin.Selection	restore	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Fit Spline	Fit Spline		item	yes			ij.plugin.Selection("spline")	ij.plugin.Selection	spline	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Fit Circle	Fit Circle		item	yes			ij.plugin.Selection("circle")	ij.plugin.Selection	circle	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Fit Ellipse	Fit Ellipse		item	yes			ij.plugin.Selection("ellipse")	ij.plugin.Selection	ellipse	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Fit Rectangle	Fit Rectangle		item	yes			ij.plugin.Selection("rect")	ij.plugin.Selection	rect	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Interpolate	Interpolate		item	yes			ij.plugin.Selection("interpolate")	ij.plugin.Selection	interpolate	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Convex Hull	Convex Hull		item	yes			ij.plugin.Selection("hull")	ij.plugin.Selection	hull	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Make Inverse	Make Inverse		item	yes			ij.plugin.Selection("inverse")	ij.plugin.Selection	inverse	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Create Selection	Create Selection		item	yes			ij.plugin.Selection("from")	ij.plugin.Selection	from	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Create Mask	Create Mask		item	yes			ij.plugin.Selection("mask")	ij.plugin.Selection	mask	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Properties... 	Properties... 	yes	item	yes	89		ij.plugin.Selection("properties")	ij.plugin.Selection	properties	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Scale... 	Scale... 	yes	item	yes			ij.plugin.RoiScaler	ij.plugin.RoiScaler		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Rotate...	Rotate...		item	yes			ij.plugin.Selection("rotate")	ij.plugin.Selection	rotate	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Translate... 	Translate... 	yes	item	yes			ij.plugin.Selection("translate")	ij.plugin.Selection	translate	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Enlarge...	Enlarge...		item	yes			ij.plugin.RoiEnlarger	ij.plugin.RoiEnlarger		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Make Band...	Make Band...		item	yes			ij.plugin.Selection("band")	ij.plugin.Selection	band	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Specify...	Specify...		item	yes			ij.plugin.SpecifyROI	ij.plugin.SpecifyROI		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Straighten...	Straighten...		item	yes			ij.plugin.Straightener	ij.plugin.Straightener		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > To Bounding Box	To Bounding Box		item	yes			ij.plugin.Selection("tobox")	ij.plugin.Selection	tobox	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Line to Area	Line to Area		item	yes			ij.plugin.Selection("toarea")	ij.plugin.Selection	toarea	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Area to Line	Area to Line		item	yes			ij.plugin.Selection("toline")	ij.plugin.Selection	toline	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Image to Selection...	Image to Selection...		item	yes			ij.plugin.OverlayCommands("image-roi")	ij.plugin.OverlayCommands	image-roi	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Add to Manager	Add to Manager		item	yes	84		ij.plugin.Selection("add")	ij.plugin.Selection	add	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Selection > Fit Circle to Image	Fit Circle to Image		item	yes			fiji.util.Circle_Fitter	fiji.util.Circle_Fitter		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Selection > Select Bounding Box	Select Bounding Box		item	yes			fiji.selection.Select_Bounding_Box	fiji.selection.Select_Bounding_Box		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Selection > Select Bounding Box (guess background color)	Select Bounding Box (guess background color)		item	yes			fiji.selection.Select_Bounding_Box("autoselect")	fiji.selection.Select_Bounding_Box	autoselect	Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Selection > Points from Mask	Points from Mask		item	yes			fiji.selection.Binary_to_Point_Selection	fiji.selection.Binary_to_Point_Selection		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Selection > Make rectangular selection rounded	Make rectangular selection rounded		item	yes			fiji.selection.Rounded_Rectangle	fiji.selection.Rounded_Rectangle		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Edit	Edit > Selection > Fill ROI holes	Fill ROI holes		item	yes			Fill_holes	Fill_holes		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Edit	Edit > Options	Options		submenu	yes								
+Edit	Edit > Options > Appearance...	Appearance...		item	yes			ij.plugin.AppearanceOptions	ij.plugin.AppearanceOptions		null	PlugIn	java.lang.Object
+Edit	Edit > Options > Arrow Tool...	Arrow Tool...		item	yes			ij.plugin.ArrowToolOptions	ij.plugin.ArrowToolOptions		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Colors...	Colors...		item	yes			ij.plugin.Colors	ij.plugin.Colors		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Compiler...	Compiler...		item	yes			ij.plugin.Compiler("options")	ij.plugin.Compiler	options	null	PlugIn	java.lang.Object
+Edit	Edit > Options > Conversions...	Conversions...		item	yes			ij.plugin.Options("conv")	ij.plugin.Options	conv	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > DICOM...	DICOM...		item	yes			ij.plugin.Options("dicom")	ij.plugin.Options	dicom	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Fonts...	Fonts...		item	yes			ij.plugin.SimpleCommands("fonts")	ij.plugin.SimpleCommands	fonts	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Input/Output...	Input/Output...		item	yes			ij.plugin.Options("io")	ij.plugin.Options	io	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Line Width...	Line Width...		item	yes			ij.plugin.Options("line")	ij.plugin.Options	line	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Memory & Threads...	Memory & Threads...		item	yes			sc.fiji.compat.Memory	sc.fiji.compat.Memory		fiji-2.14.0.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Misc...	Misc...		item	yes			ij.plugin.Options("misc")	ij.plugin.Options	misc	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Plots...	Plots...		item	yes			ij.plugin.Profiler("set")	ij.plugin.Profiler	set	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Point Tool...	Point Tool...		item	yes			ij.plugin.PointToolOptions	ij.plugin.PointToolOptions		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Proxy Settings...	Proxy Settings...		item	yes			ij.plugin.ProxySettings	ij.plugin.ProxySettings		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Roi Defaults...	Roi Defaults...		item	yes			ij.gui.RoiDefaultsDialog	ij.gui.RoiDefaultsDialog		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Rounded Rect Tool...	Rounded Rect Tool...		item	yes			ij.plugin.RectToolOptions	ij.plugin.RectToolOptions		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Startup...	Startup...		item	yes			ij.plugin.Startup	ij.plugin.Startup		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Wand Tool...	Wand Tool...		item	yes			ij.plugin.WandToolOptions	ij.plugin.WandToolOptions		ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Fresh Start	Fresh Start		item	yes			ij.plugin.Options("fresh-start")	ij.plugin.Options	fresh-start	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Reset... 	Reset... 	yes	item	yes			ij.plugin.Options("reset")	ij.plugin.Options	reset	ij-1.54p.jar	PlugIn	java.lang.Object
+Edit	Edit > Options > Look and Feel...	Look and Feel...		item	yes			command:org.scijava.ui.swing.laf.OptionsLookAndFeel	command:org.scijava.ui.swing.laf.OptionsLookAndFeel		NOT_LOADED	NOT_LOADED	
+Edit	Edit > Options > ImageJ2...	ImageJ2...		item	yes			command:net.imagej.legacy.ImageJ2Options	command:net.imagej.legacy.ImageJ2Options		NOT_LOADED	NOT_LOADED	
+Edit	Edit > Options > Search Bar...	Search Bar...		item	yes			command:net.imagej.legacy.search.SearchOptions	command:net.imagej.legacy.search.SearchOptions		NOT_LOADED	NOT_LOADED	
+Edit	Edit > Options > Task Monitor Bar...	Task Monitor Bar...		item	yes			command:net.imagej.legacy.task.TaskMonitorOptions	command:net.imagej.legacy.task.TaskMonitorOptions		NOT_LOADED	NOT_LOADED	
+Edit	Edit > Options > Configure TrackMate display settings...	Configure TrackMate display settings...		item	yes			command:fiji.plugin.trackmate.gui.displaysettings.ConfigTrackMateDisplaySettings	command:fiji.plugin.trackmate.gui.displaysettings.ConfigTrackMateDisplaySettings		NOT_LOADED	NOT_LOADED	
+Image	Image > Type	Type		submenu	yes								
+Image	Image > Type > 8-bit	8-bit		checkbox:off	yes			ij.plugin.Converter("8-bit")	ij.plugin.Converter	8-bit	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > 16-bit	16-bit		checkbox:off	yes			ij.plugin.Converter("16-bit")	ij.plugin.Converter	16-bit	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > 32-bit	32-bit		checkbox:off	yes			ij.plugin.Converter("32-bit")	ij.plugin.Converter	32-bit	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > 8-bit Color	8-bit Color		checkbox:off	yes			ij.plugin.Converter("8-bit Color")	ij.plugin.Converter	8-bit Color	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > RGB Color	RGB Color		checkbox:off	yes			ij.plugin.Converter("RGB Color")	ij.plugin.Converter	RGB Color	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > RGB Stack	RGB Stack		checkbox:off	yes			ij.plugin.Converter("RGB Stack")	ij.plugin.Converter	RGB Stack	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > HSB Stack	HSB Stack		checkbox:off	yes			ij.plugin.Converter("HSB Stack")	ij.plugin.Converter	HSB Stack	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > HSB (32-bit)	HSB (32-bit)		checkbox:off	yes			ij.plugin.Converter("HSB (32-bit)")	ij.plugin.Converter	HSB (32-bit)	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Type > Lab Stack	Lab Stack		checkbox:off	yes			ij.plugin.Converter("Lab Stack")	ij.plugin.Converter	Lab Stack	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Adjust	Adjust		submenu	yes								
+Image	Image > Adjust > Brightness/Contrast...	Brightness/Contrast...		item	yes	67	yes	ij.plugin.frame.ContrastAdjuster	ij.plugin.frame.ContrastAdjuster		ij-1.54p.jar	PlugIn	ij.plugin.frame.PlugInDialog
+Image	Image > Adjust > Window/Level...	Window/Level...		item	yes			ij.plugin.frame.ContrastAdjuster("wl")	ij.plugin.frame.ContrastAdjuster	wl	ij-1.54p.jar	PlugIn	ij.plugin.frame.PlugInDialog
+Image	Image > Adjust > Color Balance...	Color Balance...		item	yes			ij.plugin.frame.ContrastAdjuster("balance")	ij.plugin.frame.ContrastAdjuster	balance	ij-1.54p.jar	PlugIn	ij.plugin.frame.PlugInDialog
+Image	Image > Adjust > Threshold...	Threshold...		item	yes	84	yes	ij.plugin.frame.ThresholdAdjuster	ij.plugin.frame.ThresholdAdjuster		ij-1.54p.jar	PlugIn	ij.plugin.frame.PlugInDialog
+Image	Image > Adjust > Color Threshold...	Color Threshold...		item	yes			ij.plugin.frame.ColorThresholder	ij.plugin.frame.ColorThresholder		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Image	Image > Adjust > Size...	Size...		item	yes			ij.plugin.Resizer	ij.plugin.Resizer		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Adjust > Canvas Size...	Canvas Size...		item	yes			ij.plugin.CanvasResizer	ij.plugin.CanvasResizer		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Adjust > Line Width... 	Line Width... 	yes	item	yes			ij.plugin.frame.LineWidthAdjuster	ij.plugin.frame.LineWidthAdjuster		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Image	Image > Adjust > Coordinates...	Coordinates...		item	yes			ij.plugin.Coordinates	ij.plugin.Coordinates		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Adjust > Auto Local Threshold	Auto Local Threshold		item	yes			fiji.threshold.Auto_Local_Threshold	fiji.threshold.Auto_Local_Threshold		Auto_Local_Threshold-1.11.0.jar	PlugIn	java.lang.Object
+Image	Image > Adjust > Auto Threshold	Auto Threshold		item	yes			fiji.threshold.Auto_Threshold	fiji.threshold.Auto_Threshold		Auto_Threshold-1.18.0.jar	PlugIn	java.lang.Object
+Image	Image > Adjust > Bleach Correction	Bleach Correction		item	yes			emblcmci.BleachCorrection	emblcmci.BleachCorrection		CorrectBleach_-2.1.0.jar	PlugInFilter	java.lang.Object
+Image	Image > Adjust > Auto Crop	Auto Crop		item	yes			fiji.selection.Select_Bounding_Box("autocrop")	fiji.selection.Select_Bounding_Box	autocrop	Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Image	Image > Adjust > Auto Crop (guess background color)	Auto Crop (guess background color)		item	yes			fiji.selection.Select_Bounding_Box("autoautocrop")	fiji.selection.Select_Bounding_Box	autoautocrop	Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Image	Image > Adjust > Manual Threshold...	Manual Threshold...		item	yes			script:Image/Adjust/Manual_Threshold....js	script:Image/Adjust/Manual_Threshold....js		NOT_LOADED	NOT_LOADED	
+Image	Image > Adjust > Scale to DPI	Scale to DPI		item	yes			script:Image/Adjust/Scale_to_DPI.js	script:Image/Adjust/Scale_to_DPI.js		NOT_LOADED	NOT_LOADED	
+Image	Image > Show Info...	Show Info...		item	yes	73		ij.plugin.ImageInfo	ij.plugin.ImageInfo		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Properties...	Properties...		item	yes	80	yes	ij.plugin.filter.ImageProperties	ij.plugin.filter.ImageProperties		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Image	Image > Color	Color		submenu	yes								
+Image	Image > Color > Split Channels	Split Channels		item	yes			ij.plugin.ChannelSplitter	ij.plugin.ChannelSplitter		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Merge Channels...	Merge Channels...		item	yes			ij.plugin.RGBStackMerge	ij.plugin.RGBStackMerge		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Arrange Channels...	Arrange Channels...		item	yes			ij.plugin.ChannelArranger	ij.plugin.ChannelArranger		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Invert LUTs	Invert LUTs		item	yes			ij.plugin.SimpleCommands("invert")	ij.plugin.SimpleCommands	invert	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Channels Tool...	Channels Tool...		item	yes	90	yes	ij.plugin.frame.Channels	ij.plugin.frame.Channels		ij-1.54p.jar	PlugIn	ij.plugin.frame.PlugInDialog
+Image	Image > Color > Stack to RGB	Stack to RGB		item	yes			ij.plugin.RGBStackConverter	ij.plugin.RGBStackConverter		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Make Composite	Make Composite		item	yes			ij.plugin.CompositeConverter	ij.plugin.CompositeConverter		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Show LUT	Show LUT		item	yes			ij.plugin.filter.LutViewer	ij.plugin.filter.LutViewer		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Image	Image > Color > Display LUTs	Display LUTs		item	yes			ij.plugin.SimpleCommands("display")	ij.plugin.SimpleCommands	display	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Edit LUT...	Edit LUT...		item	yes			ij.plugin.LUT_Editor	ij.plugin.LUT_Editor		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Color > Color Picker...	Color Picker...		item	yes	75	yes	ij.plugin.frame.ColorPicker	ij.plugin.frame.ColorPicker		ij-1.54p.jar	PlugIn	ij.plugin.frame.PlugInDialog
+Image	Image > Color > Colour Deconvolution	Colour Deconvolution		item	yes			sc.fiji.colourDeconvolution.Colour_Deconvolution	sc.fiji.colourDeconvolution.Colour_Deconvolution		Colour_Deconvolution-3.0.3.jar	PlugIn	java.lang.Object
+Image	Image > Color > Dichromacy	Dichromacy		item	yes			Dichromacy_	Dichromacy_		Dichromacy_-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Color > Simulate Color Blindness	Simulate Color Blindness		item	yes			Daltonize_	Daltonize_		Dichromacy_-2.1.2.jar	PlugInFilter	java.lang.Object
+Image	Image > Color > Retinex	Retinex		item	yes			Retinex_	Retinex_		Fiji_Plugins-3.1.3.jar	PlugIn	java.lang.Object
+Image	Image > Color > Replace Red with Magenta	Replace Red with Magenta		item	yes			fiji.color.Convert_Red_To_Magenta	fiji.color.Convert_Red_To_Magenta		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Image	Image > Color > Replace Red with Magenta (system clipboard)	Replace Red with Magenta (system clipboard)		item	yes			fiji.color.Convert_Red_To_Magenta_Clipboard	fiji.color.Convert_Red_To_Magenta_Clipboard		Fiji_Plugins-3.1.3.jar	PlugIn	java.lang.Object
+Image	Image > Color > Average Color	Average Color		item	yes			Average_Color	Average_Color		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Image	Image > Color > RGB to CIELAB	RGB to CIELAB		item	yes			RGB_to_CIELAB	RGB_to_CIELAB		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Image	Image > Color > RGB to Luminance	RGB to Luminance		item	yes			util.RGB_to_Luminance	util.RGB_to_Luminance		VIB_-3.0.4.jar	PlugIn	util.RGBToLuminance
+Image	Image > Color > Set Color By Wavelength	Set Color By Wavelength		item	yes			script:Image/Color/Set_Color_By_Wavelength.ijm	script:Image/Color/Set_Color_By_Wavelength.ijm		NOT_LOADED	NOT_LOADED	
+Image	Image > Stacks	Stacks		submenu	yes								
+Image	Image > Stacks > Add Slice	Add Slice		item	yes			ij.plugin.StackEditor("add")	ij.plugin.StackEditor	add	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Delete Slice	Delete Slice		item	yes			ij.plugin.StackEditor("delete")	ij.plugin.StackEditor	delete	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Next Slice [>]	Next Slice [>]		item	yes			ij.plugin.Animator("next")	ij.plugin.Animator	next	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Previous Slice [<]	Previous Slice [<]		item	yes			ij.plugin.Animator("previous")	ij.plugin.Animator	previous	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Set Slice...	Set Slice...		item	yes			ij.plugin.Animator("set")	ij.plugin.Animator	set	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Images to Stack	Images to Stack		item	yes			ij.plugin.ImagesToStack	ij.plugin.ImagesToStack		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Stack to Images	Stack to Images		item	yes			ij.plugin.StackEditor("toimages")	ij.plugin.StackEditor	toimages	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Make Montage...	Make Montage...		item	yes			ij.plugin.MontageMaker	ij.plugin.MontageMaker		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Reslice [/]...	Reslice [/]...		item	yes			ij.plugin.Slicer	ij.plugin.Slicer		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Orthogonal Views	Orthogonal Views		item	yes	72	yes	ij.plugin.Orthogonal_Views	ij.plugin.Orthogonal_Views		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Z Project...	Z Project...		item	yes			ij.plugin.ZProjector	ij.plugin.ZProjector		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > 3D Project...	3D Project...		item	yes			ij.plugin.Projector	ij.plugin.Projector		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Plot Z-axis Profile	Plot Z-axis Profile		item	yes			ij.plugin.ZAxisProfiler	ij.plugin.ZAxisProfiler		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Measure Stack...	Measure Stack...		item	yes			ij.plugin.SimpleCommands("measure")	ij.plugin.SimpleCommands	measure	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Label...	Label...		item	yes			ij.plugin.filter.StackLabeler	ij.plugin.filter.StackLabeler		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Image	Image > Stacks > Statistics	Statistics		item	yes			ij.plugin.Stack_Statistics	ij.plugin.Stack_Statistics		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Animation 	Animation 	yes	submenu	yes								
+Image	Image > Stacks > Animation  > Start Animation [\]	Start Animation [\]		item	yes			ij.plugin.Animator("start")	ij.plugin.Animator	start	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Animation  > Stop Animation	Stop Animation		item	yes			ij.plugin.Animator("stop")	ij.plugin.Animator	stop	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Animation  > Animation Options...	Animation Options...		item	yes			ij.plugin.Animator("options")	ij.plugin.Animator	options	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools 	Tools 	yes	submenu	yes								
+Image	Image > Stacks > Tools  > Combine...	Combine...		item	yes			ij.plugin.StackCombiner	ij.plugin.StackCombiner		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Concatenate...	Concatenate...		item	yes			ij.plugin.Concatenator	ij.plugin.Concatenator		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Grouped Z Project...	Grouped Z Project...		item	yes			ij.plugin.GroupedZProjector	ij.plugin.GroupedZProjector		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Insert...	Insert...		item	yes			ij.plugin.StackInserter	ij.plugin.StackInserter		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Magic Montage Tools	Magic Montage Tools		item	yes			ij.plugin.SimpleCommands("magic")	ij.plugin.SimpleCommands	magic	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Make Substack...	Make Substack...		item	yes			ij.plugin.SubstackMaker	ij.plugin.SubstackMaker		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Montage to Stack...	Montage to Stack...		item	yes			ij.plugin.StackMaker	ij.plugin.StackMaker		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Plot XY Profile	Plot XY Profile		item	yes			ij.plugin.StackPlotter	ij.plugin.StackPlotter		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Reduce...	Reduce...		item	yes			ij.plugin.StackReducer	ij.plugin.StackReducer		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Remove Slice Labels	Remove Slice Labels		item	yes			ij.plugin.SimpleCommands("remove")	ij.plugin.SimpleCommands	remove	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Reverse	Reverse		item	yes			ij.plugin.StackReverser	ij.plugin.StackReverser		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Set Label...	Set Label...		item	yes			ij.plugin.SimpleCommands("set")	ij.plugin.SimpleCommands	set	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Slice Remover	Slice Remover		item	yes			Slice_Remover	Slice_Remover		Stack_Manipulation-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Slice Keeper	Slice Keeper		item	yes			Slice_Keeper	Slice_Keeper		Stack_Manipulation-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Stack Sorter	Stack Sorter		item	yes			Stack_Sorter	Stack_Sorter		Stack_Manipulation-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Stack Splitter	Stack Splitter		item	yes			Stack_Splitter	Stack_Splitter		Stack_Manipulation-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Interleave	Interleave		item	yes			Stack_Interleaver	Stack_Interleaver		Stack_Manipulation-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Tools  > Deinterleave	Deinterleave		item	yes			DeInterleave_	DeInterleave_		Stack_Manipulation-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Radial Reslice	Radial Reslice		item	yes			fiji.stacks.Radial_Reslice	fiji.stacks.Radial_Reslice		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Image	Image > Stacks > Dynamic Reslice	Dynamic Reslice		item	yes			fiji.stacks.Dynamic_Reslice	fiji.stacks.Dynamic_Reslice		Fiji_Plugins-3.1.3.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Series Labeler	Series Labeler		item	yes			Series_Labeler	Series_Labeler		Series_Labeler-2.0.1.jar	ExtendedPlugInFilter	java.lang.Object
+Image	Image > Stacks > Kalman Stack Filter	Kalman Stack Filter		item	yes			Kalman_Filter	Kalman_Filter		Stack_Manipulation-2.1.2.jar	PlugIn	java.lang.Object
+Image	Image > Stacks > Time Stamper	Time Stamper		item	yes			Time_Stamper	Time_Stamper		Time_Stamper-2.1.0.jar	ExtendedPlugInFilter	java.lang.Object
+Image	Image > Stacks > Reslice Z	Reslice Z		item	yes			Reslice_Z	Reslice_Z		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Image	Image > Stacks > View5D	View5D		submenu	yes								
+Image	Image > Stacks > View5D > start viewer	start viewer		item	yes			view5d.View5D_("")	view5d.View5D_		View5D_-2.5.0.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Image	Image > Hyperstacks	Hyperstacks		submenu	yes								
+Image	Image > Hyperstacks > New Hyperstack...	New Hyperstack...		item	yes			ij.plugin.HyperStackMaker	ij.plugin.HyperStackMaker		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Hyperstacks > Stack to Hyperstack...	Stack to Hyperstack...		item	yes			ij.plugin.HyperStackConverter("stacktohs")	ij.plugin.HyperStackConverter	stacktohs	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Hyperstacks > Hyperstack to Stack	Hyperstack to Stack		item	yes			ij.plugin.HyperStackConverter("hstostack")	ij.plugin.HyperStackConverter	hstostack	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Hyperstacks > Reduce Dimensionality...	Reduce Dimensionality...		item	yes			ij.plugin.HyperStackReducer	ij.plugin.HyperStackReducer		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Hyperstacks > Make Subset...	Make Subset...		item	yes			ij.plugin.SubstackMaker	ij.plugin.SubstackMaker		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Hyperstacks > Re-order Hyperstack ...	Re-order Hyperstack ...		item	yes			fiji.stacks.Hyperstack_rearranger	fiji.stacks.Hyperstack_rearranger		Fiji_Plugins-3.1.3.jar	PlugIn	java.lang.Object
+Image	Image > Hyperstacks > Temporal-Color Code	Temporal-Color Code		item	yes			script:Image/Hyperstacks/Temporal-Color_Code.ijm	script:Image/Hyperstacks/Temporal-Color_Code.ijm		NOT_LOADED	NOT_LOADED	
+Image	Image > Crop	Crop		item	yes	88	yes	ij.plugin.Resizer("crop")	ij.plugin.Resizer	crop	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Duplicate...	Duplicate...		item	yes	68	yes	ij.plugin.Duplicator	ij.plugin.Duplicator		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Rename...	Rename...		item	yes			ij.plugin.SimpleCommands("rename")	ij.plugin.SimpleCommands	rename	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Scale...	Scale...		item	yes	69		ij.plugin.Scaler	ij.plugin.Scaler		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Transform	Transform		submenu	yes								
+Image	Image > Transform > Flip Horizontally	Flip Horizontally		item	yes			ij.plugin.filter.Transformer("fliph")	ij.plugin.filter.Transformer	fliph	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Image	Image > Transform > Flip Vertically	Flip Vertically		item	yes			ij.plugin.filter.Transformer("flipv")	ij.plugin.filter.Transformer	flipv	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Image	Image > Transform > Flip Z	Flip Z		item	yes			ij.plugin.StackReverser	ij.plugin.StackReverser		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Transform > Rotate 90 Degrees Right	Rotate 90 Degrees Right		item	yes			ij.plugin.filter.Transformer("right")	ij.plugin.filter.Transformer	right	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Image	Image > Transform > Rotate 90 Degrees Left	Rotate 90 Degrees Left		item	yes			ij.plugin.filter.Transformer("left")	ij.plugin.filter.Transformer	left	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Image	Image > Transform > Rotate... 	Rotate... 	yes	item	yes			ij.plugin.filter.Rotator	ij.plugin.filter.Rotator		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Image	Image > Transform > Translate...	Translate...		item	yes			ij.plugin.filter.Translator	ij.plugin.filter.Translator		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Image	Image > Transform > Bin...	Bin...		item	yes			ij.plugin.Binner	ij.plugin.Binner		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Transform > Image to Results	Image to Results		item	yes			ij.plugin.SimpleCommands("itor")	ij.plugin.SimpleCommands	itor	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Transform > Results to Image	Results to Image		item	yes			ij.plugin.SimpleCommands("rtoi")	ij.plugin.SimpleCommands	rtoi	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom	Zoom		submenu	yes								
+Image	Image > Zoom > In [+]	In [+]		item	yes			ij.plugin.Zoom("in")	ij.plugin.Zoom	in	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom > Out [-]	Out [-]		item	yes			ij.plugin.Zoom("out")	ij.plugin.Zoom	out	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom > Original Scale	Original Scale		item	yes	52		ij.plugin.Zoom("orig")	ij.plugin.Zoom	orig	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom > View 100%	View 100%		item	yes	53		ij.plugin.Zoom("100%")	ij.plugin.Zoom	100%	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom > To Selection	To Selection		item	yes			ij.plugin.Zoom("to")	ij.plugin.Zoom	to	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom > Scale to Fit	Scale to Fit		item	yes			ij.plugin.Zoom("scale")	ij.plugin.Zoom	scale	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom > Set... 	Set... 	yes	item	yes			ij.plugin.Zoom("set")	ij.plugin.Zoom	set	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Zoom > Maximize	Maximize		item	yes			ij.plugin.Zoom("max")	ij.plugin.Zoom	max	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay	Overlay		submenu	yes								
+Image	Image > Overlay > Add Selection...	Add Selection...		item	yes	66		ij.plugin.OverlayCommands("add")	ij.plugin.OverlayCommands	add	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Add Image...	Add Image...		item	yes			ij.plugin.OverlayCommands("image")	ij.plugin.OverlayCommands	image	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Hide Overlay	Hide Overlay		item	yes			ij.plugin.OverlayCommands("hide")	ij.plugin.OverlayCommands	hide	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Show Overlay	Show Overlay		item	yes			ij.plugin.OverlayCommands("show")	ij.plugin.OverlayCommands	show	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > From ROI Manager	From ROI Manager		item	yes			ij.plugin.OverlayCommands("from")	ij.plugin.OverlayCommands	from	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > To ROI Manager	To ROI Manager		item	yes			ij.plugin.OverlayCommands("to")	ij.plugin.OverlayCommands	to	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Remove Overlay	Remove Overlay		item	yes			ij.plugin.OverlayCommands("remove")	ij.plugin.OverlayCommands	remove	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Toggle Overlay	Toggle Overlay		item	yes			ij.plugin.OverlayCommands("toggle")	ij.plugin.OverlayCommands	toggle	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > List Elements	List Elements		item	yes			ij.plugin.OverlayCommands("list")	ij.plugin.OverlayCommands	list	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Flatten	Flatten		item	yes	70	yes	ij.plugin.OverlayCommands("flatten")	ij.plugin.OverlayCommands	flatten	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Labels...	Labels...		item	yes			ij.plugin.OverlayLabels	ij.plugin.OverlayLabels		ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Measure Overlay	Measure Overlay		item	yes			ij.plugin.OverlayCommands("measure")	ij.plugin.OverlayCommands	measure	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Overlay > Overlay Options...	Overlay Options...		item	yes	89	yes	ij.plugin.OverlayCommands("options")	ij.plugin.OverlayCommands	options	ij-1.54p.jar	PlugIn	java.lang.Object
+Image	Image > Lookup Tables	Lookup Tables		submenu	yes								
+Image	Image > Lookup Tables > Invert LUT	Invert LUT		item	yes			ij.plugin.LutLoader("invert")	ij.plugin.LutLoader	invert	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Apply LUT	Apply LUT		item	yes			ij.plugin.filter.LutApplier	ij.plugin.filter.LutApplier		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Image	Image > Lookup Tables > Fire	Fire		item	yes			ij.plugin.LutLoader("fire")	ij.plugin.LutLoader	fire	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Grays	Grays		item	yes			ij.plugin.LutLoader("grays")	ij.plugin.LutLoader	grays	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Ice	Ice		item	yes			ij.plugin.LutLoader("ice")	ij.plugin.LutLoader	ice	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Spectrum	Spectrum		item	yes			ij.plugin.LutLoader("spectrum")	ij.plugin.LutLoader	spectrum	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > 3-3-2 RGB	3-3-2 RGB		item	yes			ij.plugin.LutLoader("3-3-2 RGB")	ij.plugin.LutLoader	3-3-2 RGB	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Red	Red		item	yes			ij.plugin.LutLoader("red")	ij.plugin.LutLoader	red	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Green	Green		item	yes			ij.plugin.LutLoader("green")	ij.plugin.LutLoader	green	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Blue	Blue		item	yes			ij.plugin.LutLoader("blue")	ij.plugin.LutLoader	blue	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Cyan	Cyan		item	yes			ij.plugin.LutLoader("cyan")	ij.plugin.LutLoader	cyan	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Magenta	Magenta		item	yes			ij.plugin.LutLoader("magenta")	ij.plugin.LutLoader	magenta	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Yellow	Yellow		item	yes			ij.plugin.LutLoader("yellow")	ij.plugin.LutLoader	yellow	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > Red/Green	Red/Green		item	yes			ij.plugin.LutLoader("redgreen")	ij.plugin.LutLoader	redgreen	ij-1.54p.jar	PlugIn	ij.ImagePlus
+Image	Image > Lookup Tables > 16 colors	16 colors		item	yes			NONE					
+Image	Image > Lookup Tables > 5 ramps	5 ramps		item	yes			NONE					
+Image	Image > Lookup Tables > 6 shades	6 shades		item	yes			NONE					
+Image	Image > Lookup Tables > blue orange icb	blue orange icb		item	yes			NONE					
+Image	Image > Lookup Tables > brgbcmyw	brgbcmyw		item	yes			NONE					
+Image	Image > Lookup Tables > cool	cool		item	yes			NONE					
+Image	Image > Lookup Tables > Cyan Hot	Cyan Hot		item	yes			NONE					
+Image	Image > Lookup Tables > edges	edges		item	yes			NONE					
+Image	Image > Lookup Tables > gem	gem		item	yes			NONE					
+Image	Image > Lookup Tables > glasbey	glasbey		item	yes			NONE					
+Image	Image > Lookup Tables > glasbey inverted	glasbey inverted		item	yes			NONE					
+Image	Image > Lookup Tables > glasbey on dark	glasbey on dark		item	yes			NONE					
+Image	Image > Lookup Tables > glow	glow		item	yes			NONE					
+Image	Image > Lookup Tables > Green Fire Blue	Green Fire Blue		item	yes			NONE					
+Image	Image > Lookup Tables > HiLo	HiLo		item	yes			NONE					
+Image	Image > Lookup Tables > ICA	ICA		item	yes			NONE					
+Image	Image > Lookup Tables > ICA2	ICA2		item	yes			NONE					
+Image	Image > Lookup Tables > ICA3	ICA3		item	yes			NONE					
+Image	Image > Lookup Tables > Magenta Hot	Magenta Hot		item	yes			NONE					
+Image	Image > Lookup Tables > mpl-inferno	mpl-inferno		item	yes			NONE					
+Image	Image > Lookup Tables > mpl-magma	mpl-magma		item	yes			NONE					
+Image	Image > Lookup Tables > mpl-plasma	mpl-plasma		item	yes			NONE					
+Image	Image > Lookup Tables > mpl-viridis	mpl-viridis		item	yes			NONE					
+Image	Image > Lookup Tables > Orange Hot	Orange Hot		item	yes			NONE					
+Image	Image > Lookup Tables > phase	phase		item	yes			NONE					
+Image	Image > Lookup Tables > physics	physics		item	yes			NONE					
+Image	Image > Lookup Tables > Rainbow RGB	Rainbow RGB		item	yes			NONE					
+Image	Image > Lookup Tables > Red Hot	Red Hot		item	yes			NONE					
+Image	Image > Lookup Tables > royal	royal		item	yes			NONE					
+Image	Image > Lookup Tables > sepia	sepia		item	yes			NONE					
+Image	Image > Lookup Tables > smart	smart		item	yes			NONE					
+Image	Image > Lookup Tables > thal	thal		item	yes			NONE					
+Image	Image > Lookup Tables > thallium	thallium		item	yes			NONE					
+Image	Image > Lookup Tables > Thermal	Thermal		item	yes			NONE					
+Image	Image > Lookup Tables > unionjack	unionjack		item	yes			NONE					
+Image	Image > Lookup Tables > Yellow Hot	Yellow Hot		item	yes			NONE					
+Image	Image > Annotate	Annotate		submenu	yes								
+Image	Image > Annotate > Arrow 	Arrow 	yes	item	yes			fiji.util.ArrowTool	fiji.util.ArrowTool		Arrow_-2.0.2.jar	PlugIn	fiji.tool.AbstractTool
+Image	Image > Drawing	Drawing		submenu	yes								
+Image	Image > Drawing > Radial Gradient	Radial Gradient		item	yes			fiji.drawing.Radial_Gradient	fiji.drawing.Radial_Gradient		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Image	Image > Drawing > Linear Gradient	Linear Gradient		item	yes			fiji.drawing.Linear_Gradient	fiji.drawing.Linear_Gradient		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Image	Image > Video Editing	Video Editing		submenu	yes								
+Image	Image > Video Editing > New Video	New Video		item	yes			video2.New_Video	video2.New_Video		Video_Editing-2.0.1.jar	PlugIn	java.lang.Object
+Image	Image > Video Editing > Open Video	Open Video		item	yes			video2.Open_Video	video2.Open_Video		Video_Editing-2.0.1.jar	PlugIn	java.lang.Object
+Image	Image > Video Editing > Add Empty Frame	Add Empty Frame		item	yes			video2.Add_Empty_Frame	video2.Add_Empty_Frame		Video_Editing-2.0.1.jar	PlugInFilter	java.lang.Object
+Image	Image > Video Editing > Duplicate Frame	Duplicate Frame		item	yes			video2.Duplicate_Frame	video2.Duplicate_Frame		Video_Editing-2.0.1.jar	PlugInFilter	java.lang.Object
+Image	Image > Video Editing > Insert Stack	Insert Stack		item	yes			video2.Insert_Stack	video2.Insert_Stack		Video_Editing-2.0.1.jar	PlugInFilter	java.lang.Object
+Image	Image > Video Editing > Delete Frame	Delete Frame		item	yes			video2.Delete_Frame	video2.Delete_Frame		Video_Editing-2.0.1.jar	PlugInFilter	java.lang.Object
+Image	Image > Video Editing > Make Transition	Make Transition		item	yes			video2.Make_Transition	video2.Make_Transition		Video_Editing-2.0.1.jar	PlugInFilter	java.lang.Object
+Image	Image > Video Editing > Draw Roi	Draw Roi		item	yes			video2.Draw_Roi	video2.Draw_Roi		Video_Editing-2.0.1.jar	PlugInFilter	java.lang.Object
+Image	Image > Video Editing > Move Roi	Move Roi		item	yes			video2.Move_Roi	video2.Move_Roi		Video_Editing-2.0.1.jar	PlugInFilter	java.lang.Object
+Image	Image > Axes	Axes		submenu	yes								
+Image	Image > Axes > Set Active Axis...	Set Active Axis...		item	yes			command:net.imagej.plugins.commands.axispos.SetActiveAxis	command:net.imagej.plugins.commands.axispos.SetActiveAxis		NOT_LOADED	NOT_LOADED	
+Process	Process > Smooth	Smooth		item	yes	83	yes	ij.plugin.filter.Filters("smooth")	ij.plugin.filter.Filters	smooth	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Sharpen	Sharpen		item	yes			ij.plugin.filter.Filters("sharpen")	ij.plugin.filter.Filters	sharpen	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Find Edges	Find Edges		item	yes			ij.plugin.filter.Filters("edge")	ij.plugin.filter.Filters	edge	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Find Maxima...	Find Maxima...		item	yes			ij.plugin.filter.MaximumFinder	ij.plugin.filter.MaximumFinder		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Enhance Contrast...	Enhance Contrast...		item	yes			ij.plugin.ContrastEnhancer	ij.plugin.ContrastEnhancer		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Noise	Noise		submenu	yes								
+Process	Process > Noise > Add Noise	Add Noise		item	yes			ij.plugin.filter.Filters("add")	ij.plugin.filter.Filters	add	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Noise > Add Specified Noise...	Add Specified Noise...		item	yes			ij.plugin.filter.Filters("noise")	ij.plugin.filter.Filters	noise	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Noise > Salt and Pepper	Salt and Pepper		item	yes			ij.plugin.filter.SaltAndPepper	ij.plugin.filter.SaltAndPepper		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Noise > Despeckle	Despeckle		item	yes			ij.plugin.filter.RankFilters("despeckle")	ij.plugin.filter.RankFilters	despeckle	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Noise > Remove Outliers...	Remove Outliers...		item	yes			ij.plugin.filter.RankFilters("outliers")	ij.plugin.filter.RankFilters	outliers	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Noise > Remove NaNs...	Remove NaNs...		item	yes			ij.plugin.filter.RankFilters("nan")	ij.plugin.filter.RankFilters	nan	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Noise > ROF Denoise	ROF Denoise		item	yes			fiji.denoise.ROF_Denoise	fiji.denoise.ROF_Denoise		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows	Shadows		submenu	yes								
+Process	Process > Shadows > North	North		item	yes			ij.plugin.filter.Shadows("north")	ij.plugin.filter.Shadows	north	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > Northeast	Northeast		item	yes			ij.plugin.filter.Shadows("northeast")	ij.plugin.filter.Shadows	northeast	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > East	East		item	yes			ij.plugin.filter.Shadows("east")	ij.plugin.filter.Shadows	east	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > Southeast	Southeast		item	yes			ij.plugin.filter.Shadows("southeast")	ij.plugin.filter.Shadows	southeast	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > South	South		item	yes			ij.plugin.filter.Shadows("south")	ij.plugin.filter.Shadows	south	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > Southwest	Southwest		item	yes			ij.plugin.filter.Shadows("southwest")	ij.plugin.filter.Shadows	southwest	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > West	West		item	yes			ij.plugin.filter.Shadows("west")	ij.plugin.filter.Shadows	west	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > Northwest	Northwest		item	yes			ij.plugin.filter.Shadows("northwest")	ij.plugin.filter.Shadows	northwest	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Shadows > Shadows Demo	Shadows Demo		item	yes			ij.plugin.filter.Shadows("demo")	ij.plugin.filter.Shadows	demo	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > Binary	Binary		submenu	yes								
+Process	Process > Binary > Make Binary	Make Binary		item	yes			ij.plugin.Thresholder	ij.plugin.Thresholder		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Binary > Convert to Mask	Convert to Mask		item	yes			ij.plugin.Thresholder("mask")	ij.plugin.Thresholder	mask	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Binary > Erode	Erode		item	yes			ij.plugin.filter.Binary("erode")	ij.plugin.filter.Binary	erode	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Dilate	Dilate		item	yes			ij.plugin.filter.Binary("dilate")	ij.plugin.filter.Binary	dilate	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Open	Open		item	yes			ij.plugin.filter.Binary("open")	ij.plugin.filter.Binary	open	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Close-	Close-		item	yes			ij.plugin.filter.Binary("close")	ij.plugin.filter.Binary	close	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Median	Median		item	yes			ij.plugin.filter.Binary("median")	ij.plugin.filter.Binary	median	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Outline	Outline		item	yes			ij.plugin.filter.Binary("outline")	ij.plugin.filter.Binary	outline	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Fill Holes	Fill Holes		item	yes			ij.plugin.filter.Binary("fill")	ij.plugin.filter.Binary	fill	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Skeletonize	Skeletonize		item	yes			ij.plugin.filter.Binary("skel")	ij.plugin.filter.Binary	skel	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Distance Map	Distance Map		item	yes			ij.plugin.filter.EDM("edm")	ij.plugin.filter.EDM	edm	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Ultimate Points	Ultimate Points		item	yes			ij.plugin.filter.EDM("points")	ij.plugin.filter.EDM	points	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Watershed	Watershed		item	yes			ij.plugin.filter.EDM("watershed")	ij.plugin.filter.EDM	watershed	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Voronoi	Voronoi		item	yes			ij.plugin.filter.EDM("voronoi")	ij.plugin.filter.EDM	voronoi	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Binary > Options...	Options...		item	yes			ij.plugin.filter.Binary("options")	ij.plugin.filter.Binary	options	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math	Math		submenu	yes								
+Process	Process > Math > Add...	Add...		item	yes			ij.plugin.filter.ImageMath("add")	ij.plugin.filter.ImageMath	add	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Subtract...	Subtract...		item	yes			ij.plugin.filter.ImageMath("sub")	ij.plugin.filter.ImageMath	sub	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Multiply...	Multiply...		item	yes			ij.plugin.filter.ImageMath("mul")	ij.plugin.filter.ImageMath	mul	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Divide...	Divide...		item	yes			ij.plugin.filter.ImageMath("div")	ij.plugin.filter.ImageMath	div	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > AND...	AND...		item	yes			ij.plugin.filter.ImageMath("and")	ij.plugin.filter.ImageMath	and	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > OR...	OR...		item	yes			ij.plugin.filter.ImageMath("or")	ij.plugin.filter.ImageMath	or	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > XOR...	XOR...		item	yes			ij.plugin.filter.ImageMath("xor")	ij.plugin.filter.ImageMath	xor	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Min...	Min...		item	yes			ij.plugin.filter.ImageMath("min")	ij.plugin.filter.ImageMath	min	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Max...	Max...		item	yes			ij.plugin.filter.ImageMath("max")	ij.plugin.filter.ImageMath	max	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Gamma...	Gamma...		item	yes			ij.plugin.filter.ImageMath("gamma")	ij.plugin.filter.ImageMath	gamma	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Set...	Set...		item	yes			ij.plugin.filter.ImageMath("set")	ij.plugin.filter.ImageMath	set	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Log	Log		item	yes			ij.plugin.filter.ImageMath("log")	ij.plugin.filter.ImageMath	log	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Exp	Exp		item	yes			ij.plugin.filter.ImageMath("exp")	ij.plugin.filter.ImageMath	exp	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Square	Square		item	yes			ij.plugin.filter.ImageMath("sqr")	ij.plugin.filter.ImageMath	sqr	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Square Root	Square Root		item	yes			ij.plugin.filter.ImageMath("sqrt")	ij.plugin.filter.ImageMath	sqrt	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Reciprocal	Reciprocal		item	yes			ij.plugin.filter.ImageMath("reciprocal")	ij.plugin.filter.ImageMath	reciprocal	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > NaN Background	NaN Background		item	yes			ij.plugin.filter.ImageMath("nan")	ij.plugin.filter.ImageMath	nan	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Abs	Abs		item	yes			ij.plugin.filter.ImageMath("abs")	ij.plugin.filter.ImageMath	abs	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Math > Macro...	Macro...		item	yes			ij.plugin.filter.ImageMath("macro")	ij.plugin.filter.ImageMath	macro	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > FFT	FFT		submenu	yes								
+Process	Process > FFT > FFT	FFT		item	yes			ij.plugin.FFT("fft")	ij.plugin.FFT	fft	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > FFT > Inverse FFT	Inverse FFT		item	yes			ij.plugin.FFT("inverse")	ij.plugin.FFT	inverse	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > FFT > Redisplay Power Spectrum	Redisplay Power Spectrum		item	yes			ij.plugin.FFT("redisplay")	ij.plugin.FFT	redisplay	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > FFT > FFT Options...	FFT Options...		item	yes			ij.plugin.FFT("options")	ij.plugin.FFT	options	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > FFT > Bandpass Filter...	Bandpass Filter...		item	yes			ij.plugin.filter.FFTFilter	ij.plugin.filter.FFTFilter		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > FFT > Custom Filter...	Custom Filter...		item	yes			ij.plugin.filter.FFTCustomFilter	ij.plugin.filter.FFTCustomFilter		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Process	Process > FFT > FD Math...	FD Math...		item	yes			ij.plugin.FFTMath	ij.plugin.FFTMath		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > FFT > Swap Quadrants	Swap Quadrants		item	yes			ij.plugin.FFT("swap")	ij.plugin.FFT	swap	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > FFT > Make Circular Selection...	Make Circular Selection...		item	yes			ij.plugin.CircularRoiMaker	ij.plugin.CircularRoiMaker		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Filters	Filters		submenu	yes								
+Process	Process > Filters > Convolve...	Convolve...		item	yes			ij.plugin.filter.Convolver	ij.plugin.filter.Convolver		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Gaussian Blur...	Gaussian Blur...		item	yes			ij.plugin.filter.GaussianBlur	ij.plugin.filter.GaussianBlur		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Median...	Median...		item	yes			ij.plugin.filter.RankFilters("median")	ij.plugin.filter.RankFilters	median	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Mean...	Mean...		item	yes			ij.plugin.filter.RankFilters("mean")	ij.plugin.filter.RankFilters	mean	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Minimum...	Minimum...		item	yes			ij.plugin.filter.RankFilters("min")	ij.plugin.filter.RankFilters	min	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Maximum...	Maximum...		item	yes			ij.plugin.filter.RankFilters("max")	ij.plugin.filter.RankFilters	max	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Unsharp Mask...	Unsharp Mask...		item	yes			ij.plugin.filter.UnsharpMask	ij.plugin.filter.UnsharpMask		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Variance...	Variance...		item	yes			ij.plugin.filter.RankFilters("variance")	ij.plugin.filter.RankFilters	variance	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Top Hat...	Top Hat...		item	yes			ij.plugin.filter.RankFilters("tophat")	ij.plugin.filter.RankFilters	tophat	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Gaussian Blur 3D...	Gaussian Blur 3D...		item	yes			ij.plugin.GaussianBlur3D	ij.plugin.GaussianBlur3D		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Filters > Median 3D...	Median 3D...		item	yes			ij.plugin.Filters3D("median")	ij.plugin.Filters3D	median	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Filters > Mean 3D...	Mean 3D...		item	yes			ij.plugin.Filters3D("mean")	ij.plugin.Filters3D	mean	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Filters > Minimum 3D...	Minimum 3D...		item	yes			ij.plugin.Filters3D("min")	ij.plugin.Filters3D	min	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Filters > Maximum 3D...	Maximum 3D...		item	yes			ij.plugin.Filters3D("max")	ij.plugin.Filters3D	max	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Filters > Variance 3D...	Variance 3D...		item	yes			ij.plugin.Filters3D("var")	ij.plugin.Filters3D	var	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Filters > Show Circular Masks...	Show Circular Masks...		item	yes			ij.plugin.filter.RankFilters("masks")	ij.plugin.filter.RankFilters	masks	ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Filters > Kuwahara Filter	Kuwahara Filter		item	yes			Kuwahara_Filter	Kuwahara_Filter		Kuwahara_Filter-2.0.1.jar	PlugInFilter	java.lang.Object
+Process	Process > Filters > Linear Kuwahara	Linear Kuwahara		item	yes			Kuwahara_LinearStructure_Filter_v3	Kuwahara_LinearStructure_Filter_v3		Linear_Kuwahara-2.0.1.jar	PlugInFilter	java.lang.Object
+Process	Process > Filters > Frangi Vesselness	Frangi Vesselness		item	yes			command:net.imagej.ops.commands.filter.FrangiVesselness	command:net.imagej.ops.commands.filter.FrangiVesselness		NOT_LOADED	NOT_LOADED	
+Process	Process > Batch	Batch		submenu	yes								
+Process	Process > Batch > Measure...	Measure...		item	yes			ij.plugin.BatchMeasure	ij.plugin.BatchMeasure		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Batch > Convert...	Convert...		item	yes			ij.plugin.BatchConverter	ij.plugin.BatchConverter		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Batch > Macro... 	Macro... 	yes	item	yes			ij.plugin.BatchProcessor	ij.plugin.BatchProcessor		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Batch > Virtual Stack...	Virtual Stack...		item	yes			ij.plugin.BatchProcessor("stack")	ij.plugin.BatchProcessor	stack	ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Batch > Run Script from File	Run Script from File		item	yes			command:org.scijava.batch.FileScriptBatchProcessor	command:org.scijava.batch.FileScriptBatchProcessor		NOT_LOADED	NOT_LOADED	
+Process	Process > Batch > Run Script from Menu	Run Script from Menu		item	yes			command:org.scijava.batch.MenuScriptBatchProcessor	command:org.scijava.batch.MenuScriptBatchProcessor		NOT_LOADED	NOT_LOADED	
+Process	Process > Image Calculator...	Image Calculator...		item	yes			ij.plugin.ImageCalculator	ij.plugin.ImageCalculator		ij-1.54p.jar	PlugIn	java.lang.Object
+Process	Process > Subtract Background...	Subtract Background...		item	yes			ij.plugin.filter.BackgroundSubtracter	ij.plugin.filter.BackgroundSubtracter		ij-1.54p.jar	ExtendedPlugInFilter	java.lang.Object
+Process	Process > Repeat Command	Repeat Command		item	yes	82		NONE					
+Process	Process > Calculator Plus	Calculator Plus		item	yes			Calculator_Plus	Calculator_Plus		Calculator_Plus-2.0.1.jar	PlugIn	java.lang.Object
+Process	Process > Morphology	Morphology		submenu	yes								
+Process	Process > Morphology > Gray Morphology	Gray Morphology		item	yes			GrayMorphology_	GrayMorphology_		Gray_Morphology-2.3.5.jar	PlugInFilter	java.lang.Object
+Process	Process > Image Expression Parser	Image Expression Parser		item	yes			fiji.process.Image_Expression_Parser	fiji.process.Image_Expression_Parser		Image_Expression_Parser-3.0.1.jar	PlugIn	java.lang.Object
+Process	Process > Image Expression Parser (Macro)	Image Expression Parser (Macro)		item	yes			fiji.process.Image_Expression_Parser("macro")	fiji.process.Image_Expression_Parser	macro	Image_Expression_Parser-3.0.1.jar	PlugIn	java.lang.Object
+Process	Process > Multiple Image Processor	Multiple Image Processor		item	yes			MultipleImageProcessor	MultipleImageProcessor		M_I_P-2.0.1.jar	PlugIn	java.lang.Object
+Process	Process > Enhance Local Contrast (CLAHE)	Enhance Local Contrast (CLAHE)		item	yes			mpicbg.ij.clahe.PlugIn	mpicbg.ij.clahe.PlugIn		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Measure	Measure		item	yes	77		ij.plugin.filter.Analyzer	ij.plugin.filter.Analyzer		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Analyze Particles...	Analyze Particles...		item	yes			ij.plugin.filter.ParticleAnalyzer	ij.plugin.filter.ParticleAnalyzer		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Summarize	Summarize		item	yes			ij.plugin.filter.Analyzer("sum")	ij.plugin.filter.Analyzer	sum	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Distribution...	Distribution...		item	yes			ij.plugin.Distribution	ij.plugin.Distribution		ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Label	Label		item	yes			ij.plugin.filter.Filler("label")	ij.plugin.filter.Filler	label	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Clear Results	Clear Results		item	yes			ij.plugin.filter.Analyzer("clear")	ij.plugin.filter.Analyzer	clear	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Set Measurements...	Set Measurements...		item	yes			ij.plugin.filter.Analyzer("set")	ij.plugin.filter.Analyzer	set	ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Set Scale...	Set Scale...		item	yes			ij.plugin.filter.ScaleDialog	ij.plugin.filter.ScaleDialog		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Calibrate...	Calibrate...		item	yes			ij.plugin.filter.Calibrator	ij.plugin.filter.Calibrator		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Histogram	Histogram		item	yes	72		ij.plugin.Histogram	ij.plugin.Histogram		ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Plot Profile	Plot Profile		item	yes	75		ij.plugin.Profiler("plot")	ij.plugin.Profiler	plot	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Surface Plot...	Surface Plot...		item	yes			ij.plugin.SurfacePlotter	ij.plugin.SurfacePlotter		ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Gels	Gels		submenu	yes								
+Analyze	Analyze > Gels > Select First Lane	Select First Lane		item	yes	49		ij.plugin.GelAnalyzer("first")	ij.plugin.GelAnalyzer	first	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Gels > Select Next Lane	Select Next Lane		item	yes	50		ij.plugin.GelAnalyzer("next")	ij.plugin.GelAnalyzer	next	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Gels > Plot Lanes	Plot Lanes		item	yes	51		ij.plugin.GelAnalyzer("plot")	ij.plugin.GelAnalyzer	plot	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Gels > Re-plot Lanes	Re-plot Lanes		item	yes			ij.plugin.GelAnalyzer("replot")	ij.plugin.GelAnalyzer	replot	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Gels > Reset	Reset		item	yes			ij.plugin.GelAnalyzer("reset")	ij.plugin.GelAnalyzer	reset	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Gels > Label Peaks	Label Peaks		item	yes			ij.plugin.GelAnalyzer("label")	ij.plugin.GelAnalyzer	label	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Gels > Gel Analyzer Options...	Gel Analyzer Options...		item	yes			ij.plugin.GelAnalyzer("options")	ij.plugin.GelAnalyzer	options	ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Tools	Tools		submenu	yes								
+Analyze	Analyze > Tools > Save XY Coordinates...	Save XY Coordinates...		item	yes			ij.plugin.XYCoordinates	ij.plugin.XYCoordinates		ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Tools > Fractal Box Count...	Fractal Box Count...		item	yes			ij.plugin.filter.FractalBoxCounter	ij.plugin.filter.FractalBoxCounter		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Tools > Analyze Line Graph	Analyze Line Graph		item	yes			ij.plugin.filter.LineGraphAnalyzer	ij.plugin.filter.LineGraphAnalyzer		ij-1.54p.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Tools > Curve Fitting...	Curve Fitting...		item	yes			ij.plugin.frame.Fitter	ij.plugin.frame.Fitter		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Analyze	Analyze > Tools > ROI Manager...	ROI Manager...		item	yes			ij.plugin.frame.RoiManager	ij.plugin.frame.RoiManager		null	PlugInFrame	ij.plugin.frame.PlugInFrame
+Analyze	Analyze > Tools > Scale Bar...	Scale Bar...		item	yes			ij.plugin.ScaleBar	ij.plugin.ScaleBar		ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Tools > Calibration Bar...	Calibration Bar...		item	yes			ij.plugin.CalibrationBar	ij.plugin.CalibrationBar		ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Tools > Synchronize Windows	Synchronize Windows		item	yes			ij.plugin.frame.SyncWindows	ij.plugin.frame.SyncWindows		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Analyze	Analyze > Tools > Grid...	Grid...		item	yes			ij.plugin.Grid	ij.plugin.Grid		ij-1.54p.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Tools > Sync Windows	Sync Windows		item	yes			Sync_Windows("")	Sync_Windows		Sync_Win-1.7-fiji4.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Analyze	Analyze > Tools > Sync Measure 3D	Sync Measure 3D		item	yes			Sync_Measure_3D("")	Sync_Measure_3D		Sync_Win-1.7-fiji4.jar	PlugInFrame	Sync_Windows
+Analyze	Analyze > 3D Objects Counter	3D Objects Counter		item	yes			_3D_objects_counter	_3D_objects_counter		3D_Objects_Counter-2.0.1.jar	PlugIn	java.lang.Object
+Analyze	Analyze > 3D OC Options	3D OC Options		item	yes			_3D_OC_Options	_3D_OC_Options		3D_Objects_Counter-2.0.1.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Skeleton	Skeleton		submenu	yes								
+Analyze	Analyze > Skeleton > Analyze Skeleton (2D/3D)	Analyze Skeleton (2D/3D)		item	yes			sc.fiji.analyzeSkeleton.AnalyzeSkeleton_	sc.fiji.analyzeSkeleton.AnalyzeSkeleton_		AnalyzeSkeleton_-3.4.2.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Colocalization	Colocalization		submenu	yes								
+Analyze	Analyze > Colocalization > Colocalization Threshold	Colocalization Threshold		item	yes			sc.fiji.coloc.Colocalisation_Threshold	sc.fiji.coloc.Colocalisation_Threshold		Colocalisation_Analysis-3.0.6.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Colocalization > Colocalization Test	Colocalization Test		item	yes			sc.fiji.coloc.Colocalisation_Test	sc.fiji.coloc.Colocalisation_Test		Colocalisation_Analysis-3.0.6.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Colocalization > Coloc 2	Coloc 2		item	yes			sc.fiji.coloc.Coloc_2	sc.fiji.coloc.Coloc_2		Colocalisation_Analysis-3.0.6.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Colocalization > Colocalize...	Colocalize...		item	yes			command:net.imagej.ops.commands.coloc.Colocalize	command:net.imagej.ops.commands.coloc.Colocalize		NOT_LOADED	NOT_LOADED	
+Analyze	Analyze > Color Histogram	Color Histogram		item	yes			ColorHistogram_	ColorHistogram_		Color_Histogram-2.0.7.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Directionality	Directionality		item	yes			fiji.analyze.directionality.Directionality_	fiji.analyze.directionality.Directionality_		Directionality_-2.3.0.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Shape Index Map	Shape Index Map		item	yes			fiji.geom.Shape_Index_Map	fiji.geom.Shape_Index_Map		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Helmholtz Analysis	Helmholtz Analysis		item	yes			Helmholtz_Analysis	Helmholtz_Analysis		Helmholtz_Analysis-2.0.2.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > 3D Surface Plot	3D Surface Plot		item	yes			Interactive_3D_Surface_Plot	Interactive_3D_Surface_Plot		Interactive_3D_Surface_Plot-3.0.1.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Classification	Classification		submenu	yes								
+Analyze	Analyze > Classification > IsoData Classifier	IsoData Classifier		item	yes			IsoData_Classifier	IsoData_Classifier		IsoData_Classifier-2.0.1.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Local Thickness	Local Thickness		submenu	yes								
+Analyze	Analyze > Local Thickness > Local Thickness (complete process)	Local Thickness (complete process)		item	yes			sc.fiji.localThickness.Local_Thickness_Driver	sc.fiji.localThickness.Local_Thickness_Driver		LocalThickness_-4.0.3.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Local Thickness > Local Thickness (masked, calibrated, silent)	Local Thickness (masked, calibrated, silent)		item	yes			sc.fiji.localThickness.LocalThicknessWrapper	sc.fiji.localThickness.LocalThicknessWrapper		LocalThickness_-4.0.3.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Local Thickness > Geometry to Distance Map	Geometry to Distance Map		item	yes			sc.fiji.localThickness.EDT_S1D	sc.fiji.localThickness.EDT_S1D		LocalThickness_-4.0.3.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Local Thickness > Distance Map to Distance Ridge	Distance Map to Distance Ridge		item	yes			sc.fiji.localThickness.Distance_Ridge	sc.fiji.localThickness.Distance_Ridge		LocalThickness_-4.0.3.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Local Thickness > Distance Ridge to Local Thickness	Distance Ridge to Local Thickness		item	yes			sc.fiji.localThickness.Local_Thickness_Parallel	sc.fiji.localThickness.Local_Thickness_Parallel		LocalThickness_-4.0.3.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Local Thickness > Local Thickness to Cleaned-Up Local Thickness	Local Thickness to Cleaned-Up Local Thickness		item	yes			sc.fiji.localThickness.Clean_Up_Local_Thickness	sc.fiji.localThickness.Clean_Up_Local_Thickness		LocalThickness_-4.0.3.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > Multi Kymograph	Multi Kymograph		submenu	yes								
+Analyze	Analyze > Multi Kymograph > Multi Kymograph	Multi Kymograph		item	yes			sc.fiji.multiKymograph.MultipleKymograph_	sc.fiji.multiKymograph.MultipleKymograph_		Multi_Kymograph-3.0.1.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Multi Kymograph > Multi Overlay	Multi Overlay		item	yes			sc.fiji.multiKymograph.MultipleOverlay_	sc.fiji.multiKymograph.MultipleOverlay_		Multi_Kymograph-3.0.1.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Multi Kymograph > Stack Difference	Stack Difference		item	yes			sc.fiji.multiKymograph.StackDifference_	sc.fiji.multiKymograph.StackDifference_		Multi_Kymograph-3.0.1.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Multi Kymograph > Walking Average	Walking Average		item	yes			sc.fiji.multiKymograph.WalkingAverage_	sc.fiji.multiKymograph.WalkingAverage_		Multi_Kymograph-3.0.1.jar	PlugIn	java.lang.Object
+Analyze	Analyze > Optic Flow	Optic Flow		submenu	yes								
+Analyze	Analyze > Optic Flow > PIV analysis	PIV analysis		item	yes			fiji.plugin.pivanalyser.PIV_analyser	fiji.plugin.pivanalyser.PIV_analyser		PIV_analyser-2.0.0.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > QuickPALM	QuickPALM		submenu	yes								
+Analyze	Analyze > QuickPALM > Analyse Particles	Analyse Particles		item	yes			QuickPALM.Analyse_Particles	QuickPALM.Analyse_Particles		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Stop Analyse Particles (kills the threads)	Stop Analyse Particles (kills the threads)		item	yes			QuickPALM.Stop_processing	QuickPALM.Stop_processing		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Reconstruct Dataset	Reconstruct Dataset		item	yes			QuickPALM.Reconstruct_Dataset	QuickPALM.Reconstruct_Dataset		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Create 3D calibration (requires astigmatism)	Create 3D calibration (requires astigmatism)		item	yes			QuickPALM.Create_3D_calibration	QuickPALM.Create_3D_calibration		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Correct Particles Drift (based on ROI)	Correct Particles Drift (based on ROI)		item	yes			QuickPALM.Correct_Drift2	QuickPALM.Correct_Drift2		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Fast VirtualStack Opener	Fast VirtualStack Opener		item	yes			QuickPALM.Run_MyMacro("Fast_VirtualStack_Opener.txt")	QuickPALM.Run_MyMacro	Fast_VirtualStack_Opener.txt	QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Load Particles (.tif file - fast)	Load Particles (.tif file - fast)		item	yes			QuickPALM.Load_particles_tableFromImg	QuickPALM.Load_particles_tableFromImg		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Save Particles (.tif file - fast)	Save Particles (.tif file - fast)		item	yes			QuickPALM.Save_particles_table2img	QuickPALM.Save_particles_table2img		QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Sort Particles by frame (in a .tif particle table file)	Sort Particles by frame (in a .tif particle table file)		item	yes			QuickPALM.Run_MyMacro("Sort_particles.txt")	QuickPALM.Run_MyMacro	Sort_particles.txt	QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > Update QuickPALM	Update QuickPALM		item	yes			QuickPALM.Run_MyMacro("Update_.txt")	QuickPALM.Run_MyMacro	Update_.txt	QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > QuickPALM > About...	About...		item	yes			QuickPALM.Run_MyMacro("About_.txt")	QuickPALM.Run_MyMacro	About_.txt	QuickPALM_-1.1.2.jar	PlugIn	java.lang.Object
+Analyze	Analyze > TopoJ	TopoJ		submenu	yes								
+Analyze	Analyze > TopoJ > Compute Topography	Compute Topography		item	yes			Compute_Topography	Compute_Topography		TopoJ_-2.0.1.jar	PlugInFilter	java.lang.Object
+Analyze	Analyze > TopoJ > Remove Slope	Remove Slope		item	yes			Remove_Slope	Remove_Slope		TopoJ_-2.0.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Macros	Macros		submenu	yes								
+Plugins	Plugins > Macros > Install...	Install...		item	yes			ij.plugin.MacroInstaller	ij.plugin.MacroInstaller		null	PlugIn	java.lang.Object
+Plugins	Plugins > Macros > Run...	Run...		item	yes			ij.plugin.Macro_Runner	ij.plugin.Macro_Runner		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Macros > Edit...	Edit...		item	yes			ij.plugin.Compiler("edit")	ij.plugin.Compiler	edit	null	PlugIn	java.lang.Object
+Plugins	Plugins > Macros > Startup Macros...	Startup Macros...		item	yes			ij.plugin.Commands("startup")	ij.plugin.Commands	startup	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Macros > Interactive Interpreter...	Interactive Interpreter...		item	yes	74		ij.plugin.SimpleCommands("interactive")	ij.plugin.SimpleCommands	interactive	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Macros > Record...	Record...		item	yes	85		ij.plugin.frame.Recorder	ij.plugin.frame.Recorder		null	PlugInFrame	ij.plugin.frame.PlugInFrame
+Plugins	Plugins > Macros > Set Drawing Color...	Set Drawing Color...		item	yes			NONE					
+Plugins	Plugins > Macros > About Startup Macros...	About Startup Macros...		item	yes			NONE					
+Plugins	Plugins > Macros > Save As JPEG... [j]	Save As JPEG... [j]		item	yes			NONE					
+Plugins	Plugins > Macros > Save Inverted FITS	Save Inverted FITS		item	yes			NONE					
+Plugins	Plugins > Shortcuts	Shortcuts		submenu	yes								
+Plugins	Plugins > Shortcuts > Add Shortcut... 	Add Shortcut... 	yes	item	yes			ij.plugin.Hotkeys("install")	ij.plugin.Hotkeys	install	null	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > Add Shortcut by Name... 	Add Shortcut by Name... 	yes	item	yes			ij.plugin.Hotkeys("install2")	ij.plugin.Hotkeys	install2	null	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > Remove Shortcut...	Remove Shortcut...		item	yes			ij.plugin.Hotkeys("remove")	ij.plugin.Hotkeys	remove	null	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > List Shortcuts	List Shortcuts		item	yes			ij.plugin.CommandLister("shortcuts")	ij.plugin.CommandLister	shortcuts	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > List Commands	List Commands		item	yes			ij.plugin.Hotkeys("list")	ij.plugin.Hotkeys	list	null	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > *Z Project...	*Z Project...		item	yes	85		ij.plugin.Hotkeys("Z Project...")	ij.plugin.Hotkeys	Z Project...	null	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > *Tile	*Tile		item	yes	74	yes	ij.plugin.Hotkeys("Tile")	ij.plugin.Hotkeys	Tile	null	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > *PNG...	*PNG...		item	yes	48		ij.plugin.Hotkeys("PNG...")	ij.plugin.Hotkeys	PNG...	null	PlugIn	java.lang.Object
+Plugins	Plugins > Shortcuts > *recent commands	*recent commands		item	yes	57		fiji.util.Recent_Commands	fiji.util.Recent_Commands		Fiji_Plugins-3.1.3.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities	Utilities		submenu	yes								
+Plugins	Plugins > Utilities > Control Panel...	Control Panel...		item	yes	85	yes	ij.plugin.ControlPanel	ij.plugin.ControlPanel		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Find Commands...	Find Commands...		item	yes			ij.plugin.CommandFinder	ij.plugin.CommandFinder		null	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Commands...	Commands...		item	yes	76	yes	ij.plugin.frame.Commands	ij.plugin.frame.Commands		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Plugins	Plugins > Utilities > Search...	Search...		item	yes			ij.plugin.SimpleCommands("search")	ij.plugin.SimpleCommands	search	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Monitor Events...	Monitor Events...		item	yes			ij.plugin.EventListener	ij.plugin.EventListener		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Monitor Memory...	Monitor Memory...		item	yes			ij.plugin.frame.MemoryMonitor	ij.plugin.frame.MemoryMonitor		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Plugins	Plugins > Utilities > Capture Screen	Capture Screen		item	yes	71	yes	ij.plugin.ScreenGrabber	ij.plugin.ScreenGrabber		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Capture Delayed...	Capture Delayed...		item	yes			ij.plugin.ScreenGrabber("delay")	ij.plugin.ScreenGrabber	delay	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Capture Image	Capture Image		item	yes			ij.plugin.ScreenGrabber("image")	ij.plugin.ScreenGrabber	image	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > ImageJ Properties	ImageJ Properties		item	yes			ij.plugin.JavaProperties	ij.plugin.JavaProperties		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Threads	Threads		item	yes			ij.plugin.ThreadLister	ij.plugin.ThreadLister		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Benchmark	Benchmark		item	yes			ij.plugin.Benchmark	ij.plugin.Benchmark		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Reset...	Reset...		item	yes			ij.plugin.SimpleCommands("reset")	ij.plugin.SimpleCommands	reset	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Find Ops...	Find Ops...		item	yes			command:net.imagej.ui.swing.ops.FindOps	command:net.imagej.ui.swing.ops.FindOps		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Utilities > Create Desktop Icon	Create Desktop Icon		item	yes			script:Plugins/Utilities/Create_Desktop_Icon.bsh	script:Plugins/Utilities/Create_Desktop_Icon.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Utilities > Find Jar For Class	Find Jar For Class		item	yes			script:Plugins/Utilities/Find_Jar_For_Class.bsh	script:Plugins/Utilities/Find_Jar_For_Class.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Utilities > Focus Search Bar	Focus Search Bar		item	yes			command:net.imagej.legacy.search.FocusSearchBar	command:net.imagej.legacy.search.FocusSearchBar		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Utilities > Record Desktop	Record Desktop		item	yes			script:Plugins/Utilities/Record_Desktop.py	script:Plugins/Utilities/Record_Desktop.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Utilities > Record Window	Record Window		item	yes			script:Plugins/Utilities/Record_Window.py	script:Plugins/Utilities/Record_Window.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Utilities > Visualize OME Metadata	Visualize OME Metadata		item	yes			command:sc.fiji.omevisual.OMEVisual	command:sc.fiji.omevisual.OMEVisual		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > New 	New 	yes	submenu	yes								
+Plugins	Plugins > New  > Macro	Macro		item	yes			ij.plugin.NewPlugin("macro")	ij.plugin.NewPlugin	macro	null	PlugIn	java.lang.Object
+Plugins	Plugins > New  > Macro Tool	Macro Tool		item	yes			ij.plugin.NewPlugin("macro-tool")	ij.plugin.NewPlugin	macro-tool	null	PlugIn	java.lang.Object
+Plugins	Plugins > New  > JavaScript	JavaScript		item	yes			ij.plugin.NewPlugin("javascript")	ij.plugin.NewPlugin	javascript	null	PlugIn	java.lang.Object
+Plugins	Plugins > New  > Plugin	Plugin		item	yes			ij.plugin.NewPlugin("plugin")	ij.plugin.NewPlugin	plugin	null	PlugIn	java.lang.Object
+Plugins	Plugins > New  > Plugin Filter	Plugin Filter		item	yes			ij.plugin.NewPlugin("filter")	ij.plugin.NewPlugin	filter	null	PlugIn	java.lang.Object
+Plugins	Plugins > New  > Plugin Frame	Plugin Frame		item	yes			ij.plugin.NewPlugin("frame")	ij.plugin.NewPlugin	frame	null	PlugIn	java.lang.Object
+Plugins	Plugins > New  > Plugin Tool	Plugin Tool		item	yes			ij.plugin.NewPlugin("plugin-tool")	ij.plugin.NewPlugin	plugin-tool	null	PlugIn	java.lang.Object
+Plugins	Plugins > New  > Text Window...	Text Window...		item	yes			ij.plugin.NewPlugin("text+dialog")	ij.plugin.NewPlugin	text+dialog	null	PlugIn	java.lang.Object
+Plugins	Plugins > Compile and Run...	Compile and Run...		item	yes			sc.fiji.compat.Compile_and_Run	sc.fiji.compat.Compile_and_Run		fiji-2.14.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Install... 	Install... 	yes	item	yes	77	yes	ij.plugin.PluginInstaller	ij.plugin.PluginInstaller		ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Install PlugIn...	Install PlugIn...		item	yes			sc.fiji.compat.PlugInInstaller	sc.fiji.compat.PlugInInstaller		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > 3D Viewer	3D Viewer		item	yes			ij3d.ImageJ_3D_Viewer	ij3d.ImageJ_3D_Viewer		3D_Viewer-4.0.5.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Analyze	Analyze		submenu	yes								
+Plugins	Plugins > Analyze > Cell Counter	Cell Counter		submenu	yes								
+Plugins	Plugins > Analyze > Cell Counter > Cell Counter	Cell Counter		item	yes			sc.fiji.cellCounter.Cell_Counter	sc.fiji.cellCounter.Cell_Counter		Cell_Counter-3.0.0.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Plugins	Plugins > Analyze > Find differences	Find differences		item	yes			FindIt_	FindIt_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Analyze > Delaunay Voronoi	Delaunay Voronoi		item	yes			Delaunay_Voronoi	Delaunay_Voronoi		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Analyze > VIB Protocol	VIB Protocol		item	yes			VIB_Protocol	VIB_Protocol		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Analyze > 2D Histogram	2D Histogram		item	yes			util.Histogram_2D	util.Histogram_2D		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Analyze > Visual grep	Visual grep		item	yes			Visual_Grep	Visual_Grep		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Analyze > Compute Curvatures	Compute Curvatures		item	yes			Compute_Curvatures	Compute_Curvatures		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Analyze > Tubeness	Tubeness		item	yes			features.Tubeness_	features.Tubeness_		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Analyze > Surfaceness	Surfaceness		item	yes			features.Surfaceness_	features.Surfaceness_		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Analyze > View5D 	View5D 	yes	item	yes			view5d.View5D_	view5d.View5D_		View5D_-2.5.0.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Plugins	Plugins > Analyze > Volume Calculator	Volume Calculator		item	yes			volumeCalculator.Volume_Calculator	volumeCalculator.Volume_Calculator		Volume_Calculator-2.0.3.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Analyze > Dynamic ROI Profiler	Dynamic ROI Profiler		item	yes			script:Analyze/Dynamic_ROI_Profiler.clj	script:Analyze/Dynamic_ROI_Profiler.clj		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Analyze > Kappa - Curvature Analysis	Kappa - Curvature Analysis		item	yes			command:sc.fiji.kappa.KappaPlugin	command:sc.fiji.kappa.KappaPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BIJ	BIJ		submenu	yes								
+Plugins	Plugins > BIJ > FlowJ	FlowJ		item	yes			FlowJ_	FlowJ_		FlowJ_-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BIJ > SurfaceJ	SurfaceJ		item	yes			SurfaceJ_	SurfaceJ_		FlowJ_-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BIJ > Volume Reconstructor	Volume Reconstructor		item	yes			Volume_Reconstructor_	Volume_Reconstructor_		FlowJ_-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BIJ > VolumeJ	VolumeJ		item	yes			VolumeJ_	VolumeJ_		FlowJ_-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BigDataViewer	BigDataViewer		submenu	yes								
+Plugins	Plugins > BigDataViewer > Big Warp	Big Warp		item	yes			bdv.ij.BigWarpImagePlusPlugIn	bdv.ij.BigWarpImagePlusPlugIn		bigwarp_fiji-7.0.7.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BigDataViewer > Big Warp Apply	Big Warp Apply		item	yes			bdv.ij.ApplyBigwarpPlugin	bdv.ij.ApplyBigwarpPlugin		bigwarp_fiji-7.0.7.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BigDataViewer > Big Warp to Displacement field	Big Warp to Displacement field		item	yes			bdv.ij.BigWarpToDeformationFieldPlugIn	bdv.ij.BigWarpToDeformationFieldPlugIn		bigwarp_fiji-7.0.7.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BigDataViewer > N5 Viewer	N5 Viewer		item	yes			org.janelia.saalfeldlab.n5.bdv.N5ViewerPlugin	org.janelia.saalfeldlab.n5.bdv.N5ViewerPlugin		n5-viewer_fiji-5.3.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > BigDataViewer > Big Warp XML/HDF5	Big Warp XML/HDF5		item	yes			command:bdv.ij.BigWarpBdvCommand	command:bdv.ij.BigWarpBdvCommand		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Browse BigDataServer	Browse BigDataServer		item	yes			command:bdv.ij.BigDataBrowserPlugIn	command:bdv.ij.BigDataBrowserPlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Deprecated	Deprecated		submenu	yes								
+Plugins	Plugins > BigDataViewer > Deprecated > Export CellVoyager dataset as XML/HDF5	Export CellVoyager dataset as XML/HDF5		item	yes			command:bdv.ij.ExportCellVoyagerPlugIn	command:bdv.ij.ExportCellVoyagerPlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Deprecated > Export Fused Sequence as XML/HDF5	Export Fused Sequence as XML/HDF5		item	yes			command:bdv.ij.ExportSpimFusionPlugIn	command:bdv.ij.ExportSpimFusionPlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Deprecated > Export Spim Sequence as XML/HDF5	Export Spim Sequence as XML/HDF5		item	yes			command:bdv.ij.ExportSpimSequencePlugIn	command:bdv.ij.ExportSpimSequencePlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Export Current Image as XML/HDF5	Export Current Image as XML/HDF5		item	yes			command:bdv.ij.ExportImagePlusPlugIn	command:bdv.ij.ExportImagePlusPlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Export Current Image as XML/N5	Export Current Image as XML/N5		item	yes			command:bdv.ij.ExportImagePlusAsN5PlugIn	command:bdv.ij.ExportImagePlusAsN5PlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Open Current Image	Open Current Image		item	yes			command:bdv.ij.OpenImagePlusPlugIn	command:bdv.ij.OpenImagePlusPlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Open Imaris (experimental)	Open Imaris (experimental)		item	yes			command:bdv.ij.OpenImarisPlugIn	command:bdv.ij.OpenImarisPlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > BigDataViewer > Open XML/HDF5	Open XML/HDF5		item	yes			command:bdv.ij.BigDataViewerPlugIn	command:bdv.ij.BigDataViewerPlugIn		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Bio-Formats	Bio-Formats		submenu	yes								
+Plugins	Plugins > Bio-Formats > Bio-Formats Importer	Bio-Formats Importer		item	yes			loci.plugins.LociImporter("location=[Local machine] windowless=false ")	loci.plugins.LociImporter	location=[Local machine] windowless=false 	bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Bio-Formats > Bio-Formats Exporter	Bio-Formats Exporter		item	yes			loci.plugins.LociExporter("")	loci.plugins.LociExporter		bio-formats_plugins-7.0.0.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Bio-Formats > Bio-Formats Remote Importer	Bio-Formats Remote Importer		item	yes			loci.plugins.LociImporter("location=[Internet]")	loci.plugins.LociImporter	location=[Internet]	bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Bio-Formats > Bio-Formats Windowless Importer	Bio-Formats Windowless Importer		item	yes			loci.plugins.LociImporter("location=[Local machine] windowless=true ")	loci.plugins.LociImporter	location=[Local machine] windowless=true 	bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Bio-Formats > Bio-Formats Macro Extensions	Bio-Formats Macro Extensions		item	yes			loci.plugins.macro.LociFunctions("")	loci.plugins.macro.LociFunctions		bio-formats_plugins-7.0.0.jar	PlugIn	loci.plugins.macro.MacroFunctions
+Plugins	Plugins > Bio-Formats > Stack Slicer	Stack Slicer		item	yes			loci.plugins.Slicer("")	loci.plugins.Slicer		bio-formats_plugins-7.0.0.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Bio-Formats > Bio-Formats Plugins Configuration	Bio-Formats Plugins Configuration		item	yes			loci.plugins.config.LociConfig("")	loci.plugins.config.LociConfig		bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Bio-Formats > Bio-Formats Plugins Shortcut Window	Bio-Formats Plugins Shortcut Window		item	yes			loci.plugins.shortcut.ShortcutPanel("")	loci.plugins.shortcut.ShortcutPanel		bio-formats_plugins-7.0.0.jar	PlugIn	javax.swing.JPanel
+Plugins	Plugins > Bio-Formats > Update Bio-Formats Plugins	Update Bio-Formats Plugins		item	yes			loci.plugins.Updater("")	loci.plugins.Updater		bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Bio-Formats > Help	Help		item	yes			ij.plugin.BrowserLauncher("https://docs.openmicroscopy.org/latest/bio-formats/users/index.html")	ij.plugin.BrowserLauncher	https://docs.openmicroscopy.org/latest/bio-formats/users/index.html	ij-1.54p.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Cluster	Cluster		submenu	yes								
+Plugins	Plugins > Cluster > Batch	Batch		submenu	yes								
+Plugins	Plugins > Cluster > Batch > Trainable Segmentation 2D	Trainable Segmentation 2D		item	yes			edu.utexas.archipelago.plugin.Batch_Weka_Segmentation	edu.utexas.archipelago.plugin.Batch_Weka_Segmentation		Archipelago_Plugins-0.5.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Cluster > Start Cluster...	Start Cluster...		item	yes			edu.utexas.clm.archipelago.Fiji_Archipelago("gui")	edu.utexas.clm.archipelago.Fiji_Archipelago	gui	Fiji_Archipelago-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Cluster > Attach to Cluster...	Attach to Cluster...		item	yes			edu.utexas.clm.archipelago.Fiji_Archipelago("client")	edu.utexas.clm.archipelago.Fiji_Archipelago	client	Fiji_Archipelago-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Cluster > Test Cluster	Test Cluster		item	yes			edu.utexas.clm.archipelago.example.Test_Cluster("")	edu.utexas.clm.archipelago.example.Test_Cluster		Fiji_Archipelago-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Cluster > Stress Test	Stress Test		item	yes			edu.utexas.clm.archipelago.example.Stress_Test("")	edu.utexas.clm.archipelago.example.Stress_Test		Fiji_Archipelago-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Color Inspector 3D	Color Inspector 3D		item	yes			Color_Inspector_3D	Color_Inspector_3D		Color_Inspector_3D-2.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Examples	Examples		submenu	yes								
+Plugins	Plugins > Examples > Spheres and Tubes in 3D	Spheres and Tubes in 3D		item	yes			customnode.Mesh_Maker	customnode.Mesh_Maker		3D_Viewer-4.0.5.jar	PlugIn	customnode.MeshMaker
+Plugins	Plugins > Examples > Add Popup Split Channels	Add Popup Split Channels		item	yes			script:Examples/Add_Popup_Split_Channels.bsh	script:Examples/Add_Popup_Split_Channels.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Anaglyph for Red Cyan glasses	Anaglyph for Red Cyan glasses		item	yes			script:Examples/Anaglyph_for_Red_Cyan_glasses.rb	script:Examples/Anaglyph_for_Red_Cyan_glasses.rb		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Blobs Demo in Ruby	Blobs Demo in Ruby		item	yes			script:Examples/Blobs_Demo_in_Ruby.rb	script:Examples/Blobs_Demo_in_Ruby.rb		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Command Launchers	Command Launchers		submenu	yes								
+Plugins	Plugins > Examples > Command Launchers > Command Launcher BeanShell	Command Launcher BeanShell		item	yes			script:Examples/Command_Launchers/Command_Launcher_BeanShell.bsh	script:Examples/Command_Launchers/Command_Launcher_BeanShell.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Command Launchers > Command Launcher Clojure	Command Launcher Clojure		item	yes			script:Examples/Command_Launchers/Command_Launcher_Clojure.clj	script:Examples/Command_Launchers/Command_Launcher_Clojure.clj		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Command Launchers > Command Launcher Javascript	Command Launcher Javascript		item	yes			script:Examples/Command_Launchers/Command_Launcher_Javascript.js	script:Examples/Command_Launchers/Command_Launcher_Javascript.js		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Command Launchers > Command Launcher Python	Command Launcher Python		item	yes			script:Examples/Command_Launchers/Command_Launcher_Python.py	script:Examples/Command_Launchers/Command_Launcher_Python.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Command Launchers > Command Launcher Ruby	Command Launcher Ruby		item	yes			script:Examples/Command_Launchers/Command_Launcher_Ruby.rb	script:Examples/Command_Launchers/Command_Launcher_Ruby.rb		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > CoverMaker	CoverMaker		submenu	yes								
+Plugins	Plugins > Examples > CoverMaker > Cover Maker	Cover Maker		item	yes			script:Examples/CoverMaker/Cover_Maker.py	script:Examples/CoverMaker/Cover_Maker.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > CoverMaker > Prepare Cover Maker Database	Prepare Cover Maker Database		item	yes			script:Examples/CoverMaker/Prepare_Cover_Maker_Database.py	script:Examples/CoverMaker/Prepare_Cover_Maker_Database.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Delayed Snapshot	Delayed Snapshot		item	yes			script:Examples/Delayed_Snapshot.py	script:Examples/Delayed_Snapshot.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Delayed Snapshot Window	Delayed Snapshot Window		item	yes			script:Examples/Delayed_Snapshot_Window.bsh	script:Examples/Delayed_Snapshot_Window.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Edit LUT As Text	Edit LUT As Text		item	yes			script:Examples/Edit_LUT_As_Text.py	script:Examples/Edit_LUT_As_Text.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Extended Profile Plot	Extended Profile Plot		item	yes			script:Examples/Extended_Profile_Plot.bsh	script:Examples/Extended_Profile_Plot.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Fiji Cube	Fiji Cube		item	yes			script:Examples/Fiji_Cube.ijm	script:Examples/Fiji_Cube.ijm		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Fiji Logo 3D	Fiji Logo 3D		item	yes			script:Examples/Fiji_Logo_3D.js	script:Examples/Fiji_Logo_3D.js		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Find Dimension of Raw Image	Find Dimension of Raw Image		item	yes			script:Examples/Find_Dimension_of_Raw_Image.py	script:Examples/Find_Dimension_of_Raw_Image.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Image To Tool Icon	Image To Tool Icon		item	yes			script:Examples/Image_To_Tool_Icon.bsh	script:Examples/Image_To_Tool_Icon.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Multithreaded Image Processing	Multithreaded Image Processing		item	yes			script:Examples/Multithreaded_Image_Processing.clj	script:Examples/Multithreaded_Image_Processing.clj		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Multithreaded Image Processing in Javascript	Multithreaded Image Processing in Javascript		item	yes			script:Examples/Multithreaded_Image_Processing_in_Javascript.js	script:Examples/Multithreaded_Image_Processing_in_Javascript.js		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Plasma Cloud	Plasma Cloud		item	yes			script:Examples/Plasma_Cloud.rb	script:Examples/Plasma_Cloud.rb		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > Same Slice in Multiple Images	Same Slice in Multiple Images		item	yes			script:Examples/Same_Slice_in_Multiple_Images.rb	script:Examples/Same_Slice_in_Multiple_Images.rb		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > The Hue Game	The Hue Game		item	yes			script:Examples/The_Hue_Game.bsh	script:Examples/The_Hue_Game.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > TrakEM2 Example Scripts	TrakEM2 Example Scripts		submenu	yes								
+Plugins	Plugins > Examples > TrakEM2 Example Scripts > Homogenize Ball Radius	Homogenize Ball Radius		item	yes			script:Examples/TrakEM2_Example_Scripts/Homogenize_Ball_Radius.py	script:Examples/TrakEM2_Example_Scripts/Homogenize_Ball_Radius.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > TrakEM2 Example Scripts > Measure AreaLists	Measure AreaLists		item	yes			script:Examples/TrakEM2_Example_Scripts/Measure_AreaLists.py	script:Examples/TrakEM2_Example_Scripts/Measure_AreaLists.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > TrakEM2 Example Scripts > T2 Select All	T2 Select All		item	yes			script:Examples/TrakEM2_Example_Scripts/T2_Select_All.py	script:Examples/TrakEM2_Example_Scripts/T2_Select_All.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > TrakEM2 Example Scripts > T2 set all transforms to identity	T2 set all transforms to identity		item	yes			script:Examples/TrakEM2_Example_Scripts/T2_set_all_transforms_to_identity.py	script:Examples/TrakEM2_Example_Scripts/T2_set_all_transforms_to_identity.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > TrakEM2 Example Scripts > extract stack under arealist	extract stack under arealist		item	yes			script:Examples/TrakEM2_Example_Scripts/extract_stack_under_arealist.py	script:Examples/TrakEM2_Example_Scripts/extract_stack_under_arealist.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > blend two images	blend two images		item	yes			script:Examples/blend_two_images.clj	script:Examples/blend_two_images.clj		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > celsius to fahrenheit	celsius to fahrenheit		item	yes			script:Examples/celsius_to_fahrenheit.clj	script:Examples/celsius_to_fahrenheit.clj		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > chess 	chess 	yes	item	yes			script:Examples/chess_.py	script:Examples/chess_.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > compose rgb-stacks	compose rgb-stacks		item	yes			script:Examples/compose_rgb-stacks.bsh	script:Examples/compose_rgb-stacks.bsh		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > downsample 	downsample 	yes	item	yes			script:Examples/downsample_.js	script:Examples/downsample_.js		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > list all threads	list all threads		item	yes			script:Examples/list_all_threads.py	script:Examples/list_all_threads.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Examples > random noise example	random noise example		item	yes			script:Examples/random_noise_example.clj	script:Examples/random_noise_example.clj		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Feature Extraction	Feature Extraction		submenu	yes								
+Plugins	Plugins > Feature Extraction > Extract Block Matching Correspondences	Extract Block Matching Correspondences		item	yes			mpicbg.ij.plugin.BlockMatching_ExtractPoinRoi	mpicbg.ij.plugin.BlockMatching_ExtractPoinRoi		blockmatching_-2.1.4.jar	PlugIn	mpicbg.ij.plugin.AbstractBlockMatching
+Plugins	Plugins > Feature Extraction > Extract SIFT Correspondences	Extract SIFT Correspondences		item	yes			SIFT_ExtractPointRoi	SIFT_ExtractPointRoi		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Feature Extraction > Extract MOPS Correspondences	Extract MOPS Correspondences		item	yes			MOPS_ExtractPointRoi	MOPS_ExtractPointRoi		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > HDF5	HDF5		submenu	yes								
+Plugins	Plugins > HDF5 > Load HDF5 File...	Load HDF5 File...		item	yes			sc.fiji.hdf5.HDF5_Reader_Vibez	sc.fiji.hdf5.HDF5_Reader_Vibez		HDF5_Vibez-1.1.1.jar	PlugIn	javax.swing.JFrame
+Plugins	Plugins > HDF5 > Save to HDF5 File (new or replace)...	Save to HDF5 File (new or replace)...		item	yes			sc.fiji.hdf5.HDF5_Writer_Vibez("replace")	sc.fiji.hdf5.HDF5_Writer_Vibez	replace	HDF5_Vibez-1.1.1.jar	PlugInFilter	java.awt.Frame
+Plugins	Plugins > HDF5 > Save to HDF5 File (append)...	Save to HDF5 File (append)...		item	yes			sc.fiji.hdf5.HDF5_Writer_Vibez("append")	sc.fiji.hdf5.HDF5_Writer_Vibez	append	HDF5_Vibez-1.1.1.jar	PlugInFilter	java.awt.Frame
+Plugins	Plugins > HDF5 > Scriptable load HDF5...	Scriptable load HDF5...		item	yes			sc.fiji.hdf5.HDF5_Simple_Reader	sc.fiji.hdf5.HDF5_Simple_Reader		HDF5_Vibez-1.1.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > HDF5 > Scriptable load HDF5 (custom layout)...	Scriptable load HDF5 (custom layout)...		item	yes			sc.fiji.hdf5.HDF5_Simple_Custom_Reader	sc.fiji.hdf5.HDF5_Simple_Custom_Reader		HDF5_Vibez-1.1.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > HDF5 > Scriptable save HDF5 (new or replace)...	Scriptable save HDF5 (new or replace)...		item	yes			sc.fiji.hdf5.HDF5_Simple_Writer("replace")	sc.fiji.hdf5.HDF5_Simple_Writer	replace	HDF5_Vibez-1.1.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > HDF5 > Scriptable save HDF5 (append)...	Scriptable save HDF5 (append)...		item	yes			sc.fiji.hdf5.HDF5_Simple_Writer("append")	sc.fiji.hdf5.HDF5_Simple_Writer	append	HDF5_Vibez-1.1.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > HDF5 > Vibez validate...	Vibez validate...		item	yes			sc.fiji.hdf5.Vibez_Validate	sc.fiji.hdf5.Vibez_Validate		HDF5_Vibez-1.1.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D	Image5D		submenu	yes								
+Plugins	Plugins > Image5D > New Image5D	New Image5D		item	yes			sc.fiji.i5d.plugin.New_Image5D("")	sc.fiji.i5d.plugin.New_Image5D		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Open Image5D	Open Image5D		item	yes			sc.fiji.i5d.plugin.Open_Image5D("")	sc.fiji.i5d.plugin.Open_Image5D		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Save Image5D	Save Image5D		item	yes			sc.fiji.i5d.plugin.Save_Image5D("")	sc.fiji.i5d.plugin.Save_Image5D		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Open Series As Image5D	Open Series As Image5D		item	yes			sc.fiji.i5d.plugin.Open_Series_As_Image5D("")	sc.fiji.i5d.plugin.Open_Series_As_Image5D		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Virtual Image5D Opener	Virtual Image5D Opener		item	yes			sc.fiji.i5d.plugin.Virtual_Image5D_Opener("")	sc.fiji.i5d.plugin.Virtual_Image5D_Opener		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Hypervolume Opener	Hypervolume Opener		item	yes			sc.fiji.i5d.plugin.Hypervolume_Opener("")	sc.fiji.i5d.plugin.Hypervolume_Opener		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Stack to Image5D	Stack to Image5D		item	yes			sc.fiji.i5d.plugin.Stack_to_Image5D("")	sc.fiji.i5d.plugin.Stack_to_Image5D		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > RGB to Image5D	RGB to Image5D		item	yes			sc.fiji.i5d.plugin.RGB_to_Image5D("")	sc.fiji.i5d.plugin.RGB_to_Image5D		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Image5D to Stack	Image5D to Stack		item	yes			sc.fiji.i5d.plugin.Image5D_to_Stack("")	sc.fiji.i5d.plugin.Image5D_to_Stack		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Duplicate	Duplicate		item	yes			sc.fiji.i5d.plugin.Duplicate_Image5D("")	sc.fiji.i5d.plugin.Duplicate_Image5D		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Set Position	Set Position		item	yes			sc.fiji.i5d.plugin.Set_Position("")	sc.fiji.i5d.plugin.Set_Position		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Set Channel Display	Set Channel Display		item	yes			sc.fiji.i5d.plugin.Set_Channel_Display("")	sc.fiji.i5d.plugin.Set_Channel_Display		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Set Channel Labels	Set Channel Labels		item	yes			sc.fiji.i5d.plugin.Set_Channel_Labels("")	sc.fiji.i5d.plugin.Set_Channel_Labels		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Make Montage	Make Montage		item	yes			sc.fiji.i5d.plugin.Make_Montage("")	sc.fiji.i5d.plugin.Make_Montage		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Z Project	Z Project		item	yes			sc.fiji.i5d.plugin.Z_Project("")	sc.fiji.i5d.plugin.Z_Project		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Image5D Stack to RGB	Image5D Stack to RGB		item	yes			sc.fiji.i5d.plugin.Image5D_Stack_to_RGB("")	sc.fiji.i5d.plugin.Image5D_Stack_to_RGB		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Transfer Channel Settings	Transfer Channel Settings		item	yes			sc.fiji.i5d.plugin.Transfer_Channel_Settings("")	sc.fiji.i5d.plugin.Transfer_Channel_Settings		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Image5D > Image5D Extensions	Image5D Extensions		item	yes			sc.fiji.i5d.plugin.Image5D_Extensions("")	sc.fiji.i5d.plugin.Image5D_Extensions		Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Integral Image Filters	Integral Image Filters		submenu	yes								
+Plugins	Plugins > Integral Image Filters > Mean	Mean		item	yes			mpicbg.ij.plugin.Mean	mpicbg.ij.plugin.Mean		mpicbg_-1.5.0.jar	ExtendedPlugInFilter	java.lang.Object
+Plugins	Plugins > Integral Image Filters > Sample Variance	Sample Variance		item	yes			mpicbg.ij.plugin.SampleVariance	mpicbg.ij.plugin.SampleVariance		mpicbg_-1.5.0.jar	ExtendedPlugInFilter	mpicbg.ij.plugin.AbstractBlockStatistics
+Plugins	Plugins > Integral Image Filters > Standard Deviation	Standard Deviation		item	yes			mpicbg.ij.plugin.StandardDeviation	mpicbg.ij.plugin.StandardDeviation		mpicbg_-1.5.0.jar	ExtendedPlugInFilter	mpicbg.ij.plugin.AbstractBlockStatistics
+Plugins	Plugins > Integral Image Filters > Remove Outliers	Remove Outliers		item	yes			mpicbg.ij.plugin.RemoveOutliers	mpicbg.ij.plugin.RemoveOutliers		mpicbg_-1.5.0.jar	ExtendedPlugInFilter	mpicbg.ij.plugin.AbstractBlockFilter
+Plugins	Plugins > Integral Image Filters > Normalize Local Contrast	Normalize Local Contrast		item	yes			mpicbg.ij.plugin.NormalizeLocalContrast	mpicbg.ij.plugin.NormalizeLocalContrast		mpicbg_-1.5.0.jar	ExtendedPlugInFilter	mpicbg.ij.plugin.AbstractBlockFilter
+Plugins	Plugins > LOCI	LOCI		submenu	yes								
+Plugins	Plugins > LOCI > Please use the 'Bio-Formats' menu item instead	Please use the 'Bio-Formats' menu item instead		item	yes			loci.plugins.About("")	loci.plugins.About		bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > LSM Toolbox	LSM Toolbox		submenu	yes								
+Plugins	Plugins > LSM Toolbox > Show LSMToolbox	Show LSMToolbox		item	yes			LSM_Toolbox("")	LSM_Toolbox		LSM_Toolbox-4.1.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > LSM Toolbox > About/Help LSMToolbox	About/Help LSMToolbox		item	yes			LSM_Toolbox("about")	LSM_Toolbox	about	LSM_Toolbox-4.1.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Landmarks	Landmarks		submenu	yes								
+Plugins	Plugins > Landmarks > Name Landmarks and Register	Name Landmarks and Register		item	yes			landmarks.Name_Points	landmarks.Name_Points		VIB_-3.0.4.jar	PlugIn	landmarks.NamePoints
+Plugins	Plugins > Multiview Reconstruction	Multiview Reconstruction		submenu	yes								
+Plugins	Plugins > Multiview Reconstruction > Batch Processing	Batch Processing		submenu	yes								
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Define Multi-View Dataset	Define Multi-View Dataset		item	yes			spim.fiji.plugin.Define_Multi_View_Dataset	spim.fiji.plugin.Define_Multi_View_Dataset		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Detect Interest Points for Registration	Detect Interest Points for Registration		item	yes			spim.fiji.plugin.Interest_Point_Detection	spim.fiji.plugin.Interest_Point_Detection		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Register Dataset based on Interest Points	Register Dataset based on Interest Points		item	yes			spim.fiji.plugin.Interest_Point_Registration	spim.fiji.plugin.Interest_Point_Registration		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Fuse/Deconvolve Dataset	Fuse/Deconvolve Dataset		item	yes			spim.fiji.plugin.Image_Fusion	spim.fiji.plugin.Image_Fusion		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Resave	Resave		submenu	yes								
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Resave > As HDF5	As HDF5		item	yes			spim.fiji.plugin.resave.Resave_HDF5	spim.fiji.plugin.resave.Resave_HDF5		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Resave > As TIFF	As TIFF		item	yes			spim.fiji.plugin.resave.Resave_TIFF	spim.fiji.plugin.resave.Resave_TIFF		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools	Tools		submenu	yes								
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Apply Transformations	Apply Transformations		item	yes			spim.fiji.plugin.Apply_Transformation	spim.fiji.plugin.Apply_Transformation		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Cluster	Cluster		submenu	yes								
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Cluster > Toggle Cluster Processing	Toggle Cluster Processing		item	yes			spim.fiji.plugin.Toggle_Cluster_Options	spim.fiji.plugin.Toggle_Cluster_Options		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Cluster > Merge Cluster Jobs	Merge Cluster Jobs		item	yes			spim.fiji.plugin.Merge_Cluster_Jobs	spim.fiji.plugin.Merge_Cluster_Jobs		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Define Bounding Box	Define Bounding Box		item	yes			spim.fiji.plugin.Define_Bounding_Box	spim.fiji.plugin.Define_Bounding_Box		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Duplicate Transformations	Duplicate Transformations		item	yes			spim.fiji.plugin.Duplicate_Transformation	spim.fiji.plugin.Duplicate_Transformation		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Display View	Display View		item	yes			spim.fiji.plugin.Display_View	spim.fiji.plugin.Display_View		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Specify Calibration	Specify Calibration		item	yes			spim.fiji.plugin.Specify_Calibration	spim.fiji.plugin.Specify_Calibration		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Visualize Detections	Visualize Detections		item	yes			spim.fiji.plugin.Visualize_Detections	spim.fiji.plugin.Visualize_Detections		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Remove Detections by Distance	Remove Detections by Distance		item	yes			spim.fiji.plugin.ThinOut_Detections	spim.fiji.plugin.ThinOut_Detections		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > Batch Processing > Tools > Remove Detections Interactively	Remove Detections Interactively		item	yes			spim.fiji.plugin.Interactive_Remove_Detections	spim.fiji.plugin.Interactive_Remove_Detections		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Multiview Reconstruction > MultiView Reconstruction Application	MultiView Reconstruction Application		item	yes			spim.fiji.plugin.Data_Explorer	spim.fiji.plugin.Data_Explorer		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Optic Flow	Optic Flow		submenu	yes								
+Plugins	Plugins > Optic Flow > Gaussian Window MSE	Gaussian Window MSE		item	yes			mpicbg.ij.plugin.MSEGaussianFlow	mpicbg.ij.plugin.MSEGaussianFlow		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Optic Flow > Integral Block MSE	Integral Block MSE		item	yes			mpicbg.ij.plugin.MSEBlockFlow	mpicbg.ij.plugin.MSEBlockFlow		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Optic Flow > Integral Block PMCC	Integral Block PMCC		item	yes			mpicbg.ij.plugin.PMCCBlockFlow	mpicbg.ij.plugin.PMCCBlockFlow		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process	Process		submenu	yes								
+Plugins	Plugins > Process > Show Color Surfaces	Show Color Surfaces		item	yes			isosurface.Show_Colour_Surfaces	isosurface.Show_Colour_Surfaces		3D_Viewer-4.0.5.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process > Smooth (3D)	Smooth (3D)		item	yes			process3d.Smooth_	process3d.Smooth_		3D_Viewer-4.0.5.jar	PlugInFilter	process3d.Smooth
+Plugins	Plugins > Process > Anisotropic Diffusion 2D	Anisotropic Diffusion 2D		item	yes			anisotropic_diffusion.Anisotropic_Diffusion_2D	anisotropic_diffusion.Anisotropic_Diffusion_2D		Anisotropic_Diffusion_2D-2.0.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Frangi Vesselness (imglib, experimental)	Frangi Vesselness (imglib, experimental)		item	yes			fiji.features.Frangi_("")	fiji.features.Frangi_		Feature_Detection-2.0.3.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process > Exact Euclidean Distance Transform (3D)	Exact Euclidean Distance Transform (3D)		item	yes			fiji.process3d.EDT	fiji.process3d.EDT		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Exact Signed Euclidean Distance Transform (3D)	Exact Signed Euclidean Distance Transform (3D)		item	yes			fiji.process3d.SEDT	fiji.process3d.SEDT		Fiji_Plugins-3.1.3.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Bilateral Filter	Bilateral Filter		item	yes			Bilateral_Filter	Bilateral_Filter		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Implicit Interpolate Binary	Implicit Interpolate Binary		item	yes			Implicit_Interpolate_Binary	Implicit_Interpolate_Binary		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Replace value	Replace value		item	yes			Replace_Value	Replace_Value		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Distance Transform 3D	Distance Transform 3D		item	yes			process3d.Distance_Transform_3D	process3d.Distance_Transform_3D		VIB_-3.0.4.jar	PlugInFilter	process3d.DistanceTransform3D
+Plugins	Plugins > Process > Shape-based averaging	Shape-based averaging		item	yes			Rohlfing_SBA	Rohlfing_SBA		VIB_-3.0.4.jar	PlugIn	util.RohlfingSBA
+Plugins	Plugins > Process > Seam remover	Seam remover		item	yes			Seam_Remover	Seam_Remover		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Show label centers	Show label centers		item	yes			Show_Label_Centers	Show_Label_Centers		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Triangle Algorithm	Triangle Algorithm		item	yes			Triangle_Algorithm	Triangle_Algorithm		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Mask Of Nearby Points	Mask Of Nearby Points		item	yes			util.Mask_Of_Nearby_Points	util.Mask_Of_Nearby_Points		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process > Find Connected Regions	Find Connected Regions		item	yes			util.Find_Connected_Regions	util.Find_Connected_Regions		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process > Quantile Based Normalization	Quantile Based Normalization		item	yes			util.Quantile_Based_Normalization	util.Quantile_Based_Normalization		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process > Resample	Resample		item	yes			vib.Resample_	vib.Resample_		VIB_-3.0.4.jar	PlugInFilter	vib.NaiveResampler
+Plugins	Plugins > Process > Dilate (3D)	Dilate (3D)		item	yes			process3d.Dilate_	process3d.Dilate_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Erode (3D)	Erode (3D)		item	yes			process3d.Erode_	process3d.Erode_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Flood Fill(3D)	Flood Fill(3D)		item	yes			process3d.Flood_Fill	process3d.Flood_Fill		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process > Gradient (3D)	Gradient (3D)		item	yes			process3d.Gradient_	process3d.Gradient_		VIB_-3.0.4.jar	PlugInFilter	process3d.Gradient
+Plugins	Plugins > Process > IFT (3D)	IFT (3D)		item	yes			process3d.IFT_	process3d.IFT_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Laplace (3D)	Laplace (3D)		item	yes			process3d.Laplace_	process3d.Laplace_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Maximum (3D)	Maximum (3D)		item	yes			process3d.Maximum_	process3d.Maximum_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Max (3D)	Max (3D)		item	yes			process3d.Maximum_	process3d.Maximum_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Median (3D)	Median (3D)		item	yes			process3d.Median_	process3d.Median_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Minimum (3D)	Minimum (3D)		item	yes			process3d.Minimum_	process3d.Minimum_		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Particle Analyzer (3D)	Particle Analyzer (3D)		item	yes			process3d.Particle_Analyzer_3D	process3d.Particle_Analyzer_3D		VIB_-3.0.4.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Process > Rebin (3D)	Rebin (3D)		item	yes			process3d.Rebin_	process3d.Rebin_		VIB_-3.0.4.jar	PlugInFilter	process3d.Rebin
+Plugins	Plugins > Process > Shape-Based Averaging (Experimental)	Shape-Based Averaging (Experimental)		item	yes			util.RohlfingSBA	util.RohlfingSBA		VIB-lib-2.2.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Process > Convolve (3D)	Convolve (3D)		item	yes			process3d.Convolve_3d	process3d.Convolve_3d		VIB_-3.0.4.jar	PlugInFilter	process3d.Convolve3d
+Plugins	Plugins > Process > Fast FFT (2D/3D)	Fast FFT (2D/3D)		item	yes			registration3d.Fast_FourierTransform	registration3d.Fast_FourierTransform		registration_3d-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration	Registration		submenu	yes								
+Plugins	Plugins > Registration > Descriptor-based registration (2d/3d)	Descriptor-based registration (2d/3d)		item	yes			plugin.Descriptor_based_registration	plugin.Descriptor_based_registration		Descriptor_based_registration-2.1.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Elastic	Elastic		submenu	yes								
+Plugins	Plugins > Registration > Elastic > Test Block Matching Parameters	Test Block Matching Parameters		item	yes			mpicbg.ij.plugin.BlockMatching_TestParameters	mpicbg.ij.plugin.BlockMatching_TestParameters		blockmatching_-2.1.4.jar	PlugIn	mpicbg.ij.plugin.AbstractBlockMatching
+Plugins	Plugins > Registration > Elastic > Elastic Stack Alignment	Elastic Stack Alignment		item	yes			mpicbg.ij.plugin.ElasticAlign	mpicbg.ij.plugin.ElasticAlign		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Elastic > Elastic Montaging	Elastic Montaging		item	yes			mpicbg.ij.plugin.ElasticMontage	mpicbg.ij.plugin.ElasticMontage		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Manual landmark selection (3d)	Manual landmark selection (3d)		item	yes			plugin.Manual_Landmark_Selection	plugin.Manual_Landmark_Selection		Descriptor_based_registration-2.1.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Descriptor-based series registration (2d/3d + t)	Descriptor-based series registration (2d/3d + t)		item	yes			plugin.Descriptor_based_series_registration	plugin.Descriptor_based_series_registration		Descriptor_based_registration-2.1.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > TrakEM2 Folder Watcher	TrakEM2 Folder Watcher		item	yes			fsalign.FS_Align_TrakEM2	fsalign.FS_Align_TrakEM2		FS_Align_TrakEM2-2.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Align Image by line ROI	Align Image by line ROI		item	yes			Align_Image	Align_Image		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Rigid Registration	Rigid Registration		item	yes			vib.RigidRegistration_	vib.RigidRegistration_		VIB_-3.0.4.jar	PlugInFilter	vib.RigidRegistration
+Plugins	Plugins > Registration > Moving Least Squares	Moving Least Squares		item	yes			Moving_Least_Squares	Moving_Least_Squares		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > bUnwarpJ	bUnwarpJ		item	yes			bunwarpj.bUnwarpJ_	bunwarpj.bUnwarpJ_		bUnwarpJ_-2.6.13.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Linear Stack Alignment with SIFT	Linear Stack Alignment with SIFT		item	yes			SIFT_Align	SIFT_Align		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Linear Stack Alignment with SIFT MultiChannel	Linear Stack Alignment with SIFT MultiChannel		item	yes			SIFT_MultiChannel_Align	SIFT_MultiChannel_Align		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Register Virtual Stack Slices	Register Virtual Stack Slices		item	yes			register_virtual_stack.Register_Virtual_Stack_MT	register_virtual_stack.Register_Virtual_Stack_MT		register_virtual_stack_slices-3.0.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Registration > Correct 3D drift	Correct 3D drift		item	yes			script:Plugins/Registration/Correct_3D_drift.py	script:Plugins/Registration/Correct_3D_drift.py		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Ridge Detection	Ridge Detection		item	yes			de.biomedical_imaging.ij.steger.Lines_	de.biomedical_imaging.ij.steger.Lines_		ij_ridge_detect-1.4.1.jar	ExtendedPlugInFilter	java.lang.Object
+Plugins	Plugins > SPIM Registration	SPIM Registration		submenu	yes								
+Plugins	Plugins > SPIM Registration > Bead-based registration	Bead-based registration		item	yes			fiji.plugin.Bead_Registration	fiji.plugin.Bead_Registration		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > SPIM Registration > Multi-view fusion	Multi-view fusion		item	yes			fiji.plugin.Multi_View_Fusion	fiji.plugin.Multi_View_Fusion		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > SPIM Registration > Multi-view deconvolution	Multi-view deconvolution		item	yes			fiji.plugin.Multi_View_Deconvolution	fiji.plugin.Multi_View_Deconvolution		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > SPIM Registration > Utilities	Utilities		submenu	yes								
+Plugins	Plugins > SPIM Registration > Utilities > Apply external transformation	Apply external transformation		item	yes			fiji.plugin.Apply_External_Transformation	fiji.plugin.Apply_External_Transformation		SPIM_Registration-5.0.25.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation	Segmentation		submenu	yes								
+Plugins	Plugins > Segmentation > Segment blob in 3D Viewer	Segment blob in 3D Viewer		item	yes			ij3d.segmentation.Blob_Segmentation_in_3D	ij3d.segmentation.Blob_Segmentation_in_3D		3D_Blob_Segmentation-3.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Balloon	Balloon		item	yes			sc.fiji.balloonSegmentation.BalloonSegmentation_	sc.fiji.balloonSegmentation.BalloonSegmentation_		BalloonSegmentation_-3.0.1.jar	PlugIn	javax.swing.JFrame
+Plugins	Plugins > Segmentation > Graph Cut	Graph Cut		item	yes			graphcut.Graph_Cut	graphcut.Graph_Cut		Graph_Cut-1.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Blow/Lasso Tool	Blow/Lasso Tool		item	yes			plugin.Lasso_	plugin.Lasso_		Lasso_and_Blow_Tool-2.0.2.jar	PlugIn	fiji.tool.AbstractTool
+Plugins	Plugins > Segmentation > Robust Automatic Threshold Selection	Robust Automatic Threshold Selection		item	yes			RATS_	RATS_		RATS_-2.0.2.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Segmentation > SIOX: Simple Interactive Object Extraction	SIOX: Simple Interactive Object Extraction		item	yes			siox.Siox_Segmentation	siox.Siox_Segmentation		Siox_Segmentation-1.0.5.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Apply saved SIOX segmentator	Apply saved SIOX segmentator		item	yes			siox.Load_Segmentation	siox.Load_Segmentation		Siox_Segmentation-1.0.5.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Statistical Region Merging	Statistical Region Merging		item	yes			SRM_	SRM_		Statistical_Region_Merging-2.0.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Segmentation > Trainable Weka Segmentation	Trainable Weka Segmentation		item	yes			trainableSegmentation.Weka_Segmentation	trainableSegmentation.Weka_Segmentation		Trainable_Segmentation-3.3.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Trainable Weka Segmentation 3D	Trainable Weka Segmentation 3D		item	yes			trainableSegmentation.Weka_Segmentation("3D")	trainableSegmentation.Weka_Segmentation	3D	Trainable_Segmentation-3.3.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > deprecated	deprecated		submenu	yes								
+Plugins	Plugins > Segmentation > deprecated > Trainable Segmentation	Trainable Segmentation		item	yes			trainableSegmentation.Trainable_Segmentation	trainableSegmentation.Trainable_Segmentation		Trainable_Segmentation-3.3.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > deprecated > Advanced Weka Segmentation	Advanced Weka Segmentation		item	yes			trainableSegmentation.Weka_Segmentation	trainableSegmentation.Weka_Segmentation		Trainable_Segmentation-3.3.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Color Clustering	Color Clustering		item	yes			trainableSegmentation.unsupervised.Color_Clustering	trainableSegmentation.unsupervised.Color_Clustering		Trainable_Segmentation-3.3.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Segmentation Editor	Segmentation Editor		item	yes			Segmentation_Editor	Segmentation_Editor		VIB_-3.0.4.jar	PlugIn	vib.segment.SegmentationEditor
+Plugins	Plugins > Segmentation > Level Sets	Level Sets		item	yes			levelsets.ij.LevelSet	levelsets.ij.LevelSet		level_sets-1.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Segmentation > Measure Connected Components	Measure Connected Components		item	yes			command:sc.fiji.labkit.ui.plugin.MeasureConnectedComponents	command:sc.fiji.labkit.ui.plugin.MeasureConnectedComponents		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Skeleton	Skeleton		submenu	yes								
+Plugins	Plugins > Skeleton > Skeletonize (2D/3D)	Skeletonize (2D/3D)		item	yes			sc.fiji.skeletonize3D.Skeletonize3D_	sc.fiji.skeletonize3D.Skeletonize3D_		Skeletonize3D_-2.1.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Stacks	Stacks		submenu	yes								
+Plugins	Plugins > Stacks > Crop (3D)	Crop (3D)		item	yes			stacks.Three_Pane_Crop	stacks.Three_Pane_Crop		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stacks > Average Images	Average Images		item	yes			vib.Average_Images	vib.Average_Images		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching	Stitching		submenu	yes								
+Plugins	Plugins > Stitching > Pairwise stitching	Pairwise stitching		item	yes			plugin.Stitching_Pairwise	plugin.Stitching_Pairwise		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > Grid/Collection stitching	Grid/Collection stitching		item	yes			plugin.Stitching_Grid	plugin.Stitching_Grid		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > deprecated	deprecated		submenu	yes								
+Plugins	Plugins > Stitching > deprecated > 2D Stitching	2D Stitching		item	yes			Stitching_2D	Stitching_2D		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > deprecated > 3D Stitching	3D Stitching		item	yes			Stitching_3D	Stitching_3D		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > deprecated > Stitch Grid of Images	Stitch Grid of Images		item	yes			Stitch_Image_Grid	Stitch_Image_Grid		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > deprecated > Stitch Sequence of Grids of Images	Stitch Sequence of Grids of Images		item	yes			Stitch_Image_Grid_Sequence	Stitch_Image_Grid_Sequence		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > deprecated > Stitch Collection of Images	Stitch Collection of Images		item	yes			Stitch_Image_Collection	Stitch_Image_Collection		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > deprecated > Stitch Directory with Images (unknown configuration)	Stitch Directory with Images (unknown configuration)		item	yes			Stitch_Image_Directory	Stitch_Image_Directory		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Stitching > deprecated > Stitch Multiple Series or Tile Scan File	Stitch Multiple Series or Tile Scan File		item	yes			Stitch_Multiple_Series_File	Stitch_Multiple_Series_File		Stitching_-3.1.9.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Time Lapse	Time Lapse		submenu	yes								
+Plugins	Plugins > Time Lapse > Circle Interpolator	Circle Interpolator		item	yes			sc.fiji.timelapse.Circle_Interpolator	sc.fiji.timelapse.Circle_Interpolator		Time_Lapse-2.1.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Time Lapse > LOI Interpolator	LOI Interpolator		item	yes			sc.fiji.timelapse.LOI_Interpolator	sc.fiji.timelapse.LOI_Interpolator		Time_Lapse-2.1.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Time Lapse > LOI Interpolator Tool	LOI Interpolator Tool		item	yes			sc.fiji.timelapse.LOI_Interpolator_Tool	sc.fiji.timelapse.LOI_Interpolator_Tool		Time_Lapse-2.1.1.jar	PlugIn	fiji.tool.AbstractTrackingTool
+Plugins	Plugins > Time Lapse > Phase Map	Phase Map		item	yes			sc.fiji.timelapse.Phase_Map	sc.fiji.timelapse.Phase_Map		Time_Lapse-2.1.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Time Lapse > Combine Profile Stacks	Combine Profile Stacks		item	yes			sc.fiji.timelapse.Combine_Profile_Stacks	sc.fiji.timelapse.Combine_Profile_Stacks		Time_Lapse-2.1.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Time Lapse > Gaussian-based stack focuser	Gaussian-based stack focuser		item	yes			sc.fiji.timelapse.Gaussian_Stack_Focuser	sc.fiji.timelapse.Gaussian_Stack_Focuser		Time_Lapse-2.1.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Tracking	Tracking		submenu	yes								
+Plugins	Plugins > Tracking > MTrack2 	MTrack2 	yes	item	yes			MTrack2_	MTrack2_		MTrack2_-2.0.1.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Tracking > Manual Tracking	Manual Tracking		item	yes			Manual_Tracking	Manual_Tracking		Manual_Tracking-2.1.1.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Plugins	Plugins > Tracking > ToAST	ToAST		item	yes			ToAST25_	ToAST25_		ToAST_-25.0.2.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Tracking > TrackMate	TrackMate		item	yes			fiji.plugin.trackmate.TrackMateRunner	fiji.plugin.trackmate.TrackMateRunner		TrackMate-7.11.1.jar	PlugIn	fiji.plugin.trackmate.TrackMatePlugIn
+Plugins	Plugins > Tracking > Load a TrackMate file	Load a TrackMate file		item	yes			fiji.plugin.trackmate.LoadTrackMatePlugIn	fiji.plugin.trackmate.LoadTrackMatePlugIn		TrackMate-7.11.1.jar	PlugIn	fiji.plugin.trackmate.TrackMatePlugIn
+Plugins	Plugins > Tracking > Manual tracking with TrackMate	Manual tracking with TrackMate		item	yes			fiji.plugin.trackmate.ManualTrackingPlugIn	fiji.plugin.trackmate.ManualTrackingPlugIn		TrackMate-7.11.1.jar	PlugIn	fiji.plugin.trackmate.TrackMatePlugIn
+Plugins	Plugins > Tracking > FilamentDetector	FilamentDetector		item	yes			command:sc.fiji.filamentdetector.FilamentDetectorPlugin	command:sc.fiji.filamentdetector.FilamentDetectorPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Transform	Transform		submenu	yes								
+Plugins	Plugins > Transform > Spline Deformation Generator	Spline Deformation Generator		item	yes			SplineDeformationGenerator.SplineDeformationGenerator_	SplineDeformationGenerator.SplineDeformationGenerator_		SplineDeformationGenerator_-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Transform > Distortion Correction	Distortion Correction		item	yes			lenscorrection.Distortion_Correction	lenscorrection.Distortion_Correction		TrakEM2_-1.3.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Transform > Interactive Rigid	Interactive Rigid		item	yes			Transform_Rigid	Transform_Rigid		mpicbg_-1.5.0.jar	PlugIn	mpicbg.ij.InteractiveInvertibleCoordinateTransform
+Plugins	Plugins > Transform > Interactive Similarity	Interactive Similarity		item	yes			Transform_Similarity	Transform_Similarity		mpicbg_-1.5.0.jar	PlugIn	mpicbg.ij.InteractiveInvertibleCoordinateTransform
+Plugins	Plugins > Transform > Interactive Affine	Interactive Affine		item	yes			Transform_Affine	Transform_Affine		mpicbg_-1.5.0.jar	PlugIn	mpicbg.ij.InteractiveInvertibleCoordinateTransform
+Plugins	Plugins > Transform > Interactive Perspective	Interactive Perspective		item	yes			Transform_Perspective	Transform_Perspective		mpicbg_-1.5.0.jar	PlugIn	mpicbg.ij.InteractiveInvertibleCoordinateTransform
+Plugins	Plugins > Transform > Interactive Moving Least Squares	Interactive Moving Least Squares		item	yes			Transform_MovingLeastSquaresMesh	Transform_MovingLeastSquaresMesh		mpicbg_-1.5.0.jar	PlugIn	mpicbg.ij.InteractiveMapping
+Plugins	Plugins > Transform > Interactive Stack Rotation	Interactive Stack Rotation		item	yes			Stack_Rotate	Stack_Rotate		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Transform > Landmark Correspondences	Landmark Correspondences		item	yes			Transform_Roi	Transform_Roi		mpicbg_-1.5.0.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Transform > Panorama equirectangular view	Panorama equirectangular view		item	yes			mpicbg.panorama.Panorama_View	mpicbg.panorama.Panorama_View		panorama_-3.0.2.jar	PlugIn	mpicbg.panorama.AbstractPanorama_View
+Plugins	Plugins > Transform > Transform Virtual Stack Slices	Transform Virtual Stack Slices		item	yes			register_virtual_stack.Transform_Virtual_Stack_MT	register_virtual_stack.Transform_Virtual_Stack_MT		register_virtual_stack_slices-3.0.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Transform > Interactive Thin Plate Spline	Interactive Thin Plate Spline		item	yes			Transform_ThinPlateSpline	Transform_ThinPlateSpline		trakem2_tps-2.0.0.jar	PlugIn	mpicbg.ij.InteractiveMapping
+Plugins	Plugins > Transform > Z-Spacing Correction	Z-Spacing Correction		item	yes			org.janelia.thickness.plugin.ZPositionCorrection	org.janelia.thickness.plugin.ZPositionCorrection		z_spacing-1.1.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities	Utilities		submenu	yes								
+Plugins	Plugins > Utilities > CPU Meter	CPU Meter		item	yes			CPU_Meter	CPU_Meter		CPU_Meter-2.0.2.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Debugging	Debugging		submenu	yes								
+Plugins	Plugins > Utilities > Debugging > Test Marching Cubes	Test Marching Cubes		item	yes			MC_Test	MC_Test		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Debugging > Test Java3D	Test Java3D		item	yes			Test_Java3D	Test_Java3D		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Fiji	Fiji		submenu	yes								
+Plugins	Plugins > Utilities > Fiji > New Fiji News	New Fiji News		item	yes			fiji.Wiki_Editor("news")	fiji.Wiki_Editor	news	Fiji_Developer-2.0.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Fiji > New Fiji Tutorial	New Fiji Tutorial		item	yes			fiji.Wiki_Editor("tutorial-maker")	fiji.Wiki_Editor	tutorial-maker	Fiji_Developer-2.0.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Fiji > New Fiji Wiki Screenshot	New Fiji Wiki Screenshot		item	yes			fiji.Wiki_Editor("screenshot")	fiji.Wiki_Editor	screenshot	Fiji_Developer-2.0.8.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Fiji > Upload Image to Fiji Wiki	Upload Image to Fiji Wiki		item	yes			fiji.Upload_Image_To_Wiki	fiji.Upload_Image_To_Wiki		Fiji_Developer-2.0.8.jar	PlugInFilter	java.lang.Object
+Plugins	Plugins > Utilities > Fiji > Inspect Java Objects	Inspect Java Objects		item	yes			fiji.debugging.Object_Inspector	fiji.debugging.Object_Inspector		fiji-lib-2.1.3.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Make Fiji Package	Make Fiji Package		item	yes			fiji.packaging.Package_Maker	fiji.packaging.Package_Maker		Fiji_Package_Maker-2.1.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Repeat a Recent Command	Repeat a Recent Command		item	yes			fiji.util.Recent_Commands	fiji.util.Recent_Commands		Fiji_Plugins-3.1.3.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > IJ Robot	IJ Robot		item	yes			IJ_Robot	IJ_Robot		IJ_Robot-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Thread killer	Thread killer		item	yes			Thread_Killer	Thread_Killer		Thread_Killer-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities > Collect Garbage	Collect Garbage		item	yes			CollectGarbage_	CollectGarbage_		VIB_-3.0.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Volume Viewer	Volume Viewer		item	yes			fiji.plugin.volumeviewer.Volume_Viewer	fiji.plugin.volumeviewer.Volume_Viewer		Volume_Viewer-2.01.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > wrmtrck	wrmtrck		submenu	yes								
+Plugins	Plugins > wrmtrck > Stack Deflicker	Stack Deflicker		item	yes			script:wrmtrck/Stack_Deflicker.java	script:wrmtrck/Stack_Deflicker.java		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > wrmtrck > wrMTrck 	wrMTrck 	yes	item	yes			wrmtrck.wrMTrck_	wrmtrck.wrMTrck_		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Debug	Debug		submenu	yes								
+Plugins	Plugins > Debug > Dump Stack	Dump Stack		item	yes			command:org.scijava.plugins.commands.debug.DumpStack	command:org.scijava.plugins.commands.debug.DumpStack		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Debug > Inspect Objects	Inspect Objects		item	yes			command:org.scijava.ui.swing.commands.InspectObjects	command:org.scijava.ui.swing.commands.InspectObjects		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Debug > System Information	System Information		item	yes			command:org.scijava.plugins.commands.debug.SystemInformation	command:org.scijava.plugins.commands.debug.SystemInformation		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Debug > Watch Events	Watch Events		item	yes			command:org.scijava.ui.swing.commands.WatchEvents	command:org.scijava.ui.swing.commands.WatchEvents		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Sandbox	Sandbox		submenu	yes								
+Plugins	Plugins > Sandbox > Mandelbrot Set	Mandelbrot Set		item	yes			command:net.imagej.plugins.commands.debug.MandelbrotSetImage	command:net.imagej.plugins.commands.debug.MandelbrotSetImage		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Sandbox > Dialog Prompt Demo	Dialog Prompt Demo		item	yes			command:org.scijava.ui.swing.commands.DialogPromptDemo	command:org.scijava.ui.swing.commands.DialogPromptDemo		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > AutoRun	AutoRun		submenu	yes								
+Plugins	Plugins > AutoRun > Check Required Update Sites	Check Required Update Sites		item	yes			script:Plugins/AutoRun/Check_Required_Update_Sites.js	script:Plugins/AutoRun/Check_Required_Update_Sites.js		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Kymograph	Kymograph		submenu	yes								
+Plugins	Plugins > Kymograph > KymographBuilder	KymographBuilder		item	yes			command:sc.fiji.kymographBuilder.KymographBuilder	command:sc.fiji.kymographBuilder.KymographBuilder		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Labkit	Labkit		submenu	yes								
+Plugins	Plugins > Labkit > Macro Recordable	Macro Recordable		submenu	yes								
+Plugins	Plugins > Labkit > Macro Recordable > Calculate Probability Map With Labkit	Calculate Probability Map With Labkit		item	yes			command:sc.fiji.labkit.ui.plugin.CalculateProbabilityMapWithLabkitPlugin	command:sc.fiji.labkit.ui.plugin.CalculateProbabilityMapWithLabkitPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Labkit > Macro Recordable > Calculate Probability Map for Images in Directory with Labkit	Calculate Probability Map for Images in Directory with Labkit		item	yes			command:sc.fiji.labkit.ui.plugin.LabkitProbabilityMapForImagesInDirectoryPlugin	command:sc.fiji.labkit.ui.plugin.LabkitProbabilityMapForImagesInDirectoryPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Labkit > Macro Recordable > Segment Image With Labkit	Segment Image With Labkit		item	yes			command:sc.fiji.labkit.ui.plugin.SegmentImageWithLabkitPlugin	command:sc.fiji.labkit.ui.plugin.SegmentImageWithLabkitPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Labkit > Macro Recordable > Segment Images in Directory with Labkit	Segment Images in Directory with Labkit		item	yes			command:sc.fiji.labkit.ui.plugin.LabkitSegmentImagesInDirectoryPlugin	command:sc.fiji.labkit.ui.plugin.LabkitSegmentImagesInDirectoryPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Labkit > Open Current Image With Labkit	Open Current Image With Labkit		item	yes			command:sc.fiji.labkit.ui.plugin.LabkitPlugin	command:sc.fiji.labkit.ui.plugin.LabkitPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Labkit > Open Image File With Labkit	Open Image File With Labkit		item	yes			command:sc.fiji.labkit.ui.plugin.LabkitImportPlugin	command:sc.fiji.labkit.ui.plugin.LabkitImportPlugin		NOT_LOADED	NOT_LOADED	
+Plugins	Plugins > Scripting	Scripting		submenu	yes								
+Plugins	Plugins > Scripting > Script Interpreter	Script Interpreter		item	yes			command:org.scijava.ui.swing.script.ScriptInterpreterPlugin	command:org.scijava.ui.swing.script.ScriptInterpreterPlugin		NOT_LOADED	NOT_LOADED	
+Window	Window > Show All	Show All		item	yes	93		ij.plugin.WindowOrganizer("show")	ij.plugin.WindowOrganizer	show	ij-1.54p.jar	PlugIn	java.lang.Object
+Window	Window > Main Window [enter]	Main Window [enter]		item	yes			ij.plugin.WindowOrganizer("imagej")	ij.plugin.WindowOrganizer	imagej	ij-1.54p.jar	PlugIn	java.lang.Object
+Window	Window > Put Behind [tab]	Put Behind [tab]		item	yes			ij.plugin.Commands("tab")	ij.plugin.Commands	tab	ij-1.54p.jar	PlugIn	java.lang.Object
+Window	Window > Cascade	Cascade		item	yes			ij.plugin.WindowOrganizer("cascade")	ij.plugin.WindowOrganizer	cascade	ij-1.54p.jar	PlugIn	java.lang.Object
+Window	Window > Tile	Tile		item	yes			ij.plugin.WindowOrganizer("tile")	ij.plugin.WindowOrganizer	tile	ij-1.54p.jar	PlugIn	java.lang.Object
+Window	Window > Console	Console		item	yes			command:org.scijava.ui.swing.console.ShowConsole	command:org.scijava.ui.swing.console.ShowConsole		NOT_LOADED	NOT_LOADED	
+Help	Help > ImageJ Website...	ImageJ Website...		item	yes			ij.plugin.BrowserLauncher	ij.plugin.BrowserLauncher		ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > Dev. Resources...	Dev. Resources...		item	yes			ij.plugin.BrowserLauncher("http://imagej.net/ij/developer/index.html")	ij.plugin.BrowserLauncher	http://imagej.net/ij/developer/index.html	ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > Macro Functions...	Macro Functions...		item	yes			ij.plugin.BrowserLauncher("https://wsr.imagej.net/developer/macro/functions.html")	ij.plugin.BrowserLauncher	https://wsr.imagej.net/developer/macro/functions.html	ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > Examples	Examples		submenu	yes								
+Help	Help > Examples > Plots	Plots		submenu	yes								
+Help	Help > Examples > Plots > Example Plot	Example Plot		item	yes			NONE					
+Help	Help > Examples > Plots > Semi-log Plot	Semi-log Plot		item	yes			NONE					
+Help	Help > Examples > Plots > Arrow Plot	Arrow Plot		item	yes			NONE					
+Help	Help > Examples > Plots > Damped Wave Plot	Damped Wave Plot		item	yes			NONE					
+Help	Help > Examples > Plots > Dynamic Plot	Dynamic Plot		item	yes			NONE					
+Help	Help > Examples > Plots > Dynamic Plot 2D	Dynamic Plot 2D		item	yes			NONE					
+Help	Help > Examples > Plots > Custom Plot Symbols	Custom Plot Symbols		item	yes			NONE					
+Help	Help > Examples > Plots > Histograms	Histograms		item	yes			NONE					
+Help	Help > Examples > Plots > Bar Charts	Bar Charts		item	yes			NONE					
+Help	Help > Examples > Plots > Shapes	Shapes		item	yes			NONE					
+Help	Help > Examples > Plots > Plot Styles	Plot Styles		item	yes			NONE					
+Help	Help > Examples > Plots > Random Data	Random Data		item	yes			NONE					
+Help	Help > Examples > Plots > Plot Results	Plot Results		item	yes			NONE					
+Help	Help > Examples > Plots > Plot With Spectrum	Plot With Spectrum		item	yes			NONE					
+Help	Help > Examples > Tools	Tools		submenu	yes								
+Help	Help > Examples > Tools > Annular Selection	Annular Selection		item	yes			NONE					
+Help	Help > Examples > Tools > Big Cursor	Big Cursor		item	yes			NONE					
+Help	Help > Examples > Tools > Circle Tool	Circle Tool		item	yes			NONE					
+Help	Help > Examples > Tools > Point Picker	Point Picker		item	yes			NONE					
+Help	Help > Examples > Tools > Star Tool	Star Tool		item	yes			NONE					
+Help	Help > Examples > Tools > Animated Icon Tool	Animated Icon Tool		item	yes			NONE					
+Help	Help > Examples > Macro	Macro		submenu	yes								
+Help	Help > Examples > Macro > Sphere	Sphere		item	yes			NONE					
+Help	Help > Examples > Macro > Dialog Box	Dialog Box		item	yes			NONE					
+Help	Help > Examples > Macro > Process Folder	Process Folder		item	yes			NONE					
+Help	Help > Examples > Macro > OpenDialog Demo	OpenDialog Demo		item	yes			NONE					
+Help	Help > Examples > Macro > Save All Images	Save All Images		item	yes			NONE					
+Help	Help > Examples > Macro > Sine/Cosine Table	Sine/Cosine Table		item	yes			NONE					
+Help	Help > Examples > Macro > Non-numeric Table	Non-numeric Table		item	yes			NONE					
+Help	Help > Examples > Macro > Overlay	Overlay		item	yes			NONE					
+Help	Help > Examples > Macro > Stack Overlay	Stack Overlay		item	yes			NONE					
+Help	Help > Examples > Macro > Array Functions	Array Functions		item	yes			NONE					
+Help	Help > Examples > Macro > Dual Progress Bars	Dual Progress Bars		item	yes			NONE					
+Help	Help > Examples > Macro > Grab Viridis Colormap	Grab Viridis Colormap		item	yes			NONE					
+Help	Help > Examples > Macro > Custom Measurement	Custom Measurement		item	yes			NONE					
+Help	Help > Examples > Macro > Synthetic Images	Synthetic Images		item	yes			NONE					
+Help	Help > Examples > Macro > Spiral Rotation	Spiral Rotation		item	yes			NONE					
+Help	Help > Examples > Macro > Curve Fitting	Curve Fitting		item	yes			NONE					
+Help	Help > Examples > Macro > Colors of 2021	Colors of 2021		item	yes			NONE					
+Help	Help > Examples > Macro > Turtle Graphics	Turtle Graphics		item	yes			NONE					
+Help	Help > Examples > Macro > Easter Eggs	Easter Eggs		item	yes			NONE					
+Help	Help > Examples > JavaScript	JavaScript		submenu	yes								
+Help	Help > Examples > JavaScript > Sphere	Sphere		item	yes			NONE					
+Help	Help > Examples > JavaScript > Plasma Cloud	Plasma Cloud		item	yes			script:Examples/Plasma_Cloud.rb	script:Examples/Plasma_Cloud.rb		NOT_LOADED	NOT_LOADED	
+Help	Help > Examples > JavaScript > Cloud Debugger	Cloud Debugger		item	yes			NONE					
+Help	Help > Examples > JavaScript > Synthetic Images	Synthetic Images		item	yes			NONE					
+Help	Help > Examples > JavaScript > Points	Points		item	yes			NONE					
+Help	Help > Examples > JavaScript > Spiral Rotation	Spiral Rotation		item	yes			NONE					
+Help	Help > Examples > JavaScript > Example Plot	Example Plot		item	yes			NONE					
+Help	Help > Examples > JavaScript > Semi-log Plot	Semi-log Plot		item	yes			NONE					
+Help	Help > Examples > JavaScript > Arrow Plot	Arrow Plot		item	yes			NONE					
+Help	Help > Examples > JavaScript > Dynamic Plot	Dynamic Plot		item	yes			NONE					
+Help	Help > Examples > JavaScript > Plot Styles	Plot Styles		item	yes			NONE					
+Help	Help > Examples > JavaScript > Plot Random Data	Plot Random Data		item	yes			NONE					
+Help	Help > Examples > JavaScript > Histogram Plots	Histogram Plots		item	yes			NONE					
+Help	Help > Examples > JavaScript > JPEG Quality Plot	JPEG Quality Plot		item	yes			NONE					
+Help	Help > Examples > JavaScript > Process Folder	Process Folder		item	yes			NONE					
+Help	Help > Examples > JavaScript > Sine/Cosine Table	Sine/Cosine Table		item	yes			NONE					
+Help	Help > Examples > JavaScript > Non-numeric Table	Non-numeric Table		item	yes			NONE					
+Help	Help > Examples > JavaScript > Overlay	Overlay		item	yes			NONE					
+Help	Help > Examples > JavaScript > Stack Overlay	Stack Overlay		item	yes			NONE					
+Help	Help > Examples > JavaScript > Dual Progress Bars	Dual Progress Bars		item	yes			NONE					
+Help	Help > Examples > JavaScript > Gamma Adjuster	Gamma Adjuster		item	yes			NONE					
+Help	Help > Examples > JavaScript > Custom Measurement	Custom Measurement		item	yes			NONE					
+Help	Help > Examples > JavaScript > Terabyte VirtualStack	Terabyte VirtualStack		item	yes			NONE					
+Help	Help > Examples > JavaScript > Event Listener	Event Listener		item	yes			NONE					
+Help	Help > Examples > JavaScript > FFT Filter	FFT Filter		item	yes			NONE					
+Help	Help > Examples > JavaScript > Curve Fitting	Curve Fitting		item	yes			NONE					
+Help	Help > Examples > JavaScript > Overlay Text	Overlay Text		item	yes			NONE					
+Help	Help > Examples > JavaScript > Crop Multiple Rois	Crop Multiple Rois		item	yes			NONE					
+Help	Help > Examples > JavaScript > Show all LUTs	Show all LUTs		item	yes			NONE					
+Help	Help > Examples > JavaScript > Dialog Demo	Dialog Demo		item	yes			NONE					
+Help	Help > Examples > BeanShell	BeanShell		submenu	yes								
+Help	Help > Examples > BeanShell > Sphere	Sphere		item	yes			NONE					
+Help	Help > Examples > BeanShell > Example Plot	Example Plot		item	yes			NONE					
+Help	Help > Examples > BeanShell > Semi-log Plot	Semi-log Plot		item	yes			NONE					
+Help	Help > Examples > BeanShell > Arrow Plot	Arrow Plot		item	yes			NONE					
+Help	Help > Examples > BeanShell > Sine/Cosine Table	Sine/Cosine Table		item	yes			NONE					
+Help	Help > Examples > Python	Python		submenu	yes								
+Help	Help > Examples > Python > Sphere	Sphere		item	yes			NONE					
+Help	Help > Examples > Python > Animated Gaussian Blur	Animated Gaussian Blur		item	yes			NONE					
+Help	Help > Examples > Python > Spiral Rotation	Spiral Rotation		item	yes			NONE					
+Help	Help > Examples > Python > Overlay	Overlay		item	yes			NONE					
+Help	Help > Examples > Java	Java		submenu	yes								
+Help	Help > Examples > Java > Sphere	Sphere		item	yes			NONE					
+Help	Help > Examples > Java > Plasma Cloud	Plasma Cloud		item	yes			script:Examples/Plasma_Cloud.rb	script:Examples/Plasma_Cloud.rb		NOT_LOADED	NOT_LOADED	
+Help	Help > Examples > Java > Gamma Adjuster	Gamma Adjuster		item	yes			NONE					
+Help	Help > Examples > Java > Plugin	Plugin		item	yes			ij.plugin.NewPlugin("plugin")	ij.plugin.NewPlugin	plugin	null	PlugIn	java.lang.Object
+Help	Help > Examples > Java > Plugin Filter	Plugin Filter		item	yes			ij.plugin.NewPlugin("filter")	ij.plugin.NewPlugin	filter	null	PlugIn	java.lang.Object
+Help	Help > Examples > Java > Plugin Frame	Plugin Frame		item	yes			ij.plugin.NewPlugin("frame")	ij.plugin.NewPlugin	frame	null	PlugIn	java.lang.Object
+Help	Help > Examples > Java > Plugin Tool	Plugin Tool		item	yes			ij.plugin.NewPlugin("plugin-tool")	ij.plugin.NewPlugin	plugin-tool	null	PlugIn	java.lang.Object
+Help	Help > Examples > Autorun Examples	Autorun Examples		checkbox:off	yes			NONE					
+Help	Help > Examples > Open as Panel	Open as Panel		item	yes			ij.plugin.SimpleCommands("opencp")	ij.plugin.SimpleCommands	opencp	ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > Update ImageJ...	Update ImageJ...		item	yes			ij.plugin.ImageJ_Updater	ij.plugin.ImageJ_Updater		ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > Release Notes...	Release Notes...		item	yes			ij.plugin.BrowserLauncher("https://wsr.imagej.net/notes.html")	ij.plugin.BrowserLauncher	https://wsr.imagej.net/notes.html	ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > Refresh Menus	Refresh Menus		item	yes			ij.plugin.ImageJ_Updater("menus")	ij.plugin.ImageJ_Updater	menus	ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > About Plugins	About Plugins		submenu	yes								
+Help	Help > About Plugins > About This Submenu...	About This Submenu...		item	yes			ij.plugin.SimpleCommands("about")	ij.plugin.SimpleCommands	about	ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > About Plugins > Color Histogram...	Color Histogram...		item	yes			ColorHistogram_("about")	ColorHistogram_	about	Color_Histogram-2.0.7.jar	PlugInFilter	java.lang.Object
+Help	Help > About Plugins > Gray Morphology...	Gray Morphology...		item	yes			GrayMorphology_("about")	GrayMorphology_	about	Gray_Morphology-2.3.5.jar	PlugInFilter	java.lang.Object
+Help	Help > About Plugins > Image5D...	Image5D...		item	yes			sc.fiji.i5d.plugin.I5D_about("about")	sc.fiji.i5d.plugin.I5D_about	about	Image_5D-2.0.2.jar	PlugIn	java.lang.Object
+Help	Help > About Plugins > LSMReader...	LSMReader...		item	yes			LSM_Reader("about")	LSM_Reader	about	LSM_Reader-4.1.2.jar	PlugIn	ij.ImagePlus
+Help	Help > About Plugins > LSMToolbox...	LSMToolbox...		item	yes			LSM_Toolbox("about")	LSM_Toolbox	about	LSM_Toolbox-4.1.2.jar	PlugIn	java.lang.Object
+Help	Help > About Plugins > Robust Automatic Threshold Selection 	Robust Automatic Threshold Selection 	yes	item	yes			About_RATS	About_RATS		RATS_-2.0.2.jar	PlugIn	java.lang.Object
+Help	Help > About Plugins > Sync Windows...	Sync Windows...		item	yes			Sync_Windows("about")	Sync_Windows	about	Sync_Win-1.7-fiji4.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+Help	Help > About Plugins > Sync Measure 3D...	Sync Measure 3D...		item	yes			Sync_Measure_3D("about")	Sync_Measure_3D	about	Sync_Win-1.7-fiji4.jar	PlugInFrame	Sync_Windows
+Help	Help > About Plugins > About TrakEM2...	About TrakEM2...		item	yes			ini.trakem2.utils.Utils	ini.trakem2.utils.Utils		TrakEM2_-1.3.8.jar	PlugIn	java.lang.Object
+Help	Help > About Plugins > About bUnwarpJ...	About bUnwarpJ...		item	yes			bunwarpj.Credits	bunwarpj.Credits		bUnwarpJ_-2.6.13.jar	PlugIn	java.lang.Object
+Help	Help > About Plugins > Bio-Formats Plugins...	Bio-Formats Plugins...		item	yes			loci.plugins.About("")	loci.plugins.About		bio-formats_plugins-7.0.0.jar	PlugIn	java.lang.Object
+Help	Help > About ImageJ...	About ImageJ...		item	yes			ij.plugin.AboutBox	ij.plugin.AboutBox		ij-1.54p.jar	PlugIn	java.lang.Object
+Help	Help > Report a Bug	Report a Bug		item	yes			Bug_Submitter.Bug_Submitter	Bug_Submitter.Bug_Submitter		Bug_Submitter-2.1.1.jar	PlugIn	java.lang.Object
+Help	Help > Help on Menu Item	Help on Menu Item		item	yes			fiji.help.Context_Help	fiji.help.Context_Help		Fiji_Plugins-3.1.3.jar	PlugIn	fiji.util.MenuItemDiverter
+Help	Help > Update...	Update...		item	yes			command:net.imagej.ui.swing.updater.ImageJUpdater	command:net.imagej.ui.swing.updater.ImageJUpdater		NOT_LOADED	NOT_LOADED	
+Help	Help > Upload Sample Image...	Upload Sample Image...		item	yes			command:net.imagej.plugins.commands.upload.SampleImageUploader	command:net.imagej.plugins.commands.upload.SampleImageUploader		NOT_LOADED	NOT_LOADED	
+<popup>	<popup> > Help...	Help...		item	yes			NONE					
+<popup>	<popup> > Rename...	Rename...		item	yes			ij.plugin.SimpleCommands("rename")	ij.plugin.SimpleCommands	rename	ij-1.54p.jar	PlugIn	java.lang.Object
+<popup>	<popup> > Duplicate...	Duplicate...		item	yes			ij.plugin.Duplicator	ij.plugin.Duplicator		ij-1.54p.jar	PlugIn	java.lang.Object
+<popup>	<popup> > Original Scale	Original Scale		item	yes			ij.plugin.Zoom("orig")	ij.plugin.Zoom	orig	ij-1.54p.jar	PlugIn	java.lang.Object
+<popup>	<popup> > Paste Control...	Paste Control...		item	yes			ij.plugin.frame.PasteController	ij.plugin.frame.PasteController		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+<popup>	<popup> > Record...	Record...		item	yes			ij.plugin.frame.Recorder	ij.plugin.frame.Recorder		null	PlugInFrame	ij.plugin.frame.PlugInFrame
+<popup>	<popup> > Capture Screen 	Capture Screen 	yes	item	yes			NONE					
+<popup>	<popup> > Monitor Memory...	Monitor Memory...		item	yes			ij.plugin.frame.MemoryMonitor	ij.plugin.frame.MemoryMonitor		ij-1.54p.jar	PlugInFrame	ij.plugin.frame.PlugInFrame
+<popup>	<popup> > Find Commands...	Find Commands...		item	yes			ij.plugin.CommandFinder	ij.plugin.CommandFinder		null	PlugIn	java.lang.Object
+<popup>	<popup> > Control Panel...	Control Panel...		item	yes			ij.plugin.ControlPanel	ij.plugin.ControlPanel		ij-1.54p.jar	PlugIn	java.lang.Object
+<popup>	<popup> > Startup Macros...	Startup Macros...		item	yes			ij.plugin.Commands("startup")	ij.plugin.Commands	startup	ij-1.54p.jar	PlugIn	java.lang.Object
+<popup>	<popup> > Search...	Search...		item	yes			ij.plugin.SimpleCommands("search")	ij.plugin.SimpleCommands	search	ij-1.54p.jar	PlugIn	java.lang.Object
