@@ -150,6 +150,31 @@ author will be, and the two poll sites' disagreement is written there too so tha
 (`ParticleAnalyzer` and `ImageCanvas` are their only pollers); `showStatus`'s
 thread-keyed `!` protection (`IJ.java:452-462`), recorded as a named absence in
 `ij1/ij.py` because no PyFiji command sends such a message; `Undo`, which is
-[#33](https://github.com/aseeber/PyFiji/issues/33); and `GenericDialog`'s modality
+[#33](https://github.com/aseeber/PyFiji/issues/33); ~~and `GenericDialog`'s modality
 from a worker thread, which is milestone 2's and is where the AWT-to-Qt difference
-will be sharpest.
+will be sharpest.~~
+
+> **The modality question is answered by
+> [#37](https://github.com/aseeber/PyFiji/issues/37), and decision 4 above is what
+> answered it.** The difference really is sharp — AWT's `Dialog.setVisible(true)`
+> starts a **nested event pump on the calling thread**, so `ZProjector` reads
+> `gd.getNextNumber()` on the line after `gd.showDialog()` whichever thread it is on,
+> and Qt forbids touching a widget off the GUI thread at all. But it needed no new
+> mechanism: `GenericDialog.show_dialog` emits on the Marshal and waits on a
+> `threading.Event`, and **`AutoConnection` makes that one code path serve both entry
+> points**. A worker's emit is queued, so it returns at once and the worker blocks
+> while the GUI thread runs `exec()`; the GUI thread's own emit is delivered
+> *directly*, so `exec()` opens its nested loop inside the emit and the Event is
+> already set by the time the wait is reached — which is AWT's behaviour exactly.
+> Measured rather than reasoned: the probe recorded `exec()` returning *before* the
+> emit on the GUI thread and after it on a worker. So the clause in decision 4 about
+> not forcing `QueuedConnection` turns out to have been load-bearing for a case it
+> was not written for.
+>
+> Two consequences worth carrying. The dialog is **application-modal**, so a user
+> cannot start a second command while one waits — the same thing AWT's modal dialog
+> prevents, arrived at by a different route. And the modal run is factored behind
+> `ui/generic_dialog.run_modal` **so the test suite can drive the whole hop without
+> showing a window**: `exec()` shows one and then waits for a person, so a test
+> reaching it hangs rather than fails, which is the third time this repo has met that
+> failure and the second time the durable fix was upstream in the tests.

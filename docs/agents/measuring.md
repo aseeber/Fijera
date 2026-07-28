@@ -199,6 +199,28 @@ glyph rasterises. `tools/java_text_ref.js` is the worked example. It replaces
 neither of the others — it knows nothing about ij1's configuration, and it cannot
 tell you what ij1 *asks for*.
 
+**It reaches the AWT *peers* too, which is more than Java2D.** `tools/awt_dialog_peers.js`
+builds real `Label`, `Button`, `TextField`, `Choice` and `Checkbox` components in a
+`Frame`, `pack()`s it and reads `getPreferredSize()` — so the numbers are **Windows'**
+arithmetic, obtained with no Fiji running and no risk to `IJ_Prefs.txt`. That is the only
+way to get the sizes a `GenericDialog`'s `GridBagLayout` is actually fed: they have no ij1
+source to cite, and the dialog cannot be pixel-diffed because the peers are native.
+
+Three things that make it work, each learned the hard way:
+
+- **Sweep the input the rule might depend on, not just the one case the app shows.**
+  Measuring the real dialog gives exactly one `TextField` and one `Choice`, and one
+  specimen cannot separate `charWidth('0')*columns + 24` from a literal `7*columns + 24`.
+  Sweeping columns 1–12 and font sizes 10–16 settles it, because `charWidth('0')` runs
+  6,6,7,7,8,8,9 and the width tracks it at every size.
+- **`getPreferredSize()` and `getBounds()` can disagree, and the difference is the
+  peer's.** A `Choice` reports 132×**21** and occupies 132×**22** — with `setLayout(null)`
+  and no layout manager in the picture, so the layout is innocent. Both numbers are real
+  and have different jobs: 21 is what positions it, 22 is what covers the screen.
+- **The advances a peer sizes itself from are GDI's, not `FontMetrics`'s.** They agree at
+  12 px and differ by a pixel at 10, so subtract the right one — CONTEXT.md's twenty-first
+  caution is this mistake.
+
 ### 4. Ask Windows, not Java
 
 Some of what a teammate sees is laid out by the OS rather than by ij1, and there
@@ -227,7 +249,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the twenty standing cautions that
+files without Fiji or Python being the judge). And the twenty-one standing cautions that
 attach to them.
 
 Two rules worth carrying in before reading it:
