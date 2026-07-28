@@ -1,0 +1,6 @@
+case	command	class	title	frame_w	frame_h	insets	client_w	client_h	ij_frame	bounds	x	y	pred_x	pred_y	agree	closed_by
+zprojection	Z Project...	ij.gui.GenericDialog	ZProjection	262	187	41,18,18,18	226	128	1552,0 625x116	0,0 2560x1392	1149	301	1149	301	agrees	cancelled via Cancel button
+importsequence	Image Sequence...	ij.gui.GenericDialog	Import Image Sequence	586	435	41,18,18,18	550	376	1552,0 625x116	0,0 2560x1392	987	239	987	239	agrees	cancelled via Cancel button
+setmeasurements	Set Measurements...	ij.gui.GenericDialog	Set Measurements	308	462	41,18,18,18	272	403	1552,0 625x116	0,0 2560x1392	1126	232	1126	232	agrees	cancelled via Cancel button
+canvassize	Canvas Size...	ij.gui.GenericDialog	Resize Stack Canvas	206	225	41,18,18,18	170	166	1552,0 625x116	0,0 2560x1392	1177	291	1177	291	agrees	cancelled via Cancel button
+scale	Scale...	ij.gui.GenericDialog	Scale	247	425	41,18,18,18	211	366	1552,0 625x116	0,0 2560x1392	1156	241	1156	241	agrees	cancelled via Cancel button

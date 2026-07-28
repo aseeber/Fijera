@@ -1,0 +1,6 @@
+what	input	result
+main window position	moved across both monitors	restored to 1552,0 625x116; only the *screen* enters the rule, never the coordinates
+GUI.center(win) on an unshown window	262x187	returned; location 1149,301 262x187
+GUI.center(null, target)	null window	returned quietly (GUI.java:25-26)
+javadoc vs code	GenericDialog.centerDialog(boolean) says 'primary screen'	the code centres on the ImageJ frame's screen (GUI.java:38-40) -- step 3 measures the difference
+exit		halt(0) -- prefs never written to disk

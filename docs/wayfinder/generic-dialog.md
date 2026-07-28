@@ -281,10 +281,12 @@ different facts arriving as one string.
 ## Absences, each named at its site
 
 `GridBagLayout`'s column-growth pass, which neither measured dialog reaches and which
-**raises** rather than guessing a distribution rule; `GUI.centerOnImageJScreen`, whose
+**raises** rather than guessing a distribution rule; ~~`GUI.centerOnImageJScreen`, whose
 measured position is `1149,301` — an x that is exactly `(2560-262)//2` on the monitor at the
-desktop origin and a y that is not the screen centre, so the *rule* is unmeasured;
-`addToSameRow`, and therefore every `c.insets.left` mutation only it can observe;
+desktop origin and a y that is not the screen centre, so the *rule* is unmeasured~~ —
+**settled by [#42](https://github.com/aseeber/PyFiji/issues/42): the vertical divisor is
+`4`, not `2`, so `301` is `(1392-187)/4` and the y was never trying to be the centre. See
+[`dialog-position.md`](dialog-position.md)**; `addToSameRow`, and therefore every `c.insets.left` mutation only it can observe;
 `MultiLineLabel`, for an `addMessage` whose text has a newline — a `Canvas` whose height is
 its own line count rather than a peer's; `enableYesNoCancel`'s `No` button; `setEchoChar`;
 sliders, radio buttons, text areas, checkbox groups, image panels, `addButton`,

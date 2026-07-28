@@ -1,0 +1,41 @@
+case	target	bounds	set_w	set_h	got_w	got_h	x	y	pred_x	pred_y	agree
+real zprojection	IJ.getInstance()	0,0 2560x1392	262	187	262	187	1149	301	1149	301	agrees
+real importsequence	IJ.getInstance()	0,0 2560x1392	586	435	586	435	987	239	987	239	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	1	262	1	1149	347	1149	347	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	2	262	2	1149	347	1149	347	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	3	262	3	1149	347	1149	347	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	4	262	4	1149	347	1149	347	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	5	262	5	1149	346	1149	346	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	7	262	7	1149	346	1149	346	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	100	262	100	1149	323	1149	323	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	187	262	187	1149	301	1149	301	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	200	262	200	1149	298	1149	298	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	435	262	435	1149	239	1149	239	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	500	262	500	1149	223	1149	223	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	696	262	696	1149	174	1149	174	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	1000	262	1000	1149	98	1149	98	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	1391	262	1391	1149	0	1149	0	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	1392	262	1392	1149	0	1149	0	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	1393	262	1393	1149	0	1149	0	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	1400	262	1400	1149	0	1149	0	agrees
+h sweep	IJ.getInstance()	0,0 2560x1392	262	2000	262	2000	1149	0	1149	0	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	1	187	1	187	1279	301	1279	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	2	187	2	187	1279	301	1279	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	3	187	3	187	1278	301	1278	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	261	187	261	187	1149	301	1149	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	262	187	262	187	1149	301	1149	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	263	187	263	187	1148	301	1148	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	1000	187	1000	187	780	301	780	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	2559	187	2559	187	0	301	0	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	2560	187	2560	187	0	301	0	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	2561	187	2561	187	0	301	0	301	agrees
+w sweep	IJ.getInstance()	0,0 2560x1392	5000	187	5000	187	0	301	0	301	agrees
+zero width	IJ.getInstance()	0,0 2560x1392	0	187	0	187	-9999	-8888	<no move>	<no move>	agrees (early return, not moved)
+zero both	IJ.getInstance()	0,0 2560x1392	0	0	0	0	-9999	-8888	<no move>	<no move>	agrees (early return, not moved)
+wider than screen	IJ.getInstance()	0,0 2560x1392	5000	187	5000	187	0	301	0	301	agrees
+taller than screen	IJ.getInstance()	0,0 2560x1392	262	3000	262	3000	1149	0	1149	0	agrees
+bigger both ways	IJ.getInstance()	0,0 2560x1392	6000	3000	6000	3000	0	0	0	0	agrees
+frame on \Display0	IJ.getInstance() at 2660,100	2560,0 2560x1392	262	187	262	187	3709	301	3709	301	agrees
+frame on \Display1	IJ.getInstance() at 100,100	0,0 2560x1392	262	187	262	187	1149	301	1149	301	agrees
+frame straddling	IJ.getInstance() at 2248,100	2560,0 2560x1392	262	187	262	187	3709	301	3709	301	agrees
+target null	null (default screen)	0,0 2560x1392	262	187	262	187	1149	301	1149	301	agrees

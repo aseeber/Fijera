@@ -108,9 +108,7 @@ preview machinery (`:1169-1173`); `addToSameRow` (`:1095`) and therefore every
 line count rather than a peer's; sliders, radio buttons, text areas, checkbox groups,
 image panels, `addButton`, `addFileField` and `addImageChoice`; `enableYesNoCancel`'s
 `No` button (`:1522-1525`); `setEchoChar`; `Prefs.getGuiScale()`'s font derivation
-(`:1555-1559`), which ADR 0001 puts out of reach; `centerOnImageJScreen` (`:1566`),
-whose measured effect is recorded in `stackwin-geometry.tsv` and which `ui/` applies;
-and the `Interpreter` fallbacks in `getNextNumber`, `getNextString` and
+(`:1555-1559`), which ADR 0001 puts out of reach; and the `Interpreter` fallbacks in `getNextNumber`, `getNextString` and
 `getNextChoiceIndex`, which read a macro *variable* where a literal was expected and
 have nothing to read from.
 """
@@ -665,6 +663,23 @@ class GenericDialog:
         self.first_numeric_field = True  # :58
         self._gridy = -1                # `c.gridy++` before the first row
         self.client_size = None
+        #: `private boolean centerDialog = true` (`:78`) — the flag `showDialog`
+        #: tests at `:1565` before calling `GUI.centerOnImageJScreen`. Measured true
+        #: on a fresh dialog rather than only read, because every position in
+        #: `docs/wayfinder/dialogpos-shown.tsv` depends on it.
+        #:
+        #: ij1 has both a field and a `centerDialog(boolean)` setter (`:1683-1685`)
+        #: and Python cannot spell both, so the field *is* the setter here. No loss:
+        #: the setter's javadoc — *"Display dialog centered on the primary screen"* —
+        #: is **wrong**, and measurably so. The primary screen never enters it;
+        #: `centerOnImageJScreen` reads the screen the ImageJ *window* is on, which
+        #: `dialogpos-env.tsv` shows by moving the frame between monitors and watching
+        #: the dialog follow it.
+        self.center_dialog = True                                    # :78
+        #: Where `set_location` put it, or `None`. ij1 keeps this in the AWT window;
+        #: PyFiji has no window at this layer, so the request is held here and
+        #: `ui/generic_dialog.py` applies it.
+        self.location = None
 
     # -- adding ------------------------------------------------------------
     def set_insets(self, top, left, bottom):
@@ -1077,6 +1092,23 @@ class GenericDialog:
                 "set for this thread. Install ui/generic_dialog (the application "
                 "does) or set macro options (a test does).")
         show_listener(self)                                          # :1568
+
+    # `centerOnImageJScreen` (`:1566`) **is** transcribed as of #42 — `ij1/gui.py`
+    # holds the arithmetic and `ui/generic_dialog.py` supplies the screen and the frame
+    # size, because neither is knowable at this layer. What lives here is the flag the
+    # call is guarded by, and `set_location`, which clears it.
+    def set_location(self, x, y):
+        """setLocation, GenericDialog.java:1689-1692.
+
+        **Two effects, and the second is the interesting one**: it also clears
+        `center_dialog`, so positioning a dialog explicitly opts it out of
+        `GUI.center` for good. Measured — `dialogpos-env.tsv` reads the private flag
+        before and after — because a transcription that kept only the coordinate would
+        leave ij1's own escape hatch from the centring rule missing, and nothing on
+        screen would say so: the dialog would appear centred, once.
+        """
+        self.location = (x, y)
+        self.center_dialog = False                                   # :1691
 
     def reset_counters(self):
         """resetCounters, GenericDialog.java:1598-1606."""

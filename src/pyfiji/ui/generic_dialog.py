@@ -58,13 +58,38 @@ set (`stackwin-geometry.tsv`). So AWT is inheriting the platform colour, and a Q
 dialog inherits the same palette entry. Forcing a literal RGB here would replace a
 platform value that tracks the user's theme with one that does not.
 
-NOT TRANSCRIBED: `GUI.centerOnImageJScreen` (`GenericDialog.java:1566`) — the
-measured position is `1149,301`, whose x is exactly `(2560-262)//2` on the monitor at
-the desktop origin but whose y is not the screen centre, so the *rule* is unmeasured
-and Qt's parent-centring stands in with the divergence named rather than a guessed
-formula dressed as a transcription. Also absent: resizability's consequence — the real
-dialog is resizable and `GridBagLayout` would re-centre the grid, which nothing
-measured shows.
+WHERE IT LANDS, AND THE 3 PX THAT ARE NOT REPRODUCIBLE
+=====================================================
+
+`GUI.centerOnImageJScreen` (`GenericDialog.java:1566`) is transcribed as of
+[#42](https://github.com/aseeber/PyFiji/issues/42) — `ij1/gui.py` holds the rule, and
+the y divisor is **4**, not 2. This module supplies the two things the rule needs from
+the platform and nothing else:
+
+  * **which screen** — `component.getGraphicsConfiguration()`, or the default screen
+    device when the target is null (`GUI.java:84`). Here: the main window's screen, or
+    the primary screen when no main window is installed. `_imagej_screen` is that
+    branch.
+  * **the rectangle** — `getMaxWindowBounds` is `GraphicsConfiguration.getBounds()`
+    shrunk by `Toolkit.getScreenInsets()`, and Qt's `availableGeometry()` is measured
+    to be the same rectangle: `0,0 2560x1392` from both toolkits, taskbar included
+    (`docs/wayfinder/dialogpos-env.tsv`).
+  * **the frame size** — read after `create()`, which makes the native window without
+    showing it, so `frameGeometry()` carries real margins before anything is visible.
+
+**The residual, stated because it cannot be removed.** The rule divides the *frame*,
+and the two toolkits' decorations differ: AWT's dialog frame on this desktop is
+41/18/18/18 around the client, Qt's is 31/0/0/0. Feeding each its own frame size lands
+the ZProjection client at x=1167 in both — the x term is decoration-independent while
+the side margins are symmetric — and at y=339 here against Fiji's 342, because `/4`
+does not divide the decoration difference away. Three pixels, in one direction, pinned
+by `test_the_client_lands_three_pixels_high_and_this_is_why`. The alternative was to
+compute with AWT's frame size and correct by both toolkits' insets, which lands the
+client exactly and puts a term in PyFiji that appears in no line of ij1; #42 chose the
+transcription and the named residual.
+
+Also absent: resizability's consequence — the real dialog is resizable and
+`GridBagLayout` would re-centre the grid, which nothing measured shows.
 """
 from __future__ import annotations
 
@@ -72,11 +97,12 @@ import os
 import threading
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QPalette
+from PySide6.QtGui import (QColor, QDesktopServices, QFontMetrics, QGuiApplication,
+                           QPalette)
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabel,
                                QLineEdit, QPushButton, QWidget)
 
-from pyfiji.ij1 import generic_dialog
+from pyfiji.ij1 import generic_dialog, gui
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
@@ -401,8 +427,12 @@ def _every_cell(cells):
         yield from _every_cell(cell.children)
 
 
-#: Set by `install`; the window a dialog is centred on. See the docstring on why
-#: this stands in for `GUI.centerOnImageJScreen` rather than reproducing it.
+#: Set by `install`; the main window. Two jobs, and they used to be one: it is the
+#: dialog's Qt parent (so the dialog stacks above it, which a parentless Qt dialog
+#: does not reliably do), and it names the screen `GUI.centerOnImageJScreen` reads.
+#: ij1's dialog has **no owner at all** — `GenericDialog(title)` passes null
+#: (`:96,104-106`) and gets its stacking from app-modality — so the parent here is Qt
+#: mechanism rather than transcription, and the position no longer comes from it.
 _parent = None
 
 
@@ -453,6 +483,62 @@ def run_modal(dlg):
     return dlg.exec()
 
 
+def _imagej_screen():
+    """The screen `getScreenBounds(component)` reads, GUI.java:80-88.
+
+    ij1's branch is `component == null ? defaultScreenDevice : component
+    .getGraphicsConfiguration()`, and the null arm is live here in a way it barely is
+    in ij1: `install` may never have been called (the suite) or may have been called
+    with no main window. So the fallback is the primary screen, which is what
+    `getDefaultScreenDevice()` returns — measured as `\\Display1`, the monitor at the
+    desktop origin, *not* the device at index 0 (`dialogpos-env.tsv`).
+    """
+    if _parent is not None:
+        screen = _parent.screen()
+        if screen is not None:
+            return screen
+    return QGuiApplication.primaryScreen()
+
+
+def place(dlg, gd):
+    """`if (centerDialog) GUI.centerOnImageJScreen(this)`, GenericDialog.java:1565-1566.
+
+    Returns the frame origin it moved to, or `None` if it moved nothing — which is a
+    real outcome three ways over, and each one is ij1's: an explicit `set_location`, a
+    cleared `center_dialog`, and `GUI.center`'s own zero-width return.
+
+    **`create()` before reading the frame.** Qt knows nothing about window decorations
+    until the platform window exists, and `frameGeometry()` before that is just the
+    client rectangle — so a version of this that skipped `create()` would divide the
+    *client* size and be wrong by 8 px vertically while looking right. `create()` makes
+    the native window without showing it, which is the same trick as `pack()`.
+
+    **And the move happens before `exec()`, which was measured rather than assumed.**
+    An unpositioned Qt dialog is moved by Qt on show — the probe watched one shift by
+    (-10,-9) between `create()` and `show()` — so a move that got overridden would look
+    exactly like a working transcription until someone measured the screen. It is not
+    overridden: an explicitly moved dialog stays put, and moving after `show()` gives
+    the same answer with a visible jump on the way.
+    """
+    if gd.location is not None:                         # set_location, :1689-1692
+        dlg.move(*gd.location)
+        return gd.location
+    if not gd.center_dialog:                            # :1565
+        return None
+    screen = _imagej_screen()
+    if screen is None:                                  # no screen at all: nothing to do
+        return None
+    area = screen.availableGeometry()                   # == getMaxWindowBounds
+    dlg.create()
+    frame = dlg.frameGeometry()
+    loc = gui.center((frame.width(), frame.height()),
+                     (area.x(), area.y(), area.width(), area.height()))
+    if loc is None:
+        return None
+    dlg.move(*loc)
+    return loc
+
+
 def _open(payload):
     """The GUI-thread end. Always sets the Event, however the dialog ends.
 
@@ -465,7 +551,12 @@ def _open(payload):
     """
     gd, box = payload
     try:
-        run_modal(Ij1Dialog(gd, _parent))
+        dlg = Ij1Dialog(gd, _parent)
+        # ij1's order: `pack()` (the constructor's `setFixedSize`), then the centring,
+        # then `setVisible(true)` (`:1560-1568`). Placing after the modal run would be
+        # placing after the dialog has been dismissed.
+        place(dlg, gd)
+        run_modal(dlg)
     except Exception:
         gd.was_canceled = True
         gd.was_oked = False

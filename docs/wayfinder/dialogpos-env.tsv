@@ -1,0 +1,45 @@
+case	what	value
+env	IJ.getFullVersion	1.54p99
+env	IJ.getVersion	2.14.0/1.54p
+env	java.version	1.8.0_322
+env	os.name	Windows 10
+env	Prefs.getGuiScale	1
+env	Menus.getFontSize	15
+env	IJ.isMacro	false
+env	Macro.getOptions	null
+env	GraphicsEnvironment.isHeadless	false
+env	screen (Toolkit)	2560x1440
+env	screen device count	2
+screen0	device	\Display0
+screen0	bounds	2560,0 2560x1440
+screen0	insets (top,left,bottom,right)	0,0,48,0
+screen0	maxWindowBounds	2560,0 2560x1392
+screen0	is default	false
+screen1	device	\Display1
+screen1	bounds	0,0 2560x1440
+screen1	insets (top,left,bottom,right)	0,0,48,0
+screen1	maxWindowBounds	0,0 2560x1392
+screen1	is default	true
+env	default screen device	\Display1
+env	GUI.getScreenBounds()	0,0 2560x1440
+env	GUI.getMaxWindowBounds()	0,0 2560x1392
+env	GUI.getZeroBasedMaxBounds()	0,0 2560x1440
+env	GUI.getUnionOfBounds()	0,0 5120x1440
+ijframe	IJ.getInstance	ij.ImageJ
+ijframe	bounds	1552,0 625x116
+ijframe	isVisible	true
+ijframe	GraphicsConfiguration bounds	0,0 2560x1440
+ijframe	device	\Display1
+ijframe	GUI.getMaxWindowBounds(ij)	0,0 2560x1392
+centerDialog	default	true
+centerDialog	after setLocation(10,10)	false
+centerDialog	after centerDialog(true)	true
+specimen	image	64x64x17 16-bit
+specimen	window bounds	1552,121 170x146
+ijframe moved	to 2660,100 -> device	\Display0
+ijframe moved	to 2660,100 -> maxWindowBounds	2560,0 2560x1392
+ijframe moved	to 100,100 -> device	\Display1
+ijframe moved	to 100,100 -> maxWindowBounds	0,0 2560x1392
+ijframe moved	straddling at 2248,100 -> device	\Display0
+ijframe moved	straddling -> maxWindowBounds	2560,0 2560x1392
+ijframe	bounds restored	1552,0 625x116
