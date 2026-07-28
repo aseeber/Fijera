@@ -1,0 +1,335 @@
+"""TRANSCRIPTION — ij/gui/StackWindow.java and ij/gui/ScrollbarWithLabel.java.
+
+A stack's window: the plain image window plus one selector per dimension longer
+than 1, each a bar with a 12-px icon west of it. Every dimension here was
+**measured** against the running Fiji in #36 rather than read out of ij1, because
+the numbers are not ij1's — see `ij1/image_window.py`'s band section and
+`docs/wayfinder/stack-window.md`.
+
+**A subclass, not a mode.** ij1 has `StackWindow extends ImageWindow` and chooses
+between the two where the image is shown (`ImagePlus.java:511`, `:867-877`); #38
+took the subclass deliberately, so `ImageWindow`'s `_sliders_enabled` and
+`update_slice_selector` are the no-op branch of ij1's `win instanceof StackWindow`
+and the overrides below are the true one. The layout loop stays on the base class,
+because `ImageLayout` is shared and knows nothing about stacks.
+
+**The band is a sum.** `addScrollbars` accumulates `preferred.height + VGAP` per
+selector (`StackWindow.java:76,89,102`) and pushes the total through
+`setSliderHeight` (`:111-113`). One selector cannot tell a sum from an assignment,
+which is why #36 measured a three-selector control as well: 66, and the frame
+height closes with residual 0 in all three cases.
+
+Three things NOT transcribed, each for a reason worth stating:
+
+  * **The `zSelector` thread.** ij1 gives the slider its own thread that waits on
+    `notify()` and does the `setSlice` off the event queue (`:47-48,241-257`), so
+    dragging a scrollbar cannot block the EDT while a slice is read. PyFiji's
+    planes are in memory for this milestone's import, and adding a second standing
+    worker alongside #32's command thread is a threading decision
+    [ADR 0009](../../../docs/adr/0009-command-threading.md) owns rather than a
+    chrome one. The guard the thread's `run` provides — *don't act if the slice did
+    not change* (`:251`) — is kept, in `_slice_changed`.
+  * **The hyperstack demotion gauntlet** (`:56-68`). Five conditions that decide
+    whether a stack *opened* as a hyperstack should be shown as one; they read
+    `imp.getOpenAsHyperStack()`, a flag PyFiji's `ImagePlus` does not have, so
+    there is nothing to demote. Selectors are built straight from the c/z/t counts,
+    which is what the gauntlet resolves to once the flag is gone. Hyperstacks are
+    this map's fog; the three-selector shape is here because #36's control measured
+    it, not because this map opens one.
+  * **`SyncWindows`** (`:149-166`) and the mouse wheel's zoom branch (`:171-205`).
+    Neither is chrome, and `SyncWindows` is a plugin frame that does not exist.
+"""
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QScrollBar, QWidget
+
+from pyfiji.ij1 import image_window
+from pyfiji.ij1.executer import do_command
+from pyfiji.ui.image_window import ImageWindow
+from pyfiji.ui.painter import QtPainter
+
+
+class PlayPauseIcon(QWidget):
+    """ScrollbarWithLabel.Icon, ScrollbarWithLabel.java:148-231.
+
+    A 12x14 canvas that draws one of three things: a play triangle, a pause pair, or
+    a letter. Which one is the `type` char — `'t'` gets the button and anything else
+    gets its own letter drawn (`:177-180`), so a **plain z-stack's selector is the
+    animation selector** because its label is `'t'`. See
+    `ij1.image_window.selector_label`.
+
+    **The box is 12x17 and `paint` covers 12x14.** `BorderLayout.WEST` stretches the
+    Canvas to the panel's height and the peer clears the whole box to the
+    *background* before `paint` runs, so three rows are background rather than fill.
+    Invisible on this desktop because both are white; visible the moment
+    `Prefs.blackCanvas` is set. `CONTEXT.md`'s nineteenth caution, and the reason
+    #36 committed the icon at both sizes.
+    """
+
+    def __init__(self, stack_window, type_char):
+        super().__init__()
+        self.stack_window = stack_window
+        self.type = type_char
+        self.setFixedWidth(image_window.ICON_WIDTH)
+        # `setFocusable(false)` is set on the selector and its bar (`:124-127`), not
+        # on the icon — but a Canvas is not focusable in AWT to begin with, so this
+        # is the same end state reached the way Qt reaches it.
+        self.setFocusPolicy(Qt.NoFocus)
+
+    def paint(self, qp):
+        """Hand a `Painter` to `image_window.draw_slider_icon`.
+
+        The geometry lives on the `ij1/` side, so this method is only the adapter —
+        which is also why the stroke normalisation the bars need is `QtPainter`'s
+        rather than something re-derived here.
+        """
+        image_window.draw_slider_icon(
+            QtPainter(qp), self.type, self.stack_window.get_animate())  # :193
+
+    def paintEvent(self, _):
+        qp = QPainter(self)
+        # The peer's clear-to-background, which is what makes the box 12x17 rather
+        # than 12x14. Drawn explicitly because Qt does not clear an opaque widget
+        # for us the way an AWT peer does.
+        qp.fillRect(self.rect(), QColor(*image_window.IMAGE_WINDOW_BG))
+        self.paint(qp)
+
+    def mousePressEvent(self, e):
+        """Icon.mousePressed, ScrollbarWithLabel.java:217-224.
+
+        A letter icon swallows the click entirely (`:218`). The modifier branch runs
+        `Animation Options...`, which needs `GenericDialog`; until
+        [#37](https://github.com/aseeber/PyFiji/issues/37) lands it refuses by name
+        through the same path every unbuilt command takes.
+        """
+        if self.type != "t":                               # :218
+            return
+        if e.modifiers() & (Qt.AltModifier | Qt.ControlModifier
+                            | Qt.MetaModifier):            # :219-221
+            do_command("Animation Options...")
+        else:
+            do_command("Start Animation [\\]")             # :223
+
+    def update_play_pause_icon(self):
+        """ScrollbarWithLabel.updatePlayPauseIcon, `:143-145` — `icon.repaint()`."""
+        self.update()
+
+
+class ScrollbarWithLabel(QWidget):
+    """ScrollbarWithLabel, ScrollbarWithLabel.java:14-233.
+
+    A `Panel` with `BorderLayout(2, 0)`: the icon at WEST keeping its 12-px
+    preferred width, the bar at CENTER taking the rest. Measured on a 1434-wide
+    selector: the icon at `0,0 12x17` and the bar at `14,0 1420x17`, so the 2 is
+    real and the icon's box takes the panel's full height.
+
+    **The scrollbar's own range is AWT's, and Qt spells it differently.** ij1 builds
+    `new Scrollbar(HORIZONTAL, 1, 1, 1, nSlices+1)` — value, *visibleAmount*,
+    minimum, maximum — where the reachable values run to `maximum - visibleAmount`,
+    i.e. `nSlices`. `QScrollBar` has no visibleAmount: `setRange(1, nSlices)` gives
+    the same reachable values, but the **thumb's length** comes from `pageStep`
+    rather than from a separate amount. For this milestone they coincide, because a
+    17-slice stack's `blockIncrement` is 1 and so is its `visibleAmount`; from 20
+    slices up they part company, and Qt's thumb would be `blockIncrement` wide where
+    AWT's stays one slice wide. Recorded rather than worked around — the fix is a
+    `QProxyStyle` overriding the thumb rect, and nothing this map draws needs it.
+    """
+
+    def __init__(self, stack_window, value, minimum, maximum, label,
+                 block_increment=1):
+        super().__init__()
+        self.stack_window = stack_window
+        self.icon = PlayPauseIcon(stack_window, label)     # :28
+        self.icon.setParent(self)
+        self.bar = QScrollBar(Qt.Horizontal, self)         # :26
+        self.bar.setRange(minimum, maximum)
+        self.bar.setValue(value)
+        self.bar.setSingleStep(1)                          # setUnitIncrement(1)
+        self.bar.setPageStep(block_increment)
+        # `setFocusable(false)` — *"prevents scroll bar from blinking on Windows"*
+        # (`StackWindow.java:79`), and ADR 0001 pins Windows, so ij1's comment names
+        # this branch's bug rather than someone else's.
+        #
+        # **Both calls are no-ops on Qt 6**, and saying so is the point: `QWidget` and
+        # `QScrollBar` already default to `NoFocus`, so mutating these lines away
+        # changes nothing and a mutation test proved it. They stay because the state
+        # they pin is one AWT had to be *told* — `ScrollbarWithLabel.setFocusable`
+        # forwards to the bar (`:124-127`) precisely because AWT's default is the
+        # other way — and a Qt style that ever defaults otherwise would reintroduce
+        # ij1's blink. `test_the_bar_is_not_focusable_...` asserts the default itself,
+        # so the redundancy is measured rather than assumed.
+        self.setFocusPolicy(Qt.NoFocus)
+        self.bar.setFocusPolicy(Qt.NoFocus)
+        self.setFixedHeight(image_window.SELECTOR_HEIGHT)
+        self._layout()
+
+    def _layout(self):
+        """BorderLayout(2, 0) — WEST at its preferred width, CENTER takes the rest."""
+        h = self.height()
+        w = image_window.ICON_WIDTH
+        self.icon.setGeometry(0, 0, w, h)
+        self.bar.setGeometry(w + image_window.ICON_GAP, 0,
+                             max(0, self.width() - w - image_window.ICON_GAP), h)
+
+    def resizeEvent(self, _):
+        self._layout()
+
+    def setGeometry(self, *args):
+        """Lay the children out **synchronously**, because `_place` is `pack()`.
+
+        Qt *posts* `resizeEvent`, so a widget resized by `ImageWindow._place` keeps its
+        children where they were until the event loop turns. AWT's `pack()` validates
+        the whole tree there and then — so a caller that measured the bar immediately
+        after would read 626 px inside an 80 px panel, which is what a test caught.
+        """
+        super().setGeometry(*args)
+        self._layout()
+
+    def update_play_pause_icon(self):
+        """ScrollbarWithLabel.updatePlayPauseIcon, `:143-145`."""
+        self.icon.update_play_pause_icon()
+
+    # No `setEnabled` override. There was one, forwarding to the bar, and a mutation
+    # test showed it did nothing: Qt propagates a parent's disabled state to its
+    # children, so `sel.setEnabled(False)` already greys the bar. A comment claiming
+    # otherwise sat in `test_command_marshal.py` until the mutation contradicted it —
+    # `CONTEXT.md`'s twelfth caution, a line crediting itself with a mechanism it does
+    # not implement. AWT needs the forward (`ScrollbarWithLabel` has no such
+    # override, but `setFocusable` does exactly that at `:124-127`); Qt does not.
+
+
+class StackWindow(ImageWindow):
+    """StackWindow, StackWindow.java:10-378."""
+
+    # Class attributes, not instance ones, because `super().__init__` connects
+    # `_animate_changed` before this constructor's body can run and a QWidget
+    # subclass cannot assign anything before `super().__init__`. ij1's are instance
+    # fields (`:13,17`) initialised to null, which is the same starting state.
+    c_selector = z_selector = t_selector = None            # :13
+    animation_selector = None                              # :17
+
+    def __init__(self, app, imp):
+        super().__init__(app, imp)                         # :28
+        self.add_scrollbars(imp)                           # :29
+        self._place()                                      # :33, `pack()`
+        self.refresh()
+
+    # -- StackWindow.addScrollbars, StackWindow.java:51-114 -----------------
+    def add_scrollbars(self, imp):
+        """One selector per dimension longer than 1, and the band's sum.
+
+        The order is ij1's — c, then z, then t — and so is the odd bit at `:100`:
+        `animationSelector` is set to the z selector when its label came out `'t'`
+        (`:87`) and then **overwritten** by the t selector if there is one, so a
+        hyperstack with frames animates on its t bar and a plain stack on its only
+        bar. Measured both ways in #36.
+        """
+        nc, nz, nt = imp.n_channels, imp.n_slices, imp.n_frames
+        slider_height = 0
+        if nc > 1:                                         # :73-82
+            self.c_selector = self._add_selector(nc, "c", 1)
+            slider_height += self.c_selector.height() + image_window.VGAP
+        if nz > 1:                                         # :83-98
+            label = image_window.selector_label(nc, nz, nt)
+            self.z_selector = self._add_selector(
+                nz, label, image_window.block_increment(nz))
+            if label == "t":                               # :87
+                self.animation_selector = self.z_selector
+            slider_height += self.z_selector.height() + image_window.VGAP
+        if nt > 1:                                         # :99-110
+            self.t_selector = self._add_selector(
+                nt, "t", image_window.block_increment(nt))
+            self.animation_selector = self.t_selector      # :100, overwrites
+            slider_height += self.t_selector.height() + image_window.VGAP
+        self.set_slider_height(slider_height)              # :111-113
+
+    def _add_selector(self, n, label, block):
+        sel = ScrollbarWithLabel(self, 1, 1, n, label, block)
+        sel.setParent(self)
+        sel.bar.valueChanged.connect(
+            lambda v, s=sel: self._selector_moved(s, v))
+        self.selectors.append(sel)
+        return sel
+
+    # -- StackWindow.adjustmentValueChanged, StackWindow.java:129-147 -------
+    def _selector_moved(self, selector, value):
+        """The three branches, collapsed to the position each one writes.
+
+        ij1 turns (c, z, t) into a flat index and hands it to the zSelector thread,
+        whose `run` refuses to act when the slice did not change (`:251`). That guard
+        is kept here, where it also stops the round trip through
+        `update_slice_selector` from feeding itself: a programmatic `setValue` that
+        does change the value re-enters this, finds the image already there, and
+        stops.
+        """
+        c, z, t = self.imp.position
+        if selector is self.c_selector:                    # :131-134
+            c = value
+        elif selector is self.z_selector:                  # :135-137
+            z = value
+        elif selector is self.t_selector:                  # :138-140
+            t = value
+        n = self.imp.stack_index(c, z, t)                  # :142
+        if n == self.imp.current_slice:                    # :251
+            return
+        # `StackWindow.setSlice`'s locked-image guard, which lives in `ij1/` because
+        # `Animator` needs the same one and cannot see a widget.
+        image_window.show_slice(self.imp, n)
+
+    # -- StackWindow.updateSliceSelector, StackWindow.java:226-239 ---------
+    def update_slice_selector(self):
+        """Move the bar to the image's slice, and grow its range if the stack did.
+
+        ij1 wraps the `setValue` in `EventQueue.invokeLater` (`:233-238`); here the
+        whole call already arrives on the GUI thread, because `ImagePlus.set_slice`
+        raises the repaint listener and the Marshal delivers it there. Same
+        guarantee, one hop earlier.
+        """
+        if self.z_selector is None or self.imp is None:
+            return
+        n = self.imp.n_slices
+        if self.z_selector.bar.maximum() != n:             # :230-232
+            self.z_selector.bar.setRange(1, n)
+        self.z_selector.bar.setValue(self.imp.current_slice)
+
+    # -- StackWindow.setSlidersEnabled, StackWindow.java:117-127 -----------
+    def _sliders_enabled(self, imp, enabled):
+        """The marshalled far end; `ImageWindow`'s is the not-a-StackWindow branch."""
+        if imp is self.imp:
+            self.set_sliders_enabled(enabled)
+
+    def set_sliders_enabled(self, b):
+        """Every selector, which is how ADR 0009's locked image looks busy.
+
+        #36 captured the greyed band as well as the enabled one — 1440 px apart —
+        so this state has pixels rather than an assumption behind it.
+        """
+        for sel in self.selectors:                         # :120-124
+            sel.setEnabled(b)
+
+    # -- StackWindow.getNScrollbars, StackWindow.java:352-358 --------------
+    def n_scrollbars(self):
+        return len(self.selectors)
+
+    # -- StackWindow.setAnimate / getAnimate, StackWindow.java:342-350 -----
+    def _animate_changed(self, imp, animating):
+        """`setAnimate`'s repaint half, arriving marshalled.
+
+        The **whole window**, not only the icon: the subtitle drops to bare `n/N`
+        while animating (`ImageWindow.java:323-325`), so ij1's single
+        `updatePlayPauseIcon()` is enough there only because every slice change
+        repaints the window anyway. Starting an animation on a one-slice-per-second
+        stack would otherwise leave the old subtitle up until the first tick.
+        """
+        if imp is not self.imp or self.animation_selector is None:  # :343
+            return
+        self.animation_selector.update_play_pause_icon()            # :344
+        self.update()
+
+    def get_animate(self):
+        """StackWindow.getAnimate, `:348-350` — what `Icon.paint` asks (`:193`).
+
+        Kept on the window so the icon reads it the way ij1's does, even though the
+        flag itself now lives on the `ImagePlus`.
+        """
+        return self.imp.get_animate()

@@ -72,6 +72,20 @@ class Painter(Protocol):
         Surfaces needing Monospaced or Serif will need this widened.
         """
 
+    def set_stroke_width(self, width: float) -> None:
+        """`Graphics2D.setStroke(new BasicStroke(width))`, for subsequent strokes.
+
+        Java2D's default is `BasicStroke()` — 1.0 wide, CAP_SQUARE, JOIN_MITER — and
+        that is what everything in ij1's chrome used until
+        `ScrollbarWithLabel.Icon`, which sets `BasicStroke(2*SCALE)` unconditionally
+        (`ScrollbarWithLabel.java:152`). An adapter must keep the cap and join: a
+        square cap makes a 2-wide line one pixel longer at each end than the
+        coordinates say, which is measurable and measured (#38).
+
+        Width, not scale: the caller has already applied `Prefs.getGuiScale()`, as
+        ij1's constructor does.
+        """
+
     def set_color(self, rgb: RGB) -> None: ...
     def fill_rect(self, x: int, y: int, w: int, h: int) -> None: ...
     def draw_line(self, x1: int, y1: int, x2: int, y2: int) -> None: ...
@@ -81,4 +95,19 @@ class Painter(Protocol):
     def draw_polyline(self, pts: Sequence[Point]) -> None: ...
     def draw_polygon(self, pts: Sequence[Point]) -> None: ...
     def fill_polygon(self, pts: Sequence[Point]) -> None: ...
+
+    def fill_path(self, pts: Sequence[Point]) -> None:
+        """`Graphics2D.fill(Shape)` — a closed path, filled, with NO outline stroke.
+
+        **Not `fill_polygon`**, and the difference is measurable rather than
+        stylistic. `java.awt.Graphics.fillPolygon` and `Graphics2D.fill(GeneralPath)`
+        are different methods, and a toolkit call that strokes as well as fills widens
+        the shape by half a pen width — under antialiasing that is 4 extra solid
+        pixels and 34 changed ones on `ScrollbarWithLabel.Icon`'s 12x14 triangle,
+        against a fill-only path that is solid-pixel-identical to Fiji's. #38 found it
+        by regressing an exact match into an inexact one.
+
+        Never normalised: a fill is not a stroke, and the measured triangle confirms
+        raw coordinates are right.
+        """
     def draw_string(self, s: str, x: int, y: int) -> None: ...

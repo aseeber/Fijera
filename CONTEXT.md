@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Nineteen standing cautions. A reference asset nobody diffs against is not evidence.
+Twenty standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -478,6 +478,29 @@ sailed through it. Rewritten against `focusWidget()`, which does not need an act
 **An `or` added to make an assertion pass in one environment usually removes it in every
 environment.**
 
+[#38](https://github.com/aseeber/PyFiji/issues/38) adds a **fifth** instance of the redundant
+line, twice over, and re-learned the hang the hard way. Two transcriptions of AWT calls turned
+out to be no-ops on Qt: `bar.setFocusPolicy(Qt.NoFocus)`, because `QScrollBar` already defaults
+to `NoFocus` where AWT defaults the other way, and a `setEnabled` override forwarding to the
+bar, because Qt propagates a parent's disabled state to its children. **The second had a test
+comment asserting the opposite in prose** — *"`setEnabled` on a Qt parent does not propagate"* —
+which the mutation contradicted; the override is gone and the assertion now pins Qt's
+propagation. The `setFocusPolicy` calls stay, because the state they pin is one a future Qt
+style could change, but the test was rewritten to assert **Qt's default** rather than the call's
+effect, and its name says the survivor is expected. The rule generalises: *when a survivor is a
+no-op, decide whether the line pins something or merely restates it, and move the assertion to
+whichever is actually load-bearing.*
+
+Two more, both already written above and both hit anyway. The **hang** recurred — two mutants
+removed the only condition that ends an animation loop, and an unbounded harness spun for
+twenty-five minutes looking exactly like a slow test. The timeout this section already
+prescribes went in, but the better fix is upstream: **the tests that can reach an unbounded loop
+now cut it off after N iterations**, so the same mutants fail on a recorded slice list instead of
+hanging, and the diagnosis is in the assertion rather than in a stopwatch. And one survivor was
+the **sixteenth** caution again: `pageStep` set from `blockIncrement` is indistinguishable from a
+literal `1` on a 17-slice stack, because `17//10` is 1. A 100-slice case costs one line and kills
+it.
+
 **Thirteenth: a value in a config file can be an artifact of the writer rather than a
 choice ([#30](https://github.com/aseeber/PyFiji/issues/30)).** The team's
 `prefs.options=549601296` differs from ij1's default in four of 31 bits, which reads as four
@@ -572,6 +595,30 @@ three rows of the recorded background*. Sibling to the sixteenth — there a fix
 not discriminate between two rules, here the *display* cannot — and the same tell applies:
 ask what input would separate the two, and if the answer is a preference nobody sets, that
 is a finding to write down, not a reason to skip it.
+
+**Twentieth: a rule measured on one surface, written down about all of them
+([#38](https://github.com/aseeber/PyFiji/issues/38)).** `ui/painter.py` carried a
+comment saying ij1 *"never replaces"* Java2D's default `BasicStroke` at
+`gui.scale 1.0`, citing `Toolbar.setStrokeWidth`, which really does only call
+`setStroke` when the scale exceeds 1. The citation was sound and the sentence was
+false: `ScrollbarWithLabel.Icon` builds `new BasicStroke(2*SCALE)` in a field
+initialiser and sets it before every animating repaint, at every scale. So the
+adapter had no way to express a 2-wide stroke, and the icon's pause bars came out
+48 pixels wrong out of 168 — two solid columns where Fiji has one solid and two
+half-covered, and a row short at each end.
+
+**So scope a measured claim to the surface it was measured on.** *"The toolbar never
+replaces the stroke"* is worth as much as the version that overreaches and cannot be
+falsified by the next widget. The tell is a quantifier that outruns the citation —
+`never`, `every`, `the chrome` — attached to a line number from one file. This one
+also cost a second mistake in the same hour: reaching for `fill_polygon` to draw a
+`Graphics2D.fill(GeneralPath)`, because the names are near-synonyms and the protocol
+had only the one. Qt's `drawPolygon` uses the pen as well as the brush, so it fills
+*and* outlines, and an exact 24-of-24 solid-pixel match became 28. Both errors are
+one shape: **a primitive believed general because only one caller had ever needed
+it.** Sibling to the twelfth — there a value stood in for a name — and the fix is
+the same, which is to make the distinction a thing the code can say rather than a
+thing the comment claims.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

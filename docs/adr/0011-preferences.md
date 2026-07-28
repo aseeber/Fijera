@@ -177,6 +177,12 @@ before `pluginsTable.put`, so a separator must not register a command.
 where; window geometry as a feature, which needs an image window that survives a
 restart; the recent-commands list and the recent-files rows, which belong to
 [#15](https://github.com/aseeber/PyFiji/issues/15) and to `File ▸ Open Recent`; and the
-28 behaviour keys still unread, each of which arrives with the command that reads it —
-`.zproject.method` first, since it is milestone 2's dialog default and the team's value
-is **Max Intensity** where a PyFiji reading nothing would offer Average.
+behaviour keys still unread, each of which arrives with the command that reads it.
+
+**Which one arrived first was predicted wrong, and it is worth keeping.** This ADR named
+`.zproject.method` — milestone 2's dialog default, the team's value **Max Intensity**
+where a PyFiji reading nothing offers Average. What actually landed first was **`fps`**,
+because [#38](https://github.com/aseeber/PyFiji/issues/38) made the play-pause icon
+animate before the ZProjection dialog existed to have a default. So the count is **27**,
+and the lesson is that "which key next" follows whichever *command* a map reaches, not
+which key looks most consequential: `.zproject.method` is still unread as of #38.

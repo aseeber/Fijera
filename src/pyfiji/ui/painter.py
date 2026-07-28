@@ -13,13 +13,21 @@ by reading a contract: stroke normalisation (see `_stroke`) and greyscale text
 from contextlib import contextmanager
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygon, QPolygonF
+from PySide6.QtGui import (QColor, QImage, QPainter, QPainterPath, QPen, QPolygon,
+                           QPolygonF)
 
 from pyfiji.ui.fonts import ij_font
 
-# Java2D's default is `BasicStroke()`: 1.0 wide, CAP_SQUARE, JOIN_MITER. ij1
-# never replaces it at gui.scale 1.0 — Toolbar.setStrokeWidth (Toolbar.java:303-309)
-# only calls setStroke when dscale>1.0 — so every stroke in the chrome is that one.
+# Java2D's default is `BasicStroke()`: 1.0 wide, CAP_SQUARE, JOIN_MITER, and it is
+# what `STROKE_WIDTH` below stands in for.
+#
+# **"ij1 never replaces it at gui.scale 1.0" was wrong**, and #38 found the
+# exception: `ScrollbarWithLabel.Icon` builds `new BasicStroke((float)(2*SCALE))`
+# in a field initialiser (`ScrollbarWithLabel.java:152`) and sets it before every
+# animating repaint (`:195`), at every scale. The claim held for the *toolbar* —
+# `Toolbar.setStrokeWidth` (`Toolbar.java:303-309`) really does only call setStroke
+# when dscale>1.0 — and generalising one surface's rule to "the chrome" is what made
+# it false. Hence `set_stroke_width`.
 #
 # The width is 1.001 rather than 1.0 on purpose. Qt's raster engine has a fast
 # path for pens of width <= 1 that lays down one pixel per *scanline* whatever the
@@ -92,6 +100,7 @@ class QtPainter:
         self.qp = qp
         self._c = QColor(0, 0, 0)
         self._aa = False
+        self._w = STROKE_WIDTH
 
     def set_antialias(self, on):
         """ij1 turns KEY_ANTIALIASING on for the whole toolbar pass
@@ -124,13 +133,25 @@ class QtPainter:
         if not self._aa:
             plain()
             return
-        pen = QPen(self._c, STROKE_WIDTH)
+        pen = QPen(self._c, self._w)
         pen.setJoinStyle(Qt.MiterJoin)      # Qt defaults to Bevel, Java to Miter
+        pen.setCapStyle(Qt.SquareCap)       # Qt's default too, and load-bearing:
+        # a 2-wide square cap inks one pixel past each endpoint, which is what makes
+        # the animating icon's bars span rows 2-12 from a line drawn 3 to 11.
         self.qp.setPen(pen)
         try:
             normalized()
         finally:
             self.qp.setPen(QPen(self._c, 1))
+
+    def set_stroke_width(self, width):
+        """`setStroke(new BasicStroke(width))`. `_stroke` applies it.
+
+        The 1.001 fudge in `STROKE_WIDTH` is only needed for width 1 — Qt's
+        one-pixel-per-scanline fast path is what it escapes — so a caller asking for
+        2 gets 2 and goes through the real stroker anyway.
+        """
+        self._w = STROKE_WIDTH if width == 1 else float(width)
 
     def set_color(self, rgb):
         self._c = QColor(*rgb)
@@ -147,6 +168,17 @@ class QtPainter:
 
     def fill_polygon(self, pts):
         self.qp.drawPolygon(QPolygon([QPoint(x, y) for x, y in pts]))
+
+    def fill_path(self, pts):
+        # `fillPath` and not `drawPolygon`: the latter uses the pen as well as the
+        # brush, so it fills *and* outlines. See the protocol's docstring for what
+        # that costs. QPainterPath takes floats, and no 0.5 goes on them.
+        path = QPainterPath()
+        path.moveTo(QPointF(*pts[0]))
+        for x, y in pts[1:]:
+            path.lineTo(QPointF(x, y))
+        path.closeSubpath()
+        self.qp.fillPath(path, self._c)
 
     # -- strokes: normalized when antialiasing is on.
     def draw_line(self, x1, y1, x2, y2):

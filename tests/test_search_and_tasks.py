@@ -193,7 +193,10 @@ def test_rows_are_sorted_and_every_one_is_a_real_command():
     labels = [row[0] for row in rows]
     assert labels == sorted(labels)                  # :471-472, Arrays.sort
     assert set(labels) == set(executer.COMMANDS)
-    assert len(labels) == 10
+    # Ten until #38, which registered `Animator`'s six rows — two built, four
+    # refusing by name. The literal is here rather than `len(executer.COMMANDS)` on
+    # purpose; see `test_the_command_count_comes_from_the_registry_and_not_a_constant`.
+    assert len(labels) == 16
 
 
 def test_the_class_column_names_pyfijis_own_code():
@@ -236,17 +239,18 @@ def test_the_startup_line_keeps_ij1s_shape_with_true_fields():
 def test_the_command_count_comes_from_the_registry_and_not_a_constant():
     """ADR 0008's registry is the count's only source, so the two cannot drift.
 
-    There are exactly ten commands today, which is why a mutation replacing
-    `len(executer.COMMANDS)` with `10` survived. Registering an eleventh is the only
-    way to tell the two apart.
+    There are exactly sixteen commands today — ten, plus `Animator`'s six rows from
+    #38 — which is why a mutation replacing `len(executer.COMMANDS)` with a literal
+    survived. Registering a seventeenth is the only way to tell the two apart, and
+    that the literal needed changing once is itself the evidence the count is live.
     """
-    assert "10 commands" in imagej.startup_status()
+    assert "16 commands" in imagej.startup_status()
     executer.register("Mutation Probe", object)
     try:
-        assert "11 commands" in imagej.startup_status()
+        assert "17 commands" in imagej.startup_status()
     finally:
         del executer.COMMANDS["Mutation Probe"]
-    assert "10 commands" in imagej.startup_status()
+    assert "16 commands" in imagej.startup_status()
 
 
 def test_the_window_shows_the_startup_line_when_asked(app):
@@ -395,7 +399,7 @@ def test_the_finder_window_is_ij1s_and_not_fijis_dialog(app):
     assert window.windowTitle() == "Command Finder"
     assert window.width() == cf.TABLE_WIDTH
     assert (window.width(), window.height()) != (816, 339)
-    assert window.row_count() == 10
+    assert window.row_count() == 16
     window.search("undo")
     assert window.row_count() == 1
 

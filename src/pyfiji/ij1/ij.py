@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 
 
 def d2s(n, decimal_places=2):
@@ -245,6 +246,8 @@ class Ij:
         self.logs: list[str] = []
         self.progress: list[float] = []
         self.beeps = 0
+        #: Every `IJ.wait` argument, in order. Not ij1's — see `wait`.
+        self.waits: list[int] = []
         # IJ.java:75 — `private static boolean escapePressed`.
         self._escape_pressed = False
 
@@ -299,6 +302,24 @@ class Ij:
         self.beeps += 1
         if self.beep_listener is not None:
             self.beep_listener()
+
+    # -- IJ.wait, IJ.java:914-917 -----------------------------------------
+    def wait(self, msecs):
+        """`Thread.sleep(msecs)`, with `InterruptedException` swallowed.
+
+        Here for `Animator`, which paces its loop with three calls to it
+        (`Animator.java:86,116,148,189`). Recorded as well as slept, because the
+        animation's *rate* is the thing a test wants to check and a test that had to
+        actually wait 17 frames at 60 fps would be checking the clock instead.
+
+        A negative or zero wait sleeps not at all — `Thread.sleep(0)` yields and
+        `Thread.sleep(-1)` throws `IllegalArgumentException` in Java, but the only
+        caller computes `nextTime-time` after checking `time<nextTime`, so the
+        argument is positive by construction.
+        """
+        self.waits.append(msecs)
+        if msecs > 0:
+            time.sleep(msecs / 1000.0)
 
     # -- IJ.escapePressed / IJ.resetEscape, IJ.java:2388-2397 -------------
     def escape_pressed(self):

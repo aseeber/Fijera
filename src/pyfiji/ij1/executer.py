@@ -214,12 +214,25 @@ def _register_builtins():
     count read 31 here until #15 counted the `cmd.equals` chain; `ij1/commands.py`
     holds the correction and the two others beside it.)
     """
+    from pyfiji.ij1.animator import Animator
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
 
     for label in LABELS:
         register(label, Converter, label)
     register("Undo", Commands, "undo")               # Menus.java:140
+    # `Animator`'s six rows, in the order `IJ_Props.txt` declares them. Two are
+    # built. The other four are registered anyway, for the reason `Converter`'s
+    # eight are: a click that says *"Not built yet: Set Slice..."* in the status bar
+    # beats a menu row that does nothing and gives no reason. Labels taken from the
+    # props file rather than typed — `animation_01`'s `[\\]` is a Java Properties
+    # escape, so the label on screen is `Start Animation [\]` with one backslash.
+    register("Next Slice [>]", Animator, "next")           # stacks03
+    register("Previous Slice [<]", Animator, "previous")   # stacks04
+    register("Set Slice...", Animator, "set")              # stacks05
+    register("Start Animation [\\]", Animator, "start")    # animation_01
+    register("Stop Animation", Animator, "stop")           # animation_02
+    register("Animation Options...", Animator, "options")  # animation_03
 
 
 _register_builtins()

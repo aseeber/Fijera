@@ -491,27 +491,244 @@ def test_the_guiscale_is_one_so_every_number_here_is_the_unscaled_one():
 # Against PyFiji
 # ---------------------------------------------------------------------------
 
-def test_the_band_is_twenty_two_and_the_widget_says_sixteen():
-    """The gap this reference exists to close, asserted so it cannot be forgotten.
+#: The three measured cases, as (case, canvas, selector heights, band, frame height).
+#: `hyper234` is the control that turns `setSliderHeight`'s arithmetic into evidence:
+#: one selector cannot tell a sum from an assignment.
+BAND_CASES = [("real17", 954, [17], 22, 1036),
+              ("small17", 64, [17], 22, 146),
+              ("hyper234", 64, [17, 17, 17], 66, 190)]
 
-    `pyfiji.ui.image_window.SCROLLBAR_HEIGHT = 16` is a guess its own comment
-    admits to, and it is the *whole* band in PyFiji — no icon, no VGAP, a bare
-    `QScrollBar` sized to the canvas. Fiji's is 22: a 17-px selector plus VGAP,
-    with a 12x17 icon box west of the bar.
 
-    **This test fails the moment [#38] lands, and that is deliberate.** When the
-    widget is given the measured chrome, replace this with the real comparison
-    against `stackband-fiji-1434x17.png` rather than deleting it.
+@pytest.mark.parametrize("case,canvas_h,heights,band,frame_h", BAND_CASES)
+def test_pyfijis_band_arithmetic_reproduces_every_measured_case(
+        case, canvas_h, heights, band, frame_h):
+    """The gap this reference existed to close, now closed — and asserted as a *sum*.
+
+    `pyfiji.ui.image_window.SCROLLBAR_HEIGHT = 16` used to be the whole band: a
+    guess its own comment admitted to, with no icon and no VGAP. #38 replaced it with
+    `ij1.image_window.slider_height`, so this test compares PyFiji's arithmetic
+    against all three measured cases at once. The **hyperstack** row is what fails if
+    someone reintroduces a constant: 22 is reachable by assignment, 66 is not.
+
+    The frame height is checked in *client* coordinates, since PyFiji's window is
+    frameless — the decoration's 31 px top and 8 px bottom are Windows', which is why
+    the reference's own `insets` row carries them and this does not.
     """
-    pytest.importorskip("PySide6")
-    from pyfiji.ui import image_window as pyfiji_window
+    from pyfiji.ij1 import image_window as ij1_window
 
-    measured_band = int(sw.geo("real17", "sliderHeight field", GEO))
-    measured_selector = sw.dim(sw.geo("real17", "zSelector preferredSize", GEO))[1]
-    assert (measured_band, measured_selector) == (22, 17)
-    assert pyfiji_window.SCROLLBAR_HEIGHT == 16, (
-        "SCROLLBAR_HEIGHT has moved — if #38 has landed, this test should now diff "
-        "PyFiji's band against docs/wayfinder/stackband-fiji-1434x17.png")
+    assert sw.geo(case, "sliderHeight field", GEO) == str(band)
+    assert ij1_window.slider_height(heights) == band
+    top, _, bottom, _ = sw.insets(sw.geo(case, "window insets", GEO))
+    decoration_top = top - ij1_window.TEXT_GAP
+    decoration_bottom = bottom
+    client_h = frame_h - decoration_top - decoration_bottom
+    assert ij1_window.window_height(canvas_h, band) == client_h
+
+
+@pytest.mark.parametrize("case,canvas_h,heights,band,frame_h", BAND_CASES)
+def test_pyfiji_leaves_ij1s_gap_between_the_canvas_and_the_first_selector(
+        case, canvas_h, heights, band, frame_h):
+    """The bug the scaffolding had: the bar was flush against the canvas.
+
+    `ImageLayout.moveComponents` advances `y += vgap + d.height` *before* placing each
+    component after the canvas (`ImageLayout.java:68`), so there is a VGAP between the
+    image and the first selector and between every pair after it. The old widget
+    placed its scrollbar at `TEXT_GAP + VGAP + canvas_h` — five pixels high.
+
+    Checked against the measured selector origins rather than against the formula, by
+    subtracting the decoration the reference's frame coordinates include.
+    """
+    from pyfiji.ij1 import image_window as ij1_window
+
+    top = sw.insets(sw.geo(case, "window insets", GEO))[0] - ij1_window.TEXT_GAP
+    # `geo` asserts the row exists, and `real17` has no cSelector at all — so read the
+    # table directly here rather than asking for a row that is legitimately absent.
+    measured = [sw.bounds(GEO[(case, f"{n} bounds")])[1] - top
+                for n in ("cSelector", "zSelector", "tSelector")
+                if (case, f"{n} bounds") in GEO]
+    assert measured == ij1_window.selector_origins(canvas_h, heights)
+    # And the first one really is a VGAP below the canvas, not flush with it.
+    canvas_bottom = ij1_window.TEXT_GAP + ij1_window.VGAP + canvas_h
+    assert measured[0] - canvas_bottom == ij1_window.VGAP == 5
+
+
+def test_pyfiji_labels_a_plain_stacks_selector_t_and_a_hyperstacks_z():
+    """The rule the ticket asked to be asserted rather than assumed.
+
+    A test that pinned `'z'` would be pinning a reading of the intent; the code says
+    `nChannels>1||nFrames>1?'z':'t'` and the measurement says `'t'`. That `'t'` is
+    what makes the icon a play-pause button instead of a letter, so the whole reason
+    this map draws a live control rests on it.
+    """
+    from pyfiji.ij1 import image_window as ij1_window
+
+    assert sw.geo("real17", "zSelector icon type char", GEO) == "'t'"
+    assert ij1_window.selector_label(1, 17, 1) == "t"
+    for name, nc, nz, nt in (("cSelector", 2, 3, 4), ("zSelector", 2, 3, 4),
+                             ("tSelector", 2, 3, 4)):
+        measured = sw.geo("hyper234", f"{name} icon type char", GEO).strip("'")
+        if name == "zSelector":
+            assert ij1_window.selector_label(nc, nz, nt) == measured == "z"
+        else:
+            assert measured == name[0]
+
+
+def test_pyfijis_block_increment_and_width_floor_match_the_measured_bars():
+    """`nSlices/10` floored at 1, and the 80-px width that is only ever a floor."""
+    from pyfiji.ij1 import image_window as ij1_window
+
+    for case, n in (("real17", 17), ("small17", 17)):
+        rng = sw.geo(case, "zSelector bar range", GEO)
+        assert f"block={ij1_window.block_increment(n)}" in rng
+    assert ij1_window.block_increment(17) == 1        # the milestone's own stack
+    assert ij1_window.block_increment(100) == 10      # where it stops being 1
+    # 1434 on the real canvas, 80 on a 64-px one — wider than the image it belongs to.
+    assert ij1_window.selector_width(1434) == \
+        int(sw.bounds(sw.geo("real17", "zSelector bounds", GEO))[2]) == 1434
+    assert ij1_window.selector_width(64) == \
+        int(sw.bounds(sw.geo("small17", "zSelector bounds", GEO))[2]) == 80
+
+
+def _rendered_icon(app, type_char, animating, h):
+    """PyFiji's icon into an `h`-tall box, pre-filled with the window background.
+
+    The pre-fill is the AWT peer's clear, which is what makes the box 12x17 while
+    `paint` covers 12x14 — so rendering at h=17 reproduces the screen's box and
+    h=14 reproduces what `paint` alone produces. Same two sizes #36 committed.
+    """
+    from PySide6.QtGui import QImage, QPainter
+
+    from pyfiji.ij1 import image_window as ij1_window
+    from pyfiji.ui.painter import QtPainter
+
+    img = QImage(ij1_window.ICON_WIDTH, h, QImage.Format_RGB32)
+    img.fill(0xFF000000 | (ij1_window.IMAGE_WINDOW_BG[0] << 16)
+             | (ij1_window.IMAGE_WINDOW_BG[1] << 8) | ij1_window.IMAGE_WINDOW_BG[2])
+    qp = QPainter(img)
+    ij1_window.draw_slider_icon(QtPainter(qp), type_char, animating)
+    qp.end()
+    a = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(h, img.width(), 4)
+    return a[..., 2::-1].astype(int)               # BGRA -> RGB
+
+
+def _extent(a):
+    ys, xs = np.nonzero(inked(a))
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
+#: The play-pause icon, both branches and both sizes, with the residual #38 measured.
+#: `differing`/`max_delta` are **pinned numbers, not tolerances** — the solid pixels
+#: and the extent are asserted exactly, and these say how much antialiasing fringe is
+#: left over so a regression has to move them. Fourteen and twenty-two pixels of a
+#: 168-pixel tile, none of them off by more than 2 of 255.
+ICON_CASES = [
+    ("playpause-fiji-12x14.png", False, 14, 46, 24, (3, 2, 9, 11), 14, 2),
+    ("playpause-box-fiji-12x17.png", False, 17, 46, 24, (3, 2, 9, 11), 14, 2),
+    ("playpause-animating-fiji-12x14.png", True, 14, 66, 18, (2, 2, 9, 12), 22, 1),
+    ("playpause-animating-box-fiji-12x17.png", True, 17, 66, 18, (2, 2, 9, 12), 22, 1),
+]
+
+
+@pytest.mark.parametrize("png,animating,h,nonwhite,solid,extent,differing,max_delta",
+                         ICON_CASES)
+def test_pyfijis_play_pause_icon_is_fijis_on_every_solid_pixel(
+        app, png, animating, h, nonwhite, solid, extent, differing, max_delta):
+    """The one asset in this reference that is a real diff target.
+
+    The icon is Java2D into a component, so anything drawing the same path with the
+    same antialiasing can reproduce it — unlike the dialogs, whose widgets are native
+    Win32 controls. Asserted exactly on what must match exactly, in #14's sense:
+    **every solid pixel, the ink extent, and the non-white count**. The remainder is
+    antialiasing fringe, pinned rather than tolerated.
+
+    Both branches, because they are told apart by colour and not by shape, and both
+    sizes, because the 12x17 box is three rows of *background* the paint never
+    touches — `CONTEXT.md`'s nineteenth caution.
+    """
+    ours = _rendered_icon(app, "t", animating, h)
+    ref = rgb(png)
+    solid_colour = np.array(BLACK if animating else DARK_GRAY)
+    assert ours.shape == ref.shape
+    assert int(inked(ours).sum()) == int(inked(ref).sum()) == nonwhite
+    assert _extent(ours) == _extent(ref) == extent
+    ours_solid = (ours == solid_colour).all(axis=2)
+    ref_solid = (ref == solid_colour).all(axis=2)
+    assert int(ref_solid.sum()) == solid
+    assert (ours_solid == ref_solid).all(), "a solid pixel moved"
+    d = np.abs(ours - ref).max(axis=2)
+    assert (int((d > 0).sum()), int(d.max())) == (differing, max_delta)
+
+
+def test_the_stroke_normalisation_is_what_makes_the_bars_match(app):
+    """Not a spare assertion: without it the animating icon is 48 pixels wrong.
+
+    Java2D's default `STROKE_NORMALIZE` centres a stroke on pixel centres, so a
+    2-wide line at x=3 covers x 2.5 to 4.5 — half of column 2, all of 3, half of 4 —
+    and the square cap stretches y from 2.5 to 12.5. Drawn on raw integer coordinates
+    Qt gives two *solid* columns and one row less: 40 non-white where Fiji has 66, and
+    the extent short by a row. `ui/painter.QtPainter._stroke` is where the +0.5 lives,
+    and this test is why it must stay applied to a 2-wide pen and not only a 1-wide one.
+    """
+    from PySide6.QtGui import QImage, QPainter, QPen
+    from PySide6.QtCore import Qt
+
+    from pyfiji.ij1 import image_window as ij1_window
+
+    img = QImage(ij1_window.ICON_WIDTH, 14, QImage.Format_RGB32)
+    img.fill(0xFFFFFFFF)
+    qp = QPainter(img)
+    qp.setRenderHint(QPainter.Antialiasing, True)
+    qp.setPen(QPen(Qt.black, ij1_window.ICON_BAR_STROKE, Qt.SolidLine,
+                   Qt.SquareCap, Qt.MiterJoin))
+    for x in ij1_window.ICON_BAR_X:                  # no +0.5 — the wrong way
+        qp.drawLine(x, ij1_window.ICON_BAR_Y[0], x, ij1_window.ICON_BAR_Y[1])
+    qp.end()
+    a = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+        14, img.width(), 4)[..., 2::-1].astype(int)
+    ref = rgb("playpause-animating-fiji-12x14.png")
+    assert int(inked(a).sum()) == 40 and int(inked(ref).sum()) == 66
+    assert _extent(a) == (2, 2, 8, 11) and _extent(ref) == (2, 2, 9, 12)
+    assert int((np.abs(a - ref).max(axis=2) > 0).sum()) == 48
+    # And the normalised path, for contrast, is the 22 the case above pins.
+    ours = _rendered_icon(app, "t", True, 14)
+    assert int((np.abs(ours - ref).max(axis=2) > 0).sum()) == 22
+
+
+#: The letter branch, which does **not** match, with the residual measured. Fields are
+#: (png, char, ref non-white, ours non-white, ref extent, ours extent, differing, max).
+LETTER_CASES = [("sliderletter-z-fiji-12x14.png", "z", 28, 32,
+                 (2, 4, 7, 11), (1, 4, 8, 11), 23, 219),
+                ("sliderletter-c-fiji-12x14.png", "c", 28, 33,
+                 (3, 4, 7, 11), (2, 4, 7, 11), 34, 198)]
+
+
+@pytest.mark.parametrize("png,char,ref_nonwhite,our_nonwhite,ref_extent,our_extent,"
+                         "differing,max_delta", LETTER_CASES)
+def test_the_slider_letters_do_not_match_and_this_is_by_how_much(
+        app, png, char, ref_nonwhite, our_nonwhite, ref_extent, our_extent,
+        differing, max_delta):
+    """A recorded divergence, not a passing comparison — read the name.
+
+    The letters are **glyph rasterisation**, not geometry: `drawLetter` is a
+    `drawString` in `ImageJ.SansSerif14`, and Qt's glyph rasteriser is not Java2D's.
+    That subject has its own reference and its own tests
+    (`tests/test_text_vs_java2d.py`, ADR 0003); nothing here can settle it, and a test
+    that quietly loosened its tolerance until this passed would hide it.
+
+    So the residual is pinned instead. It is allowed to be large — Fiji's `c` has no
+    fully-black pixel at all and PyFiji's has two — and it is *not* allowed to change
+    silently. The letters are also this map's **fog**: a plain stack's selector is
+    labelled `'t'`, so nothing this milestone opens draws one.
+    """
+    ours = _rendered_icon(app, char, False, 14)
+    ref = rgb(png)
+    assert int(inked(ref).sum()) == ref_nonwhite
+    assert int(inked(ours).sum()) == our_nonwhite
+    assert _extent(ref) == ref_extent
+    assert _extent(ours) == our_extent
+    d = np.abs(ours - ref).max(axis=2)
+    assert (int((d > 0).sum()), int(d.max())) == (differing, max_delta)
+    assert (ours != ref).any(), "if this ever matches, replace the test with a match"
 
 
 def test_pyfiji_shares_ij1s_gaps_but_not_its_band():

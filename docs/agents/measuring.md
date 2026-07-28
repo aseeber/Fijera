@@ -227,7 +227,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the nineteen standing cautions that
+files without Fiji or Python being the judge). And the twenty standing cautions that
 attach to them.
 
 Two rules worth carrying in before reading it:
@@ -239,6 +239,16 @@ Two rules worth carrying in before reading it:
 - **Diff per region, reporting mass, centroid and ink extent** — never a
   difference count, which reports all 20 toolbar slots as different and hides
   everything.
+- **Against an antialiased widget reference, assert the solid mask and pin the
+  fringe.** Java2D and Qt agree on coverage-1 pixels and disagree on the partial
+  ones, so whole-tile equality never passes and a numeric tolerance passes anything.
+  The play-pause icon (#38) is asserted on *every* solid pixel, the ink extent and
+  the non-white count — all exact — with the leftover fringe recorded as a pinned
+  number (14 pixels at delta 2 for the triangle, 22 at delta 1 for the bars) that a
+  regression has to move. And **when the residual is large, say so in the test's
+  name**: the slider letters do not match at all, because they are glyphs, and
+  `test_the_slider_letters_do_not_match_and_this_is_by_how_much` records the gap
+  instead of loosening until it passes.
 
 `tools/toolbar_diff.py`, `tools/text_diff.py`, `tools/menuband.py` and
 `tools/menupopup.py` make each comparison a command rather than an act of

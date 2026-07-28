@@ -542,6 +542,25 @@ GUI_SCALE = Key(
          "from the GUI lands under a key the loader cannot see.",
 )
 
+FPS = Key(
+    "fps", 7.0,
+    load="Animator.java:12, a static field initialiser",
+    save="Prefs.java:504, via Animator.getFrameRate()",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="The animation rate, and **the first behaviour key PyFiji reads** — ADR 0011 "
+         "predicted `.zproject.method` would be, since it is milestone 2's dialog "
+         "default, but #38 landed before the dialog did and that key is still not in "
+         "this registry. The team's file says 60.0 against ij1's 7.0 default: one of "
+         "only five behaviour keys their file moves off ij1's, and the only one whose "
+         "divergence is a rate rather than a flag or a bitfield — so a PyFiji reading "
+         "nothing animates 8.6x slower than their Fiji. Undotted, so "
+         "it is one of the keys `Prefs.getDouble` reads straight rather than through "
+         "the dotted `ijPrefs` chain. Calibration.fps overrides it per image when "
+         "non-zero (Animator.java:100-101) and a fresh import's is 0, so the "
+         "preference is what runs. Clamped up to 1.0 if below 0.1 (:102-105).",
+)
+
 # ---------------------------------------------------------------------------
 # In the registry for the evidence, not read: no `parse`.
 # ---------------------------------------------------------------------------

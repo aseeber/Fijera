@@ -391,8 +391,18 @@ class MainWindow(QWidget):
         put no window on anyone's screen, and `processEvents` while a window is being
         shown raises `RPC_E_CANTCALLOUT_ININPUTSYNCCALL` on Windows.
         """
+        # **The class is the stack test**, as ij1's `ImagePlus.show()` does it:
+        #     if (stack.size()>1 && win!=null && !(win instanceof StackWindow))
+        #         win = new StackWindow(this);            // ImagePlus.java:316,511
+        # #38 chose a subclass over a mode, so the choice has to be made somewhere,
+        # and this is where ij1 makes it. `ImagePlus.setStack` makes it a second time
+        # when a command crosses stack size 1 in either direction (`:867-877`) —
+        # nothing in milestone 2 does, since `Z Project...` produces a *new* image, so
+        # that swap is deliberately not built.
         from pyfiji.ui.image_window import ImageWindow
-        w = ImageWindow(self, imp)
+        from pyfiji.ui.stack_window import StackWindow
+        cls = StackWindow if imp.stack_size() > 1 else ImageWindow
+        w = cls(self, imp)
         self.image_windows.append(w)
         # The image's own two seams — repaint and the stack sliders — marshalled the
         # same way `IJ`'s are, because a command raises both from its worker thread.
