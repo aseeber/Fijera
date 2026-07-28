@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Twenty-one standing cautions. A reference asset nobody diffs against is not evidence.
+Twenty-two standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -652,6 +652,51 @@ line. And **the twelfth gets an instance that is provable rather than argued:**
 the two is a mutation that cannot be killed — both orders compute the prefix up to
 whichever delimiter comes first, for every input. The comment beside it now says the
 order carries no meaning, which is the part that would otherwise have been untrue.
+
+**Twenty-second: a code path only the tests have ever driven is not a code path the
+application has ([#39](https://github.com/aseeber/PyFiji/issues/39)).** Three live bugs
+in one ticket, and all three are one shape — the **test supplied what the application was
+supposed to**, so the seam looked finished from every direction anyone had looked.
+
+- `GenericDialog.layout` needs a `measure(text)` callable, and every dialog for a whole
+  ticket was built by a test that passed its own. `ZProjector` is the first *command* to
+  construct one, and `Image ▸ Stacks ▸ Z Project…` raised `ValueError` from inside
+  `pack()` on the first real click. Sixty-five tests said the dialog was correct.
+- `Edit ▸ Undo` was registered, labelled, enabled and **silent from ADR 0010 until here**,
+  because `_build_menus` wired only its submenu branch and `Undo` is the one registered
+  command sitting directly under a top-level menu. The undo tests drove `executer`; the
+  menu tests counted pixels; nothing joined a row to a command *through the widget*.
+- `IJ.show_progress_index(0, 0)` divided by zero, because no caller had ever passed a
+  zero final index. `Z Project…` does, for a one-slice range — which is a user typing
+  the same number into two fields.
+
+The habit is not "write more tests" but **drive the seam the way the application will,
+once, and let the convenient shape be the second test rather than the only one**. Each
+of these needed a single test written from the outside: a command that builds its own
+dialog, a menu row triggered through the `QAction`, a range whose two ends are equal.
+The two sweeps that now exist —
+`test_every_registered_command_is_reachable_from_the_menu_that_lists_it` and
+`test_a_command_built_dialog_finds_a_measurer_without_being_given_one` — are deliberately
+sweeps rather than cases, because all three failures were *structural*: one branch of one
+loop, one argument nobody defaulted. A case fixes the instance and a sweep notices the
+next branch someone adds.
+
+Sibling to the fifteenth, which is about a widget being inert rather than unbuilt: there
+the gap is invisible because the *target* never triggers it, here because the *harness*
+always supplies it. The shared tell is a component whose every exercise comes from the
+same direction — and a test suite is a direction.
+
+**The sixteenth caution gets a fifth instance, from the same ticket
+([#39](https://github.com/aseeber/PyFiji/issues/39)).** `StandardDeviation` widens each
+value to a **double** before squaring, and the team's own 17 slices cannot tell that from
+squaring in float32: their maximum is 2966, so `v*v` is at most 8.8e6 and every square is
+exactly representable below 2²⁴. All eight byte-for-byte cases pass either way. Three
+near-identical values around 61,000 separate them at once — `v*v` is 3.7e9 there, the
+sum-of-squares form's cancellation turns float32's ~430 absolute error into an answer
+wrong by a factor of nine on one ray and **zero** on the other three, because the variance
+comes out negative and takes ij1's own guard. Same tell as the first four instances: ask
+which inputs would make the two candidate rules disagree, then check whether the fixture
+contains any.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

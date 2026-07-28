@@ -178,3 +178,36 @@ will be sharpest.~~
 > showing a window**: `exec()` shows one and then waits for a person, so a test
 > reaching it hangs rather than fails, which is the third time this repo has met that
 > failure and the second time the durable fix was upstream in the tests.
+
+> **And the same mechanism generalised in
+> [#39](https://github.com/aseeber/PyFiji/issues/39), which is the evidence it was a
+> pattern rather than a one-off.** `Z Project...` is the first command that has to
+> *open a window*, and until then every window on screen came from the entry point —
+> `ui/main_window.open_image` was reachable from `__main__` and from tests and from
+> nowhere else. ij1 opens it in `ImagePlus.show()` (`:486-537`), so the seam went
+> there, over an `image_plus.show_listener` that `ui/` installs, and the hop is the
+> **second** `Marshal` signal to emit and wait: `Marshal.show_image`, a
+> `threading.Event`, and a `finally` that wakes the worker however the GUI thread's end
+> goes.
+>
+> It **waits** rather than firing and forgetting, and that is the part worth writing
+> down: ij1's `show()` is synchronous, because `ImageWindow`'s constructor reaches
+> `WindowManager.addWindow`. So on the line after `show()` the new image is the current
+> one, `makeUniqueName` already counts it, and `ZProjector` calls `imp.unlock()` there.
+> A queued emit would leave `WindowManager.current_image` pointing at the *old* image
+> for a window of time nothing can name — correct almost always, and untestable.
+>
+> The exception is re-raised on the **calling** thread rather than swallowed, so a
+> failure to build a window lands where `Executer.run`'s `catch (Throwable)` can see it
+> instead of only in Qt's own output. And `main_window.display` is factored out for
+> exactly the reason `run_modal` was: since a command can now open a window, a test
+> reaches one without having asked for one, and conftest's standing rule is that the
+> suite shows nothing.
+>
+> **One thing this ticket removed rather than added.** ADR 0009's obligation on every
+> transcribed loop — poll `IJ.escape_pressed()` — has a limit that had not been stated:
+> the obligation is to poll **where ij1 polls**, and `ZProjector` never does.
+> `escape` and `abort` appear nowhere in its 869 lines, so a Z projection in Fiji cannot
+> be cancelled and a PyFiji that stopped early on Escape would diverge. The ticket
+> inherited the opposite instruction and it was wrong. So the rule reads: a long loop is
+> a reason to *check the source* for a poll, not a licence to add one.

@@ -200,6 +200,47 @@ class Executer:
         return plugin
 
 
+class NotBuilt:
+    """NOT a transcription — what a menu row answers with when PyFiji has no command.
+
+    #39 needed 26 of `Image ▸ Stacks`'s 27 rows to answer *something*. Three shapes
+    were available and this is the third:
+
+      * **Nothing registered.** `Executer.run` silently ignores an unknown label, so
+        the row would be enabled, clickable and completely silent —
+        [#15](https://github.com/aseeber/PyFiji/issues/15) called that worse than a
+        row that is not there, and it is the shape it refused for the command finder.
+      * **One `ij1/` module per named class**, which is `Animator`'s precedent
+        (`ij1/__init__.py`'s one-module-per-file rule) — ten new modules for
+        `StackEditor`, `MontageMaker`, `Slicer`, `Orthogonal_Views`, `Projector`,
+        `ZAxisProfiler`, `SimpleCommands`, `StackLabeler`, `Stack_Statistics` and
+        `ImagesToStack`, each transcribing nothing. A file named after an ij1 source
+        file that contains no transcription of it is a worse lie than an honest
+        absence.
+      * **This.** One object, and the ij1 class name comes from the **props row
+        itself** — `IJ_Props.txt` already says `ij.plugin.StackEditor("add")`, so a
+        click can name what would have answered it with nothing hand-copied and no
+        module per class.
+
+    `Executer._run_reporting` supplies the label, so the message only has to supply
+    the class: *"Not built yet: Add Slice"* in the status bar and
+    *"<<PyFiji: Add Slice is not transcribed — ij1 answers this row with
+    ij.plugin.StackEditor("add")>>"* in the log.
+
+    It is deliberately **not** available for a row `Menus` does not name a class for.
+    Fiji's own eight `Image ▸ Stacks` rows have no props value, so they stay silent —
+    naming a class for them would mean inventing one.
+    """
+
+    def run(self, arg):
+        # Imported here, as everything else in this module imports it: the *same*
+        # class `Executer.run` re-raises by identity, so the UI reports PyFiji's own
+        # shortfall in words instead of filing it as an ij1 exception report.
+        from pyfiji.ij1.image_converter import NotTranscribed
+
+        raise NotTranscribed(f"ij1 answers this row with {arg}")
+
+
 def _register_builtins():
     """The commands PyFiji has. One line per menu row, which is the point.
 
@@ -214,9 +255,11 @@ def _register_builtins():
     count read 31 here until #15 counted the `cmd.equals` chain; `ij1/commands.py`
     holds the correction and the two others beside it.)
     """
+    from pyfiji.ij1 import menus
     from pyfiji.ij1.animator import Animator
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
+    from pyfiji.ij1.z_projector import ZProjector
 
     for label in LABELS:
         register(label, Converter, label)
@@ -233,6 +276,23 @@ def _register_builtins():
     register("Start Animation [\\]", Animator, "start")    # animation_01
     register("Stop Animation", Animator, "stop")           # animation_02
     register("Animation Options...", Animator, "options")  # animation_03
+    # `stacks12`, and `IJ_Props.txt` gives it **no argument** — the one row of the
+    # seventeen whose props value is a bare class name with nothing in parentheses.
+    # So `run("")` is the live path and `arg == ""` is what gates the `show`
+    # (`ZProjector.java:179`); a non-empty argument means a caller wants the
+    # projection without a window.
+    register("Z Project...", ZProjector)                   # stacks12
+
+    # Every remaining row of the `Image ▸ Stacks` tree that ij1 names a class for,
+    # refused **by that name** — see `NotBuilt` for why this rather than ten modules
+    # or thirty silent rows. Registered **last and only into gaps**, so the six
+    # `Animator` rows and `Z Project...` above keep their own registrations: theirs
+    # name the unbuilt *branch* (`Animator.run`'s `set` arm) where this can only name
+    # the class, which is the more useful of the two messages.
+    for name in ("Stacks", "Animation_", "Tools_"):         # Menus.java:176-178
+        for label, ij1_class in menus.props_commands(name).items():
+            if label not in COMMANDS:
+                register(label, NotBuilt, ij1_class)
 
 
 _register_builtins()

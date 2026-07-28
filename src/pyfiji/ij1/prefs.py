@@ -550,8 +550,8 @@ FPS = Key(
     parse=parse_double,
     note="The animation rate, and **the first behaviour key PyFiji reads** — ADR 0011 "
          "predicted `.zproject.method` would be, since it is milestone 2's dialog "
-         "default, but #38 landed before the dialog did and that key is still not in "
-         "this registry. The team's file says 60.0 against ij1's 7.0 default: one of "
+         "default, but #38 landed before the dialog did. `.zproject.method` arrived in "
+         "#39 and is below. The team's file says 60.0 against ij1's 7.0 default: one of "
          "only five behaviour keys their file moves off ij1's, and the only one whose "
          "divergence is a rate rather than a flag or a bitfield — so a PyFiji reading "
          "nothing animates 8.6x slower than their Fiji. Undotted, so "
@@ -559,6 +559,35 @@ FPS = Key(
          "the dotted `ijPrefs` chain. Calibration.fps overrides it per image when "
          "non-zero (Animator.java:100-101) and a fresh import's is 0, so the "
          "preference is what runs. Clamped up to 1.0 if below 0.1 (:102-105).",
+)
+
+ZPROJECT_METHOD = Key(
+    ".zproject.method", 0.0,
+    load="ZProjector.java:27, an instance field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — every dotted key round-trips",
+    timing=CALL_SITE,
+    parse=parse_double,
+    note="Which of `Z Project...`'s six methods the dialog opens on, and **the "
+         "first dotted key in this registry** — so it is the first to exercise the "
+         "namespace split in this module's docstring: `Prefs.get(key,double)` "
+         "(`:276-287`) reads `ijPrefs` under `\".\"+key` and cannot see "
+         "`IJ_Props.txt` at all, which is why the name here carries its leading "
+         "dot. The team's file says **1**, `Max Intensity`, against ij1's default "
+         "of `AVG_METHOD` — so a PyFiji reading nothing would offer Average where "
+         "their Fiji offers Max, and it is one of only five behaviour keys their "
+         "file moves. A `double` because that is the overload ij1 calls; "
+         "`ZProjector` casts to int, so a hand-edited `1.7` selects Max there "
+         "too.\n"
+         "\n"
+         "**And the first key any command writes.** `ZProjector.java:174` calls "
+         "`Prefs.set(METHOD_KEY, method)` on *every* run, which is why "
+         "`timing=CALL_SITE`: a second projection in one session opens on the "
+         "first one's answer. DECLARED DIVERGENCE — `set` below is session-scoped "
+         "because ADR 0011 rules out writing the file, so PyFiji never commits a "
+         "method over the team's own value where their Fiji does on quit. That is "
+         "the safer direction and still a difference. It is what made `halt(0)` "
+         "load-bearing rather than hygiene while #35 measured the six methods; "
+         "`docs/agents/measuring.md` carries the hazard.",
 )
 
 # ---------------------------------------------------------------------------

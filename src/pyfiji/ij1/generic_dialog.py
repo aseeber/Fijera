@@ -387,6 +387,17 @@ def arrange_grid(cells, measure):
 #: running off the UI thread.
 show_listener = None
 
+#: The other half of the seam, and the one #37 left implicit: a **factory** returning
+#: a `measure(text) -> px` callable. `layout` falls back to it for any dialog whose
+#: caller did not pass one — which is every dialog a *command* builds, since
+#: `ZProjector.buildControlDialog` names three fields and no measuring stick.
+#:
+#: A factory rather than the callable itself because `ui/` builds a `QFontMetrics`, and
+#: `layout` runs on the command's own thread: Qt's font metrics are reentrant across
+#: threads for **separate instances**, so one per call is the documented-safe usage and
+#: a shared instance would not be. It costs one object per dialog, once.
+measurer = None
+
 
 class GenericDialog:
     """GenericDialog, GenericDialog.java:43-2083. Add fields, show, read them back."""
@@ -582,8 +593,15 @@ class GenericDialog:
         Separate from `show_dialog` so it can be asserted with no toolkit installed,
         which is the point of the whole seam. Returns the client size; every cell
         carries its own bounds afterwards.
+
+        Three places a measurer can come from, in this order: the argument, the
+        instance, then the module-level `measurer` the application installs. The third
+        was missing until #39 and its absence was a **live bug**: `ZProjector` is the
+        first command to construct a dialog itself, and every dialog before it was
+        built by a test that passed its own measurer, so `Image ▸ Stacks ▸ Z Project...`
+        would have raised the `ValueError` below on a real click.
         """
-        measure = measure or self.measure
+        measure = measure or self.measure or (measurer() if measurer else None)
         if measure is None:
             raise ValueError(
                 "GenericDialog.layout needs a text measurer: measure(text) -> px. "

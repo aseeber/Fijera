@@ -43,6 +43,15 @@ from pyfiji.ij1.lut import Lut, grayscale
 # ImageProcessor.NO_THRESHOLD, ImageProcessor.java:48.
 NO_THRESHOLD = -808080.0
 
+#: `ImagePlus.show`'s only way to open a window: set by `ui/`, taking the
+#: `ImagePlus` and returning the window (which `show` keeps as `imp.win`).
+#: Module-level rather than per-image, unlike `repaint_listener` — ij1's `show`
+#: constructs the window itself, so there is no per-image seam to hang it on and
+#: the *application* is what supplies one. `ui/main_window` installs it beside
+#: the Marshal wiring, and `ui/command_thread` is what makes the call safe from a
+#: command's own thread.
+show_listener = None
+
 # ImagePlus.java:32-45 — the five image types. A closed set, and not derivable
 # from a numpy dtype: uint8 backs both GRAY8 and COLOR_256, so the tag carries
 # information the array does not. ij1 dispatches on the processor's Java *class*
@@ -350,6 +359,12 @@ class ImagePlus:
         # ImagePlus.java:104 — setDefaultDisplayRange's pair, per image.
         self._default_min = 0.0
         self._default_max = 0.0
+        #: ImagePlus.java:55's `protected ImageWindow win`, held **opaquely**. `show` puts whatever
+        #: `show_listener` returns here and nothing in `ij1/` calls into it; it
+        #: exists so `is_visible` can reproduce `show`'s own guard rather than a
+        #: flag standing in for one. `repaint_listener` above is the same shape of
+        #: dependency — a callable `ui/` owns — one step less opaque.
+        self.win = None
 
     # -- classmethod --------------------------------------------------------
     @classmethod
@@ -967,6 +982,78 @@ class ImagePlus:
     def get_animate(self):
         """StackWindow.getAnimate, StackWindow.java:348-350."""
         return self.animating
+
+    # -- showing -----------------------------------------------------------
+    def is_visible(self):
+        """ImagePlus.isVisible, ImagePlus.java:935-937 — `win!=null && win.isVisible()`.
+
+        PyFiji tests only the first half, because **nothing closes an image window
+        yet**: `File ▸ Close` is not built, so a window that exists is a window on
+        screen. The consequence of the missing half is real and worth naming — in
+        ij1 a *closed* image can be shown again, and here it cannot.
+        """
+        return self.win is not None
+
+    def show(self, status_message=""):
+        """ImagePlus.show, ImagePlus.java:492-537 — open a window for this image.
+
+        The no-argument `show()` is `:486-488` and delegates here with an empty status
+        message, which is why `status_message` defaults to `""` rather than to None.
+
+        **The first thing any command needed that `ui/` owned.** Until #39 every
+        window on screen was opened by the entry point, so `ui/main_window.open_image`
+        was reachable from `__main__` and from tests and from nowhere else;
+        `Z Project...` makes a *new* image and has to display it, and ij1 does that
+        here. So the seam goes where ij1's method is, and `show_listener` is what
+        `ui/` installs — the same pattern as `IJ.status_listener` and
+        `repaint_listener`.
+
+        **The window class is chosen by the stack size** (`:509-515`), which is the
+        choice #38 had already put in `open_image` because that was the only place a
+        window was made. It stays there: the branch needs the two Qt classes, so
+        reproducing it here would mean `ij1/` naming them. What this method owns is
+        *that a window is opened at all*, and the guard in front of it.
+
+        The listener returns the window and it is kept as `self.win`, which is
+        ij1's own field (`:75`) — held opaquely, never called into, and read only by
+        `is_visible`. That is what makes the `:493` guard reproducible rather than a
+        flag standing in for one.
+
+        Four lines transcribed here that do nothing yet, each because the condition
+        cannot currently be true rather than because it was skipped:
+
+          * `:504-505`, `Prefs.useInvertingLut` — clear on the team's install
+            (`prefs.USE_INVERTING_LUT_BIT`), and it would invert an 8-bit image's LUT
+            on the way to the screen.
+          * `:522-525`, the GRAY16 default-range branch. Note the condition is
+            `default16bitDisplayRange!=0`, which is **not** `resetDisplayRange`'s own
+            `8<=r<=16` test — a range of 3 would take this branch and then do
+            nothing inside it. The preference is session-scoped and defaults to 0
+            (`prefs.DEFAULT_16BIT_RANGE`), so neither fires.
+          * `:526-532`, restoring a non-1 position after showing a stack. A freshly
+            imported or projected image is at `1,1,1`.
+          * `:533-534`, `IJ.wait(25)` for the menu bar. PyFiji's menu bar is not
+            per-window.
+
+        NOT transcribed: the macro/batch-mode branch (`:496-503`), which registers
+        the image with the `Interpreter` **instead** of showing it — PyFiji has no
+        interpreter and `ij1/macro.py` is deliberately only the options protocol;
+        `waitTillActivated` (`:520-521`); the overlay and ROI hand-off (`:516-518`),
+        which need a canvas `ij1/` cannot reach; and `notifyListeners(OPENED)`
+        (`:535`), which has no listeners.
+        """
+        if self.is_visible():                             # :493
+            return
+        self.win = None                                   # :495
+        if show_listener is None:
+            raise RuntimeError(
+                "ImagePlus.show has no way to open a window: "
+                "image_plus.show_listener is unset. Install ui/main_window "
+                "(the application does) or call open_image directly (a test does).")
+        from pyfiji.ij1.ij import IJ         # as `_lock` does; see its call site
+
+        self.win = show_listener(self)                    # :509-515
+        IJ.show_status(status_message)                    # :519
 
     # -- title -------------------------------------------------------------
     def set_title(self, title):

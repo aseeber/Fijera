@@ -135,6 +135,72 @@ class WindowManagerState:
             del self._temp[thread]
         Undo.reset()                                      # :431
 
+    # -- the unique-name trio, WindowManager.java:328-387 -------------------
+    def is_duplicate_name(self, name):
+        """isDuplicateName, WindowManager.java:328-339.
+
+        **It walks the *window* list, not every `ImagePlus`** — `imageList` holds
+        `ImageWindow`s and the title compared is `win.getImagePlus().getTitle()`.
+        So an image that was made and never shown does not make a name taken,
+        which is why `Z Project...` can build its result and only collide once the
+        previous one is on screen. `_images` here is that list's image half: it is
+        appended by `set_current_image`, which is what `ImageWindow`'s constructor
+        reaches through `addWindow` — so the membership rule matches even though
+        the windows are not held.
+        """
+        if name is None:
+            return False
+        return any(imp.title == name for imp in self._images)
+
+    def get_unique_name(self, name):
+        """getUniqueName, WindowManager.java:357-382 — `-1`, `-2`, … before any
+        extension.
+
+        Three subtleties, all of them ij1's:
+
+          * **An extension is only an extension if it is short and not final** —
+            `len-lastDot<6 && lastDot!=len-1` (`:366`). So `MAX_stack.tif` becomes
+            `MAX_stack-1.tif`, and a title whose last dot is six or more from the
+            end keeps it as part of the name.
+          * **An existing `-N` is replaced rather than appended to**, but only
+            when `N` does not start with `0` and the dash is within three
+            characters of the end (`:374-375`). So `AVG_x-1` retries as `AVG_x-1`,
+            `AVG_x-2`, … rather than growing `AVG_x-1-1`.
+          * That replacement is gated on `imp.getProp("UniqueName")` for the
+            two-argument form (`:372-373`). PyFiji has the one-argument form,
+            which passes `null` and therefore always strips — `ZProjector` reaches
+            it through `makeUniqueName`, which is the `null` path.
+
+        The loop gives up at 99 and returns the original name (`:381`), which
+        would then be a duplicate. ij1's, left in.
+        """
+        name2, extension = name, ""
+        last_dot = name2.rfind(".")
+        if last_dot != -1 and len(name2) - last_dot < 6 and last_dot != len(name2) - 1:
+            extension = name2[last_dot:]                  # :367-368
+            name2 = name2[:last_dot]
+        last_dash = name2.rfind("-")                      # :370
+        if (last_dash != -1 and len(name2) - last_dash < 4
+                and last_dash < len(name2) - 1
+                and name2[last_dash + 1].isdigit()
+                and name2[last_dash + 1] != "0"):         # :374-375
+            name2 = name2[:last_dash]
+        for i in range(1, 100):                           # :376-380
+            candidate = f"{name2}-{i}{extension}"
+            if not self.is_duplicate_name(candidate):
+                return candidate
+        return name                                       # :381
+
+    def make_unique_name(self, name):
+        """makeUniqueName, WindowManager.java:385-387.
+
+        What every `ZProjector` title goes through (`ZProjector.java:615`), so a
+        second Max projection of the same stack is `MAX_<name>-1` rather than
+        replacing the first — measured in `docs/wayfinder/zproject-reference.tsv`,
+        where the two extra cases carry exactly that suffix.
+        """
+        return self.get_unique_name(name) if self.is_duplicate_name(name) else name
+
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because
         quitting the application is how ij1 does it. Tests need one."""

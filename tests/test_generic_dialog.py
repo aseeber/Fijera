@@ -61,9 +61,20 @@ def measure(text):
 @pytest.fixture(autouse=True)
 def _no_leaked_options():
     """`macro`'s table is module state keyed by thread; a test that sets options and
-    dies would send the next test's dialog down the non-showing branch."""
+    dies would send the next test's dialog down the non-showing branch.
+
+    **And `generic_dialog.measurer` is cleared, which is a cross-*file* leak** (#39):
+    `ui/generic_dialog.install` sets it, so any test anywhere that builds a
+    `MainWindow` leaves this toolkit-free file with a Qt measurer installed — and
+    `test_layout_without_a_measurer_says_so` then measured happily instead of raising.
+    It failed only in a full-suite run and passed on its own, which is the shape of
+    leak worth naming rather than patching in one test.
+    """
+    saved = gd.measurer
+    gd.measurer = None
     macro.reset()
     yield
+    gd.measurer = saved
     macro.reset()
 
 
