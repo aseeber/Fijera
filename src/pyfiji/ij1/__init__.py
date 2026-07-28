@@ -43,6 +43,10 @@ exactly one module here:
                                             read-back queues and the layout, over a
                                             `measure(text, font=None)` seam; the
                                             widgets are ui/generic_dialog.py)
+    gui.py               ij/gui/GUI.java  (only `center` — the rule behind 22 call
+                                            sites, whose vertical divisor is 4;
+                                            everything else there is a guiScale
+                                            early return on this install — #42)
     folder_opener.py     ij/plugin/FolderOpener.java  (showDialog, the four list
                                             narrowings and both walks; four dialog
                                             answers and DICOM raise by name — #41)

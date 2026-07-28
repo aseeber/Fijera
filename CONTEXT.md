@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Twenty-seven standing cautions. A reference asset nobody diffs against is not evidence.
+Twenty-nine standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -223,7 +223,11 @@ platform reference is only as good as the request it reproduces — its Windows 
 real, its AWT half is a transcription, so it has to keep being checked against
 numbers measured some other way. And a pinned platform value may have a
 **configurable** source, which makes it evidence about *one* machine in a way even a
-platform reference usually is not. Two now, from different layers: `COLOR_HIGHLIGHT`
+platform reference usually is not. Three now, from three layers, and the third is not
+about the machine at all: a Qt window's frame margin depends on the **window it is read
+from** — a dialog parented to the main window reports a 31 px title bar and a parentless
+one reports 30 — so a platform metric can be measured correctly off the wrong specimen
+([#42](https://github.com/aseeber/PyFiji/issues/42)). `COLOR_HIGHLIGHT`
 follows the user's accent colour, so `fiji_menubar.HIGHLIGHT` is pinned knowing a
 re-measure on a themed desktop will legitimately contradict it (see
 [ADR 0006](docs/adr/0006-classic-menu-appearance.md)); and the accelerator key names in
@@ -826,6 +830,52 @@ distinguishes nothing; the state the choice actually produces is a later
 `bitDepth2!=bitDepth`. Found by the first live run of the method, not by reading it, which
 is the twenty-second caution paying out again: a guard written from source and never
 driven is a guard nobody has watched fire.
+
+**The sixteenth caution gets an eighth instance, and this time the degenerate fixture is
+a *measurement* ([#42](https://github.com/aseeber/PyFiji/issues/42)).** `GUI.center`
+divides the free height by **4**, and the one dialog position #36 had recorded —
+`1149,301` — is reproduced exactly by `/4`, by a fixed 301 px bias, by `(H-h)/4.6` and by
+a clamp against an unrecorded rectangle. All four candidates agree at h=187 and disagree
+by hundreds of pixels elsewhere. So the previous seven instances were about *data* being
+unable to discriminate; this one is about a **reference** being unable to, which is the
+same failure one rung further up: an asset committed by a careful ticket, diffed against
+faithfully, and still incapable of separating the rule from three impostors. The fix is
+the same question asked of the reference rather than of the fixture — which inputs would
+make the candidates disagree, and does the file contain any — and the answer was to sweep
+40 window sizes through the real static method, which cost one script and no new
+apparatus because `GUI.center` never shows the window it moves.
+
+**Twenty-eighth: a term of a transcribed formula can have no specimen on the machine you
+measure on ([#42](https://github.com/aseeber/PyFiji/issues/42)).** `top = bounds.y +
+max(0, …)`. Both monitors on this desktop sit at y=0 and the taskbar is at the bottom, so
+`shrinkByInsets` never lifts the work area's origin off zero and **no measurement here can
+distinguish that line from one without the `bounds.y +`**. Deleting it passes every test
+that rests on evidence. The sibling term `bounds.x +` does have a specimen, because the
+second monitor is at x=2560 — so the two halves of one line have completely different
+standing, which is not something a reader would guess.
+
+Three things follow. Pin the unmeasurable term against the **source read**, on a synthetic
+input, and say so in the test's name — `test_the_origin_terms_are_added_on_both_axes_and_the_y_one_is_a_source_read`
+is deliberately clumsy. Print it as `NO SPECIMEN` in the survey rather than omitting the
+row, because a term that vanishes from a table reads as a term that was checked. And
+expect the mutation score to be carried by that test alone for that one line, which is the
+opposite of a survivor: the line is live, the evidence is thin, and both facts are
+recorded where the next reader is.
+
+**Twenty-ninth: an expectation computed from the subject's own later state cannot see a
+mutation that changes both ([#42](https://github.com/aseeber/PyFiji/issues/42)).** `place`
+must call Qt's `create()` before reading `frameGeometry()`, or it divides the *client* size
+and lands the dialog a quarter of a title bar off. The obvious test — run `place`, read
+`frameGeometry()`, compute what `center` should have returned from it, compare — passes
+whether or not `create()` was ever called, because removing it changes the expectation and
+the result together. It looks like a strong end-to-end assertion and it is a tautology.
+
+The fix is to assert the **precondition separately** and in absolute terms: the frame is
+taller than the client, therefore a native window exists. Generalise it as a habit for
+writing tests, not only for reading them — whenever an expected value is derived from the
+object under test rather than from a reference or a literal, ask which mutations move both
+sides. Adjacent to the twelfth caution (a survivor can mean the line does nothing) and
+distinct from it: here the line does something, and the test is blind by construction.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

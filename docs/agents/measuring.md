@@ -110,10 +110,15 @@ jar — so a difference is Fiji's doing and nothing else's.
   key. A wrong reference that looked right, and the kind that survives review
   because every field is populated. Snapshot `getIDList()` before, take the new ID
   after, then compare the title as the measurement it is.
-- **Three Nashorn edges, one launch each.** A Java array has no JS `clone()` — use
+- **Four Nashorn edges, one launch each.** A Java array has no JS `clone()` — use
   `java.util.Arrays.copyOf`. `String.prototype.endsWith` is ES6 and Nashorn is
-  ES5.1, so use a regex. And a JS array is not a `String[]`: `Java.to(arr,
-  "java.lang.String[]")` is what ij1's helpers accept.
+  ES5.1, so use a regex. **`Math.trunc` is ES6 too**, which cost a whole launch: it
+  threw in three places, took steps 3 and 4 of `dialog_position_reference.js` with
+  it, and left the sweep rows populated with `THREW` and their coordinates dropped —
+  a file that looks full and says nothing. Java's `/` on int rounds toward zero, so
+  the replacement is `q < 0 ? Math.ceil(q) : Math.floor(q)`, not `Math.floor`. And a
+  JS array is not a `String[]`: `Java.to(arr, "java.lang.String[]")` is what ij1's
+  helpers accept.
 - **Exact float32 in a language that only has float64:** write the value into a
   `Java.to([0], "float[]")` and read it back. That is how `ZProjector`'s float32
   accumulate-and-divide was reproduced rather than approximated, which matters
@@ -137,6 +142,29 @@ jar — so a difference is Fiji's doing and nothing else's.
   would have measured the script. The prize is
   `((GridBagLayout)dlg.getLayout()).getConstraints(comp)` per component —
   `getConstraints` returns a clone, so reading it cannot disturb the dialog.
+- **Between opening a modal dialog and cancelling it, do nothing that can throw.**
+  The same `Math.trunc` fault landed *between* measuring each dialog and dispatching
+  its Cancel event, so five modal dialogs were left open with nothing left to close
+  them and only `halt(0)` ended the launch. Order the body measure → cancel → compute,
+  and keep every derived column after the cancel. The window is the resource; treat
+  the cancel as the `close()` it is.
+- **A static positioning method can be swept with a window nobody shows.**
+  `GUI.center(Window, Component)` reads `getSize()` and calls `setLocation()`, so one
+  unshown `java.awt.Frame`, resized in a loop, measures the real method over forty
+  sizes — including the arms no command can reach: both `Math.max(0, …)` clamps
+  (a window bigger than the screen) and the `width == 0` early return. Park the
+  subject at a **sentinel** location first, or an early return is indistinguishable
+  from a legitimate clamp to the screen origin. And check the size the toolkit *kept*
+  rather than the one you asked for, or a clamp inside `setSize` gets recorded as a
+  property of the rule.
+- **A reference row that depends on ambient state needs that state as a column, per
+  row.** `GUI.center` reads the ImageJ frame's *screen*, and #36's two dialog rows
+  recorded neither the frame's position nor its monitor — so they could not be
+  re-derived from anything on disk. Making `ij_frame` a column of every row (not a
+  header, not a note) is what let a later step move the frame deliberately without
+  the rows above it silently changing meaning. Restore the state afterwards in its
+  own `try`, so a throw in the sweep cannot leave the next session's reference
+  describing a different desktop.
 - **The Log is a column of the reference, not a diagnostic.** `FolderOpener` records a
   file it skipped for being the wrong size with `IJ.log` and nothing else — the returned
   stack simply has one slice fewer. So two imports can agree on slice count, dimensions,
@@ -275,7 +303,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the twenty-two standing cautions that
+files without Fiji or Python being the judge). And the twenty-nine standing cautions that
 attach to them.
 
 Two rules worth carrying in before reading it:
