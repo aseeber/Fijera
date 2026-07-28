@@ -44,6 +44,7 @@ class Marshal(QObject):
     beep = Signal()
     repaint = Signal(object)        # the ImagePlus
     sliders_enabled = Signal(object, bool)
+    animate = Signal(object, bool)  # StackWindow.setAnimate's repaint half
 
     def __init__(self):
         super().__init__()
@@ -64,15 +65,23 @@ class Marshal(QObject):
         IJ.beep_listener = self.beep.emit
 
     def install_image(self, imp):
-        """Point an `ImagePlus`'s two seams at this object's signals.
+        """Point an `ImagePlus`'s three seams at this object's signals.
 
         Per image rather than global, because ij1's are: `repaintWindow` and
         `setSlidersEnabled` both go through the image's own window
         (`ImagePlus.java:1466-1469`, `:216-217`).
+
+        The third is the animation flag's repaint. ij1 needs no seam for it — it sets
+        `running2` on the window it is already holding — but `Animator`'s loop reads
+        the flag from `ij1/`, so #38 moved the flag to the `ImagePlus` and left the
+        repaint here. Marshalled for the same reason the other two are: the animation
+        loop runs on a command thread.
         """
         imp.repaint_listener = self.repaint.emit
         imp.sliders_enabled_listener = \
             lambda enabled, i=imp: self.sliders_enabled.emit(i, enabled)
+        imp.animate_listener = \
+            lambda animating, i=imp: self.animate.emit(i, animating)
 
     def _progress(self, value):
         """`IJ.showProgress` -> `ProgressBar.show`, then emit if it would repaint.

@@ -1,30 +1,28 @@
-"""SCAFFOLDING — one image's window, standing in for ij.gui.ImageWindow.
+"""One image's window — the Qt half of ij.gui.ImageWindow.
 
 **Takes an `ImagePlus`.** It used to take a bare `uint16` plane and a name, which
 was enough while nothing could change an image; `Image ▸ Type ▸ 8-bit` changes the
 type, the subtitle and the drawn bytes, so the window has to hold the image and
 re-read it.
 
-THE SLICE SCROLLBAR IS SCAFFOLDING, AND NOW THE MEASUREMENT EXISTS
-==================================================================
+**A stack gets a different class, not a flag.** ij1 has `StackWindow extends
+ImageWindow` and picks between them where the image is shown
+(`ImagePlus.java:511`); `ui/stack_window.py` is that subclass, and #38 chose the
+subclass over a mode deliberately. What is left here is the plain-image window,
+plus the three seams the subclass hangs off: `slider_height` (ij1's own field,
+`ImageWindow.java:35`), the `selectors` list `_place` lays out, and the two
+no-op hooks below.
 
-ij1 uses a **different class** for a stack — `ij.gui.StackWindow` extends
-`ImageWindow` and adds AWT `Scrollbar`s. Its geometry **has now been measured**
-against the running Fiji ([#36](https://github.com/aseeber/PyFiji/issues/36),
-`docs/wayfinder/stack-window.md`): the band is **22 px** — a 17-px selector plus
-`VGAP` — with a 12×17 play-pause icon west of the bar, and the total is a *sum*
-over selectors rather than a constant. This widget does not use any of that yet;
-applying it is [#38](https://github.com/aseeber/PyFiji/issues/38)'s work. What is
-here is a `QScrollBar` sized to the canvas so that
-opening the milestone-1 fixture shows both of its slices and the `1/2` in the
-subtitle, rather than silently showing plane 1 as though the file had one image.
-`docs/wayfinder/first-milestones.md` already assigns the slice scrollbar to
-**milestone 2**, which is where its fidelity work belongs; do not read this widget
-as a transcription of `StackWindow`, and do not cite any of its dimensions.
+**The no-ops are the transcription, not a gap.** ij1 guards its slider calls with
+`win instanceof StackWindow` (`ImagePlus.java:216,235,2010`); here the base class
+simply does nothing, which is the same branch reached the same way. A plain image
+has no sliders to grey out and no selector to move, so *doing nothing* is the
+correct behaviour rather than an unimplemented one — and it means the marshalled
+connection can stay in one place.
 """
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QApplication, QScrollBar, QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from pyfiji.ij1 import fonts, image_plus, image_window
 from pyfiji.ij1.ij import IJ
@@ -32,18 +30,23 @@ from pyfiji.ui.canvas import Canvas
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
-#: Not ij1's, and now known to be wrong: Fiji's band is **22** (17 + `VGAP`), and
-#: it is a sum over the selectors rather than one number. See the class docstring.
-#: `tests/test_stack_window_reference.py` asserts this 16 against the measured 22 so
-#: the gap cannot be forgotten; that test is where #38 starts.
-SCROLLBAR_HEIGHT = 16
-
 
 class ImageWindow(QWidget):
     def __init__(self, app, imp):
         super().__init__()
         self.app = app
         self.imp = imp
+        #: ImageWindow.java:35 — set by `StackWindow.addScrollbars` through
+        #: `set_slider_height`, and 0 for a window that has no band.
+        self.slider_height = 0
+        #: The non-canvas components `ImageLayout` stacks below the image. Empty
+        #: here; `StackWindow` fills it. The layout is ij1's *shared* one — it knows
+        #: nothing about stacks — so the loop belongs on this class.
+        self.selectors = []
+        # ij1's `running2` (`ImageWindow.java:58`) is **not** here: it moved to the
+        # `ImagePlus`, because `Animator`'s loop condition has to read it from `ij1/`.
+        # `paintEvent` reads `imp.animating` for the subtitle branch that ij1 reads
+        # `running2` for (`:323`). See `ImagePlus.set_animate`.
         self.canvas = Canvas(self, imp)
         self.canvas.setParent(self)
         iw, ih = imp.width, imp.height
@@ -51,13 +54,6 @@ class ImageWindow(QWidget):
         mag = image_window.initial_mag(iw, ih, scr.width(), scr.height())
         self.canvas.mag = mag
         self.canvas.fit(int(iw * mag), int(ih * mag))
-        self.slider = None
-        if imp.stack_size() > 1:
-            self.slider = QScrollBar(Qt.Horizontal, self)
-            self.slider.setRange(1, imp.stack_size())
-            self.slider.setValue(imp.current_slice)
-            self.slider.setPageStep(1)
-            self.slider.valueChanged.connect(self._slice_changed)
         self._place()
         self.setStyleSheet(
             f"background-color: rgb{image_window.IMAGE_WINDOW_BG};")
@@ -74,7 +70,21 @@ class ImageWindow(QWidget):
         m = marshal()
         m.repaint.connect(self._repainted)
         m.sliders_enabled.connect(self._sliders_enabled)
+        m.animate.connect(self._animate_changed)
         self.refresh()
+
+    # -- ImageWindow.setSliderHeight, ImageWindow.java:738-740 -------------
+    def set_slider_height(self, height):
+        """The band's total, pushed here by `StackWindow.addScrollbars` (`:111-113`).
+
+        ij1 uses this field for exactly one thing — reserving the band's height in
+        `setLocationAndSize`'s zoom-fit (`ImageWindow.java:220`) — and it is 0 every
+        time that runs, because `StackWindow` calls `super()` before
+        `addScrollbars`. See `ij1/image_window.initial_mag`'s docstring. Here it is
+        what `_place` adds to the window height, which is the use ij1 gets from
+        `ImageLayout` recomputing the same sum.
+        """
+        self.slider_height = height
 
     def _repainted(self, imp):
         """`ImagePlus.repaintWindow`'s far end. One signal, every window."""
@@ -82,43 +92,48 @@ class ImageWindow(QWidget):
             self.image_changed()
 
     def _sliders_enabled(self, imp, enabled):
-        """`StackWindow.setSlidersEnabled`, StackWindow.java:117-127.
+        """`ImagePlus.java:216,235`'s **false** branch: not a StackWindow.
 
         Locking an image greys its slice sliders out and unlocking restores them, so
         a stack being converted *looks* busy rather than merely being unresponsive.
-        A single image has no sliders, which is ij1's `win instanceof StackWindow`
-        guard and here is `self.slider is None`.
+        A plain image has none, so ij1's `win instanceof StackWindow` skips it — and
+        so does this. `StackWindow` overrides.
         """
-        if imp is self.imp and self.slider is not None:
-            self.slider.setEnabled(enabled)
 
-    def _slice_changed(self, n):
-        self.imp.set_slice(n)
-        self.canvas.refresh_pixels()
-        self.update()                        # the subtitle carries the slice number
+    def update_slice_selector(self):
+        """`ImagePlus.java:2010`'s **false** branch, for the same reason."""
+
+    def _animate_changed(self, imp, animating):
+        """`StackWindow.setAnimate`'s `animationSelector!=null` **false** branch.
+
+        A plain image cannot animate — `Animator` refuses one outright
+        (`Animator.java:26-27,31-38`) — so there is no icon to repaint.
+        """
 
     def image_changed(self):
         """A command has altered the image: re-read type, pixels and subtitle."""
-        if self.slider is not None and self.imp.stack_size() != self.slider.maximum():
-            self.slider.setRange(1, self.imp.stack_size())
+        self.update_slice_selector()
         self.canvas.refresh_pixels()
         self.refresh()
 
     def _place(self):
+        """`ImageLayout.preferredLayoutSize` and `moveComponents`, in client coords.
+
+        The canvas goes at `insets.left+hgap, insets.top+vgap`, where `insets.top`
+        ALREADY includes the 11 px text gap — the info line is not a widget, so it
+        does not participate in the layout. PyFiji's window is frameless, so the
+        side insets contribute nothing and `insets.top` contributes only `textGap`.
+        """
         cw, ch = self.canvas.width(), self.canvas.height()
-        # ij1's ImageLayout puts the canvas at insets.left+hgap, insets.top+vgap,
-        # where insets.top ALREADY includes the 11 px text gap — the info line is
-        # not a widget, so it does not participate in the layout.
         self.canvas.move(image_window.HGAP,
                          image_window.TEXT_GAP + image_window.VGAP)
-        extra = 0
-        if self.slider is not None:
-            self.slider.setGeometry(image_window.HGAP,
-                                    image_window.TEXT_GAP + image_window.VGAP + ch,
-                                    cw, SCROLLBAR_HEIGHT)
-            extra = SCROLLBAR_HEIGHT
+        heights = [s.height() for s in self.selectors]
+        for sel, y in zip(self.selectors,
+                          image_window.selector_origins(ch, heights)):
+            sel.setGeometry(image_window.HGAP, y,
+                            image_window.selector_width(cw), sel.height())
         self.resize(cw + 2 * image_window.HGAP,
-                    ch + extra + image_window.TEXT_GAP + 2 * image_window.VGAP)
+                    image_window.window_height(ch, self.slider_height))
 
     def refresh(self):
         self._place()
@@ -145,7 +160,9 @@ class ImageWindow(QWidget):
         imp = self.imp
         qp.drawText(5, image_window.TEXT_GAP,
                     image_window.subtitle(imp.width, imp.height, imp.bit_depth(),
-                                          imp.stack_size(), imp.current_slice))
+                                          imp.stack_size(), imp.current_slice,
+                                          imp.short_slice_label(),
+                                          imp.animating))
         c = self.canvas
         if image_window.draws_border(c.width(), c.height()):
             qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))

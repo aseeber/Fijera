@@ -338,6 +338,12 @@ class ImagePlus:
         #: `repaint_window` calls it. `ImagePlus.repaintWindow` is a no-op when
         #: `win==null` (`ImagePlus.java:1466-1469`), and so is this.
         self.repaint_listener = None
+        #: ImageWindow.java:58's `running2`, relocated — see the animation section.
+        #: The window still owns the *repaint*; `animate_listener` carries it, and is
+        #: set only by a window that has an animation selector, which is ij1's
+        #: `animationSelector!=null`.
+        self.animating = False
+        self.animate_listener = None
         #: Set by a window that has slice sliders. See `_set_sliders_enabled`:
         #: locking an image greys them out in ij1, and that is visible.
         self.sliders_enabled_listener = None
@@ -416,6 +422,45 @@ class ImagePlus:
         """ImagePlus.getStackSize — nC * nZ * nT."""
         return self.n_channels * self.n_slices * self.n_frames
 
+    def short_slice_label(self, n=None):
+        """ImageStack.getShortSliceLabel, ImageStack.java:281-294.
+
+        **Lives here rather than on a stack class** because ADR 0007 folded ij1's
+        `ImageStack` into `PlaneSource` plus this class, and the labels came with it.
+
+        Three rules, and the middle one is easy to miss:
+
+          * `\\n` at index 0 returns **None**, not the empty string (`:285`), so a
+            label that begins with a newline is no label at all; further along it
+            truncates (`:286-287`).
+          * A 4-character tail starting `.` is dropped as an extension — but only if
+            the last character is **not a digit** (`:289-290`), so `slice.tif` loses
+            its suffix and `scan.001` keeps it.
+          * The 60-char truncation is **silent** here (`:291-292`). The single-image
+            branch of `createSubtitle` appends `...` when it truncates
+            (`ImageWindow.java:338`); this one does not.
+
+        Returns None when there is no label, which is what the milestone's own import
+        produces — #35 measured `FolderOpener`'s labels as empty, and #36 saw the
+        subtitle come back without a `(label)` term because of it.
+        """
+        if n is None:
+            n = self.current_slice
+        labels = self.slice_labels
+        if not labels or not (1 <= n <= len(labels)):
+            return None
+        label = labels[n - 1]
+        if label is None:
+            return None
+        newline = label.find("\n")
+        if newline == 0:                                  # :285
+            return None
+        if newline > 0:                                   # :286-287
+            label = label[:newline]
+        if len(label) > 4 and label[-4] == "." and not label[-1].isdigit():
+            label = label[:-4]                            # :289-290
+        return label[:60]                                 # :291-292
+
     def n_dimensions(self):
         """ImagePlus.getNDimensions, ImagePlus.java:1301-1308 — 2 to 5.
 
@@ -486,8 +531,17 @@ class ImagePlus:
         (`ip.setPixels(pixels)`) rather than building a new one, so the
         processor's min/max carry over. Here it survives because the range never
         lived on the plane in the first place.
+
+        **It repaints.** `setSlice` ends in `updateAndRepaintWindow()` (`:2020`) and
+        moves the slider on the way (`:2010`), which is why a slice change needs no
+        second call from whoever made it — and why the animation loop can drive the
+        window from its own thread through the one marshalled seam that already
+        exists rather than touching a widget. `set_position` deliberately does *not*
+        repaint: `set_stack` calls it to clamp, and a conversion that repainted per
+        slice would repaint 17 times for one command.
         """
         self.set_position(*self.position_from_index(n))
+        self.repaint_window()                             # :2020
 
     @property
     def current_slice(self):
@@ -877,6 +931,42 @@ class ImagePlus:
         """
         if self.sliders_enabled_listener is not None:
             self.sliders_enabled_listener(enabled)
+
+    # -- animation ---------------------------------------------------------
+    # `running2` is `public boolean` on **ImageWindow** (ImageWindow.java:58), read
+    # there by `createSubtitle` (`:323`) and written only by
+    # `StackWindow.setAnimate` (StackWindow.java:342-346). It is here instead for the
+    # reason `_set_sliders_enabled` is: `Animator`'s loop condition is
+    # `while (swin.getAnimate())` (Animator.java:176), so the flag has to be readable
+    # from `ij1/`, which holds no window. Same relocation, same seam — and the
+    # *repaint* still belongs to the window, which is what `animate_listener` is for.
+
+    def set_animate(self, b):
+        """StackWindow.setAnimate, StackWindow.java:342-346.
+
+            if (running2!=b && animationSelector!=null)
+                animationSelector.updatePlayPauseIcon();
+            running2 = b;
+
+        **The two lines are in the other order here, deliberately.** `Icon.paint`
+        asks `stackWindow.getAnimate()`, so ij1's order only draws the right branch
+        because `repaint()` posts to the event queue and cannot run before the
+        assignment. PyFiji's listener is a plain call — the Marshal's
+        `AutoConnection` delivers a same-thread emit *directly* — so repainting first
+        would draw the stale branch whenever this is called on the GUI thread, which
+        is every test. The flag moves first and the notification follows.
+
+        The `animationSelector!=null` guard is the window's: a window with no
+        animation selector has no icon to repaint, and installs no listener.
+        """
+        changed = self.animating != b
+        self.animating = b                                # :345
+        if changed and self.animate_listener is not None:  # :343-344
+            self.animate_listener(b)
+
+    def get_animate(self):
+        """StackWindow.getAnimate, StackWindow.java:348-350."""
+        return self.animating
 
     # -- title -------------------------------------------------------------
     def set_title(self, title):

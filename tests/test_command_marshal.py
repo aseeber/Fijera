@@ -181,13 +181,23 @@ def test_locking_a_stack_greys_its_sliders_through_the_window(app):
     win = MainWindow()
     imp = stack16()
     w = win.open_image(imp, show=False)
-    assert w.slider is not None and w.slider.isEnabled()
+    # #38 replaced the scaffolding `slider` with `StackWindow`'s own selectors, so
+    # assert on the bar inside one as well as on the panel — the bar is what Windows
+    # actually greys, and #36 captured that state.
+    #
+    # An earlier version of this comment said Qt's `setEnabled` does *not* propagate
+    # to children and credited an override in `ScrollbarWithLabel` with forwarding it.
+    # A mutation removing that override killed nothing, and Qt's docs and behaviour
+    # agree: a disabled parent disables its children. The override is gone and this
+    # assertion now pins Qt's propagation, which is where the behaviour lives.
+    assert w.z_selector is not None and w.z_selector.bar.isEnabled()
     imp.lock()
     drain()
-    assert w.slider.isEnabled() is False
+    assert w.z_selector.isEnabled() is False
+    assert w.z_selector.bar.isEnabled() is False
     imp.unlock()
     drain()
-    assert w.slider.isEnabled() is True
+    assert w.z_selector.bar.isEnabled() is True
 
 
 def test_a_real_conversion_through_the_menu_redraws_the_window_it_belongs_to(app):

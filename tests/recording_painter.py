@@ -35,6 +35,9 @@ class RecordingPainter:
     def set_font(self, pixel_size, bold=False):
         self.ops.append(("font", pixel_size, bool(bold)))
 
+    def set_stroke_width(self, width):
+        self.ops.append(("stroke", float(width)))
+
     def set_color(self, rgb):
         self.ops.append(("color", tuple(rgb)))
 
@@ -61,6 +64,9 @@ class RecordingPainter:
 
     def fill_polygon(self, pts):
         self.ops.append(("polygon", tuple(tuple(p) for p in pts)))
+
+    def fill_path(self, pts):
+        self.ops.append(("fill_path", tuple(tuple(p) for p in pts)))
 
     def draw_string(self, s, x, y):
         self.ops.append(("string", s, x, y))

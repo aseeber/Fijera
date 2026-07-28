@@ -268,6 +268,27 @@ renders the third wrong.
   established, not diff targets.
 - **The icon is a diff target.** It is Java2D into a component, and its pixels are
   reproducible by anything that draws the same path with the same antialiasing.
+  [#38](https://github.com/aseeber/PyFiji/issues/38) did the diff, and both branches
+  now match Fiji on **every solid pixel, the ink extent and the non-white count** —
+  24 of 24 for the triangle, 18 of 18 for the bars — with 14 and 22 pixels of
+  antialiasing fringe left over, none off by more than 2 of 255. Those residuals are
+  pinned in `tests/test_stack_window_reference.py` rather than tolerated, so a
+  regression has to move a number.
+
+  Two things had to be right for that, and neither was obvious from the PNGs alone.
+  The bars need Java2D's **`STROKE_NORMALIZE`** — the +0.5 `ui/painter.py` already
+  carried for 1-wide strokes, applied to a 2-wide one — without which Qt gives two
+  solid columns and one row less, 48 pixels wrong. And the triangle needs a *fill-only*
+  path: `Graphics2D.fill(Shape)`, not `Graphics.fillPolygon`, because Qt's
+  `drawPolygon` strokes as well as fills and widens the shape by half a pen width.
+  `CONTEXT.md`'s twentieth caution.
+
+- **The letters are not a diff target, and #38 measured by how much.** `drawLetter` is
+  a `drawString` in `ImageJ.SansSerif14`, so the residual is glyph rasterisation —
+  Fiji's `c` has no fully black pixel and PyFiji's has two. That subject has its own
+  reference (`tests/test_text_vs_java2d.py`, ADR 0003) and nothing here settles it;
+  the numbers are pinned as a *recorded divergence* instead. The letters are also fog:
+  a plain stack's selector is `'t'`, so nothing this milestone opens draws one.
 - **Every dimension is `guiScale == 1` on a 2560×1440 monitor.** The window landed at
   5,121; the placement is ij1's `ImageWindow` logic on this screen and not a fact
   about the widget.

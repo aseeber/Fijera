@@ -90,7 +90,7 @@ Then `Prefs.useInvertingLut` can invert the LUT and the pixels afterwards (`Imag
 
 **Built and asserted against Fiji's own bytes** — [#29](https://github.com/aseeber/PyFiji/issues/29), findings in [`eight-bit-conversion.md`](eight-bit-conversion.md). `python -m pyfiji --open <file>.tif` then `Image ▸ Type ▸ 8-bit` produces 23 of 23 plane digests identical to the team's Fiji, across both `Converter` branches and five display-range setups. The command layer's shape is [ADR 0008](../adr/0008-command-layer.md).
 
-Two things the checklist below asked for are deliberately **not** done, and both are recorded rather than quietly dropped: `Undo` (so a converted image is undoable in Fiji and is not in PyFiji), and the slice scrollbar's *fidelity* — a scrollbar exists so that a two-slice file is not presented as one image, but `ij.gui.StackWindow`'s geometry is unmeasured and belongs to milestone 2 below.
+Two things the checklist below asked for are deliberately **not** done, and both are recorded rather than quietly dropped: `Undo` (so a converted image is undoable in Fiji and is not in PyFiji), and the slice scrollbar's *fidelity* — a scrollbar exists so that a two-slice file is not presented as one image, but `ij.gui.StackWindow`'s geometry is unmeasured and belongs to milestone 2 below. **Both are now done**: `Undo` by [#33](https://github.com/aseeber/PyFiji/issues/33), and the scrollbar by [#36](https://github.com/aseeber/PyFiji/issues/36) and [#38](https://github.com/aseeber/PyFiji/issues/38) — measured at 22 px, then replaced with a real `StackWindow` subclass carrying the icon and the band as a sum.
 
 The original checklist follows, since it is what the milestone was scoped against.
 
