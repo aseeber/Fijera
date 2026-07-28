@@ -61,6 +61,30 @@ see the third kind of reference below.**
 Every module says in its docstring which of the three it is, so the distinction
 never has to be guessed.
 
+**Effect** — everything a command changes. `Converter`'s effect is the pixels, the
+display range, the lock, the log line, the `changes` flag, the title and the undo slot;
+[ADR 0008](docs/adr/0008-command-layer.md) asserts all of it rather than the pixels
+alone. A command's effect decides how much evidence it owes, which is
+[ADR 0014](docs/adr/0014-evidence-tiers.md).
+
+**Observable** — the part of an effect the **effect reference**
+(`tools/command_effects.js` → `docs/wayfinder/command-effects.tsv`) can see. The gap
+between the two earns a word of its own, because that is where the false no-ops live:
+`SimpleCommands`' seven `showdir*` rows open a Windows file browser and
+`BrowserLauncher`'s 5 open a browser, so both return *nothing moved* with a full
+precondition — indistinguishable from a row that genuinely does nothing. An effect with
+no observable is printed as `NO INSTRUMENT` and counted, never omitted. Not *probe*: in
+this glossary a probe is an artifact of our own construction and the weakest rung, and
+the effect reference drives the real Fiji.
+
+**Invariant** — an observable identical across both of the effect reference's specimens
+(an 8-bit odd-count square stack against a 16-bit even-count non-square one). One that
+differs is **specimen-dependent**. This is the measured property PyFiji's evidence bar
+turns on: an invariant row's evidence *is* the effect reference, and a specimen-dependent
+row owes a purpose-built reference whose specimens separate candidate rules. The two
+bars are deliberately not named — a named tier is a thing a ticket can claim, and this
+one is derived, for the same reason `prefs.Key.persisted` is computed rather than set.
+
 **Declared divergence** — a module marked **transcription** whose *internals* are
 deliberately not ij1's, with the departure named in its own docstring. Behaviour stays
 ij1's and stays cited; only the shape underneath differs, and only where ij1's shape
