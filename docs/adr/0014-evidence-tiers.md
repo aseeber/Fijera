@@ -1,0 +1,189 @@
+---
+status: accepted
+date: 2026-07-28
+deciders: aseeber
+supersedes:
+superseded-by:
+---
+
+# 14. A command's evidence tier is measured, not assigned — does its observable vary across two specimens?
+
+## Context
+
+[The command inventory](../wayfinder/command-inventory.md) turned an aggregate into a
+structure: **436** of Fiji's 1065 menu leaves are backed by an `ij.*` class and so have
+source to transcribe, sitting on **155** classes, with 329 of those rows on a class that
+backs more than one. That is the first thing here able to order work. It is also the first
+thing able to price it, and the price was the problem.
+
+**The arithmetic that started this was wrong, and correcting it is half the decision.**
+"436 rows at ~4 tickets each" projects ~1,700 tickets. It double-counts the thing the
+inventory measured. Of the 42 closed issues, 13 did delivery work and only **five
+transcribed a command** — [#29](https://github.com/aseeber/PyFiji/issues/29) `Converter`,
+[#33](https://github.com/aseeber/PyFiji/issues/33) `Commands`,
+[#38](https://github.com/aseeber/PyFiji/issues/38) `Animator`,
+[#39](https://github.com/aseeber/PyFiji/issues/39) `ZProjector`,
+[#41](https://github.com/aseeber/PyFiji/issues/41) `FolderOpener`. The other eight built
+**mechanisms**: prefs, readers, threading, `GenericDialog`, its field kinds, its placement,
+the stack chrome, the reference apparatus. A mechanism is paid once. So the observed rate is
+**~1 ticket per class**, and the real projection is nearer 200 than 1,700.
+
+Still too many at the current bar, which six command tickets ran identically: correct the
+ticket's premises → measure it in a running Fiji → commit the reference plus a `--check`
+survey tool → transcribe with per-line citations → wire it → assert byte-for-byte → mutation-test
+the arithmetic → write a findings doc → correct every doc the work invalidates.
+
+That bar is right for `ij.plugin.filter.RankFilters`. It is absurd for
+`ij.plugin.URLOpener`, whose 38 rows append a filename to a base URL. But **`ij.plugin.Commands`
+is why the class cannot be the unit**: its 11 rows span `Undo` (which took
+[ADR 0010](0010-undo.md) and found the stack path has no `setup` at all), `Save`/`Revert`
+(byte-exactness, on the output file), `Close`/`Close All`/`Quit` (lifecycle) and
+`Put Behind [tab]` (window ordering). One class, four bars.
+
+## Decision
+
+**Provenance is never weakened. Artifacts and coverage are.** Three levers were available —
+fewer artifacts, weaker provenance, narrower coverage — and the middle one is refused
+outright. The majority of `CONTEXT.md`'s cautions are a source read that was confident and
+wrong: `Opener.java`'s `types` array off by one behind a comment telling you to check it;
+`Edit ▸ Options ▸ Conversions` with a bit constant, a public field, a public setter and a live
+macro call site, and no persistence because the load and save are commented out;
+`getFilteredList`'s regex arm, where every specimen anyone would choose agrees with the wrong
+reading. Measuring is the only instrument that has ever disagreed with us, so it is the last
+thing cut. Narrower coverage is already house style — `NotTranscribed` and named refusals —
+and becomes a licence rather than an apology.
+
+**The tier keys on the observable, with the interface as a measured floor.** What a row
+changes decides both how much apparatus it owes and *what the reference must record* —
+and only the second is unanswerable any other way.
+[#29](https://github.com/aseeber/PyFiji/issues/29) is why: a reference that stored the display
+range **after** `ShortProcessor.setMinAndMax`'s `Math.round` asserted the arithmetic
+beautifully and asked PyFiji to round nothing, so a mutation deleting the rounding survived 23
+byte-for-byte digest comparisons. `iface` from the inventory is a floor that can **promote but
+never demote**, because it is measured rather than judged: 105 rows are `PlugInFilter` or
+`ExtendedPlugInFilter` and write pixels by contract whatever a ticket thinks.
+
+**The tier is measured by an effect reference, not assigned in a ticket.** A tier assigned by
+reading is exactly the shape of `CONTEXT.md`'s caution on
+[#18](https://github.com/aseeber/PyFiji/issues/18),
+[#22](https://github.com/aseeber/PyFiji/issues/22) and
+[#27](https://github.com/aseeber/PyFiji/issues/27) — three tickets that stated their own
+mechanism, were each wrong in a way no care *inside* the plan would have caught, and each fell
+to one runtime check. `tools/command_effects.js` runs every command in a real Fiji and records
+what moved. Its dialogs are suppressed the way ij1's own macro layer suppresses them: under
+macro options `GenericDialog.show` calls `dispose()` and every `getNext*` reads out of the
+options string ([`generic_dialog.py:1070`](../../src/pyfiji/ij1/generic_dialog.py),
+citing `GenericDialog.java:1509-1512`).
+
+**Two specimens, chosen to disagree.** One specimen cannot separate a fact from a value, and
+`CONTEXT.md`'s sixteenth caution has **eight instances** of exactly that: `ZProjector`'s
+round-half-up is invisible on 17 slices, `StandardDeviation`'s double-widening below 2²⁴,
+`GUI.center`'s `/4` reproduced exactly by three impostors at one window height. So the
+reference runs each command against an **8-bit stack, odd slice count, square** and a **16-bit
+stack, even count, non-square, slice 1 neither uniform nor holding the global extremes, values
+near the ceiling** — four rules with somewhere to show. An observable identical on both is
+**invariant**; one that differs is specimen-dependent.
+
+**One fixed rich precondition, reset before every row, recorded as a control column.**
+`Edit ▸ Selection ▸ Select None` on a freshly-opened image is null → null, and "nothing moved"
+then reads as *this row does nothing* — the fifteenth caution's shape, except the null is
+**false**, which is worse than a missing measurement because it arrives with evidence
+attached. `Selection`'s 20 rows, `OverlayCommands`' 13, `Clipboard`'s 6 and `GelAnalyzer`'s 7
+have nothing to move without a ROI or a clipboard: 46 rows in four classes before counting
+`Undo`, `Revert`, `Save` or `Stop Animation`. So the state is set fresh before each row — a
+stack window frontmost at a known magnification and slice, a rectangular ROI, an overlay, a
+threshold, an undoable edit, a file backing, a `ResultsTable` with rows, and a second window —
+and the precondition is **printed beside the observable**, because the fifteenth caution's own
+prescription is that inertness needs a control. "Nothing moved" with `roi=none` is
+uninformative; with `roi=32,32,16,16` it is a finding.
+
+**Every row, not one per code path.** 435 of 436; only `Quit` is irreducible. `Close All`,
+`Revert` and `Save` are sequencing problems, the preference writers are covered by the
+backup-and-verify that already runs on every launch, and the file writers are the *most*
+probe-able rows in the tree because the output file's bytes are the observable. One per branch
+was the appealing answer and [#18](https://github.com/aseeber/PyFiji/issues/18)'s corollary
+refuses it: *reach is the easiest thing to get wrong from a reading* — enumerate it, then check
+each site by rendering it.
+
+**Five outcomes per row, all published and counted:** `OK`, `THREW`, `TIMED OUT`, `NOT RUN`
+(no specimen of the right kind), and **`NO INSTRUMENT`** — an effect the reference cannot see.
+`SimpleCommands`' seven `showdir*` rows open a Windows file browser and `BrowserLauncher`'s 5
+open a browser; those return "nothing moved" *with a full precondition*, indistinguishable from
+a true no-op. `NO INSTRUMENT` is the one place a tier is still assigned by reading, so it is
+counted where a reader sees it — the same treatment `<recent N>` and `NO SPECIMEN` got, because
+a gap that removes rows reads as a shorter menu.
+
+**An invariant row drops the findings doc and the per-row mutation pass. It keeps everything
+else.** Citations, wiring, and an exhaustive assertion are not negotiable — a findings doc
+carries a measurement's provenance and a row that added no measurement has none to carry. The
+mutation pass is dropped on a narrower argument than "no arithmetic," which is backwards:
+most of what mutation testing has found here was *not* arithmetic — a Qt event-filter guard
+that could never be false, `setFocusPolicy` and `setEnabled` no-ops (one with a test comment
+asserting the opposite in prose), `TiffHeader.white_is_zero` set and never read. It is dropped
+because a table compared cell-by-cell against a measured reference **discriminates on every
+cell by construction**, which is the property a mutation pass exists to check for. What that
+does not cover is the code *around* the table, where all four of those findings lived — so a
+periodic sweep over the shared plumbing stays, per batch rather than per row.
+[#41](https://github.com/aseeber/PyFiji/issues/41) also priced it: a subset run scores
+mutations wrongly and the same set must be run twice before either number is believed.
+
+**The tier is both recorded and asserted, and the assertion is absolute.** A column in the
+reference and a line in the module docstring beside the existing provenance line; plus a test.
+The obvious form of that test is vacuous — "the observable is identical across both specimens"
+is a property of *PyFiji*, and an unbuilt row satisfies it trivially, which is the
+twenty-ninth caution's shape of an expectation that moves with its subject. So the assertion is
+against **Fiji's recorded cells**: PyFiji's observable on specimen A equals the reference's
+value for A, and likewise B. Cross-specimen identity is Fiji's property, established once and
+never re-derived from PyFiji. Which settles the escape hatch for free — PyFiji drifting turns
+the suite red, and a re-probe recording two cells where it recorded one turns `--check` red and
+demands promotion. No reviewer has to remember.
+
+**A ticket is one submenu at one tier.** The 436 rows sit in **44 submenu paths**, median 9,
+only one above 25. At the specimen-dependent tier submenu and class nearly coincide
+(`Process ▸ Math` 19 rows / 1 class, `Process ▸ Shadows` 9 / 1, `Image ▸ Type` 9 / 1); at the
+invariant tier the class is scattered and the submenu is the only coherent unit
+(`SimpleCommands`' 26 rows lie in 13 submenus). Splitting by tier keeps a ticket off the
+critical path of a mechanism it does not use — `Select All` need not wait behind `Fit Ellipse`.
+And the ticket's scope is then a **query against the reference** rather than a list somebody
+typed, which is the direct answer to a ticket carrying the assumptions of the session that
+wrote it.
+
+**The tiers are deliberately not named.** Say "an invariant row's evidence is the effect
+reference; a specimen-dependent row owes a purpose-built reference whose specimens separate
+candidate rules." A named tier is a thing a ticket can claim; a derived one is not — the same
+reason `prefs.Key.persisted` is *computed* from a live load and a live save both existing
+([ADR 0011](0011-preferences.md)) rather than being a field a key can set.
+
+## Consequences
+
+**The projection is ~60 command tickets plus ~20 mechanisms**, to make all 436 ij1-backed rows
+either work or refuse by name — against the 1,700 this started from, with every term measured
+rather than estimated. `PlugInFilterRunner` remains the single largest mechanism at 105 rows
+across 33 classes.
+
+**The effect reference is the most complex Fiji-side script yet, and it must fail per row.**
+435 commands in sequence, any of which can throw, hang, or leave state that breaks the next.
+The existing 600 s daemon watchdog halts the JVM and would take the whole run down with one
+hang, and `CONTEXT.md` records twice that a hang looks exactly like a slow test. So: a
+**per-command timeout**, flush per row, and the precondition re-established between rows.
+
+**Two disciplines carry over unchanged and one gets harder.** `IJ_Prefs.txt` is backed up and
+verified byte-for-byte; every script exits through `Runtime.getRuntime().halt(0)`. The harder
+one is redaction — this reference runs commands that touch the filesystem, so its output can
+carry paths the way `File ▸ Open Recent` did, and the sweep before committing is not optional.
+
+**`command_survey.py` grows a tier pane**, and the asymmetric check it already carries extends:
+every invariant row PyFiji claims must match both of Fiji's recorded cells.
+
+## What this does not decide
+
+- **Where the invariant/specimen-dependent line actually falls.** The floor is known — 105 rows
+  are specimen-dependent by interface, 43 are network dispatch — and the other **288** are what
+  the reference is for. Any number quoted for the split before it runs is an estimate.
+- **Whether the 629 non-ij1 rows belong in PyFiji at all.** Unchanged from the inventory: a
+  scope question, and deliberately not answered here.
+- **The instrument for an external effect.** `NO INSTRUMENT` names the gap and counts it; it
+  does not close it. Capturing a spawned process or a browser launch is possible and is not
+  attempted.
+- **The periodic sweep's period.** "Per batch" is the shape; which batch is the first ticket
+  that has plumbing worth sweeping.
