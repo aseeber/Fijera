@@ -94,6 +94,36 @@ jar — so a difference is Fiji's doing and nothing else's.
   Nashorn is how their sizes were measured. Dumping every public static field of a
   class by reflection is also how "which of these 46 bits does ij1 actually read"
   became a measurement instead of a source read.
+- **A command can write a preference, and then `halt(0)` stops being hygiene.**
+  `Z Project…` calls `Prefs.set("zproject.method", method)` on every run
+  (`ZProjector.java:172`), so a sweep of its six methods walks the in-memory value
+  0→5. The team's committed `.zproject.method=1` survived byte-for-byte only
+  because the script exited through `halt(0)`, which bypasses `quit()` and so
+  `Prefs.savePreferences()`. Before driving a command through `IJ.run`, check
+  whether it sets a pref; where it does, the backup-and-compare is the assertion
+  and not a precaution. Watch for a run that happens to *end* on the right value —
+  the six-method sweep does, which makes the hazard look smaller than it is.
+- **Identify a new window by diffing the open-image IDs, not by its expected
+  title.** `makeTitle` ends in `WindowManager.makeUniqueName`, so a second
+  projection by the same method is `AVG_<name>-1`; a lookup by the plain name
+  found the *first* run's window and recorded its digest under the second case's
+  key. A wrong reference that looked right, and the kind that survives review
+  because every field is populated. Snapshot `getIDList()` before, take the new ID
+  after, then compare the title as the measurement it is.
+- **Three Nashorn edges, one launch each.** A Java array has no JS `clone()` — use
+  `java.util.Arrays.copyOf`. `String.prototype.endsWith` is ES6 and Nashorn is
+  ES5.1, so use a regex. And a JS array is not a `String[]`: `Java.to(arr,
+  "java.lang.String[]")` is what ij1's helpers accept.
+- **Exact float32 in a language that only has float64:** write the value into a
+  `Java.to([0], "float[]")` and read it back. That is how `ZProjector`'s float32
+  accumulate-and-divide was reproduced rather than approximated, which matters
+  wherever ij1 stores intermediates in a `float[]`.
+- **Choose probe coordinates by scanning to the end, not by taking the first
+  matches.** The first version of the projection probes kept the first four pixels
+  that qualified and got four adjacent background pixels all reading 254–256 — a
+  probe set that cannot distinguish anything. Track the extremes over the whole
+  strided scan instead: the widest ray, the brightest, and the closest approach to
+  the rounding boundary you are trying to pin.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its
@@ -164,7 +194,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fifteen standing cautions that
+files without Fiji or Python being the judge). And the eighteen standing cautions that
 attach to them.
 
 Two rules worth carrying in before reading it:

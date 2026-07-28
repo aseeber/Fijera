@@ -1,0 +1,9 @@
+case	method	name	start	stop	title	bitDepth	w	h	dispMin	dispMax	planeMd5	prefsAfter	ms
+AVG	0	Average Intensity	1	17	AVG_zstack_Y65p498_bottom_fine_1000exposures	16	4302	2862	252	2965	e6349db29c16975ec9431c3faf1add3a	0	268
+MAX	1	Max Intensity	1	17	MAX_zstack_Y65p498_bottom_fine_1000exposures	16	4302	2862	255	2966	e04819ad83d0a2af1714520aa8398b5f	1	490
+MIN	2	Min Intensity	1	17	MIN_zstack_Y65p498_bottom_fine_1000exposures	16	4302	2862	244	2963	8bd148d8f42299d8778d27d21eef13cc	2	456
+SUM	3	Sum Slices	1	17	SUM_zstack_Y65p498_bottom_fine_1000exposures	32	4302	2862	4286	50397	4a690cb0283bd2e6e71135dd611cb942	3	287
+SD	4	Standard Deviation	1	17	STD_zstack_Y65p498_bottom_fine_1000exposures	32	4302	2862	0	287.13311767578125	d18c7b0586cd958176f93a80526b1884	4	713
+MEDIAN	5	Median	1	17	MED_zstack_Y65p498_bottom_fine_1000exposures	32	4302	2862	251	2964	4b383d793a8a44c4e1a8bf6ba5849a9d	5	2916
+AVG@1-2	0	Average Intensity	1	2	AVG_zstack_Y65p498_bottom_fine_1000exposures-1	16	4302	2862	247	2965	b85784d5244bbae386c94c830d5d46eb	0	114
+MAX@1-2	1	Max Intensity	1	2	MAX_zstack_Y65p498_bottom_fine_1000exposures-1	16	4302	2862	248	2965	382f2079d7d1938fa82119bd705de8ed	1	220

@@ -181,6 +181,8 @@ PGM is one of ij1's own formats, which [#5](https://github.com/aseeber/PyFiji/is
 
 A sequence import over this folder passes `run_args.json` and `zstack_index.csv` through `FolderOpener`'s filter — neither extension is excluded, and the JSON sorts first — but survives them, because the dimension-establishing loop scans to the first file that opens rather than trusting `list[0]`.
 
+Measured since, in [#35](https://github.com/aseeber/PyFiji/issues/35): with the milestone's own **`filter=green_cam0`** those two sidecars never reach that loop — the filter drops them — and a different file becomes the hazard. `green_cam0` matches **18** names, not 17, because it also matches `z35250_green_cam0_l12decon.tif`, and the import is 17 slices because `FolderOpener` **skips** that file for being 2048×2048 where the PGMs are 4302×2862, logging `wrong size; 4302x2862 expected, 2048x2048 found` (`FolderOpener.java:300`). See [`z-projection.md`](z-projection.md).
+
 ## Provenance, and what this is not
 
 **No Recorder trace was collected.** The instrument in [`workflow-survey.md`](workflow-survey.md) was not used; these two workflows were named directly as typical, and the map's destination asks for one workflow belonging to one teammate rather than a survey of the team.
