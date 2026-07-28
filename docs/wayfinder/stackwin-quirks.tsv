@@ -1,0 +1,23 @@
+what	input	result
+pack() after show	5,121 1460x1036	5,121 1460x1036  (unchanged)
+current image before Z Project		zstack_Y65p498_bottom_fine_1000exposures
+IJ_Props stacks01		"Add Slice",ij.plugin.StackEditor("add")
+IJ_Props stacks02		"Delete Slice",ij.plugin.StackEditor("delete")
+IJ_Props stacks03		"Next Slice [>]",ij.plugin.Animator("next")
+IJ_Props stacks04		"Previous Slice [<]",ij.plugin.Animator("previous")
+IJ_Props stacks05		"Set Slice...",ij.plugin.Animator("set")
+IJ_Props stacks06		-
+IJ_Props stacks07		"Images to Stack",ij.plugin.ImagesToStack
+IJ_Props stacks08		"Stack to Images",ij.plugin.StackEditor("toimages")
+IJ_Props stacks09		"Make Montage...",ij.plugin.MontageMaker
+IJ_Props stacks10		"Reslice [/]...",ij.plugin.Slicer
+IJ_Props stacks11		"Orthogonal Views[H]",ij.plugin.Orthogonal_Views
+IJ_Props stacks12		"Z Project...",ij.plugin.ZProjector
+IJ_Props stacks13		"3D Project...",ij.plugin.Projector
+IJ_Props stacks14		"Plot Z-axis Profile",ij.plugin.ZAxisProfiler
+IJ_Props stacks15		"Measure Stack...",ij.plugin.SimpleCommands("measure")
+IJ_Props stacks16		"Label...",ij.plugin.filter.StackLabeler
+IJ_Props stacks17		"Statistics",ij.plugin.Stack_Statistics
+Prefs.props size	IJ_Props.txt, with IJ_Prefs.txt behind it as defaults	378
+prefs zproject.method at exit		1
+exit		halt(0) -- prefs never written to disk

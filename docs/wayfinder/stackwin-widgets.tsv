@@ -1,0 +1,37 @@
+dialog	idx	depth	parent	class	text	x	y	w	h	font	layout	gbc
+zprojection	0	0	dialog	java.awt.Label	Start slice:	41	46	71	23	Dialog 12 style=0		gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,3,0
+zprojection	1	0	dialog	java.awt.TextField	1	112	46	52	23	Dialog 12 style=0		gridx=-1 gridy=0 gridwidth=1 anchor=17 fill=0 insets=5,0,3,0
+zprojection	2	0	dialog	java.awt.Label	Stop slice:	41	72	71	23	Dialog 12 style=0		gridx=0 gridy=1 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+zprojection	3	0	dialog	java.awt.TextField	17	112	72	52	23	Dialog 12 style=0		gridx=-1 gridy=1 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+zprojection	4	0	dialog	java.awt.Label	Projection type	18	103	94	23	Dialog 12 style=0		gridx=0 gridy=2 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+zprojection	5	0	dialog	java.awt.Choice	[Average Intensity|Max Intensity|Min Intensity|Sum Slices|Standard Deviation|Median] selected=Max Intensity	112	104	132	22	Dialog 12 style=0		gridx=-1 gridy=2 gridwidth=1 anchor=17 fill=0 insets=5,0,5,0
+zprojection	6	0	dialog	java.awt.Panel		133	146	111	23	Dialog 12 style=0	FlowLayout align=1 hgap=5 vgap=0	gridx=0 gridy=3 gridwidth=2 anchor=13 fill=0 insets=15,0,0,0
+zprojection	7	1	row6	java.awt.Button	<  OK  >	5	0	43	23	Dialog 12 style=0		
+zprojection	8	1	row6	java.awt.Button	<Cancel>	53	0	53	23	Dialog 12 style=0		
+importsequence	0	0	dialog	java.awt.Label	Dir:	35	46	33	23	Dialog 12 style=0		gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,0,0
+importsequence	1	0	dialog	java.awt.Panel		68	46	500	23	Dialog 12 style=0	FlowLayout align=0 hgap=0 vgap=0	gridx=-1 gridy=0 gridwidth=0 anchor=17 fill=0 insets=5,0,0,0
+importsequence	2	1	row1	java.awt.TextField	<path, redacted len=64 exists=false isDirectory=false>	0	0	444	23	Dialog 12 style=0		
+importsequence	3	1	row1	ij.gui.TrimmedButton	<Browse>	444	0	56	23	Dialog 12 style=0		
+importsequence	4	0	dialog	java.awt.Label	drag and drop target	73	71	495	21	SansSerif 10 style=0		gridx=0 gridy=1 gridwidth=0 anchor=17 fill=2 insets=2,55,10,0
+importsequence	5	0	dialog	java.awt.Label	Type:	25	107	43	23	Dialog 12 style=0		gridx=0 gridy=2 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+importsequence	6	0	dialog	java.awt.Choice	[default|16-bit|32-bit|RGB] selected=default	68	108	65	22	Dialog 12 style=0		gridx=-1 gridy=2 gridwidth=1 anchor=17 fill=0 insets=5,0,5,0
+importsequence	7	0	dialog	java.awt.Label	Filter:	24	135	44	23	Dialog 12 style=0		gridx=0 gridy=3 gridwidth=1 anchor=13 fill=0 insets=0,0,5,0
+importsequence	8	0	dialog	java.awt.TextField		68	135	94	23	Dialog 12 style=0		gridx=-1 gridy=3 gridwidth=0 anchor=17 fill=0 insets=0,0,5,0
+importsequence	9	0	dialog	java.awt.Label	enclose regex in parens	73	163	495	21	SansSerif 10 style=0		gridx=0 gridy=4 gridwidth=0 anchor=17 fill=2 insets=0,55,0,0
+importsequence	10	0	dialog	java.awt.Label	Start:	26	189	42	23	Dialog 12 style=0		gridx=0 gridy=5 gridwidth=1 anchor=13 fill=0 insets=5,0,3,0
+importsequence	11	0	dialog	java.awt.TextField	1	68	189	52	23	Dialog 12 style=0		gridx=-1 gridy=5 gridwidth=1 anchor=17 fill=0 insets=5,0,3,0
+importsequence	12	0	dialog	java.awt.Label	Count:	18	215	50	23	Dialog 12 style=0		gridx=0 gridy=6 gridwidth=1 anchor=13 fill=0 insets=0,0,5,0
+importsequence	13	0	dialog	java.awt.TextField	---	68	215	66	23	Dialog 12 style=0		gridx=-1 gridy=6 gridwidth=1 anchor=17 fill=0 insets=0,0,5,0
+importsequence	14	0	dialog	java.awt.Label	Step:	26	243	42	23	Dialog 12 style=0		gridx=0 gridy=7 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+importsequence	15	0	dialog	java.awt.TextField	1	68	243	52	23	Dialog 12 style=0		gridx=-1 gridy=7 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+importsequence	16	0	dialog	java.awt.Label	Scale:	20	269	48	23	Dialog 12 style=0		gridx=0 gridy=8 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+importsequence	17	0	dialog	java.awt.Panel		68	269	80	23	Dialog 12 style=0	FlowLayout align=0 hgap=0 vgap=0	gridx=-1 gridy=8 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+importsequence	18	1	row17	java.awt.TextField	100	0	0	52	23	Dialog 12 style=0		
+importsequence	19	1	row17	java.awt.Label	 %	52	0	28	23	Dialog 12 style=0		
+importsequence	20	0	dialog	java.awt.Checkbox	Sort names numerically state=true	38	310	149	23	Dialog 12 style=0		gridx=0 gridy=9 gridwidth=2 anchor=17 fill=0 insets=15,20,0,0
+importsequence	21	0	dialog	java.awt.Checkbox	Use virtual stack state=false	38	333	109	23	Dialog 12 style=0		gridx=0 gridy=10 gridwidth=2 anchor=17 fill=0 insets=0,20,0,0
+importsequence	22	0	dialog	java.awt.Checkbox	Open as separate images state=false	38	356	163	23	Dialog 12 style=0		gridx=0 gridy=11 gridwidth=2 anchor=17 fill=0 insets=0,20,0,0
+importsequence	23	0	dialog	java.awt.Panel		412	394	156	23	Dialog 12 style=0	FlowLayout align=1 hgap=5 vgap=0	gridx=0 gridy=12 gridwidth=2 anchor=13 fill=0 insets=15,0,0,0
+importsequence	24	1	row23	java.awt.Button	<  OK  >	5	0	43	23	Dialog 12 style=0		
+importsequence	25	1	row23	java.awt.Button	<Cancel>	53	0	53	23	Dialog 12 style=0		
+importsequence	26	1	row23	java.awt.Button	<Help>	111	0	40	23	Dialog 12 style=0		

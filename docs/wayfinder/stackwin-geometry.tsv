@@ -1,0 +1,275 @@
+case	what	value
+env	IJ.getFullVersion	1.54p99
+env	IJ.getVersion	2.14.0/1.54p
+env	java.version	1.8.0_322
+env	Prefs.getGuiScale	1
+env	ImageWindow.HGAP	5
+env	ImageWindow.VGAP	5
+env	ImageWindow.MIN_WIDTH	128
+env	ImageWindow.MIN_HEIGHT	32
+env	IJ.isMacro	false
+env	Macro.getOptions	null
+env	Prefs.blackCanvas	false
+env	Prefs.noBorder	false
+env	Prefs.get zproject.method	1
+env	screen (Toolkit)	2560x1440
+env	IJ.getInstance	ij.ImageJ
+env	ImageJ frame font	Dialog 12 style=0
+env	IJ.font10	SansSerif 10 style=0
+env	ImageJ.SansSerif14	SansSerif 14 style=0
+env	screen device 0	\Display0 2560,0 2560x1440
+env	screen device 1	\Display1 0,0 2560x1440
+real17	window class	ij.gui.StackWindow
+real17	image	4302x2862x17 16-bit
+real17	nC,nZ,nT	1,17,1
+real17	isHyperStack	false
+real17	window title	zstack_Y65p498_bottom_fine_1000exposures (33.3%)
+real17	window bounds	5,121 1460x1036
+real17	window insets	42,8,8,8
+real17	window insets(false)	42,8,8,8
+real17	layout class	ij.gui.ImageLayout
+real17	componentCount	2
+real17	TEXT_GAP field	11
+real17	textGap field	11
+real17	sliderHeight field	22
+real17	window background	java.awt.Color[r=255,g=255,b=255]
+real17	subtitle	1/17; 4302x2862 pixels; 16-bit; 399MB
+real17	canvas bounds	13,47 1434x954
+real17	canvas preferredSize	1434x954
+real17	canvas magnification	0.3333333333333333
+real17	canvas srcRect	0,0 4302x2862
+real17	cSelector	null
+real17	zSelector preferredSize	80x17
+real17	zSelector minimumSize	80x15
+real17	zSelector bounds	13,1006 1434x17
+real17	zSelector layout	java.awt.BorderLayout hgap=2 vgap=0
+real17	zSelector bar class	java.awt.Scrollbar
+real17	zSelector bar preferredSize	50x17
+real17	zSelector bar minimumSize	50x17
+real17	zSelector bar bounds	14,0 1420x17
+real17	zSelector bar range	1..18 value=1 visible=1 unit=1 block=1
+real17	zSelector bar focusable	false
+real17	zSelector icon class	ij.gui.ScrollbarWithLabel$Icon
+real17	zSelector icon preferredSize	12x14
+real17	zSelector icon bounds	0,0 12x17
+real17	zSelector icon type char	't'
+real17	zSelector icon background	java.awt.Color[r=255,g=255,b=255]
+real17	tSelector	null
+real17	selector count	1
+real17	getNScrollbars	1
+real17	getAnimate	false
+real17	band sum (recomputed)	22
+real17	band sum check	agrees (22)
+real17	frame height predicted	1036  (insets 50 + 2*VGAP 10 + canvas 954 + band 22)
+real17	frame height actual	1036
+real17	frame height residual	0
+zprojection	dialog class	ij.gui.GenericDialog
+zprojection	dialog title	ZProjection
+zprojection	dialog bounds	1149,301 262x187
+zprojection	dialog insets	41,18,18,18
+zprojection	dialog modal	true
+zprojection	dialog resizable	true
+zprojection	dialog font	Dialog 12 style=0
+zprojection	dialog background	java.awt.SystemColor[i=17]
+zprojection	dialog foreground	java.awt.Color[r=0,g=0,b=0]
+zprojection	dialog layout	java.awt.GridBagLayout
+zprojection	dialog componentCount	7
+zprojection	OK button label	<  OK  >
+zprojection	Cancel button label	<Cancel>
+zprojection	choice 0 selected	1 = Max Intensity of 6
+zprojection	client size	226x128
+zprojection	capture file	zprojection-dialog-fiji-262x187.png
+zprojection	capture validation	probe(21,44) matches dialog background
+zprojection	closed by	cancelled via Cancel button
+importsequence	dialog class	ij.gui.GenericDialog
+importsequence	dialog title	Import Image Sequence
+importsequence	dialog bounds	987,239 586x435
+importsequence	dialog insets	41,18,18,18
+importsequence	dialog modal	true
+importsequence	dialog resizable	true
+importsequence	dialog font	Dialog 12 style=0
+importsequence	dialog background	java.awt.SystemColor[i=17]
+importsequence	dialog foreground	java.awt.Color[r=0,g=0,b=0]
+importsequence	dialog layout	java.awt.GridBagLayout
+importsequence	dialog componentCount	20
+importsequence	OK button label	<  OK  >
+importsequence	Cancel button label	<Cancel>
+importsequence	choice 0 selected	0 = default of 4
+importsequence	client size	550x376
+importsequence	capture file	import-sequence-dialog-fiji-586x435.png
+importsequence	capture validation	probe(21,44) matches dialog background
+importsequence	closed by	cancelled via Cancel button
+small17	window class	ij.gui.StackWindow
+small17	image	64x64x17 16-bit
+small17	nC,nZ,nT	1,17,1
+small17	isHyperStack	false
+small17	window title	small17
+small17	window bounds	17,137 170x146
+small17	window insets	42,40,8,40
+small17	window insets(false)	42,8,8,8
+small17	layout class	ij.gui.ImageLayout
+small17	componentCount	2
+small17	TEXT_GAP field	11
+small17	textGap field	11
+small17	sliderHeight field	22
+small17	window background	java.awt.Color[r=255,g=255,b=255]
+small17	subtitle	1/17 (s1); 64x64 pixels; 16-bit; 136K
+small17	canvas bounds	53,47 64x64
+small17	canvas preferredSize	64x64
+small17	canvas magnification	1
+small17	canvas srcRect	0,0 64x64
+small17	cSelector	null
+small17	zSelector preferredSize	80x17
+small17	zSelector minimumSize	80x15
+small17	zSelector bounds	53,116 80x17
+small17	zSelector layout	java.awt.BorderLayout hgap=2 vgap=0
+small17	zSelector bar class	java.awt.Scrollbar
+small17	zSelector bar preferredSize	50x17
+small17	zSelector bar minimumSize	50x17
+small17	zSelector bar bounds	14,0 66x17
+small17	zSelector bar range	1..18 value=1 visible=1 unit=1 block=1
+small17	zSelector bar focusable	false
+small17	zSelector icon class	ij.gui.ScrollbarWithLabel$Icon
+small17	zSelector icon preferredSize	12x14
+small17	zSelector icon bounds	0,0 12x17
+small17	zSelector icon type char	't'
+small17	zSelector icon background	java.awt.Color[r=255,g=255,b=255]
+small17	tSelector	null
+small17	selector count	1
+small17	getNScrollbars	1
+small17	getAnimate	false
+small17	band sum (recomputed)	22
+small17	band sum check	agrees (22)
+small17	frame height predicted	146  (insets 50 + 2*VGAP 10 + canvas 64 + band 22)
+small17	frame height actual	146
+small17	frame height residual	0
+hyper234	window class	ij.gui.StackWindow
+hyper234	image	64x64x24 16-bit
+hyper234	nC,nZ,nT	2,3,4
+hyper234	isHyperStack	true
+hyper234	window title	hyper234
+hyper234	window bounds	29,153 170x190
+hyper234	window insets	42,40,8,40
+hyper234	window insets(false)	42,8,8,8
+hyper234	layout class	ij.gui.ImageLayout
+hyper234	componentCount	4
+hyper234	TEXT_GAP field	11
+hyper234	textGap field	11
+hyper234	sliderHeight field	66
+hyper234	window background	java.awt.Color[r=255,g=255,b=255]
+hyper234	subtitle	c:1/2 z:1/3 t:1/4 (h1); 64x64 pixels; 16-bit; 192K
+hyper234	canvas bounds	53,47 64x64
+hyper234	canvas preferredSize	64x64
+hyper234	canvas magnification	1
+hyper234	canvas srcRect	0,0 64x64
+hyper234	cSelector preferredSize	80x17
+hyper234	cSelector minimumSize	80x15
+hyper234	cSelector bounds	53,116 80x17
+hyper234	cSelector layout	java.awt.BorderLayout hgap=2 vgap=0
+hyper234	cSelector bar class	java.awt.Scrollbar
+hyper234	cSelector bar preferredSize	50x17
+hyper234	cSelector bar minimumSize	50x17
+hyper234	cSelector bar bounds	14,0 66x17
+hyper234	cSelector bar range	1..3 value=1 visible=1 unit=1 block=1
+hyper234	cSelector bar focusable	false
+hyper234	cSelector icon class	ij.gui.ScrollbarWithLabel$Icon
+hyper234	cSelector icon preferredSize	12x14
+hyper234	cSelector icon bounds	0,0 12x17
+hyper234	cSelector icon type char	'c'
+hyper234	cSelector icon background	java.awt.Color[r=255,g=255,b=255]
+hyper234	zSelector preferredSize	80x17
+hyper234	zSelector minimumSize	80x15
+hyper234	zSelector bounds	53,138 80x17
+hyper234	zSelector layout	java.awt.BorderLayout hgap=2 vgap=0
+hyper234	zSelector bar class	java.awt.Scrollbar
+hyper234	zSelector bar preferredSize	50x17
+hyper234	zSelector bar minimumSize	50x17
+hyper234	zSelector bar bounds	14,0 66x17
+hyper234	zSelector bar range	1..4 value=1 visible=1 unit=1 block=1
+hyper234	zSelector bar focusable	false
+hyper234	zSelector icon class	ij.gui.ScrollbarWithLabel$Icon
+hyper234	zSelector icon preferredSize	12x14
+hyper234	zSelector icon bounds	0,0 12x17
+hyper234	zSelector icon type char	'z'
+hyper234	zSelector icon background	java.awt.Color[r=255,g=255,b=255]
+hyper234	tSelector preferredSize	80x17
+hyper234	tSelector minimumSize	80x15
+hyper234	tSelector bounds	53,160 80x17
+hyper234	tSelector layout	java.awt.BorderLayout hgap=2 vgap=0
+hyper234	tSelector bar class	java.awt.Scrollbar
+hyper234	tSelector bar preferredSize	50x17
+hyper234	tSelector bar minimumSize	50x17
+hyper234	tSelector bar bounds	14,0 66x17
+hyper234	tSelector bar range	1..5 value=1 visible=1 unit=1 block=1
+hyper234	tSelector bar focusable	false
+hyper234	tSelector icon class	ij.gui.ScrollbarWithLabel$Icon
+hyper234	tSelector icon preferredSize	12x14
+hyper234	tSelector icon bounds	0,0 12x17
+hyper234	tSelector icon type char	't'
+hyper234	tSelector icon background	java.awt.Color[r=255,g=255,b=255]
+hyper234	selector count	3
+hyper234	getNScrollbars	3
+hyper234	getAnimate	false
+hyper234	band sum (recomputed)	66
+hyper234	band sum check	agrees (66)
+hyper234	frame height predicted	190  (insets 50 + 2*VGAP 10 + canvas 64 + band 66)
+hyper234	frame height actual	190
+hyper234	frame height residual	0
+icon	type char	't'
+icon	SCALE field	1
+icon	stroke	2
+icon	animationSelector is zSelector	true
+icon idle	png	playpause-fiji-12x14.png
+icon idle	size	12x14
+icon idle	argb md5	73f5dbc181060a235b86f613b5684987
+icon idle	non-white pixels	46
+icon idle	ink extent	3,2 to 9,11
+icon idle	magenta left	0 (paint covered the box)
+icon idle box	png	playpause-box-fiji-12x17.png
+icon idle box	size	12x17
+icon idle box	argb md5	71ef6b021070147d43ef233b145c7df4
+icon idle box	non-white pixels	46
+icon idle box	ink extent	3,2 to 9,11
+icon animating	getAnimate	true
+icon animating	png	playpause-animating-fiji-12x14.png
+icon animating	size	12x14
+icon animating	argb md5	052dbd323219c4de5537b9c381cb5c86
+icon animating	non-white pixels	66
+icon animating	ink extent	2,2 to 9,12
+icon animating	magenta left	0 (paint covered the box)
+icon animating box	png	playpause-animating-box-fiji-12x17.png
+icon animating box	size	12x17
+icon animating box	argb md5	12c10bc357716e079463202be70429c0
+icon animating box	non-white pixels	66
+icon animating box	ink extent	2,2 to 9,12
+icon	getAnimate restored	false
+band	png	stackband-fiji-1434x17.png
+band	band origin on screen	18,1127
+band	band size	1434x17
+band	icon widget vs screen	identical over 12x17 -- capture validated, widget validated
+band disabled	selector isEnabled	false
+band disabled	bar isEnabled	false
+band disabled	png	stackband-disabled-fiji-1434x17.png
+band disabled	band origin on screen	18,1127
+band disabled	band size	1434x17
+band disabled	bar isEnabled restored	true
+icon letter	type char	'z'
+icon letter	png	sliderletter-z-fiji-12x14.png
+icon letter	size	12x14
+icon letter	argb md5	28be46c3e69c46c44681b3caf727bacf
+icon letter	non-white pixels	28
+icon letter	ink extent	2,4 to 7,11
+icon letter	magenta left	0 (paint covered the box)
+icon letter c	png	sliderletter-c-fiji-12x14.png
+icon letter c	size	12x14
+icon letter c	argb md5	d9d1b316384b4e8f8ec0a54d62ea432c
+icon letter c	non-white pixels	28
+icon letter c	ink extent	3,4 to 7,11
+icon letter c	magenta left	0 (paint covered the box)
+menu	Prefs.props size	378
+menu	Menus.menus size (built menus, not props)	90
+menu	menu bar class	java.awt.MenuBar
+menu	menu count	8
+menu	Image item count	24
+menu	Stacks class	java.awt.Menu
+menu	Stacks item count	27
