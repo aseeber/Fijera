@@ -161,8 +161,21 @@ Note that unlike the Conversions flags, `zproject.method` **is** persisted — `
 ### What milestone 2 needs beyond milestone 1
 
 - `Image ▸ Stacks` submenu **contents** — declared in the menu table but empty (`ij1/menus.py:98`); only `Type>` and `Lookup Tables>` have rows so far.
-- **The stack half of the data model**, and the image window's slice scrollbar.
-- **The first `GenericDialog`** — two numeric fields and one choice. The contract is already documented (a positional queue, not named fields) with ADR 0001's Windows-branch specifics.
+- ~~**The stack half of the data model**, and the image window's slice scrollbar.~~
+  **Both halves done.** The model existed already (milestone 1 built `PlaneSource`,
+  `n_slices` and the position↔index arithmetic), and
+  [#38](https://github.com/aseeber/PyFiji/issues/38) replaced the scaffolding
+  scrollbar with a real `StackWindow` subclass measured against Fiji's chrome.
+- ~~**The first `GenericDialog`** — two numeric fields and one choice. The contract is
+  already documented (a positional queue, not named fields) with ADR 0001's
+  Windows-branch specifics.~~ **Built by
+  [#37](https://github.com/aseeber/PyFiji/issues/37)**, and the contract was the easy
+  half. What the documentation did not have was the *appearance*: the AWT peers'
+  preferred sizes are Windows' arithmetic with no ij1 source to cite, so
+  `tools/awt_dialog_peers.js` measures them and
+  [`generic-dialog.md`](generic-dialog.md) holds the five rules that reproduce Fiji's
+  ZProjection dialog on all nine components. It also closed ADR 0009's last open
+  question — a modal dialog from a command thread — which needed no new mechanism.
 - **Image-sequence import**, since the natural input is a folder of single-slice files.
 - A second image window, and the `MAX_` title prefix.
 

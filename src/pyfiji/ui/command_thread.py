@@ -45,6 +45,13 @@ class Marshal(QObject):
     repaint = Signal(object)        # the ImagePlus
     sliders_enabled = Signal(object, bool)
     animate = Signal(object, bool)  # StackWindow.setAnimate's repaint half
+    #: `(GenericDialog, box)` — the one seam that runs *backwards*. Every other
+    #: signal here tells the UI something and returns; this one asks the UI a
+    #: question and the emitter waits for the answer. It is the same
+    #: `AutoConnection` for the same reason, and that is what makes one emit serve
+    #: both a threaded `do_command` and a synchronous `executer.run` — see
+    #: `ui/generic_dialog.py`, which owns the waiting and explains why.
+    dialog = Signal(object)
 
     def __init__(self):
         super().__init__()

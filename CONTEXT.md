@@ -214,7 +214,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Twenty standing cautions. A reference asset nobody diffs against is not evidence.
+Twenty-one standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -619,6 +619,39 @@ one shape: **a primitive believed general because only one caller had ever neede
 it.** Sibling to the twelfth — there a value stood in for a name — and the fix is
 the same, which is to make the distinction a thing the code can say rather than a
 thing the comment claims.
+
+**Twenty-first: when a measurement is a *difference*, both terms need provenance
+([#37](https://github.com/aseeber/PyFiji/issues/37)).** The AWT peers' preferred sizes
+are what `GenericDialog`'s layout is fed, and the rule looked like `advance + 14` — five
+strings exact at 12 px, then a sweep over 10–16 px to check it was a rule and not a
+value. At **10 px** three of four strings came back at `advance + 13` and two different
+advances produced the same peer width, which reads as the pad being size-dependent or
+quantised. It is neither. The peer measures with **GDI**, and the number being
+subtracted was Java2D's `FontMetrics.stringWidth`, which disagrees with GDI by one pixel
+at exactly that size — a divergence
+[`docs/agents/measuring.md`](docs/agents/measuring.md) already recorded, for that size,
+in a table about something else. Against GDI's advances the pad is 14 at every size.
+
+The ninth caution says measure the other library, never model it. This is the same rule
+one level out: the modelled thing was not in the subject but in the **baseline**, so the
+comparison was sound in the half being tested and wrong in the half being trusted. A
+derived quantity inherits the weakest provenance of its terms, and a pad, an offset, a
+residual or a delta is always derived. **So write down where each side of a subtraction
+came from, and when a difference misbehaves, suspect the reference before the
+subject** — the subject is the thing under scrutiny and therefore the thing already
+being checked. The tell here was benign-looking: a constant that held over five sizes and
+wobbled at one end, which invites a boundary story rather than a provenance audit.
+
+Two smaller instances from the same ticket, both of cautions already written down.
+**The sixteenth gets a fourth instance, and this time it is a layout:** `col_w[col] = w`
+— last cell wins — passes every assertion about the ZProjection dialog, because its
+widest label *and* its widest field both happen to be **last** in their column, so "last"
+and "widest" coincide. A dialog whose longest label comes first separates them in one
+line. And **the twelfth gets an instance that is provable rather than argued:**
+`Macro.trimKey` truncates at the first space and then at the first colon, and swapping
+the two is a mutation that cannot be killed — both orders compute the prefix up to
+whichever delimiter comes first, for every input. The comment beside it now says the
+order carries no meaning, which is the part that would otherwise have been untrue.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

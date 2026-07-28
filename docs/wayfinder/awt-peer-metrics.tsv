@@ -1,0 +1,190 @@
+kind	detail	prefW	prefH	minW	minH	textAdvance
+font	family=Dialog name=Dialog size=12	13	3	16	7	
+sweep:Label	px=10 "Start slice:"	63	21	13		50
+sweep:Button	px=10 "Start slice:"	63	21	13		50
+sweep:Checkbox	px=10 "Start slice:"	68	21	18		50
+sweep:Label	px=10 "Projection type"	85	21	13		72
+sweep:Button	px=10 "Projection type"	85	21	13		72
+sweep:Checkbox	px=10 "Projection type"	90	21	18		72
+sweep:Label	px=10 "Cancel"	47	21	13		34
+sweep:Button	px=10 "Cancel"	47	21	13		34
+sweep:Checkbox	px=10 "Cancel"	52	21	18		34
+sweep:Label	px=10 "All time frames"	85	21	14		71
+sweep:Button	px=10 "All time frames"	85	21	14		71
+sweep:Checkbox	px=10 "All time frames"	90	21	19		71
+sweep:TextField	px=10 columns=1	30	21	24		6
+sweep:TextField	px=10 columns=2	36	21	24		6
+sweep:TextField	px=10 columns=3	42	21	24		6
+sweep:TextField	px=10 columns=4	48	21	24		6
+sweep:TextField	px=10 columns=5	54	21	24		6
+sweep:TextField	px=10 columns=6	60	21	24		6
+sweep:Choice	px=10 n=6	119	19	28		91
+sweep:Label	px=11 "Start slice:"	65	22	14		51
+sweep:Button	px=11 "Start slice:"	65	22	14		51
+sweep:Checkbox	px=11 "Start slice:"	70	22	19		51
+sweep:Label	px=11 "Projection type"	85	22	14		71
+sweep:Button	px=11 "Projection type"	85	22	14		71
+sweep:Checkbox	px=11 "Projection type"	90	22	19		71
+sweep:Label	px=11 "Cancel"	47	22	14		33
+sweep:Button	px=11 "Cancel"	47	22	14		33
+sweep:Checkbox	px=11 "Cancel"	52	22	19		33
+sweep:Label	px=11 "All time frames"	85	22	14		71
+sweep:Button	px=11 "All time frames"	85	22	14		71
+sweep:Checkbox	px=11 "All time frames"	90	22	19		71
+sweep:TextField	px=11 columns=1	30	22	24		6
+sweep:TextField	px=11 columns=2	36	22	24		6
+sweep:TextField	px=11 columns=3	42	22	24		6
+sweep:TextField	px=11 columns=4	48	22	24		6
+sweep:TextField	px=11 columns=5	54	22	24		6
+sweep:TextField	px=11 columns=6	60	22	24		6
+sweep:Choice	px=11 n=6	119	20	28		91
+sweep:Label	px=12 "Start slice:"	71	23	14		57
+sweep:Button	px=12 "Start slice:"	71	23	14		57
+sweep:Checkbox	px=12 "Start slice:"	76	23	19		57
+sweep:Label	px=12 "Projection type"	94	23	14		80
+sweep:Button	px=12 "Projection type"	94	23	14		80
+sweep:Checkbox	px=12 "Projection type"	99	23	19		80
+sweep:Label	px=12 "Cancel"	53	23	14		39
+sweep:Button	px=12 "Cancel"	53	23	14		39
+sweep:Checkbox	px=12 "Cancel"	58	23	19		39
+sweep:Label	px=12 "All time frames"	96	23	14		82
+sweep:Button	px=12 "All time frames"	96	23	14		82
+sweep:Checkbox	px=12 "All time frames"	101	23	19		82
+sweep:TextField	px=12 columns=1	31	23	24		7
+sweep:TextField	px=12 columns=2	38	23	24		7
+sweep:TextField	px=12 columns=3	45	23	24		7
+sweep:TextField	px=12 columns=4	52	23	24		7
+sweep:TextField	px=12 columns=5	59	23	24		7
+sweep:TextField	px=12 columns=6	66	23	24		7
+sweep:Choice	px=12 n=6	132	21	28		104
+sweep:Label	px=13 "Start slice:"	77	24	14		63
+sweep:Button	px=13 "Start slice:"	77	24	14		63
+sweep:Checkbox	px=13 "Start slice:"	82	24	19		63
+sweep:Label	px=13 "Projection type"	101	24	14		87
+sweep:Button	px=13 "Projection type"	101	24	14		87
+sweep:Checkbox	px=13 "Projection type"	106	24	19		87
+sweep:Label	px=13 "Cancel"	54	24	14		40
+sweep:Button	px=13 "Cancel"	54	24	14		40
+sweep:Checkbox	px=13 "Cancel"	59	24	19		40
+sweep:Label	px=13 "All time frames"	101	24	14		87
+sweep:Button	px=13 "All time frames"	101	24	14		87
+sweep:Checkbox	px=13 "All time frames"	106	24	19		87
+sweep:TextField	px=13 columns=1	31	24	24		7
+sweep:TextField	px=13 columns=2	38	24	24		7
+sweep:TextField	px=13 columns=3	45	24	24		7
+sweep:TextField	px=13 columns=4	52	24	24		7
+sweep:TextField	px=13 columns=5	59	24	24		7
+sweep:TextField	px=13 columns=6	66	24	24		7
+sweep:Choice	px=13 n=6	136	22	28		108
+sweep:Label	px=14 "Start slice:"	80	24	14		66
+sweep:Button	px=14 "Start slice:"	80	24	14		66
+sweep:Checkbox	px=14 "Start slice:"	85	24	19		66
+sweep:Label	px=14 "Projection type"	108	24	14		94
+sweep:Button	px=14 "Projection type"	108	24	14		94
+sweep:Checkbox	px=14 "Projection type"	113	24	19		94
+sweep:Label	px=14 "Cancel"	58	24	14		44
+sweep:Button	px=14 "Cancel"	58	24	14		44
+sweep:Checkbox	px=14 "Cancel"	63	24	19		44
+sweep:Label	px=14 "All time frames"	106	24	14		92
+sweep:Button	px=14 "All time frames"	106	24	14		92
+sweep:Checkbox	px=14 "All time frames"	111	24	19		92
+sweep:TextField	px=14 columns=1	32	24	24		8
+sweep:TextField	px=14 columns=2	40	24	24		8
+sweep:TextField	px=14 columns=3	48	24	24		8
+sweep:TextField	px=14 columns=4	56	24	24		8
+sweep:TextField	px=14 columns=5	64	24	24		8
+sweep:TextField	px=14 columns=6	72	24	24		8
+sweep:Choice	px=14 n=6	149	22	28		121
+sweep:Label	px=15 "Start slice:"	83	25	14		69
+sweep:Button	px=15 "Start slice:"	83	25	14		69
+sweep:Checkbox	px=15 "Start slice:"	88	25	19		69
+sweep:Label	px=15 "Projection type"	110	25	14		96
+sweep:Button	px=15 "Projection type"	110	25	14		96
+sweep:Checkbox	px=15 "Projection type"	115	25	19		96
+sweep:Label	px=15 "Cancel"	60	25	14		46
+sweep:Button	px=15 "Cancel"	60	25	14		46
+sweep:Checkbox	px=15 "Cancel"	65	25	19		46
+sweep:Label	px=15 "All time frames"	111	25	14		97
+sweep:Button	px=15 "All time frames"	111	25	14		97
+sweep:Checkbox	px=15 "All time frames"	116	25	19		97
+sweep:TextField	px=15 columns=1	32	25	24		8
+sweep:TextField	px=15 columns=2	40	25	24		8
+sweep:TextField	px=15 columns=3	48	25	24		8
+sweep:TextField	px=15 columns=4	56	25	24		8
+sweep:TextField	px=15 columns=5	64	25	24		8
+sweep:TextField	px=15 columns=6	72	25	24		8
+sweep:Choice	px=15 n=6	151	23	28		123
+sweep:Label	px=16 "Start slice:"	87	27	14		73
+sweep:Button	px=16 "Start slice:"	87	27	14		73
+sweep:Checkbox	px=16 "Start slice:"	92	27	19		73
+sweep:Label	px=16 "Projection type"	117	27	14		103
+sweep:Button	px=16 "Projection type"	117	27	14		103
+sweep:Checkbox	px=16 "Projection type"	122	27	19		103
+sweep:Label	px=16 "Cancel"	63	27	14		49
+sweep:Button	px=16 "Cancel"	63	27	14		49
+sweep:Checkbox	px=16 "Cancel"	68	27	19		49
+sweep:Label	px=16 "All time frames"	117	27	14		103
+sweep:Button	px=16 "All time frames"	117	27	14		103
+sweep:Checkbox	px=16 "All time frames"	122	27	19		103
+sweep:TextField	px=16 columns=1	33	27	24		9
+sweep:TextField	px=16 columns=2	42	27	24		9
+sweep:TextField	px=16 columns=3	51	27	24		9
+sweep:TextField	px=16 columns=4	60	27	24		9
+sweep:TextField	px=16 columns=5	69	27	24		9
+sweep:TextField	px=16 columns=6	78	27	24		9
+sweep:Choice	px=16 n=6	162	25	28		134
+Label	"Start slice:"	71	23	71	23	57
+Label	"Stop slice:"	71	23	71	23	57
+Label	"Projection type"	94	23	94	23	80
+Label	""	14	23	14	23	0
+Label	"A"	21	23	21	23	7
+Label	"AA"	28	23	28	23	14
+Label	"AAAA"	42	23	42	23	28
+Label	"iiii"	26	23	26	23	12
+Label	"WWWW"	58	23	58	23	44
+Label	"Number of images:"	120	23	120	23	106
+Label	"Starting image:"	97	23	97	23	83
+Label	"Increment:"	72	23	72	23	58
+Label	"File name contains:"	122	23	122	23	108
+Label	"Enter pattern:"	87	23	87	23	73
+Label	"Scale images:"	93	23	93	23	79
+Button	"  OK  "	43	23	43	23	29
+Button	"Cancel"	53	23	53	23	39
+Button	"OK"	31	23	31	23	17
+Button	"Help"	40	23	40	23	26
+Button	"No"	30	23	30	23	16
+Button	"Browse..."	65	23	65	23	51
+Button	"W"	25	23	25	23	11
+TextField	columns=1 text="1"	31	23	31	23	7
+TextField	columns=2 text="1"	38	23	38	23	7
+TextField	columns=3 text="1"	45	23	45	23	7
+TextField	columns=4 text="1"	52	23	52	23	7
+TextField	columns=5 text="1"	59	23	59	23	7
+TextField	columns=6 text="1"	66	23	66	23	7
+TextField	columns=7 text="1"	73	23	73	23	7
+TextField	columns=8 text="1"	80	23	80	23	7
+TextField	columns=9 text="1"	87	23	87	23	7
+TextField	columns=10 text="1"	94	23	94	23	7
+TextField	columns=11 text="1"	101	23	101	23	7
+TextField	columns=12 text="1"	108	23	108	23	7
+TextField	columns=4 text="888888888888"	52	23	52	23	84
+TextField	columns=4 text=""	52	23	52	23	0
+TextField	columns=8 text="WWWWWWWW"	80	23	80	23	88
+Choice	n=6 longest="Standard Deviation"	132	21	132	21	104
+Choice	n=1 longest="Standard Deviation"	132	21	132	21	104
+Choice	n=1 longest="Median"	68	21	68	21	40
+Choice	n=2 longest="Sum Slices"	91	21	91	21	63
+Choice	n=3 longest="Average Intensity"	120	21	120	21	92
+Choice	n=4 longest="modification date"	122	21	122	21	94
+Choice	n=1 longest="WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"	358	21	358	21	330
+Choice	n=0	28	21	28	21	0
+Checkbox	"All time frames"	101	23	101	23	82
+Checkbox	"Use virtual stack"	109	23	109	23	90
+Checkbox	"Sort names numerically"	149	23	149	23	130
+Checkbox	"W"	30	23	30	23	11
+Panel	FlowLayout(CENTER,5,0) OK+Cancel	111	23			
+Panel	FlowLayout(CENTER,5,0) OK only	53	23			
+Dialog	bare java.awt.Dialog insets	31	8	8	8	
+Choice	in Dialog, before pack	0	0			104
+Choice	in Dialog, after pack (preferred)	132	21			
+Choice	in Dialog, after pack (bounds)	132	22			

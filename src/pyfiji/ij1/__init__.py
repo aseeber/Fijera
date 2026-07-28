@@ -38,6 +38,13 @@ exactly one module here:
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
     prefs.py             ij/Prefs.java  (reads IJ_Prefs.txt; ADR 0011)
+    generic_dialog.py    ij/gui/GenericDialog.java  (the queue, the value order and
+                                            the layout, over a `measure(text)` seam;
+                                            the widgets are ui/generic_dialog.py)
+    macro.py             ij/Macro.java  (only the options protocol a dialog reads —
+                                            no interpreter; see its docstring)
+    animator.py          ij/plugin/Animator.java  (the plain-stack branch; the two
+                                            hyperstack loops raise by name)
     roi.py               ij/gui/Roi.java
     byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java

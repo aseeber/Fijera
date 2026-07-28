@@ -16,6 +16,7 @@ from pyfiji import fiji_menubar
 from pyfiji.ij1 import executer, imagej, menus
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
@@ -196,6 +197,11 @@ class MainWindow(QWidget):
         self.marshal.progress.connect(self._show_progress)
         self.marshal.beep.connect(self._beep)
         menus.update_menus_listener = self._check_type_row
+        # The dialog seam, which is the only one that asks rather than tells: a
+        # command calling `GenericDialog.show_dialog` blocks until the answer comes
+        # back. `ui/generic_dialog` owns both ends because the reason for the hop is
+        # Qt's thread affinity, which is a `ui/` fact and not ij1's.
+        generic_dialog_ui.install(self)
 
     def _build_menus(self):
         for name, items in menus.MENUS:
