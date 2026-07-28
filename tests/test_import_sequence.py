@@ -658,3 +658,52 @@ def test_the_command_reaches_a_stack_window_through_show(tmp_path):
     assert message.endswith(" seconds")
     seconds = message[:-len(" seconds")]
     assert seconds == str(float(seconds)) and len(seconds.split(".")[1]) <= 3
+
+
+# ---------------------------------------------------------------------------
+# The Destination, whole
+# ---------------------------------------------------------------------------
+
+def test_the_import_feeds_the_projection_and_the_max_window_is_fijis_own_bytes():
+    """One command into the next, which nothing else in the suite does.
+
+    Both halves are already asserted against Fiji — this file proves the import
+    reproduces the stack #35 measured, and `test_zproject.py` proves all six
+    projections match #35's digests byte for byte. But `test_zproject.py`'s `imported`
+    fixture is an explicit **stand-in**: it builds the `ImagePlus` from the planes and
+    sets the dimensions and display range by hand, because #41 did not exist when it
+    was written. So the two halves meet at a fixture rather than at a command, and the
+    joint is the one thing neither test covers.
+
+    It is worth its own test because the joint is where a plausible mismatch would
+    live: the projection reads `getStackSize`, `getBitDepth`, `getCalibration` and the
+    display range off whatever it is handed, and an import that produced the right
+    *pixels* under a wrong dimension or an un-copied calibration would pass every
+    assertion above and still project something else. Here the real `FolderOpener`
+    hands the real `ZProjector` its own output, through `executer` both times.
+
+    `e04819ad83d0a2af1714520aa8398b5f` is Fiji's own MAX plane digest from
+    `zproject-reference.tsv` — the map's Destination in one number.
+    """
+    _needs_folder()
+    from pyfiji.ij1 import window_manager, z_projector                  # noqa: F401
+
+    shown = []
+    image_plus.show_listener = lambda imp: (
+        shown.append(imp), window_manager.WindowManager.set_current_image(imp),
+        object())[2]
+
+    macro.set_options(f"dir=[{FOLDER.as_posix()}] filter=green_cam0 sort")
+    stack = executer.run("Image Sequence...").image
+    assert (stack.width, stack.height, stack.stack_size()) == (4302, 2862, 17)
+    assert stack.bit_depth() == 16 and stack.display_range() == (244.0, 2966.0)
+
+    window_manager.WindowManager.set_current_image(stack)
+    macro.set_options(f"start=1 stop={stack.stack_size()} projection=[Max Intensity]")
+    proj = executer.run("Z Project...").proj_image
+
+    want = {r["case"]: r for r in rows("zproject-reference.tsv")}["MAX"]
+    assert hashlib.md5(proj.plane().tobytes()).hexdigest() == want["planeMd5"]
+    assert proj.title == want["title"]
+    # Two windows, in order, each through `ImagePlus.show` — the stack then the MAX_.
+    assert [i.title for i in shown] == [stack.title, proj.title]
