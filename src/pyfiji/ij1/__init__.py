@@ -38,15 +38,19 @@ exactly one module here:
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
     prefs.py             ij/Prefs.java  (reads IJ_Prefs.txt; ADR 0011)
-    generic_dialog.py    ij/gui/GenericDialog.java  (the queue, the value order and
-                                            the layout, over a `measure(text)` seam;
-                                            the widgets are ui/generic_dialog.py)
+    generic_dialog.py    ij/gui/GenericDialog.java  (nine of its add* kinds, the five
+                                            read-back queues and the layout, over a
+                                            `measure(text, font=None)` seam; the
+                                            widgets are ui/generic_dialog.py)
+    folder_opener.py     ij/plugin/FolderOpener.java  (showDialog and what feeds it;
+                                            the opening itself raises by name — #41)
     macro.py             ij/Macro.java  (only the options protocol a dialog reads —
                                             no interpreter; see its docstring)
     animator.py          ij/plugin/Animator.java  (the plain-stack branch; the two
                                             hyperstack loops raise by name)
     z_projector.py       ij/plugin/ZProjector.java  (all six methods for 8-, 16- and
-                                            32-bit input; RGB, the hyperstack loop and
+                                            32-bit input, and the All-time-frames
+                                            checkbox; RGB, doHyperStackProjection and
                                             float-AVG's double accumulator raise by
                                             name)
     roi.py               ij/gui/Roi.java

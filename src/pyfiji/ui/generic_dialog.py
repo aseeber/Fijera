@@ -68,12 +68,13 @@ measured shows.
 """
 from __future__ import annotations
 
+import os
 import threading
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import (QComboBox, QDialog, QLabel, QLineEdit,
-                               QPushButton, QWidget)
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QPalette
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabel,
+                               QLineEdit, QPushButton, QWidget)
 
 from pyfiji.ij1 import generic_dialog
 from pyfiji.ij1.ij import IJ
@@ -87,17 +88,84 @@ from pyfiji.ui.fonts import ij_font
 DIALOG_FONT_SIZE = 12
 
 
-def measurer(font=None):
-    """The `measure(text) -> px` callable `ij1/generic_dialog.py` lays out against.
+def measurer():
+    """The `measure(text, font=None) -> px` callable `ij1/generic_dialog.py` lays out
+    against.
 
     `QFontMetrics.horizontalAdvance` is the right source because Qt's advances **are**
     GDI's at this size — twelve of twelve sample strings exact, measured — and GDI's
     are what the AWT peers size themselves from. That equality is not general: at
     10 px Java2D and GDI disagree by a pixel on three of four strings, which is why
-    `ui/fonts.hinting_for` exists and why this is pinned to one size.
+    `ui/fonts.hinting_for` exists. It is *Java2D* that diverges there and not Qt, which
+    is what lets `IJ.font10` be measured the same way (`:812`, `addMessage`'s font) —
+    and it is asserted, not assumed.
+
+    The optional second argument arrived with #40 and only `addMessage` reaches it. One
+    `QFontMetrics` per size, cached in the closure: `layout` runs on the command's own
+    thread and Qt's metrics are reentrant per *instance*, so a per-call closure is the
+    documented-safe usage where a module-level cache would not be.
+
+    Family is left to `ij_font`'s list rather than taken from the font descriptor,
+    because `ij1/fonts.py` reads the JDK's own configuration: `SansSerif` and `Dialog`
+    both resolve to Arial on this platform, so the size is the only live term.
     """
-    fm = QFontMetrics(font or ij_font(DIALOG_FONT_SIZE))
-    return fm.horizontalAdvance
+    cache = {}
+
+    def measure(text, font=None):
+        size = DIALOG_FONT_SIZE if font is None else font[1]
+        fm = cache.get(size)
+        if fm is None:
+            fm = cache[size] = QFontMetrics(ij_font(size))
+        return fm.horizontalAdvance(text)
+
+    return measure
+
+
+class PathLineEdit(QLineEdit):
+    """`GenericDialog.TextDropTarget` (`GenericDialog.java:1999-2016`), as a QLineEdit.
+
+    **Every `addStringField` gets one**, which is where ij1 puts it (`:308-309`) — not
+    only the directory field the Import dialog's hint points at. So `Filter:` and
+    `Count:` accept a drop too, faithfully and pointlessly.
+
+    ij1's `drop` reads `DataFlavor.stringFlavor`; a Windows Explorer drag delivers a
+    `text/uri-list` to Qt, so both are accepted here and the URI form is converted to a
+    local path. That is a divergence in the *plumbing* and not in the behaviour: the
+    thing dropped is a path either way, and refusing the URI form would mean the hint
+    is a lie for the one gesture a teammate will actually make.
+
+    The trailing-separator rule is ij1's and it is conditional on the path **existing**
+    (`:2012-2013`): a directory gains a `/`, a file does not, and neither does a
+    directory that is not there. `Recorder.fixPath` is skipped — recording is fog.
+    """
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls() or e.mimeData().hasText():
+            e.acceptProposedAction()
+        else:
+            super().dragEnterEvent(e)
+
+    def dragMoveEvent(self, e):
+        # Qt needs the move accepted as well as the enter, or the drop never arrives.
+        if e.mimeData().hasUrls() or e.mimeData().hasText():
+            e.acceptProposedAction()
+        else:
+            super().dragMoveEvent(e)
+
+    def dropEvent(self, e):
+        data = e.mimeData()
+        if data.hasUrls():
+            path = data.urls()[0].toLocalFile()
+        elif data.hasText():
+            path = data.text()
+        else:
+            super().dropEvent(e)
+            return
+        path = path.strip()
+        if not path.endswith("/") and os.path.isdir(path):       # :2012-2013
+            path += "/"
+        self.setText(path)                                       # :2014
+        e.acceptProposedAction()
 
 
 class Ij1Dialog(QDialog):
@@ -129,7 +197,18 @@ class Ij1Dialog(QDialog):
         # `screen_h`, not `h`: the Choice's peer reports 21 and occupies 22, and this
         # is the number that covers the screen. `ij1/generic_dialog.py` keeps both.
         w.setGeometry(cell.x, cell.y, cell.w, cell.screen_h)
-        w.setFont(ij_font(DIALOG_FONT_SIZE))
+        # A cell's own font where it has one — `addMessage(text, IJ.font10, …)` is the
+        # only source, and it is why the two hint rows are 21 px tall.
+        w.setFont(ij_font(cell.font[1]) if cell.font else ij_font(DIALOG_FONT_SIZE))
+        if cell.color is not None:
+            # `theLabel.setForeground(color)` (`:812-813`). A palette entry rather than
+            # a stylesheet, because a stylesheet on one child disables the platform
+            # style for its whole subtree and these labels sit inside a dialog whose
+            # look is deliberately the platform's (see the module docstring on the
+            # background).
+            pal = w.palette()
+            pal.setColor(QPalette.WindowText, QColor(*cell.color))
+            w.setPalette(pal)
         self._widgets[id(cell)] = w
         for child in cell.children:
             self._build(child, w)
@@ -142,23 +221,110 @@ class Ij1Dialog(QDialog):
             lab.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             return lab
         if cell.kind == "TextField":
-            return QLineEdit(cell.text, parent)
+            # `PathLineEdit` on the string fields, a plain one on the numeric fields —
+            # the split ij1 makes by putting the `DropTarget` in `addStringField`.
+            cls = PathLineEdit if cell.drop_target else QLineEdit
+            return cls(cell.text, parent)
         if cell.kind == "Choice":
             box = QComboBox(parent)
             box.addItems(cell.items)
             box.setCurrentIndex(cell.selected)
             return box
+        if cell.kind == "Checkbox":
+            cb = QCheckBox(cell.text, parent)
+            cb.setChecked(cell.state)
+            return cb
         if cell.kind == "Panel":
             return QWidget(parent)
         if cell.kind == "Button":
-            b = QPushButton(cell.text, parent)
-            if cell.text == generic_dialog.OK_LABEL:
-                b.clicked.connect(self._ok_clicked)
-                self._ok = b
-            else:
-                b.clicked.connect(self._cancel_clicked)
-            return b
+            return self._button_for(cell, parent)
         return None
+
+    def _button_for(self, cell, parent):
+        """The four buttons, each with the listener ij1 attaches to it.
+
+        Dispatching on the label rather than on a role, because that is all a `Cell`
+        carries and it is also how ij1's own `actionPerformed` decides
+        (`:1702-1723` compares against `okay`, `cancel` and `help` by identity — the
+        same three-way choice, keyed on the object instead of its text).
+        """
+        b = QPushButton(cell.text, parent)
+        if cell.browse is not None:
+            b.clicked.connect(lambda: self._browse(cell))
+            return b
+        if cell.text == generic_dialog.HELP_LABEL:
+            b.clicked.connect(self._help_clicked)
+            return b
+        if cell.text == generic_dialog.OK_LABEL:
+            b.clicked.connect(self._ok_clicked)
+            self._ok = b
+            return b
+        b.clicked.connect(self._cancel_clicked)
+        return b
+
+    # -- BrowseButtonListener, GenericDialog.java:2019-2060 -------------------
+    def _browse(self, cell):
+        """`IJ.getDir(dialogTitle)` — a directory chooser, seeded from the field.
+
+        The title is derived here rather than stored, because ij1 derives it here too
+        (`:2032-2037`): the field's label with a trailing colon stripped, after
+        `"Select "`. So `"Dir:"` gives `"Select Dir"`.
+
+        DECLARED DIVERGENCE, and not the one the ticket expected. ij1's chooser is
+        **Swing's `JFileChooser`** under `Java2.setSystemLookAndFeel()`, in
+        `DIRECTORIES_ONLY` mode with its approve button relabelled `"Select"`
+        (`DirectoryChooser.java:36-64`) — a Java widget wearing the Windows theme, not
+        the shell's own folder picker. Only macOS gets a native `FileDialog` (`:19-20`).
+        So this is Qt's dialog against Swing's, with neither being the platform's, and
+        nothing measured settles the difference — the same wording the module docstring
+        uses for an AWT `TextField`'s border.
+
+        `OpenDialog`'s `defaultDirectory` static and the save/restore around it
+        (`:2039-2046`) are not transcribed: the seed comes from the field, which is
+        what that dance arranges anyway, and the static's other readers are all unbuilt.
+        """
+        label, mode = cell.browse
+        title = label or ("a Folder" if mode == "dir" else "a File")   # :2033-2034
+        if title.endswith(":"):                                        # :2035-2036
+            title = title[:-1]
+        field = self._sibling_field(cell)
+        path = QFileDialog.getExistingDirectory(
+            self, "Select " + title, field.text() if field else "")    # :2037, :2044
+        if path:                                                       # :2054-2057
+            field.setText(path)
+
+    def _sibling_field(self, cell):
+        """The `TextField` the Browse button was built beside — `BrowseButtonListener`'s
+        second constructor argument, found through the panel rather than stored twice."""
+        for candidate in self.gd.cells:
+            if candidate.kind == "Panel" and cell in candidate.children:
+                for child in candidate.children:
+                    if child.kind == "TextField":
+                        return self._widgets.get(id(child))
+        return None
+
+    def _help_clicked(self):
+        """showHelp, GenericDialog.java:1917-1929 — and it opens **your** browser.
+
+        ij1 runs `call('ij.plugin.BrowserLauncher.open', url)` on a `MacroRunner`
+        thread, and `BrowserLauncher.openURL` hands the URL to the OS shell. So neither
+        ij1 nor PyFiji makes a request: the user's default browser does, if they have
+        one. `QDesktopServices.openUrl` is the same handoff.
+
+        This is the first thing in PyFiji that reaches outside the machine, which is
+        why it is spelled out here rather than left as one line. The `<html>` branch —
+        a URL starting `<html>` builds an `HTMLDialog` instead of launching anything
+        (`:1918-1923`) — is refused by name; no built dialog passes one.
+        """
+        url = self.gd.help_url
+        if url is None or url == "":
+            return                       # ij1's documented do-nothing case (`:1911`)
+        if url.startswith("<html>"):
+            raise generic_dialog.NotTranscribed(
+                "GenericDialog.showHelp's <html> branch (GenericDialog.java:1918-1923) "
+                "renders the string in an ij.gui.HTMLDialog rather than launching a "
+                "browser; PyFiji has no HTMLDialog")
+        QDesktopServices.openUrl(QUrl(url))
 
     # -- actionPerformed, GenericDialog.java:1702-1723 ----------------------
     def _ok_clicked(self):
@@ -180,13 +346,23 @@ class Ij1Dialog(QDialog):
         widget's state onto them at dismissal is the same read one step earlier — and
         it has to happen before `accept()`, because the widgets are destroyed with
         the dialog and the command reads its values afterwards.
+
+        **Recurses into panels since #40**, which is not a tidy-up: `addDirectoryField`
+        reparents its `TextField` into a `Panel`, so the Import dialog's directory —
+        the one field the whole command is about, and the one a Browse or a drop
+        writes — is a *child* cell and the flat loop would have skipped it. The bug
+        would have read back the remembered path however the user changed it.
         """
-        for cell in self.gd.cells:
+        for cell in _every_cell(self.gd.cells):
             w = self._widgets.get(id(cell))
+            if w is None:
+                continue
             if cell.kind == "TextField":
                 cell.text = w.text()
             elif cell.kind == "Choice":
                 cell.selected = w.currentIndex()
+            elif cell.kind == "Checkbox":
+                cell.state = w.isChecked()
 
     def keyPressEvent(self, e):
         """keyPressed, GenericDialog.java:1758-1794 — the three keys ij1 binds.
@@ -215,6 +391,14 @@ class Ij1Dialog(QDialog):
         self.gd.was_canceled = True
         self.gd.was_oked = False
         super().closeEvent(e)
+
+
+def _every_cell(cells):
+    """Every cell at any depth. `addDirectoryField` and `addNumericField`'s units panel
+    both put a real field one level down, so a flat walk misses them."""
+    for cell in cells:
+        yield cell
+        yield from _every_cell(cell.children)
 
 
 #: Set by `install`; the window a dialog is centred on. See the docstring on why

@@ -195,10 +195,14 @@ def test_rows_are_sorted_and_every_one_is_a_real_command():
     assert set(labels) == set(executer.COMMANDS)
     # Ten until #38, which registered `Animator`'s six rows — two built, four
     # refusing by name — then 41 in #39, which added `Z Project...` and refusals for
-    # every other `Image ▸ Stacks` row `IJ_Props.txt` names a class for. The literal
-    # is here rather than `len(executer.COMMANDS)` on purpose; see
+    # every other `Image ▸ Stacks` row `IJ_Props.txt` names a class for, and 42 in #40
+    # with `Image Sequence...`. The literal is here rather than
+    # `len(executer.COMMANDS)` on purpose; see
     # `test_the_command_count_comes_from_the_registry_and_not_a_constant`.
-    assert len(labels) == 41
+    assert len(labels) == 42
+    # And #40's row is reachable from *here* while not being in a menu at all, which is
+    # the gap `executer`'s registration names: `File ▸ Import`'s rows are #41's.
+    assert "Image Sequence..." in labels
 
 
 def test_the_class_column_names_pyfijis_own_code():
@@ -241,23 +245,23 @@ def test_the_startup_line_keeps_ij1s_shape_with_true_fields():
 def test_the_command_count_comes_from_the_registry_and_not_a_constant():
     """ADR 0008's registry is the count's only source, so the two cannot drift.
 
-    There are exactly forty-one commands today — ten, plus `Animator`'s six rows from
+    There are exactly forty-two commands today — ten, plus `Animator`'s six rows from
     #38, plus #39's `Z Project...` and the 24 other `Image ▸ Stacks` rows
-    `IJ_Props.txt` names an ij1 class for. The literal is here rather than
-    `len(executer.COMMANDS)` because a mutation replacing that call with a constant
-    survived, and only a literal on this side can tell the two apart.
+    `IJ_Props.txt` names an ij1 class for, plus #40's `Image Sequence...`. The literal
+    is here rather than `len(executer.COMMANDS)` because a mutation replacing that call
+    with a constant survived, and only a literal on this side can tell the two apart.
 
-    **That the literal has now needed changing twice is the evidence the count is
-    live** — 16 in #38, 41 here. A test whose number never moves while the registry
-    grows is a test measuring the constant it was written to catch.
+    **That the literal has now needed changing three times is the evidence the count is
+    live** — 16 in #38, 41 in #39, 42 here. A test whose number never moves while the
+    registry grows is a test measuring the constant it was written to catch.
     """
-    assert "41 commands" in imagej.startup_status()
+    assert "42 commands" in imagej.startup_status()
     executer.register("Mutation Probe", object)
     try:
-        assert "42 commands" in imagej.startup_status()
+        assert "43 commands" in imagej.startup_status()
     finally:
         del executer.COMMANDS["Mutation Probe"]
-    assert "41 commands" in imagej.startup_status()
+    assert "42 commands" in imagej.startup_status()
 
 
 def test_the_window_shows_the_startup_line_when_asked(app):

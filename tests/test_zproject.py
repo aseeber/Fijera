@@ -861,30 +861,71 @@ def test_an_unshown_image_does_not_make_a_name_taken():
     assert first == second == "MAX_t.tif"
 
 
-def test_a_hyperstack_meets_two_different_absences_depending_on_its_shape():
-    """Both raises are reachable, and which one you get is the interesting part.
+def test_both_hyperstack_shapes_now_stop_at_the_same_absence():
+    """Two shapes, one raise — and it used to be two.
 
     `buildControlDialog` adds the `All time frames` checkbox only when **both**
-    `nFrames>1` and `nSlices>1` (`:298`). So:
+    `nFrames>1` and `nSlices>1` (`:298`), so 2c x 3z x 2t builds one and
+    2c x 3z x 1t does not. Until #40 that difference decided *which* absence you met:
+    the multi-frame shape raised in `GenericDialog.add_checkbox` before the lock, and
+    the single-frame one got as far as the projection. #40 built the checkbox for
+    `FolderOpener`, so now both shapes build their dialog, read what they have, and
+    stop at `doHyperStackProjection` — the arithmetic, which is the map's fog.
 
-      * 2c x 3z x 2t asks for the checkbox first, and `add_checkbox` raises
-        (`GenericDialog.java:534`) — *before* the lock, because the dialog is built
-        before it.
-      * 2c x 3z x **1t** skips the checkbox, so the dialog opens and `run2`'s own
-        guard raises for `doHyperStackProjection` (`:175-176`) instead.
-
-    The fixture folder imported whole is 17 z x 4 channels x 1 frame, which is the
-    second shape — so the raise a teammate actually reaches is the second one, and a
-    test that only built the first would have said the checkbox was the blocker.
+    Kept as two cases rather than collapsed to one, because the branch in `:298` is
+    still live and a regression that reads a checkbox the dialog never added would
+    show up here as an off-by-one in the *numeric* queue rather than as an error.
     """
     hyperstack(nC=2, nZ=3, nT=2)
-    with pytest.raises(NotTranscribed, match="addCheckbox"):
+    with pytest.raises(NotTranscribed, match="doHyperStackProjection"):
         project("Max Intensity")
 
     WindowManager.reset()
     hyperstack(nC=2, nZ=3, nT=1)
     with pytest.raises(NotTranscribed, match="doHyperStackProjection"):
         project("Max Intensity")
+
+
+def test_the_all_time_frames_checkbox_is_read_where_ij1_reads_it():
+    """`:175-176` — and it is the first time a *command* reads a checkbox at all.
+
+    The read is conditional on the same test the dialog built it under, so the
+    positional queues stay aligned. Driven through the macro branch, where a checkbox
+    is ticked by its **bare key being present** (`isMatch`) and not by `all=true`:
+    `all` here is `Macro.trimKey("All time frames")`.
+    """
+    hyperstack(nC=2, nZ=3, nT=2)
+    p = zp.ZProjector()
+    p.imp = WindowManager.current_image
+    # `is_hyperstack` is set by `setDefaultBounds` (`:217`), not by `setImage` — and
+    # `buildControlDialog` gates the checkbox on it, so a test that only set the image
+    # would get a dialog with no checkbox and prove nothing.
+    p.set_default_bounds()
+    assert p.is_hyperstack is True
+    gd = p.build_control_dialog(1, 3)
+    assert [c.kind for c in gd.cells if c.kind == "Checkbox"] == ["Checkbox"]
+
+    def read_back(options):
+        macro.set_options(options)
+        d = p.build_control_dialog(1, 3)
+        d.show_dialog()                  # the non-showing branch: no widget anywhere
+        d.get_next_number()
+        d.get_next_number()
+        d.get_next_choice_index()
+        return d.get_next_boolean()
+
+    assert read_back("start=1 stop=3 projection=[Max Intensity] all") is True
+    assert read_back("start=1 stop=3 projection=[Max Intensity]") is False
+    # And the trap, pinned: **both** `=` spellings come back clear, because the lookup
+    # is for `all` followed by a *space* and `all=` is neither. So `all=true` reads as
+    # the opposite of what it says — which is why omitting the key is the only way to
+    # mean False, and why a hand-written option string is a hazard here.
+    assert read_back("start=1 stop=3 projection=[Max Intensity] all=true") is False
+    assert read_back("start=1 stop=3 projection=[Max Intensity] all=false") is False
+    # The bare key ticks even as the *last* option, and only because
+    # `Macro.getOptions` pads with a space (`Macro.java:90`) — `all ` could not
+    # otherwise match a string ending in `all`.
+    assert read_back("projection=[Max Intensity] start=1 stop=3 all") is True
 
 
 def test_the_teams_own_folder_imported_whole_reaches_the_hyperstack_raise():

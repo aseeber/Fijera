@@ -28,8 +28,9 @@ from pyfiji.ui import command_thread                                 # noqa: E40
 from pyfiji.ui import generic_dialog as gdui                         # noqa: E402
 from pyfiji.ui.fonts import ij_font                                  # noqa: E402
 
-from tests.test_generic_dialog import (GDI_ADVANCE_12, METHODS,      # noqa: E402
-                                       measure, zprojection)
+from tests.test_generic_dialog import (GDI_ADVANCE_10,               # noqa: E402
+                                       GDI_ADVANCE_12, METHODS, measure,
+                                       zprojection)
 
 #: What `docs/wayfinder/stackwin-widgets.tsv` records for the ZProjection dialog,
 #: client-relative: the boxes every widget must land in.
@@ -429,3 +430,342 @@ def test_the_dialog_seam_is_a_marshal_signal_like_the_others(app):
                         (m.metaObject().method(i) for i in
                          range(m.metaObject().methodCount()))
                         if s.methodType() == s.methodType().Signal]
+
+
+# ---------------------------------------------------------------------------
+# The Import dialog's five new widget kinds (#40)
+# ---------------------------------------------------------------------------
+
+def import_qt(app):
+    """The Import dialog through live Qt — geometry from `QFontMetrics`, not the table.
+
+    So the 550x376 client is reached twice from two independent measuring sticks, the
+    same corroboration `test_the_client_size_is_the_same_through_qt_as_through_gdi`
+    gives the ZProjection one.
+    """
+    from pyfiji.ij1 import folder_opener, prefs
+
+    prefs.set(prefs.IMPORT_SEQUENCE_DIR, import_dir())
+    built = {}
+    saved = gd.measurer
+    gd.show_listener = lambda d: built.setdefault("gd", d)
+    gd.measurer = gdui.measurer
+    try:
+        folder_opener.FolderOpener().show_dialog()
+    finally:
+        gd.measurer = saved
+    d = built["gd"]
+    return d, gdui.Ij1Dialog(d)
+
+
+def test_qt_measures_what_gdi_measures_at_ten_px_too(app, real_arial):
+    """`IJ.font10` is the second size a dialog reaches, so the seam's one claim has to
+    hold there as well — and it is a *different* claim from the 12 px one.
+
+    `docs/agents/measuring.md` records that **Java2D** and GDI disagree by a pixel at
+    10 px; that is what made the peer sweep read a pad of 13. Qt is not Java2D, and
+    against GDI's own `GetTextExtentPoint32W` it agrees here as it does at 12.
+    """
+    m = gdui.measurer()
+    mismatches = [(s, m(s, ("SansSerif", 10)), want)
+                  for s, want in GDI_ADVANCE_10.items() if m(s, ("SansSerif", 10)) != want]
+    assert mismatches == []
+
+
+def test_the_import_dialogs_client_is_the_same_through_qt(app, real_arial):
+    """550x376 from live Qt metrics, against the GDI table's own 550x376."""
+    d, _ = import_qt(app)
+    assert d.client_size == (550, 376)
+
+
+def test_every_import_widget_is_the_class_and_box_the_layout_asked_for(app, real_arial):
+    """27 widgets, each at its cell's geometry — including the two panels' children.
+
+    The classes matter as much as the boxes: a `Checkbox` cell that built a `QLabel`
+    would land in the right rectangle and be unusable.
+    """
+    from PySide6.QtWidgets import QCheckBox
+
+    d, dlg = import_qt(app)
+    want = {"Label": QLabel, "TextField": QLineEdit, "Choice": QComboBox,
+            "Checkbox": QCheckBox, "Panel": QWidget, "Button": QPushButton}
+    seen = 0
+    for cell in _every(d.cells):
+        w = dlg._widgets[id(cell)]
+        assert isinstance(w, want[cell.kind]), cell
+        assert (w.x(), w.y(), w.width(), w.height()) == (
+            cell.x, cell.y, cell.w, cell.screen_h), cell
+        seen += 1
+    assert seen == 27
+
+
+def test_the_hint_labels_get_font10_and_dark_gray(app, real_arial):
+    """`addMessage(text, IJ.font10, Color.darkGray)` — both arguments, on screen.
+
+    A palette entry rather than a stylesheet, so the assertion is on the palette: a
+    stylesheet would also have disabled the platform style for the subtree, which is
+    the look this dialog is deliberately inheriting.
+    """
+    from PySide6.QtGui import QPalette
+
+    d, dlg = import_qt(app)
+    hints = [c for c in _every(d.cells) if c.fill == gd.HORIZONTAL]
+    assert len(hints) == 2
+    for hint in hints:
+        w = dlg._widgets[id(hint)]
+        assert w.font().pixelSize() == 10
+        assert w.palette().color(QPalette.WindowText).getRgb()[:3] == (64, 64, 64)
+        assert w.height() == 21
+    # And every other widget keeps the dialog's own 12.
+    others = [c for c in _every(d.cells) if c.fill != gd.HORIZONTAL]
+    assert all(dlg._widgets[id(c)].font().pixelSize() == 12 for c in others)
+
+
+def test_the_checkboxes_carry_their_measured_states(app, real_arial):
+    """Ticked, clear, clear — and the first one is ticked because
+    `staticSortFileNames` initialises to `true` (`FolderOpener.java:23`), not because
+    the dialog says so."""
+    d, dlg = import_qt(app)
+    boxes = [c for c in _every(d.cells) if c.kind == "Checkbox"]
+    assert [(c.text, dlg._widgets[id(c)].isChecked()) for c in boxes] == [
+        ("Sort names numerically", True),
+        ("Use virtual stack", False),
+        ("Open as separate images", False)]
+
+
+def test_ticking_a_checkbox_reaches_get_next_boolean(app, real_arial):
+    """The read-back, through the widget — the same shape as
+    `test_typing_in_a_field_reaches_get_next_number` and the reason `_read_back` exists
+    at all."""
+    d, dlg = import_qt(app)
+    boxes = [c for c in _every(d.cells) if c.kind == "Checkbox"]
+    dlg._widgets[id(boxes[1])].setChecked(True)      # Use virtual stack
+    dlg._ok_clicked()
+    d.reset_counters()
+    assert [d.get_next_boolean() for _ in range(3)] == [True, True, False]
+
+
+def test_the_read_back_reaches_the_field_inside_the_directory_panel(app, real_arial):
+    """The bug the recursion fixes, asserted from the outside.
+
+    `addDirectoryField` reparents its `TextField` into a `Panel`, so the directory is a
+    *child* cell. A flat walk of `gd.cells` read back every other field and silently
+    kept the remembered path — which is the one value the whole command is about, and
+    the one a Browse or a drop writes.
+    """
+    d, dlg = import_qt(app)
+    field = d.string_field[0]
+    assert field not in d.cells                       # it lives inside the panel
+    dlg._widgets[id(field)].setText("D:/elsewhere/")
+    dlg._ok_clicked()
+    d.reset_counters()
+    assert d.get_next_string() == "D:/elsewhere/"
+
+
+def test_the_string_fields_accept_a_dropped_path_and_the_numeric_ones_do_not(
+        app, real_arial, tmp_path):
+    """`TextDropTarget.drop` (`GenericDialog.java:2008-2015`), with ij1's separator rule.
+
+    A directory that **exists** gains a trailing `/`; a file does not, and neither does
+    a path that is not there. Driven by synthesising the drop rather than by dragging,
+    which is what a test can do — the gesture is Qt's, the rule is ij1's.
+    """
+    from PySide6.QtCore import QMimeData, QPoint, QUrl
+    from PySide6.QtGui import QDropEvent
+
+    d, dlg = import_qt(app)
+
+    def drop(widget, text):
+        mime = QMimeData()
+        mime.setText(text)
+        e = QDropEvent(QPoint(1, 1), Qt.CopyAction, mime,
+                       Qt.LeftButton, Qt.NoModifier)
+        widget.dropEvent(e)
+
+    folder = tmp_path / "slices"
+    folder.mkdir()
+    plain = tmp_path / "one.tif"
+    plain.write_bytes(b"x")
+
+    dir_field = dlg._widgets[id(d.string_field[0])]
+    drop(dir_field, str(folder))
+    assert dir_field.text() == str(folder) + "/"      # :2012-2013
+    drop(dir_field, str(plain))
+    assert dir_field.text() == str(plain)             # a file gets nothing
+    drop(dir_field, "Z:/not/there")
+    assert dir_field.text() == "Z:/not/there"         # nor does a missing path
+
+    # A file-URL drop, which is what Explorer actually delivers to Qt. `toLocalFile`
+    # hands back forward slashes where the text form is the native `\` — a difference
+    # in the payload, not in ij1's rule, so the separator is normalised before
+    # comparing rather than asserted twice.
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(folder))])
+    dir_field.dropEvent(QDropEvent(QPoint(1, 1), Qt.CopyAction, mime,
+                                   Qt.LeftButton, Qt.NoModifier))
+    assert dir_field.text().replace("\\", "/") == str(folder).replace("\\", "/") + "/"
+
+    # The numeric fields are plain QLineEdits — no `dropEvent` override at all.
+    assert not isinstance(dlg._widgets[id(d.number_field[0])], gdui.PathLineEdit)
+    assert isinstance(dir_field, gdui.PathLineEdit)
+
+
+def test_browse_opens_a_directory_chooser_titled_the_way_ij1_titles_it(
+        app, real_arial, monkeypatch):
+    """`"Select " + label minus its trailing colon` (`GenericDialog.java:2032-2037`),
+    seeded from the field, and the chosen path written back into it.
+
+    `QFileDialog.getExistingDirectory` is substituted rather than shown: it is a modal
+    OS-ish dialog that waits for a person, which is the same reason `run_modal` is
+    behind a name.
+    """
+    d, dlg = import_qt(app)
+    calls = []
+
+    def fake(parent, title, start):
+        calls.append((title, start))
+        return "E:/chosen"
+
+    monkeypatch.setattr(gdui.QFileDialog, "getExistingDirectory",
+                        staticmethod(fake))
+    panel = [c for c in d.cells if c.kind == "Panel" and c.children
+             and c.children[-1].browse is not None][0]
+    dlg._widgets[id(panel.children[-1])].click()
+    assert calls == [("Select Dir", import_dir())]
+    assert dlg._widgets[id(d.string_field[0])].text() == "E:/chosen"
+
+
+def test_browse_leaves_the_field_alone_when_the_chooser_is_cancelled(
+        app, real_arial, monkeypatch):
+    """`if (path!=null)` (`:2054`) — a cancelled chooser must not blank the path."""
+    d, dlg = import_qt(app)
+    monkeypatch.setattr(gdui.QFileDialog, "getExistingDirectory",
+                        staticmethod(lambda *a: ""))
+    panel = [c for c in d.cells if c.kind == "Panel" and c.children
+             and c.children[-1].browse is not None][0]
+    dlg._widgets[id(panel.children[-1])].click()
+    assert dlg._widgets[id(d.string_field[0])].text() == import_dir()
+
+
+def test_help_hands_the_url_to_the_shell_and_makes_no_request(app, real_arial,
+                                                              monkeypatch):
+    """`showHelp` (`:1917-1929`) runs `BrowserLauncher.open`, which asks the OS to open
+    the user's default browser. Neither ij1 nor PyFiji opens a socket.
+
+    `QDesktopServices.openUrl` is substituted here, so the test asserts the handoff and
+    nothing leaves the machine — which is also the only way this can be a test.
+    """
+    from pyfiji.ij1 import folder_opener
+
+    opened = []
+    monkeypatch.setattr(gdui.QDesktopServices, "openUrl",
+                        staticmethod(lambda url: opened.append(url.toString())))
+    d, dlg = import_qt(app)
+    help_button = [w for c in _every(d.cells)
+                   if c.kind == "Button" and c.text == gd.HELP_LABEL
+                   for w in [dlg._widgets[id(c)]]][0]
+    help_button.click()
+    assert opened == [folder_opener.HELP_URL]
+    assert opened[0] == "http://imagej.net/ij/docs/menus/file.html#seq1"
+    # And it neither accepts nor cancels the dialog, unlike the other three buttons.
+    assert d.was_oked is False and d.was_canceled is False
+
+
+def test_help_with_an_html_url_refuses_by_name(app, real_arial):
+    """The other arm of `showHelp` (`:1918-1923`) builds an `ij.gui.HTMLDialog` instead
+    of launching anything. No built dialog passes one; the raise is what a future
+    caller meets instead of a browser window titled `<html>`."""
+    d = zprojection(buttons=False)
+    d.add_help("<html>Some help</html>")
+    d._add_buttons()
+    d.layout()
+    dlg = gdui.Ij1Dialog(d)
+    with pytest.raises(Exception) as e:
+        dlg._help_clicked()
+    assert "HTMLDialog" in str(e.value)
+
+
+def test_an_empty_help_url_gives_a_button_that_does_nothing(app, real_arial):
+    """ij1's own documented case: *"If url is an empty String, pressing the Help button
+    does nothing"* (`:1909-1910`). So the button exists and is inert **by design**,
+    which is the one place inertness is faithful rather than a silent divergence."""
+    d = zprojection(buttons=False)
+    d.add_help("")
+    d._add_buttons()
+    d.layout()
+    dlg = gdui.Ij1Dialog(d)
+    assert [c.text for c in d.cells[-1].children][-1] == gd.HELP_LABEL
+    dlg._help_clicked()                       # no raise, no navigation
+
+
+def _every(cells):
+    for cell in cells:
+        yield cell
+        yield from _every(cell.children)
+
+
+def import_dir():
+    """What the Dir field actually shows: the stored path **plus a separator**.
+
+    `addDirectoryField` runs `IJ.addSeparator` first (`:335`), and the stored path has
+    no `\\` in it, so ij1 appends `/` rather than `File.separator` — the two-flavour
+    rule `ij.add_separator` records. Imported rather than duplicated so the two test
+    files cannot disagree about what makes the field 444 px.
+    """
+    from pyfiji.ij1.ij import add_separator
+    from tests.test_generic_dialog import REDACTED_DIR
+    return add_separator(REDACTED_DIR)
+
+
+def test_the_import_command_runs_end_to_end_through_the_installed_application(
+        app, monkeypatch, real_arial, tmp_path):
+    """The whole production path for `Image Sequence...`, with nothing substituted but
+    Qt's nested loop — `install`'s measurer, the Marshal hop, the real widgets, the
+    read-back through a reparented field, and `run`'s refusal.
+
+    This is the shape `CONTEXT.md`'s twenty-second caution asks for. Every live bug #39
+    found was a path only tests had driven, and #40's own three near-misses were the
+    same: the units branch that raised on `""`, the missing measurer, and a read-back
+    that skipped the one field inside a panel. A test that builds the dialog itself
+    would have missed all three.
+    """
+    from pyfiji.ij1 import executer, folder_opener, prefs
+    from pyfiji.ui import generic_dialog as gdui_mod
+    from pyfiji.ui.main_window import MainWindow
+
+    for name in ("a.tif", "b.tif"):
+        (tmp_path / name).write_bytes(b"x")
+    prefs.set(prefs.IMPORT_SEQUENCE_DIR, str(tmp_path))
+
+    MainWindow()                        # installs the measurer and the show listener
+    assert gd.measurer is gdui_mod.measurer
+
+    chosen = str(tmp_path) + "/"
+    seen = {}
+
+    def fake_run_modal(dlg):
+        seen["client"] = dlg.gd.client_size
+        seen["count"] = dlg._widgets[id(dlg.gd.string_field[2])].text()
+        dlg._widgets[id(dlg.gd.string_field[0])].setText(chosen)
+        dlg._widgets[id(dlg.gd.string_field[1])].setText(".tif")
+        dlg._widgets[id(dlg.gd.checkbox[1])].setChecked(True)   # Use virtual stack
+        dlg._ok_clicked()
+        return 1
+
+    monkeypatch.setattr(gdui, "run_modal", fake_run_modal)
+    with pytest.raises(Exception) as e:
+        executer.run("Image Sequence...")
+
+    # The dialog was real: it counted the folder and it was Fiji's own size for a path
+    # this long. 25 columns, not 60 — a short remembered path gives a narrower dialog,
+    # which `add_directory_field`'s docstring says and this is the case that shows it.
+    assert seen["count"] == "2"
+    assert seen["client"][1] == 376                     # height does not depend on it
+    # And every answer reached the command, including the one inside the Browse panel.
+    msg = str(e.value)
+    assert "FolderOpener.run opens the folder" in msg
+    assert f"dir={chosen!r}" in msg
+    assert "filter='.tif'" in msg
+    assert "virtual=True" in msg
+    assert "scale=100.0" in msg          # the virtual stack pinned it back (`:633-634`)
+    assert folder_opener.HELP_URL not in msg

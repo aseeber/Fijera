@@ -321,6 +321,26 @@ driven:
   no caller had ever passed a zero final index. `Z Project...` does, for a one-slice range
   — a user typing the same number into both fields.
 
+### What #40 moved here
+
+The `All time frames` checkbox is **built and read** as of
+[#40](https://github.com/aseeber/PyFiji/issues/40), which built `GenericDialog.addCheckbox`
+for `FolderOpener`'s dialog. Two consequences for this command.
+
+`run2` now reads it where ij1 reads it (`:175-176`), under the same condition the dialog
+built it under — `nFrames>1 && nSlices>1` — so the positional queues stay aligned and a
+frame-less hyperstack reads nothing rather than reading an absent field. It is the first
+time any PyFiji *command* reads a checkbox at all.
+
+And the raise moved: what the hyperstack branch is missing is now only
+`doHyperStackProjection` (`:414-464`), so it sits at the top of `do_projection` where ij1
+dispatches (`:383-384`) rather than in `run2`. **The two shapes #39 distinguished have
+collapsed into one.** A 2c x 3z x 2t stack used to stop at `add_checkbox` before the lock,
+and a 2c x 3z x 1t one got as far as the projection; both now build their dialog, read what
+they have, and stop at the arithmetic. Worth recording because #39's own findings said the
+checkbox was *"the single line that unblocks the most"* — it was, and this is what it
+unblocked.
+
 ### What this still does not prove
 
 The **projected pixels** are Fiji's, byte for byte, on all eight cases. The **drawn

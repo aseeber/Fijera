@@ -215,6 +215,31 @@ quit. That is the safe direction — and #35 showed Fiji's own exposure is real,
 normal exit mid-sweep writes 5 over their 1 — but it is a difference, and it is declared in
 the key's own `note` rather than left to be inferred from the absence of a `save`.
 
+**A fourth first arrived in [#40](https://github.com/aseeber/PyFiji/issues/40), and it is
+the last of the shapes this registry had never held: a key whose value is a *string*.**
+`.import.sequence.dir` is what `File ▸ Import ▸ Image Sequence…` opens on
+(`FolderOpener.java:569`), so the count is **25**. It is read through
+`Prefs.get(key,String)` (`Prefs.java:265-271`), which differs from the `double` overload
+by having nothing to parse: there is no fallback-on-unparseable arm, so any bytes in the
+file are the answer, and `parse_string` is deliberately **not** `str.strip()` — the
+`double` overload trims because `Double.valueOf` does, and a trailing space in a path is a
+trailing space in a path.
+
+Two things about it are worth keeping beyond the type.
+
+Its **default cannot be transcribed**: ij1's is `IJ.getDir("downloads")+"stack/"`, which
+resolves a per-user folder, so the registry carries `""` and names the divergence rather
+than inventing a path. Unreachable with the team's file present, which is what makes that
+acceptable rather than a gap.
+
+And decision 1's divergence is *smaller* here than for `.zproject.method`, for a reason
+worth writing down: this key is written **after a successful open** (`:162`) and not by
+the dialog, where `Z Project…` writes on every run before doing the work. So a
+session-scoped `set` diverges only for a user who imports a folder and then quits, rather
+than for anyone who opens the dialog at all. Two keys, one clause, two sizes of
+consequence — which is the argument for declaring the divergence per key in its own `note`
+rather than once in this ADR.
+
 What decision 1 rejected has not changed: a PyFiji save would rewrite the whole file from
 a registry that names 30-odd of 196 keys, and ij1's own save is lossy in ways this ADR
 already measured. A single-key write would need `savePluginPrefs`' round-trip and a merge

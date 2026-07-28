@@ -44,18 +44,44 @@ GDI_ADVANCE_12 = {
     "Number of images:": 106, "Starting image:": 83, "Increment:": 58,
     "File name contains:": 108, "Enter pattern:": 73, "Scale images:": 79,
     "modification date": 94,
+    # Import Image Sequence (#40). Every one of these plus the peer pads reproduces a
+    # width in `stackwin-widgets.tsv` — `"Dir:"` 19+14=33, `"Count:"` 36+14=50,
+    # `" %"` 14+14=28, `"default"` 37+28=65, `"Open as separate images"` 144+19=163,
+    # `"Browse"` 42+14=56 — so the pads measured by the sweep are confirmed a third
+    # time, on a dialog they were not derived from.
+    "Dir:": 19, "Type:": 29, "Filter:": 30, "Start:": 28, "Count:": 36,
+    "Step:": 28, "Scale:": 34, " %": 14,
+    "default": 37, "16-bit": 31, "32-bit": 31, "RGB": 26,
+    "Open as separate images": 144, "Browse": 42,
 }
+
+#: The same, at **10 px** — `IJ.font10`, which is the only other size a dialog reaches
+#: (`addMessage(text, IJ.font10, Color.darkGray)`). Both hint labels are
+#: `fill=HORIZONTAL`, so these advances never reach the geometry; they are here so the
+#: measurer does not have to invent a number for a string it is handed.
+GDI_ADVANCE_10 = {
+    "drag and drop target": 96, "enclose regex in parens": 111, "": 0, "0": 6,
+}
+
+GDI = {12: GDI_ADVANCE_12, 10: GDI_ADVANCE_10}
 
 METHODS = ["Average Intensity", "Max Intensity", "Min Intensity",
            "Sum Slices", "Standard Deviation", "Median"]
 
 
-def measure(text):
-    """The seam, backed by the measured table. Raises on anything unmeasured, so a
-    test cannot quietly lay out a string nobody measured."""
-    if text not in GDI_ADVANCE_12:
-        raise KeyError(f"no measured GDI advance for {text!r}")
-    return GDI_ADVANCE_12[text]
+def measure(text, font=None):
+    """The seam, backed by the measured tables. Raises on anything unmeasured, so a
+    test cannot quietly lay out a string nobody measured.
+
+    The optional `font` is `(family, pixel_size)`, the shape `advance` passes through
+    for a cell with a font of its own — see `ij1/generic_dialog.advance` on why it is
+    optional rather than required.
+    """
+    size = 12 if font is None else font[1]
+    table = GDI[size]
+    if text not in table:
+        raise KeyError(f"no measured GDI advance for {text!r} at {size} px")
+    return table[text]
 
 
 @pytest.fixture(autouse=True)
@@ -759,24 +785,45 @@ def test_two_labels_sharing_a_first_word_get_distinct_keys():
 
 # -------------------------------------------------------------- named absences
 
-def test_add_checkbox_refuses_by_name_and_says_what_is_missing():
-    """The peer metric is measured; the queue and `getNextBoolean` are not. #40 owns
-    the dialogs that need it."""
+def test_a_checkbox_spans_both_columns_and_widens_neither():
+    """`gridwidth=2` from `gridx=0` (`:557-558`), which is what keeps the widest of the
+    Import dialog's three checkboxes — 163 px — out of the column arithmetic entirely.
+
+    Was a refusal test until #40. `checkbox_size`'s 101 px is kept as the assertion it
+    always was: the measured peer metric, now reachable from a built `add*`.
+    """
     d = gd.GenericDialog("t", measure)
-    with pytest.raises(Exception) as e:
-        d.add_checkbox("All time frames", False)
-    assert "addCheckbox" in str(e.value)
-    # but the arithmetic is ready and measured
+    cb = d.add_checkbox("All time frames", False)
     assert gd.checkbox_size("All time frames", measure) == (101, 23)
+    assert (cb.gridx, cb.gridwidth, cb.anchor) == (0, 2, gd.WEST)
+    assert cb.insets == (15, 20, 0, 0)                  # :553, the first one
+    second = d.add_checkbox("Use virtual stack", True)
+    assert second.insets == (0, 20, 0, 0)               # :555, every one after
+    assert second.state is True                          # `cb.setState(defaultValue)`
 
 
-def test_a_units_argument_refuses_rather_than_being_ignored():
-    """`:212-217` wraps the field in a second Panel. Silently dropping the argument
-    would lay the dialog out too narrow and look like it worked."""
+def test_an_empty_units_string_is_the_no_panel_branch():
+    """`units==null||units.equals("")` (`:210`) — **`""` means no panel**, and it is
+    what `FolderOpener` passes for two of its three numeric fields.
+
+    This was a refusal test, and the refusal was wrong in a way only a real caller
+    would find: it raised for `units is not None`, so `Start:` and `Step:` — bare
+    52 px fields in Fiji — would have raised instead of being built. That is
+    `CONTEXT.md`'s twenty-second caution again, one ticket later.
+    """
     d = gd.GenericDialog("t", measure)
-    with pytest.raises(Exception) as e:
-        d.add_numeric_field("Increment:", 1, 0, 6, "pixels")
-    assert "units" in str(e.value)
+    d.add_numeric_field("Start:", 1, 0, 6, "")
+    assert [c.kind for c in d.cells] == ["Label", "TextField"]
+    assert d.cells[1].columns == 4                       # 6 - 2, :184
+
+    d2 = gd.GenericDialog("t", measure)
+    d2.add_numeric_field("Scale:", 100, 0, 6, "%")
+    assert [c.kind for c in d2.cells] == ["Label", "Panel"]
+    panel = d2.cells[1]
+    assert [c.kind for c in panel.children] == ["TextField", "Label"]
+    # `new Label(" "+units)` — the leading space is ij1's, and it is 3 px of the 28.
+    assert panel.children[1].text == " %"
+    assert panel.preferred_size(measure) == (80, 23)     # measured, importsequence:17
 
 
 def test_the_not_transcribed_class_is_the_one_executer_re_raises():
@@ -801,3 +848,465 @@ def test_show_dialog_with_no_listener_and_no_options_says_which_to_set():
         assert "macro options" in str(e.value)
     finally:
         gd.show_listener = saved
+
+
+# ---------------------------------------------------------------------------
+# The Import Image Sequence dialog, all 27 components (#40)
+# ---------------------------------------------------------------------------
+# The measured directory is redacted in the reference (`len=64 exists=false`), so the
+# path here is a synthetic 64-character one. That length is what matters and it is the
+# only thing the reference exposes: `addDirectoryField` derives the field's columns from
+# it, clamped to 60, so any path over 60 characters gives the measured 444 px field.
+# A *shorter* remembered path would legitimately produce a narrower dialog — see
+# `add_directory_field`'s docstring.
+REDACTED_DIR = "C:/" + "x" * 58 + "/yy"
+
+
+def import_sequence():
+    """The Import dialog as `FolderOpener.showDialog` builds it, through the real thing.
+
+    Driven from `folder_opener` rather than from eleven `add*` calls copied into this
+    file, which is the point of #40's answer to *"where do the calls live"*: a
+    transcription only a test ever calls has never been run by a command, and every live
+    bug #39 found was that shape. So the assertions below judge the production path.
+    """
+    from pyfiji.ij1 import folder_opener, prefs
+
+    prefs.set(prefs.IMPORT_SEQUENCE_DIR, REDACTED_DIR)
+    built = {}
+    saved_listener, saved_measurer = gd.show_listener, gd.measurer
+    gd.show_listener = lambda d: built.setdefault("gd", d)
+    gd.measurer = lambda: measure
+    try:
+        folder_opener.FolderOpener().show_dialog()
+    finally:
+        gd.show_listener, gd.measurer = saved_listener, saved_measurer
+    return built["gd"]
+
+
+def _flatten(cells, depth=0):
+    """Every cell, depth-first — the order `stackwin-widgets.tsv`'s `idx` column has,
+    because the Fiji-side script walked the container the same way."""
+    for cell in cells:
+        yield depth, cell
+        yield from _flatten(cell.children, depth + 1)
+
+
+def test_the_import_dialog_matches_fiji_on_every_one_of_its_27_components():
+    """The whole reference, in one test — box, constraints and fill, for all 27.
+
+    One test rather than 27 parametrised ones because the *set* is the claim: a
+    component PyFiji adds or drops would pass 26 cases and never be noticed, and the
+    length assertion is what catches it. Its cost is that a single failure reports one
+    row; the row is named in the message.
+
+    Everything here is driven from the eleven `add*` calls and a table of GDI advances.
+    Not one number is read out of the reference and fed back in — `CONTEXT.md`'s habit,
+    and the reason this can be believed at all.
+    """
+    d = import_sequence()
+    rows = _widget_rows("importsequence")
+    got = list(_flatten(d.cells))
+    assert len(got) == len(rows) == 27
+
+    top, left, _, _ = d.window_insets()
+    for row, (depth, cell) in zip(rows, got):
+        who = f"row {row['idx']} {row['class']} {row['text'][:30]!r}"
+        assert int(row["depth"]) == depth, who
+        # Depth-0 bounds are in frame coordinates; a child's are inside its panel.
+        off = (left, top) if depth == 0 else (0, 0)
+        assert (cell.x + off[0], cell.y + off[1]) == (int(row["x"]), int(row["y"])), who
+        assert (cell.w, cell.screen_h) == (int(row["w"]), int(row["h"])), who
+        if row["gbc"]:
+            want = dict(p.split("=", 1) for p in row["gbc"].split(" "))
+            assert cell.gridx == int(want["gridx"]), who
+            assert cell.gridy == int(want["gridy"]), who
+            assert cell.gridwidth == int(want["gridwidth"]), who
+            assert cell.anchor == int(want["anchor"]), who
+            assert cell.fill == int(want["fill"]), who
+            assert cell.insets == tuple(
+                int(v) for v in want["insets"].split(",")), who
+
+
+def test_the_import_dialogs_client_and_frame_are_fijis_own():
+    """`550x376` and `586x435`, which is what the ticket measured.
+
+    The client is the comparable one: the frame adds Windows' decoration insets, which
+    a themed desktop would move — the same caveat `DIALOG_INSETS` carries.
+    """
+    d = import_sequence()
+    assert d.client_size == (550, 376)
+    assert d.frame_size() == (586, 435)
+    # And the width is column 0 plus column 1, each set by a single cell: `"Count:"` is
+    # the widest label at 50 and the Dir panel the widest field at 500. **Neither is
+    # last in its column**, which is what makes this dialog able to tell "widest wins"
+    # from "last wins" where the ZProjection one could not — the coincidence
+    # `arrange_grid`'s docstring records as needing a second dialog to break.
+    assert 50 + 500 == sum(d.client_size[:1]) == 550
+
+
+def test_a_horizontal_fill_takes_the_band_and_not_its_preferred_width():
+    """`addMessage`'s `fill=HORIZONTAL` (`:805`) — the only thing in this layout that
+    makes a component wider than the peer asked for.
+
+    495 is `550 - 55` of left inset, and the label's own text wants 110. Asserted as
+    the relation rather than the number, so a change to either term shows up.
+    """
+    d = import_sequence()
+    hints = [c for _, c in _flatten(d.cells) if c.fill == gd.HORIZONTAL]
+    assert len(hints) == 2
+    for hint in hints:
+        assert hint.w == d.client_size[0] - hint.insets[1]
+        assert hint.w > gd.label_size(hint.text, measure, hint.font)[0]
+    # And `fill` does not leak onto the next row — `c.fill = NONE` at `:815`.
+    assert all(c.fill == gd.NONE
+               for _, c in _flatten(d.cells) if c not in hints)
+
+
+def test_a_label_in_ij_font10_is_21_tall_and_not_23():
+    """The two hint rows, and the reason the peer heights are a table.
+
+    `IJ.font10` is the only font a built dialog names, and the sweep says a `Label` is
+    21 px at 10 and 23 at 12. Two pixels a row, which is 4 px of dialog height — and the
+    client height is asserted exactly, so one number for both would fail there too.
+    """
+    from pyfiji.ij1.ij import FONT10
+
+    assert gd.peer_row_height(None) == 23
+    assert gd.peer_row_height(FONT10) == 21
+    d = import_sequence()
+    assert [c.screen_h for _, c in _flatten(d.cells) if c.font == FONT10] == [21, 21]
+
+
+def test_an_unswept_font_size_raises_rather_than_being_interpolated():
+    """21,22,23,24,**24**,25,27 — a repeat then a jump of two, so there is no formula.
+
+    A dialog cannot reach another size today; the raise is here because the *next* one
+    to name a font would otherwise get a plausible number from nowhere.
+    """
+    with pytest.raises(Exception) as e:
+        gd.peer_row_height(("SansSerif", 9))
+    assert "no measured peer height at 9" in str(e.value)
+
+
+def test_set_insets_applies_to_exactly_one_row_and_forces_the_right_to_zero():
+    """`customInsets` is one-shot (`:1153-1157`), and it is what puts three of the
+    Import dialog's twelve rows on insets no `add*` would produce.
+
+    Asserted against what the `add*` would otherwise have given, so the test says which
+    rows `setInsets` is responsible for rather than restating the reference.
+    """
+    d = gd.GenericDialog("t", measure)
+    d.set_insets(5, 0, 0)
+    d.add_string_field("Dir:", "", 60)
+    assert d.cells[0].insets == (5, 0, 0, 0)      # setInsets', with right forced to 0
+    # The very next row falls back to `addStringField`'s own rule, unchanged.
+    d.add_string_field("Filter:", "", 10)
+    assert d.cells[2].insets == (0, 0, 5, 0)
+    # And without `setInsets` the first string row would have been (5,0,5,0).
+    d2 = gd.GenericDialog("t", measure)
+    d2.add_string_field("Dir:", "", 60)
+    assert d2.cells[0].insets == (5, 0, 5, 0)
+
+
+def test_a_string_field_does_not_narrow_itself_and_a_numeric_one_does():
+    """The rule this dialog discriminates and no earlier one could.
+
+    `columns -= 2` is `addNumericField`'s alone (`:184`). `Count:` and `Start:` are both
+    asked for at 6 columns, four rows apart, and Fiji draws them 66 and 52.
+    """
+    d = gd.GenericDialog("t", measure)
+    count = d.add_string_field("Count:", "---", 6)
+    start = d.add_numeric_field("Start:", 1, 0, 6, "")
+    assert (count.columns, start.columns) == (6, 4)
+    assert count.preferred_size(measure)[0] == 66
+    assert start.preferred_size(measure)[0] == 52
+
+
+def test_a_string_field_wider_than_eight_columns_spans_the_remainder():
+    """`gridwidth = columns <= 8 ? 1 : REMAINDER` (`:300`) — the boundary, both sides.
+
+    ij1's javadoc says such a field "must be the last item of a row", and this is the
+    line that enforces it. 8 and 9 are asserted rather than 6 and 60, because the
+    boundary is where an off-by-one lives.
+    """
+    d = gd.GenericDialog("t", measure)
+    assert d.add_string_field("Filter:", "", 8).gridwidth == 1
+    assert d.add_string_field("Filter:", "", 9).gridwidth == gd.REMAINDER
+
+
+def test_a_directory_fields_columns_come_from_the_path_clamped_to_25_and_60():
+    """`:329-331` — both clamps and the `None` arm.
+
+    The measured 444 px field is the *upper* clamp, so it says nothing about the stored
+    path beyond "longer than 60 characters". Asserted here so the reference's one
+    specimen is not mistaken for the rule.
+    """
+    d = gd.GenericDialog("t", measure)
+    assert d.add_directory_field("Dir:", "short").columns == 25         # lower clamp
+    assert d.add_directory_field("Dir:", "y" * 40).columns == 40        # neither
+    assert d.add_directory_field("Dir:", "y" * 999).columns == 60       # upper clamp
+    assert d.add_directory_field("Dir:", None).columns == 25            # the null arm
+
+
+def test_a_directory_field_reparents_its_own_field_into_the_browse_panel():
+    """`:344-348`. In AWT that is a real move, because a Component has one parent — so
+    the dialog's children are `Label, Panel` and the field is *inside* the panel.
+
+    Which is why `ui/`'s read-back had to learn to recurse: the directory is the one
+    value the whole command is about, and a flat walk of `gd.cells` misses it.
+    """
+    d = gd.GenericDialog("t", measure)
+    field = d.add_directory_field("Dir:", "y" * 70)
+    assert [c.kind for c in d.cells] == ["Label", "Panel"]
+    panel = d.cells[1]
+    assert panel.children[0] is field                   # the same object, moved
+    assert [c.kind for c in panel.children] == ["TextField", "Button"]
+    # The panel wears the *field's* constraints, copied at `:346-347`.
+    assert (panel.gridx, panel.gridwidth, panel.anchor) == (
+        field.gridx, field.gridwidth, field.anchor)
+    # `TrimmedButton("Browse", IJ.isMacOSX()?10:0)` — trim 0 here, so an ordinary Button.
+    assert panel.children[1].text == "Browse"
+    assert panel.children[1].preferred_size(measure) == (56, 23)
+    assert panel.children[1].browse == ("Dir:", "dir")
+
+
+def test_every_string_field_gets_a_drop_target_and_no_numeric_one_does():
+    """`:308-309` is inside `addStringField`, so all three of the Import dialog's string
+    fields accept a drop and neither numeric field does.
+
+    Worth asserting as a set: the hint label points at the directory field, and wiring
+    the drop only there would match the hint while diverging from ij1.
+    """
+    d = import_sequence()
+    fields = [c for _, c in _flatten(d.cells) if c.kind == "TextField"]
+    # Dir, Filter, Start, Count, Step, Scale — in the container's own order, so the two
+    # panel-wrapped ones (Dir and Scale) sit where their panels do.
+    assert [c.drop_target for c in fields] == [True, True, False, True, False, False]
+    assert len(d.string_field) == 3 and len(d.number_field) == 3
+    assert all(c.drop_target for c in d.string_field)
+    assert not any(c.drop_target for c in d.number_field)
+
+
+def test_the_help_button_only_exists_when_addhelp_was_called():
+    """`helpURL!=null` decides it (`:1528`), and it lands **last** on Windows.
+
+    The client width does not change: the panel is EAST-anchored inside a span it does
+    not fill, so all three buttons move left by 45 instead.
+    """
+    plain = zprojection()
+    assert [c.text for c in plain.cells[-1].children] == [gd.OK_LABEL, gd.CANCEL_LABEL]
+    assert plain.cells[-1].w == 111
+
+    with_help = zprojection(buttons=False)
+    with_help.add_help("http://example.invalid/x")
+    with_help._add_buttons()
+    with_help.layout()
+    assert [c.text for c in with_help.cells[-1].children] == [
+        gd.OK_LABEL, gd.CANCEL_LABEL, gd.HELP_LABEL]
+    assert with_help.cells[-1].w == 156           # 111 + Help's 40 + one more 5px gap
+    assert plain.client_size[0] == with_help.client_size[0]
+
+
+def test_a_flow_layouts_left_and_centre_only_coincide_at_the_preferred_width():
+    """The term #37's naive `(panel - used)//2` was missing, and why nothing caught it.
+
+    AWT lays the run out inside `width - hgap*2` starting at `insets.left + hgap`, and
+    `CENTER` adds half of what is left over. At a panel's own *preferred* width the
+    leftover is zero, so both alignments agree — which is every panel any measured
+    dialog has, including this ticket's two new `LEFT` ones. Widen it and they separate.
+    """
+    # The button row at its preferred width.
+    assert gd.flow_layout_positions(111, [43, 53], 5, gd.CENTER) == [5, 53]
+    assert gd.flow_layout_positions(111, [43, 53], 5, gd.LEFT) == [5, 53]
+    # The two LEFT panels this ticket added, hgap 0.
+    assert gd.flow_layout_positions(500, [444, 56], 0, gd.LEFT) == [0, 444]
+    assert gd.flow_layout_positions(80, [52, 28], 0, gd.LEFT) == [0, 52]
+    # And wider than preferred, where they differ. No measured dialog reaches this, so
+    # it is asserted from AWT's rule rather than from a reference.
+    assert gd.flow_layout_positions(200, [43, 53], 5, gd.LEFT) == [5, 53]
+    assert gd.flow_layout_positions(200, [43, 53], 5, gd.CENTER) == [49, 97]
+
+
+# ---------------------------------------------------------------------------
+# isMatch, the checkbox protocol's whole parser
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("options,key,want", [
+    # The prefix arm (`:1356-1357`), which is the only way a key at position 0 matches.
+    ("sort use ", "sort ", True),
+    # Word boundary: a longer word ending in the key does not answer for it.
+    ("resort use ", "sort ", False),
+    ("dir=x sort ", "sort ", True),
+    # A bracketed literal is skipped, so a *value* containing the key is not a match.
+    # **The space matters**: `[sort ...]` is already excluded by the word boundary above,
+    # so `[a sort b]` is the input that actually reaches the bracket state machine —
+    # which is what a mutation removing it proved by surviving the first version of this
+    # case.
+    ("title=[a sort b] ", "sort ", False),
+    ("title=[sort by name] ", "sort ", False),
+    # ...and the scan resumes after the literal closes.
+    ("title=[a b] sort ", "sort ", True),
+    # A candidate immediately after `=` is skipped (`:1370`) — and again the space is
+    # what reaches it. `mode=sort` fails on the word boundary alone; `mode= sort` is the
+    # one the `=` guard decides.
+    ("mode= sort ", "sort ", False),
+    ("mode=sort ", "sort ", False),
+    # Nothing at all.
+    ("", "sort ", False),
+    ("use virtual ", "sort ", False),
+])
+def test_is_match_reads_a_bare_keys_presence(options, key, want):
+    """isMatch, GenericDialog.java:1355-1382 — four rules, three of them invisible on
+    happy input. Each case here is one of them."""
+    assert gd.is_match(options, key) is want
+
+
+def test_is_match_needs_a_space_after_the_key_which_is_why_there_is_no_false():
+    """The consequence, stated as its own test because it is the live hazard.
+
+    `getNextBoolean` looks for `key + " "`, so **both** `=` spellings miss and a
+    checkbox written `sort=false` comes back the same as `sort=true`: clear. Omitting
+    the key is the only way to mean False. Harmless in ij1, where `Recorder` writes
+    checkbox keys bare; a trap for PyFiji, whose option strings are hand-written.
+    """
+    assert gd.is_match("dir=x sort=true ", "sort ") is False
+    assert gd.is_match("dir=x sort=false ", "sort ") is False
+    assert gd.is_match("dir=x sort ", "sort ") is True
+
+
+def test_a_bare_key_at_the_very_end_needs_getoptions_trailing_space():
+    """A rule that looks local to `isMatch` and is not.
+
+    `key + " "` cannot match a string that ends in the key — so the last option in a
+    macro string would never tick a checkbox if `Macro.getOptions` did not pad
+    (`Macro.java:90`). Both halves asserted, because the padding is two files away and
+    a reader of either alone would not see the dependency.
+    """
+    assert gd.is_match("dir=x sort", "sort ") is False        # unpadded: no match
+    macro.set_options("dir=x sort")
+    assert macro.get_options().endswith(" ")                  # what getOptions does
+    assert gd.is_match(macro.get_options(), "sort ") is True
+
+
+# ---------------------------------------------------------------------------
+# The three read-back queues #40 completed
+# ---------------------------------------------------------------------------
+
+def test_the_string_and_checkbox_queues_are_positional_and_independent():
+    """Five queues, one counter each — so interleaving kinds does not interleave reads.
+
+    The Import dialog is the first to prove it with more than two kinds in play: three
+    string fields and three numeric ones alternate, and each sequence comes back in the
+    order it was added regardless of what sat between.
+    """
+    d = gd.GenericDialog("t", measure)
+    d.add_string_field("Dir:", "a", 6)
+    d.add_numeric_field("Start:", 1, 0, 6, "")
+    d.add_string_field("Filter:", "b", 6)
+    d.add_checkbox("Sort names numerically", True)
+    d.add_numeric_field("Step:", 2, 0, 6, "")
+    d.add_string_field("Count:", "c", 6)
+    d.add_checkbox("Use virtual stack", False)
+    assert [d.get_next_string() for _ in range(3)] == ["a", "b", "c"]
+    assert [d.get_next_number() for _ in range(2)] == [1.0, 2.0]
+    assert [d.get_next_boolean() for _ in range(2)] == [True, False]
+
+
+def test_an_empty_queue_answers_without_raising():
+    """`:1308-1309` and `:1341-1342` — `""` and `False`, not an IndexError.
+
+    Which is what keeps `ZProjector`'s conditional checkbox read safe: on a stack with
+    one frame no checkbox is added, and a read that happened anyway would answer
+    `False` rather than blow up.
+    """
+    d = gd.GenericDialog("t", measure)
+    assert d.get_next_string() == ""
+    assert d.get_next_boolean() is False
+
+
+def test_reset_counters_resets_all_five():
+    """`:1598-1606`. Called before showing, not after — a `PlugInFilter` preview reads
+    its fields more than once and depends on where the reset is."""
+    d = gd.GenericDialog("t", measure)
+    d.add_string_field("Dir:", "a", 6)
+    d.add_checkbox("Sort names numerically", True)
+    d.get_next_string()
+    d.get_next_boolean()
+    assert (d.sf_index, d.cb_index) == (1, 1)
+    d.reset_counters()
+    assert (d.nf_index, d.sf_index, d.cb_index, d.choice_index) == (0, 0, 0, 0)
+
+
+def test_is_match_has_ij1s_own_off_by_one_at_index_one():
+    """`i > 1`, not `i > 0` (`:1370`) — so the `=` guard is **not applied** at index 1.
+
+    An options string beginning `= ` therefore ticks the checkbox that follows, which no
+    `Recorder`-written string can be and a hand-written one can. Asserted rather than
+    fixed: it is ij1's arithmetic, and the divergence would be PyFiji's.
+
+    Found by a mutation to `i > 0` surviving — the first version of these cases never
+    reached index 1 at all.
+    """
+    assert gd.is_match("= sort ", "sort ") is True
+    # One character earlier and the prefix arm answers instead, so this is the only
+    # index where the guard's bound is observable.
+    assert gd.is_match(" = sort ", "sort ") is False
+
+
+def test_custom_insets_never_carry_a_right_inset():
+    """`getInsets` returns `new Insets(topInset, leftInset, bottomInset, 0)` (`:1155`).
+
+    Every `setInsets` caller in a built dialog sits on an `add*` whose own right inset is
+    already 0, so the forced zero is invisible there — a mutation keeping the caller's
+    right survived the whole suite. Asserted on the rule directly, because a future
+    `add*` with a non-zero right would be where it starts to matter.
+    """
+    assert gd.insets(1, 2, 3, 4) == (1, 2, 3, 4)
+    assert gd.insets(1, 2, 3, 4, custom=(9, 8, 7)) == (9, 8, 7, 0)
+
+
+def test_a_string_fields_left_inset_is_zeroed_where_its_label_keeps_it():
+    """`c.insets.left = 0` after the label (`:301`) — the *field* loses the row's left
+    inset and the `Label` keeps it.
+
+    Invisible in both measured dialogs, whose string rows all have a left inset of 0
+    anyway, so a mutation removing it survived. `setInsets(2, 55, 10)` is what makes the
+    two differ, and it is a call `FolderOpener` really makes — just not before a string
+    field.
+    """
+    d = gd.GenericDialog("t", measure)
+    d.set_insets(2, 55, 10)
+    d.add_string_field("Filter:", "", 10)
+    label, field = d.cells
+    assert label.insets == (2, 55, 10, 0)
+    assert field.insets == (2, 0, 10, 0)
+
+
+def test_a_directory_fields_text_is_the_stored_path_plus_a_separator():
+    """`IJ.addSeparator` runs before `addStringField` (`:335`), so what the field shows
+    is not what the preference holds.
+
+    A mutation dropping the call survived, because every assertion on the Dir field's
+    text went through a helper that applied the same rule. Spelled literally here.
+    """
+    d = gd.GenericDialog("t", measure)
+    assert d.add_directory_field("Dir:", "C:/a/b").text == "C:/a/b/"
+    d2 = gd.GenericDialog("t", measure)
+    assert d2.add_directory_field("Dir:", "C:\\a\\b").text == "C:\\a\\b\\"
+    d3 = gd.GenericDialog("t", measure)
+    assert d3.add_directory_field("Dir:", "C:/a/b/").text == "C:/a/b/"
+
+
+def test_an_empty_message_is_a_spacer_with_no_leading_gap():
+    """`getInsets("".equals(text)?0:10, 20, 0, 0)` (`:802`) — an `addMessage("")` is how
+    ij1 inserts vertical space, and giving it the 10 px top would make the spacer taller
+    than the thing it separates.
+
+    No built dialog calls it; the branch is real and a mutation flattening it survived,
+    so it is asserted directly rather than left to the next dialog to discover.
+    """
+    d = gd.GenericDialog("t", measure)
+    assert d.add_message("").insets == (0, 20, 0, 0)
+    assert d.add_message("drag and drop target",
+                         ("SansSerif", 10)).insets == (10, 20, 0, 0)
