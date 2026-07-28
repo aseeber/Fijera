@@ -277,15 +277,33 @@ class Ij:
         """The two-argument overload, which is a **different fraction**.
 
         `ProgressBar.show(int,int)` computes `(abs(current)+1)/abs(final)`
-        (`ProgressBar.java:118-131`) — note the `+1`, so a zero-based loop index
+        (`ProgressBar.java:118-126`) — note the `+1`, so a zero-based loop index
         reports `1/n` on its first pass and reaches `1.0` on its last. Callers use
         it with a bare loop counter (`Opener.java:889` passes `i` and `info.length`),
         and computing `i/n` instead would leave the bar one slice short of full for
         the whole read.
 
+        **`finalIndex == 0` reports -1, which erases the bar**
+        (`ProgressBar.java:123-124`, and the javadoc says so at `:116`) — the guard sits
+        *after* the division in ij1, which can afford `x/0.0` where Python cannot, so
+        here it goes in front. `progress_bar.show` already treats `<= -1` as finished.
+
+        It was missing until #39, where `Z Project...` made it reachable:
+        `IJ.showProgress(n-startSlice, stopSlice-startSlice)` (`ZProjector.java:353`) is
+        `(0, 0)` for a one-slice range, which a user gets by typing the same number into
+        both fields. So this raised `ZeroDivisionError` on an ordinary action, and no
+        caller before now had passed a zero final index.
+
+        NOT reproduced, and the same javadoc names it: a **negative** `currentIndex`
+        negates the fraction to show a moving dot (`:119, :121-122`). `abs` below
+        flattens that, which predates #39 and stays because nothing shows a dot.
+
         ij1's `setBatchMode(false)` when the two are equal (`:788-789`) has no
         counterpart: PyFiji has no batch mode.
         """
+        if final_index == 0:                                  # :123-124
+            self.show_progress(-1.0)
+            return
         self.show_progress((abs(current_index) + 1.0) / abs(final_index))
 
     # -- IJ.beep, IJ.java:920-922 -----------------------------------------

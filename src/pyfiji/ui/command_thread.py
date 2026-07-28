@@ -45,13 +45,19 @@ class Marshal(QObject):
     repaint = Signal(object)        # the ImagePlus
     sliders_enabled = Signal(object, bool)
     animate = Signal(object, bool)  # StackWindow.setAnimate's repaint half
-    #: `(GenericDialog, box)` — the one seam that runs *backwards*. Every other
-    #: signal here tells the UI something and returns; this one asks the UI a
-    #: question and the emitter waits for the answer. It is the same
-    #: `AutoConnection` for the same reason, and that is what makes one emit serve
-    #: both a threaded `do_command` and a synchronous `executer.run` — see
-    #: `ui/generic_dialog.py`, which owns the waiting and explains why.
+    #: `(GenericDialog, box)` — the first seam that runs *backwards*. Most signals
+    #: here tell the UI something and return; this one asks the UI a question and
+    #: the emitter waits for the answer. It is the same `AutoConnection` for the
+    #: same reason, and that is what makes one emit serve both a threaded
+    #: `do_command` and a synchronous `executer.run` — see `ui/generic_dialog.py`,
+    #: which owns the waiting and explains why.
     dialog = Signal(object)
+    #: `(ImagePlus, box)` — the second backwards seam, and the one that showed the
+    #: pattern generalises. `ImagePlus.show` has to *make* a Qt window from a
+    #: command's own thread and then hand it back, so like `dialog` it emits and
+    #: waits; unlike `dialog` there is no person in the loop, only Qt's thread
+    #: affinity. `ui/main_window` owns both ends. See ADR 0009.
+    show_image = Signal(object)
 
     def __init__(self):
         super().__init__()

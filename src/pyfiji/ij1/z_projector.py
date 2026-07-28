@@ -1,0 +1,701 @@
+"""TRANSCRIPTION — ij/plugin/ZProjector.java, the six projections of a z-stack.
+
+`Image ▸ Stacks ▸ Z Project...` (`IJ_Props.txt`'s `stacks12`, no argument), and the
+second half of milestone 2. **All six methods are here**, not only the Max the
+Destination names, for the reason #29 built both of `Converter`'s branches: the
+evidence exists for all six. `docs/wayfinder/zproject-reference.tsv` carries a plane
+digest per method, measured from the team's own Fiji, so each method costs one small
+expression and buys one byte-for-byte assertion. Five committed digests nothing
+diffed against would have been five reference assets going stale.
+
+**And they are not six variations on one loop.** Three different precision regimes
+live inside this one command, which is the part that would have been got wrong by
+writing "project in float64 and round":
+
+    AVG, SUM      accumulate into a **float32** array; AVG then divides by a
+                  **float32** of the slice count (`AverageIntensity`, `:701-735`)
+    SD            accumulates `sum` and `sum2` into **double** arrays and takes
+                  `sqrt(((n*sum2 - sum*sum)/n)/(n-1))` (`StandardDeviation`,
+                  `:812-867`)
+    MEDIAN        does not use a `RayFunction` at all: it converts to float, sorts
+                  per pixel and averages the middle pair for an even count
+                  (`doMedianProjection`, `:618-652`)
+
+and then `makeOutputImage` (`:550-586`) writes `(short)(value + 0.5f)` — round half
+**up**, in float32, followed by a **truncating** narrowing cast.
+
+WHICH METHODS CHANGE THE OUTPUT TYPE, AND THE TWO THAT SURPRISE
+==============================================================
+
+For a 16-bit input, measured (#35) rather than reasoned about:
+
+    16-bit out    AVG, MAX, MIN
+    32-bit out    SUM, SD, MEDIAN
+
+Both this command's own ticket and the map said *"AVG/SUM/SD change the output type
+where MAX/MIN/MEDIAN keep it"*, and it is wrong at both ends. `makeOutputImage`
+restores the input type for **AVG** as well as MAX and MIN (`:558-574`); only SUM and
+SD hand back the `FloatProcessor` itself (`:360-368`). And **MEDIAN** converts to
+float and converts back only `if (imp.getBitDepth()==8)` (`:639-640`), so it is the
+one method whose output type depends on the input depth asymmetrically: float from
+16-bit, byte from 8-bit.
+
+Two title prefixes do not match their constants either: `SD_METHOD` writes **`STD_`**
+and `MEDIAN_METHOD` writes **`MED_`** (`:612-613`).
+
+WHAT THIS COMMAND DOES *NOT* DO, AND THE TICKET SAID IT DID
+==========================================================
+
+**It never polls the escape flag.** [#39](https://github.com/aseeber/PyFiji/issues/39)
+inherited *"ADR 0009's thread and escape polling, since `ZProjector` loops over
+slices and a 17 x 4302 x 2862 projection is long enough to want cancelling"* — and
+`escape` and `abort` appear nowhere in `ZProjector.java`'s 869 lines. A Z projection
+in Fiji cannot be cancelled; it reports progress and runs to the end. So polling here
+would be a **divergence dressed as a transcription**, which is ADR 0008's phrase for
+the mistake, and the absence is the fidelity. What ADR 0009 does supply is the
+thread: this runs on `executer.do_command`'s, which is why the status and progress
+calls below go through the Marshal and why `show` has to hop back.
+
+**And it neither sets up nor resets undo.** ADR 0010 expected a projection to *say*
+it cannot be undone; ij1 does something quieter. `ZProjector` calls neither
+`Undo.setup` nor `Undo.reset` — but `projImage.show()` reaches
+`WindowManager.setCurrentWindow`, whose `Undo.reset()` (`WindowManager.java:48`) is
+the line that empties the slot. So the previous image's undo really does disappear
+when a projection opens, by the general rule that undo does not survive switching
+windows, and not by anything this command does. One global slot, and ADR 0010 already
+holds why.
+
+NOT TRANSCRIBED, each named rather than dropped
+===============================================
+
+  * **The hyperstack branch** (`doHyperStackProjection`, `:414-464`) and the
+    `All time frames` checkbox that feeds it (`:298-299`). Hyperstacks are the map's
+    fog, and `GenericDialog.add_checkbox` raises for the same reason. **The raise is
+    reachable**: the team's fixture folder imported whole is 17 z x 4 channels.
+  * **RGB** (`doRGBProjection`, `:244-288`) and its `ChannelSplitter` /
+    `RGBStackMerge` round trip, plus `simpleComposite`'s `IJ.run(projImage, "Grays")`
+    (`:181-182`) — `Grays` is a lookup table row nothing backs.
+  * **32-bit input's AVG special case** (`doAverageFloatProjection`, `:655-681`),
+    which accumulates in **double** and ignores NaNs — a fourth precision regime,
+    reached only by a float stack.
+  * `setSmartRecording`, `Recorder.scriptMode` and `recordCall` (`:164-196`) — the
+    macro Recorder is fog.
+  * `IJ.register` (`:187`), which pins a class against ij1's own classloader.
+  * `Overlay` projection (`:398-521`) — three methods of ROI bookkeeping, and
+    `ImagePlus.overlay` is a list of `Roi` by ADR 0007's own admission.
+  * `IJ.showMessageWithCancel` for an inverting LUT (`:150-153`): the *check* is here
+    and raises, because an inverting-LUT stack takes a path that asks the user first
+    and PyFiji has no message box with a Cancel.
+"""
+from __future__ import annotations
+
+import time
+from dataclasses import replace
+
+import numpy as np
+
+from pyfiji.ij1 import generic_dialog, prefs
+from pyfiji.ij1.ij import IJ, d2s
+from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.image_plus import (COLOR_256, GRAY8, GRAY16, GRAY32, ImagePlus)
+from pyfiji.ij1.window_manager import WindowManager
+
+# ZProjector.java:18-25 — the six methods, and the order is the Choice's order.
+AVG_METHOD = 0
+MAX_METHOD = 1
+MIN_METHOD = 2
+SUM_METHOD = 3
+SD_METHOD = 4
+MEDIAN_METHOD = 5
+METHODS = ("Average Intensity", "Max Intensity", "Min Intensity", "Sum Slices",
+           "Standard Deviation", "Median")
+
+# :29-31 — the processor-type tags, which decide what `makeOutputImage` writes.
+BYTE_TYPE = 0
+SHORT_TYPE = 1
+FLOAT_TYPE = 2
+
+#: `makeTitle`'s six prefixes, `:607-614`. **`STD_` for SD and `MED_` for MEDIAN**,
+#: which are the two that do not follow their constants' names.
+TITLE_PREFIXES = ("AVG_", "MAX_", "MIN_", "SUM_", "STD_", "MED_")
+
+#: :33-36. Shown by `IJ.showMessageWithCancel`, which PyFiji does not have — see
+#: `run2`, which raises rather than assuming the user would have said yes.
+LUT_MESSAGE = (
+    "Stacks with inverting LUTs may not project correctly.\n"
+    "To create a standard LUT, invert the stack (Edit/Invert)\n"
+    "and invert the LUT (Image/Lookup Tables/Invert LUT).")
+
+#: `:362` — `fp.subtract(sliceCount*32768.0)` for a signed 16-bit calibration.
+SIGNED_16BIT_OFFSET = 32768.0
+
+
+def method_from_prefs():
+    """`private int method = (int)Prefs.get(METHOD_KEY, AVG_METHOD)`, `:27`.
+
+    An **instance** field initialiser, so it is read afresh for every projection —
+    `prefs.CALL_SITE`, and the reason a second run in one session opens on the first
+    run's answer rather than on the file's. The cast is ij1's: the preference is a
+    `double` because `Prefs.get(String,double)` is the overload called, and the field
+    is an `int`.
+
+    The team's file says 1, so their dialog opens on **Max Intensity** where a PyFiji
+    reading nothing would offer Average.
+    """
+    return int(prefs.get(prefs.ZPROJECT_METHOD))
+
+
+# ---------------------------------------------------------------------------
+# The RayFunctions, ZProjector.java:687-867
+# ---------------------------------------------------------------------------
+# ij1 accumulates one slice at a time into an array it holds, so each of these is a
+# small object with a `project_slice` and a `post_process` exactly as ij1's is. The
+# per-slice loop is kept rather than collapsed into one numpy reduction over the
+# whole stack for two reasons: `IJ.showStatus`/`showProgress` fire per slice
+# (`:352-353`) and are observable, and a 17 x 4302 x 2862 stack in float32 is 837 MB
+# where the accumulator is 49 MB.
+#
+# The dtypes below are the transcription's load-bearing part. Java's `float + int`
+# promotes to **float**, not double, so `fpixels[i] += pixels[i]&0xffff` is a float32
+# add — which numpy reproduces because `np.result_type(float32, uint16)` is float32
+# and the accumulator is the output.
+
+class RayFunction:
+    """RayFunction, ZProjector.java:687-697 — `post_process` defaults to nothing."""
+
+    def project_slice(self, plane):
+        raise NotImplementedError
+
+    def post_process(self):
+        """`:695` — an empty body in ij1 too, overridden by two of the four."""
+
+
+class AverageIntensity(RayFunction):
+    """AverageIntensity, ZProjector.java:701-735 — and SUM's accumulator as well.
+
+    `getRayFunction` returns this for **both** `AVG_METHOD` and `SUM_METHOD`
+    (`:535-536`); what makes them differ is that `doProjection`'s SUM branch never
+    calls `post_process` (`:360-364`). So Sum Slices is an average that was not
+    divided, and one class really does serve two menu answers.
+
+    `post_process` divides by `float fnum = num` (`:730`) — a float32 of the slice
+    count, not a double. **The explicit `np.float32` there is a no-op in numpy**, which
+    mutation testing showed: an in-place divide by a Python `int` keeps the float32
+    accumulator's own dtype either way. It stays because it is what ij1 writes and
+    because the *accumulator's* dtype is not a no-op at all — `np.zeros(..., float64)`
+    there changes the projected bytes, and a reader who saw an untyped divide beside a
+    typed `zeros` would have to work out which of the two mattered.
+    """
+
+    def __init__(self, shape, num):
+        self.f = np.zeros(shape, dtype=np.float32)
+        self.num = num
+
+    def project_slice(self, plane):
+        self.f += plane                                    # :719-722
+        return self.f
+
+    def post_process(self):
+        self.f /= np.float32(self.num)                     # :729-733
+
+
+class MaxIntensity(RayFunction):
+    """MaxIntensity, ZProjector.java:739-772.
+
+    Seeded with `-Float.MAX_VALUE` (`:747-748`), so a stack of one slice still
+    reports that slice rather than zero. `np.maximum` stands in for `if (v > f) f = v`
+    — identical, because a tie leaves the same number either way.
+    """
+
+    def __init__(self, shape, num):
+        self.f = np.full(shape, -np.finfo(np.float32).max, dtype=np.float32)
+
+    def project_slice(self, plane):
+        np.maximum(self.f, plane, out=self.f)              # :758-762
+        return self.f
+
+
+class MinIntensity(RayFunction):
+    """MinIntensity, ZProjector.java:775-808 — the same, seeded `Float.MAX_VALUE`.
+
+    Note ij1's own copy-paste: the class's closing comment says `end MaxIntensity`
+    (`:808`), and its `projectSlice(float[])` is the one of the six that does **not**
+    guard against NaN where `MaxIntensity`'s does (`:767` against `:803`). Neither is
+    reachable from a 16-bit stack; recorded because it is a real asymmetry and a
+    reader comparing the two will find it.
+    """
+
+    def __init__(self, shape, num):
+        self.f = np.full(shape, np.finfo(np.float32).max, dtype=np.float32)
+
+    def project_slice(self, plane):
+        np.minimum(self.f, plane, out=self.f)              # :794-798
+        return self.f
+
+
+class StandardDeviation(RayFunction):
+    """StandardDeviation, ZProjector.java:812-867 — the one that uses **double**.
+
+    `sum` and `sum2` are `double[]` and the per-pixel value is widened to a `double`
+    before squaring (`:835-840`), which is what keeps `sum2` usable: a 16-bit value
+    squared is up to 2^32, and 17 of them overflow float32's 24-bit significand long
+    before they overflow a double's 53.
+
+        stdDev = (n*sum2[i] - sum[i]*sum[i]) / n;
+        if (stdDev>0.0) result[i] = (float)Math.sqrt(stdDev/(n-1.0));
+        else result[i] = 0f;
+
+    The **sum-of-squares form**, not a two-pass mean-then-deviation — so it is the
+    numerically worse of the two textbook forms, and reproducing it is the point. The
+    `stdDev>0.0` guard (`:858-861`) is what keeps a catastrophic cancellation on a
+    near-constant ray away from `sqrt`.
+
+    **Two of ij1's own conditions here are no-ops, provably**, and mutation testing is
+    what showed it:
+
+      * `stdDev>0.0` against `>=0.0` cannot differ. At exactly zero the `else` writes
+        `0f` and the `then` would write `sqrt(0/(n-1))`, which is also `0f`; below zero
+        both take the `else`. So the guard's whole job is keeping a negative away from
+        `sqrt`, and the comparison it uses to do that is free to be either.
+      * `num>1` against `num>=1` cannot differ either. One slice gives
+        `(1*v² - v*v)/1`, and `v*v` is exact in float64 for any 16-bit value, so the
+        variance is exactly 0 and the `then` branch writes 0 without ever reaching
+        `n-1.0 == 0`.
+
+    Written as a **mask** rather than `np.where` for the first of those reasons:
+    `np.where` evaluates both arms, so it would compute `sqrt` of the negatives it is
+    about to discard — a warning and a NaN in a branch nobody reads, and the clamp that
+    silenced it made the guard look decorative when it is not.
+    """
+
+    def __init__(self, shape, num):
+        self.f = np.zeros(shape, dtype=np.float32)
+        self.num = num
+        self.sum = np.zeros(shape, dtype=np.float64)       # :821-822
+        self.sum2 = np.zeros(shape, dtype=np.float64)
+
+    def project_slice(self, plane):
+        v = plane.astype(np.float64)                       # :835-840, `double v`
+        self.sum += v
+        self.sum2 += v * v
+        return self.f
+
+    def post_process(self):
+        n = float(self.num)                                # :854
+        self.f[:] = 0.0                                    # :861, :863 — the `else`
+        if self.num > 1:                                   # :856
+            var = (n * self.sum2 - self.sum * self.sum) / n       # :857
+            positive = var > 0.0                                  # :858
+            self.f[positive] = np.sqrt(var[positive] / (n - 1.0))  # :859
+
+
+#: `getRayFunction`, `:533-547`. `MEDIAN_METHOD` is absent on purpose: it falls to
+#: the `default` arm, which is `IJ.error("Z Project", "Unknown method.")` and a null
+#: — and `doProjection` never asks, because it returns at `:320-323` first.
+RAY_FUNCTIONS = {
+    AVG_METHOD: AverageIntensity,
+    SUM_METHOD: AverageIntensity,
+    MAX_METHOD: MaxIntensity,
+    MIN_METHOD: MinIntensity,
+    SD_METHOD: StandardDeviation,
+}
+
+
+def median_of(planes):
+    """`median(float[])`, ZProjector.java:645-652, over a whole plane at once.
+
+        Arrays.sort(a);
+        int middle = a.length/2;
+        if ((a.length&1)==0) return (a[middle-1] + a[middle])/2f;
+        else return a[middle];
+
+    **`/2f`, so the even case is a float32 divide** of a float32 sum. What that pins
+    is the *dtype the values are carried in*, not the choice of function: measured,
+    `np.median` on a float32 array returns float32 and agrees with this on the pair
+    `(16777216, 16777218)` where a float64 average would give 16777217 and float32
+    gives 16777216. So `np.median` is a legitimate spelling of the same rule and this
+    is written out for the reason the rest of the module is — the two casts are the
+    transcription, and one that read `planes.astype(np.float64)` anywhere above would
+    move the answer with nothing here to say so.
+
+    **Sorts `planes` in place, as ij1 does.** `Arrays.sort(a)` mutates the array it is
+    handed and `doMedianProjection` hands it the same `values` buffer for every pixel
+    (`:627`, `:636`), so an out-of-place sort here would be the divergence — and on
+    this stack it would also be 837 MB of it.
+
+    `planes` is (n, h, w) float32; the values themselves came through
+    `getPixelValue`, which for a `ShortProcessor` with no calibration function is the
+    raw value widened to float (`ShortProcessor.getPixelValue`).
+    """
+    n = len(planes)
+    planes.sort(axis=0)                                    # :646
+    middle = n // 2                                        # :647
+    if n % 2 == 0:                                         # :648-649
+        return (planes[middle - 1] + planes[middle]) / np.float32(2)
+    return planes[middle]                                  # :651
+
+
+def make_output_plane(f, ptype):
+    """makeOutputImage's pixel half, ZProjector.java:550-574.
+
+        pixels16[i] = (short)(pixels[i]+0.5f);
+
+    Two casts in one line and both matter. `+0.5f` is a **float32** add and then
+    `(short)` is Java's narrowing conversion: truncate toward zero to an `int`, then
+    keep the low 16 bits. So it is round-half-**up** — not `np.round`, which rounds
+    half to **even** and disagrees on every value ending in .5. #35 quantified that
+    on Fiji's own pixels: identical on the 17-slice average, **3,078,775 pixels
+    different** on a two-slice one, because the mean of 17 integers has a fractional
+    part that is a multiple of 1/17 and so never reaches .5.
+
+    The `& 0xffff` reproduces the narrowing rather than clamping, because ij1 wraps:
+    a value of 65,536 comes back as 0. Unreachable for these methods on a 16-bit
+    input — every one of AVG, MAX and MIN is bounded by the input's own range — and
+    written out because clamping would be a silent improvement on ij1.
+    """
+    if ptype == FLOAT_TYPE:
+        return f                                           # :571-573
+    rounded = (f + np.float32(0.5)).astype(np.int32)        # `(int)`, toward zero
+    if ptype == BYTE_TYPE:
+        return (rounded & 0xFF).astype(np.uint8)           # :559-564
+    return (rounded & 0xFFFF).astype(np.uint16)            # :565-570
+
+
+def processor_type(image_type):
+    """`:339-346` — which of the three pixel arrays a stack's processors hold.
+
+    ij1 asks `stack.getProcessor(1) instanceof ByteProcessor` and so on, and
+    **anything else is refused**: `IJ.error("Z Project", "Non-RGB stack required")`
+    and no projection (`:343-346`). A COLOR_256 stack reaches that arm in ij1 because
+    an indexed image is still a `ByteProcessor` — so it projects its *indices*, which
+    is why the message says what it says.
+    """
+    return {GRAY8: BYTE_TYPE, COLOR_256: BYTE_TYPE,
+            GRAY16: SHORT_TYPE, GRAY32: FLOAT_TYPE}.get(image_type)
+
+
+class ZProjector:
+    """ZProjector, ZProjector.java:17-869. `run(arg)` is the menu entry point."""
+
+    def __init__(self):
+        self.imp = None
+        self.proj_image = None                             # :39
+        self.start_slice = 1                               # :45
+        self.stop_slice = 1                                # :47
+        self.all_time_frames = True                        # :49
+        self.method = method_from_prefs()                  # :27
+        self.increment = 1                                 # :54
+        self.slice_count = 0                               # :55
+        self.is_hyperstack = False
+        self.simple_composite = False
+
+    # -- the menu entry point ----------------------------------------------
+    def run(self, arg):
+        """ZProjector.run, ZProjector.java:131-138."""
+        img = WindowManager.current_image
+        if img is None:
+            IJ.no_image()                                  # :134
+            return
+        self.run2(img, arg)
+
+    def run2(self, img, arg):
+        """ZProjector.run2, ZProjector.java:140-198 — the order is the transcription.
+
+        Three things about that order are worth keeping straight.
+
+        **The lock is taken after the dialog, not before** (`:162`). So the image is
+        free while the user is deciding, and a second command can start and finish in
+        that window. ij1's, and it is why `!imp.lock()` can fail here at all.
+
+        **The two numbers are read before the choice** (`:167-173`), which is
+        `GenericDialog`'s positional queue doing what its docstring warns about:
+        swapping the two `addNumericField` calls would silently swap start and stop.
+
+        **The preference is written on every run** (`:174`), before the projection
+        rather than after, so it records what was asked for and not what succeeded.
+        """
+        self.imp = imp = img
+        if imp.stack_size() == 1:                          # :144-147
+            IJ.error("Z Project", "Stack required")
+            return
+        if imp.luts[0].is_inverted():                      # :150-153
+            raise NotTranscribed(
+                "ZProjector.run2's inverting-LUT branch (ZProjector.java:150-153) "
+                "asks IJ.showMessageWithCancel first, and PyFiji has no message "
+                f"box with a Cancel. The message is:\n{LUT_MESSAGE}")
+
+        self.set_default_bounds()                          # :155
+        gd = self.build_control_dialog(self.start_slice, self.stop_slice)
+        gd.show_dialog()                                   # :159
+        if gd.was_canceled:                                # :160
+            return
+
+        if not imp.lock():                                 # :162
+            return
+        try:
+            tstart = time.monotonic()                      # :163
+            self.set_start_slice(int(gd.get_next_number()))   # :167
+            self.set_stop_slice(int(gd.get_next_number()))    # :168
+            self.method = gd.get_next_choice_index()       # :173
+            prefs.set(prefs.ZPROJECT_METHOD, float(self.method))    # :174
+            if self.is_hyperstack:                         # :175-176
+                raise NotTranscribed(
+                    "ZProjector's hyperstack branch reads an All time frames "
+                    "checkbox (ZProjector.java:176) and projects through "
+                    "doHyperStackProjection (:414-464); neither is built")
+            self.do_projection(True)                       # :177
+
+            if arg == "" and self.proj_image is not None:  # :179
+                elapsed = time.monotonic() - tstart        # :180
+                # :183 — the status message `show()` displays. Not `IJ.showTime`:
+                # that one prefixes the image title and this one does not.
+                self.proj_image.show(
+                    f"ZProjector: {d2s(elapsed, 2)} seconds")
+        finally:
+            imp.unlock()                                   # :186
+        return self.proj_image
+
+    # -- bounds and the dialog ---------------------------------------------
+    def set_image(self, imp):
+        """setImage, ZProjector.java:104-108 — the whole stack, for a scripted call."""
+        self.imp = imp
+        self.start_slice = 1
+        self.stop_slice = imp.stack_size()
+
+    def set_start_slice(self, n):
+        """setStartSlice, ZProjector.java:110-114 — **silently ignores** out of range.
+
+        Not a clamp and not an error: the field keeps its previous value. So a user
+        who types 0 gets 1, because 1 is what `setDefaultBounds` left there.
+        """
+        if self.imp is None or n < 1 or n > self.imp.stack_size():
+            return
+        self.start_slice = n
+
+    def set_stop_slice(self, n):
+        """setStopSlice, ZProjector.java:116-120 — the same rule."""
+        if self.imp is None or n < 1 or n > self.imp.stack_size():
+            return
+        self.stop_slice = n
+
+    def set_default_bounds(self):
+        """setDefaultBounds, ZProjector.java:212-230.
+
+        `simpleComposite` is `channels==stackSize` (`:218`) — a stack that is *all*
+        channels and no z — and it **turns `isHyperstack` back off** (`:219-220`), so
+        a 4-channel single-slice image projects as a plain stack of four.
+
+        **In PyFiji that clearing can never fire, and the reason is worth reading.**
+        `channels==stackSize` forces `nZ == nT == 1`, which makes `getNDimensions` 3,
+        which makes `isHyperStack()` false — so there is nothing left to clear. It is
+        reachable in ij1 only through the other half of `:217`,
+        `Interpreter.isBatchMode() && ...`, and PyFiji has no interpreter to ask.
+        Mutation testing is what established that: replacing the branch with `if False`
+        killed nothing, and no fixture could be built that would notice. Kept, because
+        the line is ij1's and a macro interpreter would make it live;
+        `simple_composite` itself is not dead — it is asserted directly.
+        """
+        imp = self.imp
+        stack_size = imp.stack_size()
+        self.is_hyperstack = imp.is_hyperstack()           # :217
+        self.simple_composite = imp.n_channels == stack_size    # :218
+        if self.simple_composite:
+            self.is_hyperstack = False                     # :219-220
+        self.start_slice = 1                               # :221
+        if self.is_hyperstack:                             # :222-227
+            n_slices = imp.n_slices
+            self.stop_slice = n_slices if n_slices > 1 else imp.n_frames
+        else:
+            self.stop_slice = stack_size                   # :229
+
+    def build_control_dialog(self, start, stop):
+        """buildControlDialog, ZProjector.java:293-301 — three `add*` calls.
+
+        The dialog #37 built and measured against Fiji's own: 226x128 client, nine
+        components, every coordinate asserted. `digits=0` is passed explicitly
+        (`:295-296`), which is the three-argument `addNumericField` and therefore a
+        6-column field — 4 after Windows' `columns -= 2`.
+
+        **`start` and `stop` are arguments ij1 then ignores**, reading its own fields
+        instead (`:295-296` use `startSlice`/`stopSlice`, not the parameters). Kept as
+        arguments because the signature is `protected` and #36 measured the dialog by
+        calling it.
+        """
+        gd = generic_dialog.GenericDialog("ZProjection")    # :294
+        gd.add_numeric_field("Start slice:", self.start_slice, 0)    # :295
+        gd.add_numeric_field("Stop slice:", self.stop_slice, 0)      # :296
+        gd.add_choice("Projection type", METHODS, METHODS[self.method])   # :297
+        if self.is_hyperstack and self.imp.n_frames > 1 and self.imp.n_slices > 1:
+            gd.add_checkbox("All time frames", self.all_time_frames)  # :298-299
+        return gd
+
+    # -- the projection ----------------------------------------------------
+    def do_projection(self, handle_overlay=False):
+        """doProjection, ZProjector.java:304-376, and the `:382-395` wrapper.
+
+        ij1 has two methods of this name and the boolean one is the outer
+        (`:382-395`): it picks the hyperstack or RGB path, calls the inner, then
+        **copies the input's calibration onto the result** (`:393-394`) — which is why
+        a projected image keeps the pixel size and the signed-16-bit function of the
+        stack it came from.
+
+        No escape polling, and none is missing — see the module docstring.
+        """
+        imp = self.imp
+        if imp is None:
+            return
+        if not (AVG_METHOD <= self.method <= MEDIAN_METHOD):    # :307-308
+            self.method = AVG_METHOD
+        if imp.bit_depth() == 24:                          # :309-312
+            raise NotTranscribed(
+                "ZProjector.doRGBProjection (ZProjector.java:244-288) splits the "
+                "stack into three channels, projects each and merges")
+        if imp.bit_depth() == 32 and self.method == AVG_METHOD:   # :313-316
+            raise NotTranscribed(
+                "ZProjector.doAverageFloatProjection (ZProjector.java:655-681) "
+                "accumulates in double and skips NaNs — a fourth precision regime")
+
+        # :317-319 — the count is a loop over the same range, not arithmetic, so an
+        # increment that overshoots still counts the slices actually visited.
+        self.slice_count = len(range(self.start_slice, self.stop_slice + 1,
+                                     self.increment))
+        if self.method == MEDIAN_METHOD:                   # :320-323
+            self.proj_image = self.do_median_projection()
+        else:
+            ptype = processor_type(imp.image_type)         # :339-346
+            if ptype is None:
+                IJ.error("Z Project", "Non-RGB stack required")
+                return
+            ray = RAY_FUNCTIONS[self.method](
+                (imp.height, imp.width), self.slice_count)  # :326-328
+            for n in range(self.start_slice, self.stop_slice + 1, self.increment):
+                if not self.is_hyperstack:                 # :351-354
+                    IJ.show_status(f"ZProjection : {n}/{self.stop_slice}")
+                    IJ.show_progress_index(n - self.start_slice,
+                                           self.stop_slice - self.start_slice)
+                ray.project_slice(self._slice(n))          # :355
+            if self.method == SUM_METHOD:                  # :360-364
+                f = ray.f
+                if imp.calibration.is_signed_16bit():      # :361-362
+                    f = f - np.float32(self.slice_count * SIGNED_16BIT_OFFSET)
+                self.proj_image = self._float_image(f)
+            elif self.method == SD_METHOD:                 # :365-368
+                ray.post_process()
+                self.proj_image = self._float_image(ray.f)
+            else:                                          # :369-372
+                ray.post_process()
+                self.proj_image = self.make_output_image(ray.f, ptype)
+
+        if self.proj_image is None:                        # :374-375
+            IJ.error("Z Project", "Error computing projection.")
+            return
+        # :393-394, from the boolean wrapper. A *copy*, because ij1's `setCalibration`
+        # clones (`ImagePlus.java:1730-1737`) and a shared object would make an
+        # `Image ▸ Properties...` on the projection move the stack's pixel size too.
+        # `dataclasses.replace` is how `ij1/undo.py` copies one
+        # (`undo.py:264`, `undo.py:318` — spelled out, because every other bare `:NNN`
+        # in this module is a ZProjector.java line).
+        self.proj_image.calibration = replace(imp.calibration)
+        if handle_overlay and imp.overlay is not None:     # :389-391
+            raise NotTranscribed(
+                "ZProjector.projectStackRois (ZProjector.java:398-412) filters the "
+                "overlay to the projected slice range")
+        return self.proj_image
+
+    def _slice(self, n):
+        """`stack.getPixels(n)` — one plane by its one-based stack index.
+
+        Returned as **float32**, because every `RayFunction.projectSlice` overload
+        widens to float on the way in (`:714-727` and the three beside it) and doing
+        it here keeps the accumulators from re-widening per operand. `StandardDeviation`
+        widens again to double, which is what it does in ij1 too (`:835`).
+        """
+        c, z, t = self.imp.position_from_index(n)
+        return self.imp.plane(c, z, t).astype(np.float32)
+
+    def do_median_projection(self):
+        """doMedianProjection, ZProjector.java:618-643.
+
+        The one method with no `RayFunction`, because a median needs every slice at
+        once rather than a running accumulator — so this is also the one that holds
+        the whole stack in float32.
+
+        **The output type is the asymmetric one.** `ip2` is a float processor
+        throughout and is converted back only `if (imp.getBitDepth()==8)`
+        (`:639-640`), so 16-bit in gives 32-bit float out. `convertToByte(false)` is
+        *without* scaling — a straight clamp of the float values, not a range
+        rescale.
+
+        `IJ.showProgress` runs per **row** here (`:632`) rather than per slice,
+        throttled to about 30 updates by `inc = Math.max(height/30, 1)` (`:630`).
+        Reproduced as those same 30 calls: the work is one sort rather than a row
+        loop, so the progress is emitted around it instead of inside it.
+        """
+        imp = self.imp
+        IJ.show_status("Calculating median...")            # :619
+        # :621-624. Filled in place rather than `np.stack`ed from a list: the list
+        # and the stack would both be 837 MB for this fixture, and `median_of` sorts
+        # this array in place afterwards, so one allocation is the whole cost.
+        indices = range(self.start_slice, self.stop_slice + 1, self.increment)
+        planes = np.empty((self.slice_count, imp.height, imp.width),
+                          dtype=np.float32)
+        for i, n in enumerate(indices):
+            planes[i] = self._slice(n)
+        height = imp.height
+        inc = max(height // 30, 1)                         # :630
+        for y in range(0, height, inc):                    # :631-632
+            IJ.show_progress_index(y, height - 1)
+        out = median_of(planes)                            # :636
+        if imp.bit_depth() == 8:                           # :639-640
+            out = np.clip(out, 0, 255).astype(np.uint8)
+        IJ.show_progress_index(1, 1)                       # :641
+        return self._image(out)                            # :642
+
+    def make_output_image(self, f, ptype):
+        """makeOutputImage, ZProjector.java:550-586 — the input's type restored.
+
+        `oip.resetMinAndMax()` (`:579`) is the line that makes the projection's
+        display range its **own** data range rather than the source stack's: the
+        imported stack shows 244..2966 and its max projection shows 255..2966.
+        ij1's own comment says why it is called on non-byte processors too.
+        """
+        return self._image(make_output_plane(f, ptype))
+
+    def _float_image(self, f):
+        """SUM's and SD's exit: the `FloatProcessor` itself, `fp.resetMinAndMax()`
+        first (`:363`, `:367`)."""
+        return self._image(f)
+
+    def _image(self, plane):
+        """`new ImagePlus(makeTitle(), oip)` plus the reset the callers all do.
+
+        The reset is `resetMinAndMax` on the *processor* in ij1, before the
+        `ImagePlus` exists; PyFiji keeps the display range on the image, so it moves
+        one line later and lands on the same numbers. Median is the exception that
+        proves it is not decoration: `doMedianProjection` never calls
+        `resetMinAndMax`, and the measured range is still the median plane's own
+        (251..2964) rather than slice 1's (246..2964) — `FloatProcessor` recomputes
+        it lazily. Measured on the fixture, because reading `setProcessor2` says
+        neither.
+
+        **The call is a no-op here**, and that is the same lazy recompute one layer
+        down: `ImagePlus.display_range` already falls back to the plane's own min and
+        max when no range has been set (`image_plus.py:617-659`), so a fresh image
+        reports the reset's answer without the reset. Mutation testing showed it —
+        deleting the line killed nothing, including the eight byte-for-byte cases.
+        Kept because ij1 has it and because the fallback is per pixel type: an
+        `ImagePlus` that had been *given* a range would need it.
+        """
+        imp = ImagePlus.from_array(self.make_title(), plane)
+        imp.reset_display_range()
+        return imp
+
+    def make_title(self):
+        """makeTitle, ZProjector.java:606-616.
+
+        Ends in `WindowManager.makeUniqueName` (`:615`), so a second Max projection
+        of the same stack is `MAX_<name>-1` rather than replacing the first — which
+        `docs/wayfinder/zproject-reference.tsv`'s two extra cases record.
+        """
+        prefix = TITLE_PREFIXES[self.method] if 0 <= self.method < 6 else "AVG_"
+        return WindowManager.make_unique_name(prefix + self.imp.title)

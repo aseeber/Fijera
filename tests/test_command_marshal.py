@@ -257,6 +257,210 @@ def test_escape_typed_over_either_window_reaches_the_same_flag(app):
     assert IJ.escape_pressed() is True
 
 
+def test_every_registered_command_is_reachable_from_the_menu_that_lists_it(app):
+    """The test that would have caught `Edit ▸ Undo` being dead for six tickets.
+
+    `_build_menus` wired only its submenu branch, so `Undo` — the one registered
+    command sitting directly under a top-level menu — was enabled, correctly labelled
+    and completely silent from ADR 0010 until #39. Nothing caught it because the undo
+    tests drive `executer` and the menu tests count pixels: no test connected a row to
+    a command *through the widget*.
+
+    So this walks the tree and triggers every row whose label is a registered command,
+    asserting each one arrives. It is deliberately a sweep rather than a case for
+    `Undo`: the failure was structural — one branch of one loop — and a sweep is what
+    notices the next branch someone adds.
+    """
+    from pyfiji.ij1 import menus
+
+    win = MainWindow()
+    ran = []
+    executer.COMMANDS.clear()
+    executer.COMMANDS.update({"Undo": (object, ""), "8-bit": (object, "8-bit"),
+                              "Z Project...": (object, "")})
+    win2 = MainWindow()                 # rebuilt, so the new registry is what is wired
+    monkey = win2._run
+    win2._run = ran.append
+    for act in _rows(win2.menubar):
+        label = menus.row_command(act.text().split("\t")[0])
+        if label in executer.COMMANDS:
+            act.trigger()
+    win2._run = monkey
+    assert set(ran) == {"Undo", "8-bit", "Z Project..."}, ran
+    assert win is not None
+
+
+def _rows(menu):
+    """Every leaf action under `menu`, at any depth."""
+    for act in menu.actions():
+        if act.menu() is not None:
+            yield from _rows(act.menu())
+        elif act.text():
+            yield act
+
+
+# -- ImagePlus.show, the second backwards seam (#39) ---------------------------
+
+@pytest.fixture
+def undisplayed(monkeypatch):
+    """Substitute the one line that puts an image window on screen.
+
+    `main_window.display` exists for this, the way `ui/generic_dialog.run_modal` does:
+    since #39 a *command* can open a window, so these tests reach it without ever
+    having asked for one, and conftest's standing rule is that the suite shows nothing.
+    Returns the list of windows that would have been displayed.
+    """
+    from pyfiji.ui import main_window as mw
+
+    shown = []
+    monkeypatch.setattr(mw, "display", shown.append)
+    return shown
+
+
+def test_a_synchronous_show_has_its_window_before_it_returns(app, undisplayed):
+    """`executer.run`'s thread is the GUI thread, so the emit is delivered directly.
+
+    Which is AWT's nested pump exactly: `ImagePlus.show()` returns with `win` set, and
+    the new image is already current — no `processEvents` in this test, deliberately,
+    because needing one would mean the emit had been queued.
+    """
+    win = MainWindow()
+    imp = stack16()
+    imp.show("done")
+    assert imp.win is not None
+    assert imp.is_visible() is True
+    assert WindowManager.current_image is imp
+    assert undisplayed == [imp.win]
+    assert win.status.text() == "done", "IJ.showStatus(statusMessage), :519"
+
+
+def test_a_show_from_a_worker_thread_blocks_until_the_gui_thread_builds_it(
+        app, undisplayed):
+    """The other entry point: a cross-thread emit is queued, so the worker waits.
+
+    The ordering is the assertion. The worker cannot get past `show()` until this
+    thread turns the loop, so `finished` is still clear after the thread has started
+    and has had time to reach the emit — and the window exists only after `drain()`.
+    """
+    MainWindow()
+    imp = stack16()
+    finished = threading.Event()
+
+    def worker():
+        imp.show()
+        finished.set()
+
+    t = threading.Thread(target=worker, daemon=True)
+    t.start()
+    t.join(0.5)
+    assert not finished.is_set(), "the worker did not wait for the GUI thread"
+    assert imp.win is None
+    drain()
+    assert finished.wait(5), "the worker was never woken"
+    assert imp.win is not None
+    assert WindowManager.current_image is imp
+
+
+def test_showing_twice_opens_one_window(app, undisplayed):
+    """`:493` — `if (isVisible() || temporary) return`.
+
+    Without the guard a command that shows its result twice would leave two windows on
+    one image, and the second would be the one `WindowManager` reported.
+    """
+    MainWindow()
+    imp = stack16()
+    imp.show()
+    first = imp.win
+    imp.show()
+    assert imp.win is first
+    assert len(undisplayed) == 1
+
+
+def test_a_throw_on_the_gui_thread_wakes_the_worker_rather_than_parking_it(app):
+    """The `finally` in `_open_shown_image`, which is load-bearing and not hygiene.
+
+    A failure to build a window would otherwise leave the command thread on `wait()`
+    for the rest of the session with nothing on screen to explain it —
+    indistinguishable from a command that is merely slow. The exception is re-raised on
+    the *calling* thread, so `Executer.run`'s handler is where it lands.
+    """
+    win = MainWindow()
+
+    def boom(imp, show=True):
+        raise RuntimeError("no window for you")
+    win.open_image = boom
+    imp = stack16()
+    with pytest.raises(RuntimeError, match="no window for you"):
+        imp.show()
+    assert imp.win is None
+
+
+def test_a_command_that_shows_nothing_says_so_by_name(app):
+    """No listener installed is a `RuntimeError` naming both ways to fix it.
+
+    A test that wants no window simply never builds a `MainWindow`, and this is what
+    it gets instead of an `AttributeError` from inside `ij1/`.
+    """
+    from pyfiji.ij1 import image_plus
+
+    saved = image_plus.show_listener
+    image_plus.show_listener = None
+    try:
+        with pytest.raises(RuntimeError, match="show_listener is unset"):
+            stack16().show()
+    finally:
+        image_plus.show_listener = saved
+
+
+def test_a_projection_driven_through_the_menu_opens_a_second_window(
+        app, undisplayed, monkeypatch):
+    """The whole of #39's Destination through the click path, and **both** backwards
+    seams in one test.
+
+    `do_command` is what a menu click calls, so this is a worker thread that builds a
+    `GenericDialog`, waits while the GUI thread shows it, reads the answer back,
+    projects, and then waits again while the GUI thread builds the result's window.
+    Two emit-and-waits nested inside one command, on the same `AutoConnection`
+    mechanism, and the projected pixels come back on the other side.
+
+    `run_modal` is substituted rather than `show_listener`, so the dialog hop is the
+    real one — `exec()` is the only thing stubbed, because it shows a window and waits
+    for a person and a test reaching it *hangs*. Macro options are not an option here:
+    `macro._table` is keyed by thread, so options set on this thread would be
+    invisible to the worker, which is exactly the property `ij1/macro.py` transcribes.
+    """
+    from pyfiji.ui import generic_dialog as gdui
+
+    def fake_run_modal(dlg):
+        dlg._ok_clicked()                     # accept the measured defaults: 1..6, Max
+        return 1
+    monkeypatch.setattr(gdui, "run_modal", fake_run_modal)
+
+    prefs.load(None)                          # before MainWindow, which reads menu.size
+    win = MainWindow()
+    source = win.open_image(stack16(), show=False)
+
+    thread = executer.do_command("Z Project...")
+    for _ in range(500):
+        drain()
+        thread.join(0.01)
+        if not thread.is_alive():
+            break
+    assert not thread.is_alive(), "the command never finished"
+    drain()
+
+    titles = [imp.title for imp in WindowManager.images]
+    assert "MAX_s" in titles, titles
+    assert len(win.image_windows) == 2
+    assert source.imp.title == "s", "the source window is still there"
+    projected = next(i for i in WindowManager.images if i.title == "MAX_s")
+    # `ArrayPlanes.array` is canonical 5-D (nT, nZ, nC, h, w), so the projection axes
+    # are the first three and not the first.
+    assert (projected.plane().tolist()
+            == source.imp.planes.array.max(axis=(0, 1, 2)).tolist())
+    assert prefs.get(prefs.ZPROJECT_METHOD) == 1.0, "the method preference was written"
+
+
 def test_the_marshal_is_one_object_for_the_application(app):
     """`ui/image_window.py` reaches for `marshal()` without being handed one, so the
     window and the image window have to agree on which object it is — two would mean

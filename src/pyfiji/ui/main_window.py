@@ -7,13 +7,14 @@ the toolkits that give a real Win32 menu bar provably cannot set ij1's 15 pt men
 font.
 """
 import sys
+import threading
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_menubar
-from pyfiji.ij1 import executer, imagej, menus
+from pyfiji.ij1 import executer, image_plus, imagej, menus
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import generic_dialog as generic_dialog_ui
@@ -132,6 +133,22 @@ MENUBAR_STYLESHEET = (
 WINDOW_STYLESHEET = f"MainWindow {{ background-color: rgb{imagej.BACKGROUND}; }}"
 
 
+def display(window):
+    """`window.show()` — the only line that puts an image window on screen.
+
+    Behind a name for the reason `ui/generic_dialog.run_modal` is: **the test suite
+    must show nothing** (`tests/conftest.py`), and since #39 a *command* can open a
+    window, so a test driving `Z Project...` reaches this without ever having asked
+    for a window. Substituting this exercises the whole show seam — the emit, the
+    Event, the class choice, the `WindowManager` update — with nothing displayed.
+
+    `open_image`'s `show=False` is the older half of the same problem and stays: it
+    is for the caller that never wanted a window. This is for the caller that does
+    and the test that must not.
+    """
+    window.show()
+
+
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
@@ -202,6 +219,12 @@ class MainWindow(QWidget):
         # back. `ui/generic_dialog` owns both ends because the reason for the hop is
         # Qt's thread affinity, which is a `ui/` fact and not ij1's.
         generic_dialog_ui.install(self)
+        # The second backwards seam, and the first one a *command* needs to open a
+        # window with: `ImagePlus.show`. Emit-and-wait like the dialog's, because
+        # ij1's `show()` is synchronous and leaves the new image current on the next
+        # line. See `_show_image`.
+        image_plus.show_listener = self._show_image
+        self.marshal.show_image.connect(self._open_shown_image)
 
     def _build_menus(self):
         for name, items in menus.MENUS:
@@ -213,38 +236,56 @@ class MainWindow(QWidget):
             self.menubar.addMenu(m)
             m.setFont(self.menu_font)
             m.setStyle(self.menu_style)
-            for label in items:
-                if label == "-":
-                    m.addSeparator()
-                elif label.endswith(">"):
-                    # Ij1Menu rather than addMenu(str): a submenu has to know the menu
-                    # it hangs off, because Windows places it against that menu's *item*
-                    # and Qt's own answer is a pixel out horizontally and much further
-                    # out when the submenu will not fit below. See pyfiji.ui.menu.
-                    sub = Ij1Menu(label[:-1], self, parent_menu=m)
-                    m.addMenu(sub)
-                    sub.setFont(self.menu_font)
-                    sub.setStyle(self.menu_style)
-                    # submenu_items, not the SUBMENU_ITEMS dict: `Shortcuts>` is
-                    # the first submenu whose rows are not a constant — six come
-                    # from IJ_Props.txt and the rest from the user's own
-                    # IJ_Prefs.txt (ADR 0011).
-                    for si in menus.submenu_items(label):
-                        if si == "-":
-                            sub.addSeparator()
-                            continue
-                        act = self._add_row(sub, si)
-                        # `Image ▸ Type`'s nine rows are the checkable ones — the
-                        # only CheckboxMenuItems in ij1's menu bar besides
-                        # `Help ▸ Examples ▸ Autorun Examples` (`Menus.java:1236`).
-                        if menus.row_command(si) in menus.TYPE_ITEMS:
-                            act.setCheckable(True)
-                            self._type_actions[menus.row_command(si)] = act
-                        # The command is the row without its accelerator —
-                        # ij1 strips the bracket before keying its table.
-                        self._connect_command(act, menus.row_command(si))
-                else:
-                    self._add_row(m, label)
+            self._fill(m, items)
+
+    def _fill(self, menu, rows):
+        """One menu's rows, recursing into submenus.
+
+        **Recursive since #39**, because `Image ▸ Stacks` is the first submenu with
+        submenus of its own: `Menus.java:177-178` appends `Animation ` and `Tools `
+        to it in code, so the tree is two levels deep below the bar and a loop that
+        handled exactly one level rendered them as `(contents)`.
+
+        Two things that were true of the old shape and are worth not losing. Every
+        row goes through `_add_row`, so an accelerator suffix is honoured at any
+        depth (#30 needed that for `Plugins ▸ Shortcuts`). And `submenu_items` is
+        asked rather than `SUBMENU_ITEMS` read, because two submenus have contents
+        that are not constants — `Shortcuts>` from the user's own preferences file
+        and `Stacks>` from `IJ_Props.txt` through `addSubMenu`'s own derivation.
+        """
+        for label in rows:
+            if label == "-":
+                menu.addSeparator()
+                continue
+            if label.endswith(">"):
+                # Ij1Menu rather than addMenu(str): a submenu has to know the menu
+                # it hangs off, because Windows places it against that menu's *item*
+                # and Qt's own answer is a pixel out horizontally and much further
+                # out when the submenu will not fit below. See pyfiji.ui.menu.
+                sub = Ij1Menu(label[:-1], self, parent_menu=menu)
+                menu.addMenu(sub)
+                sub.setFont(self.menu_font)
+                sub.setStyle(self.menu_style)
+                self._fill(sub, menus.submenu_items(label))
+                continue
+            act = self._add_row(menu, label)
+            command = menus.row_command(label)
+            # `Image ▸ Type`'s nine rows are the checkable ones — the only
+            # CheckboxMenuItems in ij1's menu bar besides
+            # `Help ▸ Examples ▸ Autorun Examples` (`Menus.java:1236`).
+            if command in menus.TYPE_ITEMS:
+                act.setCheckable(True)
+                self._type_actions[command] = act
+            # The command is the row without its accelerator — ij1 strips the
+            # bracket before keying its table.
+            #
+            # **Top-level rows are connected too, which they were not before #39.**
+            # The old loop wired only the submenu branch, so `Edit ▸ Undo` — the one
+            # registered command that sits directly under a menu — did nothing when
+            # clicked, from ADR 0010 until here. Nothing caught it because the undo
+            # tests drive `executer` and the menu tests count pixels; the row existed,
+            # was enabled, and was silent.
+            self._connect_command(act, command)
 
     def _add_row(self, menu, label):
         """One menu row from this module's `Label ^X` / `Label ^^X` notation.
@@ -410,11 +451,58 @@ class MainWindow(QWidget):
         cls = StackWindow if imp.stack_size() > 1 else ImageWindow
         w = cls(self, imp)
         self.image_windows.append(w)
+        imp.win = w
         # The image's own two seams — repaint and the stack sliders — marshalled the
         # same way `IJ`'s are, because a command raises both from its worker thread.
         self.marshal.install_image(imp)
         WindowManager.set_current_image(imp)
         menus.update_menus()
         if show:
-            w.show()
+            display(w)
         return w
+
+    # -- ImagePlus.show's two halves ---------------------------------------
+    def _show_image(self, imp):
+        """`image_plus.show_listener` — runs on whatever thread the command is on.
+
+        Emit and wait, which is `ui/generic_dialog._show`'s mechanism for
+        `AutoConnection`'s reason: a **same-thread** emit is delivered directly, so
+        `executer.run` — what `IJ.run` and the test suite use — has its window
+        before this returns; a **cross-thread** emit is queued, so a worker blocks
+        here while the GUI thread builds the widget. One emit, both of ADR 0009's
+        entry points, no second code path.
+
+        It waits rather than firing and forgetting because **ij1's `show()` is
+        synchronous**: `ImageWindow`'s constructor reaches
+        `WindowManager.addWindow`, so on the line after `show()` the new image is
+        the current one and `makeUniqueName` already counts it. A queued emit would
+        leave `WindowManager.current_image` pointing at the old image for a window
+        of time nothing can name — and `ZProjector` calls `imp.unlock()` on the
+        line after showing.
+
+        The exception is re-raised **on the calling thread** rather than swallowed,
+        so a failure to build a window surfaces where `Executer.run`'s handler can
+        see it instead of only in Qt's own output.
+        """
+        box = {"done": threading.Event(), "win": None, "error": None}
+        self.marshal.show_image.emit((imp, box))
+        box["done"].wait()
+        if box["error"] is not None:
+            raise box["error"]
+        return box["win"]
+
+    def _open_shown_image(self, payload):
+        """The GUI-thread end. Always sets the Event, however it goes.
+
+        The `finally` is load-bearing for the same reason
+        `ui/generic_dialog._open`'s is: a throw in here would otherwise park the
+        command thread on `wait()` for the rest of the session with nothing on
+        screen to say why.
+        """
+        imp, box = payload
+        try:
+            box["win"] = self.open_image(imp)
+        except BaseException as e:                          # noqa: BLE001
+            box["error"] = e
+        finally:
+            box["done"].set()

@@ -45,6 +45,10 @@ exactly one module here:
                                             no interpreter; see its docstring)
     animator.py          ij/plugin/Animator.java  (the plain-stack branch; the two
                                             hyperstack loops raise by name)
+    z_projector.py       ij/plugin/ZProjector.java  (all six methods for 8-, 16- and
+                                            32-bit input; RGB, the hyperstack loop and
+                                            float-AVG's double accumulator raise by
+                                            name)
     roi.py               ij/gui/Roi.java
     byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java

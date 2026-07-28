@@ -1,8 +1,16 @@
-# The bytes milestone 2 has to match
+# The bytes milestone 2 has to match, and PyFiji matching them
 
 What the team's own Fiji does when it imports the 17 `green_cam0` slices as a stack
 and projects them, measured rather than reasoned about. From
-[#35](https://github.com/aseeber/PyFiji/issues/35).
+[#35](https://github.com/aseeber/PyFiji/issues/35) — and, since
+[#39](https://github.com/aseeber/PyFiji/issues/39), what PyFiji's own
+`ij1/z_projector.py` does against it. The last section is the second half; everything
+above it is the reference and is unchanged by the command being built.
+
+**All eight cases match byte for byte** — six methods over 17 slices plus two over
+two — along with every display range, every title including both uniquified ones, and
+every bit depth. `tests/test_zproject.py` is the diff and it needs the slice folder;
+it skips loudly without it.
 
 Regenerate with:
 
@@ -161,3 +169,167 @@ its expected title breaks as soon as a title repeats: the second AVG found the f
 one's window and recorded its digest under the new case's key — a wrong reference
 that looked right. Diff the open-image ID list instead, and compare the title
 afterwards as the measurement it is.
+
+## What PyFiji does, from #39
+
+`ij1/z_projector.py` transcribes all six methods; `stacks12` is wired through
+`ij1/executer.py` and reachable at `Image ▸ Stacks ▸ Z Project...`. Run the diff with:
+
+```
+.venv/Scripts/python.exe -m pytest tests/test_zproject.py -q
+```
+
+### Three precision regimes inside one command
+
+Not six variations on one loop, which is what a "project in float64 and round"
+reimplementation would get wrong:
+
+| method | accumulator | finish |
+| --- | --- | --- |
+| AVG, SUM | **float32** array (`AverageIntensity`, `:701-735`) | AVG divides by a float32 of the count; SUM does not divide at all |
+| MAX, MIN | float32, seeded ∓`Float.MAX_VALUE` (`:739-808`) | nothing |
+| SD | two **float64** arrays, `sum` and `sum2` (`:812-867`) | `sqrt(((n·sum2 − sum²)/n)/(n−1))` |
+| MEDIAN | the whole stack in float32 (`:618-643`) | sort per pixel; an even count averages the middle pair in float32 |
+
+Then `makeOutputImage` writes `(short)(value + 0.5f)` (`:569`) — a float32 add, a
+truncating cast to `int`, and the low 16 bits kept. Round half **up**, and the
+narrowing **wraps** rather than clamping.
+
+**A fourth regime exists and raises by name.** `doAverageFloatProjection` (`:655-681`)
+accumulates in `double` and skips NaNs, reached only by a 32-bit input's AVG.
+
+`getRayFunction` returns `AverageIntensity` for **both** AVG and SUM (`:535-536`); what
+makes them differ is that `doProjection`'s SUM branch never calls `postProcess`. So Sum
+Slices is an average that was not divided, and one class really does serve two menu
+answers.
+
+### Two of ij1's own conditions here are no-ops, provably
+
+Mutation testing established both, and each is documented where it lives:
+
+- `stdDev>0.0` against `>=0.0` cannot differ. At exactly zero the `else` writes `0f` and
+  the `then` would write `sqrt(0/(n−1))`, also `0f`; below zero both take the `else`. The
+  guard's job is keeping a negative away from `sqrt`, and the comparison it uses to do
+  that is free either way.
+- `num>1` against `num>=1` cannot differ. One slice gives `(1·v² − v·v)/1`, and `v·v` is
+  exact in float64 for any 16-bit value, so the variance is exactly 0 and the `then`
+  branch writes 0 without ever reaching `n−1.0 == 0`.
+
+And one is **unreachable in PyFiji**: `simpleComposite` clearing `isHyperstack`
+(`:219-220`) needs `channels==stackSize`, which forces `nZ==nT==1`, which makes
+`getNDimensions` 3 and `isHyperStack()` false — so there is nothing left to clear. ij1
+reaches it only through `Interpreter.isBatchMode()` at `:217`, and PyFiji has no
+interpreter.
+
+### The premise that moved: there is no escape polling
+
+[#39](https://github.com/aseeber/PyFiji/issues/39) inherited *"ADR 0009's thread and
+escape polling, since `ZProjector` loops over slices and a 17 × 4302 × 2862 projection is
+long enough to want cancelling"*. **`escape` and `abort` appear nowhere in
+`ZProjector.java`'s 869 lines.** A Z projection in Fiji cannot be cancelled; it reports
+status and progress per slice and runs to the end. Polling would be a divergence dressed
+as a transcription, so the absence is the fidelity, and
+`test_the_projection_never_polls_the_escape_flag` presses Escape and expects all 17
+slices anyway.
+
+Undo moved in the same direction and less far. ADR 0010 expected the command to *say* it
+cannot be undone; ij1 calls neither `Undo.setup` nor `Undo.reset`. What empties the slot
+is `projImage.show()` reaching `WindowManager.setCurrentWindow`, whose `Undo.reset()`
+(`WindowManager.java:48`) is the line — the general rule that undo does not survive
+switching windows, not anything this command does. Both directions are asserted, because
+a projection run with a non-empty `arg` skips the `show` and leaves the slot alone.
+
+### `ImagePlus.show`, the seam no command had needed
+
+Until this ticket every window on screen was opened by the entry point, so
+`ui/main_window.open_image` was reachable from `__main__` and from tests and from nowhere
+else. `Z Project...` makes a *new* image and has to display it, and ij1 does that in
+`ImagePlus.show` (`:486-537`) — so the seam went there, over a `show_listener` that `ui/`
+installs, marshalled by an **emit-and-wait** on a `threading.Event`.
+
+That is the dialog seam's mechanism for the dialog seam's reason, and one emit serves both
+of ADR 0009's entry points because the Marshal's connections are `AutoConnection`: a
+same-thread emit is delivered directly, so `executer.run` has its window before `show()`
+returns; a cross-thread emit is queued, so a worker blocks while the GUI thread builds it.
+It **waits** rather than firing and forgetting because ij1's `show()` is synchronous —
+`ImageWindow`'s constructor reaches `WindowManager.addWindow`, so the new image is current
+on the next line and `makeUniqueName` already counts it, and `ZProjector` calls
+`imp.unlock()` on the line after showing.
+
+The window class is still chosen in `open_image`, where #38 put it, because that branch
+needs the two Qt classes and `ij1/` naming them would be the wrong direction. What
+`ImagePlus.show` owns is *that a window is opened at all*, and the `:493` guard in front
+of it.
+
+`test_a_projection_driven_through_the_menu_opens_a_second_window` drives both backwards
+seams nested inside one command, on the click path.
+
+### The preference: the first key any command writes
+
+`.zproject.method` is the first **dotted** key in `ij1/prefs.py`'s registry, so it is also
+the first to exercise the namespace split that module's docstring describes:
+`Prefs.get(key,double)` reads `ijPrefs` under `"."+key` and cannot see `IJ_Props.txt` at
+all. The team's value is **1**, so their dialog opens on Max where a PyFiji reading
+nothing would offer Average.
+
+It is read per projection (`ZProjector.java:27` is an *instance* field initialiser, hence
+`prefs.CALL_SITE`) and **written on every run** (`:174`). DECLARED DIVERGENCE: PyFiji's
+`prefs.set` is session-scoped because ADR 0011 rules writing out, so PyFiji never commits
+a method over the team's own value where their Fiji does on quit. The safe direction, and
+still a difference — and it is what made `halt(0)` load-bearing rather than hygiene while
+#35 measured the six methods.
+
+### The 27 menu rows, built by the mechanism rather than listed
+
+`ij1/menus.py` now carries `IJ_Props.txt`'s `stacks01`-`stacks17` verbatim and transcribes
+`addSubMenu`'s prefix derivation, loop and per-row parse, so that submenu's rows are the
+file's. It is the first place the *prefix* is derived instead of written down, and the
+measurement validates the parser rather than the other way round: of the three rows with
+bracket grammar, only `Orthogonal Views[H]` loses its bracket and gains `Ctrl+Shift+H`
+while `[>]` and `[/]` keep theirs, and `addPluginItem`'s rule produces exactly that with
+no special case.
+
+**The trailing underscore is load-bearing.** `Image ▸ Stacks ▸ Tools_` lowercases to
+`tools_` and reads `tools_01`-`tools_12`; `Analyze ▸ Tools` is named `Tools` and reads
+`tools01`-`tools09`. Two different submenus off one apparent prefix, and stripping the
+underscore would put nine analysis rows inside `Image ▸ Stacks`. The displayed name is
+`name.replace('_', ' ')`, so `Animation_` shows as `Animation ` **with a trailing space** —
+exactly the load-bearing trailing space `ij1/menus.py`'s docstring warns about, arriving
+from the mechanism rather than from a typo.
+
+The other 26 rows answer a click. The sixteen `IJ_Props.txt` rows nothing backs refuse **by
+name**, taking the ij1 class from the props row itself — *"Not built yet: Add Slice"* in
+the status bar with `ij.plugin.StackEditor("add")` in the log — which needs no module per
+class and nothing hand-copied. Fiji's own eight rows stay silent, because nothing in ij1
+names their classes and inventing one would be worse; they render, because ADR 0005 makes
+Fiji's window the target and 27 is the number on screen.
+
+### Three bugs the first real caller found
+
+All three are CONTEXT.md's twenty-second caution — a code path only the tests had ever
+driven:
+
+- **`GenericDialog.layout` had no measurer in production.** Every dialog for a whole ticket
+  was built by a test that passed its own; `ZProjector` is the first command to construct
+  one, so a real click raised `ValueError` from inside `pack()`. Fixed with a module-level
+  `measurer` factory that `ui/generic_dialog.install` sets.
+- **`Edit ▸ Undo` had been dead since ADR 0010.** `_build_menus` wired only its submenu
+  branch, and `Undo` is the one registered command sitting directly under a top-level menu.
+  Fixed by the recursive `_fill` that `Image ▸ Stacks`'s nested submenus needed anyway.
+- **`IJ.show_progress_index(0, 0)` divided by zero.** `ProgressBar.java:123-124` guards
+  `finalIndex == 0` and reports **-1**, which erases the bar; PyFiji had no guard because
+  no caller had ever passed a zero final index. `Z Project...` does, for a one-slice range
+  — a user typing the same number into both fields.
+
+### What this still does not prove
+
+The **projected pixels** are Fiji's, byte for byte, on all eight cases. The **drawn
+window** is not asserted: the canvas has no reference pixel of either kind, which is
+carried unchanged from map #1 and is the one method surface both maps have closed without.
+So this says the projection is computed correctly and displayed at all, not that it is
+displayed correctly.
+
+And the **import** is still #41's: `tests/test_zproject.py`'s `imported` fixture stands in
+for `FolderOpener` with exactly the facts #35 measured — 4302×2862×17, 16-bit, the folder's
+name, `1,17,1`, display range 244..2966 — and nothing more, so the projection is what is
+under test rather than a half-built importer.

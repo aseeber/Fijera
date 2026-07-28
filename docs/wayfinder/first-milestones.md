@@ -125,7 +125,14 @@ Still needed:
 2. `Image ▸ Stacks ▸ Z Project…`
 3. Projection type **Max Intensity**, then OK.
 
-Output is a new window titled `MAX_<name>` (`ZProjector.java:610`).
+Output is a new window titled `MAX_<name>` (`makeTitle`, `ZProjector.java:606-616` — the
+prefix switch is `:608-614` and `:615` is the `WindowManager.makeUniqueName` the earlier
+`:610` citation landed inside).
+
+**Step 2 runs, since [#39](https://github.com/aseeber/PyFiji/issues/39)** — all six
+methods, byte-identical to Fiji on the team's own 17 slices, opening a second window
+through `ImagePlus.show`. Step 1 is still
+[#41](https://github.com/aseeber/PyFiji/issues/41)'s.
 
 ### What ij1 does
 
@@ -152,6 +159,17 @@ gd.addChoice("Projection type", METHODS, METHODS[method]);
 ```
 
 Note that unlike the Conversions flags, `zproject.method` **is** persisted — `Prefs.get`/`Prefs.set` on a live key. The default is `AVG_METHOD`.
+
+Two things about that key which #39 established and this section had no way to know. It is
+read at a **call site** rather than at class load, because `private int method` is an
+*instance* field initialiser — so a second projection in one session opens on the first
+one's answer. And PyFiji's write is session-scoped, since ADR 0011 rules out writing the
+file, which is a declared divergence rather than an omission: their Fiji commits the method
+on quit and PyFiji never does. See [`z-projection.md`](z-projection.md).
+
+The three fields above are also what #37 measured against Fiji's own dialog and what #39
+now builds; the `All time frames` checkbox `:298-299` adds for a hyperstack is not built,
+and that raise is reachable — the fixture folder imported whole is 17 z × 4 channels.
 
 ### Evidence that max projection is the real habit
 

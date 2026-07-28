@@ -21,12 +21,30 @@ command string and encodes Ctrl+Shift by adding 200 to the key code
 (`Menus.java:1587`, unpacked at `Menus.java:542`).
 
 **That grammar is now transcribed, for one source of rows** (#30):
-`shortcut_code` is `Menus.convertShortcutToCode` verbatim and `parse_plugin_entry`
+`shortcut_code` is `Menus.convertShortcutToCode` verbatim and `parse_plugin_item`
 is `addPluginItem`, because `Plugins ▸ Shortcuts` gains four rows with real
 accelerators from the team's own `IJ_Prefs.txt` and a row rendered as literal
 `*Tile[J]` would measure the popup wrong. So the *table* below still does not use
 the grammar and its 25 shortcuts are still hand-written; what changed is that the
 bracket parser exists and is asserted against Fiji's own ten-row menu.
+
+**And `Image ▸ Stacks` is now built by the mechanism rather than listed** (#39).
+`IJ_PROPS` carries `IJ_Props.txt`'s `stacks01`-`stacks17` verbatim and
+`addSubMenu`'s prefix derivation, loop and per-row parse are all transcribed —
+`submenu_key`, `props_rows`, `parse_plugin_item` — so that submenu's rows are the
+file's and not this module's. That is the first place the *prefix* is derived
+instead of written down, and the measurement validates the parser rather than the
+other way round: of the three rows with bracket grammar, only `Orthogonal
+Views[H]` loses its bracket and gains `Ctrl+Shift+H` while `[>]` and `[/]` keep
+theirs and get nothing, and the parser produces exactly that from the rule
+(`:529-541`) with no special case. Fiji's own eight rows below the seventeen stay
+**scaffolding**, measured from the running window, because nothing in ij1 names
+the classes behind them.
+
+So the honest reading of this file is now mixed rather than uniform: the `MENUS`
+table and `FIJI_SUBMENU_ITEMS` are scaffolding, `IJ_PROPS` and everything that
+reads it is a transcription, and the docstring line above about not citing the
+table means *the table*.
 
 **And the `Window` table's trailing separator is now a drawn row (#27).** It is ij1's own
 — `Menus.java:240` ends the menu with `addSeparator()` and the window list is inserted
@@ -230,17 +248,22 @@ def shortcut_code(shortcut):
     return 0
 
 
-def parse_plugin_entry(value):
-    """One `plugin<NN>` value, as `installPlugins` plus `addPluginItem` read it.
+def parse_plugin_item(s):
+    """`addPluginItem`, `Menus.java:517-555` — one row, minus any menu code.
 
-    Returns `(menu_code, label, token, shift, class_name)`, or `None` for a row
-    that adds nothing. `token` is ij1's own shortcut character for
+    Returns `(label, token, shift, class_name)`, or `None` for a row that adds
+    nothing. `token` is ij1's own shortcut character for
     `fiji_menubar.accelerator_text`, empty when there is no accelerator.
+
+    **Two callers, which is why this is its own function** — ij1's are
+    `installPlugins` (a `plugin<NN>` row from `IJ_Prefs.txt`, `:601-618`) and
+    `addSubMenu` (a `<prefix><NN>` row from `IJ_Props.txt`, `:474-485`). They
+    differ only in what they strip before calling it, so the shortcut grammar and
+    the class-name split are shared here exactly as they are shared there. #39
+    split them apart; the body is unchanged from #30's.
 
     The steps are ij1's, in ij1's order:
 
-      * `menuCode = value.charAt(0)` and `value.substring(2)` drop the code and
-        its comma (`Menus.java:601-618`).
       * `lastIndexOf(',')` splits label from class name (`:523`) — so a class
         name containing a comma would break the parse. ij1's fragility, left in.
       * `substring(1, lastComma-1)` strips the quotes around the label (`:526`).
@@ -250,11 +273,8 @@ def parse_plugin_entry(value):
         `shortcuts` table and `keyCode` is reset to 0 (`:539-541`).
       * a code in `SHIFT_ENCODED` loses 200 and sets shift (`:542-545`).
     """
-    if len(value) < 3 or value[1] != ",":
-        return None
-    menu_code, s = value[0], value[2:]
     if s.startswith('"-"'):                        # `:518-522`, a separator row
-        return (menu_code, "-", "", False, "")
+        return ("-", "", False, "")
     last_comma = s.rfind(",")
     if last_comma <= 0:
         return None
@@ -276,7 +296,34 @@ def parse_plugin_entry(value):
     if code == 0:
         token = ""
     class_name = s[last_comma + 1:].lstrip(" ")    # `:547-549`
-    return (menu_code, label, token, shift, class_name)
+    return (label, token, shift, class_name)
+
+
+def parse_plugin_entry(value):
+    """One `plugin<NN>` value, as `installPlugins` plus `addPluginItem` read it.
+
+    Returns `(menu_code, label, token, shift, class_name)`, or `None`.
+    `menuCode = value.charAt(0)` and `value.substring(2)` drop the code and its
+    comma (`Menus.java:601-618`); everything after that is `parse_plugin_item`.
+    """
+    if len(value) < 3 or value[1] != ",":
+        return None
+    menu_code, s = value[0], value[2:]
+    item = parse_plugin_item(s)
+    if item is None:
+        return None
+    return (menu_code,) + item
+
+
+def row_text(label, token, shift):
+    """One parsed row in this module's own `^X` / `^^X` notation.
+
+    Shared by `hotkey_rows` and `props_rows_text` so the two sources of
+    transcribed rows render through one converter rather than two.
+    """
+    if not token:
+        return label
+    return f"{label} {'^^' if shift else '^'}{token.upper()}"
 
 
 def hotkeys():
@@ -306,15 +353,9 @@ def hotkey_rows(menu_code="h"):
     PyFiji's table has, so they would work; nothing has produced one to test
     against, which is why the argument exists rather than a hardcoded `h`.
     """
-    rows = []
-    for code, label, token, shift, _class_name in hotkeys():
-        if code != menu_code:
-            continue
-        if not token:
-            rows.append(label)
-            continue
-        rows.append(f"{label} {'^^' if shift else '^'}{token.upper()}")
-    return rows
+    return [row_text(label, token, shift)
+            for code, label, token, shift, _class_name in hotkeys()
+            if code == menu_code]
 
 
 def row_command(row):
@@ -329,15 +370,176 @@ def row_command(row):
     return txt or row
 
 
-def submenu_items(label):
-    """`SUBMENU_ITEMS` plus whatever the preferences file adds to that submenu.
+# ---------------------------------------------------------------------------
+# IJ_Props.txt's own submenu rows — TRANSCRIPTION, unlike the tables above
+# ---------------------------------------------------------------------------
+# `Menus.addSubMenu` (`:467-489`) reads a submenu's contents out of
+# `IJ_Props.txt` under a prefix it **derives from the submenu's own name**, then
+# hands each row to `addPluginItem` — the same parser the `plugin<NN>` rows go
+# through. #39 needed `Image ▸ Stacks` for `Z Project...`, so these rows are
+# transcribed from that file rather than hand-copied into `SUBMENU_ITEMS`, and
+# `docs/wayfinder/stacks-menu.tsv` is the measurement that says the result is
+# what Fiji puts on screen.
+#
+# `Shortcuts>` set the precedent in #30: rows from a *source* alongside a table
+# that is scaffolding. What is new here is that the **prefix** is derived rather
+# than written down, which is what makes it a mechanism.
+#
+# Values are verbatim, with Java `Properties` escapes already resolved — so
+# `animation_01`'s `[\\]` is one backslash here, and the label on screen is
+# `Start Animation [\]`. `prefs.parse_properties` does the same job for the
+# user's file; this table stands in for `ij.jar`'s copy of `IJ_Props.txt`, which
+# PyFiji does not ship.
+IJ_PROPS = {
+    # `stacks01`-`stacks17`, IJ_Props.txt:147-163
+    "stacks01": '"Add Slice",ij.plugin.StackEditor("add")',
+    "stacks02": '"Delete Slice",ij.plugin.StackEditor("delete")',
+    "stacks03": '"Next Slice [>]",ij.plugin.Animator("next")',
+    "stacks04": '"Previous Slice [<]",ij.plugin.Animator("previous")',
+    "stacks05": '"Set Slice...",ij.plugin.Animator("set")',
+    "stacks06": '-',
+    "stacks07": '"Images to Stack",ij.plugin.ImagesToStack',
+    "stacks08": '"Stack to Images",ij.plugin.StackEditor("toimages")',
+    "stacks09": '"Make Montage...",ij.plugin.MontageMaker',
+    "stacks10": '"Reslice [/]...",ij.plugin.Slicer',
+    "stacks11": '"Orthogonal Views[H]",ij.plugin.Orthogonal_Views',
+    "stacks12": '"Z Project...",ij.plugin.ZProjector',
+    "stacks13": '"3D Project...",ij.plugin.Projector',
+    "stacks14": '"Plot Z-axis Profile",ij.plugin.ZAxisProfiler',
+    "stacks15": '"Measure Stack...",ij.plugin.SimpleCommands("measure")',
+    "stacks16": '"Label...",ij.plugin.filter.StackLabeler',
+    "stacks17": '"Statistics",ij.plugin.Stack_Statistics',
+    # `animation_01`-`animation_03`, IJ_Props.txt:166-168
+    "animation_01": '"Start Animation [\\]",ij.plugin.Animator("start")',
+    "animation_02": '"Stop Animation",ij.plugin.Animator("stop")',
+    "animation_03": '"Animation Options...",ij.plugin.Animator("options")',
+    # `tools_01`-`tools_12`, IJ_Props.txt:171-182
+    "tools_01": '"Combine...",ij.plugin.StackCombiner',
+    "tools_02": '"Concatenate...",ij.plugin.Concatenator',
+    "tools_03": '"Grouped Z Project...",ij.plugin.GroupedZProjector',
+    "tools_04": '"Insert...",ij.plugin.StackInserter',
+    "tools_05": '"Magic Montage Tools",ij.plugin.SimpleCommands("magic")',
+    "tools_06": '"Make Substack...",ij.plugin.SubstackMaker',
+    "tools_07": '"Montage to Stack...",ij.plugin.StackMaker',
+    "tools_08": '"Plot XY Profile",ij.plugin.StackPlotter',
+    "tools_09": '"Reduce...",ij.plugin.StackReducer',
+    "tools_10": '"Remove Slice Labels",ij.plugin.SimpleCommands("remove")',
+    "tools_11": '"Reverse",ij.plugin.StackReverser',
+    "tools_12": '"Set Label...",ij.plugin.SimpleCommands("set")',
+}
 
-    One function rather than a dict lookup because `Plugins ▸ Shortcuts` is the
-    first submenu whose contents are not a constant: six rows come from
-    `IJ_Props.txt` and the rest from the user's own file, which is the two-file
-    architecture showing up in one popup. `("(contents)",)` is the placeholder
-    the UI used before, kept so an untabled submenu still renders.
+#: `Menus.java:176-178` — the three names `getMenu(path, true)` is given for the
+#: `Image ▸ Stacks` tree, keyed by the row this module's tables carry. **The
+#: trailing underscore is load-bearing and is the reason `submenu_key` does not
+#: strip it**: `Tools_` lowercases to `tools_` and reads `tools_01`-`tools_12`,
+#: while `Analyze ▸ Tools` is named `Tools` and reads `tools01`-`tools09`. Two
+#: different submenus off one apparent prefix, and stripping the underscore
+#: would put nine analysis rows inside `Image ▸ Stacks`.
+#:
+#: The displayed name is `name.replace('_', ' ')` (`:471`), so `Animation_`
+#: shows as `Animation ` **with a trailing space** — which is exactly the
+#: load-bearing trailing space this module's docstring warns about, arriving
+#: from the mechanism rather than from a typo.
+CODE_SUBMENUS = {
+    "Stacks>": "Stacks",          # :176
+    "Animation >": "Animation_",  # :177
+    "Tools >": "Tools_",          # :178
+}
+
+#: The two submenus ij1 appends to `Image ▸ Stacks` **in code**, after the
+#: seventeen table rows (`Menus.java:177-178`). Not Fiji's, and not table rows:
+#: `IJ_Props.txt` has no `stacks18`, so `addSubMenu`'s loop has already stopped.
+NESTED_SUBMENUS = {"Stacks>": ["Animation >", "Tools >"]}
+
+#: Rows **Fiji** installs — SCAFFOLDING, exactly like `MENUS` above. Measured
+#: from the running Fiji (`docs/wayfinder/stacks-menu.tsv`, rows 20-27), which is
+#: the only source for them: they are Fiji plugins and nothing in ij1 names their
+#: classes, so unlike the seventeen above they cannot be refused by name either.
+#: ADR 0005 makes Fiji's window the target, which is why 27 rows is the number.
+FIJI_SUBMENU_ITEMS = {
+    "Stacks>": ["-", "Radial Reslice", "Dynamic Reslice", "Series Labeler",
+                "Kalman Stack Filter", "Time Stamper", "Reslice Z", "View5D>"],
+}
+
+
+def submenu_key(name):
+    """`addSubMenu`'s prefix derivation, `Menus.java:469-473`.
+
+        String key = name.toLowerCase(Locale.US);
+        index = key.indexOf(' ');
+        if (index>0) key = key.substring(0, index);
+
+    Lowercase, then truncate at the first **space** — and at nothing else. See
+    `CODE_SUBMENUS` on why the underscore surviving is the whole point.
     """
+    key = name.lower()
+    index = key.find(" ")
+    if index > 0:
+        key = key[:index]
+    return key
+
+
+def props_rows(name):
+    """`addSubMenu`'s loop, `Menus.java:474-485` — one submenu's parsed rows.
+
+    Counts from 1 to 99 formatting the index as two digits and **stops at the
+    first missing key** (`:477-478`), which is the same truncation
+    `installPlugins` has and the reason `IJ_Props.txt` numbers its rows without
+    gaps. Returns `(label, token, shift, class_name)` per row, with a separator
+    as `("-", "", False, "")`.
+
+    Note the two separator spellings, both handled: a bare `-` is caught by
+    `addSubMenu` itself (`:481-482`) and a quoted `"-"` by `addPluginItem`
+    (`:518-522`). `stacks06` is the bare form.
+    """
+    key = submenu_key(name)
+    out = []
+    for count in range(1, 100):
+        value = IJ_PROPS.get(f"{key}{(count // 10) % 10}{count % 10}")
+        if value is None:
+            break                                       # :477-478
+        if value == "-":                                # :481-482
+            out.append(("-", "", False, ""))
+            continue
+        item = parse_plugin_item(value)                 # :485
+        if item is not None:
+            out.append(item)
+    return out
+
+
+def props_commands(name):
+    """label -> ij1 class-and-argument, for every row of one submenu.
+
+    What `executer` registers a **named refusal** against. The class name is the
+    props row's own — `ij.plugin.StackEditor("add")` — so a click on a row PyFiji
+    has not built can say which ij1 class would have answered it, with no module
+    per class and nothing hand-copied.
+    """
+    return {label: class_name
+            for label, _token, _shift, class_name in props_rows(name)
+            if label != "-" and class_name}
+
+
+def submenu_items(label):
+    """A submenu's rows: `IJ_Props.txt`'s, then ij1's nested ones, then Fiji's.
+
+    One function rather than a dict lookup because two submenus have contents
+    that are not constants. `Plugins ▸ Shortcuts` was the first (#30): six rows
+    from `IJ_Props.txt` and the rest from the user's own file, which is the
+    two-file architecture showing up in one popup. `Image ▸ Stacks` is the second
+    (#39), and it is the first whose *prefix* is derived rather than written down
+    — see `submenu_key`.
+
+    `("(contents)",)` is the placeholder for an untabled submenu, which is what
+    `View5D>` gets: a Fiji plugin's own submenu, with no source that names its
+    rows.
+    """
+    if label in CODE_SUBMENUS:
+        rows = [row_text(lab, token, shift)
+                for lab, token, shift, _cls in props_rows(CODE_SUBMENUS[label])]
+        rows += NESTED_SUBMENUS.get(label, [])
+        rows += FIJI_SUBMENU_ITEMS.get(label, [])
+        return rows
     items = list(SUBMENU_ITEMS.get(label, ["(contents)"]))
     if label == "Shortcuts>":
         items += hotkey_rows()

@@ -232,6 +232,12 @@ def install(main_window=None):
     global _parent
     _parent = main_window
     generic_dialog.show_listener = _show
+    # The measurer, which #37 left to callers and no *command* is one: `layout` runs
+    # inside `show_dialog`, so a dialog a command built had nothing to measure with
+    # until this line. A factory, so each `layout` gets its own `QFontMetrics` —
+    # `layout` runs on the command's thread and Qt's metrics are reentrant per
+    # instance, not shared.
+    generic_dialog.measurer = measurer
     marshal().dialog.connect(_open)
 
 

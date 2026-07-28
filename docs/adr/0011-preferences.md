@@ -183,6 +183,40 @@ behaviour keys still unread, each of which arrives with the command that reads i
 `.zproject.method` — milestone 2's dialog default, the team's value **Max Intensity**
 where a PyFiji reading nothing offers Average. What actually landed first was **`fps`**,
 because [#38](https://github.com/aseeber/PyFiji/issues/38) made the play-pause icon
-animate before the ZProjection dialog existed to have a default. So the count is **27**,
-and the lesson is that "which key next" follows whichever *command* a map reaches, not
-which key looks most consequential: `.zproject.method` is still unread as of #38.
+animate before the ZProjection dialog existed to have a default. So the count fell to
+**27**, and the lesson is that "which key next" follows whichever *command* a map reaches,
+not which key looks most consequential — `.zproject.method` was still unread after #38,
+and even after #37 built the dialog, because the choice's default arrives as an argument
+and it is `ZProjector` that reads the key.
+
+**And it arrived in [#39](https://github.com/aseeber/PyFiji/issues/39), which is where
+this ADR's *never write it* clause first meets a command that writes.** So the count is
+**26**, and `.zproject.method` brings three firsts with it.
+
+It is the first **dotted** key in the registry, so it is the first to exercise the
+namespace split `ij1/prefs.py`'s docstring describes rather than merely documenting it:
+`Prefs.get(key,double)` (`Prefs.java:276-287`) reads `ijPrefs` under `"." + key` and
+cannot see `IJ_Props.txt` at all, which is why `Key.name` carries the leading dot and why
+`Key.dotted` existed before anything needed it. The `parse` is `parse_double` because that
+is the overload ij1 calls; `ZProjector` casts to `int`, so a hand-edited `1.7` selects Max
+there too.
+
+It is the first key read at a **call site** rather than at class load. `ZProjector.method`
+is an *instance* field initialiser (`ZProjector.java:27`), so a second projection in one
+session sees the first one's answer where a second ROI would not see a re-read file — the
+`CALL_SITE` timing this registry has carried since #30 with nothing using it.
+
+And it is the first key any command **sets**: `Prefs.set(METHOD_KEY, method)` on every run
+(`:174`), before the projection rather than after, so it records what was asked for and
+not what succeeded. **Decision 1 stands and is now a live divergence rather than a
+precaution.** `prefs.set` stores in the session and nothing reaches the file, so PyFiji
+never commits a method over the team's own `.zproject.method=1` where their Fiji does on
+quit. That is the safe direction — and #35 showed Fiji's own exposure is real, since a
+normal exit mid-sweep writes 5 over their 1 — but it is a difference, and it is declared in
+the key's own `note` rather than left to be inferred from the absence of a `save`.
+
+What decision 1 rejected has not changed: a PyFiji save would rewrite the whole file from
+a registry that names 30-odd of 196 keys, and ij1's own save is lossy in ways this ADR
+already measured. A single-key write would need `savePluginPrefs`' round-trip and a merge
+against a file a Fiji beside us may have rewritten meanwhile. Neither is this ticket's, and
+the one command that would want it is now the evidence for what it would cost.
