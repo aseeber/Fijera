@@ -127,9 +127,9 @@ Twenty-five rows take it and keep it, because they are out of #45's scope perman
 
 | gap | rows | why PyFiji has nothing |
 | --- | --- | --- |
-| JPEG decoder | 11 | `Toolkit.createImage` (`Opener.java:700`, reached from `case JPEG` at `:353`) — no ij1 source to transcribe; **matched bit-exactly**, [jdk-image-decoders.md](jdk-image-decoders.md) |
-| GIF decoder | 4 | the same call; see below |
-| PNG decoder | 1 | `openUsingImageIO` (`:749`, the read at `:754`), reached from `case PNG` at `:359` |
+| JPEG decoder | 11 | `Toolkit.createImage` (`Opener.java:700`, reached from `case JPEG` at `:353`) — no ij1 source to transcribe. **Matched bit-exactly** (#53); the build is [#57](https://github.com/aseeber/PyFiji/issues/57) |
+| GIF decoder | 4 | the same call; see below. **Matched bit-exactly**, palette included (#53) |
+| PNG decoder | 1 | `openUsingImageIO` (`:749`, the read at `:754`), reached from `case PNG` at `:359`. **Matched bit-exactly** (#53) |
 | DICOM decoder | **1** | a 6118-line class. `Cardio (RGB DICOM)` only — see the row below |
 | pixel-value calibration | 1 | `CT (16-bit DICOM)`, whose `.dcm.zip` holds a **TIFF** (#51) |
 | `CompositeImage` | 6 | `URLOpener.java:42-51` — **two** arms, and the six split across them |
@@ -894,7 +894,9 @@ reference, ij1's source in the build tree, and the sample bytes already on disk.
      unverified. It is also told that a row ending grey must emit **no** `img.lut` key.
   2. **[The JDK ticket](https://github.com/aseeber/PyFiji/issues/53) starts by not writing a decoder.** Sixteen rows, no ij1 source, and a
      question about bit-exactness against `com.sun.imageio` whose answer decides whether the
-     follow-on is one ticket or three — or an ADR.
+     follow-on is one ticket or three — or an ADR. **Answered: see below.** The instruction
+     was the load-bearing part — it is what stopped sixteen rows being built against a
+     baseline that turned out to be the wrong class.
   3. **[The DICOM ticket](https://github.com/aseeber/PyFiji/issues/55) is one row, not two**, and it inherits a contradiction worth an hour:
      `Cardio (RGB DICOM)` records `img.dmax=254` where ADR 0012 established RGB's display
      range is a fixed `0..255` from a field initialiser. One of the two documents is wrong.
@@ -904,3 +906,24 @@ reference, ij1's source in the build tree, and the sample bytes already on disk.
   5. **`CT (16-bit DICOM)` is looking for a home.** Two fields of an ImageJ description away
      from fully asserted, and belonging with whatever touches `FileOpener.setCalibration`
      next rather than with DICOM.
+- **[#53](https://github.com/aseeber/PyFiji/issues/53) is answered, and it went the other way
+  from every prediction in this document.** Bit-exact for **all three** formats, measured over
+  the 16 rows and 169 synthetic specimens — [`jdk-image-decoders.md`](jdk-image-decoders.md).
+  JPEG was never an IDCT-tolerance question, because the JDK is not running its own IDCT: it
+  loads IJG libjpeg 6b as a native library and Pillow binds libjpeg-turbo, which documents
+  compatibility with it. What it hands on is three tickets and one warning:
+
+  1. **[The build](https://github.com/aseeber/PyFiji/issues/57) is one ticket, not three**, because the three formats share every hard
+     part and no easy one: the representation ij1 lands on is decided by the **route**, not
+     the format. Its first act is a *packaging* decision — Pillow into `src/` against
+     ADR 0012's measured 15.1 MB refusal — which #53 deliberately left open.
+  2. **[An ADR](https://github.com/aseeber/PyFiji/issues/58) on evidencing a reader whose target is another implementation.** The
+     library **version becomes load-bearing** in a way a transcription's never is, so a
+     Pillow upgrade is a fidelity event and this repo has no policy for one.
+  3. **[The 4:4:0 divergence](https://github.com/aseeber/PyFiji/issues/59)** — the one real disagreement found, 45–94 on 24–99% of
+     pixels, and **no row uses it**, so it is separable and blocked by the build.
+
+  The warning is the false finding #53 caught in itself: its first run reported a 73-value
+  disagreement that was `getRGB` applying the sRGB transfer function to `TYPE_BYTE_GRAY`'s
+  *linear* space. Not "read the wrong source" — **"compared against the wrong extraction"**,
+  which is the same error one level down and is not what this document's cautions warn about.
