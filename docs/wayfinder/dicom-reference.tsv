@@ -1,0 +1,66 @@
+row	field	value
+CT (16-bit DICOM)	file	ct.dcm.zip
+CT (16-bit DICOM)	title	ct.dcm.tif
+CT (16-bit DICOM)	class	ij.ImagePlus
+CT (16-bit DICOM)	type	1
+CT (16-bit DICOM)	bitDepth	16
+CT (16-bit DICOM)	stackSize	1
+CT (16-bit DICOM)	propSliceLabel isNull	false
+CT (16-bit DICOM)	propSliceLabel len	4977
+CT (16-bit DICOM)	propSliceLabel head40	ct.dcm 0002,0000  File Meta Information 
+CT (16-bit DICOM)	fi isNull	false
+CT (16-bit DICOM)	fi sliceLabels len	1
+CT (16-bit DICOM)	fi sliceLabels[0] len	4977
+CT (16-bit DICOM)	fi fileType	2
+CT (16-bit DICOM)	fi fileFormat	7
+CT (16-bit DICOM)	fi offset	20223
+CT (16-bit DICOM)	fi nImages	1
+CT (16-bit DICOM)	info len	4970
+CT (16-bit DICOM)	sliceLabel(1) isNull	false
+CT (16-bit DICOM)	sliceLabel(1) len	4977
+CT (16-bit DICOM)	sliceLabel(1) head40	ct.dcm 0002,0000  File Meta Information 
+CT (16-bit DICOM)	dmin	32568
+CT (16-bit DICOM)	dmax	33068
+CT (16-bit DICOM)	info file	ct_dcm_zip.info.txt
+Cardio (RGB DICOM)	file	cardio.dcm.zip
+Cardio (RGB DICOM)	title	Cardio.dcm
+Cardio (RGB DICOM)	class	ij.plugin.DICOM
+Cardio (RGB DICOM)	type	4
+Cardio (RGB DICOM)	bitDepth	24
+Cardio (RGB DICOM)	stackSize	1
+Cardio (RGB DICOM)	propSliceLabel isNull	true
+Cardio (RGB DICOM)	propSliceLabel len	-1
+Cardio (RGB DICOM)	propSliceLabel head40	-
+Cardio (RGB DICOM)	fi isNull	false
+Cardio (RGB DICOM)	fi sliceLabels len	-1
+Cardio (RGB DICOM)	fi sliceLabels[0] len	-1
+Cardio (RGB DICOM)	fi fileType	7
+Cardio (RGB DICOM)	fi fileFormat	7
+Cardio (RGB DICOM)	fi offset	2352
+Cardio (RGB DICOM)	fi nImages	1
+Cardio (RGB DICOM)	info len	4616
+Cardio (RGB DICOM)	sliceLabel(1) isNull	false
+Cardio (RGB DICOM)	sliceLabel(1) len	4627
+Cardio (RGB DICOM)	sliceLabel(1) head40	Cardio.dcm 0002,0000  File Meta Informat
+Cardio (RGB DICOM)	dmin	0
+Cardio (RGB DICOM)	dmax	254
+Cardio (RGB DICOM)	info file	cardio_dcm_zip.info.txt
+CT (16-bit DICOM) [menu]	title	ct.dcm.tif
+CT (16-bit DICOM) [menu]	class	ij.ImagePlus
+CT (16-bit DICOM) [menu]	propSliceLabel isNull	true
+CT (16-bit DICOM) [menu]	propSliceLabel len	-1
+CT (16-bit DICOM) [menu]	info len	4970
+CT (16-bit DICOM) [menu]	sliceLabel(1) len	4981
+CT (16-bit DICOM) [menu]	sliceLabel(1) head40	ct.dcm.tif 0002,0000  File Meta Informat
+CT (16-bit DICOM) [menu]	dmin	32568
+CT (16-bit DICOM) [menu]	dmax	33068
+Cardio (RGB DICOM) [menu]	title	Cardio.dcm
+Cardio (RGB DICOM) [menu]	class	ij.ImagePlus
+Cardio (RGB DICOM) [menu]	propSliceLabel isNull	true
+Cardio (RGB DICOM) [menu]	propSliceLabel len	-1
+Cardio (RGB DICOM) [menu]	info len	4616
+Cardio (RGB DICOM) [menu]	sliceLabel(1) len	4627
+Cardio (RGB DICOM) [menu]	sliceLabel(1) head40	Cardio.dcm 0002,0000  File Meta Informat
+Cardio (RGB DICOM) [menu]	dmin	0
+Cardio (RGB DICOM) [menu]	dmax	254
+env	ij version	1.54p99

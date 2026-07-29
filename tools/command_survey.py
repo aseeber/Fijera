@@ -854,12 +854,20 @@ def labels_digest(imp):
 
     A leading `|` on every string, since the separator is prepended rather than joined.
     And `path()` runs over the result: a slice label can be a file name, which is how
-    `FolderOpener`'s imports get redacted.
+    `FolderOpener`'s imports get redacted — **and it rewrites every backslash to a forward
+    slash**, which matters far beyond paths. A DICOM's `Image Type: ORIGINAL\\PRIMARY` and its
+    `Pixel Spacing: 0.5\\0.6` are full of them, and both DICOM rows' labels are DICOM tag
+    dumps, so forgetting the rewrite is a mismatch with no visible cause.
+
+    **The label of a one-slice stack is not stored anywhere — it is derived**, and #55 is
+    where that arrived. `imp.slice_label(n)` carries `ImagePlus.getStack()`'s three-way rule
+    (`ImagePlus.java:1776-1780`); this function used to read `imp.slice_labels` directly and
+    so answered `null` for every single-image row that has an `Info` property. Three rows in
+    the reference have one.
     """
     n = imp.stack_size()
-    labels = imp.slice_labels or []
-    joined = "".join("|" + ("null" if i >= len(labels) or labels[i] is None
-                            else labels[i]) for i in range(n))
+    joined = "".join("|" + ("null" if (lab := imp.slice_label(i + 1)) is None else lab)
+                     for i in range(n))
     return dstr(redact(joined))
 
 

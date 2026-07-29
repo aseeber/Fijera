@@ -348,12 +348,12 @@ OPEN_SAMPLES_GAPS = {
     # `getFileType` -> `case PNG` (`:359`) -> `openUsingImageIO` (`:749`, the read at
     # `:754`); cold is `openPngUsingURL` (`:685`), which nothing measured reaches.
     "Centipede Mivart (43KB)": "PNG decoder",
-    # ONE DICOM, against a 6118-line class — `Cardio.dcm`, `DICM` at offset 128
-    "Cardio (RGB DICOM)": "DICOM decoder",
-    # ...and one row whose name says DICOM and whose bytes say TIFF (#51 — see above).
-    # It opens through `openTiff` today on 21 of 23 keys, so its gap is the two the
-    # description carries and the reader drops, not a 6118-line class it never reaches.
-    "CT (16-bit DICOM)": "pixel-value calibration and no ImageJ slice label",
+    # **Both DICOM rows are gone, and #55 is why.** `Cardio (RGB DICOM)` — the only one of
+    # the two that is a DICOM at all — opens through `ij1/dicom.py`, and
+    # `CT (16-bit DICOM)`'s last two keys were reader work: `FileOpener.setCalibration`'s
+    # `cf=`/`c0=`/`c1=` block, and a one-slice stack's label, which turned out to be
+    # *derived* rather than stored. Neither was a 6118-line class, and 5140 of those 6118
+    # are the tag dictionary's class rather than logic (`DICOM.java:979-6118`).
     # **The five that said "CompositeImage" are gone, and #52 is why.** It is built
     # (`composite_image`), and the divergence #51 handed on — four rows leaving `img.lut`
     # at the grayscale ramp while two moved it to red — turned out not to be
@@ -420,6 +420,13 @@ OPEN_SAMPLES_BUILT = frozenset({
     "Organ of Corti (4D stack)",
     "Fluorescent Cells",
     "Neuron (5 channels)",
+    # #55's two, and only one of them is a DICOM. `Cardio (RGB DICOM)` is the whole of the
+    # submenu's DICOM surface and the first row here whose pixels come from
+    # `ij1/dicom.py`; `CT (16-bit DICOM)` was already opening through `openTiff` on 21 of
+    # its 23 keys, and its last two were `FileOpener.setCalibration`'s density-calibration
+    # block and a one-slice stack's derived label.
+    "Cardio (RGB DICOM)",
+    "CT (16-bit DICOM)",
 })
 
 

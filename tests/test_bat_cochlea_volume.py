@@ -521,12 +521,19 @@ def test_a_zipped_roi_set_refuses_by_name(tmp_path):
         opener.open_zip(path)
 
 
-def test_a_zipped_dicom_refuses_by_name(tmp_path):
-    """`:1050-1052` — `ij.plugin.DICOM`, and the two `.dcm.zip` sample rows."""
+def test_a_zipped_dicom_reaches_the_dicom_reader(tmp_path):
+    """`:1050-1052` — and as of #55 the arm **opens** rather than refusing.
+
+    This used to assert the refusal named `ij.plugin.DICOM`. What replaces it is that the
+    archive reaches `dicom.open_dicom` and is refused *by the decoder* for what the bytes
+    are, which is a different sentence about a different subject: 132 zero bytes have no
+    `DICM` at offset 128, so this is the ACR/NEMA fallback's refusal and not a missing
+    reader's.
+    """
     path = tmp_path / "ct.dcm.zip"
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("ct.dcm", b"\0" * 132)
-    with pytest.raises(NotTranscribed, match="ij.plugin.DICOM"):
+    with pytest.raises(NotTranscribed, match="not a DICOM"):
         opener.open_zip(path)
 
 

@@ -23,6 +23,10 @@ from dataclasses import dataclass
 NONE = 20                    # Calibration.java:10, the default
 STRAIGHT_LINE = 0            # Calibration.java:8, the low bound
 EXP_RECOVERY = 13            # Calibration.java:9, the high bound
+#: `Calibration.java:11`. **Outside** the `STRAIGHT_LINE..EXP_RECOVERY` range and needing no
+#: coefficients, which is why `FileOpener.setCalibration:421-422` reaches it through a
+#: separate `||` arm rather than by widening the range. Named by #55, which built that block.
+UNCALIBRATED_OD = 21
 
 DEFAULT_VALUE_UNIT = "Gray Value"    # Calibration.java:12
 

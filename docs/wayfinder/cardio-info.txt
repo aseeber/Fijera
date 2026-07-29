@@ -1,0 +1,101 @@
+0002,0000  File Meta Information Group Length: 198
+0002,0001  File Meta Information Version: 
+0002,0002  Media Storage SOP Class UID: 1.2.840.10008.5.1.4.1.1.7 
+0002,0003  Media Storage SOP Instance UID: 1.2.276.0.7230010.3.1.4.2455711835.6056.1170936079.1
+0002,0010  Transfer Syntax UID: 1.2.840.10008.1.2.1 
+0002,0012  Implementation Class UID: 1.3.6.1.4.1.19291.2.1 
+0002,0013  Implementation Version Name: OSIRIX001 
+0002,0016  Source Application Entity Title: OSIRIX
+0008,0005  Specific Character Set: ISO_IR 100
+0008,0008  Image Type: DERIVED\SECONDARY\OTHER\CSA 3DPROJECTION\ 
+0008,0016  SOP Class UID: 1.2.840.10008.5.1.4.1.1.7 
+0008,0018  SOP Instance UID: 1.2.276.0.7230010.3.1.4.2455711835.6056.1170936079.1
+0008,0020  Study Date: 20070208
+0008,0021  Series Date: 20070208
+0008,0022  Acquisition Date: 20070208
+0008,0023  Content Date: 20070208
+0008,0030  Study Time: 120810.671000 
+0008,0031  Series Time: 125519.859000 
+0008,0032  Acquisition Time: 121338.000000 
+0008,0033  Content Time: 125520.062000 
+0008,0040  Data Set Type:   
+0008,0041  Data Set Subtype: IMA NONE
+0008,0050  Accession Number: 0 
+0008,0060  Modality: CT
+0008,0064  Conversion Type: WSD 
+0008,0070  Manufacturer: SIEMENS 
+0008,0080  Institution Name: rkOBucI5BT0c0cZg5wkaBYkMpvk^laJMb84no2
+0008,0081  Institution Address: 
+0008,0090  Referring Physician's Name: 5YpzY 
+0008,1010  Station Name: CT54626 
+0008,1030  Study Description: Cardiac^_Cardio_033sec (Adult)
+0008,1032  Procedure Code Sequence: 
+0008,0100  >Code Value: 00R5115 
+0008,0102  >Coding Scheme Designator: IWM 
+0008,0103  >Coding Scheme Version: VB20A 
+0008,0104  >Code Meaning: CT cardiales CT 
+0008,103E  Series Description: cardio
+0008,1048  Physician(s) of Record: a 
+0008,1080  Admitting Diagnoses Description: Brustschmerzen, nicht näher bezeichnet
+0008,1090  Manufacturer's Model Name: Sensation 64
+0008,1110  Referenced Study Sequence: 
+0008,1150  >Referenced SOP Class UID: 1.2.840.10008.5.1.4.31
+0008,1155  >Referenced SOP Instance UID: 1.3.12.2.1107.5.8.3.906976.768367.72787384.2007020810394518 
+0008,2111  Derivation Description: Scaled image [MEDCOM RESAMPLED] 
+0008,2112  Source Image Sequence: 
+0008,0016  >SOP Class UID: 1.2.840.10008.5.1.4.1.1.7 
+0008,0018  >SOP Instance UID: 1.3.12.2.1107.5.99.2.1255.30000007020811545343700000014 
+0010,0010  Patient's Name: Anonymized
+0010,0020  Patient ID: B9uTHKOZ
+0010,0030  Patient's Birth Date: 
+0010,0040  Patient's Sex: 
+0010,1010  Patient's Age: 000Y
+0010,1040  Patient's Address: 
+0010,21C0  Pregnancy Status: 4
+0018,0015  Body Part Examined: Cardiac^_Cardio_033sec (Adult)
+0018,1000  Device Serial Number: 54626 
+0018,1010  Secondary Capture Device ID: MEDPC 
+0018,1012  Date of Secondary Capture: 20070208
+0018,1014  Time of Secondary Capture: 125520.062000 
+0018,1016  Secondary Capture Device Manufacturer: HipGraphics 
+0018,1018  Secondary Capture Device Manufacturer's Model Name: InSpace Postprocessing
+0018,1019  Secondary Capture Device Software Versions: VB10
+0018,1020  Software Versions: syngo CT 2006A
+0018,1200  Date of Last Calibration: 20070208
+0018,1201  Time of Last Calibration: 074127.000000 
+0020,000D  Study Instance UID: 1.3.12.2.1107.5.8.3.906976.768367.72787384.2007020810394518 
+0020,000E  Series Instance UID: 1.3.12.2.1107.5.99.2.1255.30000007020811545343700000012 
+0020,0010  Study ID: 92262 
+0020,0011  Series Number: 9 
+0020,0013  Instance Number: 1 
+0020,0020  Patient Orientation: LHP\FLA 
+0028,0002  Samples per Pixel: 3
+0028,0004  Photometric Interpretation: RGB 
+0028,0006  Planar Configuration: 1
+0028,0010  Rows: 1000
+0028,0011  Columns: 1000
+0028,0100  Bits Allocated: 8
+0028,0101  Bits Stored: 8
+0028,0102  High Bit: 7
+0028,0103  Pixel Representation: 0
+0028,0120  Pixel Padding Value: 0
+0028,1050  Window Center: 127 
+0028,1051  Window Width: 255 
+0028,1055  Window Center & Width Explanation: Default Windowing 
+0032,1032  Requesting Physician: - 
+0032,1060  Requested Procedure Description: CT cardiales CT 
+0032,1064  Requested Procedure Code Sequence: 
+0008,0100  >Code Value: 00R5115 
+0008,0102  >Coding Scheme Designator: IWM 
+0008,0103  >Coding Scheme Version: VB20A 
+0008,0104  >Code Meaning: CT cardiales CT 
+0040,0275  Request Attributes Sequence: 
+0040,0007  >Scheduled Procedure Step Description: CT cardiales CT 
+0040,0008  Scheduled Protocol Code Sequence: 
+0008,0100  >Code Value: 00R5115 
+0008,0102  >Coding Scheme Designator: IWM 
+0008,0103  >Coding Scheme Version: VB20A 
+0008,0104  >Code Meaning: CT cardiales CT 
+0040,0009  Scheduled Procedure Step ID: ZELLSCH000112426
+0040,1001  Requested Procedure ID: 92262 
+7FE0,0010  Pixel Data: 2352
