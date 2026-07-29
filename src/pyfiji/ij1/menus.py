@@ -383,8 +383,14 @@ def row_command(row):
 
 
 # ---------------------------------------------------------------------------
-# IJ_Props.txt's own submenu rows — TRANSCRIPTION, unlike the tables above
+# IJ_Props.txt itself — TRANSCRIPTION, unlike the tables above
 # ---------------------------------------------------------------------------
+# Almost all of it is submenu rows, and one key is not: `images.location`, which
+# `Prefs.load` reads on its way past (`Prefs.java:329`) and `prefs.get_images_url`
+# serves. It is here rather than in `prefs.py` because this table is PyFiji's stand-in
+# for `ij.jar`'s copy of the *file*, and a preference read out of that file belongs in
+# the file — #46's argument for one notion of a thing, applied to a second one.
+#
 # `Menus.addSubMenu` (`:467-489`) reads a submenu's contents out of
 # `IJ_Props.txt` under a prefix it **derives from the submenu's own name**, then
 # hands each row to `addPluginItem` — the same parser the `plugin<NN>` rows go
@@ -403,6 +409,15 @@ def row_command(row):
 # user's file; this table stands in for `ij.jar`'s copy of `IJ_Props.txt`, which
 # PyFiji does not ship.
 IJ_PROPS = {
+    # IJ_Props.txt:437-438 — the sample images' host, and the one key here that is not
+    # a menu row. Both spellings are transcribed although only the first is reachable:
+    # `Prefs.java:329` picks between them on `IJ.isJava18()`, which is
+    # `javaVersion >= 8` and therefore always true, and the two values are **identical
+    # in the file anyway**. So the branch is unobservable twice over, and seeing that
+    # requires seeing both lines. `prefs.get_images_url` is where it is read; #48's
+    # `Cache Sample Images ` is what reads it, 36 times.
+    "images.location": "http://imagej.net/images/",
+    "images.location2": "http://imagej.net/images/",
     # `open01`-`open30`, IJ_Props.txt:442-471 — `File ▸ Open Samples`, the widest
     # single-class surface in the tree: every one of the thirty is
     # `ij.plugin.URLOpener` at a different argument. ij1 adds a thirty-first on the

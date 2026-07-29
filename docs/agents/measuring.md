@@ -297,6 +297,16 @@ jar — so a difference is Fiji's doing and nothing else's.
   asset that could have shown the presence. The counter-evidence was already committed
   and agreeing: `fiji-vs-imagej1.md` had the submenu at 32 items against 42 measured
   leaves.
+- **A checksum table written from the bytes it certifies has agreed with nothing.** #48
+  commits SHA-256 for 36 sample images because the files are 63.0 MiB, but the table came
+  out of the same fetch it judges — so by itself it says only *the bytes I downloaded are
+  the bytes I downloaded*, and a corrupt transfer would be pinned rather than caught. Look
+  for a copy nobody made for the purpose: the team's install still held the 36 files
+  Fiji's own `Cache Sample Images ` wrote the day before, and all 36 matched. If nothing
+  independent has agreed, **say so in the asset** rather than letting 64 hex digits imply
+  corroboration — `open-samples-digests-env.tsv` carries a row called
+  `WHAT AGREED WITH THIS TABLE` for exactly that, because prose in a findings document
+  travels away from the numbers it is about.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its

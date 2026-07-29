@@ -1,12 +1,16 @@
-# `File ▸ Open Samples` — 42 leaves, 3 separators, 25 refusals by decoder
+# `File ▸ Open Samples` — 42 leaves, 3 separators, 25 refusals by decoder, 36 files cached
 
 What [#47](https://github.com/aseeber/PyFiji/issues/47) put on screen, what it found
-there that its own ticket said was not, and what the next four tickets of
-[#45](https://github.com/aseeber/PyFiji/issues/45) inherit from it.
+there that its own ticket said was not, what
+[#48](https://github.com/aseeber/PyFiji/issues/48) then put on disk, and what the next
+three tickets of [#45](https://github.com/aseeber/PyFiji/issues/45) inherit from both.
 
 Assets: [`open-samples-menu.tsv`](open-samples-menu.tsv) (one row per menu index, 45 of
 them) and [`open-samples-quirks.tsv`](open-samples-quirks.tsv), both written by
-`tools/open_samples_reference.js` in one read-only Fiji launch.
+`tools/open_samples_reference.js` in one read-only Fiji launch — plus
+[`open-samples-digests.tsv`](open-samples-digests.tsv) from
+[#48](https://github.com/aseeber/PyFiji/issues/48), which is the 36 samples' own bytes
+pinned by SHA-256 (`tools/samples_survey.py`, one network run, no Fiji).
 
 ## The finding: three separators, where two documents said none
 
@@ -192,31 +196,132 @@ honest: two panes computed "built" as `f.__name__ != "NotBuilt"`, which would ha
 reported 43 commands running where 18 do. It is one `is_built` helper over a
 `REFUSALS` tuple now, so a third refusal cannot silently inflate the count.
 
+## `Cache Sample Images ` — 36 files, and the row with no observable (#48)
+
+The one row here that opens no image. It fills the cache every other row then reads
+from, which is why #45's whole Open Samples measurement is a **warm** one: every image
+row records `img.fi=<fiji>/samples/…|<url>` because this row had already run, and
+`openCachedImage` (`Opener.java:526-538`) returns before a socket opens.
+
+**Its observable is `-`, and that is the difficulty.** #43's effect reference has a
+column for every kind of change a Fiji command makes to the running application, and
+this row moves none of them: no image, no window, no title, no preference. So *"the
+observable matched"* is not available, and an assertion that nothing happened would pass
+against an empty method just as happily. The row is evidenced by decomposition into
+three parts instead, which is #48's own framing and now
+`tests/test_cache_samples.py`'s (65 tests):
+
+| part | ij1 | evidence |
+| --- | --- | --- |
+| the name list | `getSampleImageNames`, `:185-204` | 36 names against the committed inventory's `entry` column, no network |
+| the URL arithmetic | `imageURL`, `:108-110` | all 36, both branches — 30 relative, 6 already absolute |
+| the download loop | `cacheSampleImages`, `:152-183` | the bytes, against a committed digest table |
+
+### The bytes are 63.0 MiB, not the 24.1 MB three tickets claim
+
+#45, #48 and #51 each say *"24.1 MB against a 6.3 MB repository"*, and #45 and #48 also
+say *"64 MB of downloads"* within a few lines of it. The second figure is the right one:
+the 36 files total **66,067,704 bytes — 63.0 MiB**, measured, against **5.8 MiB of
+tracked content**. So the samples are eleven times the repository rather than four, and
+ADR 0012's refusal of a 15.1 MB dependency carries *further* than the ticket thought.
+`test_the_table_totals_the_size_that_kept_it_out_of_the_repository` pins the exact
+number, because it is a property of 36 files whose digests sit beside it — a wobble means
+one changed upstream, which is a finding rather than a tolerance.
+
+### The cross-check: nothing has changed upstream since July
+
+The team's install still holds the 36 files ij1's *own* `Cache Sample Images ` wrote when
+#43's effect reference clicked it. A fresh fetch through PyFiji's transcription is
+**byte-identical on all 36** — `tools/samples_survey.py --check --fiji-dir <install>`
+reports `36/36 identical`. That is the strongest form this cross-check could take: two
+independent clients, a day apart, same URLs, same digests. And it is not left in prose:
+[`open-samples-digests-env.tsv`](open-samples-digests-env.tsv) carries it as a row called
+`WHAT AGREED WITH THIS TABLE`, which is CONTEXT.md's thirty-first caution obeying itself.
+
+The pane takes a path rather than holding one because an **omitted** cross-check must not
+read as a passing one. With no `--fiji-dir` it prints *"not run"* and says so; with one, it
+now returns non-zero on an absence as well as a mismatch — it read `return 1 if differ
+else 0`, so a `0/36 identical` run exited 0, which is the exact failure the pane exists to
+refuse.
+
+### ij1 has no existence check, and that is reproduced
+
+`:166-181` downloads every one of the 36 unconditionally, so clicking the row twice
+fetches 63 MiB twice. A reimplementation that skipped existing files would be better
+software and a worse transcription; ADR 0005 makes the running Fiji the target, and
+`test_a_second_click_downloads_everything_again` is the tripwire that keeps it that way.
+The *test fixture* does top up only what is missing — but through `download` rather than
+through `cacheSampleImages`, because repairing a build tree is not the same act as
+clicking the row, and the difference is worth keeping visible.
+
+### Three smaller things the source says and the ticket did not
+
+- **`download(url, null)`** (`:169`) — the second argument is a display string *and* a
+  flag. Null suppresses both of `PluginInstaller.download`'s status lines (`:167-168`,
+  `:177-178`), so the only status this row ever shows is its own `i+1/n (name)`.
+- **The escape poll is at the end of the loop body** (`:179-180`), so the file being
+  fetched when escape is pressed is still written before the break. `IJ.resetEscape()` at
+  `:165` is what stops a stale flag from a previous command killing this one on its first
+  pass.
+- **`mkdir`, not `mkdirs`** (`:159`) — a missing *parent* is a failure ij1 reports through
+  `IJ.error` and returns from, not a tree it builds for you. And the report is the
+  one-argument `IJ.error(String)`, so the dialog title is `"ImageJ"`; `download`'s is the
+  two-argument form titled `"Plugin Installer"`.
+
+### One divergence, declared and paid for
+
+In ij1 the five `.ijm` rows fall out of the walk at the **parse** (`:199`), because their
+command value is `script:File/Open_Samples/Spirals_.ijm` and the quote-split yields one
+field. In PyFiji they fall out one guard earlier, at `:197`: no props value and no
+measured *class* backs a row whose command is a macro file, so `menus` has no entry for
+them at all and #47 deliberately left them silent rather than invent one.
+
+The parse guard is therefore live code the walk cannot reach today. Rather than leave it
+uncovered, `test_the_quote_split_drops_a_macro_row` feeds it the five values **Fiji itself
+held** for those rows, out of `open-samples-menu.tsv`'s `entry` column — which is the only
+place PyFiji has them.
+
+### What the counts moved to
+
+| | after #47 | after #48 |
+| --- | --- | --- |
+| registered commands | 90 | 90 |
+| commands that run | 18 | **19** |
+| rows that answer a click with nothing | 156 | 156 |
+
+One row moved from refusing to running, and nothing else moved — which is this ticket's
+whole shape. `tools/command_survey.py --check` still exits 0 with no Fiji and no sample
+bytes, because everything it reads is a committed TSV.
+
 ## For the tickets downstream
 
-- **#48** needs this submenu to exist, because `getSampleImageNames`
-  (`URLOpener.java:185-204`) walks the **live menu**. Its 36 names are 45 items minus
-  three subtractions, and **each one is a different mechanism** — worth having written
-  down before that ticket starts:
+- **#48 is done.** What it hands on: the 36 names and their URLs are now a function call
+  (`url_opener.sample_image_names`, `image_urls`), and the bytes are in the build tree
+  pinned by `open-samples-digests.tsv`. Every later ticket that needs a sample's pixels
+  fetches nothing — it reads a file and checks a digest. For the record, the three
+  subtractions that reduce 45 rows to 36 names, since each is a different mechanism:
 
   1. **3 separators**, skipped by `menuItem.getActionListeners().length == 0`, with ij1's
-     own hedge as the comment: `// separator?`. Not a label comparison — so any item
-     without a listener would go the same way, and there are now three real ones to
-     exercise the branch rather than none.
+     own hedge as the comment: `// separator?`. Not a label comparison — and **redundant
+     for these 45 rows**, since an AWT separator's label is `-`, which has no
+     command-table entry and would be dropped by the null check two lines later anyway.
   2. **`Cache Sample Images `**, skipped by `label.contains("Cache Sample Images")` —
      substring, so the trailing space does not enter into it.
-  3. **the 5 `.ijm` rows**, skipped by `command.split("\"")` giving `items.length != 3`.
-     Their command-table value carries no quotes at all, so they fall out of the *parse*
-     rather than being filtered by name.
+  3. **the 5 `.ijm` rows**, skipped by `command.split("\"")` giving `items.length != 3` —
+     see the divergence above for where PyFiji drops them instead.
 
-  The name itself is `items[1]` — the second field of that split. And the six
-  absolute-URL rows are Fiji's rather than the props file's, so walking the menu is the
-  only thing that finds them: a transcription that read `open01`-`open30` instead would
-  return 30 names and look plausible.
+  The name itself is `items[1]`. And the six absolute-URL rows are Fiji's rather than the
+  props file's, so walking the menu is the only thing that finds them: a transcription
+  that read `open01`-`open30` instead would return 30 names and look plausible.
 - **#50** owns the `CompositeImage` gate, and its own framing needs the correction above:
   the branch has two arms (`URLOpener.java:42-51`), `HeLa Cells (48-bit RGB)` takes the
   RGB48 one, and *"on the description, not the count"* describes only the other. All six
   rows that reach it are refusing here today.
 - **#51** already has one of its corrections done: the comment in `ij1/menus.py` listing
   `File ▸ Open Samples` among the submenus "not here because nothing has measured them" is
-  gone, because wiring the submenu required removing it. Its other corrections stand.
+  gone, because wiring the submenu required removing it. Its other corrections stand — and
+  one of them is now real rather than anticipated: ADR 0012's *"all of it runs with no
+  Fiji"* is still true of Fiji, but there is now a fixture that needs the **network** once,
+  and the ADR does not say so yet. #51 owns that sentence. It should also carry the
+  corrected size — 63.0 MiB, not 24.1 MB — since the ADR's 15.1 MB arithmetic is what the
+  claim leans on.

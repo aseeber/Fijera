@@ -368,6 +368,7 @@ def _register_builtins():
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
     from pyfiji.ij1.folder_opener import FolderOpener
+    from pyfiji.ij1.url_opener import URLOpener
     from pyfiji.ij1.z_projector import ZProjector
 
     for label in LABELS:
@@ -401,6 +402,15 @@ def _register_builtins():
     # reachable by click as well as by `IJ.run` and Ctrl+L, and it is the only one of
     # the fifty-three that does anything.
     register("Image Sequence...", FolderOpener)            # import01
+    # `Menus.java:116`, and the third command whose props value carries an argument
+    # rather than a bare class name. It is the one row of `File ▸ Open Samples` that
+    # opens no image at all: it fills the sample cache, and #48's whole difficulty is
+    # that this makes its observable empty — see `url_opener`'s docstring.
+    #
+    # Registered here rather than falling into the refusal loop below, which is what it
+    # did after #47: the loop only fills gaps, so this line is what takes the row out of
+    # `NotBuilt`'s hands. The other three arms of `URLOpener.run` still raise by name.
+    register("Cache Sample Images ", URLOpener, "cache")   # Menus.java:116
 
     # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
     # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this

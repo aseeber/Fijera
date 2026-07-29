@@ -579,6 +579,44 @@ def file_keys() -> tuple[str, ...]:
     return tuple(sorted(_file))
 
 
+def get_images_url() -> str:
+    """`Prefs.getImagesURL`, `Prefs.java:365-366` — where the sample images live.
+
+    The field it returns is filled by `Prefs.load` and by nothing else on this path:
+
+        imagesURL = props.getProperty(IJ.isJava18()?"images.location":"images.location2");
+
+    which is `:329`, the **last** statement of the `if (ij!=null)` block. So it is a
+    read of `props` — `IJ_Props.txt` — and not of the user's `IJ_Prefs.txt`, which is
+    why it is not a `Key` in the registry above: there is nothing to persist and no
+    default to fall back to.
+
+    **The ternary is transcribed as a comment and not as a branch**, for the reason
+    `imagej_dir`'s rungs 3 and 4 are: `IJ.isJava18()` is `javaVersion >= 8`
+    (`IJ.java:1210-1212`) and no Fiji runs on less, so `images.location2` is
+    unreachable — and `IJ_Props.txt:437-438` gives the two keys the *same value*, so
+    the branch is unobservable twice over. Both keys are transcribed in
+    `menus.IJ_PROPS` so a reader can see that for themselves.
+
+    The table is read out of `menus` rather than held here, which is the one thing
+    about this function that is not shaped like ij1. ij1 keeps `props` on `Prefs` and
+    `Menus` reads it; PyFiji's stand-in for `IJ_Props.txt` is `menus.IJ_PROPS`, as this
+    module's own docstring has said since #30, so the read crosses in the opposite
+    direction. That is a divergence in *where the table lives*, not in what it yields,
+    and #46's argument applies: one notion of the file beats two that can drift.
+
+    `setImagesURL` (`:370-372`) has no counterpart — nothing in ij1 calls it outside
+    the applet path (`loadAppletProps`, `:357-358`), which is dead code on a desktop
+    install.
+    """
+    # Imported here, not at module scope: `menus` reaches back into this module for
+    # the hotkey rows, and a top-level import in both directions is a cycle waiting
+    # for whichever is imported first.
+    from pyfiji.ij1 import menus
+
+    return menus.IJ_PROPS["images.location"]
+
+
 def get(key: Key) -> Any:
     """The value in force: a session `set`, else the file, else the default.
 
