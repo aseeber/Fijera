@@ -1,0 +1,18 @@
+what	docs/wayfinder/jdk-decoders.tsv, written by tools/jdk_decoders.js
+java.version	1.8.0_322
+java.vm.name	OpenJDK 64-Bit Server VM
+java.vendor	Azul Systems, Inc.
+java.runtime.version	1.8.0_322-b06
+os.name	Windows 10 10.0
+os.arch	amd64
+java.awt.headless	null
+toolkit	sun.awt.windows.WToolkit
+awt.toolkit	sun.awt.windows.WToolkit
+ij1.on.classpath	yes
+ij1.version	1.54p
+ij1.build	
+Prefs.openGrayscaleJpegsAsRGB	false
+imageio.jpeg.readers	com.sun.imageio.plugins.jpeg.JPEGImageReader
+imageio.gif.readers	com.sun.imageio.plugins.gif.GIFImageReader
+imageio.png.readers	com.sun.imageio.plugins.png.PNGImageReader
+WHAT AGREED WITH THIS TABLE	ij.px/ij.lut/ij.bd are joined to docs/wayfinder/command-effects.tsv's img.px/img.lut/img.bd by tools/jdk_decoders.py --check. Those were recorded by a *running* Fiji driving the real menu row; this table is a headless jjs probe. Two independent runs of two different programs, so agreement is corroboration and not a tautology.
