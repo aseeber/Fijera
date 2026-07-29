@@ -15,10 +15,28 @@ from dataclasses import dataclass
 from pyfiji.ij1 import prefs
 from pyfiji.painter import Painter
 
-# Roi.java:63-74 — the type constants. Only the two currently drawn are needed;
-# the rest of the eleven arrive with the tools that make them.
+# Roi.java:51-52 — the type constants, all eleven on two lines. (This comment used
+# to cite `:63-74`, which is `bounds` and `cornerDiameter`; corrected by #54.)
+#
+# It also used to carry only the two that are *drawn*, saying "the rest of the eleven
+# arrive with the tools that make them". #54 is the other way in: `roi_decoder` reads
+# a type off a TIFF tag rather than from a tool, so it needs the whole table, and the
+# table belongs here rather than beside the decoder because these are the numbers
+# `ovlStr` and every future canvas share.
+#
+# **Not the same numbering the file format uses.** `RoiDecoder` has its own, and three
+# values collide with a different meaning — see `roi_decoder.STORED_RECT`.
 RECTANGLE = 0
 OVAL = 1
+POLYGON = 2
+FREEROI = 3
+TRACED_ROI = 4
+LINE = 5
+POLYLINE = 6
+FREELINE = 7
+ANGLE = 8
+COMPOSITE = 9
+POINT = 10
 
 # Roi.java:72 — `protected static Color ROIColor =
 #                    Prefs.getColor(Prefs.ROICOLOR, Color.yellow);`
@@ -59,6 +77,13 @@ class Roi:
     `channel`/`slice`/`frame` are ij1's (`Roi.java:117`), one-based, and are how
     an *overlay* Roi knows which plane to appear on. Zero means "every plane",
     which is what a Roi made without a position gets.
+
+    `xs`/`ys` are the polygon family's vertices, absolute image pixels, and empty
+    for every other type — #54, which is what first needed them. For those types
+    `x`/`y`/`width`/`height` are **derived** from these rather than stored beside
+    them: `PolygonRoi` builds a `java.awt.Polygon` and takes its bounds
+    (`PolygonRoi.java:570-575`), so the vertices are the truth and the box is a
+    summary of them.
     """
     x: int = 0
     y: int = 0
@@ -72,6 +97,8 @@ class Roi:
     name: str | None = None
     stroke_color: tuple[int, int, int] | None = None
     fill_color: tuple[int, int, int] | None = None
+    xs: tuple[int, ...] = ()
+    ys: tuple[int, ...] = ()
 
     def color(self):
         """Roi.getStrokeColor falling back to Roi.getColor — the per-Roi colour

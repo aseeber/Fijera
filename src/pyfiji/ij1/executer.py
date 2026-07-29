@@ -364,8 +364,20 @@ OPEN_SAMPLES_GAPS = {
     "Fluorescent Cells": "CompositeImage",
     "Neuron (5 channels)": "CompositeImage",
     # the row counted twice, and the message names both
-    "HeLa Cells (48-bit RGB)": "CompositeImage and no ROI decoder",
-    "Image with Overlay": "ROI decoder",
+    #
+    # **Neither of these two says "ROI decoder" any more, and #54 is why.** It is built
+    # (`roi_decoder`), and it decodes every stored type; what these two rows wait on is
+    # one level up. Every ROI whose bounds Fiji recomputes *after* decoding is refused
+    # by name, and between them these two rows hold nine of those: `HeLa Cells`' single
+    # overlay ROI is a `TextRoi` — it reports runtime type `0` because `TextRoi extends
+    # Roi`, so the cell's `0:370,490,271,21` reads as a rectangle and is not one — and
+    # `Image with Overlay` holds four more plus four `Arrow`s. `TextRoi.updateBounds`
+    # re-measures width and height through `g.getFontMetrics` and `Arrow.getBounds`
+    # returns the arrowhead's envelope, so for both rows the numbers in the file are
+    # not the numbers Fiji shows. `docs/wayfinder/awt-peer-metrics.tsv` is the surface
+    # that would answer it, measured for dialogs rather than for ROIs.
+    "HeLa Cells (48-bit RGB)": "CompositeImage and TextRoi bounds from font metrics",
+    "Image with Overlay": "TextRoi bounds from font metrics, and Arrow geometry",
 }
 
 #: The eleven rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,

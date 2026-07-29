@@ -125,6 +125,30 @@ means "per-channel ranges are independent", which all three of ij1's modes share
 represented one. ROI and overlay bytes are recovered onto `TiffHeader` and dropped —
 `RoiDecoder` is 700 lines — so a TIFF saved with a selection reopens without one.
 
+> **Closed by [#54](https://github.com/aseeber/PyFiji/issues/54), and the sentence above
+> was wrong twice.** `RoiDecoder.java` is **603 lines**, not 700 — a round number that
+> was never counted. And the size was the wrong reason to give: most of those lines
+> build ij1 `Roi` subclasses that decide *appearance*, while what a reopened selection
+> needs is type and bounds, which is a fraction of the file. `ij1/roi_decoder.py`
+> replaces the drop: `single.tif`'s selection and its two-ROI overlay now match a
+> running Fiji's own read of them (`tiff-reference.tsv`, the specimen this ADR
+> commissioned), and every stored type decodes.
+>
+> **What replaced the gap is a narrower one, and it is not in this decoder.** Five
+> subtypes are refused **by name** because ij1 recomputes their bounds *after* decoding,
+> so the numbers in the file are not the numbers Fiji shows: `TextRoi.updateBounds`
+> re-measures width and height through `g.getFontMetrics` (`TextRoi.java:489-504`) and
+> `Arrow.getBounds` returns the arrowhead's envelope (`Arrow.java:290-295`). Both
+> `File ▸ Open Samples` rows that carry an overlay are held by exactly that, so what
+> they wait on is the AWT font-metric surface `awt-peer-metrics.tsv` measures for
+> dialogs — not a reader.
+>
+> **One consequence of this ADR reverses.** A TIFF whose overlay holds a refused subtype
+> now **fails to open** where it used to open without its overlay. Under
+> [ADR 0001](0001-fidelity-target.md) that is the correct direction: an image silently
+> missing its text is a visible deviation from what Fiji draws, so opening it is a wrong
+> answer rather than a partial one.
+
 **RGB has a fixed display range, and finding that out was this ticket's doing.**
 `ColorProcessor.java:18` is `protected int min=0, max=255`, a field initialiser with no
 `findMinAndMax` behind it, so `display_range` returns 0..255 for `COLOR_RGB` instead of
