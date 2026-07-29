@@ -10,7 +10,7 @@ and every *"cannot be verified without a running Fiji"* caveat in the documents
 rested on that. **Prefer measuring to reading** — and where a document disagrees
 with a running Fiji, Fiji wins: correct the document in place.
 
-## Four techniques, cheapest one that answers the actual question
+## Five techniques, cheapest one that answers the actual question
 
 ### 1. Run the real thing
 
@@ -389,6 +389,40 @@ Arial are byte-for-byte Java2D's**, so "what ij1 draws" and "what Windows lays
 out" are one target. Watch `lfHeight` — negative is the em size, positive is the
 cell height, and `+15` returns Java2D's *12 px* advances, which is an easy way to
 measure the wrong thing convincingly.
+
+### 5. Drive the listener, when the input cannot be faked
+
+Some behaviour only fires on an event you cannot cause: a **drag** needs a real mouse
+holding a real payload, and nothing a Nashorn script does inside the JVM will produce
+one. That looks like a wall, and it is not — the *rule* can be driven even when the
+*gesture* cannot.
+
+`java.awt.dnd.DropTargetDragEvent` takes a public `DropTargetContext` and a `Point`.
+So `tools/dragdrop_rule.js` reads ij1's own listener off the `DropTarget` by reflection
+(`DropTarget.dtListener`, private), constructs an event on each of the three surfaces'
+own contexts, and calls `dragOver` directly — then reads back both the private flag it
+set and the status string it wrote. Walking `loc.x` upward until the answer flips turns
+a source reading into a boundary: **585 on all three surfaces.**
+
+Three things that make this evidence rather than a re-implementation:
+
+- **Drive the *real* object, never a copy.** The listener came off the live
+  `DropTarget`, so what ran is the class Fiji installed, at its own version, with its
+  own state. A hand-built `new DragAndDrop()` would have measured the source you were
+  trying to check.
+- **Find the boundary, not a sample.** One location that agrees proves little; the two
+  either side of the flip pin the comparison operator itself. That is what showed the
+  test is `<=` and not `<`.
+- **Read two outputs per input.** The flag *and* the status string. They agreed at every
+  sample, which is what lets either one be trusted later — the same "sample a change
+  with a control" rule technique 1 states, applied to one call instead of a loop.
+
+And be exact about what stays a reading. Here it is AWT's choice of *which coordinate
+space* it hands `getLocation()` — the rule's answer given a location is measured, the
+provenance of the location is not. Saying which half is which is the whole value; a
+write-up that called the result "measured" without splitting it would be claiming the
+part this cannot reach. See [`drag-and-drop.md`](../wayfinder/drag-and-drop.md) §2, and
+§7 for the residue.
 
 ## Reference pixels
 

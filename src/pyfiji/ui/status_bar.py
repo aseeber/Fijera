@@ -239,7 +239,34 @@ class StatusBar(QWidget):
         return False
 
     def set_status(self, s):
-        self.label.setText("" if s is None else s)
+        """The label, with the one substitution Fiji makes and ij1 does not.
+
+        **An empty message shows the version line, measured (#62).** ij1's
+        `ImageJ.showStatus` is `statusLine.setText(s)` and nothing else
+        (`ImageJ.java:312-314`), so in stock ij1 an empty string blanks the label —
+        confirmed at the same jar, `[]`. In Fiji the label comes back reading
+        `(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; `, which is
+        `ImageJ.version()`'s exact string, character for character against the value
+        #15 got by calling that private method reflectively.
+
+        It is a substitution and not a timer: a non-empty message sampled at 0, 1.5 s
+        and 4 s never moved, while an empty one was replaced *immediately*, twice.
+        `docs/wayfinder/dragdrop-status.tsv` holds both engines.
+
+        ADR 0005 makes Fiji the target, so this is Fiji's behaviour with PyFiji's own
+        honest string — the same title divergence `imagej.version` already carries.
+
+        **Here rather than in `ij1/`, for two reasons.** A module named after an ij1
+        source file must not hold a rule ij1 does not have; and in Fiji the swap
+        happens between `IJ.showStatus` and the label, which is exactly this position
+        in the chain. So `IJ.statuses` still records the `""` that
+        `DragAndDrop.dragExit` wrote, and what a teammate sees is Fiji's.
+
+        Every empty status is covered, not just drag-exit — `Executer.run`'s error
+        handler clears the status the same way (`Executer.java:75`), and in Fiji that
+        leaves the version line too.
+        """
+        self.label.setText(imagej.version() if not s else s)
 
     def focus_search(self):
         """What Fiji's `Plugins ▸ Utilities ▸ Focus Search Bar` does — Ctrl+L.

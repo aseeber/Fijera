@@ -1,0 +1,31 @@
+listener	ij.plugin.DragAndDrop
+frame.width	625
+toolbar.width	609
+toolbar.x	8
+buttonSize	30
+frame.dragEnter.flag	false
+frame.dragEnter.status	[<<Drag and Drop>>]
+frame.first_true_x	585
+frame.at_584.flag	false
+frame.at_584.status	[<<Drag and Drop>>]
+frame.at_585.flag	true
+frame.at_585.status	[<<Open as virtual stack or text image>>]
+frame.at_right_edge_624.flag	true
+toolbar.dragEnter.flag	false
+toolbar.dragEnter.status	[<<Drag and Drop>>]
+toolbar.first_true_x	585
+toolbar.at_584.flag	false
+toolbar.at_584.status	[<<Drag and Drop>>]
+toolbar.at_585.flag	true
+toolbar.at_585.status	[<<Open as virtual stack or text image>>]
+toolbar.at_right_edge_608.flag	true
+statusbar.dragEnter.flag	false
+statusbar.dragEnter.status	[<<Drag and Drop>>]
+statusbar.first_true_x	585
+statusbar.at_584.flag	false
+statusbar.at_584.status	[<<Drag and Drop>>]
+statusbar.at_585.flag	true
+statusbar.at_585.status	[<<Open as virtual stack or text image>>]
+statusbar.at_right_edge_608.flag	true
+dragExit.status	[(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; ]
+dragExit.flag	true

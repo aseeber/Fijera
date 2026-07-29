@@ -17,6 +17,7 @@ from pyfiji import fiji_menubar
 from pyfiji.ij1 import executer, image_plus, imagej, menus
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
@@ -225,6 +226,16 @@ class MainWindow(QWidget):
         # line. See `_show_image`.
         image_plus.show_listener = self._show_image
         self.marshal.show_image.connect(self._open_shown_image)
+
+        # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
+        # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
+        # works from the moment the window exists, which is why this is here rather
+        # than something a caller opts into.
+        #
+        # **Held on the instance**, like `menu_style` above and for the same kind of
+        # reason: an event filter is not owned by the widget it watches, so letting it
+        # go out of scope would stop every drop with nothing to say why. #62.
+        self.drop_filter = drag_and_drop_ui.install(self)
 
     def _build_menus(self):
         for name, items in menus.MENUS:

@@ -16,4 +16,4 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agent
 
 ## Measuring Fiji
 
-The fidelity target is a **running** Fiji at `C:\Utility\Fiji.app`, so prefer measuring to reading. Four techniques, three kinds of reference pixel, and the hazards of this desktop — read `docs/agents/measuring.md` before any measuring or capture work.
+The fidelity target is a **running** Fiji at `C:\Utility\Fiji.app`, so prefer measuring to reading. Five techniques, three kinds of reference pixel, and the hazards of this desktop — read `docs/agents/measuring.md` before any measuring or capture work.

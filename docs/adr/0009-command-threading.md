@@ -204,6 +204,29 @@ will be sharpest.~~
 > reaches one without having asked for one, and conftest's standing rule is that the
 > suite shows nothing.
 >
+> **And decision 2's wording was tested by something that is not a command
+> ([#62](https://github.com/aseeber/PyFiji/issues/62)), which is where the distinction
+> between *what* the worker is and *where* it is made started paying.** A **drop** —
+> a file dragged onto the window, the toolbar or the status bar — runs on a worker in
+> ij1 too, and ij1 starts it in `DragAndDrop.drop` (`:80-82`), not in `Executer`.
+>
+> #62's own body predicted a declared divergence here: that a drop "should almost
+> certainly go through `executer.do_command`-shaped machinery instead of a bare
+> thread". **That was wrong, and going through `Executer` would have been the
+> invention rather than the fidelity.** Decision 2 says the worker is a
+> `threading.Thread` made inside `ij1/`; `Executer.start` is merely *where* that
+> happens for a command. A drop is not a command — no menu label, no `COMMANDS` entry,
+> and `Executer.run`'s whole body is a label lookup — so routing one through
+> `do_command` would mean inventing a label ij1 never gave it.
+>
+> So the thread sits at ij1's own site and the recovery at ij1's own
+> `catch (Throwable)` (`:203-206`), one level **below** where `Executer`'s lives. The
+> only divergences are the two this ADR already declares, no priority and daemon, and
+> they needed no new decision. What the ticket does add is a second site for
+> `_run_reporting`'s argument: `NotTranscribed` has no caller to catch it on any
+> worker, so a drop reports PyFiji's own shortfall in words for the same reason a
+> command does, in the place ij1 catches.
+
 > **One thing this ticket removed rather than added.** ADR 0009's obligation on every
 > transcribed loop — poll `IJ.escape_pressed()` — has a limit that had not been stated:
 > the obligation is to poll **where ij1 polls**, and `ZProjector` never does.
