@@ -726,11 +726,19 @@ def test_a_short_file_is_padded_rather_than_throwing():
 
 
 def test_an_unreadable_format_is_refused_by_name(tmp_path):
+    """The message names the type it refused *and* the ones it has.
+
+    The second half moved in #49, which added `ZIP` — so the assertion is against
+    `TRANSCRIBED_TYPES` rather than against a sentence, and a third reader arriving
+    updates one place.
+    """
     p = tmp_path / "x.jpg"
     p.write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 128)
     with pytest.raises(opener.NotTranscribed) as e:
         opener.open_image(p)
-    assert "only TIFF and PGM are transcribed" in str(e.value)
+    assert "getFileType returned jpg (5)" in str(e.value)
+    for file_type in opener.TRANSCRIBED_TYPES:
+        assert opener.type_name(file_type).upper() in str(e.value).upper()
 
 
 # ---------------------------------------------------------------------------

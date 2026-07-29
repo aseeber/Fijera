@@ -369,6 +369,18 @@ class ImagePlus:
         # ImagePlus.java:104 — setDefaultDisplayRange's pair, per image.
         self._default_min = 0.0
         self._default_max = 0.0
+        #: ImagePlus.java:73's `private FileInfo fileInfo`, set by `setFileInfo`
+        #: (`:916-925`) and read back through `original_file_info` below. `None` until
+        #: a reader attaches one, which is the state `Z Project...`'s output and every
+        #: `ImagePlus.from_array` are in — and it is why `img.fi` reads `none` for
+        #: 54 rows of #43's effect reference.
+        self.file_info = None
+        #: ImagePlus.java:72's `private String url`, set by the `ImagePlus(String
+        #: pathOrURL)` constructor when the argument was a URL (`:154-155`). ij1 has
+        #: **two** places a URL can live and they are filled by different code:
+        #: this one by that constructor, and `fileInfo.url` by whoever opened the
+        #: bytes. `original_file_info` is where the two meet.
+        self.url = None
         #: ImagePlus.java:55's `protected ImageWindow win`, held **opaquely**. `show` puts whatever
         #: `show_listener` returns here and nothing in `ij1/` calls into it; it
         #: exists so `is_visible` can reproduce `show`'s own guard rather than a
@@ -381,6 +393,76 @@ class ImagePlus:
     def from_array(cls, title, arr, **kw):
         """The common case: a 2-D plane or a 3-D z-stack already in memory."""
         return cls(title, ArrayPlanes(arr), **kw)
+
+    @classmethod
+    def from_path_or_url(cls, path_or_url):
+        """ImagePlus(String pathOrURL), ImagePlus.java:132-158.
+
+            boolean isURL = pathOrURL.indexOf("://")>0;
+            if (isURL) imp = opener.openURL(pathOrURL);
+            else       imp = opener.openImage(pathOrURL);
+            if (imp!=null) {
+                if (imp.getStackSize()>1) setStack(imp.getTitle(), imp.getStack());
+                else setProcessor(imp.getTitle(), imp.getProcessor());
+                setCalibration(imp.getCalibration());
+                properties = imp.getProperties();
+                setFileInfo(imp.getOriginalFileInfo());
+                setDimensions(...); setOverlay(...); setRoi(...);
+                if (isURL) this.url = pathOrURL;
+                setID();
+            }
+
+        A **classmethod and not a constructor**, for the reason `from_array` is one:
+        `__init__` takes planes, and this one has to open something before it has any.
+        Returns `None` where ij1 leaves a hollow `ImagePlus` with no processor — which
+        is ij1's real behaviour and a worse one, since the caller then gets an object
+        that throws on almost every method.
+
+        `indexOf("://")>0` is the same `>0` as `url_opener.image_url`'s, and the same
+        defect: a string *starting* with `://` reports 0 and is treated as a path.
+
+        **THE COPY LIST IS THE BEHAVIOUR, and the display range is not on it.** That
+        is not an omission at either end. `setStack` hands over the *same*
+        `ImageStack`, and an `ImageStack` carries both the range and the palette on the
+        processors inside it, so the outer image reads the inner one's through shared
+        state rather than through an assignment. ADR 0007 moved the range onto the
+        `ImagePlus` as one `Lut` per channel — so the equivalent of sharing the stack
+        is passing `luts` **by reference**, which is what the constructor call below
+        does, and the range and the LUT ride along exactly as ij1's do. An explicit
+        `set_display_range(*imp.display_range())` here would be worse than redundant:
+        `display_range` substitutes 0..255 for an *unset* 8-bit range, so re-setting it
+        would turn an image whose range nothing had chosen into one whose range
+        something had.
+
+        **`composite` is deliberately not carried**, and this is the seam #50 owns.
+        ij1's outer image is a plain `ImagePlus` — the `CompositeImage` wrap happens
+        *after* this returns, in `URLOpener` at `:42-51`, and its second arm re-derives
+        the decision from `getNChannels()>1` plus a `mode=` in the description. Copying
+        the reader's flag here would pre-empt that gate with a different rule.
+
+        Not copied because there is nothing to copy: `properties` is ij1's whole
+        property map and PyFiji has the two entries anything reads (`info`,
+        `slice_label_prop`), which are carried; `setID` happens in `__init__`.
+        """
+        from pyfiji.ij1 import opener
+
+        is_url = path_or_url.find("://") > 0                  # :138
+        imp = (opener.open_url(path_or_url) if is_url          # :139-140
+               else opener.open_image(path_or_url))            # :141-142
+        if imp is None:                                        # :143
+            return None
+        out = cls(imp.title, imp.planes, image_type=imp.image_type,
+                  luts=imp.luts, calibration=imp.calibration)  # :144-148
+        out.info = imp.info                                    # :149 — `properties`
+        out.slice_label_prop = imp.slice_label_prop
+        out.slice_labels = imp.slice_labels
+        out.file_info = imp.file_info                          # :150
+        out.set_dimensions(imp.n_channels, imp.n_slices, imp.n_frames)   # :151
+        out.overlay = imp.overlay                              # :152
+        out.roi = imp.roi                                      # :153
+        if is_url:                                             # :154-155
+            out.url = path_or_url
+        return out
 
     # -- dimensions --------------------------------------------------------
     @property
@@ -1078,6 +1160,37 @@ class ImagePlus:
         """
         self.title = title
         self.repaint_window()
+
+    # -- where the bytes came from -----------------------------------------
+    def original_file_info(self):
+        """ImagePlus.getOriginalFileInfo, ImagePlus.java:2461-2469.
+
+            if (fileInfo==null & url!=null) {
+                fileInfo = new FileInfo();
+                fileInfo.width = width;
+                fileInfo.height = height;
+                fileInfo.url = url;
+                fileInfo.directory = null;
+            }
+            return fileInfo;
+
+        **`&` and not `&&`** — a bitwise and on two booleans, so both operands are
+        evaluated where `&&` would short-circuit. It makes no difference to the answer
+        here (neither side has an effect) and it is transcribed as the single `and`
+        Python has, with the difference recorded rather than hidden: a reader chasing
+        a null-pointer through this line in ij1 should know the second test always
+        runs.
+
+        The lazy branch is how an image opened *from a URL* with no reader-supplied
+        `FileInfo` still names its source. Not reachable on the warm sample path —
+        `open_zip` attaches one — and kept because it is the only thing that makes
+        `url` and `file_info` one question rather than two.
+        """
+        if self.file_info is None and self.url is not None:
+            from pyfiji.ij1.opener import FileInfo
+
+            self.file_info = FileInfo(directory=None, url=self.url)
+        return self.file_info
 
     def repaint_window(self):
         """ImagePlus.repaintWindow, ImagePlus.java:1466-1469 — no-op with no window."""

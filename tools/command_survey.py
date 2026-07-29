@@ -47,14 +47,35 @@ SEVEN PANES
 
 `--pane` limits it. Exit status is 0 when PyFiji invents nothing and the effect
 reference is self-consistent.
+
+AND ONE PAIR OF FUNCTIONS THAT NO PANE CALLS
+============================================
+`precondition` and `observable` are the *other end* of the effect reference: they put
+PyFiji into ADR 0014's recorded pre-state and re-serialise its observable in the
+reference's own key order, so a command ticket can assert its row against Fiji's
+recorded cell. `tests/test_bat_cochlea_volume.py` is the first caller and #49 the
+ticket that needed them.
+
+They live here rather than in a test file because **`prefs.load()` may run once per
+process** and this module already boots PyFiji for `pane_pyfiji` — two files each
+booting their own would be one ordering bug away from a preference silently read from
+its default. See the section header further down for the whole argument.
+
+**Deliberately not a pane.** They need the sample bytes, and `--check` must not: every
+pane above reads a committed TSV and nothing else, which is what keeps the exit status
+meaningful on a machine with no Fiji and an empty build tree.
 """
 from __future__ import annotations
 
 import argparse
 import collections
+import hashlib
+import os
 import pathlib
 import re
 import sys
+
+import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -474,6 +495,16 @@ def pane_tier(report):
 
 
 # ------------------------------------------------------- PyFiji's own menu bar
+def on_path():
+    """`src/` on `sys.path`, idempotently. The tool lives beside the package.
+
+    Separate from `pyfiji_rows`' memoised boot because two callers need the import to
+    work and only one of them may call `prefs.load()` — see `precondition`.
+    """
+    if str(ROOT / "src") not in sys.path:
+        sys.path.insert(0, str(ROOT / "src"))
+
+
 _PYFIJI = None
 
 
@@ -491,7 +522,7 @@ def pyfiji_rows():
     global _PYFIJI
     if _PYFIJI is not None:
         return _PYFIJI
-    sys.path.insert(0, str(ROOT / "src"))
+    on_path()
     from pyfiji.ij1 import prefs
     prefs.load()            # before importing anything that reads a pref at import
     from PySide6.QtWidgets import QApplication
@@ -626,6 +657,729 @@ def pane_keys(report):
                 f"in Fiji's shortcut table at all")
     for label in sorted(ours_labels - fiji_labels):
         report.note(f"    {label}")
+
+
+# ===========================================================================
+# The observable: PyFiji's side of #43's effect reference
+# ===========================================================================
+# ADR 0014 says the tier assertion is **absolute** — PyFiji's observable on specimen
+# A equals the reference's recorded cell for A, and likewise B — because the obvious
+# form of the test is vacuous: "identical across both specimens" is a property of
+# PyFiji and an unbuilt row has it for free. Making that assertion possible needs two
+# things PyFiji did not have, and #49 built both here:
+#
+#   the precondition   ADR 0014's fixed rich pre-state, reproduced in PyFiji so a row
+#                      runs against what Fiji's rows ran against — `precondition`
+#   the serialiser     the reference's own 41 keys, in its own order, so a comparison
+#                      is against the *whole cell* — `snapshot` and `observable`
+#
+# WHY HERE AND NOT IN A TEST FILE
+# ------------------------------
+# `prefs.load()` raises `PrefsLoadedTooLate` the second time, so exactly one thing per
+# process may boot PyFiji, and this module already does it for `pane_pyfiji`. Two test
+# files each booting their own would be one bug away from an ordering failure that
+# looks like a preference default. `pyfiji_rows` memoises for that reason and
+# `precondition` resets instead — see its docstring on why the two differ.
+#
+# WHAT THE SERIALISER DOES *NOT* DO, AND WHY THAT IS THE POINT
+# -----------------------------------------------------------
+# `PRODUCED` names the 27 of 41 keys PyFiji has state for. Asking for one of the other
+# 14 raises `Unmeasured`. That is the whole reason the serialiser exists rather than a
+# test comparing the handful of fields it happens to think of: a cell naming a key
+# nobody taught this to emit must **fail**, not quietly compare 20 fields out of 21.
+
+#: `command_effects.js`'s `KEYS`, verbatim and in order. The reference's `obs`
+#: columns are this order filtered to the fields either specimen moved, so a cell can
+#: be re-serialised only by walking it.
+OBSERVABLE_KEYS = (
+    "nimg", "titles", "front", "nwin", "wins", "log", "rtn", "rthead", "rt",
+    "clip", "fg", "bg", "tool", "undo", "roiman", "prefs", "props", "files",
+    "img.w", "img.h", "img.bd", "img.n", "img.dims", "img.slice", "img.pos",
+    "img.title", "img.chg", "img.lock", "img.dmin", "img.dmax", "img.lut",
+    "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
+    "img.prop", "img.fi", "img.mag", "img.win")
+
+#: The keys `snapshot` can answer. The other 14 name state PyFiji has not built:
+#: `wins`/`roiman` (no non-image window list), `log` — which PyFiji *does* have as
+#: `IJ.logs` and which is deliberately left out because the reference caps and folds
+#: it in a shape nothing has needed yet — `rtn`/`rthead`/`rt` (no `ResultsTable`),
+#: `clip` (no clipboard), `fg`/`bg`/`tool` (the toolbar's colours are not read
+#: anywhere), `prefs`/`props`/`files`, and `img.prop` (ij1's property map against
+#: PyFiji's two entries).
+PRODUCED = frozenset({
+    "nimg", "titles", "front", "nwin", "undo",
+    "img.w", "img.h", "img.bd", "img.n", "img.dims", "img.slice", "img.pos",
+    "img.title", "img.chg", "img.lock", "img.dmin", "img.dmax", "img.lut",
+    "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
+    "img.fi", "img.mag", "img.win"})
+
+
+class Unmeasured(KeyError):
+    """A cell names an observable key PyFiji cannot produce.
+
+    Raised rather than skipped, which is the difference between a test that compares
+    a whole cell and one that compares whatever it recognised. See `PRODUCED`.
+    """
+
+
+def js_number(v):
+    """A Java `double` or `int` as Nashorn's `String(v)` renders it.
+
+    The reference builds every numeric cell by string concatenation in JavaScript, so
+    a Java `double` is auto-converted to a JS number first — and JS prints an integral
+    number **without a decimal point**. That is why `img.dmax=255` and not `255.0`,
+    and why a naive `str(float(v))` disagrees with every numeric cell in the file.
+
+    Non-integral values agree by luck and then by design: both JS and Python print the
+    shortest string that round-trips to the same double, so `0.3333333333333333` is
+    the same 18 characters from either. The `1e21` bound is where JS switches to
+    exponent notation; nothing here approaches it, and it is written down so that a
+    caller who does gets a wrong answer loudly rather than a plausible one.
+    """
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    f = float(v)
+    if f == int(f) and abs(f) < 1e21:
+        return str(int(f))
+    return repr(f)
+
+
+# ---- the four digest functions --------------------------------------------
+def hex8(digest):
+    """`command_effects.js`'s `hex8` — the **first four bytes** of a SHA-256, in hex.
+
+    Eight characters, not sixty-four. A truncated digest is what makes the reference
+    readable by a person, and four bytes over 424 rows is a collision risk of about
+    one in fifty thousand — which is the reference's trade, recorded here rather than
+    re-argued: every cell is compared against a *known* value, so a collision would
+    have to be with the very value expected.
+    """
+    return digest[:4].hex()
+
+
+def dstr(s):
+    """`dstr` — SHA-256 of a string's UTF-8 bytes, through `hex8`."""
+    return hex8(hashlib.sha256(str(s).encode("utf-8")).digest())
+
+
+def bytes_of(plane):
+    """`bytesOf` — one plane's pixels as Java would lay them out. **Big-endian.**
+
+        if (cn === "[S") { bb = ByteBuffer.allocate(n*2); bb.asShortBuffer().put(px); }
+
+    `ByteBuffer.allocate` returns a buffer in `ByteOrder.BIG_ENDIAN`, and nothing in
+    the reference changes it — so a 16-bit stack's digest is over big-endian shorts
+    while numpy on x86 hands back little-endian ones. That single byteswap is the
+    difference between `95e1f19c`, which is what Fiji recorded for the 16-bit
+    specimen, and `fd623a5b`, which is what forgetting it produces.
+
+    An 8-bit plane is returned as-is (`if (cn === "[B") return px`), which is why the
+    rule is invisible on `Bat Cochlea Volume`'s own cell and has to be asserted
+    against the specimen the precondition builds.
+    """
+    if plane.dtype == np.uint8:
+        return plane.tobytes()
+    if plane.dtype == np.uint16:
+        return plane.astype(">u2").tobytes()
+    if plane.dtype == np.int32 or plane.dtype == np.uint32:
+        return plane.astype(">u4").tobytes()
+    if plane.dtype == np.float32:
+        return plane.astype(">f4").tobytes()
+    raise Unmeasured(f"bytesOf has no arm for {plane.dtype}; ij1's four are "
+                     "[B, [S, [I and [F (command_effects.js's `bytesOf`)")
+
+
+def stack_digest(imp):
+    """`stackDigest` — one running SHA-256 over every slice, in stack order.
+
+        MD.reset();
+        for (var i = 1; i <= st.getSize(); i++) MD.update(bytesOf(st.getPixels(i)));
+
+    **One digest over the concatenation, not a digest per slice.** So the slice *order*
+    is inside the answer, which is what makes it able to catch a stack assembled
+    backwards — and `ImageStack` order is ij1's index order, `position_from_index`
+    here.
+    """
+    md = hashlib.sha256()
+    for i in range(1, imp.stack_size() + 1):
+        c, z, t = imp.position_from_index(i)
+        md.update(bytes_of(imp.planes.plane(t - 1, z - 1, c - 1)))
+    return hex8(md.digest())
+
+
+def labels_digest(imp):
+    """`labelsDigest` — the slice labels joined with `|`, then hashed.
+
+        var s = "";
+        for (var i = 1; i <= st.getSize(); i++) s += "|" + st.getSliceLabel(i);
+        return dstr(path(s));
+
+    **A null label contributes the four characters `null`**, because Java's `+` on a
+    null reference appends `"null"`. So an unlabelled 114-slice stack hashes
+    `"|null" * 114` — which is `aecd27a1`, the value Fiji recorded for
+    `Bat Cochlea Volume`, and reproducing it was how this rule was confirmed rather
+    than assumed.
+
+    A leading `|` on every string, since the separator is prepended rather than joined.
+    And `path()` runs over the result: a slice label can be a file name, which is how
+    `FolderOpener`'s imports get redacted.
+    """
+    n = imp.stack_size()
+    labels = imp.slice_labels or []
+    joined = "".join("|" + ("null" if i >= len(labels) or labels[i] is None
+                            else labels[i]) for i in range(n))
+    return dstr(redact(joined))
+
+
+def lut_string(imp):
+    """`lutStr` — the palette, in three shapes.
+
+        if (cm === null) return "none";
+        if (!(cm instanceof IndexColorModel)) return "direct";
+        ... return n + ":" + hex8(reds + greens + blues);
+
+    Three outcomes and PyFiji reaches exactly one of them, which is worth saying
+    plainly rather than leaving as apparent coverage:
+
+    * **`"none"`** is a processor with no colour model at all. ij1 builds one in every
+      `ImageProcessor` constructor, so this is unreachable there too — it guards
+      against a processor mid-construction.
+    * **`"direct"`** is a `ColorProcessor`: RGB pixels carry their own colour, so
+      there is no palette to hash. PyFiji has `COLOR_RGB` as an image type and no
+      command that produces one yet.
+    * **`n + ":" + digest`** is every greyscale and indexed image — 256 entries and a
+      digest over reds, then greens, then blues, each 256 bytes.
+
+    The three-way branch is transcribed and `test_lut_string_has_all_three_shapes`
+    exercises each, because a function with two dead arms and no test saying so is how
+    a later RGB row would silently get a greyscale answer.
+    """
+    from pyfiji.ij1.image_plus import COLOR_RGB
+
+    lut = imp.lut
+    if lut is None:
+        return "none"
+    if imp.image_type == COLOR_RGB:
+        return "direct"
+    # `icm.getReds(r); icm.getGreens(g); icm.getBlues(b);` then three `MD.update`s —
+    # so the digest is 256 reds, then 256 greens, then 256 blues, and **not** the
+    # interleaved RGB triples `Lut.palette` stores. The transpose is the whole of the
+    # difference and it is not visible on a grey ramp, where all three are equal.
+    palette = lut.palette
+    md = hashlib.sha256()
+    for channel in range(3):
+        md.update(palette[:, channel].tobytes())
+    return f"{len(palette)}:{hex8(md.digest())}"
+
+
+def overlay_string(imp):
+    """`ovlStr` — the count, then a `type:x,y,w,h` per Roi.
+
+        var s = "" + ov.size();
+        for (...) s += ";" + ov.get(i).getType() + ":" + b.x + "," + ...
+
+    So a one-rectangle overlay at (4,4,8,8) is `1;0:4,4,8,8`, which is the
+    precondition's, and an absent overlay is `none` rather than `0`. The count comes
+    first and is then redundant with the parts — ij1's shape, kept, because the
+    reference's cells are what they are.
+    """
+    if imp.overlay is None:
+        return "none"
+    parts = [str(len(imp.overlay))]
+    for roi in imp.overlay:
+        parts.append(f"{roi.type}:{roi.x},{roi.y},{roi.width},{roi.height}")
+    return ";".join(parts)
+
+
+def roi_string(roi):
+    """`roiStr` — `type:x,y,w,h`, plus a mask digest for anything but a rectangle.
+
+        var s = roi.getType() + ":" + b.x + "," + b.y + "," + b.width + "," + b.height;
+        if (roi.getType() !== Roi.RECTANGLE) s += ":" + hexOfPixels(roi.getMask());
+
+    The mask arm is not transcribed: `Roi.getMask()` returns null for a rectangle and
+    a `ByteProcessor` for every other type, and PyFiji's `Roi` has no mask at all
+    (`roi.py` is bounds plus appearance). The precondition's selection is a rectangle,
+    which is the only kind any measured row's `img.roi` shows — so the arm is named
+    rather than guessed at, and a non-rectangular Roi raises.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    if roi is None:
+        return "none"
+    if roi.type != roi_module.RECTANGLE:
+        raise Unmeasured(
+            f"roiStr appends a mask digest for a non-rectangular Roi (type "
+            f"{roi.type}), and PyFiji's Roi has no mask — see `roi.py`")
+    return f"{roi.type}:{roi.x},{roi.y},{roi.width},{roi.height}"
+
+
+# ---- redaction -------------------------------------------------------------
+#: The roots `redact` names, as `(prefix, name)` pairs. Filled by `precondition`,
+#: because neither is known until it has chosen a specimen directory and loaded the
+#: preferences — module state deliberately, exactly as `command_effects.js` holds `W`
+#: and `FIJI_DIR` at module level for the same reason. **Sorted longest first when it
+#: is filled**, which is the reference's own rule and matters whenever one root is a
+#: prefix of another; the previous comment claimed the order and the code did not
+#: produce it.
+_ROOTS: list = []
+
+
+def redact(s):
+    """`command_effects.js`'s `path`, reduced to the two roots a sample row produces.
+
+    **`img.fi` records a redacted root**, so a comparison against the reference is
+    against `<fiji>/samples/bat-cochlea-volume.zip` and not against any real path.
+    Get this wrong and the assertion compares nothing — it fails on every row for the
+    same uninformative reason.
+
+    Backslashes become forward slashes **first**, then the roots are substituted, which
+    is the order the reference uses and the only one that works: `FIJI_DIR` is itself
+    forward-slashed with its trailing separator stripped
+    (`command_effects.js:349`), so a Windows path must be normalised before it can
+    match. `str.replace` rather than a regex, for the reason the reference gives — a
+    directory name holding a metacharacter must not silently fail to redact.
+
+    With `_ROOTS` empty this is just the separator normalisation, which is what a caller
+    that has not run `precondition` gets. That is honest rather than convenient: a test
+    handing this a path with no root in it — `test_fi_string_has_four_branches` does —
+    would get the same answer either way, and one handing it a real path would see the
+    real path and notice.
+
+    Not transcribed: `<pristine>`, `<repo>`, `<home>/...` and `<elsewhere>`. Those
+    exist because commands that write files put a *person's* paths into the reference;
+    nothing here writes outside the specimen directory, and the two roots below cover
+    every path a sample row can produce. Naming them is what stops a later row assuming
+    the whole of `path` is here.
+    """
+    t = str(s).replace("\\", "/")
+    for root, name in _ROOTS:
+        t = t.replace(root, name)
+    return t
+
+
+def fi_string(fi):
+    """`snapshot`'s `img.fi`, `command_effects.js`'s `s["img.fi"]`.
+
+        var d = fi.directory === null ? "" : path(String(fi.directory));
+        var n = fi.fileName === null ? "" : path(String(fi.fileName));
+        var u = fi.url === null || String(fi.url).length === 0 ? "" : path(...);
+        return (d + n === "" ? "-" : d + n) + "|" + (u === "" ? "-" : u);
+
+    **Four branches, and the asymmetry between the halves is the interesting part.**
+    The path half tests `null` on each field separately and then emptiness on the
+    *concatenation*, so a `FileInfo` with a directory and no name prints the directory;
+    the URL half tests null **or** empty on one field. That second test is the live one
+    for a zipped sample — `TiffDecoder`'s stream constructor sets `url = ""`, not null
+    (`TiffDecoder.java:90`) — and it is why `URLOpener`'s fill at `:53` uses the same
+    or-empty guard.
+
+    `fi is None` is the `imp.getOriginalFileInfo()==null` case above it, printing
+    `none`, which is what 54 rows of the reference record.
+    """
+    if fi is None:
+        return "none"
+    d = "" if fi.directory is None else redact(fi.directory)
+    n = "" if fi.file_name is None else redact(fi.file_name)
+    u = "" if not fi.url else redact(fi.url)
+    return f"{d + n if d + n else '-'}|{u if u else '-'}"
+
+
+def cal_string(cal):
+    """`snapshot`'s `img.cal` — seven fields of `ij.measure.Calibration`.
+
+        c.pixelWidth + "," + c.pixelHeight + "," + c.pixelDepth + "," + c.getUnit()
+        + "," + c.fps + "," + c.frameInterval + "," + c.getFunction()
+
+    `getFunction()` is an `int` and `Calibration.NONE` is 20, so an uncalibrated image
+    reads `1,1,1,pixel,0,0,20`. Every numeric term goes through `js_number`, which is
+    why the ones is not `1.0`.
+    """
+    return ",".join([js_number(cal.pixel_width), js_number(cal.pixel_height),
+                     js_number(cal.pixel_depth), cal.unit,
+                     js_number(cal.fps), js_number(cal.frame_interval),
+                     js_number(cal.function)])
+
+
+# ---- the snapshot ----------------------------------------------------------
+def snapshot():
+    """`command_effects.js`'s `snapshot()`, over the 27 keys of `PRODUCED`.
+
+    Reads live PyFiji state — the window manager, the undo slot, the front image — and
+    returns `key -> string`. No guard per accessor, unlike the reference's `g()`: there
+    a bad accessor must cost a cell rather than the row of a 424-row sweep, and here a
+    raise is a failing test, which is what we want.
+
+    `img.win` comes off `imp.win`, which is whatever `image_plus.show_listener`
+    returned — see `precondition` for what that is and why the frame arithmetic is
+    ij1's rather than Qt's.
+    """
+    from pyfiji.ij1.undo import Undo
+    from pyfiji.ij1.window_manager import WindowManager
+
+    images = WindowManager.images
+    imp = WindowManager.current_image
+    s = {}
+    # `getImageCount` (`WindowManager.java:133-139`) adds the batch-mode count and then
+    # substitutes 1 for a current image when the list is empty; `getWindowCount`
+    # (`:127-130`) is `imageList.size()` alone. PyFiji has no `Interpreter`, so the
+    # batch term is 0 — but **the substitution is live**, and it is ADR 0009's headless
+    # path: `set_temp_current_image` puts an image where `current_image` finds it
+    # without putting it in `_images`, which is how `IJ.run(imp, cmd)` drives a command
+    # against an image that was never shown. So `nimg` and `nwin` really do differ
+    # there, exactly as ij1's do.
+    s["nimg"] = str(len(images) or (1 if imp is not None else 0))
+    s["nwin"] = str(len(images))
+    s["titles"] = "|".join(redact(i.title) for i in images) if images else "none"
+    s["front"] = "none" if imp is None else redact(imp.title)
+    s["undo"] = str(Undo.what)
+    if imp is None:
+        for key in PRODUCED:
+            if key.startswith("img."):
+                s[key] = "noimage"
+        return s
+    w, h, nC, nZ, nT = imp.dimensions()
+    s["img.w"] = str(w)
+    s["img.h"] = str(h)
+    s["img.bd"] = str(imp.bit_depth())
+    s["img.n"] = str(imp.stack_size())
+    s["img.dims"] = f"{nC},{nZ},{nT}"
+    s["img.slice"] = str(imp.current_slice)
+    s["img.pos"] = ",".join(str(v) for v in imp.position)
+    s["img.title"] = redact(imp.title)
+    s["img.chg"] = "1" if imp.changes else "0"
+    s["img.lock"] = "1" if imp.locked else "0"
+    lo, hi = imp.display_range()
+    s["img.dmin"] = js_number(lo)
+    s["img.dmax"] = js_number(hi)
+    s["img.lut"] = lut_string(imp)
+    s["img.px"] = stack_digest(imp)
+    s["img.labels"] = labels_digest(imp)
+    s["img.roi"] = roi_string(imp.roi)
+    s["img.ovl"] = overlay_string(imp)
+    s["img.thr"] = ("none" if not imp.is_threshold()
+                    else f"{js_number(imp.min_threshold)}-"
+                         f"{js_number(imp.max_threshold)}")
+    s["img.cal"] = cal_string(imp.calibration)
+    s["img.fi"] = fi_string(imp.original_file_info())
+    s["img.mag"] = "none" if imp.win is None else js_number(imp.win.mag)
+    s["img.win"] = ("none" if imp.win is None
+                    else ",".join(str(v) for v in imp.win.bounds))
+    return s
+
+
+def cell_keys(cell):
+    """A recorded `obs_a`/`obs_b` cell as an ordered list of `(key, value)`.
+
+    The cells are `"; "`-joined `key=value`, and a value may itself contain `=` — the
+    `prefs` delta does — so the split is on the **first** one only.
+    """
+    if cell in ("", "-"):
+        return []
+    out = []
+    for part in cell.split("; "):
+        key, _, value = part.partition("=")
+        out.append((key, value))
+    return out
+
+
+def observable(keys):
+    """`keys` re-serialised from live state, in the reference's own `key=value; …` form.
+
+    Ordered by the caller, which for a cell comparison means ordered by the cell — so
+    `observable([k for k, _ in cell_keys(cell)])` against the cell itself compares
+    **the whole thing**, order included. Any key `snapshot` did not produce raises
+    `Unmeasured` rather than being dropped, which is the property this exists for.
+    """
+    s = snapshot()
+    parts = []
+    for key in keys:
+        if key not in OBSERVABLE_KEYS:
+            raise Unmeasured(f"{key!r} is not one of the reference's 41 keys")
+        if key not in s:
+            raise Unmeasured(
+                f"the reference's cell names {key!r} and PyFiji has no state for it. "
+                f"`PRODUCED` lists the {len(PRODUCED)} keys `snapshot` answers")
+        parts.append(f"{key}={s[key]}")
+    return "; ".join(parts)
+
+
+# ---- the precondition ------------------------------------------------------
+#: ADR 0014's selection, `command_effects.js`'s `ROI_X`/`ROI_Y`/`ROI_W`/`ROI_H`.
+ROI_X, ROI_Y, ROI_W, ROI_H = 32, 32, 16, 16
+
+#: `dialogpos-env.tsv`'s `ijframe bounds` and `screen1 maxWindowBounds` — the two
+#: measurements the cascade's origin is derived from. Both are the *same desktop*
+#: #43 ran on, measured by #42's reference, which is what makes `img.win` derivable
+#: at all: `command-effects-env.tsv` records only ij1's answer (`1552,121`) and not
+#: the frame it came from.
+MAIN_WINDOW_BOUNDS = (1552, 0, 625, 116)
+MAX_WINDOW = (0, 0, 2560, 1392)
+
+
+class _Window:
+    """What `image_plus.show_listener` hands back here: a frame rectangle, no widget.
+
+    `ImagePlus.win` is held opaquely — `ij1/` never calls into it — so the harness may
+    put anything there, and what #43's reference reads off a window is exactly two
+    things: `getBounds()` and the canvas's magnification.
+
+    **This is not PyFiji's window and does not pretend to be.** PyFiji's is frameless
+    (`image_window.window_height`); the reference measured ij1's decorated AWT frame on
+    a specific desktop. So the bounds here are `image_window.place_window`'s — ij1's
+    cascade and inset arithmetic, run over the image's own dimensions — which is what
+    lets `img.win` be *derived* and compared rather than copied out of the cell.
+    """
+
+    def __init__(self, bounds, mag):
+        self.bounds = bounds
+        self.mag = mag
+
+
+def specimen_planes(which):
+    """One of the reference's two specimens, from `command_effects.js`'s own formula.
+
+    **The formula and not a committed file.** Fiji built these with `new ByteProcessor`,
+    saved them with its own `FileSaver` and reopened them with its own `Opener`, so a
+    byte comparison here would be against a TIFF nobody has. What both sides can share is
+    the arithmetic — and the digests it produces are checked against the ones Fiji
+    recorded, `d3ad2131`/`b59b3f49` for A and `95e1f19c`/`e223743b` for B, which is what
+    makes the reproduction evidenced rather than merely plausible.
+
+    A — `buildSpecimenA`, `:1097-1108`: 64x64x17 8-bit, `(x*4+y*7+z*11)%256`, with four
+    pixels of slice 1 overwritten so the stack holds 0, 255, 127 **and** 128 — the two
+    values a rounding rule has to disagree about.
+
+    B — `buildSpecimenB`, `:1109-1129`: 96x64x16 16-bit, and slice 1 is confined to
+    `61000..62294` so it holds neither the global minimum nor the global maximum. That
+    is the only way a display range taken from slice 1 differs from one taken from the
+    stack, which is ADR 0014's second rule with somewhere to show.
+
+    Labels are `"A1".."A17"` and `"B1".."B16"`, which the digest is over.
+
+    Returns `(planes, labels, display_range)`. **The third is B's alone and it is
+    load-bearing**: `buildSpecimenB` ends with `imp.setDisplayRange(60000, 65535)`
+    (`:1128`) and `FileSaver` then writes `min=`/`max=` into the ImageJ header, so B
+    reopens at the range it was saved with. A caught this — the range was dropped here
+    at first, B reopened autoscaled to slice 1's `61000..62294`, and *the row's own cell
+    could not see it*, because `Bat Cochlea Volume` replaces the front image with an
+    8-bit one and both cells end at `0..255`. It took the before-side comparison against
+    Fiji to find, which is what that test is for. A sets no range and keeps
+    `ByteProcessor`'s 0..255.
+    """
+    if which == "a":
+        z, h, w = 17, 64, 64
+        arr = np.zeros((z, h, w), np.uint8)
+        for k in range(1, z + 1):
+            for y in range(h):
+                for x in range(w):
+                    arr[k - 1, y, x] = (x * 4 + y * 7 + k * 11) % 256
+        arr[0, 0, 0], arr[0, 0, 1] = 0, 255                    # :1105
+        arr[0, 0, 2], arr[0, 0, 3] = 127, 128
+        return arr, [f"A{i}" for i in range(1, z + 1)], None
+    z, h, w = 16, 64, 96
+    arr = np.zeros((z, h, w), np.uint16)
+    for k in range(1, z + 1):
+        for y in range(h):
+            for x in range(w):
+                arr[k - 1, y, x] = (61000 + ((x * 5 + y * 13) % 2000) if k == 1
+                                    else 60000 + ((x * 5 + y * 13 + k * 29) % 5536))
+    arr[1, 0, 0], arr[1, 0, 1] = 65535, 60000                  # :1125
+    return arr, [f"B{i}" for i in range(1, z + 1)], (60000.0, 65535.0)   # :1128
+
+
+def precondition(which, directory):
+    """ADR 0014's fixed rich precondition, in PyFiji. Returns its pre-state string.
+
+    `command_effects.js`'s `reset(which)` (`:1219-1319`), reduced to the state PyFiji
+    has. The ADR's argument for it is the fifteenth caution's: *"nothing moved"* with
+    `roi=none` is uninformative and with `roi=32,32,16,16` it is a finding, and 46 rows
+    in four classes have nothing to move without a selection or a clipboard.
+
+    **`prefs.reset()` and then `load()`, where `pyfiji_rows` memoises instead.** The
+    two want opposite things from the same one-shot guard: `pyfiji_rows` must not load
+    twice, and this must load *after* changing directory, because
+    `Prefs.getImageJDir` freezes `user.dir` on first ask (`prefs.imagej_dir`) and the
+    sample cache hangs off it. `reset()` clears both the read log and that freeze,
+    which is the only honest model of a second launch — see its docstring.
+
+    WHAT IS HERE, AND WHAT PYFIJI HAS NO STATE FOR
+    ---------------------------------------------
+    Eleven of the reference's thirteen pre-state terms are reproduced from live state:
+    the specimen's dimensions and depth, slice 1, the magnification, the selection, the
+    overlay, the threshold at 20% and 78% of the specimen's own range, the undo slot,
+    the pixel edit, `changes`, the two windows and the file backing. **Two are not**:
+    `clip=16x16` needs `ImagePlus.getClipboard` and `rt=2` needs a `ResultsTable`, and
+    PyFiji has neither — so both read `none` here and
+    `test_the_precondition_is_fijis_own` names exactly those two and fails if a third
+    ever joins them. Emitting the literals to make the string match would be the
+    fifteenth caution's own mistake with the evidence pointed the other way.
+
+    **Arming the undo slot to `FILTER` is load-bearing.** `undo=0` in a cell is
+    trivially true of a slot that started empty, so without this the row's `undo` key
+    would assert nothing at all — which is the ADR's fifteenth caution about inertness
+    needing a control, aimed at one field.
+    """
+    on_path()
+    from pyfiji.ij1 import image_plus, image_window, prefs
+    from pyfiji.ij1.image_plus import ImagePlus, java_round
+    from pyfiji.ij1.roi import Roi
+    from pyfiji.ij1.undo import FILTER, Undo
+    from pyfiji.ij1.window_manager import WindowManager
+
+    directory = pathlib.Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    cwd = os.getcwd()
+    os.chdir(ROOT / "build")                    # so the sample cache is `build/samples`
+    prefs.reset()
+    prefs.load()
+    os.chdir(cwd)
+
+    # Longest first, sorted rather than asserted — see `_ROOTS`. `<fiji>` is
+    # `IJ.getDirectory("imagej")` with one trailing separator stripped, exactly as
+    # `command_effects.js:349` builds it.
+    _ROOTS[:] = sorted(
+        [(str(directory).replace("\\", "/").rstrip("/"), "<tmp>"),
+         (prefs.imagej_dir().replace("\\", "/").rstrip("/"), "<fiji>")],
+        key=lambda pair: -len(pair[0]))
+
+    WindowManager.reset()
+    Undo.reset()
+    cascade = image_window.WindowCascade()      # `resetWindowCascade`, :648-655
+    base = image_window.cascade_base(MAIN_WINDOW_BOUNDS, MAX_WINDOW)
+
+    def show(imp):
+        """`ImageWindow`'s constructor, reduced to the two fields `snapshot` reads.
+
+        **`addWindow` before `setLocationAndSize`, and that order decides two cells.**
+        `WindowManager.addWindow` (`:103`) reaches `addImageWindow`, which appends to
+        `imageList` and *then* calls `setCurrentWindow` (`WindowManager.java:310-317`);
+        `setLocationAndSize` is `:130`, after both. So the new image is already in the
+        list when the cascade counts windows — see `image_window.WindowCascade` — and
+        `setCurrentWindow`'s `Undo.reset()` has already fired, which is the whole of why
+        the row's cell reads `undo=0`.
+
+        `set_current_image` rather than `add_image`: the second appends and nothing
+        else, so it would leave the undo slot armed and `front` on the outgoing image —
+        two of the 21 keys wrong for one missing call.
+        """
+        WindowManager.set_current_image(imp)               # ImageWindow.java:103
+        band = ((image_window.SELECTOR_HEIGHT,) if imp.stack_size() > 1 else ())
+        bounds, mag = image_window.place_window(
+            cascade, imp.width, imp.height, len(WindowManager.images),
+            base, MAX_WINDOW, band)                        # :130
+        return _Window(bounds, mag)
+
+    image_plus.show_listener = show
+
+    # The second window first, so the specimen ends up frontmost and current (:1262).
+    second = ImagePlus("second", np.zeros((16, 16), np.uint8))
+    second.show()
+
+    arr, labels, display_range = specimen_planes(which)
+    path = directory / "s.tif"
+    _write_specimen(path, arr, labels, display_range)
+    imp = _reopen(path)
+    imp.title = "s.tif"
+    imp.show()
+    WindowManager.set_current_image(imp)                   # :1270
+    imp.set_slice(1)                                       # :1272
+
+    # `ImageStatistics` over the current slice, and the *rule* is fixed at 20% and 78%
+    # of the specimen's own range while the resolved numbers are specimen-relative
+    # (:1276-1279). `Math.round` is half-up on a positive value, which `java_round` is.
+    plane = imp.plane()
+    lo_v, hi_v = float(plane.min()), float(plane.max())
+    lo = java_round(lo_v + 0.20 * (hi_v - lo_v))
+    hi = java_round(lo_v + 0.78 * (hi_v - lo_v))
+
+    imp.roi = Roi(ROI_X, ROI_Y, ROI_W, ROI_H)              # :1281
+    imp.overlay = [Roi(4, 4, 8, 8)]                        # :1282-1284
+    imp.min_threshold, imp.max_threshold = float(lo), float(hi)          # :1285
+
+    # An undoable edit just performed: the slot set the way a filter sets it, *then* a
+    # pixel actually changed (:1289-1294). Order matters — `Undo.setup` copies the
+    # planes by reference, so setting up after the edit would record the edited state.
+    Undo.setup(FILTER, imp)                                # :1289
+    # `ip.get(0, 1)` is (x, y) and a numpy plane is [y, x] — so this is (1, 0), and
+    # writing it the other way round would edit a different pixel and still produce a
+    # plausible `edit=` term. It is the specimen's own values that catch it: A's (0,1)
+    # is 18 and its (1,0) is 4.
+    slice1 = imp.planes.plane(0, 0, 0)                     # a view, not a copy
+    was = int(slice1[1, 0])                                # :1290
+    now = (was + 1) % (256 if imp.bit_depth() == 8 else 65536)            # :1291
+    slice1[1, 0] = now                                     # :1292
+    imp.changes = True                                     # :1293
+
+    # The pre-state column's own format, which is **not** the observable's. `ovl`
+    # here is `count:x,y,w,h` where `ovlStr` is `count;type:x,y,w,h` — the reference
+    # writes this one by hand (`command_effects.js:1311-1316`) and the difference is
+    # one semicolon and the Roi type. Derived from the live overlay rather than
+    # written out, so the term still fails if the overlay is not there.
+    ovl = imp.overlay[0]
+    return (f"img={imp.width}x{imp.height}x{imp.stack_size()}:{imp.bit_depth()}bit"
+            f" slice={imp.current_slice} mag={js_number(imp.win.mag)}"
+            f" roi={ROI_X},{ROI_Y},{ROI_W},{ROI_H}"
+            f" ovl={len(imp.overlay)}:{ovl.x},{ovl.y},{ovl.width},{ovl.height}"
+            f" thr={lo}-{hi}"
+            f" undo={_undo_name(Undo.what)} edit=0,1:{was}>{now}"
+            f" chg={'1' if imp.changes else '0'}"
+            # `clip` and `rt` are the two terms PyFiji has no state for — see the
+            # docstring. `wins` counts *image* windows here, which is a third meaning
+            # of the word: the pre-state's `wins`, the observable's `wins` key
+            # (`getNonImageTitles`) and `nwin` (`imageList.size()`) are all different.
+            f" clip=none rt=none wins={len(WindowManager.images)}"
+            f" file={redact(str(path))} wpos=reset")
+
+
+def _undo_name(what):
+    """`FILTER` as the pre-state column spells it. The reference writes the word where
+    the `undo` observable key writes the number, so both spellings are needed."""
+    from pyfiji.ij1 import undo
+
+    for name in ("NOTHING", "FILTER", "TYPE_CONVERSION", "PASTE"):
+        if getattr(undo, name) == what:
+            return name
+    return str(what)
+
+
+def _write_specimen(path, arr, labels, display_range=None):
+    """The specimen as an ij1-style TIFF stack, through tifffile.
+
+    `FileSaver.saveAsTiffStack` is what Fiji used, and PyFiji has no writer — ADR 0012
+    bought a reader. So this writes the same *content* with tifffile's ImageJ mode: one
+    IFD per slice, `images=N` in the description, and the labels in private tag 50839
+    where `opener.read_header` looks for them. The bytes on disk are not Fiji's; the
+    pixels, the labels and the dimensions that come back out are, and the digests are
+    what proves it.
+
+    `display_range` becomes `min=`/`max=` in the description, which is where
+    `FileSaver.getDescriptionString` puts an ImagePlus's range and where
+    `FileOpener.setCalibration` reads it back (`:453-461`). Without it B reopens
+    autoscaled — see `specimen_planes`.
+    """
+    import tifffile
+
+    metadata = {"Labels": labels, "axes": "ZYX"}
+    if display_range is not None:
+        metadata["min"], metadata["max"] = display_range
+    tifffile.imwrite(str(path), arr, imagej=True, metadata=metadata)
+
+
+def _reopen(path):
+    """`IJ.openImage(W + "/s.tif")` (`:1266`) — through PyFiji's own reader.
+
+    The round trip is the point: the reference's specimen is a file ij1 authored *and
+    reopened*, so anything the writer and reader disagree about is already inside
+    Fiji's recorded digests. Reopening here rather than using the array in memory keeps
+    that true on this side.
+    """
+    from pyfiji.ij1 import opener
+
+    imp = opener.open_image(path)
+    if imp is None:
+        raise RuntimeError(f"could not reopen specimen {path}")
+    return imp
 
 
 PANES = {"counts": pane_counts, "origin": pane_origin, "mechanism": pane_mechanism,

@@ -896,9 +896,14 @@ class FolderOpener:
 
         `fi.fileFormat = UNKNOWN` and `fi.fileName = ""` (`:382-384`) deliberately
         break the link back to any one file: an imported stack cannot be saved over
-        its source. There is no `FileInfo` here (ADR 0012), so what carries is the
-        absence — nothing in the result names a source file, which is also why
-        `Slice_Label` is only set for a one-slice stack.
+        its source. **There is an `opener.FileInfo` since #49 and this still attaches
+        none**, which is the same outcome by the same intent: `original_file_info()`
+        returns `None`, `img.fi` reads `none`, and nothing in the result names a source
+        file. That is also why `Slice_Label` is only set for a one-slice stack. Writing
+        `FileInfo(file_format=FORMAT_UNKNOWN, file_name="")` would be closer to ij1's
+        letter and would put a `-|-` where ij1's own reference records `none` — the
+        distinction being that ij1 *has* a FileInfo it then blanks, and here the
+        `ImagePlus` never had one to blank.
         """
         arr = np.stack(planes)                                 # :376-377
         imp2 = ImagePlus(title, ArrayPlanes(arr))

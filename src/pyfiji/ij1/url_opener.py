@@ -5,14 +5,28 @@ one of `IJ_Props.txt`'s thirty `open<NN>` rows, `Cache Sample Images ` from
 `Menus.java:116`, and six of Fiji's own with an absolute URL in place of a name (#47).
 It is also `File ▸ Import ▸ URL...` (`import08`).
 
-**One of its four arguments is built** (`:27-32`): `"cache"`, which is
-`Cache Sample Images `. The other three raise —
+**Two of its four arguments are built** (`:27-32`): `"cache"`, which is
+`Cache Sample Images `, and a **sample name**, which is the other 36 rows — see
+`open_sample`. The remaining two raise —
 
 * `""` opens a *"Enter a URL"* dialog and then dispatches on the extension across
   **five** arms (`:75-104`), two of which launch a browser.
-* a name or URL opens that image, through the `CompositeImage` gate at `:38-59` whose
-  two arms #50 owns.
 * a path ending `StartupMacros.txt` installs macros, and PyFiji has no interpreter.
+
+A sample name reaching `open_sample` still refuses for 25 of the 36, and it refuses
+from *inside* rather than at the door: which rows work is a property of ADR 0012's
+reader set and of the `CompositeImage` gate, not of this dispatch, so
+`executer.OPEN_SAMPLES_GAPS` answers a click before it gets here and the arms below
+name what is missing when one does.
+
+TIER (ADR 0014) — **invariant**, for both rows this module puts on screen.
+`Cache Sample Images ` moves nothing #43's reference has a column for, and
+`Bat Cochlea Volume`'s cell is identical against the 8-bit and the 16-bit specimen:
+the row replaces the front image outright, so nothing about the outgoing one survives
+into the observable. Measured, in `docs/wayfinder/command-effects.tsv`'s `tier`
+column, and asserted against both recorded cells in
+`tests/test_bat_cochlea_volume.py` rather than as cross-specimen agreement, which an
+unbuilt row satisfies for free.
 
 WHAT THIS ROW'S EVIDENCE IS, SINCE IT HAS NO OBSERVABLE
 ------------------------------------------------------
@@ -53,6 +67,7 @@ import os
 from pyfiji.ij1 import menus, plugin_installer, prefs
 from pyfiji.ij1.ij import IJ, get_directory
 from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.image_plus import ImagePlus
 
 #: The submenu whose rows are the sample list. ij1 asks
 #: `Menus.getImageJMenu("File>Open Samples")` (`:188`) and walks the live AWT menu;
@@ -238,8 +253,77 @@ def cache_sample_images():
     IJ.show_status("")                                  # :182
 
 
+def open_sample(url_or_name):
+    """`URLOpener.run`'s sample arm, `:32-60` — one row, on screen.
+
+    The tracer bullet of #45: click `Bat Cochlea Volume` and a 121x154 8-bit stack of
+    114 slices appears where Fiji puts it. Eleven of the 42 rows resolve entirely
+    through this and ADR 0012's TIFF reader.
+
+    THE FI FILL IS THE ONLY LINE HERE WITH A LASTING EFFECT
+    ------------------------------------------------------
+    `:52-56` is the whole reason a sample's `img.fi` names a URL at all::
+
+        FileInfo fi = imp.getOriginalFileInfo();
+        if (fi!=null && (fi.url==null || fi.url.length()==0)) {
+            fi.url = url;
+            imp.setFileInfo(fi);
+        }
+
+    The guard is on the URL being **absent or empty**, and `open_zip`'s stream path
+    leaves it empty rather than null (`TiffDecoder.java:90`) — so the empty test is the
+    live one and the null test is dead on this path. Between them `open_zip` and this
+    produce the row's two-part cell: the archive on disk, then the URL it came from.
+
+    `setFileInfo(fi)` is a **no-op through a mutation**: `fi` is already the object
+    `getOriginalFileInfo` returned, so the field is set before the setter is called.
+    ij1's own call does one thing this cannot — `setFileInfo` nulls `fi.pixels` and
+    fires a `SAVED` notification when `fi.imageSaved` is set (`ImagePlus.java:916-925`)
+    — and neither field exists here. Transcribed as the assignment it is, with the two
+    absent effects named.
+
+    NOT TRANSCRIBED, and each one is somebody's ticket rather than a shortcut:
+
+    * **`:37-38`, `convertGrayJpegTo8Bits`** for a `COLOR_RGB` result. No zipped-TIFF
+      row can be RGB and every JPEG row is in `executer.OPEN_SAMPLES_GAPS`.
+    * **`:39`, `WindowManager.checkForDuplicateName = true`**, which makes the *next*
+      `addWindow` rename a colliding title. PyFiji's `make_unique_name` exists
+      (`window_manager.py`) and nothing sets a flag to arm it; the eleven sample titles
+      are distinct and the precondition's two windows are `second` and `s.tif`, so no
+      measured row can collide. A row opened twice would, and that is a real gap.
+    * **`:41-51`, the `CompositeImage` gate's two arms** — `#50` owns both, and
+      `executer.OPEN_SAMPLES_GAPS` names its six rows. Refused here by name rather
+      than fallen through, because a multi-channel sample opened as a plain image looks
+      like a success.
+    * **`:57`, `Opener.getLoadRate`**, the *"(2.3MB/sec)"* suffix `show` puts in the
+      status line. It needs a start time this has (`:33`) and a formatter this does not,
+      and the status line is not in #43's reference.
+    * **`:58-60`, the `flybrain`/`t1-head` mid-slice jump.** `imp.setSlice(size/2)`
+      for exactly two title prefixes, and `Fly Brain` is one of the eleven — so it is
+      transcribed rather than dropped, since the row it changes is in scope.
+    """
+    url = image_url(url_or_name)                        # :35
+    imp = ImagePlus.from_path_or_url(url)               # :36
+    if imp is None:
+        return
+    if imp.n_channels > 1:                              # :41-51 — #50's gate
+        raise NotTranscribed(
+            f"{url_or_name} opened with {imp.n_channels} channels, so ij1 wraps it in "
+            "a CompositeImage (URLOpener.java:41-51). #50 owns both arms — the "
+            "`fi.fileType==RGB48` one at `:42-43` and the `mode=` one at `:44-50`")
+    fi = imp.original_file_info()                       # :52
+    if fi is not None and not fi.url:                   # :53
+        fi.url = url                                    # :54
+        imp.file_info = fi                              # :55 — see above
+    imp.show()                                          # :57
+    title = imp.title                                   # :58
+    if title is not None and title.startswith(("flybrain", "t1-head")):   # :59
+        imp.set_slice(imp.stack_size() // 2)            # :60
+    return imp
+
+
 class URLOpener:
-    """`URLOpener.run`'s argument dispatch, `:25-32`. One of four arms is built."""
+    """`URLOpener.run`'s argument dispatch, `:25-32`. Two of four arms are built."""
 
     def run(self, arg):
         if arg == "cache":                              # :28
@@ -252,6 +336,4 @@ class URLOpener:
             raise NotTranscribed(
                 "URLOpener.openTextFile's macro install (URLOpener.java:124-150)")
         else:
-            raise NotTranscribed(
-                f"URLOpener's image-opening branch for {arg!r} "
-                "(URLOpener.java:32-60) — #50 owns its CompositeImage gate")
+            open_sample(arg)                            # :32-60

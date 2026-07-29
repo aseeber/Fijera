@@ -161,8 +161,16 @@ instrument and one was a distinction the ticket had not drawn.
 front image from the specimen to `o.tif`, so every front-image field reads `64>8` on one
 pass and `96>8` on the other: the *after* values agree exactly and only the *before*
 values differ, because the precondition differs by construction. So `obs` is the
-observable — the readable diff `field=before>after`, and what PyFiji will be asserted
-against — and **`after`** is its after-side alone, which is what the tier compares.
+observable — the readable diff `field=before>after`, and what a person reads — and
+**`after`** is its after-side alone, which is what the tier compares.
+
+> **Corrected by [#49](https://github.com/aseeber/PyFiji/issues/49).** This paragraph
+> used to say `obs` was *"what PyFiji will be asserted against"*, and the first row to be
+> asserted showed why it cannot be: `obs` carries a before-value, the before-value is the
+> precondition's, and PyFiji's precondition is a reproduction rather than the same
+> object. `after` is what a transcription can be held to, and it is what
+> `tests/test_bat_cochlea_volume.py` compares — the two halves of the sentence had the
+> right distinction and the wrong assignment.
 
 **The after-side is taken over the union of the fields *either* pass moved.** "Did not
 move" and "moved to the value it already held" are the same outcome and not the same
@@ -175,6 +183,38 @@ The column is `after` and not `eff`, because in [`CONTEXT.md`](../../CONTEXT.md)
 an **effect** is *everything* a command changes and an **observable** is the part of it
 this reference can see — so a column named for the broadest term in the vocabulary while
 holding the narrowest projection of it would be read exactly backwards.
+
+### Asserting a cell from PyFiji's side, and the one field that is not a read
+
+[#49](https://github.com/aseeber/PyFiji/issues/49) built the other end of this reference —
+`tools/command_survey.py`'s `precondition` and `observable` — and two things about it are
+worth having written down here rather than only in the tool.
+
+**Twenty of the twenty-one fields in a cell are a read. `img.win` is a calculation.**
+Every other key asks PyFiji a question it can answer directly; `img.win` is
+`java.awt.Window.getBounds()`, the **decorated AWT frame** on the two-monitor desktop this
+reference ran on, and PyFiji's own image window is frameless. So there is nothing to read.
+What is reproduced instead is ij1's arithmetic — `ImageWindow`'s cascade statics, its
+small-image margins and `ImageLayout.preferredLayoutSize` — in `ij1/image_window.py`, and
+the *origin* it starts from is a second measurement: `dialogpos-env.tsv` recorded the
+ImageJ frame at `1552,0 625x116`, and `xbase, ybase = ijBounds.x, ijBounds.y + height + 5`
+turns that into the `1552,121` this reference's env row records ij1 deriving for itself.
+Five measured cases close with residual 0, three from
+[`stackwin-geometry.tsv`](stack-window.md) and two from this file's own cells.
+
+**The precondition reproduces eleven of its thirteen terms and names the other two.**
+`clip=16x16` needs `ImagePlus.getClipboard` and `rt=2` needs a `ResultsTable`; PyFiji has
+neither, so both read `none` on that side and the test asserts that **exactly** those two
+differ. Emitting the reference's literals to make the string match would be this file's
+own fifteenth-caution argument with the evidence pointed the other way. The nine
+specimen-relative terms — the threshold at 20%/78% of each specimen's range, the pixel
+edit — come out of the formula rather than out of the column, which is what makes them
+evidence.
+
+One encoding worth knowing before comparing anything against these columns: **every
+numeric cell was built by JavaScript string concatenation**, so a Java `double` was
+auto-converted to a JS number first and an integral one printed without a decimal point.
+`img.dmax=255`, never `255.0`.
 
 ### Four more sources of false divergence, all removed
 

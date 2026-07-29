@@ -11,7 +11,12 @@ exactly one module here:
     toolbar.py           ij/gui/Toolbar.java
     progress_bar.py      ij/gui/ProgressBar.java
     image_canvas.py      ij/gui/ImageCanvas.java
-    image_window.py      ij/gui/ImageWindow.java
+    image_window.py      ij/gui/ImageWindow.java  (also ij/gui/StackWindow.java,
+                                            ij/gui/ImageLayout.java and
+                                            ij/gui/ScrollbarWithLabel.java — the
+                                            frame height spans all four; plus the
+                                            location cascade and the insets #49
+                                            needed to derive `img.win`)
     image_plus.py        ij/ImagePlus.java  (also stands in for ij/ImageStack.java
                                             — see ADR 0007 on why the stack is a
                                             PlaneSource and not its own module)
@@ -24,11 +29,13 @@ exactly one module here:
                                             window is ui/command_finder.py and
                                             the boundary is ADR 0013)
     undo.py              ij/Undo.java
-    opener.py            ij/io/Opener.java  (getFileType's whole switch and two of
-                                            its twenty readers, plus the header half
-                                            of ij/io/FileOpener.java — the seam
-                                            between tifffile and transcription
-                                            is ADR 0012)
+    opener.py            ij/io/Opener.java  (getFileType's whole switch and three of
+                                            its twenty readers — TIFF, PGM and the
+                                            zipped TIFF #49 added — plus the header
+                                            half of ij/io/FileOpener.java and three
+                                            fields of ij/io/FileInfo.java. The seam
+                                            between tifffile and transcription is
+                                            ADR 0012; openURL is the warm half only)
     pgm_reader.py        ij/plugin/PGM_Reader.java  (four greyscale branches of
                                             six; ij1 reaches it by
                                             IJ.runPlugIn, not by a method)
@@ -59,10 +66,12 @@ exactly one module here:
                                             checkbox; RGB, doHyperStackProjection and
                                             float-AVG's double accumulator raise by
                                             name)
-    url_opener.py        ij/plugin/URLOpener.java  (only its `"cache"` argument —
-                                            `Cache Sample Images `; the other three
-                                            arms of its four-way dispatch raise by
-                                            name — #48)
+    url_opener.py        ij/plugin/URLOpener.java  (two of its four arguments:
+                                            `"cache"` is `Cache Sample Images ` (#48)
+                                            and a sample name opens that sample
+                                            (#49). The URL dialog and the macro
+                                            install raise by name, as does the
+                                            CompositeImage gate #50 owns)
     plugin_installer.py  ij/plugin/PluginInstaller.java  (only `download(String,
                                             String)`, the fetch the sample cache
                                             borrows; nothing of the installer itself)

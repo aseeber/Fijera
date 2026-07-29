@@ -407,8 +407,13 @@ def run(path):
     `getOriginalFileInfo()` on the result is a stub in ij1: `PGM_Reader.java:91-95`
     builds a bare `FileInfo` with only the format, directory and name set, so
     anything reading dimensions back out of it gets **zeros** for a 4302x2862
-    image (#28). There is no `FileInfo` here to be a stub of, which is the same
-    absence with nothing pretending otherwise.
+    image (#28). #49 gave PyFiji an `opener.FileInfo` and **this still attaches
+    none**, deliberately: ij1's three fields are the three PyFiji's has, so a
+    faithful copy would reproduce the stub exactly — and the zeros that make it a stub
+    are `width` and `height`, two fields PyFiji's `FileInfo` does not carry because
+    nothing measured reads them. A copy would therefore be a stub of a stub, with the
+    part that surprises anyone left out. `None` says the same thing and cannot mislead;
+    a ticket that needs `File ▸ Save` on a PGM owns the rest.
 
     **The slice label is the empty string, and that is load-bearing.** All four
     greyscale branches build their stack with `stack.addSlice("", ip)`
