@@ -2,8 +2,11 @@
 
 What [#47](https://github.com/aseeber/PyFiji/issues/47) put on screen, what it found
 there that its own ticket said was not, what
-[#48](https://github.com/aseeber/PyFiji/issues/48) then put on disk, and what the next
-three tickets of [#45](https://github.com/aseeber/PyFiji/issues/45) inherit from both.
+[#48](https://github.com/aseeber/PyFiji/issues/48) then put on disk, what
+[#49](https://github.com/aseeber/PyFiji/issues/49) opened out of it — the first row here
+with an observable at all, matched against Fiji's whole recorded cell on both specimens —
+and what the last two tickets of
+[#45](https://github.com/aseeber/PyFiji/issues/45) inherit from all three.
 
 Assets: [`open-samples-menu.tsv`](open-samples-menu.tsv) (one row per menu index, 45 of
 them) and [`open-samples-quirks.tsv`](open-samples-quirks.tsv), both written by
@@ -293,6 +296,141 @@ One row moved from refusing to running, and nothing else moved — which is this
 whole shape. `tools/command_survey.py --check` still exits 0 with no Fiji and no sample
 bytes, because everything it reads is a committed TSV.
 
+## `Bat Cochlea Volume` — the first row that opens an image (#49)
+
+The tracer bullet of #45, and the first row of this submenu whose observable is not empty:
+a 121x154 8-bit stack of 114 slices titled `bat-cochlea-volume.tif`, in a window at
+`1576,153` 153x236, and **the whole of Fiji's recorded cell** — 21 keys, in the reference's
+own order, byte for byte, against the 8-bit specimen *and* against the 16-bit one.
+
+It is the simplest of the eleven on purpose. No calibration, no LUT, no properties, no
+`setSlice`, no absolute URL, no zip-entry surprise — so everything that fails here fails
+for one reason.
+
+### The assertion is absolute, and that is ADR 0014's own argument
+
+The obvious test for an invariant row is *"the observable is the same on both specimens"*,
+and it is **vacuous**: that is a property of PyFiji, and a row that does nothing satisfies
+it for free. So what is asserted is PyFiji's whole observable against Fiji's cell for A,
+and separately against its cell for B. Cross-specimen identity stays Fiji's property,
+established once in the `tier` column and never re-derived from this side.
+
+Making that possible needed two things PyFiji did not have, both now in
+`tools/command_survey.py` — which is where they go because `prefs.load()` may run once per
+process and that module already boots PyFiji:
+
+- **`precondition(which, dir)`** — ADR 0014's fixed rich pre-state, rebuilt from
+  `command_effects.js`'s own **formula** rather than from a committed file. Eleven of its
+  thirteen terms match Fiji's `pre_a`/`pre_b` columns exactly, the specimen-relative ones
+  included: the threshold at 20% and 78% of each specimen's own range (`51-199` and
+  `61259-62009`) and the pixel edit (`18>19` and `61013>61014`). Two do not — `clip=16x16`
+  needs a clipboard and `rt=2` a `ResultsTable`, and PyFiji has neither — so both read
+  `none` and the test asserts that **exactly** those two differ.
+- **`observable(keys)`** — the reference's 41 keys in the reference's own order, with the
+  27 PyFiji can answer named in `PRODUCED` and the other 14 raising `Unmeasured`. That
+  raise is the point: a cell naming a key nobody taught the serialiser to emit must
+  **fail**, not quietly be compared 20 fields out of 21.
+
+### `img.win` is the one field that is not a read
+
+Twenty of the twenty-one keys ask PyFiji a question. `img.win` is
+`java.awt.Window.getBounds()` — the **decorated AWT frame** — and PyFiji's image window is
+frameless, so there is nothing to read. What is reproduced is ij1's arithmetic, in
+`ij1/image_window.py`, and every term of `1576,153,153,236` comes from somewhere:
+
+| term | where it comes from |
+| --- | --- |
+| base `1552,121` | `dialogpos-env.tsv`'s `ijframe bounds 1552,0 625x116`, then `ybase = y + height + 5` (`ImageWindow.java:189,195`) |
+| `+24,+32` | two cascade steps of `XINC, YINC` = `12, 16` (`:37-38`, `:212-213`) |
+| `153` wide | `max(121, 80) + 2*(8+3) + 2*HGAP` — the selector's preferred width, the frame inset and the small-image margin |
+| `236` tall | `31 + 11 + 8 + 2*VGAP + 154 + 22` — decoration, info-line band, the two gaps, the image, the stack band |
+
+**This row is the one that proves the margin rule against a real sample.** 121 px of image
+is 7 short of `MIN_WIDTH`, and `(int)((128 - 121)/2.0)` truncates to **3** — so the frame is
+`+32` where every wide image gets `+26`. The three cases #36 measured cannot show it: 64 px
+is 32 a side exactly and 1434 px gets none. Five cases close with residual 0 now, and the
+fifth is this reference's own 16x16 `second` at `154,92`, which is the only evidence either
+margin's *height* half has.
+
+One ordering inside the cascade decides two more keys, and it reads backwards.
+`WindowManager.addWindow` runs at `ImageWindow.java:103` and `setLocationAndSize` at `:130`
+— so when `:177`'s `if (getWindowCount()<=1) xbase = -1` fires, the count **includes the
+window being placed**. Read as "no windows are open" and every image lands on top of the
+first. The same order is why the row's cell says `undo=0`: `addWindow` reaches
+`setCurrentWindow`, whose `Undo.reset()` (`WindowManager.java:48`) clears the slot the
+precondition armed.
+
+### Four digest functions, and two of them have a rule that is invisible on this row
+
+- **`img.px`** is one running SHA-256 over every slice's pixels — and over **big-endian**
+  shorts, because `ByteBuffer.allocate` is `BIG_ENDIAN` and the reference never changes it.
+  `Bat Cochlea Volume` is 8-bit and cannot show it; the 16-bit specimen can, and its
+  recorded `95e1f19c` is `fd623a5b` if the byteswap is forgotten.
+- **`img.labels`** joins the slice labels with `|` — and a null label contributes the four
+  characters `null`, because Java's `+` on a null reference appends them. 114 unlabelled
+  slices hash `"|null" * 114`, which is `aecd27a1`. Reproducing that from first principles
+  is how the rule was confirmed rather than assumed.
+- **`img.lut`** has three shapes and PyFiji reaches one: `none` for a processor with no
+  colour model, `direct` for a `ColorProcessor`, and `256:<digest>` for everything else —
+  where the digest is 256 reds, then greens, then blues, not the interleaved triples a
+  palette is stored as. Invisible on a grey ramp, where the three columns are equal.
+- **`img.ovl`** is `count;type:x,y,w,h`, and `none` rather than `0` for an absent overlay.
+
+And one encoding runs under all of them: every numeric cell was built by **JavaScript**
+string concatenation, so an integral `double` printed without a decimal point.
+`img.dmax=255`, never `255.0` — which is a whole class of comparison failure with one
+cause.
+
+### `openZip` reads one entry, then renames the image after the archive
+
+`Opener.openZip` calls `zis.getNextEntry()` **once** (`:1033`) and never again, so a zip
+holding ten TIFFs opens as one image. Its javadoc says *"a single TIFF or DICOM"* and the
+singular is the whole specification. All nine `.zip` sample rows hold exactly one entry, so
+the rule is invisible on the evidence and has a specimen built for it instead.
+
+Then `:1069-1076` overwrites `fi.fileName` with the **archive's** name, which is why the
+row's cell carries two identities one field apart:
+
+    img.title = bat-cochlea-volume.tif      the entry, from openTiff(zis, name)
+    img.fi    = <fiji>/samples/bat-cochlea-volume.zip|http://imagej.net/…/…zip
+
+`img.fi` records a **redacted** root, so a comparison that forgot `<fiji>` compares nothing
+and fails on every row for the same uninformative reason. The URL half comes from
+`URLOpener:53-56`, whose guard is on the URL being absent **or empty** — and
+`TiffDecoder`'s stream constructor sets `url = ""` rather than null (`:90`), so the
+or-empty test is the live one and the null test is dead on this path.
+
+### A cache miss refuses by name, which is a declared divergence
+
+`openCachedImage` (`Opener.java:526-538`) is the *first* thing `openURL` does, and it
+returns before a socket opens — which is #45's finding, and why no ticket after #48 needs
+the network. ij1 returns `null` on a miss and then downloads. PyFiji raises, and the reason
+is not caution: **what the download produces has never been measured.** #43's reference ran
+with the cache full, so every recorded cell is the warm path's, and the one cold `img.fi`
+anybody has seen — `Untitled|<url>`, in a smoke run — is a *different cell*. Opening on a
+guess would put an unmeasured observable behind a test that looks like it passed. The
+message names the file, the directory and `samples_survey.py --fetch`.
+
+The `.gif` arm (`:536-537`) carries ij1's own reason verbatim — *"ij.plugin.GIF_Reader does
+not correctly handle inverting LUTs"* — so a cached GIF goes to the JPEG path. All four
+rows that reach it are refusing, and the message says where a GIF ticket has to start.
+
+### What the counts moved to
+
+| | after #48 | after #49 |
+| --- | --- | --- |
+| registered commands | 90 | 90 |
+| commands that run | 19 | **20** |
+| rows that answer a click with nothing | 156 | 156 |
+
+Again one row across the line and nothing else. `tools/command_survey.py --check` still
+exits 0 with no Fiji and no sample bytes: the precondition and the serialiser are called by
+tests, not by a pane.
+
+**No Fiji was launched to close this ticket.** Everything asserted came out of two committed
+references — #43's effect cells and #42's frame measurement — plus bytes already in the
+build tree.
+
 ## For the tickets downstream
 
 - **#48 is done.** What it hands on: the 36 names and their URLs are now a function call
@@ -313,10 +451,20 @@ bytes, because everything it reads is a committed TSV.
   The name itself is `items[1]`. And the six absolute-URL rows are Fiji's rather than the
   props file's, so walking the menu is the only thing that finds them: a transcription
   that read `open01`-`open30` instead would return 30 names and look plausible.
+- **#49 is done**, and what it hands on is the apparatus rather than the row.
+  `command_survey.precondition` and `command_survey.observable` are how *any* invariant
+  row is now asserted — 27 of the reference's 41 keys are answerable, and a cell naming
+  one of the other 14 raises rather than narrowing the comparison, so the next ticket
+  extends `PRODUCED` and gets told which key to build. `opener.open_zip`,
+  `opener.open_tiff_stream` and `opener.FileInfo` are the reader half; the ten remaining
+  rows of #45 each need one thing more on top of them, which is what their refusals still
+  name.
 - **#50** owns the `CompositeImage` gate, and its own framing needs the correction above:
   the branch has two arms (`URLOpener.java:42-51`), `HeLa Cells (48-bit RGB)` takes the
   RGB48 one, and *"on the description, not the count"* describes only the other. All six
-  rows that reach it are refusing here today.
+  rows that reach it are refusing here today. `url_opener.open_sample` raises at the gate
+  rather than opening a multi-channel sample as a plain image, so #50's first test already
+  has a message to replace.
 - **#51** already has one of its corrections done: the comment in `ij1/menus.py` listing
   `File ▸ Open Samples` among the submenus "not here because nothing has measured them" is
   gone, because wiring the submenu required removing it. Its other corrections stand — and

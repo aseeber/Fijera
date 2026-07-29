@@ -411,6 +411,12 @@ def _register_builtins():
     # did after #47: the loop only fills gaps, so this line is what takes the row out of
     # `NotBuilt`'s hands. The other three arms of `URLOpener.run` still raise by name.
     register("Cache Sample Images ", URLOpener, "cache")   # Menus.java:116
+    # `open02`, and the first row of `File ▸ Open Samples` that opens an image (#49).
+    # The argument is the sample's file name and `URLOpener.run`'s `else` arm
+    # (`:32-60`) is what it reaches — so this registration is shaped exactly like the
+    # 25 refusals below it and differs only in that the arm behind it is built. The
+    # other ten rows #45 builds stay in the refusal loop until their tickets land.
+    register("Bat Cochlea Volume", URLOpener, "bat-cochlea-volume.zip")   # open02
 
     # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
     # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this

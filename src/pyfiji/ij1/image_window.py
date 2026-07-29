@@ -379,8 +379,294 @@ def window_height(canvas_h, band):
     Frame height is `insets + 2*VGAP + canvas + band`; PyFiji's window is frameless,
     so `insets.top` contributes only its `textGap` term and the sides contribute
     nothing. Verified against all three measured cases with residual 0.
+
+    `frame_size` below is the same sum *with* the decoration, which is what #43's
+    effect reference records — see there for why both exist.
     """
     return TEXT_GAP + 2 * VGAP + canvas_h + band
+
+
+# -- Where a window lands, and how big its frame is ----------------------------
+# #43's effect reference records `img.win` as `java.awt.Window.getBounds()` — the
+# **frame**, decoration included, on the desktop it was measured on. PyFiji's own
+# window is frameless (see `window_height`), so nothing here is what PyFiji shows: it
+# is the arithmetic ij1 performs, reproduced so the reference's cell can be asserted
+# against a derivation rather than against a copied string. #49 is the ticket that
+# needed it, and `docs/wayfinder/command-effects.md` is where the split is written up.
+#
+# WHY IT IS IN `ij1/` WHEN ONLY A TOOL AND A TEST CALL IT
+# ------------------------------------------------------
+# Every caller today is `tools/command_survey.py` or a test, which is a fair thing to
+# ask about. It lives here because **it is a transcription**: `setLocationAndSize`,
+# `getInsets` and `preferredLayoutSize` are ij1 methods, and this repo's layout rule is
+# one module per ij1 class, named after it (`ij1/__init__.py`'s map). Putting these
+# hundred lines in `tools/` would put ij1 source-derived arithmetic outside
+# `src/pyfiji/ij1` for the first time, and would put it somewhere the *next* command
+# ticket has to import a tool to reach. Every invariant row from #50 onward needs
+# `img.win`, so the second caller is already scheduled rather than hoped for.
+
+#: ImageWindow.java:37-38 — `private static final int XINC = 12, YINC = 16`. The
+#: cascade offset per window, and asymmetric: 12 across, 16 down.
+XINC, YINC = 12, 16
+
+#: `super.getInsets()` — the native Win32 frame decoration, **measured** and not ij1's.
+#: `stackwin-geometry.tsv` records `window insets(false)` as `42,8,8,8` with
+#: `textGap` 11, so the platform's own contribution is `(31, 8, 8, 8)` in ij1's
+#: `(top, left, bottom, right)` order. A desktop whose title bar or border differs has
+#: a different frame, exactly as `SELECTOR_HEIGHT`'s 17 is this platform's.
+FRAME_INSETS = (31, 8, 8, 8)
+
+def small_image_margins(img_w, img_h, mag=1.0):
+    """ImageWindow.getInsets(true)'s two extra terms, ImageWindow.java:264-275.
+
+        extraWidth = (int)((MIN_WIDTH - imp.getWidth()*mag)/2.0);
+        if (extraWidth<0) extraWidth = 0;
+        extraHeight = (int)((MIN_HEIGHT - imp.getHeight()*mag)/2.0);
+        if (extraHeight<0) extraHeight = 0;
+
+    **The padding an image too narrow for the window's minimum gets**, split evenly
+    down the two sides — and `(int)` truncates, so an odd shortfall loses a pixel
+    rather than rounding: a 121-px image is 7 short of `MIN_WIDTH` and gets 3 a side,
+    not 3.5. That asymmetry is `Bat Cochlea Volume`'s whole `+32` frame width against
+    the `+26` a wide image gets, and it is the only measured row that shows it — the
+    stack-window reference's three cases are 64 px (margin 32, exactly half of 64) and
+    1434 px (margin 0), both of which divide evenly.
+
+    `extraHeight` **does have a case**, and not in the stack-window reference: the
+    precondition's second window is the 16x16 `second`, and #43 recorded its frame as
+    `154,92` on every row that closes the specimen. 16 is 16 short of `MIN_HEIGHT`, so
+    that cell is `extra_h = 8` measured — the only evidence either margin's height half
+    has, and the reason `frame_size` asserts against five cases rather than four.
+    """
+    extra_w = int((MIN_WIDTH - img_w * mag) / 2.0)            # :271
+    extra_h = int((MIN_HEIGHT - img_h * mag) / 2.0)           # :273
+    return max(extra_w, 0), max(extra_h, 0)                   # :272, :274
+
+
+def frame_insets(img_w, img_h, mag=1.0):
+    """ImageWindow.getInsets(true), ImageWindow.java:264-277.
+
+        insets = new Insets(insets.top+textGap+extraHeight, insets.left+extraWidth,
+                            insets.bottom+extraHeight, insets.right+extraWidth);
+
+    `(top, left, bottom, right)`, ij1's order. **`textGap` is added to the top only**,
+    which is the info-line band the module docstring warns is not a widget; the small-
+    image margin is added to all four.
+    """
+    top, left, bottom, right = FRAME_INSETS
+    extra_w, extra_h = small_image_margins(img_w, img_h, mag)
+    return (top + TEXT_GAP + extra_h, left + extra_w,          # :276
+            bottom + extra_h, right + extra_w)
+
+
+def frame_size(img_w, img_h, mag=1.0, selector_heights=()):
+    """ImageLayout.preferredLayoutSize, ImageLayout.java:28-42 — what `pack()` gives.
+
+        for (i=0; i<nmembers; i++) {
+            Dimension d = m.getPreferredSize();
+            if (i==0 || !ignoreNonImageWidths)              // :34
+                dim.width = Math.max(dim.width, d.width);
+            if (i>0) dim.height += vgap;
+            dim.height += d.height;
+        }
+        dim.width  += insets.left + insets.right + hgap*2;
+        dim.height += insets.top  + insets.bottom + vgap*2;
+
+    **The width is a `max`, not the canvas's**, and that is the term a reading would
+    drop: a 64-px image gets a 170-px frame because the selector's preferred width is
+    80 — `ScrollbarWithLabel.getPreferredSize` returns its *minimum* width
+    (`ScrollbarWithLabel.java:43-47`) and only `layoutContainer` stretches it to the
+    canvas (`selector_width`). Measured both ways: 1460 for the 1434-px canvas where the
+    canvas wins, 170 for the 64-px one where the selector does.
+
+    **`:34`'s guard is `ignoreNonImageWidths`, and it is not the `if` below.** That flag
+    is a real field with one setter (`ImageLayout.java:54`) and one caller,
+    `PlotWindow.java:253` — so for an `ImageWindow` or a `StackWindow` it is False and
+    the `max` runs over every component. The Python `if selector_heights:` is a
+    different thing entirely: the loop degenerating when the canvas is the only
+    component, where ij1's `max` over one term is the canvas. Naming both because
+    conflating them is how a plot window would silently get a stack window's width.
+
+    The height reuses `window_height`, which #36 already closed against three measured
+    cases with residual 0; this adds the decoration `window_height` leaves out. Tying
+    them together rather than writing the sum twice is deliberate — the two differ by
+    exactly the frame, and a change to one that did not move the other would be a bug
+    in whichever was not asserted.
+
+    Verified against all five cases anything has measured: `stackwin-geometry.tsv`'s
+    `real17` 1460x1036, `small17` 170x146 and `hyper234` 170x190, and two of #43's own
+    cells — `Bat Cochlea Volume` at 153x236 and the precondition's 16x16 `second` at
+    154x92, which is the only one that exercises either margin's *height* half.
+
+    `selector_heights` empty is the plain `ImageWindow` case, and the `if` is ij1's
+    `max` collapsing to the canvas when there is one component: `second` is 154 px wide
+    for a 16-px image because of the margins, not because of a selector it has not got.
+    """
+    canvas_w, canvas_h = int(img_w * mag), int(img_h * mag)
+    width = canvas_w
+    if selector_heights:                                       # :33 — see above
+        width = max(width, SELECTOR_MIN_WIDTH)
+    top, left, bottom, right = frame_insets(img_w, img_h, mag)
+    return (width + left + right + 2 * HGAP,                   # :40
+            window_height(canvas_h, slider_height(selector_heights))
+            + top - TEXT_GAP + bottom)                         # :41
+
+
+def cascade_base(main_bounds, max_window):
+    """ImageWindow.setLocationAndSize's `ij!=null` branch, ImageWindow.java:186-205.
+
+        Rectangle ijBounds = ij.getBounds();
+        if (ijBounds.y-maxWindow.x<maxWindow.height/8) {
+            xbase = ijBounds.x;
+            if (xbase+width>maxWindow.x+maxWindow.width) { ... }
+            ybase = ijBounds.y + ijBounds.height + 5;
+        } else { ... centre it instead ... }
+        xbase = Math.max(xbase, maxWindow.x);
+        ybase = Math.max(ybase, maxWindow.y);
+
+    **Under the main window, five pixels down.** That is the whole rule when ImageJ's
+    frame is near the top of its screen, and on the team's desktop it is:
+    `dialogpos-env.tsv` records the frame at `1552,0 625x116`, so the base is
+    `(1552, 121)` — which is exactly what `command-effects-env.tsv` recorded ij1
+    deriving for itself, *"window location pinned at 1552,121"*.
+
+    **`ijBounds.y - maxWindow.x` compares a y against an x**, and it is not a
+    transcription slip. Both are 0 on this desktop so the guard passes, and on any
+    single-screen desktop `maxWindow.x` is 0 too — but drag ImageJ onto a monitor at
+    x=2560 and the test becomes `0 - 2560 < 174`, still true for a different reason.
+    It reads as though `maxWindow.y` were meant. Reproduced as written.
+
+    The `:190-194` clamp — pull the base left when the image would overflow the right
+    edge, then to `maxWindow.x + 5` if that overshoots — tests `xbase + width` and so
+    depends on the *image's* width rather than on the base alone; it belongs to the
+    window, not here. It cannot fire for any measured row: the widest sample is 121 px,
+    and `1552 + 121` is 1673 against a right edge of 2560. (121 is the width; that the
+    cascade's `ybase` is also 121 on this desktop is a coincidence.) Not transcribed;
+    `:193`'s stray double semicolon is ij1's.
+    """
+    ij_x, ij_y, _ij_w, ij_h = main_bounds
+    mx, my, _mw, mh = max_window
+    if ij_y - mx < mh // 8:                                    # :188
+        xbase, ybase = ij_x, ij_y + ij_h + 5                   # :189, :195
+    else:
+        raise NotImplementedError(
+            "ImageWindow.java:196-199 centres the cascade when the main window is "
+            "more than a eighth of the work area down its screen. No reference has "
+            "measured Fiji in that state")
+    return max(xbase, mx), max(ybase, my)                      # :204-205
+
+
+def place_window(cascade, img_w, img_h, window_count, base, max_window,
+                 selector_heights=()):
+    """setLocationAndSize's remainder, ImageWindow.java:210-246 — one window's bounds.
+
+    Returns `((x, y, w, h), mag)`: the frame rectangle #43's reference records as
+    `img.win`, and the magnification it records as `img.mag`.
+
+        screenHeight = maxWindow.y+maxWindow.height-sliderHeight;   // :220
+        screenWidth  = maxWindow.x+maxWindow.width;                 // :221
+        ... the fitting loop ...                                    // :223-229
+        if (y+height*mag>screenHeight) y = ybase;                    // :236-237
+        pack();                                                     // :244
+        setLocation(x, y);                                          // :246
+
+    **`sliderHeight` is 0 here every time**, which `initial_mag` already explains:
+    `StackWindow`'s constructor calls `super(imp, ic)` — and so this — *before*
+    `addScrollbars` sets the field (`StackWindow.java:28-29`), so the band a stack is
+    about to grow is not reserved when its fit is decided. Passing `max_window`'s
+    height unreduced is that, not an omission.
+
+    **`:236-237` clamps `y` and never `x`**, and it re-reads `ybase` rather than
+    stepping the cascade — so a window pushed off the bottom lands back at the top of
+    the column while `xloc` keeps marching right. No measured row reaches it (the
+    tallest sample frame is 236 px against a 1392 px work area) and it is transcribed
+    because the asymmetry is the kind a reading invents symmetry for.
+
+    Not transcribed: `:231-235`'s `ic.setSize`/`setMagnification`, which is the canvas's
+    business, and `:238-243`'s `Prefs.open100Percent` branch — the preference is clear
+    on the team's install and turning it on would undo the whole fit.
+    """
+    x, y = cascade.next_location(img_w, window_count, base, max_window)
+    mx, my, mw, mh = max_window
+    screen_h = my + mh                                         # :220
+    screen_w = mx + mw                                         # :221
+    mag = initial_mag(img_w, img_h, screen_w, screen_h,         # :223-229
+                      cascade.xbase, cascade.ybase)
+    if y + img_h * mag > screen_h:                              # :236
+        y = cascade.ybase                                       # :237
+    return (x, y) + frame_size(img_w, img_h, mag, selector_heights), mag
+
+
+class WindowCascade:
+    """ImageWindow's four location statics, ImageWindow.java:41-45 and :177-218.
+
+    **Static, so it is per application and not per window** — which is what makes a
+    row's `img.win` depend on how many windows preceded it, and why #43's reference
+    resets these before every command
+    (`command_effects.js`'s `resetWindowCascade`). Held as an object here rather than
+    as module globals so a test can have its own; the application has one.
+
+        if (WindowManager.getWindowCount()<=1) xbase = -1;                  // :177
+        if (width>maxWindow.width/2 && xbase>maxWindow.x+5+XINC*6) xbase=-1;// :179
+        if (xbase==-1) { count = 0; ...; xloc = xbase; yloc = ybase; }      // :181
+        int x = xloc; int y = yloc;                                         // :210
+        xloc += XINC; yloc += YINC; count++;                                // :212-214
+        if (count%6==0) { xloc = xbase; yloc = ybase; }                     // :215-218
+
+    **`getWindowCount()<=1` counts the window being placed.** `ImageWindow`'s
+    constructor calls `WindowManager.addWindow(this)` at `:103`, *before*
+    `setLocationAndSize` at `:130`, so the first window sees a count of 1 and restarts
+    the cascade while the second sees 2 and steps. Get the order wrong and every image
+    lands on top of the first — which is the trap: the reset reads like "no windows
+    open" and means "this is the only one".
+
+    That ordering is what produces `Bat Cochlea Volume`'s measured position. Three
+    windows open in turn — `second`, `s.tif`, then the sample — so the sample is the
+    third step from the base and lands at `1552+2*12, 121+2*16` = `1576,153`.
+
+    `:215-218`'s wrap after six is what stops a long session marching off the screen;
+    `:179`'s second reset does the same for an image wider than half the work area, and
+    neither can fire on the reference's three-window rows.
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        """ij1's own `xbase = -1` sentinel (`:181`), plus the three it guards.
+
+        Not a method ij1 has — it resets these by *opening a window* — but it is the
+        state `command_effects.js` sets by reflection before each row, and the only way
+        a test can start from a known cascade.
+        """
+        self.xbase = -1
+        self.ybase = 0
+        self.xloc = 0
+        self.yloc = 0
+        self.count = 0
+
+    def next_location(self, img_w, window_count, base, max_window):
+        """The `(x, y)` the next window goes at, advancing the cascade.
+
+        `window_count` is `WindowManager.getWindowCount()` **including** the window
+        being placed — see the class docstring on why.
+        """
+        if window_count <= 1:                                  # :177-178
+            self.xbase = -1
+        mx, _my, mw, _mh = max_window
+        if img_w > mw // 2 and self.xbase > mx + 5 + XINC * 6:  # :179-180
+            self.xbase = -1
+        if self.xbase == -1:                                   # :181
+            self.count = 0                                     # :182
+            self.xbase, self.ybase = base                      # :183-205
+            self.xloc, self.yloc = self.xbase, self.ybase      # :207-208
+        x, y = self.xloc, self.yloc                            # :210-211
+        self.xloc += XINC                                      # :212
+        self.yloc += YINC                                      # :213
+        self.count += 1                                        # :214
+        if self.count % 6 == 0:                                # :215
+            self.xloc, self.yloc = self.xbase, self.ybase      # :216-217
+        return x, y
 
 
 def draws_border(canvas_w, canvas_h):

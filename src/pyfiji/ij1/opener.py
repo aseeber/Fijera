@@ -120,14 +120,17 @@ sits above the `II` test (`Opener.java:1331-1345`). Read the bytes, not the labe
 """
 from __future__ import annotations
 
+import io
+import os
 import pathlib
+import zipfile
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from pyfiji.ij1 import image_converter, prefs
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.ij import IJ, get_directory
 from pyfiji.ij1.image_plus import (BIT_DEPTH, GRAY8, GRAY16, GRAY32, COLOR_RGB,
                                    ArrayPlanes, ImagePlus)
 from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut, inverting
@@ -183,11 +186,17 @@ TYPE_NAMES = ("unknown", "tif", "dcm", "fits", "pgm", "jpg", "gif", "lut", "bmp"
 READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG,
                           BMP, ZIP, AVI})
 
-#: Of those, the two with readers here (ADR 0012). `TIFF_AND_DICOM` is *not* one:
+#: Of those, the three with readers here (ADR 0012). `TIFF_AND_DICOM` is *not* one:
 #: its bytes are a readable TIFF but `openImage` sends it to `ij.plugin.DICOM`
 #: (`:336-338`), so treating it as a TIFF would open the wrong image rather than
 #: fail to open one.
-TRANSCRIBED_TYPES = frozenset({TIFF, PGM})
+#:
+#: `ZIP` joined them in #49 and it is a **conditional** member, which the other two
+#: are not: `open_zip` opens an archive holding a `.tif` and refuses one holding a
+#: `.dcm` or a `.roi`. That is ij1's own shape — `openZip` is one method with four
+#: arms — so the set stays a set of `getFileType` answers and the arm that has no
+#: reader raises from inside, where it can name which entry it refused.
+TRANSCRIBED_TYPES = frozenset({TIFF, PGM, ZIP})
 
 #: CompositeImage.java:20-22 — the three display modes `mode=` can name.
 COMPOSITE = 1
@@ -275,6 +284,58 @@ def refuse_compression(code: int, page: int) -> None:
         f"page {page} uses TIFF compression {code}, which ij1 does not read "
         "either (ImageReader.java:946-952 handles PackBits, LZW and Deflate "
         "only)")
+
+
+# --------------------------------------------------------------------------
+# FileInfo — three fields of forty, because `img.fi` is a measured cell
+# --------------------------------------------------------------------------
+#: `FileInfo.java:77-86` — the ten `fileFormat` values. Two are set here, and the
+#: default matters as much as either: a `FileInfo` ij1 builds by hand rather than
+#: through a decoder leaves this at `UNKNOWN`, which is how `File ▸ Revert` knows it
+#: has nothing to revert to (`FolderOpener.java:382-384` sets it deliberately).
+FORMAT_UNKNOWN = 0
+FORMAT_TIFF = 2
+FORMAT_ZIP_ARCHIVE = 7
+
+
+@dataclass
+class FileInfo:
+    """TRANSCRIPTION — ij/io/FileInfo.java, reduced to what names a source file.
+
+    **`TiffHeader` above says "this is not `FileInfo`", and that is still true.**
+    The two answer different questions and #49 is what made the second one real.
+    `TiffHeader` is the *transport* ij1's `FileInfo` also serves — 40-odd fields
+    carrying a decoder's findings to `FileOpener` — and tifffile is the decoder here,
+    so that half has only one end and stays absent. What `FileInfo` does that nothing
+    else can is **survive onto the `ImagePlus` and say where the image came from**:
+    `getOriginalFileInfo()` is what `File ▸ Revert` re-reads, what `File ▸ Save`
+    overwrites, and what #43's effect reference records as `img.fi`.
+
+    That cell is why this exists and why it has **four** fields where ij1 has forty.
+    Three of them are the ones the reference prints — `directory + fileName`, then
+    `url` (`tools/command_effects.js`'s `snapshot`) — so a row whose whole observable
+    includes `img.fi=<fiji>/samples/bat-cochlea-volume.zip|http://…` cannot be asserted
+    without them. `file_format` is the fourth, because `openZip` sets it
+    (`Opener.java:1071`) and it is the only field that distinguishes the zip path's
+    result from a plain TIFF's. Nothing reads `width`/`height`, which is why the stub
+    `PGM_Reader` builds cannot usefully be reproduced — see `pgm_reader.run`.
+
+    **`None` and `""` are different, in all three.** `snapshot` tests each for null
+    and then separately for empty, and `openZip`'s own `if (parent!=null)` guard
+    (`:1073`) means a file at a filesystem root leaves `directory` null where a
+    normal one gets a string. So these are `str | None`, not `str` — see
+    `command_survey.fi_string` for the four-way branch that reads them.
+    """
+    #: `FileInfo.directory` — ends in a separator when set, because every writer
+    #: puts one there (`TiffDecoder` through `IJ.addSeparator`, `openZip` by
+    #: appending `File.separator`).
+    directory: str | None = None
+    file_name: str | None = None
+    #: The URL an image was fetched from, filled by `URLOpener` at `:53-56` and left
+    #: empty by every file-based path — which is why `img.fi` for a local TIFF ends
+    #: in `|-`.
+    url: str | None = None
+    file_format: int = FORMAT_UNKNOWN
 
 
 # --------------------------------------------------------------------------
@@ -440,8 +501,15 @@ def read_header(tf, page) -> TiffHeader:
 # --------------------------------------------------------------------------
 # Reading the pages
 # --------------------------------------------------------------------------
-def read_tiff_planes(path, silent_mode=False):
+def read_tiff_planes(source, silent_mode=False):
     """Every page of a TIFF, in file order, with the header of the first.
+
+    `source` is a path **or an open binary stream**, which is ij1's own split: it has
+    `openTiff(String directory, String name)` and `openTiff(InputStream in, String
+    name)`, and both build a `TiffDecoder` and funnel into `openTiff2`
+    (`Opener.java:935`, `:1000`, meeting at `:1138`). The stream form is how a TIFF
+    inside a zip is read (`openZip`, `:1049`), so it is not a convenience — it is the
+    only door that path has.
 
     Returns `(pages, header)` where pages is a list of 2-D arrays rather than a
     stacked one, because pages of different shapes are a real TIFF and the caller
@@ -470,7 +538,10 @@ def read_tiff_planes(path, silent_mode=False):
 
     IJ.reset_escape()                                             # :844
     out = []
-    with tifffile.TiffFile(str(path)) as tf:
+    # `str()` on a path and the object itself on a stream. tifffile takes either, and
+    # the `read` test is how a `pathlib.Path` is told from a `BytesIO` without
+    # importing `io` to isinstance against.
+    with tifffile.TiffFile(source if hasattr(source, "read") else str(source)) as tf:
         pages = tf.pages
         n = len(pages)
         header = read_header(tf, pages[0]) if n else TiffHeader()
@@ -626,10 +697,12 @@ def open_image(path, silent_mode=False):
         return open_tiff(path, silent_mode)
     if file_type == PGM:
         return pgm_reader.run(path)
+    if file_type == ZIP:                         # Opener.java:365-366
+        return open_zip(path)
     raise NotTranscribed(
         f"{path.name}: getFileType returned {type_name(file_type)} "
-        f"({file_type}); only TIFF and PGM are transcribed. `Opener.openImage` "
-        "switches over twenty types (Opener.java:333-386)")
+        f"({file_type}); only TIFF, PGM and ZIP are transcribed. "
+        "`Opener.openImage` switches over twenty types (Opener.java:333-386)")
 
 
 def type_name(file_type: int) -> str:
@@ -686,21 +759,58 @@ def open_temp_image(directory, name, silent_mode=True):
 
 
 def open_tiff(path, silent_mode=False):
-    """Opener.openTiffStack + FileOpener.openStack, reduced to their header work.
+    """Opener.openTiff(String, String), Opener.java:935-950 — a TIFF by path.
 
-    ij1 splits here on whether the file says `images=N`: with it, one `FileInfo`
-    with `nImages>1` goes to `FileOpener.openStack` and reads a **contiguous**
-    block; without it, `openTiffStack` reads page by page
-    (`Opener.java:821-822`). The split is invisible above this line — both paths
+    ij1 splits below this on whether the file says `images=N`: with it, one
+    `FileInfo` with `nImages>1` goes to `FileOpener.openStack` and reads a
+    **contiguous** block; without it, `openTiffStack` reads page by page
+    (`openTiff2`, `Opener.java:1141-1152`). The split is invisible above this line — both paths
     end in `setCalibration` — and it is why an ij1-written stack and a foreign one
     open at different display ranges.
+
+    The `FileInfo` is `TiffDecoder`'s (`TiffDecoder.java:595-597`): the format, the
+    directory with its separator, and the name. No `url`, which is what makes a
+    local TIFF's `img.fi` end in `|-`.
     """
-    result = read_tiff_planes(path, silent_mode)
+    path = pathlib.Path(path)
+    return _open_tiff(
+        path, path.name, silent_mode,
+        FileInfo(directory=str(path.parent) + os.sep, file_name=path.name,
+                 file_format=FORMAT_TIFF))
+
+
+def open_tiff_stream(stream, name, silent_mode=False):
+    """Opener.openTiff(InputStream, String), Opener.java:1000-1027.
+
+    The overload `openZip` uses (`:1047`). `TiffDecoder(InputStream, String)` sets
+    **`directory = ""` and `url = ""`** rather than leaving them null
+    (`TiffDecoder.java:87-92`), which is why a zipped TIFF's `img.fi` would read
+    `bat-cochlea-volume.tif|-` if `openZip` did not then overwrite both.
+
+    Not transcribed: `:1013-1024`'s re-open of the stream when `this.url` is set and
+    the decoder returned a single `FileInfo` holding one. That is the *cold* path's
+    repair — `openURL` sets `this.url` at `:456` before calling this — and every
+    measured `File ▸ Open Samples` row comes back from the cache before a socket
+    opens (#45). A ticket that builds the cold path owns it.
+    """
+    return _open_tiff(stream, name, silent_mode,
+                      FileInfo(directory="", file_name=name, url="",
+                               file_format=FORMAT_TIFF))
+
+
+def _open_tiff(source, name, silent_mode, file_info):
+    """The shared body — ij1's `openTiff2` plus `FileOpener`'s header work.
+
+    Split out because ij1 splits: two `openTiff` overloads differ only in how the
+    `TiffDecoder` is built and in what `FileInfo` comes out of it, and they meet at
+    `openTiff2` (`Opener.java:1138`).
+    """
+    result = read_tiff_planes(source, silent_mode)
     if result is None:
         return None                              # Escape; Opener.java:851-853
     pages, header = result
     if not pages:
-        raise ValueError(f"{path.name}: no pages")
+        raise ValueError(f"{name}: no pages")
     solid = [p.ndim for p in pages if p.ndim > 2 and not (p.ndim == 3
                                                          and p.shape[-1] == 3)]
     if solid:
@@ -714,17 +824,17 @@ def open_tiff(path, silent_mode=False):
         # The team's own fixture is the *other* tifffile layout — two IFDs, each
         # with its own `{"shape": [2048, 2048]}` — which is why #28 never met this.
         raise NotTranscribed(
-            f"{path.name}: page 1 holds {solid[0]} dimensions, so this is "
+            f"{name}: page 1 holds {solid[0]} dimensions, so this is "
             "tifffile's single-page 'shaped' layout rather than one IFD per "
             "plane. What ij1 makes of it is unmeasured")
     shapes = {p.shape for p in pages}
     if len(shapes) != 1:
         # Opener.allSameSizeAndType, Opener.java:818-819 — returns null, and the
         # caller reports the file as unopenable rather than opening part of it.
-        raise ValueError(f"{path.name}: pages differ in size: {sorted(shapes)}")
+        raise ValueError(f"{name}: pages differ in size: {sorted(shapes)}")
 
     arr = np.stack(pages)                    # (nZ, H, W); ArrayPlanes adds t and c
-    image_type = _image_type(arr, path.name)
+    image_type = _image_type(arr, name)
     if image_type == COLOR_RGB:
         # A chunky RGB page is (H, W, 3); ij1 packs it into one int per pixel
         # (`ColorProcessor`), which is what `type_for_dtype` expects.
@@ -748,7 +858,7 @@ def open_tiff(path, silent_mode=False):
     elif header.white_is_zero:
         luts = [inverting()]
     # Opener.java:1093 — the title is the file name, not the path.
-    imp = ImagePlus(path.name, ArrayPlanes(arr), image_type=image_type, luts=luts)
+    imp = ImagePlus(name, ArrayPlanes(arr), image_type=image_type, luts=luts)
 
     # Opener.java:905-911 / FileOpener.java:133 — slice 1's extent, before the
     # header gets its say.
@@ -775,7 +885,218 @@ def open_tiff(path, silent_mode=False):
     lo, hi = imp.display_range()
     if lo == hi and imp.stack_size() > 1:
         set_stack_display_range(imp)
+    # `imp.setFileInfo(fi)` — `Opener.java:916` on the page-by-page path and
+    # `FileOpener.java:158`/`:299` on the contiguous one. **Last**, after everything
+    # that reads the header, because it is the only line whose effect outlives this
+    # function: `getOriginalFileInfo()` is what `File ▸ Revert` re-reads and what
+    # #43's reference records as `img.fi`.
+    imp.file_info = file_info
     return imp
+
+
+def open_zip(path):
+    """Opener.openZip, Opener.java:1028-1077 — the first entry, and only the first.
+
+    **It reads `zis.getNextEntry()` once.** A zip holding ten TIFFs opens as one
+    image and the other nine are never looked at, which is not a limitation ij1
+    documents anywhere — the javadoc says *"Opens a single TIFF or DICOM contained in
+    a ZIP archive"* and the singular is the whole specification. **Eighteen** of
+    `File ▸ Open Samples`' 36 samples are zip archives (`open-samples-digests.tsv`),
+    sixteen holding a TIFF and two a DICOM, and every one of the eighteen holds exactly
+    one entry — so the rule is invisible on the evidence and asserted directly instead
+    (`test_open_zip_reads_only_the_first_entry`).
+
+    **Then it overwrites the name with the zip's** (`:1069-1076`), which is the reason
+    a sample's two identities differ:
+
+        img.title = bat-cochlea-volume.tif     the entry, from `openTiff(zis, name)`
+        img.fi    = …/bat-cochlea-volume.zip   the archive, from these four lines
+
+    Both are in the effect reference's cell for the row, one field apart, so this is
+    measured rather than reasoned about.
+
+    THREE ARMS BESIDES `.tif`, none of them transcribed and each for its own reason:
+
+    * **`.roi`** (`:1039-1047`) does not open an image at all — it hands the path to
+      `roiManager("Open", …)` through `IJ.runMacro`, so ij1's own route to it is the
+      macro interpreter. PyFiji has none (`ij1/macro.py` is deliberately the options
+      protocol and nothing else) and no `RoiManager`.
+    * **`.dcm`** (`:1050-1053`) needs `ij.plugin.DICOM`, 6,118 lines. Two
+      `File ▸ Open Samples` rows are `.dcm.zip` and both are named in
+      `executer.OPEN_SAMPLES_GAPS`.
+    * **anything else** (`:1054-1061`) is ij1's own error, and *that* is transcribed —
+      it is a real answer to a real file rather than a gap.
+
+    DECLARED DIVERGENCE, and it is about seeking rather than about behaviour. ij1
+    hands `TiffDecoder` a `ZipInputStream` wrapped in a `RandomAccessStream`, which
+    buffers as it goes; tifffile needs a seekable source, so the entry is read into
+    memory first. For these files that is at most 2.1 MB and the bytes handed to the
+    decoder are identical. What it changes is *when* a truncated archive fails —
+    during the read here rather than mid-decode — and nothing asserts the difference.
+    """
+    path = pathlib.Path(path)
+    try:
+        with zipfile.ZipFile(path) as zf:
+            entries = zf.infolist()                       # :1032-1033
+            if not entries:                               # :1034-1037
+                return None
+            name = entries[0].filename                    # :1038
+            if name.endswith(".roi"):                     # :1039
+                raise NotTranscribed(
+                    f"{path.name} holds {name}: a zipped ROI set, which ij1 opens by "
+                    "running `roiManager(\"Open\", getArgument())` through the macro "
+                    "interpreter (Opener.java:1039-1047). PyFiji has neither an "
+                    "interpreter nor a RoiManager")
+            if name.endswith(".tif"):                     # :1048-1049
+                imp = open_tiff_stream(io.BytesIO(zf.read(entries[0])), name)
+            elif name.endswith(".dcm"):                   # :1050-1053
+                raise NotTranscribed(
+                    f"{path.name} holds {name}: ij1 opens it with ij.plugin.DICOM "
+                    "(Opener.java:1050-1052), 6,118 lines. ADR 0012 names the two "
+                    "readers that are built")
+            else:                                         # :1054-1061
+                IJ.error("Opener", "This ZIP archive does not contain a TIFF or "
+                                   f"DICOM file, or ROIs:\n   {path}")
+                return None
+    except (zipfile.BadZipFile, OSError) as e:             # :1064-1066
+        # **Both classes, and `BadZipFile` is the one that matters.** ij1 catches
+        # `Exception`, and `BadZipFile` subclasses `Exception` *directly* rather than
+        # `OSError` — so an `except OSError` here would let the commonest bad-file case
+        # escape the dialog entirely. Which it did, until a review caught it.
+        #
+        # Narrowed from ij1's `Exception` on purpose: the two arms above raise
+        # `NotTranscribed` to name a reader PyFiji has not got, and ij1's catch would
+        # turn each of them into an *"Opener"* dialog about a corrupt archive. So the
+        # narrowing is what keeps a PyFiji gap distinguishable from a broken file.
+        IJ.error("Opener", f"{type(e).__name__}: {e}")
+        return None
+    if imp is None:
+        return None                          # Escape, through `open_tiff_stream`
+    fi = imp.original_file_info()                          # :1069
+    # `:1070` is **inert here and kept**, for the reason `cache_sample_images` keeps
+    # `:155`: it is ij1's own first statement about the value. It cannot be False today
+    # because the only arm that reaches this line is `.tif`, and `open_tiff_stream`
+    # always attaches a `FileInfo`. In ij1 it *can* be — `DICOM` builds its image
+    # without one — so a DICOM reader landing makes this live rather than adding it.
+    # Contrast `:1073` below, which is dropped: that guard tests a value Python cannot
+    # make null at all, so keeping it would be a test with no possible subject rather
+    # than one with no subject yet.
+    if fi is not None:                                     # :1070 — inert, see above
+        fi.file_format = FORMAT_ZIP_ARCHIVE                # :1071
+        fi.file_name = path.name                           # :1072
+        # `:1073`'s `if (parent!=null)` has **no Python counterpart and is not
+        # transcribed**: `File.getParent()` returns null for a path with no parent
+        # directory, where `pathlib.Path("C:/x.zip").parent` is `C:/`. Writing the
+        # guard anyway would be a test that cannot be false, which is the shape three
+        # mutation survivors here have had.
+        fi.directory = str(path.parent) + os.sep           # :1075
+    return imp
+
+
+def update_url(url):
+    """Opener.updateUrl, Opener.java:513-524 — the `nih.gov` redirect.
+
+        if (url==null || !url.contains("nih.gov")) return url;
+        if (IJ.isJava18())
+            url = url.replace("http:", "https:");
+        else {
+            url = url.replace("imagej.nih.gov/ij", "imagej.net");
+            ...
+
+    ij1's comment says why: *"Can't open imagej.nih.gov URLs due to encryption so
+    redirect to imagej.net mirror."*
+
+    **The `else` is dead**, twice over. `IJ.isJava18()` is `javaVersion >= 8`
+    (`IJ.java:1210-1212`), so on any JVM ij1 still runs it is true — which means the
+    three-way host rewrite below it has been unreachable since Java 8, and the branch
+    that *is* live only upgrades the scheme. Transcribed with the dead arm named
+    rather than dropped, because the dead arm is the one whose intent the comment
+    describes.
+
+    **None of the 36 samples is affected.** They are `imagej.net` already (all 30
+    relative names resolve through `images.location`, and the six absolute ones name
+    `imagej.net` too), so this returns its argument for every measured row. It is here
+    because `open_url` calls it and the two paths look interchangeable until you need
+    one of them to be — `cache_sample_images` calls `download` directly and never
+    reaches this.
+    """
+    if url is None or "nih.gov" not in url:                # :514-515
+        return url
+    return url.replace("http:", "https:")                  # :516-517
+
+
+def open_url(url):
+    """Opener.openURL, Opener.java:442-486 — reduced to the warm half.
+
+    Three lines, and the third is the whole of what `File ▸ Open Samples` measured::
+
+        url = updateUrl(url);                              // :443
+        ImagePlus imp = openCachedImage(url);              // :445
+        if (imp!=null) return imp;                         // :446-447
+
+    Everything after `:448` is the **cold** path: a five-arm extension chain over
+    `.tif`, `.zip`, JPEG/GIF, `.dcm`/`.ima` and `.png`, then a content-type sniff, then
+    `HandleExtraFileTypes` (`:455-476`). It is not transcribed and `open_cached_image`
+    explains why in one sentence: nothing has measured what it produces, because #43's
+    reference ran with the cache full. The refusal is raised there rather than here so
+    that it can name the file it wanted and the tool that fetches it.
+
+    Also not transcribed: `:479-485`'s catch, which turns any exception into an
+    `IJ.error("Open URL", …)` dialog with the URL appended. There is no socket on this
+    path to fail.
+    """
+    return open_cached_image(update_url(url))
+
+
+def open_cached_image(url):
+    """Opener.openCachedImage, Opener.java:526-538 — the sample cache, before a socket.
+
+    **This is why every `File ▸ Open Samples` row PyFiji can measure needs no
+    network.** `openURL` calls this first (`:445-447`) and returns whatever it gets,
+    so a cached sample is opened from disk and the URL never resolves. #45 found the
+    consequence in the effect reference: all 36 rows came back warm, which is why the
+    cold path's extension chain (`:455-473`) is cited nowhere in this repo as the
+    dispatch a sample takes.
+
+    A **miss refuses by name** rather than falling through to the fetch, and that is
+    a declared divergence with a reason: ij1 returns `null` here and `openURL` then
+    downloads. What the download produces has never been measured — the reference
+    only ever ran warm — and a cold `img.fi` was seen once, in a smoke run, as
+    `Untitled|<url>`, which is a *different cell* from the warm path's. Opening on a
+    guess would put an unmeasured observable behind a test that looks like it passed.
+
+    Two of the six statements in ij1's body (`:527-538`) are guards on state PyFiji
+    cannot produce: `url==null` (`:527-528`) and `ijDir==null` (`:530-531`). #46 made
+    `IJ.getDirectory("imagej")` a four-rung ladder ending in `user.dir`, which is
+    never null, so the second cannot fire; kept, cited, inert.
+
+    The `.gif` arm (`:535-536`) carries ij1's own reason verbatim — *"ij.plugin.
+    GIF_Reader does not correctly handle inverting LUTs"* — so a cached GIF goes to
+    the JPEG path instead. Four rows reach it and all four are in
+    `executer.OPEN_SAMPLES_GAPS`; it is transcribed as the refusal it would be.
+    """
+    if url is None:                                        # :527-528
+        return None
+    ij_dir = get_directory("imagej")                       # :529
+    if ij_dir is None:                                     # :530-531
+        return None
+    slash = url.rfind("/")                                 # :532
+    name = url[slash + 1:]                                 # :533
+    path = pathlib.Path(ij_dir + "samples") / name         # :533
+    if not path.exists():                                  # :534-535
+        raise NotTranscribed(
+            f"{name} is not in the sample cache ({path.parent}), and what ij1's "
+            "cold path produces is unmeasured: #43's effect reference ran with the "
+            "cache full, so every measured cell is `openCachedImage`'s. Run "
+            "`File ▸ Open Samples ▸ Cache Sample Images ` (or "
+            "`python tools/samples_survey.py --fetch`) first")
+    if url.endswith(".gif"):                               # :536-537
+        raise NotTranscribed(
+            f"{name} is a GIF, and ij1 sends a cached one to `openJpegOrGif` "
+            "(Opener.java:536-537) rather than to its own GIF_Reader, because that "
+            "reader \"does not correctly handle inverting LUTs\". ADR 0012 has no "
+            "GIF decoder")
+    return open_image(path)                                # :538 — IJ.openImage
 
 
 def _image_type(arr, name):
