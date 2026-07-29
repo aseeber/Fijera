@@ -354,36 +354,38 @@ OPEN_SAMPLES_GAPS = {
     # It opens through `openTiff` today on 21 of 23 keys, so its gap is the two the
     # description carries and the reader drops, not a 6118-line class it never reaches.
     "CT (16-bit DICOM)": "pixel-value calibration and no ImageJ slice label",
-    # six through `CompositeImage` (`URLOpener.java:42-51`). #51 hands on the
-    # measurement that has to come first: four of the six left the LUT key at the
-    # grayscale ramp and two moved it, which PyFiji's existing channel-LUT
-    # transcription would get wrong for four of them today.
-    "Confocal Series": "CompositeImage",
-    "Mitosis (5D stack)": "CompositeImage",
-    "Organ of Corti (4D stack)": "CompositeImage",
-    "Fluorescent Cells": "CompositeImage",
-    "Neuron (5 channels)": "CompositeImage",
-    # the row counted twice, and the message names both
+    # **The five that said "CompositeImage" are gone, and #52 is why.** It is built
+    # (`composite_image`), and the divergence #51 handed on — four rows leaving `img.lut`
+    # at the grayscale ramp while two moved it to red — turned out not to be
+    # `CompositeImage`'s doing at all: both red rows are red in their own bytes, one
+    # through a ColorMap tag and one through `mode=color`. All five open and both of
+    # their cells match in full.
     #
-    # **Neither of these two says "ROI decoder" any more, and #54 is why.** It is built
-    # (`roi_decoder`), and it decodes every stored type; what these two rows wait on is
-    # one level up. Every ROI whose bounds Fiji recomputes *after* decoding is refused
-    # by name, and between them these two rows hold nine of those: `HeLa Cells`' single
-    # overlay ROI is a `TextRoi` — it reports runtime type `0` because `TextRoi extends
-    # Roi`, so the cell's `0:370,490,271,21` reads as a rectangle and is not one — and
-    # `Image with Overlay` holds four more plus four `Arrow`s. `TextRoi.updateBounds`
-    # re-measures width and height through `g.getFontMetrics` and `Arrow.getBounds`
-    # returns the arrowhead's envelope, so for both rows the numbers in the file are
-    # not the numbers Fiji shows. `docs/wayfinder/awt-peer-metrics.tsv` is the surface
-    # that would answer it, measured for dialogs rather than for ROIs.
-    "HeLa Cells (48-bit RGB)": "CompositeImage and TextRoi bounds from font metrics",
+    # **`HeLa Cells (48-bit RGB)`'s reason moved rather than going away**, and it no
+    # longer names RGB48: #52 built that read too (`opener.rgb48_channels`), so the row
+    # gets as far as its overlay and stops there. Every ROI whose bounds Fiji recomputes
+    # *after* decoding is refused by name (#54), and this row's single overlay ROI is a
+    # `TextRoi` — it reports runtime type `0` because `TextRoi extends Roi`, so the cell's
+    # `0:370,490,271,21` reads as a rectangle and is not one. Its width is 300 in the file
+    # and 271 there, because `TextRoi.updateBounds` re-measures it through
+    # `g.getFontMetrics`. `Image with Overlay` holds four more plus four `Arrow`s, whose
+    # bounds are the arrowhead polygon's envelope. `docs/wayfinder/awt-peer-metrics.tsv`
+    # is the surface that would answer both, measured for dialogs rather than for ROIs.
+    #
+    # So #52 took this submenu from 11 rows open to 16 and 25 refusing to 20 — not the
+    # 17-and-19 its own criterion predicted, because that criterion was written before
+    # #54 made a refused overlay subtype fail the whole open.
+    "HeLa Cells (48-bit RGB)": "TextRoi bounds from font metrics",
+    # **This one does not say "ROI decoder" either, and #54 is why.** The decoder is built
+    # and decodes every stored type; five of this row's thirteen overlay ROIs already
+    # match, and the eight that do not are four `TextRoi` and four `Arrow`.
     "Image with Overlay": "TextRoi bounds from font metrics, and Arrow geometry",
 }
 
-#: The eleven rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
-#: landed by #49 (the first) and #50 (the other ten). Every one is `ij.plugin.URLOpener`
-#: at a sample name or an absolute URL, and every one's full observable is asserted
-#: against both of Fiji's recorded cells in `tests/`.
+#: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
+#: landed by #49 (the first), #50 (the next ten) and #52 (the five composites). Every one
+#: is `ij.plugin.URLOpener` at a sample name or an absolute URL, and every one's full
+#: observable is asserted against both of Fiji's recorded cells in `tests/`.
 #:
 #: A set of labels and not of arguments, deliberately: the argument comes out of the
 #: command table where the refusals' class name does, so this decides only *which* rows
@@ -409,6 +411,15 @@ OPEN_SAMPLES_BUILT = frozenset({
     "First-instar brain (6.3MB)",
     "Sintered Alumina (2.6MB)",
     "Tracks for TrackMate (807K)",
+    # #52's five — every one a `CompositeImage`, and between them the first images here
+    # with more than one channel. Three are hyperstacks and so are the first with more
+    # than one slider: `Mitosis (5D stack)` has three, `Confocal Series` and
+    # `Organ of Corti (4D stack)` two, and the frame is 22 px taller per extra bar.
+    "Confocal Series",
+    "Mitosis (5D stack)",
+    "Organ of Corti (4D stack)",
+    "Fluorescent Cells",
+    "Neuron (5 channels)",
 })
 
 

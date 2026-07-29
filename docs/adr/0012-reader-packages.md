@@ -149,6 +149,32 @@ represented one. ROI and overlay bytes are recovered onto `TiffHeader` and dropp
 > missing its text is a visible deviation from what Fiji draws, so opening it is a wrong
 > answer rather than a partial one.
 
+> **The composite-mode gap is closed by [#52](https://github.com/aseeber/PyFiji/issues/52),
+> and it turned out to be two gaps rather than one.** `ij1/composite_image.py` transcribes
+> all three modes, and `opener.MODES` is gone: the constants live there and
+> `ImagePlus.display_mode` holds which one an image has.
+>
+> **The first gap was not the mode — it was a second palette store.** This ADR's sentence
+> said all three modes *"share"* ADR 0007's single flag, which is true of the display range
+> and false of the palette. `CompositeImage.lut[]` is what the channels are blended through
+> and `ImageProcessor.cm` is what a single plane is drawn through, and
+> `CompositeImage.updateImage`'s COLOR arm (`:227-228`) is the one line that connects them.
+> This ADR's own `composite.tif` is the file that proves it: `mode=composite`, with
+> `imp ch1 lut md5` recording the file's green channel LUT and `imp isInvertedLut`
+> recording the grayscale ramp the front processor kept. #52 made `luts[]` do both jobs
+> first and failed that reference, which is what the specimen was commissioned for.
+>
+> **The second gap was RGB48**, refused here by name; `opener.rgb48_channels` reads it, so
+> three interleaved 16-bit samples per pixel become three channels labelled Red/Green/Blue
+> and `refuse_file_type` is gone with its one arm. `hela-cells.tif` is the specimen and it
+> is Fiji's own `img.px` that says the de-interleave is right.
+>
+> **And one line of this ADR's reader was in the wrong place.** `fi.displayRanges` and
+> `fi.channelLuts` are read by `CompositeImage` and by nothing else in ij1, so applying
+> them during the read reached a single-channel image — which ij1 never wraps. They moved
+> to `composite_image.setup_luts`, and `Opener.makeComposite`'s four-conjunct gate replaced
+> a one-conjunct stand-in (`n_channels > 1`) that was neither of ij1's two gates.
+
 **RGB has a fixed display range, and finding that out was this ticket's doing.**
 `ColorProcessor.java:18` is `protected int min=0, max=255`, a field initialiser with no
 `findMinAndMax` behind it, so `display_range` returns 0..255 for `COLOR_RGB` instead of

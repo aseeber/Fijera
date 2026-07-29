@@ -287,34 +287,51 @@ def refuse_compression(code: int, page: int) -> None:
         "only)")
 
 
-def refuse_file_type(file_type: int) -> None:
-    """Raise for a pixel layout ADR 0012's reader has no branch for.
+def rgb48_channels(page_array, samples_per_pixel: int):
+    """FileOpener.java:118-131 — three interleaved 16-bit samples become three channels.
 
-    **One type reaches this, and it is `RGB48`.** ij1 reads it — three interleaved
-    16-bit samples per pixel become a three-slice 16-bit stack labelled Red/Green/Blue,
-    with `setDimensions(3, 1, 1)` (`FileOpener.java:116-137`) — and then makes a
-    `CompositeImage` of the result, twice over: once inside `FileOpener` itself
-    (`:135-146`) and again in `URLOpener` (`:42-43`). So this is a gap and says so,
-    exactly as the LZW arm above does, rather than a claim that the file is bad.
+        Object[] pixelArray = (Object[])readPixels(fi);
+        int nChannels = 3;
+        ImageStack stack = new ImageStack(width, height);
+        stack.addSlice("Red", pixelArray[0]);
+        stack.addSlice("Green", pixelArray[1]);
+        stack.addSlice("Blue", pixelArray[2]);
+        if (fi.samplesPerPixel==4 && pixelArray.length==4) {
+            stack.addSlice("Gray", pixelArray[3]);
+            nChannels = 4;
+        }
+        imp = new ImagePlus(fi.fileName, stack);
+        imp.setDimensions(nChannels, 1, 1);
 
-    Refused **before any pixels are read**, which is why it sits here rather than beside
-    `_image_type`: it is a property of the header, and the alternative was tifffile's own
-    `(H, W, 3)` uint16 page falling through to `GRAY16` and dying inside `ArrayPlanes`
-    with *"expected a 2-D plane … got 4 dimensions"* — a true sentence about the wrong
-    subject. `HeLa Cells (48-bit RGB)` is the one `File ▸ Open Samples` row that is one,
-    and its refusal used to be that ValueError.
+    Returns `(planes, labels)`: a `(3, H, W)` uint16 array in channel order and the three
+    names ij1 hard-codes. #52 built this; before it, `refuse_file_type` refused the type
+    here by name because ADR 0012's reader had no branch for it, and
+    `HeLa Cells (48-bit RGB)` was the one `File ▸ Open Samples` row that is one.
 
-    Its recorded cell is not out of reach, and saying so is the point of the citation:
-    a `CompositeImage` does not touch pixels, so #43's `img.px`, `img.w/h/bd/n/dims` for
-    that row would all hold for the plain three-slice stack. What #51 owns is the rest —
-    the per-channel LUTs `img.lut` records, which is what the wrap is *for*.
+    **`readPixels` de-interleaves and this indexes**, which is the same operation: ij1's
+    `ImageReader.readRGB48` walks the file writing `r[j]`, `g[j]`, `b[j]` out of every
+    third sample, and tifffile has already resolved the page to `(H, W, 3)`. The order is
+    not free — putting the samples in as *slices* rather than channels would give the same
+    `img.px` digest and the wrong `img.dims`, so both are asserted.
+
+    **The `Gray` arm is unreachable *here*, and the unreachability is PyFiji's rather than
+    ij1's** — which is the honest way round to say it. ij1 has **two** tag routes to
+    `RGB48`: `TiffDecoder.java:458-459`'s `spp 3`, and `:462-463`'s `spp 4`, which sets the
+    same type and then `whiteIsZero` if photometric is 5 (`//assume cmyk`, ij1's own
+    comment). So in ij1 the `Gray` channel really does happen. `opener._file_type`
+    transcribes only the first route — its docstring says why, and CMYK is *"Import only"*
+    — so a four-sample 16-bit TIFF is `GRAY16_UNSIGNED` here and never arrives. The arm is
+    refused by name below rather than written, so a ticket that adds the second route
+    fails loudly instead of reading three of four samples.
     """
-    if file_type == TYPE_RGB48:
+    if samples_per_pixel != 3:                                    # :126 — see above
         raise NotTranscribed(
-            "this TIFF is 48-bit interleaved RGB (FileInfo.RGB48, three 16-bit "
-            "samples per pixel). ij1 reads it as a three-slice 16-bit stack and "
-            "wraps it in a CompositeImage (FileOpener.java:116-146, "
-            "URLOpener.java:42-43); ADR 0012's reader has no RGB48 branch")
+            f"this TIFF has {samples_per_pixel} samples per pixel with a 48-bit RGB "
+            "layout. ij1's fourth sample becomes a Gray channel "
+            "(FileOpener.java:126-129), reached only through TiffDecoder.java:462-463, "
+            "the second tag route to RGB48, which opener._file_type does not transcribe")
+    planes = np.stack([page_array[..., 0], page_array[..., 1], page_array[..., 2]])
+    return planes, ["Red", "Green", "Blue"]                       # :123-125
 
 
 # --------------------------------------------------------------------------
@@ -416,6 +433,13 @@ class FileInfo:
     #: assignment — a state ij1 tests for on both arms of the gate.
     description: str | None = None
     file_type: int = TYPE_GRAY8
+    #: `FileInfo.java:145-146` — the saved per-channel display ranges and LUTs, out of
+    #: private tag 50839. **Read by `CompositeImage` and nothing else** in the whole of
+    #: ij1 (`CompositeImage.java:79-80`, plus `FileOpener.java:143`'s guard), which is
+    #: what #52 moved them here for: applying them during the read reached a
+    #: single-channel image, and ij1's single-channel image is never a `CompositeImage`.
+    display_ranges: tuple[float, ...] = ()
+    channel_luts: tuple[np.ndarray, ...] = ()
 
 
 # --------------------------------------------------------------------------
@@ -441,6 +465,10 @@ class TiffHeader:
     #: `fi.fileType` — see `TYPE_RGB48`. Set from SamplesPerPixel and BitsPerSample by
     #: `_file_type`, the two tags `TiffDecoder` derives it from.
     file_type: int = TYPE_GRAY8
+    #: `fi.samplesPerPixel` (`FileInfo.java:130`). Read by exactly one thing —
+    #: `FileOpener.java:125`'s fourth `Gray` channel — and carried so that arm can be
+    #: refused by name rather than silently skipped; see `rgb48_channels`.
+    samples_per_pixel: int = 1
     #: True when the description starts with "ImageJ", which is ij1's own test
     #: for whether it wrote the file (`TiffDecoder.java:203`).
     created_by_imagej: bool = False
@@ -630,6 +658,8 @@ def read_header(tf, page) -> TiffHeader:
     if desc is not None and len(desc.value) >= 7:
         h.description = desc.value
     h.file_type = _file_type(page)
+    # TiffDecoder.java:454 — the tag itself, kept beside the type it helped decide.
+    h.samples_per_pixel = int(page.samplesperpixel) if page.samplesperpixel else 1
 
     # TiffDecoder.java:412-424 — photometric 0 is whiteIsZero.
     h.white_is_zero = int(page.photometric) == 0
@@ -652,7 +682,12 @@ def read_header(tf, page) -> TiffHeader:
     md = tf.imagej_metadata or {}
     labels = md.get("Labels")
     if labels:
-        h.slice_labels = tuple(labels)
+        # **A single label arrives as a bare string**, because tifffile unwraps a
+        # one-element list — so `tuple(labels)` would explode `"Red"` into three
+        # one-character labels. `hela-cells.tif` is that file and #52 found the bug on it;
+        # no earlier specimen had exactly one label with more than one slice, so
+        # `apply_slice_labels` had never been handed the shape.
+        h.slice_labels = (labels,) if isinstance(labels, str) else tuple(labels)
     ranges = md.get("Ranges")
     if ranges:
         h.display_ranges = tuple(float(v) for v in ranges)
@@ -716,7 +751,10 @@ def read_tiff_planes(source, silent_mode=False):
         pages = tf.pages
         n = len(pages)
         header = read_header(tf, pages[0]) if n else TiffHeader()
-        refuse_file_type(header.file_type)
+        # #52 removed a `refuse_file_type(header.file_type)` here, whose one arm was
+        # RGB48. It is now read (`rgb48_channels`), and there is no second type ADR 0012's
+        # reader has to stop on the header alone — `_image_type` refuses on the array's
+        # own dtype and shape, which is where the remaining gaps are.
         for i, page in enumerate(pages):
             if not silent_mode:
                 IJ.show_status(f"Reading: {i + 1}/{n}")            # :848-849
@@ -1005,7 +1043,24 @@ def _open_tiff(source, name, silent_mode, file_info):
         # caller reports the file as unopenable rather than opening part of it.
         raise ValueError(f"{name}: pages differ in size: {sorted(shapes)}")
 
-    arr = np.stack(pages)                    # (nZ, H, W); ArrayPlanes adds t and c
+    # `FileOpener.java:116-137`, the one arm that changes what the *axes* mean: three
+    # interleaved 16-bit samples per pixel are three **channels**, not one plane. Taken
+    # before `_image_type`, because the array it would judge is `(1, H, W, 3)` — which
+    # falls through to `GRAY16` on its dtype and then dies inside `ArrayPlanes` on its
+    # shape. The three slice names come back with it; see `rgb48_channels`.
+    rgb48_labels = None
+    if header.file_type == TYPE_RGB48:
+        if len(pages) != 1:
+            # ij1 reads a multi-page RGB48 through `openTiffStack`'s own `nChannels`
+            # branch (`Opener.java:898-905`, `:922-925`), which reads every channel of
+            # every page and is a different loop. Nothing measured is one.
+            raise NotTranscribed(
+                f"{name}: {len(pages)} pages of 48-bit RGB. ij1 reads those through "
+                "openTiffStack's per-channel loop (Opener.java:898-905), not through "
+                "FileOpener's single-image arm")
+        arr, rgb48_labels = rgb48_channels(pages[0], header.samples_per_pixel)
+    else:
+        arr = np.stack(pages)                # (nZ, H, W); ArrayPlanes adds t and c
     image_type = _image_type(arr, name)
     if image_type == COLOR_RGB:
         # A chunky RGB page is (H, W, 3); ij1 packs it into one int per pixel
@@ -1037,7 +1092,22 @@ def _open_tiff(source, name, silent_mode, file_info):
     if image_type in (GRAY16, GRAY32):
         set_open_display_range(imp)
 
-    apply_slice_labels(imp, header)
+    if rgb48_labels is not None:
+        # `FileOpener.java:123-125` versus `:285-288`, and the fork is real. The RGB48 arm
+        # lives in `FileOpener.open` and names its three slices itself; `apply_slice_labels`
+        # is `openStack`'s, which the arm never enters — so the header's own `sliceLabels`
+        # are **not** applied here. `hela-cells.tif` carries exactly one (`"Red"`), so the
+        # path taken decides between `|Red|Green|Blue` and `|Red|null|null`.
+        imp.slice_labels = list(rgb48_labels)
+        imp.set_dimensions(len(rgb48_labels), 1, 1)              # :131
+        # `:162-163` — the single-label arm, which `open` *does* reach: one label becomes
+        # the `Slice_Label` **prop** rather than a stack label. `img.prop` cannot see it
+        # (`getProperties()` returns the other map), so this is invisible in the reference
+        # and is transcribed because `File ▸ Save As ▸ Tiff` will write it back.
+        if len(header.slice_labels) == 1 and header.slice_labels[0] is not None:
+            imp.slice_label_prop = header.slice_labels[0]
+    else:
+        apply_slice_labels(imp, header)
     if header.info is not None:
         imp.info = header.info                       # FileOpener.java:290-291
 
@@ -1051,21 +1121,29 @@ def _open_tiff(source, name, silent_mode, file_info):
     roi_decoder.decode_and_set_roi(imp, header)
 
     set_calibration(imp, header)
-    apply_channel_luts(imp, header)
 
     # FileOpener.java:301-303 — the blank-first-slice fallback, after everything
     # else has had its say. #29 refuted the documented version of this rule for
     # the *other* path; here it is the real one, and it fires only when slice 1 is
     # uniform.
+    #
+    # **Before the wrap, which is where ij1 has it and #52 moved it to.** The fallback is
+    # `openStack`'s and the wrap is the caller's (`Opener.java:922-927`), so `setupLuts`
+    # sees the range this chose and then overwrites it per channel from the file's own
+    # `Ranges`. `apply_channel_luts` used to run *above* here, which suppressed the
+    # fallback for any file carrying ranges — the opposite order from ij1's.
     lo, hi = imp.display_range()
     if lo == hi and imp.stack_size() > 1:
         set_stack_display_range(imp)
-    # The two fields the decoder fills that outlive the read — `TiffDecoder` sets both on
-    # the same `FileInfo` it hands `FileOpener` (`:207` and `:454-459`), and PyFiji's
-    # split means they have to be copied across. Both exist for `URLOpener`'s
-    # `CompositeImage` gate; see `FileInfo` and `url_opener.open_sample`.
+    # The four fields the decoder fills that outlive the read — `TiffDecoder` sets them all
+    # on the same `FileInfo` it hands `FileOpener` (`:207`, `:454-459`, `:733-735`), and
+    # PyFiji's split means they have to be copied across. `description` and `file_type`
+    # exist for the `CompositeImage` gates; the other two are what `setupLuts` reads.
     file_info.description = header.description
     file_info.file_type = header.file_type
+    file_info.channel_luts = header.channel_luts
+    file_info.display_ranges = header.display_ranges
+    imp = make_composite(imp, file_info, rgb48=rgb48_labels is not None)
     # `imp.setFileInfo(fi)` — `Opener.java:916` on the page-by-page path and
     # `FileOpener.java:158`/`:299` on the contiguous one. **Last**, after everything
     # that reads the header, because it is the only line whose effect outlives this
@@ -1417,16 +1495,24 @@ def set_calibration(imp, header):
         frames = int(header.double("frames")) or 1
         if channels * slices * frames == imp.stack_size():
             imp.set_dimensions(channels, slices, frames)
-        # Opener.java:923-928 and FileOpener.java:479-481 — ij1 wraps the image in
-        # a `CompositeImage` whenever there is more than one channel, and
-        # `hyperstack=`/`mode=` only choose how it *renders*. ADR 0007 collapsed
-        # that into one flag whose meaning is "per-channel ranges are independent",
-        # which all three of ij1's modes share — so this sets the flag and drops
-        # the mode. What is lost is real: `mode=color` and `mode=grayscale` look
-        # different on screen from `mode=composite`, and nothing here can yet show
-        # any of the three. `MODES` names them so the gap has a shape.
-        if imp.n_channels > 1:
-            imp.composite = True
+            # FileOpener.java:479-481 — `hyperstack=true`, and **inside** the product
+            # test: a header whose triple does not multiply out gets neither the
+            # dimensions nor the flag. Read by `StackWindow.addScrollbars` alone
+            # (`image_window.scrollbar_axes`), and by `Opener.makeComposite`'s gate.
+            #
+            # **It does not survive the samples path**, which is worth knowing before
+            # believing a selector count came from here: `ImagePlus(String)`'s copy list
+            # (`ImagePlus.java:143-156`) carries the calibration, properties, FileInfo,
+            # dimensions, overlay and ROI — and not this. So for every
+            # `File ▸ Open Samples` row the flag that decides the band is
+            # `CompositeImage.java:96-97`'s, set by the wrap in `url_opener`.
+            if header.boolean("hyperstack"):
+                imp.open_as_hyperstack = True
+        # `imp.composite = True` used to be here, for any multi-channel image, citing
+        # `Opener.java:923-928`. That is not this method — `setCalibration` does not wrap —
+        # and the rule was not ij1's either. #52 replaced it with `opener.make_composite`,
+        # the transcription of `Opener.makeComposite`'s four-conjunct gate, called from
+        # `_open_tiff` where both of ij1's call sites meet.
 
 
 def _sanitize_unit(unit: str) -> str:
@@ -1462,29 +1548,68 @@ def apply_slice_labels(imp, header):
         imp.slice_labels = list(header.slice_labels)
 
 
-def apply_channel_luts(imp, header):
-    """CompositeImage's constructor, CompositeImage.java:79-80 and :151-167.
+def make_composite(imp, fi, rgb48=False):
+    """Opener.makeComposite, `Opener.java:1101-1115` — the third wrap site, and the gate.
 
-    Two guards, and the first is the interesting one::
+        int c = imp.getNChannels();
+        boolean composite = c>1 && fi.description!=null
+                            && fi.description.indexOf("mode=")!=-1;
+        if (c>1 && (imp.getOpenAsHyperStack()||composite) && !imp.isComposite()
+                && imp.getType()!=ImagePlus.COLOR_RGB) {
+            int mode = IJ.COLOR;
+            ... mode=composite -> COMPOSITE, mode=gray -> GRAYSCALE ...
+            imp = new CompositeImage(imp, mode);
+        }
 
-        if (displayRanges!=null && channels!=displayRanges.length/2)
-            displayRanges = null;
+    **Four conjuncts, and PyFiji used to have one.** `opener.set_calibration` set
+    `imp.composite = True` for any multi-channel image, which is neither this rule nor
+    `URLOpener`'s: this one also accepts a file whose header said `hyperstack=true` but
+    named no mode, and rejects a packed RGB one. #52 replaced the shortcut with the
+    transcription, which is what ADR 0012's *"named gap in `opener.MODES`"* consequence
+    was waiting for.
 
-    A header claiming a different channel count from the file's is **discarded
-    entirely** rather than applied to the channels it does cover — so a truncated
-    stack loses its ranges rather than getting the wrong ones. The LUT loop has no
-    such test and is bounded by `i<channelLuts.length` instead (`:158`), so LUTs
-    *are* applied partially. The asymmetry is ij1's.
+    ij1 reaches it from **two** places, both of which `_open_tiff` stands in for:
+    `Opener.openTiffStack:926-927` for a multi-page TIFF and `openTiff2:1097` for a
+    single-page one. The third arm of that fork — `openTiffStack:922-925`, where the
+    *`FileInfo`* itself carries `nChannels>1` — is planar multi-channel RGB48 and is
+    refused by name in `_open_tiff`.
+
+    `rgb48` is `FileOpener.java:135-142`'s own wrap, which has already happened by the
+    time ij1 gets here: `!imp.isComposite()` then excludes this one, and the difference
+    that survives is the **default mode**, COMPOSITE rather than COLOR
+    (`composite_image.rgb48_mode_for`). So the flag picks which of ij1's two sites is
+    being transcribed rather than adding a third.
     """
-    nC = imp.n_channels
-    ranges = header.display_ranges
-    if ranges and nC != len(ranges) // 2:
-        ranges = ()
-    for c in range(nC):
-        lut = imp.luts[c]
-        if c < len(header.channel_luts):
-            lut = Lut(header.channel_luts[c], lut.min, lut.max)
-            imp.luts[c] = lut
-        if ranges:
-            lut.min = ranges[c * 2]
-            lut.max = ranges[c * 2 + 1]
+    from pyfiji.ij1 import composite_image
+
+    if rgb48:
+        # `FileOpener.java:135-142`. No gate: the arm has built a three-channel stack and
+        # wraps it unconditionally. `:143-152`'s display-range branch is below.
+        mode = composite_image.rgb48_mode_for(fi.description)
+        imp = composite_image.wrap(imp, mode, channel_luts=fi.channel_luts,
+                                   display_ranges=fi.display_ranges)
+        if not fi.display_ranges:
+            # `:143-151` — with no saved ranges, all three channels get the reader's own
+            # min and max over every sample it read (`:594-595`, `reader.min`/`reader.max`),
+            # not each channel's own extent. `hela-cells.tif` has ranges so this is the
+            # path a non-ImageJ 48-bit TIFF takes.
+            #
+            # NOT transcribed, and each is unreachable for a stated reason: `:143`'s
+            # `!planar` guard and `:132-133`'s `resetMinAndMax`, because `_file_type` never
+            # returns `RGB48_PLANAR`; `:144-145`'s four-channel `resetDisplayRanges`,
+            # because `rgb48_channels` refuses a fourth sample by name; and `:154-155`'s
+            # `if (fi.whiteIsZero) IJ.run(imp, "Invert")`, because photometric is RGB on
+            # every three-sample file and MINISWHITE cannot coexist with it.
+            lo, hi = float(imp.planes.array.min()), float(imp.planes.array.max())
+            for c in range(imp.n_channels):
+                imp.luts[c].min, imp.luts[c].max = lo, hi
+        return imp
+    channels = imp.n_channels                                          # :1102
+    named = (channels > 1 and fi.description is not None               # :1103
+             and "mode=" in fi.description)
+    if (channels > 1 and (imp.open_as_hyperstack or named)             # :1104
+            and not imp.composite and imp.image_type != COLOR_RGB):
+        imp = composite_image.wrap(
+            imp, composite_image.mode_for(fi.description),             # :1105-1111
+            channel_luts=fi.channel_luts, display_ranges=fi.display_ranges)
+    return imp

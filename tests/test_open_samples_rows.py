@@ -1,9 +1,15 @@
-"""#45's other ten rows, each against Fiji's own two cells — and the gate that refuses six.
+"""#45's other ten rows, each against Fiji's own two cells — and the gate that decides six.
 
 #49 proved the machinery on `Bat Cochlea Volume`, the one row with no branches. Every row
 here was chosen because it has one, and after this **every row of `File ▸ Open Samples`
 that can open, opens**: eleven images and twenty-five named refusals, with nothing left
 answering a click silently.
+
+**Sixteen and twenty since #52**, which built `CompositeImage` and the RGB48 read: the six
+rows this file's §7 used to watch refuse are five that open — asserted in
+`tests/test_composite_image.py`, not here — and one that stops at its overlay instead. What
+§7 keeps is the half that was never about refusing: which images ij1 wraps, and the
+conjunction that decides it.
 
 Same bar as #49 and it is worth restating rather than assumed: the **whole** observable
 string, both cells, in the reference's own key order, with
@@ -54,7 +60,8 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import executer, image_window, opener, url_opener   # noqa: E402
+from pyfiji.ij1 import composite_image, executer, image_window      # noqa: E402
+from pyfiji.ij1 import opener, url_opener                           # noqa: E402
 from pyfiji.ij1.image_converter import NotTranscribed              # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 
@@ -65,11 +72,6 @@ TEN = ["Bat Cochlea Renderings", "MRI Stack", "T1 Head Renderings",
        "Malaria Sporozoites (9.2MB)", "M51 Galaxy (16-bits)", "T1 Head (16-bits)",
        "Fly Brain", "First-instar brain (6.3MB)", "Sintered Alumina (2.6MB)",
        "Tracks for TrackMate (807K)"]
-
-#: The six rows that reach the `CompositeImage` branch, from `OPEN_SAMPLES_GAPS`'s own
-#: reason string rather than typed again — so a row moved between gaps moves here too.
-SIX = sorted(label for label, why in executer.OPEN_SAMPLES_GAPS.items()
-             if "CompositeImage" in why)
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -203,7 +205,9 @@ def test_all_eleven_rows_are_registered_from_the_command_table():
     """
     from pyfiji.ij1.url_opener import URLOpener
 
-    assert len(executer.OPEN_SAMPLES_BUILT) == 11
+    # Sixteen since #52 — the eleven of #45's scope plus its five composites. The loop is
+    # what this checks, so the count is the one thing that has to be written down.
+    assert len(executer.OPEN_SAMPLES_BUILT) == 16
     for label in executer.OPEN_SAMPLES_BUILT:
         factory, arg = executer.COMMANDS[label]
         assert factory is URLOpener, label
@@ -224,13 +228,13 @@ def test_built_and_refusing_partition_all_thirtysix_sample_rows():
     assert len(labels) == 36
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)
     assert executer.OPEN_SAMPLES_BUILT | set(executer.OPEN_SAMPLES_GAPS) == labels
-    assert len(executer.OPEN_SAMPLES_GAPS) == 25
+    assert len(executer.OPEN_SAMPLES_GAPS) == 20
 
 
-def test_the_survey_tool_reports_twelve_running_and_twentyfive_refusing(capsys):
+def test_the_survey_tool_reports_seventeen_running_and_twenty_refusing(capsys):
     """Criterion 9's third half — **out of the tool's own mouth**, not recomputed here.
 
-        42 rows: 12 run, 25 refuse by name, 5 answer with nothing
+        42 rows: 17 run, 20 refuse by name, 5 answer with nothing
 
     #50 asks that *"the survey tool reports twelve registered rows and twenty-five named
     refusals under this path"*, and until this ticket it reported no such thing: the closest
@@ -238,18 +242,23 @@ def test_the_survey_tool_reports_twelve_running_and_twentyfive_refusing(capsys):
     gained the line, and this asserts the line rather than the arithmetic behind it —
     otherwise the criterion would be met by a test and not by the tool.
 
-    Twelve and not eleven: `Cache Sample Images ` runs too and opens no image, which is
+    Seventeen and not sixteen: `Cache Sample Images ` runs too and opens no image, which is
     #48's row and the reason `url_opener`'s docstring has a section about evidence without
     an observable. The five that answer with nothing are ij1's own macro rows, whose
     command-table entry names a `.ijm` file rather than a class.
+
+    It read 12 and 25 until #52, and the line moving with the registry rather than being
+    edited to match is the property: the tool counts `OPEN_SAMPLES_BUILT` and
+    `OPEN_SAMPLES_GAPS`, so a ticket that builds rows without moving them between the two
+    sets fails here.
     """
     cs.pane_pyfiji(cs.Report())
     printed = capsys.readouterr().out
-    assert "42 rows: 12 run, 25 refuse by name, 5 answer with nothing" in printed
+    assert "42 rows: 17 run, 20 refuse by name, 5 answer with nothing" in printed
     # And the tool's numbers are the registry's, which is what makes the line evidence
     # about PyFiji rather than a sentence in a tool.
-    assert len(executer.OPEN_SAMPLES_BUILT | {"Cache Sample Images "}) == 12
-    assert len(executer.OPEN_SAMPLES_GAPS) == 25
+    assert len(executer.OPEN_SAMPLES_BUILT | {"Cache Sample Images "}) == 17
+    assert len(executer.OPEN_SAMPLES_GAPS) == 20
 
 
 def test_the_four_absolute_urls_skip_the_images_location_preference(monkeypatch):
@@ -629,35 +638,13 @@ def test_prop_string_hashes_the_properties_map_and_not_the_setprop_one():
 
 
 # ---------------------------------------------------------------------------
-# 7. The CompositeImage gate
+# 7. The CompositeImage gate — which wraps now, and used to refuse
 # ---------------------------------------------------------------------------
-
-def test_the_gate_refuses_all_six_rows_that_reach_it(tmp_path, cached_sample):
-    """Criterion 8 — six rows, six named refusals, and none of them a wrong image.
-
-    A multi-channel sample opened as a plain image would look like a success: the picture
-    is plausible and only the observable is wrong, which is why the branch had to be
-    *detected* rather than left to fall through.
-
-    Five reach `refuse_composite` and one — `HeLa Cells (48-bit RGB)` — is stopped a layer
-    earlier by `opener.refuse_file_type`, because ADR 0012's reader has no RGB48 branch to
-    get it that far. Both messages name `CompositeImage` and `RGB48` respectively, so a
-    click gets the reason either way. Asserted through `executer.run`, which is what a
-    click reaches.
-    """
-    assert len(SIX) == 6
-    cs.precondition("a", tmp_path / "a")
-    for label in SIX:
-        cached_sample(label)                    # or the refusal would be the cache's
-        with pytest.raises(NotTranscribed) as caught:
-            url_opener.open_sample(ROWS[label]["arg"])
-        message = str(caught.value)
-        assert "CompositeImage" in message, label
-        assert ("RGB48" in message) == (label == "HeLa Cells (48-bit RGB)"), label
-        # The refusal a click gets, which is `NeedsDecoder`'s and not this one — both have
-        # to say `CompositeImage` or the message on screen and the message in the code
-        # would disagree about why the row is refused.
-        assert executer.COMMANDS[label][0] is executer.NeedsDecoder, label
+# #52 built `CompositeImage`, so `url_opener.refuse_composite` is `wrap_composite` and the
+# six rows it stopped are five that open plus one that stops further on, at its overlay.
+# What survives from #50 is the part that was never about refusing: **which** images ij1
+# wraps, and the conjunction that decides it. `tests/test_composite_image.py` is where the
+# five rows and the modes are.
 
 
 def test_the_gate_needs_the_description_and_not_just_the_count():
@@ -667,13 +654,16 @@ def test_the_gate_needs_the_description_and_not_just_the_count():
                  && fi.description.indexOf("mode=")!=-1)
 
     A multi-channel image whose ImageJ description has no `mode=` line is shown as a
-    **plain** `ImagePlus`, channels and all. The previous transcription tested
-    `n_channels > 1` alone, so it would have refused such a file — and no
+    **plain** `ImagePlus`, channels and all. An earlier transcription tested
+    `n_channels > 1` alone, so it would have wrapped such a file — and no
     `File ▸ Open Samples` row is shaped that way, which is exactly why this has to be a
     constructed case rather than a row.
 
     Four inputs, and each one flips a single term of ij1's conjunction: no FileInfo, a
-    FileInfo with no description, a description without `mode=`, and one with it.
+    FileInfo with no description, a description without `mode=`, and one with it. Asserted
+    on `composite` now rather than on a raise, which is the same conjunction reporting a
+    different outcome — and a stronger assertion, because a wrap that happened for the
+    wrong reason is visible where a refusal that happened for the wrong reason was not.
     """
     from pyfiji.ij1.image_plus import ImagePlus
 
@@ -685,63 +675,127 @@ def test_the_gate_needs_the_description_and_not_just_the_count():
             imp.file_info = opener.FileInfo(file_name="m.tif", description=description)
         return imp
 
-    # Only the fourth refuses. The other three are ij1 opening a multi-channel image.
-    url_opener.refuse_composite("m", multichannel(None, with_fi=False))
-    url_opener.refuse_composite("m", multichannel(None))
-    url_opener.refuse_composite("m", multichannel("ImageJ=1.54p\nchannels=2\n"))
-    with pytest.raises(NotTranscribed, match="mode="):
-        url_opener.refuse_composite(
-            "m", multichannel("ImageJ=1.54p\nchannels=2\nmode=composite\n"))
-    # And a single-channel image with `mode=` in its description does not refuse either,
+    # Only the fourth wraps. The other three are ij1 opening a plain multi-channel image.
+    for imp in (multichannel(None, with_fi=False), multichannel(None),
+                multichannel("ImageJ=1.54p\nchannels=2\n")):
+        assert not url_opener.wrap_composite("m", imp).composite
+    wrapped = url_opener.wrap_composite(
+        "m", multichannel("ImageJ=1.54p\nchannels=2\nmode=composite\n"))
+    assert wrapped.composite and wrapped.display_mode == composite_image.COMPOSITE
+    # And a single-channel image with `mode=` in its description is not wrapped either,
     # which is the count term doing its own half of the work.
     single = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
     single.file_info = opener.FileInfo(description="ImageJ=1.54p\nmode=composite\n")
-    url_opener.refuse_composite("s", single)
+    assert not url_opener.wrap_composite("s", single).composite
 
 
-def test_the_refusal_quotes_the_mode_the_file_asked_for():
-    """Which of ij1's three modes, so #51 starts from the file rather than from the code.
+def test_the_gate_reads_mode_anywhere_in_the_description_not_only_on_its_own_line():
+    """`indexOf`, which is a substring test and not a line test.
 
-    `Neuron (5 channels)` is the only one of the six written `mode=color`; the other four
-    that reach this arm are `mode=composite`, and ij1's third mode (`mode=gray`) has no row
-    at all. That split is what the message carries, and it is a real distinction — the
-    three render differently on screen.
+    So a description whose only `mode=` sits inside another value's text still wraps, and
+    the mode it comes out with is `COLOR` — the default at `:45` — because neither
+    `mode=composite` nor `mode=gray` matched. #50 had a helper (`mode_line`) that found the
+    line so a refusal message could quote it; with nothing to refuse, the substring rule is
+    what is left and it is asserted directly.
     """
     from pyfiji.ij1.image_plus import ImagePlus
 
     imp = ImagePlus.from_array("m", np.zeros((2, 4, 4), np.uint8))
     imp.set_dimensions(2, 1, 1)
-    imp.file_info = opener.FileInfo(description="ImageJ=1.44o\nchannels=2\nmode=color\n")
-    with pytest.raises(NotTranscribed, match="`mode=color`"):
-        url_opener.refuse_composite("m", imp)
-    assert url_opener.mode_line("a=1\nmode=gray\nb=2") == "mode=gray"
-    # A `mode=` that is not at the start of a line still matches ij1's `indexOf`, so the
-    # row still refuses — and `mode_line` returns None rather than prose, which is what
-    # lets the message say so instead of claiming a mode it did not find.
-    assert url_opener.mode_line("info=see mode=x") is None
-    imp.file_info.description = "ImageJ=1.44o\nchannels=2\ninfo=see mode=x\n"
-    with pytest.raises(NotTranscribed, match="somewhere other than the start of a line"):
-        url_opener.refuse_composite("m", imp)
+    imp.file_info = opener.FileInfo(
+        description="ImageJ=1.44o\nchannels=2\ninfo=see mode=x\n")
+    wrapped = url_opener.wrap_composite("m", imp)
+    assert wrapped.composite and wrapped.display_mode == composite_image.COLOR
+    # `mode=gray` and not `mode=grayscale`: the substring ij1 tests is the shorter one.
+    assert composite_image.mode_for("a\nmode=gray\nb") == composite_image.GRAYSCALE
+    assert composite_image.mode_for("a\nmode=grayscale\nb") == composite_image.GRAYSCALE
+    # A bare `mode` line does not match, because the substring carries the equals sign.
+    assert composite_image.mode_for("channels=2\nmode\n") == composite_image.COLOR
 
 
-def test_a_48bit_rgb_tiff_is_refused_during_the_read_and_names_rgb48(tmp_path,
-                                                                    cached_sample):
-    """The first arm's condition, on the one row that meets it.
+def test_the_two_arms_disagree_about_the_default_mode_and_that_is_reachable():
+    """`URLOpener.java:45` starts at COLOR; `FileOpener.java:138` starts at COMPOSITE.
 
-    `hela-cells.tif` is one page with three 16-bit samples per pixel, so
-    `TiffDecoder`'s SamplesPerPixel arm upgrades `GRAY16_UNSIGNED` to `RGB48`. PyFiji
-    refuses it there rather than at the gate, and the refusal is what this asserts —
-    **including that it is not the ValueError it used to be**: before #50 the file reached
-    `ArrayPlanes` as a 4-dimensional array and died with a true sentence about the wrong
-    subject.
+    So a 48-bit RGB TIFF with no `mode=` line is **blended** and a multi-channel greyscale
+    one with no `mode=` line is not — and `URLOpener`'s RGB48 arm goes further, hard-coding
+    `IJ.COMPOSITE` at `:43` rather than consulting the description at all. That last one is
+    reachable rather than theoretical: `FileOpener` honoured `mode=color` one layer down,
+    `ImagePlus(String)`'s copy list dropped the wrap, and this arm re-wraps as COMPOSITE.
+    """
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    assert composite_image.mode_for(None) == composite_image.COLOR
+    assert composite_image.rgb48_mode_for(None) == composite_image.COMPOSITE
+    # **And the substring differs too, not only the default** — `URLOpener:46` tests
+    # `mode=composite` while `FileOpener:137` tests `mode=color`, so the two are mirror
+    # images rather than one function with two defaults. A draft that shared one helper got
+    # `mode=color` wrong on the RGB48 side: no `mode=composite` and no `mode=gray` matched,
+    # so it returned its COMPOSITE default where ij1 returns COLOR.
+    for desc, on_rgb48, on_sample in (
+            ("ImageJ=1.46i\nmode=color\n", composite_image.COLOR, composite_image.COLOR),
+            ("ImageJ=1.46i\nmode=composite\n", composite_image.COMPOSITE,
+             composite_image.COMPOSITE),
+            ("ImageJ=1.46i\nmode=gray\n", composite_image.GRAYSCALE,
+             composite_image.GRAYSCALE),
+            ("ImageJ=1.46i\nchannels=3\n", composite_image.COMPOSITE,
+             composite_image.COLOR)):
+        assert composite_image.rgb48_mode_for(desc) == on_rgb48, desc
+        assert composite_image.mode_for(desc) == on_sample, desc
+    imp = ImagePlus.from_array("h", np.zeros((3, 4, 4), np.uint16))
+    imp.set_dimensions(3, 1, 1)
+    imp.file_info = opener.FileInfo(file_name="hela-cells.tif",
+                                    file_type=IJ1_FILE_TYPES["RGB48"],
+                                    description="ImageJ=1.46i\nchannels=3\nmode=color\n")
+    wrapped = url_opener.wrap_composite("hela-cells.zip", imp)
+    assert wrapped.display_mode == composite_image.COMPOSITE     # :43, not `mode=color`
+
+
+def test_the_rgb48_arm_ignores_the_channel_count_where_the_second_arm_needs_it():
+    """`:42` versus `:44`, the asymmetry that makes them an `if`/`elif`.
+
+    An RGB48 `FileInfo` is wrapped whether or not `nChannels` is 1; the second arm needs
+    more than one channel *and* a `mode=`. So a single-channel image with an RGB48 file
+    type still becomes a composite — which is what `FileOpener`'s arm always produces, and
+    would be an odd state to arrive in any other way.
+    """
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    imp = ImagePlus.from_array("h", np.zeros((4, 4), np.uint16))
+    assert imp.n_channels == 1
+    imp.file_info = opener.FileInfo(file_name="hela-cells.tif",
+                                    file_type=IJ1_FILE_TYPES["RGB48"])
+    assert url_opener.wrap_composite("hela-cells.zip", imp).composite
+    # Any other file type falls through to the second arm, which this single channel then
+    # fails — so it is left plain.
+    imp2 = ImagePlus.from_array("h", np.zeros((4, 4), np.uint16))
+    imp2.file_info = opener.FileInfo(file_name="h.tif",
+                                     file_type=IJ1_FILE_TYPES["GRAY16_UNSIGNED"])
+    assert not url_opener.wrap_composite("h.tif", imp2).composite
+
+
+def test_the_48bit_rgb_row_now_stops_at_its_overlay_rather_than_at_its_pixels(
+        tmp_path, cached_sample):
+    """The refusal that replaced the RGB48 one, and the two halves of why it moved.
+
+    `hela-cells.tif` is one page with three 16-bit samples per pixel, so `TiffDecoder`'s
+    SamplesPerPixel arm upgrades `GRAY16_UNSIGNED` to `RGB48`. Until #52 the read stopped
+    there by name; now `opener.rgb48_channels` reads it and the file gets as far as its
+    **overlay**, whose single ROI is a `TextRoi` that `roi_decoder` refuses (#54).
+
+    So the message must no longer say RGB48 — that would be false — and must name the font
+    metrics [#60](https://github.com/aseeber/PyFiji/issues/60) owns. Asserted through both
+    doors, the reader and the row, because the two used to agree on a sentence that is now
+    wrong and a test that checked only one of them would have let the other keep it.
     """
     path = cached_sample("HeLa Cells (48-bit RGB)")
     cs.precondition("a", tmp_path / "a")
-    with pytest.raises(NotTranscribed, match="RGB48"):
-        opener.open_zip(path)
-    # And the same refusal through the row, so the click and the reader agree.
-    with pytest.raises(NotTranscribed, match="48-bit interleaved RGB"):
-        url_opener.open_sample("hela-cells.zip")
+    for door in (lambda: opener.open_zip(path),
+                 lambda: url_opener.open_sample("hela-cells.zip")):
+        with pytest.raises(NotTranscribed) as caught:
+            door()
+        assert "TextRoi" in str(caught.value)
+        assert "RGB48" not in str(caught.value)
+        assert "48-bit interleaved RGB" not in str(caught.value)
 
 
 #: `ij/io/FileInfo.java`'s `fileType` numbers, **typed out from the Java** rather than
@@ -820,37 +874,11 @@ def test_the_file_type_upgrades_from_three_tags_in_ij1s_own_order():
     with pytest.raises(NotTranscribed, match="Unsupported BitsPerSample"):
         opener._file_type(Page(4))
 
-    # `refuse_file_type` stops RGB48 and passes every type ADR 0012's reader produces.
-    for good in ("GRAY8", "GRAY16_UNSIGNED", "GRAY32_FLOAT", "RGB"):
-        opener.refuse_file_type(T[good])
-    with pytest.raises(NotTranscribed, match="RGB48"):
-        opener.refuse_file_type(T["RGB48"])
-
-
-def test_the_gates_rgb48_arm_refuses_when_a_reader_puts_that_type_on_a_fileinfo():
-    """`URLOpener.java:42-43`, the arm no row can reach today — given a subject.
-
-    `opener.refuse_file_type` stops every RGB48 file during the read, so the gate's first
-    arm has no live case and would otherwise be untested code claiming to be transcribed.
-    Handing it the `FileInfo` an RGB48 reader *would* produce is the whole test: it is what
-    says the arm works, and it fails if a later edit drops it as dead.
-
-    Note what the arm does **not** test: the channel count. An RGB48 file is refused whether
-    or not `nChannels` is 1, which is the asymmetry between ij1's two arms and the reason
-    they are an `if`/`elif` rather than one condition.
-    """
-    from pyfiji.ij1.image_plus import ImagePlus
-
-    imp = ImagePlus.from_array("h", np.zeros((4, 4), np.uint16))
-    assert imp.n_channels == 1
-    imp.file_info = opener.FileInfo(file_name="hela-cells.tif",
-                                    file_type=IJ1_FILE_TYPES["RGB48"])
-    with pytest.raises(NotTranscribed, match="48-bit RGB"):
-        url_opener.refuse_composite("hela-cells.zip", imp)
-    # A FileInfo of any other type falls through to the second arm, which this image's
-    # single channel then fails — so it opens.
-    imp.file_info.file_type = IJ1_FILE_TYPES["GRAY16_UNSIGNED"]
-    url_opener.refuse_composite("hela-cells.zip", imp)
+    # `refuse_file_type` used to sit here, refusing RGB48 on the header alone. #52 read it
+    # instead, so what the type now decides is *which arm* `_open_tiff` takes — which the
+    # composite tests assert against `hela-cells.tif`'s own recorded cell.
+    assert T["RGB48"] == opener.TYPE_RGB48
+    assert not hasattr(opener, "refuse_file_type")
 
 
 def test_the_file_info_carries_the_raw_description_and_the_file_type(tmp_path):

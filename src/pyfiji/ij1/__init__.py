@@ -20,6 +20,14 @@ exactly one module here:
     image_plus.py        ij/ImagePlus.java  (also stands in for ij/ImageStack.java
                                             — see ADR 0007 on why the stack is a
                                             PlaneSource and not its own module)
+    composite_image.py   ij/CompositeImage.java  (the three display modes, the mode
+                                            clamp, setupLuts and the one line of
+                                            updateImage that decides whether a
+                                            channel's LUT reaches the front
+                                            processor. **Not a subclass** — ADR 0007
+                                            made composite a mode, so this is a
+                                            function over an ImagePlus. The blend
+                                            itself is unbuilt; see its docstring)
     window_manager.py    ij/WindowManager.java
     executer.py          ij/Executer.java
     commands.py          ij/plugin/Commands.java  (only its `undo` argument; the

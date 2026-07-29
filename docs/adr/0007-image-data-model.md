@@ -56,6 +56,20 @@ ij1 keeps one semantic value in three places — `ImageProcessor.min/max` (what 
 
 So PyFiji stores a list of `Lut` of length `nC` and `set_display_range` **broadcasts to every entry unless `composite`**. That reproduces ij1's observable behaviour exactly while leaving one place to look, and makes composite a *mode* rather than a subclass with its own store.
 
+> **The collapse holds for the range and not for the palette**, which
+> [#52](https://github.com/aseeber/PyFiji/issues/52) found by trying it. The argument above
+> is an argument about the *range*: ij1's three copies of it serve one semantic, so one
+> store is faithful. The palette is two semantics — `CompositeImage.lut[]` is what channels
+> are blended through, `ImageProcessor.cm` is what a single plane is drawn through — and a
+> `mode=composite` image holds different values in each. ADR 0012's `composite.tif` records
+> both for one file (`imp ch1 lut md5` the file's green channel LUT, `imp isInvertedLut` the
+> grayscale ramp's `false`), so the divergence is measured rather than argued.
+> `ImagePlus.color_model` is the second store, and it holds the one line —
+> `CompositeImage.java:227-228`, COLOR mode's `ip.setLut(cm)` — that connects them.
+>
+> Composite is still a mode and not a subclass; what it gained is `display_mode`, one of
+> ij1's three, in `ij1/composite_image.py`.
+
 Two behaviours travel with it. `set_display_range(0, 0)` means **reset**, not an empty range (`ShortProcessor.java:268-271`). And an unset range falls back to the **current plane's** min and max, not the stack's, because `findMinAndMax` walks one processor's pixels.
 
 `reset_display_range` keeps ij1's three-way precedence (`ImagePlus.java:3157-3164`): the per-image default pair, then the session 16-bit range, then the plane's true min and max. **That third branch is `resetMinAndMax` and not `contrast_adjuster.auto_range`** — Auto's histogram walk is the B&C button; opening an image does the plain data range. Two different numbers, and conflating them changes what a 16→8-bit conversion exports.

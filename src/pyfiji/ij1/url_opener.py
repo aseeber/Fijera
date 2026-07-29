@@ -254,8 +254,8 @@ def cache_sample_images():
     IJ.show_status("")                                  # :182
 
 
-def refuse_composite(url_or_name, imp):
-    """`URLOpener.java:41-51`'s two arms, detected and then refused.
+def wrap_composite(url_or_name, imp):
+    """`URLOpener.java:41-51`'s two arms. Returns the image, wrapped or not.
 
         FileInfo fi = imp.getOriginalFileInfo();                          // :41
         if (fi!=null && fi.fileType==FileInfo.RGB48)                      // :42
@@ -280,67 +280,56 @@ def refuse_composite(url_or_name, imp):
     0005 says to get right anyway.
 
     `mode=` and not `mode` — the substring includes the equals sign, so a header with a
-    bare `mode` line would not match. And the three-way `mode=composite`/`mode=gray`/
-    otherwise-COLOR pick is transcribed as a *citation only*: which mode is chosen is
-    #51's, since all this does is refuse.
+    bare `mode` line would not match, and `indexOf` means *anywhere* in the description
+    rather than at the start of a line. Both are `composite_image.mode_for`'s.
 
-    **`Opener` has the identical test one layer down** (`Opener.java:1101-1114`'s
-    `makeComposite`), and it does not make this one redundant. Two reasons, both real:
-    `openTiff2` returns early on the multi-page path (`:1145-1148`) so `makeComposite`
-    never sees a stack, and `new ImagePlus(String)` copies a `CompositeImage` back into a
-    plain one field by field (`ImagePlus.java:137-158`) — so even where `Opener` wrapped,
-    the wrap is gone by the time `URLOpener` looks.
+    **`Opener` has a similar test one layer down** (`Opener.java:1101-1115`'s
+    `makeComposite`, transcribed as `opener.make_composite`), and it does not make this one
+    redundant: `new ImagePlus(String)` copies a `CompositeImage` back into a plain one
+    field by field (`ImagePlus.java:143-156`), so whatever the reader wrapped arrives here
+    unwrapped. **Nor are the two gates the same** — `makeComposite` also accepts an image
+    whose header said `hyperstack=true` without naming a mode, and rejects a packed RGB
+    one, where this arm tests only the count and the `mode=`.
 
-    WHICH ARM EACH OF THE SIX ROWS TAKES, AND THE ONE THAT DOES NOT GET HERE
-    ----------------------------------------------------------------------
+    That copy is why `open_as_hyperstack` is set *here* for every `File ▸ Open Samples`
+    row and not by `FileOpener`'s `hyperstack=` line: the flag is not on the copy list,
+    so the one that decides each row's slider band is `CompositeImage.java:95-96`'s
+    `channels!=stackSize`.
+
+    WHICH ARM EACH OF THE SIX ROWS TAKES
+    ------------------------------------
     Five reach the second arm: `Confocal Series` and `Mitosis (5D stack)` at
     `channels=2`, `Fluorescent Cells` at 3, `Organ of Corti (4D stack)` at 4 and
     `Neuron (5 channels)` at 5 — the last with `mode=color` where the others have
-    `mode=composite`.
+    `mode=composite`. That one difference is the whole of why `Neuron`'s `img.lut` is red
+    and three of the others' is the grayscale ramp; see `composite_image`.
 
-    **`HeLa Cells (48-bit RGB)` never arrives**, and the first arm is therefore inert
-    today. It is the one RGB48 row, and `opener.refuse_file_type` stops it during the read
-    because ADR 0012 has no reader for that layout — so the arm is transcribed against a
-    real `FileInfo` field and will go live the moment that reader lands, rather than being
-    dropped and re-derived then. Its refusal names RGB48 either way, which is what the
-    row's `executer.OPEN_SAMPLES_GAPS` entry promises a click.
+    **`HeLa Cells (48-bit RGB)` takes the first arm**, which #52 made live by building the
+    RGB48 read. Its own file is already a composite by then — `FileOpener.java:135-142`
+    wrapped it — and the copy above undid that, so this re-wraps it, with `IJ.COMPOSITE`
+    hard-coded at `:43` rather than read off the description. The row still refuses, one
+    layer further on: its overlay holds a `TextRoi`, which `roi_decoder` refuses by name
+    (#54), so #60 is what it waits on now.
     """
+    from pyfiji.ij1 import composite_image
     from pyfiji.ij1.opener import TYPE_RGB48
 
     fi = imp.original_file_info()                       # :41
-    if fi is not None and fi.file_type == TYPE_RGB48:   # :42 — inert, see above
-        raise NotTranscribed(
-            f"{url_or_name} is a 48-bit RGB TIFF (FileInfo.RGB48), so ij1 wraps it in "
-            "a CompositeImage (URLOpener.java:42-43). #51 owns the per-channel LUTs "
-            "that wrap is for")
+    if fi is not None and fi.file_type == TYPE_RGB48:   # :42
+        # `:43` — COMPOSITE unconditionally, **not** `rgb48_mode_for(fi.description)`. So a
+        # 48-bit RGB TIFF whose header says `mode=color` is blended here even though
+        # `FileOpener.java:137-138` honoured that line one layer down, and the copy in
+        # between is what makes the disagreement reachable.
+        return composite_image.wrap(
+            imp, composite_image.COMPOSITE, channel_luts=fi.channel_luts,
+            display_ranges=fi.display_ranges)
     if (imp.n_channels > 1 and fi is not None           # :44
             and fi.description is not None and "mode=" in fi.description):
-        mode = mode_line(fi.description)
-        raise NotTranscribed(
-            f"{url_or_name} opened with {imp.n_channels} channels and its ImageJ "
-            f"description carries `mode=`, so ij1 wraps it in a CompositeImage "
-            f"(URLOpener.java:44-50). #51 owns the three modes; this one asked for "
-            + (f"`{mode}`" if mode is not None
-               else "`mode=` somewhere other than the start of a line"))
-
-
-def mode_line(description):
-    """The `mode=…` line of a description, or `None`. **Not an ij1 method.**
-
-    ij1 has nothing like this — it calls `indexOf` three times and keeps an int. This
-    exists so a click on one of the five refusing rows says *which* mode the file asked
-    for, since that is what #51 has to reproduce and `mode=color` versus `mode=composite`
-    is what one of the five turns on.
-
-    Returns `None` rather than a sentence for the case where `mode=` matched ij1's
-    `indexOf` but is not at the start of a line: a function that returned prose as its
-    value would make every caller print it, including one that wanted to branch. The
-    caller above turns the `None` into words.
-    """
-    for line in description.splitlines():
-        if line.startswith("mode="):
-            return line
-    return None
+        return composite_image.wrap(
+            imp, composite_image.mode_for(fi.description),   # :45-49
+            channel_luts=fi.channel_luts,
+            display_ranges=fi.display_ranges)                # :50
+    return imp
 
 
 def open_sample(url_or_name):
@@ -385,11 +374,6 @@ def open_sample(url_or_name):
       (`window_manager.py`) and nothing sets a flag to arm it; the eleven sample titles
       are distinct and the precondition's two windows are `second` and `s.tif`, so no
       measured row can collide. A row opened twice would, and that is a real gap.
-    * **`:41-51`, the `CompositeImage` gate's two arms** — detected in full and then
-      refused, in `refuse_composite`; `#51` owns the wrap itself and
-      `executer.OPEN_SAMPLES_GAPS` names the six rows. Detected rather than skipped,
-      because a multi-channel sample opened as a plain image looks like a success and
-      would produce a plausible picture with a wrong observable.
     * **`:57`, `Opener.getLoadRate`**, the *"(2.3MB/sec)"* suffix `show` puts in the
       status line. It needs a start time this has (`:33`) and a formatter this does not,
       and the status line is not in #43's reference.
@@ -401,7 +385,7 @@ def open_sample(url_or_name):
     imp = ImagePlus.from_path_or_url(url)               # :36
     if imp is None:
         return
-    refuse_composite(url_or_name, imp)                  # :41-51
+    imp = wrap_composite(url_or_name, imp)              # :41-51
     fi = imp.original_file_info()                       # :52
     if fi is not None and not fi.url:                   # :53
         fi.url = url                                    # :54

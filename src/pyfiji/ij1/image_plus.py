@@ -313,9 +313,30 @@ class ImagePlus:
                                                         for _ in range(nC)]
         if len(self.luts) != nC:
             raise ValueError(f"{len(self.luts)} LUTs for {nC} channels")
+        #: `ImageProcessor.cm`, seeded from the stack's (`ImageStack.java:316-325`
+        #: passes `cm` into every processor it builds). **A second palette store, and
+        #: `color_model` is where the argument for it is.** Seeded from `luts[0]`
+        #: because at construction the two really are the same thing — the reader
+        #: installs one colour model and both read it — and they diverge only once
+        #: `composite_image.setup_luts` gives each channel its own.
+        self._color_model = Lut(self.luts[0].palette)
         self.calibration = calibration if calibration is not None else \
             Calibration(bit_depth=BIT_DEPTH[image_type])
         self.composite = composite
+        #: `CompositeImage.java:33` — `int mode = COLOR`, one of `composite_image`'s
+        #: three. **`None` until something wraps the image**, where ij1's field exists
+        #: (already holding COLOR) on an object that only comes into being by being
+        #: wrapped — so the two agree wherever the value can be read, and `None` says
+        #: *"not a composite"* rather than *"a composite with no mode"*. #52 added it,
+        #: and `composite_image.wrap` is the only writer.
+        self.display_mode = None
+        #: `ImagePlus.java:91` — `private boolean openAsHyperStack`. Set by the `hyperstack=`
+        #: header line (`FileOpener.java:479-481`) and by `CompositeImage.java:95-96`'s
+        #: `channels!=stackSize`, and read by `StackWindow.addScrollbars` (`:56`), which
+        #: is the *only* thing it decides here: whether the stack splits into one
+        #: selector per axis or stays one selector of every plane. #52 added it because
+        #: three of its rows are 22 or 44 px taller for having two or three.
+        self.open_as_hyperstack = False
         # ImagePlus.java:99 — `private int[] position = {1,1,1}`, one-based.
         self._position = [1, 1, 1]
         self.roi = None
@@ -456,6 +477,10 @@ class ImagePlus:
             return None
         out = cls(imp.title, imp.planes, image_type=imp.image_type,
                   luts=imp.luts, calibration=imp.calibration)  # :144-148
+        # `setStack`/`setProcessor` hand over the same `ImageStack`, whose `cm` is what
+        # every processor it builds carries — so the front processor's colour model does
+        # ride across, where `compositeImage` and `openAsHyperStack` do not.
+        out._color_model = imp._color_model                    # :144-147
         out.info = imp.info                                    # :149 — `properties`
         out.slice_label_prop = imp.slice_label_prop
         out.slice_labels = imp.slice_labels
@@ -708,6 +733,56 @@ class ImagePlus:
     def lut(self):
         """The current channel's LUT, and so its display range."""
         return self.luts[self.position[0] - 1]
+
+    @property
+    def color_model(self):
+        """`getProcessor().getColorModel()` — the palette the canvas draws through.
+
+        **Not `luts[c]`, and `composite.tif` is the specimen that separates them.** That
+        file is `mode=composite` with two per-channel LUTs saved in private tag 50839, and
+        #28's reference records both halves of the same image: `imp ch1 lut md5` is
+        `fi.channelLuts[0]`'s digest — a green ramp — while `imp isInvertedLut`, which is
+        `getProcessor().isInvertedLut()`, is **false**, because `fi.lutSize` is 0 and the
+        front processor kept the grayscale ramp its reader gave it. Two palettes, one
+        image, both measured.
+
+        ij1 keeps them in two places for that reason: `CompositeImage.lut[]` (`:26`) is
+        what the channels are *blended* through and `ImageProcessor.cm` is what a single
+        plane is *drawn* through. ADR 0007 collapsed the display **range** into one store
+        because all three of ij1's copies serve one semantic; the palettes do not, and #52
+        found that out by making `luts[]` do both and failing this reference.
+
+        The one line that moves it is `CompositeImage.updateImage`'s COLOR arm::
+
+            if (mode!=COMPOSITE) {                           // :226
+                if (newChannel) {
+                    LUT cm = lut[currentChannel];
+                    if (ip!=null && !(ip instanceof ColorProcessor)) {   // :230
+                        if (mode==COLOR) ip.setLut(cm);      // :231-232
+
+        COMPOSITE never reaches the branch and GRAYSCALE reaches it and skips the
+        `setLut`, so **only COLOR mode follows the channel** — read here rather than
+        assigned on every position change, which is the same answer with nothing to keep
+        in sync. That single line is why `Neuron (5 channels)`' `img.lut` is red and the
+        four `mode=composite` rows' is the grayscale ramp (#52).
+        """
+        from pyfiji.ij1.composite_image import COLOR
+
+        if self.composite and self.display_mode == COLOR:      # :226, :231-232
+            return self.luts[self.position[0] - 1]
+        return self._color_model
+
+    @color_model.setter
+    def color_model(self, lut):
+        """`ImageProcessor.setLut`, `ImageProcessor.java:1214-1221`.
+
+        **A set is overridden in COLOR mode**, because the getter derives that case from
+        `luts[c]` rather than storing it. That is ij1's behaviour and not a shortcut: the
+        next `updateImage` with a channel change does `ip.setLut(lut[currentChannel])`
+        again (`CompositeImage.java:231-232`), so whatever a caller put there is replaced
+        the moment the canvas repaints.
+        """
+        self._color_model = lut
 
     def display_range(self):
         """ImagePlus.getDisplayRangeMin/Max, ImagePlus.java:3126-3134.

@@ -187,7 +187,7 @@ def slider_height(selector_heights):
 
 
 def selector_label(n_channels, n_slices, n_frames, stack_size=None,
-                   composite=False):
+                   composite=False, image_channels=None):
     """StackWindow.java:84-85 — which letter the z selector's icon carries.
 
         char label = nChannels>1||nFrames>1?'z':'t';
@@ -199,8 +199,19 @@ def selector_label(n_channels, n_slices, n_frames, stack_size=None,
     milestone's stack has a play-pause button and no letter at all: the letters exist
     only on a hyperstack. Measured as `'t'` in #36 rather than reasoned about, because
     a test that pinned `'z'` would be pinning a reading of the intent.
+
+    **`nChannels` and `dim[2]` are two different numbers, and `:85` reads the second.**
+    `nChannels` is the local `addScrollbars` computed — 1 whenever the hyperstack gate is
+    shut (`:19`, `:62-66`) — while `dim[2]` is the image's own channel count, which the
+    gate does not touch. #52 found them conflated here: `image_channels` is `dim[2]` and
+    defaults to `n_channels`, which is right in every case the gate is *open* and wrong
+    for exactly the shape `:85` exists to catch. `Fluorescent Cells` is that shape — three
+    channels, three planes, gate shut — so it reached this with `nChannels == 1` and
+    `dim[2] == 3` and would have got `'t'`.
     """
-    if stack_size is not None and stack_size == n_channels and composite:
+    if image_channels is None:
+        image_channels = n_channels
+    if stack_size is not None and stack_size == image_channels and composite:
         return "c"
     return "z" if n_channels > 1 or n_frames > 1 else "t"
 
@@ -217,6 +228,83 @@ def block_increment(n):
     (`:81`).
     """
     return max(n // 10, 1)
+
+
+def scrollbar_axes(stack_size, n_channels, n_slices, n_frames,
+                   open_as_hyperstack, composite):
+    """StackWindow.addScrollbars, StackWindow.java:51-113 — which selectors a window gets.
+
+    Returns one `(slot, label, n)` per selector in ij1's own c/z/t order — `cSelector`,
+    `zSelector`, `tSelector` are three separate fields (`:13`), so the slot is which field
+    it lands in and the label is the letter its icon carries. **They are not always the
+    same letter**, which is the whole of `:85`: a channels-only composite's bar is
+    `zSelector` drawn with a `c`. The band's height is `slider_height` over one
+    `SELECTOR_HEIGHT` per entry, and #52 is the ticket that needed the count to be more
+    than one — `Mitosis (5D stack)`'s frame is 44 px taller than a one-band frame because
+    it has three.
+
+    **THE GATE IS `openAsHyperStack`, NOT THE DIMENSIONS**, which is the part a reading
+    drops::
+
+        nSlices = stackSize;                                        // :55
+        hyperStack = imp.getOpenAsHyperStack();                     // :56
+        int[] dim = imp.getDimensions();
+        int nDimensions = 2+(dim[2]>1?1:0)+(dim[3]>1?1:0)+(dim[4]>1?1:0);   // :59
+        if (nDimensions<=3 && dim[2]!=nSlices) hyperStack = false;  // :60-61
+        if (hyperStack) {                                           // :62-66
+            nChannels = dim[2]; nSlices = dim[3]; nFrames = dim[4];
+        }
+        if (nSlices==stackSize) hyperStack = false;                 // :67
+        if (nChannels*nSlices*nFrames!=stackSize) hyperStack = false;      // :68
+
+    `nChannels` and `nFrames` are fields initialised to **1** (`:19`) and are assigned
+    *only* inside the `if (hyperStack)` block, while `nSlices` starts at the whole stack
+    size. So with the flag shut the answer is always exactly one selector spanning every
+    plane, whatever `getDimensions()` says — an image with dimensions `(2, 25, 1)` opened
+    without the flag gets one bar of 50, not two.
+
+    Three of the four assignments to `hyperStack` turn it *off* and none turns it on, so
+    the flag is a ceiling. **Only the first of the three can change the selector set**, and
+    the other two are transcribed as the two lines they are rather than as behaviour:
+
+    * `:60-61` runs *before* the block, so shutting the gate there really does collapse the
+      answer to one bar. This is the live one.
+    * `:67` shuts it for a stack that is all z — and `:60-61` has always caught that shape
+      first, because `nDimensions` is 3 and `dim[2]` is 1 while `nSlices` is still the whole
+      stack. Reachable only at `stackSize == 1`, where there are no selectors either way.
+    * `:68` shuts it for a triple that does not multiply out, and by then `nChannels`,
+      `nSlices` and `nFrames` have **already been assigned** from that triple — so the
+      selectors are built from it regardless, and the line changes nothing here. It cannot
+      fire on a real image anyway: `getDimensions()` calls `verifyDimensions()`, which
+      repairs the triple before returning it (ADR 0007), and PyFiji's shape cannot
+      contradict its data at all.
+
+    What both dead lines *do* affect is the `hyperStack` field, which `ImagePlus.setStack`
+    reads at `:866` to decide whether the window needs replacing. That is a later ticket's,
+    and it is why they are here as citations.
+
+    **`:85`'s letter override is the channels-only composite's**, and it is why
+    `Fluorescent Cells` shows a `c` bar rather than a `t` one: with the gate shut its three
+    channels are three `nSlices`, `:84`'s ternary picks `'t'`, and `stackSize==dim[2] &&
+    imp.isComposite()` corrects it. See `selector_label`, which holds that rule.
+    """
+    hyper = open_as_hyperstack
+    n_dimensions = 2 + (n_channels > 1) + (n_slices > 1) + (n_frames > 1)   # :59
+    if n_dimensions <= 3 and n_channels != stack_size:                      # :60-61
+        hyper = False
+    if hyper:                                                              # :62-66
+        c, z, t = n_channels, n_slices, n_frames
+    else:
+        c, z, t = 1, stack_size, 1                                         # :19, :55
+    out = []
+    if c > 1:                                                              # :73
+        out.append(("c", "c", c))
+    if z > 1:                                                              # :83
+        out.append(("z", selector_label(c, z, t, stack_size, composite,    # :84-85
+                                        image_channels=n_channels), z))
+    if t > 1:                                                              # :99
+        out.append(("t", "t", t))
+    return tuple(out)
 
 
 def selector_width(canvas_preferred_width):

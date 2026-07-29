@@ -689,7 +689,11 @@ def test_lut_string_has_all_three_shapes():
     grey = image_plus.ImagePlus.from_array("g", np.zeros((4, 4), np.uint8))
     assert cs.lut_string(grey).startswith("256:")
 
-    grey.luts[0] = None
+    # `color_model` and not `luts[0]`, which #52 separated: `lutStr` hashes
+    # `getProcessor().getColorModel()`, and for a composite that is a different palette
+    # from channel 1's. Both are still unreachable arms — ij1 builds a colour model in
+    # every `ImageProcessor` constructor — which is why they are named here.
+    grey.color_model = None
     assert cs.lut_string(grey) == "none"
 
     rgb = image_plus.ImagePlus.from_array(
@@ -700,10 +704,10 @@ def test_lut_string_has_all_three_shapes():
     # palette is stored as. Invisible on a ramp, where all three columns are equal.
     ramp = np.arange(256, dtype=np.uint8)
     skewed = np.stack([ramp, ramp[::-1], ramp], axis=1)
-    grey.luts[0] = Lut(skewed)
+    grey.color_model = Lut(skewed)
     assert cs.lut_string(grey) != cs.lut_string(
         image_plus.ImagePlus.from_array("g2", np.zeros((4, 4), np.uint8)))
-    grey.luts[0] = grayscale()
+    grey.color_model = grayscale()
     assert cs.lut_string(grey).startswith("256:")
 
 

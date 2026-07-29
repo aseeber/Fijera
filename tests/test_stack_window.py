@@ -59,11 +59,20 @@ def stack(n=17, w=16, h=16):
 
 
 def hyperstack(nc=2, nz=3, nt=4, w=16, h=16):
-    """#36's `hyper234` control, which is what makes the band a *sum*."""
+    """#36's `hyper234` control, which is what makes the band a *sum*.
+
+    **`open_as_hyperstack` is part of the control, not a detail.** #36's own script sets it
+    — `hyperImp.setOpenAsHyperStack(true)` at `tools/stackwindow_reference.js:715`, between
+    `setDimensions` and `show` — because `StackWindow.addScrollbars` reads that flag and
+    not the dimensions (`StackWindow.java:56`): without it a 2x3x4 image gets **one** bar
+    spanning all 24 planes. This helper omitted it until #52, and passed only because
+    `add_scrollbars` was reading the dimensions directly.
+    """
     a = np.arange(nc * nz * nt * h * w, dtype=np.uint16).reshape(
         nt, nz, nc, h, w) % 4000
     imp = ImagePlus.from_array("h", a.reshape(nc * nz * nt, h, w))
     imp.set_dimensions(nc, nz, nt)
+    imp.open_as_hyperstack = True                 # stackwindow_reference.js:715
     return imp
 
 

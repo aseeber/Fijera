@@ -295,9 +295,11 @@ DECODERS = {
     # `openTiff` today — #51, and `test_open_samples_rows.py` §9 has the bytes.
     "DICOM decoder": ["Cardio (RGB DICOM)"],
     "pixel-value calibration": ["CT (16-bit DICOM)"],
-    "CompositeImage": [
-        "Confocal Series", "Mitosis (5D stack)", "Organ of Corti (4D stack)",
-        "Fluorescent Cells", "Neuron (5 channels)", "HeLa Cells (48-bit RGB)"],
+    # **No "CompositeImage" key any more, and #52 is why.** It is built, and the five rows
+    # that used to be here open. `HeLa Cells (48-bit RGB)` was the sixth and no longer
+    # names RGB48 either — that read is built too — so it appears once, below, rather than
+    # being the row counted twice.
+    #
     # Not "ROI decoder" — that is built (#54). Both rows wait one level up, on the
     # bounds Fiji recomputes *after* decoding: `TextRoi.updateBounds` re-measures
     # through `g.getFontMetrics`, and `HeLa Cells`' single overlay ROI is one of those
@@ -310,12 +312,12 @@ DECODERS = {
 @pytest.mark.parametrize("needs,label",
                          [(n, l) for n, ls in DECODERS.items() for l in ls])
 def test_each_out_of_scope_row_names_the_decoder_it_waits_on(needs, label):
-    """Per row, and not in aggregate — 26 assertions over 25 rows.
+    """Per row, and not in aggregate — 20 assertions over 20 rows.
 
-    `HeLa Cells (48-bit RGB)` is the row counted twice: it needs `CompositeImage`
-    *and* the ROI decoder, so its message names both and this parametrisation finds
-    it under each. That is why 11 + 4 + 1 + 1 + 1 + 6 + 2 is 26 and the row count is
-    25.
+    **There is no longer a row counted twice.** `HeLa Cells (48-bit RGB)` was, needing
+    `CompositeImage` *and* the ROI decoder; #52 built the first and #54 the second, so what
+    is left is one reason (the AWT font metrics) and one entry. 11 + 4 + 1 + 1 + 1 + 2 is
+    20, and the row count is 20.
 
     The two single-row gaps are the two `.dcm.zip` rows, and they are separate because
     only one of them holds a DICOM (#51). The other holds `ct.dcm.tif` and needs two
@@ -334,11 +336,14 @@ def test_each_out_of_scope_row_names_the_decoder_it_waits_on(needs, label):
     assert "ij1 answers this row with" not in message
 
 
-def test_the_twenty_five_are_exactly_the_rows_out_of_45s_scope():
+def test_the_twenty_are_exactly_the_rows_out_of_45s_scope():
     """The count, as a set — so a row drifting between the two refusals fails here
-    rather than silently changing what the submenu claims."""
+    rather than silently changing what the submenu claims.
+
+    **Twenty, not twenty-five**: #52 opened five and took `HeLa Cells (48-bit RGB)` from
+    two reasons to one."""
     refusing = {l for ls in DECODERS.values() for l in ls}
-    assert len(refusing) == 25
+    assert len(refusing) == 20
     named = {label for label, (factory, _arg) in executer.COMMANDS.items()
              if factory is executer.NeedsDecoder}
     assert named == refusing
@@ -354,9 +359,10 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
     remaining ten and it failed a third time, on all ten at once. Every hand-off fired.
 
     So the assertion inverts, and what it now says is the end of #45: **`NotBuilt` answers
-    no row of this submenu.** Twelve open something and twenty-five name a decoder PyFiji
-    has not got, which is a truthful message that stays truthful — it describes PyFiji's
-    own gap rather than a class that is now transcribed.
+    no row of this submenu.** Seventeen open something and twenty name a decoder PyFiji has
+    not got, which is a truthful message that stays truthful — it describes PyFiji's own gap
+    rather than a class that is now transcribed. (Twelve and twenty-five until #52, whose
+    five composites are the fourth hand-off this assertion has caught.)
 
     The arm itself is deliberately still in `_register_builtins`' loop, because that loop
     is what makes this checkable: a row Fiji adds tomorrow lands in `NotBuilt` and fails
@@ -370,17 +376,17 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
     for label in rows:
         by_factory.setdefault(executer.COMMANDS[label][0], []).append(label)
     assert executer.NotBuilt not in by_factory, by_factory.get(executer.NotBuilt)
-    assert len(by_factory[URLOpener]) == 12
-    assert len(by_factory[executer.NeedsDecoder]) == 25
-    # And every one of the twelve carries the argument ij1's command table holds, which is
-    # what #48's row and #49's row each established one at a time.
+    assert len(by_factory[URLOpener]) == 17
+    assert len(by_factory[executer.NeedsDecoder]) == 20
+    # And every one of the seventeen carries the argument ij1's command table holds, which
+    # is what #48's row and #49's row each established one at a time.
     assert executer.COMMANDS["Cache Sample Images "] == (URLOpener, "cache")
     assert executer.COMMANDS["Bat Cochlea Volume"] == (URLOpener,
                                                       "bat-cochlea-volume.zip")
 
 
 def test_every_image_row_is_registered_and_none_is_silent():
-    """37 of the 42 leaves answer a click: 25 by decoder, 12 by class or argument."""
+    """37 of the 42 leaves answer a click: 20 by decoder, 17 by class or argument."""
     registered = [r["label"] for r in measured_leaves()
                   if r["label"] in executer.COMMANDS]
     assert len(registered) == 37
