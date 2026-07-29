@@ -286,8 +286,38 @@ def refuse_compression(code: int, page: int) -> None:
         "only)")
 
 
+def refuse_file_type(file_type: int) -> None:
+    """Raise for a pixel layout ADR 0012's reader has no branch for.
+
+    **One type reaches this, and it is `RGB48`.** ij1 reads it — three interleaved
+    16-bit samples per pixel become a three-slice 16-bit stack labelled Red/Green/Blue,
+    with `setDimensions(3, 1, 1)` (`FileOpener.java:116-137`) — and then makes a
+    `CompositeImage` of the result, twice over: once inside `FileOpener` itself
+    (`:135-146`) and again in `URLOpener` (`:42-43`). So this is a gap and says so,
+    exactly as the LZW arm above does, rather than a claim that the file is bad.
+
+    Refused **before any pixels are read**, which is why it sits here rather than beside
+    `_image_type`: it is a property of the header, and the alternative was tifffile's own
+    `(H, W, 3)` uint16 page falling through to `GRAY16` and dying inside `ArrayPlanes`
+    with *"expected a 2-D plane … got 4 dimensions"* — a true sentence about the wrong
+    subject. `HeLa Cells (48-bit RGB)` is the one `File ▸ Open Samples` row that is one,
+    and its refusal used to be that ValueError.
+
+    Its recorded cell is not out of reach, and saying so is the point of the citation:
+    a `CompositeImage` does not touch pixels, so #43's `img.px`, `img.w/h/bd/n/dims` for
+    that row would all hold for the plain three-slice stack. What #51 owns is the rest —
+    the per-channel LUTs `img.lut` records, which is what the wrap is *for*.
+    """
+    if file_type == TYPE_RGB48:
+        raise NotTranscribed(
+            "this TIFF is 48-bit interleaved RGB (FileInfo.RGB48, three 16-bit "
+            "samples per pixel). ij1 reads it as a three-slice 16-bit stack and "
+            "wraps it in a CompositeImage (FileOpener.java:116-146, "
+            "URLOpener.java:42-43); ADR 0012's reader has no RGB48 branch")
+
+
 # --------------------------------------------------------------------------
-# FileInfo — three fields of forty, because `img.fi` is a measured cell
+# FileInfo — six fields of forty, because `img.fi` is a measured cell
 # --------------------------------------------------------------------------
 #: `FileInfo.java:77-86` — the ten `fileFormat` values. Two are set here, and the
 #: default matters as much as either: a `FileInfo` ij1 builds by hand rather than
@@ -296,6 +326,37 @@ def refuse_compression(code: int, page: int) -> None:
 FORMAT_UNKNOWN = 0
 FORMAT_TIFF = 2
 FORMAT_ZIP_ARCHIVE = 7
+
+#: `FileInfo.java:11-74` — `fileType`, a **different numbering from `fileFormat`** and the
+#: one that says what the *pixels* are rather than what container held them. Twenty-one
+#: values, `GRAY8 = 0` through `GRAY10_UNSIGNED = 20`; the eight `_file_type` can return are
+#: named here, each with the line its number is on.
+#:
+#: **Every number is read off the source, never inferred from the name**, which is
+#: `CONTEXT.md`'s twenty-eighth caution and not a formality: `GRAY16_UNSIGNED` is **2** and
+#: **1 is `GRAY16_SIGNED`**, so the obvious guess is off by one into a type that means
+#: something else. This block had that exact defect until a review caught it, and the test
+#: that should have caught it was comparing the module against itself — see
+#: `test_the_file_type_upgrades_from_two_tags_in_ij1s_own_order`, which now asserts the
+#: literals.
+#:
+#: **`RGB48` is the one any caller outside this module tests for.** It is 48-bit
+#: interleaved RGB — three 16-bit samples per pixel — and it is the whole of
+#: `URLOpener.java:42-43`'s condition. ij1 turns such a file into a three-slice 16-bit
+#: stack (`FileOpener.java:116-137`) and then wraps it in a `CompositeImage`; ADR 0012's
+#: reader has no branch for it, so `read_tiff_planes` refuses the file by name and
+#: `url_opener`'s gate names it too. `RGB48_PLANAR` (17) shares ij1's arm and is
+#: *"Import only"*, so no `File ▸ Open Samples` row can be one.
+TYPE_GRAY8 = 0                  # FileInfo.java:11
+TYPE_GRAY16_SIGNED = 1          # :15
+TYPE_GRAY16_UNSIGNED = 2        # :18
+TYPE_GRAY32_INT = 3             # :22
+TYPE_GRAY32_FLOAT = 4           # :25
+TYPE_RGB = 6                    # :31
+TYPE_BITMAP = 8                 # :37
+TYPE_GRAY12_UNSIGNED = 13       # :53
+TYPE_RGB48 = 12                 # :50
+TYPE_GRAY10_UNSIGNED = 20       # :74
 
 
 @dataclass
@@ -311,7 +372,7 @@ class FileInfo:
     `getOriginalFileInfo()` is what `File ▸ Revert` re-reads, what `File ▸ Save`
     overwrites, and what #43's effect reference records as `img.fi`.
 
-    That cell is why this exists and why it has **four** fields where ij1 has forty.
+    That cell is why this exists and why it has **six** fields where ij1 has forty.
     Three of them are the ones the reference prints — `directory + fileName`, then
     `url` (`tools/command_effects.js`'s `snapshot`) — so a row whose whole observable
     includes `img.fi=<fiji>/samples/bat-cochlea-volume.zip|http://…` cannot be asserted
@@ -319,6 +380,18 @@ class FileInfo:
     (`Opener.java:1071`) and it is the only field that distinguishes the zip path's
     result from a plain TIFF's. Nothing reads `width`/`height`, which is why the stub
     `PGM_Reader` builds cannot usefully be reproduced — see `pgm_reader.run`.
+
+    **`description` and `file_type` are #50's two, and both exist for one branch.**
+    `URLOpener.java:42-50` decides whether a sample becomes a `CompositeImage` by asking
+    the `FileInfo` — the pixel type on one arm, the *raw* ImageJ description on the other
+    — so a caller that has only the `ImagePlus` cannot answer it. They are on this class
+    rather than on `TiffHeader` for the reason the class exists: they have to outlive the
+    read, and `TiffHeader` does not. `description` is the whole tag-270 string, not
+    `TiffHeader.props`: ij1 tests it with `indexOf("mode=")` (`:44`) against the text, and
+    the parsed map would answer a subtly different question — `mode=` appears in a
+    description whose `mode` line ij1's own `Properties` parse would keep, but the
+    substring test also matches `mode=` inside another value, which is the behaviour and
+    not the intent.
 
     **`None` and `""` are different, in all three.** `snapshot` tests each for null
     and then separately for empty, and `openZip`'s own `if (parent!=null)` guard
@@ -336,6 +409,12 @@ class FileInfo:
     #: in `|-`.
     url: str | None = None
     file_format: int = FORMAT_UNKNOWN
+    #: `FileInfo.description` — `TiffDecoder.saveImageDescription` puts tag 270 here
+    #: verbatim (`TiffDecoder.java:207`). `None` for a file that has none *and* for one
+    #: whose description is under seven characters, which `:206` returns before the
+    #: assignment — a state ij1 tests for on both arms of the gate.
+    description: str | None = None
+    file_type: int = TYPE_GRAY8
 
 
 # --------------------------------------------------------------------------
@@ -353,6 +432,14 @@ class TiffHeader:
     """
     #: `Properties`-parsed `ImageDescription`, or `{}` — the ij1 header.
     props: dict[str, str] = field(default_factory=dict)
+    #: The tag-270 string itself, unparsed, or `None` — `fi.description`
+    #: (`TiffDecoder.java:207`). Kept beside `props` rather than instead of it because
+    #: two callers ask different questions of it: `set_calibration` wants the parsed
+    #: map, and the `CompositeImage` gate wants `indexOf("mode=")` over the text.
+    description: str | None = None
+    #: `fi.fileType` — see `TYPE_RGB48`. Set from SamplesPerPixel and BitsPerSample by
+    #: `_file_type`, the two tags `TiffDecoder` derives it from.
+    file_type: int = TYPE_GRAY8
     #: True when the description starts with "ImageJ", which is ij1's own test
     #: for whether it wrote the file (`TiffDecoder.java:203`).
     created_by_imagej: bool = False
@@ -454,11 +541,94 @@ def _reciprocal(tag, default: float) -> float:
     return default if scale == 0.0 else 1.0 / scale
 
 
+#: `TiffDecoder.java:426-440` — BitsPerSample's six arms, as a table because a `dict`
+#: reads as the mapping it is where six `elif`s read as a decision. The `else` is ij1's
+#: `error("Unsupported BitsPerSample: " + value)`; `_file_type` raises there instead, since
+#: `TiffDecoder.error` throws an `IOException` the caller turns into a dialog.
+_BITS_TO_TYPE = {8: TYPE_GRAY8,                 # :428-429
+                 16: TYPE_GRAY16_UNSIGNED,      # :430-431
+                 32: TYPE_GRAY32_INT,           # :432-433
+                 12: TYPE_GRAY12_UNSIGNED,      # :434-435
+                 10: TYPE_GRAY10_UNSIGNED,      # :436-437
+                 1: TYPE_BITMAP}                # :438-439
+
+#: tifffile's `SampleFormat` values, TIFF's own: 1 unsigned, 2 signed, 3 IEEE float.
+#: ij1 names the two it tests as `SIGNED`/`FLOATING_POINT` (`TiffDecoder.java:60-61`).
+_SAMPLE_FORMAT_SIGNED, _SAMPLE_FORMAT_FLOAT = 2, 3
+
+
+def _file_type(page) -> int:
+    """TiffDecoder's `fileType` — **three tags, in the IFD's own order**.
+
+        case BITS_PER_SAMPLE:                                     // :425-453
+            ... see `_BITS_TO_TYPE` ...
+        case SAMPLES_PER_PIXEL:                                   // :454-467
+            if (value==3 && fi.fileType==FileInfo.GRAY8) fi.fileType = FileInfo.RGB;
+            else if (value==3 && fi.fileType==FileInfo.GRAY16_UNSIGNED)
+                fi.fileType = FileInfo.RGB48;
+        case SAMPLE_FORMAT:                                       // :541-550
+            if (fi.fileType==FileInfo.GRAY32_INT && value==FLOATING_POINT)
+                fi.fileType = FileInfo.GRAY32_FLOAT;
+            if (fi.fileType==FileInfo.GRAY16_UNSIGNED) {
+                if (value==SIGNED) fi.fileType = FileInfo.GRAY16_SIGNED;
+                if (value==FLOATING_POINT) error("...cannot open 16-bit float TIFFs");
+
+    **The order between them is ij1's, not a choice**, and each later tag *upgrades* what
+    an earlier one decided — which is why the RGB48 test reads `fileType==GRAY16_UNSIGNED`
+    rather than `bitsPerSample==16`, and why the float test reads `==GRAY32_INT` rather than
+    `bitsPerSample==32`. The IFD is walked in tag order: BitsPerSample is 258,
+    SamplesPerPixel 277, SampleFormat 339. Written as one function because a tifffile page
+    has no tag order to rely on, and the three steps are spelled out so each citation
+    resolves to the arm it names.
+
+    **The 32-bit arms are why this is three steps and not two.** A first attempt stopped at
+    16 bits and sent everything else to `GRAY8` — so a float TIFF, which ADR 0012's reader
+    *does* open (`_image_type` returns `GRAY32`), recorded a `fi.file_type` that said 8-bit
+    grey. Nothing in `File ▸ Open Samples` is one, which is exactly why a review rather than
+    a test found it.
+
+    NOT transcribed, and each names its own reason:
+
+    * **spp 4** (`:460-465`) — ARGB, CMYK and a second route to RGB48. ij1's own comment is
+      `//assume cmyk`, the types are *"Import only"*, and `_image_type` refuses a
+      `(H, W, 4)` array on its shape. Left out rather than guessed.
+    * **`RGB48_PLANAR`** (`:492-493`) — PlanarConfiguration 2, which tifffile reports and
+      this does not read. Same class of file, one tag further on.
+    * **the `count>1` branch** of BitsPerSample (`:441-452`), which seeks to the array and
+      reads its first entry. tifffile has already resolved that to a scalar
+      `bitspersample`, so the two agree by construction on every file either can open.
+    """
+    bits = int(page.bitspersample) if page.bitspersample else 8
+    spp = int(page.samplesperpixel) if page.samplesperpixel else 1
+    fmt = int(page.sampleformat) if page.sampleformat else 1
+    if bits not in _BITS_TO_TYPE:                                  # :439-440
+        raise NotTranscribed(
+            f"BitsPerSample is {bits}; ij1 errors with \"Unsupported BitsPerSample\" "
+            "for anything but 1, 8, 10, 12, 16 or 32 (TiffDecoder.java:426-440)")
+    file_type = _BITS_TO_TYPE[bits]
+    if spp == 3:                                                   # :456-459
+        if file_type == TYPE_GRAY16_UNSIGNED:
+            file_type = TYPE_RGB48
+        elif file_type == TYPE_GRAY8:
+            file_type = TYPE_RGB
+    if file_type == TYPE_GRAY32_INT and fmt == _SAMPLE_FORMAT_FLOAT:          # :542-543
+        file_type = TYPE_GRAY32_FLOAT
+    elif file_type == TYPE_GRAY16_UNSIGNED and fmt == _SAMPLE_FORMAT_SIGNED:  # :544-546
+        file_type = TYPE_GRAY16_SIGNED
+    return file_type
+
+
 def read_header(tf, page) -> TiffHeader:
     """Gather the header from tifffile's tags and its private-tag parse."""
     desc = page.tags.get(270)
     props, by_ij = imagej_props(None if desc is None else desc.value)
     h = TiffHeader(props=props, created_by_imagej=by_ij)
+    # `:206-207` — the length test is **before** the assignment, so a description under
+    # seven characters leaves `fi.description` null while still having been read. Same
+    # bound as `imagej_props`, and for the same reason: seven is `len("ImageJ=")`.
+    if desc is not None and len(desc.value) >= 7:
+        h.description = desc.value
+    h.file_type = _file_type(page)
 
     # TiffDecoder.java:412-424 — photometric 0 is whiteIsZero.
     h.white_is_zero = int(page.photometric) == 0
@@ -545,6 +715,7 @@ def read_tiff_planes(source, silent_mode=False):
         pages = tf.pages
         n = len(pages)
         header = read_header(tf, pages[0]) if n else TiffHeader()
+        refuse_file_type(header.file_type)
         for i, page in enumerate(pages):
             if not silent_mode:
                 IJ.show_status(f"Reading: {i + 1}/{n}")            # :848-849
@@ -885,6 +1056,12 @@ def _open_tiff(source, name, silent_mode, file_info):
     lo, hi = imp.display_range()
     if lo == hi and imp.stack_size() > 1:
         set_stack_display_range(imp)
+    # The two fields the decoder fills that outlive the read — `TiffDecoder` sets both on
+    # the same `FileInfo` it hands `FileOpener` (`:207` and `:454-459`), and PyFiji's
+    # split means they have to be copied across. Both exist for `URLOpener`'s
+    # `CompositeImage` gate; see `FileInfo` and `url_opener.open_sample`.
+    file_info.description = header.description
+    file_info.file_type = header.file_type
     # `imp.setFileInfo(fi)` — `Opener.java:916` on the page-by-page path and
     # `FileOpener.java:158`/`:299` on the contiguous one. **Last**, after everything
     # that reads the header, because it is the only line whose effect outlives this

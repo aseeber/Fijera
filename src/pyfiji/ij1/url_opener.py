@@ -1,4 +1,4 @@
-"""TRANSCRIPTION — ij/plugin/URLOpener.java, the `"cache"` argument only.
+"""TRANSCRIPTION — ij/plugin/URLOpener.java, the `"cache"` and sample-name arguments.
 
 `URLOpener` is the class behind **37 of the 42 rows** of `File ▸ Open Samples`: every
 one of `IJ_Props.txt`'s thirty `open<NN>` rows, `Cache Sample Images ` from
@@ -13,20 +13,21 @@ It is also `File ▸ Import ▸ URL...` (`import08`).
   **five** arms (`:75-104`), two of which launch a browser.
 * a path ending `StartupMacros.txt` installs macros, and PyFiji has no interpreter.
 
-A sample name reaching `open_sample` still refuses for 25 of the 36, and it refuses
-from *inside* rather than at the door: which rows work is a property of ADR 0012's
-reader set and of the `CompositeImage` gate, not of this dispatch, so
-`executer.OPEN_SAMPLES_GAPS` answers a click before it gets here and the arms below
-name what is missing when one does.
+A sample name reaching `open_sample` **opens the image for eleven of the 36 and refuses
+for 25**, and it refuses from *inside* rather than at the door: which rows work is a
+property of ADR 0012's reader set and of the `CompositeImage` gate, not of this dispatch,
+so `executer.OPEN_SAMPLES_GAPS` answers a click before it gets here and the arms below name
+what is missing when one does. After #50 nothing in the submenu is silent — every row
+either opens or says what is absent.
 
-TIER (ADR 0014) — **invariant**, for both rows this module puts on screen.
-`Cache Sample Images ` moves nothing #43's reference has a column for, and
-`Bat Cochlea Volume`'s cell is identical against the 8-bit and the 16-bit specimen:
-the row replaces the front image outright, so nothing about the outgoing one survives
-into the observable. Measured, in `docs/wayfinder/command-effects.tsv`'s `tier`
-column, and asserted against both recorded cells in
-`tests/test_bat_cochlea_volume.py` rather than as cross-specimen agreement, which an
-unbuilt row satisfies for free.
+TIER (ADR 0014) — **invariant, for all twelve rows this module puts on screen.**
+`Cache Sample Images ` moves nothing #43's reference has a column for, and each of the
+eleven image rows has a cell identical against the 8-bit and the 16-bit specimen: the row
+replaces the front image outright, so nothing about the outgoing one survives into the
+observable. Measured, in `docs/wayfinder/command-effects.tsv`'s `tier` column, and asserted
+against both recorded cells in `tests/test_bat_cochlea_volume.py` and
+`tests/test_open_samples_rows.py` rather than as cross-specimen agreement, which an unbuilt
+row satisfies for free.
 
 WHAT THIS ROW'S EVIDENCE IS, SINCE IT HAS NO OBSERVABLE
 ------------------------------------------------------
@@ -253,12 +254,105 @@ def cache_sample_images():
     IJ.show_status("")                                  # :182
 
 
+def refuse_composite(url_or_name, imp):
+    """`URLOpener.java:41-51`'s two arms, detected and then refused.
+
+        FileInfo fi = imp.getOriginalFileInfo();                          // :41
+        if (fi!=null && fi.fileType==FileInfo.RGB48)                      // :42
+            imp = new CompositeImage(imp, IJ.COMPOSITE);                  // :43
+        else if (imp.getNChannels()>1 && fi!=null && fi.description!=null
+                 && fi.description.indexOf("mode=")!=-1) {                // :44
+            int mode = IJ.COLOR;                                          // :45
+            if (fi.description.indexOf("mode=composite")!=-1)             // :46
+                mode = IJ.COMPOSITE;
+            else if (fi.description.indexOf("mode=gray")!=-1)             // :48
+                mode = IJ.GRAYSCALE;
+            imp = new CompositeImage(imp, mode);                          // :50
+        }
+
+    **THE SECOND ARM IS GATED ON THE DESCRIPTION, NOT ON THE CHANNEL COUNT.** Both
+    conditions are needed and the description is the one a reading drops: a multi-channel
+    TIFF with no `mode=` line in its ImageJ header is shown as a **plain** `ImagePlus`,
+    channels and all. This function used to test `n_channels > 1` alone, and the two
+    disagree — that version would refuse a row ij1 opens. No `File ▸ Open Samples` row is
+    shaped that way (all five that reach the second arm carry `mode=composite` or
+    `mode=color`), so the difference is unobservable *here* and is exactly the kind ADR
+    0005 says to get right anyway.
+
+    `mode=` and not `mode` — the substring includes the equals sign, so a header with a
+    bare `mode` line would not match. And the three-way `mode=composite`/`mode=gray`/
+    otherwise-COLOR pick is transcribed as a *citation only*: which mode is chosen is
+    #51's, since all this does is refuse.
+
+    **`Opener` has the identical test one layer down** (`Opener.java:1101-1114`'s
+    `makeComposite`), and it does not make this one redundant. Two reasons, both real:
+    `openTiff2` returns early on the multi-page path (`:1145-1148`) so `makeComposite`
+    never sees a stack, and `new ImagePlus(String)` copies a `CompositeImage` back into a
+    plain one field by field (`ImagePlus.java:137-158`) — so even where `Opener` wrapped,
+    the wrap is gone by the time `URLOpener` looks.
+
+    WHICH ARM EACH OF THE SIX ROWS TAKES, AND THE ONE THAT DOES NOT GET HERE
+    ----------------------------------------------------------------------
+    Five reach the second arm: `Confocal Series` and `Mitosis (5D stack)` at
+    `channels=2`, `Fluorescent Cells` at 3, `Organ of Corti (4D stack)` at 4 and
+    `Neuron (5 channels)` at 5 — the last with `mode=color` where the others have
+    `mode=composite`.
+
+    **`HeLa Cells (48-bit RGB)` never arrives**, and the first arm is therefore inert
+    today. It is the one RGB48 row, and `opener.refuse_file_type` stops it during the read
+    because ADR 0012 has no reader for that layout — so the arm is transcribed against a
+    real `FileInfo` field and will go live the moment that reader lands, rather than being
+    dropped and re-derived then. Its refusal names RGB48 either way, which is what the
+    row's `executer.OPEN_SAMPLES_GAPS` entry promises a click.
+    """
+    from pyfiji.ij1.opener import TYPE_RGB48
+
+    fi = imp.original_file_info()                       # :41
+    if fi is not None and fi.file_type == TYPE_RGB48:   # :42 — inert, see above
+        raise NotTranscribed(
+            f"{url_or_name} is a 48-bit RGB TIFF (FileInfo.RGB48), so ij1 wraps it in "
+            "a CompositeImage (URLOpener.java:42-43). #51 owns the per-channel LUTs "
+            "that wrap is for")
+    if (imp.n_channels > 1 and fi is not None           # :44
+            and fi.description is not None and "mode=" in fi.description):
+        mode = mode_line(fi.description)
+        raise NotTranscribed(
+            f"{url_or_name} opened with {imp.n_channels} channels and its ImageJ "
+            f"description carries `mode=`, so ij1 wraps it in a CompositeImage "
+            f"(URLOpener.java:44-50). #51 owns the three modes; this one asked for "
+            + (f"`{mode}`" if mode is not None
+               else "`mode=` somewhere other than the start of a line"))
+
+
+def mode_line(description):
+    """The `mode=…` line of a description, or `None`. **Not an ij1 method.**
+
+    ij1 has nothing like this — it calls `indexOf` three times and keeps an int. This
+    exists so a click on one of the five refusing rows says *which* mode the file asked
+    for, since that is what #51 has to reproduce and `mode=color` versus `mode=composite`
+    is what one of the five turns on.
+
+    Returns `None` rather than a sentence for the case where `mode=` matched ij1's
+    `indexOf` but is not at the start of a line: a function that returned prose as its
+    value would make every caller print it, including one that wanted to branch. The
+    caller above turns the `None` into words.
+    """
+    for line in description.splitlines():
+        if line.startswith("mode="):
+            return line
+    return None
+
+
 def open_sample(url_or_name):
     """`URLOpener.run`'s sample arm, `:32-60` — one row, on screen.
 
-    The tracer bullet of #45: click `Bat Cochlea Volume` and a 121x154 8-bit stack of
-    114 slices appears where Fiji puts it. Eleven of the 42 rows resolve entirely
-    through this and ADR 0012's TIFF reader.
+    **All eleven of #45's rows resolve through this and ADR 0012's TIFF reader**, and
+    each one's whole observable is asserted against Fiji's own two cells —
+    `tests/test_bat_cochlea_volume.py` for the first and
+    `tests/test_open_samples_rows.py` for the other ten. Between them they cover the
+    branches this function has: the mid-stack jump at `:58-60` (two rows), the fi fill at
+    `:52-56` (all eleven), and the gate at `:41-51` (none of the eleven, five of the
+    twenty-five refusals).
 
     THE FI FILL IS THE ONLY LINE HERE WITH A LASTING EFFECT
     ------------------------------------------------------
@@ -291,10 +385,11 @@ def open_sample(url_or_name):
       (`window_manager.py`) and nothing sets a flag to arm it; the eleven sample titles
       are distinct and the precondition's two windows are `second` and `s.tif`, so no
       measured row can collide. A row opened twice would, and that is a real gap.
-    * **`:41-51`, the `CompositeImage` gate's two arms** — `#50` owns both, and
-      `executer.OPEN_SAMPLES_GAPS` names its six rows. Refused here by name rather
-      than fallen through, because a multi-channel sample opened as a plain image looks
-      like a success.
+    * **`:41-51`, the `CompositeImage` gate's two arms** — detected in full and then
+      refused, in `refuse_composite`; `#51` owns the wrap itself and
+      `executer.OPEN_SAMPLES_GAPS` names the six rows. Detected rather than skipped,
+      because a multi-channel sample opened as a plain image looks like a success and
+      would produce a plausible picture with a wrong observable.
     * **`:57`, `Opener.getLoadRate`**, the *"(2.3MB/sec)"* suffix `show` puts in the
       status line. It needs a start time this has (`:33`) and a formatter this does not,
       and the status line is not in #43's reference.
@@ -306,11 +401,7 @@ def open_sample(url_or_name):
     imp = ImagePlus.from_path_or_url(url)               # :36
     if imp is None:
         return
-    if imp.n_channels > 1:                              # :41-51 — #50's gate
-        raise NotTranscribed(
-            f"{url_or_name} opened with {imp.n_channels} channels, so ij1 wraps it in "
-            "a CompositeImage (URLOpener.java:41-51). #50 owns both arms — the "
-            "`fi.fileType==RGB48` one at `:42-43` and the `mode=` one at `:44-50`")
+    refuse_composite(url_or_name, imp)                  # :41-51
     fi = imp.original_file_info()                       # :52
     if fi is not None and not fi.url:                   # :53
         fi.url = url                                    # :54

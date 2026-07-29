@@ -189,8 +189,10 @@ holding the narrowest projection of it would be read exactly backwards.
 [#49](https://github.com/aseeber/PyFiji/issues/49) built the other end of this reference —
 `tools/command_survey.py`'s `precondition` and `observable` — and two things about it are
 worth having written down here rather than only in the tool.
+[#50](https://github.com/aseeber/PyFiji/issues/50) then drove eleven cells through it, of
+between 21 and 26 keys each, and needed nothing new from either.
 
-**Twenty of the twenty-one fields in a cell are a read. `img.win` is a calculation.**
+**Every field in a cell but one is a read. `img.win` is a calculation.**
 Every other key asks PyFiji a question it can answer directly; `img.win` is
 `java.awt.Window.getBounds()`, the **decorated AWT frame** on the two-monitor desktop this
 reference ran on, and PyFiji's own image window is frameless. So there is nothing to read.

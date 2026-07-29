@@ -1,12 +1,18 @@
-# `File ▸ Open Samples` — 42 leaves, 3 separators, 25 refusals by decoder, 36 files cached
+# `File ▸ Open Samples` — 42 leaves, 3 separators, 11 rows that open, 25 that refuse
 
 What [#47](https://github.com/aseeber/PyFiji/issues/47) put on screen, what it found
 there that its own ticket said was not, what
 [#48](https://github.com/aseeber/PyFiji/issues/48) then put on disk, what
 [#49](https://github.com/aseeber/PyFiji/issues/49) opened out of it — the first row here
 with an observable at all, matched against Fiji's whole recorded cell on both specimens —
-and what the last two tickets of
-[#45](https://github.com/aseeber/PyFiji/issues/45) inherit from all three.
+what [#50](https://github.com/aseeber/PyFiji/issues/50) opened after it, which is **every
+remaining row that can open**, and what the last ticket of
+[#45](https://github.com/aseeber/PyFiji/issues/45) inherits from all four.
+
+**After #50 nothing in this submenu is silent.** Twelve rows run — eleven images and the
+cache row — twenty-five name a decoder PyFiji has not got, and five are macro files ij1
+itself answers with a script path. `executer.NotBuilt`, which answered ten rows here a
+ticket ago, now answers none.
 
 Assets: [`open-samples-menu.tsv`](open-samples-menu.tsv) (one row per menu index, 45 of
 them) and [`open-samples-quirks.tsv`](open-samples-quirks.tsv), both written by
@@ -159,10 +165,12 @@ second arm, where the count is a conjunct rather than the discriminator — and 
 being exact, because a transcription that tested only the description would miss HeLa and
 one that tested only the count would take the wrong branch for it.
 
-The other twelve — the eleven rows #45 builds, plus `Cache Sample Images ` — keep the
-class-naming refusal. It stays truthful across this ticket precisely because the class is
-genuinely not there yet, and `test_the_twelve_45_does_build_keep_the_class_naming_refusal`
-is the assertion that notices when #48 makes it false.
+The other twelve — the eleven rows #45 builds, plus `Cache Sample Images ` — kept the
+class-naming refusal at #47. It stayed truthful precisely because the class was genuinely
+not there yet, and the assertion over those twelve was written to fail the moment it
+stopped being: it did, three times, at #48, #49 and #50, one row then one row then ten. It
+now reads the other way round — `test_no_sample_row_keeps_the_class_naming_refusal` — and
+what it says is that `NotBuilt` answers nothing in this submenu any more.
 
 ## The five macro rows are silent for a different reason from Import's forty-one
 
@@ -327,7 +335,8 @@ process and that module already boots PyFiji:
   needs a clipboard and `rt=2` a `ResultsTable`, and PyFiji has neither — so both read
   `none` and the test asserts that **exactly** those two differ.
 - **`observable(keys)`** — the reference's 41 keys in the reference's own order, with the
-  27 PyFiji can answer named in `PRODUCED` and the other 14 raising `Unmeasured`. That
+  27 PyFiji could answer at #49 named in `PRODUCED` — 28 since #50 added `img.prop` —
+  and the rest raising `Unmeasured`. That
   raise is the point: a cell naming a key nobody taught the serialiser to emit must
   **fail**, not quietly be compared 20 fields out of 21.
 
@@ -431,6 +440,226 @@ tests, not by a pane.
 references — #43's effect cells and #42's frame measurement — plus bytes already in the
 build tree.
 
+## The other ten rows, and the gate that refuses six (#50)
+
+**Seven of the ten matched Fiji's cell on the first run, before a line of #50 existed.**
+That is the finding, and it is a statement about #49 rather than about #50: the seam that
+ticket built — `precondition`, `observable`, `open_zip`, `FileInfo`, the frame arithmetic —
+plus ADR 0012's TIFF reader already carried four plain 8-bit stacks at four sizes, a single
+16-bit image, two 24-bit RGB stacks, a fifty-**frame** stack, six calibrations, three
+display ranges and ten derived window frames. Nothing was adjusted to make them match.
+
+Three things were genuinely missing, and each is a different kind of gap.
+
+### `img.prop`, the twenty-eighth produced key
+
+`T1 Head Renderings`, `T1 Head (16-bits)` and `Fly Brain` carry an `Info` string in their
+TIFF header, `FileOpener.java:290-291` puts it in the property map, and the key is in their
+cell — so three whole cells could not be compared at all until `command_survey` could
+produce it. Not a subset comparison: `observable` raises `Unmeasured`, which is what made
+the gap arrive as three failures rather than as three quietly narrower assertions.
+
+Two things about the formula are easy to get backwards and one of them is invisible on a
+passing test:
+
+* **`getProperties()` may return null**, and ij1's javadoc says so (`ImagePlus.java:1673`).
+  `properties` is created lazily by the first `setProperty` (`:1664-1666`), so an image
+  nobody annotated prints `none` — which is what the precondition's specimen and 33 of the
+  36 samples do, and why the key is absent from most cells rather than present and empty.
+* **It is `properties`, not `imageProperties`.** ij1 has two maps and `setProp`
+  (`:1525-1533`) writes the other one — the string map that survives a TIFF save and that
+  `Slice_Label` lives in (`:908`). `getProperties()` returns only the first (`:1674`), so
+  `img.prop` is blind to every `setProp` key. Folding PyFiji's `slice_label_prop` in would
+  look more thorough and would make all three rows wrong.
+
+The three digests — `a31a0bf0`, `d63f54e8`, `a7b74a34` — were reproduced from the cached
+bytes before `prop_string` was written, which is what makes the formula the reference's.
+
+### The `CompositeImage` gate was on the wrong condition
+
+`URLOpener.java:44` is a four-term conjunction and PyFiji tested one term of it:
+
+```java
+else if (imp.getNChannels()>1 && fi!=null && fi.description!=null
+         && fi.description.indexOf("mode=")!=-1) {
+```
+
+The count alone is **not** ij1's condition. A multi-channel TIFF with no `mode=` line in
+its ImageJ header is shown as a plain `ImagePlus`, channels and all — so #49's
+`if imp.n_channels > 1` would have refused a file ij1 opens. No row of this submenu is
+shaped that way, which is exactly why it needed a constructed test rather than a row
+(`test_the_gate_needs_the_description_and_not_just_the_count`), and why the divergence
+could otherwise have sat there indefinitely.
+
+Reading the description meant giving `FileInfo` two more fields — `description` and
+`file_type` — because the gate asks the *FileInfo* and not the image. `description` is the
+whole tag-270 string and not the parsed `TiffHeader.props`: ij1 tests it with `indexOf`,
+which also matches a `mode=` buried inside another value, and that is the behaviour rather
+than the intent.
+
+**`Opener` has the identical test one layer down** (`makeComposite`, `Opener.java:1101-1114`)
+and it does not make the gate redundant. Two reasons, both real: `openTiff2` returns early
+on the multi-page path (`:1145-1148`) so `makeComposite` never sees a stack, and
+`new ImagePlus(String)` copies a `CompositeImage` back into a plain one field by field
+(`ImagePlus.java:137-158`) — so even where `Opener` wrapped, the wrap is gone by the time
+`URLOpener` looks.
+
+### Five of the six reach the gate; the sixth is refused a layer earlier
+
+| row | channels | arm |
+| --- | --- | --- |
+| `Confocal Series` | 2 | `mode=composite` |
+| `Mitosis (5D stack)` | 2 | `mode=composite` |
+| `Fluorescent Cells` | 3 | `mode=composite` |
+| `Organ of Corti (4D stack)` | 4 | `mode=composite` |
+| `Neuron (5 channels)` | 5 | **`mode=color`** |
+| `HeLa Cells (48-bit RGB)` | 3 | `fi.fileType==RGB48` — never gets here |
+
+**`HeLa Cells (48-bit RGB)` is refused during the read**, by `opener.refuse_file_type`,
+because ADR 0012's reader has no RGB48 branch to get it as far as the gate. So #50's own
+criterion — *"the gate … refuses by name for all six rows that reach it"* — is met for the
+five that reach it, and the sixth is refused one layer up with a message naming RGB48 and
+`CompositeImage` both. Worth recording rather than glossed: before this ticket that row died
+inside `ArrayPlanes` with *"expected a 2-D plane … got 4 dimensions"*, a true sentence about
+the wrong subject.
+
+ij1 reads RGB48 as a three-slice 16-bit stack labelled Red/Green/Blue with
+`setDimensions(3, 1, 1)` (`FileOpener.java:116-137`) and then composites it twice — once
+inside `FileOpener` (`:135-146`) and again in `URLOpener` (`:42-43`). The first arm of the
+gate is transcribed against the real `FileInfo` field and is inert today, which is the same
+treatment `openZip`'s `:1070` gets: it goes live the moment an RGB48 reader lands rather
+than being dropped and re-derived then.
+
+**And that row's cell is not out of reach**, which is worth #51 knowing: a `CompositeImage`
+does not touch pixels, so the `img.px` and `img.w/h/bd/n/dims` recorded for `HeLa Cells`
+would all hold for the plain three-slice stack. What the wrap changes is `img.lut` — the
+per-channel LUTs — which is what #51 is for.
+
+### The one piece of arithmetic that is new: a single image is 22 px shorter
+
+`M51 Galaxy (16-bits)` is the only single image among the eleven, and its frame is `+60`
+tall where every stack's is `+82`:
+
+| | canvas | frame | difference |
+| --- | --- | --- | --- |
+| `M51 Galaxy (16-bits)` | 320x510 | 346x570 | +26, **+60** |
+| every stack, e.g. `MRI Stack` | 186x226 | 212x308 | +26, +82 |
+
+The 22 between them is `slider_height((SELECTOR_HEIGHT,))` — the band plus its VGAP — and
+**nothing in the derivation knows the row's name**. The band comes from `stack_size() > 1`,
+which is the same test `ImagePlus.show` uses to pick `StackWindow` over `ImageWindow`, so
+the two cases are one function with a different argument. That is the difference between
+`test_m51s_window_is_sixty_taller_because_it_has_no_slider_band` passing and it passing for
+a reason.
+
+The ten also close the contrast #49 could only assert from one side. `Bat Cochlea Volume` is
+121 px wide, 7 short of `MIN_WIDTH`, and `(int)((128-121)/2.0)` truncates to 3 a side — so
+its frame is `+32`. All ten rows here are at least 128 and get 0 and `+26`, including
+`Tracks for TrackMate (807K)` at exactly 128, which is the boundary an off-by-one would move.
+
+### Four rows that each turn on one line of ij1
+
+* **`Fly Brain` at slice 28 of 57, `T1 Head (16-bits)` at 64 of 129** —
+  `imp.setSlice(imp.getStackSize()/2)` for two title prefixes (`URLOpener.java:58-60`).
+  Java's `/` truncates and **both stacks are odd**, so 28 and 64 are evidence rather than
+  coincidence: the "middle" of 57 is 28, not 29. The guard is on the *zip entry's* name —
+  `flybrain.tif`, `t1-head.tif` — not on the menu label.
+* **`Tracks for TrackMate (807K)` is `1,1,50`** — fifty **frames**. Its header says
+  `frames=50`, so `FileOpener.setCalibration`'s dimension block (`:467-482`) puts them on
+  the *t* axis. A reader that assumed pages are slices would give `1,50,1`: the same picture,
+  the same digest, one wrong field. ij1's own product test (`channels*slices*frames ==
+  stackSize`) is what makes the three keys safe to trust at all.
+* **`Sintered Alumina (2.6MB)` is titled `TopoJSample_Sintered_Alumina.tif`** while its
+  `img.fi` names `Sintered_Alumina.tif.zip`. Every zipped sample has these two identities
+  and on the other fifteen they agree up to the extension, so this is the one row where
+  using the archive's name for the title would look right everywhere else.
+* **`unit=um` becomes `µm` and `unit=micron` does not.** `Calibration.sanitizeUnit`
+  special-cases exactly those two characters, so `Fly Brain` and `Sintered Alumina` read
+  `µm` where `First-instar brain (6.3MB)` reads `micron`. Without the second row the rule
+  would look like *"normalise anything micrometre-ish"*, which is what a reimplementation
+  invents.
+
+### The calibration field order the ticket has backwards
+
+`img.cal` is `pixelWidth, pixelHeight, pixelDepth, unit, fps, frameInterval, getFunction()`
+— **fps fifth**. #50's prose says *"the frame interval and the fps"*, and the reference
+settles it: `Malaria Sporozoites` records `7.000007000007` in field five and `0` in field
+six. `Tracks for TrackMate` is the only row with both non-zero, which is what makes the pair
+separable on the evidence rather than by reading.
+
+The pixel sizes are `1.0/(num/den)` over the resolution tag — two divisions, not one, for
+the reason `opener._reciprocal` gives — which is why `T1 Head`'s 666666/1000000 reports
+`1.5000015000015001` and not `1.5`.
+
+### And the display range comes from two different places
+
+* `T1 Head (16-bits)` (`min=3.0 max=521.0`) and `Sintered Alumina` (`0.0`/`4095.0`) have it
+  in their ImageJ description, and the header **wins over** the autoscale that already ran
+  (`FileOpener.java:453-461`).
+* `M51 Galaxy (16-bits)` has neither line, so its `0..10106` is slice 1's own extent
+  (`Opener.java:905-911`) — and being a single-image file, slice 1 *is* the stack.
+
+The guard is on **both** values being zero, so a legitimate 0..0 image keeps the autoscale.
+`Sintered Alumina` is the row that shows it is not `min!=0`: its recorded minimum is 0.
+
+### Two defects a review found that no test could have
+
+Both are in the same field, and both are the shape #43's reference cannot see: `fi.file_type`
+is written by PyFiji and read by PyFiji, so nothing in `command-effects.tsv` disagrees with a
+wrong value.
+
+* **`GRAY16_UNSIGNED` is 2, and 1 is `GRAY16_SIGNED`** (`FileInfo.java:15,18`). The first
+  transcription said 1 — the obvious guess, off by one into a type that means something else.
+  `CONTEXT.md`'s twenty-eighth caution is exactly this, and the test that should have caught
+  it was comparing `opener.TYPE_GRAY16_UNSIGNED` against itself. It now compares against a
+  table of all twenty-one numbers typed out from the Java, which is the only form of that
+  test that can fail.
+* **A float TIFF was typed as 8-bit grey.** The first `_file_type` had two steps — bits then
+  samples-per-pixel — and sent everything but 16 bits to `GRAY8`. ij1 has three: `bits==32`
+  gives `GRAY32_INT` and then **SampleFormat** upgrades it to `GRAY32_FLOAT`
+  (`TiffDecoder.java:542-543`). ADR 0012's reader opens float TIFFs, so this was live; no
+  `File ▸ Open Samples` row is one, which is why it took a reading rather than a run.
+
+Both are mutation-tested now, along with the description gate and the mid-slice division.
+
+### And the survey tool now counts this submenu on its own
+
+#50's ninth criterion asks that *"the survey tool reports twelve registered rows and
+twenty-five named refusals under this path"*, and until it was checked the tool reported no
+such thing — the closest was a global `runs 30`, which cannot say whether one submenu is
+finished. So `pane_pyfiji` gained a line, and it is an **assertion** rather than a note:
+
+```
+== open samples: the one submenu whose scope is a milestone ==
+  42 rows: 12 run, 25 refuse by name, 5 answer with nothing
+  ok    every one of the 42 rows answers a click, or is one of the 5 macro rows …
+```
+
+The three outcomes have to partition the submenu, so a row that stopped being either built or
+refused fails `--check` instead of becoming a silent menu entry. That is the property the two
+dictionaries in `ij1/executer.py` exist to hold, and nothing else checked it without pytest.
+
+### What the counts moved to
+
+| | after #48 | after #49 | after #50 |
+| --- | --- | --- | --- |
+| registered commands | 90 | 90 | 90 |
+| commands that run | 19 | 20 | **30** |
+| rows that answer a click with nothing | 156 | 156 | 156 |
+| `File ▸ Open Samples` rows that open an image | 0 | 1 | **11** |
+| rows of that submenu answered by `NotBuilt` | 11 | 10 | **0** |
+
+Ten rows across the line at once, which is the largest single move any ticket has made — and
+the registration is one loop over the command table rather than eleven lines, so the argument
+a row opens with cannot drift from the argument Fiji ran.
+
+`tools/command_survey.py --check` still exits 0 with no Fiji and no sample bytes: the
+precondition and the serialiser are called by tests, not by a pane.
+
+**No Fiji was launched to close this ticket.** Everything asserted came out of two committed
+references — #43's effect cells and #42's frame measurement — plus bytes already in the build
+tree.
+
 ## For the tickets downstream
 
 - **#48 is done.** What it hands on: the 36 names and their URLs are now a function call
@@ -453,18 +682,27 @@ build tree.
   that read `open01`-`open30` instead would return 30 names and look plausible.
 - **#49 is done**, and what it hands on is the apparatus rather than the row.
   `command_survey.precondition` and `command_survey.observable` are how *any* invariant
-  row is now asserted — 27 of the reference's 41 keys are answerable, and a cell naming
-  one of the other 14 raises rather than narrowing the comparison, so the next ticket
-  extends `PRODUCED` and gets told which key to build. `opener.open_zip`,
-  `opener.open_tiff_stream` and `opener.FileInfo` are the reader half; the ten remaining
-  rows of #45 each need one thing more on top of them, which is what their refusals still
-  name.
-- **#50** owns the `CompositeImage` gate, and its own framing needs the correction above:
-  the branch has two arms (`URLOpener.java:42-51`), `HeLa Cells (48-bit RGB)` takes the
-  RGB48 one, and *"on the description, not the count"* describes only the other. All six
-  rows that reach it are refusing here today. `url_opener.open_sample` raises at the gate
-  rather than opening a multi-channel sample as a plain image, so #50's first test already
-  has a message to replace.
+  row is now asserted — 28 of the reference's 41 keys are answerable, and a cell naming
+  one of the other 13 raises rather than narrowing the comparison, so the next ticket
+  extends `PRODUCED` and gets told which key to build. That is not hypothetical: it is
+  exactly how #50 discovered it needed `img.prop`. `opener.open_zip`,
+  `opener.open_tiff_stream` and `opener.FileInfo` are the reader half, and #50 needed
+  nothing new from any of them.
+- **#50 is done**, and it closes #45's opening half: **every row of this submenu that can
+  open, opens.** What it hands on is three things.
+
+  1. The **whole gate is transcribed and refuses**, on ij1's own two conditions rather than
+     on a channel count. `url_opener.refuse_composite` names which of the three modes each
+     of the five rows asked for, so #51 starts from the file rather than from the code. The
+     RGB48 arm is written against `FileInfo.file_type` and inert until a reader lands.
+  2. **`HeLa Cells (48-bit RGB)` needs a reader, not a wrap.** `opener.refuse_file_type` is
+     where it stops, and `FileOpener.java:116-137` is the fifteen lines that would produce
+     the three-slice stack. Its recorded `img.px` and dimensions are checkable against a
+     plain stack, because a `CompositeImage` does not touch pixels — so that row can be
+     evidenced in two halves, and only `img.lut` needs the wrap.
+  3. **A note on the criterion.** #50 asked for the gate to refuse *"all six rows that reach
+     it"*; five do, and the sixth is refused a layer earlier for a reason that is PyFiji's
+     gap rather than a choice. The table above says which is which.
 - **#51** already has one of its corrections done: the comment in `ij1/menus.py` listing
   `File ▸ Open Samples` among the submenus "not here because nothing has measured them" is
   gone, because wiring the submenu required removing it. Its other corrections stand — and
@@ -473,3 +711,9 @@ build tree.
   and the ADR does not say so yet. #51 owns that sentence. It should also carry the
   corrected size — 63.0 MiB, not 24.1 MB — since the ADR's 15.1 MB arithmetic is what the
   claim leans on.
+
+  And it inherits one thing #50 could not settle: **four of the six composite rows left the
+  LUT key at the grayscale ramp and two moved it**, which is the measurement #51's own
+  ticket already names. PyFiji's channel-LUT transcription (`opener.apply_channel_luts`)
+  would get four of them wrong today, and that is why the wrap is a ticket rather than a
+  line.

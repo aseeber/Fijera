@@ -72,7 +72,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 import samples_survey as ss                                        # noqa: E402
 
-from pyfiji.ij1 import executer, image_plus, image_window, opener, prefs  # noqa: E402
+from pyfiji.ij1 import executer, image_plus, image_window, opener  # noqa: E402
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.image_converter import NotTranscribed              # noqa: E402
 from pyfiji.ij1.lut import Lut, grayscale                          # noqa: E402
@@ -90,56 +90,24 @@ DIGEST = {r["label"]: r for r in ss.read_digests()}[LABEL]
 
 
 @pytest.fixture(autouse=True)
-def _clean():
-    """The house pattern, plus the two globals the precondition installs.
+def _clean(sample_row_state):
+    """`conftest.sample_row_state`, made automatic for this file.
 
-    `image_plus.show_listener` is process-wide and `precondition` sets it to a frame-
-    arithmetic stand-in, so leaving it behind would give any later test that shows an
-    image a window with no widget. `prefs.reset()` after, because `precondition` calls
-    `load()` and a loaded table is not the state other files expect.
+    The teardown itself is in `conftest.py` because `test_open_samples_rows.py` needs the
+    same one; a `conftest` fixture cannot be autouse without running for all 1400 tests,
+    so opting in is a line here. See that fixture for what it restores and why.
     """
-    saved_listener = image_plus.show_listener
-    yield
-    image_plus.show_listener = saved_listener
-    WindowManager.reset()
-    Undo.setup(NOTHING, None)
-    IJ.logs.clear()
-    IJ.beeps = 0
-    prefs.reset()
-
-
-def ensure_cached(label):
-    """One row's sample in the build tree, fetched if absent. Returns its path.
-
-    **Fails by name, never skips** — the same rule `test_cache_samples.py` sets out:
-    a skip here is a green tick over a measurement nobody made. The fetch is
-    `samples_survey.fetch` rather than `cache_sample_images`, because the transcription
-    has no existence check and would pull all 63.0 MiB to repair one file.
-
-    Two rows need this and neither is optional: the zip the row opens, and `blobs.gif`
-    for the `.gif` arm — whose refusal sits *after* the existence check, so an absent
-    file would produce the cache-miss message and the test would pass for the wrong
-    reason.
-    """
-    row = {r["label"]: r for r in ss.read_digests()}[label]
-    ss.SAMPLES.mkdir(parents=True, exist_ok=True)
-    path = ss.SAMPLES / row["file"]
-    why = ss.matches(path, row)
-    if why is None:
-        return path
-    try:
-        path.write_bytes(ss.fetch(row["url"]))
-    except Exception as e:                                         # noqa: BLE001
-        pytest.fail(f"[{label}] {row['file']} is {why} and re-fetching {row['url']} "
-                    f"failed: {type(e).__name__}: {e}. Run "
-                    f"`python tools/samples_survey.py --fetch`")
-    assert ss.matches(path, row) is None, f"{row['file']} is not the table's bytes"
-    return path
 
 
 @pytest.fixture(scope="session")
-def cached_zip():
-    return ensure_cached(LABEL)
+def cached_zip(cached_sample):
+    """This row's archive, and `blobs.gif` for the `.gif` arm.
+
+    Both are needed and neither is optional: the `.gif` refusal sits *after* the existence
+    check, so an absent file would produce the cache-miss message instead and the test
+    would pass for the wrong reason.
+    """
+    return cached_sample(LABEL)
 
 
 @pytest.fixture
@@ -163,10 +131,10 @@ def ran(request, tmp_path, cached_zip):
 def test_the_row_is_registered_and_no_longer_refuses():
     """`open02`, at `URLOpener`'s image-opening argument.
 
-    Ten of the eleven rows #45 builds are still `NotBuilt`; this is the first, and the
-    registration is shaped like theirs — the difference is behind the argument, not in
-    front of it. `cs.is_built` is the survey tool's own test, so this and the `pyfiji`
-    pane cannot disagree about what "runs" means.
+    The first of #45's eleven rows; #50 landed the other ten, and all eleven are
+    registered by the same loop from the same command table — see
+    `executer.OPEN_SAMPLES_BUILT`. `cs.is_built` is the survey tool's own test, so this
+    and the `pyfiji` pane cannot disagree about what "runs" means.
     """
     from pyfiji.ij1.url_opener import URLOpener
 
@@ -238,10 +206,16 @@ def test_a_key_the_serialiser_cannot_produce_refuses():
         cs.observable(["img.nonesuch"])
 
 
-def test_the_serialiser_answers_twentyseven_of_the_references_fortyone_keys():
-    """`PRODUCED` against `OBSERVABLE_KEYS`, so the gap is counted rather than felt."""
+def test_the_serialiser_answers_twentyeight_of_the_references_fortyone_keys():
+    """`PRODUCED` against `OBSERVABLE_KEYS`, so the gap is counted rather than felt.
+
+    27 at #49 and 28 since #50, which added `img.prop`. The number is asserted rather than
+    derived so that producing a key is a deliberate act with a ticket behind it — the 13
+    that remain each name state PyFiji has not built, and `PRODUCED`'s own comment says
+    which.
+    """
     assert len(cs.OBSERVABLE_KEYS) == 41
-    assert len(cs.PRODUCED) == 27
+    assert len(cs.PRODUCED) == 28
     assert cs.PRODUCED <= set(cs.OBSERVABLE_KEYS)
     # And the 21 this row needs are all inside it, which is what makes the comparison
     # above a comparison rather than a raise.
@@ -319,11 +293,12 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
     `img.mag`, and the answer turned out to be sitting in the reference all along. The
     `obs` columns are `key=before>after`, and the **before-value is the precondition's**
     — so across all 422 rows every key any command moved carries Fiji's own reading of
-    the state this file's `precondition` reproduces. Collect them, and 22 of the 27 keys
-    in `PRODUCED` get an absolute assertion for free.
+    the state this file's `precondition` reproduces. Collect them, and **27 of the 28 keys
+    in `PRODUCED`** get an absolute assertion for free; only `img.fi` is unparseable from
+    this column, for the reason the comment below gives.
 
-    Two of the five it was asked about are worth naming, because they are the ones no
-    synthetic test could have evidenced:
+    Three are worth naming, because they are the ones no synthetic test could have
+    evidenced:
 
     * **`img.lut=256:f3a25aa9`** is Fiji's own digest of a default grey ramp, over 256
       reds then greens then blues. So `lut_string`'s live arm is measured, which is what
@@ -331,6 +306,11 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
       `img.lut` is not in it.
     * **`img.cal=1,1,1,pixel,0,0,20`** pins `Calibration.NONE == 20` and the field order,
       neither of which is guessable.
+    * **`img.prop=none`** is the one #50 added, and it is evidence about the *null* branch:
+      `ImagePlus.getProperties()` may return null and an image nobody annotated is the
+      case where it does, so Fiji reading `none` for the specimen is what says
+      `prop_string`'s early return is on the right side of the test. Its populated branch
+      is measured three times over in `test_open_samples_rows.py`.
 
     The `assert len(vals) == 1` is load-bearing: it says the precondition really is
     fixed across all 422 rows, so a key with two recorded before-values would mean the
@@ -362,9 +342,9 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
         assert snapshot[key] == next(iter(vals)), key
         checked.append(key)
     assert set(cs.PRODUCED) - set(checked) == {"img.fi"}, sorted(checked)
-    assert len(checked) == 26
+    assert len(checked) == 27
     assert {"img.lut", "img.cal", "img.pos", "img.lock", "img.slice",
-            "img.mag"} <= set(checked)
+            "img.mag", "img.prop"} <= set(checked)
 
 
 def test_the_specimens_digests_are_the_ones_fiji_recorded(tmp_path):
@@ -594,7 +574,7 @@ def test_a_cache_miss_refuses_by_name_and_cites_the_uncached_observable(tmp_path
     assert "samples_survey.py --fetch" in message
 
 
-def test_a_cached_gif_refuses_with_ij1s_own_reason(tmp_path):
+def test_a_cached_gif_refuses_with_ij1s_own_reason(tmp_path, cached_sample):
     """`:536-537` — ij1 sends a cached `.gif` to `openJpegOrGif`, not to `GIF_Reader`.
 
     Its comment says why, verbatim: *"ij.plugin.GIF_Reader does not correctly handle
@@ -607,7 +587,7 @@ def test_a_cached_gif_refuses_with_ij1s_own_reason(tmp_path):
     line above, so a missing `blobs.gif` gives the cache-miss message and this would pass
     on the wrong refusal.
     """
-    ensure_cached("Blobs")
+    cached_sample("Blobs")
     cs.precondition("a", tmp_path / "a")
     with pytest.raises(NotTranscribed, match="inverting LUTs"):
         opener.open_cached_image("http://imagej.net/images/blobs.gif")

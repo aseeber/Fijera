@@ -348,6 +348,37 @@ OPEN_SAMPLES_GAPS = {
     "Image with Overlay": "ROI decoder",
 }
 
+#: The eleven rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
+#: landed by #49 (the first) and #50 (the other ten). Every one is `ij.plugin.URLOpener`
+#: at a sample name or an absolute URL, and every one's full observable is asserted
+#: against both of Fiji's recorded cells in `tests/`.
+#:
+#: A set of labels and not of arguments, deliberately: the argument comes out of the
+#: command table where the refusals' class name does, so this decides only *which* rows
+#: are built and cannot get one of them pointed at the wrong file.
+#:
+#: **Disjoint from `OPEN_SAMPLES_GAPS`, and together they are all 36** — asserted in
+#: `tests/test_open_samples_rows.py` and by `tools/command_survey.py --check`, because the
+#: two dictionaries are the only thing standing between a row and a silent no-op.
+#:
+#: What each of the ten adds over the first is in #50's table: four plain 8-bit stacks at
+#: four sizes, one single image (no stack band, so a `+60` frame rather than `+82`), two
+#: that jump to the middle slice, two 24-bit RGB, one whose zip entry is renamed, and one
+#: whose fifty planes are *frames* rather than slices.
+OPEN_SAMPLES_BUILT = frozenset({
+    "Bat Cochlea Volume",           # #49 — the tracer bullet
+    "Bat Cochlea Renderings",
+    "MRI Stack",
+    "T1 Head (16-bits)",
+    "T1 Head Renderings",
+    "Fly Brain",
+    "M51 Galaxy (16-bits)",
+    "Malaria Sporozoites (9.2MB)",
+    "First-instar brain (6.3MB)",
+    "Sintered Alumina (2.6MB)",
+    "Tracks for TrackMate (807K)",
+})
+
 
 def _register_builtins():
     """The commands PyFiji has. One line per menu row, which is the point.
@@ -363,7 +394,7 @@ def _register_builtins():
     count read 31 here until #15 counted the `cmd.equals` chain; `ij1/commands.py`
     holds the correction and the two others beside it.)
     """
-    from pyfiji.ij1 import menus
+    from pyfiji.ij1 import menus, url_opener
     from pyfiji.ij1.animator import Animator
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
@@ -411,12 +442,6 @@ def _register_builtins():
     # did after #47: the loop only fills gaps, so this line is what takes the row out of
     # `NotBuilt`'s hands. The other three arms of `URLOpener.run` still raise by name.
     register("Cache Sample Images ", URLOpener, "cache")   # Menus.java:116
-    # `open02`, and the first row of `File ▸ Open Samples` that opens an image (#49).
-    # The argument is the sample's file name and `URLOpener.run`'s `else` arm
-    # (`:32-60`) is what it reaches — so this registration is shaped exactly like the
-    # 25 refusals below it and differs only in that the arm behind it is built. The
-    # other ten rows #45 builds stay in the refusal loop until their tickets land.
-    register("Bat Cochlea Volume", URLOpener, "bat-cochlea-volume.zip")   # open02
 
     # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
     # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this
@@ -439,11 +464,12 @@ def _register_builtins():
 
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a
-    # different argument, so `NotBuilt` *could* answer all of them and would be
-    # naming a class #45's later tickets build. The 25 in `OPEN_SAMPLES_GAPS` name
-    # PyFiji's own gap instead; the other twelve — the eleven rows #45 builds plus
-    # `Cache Sample Images ` — keep the class-naming refusal, which stays truthful
-    # across this ticket precisely because the class is genuinely not there yet.
+    # different argument, and **after #50 this one loop decides all three outcomes**:
+    # the eleven rows of `OPEN_SAMPLES_BUILT` open an image, the 25 in
+    # `OPEN_SAMPLES_GAPS` name PyFiji's own missing decoder, and nothing is left over.
+    # `NotBuilt` is now unreachable *through this submenu*, which is #45's whole shape —
+    # it stays in the loop because the loop is what says so, and because a row Fiji adds
+    # tomorrow would land there rather than silently opening nothing.
     #
     # Two sources, because the submenu has two: thirty rows from the props loop and
     # seven more from `menus.extra_commands` — `Cache Sample Images ` transcribed
@@ -451,10 +477,19 @@ def _register_builtins():
     # The five `.ijm` macro rows are in **neither**: their command-table entry names
     # a macro file rather than a class, so they are labelled, enabled and silent,
     # exactly as `File ▸ Import`'s forty-one Fiji rows are.
+    #
+    # The argument comes out of the command table through `sample_name`, not out of a
+    # list written here. That is the point of doing it in the loop: the eleven arguments
+    # would otherwise be transcribed twice, and a typo in the second copy would open a
+    # *different sample* under the right label — the one kind of drift no test of the
+    # registration itself could see.
     open_samples = dict(menus.props_commands("Open Samples"))
     open_samples.update(menus.extra_commands("Open Samples>"))
     for label, ij1_class in open_samples.items():
         if label in COMMANDS:
+            continue
+        if label in OPEN_SAMPLES_BUILT:
+            register(label, URLOpener, url_opener.sample_name(ij1_class))
             continue
         gap = OPEN_SAMPLES_GAPS.get(label)
         if gap is None:

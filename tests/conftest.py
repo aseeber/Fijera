@@ -68,6 +68,82 @@ def lock_elsewhere():
     return lock_held_elsewhere
 
 
+# -- `File ▸ Open Samples`, shared by the two files that assert its rows ---------
+# `test_bat_cochlea_volume.py` has the first row and `test_open_samples_rows.py` the
+# other ten. Both need the same two things and neither may own them: a sample's bytes in
+# the build tree, and the two process-wide globals `command_survey.precondition`
+# installs. Both fixtures were written twice before #50 put them here.
+
+
+@pytest.fixture(scope="session")
+def cached_sample():
+    """`label -> path`: one row's sample in the build tree, fetched if absent.
+
+    **Fails by name, never skips** — the rule `test_cache_samples.py` sets out: a skip
+    here is a green tick over a measurement nobody made. The fetch is
+    `samples_survey.fetch` rather than `url_opener.cache_sample_images`, because the
+    transcription has no existence check and would pull all 63.0 MiB to repair one file.
+
+    Session-scoped and returning a callable rather than a value, because the two callers
+    want different rows — eleven between them — and re-verifying a 9.2 MB digest once per
+    test would dominate the suite's runtime.
+    """
+    import pathlib
+    import sys
+
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import samples_survey as ss
+
+    rows = {r["label"]: r for r in ss.read_digests()}
+
+    def ensure(label):
+        row = rows[label]
+        ss.SAMPLES.mkdir(parents=True, exist_ok=True)
+        path = ss.SAMPLES / row["file"]
+        why = ss.matches(path, row)
+        if why is None:
+            return path
+        try:
+            path.write_bytes(ss.fetch(row["url"]))
+        except Exception as e:                                     # noqa: BLE001
+            pytest.fail(f"[{label}] {row['file']} is {why} and re-fetching "
+                        f"{row['url']} failed: {type(e).__name__}: {e}. Run "
+                        f"`python tools/samples_survey.py --fetch`")
+        assert ss.matches(path, row) is None, f"{row['file']} is not the table's bytes"
+        return path
+
+    return ensure
+
+
+@pytest.fixture
+def sample_row_state():
+    """The two globals `command_survey.precondition` installs, put back afterwards.
+
+    `image_plus.show_listener` is **process-wide** and `precondition` sets it to a
+    frame-arithmetic stand-in, so leaving it behind would give any later test that shows
+    an image a window with no widget. `prefs.reset()` after, because `precondition` calls
+    `load()` and a loaded table is not the state other files expect.
+
+    **Not autouse here**, which is the whole reason it is a separate fixture: an autouse
+    fixture in `conftest.py` runs for every test in the suite, and `prefs.reset()` after
+    each of 1400 tests is a different suite. The two files that want it declare a
+    one-line autouse fixture that requests this one.
+    """
+    from pyfiji.ij1 import image_plus, prefs
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.undo import NOTHING, Undo
+    from pyfiji.ij1.window_manager import WindowManager
+
+    saved_listener = image_plus.show_listener
+    yield
+    image_plus.show_listener = saved_listener
+    WindowManager.reset()
+    Undo.setup(NOTHING, None)
+    IJ.logs.clear()
+    IJ.beeps = 0
+    prefs.reset()
+
+
 @pytest.fixture(scope="session")
 def real_fonts(app):
     """Skip, loudly, when the platform cannot supply ij1's menu font.

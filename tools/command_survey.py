@@ -92,7 +92,13 @@ PLACEHOLDER = "(contents)"
 #: rather than tested for one at a time. There are two now (#47): `NotBuilt` names the
 #: ij1 class a row would have reached, and `NeedsDecoder` names what *PyFiji* lacks —
 #: which is the only honest message for the 25 `File ▸ Open Samples` rows whose ij1
-#: class is `ij.plugin.URLOpener`, a class #45's later tickets build.
+#: class is `ij.plugin.URLOpener` — a class #49 and #50 went on to build, which is why
+#: naming it would now be actively misleading for those rows: PyFiji *has* `URLOpener`
+#: and opens eleven rows with it, and what these 25 are missing is a decoder.
+#:
+#: `NotBuilt` answers **no** row of that submenu since #50 (see
+#: `executer.OPEN_SAMPLES_BUILT`); it still answers 35 rows of `File ▸ Import` and
+#: `Image ▸ Stacks`, which is what it is for.
 #:
 #: Two panes below count "registered but not built" and both used to spell it
 #: `f.__name__ != "NotBuilt"`, which would have counted every one of those 25 as a
@@ -622,6 +628,28 @@ def pane_pyfiji(report):
     report.note(f"{len([r for r in ours if not r['registered']])} rows PyFiji shows "
                 f"answer a click with nothing at all.")
 
+    # `File ▸ Open Samples` counted on its own, because #45 is the one milestone whose
+    # scope is a whole submenu and the global `runs 30` cannot show whether it is finished.
+    # An **assertion**, not a note: the three outcomes must partition the submenu, so a row
+    # that stopped being either built or refused would fail `--check` here rather than
+    # becoming a silent menu entry. That is the property the two dictionaries in
+    # `ij1/executer.py` exist to hold, and nothing else checks it without importing pytest.
+    print()
+    print("== open samples: the one submenu whose scope is a milestone ==")
+    sample_rows = [r for r in ours if r["path"].startswith("File > Open Samples > ")
+                   and r["label"] != PLACEHOLDER and r["label"] != "-"]
+    opens = [r for r in sample_rows if r["label"] in built]
+    refuses = [r for r in sample_rows
+               if r["registered"] and r["label"] not in built]
+    quiet = [r for r in sample_rows if not r["registered"]]
+    print(f"  {len(sample_rows)} rows: {len(opens)} run, {len(refuses)} refuse by name, "
+          f"{len(quiet)} answer with nothing")
+    if len(opens) + len(refuses) + len(quiet) != len(sample_rows):
+        report.fail("the three outcomes do not partition `File ▸ Open Samples`")
+    else:
+        report.ok(f"every one of the {len(sample_rows)} rows answers a click, or is one of "
+                  f"the {len(quiet)} macro rows ij1 answers with a script path")
+
 
 def pane_keys(report):
     print("\n== keys: Fiji's shortcut table against PyFiji's ==")
@@ -699,19 +727,23 @@ OBSERVABLE_KEYS = (
     "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
     "img.prop", "img.fi", "img.mag", "img.win")
 
-#: The keys `snapshot` can answer. The other 14 name state PyFiji has not built:
+#: The keys `snapshot` can answer. The other 13 name state PyFiji has not built:
 #: `wins`/`roiman` (no non-image window list), `log` — which PyFiji *does* have as
 #: `IJ.logs` and which is deliberately left out because the reference caps and folds
 #: it in a shape nothing has needed yet — `rtn`/`rthead`/`rt` (no `ResultsTable`),
 #: `clip` (no clipboard), `fg`/`bg`/`tool` (the toolbar's colours are not read
-#: anywhere), `prefs`/`props`/`files`, and `img.prop` (ij1's property map against
-#: PyFiji's two entries).
+#: anywhere), and `prefs`/`props`/`files`.
+#:
+#: **`img.prop` joined the list in #50**, which is worth saying because it was named
+#: here as unproduced for one ticket: three of that ticket's ten rows carry an `Info`
+#: string in their TIFF header and the key is in their cell, so it had to be produced or
+#: three whole cells could not be compared. See `prop_string`.
 PRODUCED = frozenset({
     "nimg", "titles", "front", "nwin", "undo",
     "img.w", "img.h", "img.bd", "img.n", "img.dims", "img.slice", "img.pos",
     "img.title", "img.chg", "img.lock", "img.dmin", "img.dmax", "img.lut",
     "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
-    "img.fi", "img.mag", "img.win"})
+    "img.prop", "img.fi", "img.mag", "img.win"})
 
 
 class Unmeasured(KeyError):
@@ -985,6 +1017,42 @@ def fi_string(fi):
     return f"{d + n if d + n else '-'}|{u if u else '-'}"
 
 
+def prop_string(imp):
+    """`snapshot`'s `img.prop` — `ImagePlus.getProperties()`, sorted, hashed.
+
+        var p = imp.getProperties();
+        if (p === null) return "none";
+        ... ks.sort();
+        for (...) b += ks[i] + "=" + p.getProperty(ks[i]) + "\\n";
+        return ks.length + ":" + dstr(path(b));
+
+    **`getProperties()` really can be null** (`ImagePlus.java:1673-1675`, *"May return
+    null"*), because `properties` is a `Properties` created lazily by the first
+    `setProperty` (`:1664-1666`). So an image nobody has annotated prints `none`, which
+    is what the precondition's specimen and 33 of the 36 samples do — and why the key is
+    absent from most cells rather than present and empty.
+
+    **It is `properties`, not `imageProperties`.** ij1 has two maps and `setProp`
+    (`:1525-1533`) writes the *other* one — the string map that survives a TIFF save and
+    that `Slice_Label` lives in (`:908`). `getProperties()` returns only the first
+    (`:1674`), so `img.prop` is blind to every `setProp` key. Getting that backwards
+    would put PyFiji's `slice_label_prop` into the digest and make all three rows wrong.
+
+    So on this side the map has at most one entry: **`Info`**, which
+    `FileOpener.java:290-291` sets from the TIFF header's info string. Three of #50's ten
+    rows carry one, and their recorded digests — `a31a0bf0`, `d63f54e8`, `a7b74a34` —
+    were reproduced from the cached bytes before any of this was written, which is what
+    says the formula is the reference's and not merely plausible.
+
+    The count is prefixed and then redundant with the digest, exactly as `ovlStr`'s is.
+    """
+    props = {} if imp.info is None else {"Info": imp.info}
+    if not props:
+        return "none"
+    body = "".join(f"{key}={props[key]}\n" for key in sorted(props))
+    return f"{len(props)}:{dstr(redact(body))}"
+
+
 def cal_string(cal):
     """`snapshot`'s `img.cal` — seven fields of `ij.measure.Calibration`.
 
@@ -1003,7 +1071,7 @@ def cal_string(cal):
 
 # ---- the snapshot ----------------------------------------------------------
 def snapshot():
-    """`command_effects.js`'s `snapshot()`, over the 27 keys of `PRODUCED`.
+    """`command_effects.js`'s `snapshot()`, over the 28 keys of `PRODUCED`.
 
     Reads live PyFiji state — the window manager, the undo slot, the front image — and
     returns `key -> string`. No guard per accessor, unlike the reference's `g()`: there
@@ -1061,6 +1129,7 @@ def snapshot():
                     else f"{js_number(imp.min_threshold)}-"
                          f"{js_number(imp.max_threshold)}")
     s["img.cal"] = cal_string(imp.calibration)
+    s["img.prop"] = prop_string(imp)
     s["img.fi"] = fi_string(imp.original_file_info())
     s["img.mag"] = "none" if imp.win is None else js_number(imp.win.mag)
     s["img.win"] = ("none" if imp.win is None

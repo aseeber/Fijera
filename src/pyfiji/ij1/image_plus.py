@@ -434,11 +434,14 @@ class ImagePlus:
         would turn an image whose range nothing had chosen into one whose range
         something had.
 
-        **`composite` is deliberately not carried**, and this is the seam #50 owns.
+        **`composite` is deliberately not carried**, and #50 is where that paid off.
         ij1's outer image is a plain `ImagePlus` — the `CompositeImage` wrap happens
         *after* this returns, in `URLOpener` at `:42-51`, and its second arm re-derives
         the decision from `getNChannels()>1` plus a `mode=` in the description. Copying
-        the reader's flag here would pre-empt that gate with a different rule.
+        the reader's flag here would pre-empt that gate with a different rule: ADR 0007's
+        flag is set for *any* multi-channel image (`opener.set_calibration`), where ij1's
+        gate needs the description too — so `url_opener.refuse_composite` would have
+        inherited the wrong condition rather than transcribing ij1's.
 
         Not copied because there is nothing to copy: `properties` is ij1's whole
         property map and PyFiji has the two entries anything reads (`info`,
