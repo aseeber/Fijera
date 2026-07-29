@@ -245,3 +245,48 @@ a registry that names 30-odd of 196 keys, and ij1's own save is lossy in ways th
 already measured. A single-key write would need `savePluginPrefs`' round-trip and a merge
 against a file a Fiji beside us may have rewritten meanwhile. Neither is this ticket's, and
 the one command that would want it is now the evidence for what it would cost.
+
+**Decision 1's "minus the ImageJ-directory rung PyFiji has not got" is no longer true, and
+[#46](https://github.com/aseeber/PyFiji/issues/46) is what changed it.** Recorded here
+rather than edited above, because a decision record should show what it was decided on.
+`File ▸ Open Samples` caches every sample under `<imagej dir>/samples`, so PyFiji needed
+an answer to *where am I installed*; `prefs.imagej_dir` transcribes
+`Prefs.getImageJDir`'s ladder (`Prefs.java:380-392`) and the search now asks it instead of
+skipping.
+
+Three things about that are worth keeping, and the first is the one a reading nearly got
+wrong.
+
+**Rung 2 is a snapshot, and transcribing it as a live read was a real divergence caught in
+review.** `ImageJDir` is assigned at exactly two lines in `Prefs.java` — `:305`, guarded by
+`if (ImageJDir==null)`, and `setHomeDir`'s `:447`, which only `-ijpath` reaches
+(`ImageJ.java:741-744`). Java has no `chdir` either, so `user.dir` is fixed at JVM start
+and the guard then freezes it again: **ij1 answers the same string for a whole session, no
+matter what.** A `return os.getcwd() + separator` would therefore have let a mid-session
+directory change silently relocate the sample cache — a thing ij1 cannot do, and invisible
+until a sample failed to be found. `prefs.imagej_dir` captures once instead, and the
+divergence in *where* the capture lives (first ask, not `Prefs.load`) is declared: they
+coincide in a normal launch, because `load` reaches `prefs_path`, which asks. `prefs.reset`
+clears the capture, which is what lets a test model a second *launch* rather than a
+directory change within one — the distinction the criterion "run from two different working
+directories" turns on.
+
+**The rung PyFiji reaches is not the one that ladder appears to end at.** Because rung 2 is
+never null in a launched ImageJ, the `plugins.dir` and `user.dir` rungs below it are
+unreachable, and they are transcribed as comments rather than as live branches.
+
+**And deriving the rung is faithful and inert, which is the point rather than an
+apology.** Inside the preferences search, `getImageJDir()` cannot reach rung 1 — `Menus`
+is not constructed until `ImageJ.java:162` — so it gets `user.dir`, the same string the
+current-directory rung already tested. In ij1 too, then, this rung is a re-check of the
+one above it unless `-ijpath` was passed. What the change buys is not a new answer but the
+removal of a *silent* skip: the two notions of the ImageJ directory are now one function,
+and a later ticket that gives PyFiji a real installation directory moves both at once. The
+suite drives the rung the only way PyFiji can — by moving the shared function's answer —
+which is the same door `-ijpath` opens in ij1.
+
+One non-reproduction stays named rather than closed: `getPrefsDir` memoises its own answer
+in `prefsDir` (`:413`) and `prefs_path` recomputes per call. Unobservable today, since the
+one caller is `load` and it is called once, and caching it would be a behaviour change to
+an existing function that #46 did not ask for. `imagej_dir`'s capture is transcribed
+because *there* the divergence was reachable; this one is not.

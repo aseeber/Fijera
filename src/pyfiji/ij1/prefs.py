@@ -64,9 +64,10 @@ anything can change a setting mid-session:
                 would not see a re-read file. `CanvasResizer.java:14` is the same
                 shape.
 
-`ImageJ.java:160` calls `Prefs.load` as the **first** statement of its
-constructor, before `Menus` (`:162`) and `Toolbar` (`:168`), so in ij1 every
-static initialiser runs after the file is in memory by construction. Python has
+`ImageJ.java:160` calls `Prefs.load` **before `Menus` (`:162`) and `Toolbar`
+(`:168`)**, so in ij1 every static initialiser runs after the file is in memory by
+construction. (Not the constructor's first statement — `:148-159` precede it — but
+they read no preference, which is the part that matters.) Python has
 no such luck: `roi.py`'s `ROI_COLOR = prefs.get(prefs.ROICOLOR)` runs at *import*.
 So `get` records what it has served and `load` raises `PrefsLoadedTooLate` if the
 file arrives after a read — ij1's implicit guarantee, made loud instead of
@@ -100,8 +101,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from pyfiji.ij1 import ij
+
 CLASS_LOAD = "class-load"       # a static initialiser; the file is read once
 CALL_SITE = "call-site"         # read per invocation, as the dotted keys are
+
+#: `Prefs.PREFS_NAME`, `Prefs.java:28`.
+PREFS_NAME = "IJ_Prefs.txt"
 
 
 class PrefsLoadedTooLate(RuntimeError):
@@ -343,19 +349,164 @@ def _unescape(s: str) -> str:
     return "".join(out)
 
 
+_imagej_dir: str | None = None
+
+
+def imagej_dir() -> str:
+    """`Prefs.getImageJDir`, `Prefs.java:380-392` — where am I installed, ending in
+    a separator. Four rungs, of which **ij1 itself can only ever reach two**.
+
+    EVIDENCE (ADR 0014 asks for a tier; this is why there is not one, which is the
+    ADR's own preferred shape — derived, never assigned). A tier is derived from
+    whether a **command's** observable varies across two specimens, and no menu row
+    runs this: it is a mechanism, and the effect reference has no column for it. The
+    ADR puts the tier line in the *module* docstring; this module's covers ~90
+    preference keys, so a note about one function's evidence sits on the function.
+
+    What *is* measured is the convention rather than the value, and the reference is
+    where. `<fiji>` is not a stand-in for the install root — it is built as
+    `String(IJ.getDirectory("imagej"))` with one trailing separator stripped
+    (`tools/command_effects.js:349`), so all 36 `img.fi=<fiji>/samples/…` cells are
+    this function's own answer on the team's running Fiji, and that strip is direct
+    evidence of the trailing separator asserted below. The value itself is
+    unmeasurable from the reference **by construction**, since redaction is exactly
+    what removed it — which is why the value's rule is transcribed from source and
+    only its shape is asserted against a measurement.
+
+        String path = Menus.getImageJPath();     // rung 1
+        if (path==null) {
+            String ijPath = ImageJDir;           // rung 2
+            if (ijPath==null)
+                ijPath = getPluginsDirProperty();     // rung 3
+            if (ijPath==null)
+                ijPath = System.getProperty("user.dir");   // rung 4
+            return ijPath + File.separator;
+        } else
+            return path;
+
+    **Rung 1** is what the team's Fiji answers from, and it is absent here for a
+    structural reason rather than a skipped one: `Menus.ImageJPath` is set by the
+    plugin scan (`Menus.setupPluginsAndMacrosPaths`, `Menus.java:1001-1060`),
+    which locates a `plugins/` tree. PyFiji has no plugin scan and no such tree,
+    so the state this rung reads is never produced.
+
+    **Rung 2 is the one that fires, it holds `user.dir`, and it is a SNAPSHOT.**
+    `Prefs.load` opens with `if (ImageJDir==null) ImageJDir =
+    System.getProperty("user.dir")` (`:304-305`), and `ImageJ.java:160` calls
+    `Prefs.load` before `Menus` (`:162`) and `Toolbar` (`:168`), so in a launched
+    ImageJ this rung is never null. `ImageJDir` is assigned at exactly two lines in
+    all of `Prefs.java` — that guarded `:305` and `setHomeDir`'s `:447`, which only
+    `-ijpath` reaches (`ImageJ.java:741-744`, parsed before the constructor) — so
+    once set it is **never re-read**, and PyFiji has no `-ijpath`.
+
+    **That the rung caches is the whole of why this function does not call
+    `os.getcwd()` on every ask**, and getting it wrong was a live divergence rather
+    than a nicety. Java has no `chdir` at all: `user.dir` is fixed at JVM start, and
+    `:304`'s `if (ImageJDir==null)` then freezes it again. So ij1 answers the *same
+    string for a whole session* no matter what. A `return os.getcwd() + sep` would
+    have let a mid-session directory change silently relocate the sample cache,
+    which is a thing ij1 cannot do. The capture below is `:304-305`'s guard
+    transcribed, lazily, so the same freeze happens here.
+
+    DECLARED DIVERGENCE in *where* the capture lives, not in what it yields. ij1
+    assigns inside `Prefs.load`; this assigns on first ask. The two coincide in a
+    normal launch — `load` calls `prefs_path`, which asks this function, so the
+    capture happens exactly where ij1's does — but PyFiji can run with `load`
+    skipped (`--no-prefs`), a state ij1 has no equivalent of, and a `None` left
+    behind by an absent `load` would be a crash rather than an answer. `reset`
+    clears it, which is what makes a test able to model a *second launch* rather
+    than a directory change within one.
+
+    **Rungs 3 and 4 are therefore unreachable in any application launch**, and are
+    transcribed as comments rather than as live branches — writing them as code
+    would claim a reachability ij1 does not have. Rung 3 reads the `plugins.dir`
+    system property (`:394-407`), which Python has no equivalent of either; rung 4
+    is `user.dir`, the value rung 2 already arrived holding. So the ticket's
+    "ending at `user.dir`" is right about the value and one rung out about the
+    branch.
+
+    A window ij1 has that PyFiji does not: rung 1 cannot fire *during* the
+    preferences search, because `Menus` is not constructed until
+    `ImageJ.java:162`. So ij1's `getImageJDir()` can answer twice differently in one
+    session — rung 2 first, rung 1 once `Menus` exists. One rung here means no such
+    window.
+
+    **THE CONSEQUENCE, out loud: launch PyFiji from a different working directory
+    and you get a different ImageJ directory, and therefore a different sample
+    cache.** That is not a divergence — ij1 answers from `user.dir` under the same
+    conditions, which is precisely the branch being transcribed. It is stated
+    because the effect it has is invisible until a sample fails to be found. Note
+    *launch*: within one run the answer is frozen, as ij1's is.
+
+    Reproduced along with its defect: at a drive root `user.dir` already ends in a
+    separator and ij1's bare `+ File.separator` doubles it, so a launch from `C:\\`
+    answers `C:\\\\`. `command_effects.js:386` guards `FIJI_DIR.length > 3` against
+    exactly that, which is corroboration rather than coincidence. ADR 0005
+    reproduces Fiji's defects; `IJ.addSeparator` downstream will not add a third,
+    and `prefs_path`'s `[:-1]` takes the doubling back off.
+
+    The separator is `ij.FILE_SEPARATOR` and not a constant of this module's own.
+    `Prefs` does declare its own `separator` (`:66`), but the only line reproduced
+    here is `:389`'s `ijPath + File.separator`, and `Prefs.separator`'s one use is
+    in `loadPreferences` (`:465`), which is deliberately not reproduced — see
+    `prefs_path`. A second constant would have transcribed a field nothing here
+    reads, and any test pinning the two equal is a tautology while both spell
+    `ntpath.sep`.
+    """
+    global _imagej_dir
+    if _imagej_dir is None:                                        # :304
+        _imagej_dir = os.getcwd()                                  # :305
+    return _imagej_dir + ij.FILE_SEPARATOR                         # :389
+
+
 def prefs_path() -> Path | None:
-    """`Prefs.getPrefsDir`, `Prefs.java:411-440`, minus the rung PyFiji has not got.
+    """`Prefs.getPrefsDir`, `Prefs.java:411-440` — all three rungs, since #46.
 
     ij1 looks in the current directory, then the ImageJ directory, then
-    `~/.imagej`. The middle rung needs an ImageJ installation directory, which
-    PyFiji has none of, so it is skipped rather than guessed at. The cwd rung is
-    reproduced because it is how a portable install works and because leaving it
-    out would make PyFiji read a different file from Fiji launched beside it.
+    `~/.imagej`. **The middle rung used to be skipped here**, on the grounds that
+    PyFiji had no ImageJ installation directory to look in. It has one now —
+    `imagej_dir()` above — so the rung asks that function, and the two notions of
+    *where am I installed* cannot drift apart.
+
+    **Deriving it is faithful and inert, and both halves of that matter.** Inside
+    this search `getImageJDir()` reaches rung 2 (`Menus` does not exist yet — see
+    `imagej_dir` for why), which without `-ijpath` is `user.dir`: the same string
+    the first rung already tested. So in ij1 too the middle rung is a re-check of
+    the first unless `-ijpath` was passed, and it changes no answer here today. What
+    it removes is a *silent* skip — the two notions of the ImageJ directory are now
+    one function, so a later ticket that gives PyFiji a real installation directory
+    moves both at once.
+
+    `:423`'s `substring(0, length-1)` is transcribed literally — it strips the
+    separator `getImageJDir` just appended, and a reader who dropped it would build
+    `<dir>\\\\IJ_Prefs.txt`.
+
+    TWO THINGS NOT REPRODUCED, both named rather than skipped:
+
+    * **The memoisation.** ij1 caches the answer in `prefsDir` (`:413`'s
+      `if (prefsDir==null)`), so its preferences directory is fixed per session the
+      way `imagej_dir`'s is. This recomputes per call. Unobservable today — the one
+      caller is `load`, called once — and left alone because caching it would be a
+      behaviour change to an existing function that this ticket did not ask for.
+      `imagej_dir`'s capture *is* transcribed, because there the divergence was
+      reachable.
+    * **`loadPreferences`'s second attempt**, which is that method's rather than
+      this one's: `:465-474` retries on Windows at `ImageJDir + separator +
+      PREFS_NAME` and **deletes the file** if it finds one. That is the middle
+      rung's own file, already tested, and ADR 0011 rules out writing to — let
+      alone deleting — anything Fiji reads.
     """
-    here = Path(os.getcwd()) / "IJ_Prefs.txt"
+    # look in current directory                                    :412-419
+    here = Path(os.getcwd()) / PREFS_NAME
     if here.exists():
         return here
-    home = Path.home() / ".imagej" / "IJ_Prefs.txt"
+    # look in ImageJ directory                                     :420-429
+    ij_dir = imagej_dir()[:-1]                                     # :423
+    there = Path(ij_dir) / PREFS_NAME
+    if there.exists():
+        return there
+    # use home directory                                           :430-438
+    home = Path.home() / ".imagej" / PREFS_NAME
     return home if home.exists() else None
 
 
@@ -467,12 +618,20 @@ def bit(b: Bit) -> bool:
 
 def reset() -> None:
     """Back to defaults with no file — a fresh launch on a machine with no prefs.
-    Tests rely on this, and on it clearing the read log so `load` can be called."""
+    Tests rely on this, and on it clearing the read log so `load` can be called.
+
+    **`_imagej_dir` goes too, and that is what makes "a fresh launch" true rather
+    than approximate**: ij1 captures `user.dir` once per JVM (`Prefs.java:304-305`),
+    so the only honest way to model a second launch from somewhere else is to clear
+    the capture. Without this, a test that changed directory would be modelling a
+    thing ij1 cannot do.
+    """
     _session.clear()
     _file.clear()
     _read.clear()
-    global _loaded_path
+    global _loaded_path, _imagej_dir
     _loaded_path = None
+    _imagej_dir = None
 
 
 def read_log() -> tuple[str, ...]:
