@@ -6,8 +6,9 @@ there that its own ticket said was not, what
 [#49](https://github.com/aseeber/PyFiji/issues/49) opened out of it — the first row here
 with an observable at all, matched against Fiji's whole recorded cell on both specimens —
 what [#50](https://github.com/aseeber/PyFiji/issues/50) opened after it, which is **every
-remaining row that can open**, and what the last ticket of
-[#45](https://github.com/aseeber/PyFiji/issues/45) inherits from all four.
+remaining row that can open**, and what
+[#51](https://github.com/aseeber/PyFiji/issues/51) corrected and handed on to close
+[#45](https://github.com/aseeber/PyFiji/issues/45).
 
 **After #50 nothing in this submenu is silent.** Twelve rows run — eleven images and the
 cache row — twenty-five name a decoder PyFiji has not got, and five are macro files ij1
@@ -129,7 +130,8 @@ Twenty-five rows take it and keep it, because they are out of #45's scope perman
 | JPEG decoder | 11 | `Toolkit.createImage` (`Opener.java:700`, reached from `case JPEG` at `:353`) — no ij1 source to transcribe |
 | GIF decoder | 4 | the same call; see below |
 | PNG decoder | 1 | `openUsingImageIO` (`:749`, the read at `:754`), reached from `case PNG` at `:359` |
-| DICOM decoder | 2 | a 6118-line class, both rows inside a `.dcm.zip` |
+| DICOM decoder | **1** | a 6118-line class. `Cardio (RGB DICOM)` only — see the row below |
+| pixel-value calibration | 1 | `CT (16-bit DICOM)`, whose `.dcm.zip` holds a **TIFF** (#51) |
 | `CompositeImage` | 6 | `URLOpener.java:42-51` — **two** arms, and the six split across them |
 | ROI decoder | 2 | a selection in a TIFF tag; `HeLa Cells (48-bit RGB)` needs this **and** `CompositeImage` |
 
@@ -138,7 +140,7 @@ cold path reaches different methods for the same formats — `openJpegOrGifUsing
 (`:671`) and `openPngUsingURL` (`:685`) — and nothing in the reference goes through
 them.
 
-11 + 4 + 1 + 2 + 6 + 2 = 26 over 25 rows, because HeLa is counted twice and its message
+11 + 4 + 1 + 1 + 1 + 6 + 2 = 26 over 25 rows, because HeLa is counted twice and its message
 names both.
 
 **`.gif` does not reach ij1's own GIF reader.** `openCachedImage` sends it to
@@ -155,9 +157,17 @@ ij1 sniffs the file's first bytes (`Opener.getFileType`, `:1304`) and the only e
 tests is `.gif`.
 
 The remaining nine have no derivation to be wrong about. A final-extension test lumps the
-two DICOM rows — `cardio.dcm.zip`, `ct.dcm.zip` — in with the **nine** `.zip` rows #45
-builds, and the extension separates none of the six `CompositeImage` rows from those nine
-either. That gate has **two** arms, and the six do not all take the same one:
+two `.dcm.zip` rows in with the **nine** `.zip` rows #45 builds, and the extension separates
+none of the six `CompositeImage` rows from those nine either.
+
+**On one of those two rows the extension test would have been right, and that is the
+sharpest version of this warning** (#51). `ct.dcm.zip` holds `ct.dcm.tif` — first four bytes
+`MM\0*`, a big-endian TIFF — so `CT (16-bit DICOM)` belongs *with* the nine and opens through
+`openTiff` today, on 21 of its 23 keys. `cardio.dcm.zip` holds `Cardio.dcm` with `DICM` at
+offset 128 and really is one. The lesson is not that extensions are unreliable; it is that
+the derivation and the name were both guesses, and only the bytes settle it.
+
+That gate has **two** arms, and the six do not all take the same one:
 `URLOpener.java:42-43` is `fi.fileType==FileInfo.RGB48`, which is how
 `HeLa Cells (48-bit RGB)` reaches it, while `:44` needs `getNChannels()>1` **and** a
 description containing `mode=`. #50's *"on the description, not the count"* is about that
@@ -230,7 +240,7 @@ three parts instead, which is #48's own framing and now
 
 ### The bytes are 63.0 MiB, not the 24.1 MB three tickets claim
 
-#45, #48 and #51 each say *"24.1 MB against a 6.3 MB repository"*, and #45 and #48 also
+#45, #48 and #51 each say *"24.1 MB against a 5.8 MiB repository"*, and #45 and #48 also
 say *"64 MB of downloads"* within a few lines of it. The second figure is the right one:
 the 36 files total **66,067,704 bytes — 63.0 MiB**, measured, against **5.8 MiB of
 tracked content**. So the samples are eleven times the repository rather than four, and
@@ -660,6 +670,167 @@ precondition and the serialiser are called by tests, not by a pane.
 references — #43's effect cells and #42's frame measurement — plus bytes already in the build
 tree.
 
+## The corrections, and the five decoders handed on (#51)
+
+The closing slice of #45: no rows built, nothing on screen changed, and **the counts do not
+move** — which is the point of the ticket rather than a shortfall. What it did was correct
+what the previous four invalidated and scope what they measured but did not build. Four of
+those corrections turned out to be findings.
+
+### The props-route count was three, and it is twenty-one
+
+Criterion one asked that `ij1/menus.py` stop listing `File ▸ Open Samples` among the
+submenus *"not here because nothing has measured them"*. **#47 had already done it** —
+wiring the submenu meant removing it, and [`import-sequence.md`](import-sequence.md) carried
+the same correction. So the criterion was met before #51 opened.
+
+The sentence was still wrong, in the other direction. It said *"Three other submenus take
+the same route"*; `getMenu(path, true)` appears **26 times** in `Menus.java` (`:111`-`:255`),
+and `CODE_SUBMENUS` holds five of them. So **twenty-one** other submenus take the props
+route, twenty of them unbuilt, and `Image ▸ Lookup Tables` (`:189`) is the twenty-first —
+on screen from `SUBMENU_ITEMS`' measured list rather than from the loop.
+
+The original list was never wrong about its three examples; it was wrong to give a count.
+Both files are corrected, and the difference matters for planning rather than for accuracy
+alone: the props loop is how **most** of ij1's tree is built, and each of the twenty is a
+submenu already reachable by the mechanism `File ▸ Import` and this one proved.
+
+### ADR 0012 keeps "no Fiji" and gains "the network once"
+
+[ADR 0012](../adr/0012-reader-packages.md) closed with *"The specimens are committed
+(261 KB) so all of it runs with no Fiji."* Still true of Fiji; now qualified, because #45's
+fixture fetches 63.0 MiB once.
+
+The qualification **strengthens** the ADR rather than denting it, and that is why it is
+written as its own consequence rather than a hedge on the old one. The ADR refused a 15.1 MB
+dependency on weight and committed a 261 KB specimen set because it was nothing against a
+5.8 MiB repository. 63.0 MiB is the same rule reaching the same answer: a tenfold repository
+for bytes a URL and a SHA-256 pin just as tightly. Two properties keep it narrow — the bytes
+arrive through PyFiji's own transcription of `Cache Sample Images `, so the fetch is
+load-bearing rather than scaffolding, and a test whose samples are missing **fails by name
+and never skips**.
+
+### The cold path is a published gap — and it has exactly one cell
+
+[`command-effects.md`](command-effects.md) now carries both of this ticket's gaps, beside
+each other because they are the same species: a cell that looks like a measurement and is
+the absence of one.
+
+**All 36 image rows ran warm.** Every one records `img.fi=<fiji>/samples/…|<url>` — the
+directory field is the cache — and the timings settle it against a rate the reference
+measured for itself: `Cache Sample Images ` has no existence check, so its 5870 ms *is*
+66.1 MB on the wire, 11.3 MB/s, at which `Malaria Sporozoites (9.2MB)` would need 858 ms and
+took **105**. `Nile Bend` is the tell rather than the arithmetic: slowest of the 36 and only
+eighth largest. And the cache was warm **before** the sweep, not warmed by it — the 30
+`open01`-`open30` rows run at rows 10-39 and the cache row at 40.
+
+**Then the finding.** #45's second moved premise said the cold observable is *"not in the
+reference"*. It is. `File ▸ Import ▸ URL...` is `URLOpener` with an **empty** argument, and
+with no `url=` in the options `getNextString` returns the class's own static default,
+`IJ.URL2 + "/images/clown.gif"` (`:18`). `clown.gif` is not one of the 36 — the menu's
+`Clown` row is `clown.jpg` — so `openCachedImage` missed and the fetch ran, and that one cell
+records `img.fi=Untitled|http://imagej.net/ij/images/clown.gif`. Note the root: `IJ.URL2` is
+`http://imagej.net/ij`, where `images.location` is `http://imagej.net/images/`. Two roots on
+one host, and this submenu exercises only the second.
+
+So `opener.open_cached_image`'s cache-miss refusal is still the right call — one cell on a
+different row does not evidence any of the 36 on that path — but its stated reason is now
+narrower than "unmeasured", and the URL ticket owns revisiting it.
+
+**And 81 rows moved nothing the reference can see**, published alongside: 65 `OK`, 12 whose
+effect is outside the JVM, 4 `NOT RUN`. `after=-` is never a passing grade, and
+`Cache Sample Images ` is the one this doc already evidences by decomposition.
+
+### `CT (16-bit DICOM)` is a TIFF, and its refusal was a false statement
+
+The sharpest of the four, and it came from opening two archives instead of reading their
+names.
+
+| row | archive | single entry | first bytes |
+| --- | --- | --- | --- |
+| `Cardio (RGB DICOM)` | `cardio.dcm.zip` | `Cardio.dcm` | `DICM` at offset 128 |
+| `CT (16-bit DICOM)` | `ct.dcm.zip` | **`ct.dcm.tif`** | `MM\0*` — big-endian TIFF |
+
+Whoever built the second sample converted it and kept `.dcm` in the filename. It resolves
+through `openZip` → `openTiff`, the same path as the nine `.zip` rows #45 built, and never
+reaches `ij.plugin.DICOM`. Measured: **21 of its 23 keys already match**, and the two that
+miss are both fields of the ImageJ description `read_header` recovers whole —
+`img.cal`'s seventh field (the file carries `cf=0`, `c0=-32768.0`, `c1=1.0`, a
+verbatim `Calibration.setSigned16BitCalibration()`
+(`Calibration.java:495-500`) — ij1's signed-16-bit offset, applied because the DICOM header
+says `Pixel Representation: 1`, and *not* its Rescale Intercept and Slope of -1024 and 1 —
+where PyFiji answers `Calibration.NONE`) and `img.labels` (the metadata's `Labels` is `ct.dcm`).
+
+So the refusal now names those two rather than a 6118-line class the row does not touch, and
+the DICOM ticket is **one row**. `test_open_samples_rows.py` §9 holds both ends: the bytes,
+and the assertion that *exactly* those two keys differ — which fails the moment someone
+builds one without the other.
+
+`executer.OPEN_SAMPLES_GAPS`' own comment already warned that reading these rows off the
+argument's extension would misclassify them. The warning was right and its example was
+backwards: for one of the two the extension test would have been **correct**. The lesson is
+not that extensions are unreliable — it is that the derivation and the name were both
+guesses, and only the bytes settle it.
+
+### The composite divergence, narrowed three ways
+
+#50 handed on that four of the six composite rows left `img.lut` at the grayscale ramp
+`256:f3a25aa9` and two moved it to `256:42d2067b`, *"for a reason not yet explicable from
+source"*. Still not explained — that is the composite ticket's first job and it stays stated
+verbatim there — but three things are now known that were not:
+
+1. **Both digests are identified.** `256:f3a25aa9` is the grayscale ramp and
+   `256:42d2067b` is **red**, recomputed from `lutStr`'s own definition. So the two rows that
+   moved the key are the two behaving as `CompositeImage`'s default channel-1 colour
+   predicts, and the four are the anomaly — arithmetic now, rather than an assertion.
+2. **The key is *absent* for the four, not equal to the ramp.** `after` is taken over the
+   union of fields either pass moved, and both specimens are greyscale, so a row ending on
+   the ramp moved nothing and emits no `img.lut` at all. A transcription that ends grey must
+   produce a cell **without** the key; emitting `256:f3a25aa9` would fail the comparison
+   while holding the right palette.
+3. **`mode=` does not discriminate, so the obvious hypothesis is dead before any code.**
+   Read out of each sample's own description: five of the six say `mode=composite`, and
+   `Fluorescent Cells` is one of them and went red anyway. Bit depth does not discriminate
+   either — 8 and 16 appear on both sides.
+
+What is left standing, restricted to the five rows that reach `URLOpener.java:44`: the two
+that went red are exactly the two whose stack is **channels only** (`channels=3, images=3`
+and `channels=5, images=5`), and the three that stayed grey each carry z, t, or both.
+`HeLa Cells (48-bit RGB)` is channels-only and stayed grey, but it takes the RGB48 arm at
+`:42-43` and `FileOpener` has already wrapped it once inside the reader (`:135-146`) — a
+different path, not a counter-example. That candidate is written into the composite ticket as
+where to start, flagged as unverified.
+
+### Five tickets, scoped by decoder rather than by class
+
+| | rows | shape |
+| --- | --- | --- |
+| `CompositeImage` | 6 | a **measurement** first — the divergence above — then the three modes and an RGB48 read |
+| JDK-delegated decoders | 16 | **research**: is bit-exact agreement with `com.sun.imageio` reachable from Python at all? |
+| ROI decoder | 2 | plus every TIFF anywhere carrying a saved selection or overlay |
+| DICOM | **1** | `Cardio (RGB DICOM)` against 6118 lines — the worst evidence-per-line in the submenu |
+| `File ▸ Import ▸ URL...` | 1 | `URLOpener`'s 38th row, empty argument, the whole dialog arm — a different submenu |
+
+The JDK ticket carries the largest single share and is the one that must not start by writing
+a decoder: these sixteen rows have **no ij1 source to transcribe**, because ij1 hands the
+bytes to `Toolkit.createImage` (`Opener.java:700`) and `ImageIO.read` (`:749`, the read at `:754`)
+and keeps what comes back. The fidelity target is another implementation's output, and for a baseline JPEG
+two conforming decoders may legitimately disagree by ±1 — so the answer may be *"yes for PNG
+and GIF, no for JPEG"*, which would change how every reader row in this repo is evidenced.
+That is a decision, not a build, and 11 of the 16 are JPEGs.
+
+### What the counts moved to
+
+Nothing. 90 registered commands, 30 running, 11 rows of this submenu opening an image, 25
+refusing, 5 silent — every number identical to #50's. One refusal message changed its wording
+and one row moved between gap groups; no row changed which side of the line it is on.
+
+`tools/command_survey.py --check` still exits 0 with no Fiji and no sample bytes, and its
+`open samples` pane still asserts that the three outcomes partition the submenu.
+
+**No Fiji was launched to close this ticket.** The four findings came out of the committed
+reference, ij1's source in the build tree, and the sample bytes already on disk.
+
 ## For the tickets downstream
 
 - **#48 is done.** What it hands on: the 36 names and their URLs are now a function call
@@ -703,17 +874,22 @@ tree.
   3. **A note on the criterion.** #50 asked for the gate to refuse *"all six rows that reach
      it"*; five do, and the sixth is refused a layer earlier for a reason that is PyFiji's
      gap rather than a choice. The table above says which is which.
-- **#51** already has one of its corrections done: the comment in `ij1/menus.py` listing
-  `File ▸ Open Samples` among the submenus "not here because nothing has measured them" is
-  gone, because wiring the submenu required removing it. Its other corrections stand — and
-  one of them is now real rather than anticipated: ADR 0012's *"all of it runs with no
-  Fiji"* is still true of Fiji, but there is now a fixture that needs the **network** once,
-  and the ADR does not say so yet. #51 owns that sentence. It should also carry the
-  corrected size — 63.0 MiB, not 24.1 MB — since the ADR's 15.1 MB arithmetic is what the
-  claim leans on.
+- **#51 is done, and #45 with it.** All three corrections landed, four of them turned out to
+  be findings, and the five decoder tickets are raised — see the section above for each. What
+  it hands on is a starting point per ticket rather than a queue:
 
-  And it inherits one thing #50 could not settle: **four of the six composite rows left the
-  LUT key at the grayscale ramp and two moved it**, which is the measurement #51's own
-  ticket already names. PyFiji's channel-LUT transcription (`opener.apply_channel_luts`)
-  would get four of them wrong today, and that is why the wrap is a ticket rather than a
-  line.
+  1. **The composite ticket starts from a table, not from a hypothesis.** `mode=` is ruled
+     out, both LUT digests are identified, and one candidate is left standing and flagged
+     unverified. It is also told that a row ending grey must emit **no** `img.lut` key.
+  2. **The JDK ticket starts by not writing a decoder.** Sixteen rows, no ij1 source, and a
+     question about bit-exactness against `com.sun.imageio` whose answer decides whether the
+     follow-on is one ticket or three — or an ADR.
+  3. **The DICOM ticket is one row, not two**, and it inherits a contradiction worth an hour:
+     `Cardio (RGB DICOM)` records `img.dmax=254` where ADR 0012 established RGB's display
+     range is a fixed `0..255` from a field initialiser. One of the two documents is wrong.
+  4. **The URL ticket has one measured cell and it is the cold path** — the only one in the
+     reference. Four of its five arms have no cell at all, so they are evidenced from source
+     and refused by name where unbuilt.
+  5. **`CT (16-bit DICOM)` is looking for a home.** Two fields of an ImageJ description away
+     from fully asserted, and belonging with whatever touches `FileOpener.setCalibration`
+     next rather than with DICOM.

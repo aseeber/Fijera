@@ -362,6 +362,94 @@ The nine inert rows are the price of driving 418 rows through one options string
 whose only effect is what its dialog says will read as a no-op when the dialog is OK'd with
 its own defaults, and that is the first thing to revisit if the split ever needs sharpening.
 
+## Two gaps published rather than left implicit
+
+Both are the same species: a cell that *looks* like a measurement and is the absence of one.
+Neither is a defect in the run — the argument for writing them down here is that a reader
+comparing a transcription against this file has no other way to tell the difference.
+
+**81 rows moved nothing this reference can see.** Their `obs` is `-` on both specimens, so
+the after-side is `-` too and the tier calls them invariant on no evidence at all. A further
+14 moved something on one specimen and nothing on the other, which *is* evidence. Of the 81:
+
+| | rows | why the cell is empty |
+| --- | --- | --- |
+| `OK` | **65** | ran to completion and changed nothing among the 26 keys |
+| `NO INSTRUMENT` | **12** | the effect is **outside the JVM** — 7 `File ▸ Show Folder` rows open an OS file browser, and 5 launch a *web* browser through `BrowserLauncher` (four under `Help`, one under `Plugins ▸ Bio-Formats`) |
+| `NOT RUN` | **4** | declined before doing anything |
+
+The 65 are two things. Most are a dialog OK'd with its own defaults writing back what was
+already there — `Edit ▸ Options` alone contributes 11, and every one of the nine inert
+`PlugInFilter`s above (`Set Scale...`, `Calibrate...`, `Properties...`, `Abs`,
+`Remove Outliers...`) sits in this set, so that finding is a sample of this one. The rest have
+a real effect that lands where there is no column: `Cache Sample Images ` writes 63.0 MiB to
+disk and records `-`.
+
+**`after=-` is therefore never a passing grade**, and a transcription of any of these 81 owes
+its evidence by decomposition, as [`open-samples.md`](open-samples.md) does for the cache row.
+The `<no command>` control's `-` is the one that means something, because there the emptiness
+is the assertion.
+
+**All 36 `File ▸ Open Samples` image rows were measured through a *warm* cache, so the whole
+submenu says nothing about ij1's cold path.** `openURL` calls `openCachedImage` first and
+returns whatever it gets (`Opener.java:445-447`), so a sample already in `<fiji>/samples` is
+read from disk and the URL never resolves. Every one of the 36 records
+`img.fi=<fiji>/samples/…|<url>` — the *directory* field is the cache — where a miss falls
+through to the fetch and produces `img.fi=Untitled|<url>` instead.
+
+The timings corroborate it, using a rate this file measured for itself. `Cache Sample Images `
+has no existence check (`URLOpener.java:152-183`) — it re-downloads all 36 every click — so
+its 5870 ms *is* 66.1 MB on the wire, 11.3 MB/s:
+
+| row | bytes | measured | at 11.3 MB/s |
+| --- | --- | --- | --- |
+| `Mitosis (5D stack)` | 27.31 MB | 640 ms | 2417 ms |
+| `Malaria Sporozoites (9.2MB)` | 9.66 MB | 105 ms | 858 ms |
+| `Nile Bend` | 2.01 MB | **721 ms** | 178 ms |
+
+`Nile Bend` is the tell rather than the arithmetic: it is the **slowest** of the 36 and only
+the eighth largest, while the largest file is the second-slowest. Time orders by decode cost
+here, not by size, which is what reading from a local disk looks like.
+
+The cache was warm before the sweep began, not warmed by it. The 30 `open01`-`open30` rows
+run at rows 10-39 of this reference and `Cache Sample Images ` at row 40, so the row that
+fetches came *after* every row that read — the samples were on disk from ordinary use of the
+install, which is also how
+[#48](https://github.com/aseeber/PyFiji/issues/48) was able to cross-check freshly fetched
+bytes against them.
+
+**One row in this reference did take the cold path, and it is not in that submenu.**
+`File ▸ Import ▸ URL...` is `URLOpener` with an **empty** argument, so it reaches the dialog
+arm (`URLOpener.java:64-105`); the dismisser supplies no `url=`, so `getNextString` returns
+the class's own static default, `IJ.URL2 + "/images/clown.gif"` (`:18`). `clown.gif` is **not
+one of the 36** — the menu's `Clown` row is `clown.jpg`, and the only cached GIFs are
+`blobs`, `boats`, `gel` and `particles` — so `openCachedImage` missed and the fetch ran. That
+one cell records the other shape:
+
+```
+img.fi   Untitled|http://imagej.net/ij/images/clown.gif
+```
+
+The URL is worth a second look. `IJ.URL2` is `http://imagej.net/ij` (`IJ.java:48`), so the
+static default resolves under `/ij/images/` while the `images.location` preference all 36
+rows read is `http://imagej.net/images/`. Two roots on one host, and the submenu exercises
+only the second.
+
+So the cold observable is measured **once, on a different row**, and that single cell is what
+a future transcription of `openURL`'s fetch branches can be held to — thin, but not nothing.
+[#45](https://github.com/aseeber/PyFiji/issues/45)'s second moved premise called the cold
+shape *"not in the reference"*; it is, in the one row nobody had reason to look at while the
+submenu was the subject.
+
+Consequence, and it is a decision rather than a note:
+[#45](https://github.com/aseeber/PyFiji/issues/45) built the disk path because the disk path
+is what the submenu measured, and a cache miss **refuses by name** in
+`opener.open_cached_image` rather than falling through to ij1's fetch. Opening on the cold
+path would have put an observable no *sample* row recorded behind a test that looks like it
+passed — this file's own fifteenth-caution argument, arriving on the reader side. The
+`URL...` cell narrows what a later ticket would have to reproduce; it does not make any of
+the 36 rows evidenced on that path.
+
 ## Redaction: naming the root is not enough
 
 Redaction is in the generator, per column: the working directory becomes `<tmp>`, the repo

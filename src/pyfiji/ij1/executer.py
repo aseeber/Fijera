@@ -260,10 +260,15 @@ class NeedsDecoder:
     and *"<<PyFiji: Blobs is not transcribed — PyFiji has no GIF decoder yet>>"* in
     the log.
 
-    Two of the six gaps named through it are not file-format decoders —
-    `CompositeImage` is a display class and the ROI decoder reads a selection out of a
-    TIFF tag. The word is #45's own throughout ("name the *decoder* they are waiting
-    on"), and widening it would only mean two vocabularies for one seam.
+    **Three of the seven gaps named through it are not file-format decoders** —
+    `CompositeImage` is a display class, the ROI decoder reads a selection out of a TIFF
+    tag, and `CT (16-bit DICOM)`'s is two fields of an ImageJ description that
+    `read_header` already recovers (#51). The word is #45's own throughout ("name the
+    *decoder* they are waiting on") and `test_open_samples.py` still calls its
+    parametrisation `test_each_out_of_scope_row_names_the_decoder_it_waits_on`, so the
+    vocabulary is one word doing duty for *"whatever PyFiji is missing"*. Widening it
+    would mean two vocabularies for one seam; the seventh entry is the point at which
+    that trade is worth re-examining rather than the point at which it fails.
     """
 
     def run(self, arg):
@@ -293,9 +298,21 @@ class NeedsDecoder:
 #: and the only extension it tests is `.gif` (`:536`).
 #:
 #: The other nine rows have no derivation to be wrong about. A final-extension test
-#: puts the two DICOM rows — `cardio.dcm.zip`, `ct.dcm.zip` — in with the **nine**
-#: `.zip` rows #45 builds, and nothing about the extension separates the six
-#: `CompositeImage` rows from those nine either. That gate has **two** arms
+#: puts the two `.dcm.zip` rows in with the **nine** `.zip` rows #45 builds, and nothing
+#: about the extension separates the six `CompositeImage` rows from those nine either.
+#:
+#: **And on one of those two rows the extension test would have been right, which is
+#: the sharpest version of this warning** (#51). Opened rather than read by name,
+#: `ct.dcm.zip` holds one entry — `ct.dcm.tif`, first four bytes `MM\0*`, a big-endian
+#: TIFF — while `cardio.dcm.zip` holds `Cardio.dcm` with `DICM` at offset 128. So
+#: `CT (16-bit DICOM)` resolves through `openZip` → `openTiff` like the nine, and calling
+#: its gap a DICOM decoder was a false statement about the file: its cell already matches
+#: on 21 of 23 keys, and the two that miss are the description's calibration-function
+#: block (`cf=`/`c0=`/`c1=`) and its slice label. `test_open_samples_rows.py` §9 pins both
+#: ends. The lesson is not that extensions are unreliable — it is that **the derivation
+#: and the name were both guesses, and only the bytes settle it.**
+#:
+#: That gate has **two** arms
 #: (`URLOpener.java:42-51`) and the six rows do not all take the same one: `:42-43` is
 #: `fi.fileType==FileInfo.RGB48`, which is how `HeLa Cells (48-bit RGB)` reaches it,
 #: and `:44` is `getNChannels()>1` **and** a description containing `mode=`, which is
@@ -331,9 +348,12 @@ OPEN_SAMPLES_GAPS = {
     # `getFileType` -> `case PNG` (`:359`) -> `openUsingImageIO` (`:749`, the read at
     # `:754`); cold is `openPngUsingURL` (`:685`), which nothing measured reaches.
     "Centipede Mivart (43KB)": "PNG decoder",
-    # two DICOMs, each inside a `.dcm.zip`, against a 6118-line class
+    # ONE DICOM, against a 6118-line class — `Cardio.dcm`, `DICM` at offset 128
     "Cardio (RGB DICOM)": "DICOM decoder",
-    "CT (16-bit DICOM)": "DICOM decoder",
+    # ...and one row whose name says DICOM and whose bytes say TIFF (#51 — see above).
+    # It opens through `openTiff` today on 21 of 23 keys, so its gap is the two the
+    # description carries and the reader drops, not a 6118-line class it never reaches.
+    "CT (16-bit DICOM)": "pixel-value calibration and no ImageJ slice label",
     # six through `CompositeImage` (`URLOpener.java:42-51`). #51 hands on the
     # measurement that has to come first: four of the six left the LUT key at the
     # grayscale ramp and two moved it, which PyFiji's existing channel-LUT

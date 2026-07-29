@@ -153,6 +153,16 @@ thirty `open01`-`open30` rows through this same loop, at `Menus.java:114`. See
 remaining three are read, which is that this submenu turned out to have **three
 separators** where two documents said it had none.
 
+**And "four other" was never the count**, as
+[#51](https://github.com/aseeber/PyFiji/issues/51) found while correcting the same sentence
+in `ij1/menus.py`: `getMenu(path, true)` appears **26 times** in `Menus.java` (`:111`-`:255`).
+PyFiji reads five of the twenty-six through this loop, so **twenty** are unbuilt rather than
+three, and `Image ▸ Lookup Tables` is a twenty-first whose rows are on screen from a measured
+list instead. The three named above are the ones on the two menus this document touches, not
+the remainder — which matters for planning, because the props loop is how most of ij1's tree
+is built and each of the twenty is a submenu already reachable by the mechanism `File ▸ Import`
+proved.
+
 Every row's props value was dumped alongside it, so "Fiji injected this row" is a
 subtraction rather than a claim: rows 13-53 have **no** `importNN` value at all, which
 also means nothing in ij1 names their classes and they cannot be refused by name. The

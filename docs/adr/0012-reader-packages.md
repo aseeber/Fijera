@@ -149,6 +149,27 @@ for the branches no real file exercises, against the guards, and against tags Fi
 own writer never produces. The specimens are committed (261 KB) so all of it runs with
 no Fiji.
 
+> **Qualified by [#51](https://github.com/aseeber/PyFiji/issues/51): still no Fiji, but the
+> network once.** [#45](https://github.com/aseeber/PyFiji/issues/45) put this reader on
+> `File ▸ Open Samples`, and its fixture fetches the 36 sample images — **63.0 MiB** — into
+> the build tree once, pinned file-by-file by SHA-256 in
+> [`open-samples-digests.tsv`](../wayfinder/open-samples-digests.tsv). No JVM and no install
+> are involved either way; what changed is that a cold checkout needs one round trip before
+> the sample tests can run.
+>
+> **This is the arithmetic above, not an exception to it.** The specimens were committed
+> because 261 KB against a 5.8 MiB repository is nothing, and `imagecodecs` was refused
+> because 68.1 MB against a ~206 MB install is not. 63.0 MiB is the same rule reaching the
+> same answer as the 15.1 MB it already refused: a tenfold repository for bytes that a URL
+> and a digest pin just as tightly. Committing them would have contradicted the decision this
+> ADR turns on.
+>
+> Two properties keep the qualification narrow. The bytes arrive through PyFiji's own
+> transcription of `Cache Sample Images ` rather than a side-channel downloader, so the fetch
+> is load-bearing rather than scaffolding; and a test whose samples are missing **fails by
+> name and never skips**, so "runs with no Fiji" cannot quietly decay into "passes having
+> measured nothing". The 708 tests in this ADR's own count still need neither.
+
 **67 mutations, all caught — and three of them were caught by changing the code.**
 Nine of the first sixty-one survived, and unlike [#33](https://github.com/aseeber/PyFiji/issues/33)
 most were plain test gaps; but three were not, and the third arrived while writing the
