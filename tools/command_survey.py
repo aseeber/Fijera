@@ -23,8 +23,14 @@ label that no running Fiji shows is a transcription error that no test could hav
 caught until now. Same for a registered command whose label Fiji has never heard of.
 Those two are what set the exit status.
 
-SIX PANES
-=========
+The `tier` pane adds a third kind of assertion, and it is aimed at the *reference*
+rather than at PyFiji: an effect reference that gets the split wrong is worse than no
+reference, because every command ticket's scope is a query against it. So the pane
+fails when the two controls disagree with themselves, and when a row that writes pixels
+by contract comes back invariant. See [ADR 0014](../docs/adr/0014-evidence-tiers.md).
+
+SEVEN PANES
+===========
   counts      the inventory's own decomposition -- leaves, submenus, orphans
   origin      rows by the jar their class lives in: `ij-1.54p.jar` is transcribable,
               anything else is a Fiji plugin with no ij1 source to transcribe
@@ -32,17 +38,22 @@ SIX PANES
               rows-per-class -- the leverage ranking, since `PlugInFilter` rows
               share one runner and a class backing 20 rows is one file
   dead        leaves with no command-table entry at all: ij1's hardcoded chain
+  tier        what each command actually changed, and so how much evidence it owes:
+              the invariant/specimen-dependent split against the interface floor,
+              the five outcomes, and the submenus ranked as ticket candidates
   pyfiji      PyFiji's QMenuBar against Fiji's MenuBar, and its registry against
               Fiji's command table
   keys        Fiji's shortcut table against PyFiji's accelerators
 
-`--pane` limits it. Exit status is 0 when PyFiji invents nothing.
+`--pane` limits it. Exit status is 0 when PyFiji invents nothing and the effect
+reference is self-consistent.
 """
 from __future__ import annotations
 
 import argparse
 import collections
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -61,12 +72,23 @@ def read_tsv(name):
     p = WAYFINDER / name
     if not p.exists():
         raise SystemExit(f"missing reference {p} -- run tools/command_inventory.js in Fiji")
-    # `splitlines()`, not `split("\n")`: git converts these files to CRLF on a fresh
-    # checkout, and splitting on the newline alone leaves a `\r` welded to the last
-    # column of every row -- so `super` and `value` would silently stop matching.
-    # Still no `.strip()` anywhere: ij1 disambiguates duplicate labels with a
-    # *trailing space*, and trimming merges five distinct commands into two.
-    lines = [l for l in p.read_text(encoding="utf-8").splitlines() if l != ""]
+    # `re.split(r"\r?\n")`, not `splitlines()` and not `split("\n")`.
+    #
+    # Not `split("\n")`: git converts these files to CRLF on a fresh checkout, and
+    # splitting on the newline alone leaves a `\r` welded to the last column of every
+    # row -- so `super` and `value` would silently stop matching.
+    #
+    # Not `splitlines()` either, which was the first fix and was too generous. It breaks
+    # on **every** Unicode line boundary, `\x0b` and `\x85` and ` ` among them, and
+    # `command-effects.tsv` earns that: two rows are handed a TIFF where they expect text
+    # and echo its header, so eight vertical tabs turned 168 rows into 176 -- for this
+    # reader and not for the file. `command_effects.js`'s `tsv()` now strips C0 controls
+    # at the source; this is the second, independent guarantee, because a reference is
+    # read by more tools than the one that wrote it.
+    #
+    # Still no `.strip()` anywhere: ij1 disambiguates duplicate labels with a *trailing
+    # space*, and trimming merges nine distinct commands.
+    lines = [l for l in re.split(r"\r?\n", p.read_text(encoding="utf-8")) if l != ""]
     header = lines[0].split("\t")
     return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
 
@@ -198,6 +220,236 @@ def pane_dead(report):
     report.note()
     by_menu = collections.Counter(r["path"].rsplit(" > ", 1)[0] for r in rows)
     table([(n, p) for p, n in by_menu.most_common()], [6, 50])
+
+
+# ------------------------------------------------------------------ the tier pane
+#: The two rows of `command-effects.tsv` that are not commands. `<no command>` runs the
+#: precondition and nothing else; `<unrecognised command>` sends a label no command
+#: table has through the whole harness. Named here so the checks can find them and the
+#: counts can leave them out.
+CONTROL_NOTHING = "<no command>"
+CONTROL_HARNESS = "<unrecognised command>"
+CONTROLS = (CONTROL_NOTHING, CONTROL_HARNESS)
+
+#: `PlugInFilter` and `ExtendedPlugInFilter` write pixels by contract, so their effect
+#: cannot be identical on an 8-bit stack and a 16-bit one. `iface` is measured rather
+#: than judged, which is what makes this a floor and not an opinion: it can promote a
+#: row to specimen-dependent, never demote one. An invariant row here means the
+#: reference is wrong, and saying so is the first job of this pane.
+PIXEL_WRITERS = ("PlugInFilter", "ExtendedPlugInFilter")
+
+def rewrote_pixels(after):
+    """Did this pass change the front image's pixels *without* changing which image it is?
+
+    The floor ADR 0014 wanted, expressed as a predicate over the observable instead of as
+    a claim about an interface -- and it is a better floor for being measured. Asserting
+    it on `iface` fires 22 times with three different legitimate explanations, so it would
+    need a list of names to stay green; asserting it on `img.px` alone is wrong, because
+    54 invariant rows move that digest by *fronting a different image* -- every
+    `File > Open Samples` row among them.
+
+    `img.px` moving while `img.title` stays put is the thing that cannot be
+    specimen-independent: the same image's pixels ended up different, and an 8-bit
+    64x64x17 stack and a 16-bit 96x64x16 one cannot agree on what they ended up as. 80
+    rows do it and all 80 are specimen-dependent, so this covers all 422 rows rather than
+    the 105 and needs no exemptions.
+    """
+    return "img.px=" in after and "img.title=" not in after
+
+
+def effects():
+    return read_tsv("command-effects.tsv")
+
+
+def pane_tier(report):
+    print("\n== tier: what each command changed, and so what evidence it owes ==")
+    rows = effects()
+    by_label = {r["label"]: r for r in rows}
+    cmds = [r for r in rows if r["label"] not in CONTROLS]
+    ij1 = [r for r in leaves() if kind_of(r) in IJ1_KINDS]
+    iface_of = {r["label"]: r["iface"] for r in ij1}
+
+    print(f"  {len(cmds)} commands measured against both specimens")
+    for row in read_tsv("command-effects-env.tsv"):
+        if row["what"].startswith(("specimen ", "window location", "options string",
+                                   "excluded rows", "preference keys")):
+            report.note(f"{row['what']:<42} {row['value']}")
+
+    # ---- the controls, first, because everything below is only as good as these
+    report.note()
+    nothing = by_label.get(CONTROL_NOTHING)
+    if nothing is None:
+        report.fail("no `<no command>` control row in the reference")
+    elif nothing["obs_a"] == "-" and nothing["obs_b"] == "-":
+        report.ok("control: the precondition alone moves nothing, on both specimens")
+    else:
+        report.fail("control: the precondition alone moved something",
+                    f"a={nothing['obs_a'][:120]} b={nothing['obs_b'][:120]}")
+        report.note("every row's observable is contaminated by exactly that much.")
+
+    harness = by_label.get(CONTROL_HARNESS)
+    if harness is None:
+        report.fail("no `<unrecognised command>` control row in the reference")
+    elif harness["tier"] == "invariant":
+        report.ok("control: the harness's own footprint is the same on both specimens")
+        report.note(f"and it is: {harness['after_a'][:150]}")
+    else:
+        report.fail("control: the harness's own footprint differs between the passes",
+                    f"a={harness['after_a'][:120]}  b={harness['after_b'][:120]}")
+
+    # ---- the interface floor
+    report.note()
+    wrote = [r for r in cmds
+             if rewrote_pixels(r["after_a"]) or rewrote_pixels(r["after_b"])]
+    bad = [r for r in wrote if r["tier"] == "invariant"]
+    if bad:
+        report.fail(f"{len(bad)} row(s) rewrote the same image's pixels and came back "
+                    f"invariant", "the reference is wrong, not the rows")
+        table([(r["label"], iface_of.get(r["label"]), r["after_a"][:70]) for r in bad],
+              [30, 24, 70])
+    else:
+        report.ok(f"all {len(wrote)} rows that rewrote the same image's pixels are "
+                  f"specimen-dependent")
+
+    # And what ADR 0014 asked for, kept as a *report* because asserting it is asserting
+    # something false. `PlugInFilter` does not mean "writes pixels": `setup()`'s returned
+    # capability flags do. `Printer.setup` returns DONE for arg=setup (`:23`) and
+    # `LutViewer.setup` returns DOES_ALL+NO_UNDO+NO_CHANGES (`:20`).
+    inv_filters = [r for r in cmds
+                   if r["tier"] == "invariant" and iface_of.get(r["label"]) in PIXEL_WRITERS]
+    threw = [r for r in inv_filters if r["outcome"] == "THREW"]
+    inert = [r for r in inv_filters if r["outcome"] == "OK" and r["after_a"] == "-"]
+    rest = [r for r in inv_filters if r not in threw and r not in inert]
+    report.note()
+    report.note(f"{len(inv_filters)} of the PlugInFilter/ExtendedPlugInFilter rows are "
+                f"invariant, which ADR 0014 expected to be zero. Measured, they are three "
+                f"things and none of them is a wrong reference:")
+    report.note(f"  {len(threw)} refused for want of a specimen of the right kind -- "
+                f"\"8-bit binary image (0 and 255) required\" and its kin. **This is ADR "
+                f"0014's NOT RUN outcome arriving as a refusal**, which is why the "
+                f"reference never emits NOT RUN for that reason: ij1 does not decline, it "
+                f"errors, and an identical error on both specimens reads as invariant.")
+    table([(r["label"], re.sub(r".*log=", "", r["after_a"])[:72]) for r in threw], [26, 72])
+    report.note(f"  {len(inert)} ran and moved nothing -- a GenericDialog OK'd with its "
+                f"own defaults writes back what was already there, or the operation is a "
+                f"genuine no-op on this data (no outliers to remove, no negatives to abs)")
+    table([(r["label"],) for r in inert], [30])
+    report.note(f"  {len(rest)} had a real effect that is genuinely specimen-independent "
+                f"-- a new window, or the ResultsTable")
+    table([(r["label"], r["after_a"][:66]) for r in rest], [26, 66])
+
+    # One label is one entry in `Menus.getCommands()`, so every menu row sharing a label
+    # shares a class and therefore an interface. Asserted rather than assumed, because
+    # `iface_of` is keyed on the label and a collision would silently judge one row by
+    # another row's interface.
+    per_label = collections.defaultdict(set)
+    for r in ij1:
+        per_label[r["label"]].add(r["iface"])
+    clashes = {l: sorted(v) for l, v in per_label.items() if len(v) > 1}
+    if clashes:
+        report.fail(f"{len(clashes)} label(s) map to more than one interface",
+                    f"the floor check would judge a row by another row's: {clashes}")
+
+    # ---- completeness: every ij1-backed label measured, nothing invented
+    report.note()
+    want = {r["label"] for r in ij1}
+    have = {r["label"] for r in cmds}
+    missing = sorted(want - have)
+    extra = sorted(have - want)
+    if missing:
+        report.fail(f"{len(missing)} ij1-backed label(s) with no row in the reference")
+        table([(m,) for m in missing[:20]], [60])
+    else:
+        report.ok(f"all {len(want)} ij1-backed labels have a row")
+    if extra:
+        report.fail(f"{len(extra)} row(s) name a label no ij1-backed menu row has")
+        table([(e,) for e in extra[:20]], [60])
+
+    # ---- the split
+    print("\n  the split, by label:")
+    tiers = collections.Counter(r["tier"] or "(not measured)" for r in cmds)
+    table([(n, t) for t, n in tiers.most_common()], [6, 30])
+
+    print("\n  the five outcomes:")
+    table([(n, o) for o, n in
+           collections.Counter(r["outcome"] for r in cmds).most_common()], [6, 30])
+
+    # What the instrument saw *nothing* of. ADR 0014 assigned NO INSTRUMENT by reading —
+    # `SimpleCommands`' seven `showdir*` rows and `BrowserLauncher`'s five. This is the
+    # same set arrived at by measuring, and the two are not the same size: a row whose
+    # effect the reference cannot see and a row that genuinely does nothing are
+    # indistinguishable *with a full precondition*, which is exactly why the precondition
+    # is printed beside it. Every one of these is a row a later ticket must look at
+    # before believing it is a no-op.
+    silent = [r for r in cmds if r["after_a"] == "-" and r["after_b"] == "-"]
+    flagged = [r for r in silent if r["outcome"] == "NO INSTRUMENT"]
+    print(f"\n  {len(silent)} row(s) moved nothing the reference can see:")
+    report.note(f"{len(flagged)} of them are already flagged NO INSTRUMENT by class and "
+                f"argument; the other {len(silent) - len(flagged)} are not, and each is "
+                f"either a true no-op or a gap this instrument has.")
+    table([(r["label"], r["klass"].replace("ij.plugin.", "").replace("ij.", ""),
+            r["arg"], r["outcome"]) for r in silent[:20]], [30, 26, 18, 16])
+    if len(silent) > 20:
+        report.note(f"... and {len(silent) - 20} more")
+
+    with_dlg = [r for r in cmds if "dlg=" in r["after_a"] or "dlg=" in r["after_b"]]
+    threw = [r for r in cmds if "threw=" in r["after_a"] or "threw=" in r["after_b"]]
+    report.note()
+    report.note(f"{len(with_dlg)} row(s) put up a modal dialog the dismisser had to "
+                f"cancel, and {len(threw)} threw or refused. Both are recorded as part "
+                f"of the effect rather than as a failure to measure.")
+
+    print("\n  the split against the interface floor:")
+    grid = collections.Counter(
+        (iface_of.get(r["label"], "(not in the inventory)"), r["tier"] or "(not measured)")
+        for r in cmds)
+    ifaces = sorted({k[0] for k in grid})
+    order = ["invariant", "specimen-dependent", "(not measured)"]
+    table([("iface", *order)], [26, 12, 20, 16])
+    for i in ifaces:
+        table([(i, *[grid.get((i, t), 0) for t in order])], [26, 12, 20, 16])
+
+    # ---- the ticket queue. A ticket is one submenu at one tier (ADR 0014), so this
+    # table *is* the queue: rows, not labels, because a submenu holds rows.
+    print("\n  submenus ranked by invariant rows -- one submenu at one tier is a ticket:")
+    per = collections.defaultdict(collections.Counter)
+    klasses = collections.defaultdict(set)
+    for r in ij1:
+        eff = by_label.get(r["label"])
+        tier = (eff["tier"] or "(not measured)") if eff else "(no row)"
+        sub = r["path"].rsplit(" > ", 1)[0]
+        per[sub][tier] += 1
+        if tier == "invariant":
+            klasses[sub].add(r["klass"])
+    ranked = sorted(per.items(), key=lambda kv: -kv[1]["invariant"])
+    table([("rows", "inv", "spec", "inv-cls", "submenu")], [6, 6, 6, 9, 50])
+    for sub, c in ranked[:15]:
+        table([(sum(c.values()), c["invariant"], c["specimen-dependent"],
+                len(klasses[sub]), sub)], [6, 6, 6, 9, 50])
+    inv_rows = sum(c["invariant"] for _s, c in per.items())
+    report.note()
+    report.note(f"{inv_rows} of the {len(ij1)} ij1-backed rows are invariant, in "
+                f"{sum(1 for _s, c in per.items() if c['invariant'])} of {len(per)} submenus")
+
+    # ---- where a class disagrees with itself. ADR 0014's reason the class cannot be
+    # the unit, now measured rather than argued from `Commands`.
+    print("\n  classes whose rows do not all sit at the same tier:")
+    byklass = collections.defaultdict(collections.Counter)
+    for r in ij1:
+        eff = by_label.get(r["label"])
+        byklass[r["klass"]][(eff["tier"] if eff else "") or "(not measured)"] += 1
+    # Only a genuine invariant-vs-specimen-dependent split counts. A class holding one
+    # excluded row would otherwise show up here for having an unmeasured one, which is
+    # a different fact and belongs in the outcome counts.
+    split = {k: c for k, c in byklass.items()
+             if c["invariant"] and c["specimen-dependent"]}
+    table([(sum(c.values()), c["invariant"], c["specimen-dependent"],
+            k.replace("ij.plugin.", "").replace("ij.", ""))
+           for k, c in sorted(split.items(), key=lambda kv: -sum(kv[1].values()))[:12]],
+          [6, 6, 6, 40])
+    report.note()
+    report.note(f"{len(split)} of {len(byklass)} classes span more than one tier, which "
+                f"is why the ticket unit is the submenu and not the class.")
 
 
 # ------------------------------------------------------- PyFiji's own menu bar
@@ -352,8 +604,8 @@ def pane_keys(report):
 
 
 PANES = {"counts": pane_counts, "origin": pane_origin, "mechanism": pane_mechanism,
-         "dead": pane_dead, "pyfiji": pane_pyfiji, "keys": pane_keys}
-ORDER = ["counts", "origin", "mechanism", "dead", "pyfiji", "keys"]
+         "dead": pane_dead, "tier": pane_tier, "pyfiji": pane_pyfiji, "keys": pane_keys}
+ORDER = ["counts", "origin", "mechanism", "dead", "tier", "pyfiji", "keys"]
 
 
 def main(argv=None):
@@ -370,9 +622,10 @@ def main(argv=None):
     print()
     if report.failures:
         print(f"{report.failures} assertion(s) failed: PyFiji shows or registers "
-              f"something Fiji does not have")
+              f"something Fiji does not have, or the effect reference contradicts "
+              f"itself")
         return 1
-    print("PyFiji invents nothing: every label and command it has, Fiji has")
+    print("PyFiji invents nothing, and the effect reference is self-consistent")
     return 0
 
 

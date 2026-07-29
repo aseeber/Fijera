@@ -149,6 +149,14 @@ the first time it has been checked.
   call `IJ.error` — 400 of those in one launch is not a measurement, it is a
   liability. Whichever ticket builds the runner measures flags for the filters it
   covers.
+
+  **And the distinction turned out to matter.** [ADR 0014](../adr/0014-evidence-tiers.md)
+  treated the interface as proof that a row writes pixels; the effect reference measured
+  **22 `PlugInFilter` rows whose effect is identical on an 8-bit and a 16-bit stack**,
+  because `Printer.setup` returns `DONE` and `LutViewer.setup` returns
+  `DOES_ALL+NO_UNDO+NO_CHANGES`. What every row *does* is now measured directly, in
+  [`command-effects.md`](command-effects.md), and that is what orders the work — this file
+  says which rows exist and what backs them.
 - **The toolbar's own popups are not here.** `Toolbar` builds a `PopupMenu` per tool
   and holds each in a private field; the menu bar and `Menus.getPopupMenu()` are what
   this walks. The toolbar is measured elsewhere (`toolbar-fiji-609x31.png`).

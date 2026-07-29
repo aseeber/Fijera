@@ -1,0 +1,410 @@
+# What every ij1-backed menu row changes, and so how much evidence it owes
+
+Regenerate with `tools/command_effects.js` inside Fiji, read back with
+`tools/command_survey.py --pane tier`. The two TSVs beside this file are the
+measurement; everything below is read off them.
+
+[ADR 0014](../adr/0014-evidence-tiers.md) decided that a command's evidence tier is
+**measured, not assigned**: run every row against two specimens chosen to disagree, and
+an observable identical on both is *invariant* — its evidence is this file — while one
+that differs owes a purpose-built reference. This is the instrument, and the ADR's own
+closing note is the thing to hold onto while reading: *any number quoted for the split
+before it runs is an estimate.* Several were, including three of the ticket's own.
+
+## Where the line falls
+
+ADR 0014 refused to guess this and was right to: the estimate available before the run was
+105 rows specimen-dependent by interface, 43 network dispatch, **288 unknown**. Read the
+live numbers out of the reference rather than from here —
+`python tools/command_survey.py --pane tier` prints them — but as measured:
+
+| | labels | rows |
+| --- | --- | --- |
+| **invariant** — evidence *is* this file | **256** | **269** |
+| **specimen-dependent** — owes a purpose-built reference | **161** | 166 |
+| not measured — 4 excluded, 1 timed out | 5 | 1 |
+| | **422** | **436** |
+
+By outcome: 351 `OK`, 54 `THREW`, 12 `NO INSTRUMENT`, 4 `NOT RUN`, 1 `TIMED OUT`.
+
+**Roughly three rows in five are invariant.** The interface cross-tab shows why the
+estimate was low: `PlugIn` splits 224/80 rather than being uniformly cheap, and all 9
+`PlugInFrame` rows are invariant because opening a window does not depend on what is in the
+image.
+
+### The queue
+
+A ticket is one submenu at one tier ([ADR 0014](../adr/0014-evidence-tiers.md)), so the
+submenu ranking in the same pane *is* the backlog. Its head:
+
+| rows | inv | spec | classes | submenu |
+| --- | --- | --- | --- | --- |
+| 37 | **37** | 0 | 1 | `File ▸ Open Samples` |
+| 25 | 21 | 4 | 6 | `Edit ▸ Selection` |
+| 19 | 17 | 1 | 12 | `Edit ▸ Options` |
+| 14 | 13 | 1 | 1 | `Image ▸ Lookup Tables` |
+| 12 | 12 | 0 | 11 | `File ▸ Import` |
+| 13 | 12 | 1 | 2 | `Image ▸ Overlay` |
+| 13 | 10 | 3 | 9 | `Plugins ▸ Utilities` |
+
+The top row is [#44](https://github.com/aseeber/PyFiji/issues/44), and it is exactly as that
+ticket hoped: **37 rows, 37 invariant, one class.** The two after it are the next candidates,
+and `Image ▸ Lookup Tables` is the sleeper — 13 invariant rows on a single class, which the
+inventory's leverage ranking did not surface because the class backs only those rows.
+
+**17 of 155 classes span both tiers**, which is the measured form of ADR 0014's argument
+that the class cannot be the ticket unit. `SimpleCommands` is 23 invariant against 3;
+`filter.ImageMath` is 3 against 16.
+
+## Four premises the run moved
+
+**422 labels, not 436 rows.** `Menus.getCommands()` is keyed by *label* and
+`Executer.runCommand` looks the label up in it, so two menu paths sharing a label are one
+command and running it twice measures the same thing twice. 14 labels sit at two paths —
+12 of them the image right-click popup repeating a `Plugins`, `Image` or `Edit` row, plus
+`Plugin`/`Plugin Filter`/`Plugin Frame`/`Plugin Tool` in both `Plugins ▸ New` and
+`Help ▸ Examples ▸ Java`. The `paths` column carries every path, so nothing is lost.
+
+**Four rows are irreducible, not one.** Two were found by reading and two by running.
+
+| row | why it cannot be driven |
+| --- | --- |
+| `File ▸ Quit` | ends the JVM |
+| `Help ▸ Update ImageJ...` | under macro options its dialog is not shown and `getNextChoice()` returns `versions[0]`, so it calls `Prefs.savePreferences()`, writes a downloaded jar **over the running `ij-1.54p.jar`** and `System.exit(0)` (`ImageJ_Updater.java:78-87`). The file keeps its name and changes its build. |
+| `File ▸ Print...` | `Printer.java:73` is `if (IJ.macroRunning() \|\| pj.printDialog())` — the door that suppresses dialogs *removes the confirmation a click gets*, and `pj.print()` then submits a job to the configured printer. It also hung: a print-to-PDF driver's native save dialog is not a `java.awt.Window`, so it is the one modal surface this instrument cannot reach. Recorded `TIMED OUT` at 303 s before being excluded. |
+| `Edit ▸ Options ▸ Reset... ` | see below — the sharpest finding in the run |
+
+**`Refresh Menus` is *not* excluded.** It is `ImageJ_Updater` at `arg=menus` and takes the
+`updateMenus()` early return, which is why the exclusion is keyed on class *and*
+argument rather than on a label.
+
+## The reading that measurement overturned
+
+`Prefs.savePreferences()` has exactly **two** call sites in the whole v1.54p tree —
+`ImageJ.quit()` (`:864`) and `ImageJ_Updater` (`:78`). With `Quit` and `Update ImageJ...`
+excluded and every script exiting through `Runtime.getRuntime().halt(0)`, a rewrite of
+`IJ_Prefs.txt` therefore looked *unreachable*, and this repo has said so since
+[ADR 0011](../adr/0011-preferences.md).
+
+It is not. **`Edit ▸ Options ▸ Reset... ` does not write the file; it arms a flag that any
+other exit path fires.** `Options.reset()` calls `IJ.showMessageWithCancel`, which is a
+`GenericDialog` and so is OK'd silently under macro options, and that sets
+`Prefs.resetPreferences()` (`Prefs.java:547`). The flag then sits there. Later in the same
+launch the JVM went down through `ImageJ.windowClosing` → `quit()` (`ImageJ.java:665-669`)
+→ `savePreferences()`, which with the flag set does `f.delete()` (`Prefs.java:527-531`).
+`~/.imagej/IJ_Prefs.txt` was gone. It was restored byte-for-byte from the backup taken
+before the launch.
+
+**Its recorded observable was `-`. Nothing moved.** That is
+[ADR 0014](../adr/0014-evidence-tiers.md)'s fifteenth-caution shape in its purest form: an
+effect with no observable reads as a row that does nothing, and this one arms the
+destruction of the artefact every measurement in this repo rests on. It is the strongest
+argument the run produced for two standing rules — that `NO INSTRUMENT` must be a
+*published* outcome rather than a silent omission, and that the backup-and-verify around
+every launch is the **assertion**, not the precaution. It is what caught this.
+
+`halt(0)` protects the exit this script controls and no other.
+
+## The instrument
+
+`IJ.run(label, options)` is the door, and it is the macro layer's own entry point rather
+than an impersonation of it: it sets `Macro.setOptions` for the calling thread, renames
+the thread `Run$_*` (which is what `Macro.getOptions()` tests, `Macro.java:89`), sets
+`macroRunning` — which is what stops `ImageWindow.close()` prompting to save
+(`ImageWindow.java:426`) — and runs `Executer` on *this* thread rather than a new one
+(`IJ.java:325-326`), so the command is joinable and can be timed out.
+
+Its one hazard is `convert()` (`IJ.java:343`), a 53-entry rename table that would silently
+redirect a row to a different command. **It rewrites none of the 422**: every key is an
+old name and 52 of the 53 targets are current menu labels. One door serves every row.
+
+### The two specimens
+
+| | A | B |
+| --- | --- | --- |
+| type | 8-bit | 16-bit |
+| size | 64 × 64, square | 96 × 64, non-square |
+| slices | 17, odd | 16, even |
+| content | slice 1 holds the global extremes, and 127/128 | slice 1 confined to 61000–62999, so it holds neither extreme; the stack reaches 65535 |
+
+Four rules with somewhere to show, and the two disagree on each: a rounding rule, a
+display-range fallback, an overflow, an axis transposition. Both are written by ij1's own
+`FileSaver` and reopened through ij1's own `Opener`, so the input is a file ij1 authored.
+
+**Both are opened from a file called `s.tif` in the same directory.** If they were `a.tif`
+and `b.tif`, every observable carrying a title would differ between the passes for a
+naming reason, and `Image ▸ Duplicate...` would read as specimen-dependent because its
+output is `a-1.tif` on one pass and `b-1.tif` on the other.
+
+### The precondition, and why it is a column
+
+`Edit ▸ Selection ▸ Select None` on a freshly-opened image is null → null, and "nothing
+moved" then reads as *this row does nothing* — false, and worse than a missing measurement
+because it arrives with evidence. So before every row: a stack window frontmost at a
+known magnification and slice 1, a rectangular ROI at 32,32,16,16, an overlay holding one
+ROI, a threshold, an undoable edit just performed, a clipboard, a file backing on disk, a
+`ResultsTable` with two rows, and a second window. Then the whole thing is printed beside
+the observable, per pass.
+
+Two terms are specimen-relative and cannot be otherwise — a threshold in raw values means
+nothing across an 8-bit and a 16-bit image, and neither does a pixel edit. The *rule* is
+fixed (20% and 78% of the specimen's own range) and the resolved numbers are in the
+column, where a reader can see them.
+
+## The observable, the after-side, and why they are different columns
+
+A first pass over twelve rows classified **every one of them** specimen-dependent,
+`Edit ▸ Undo` and `File ▸ Open...` included, which cannot be right. Three causes were the
+instrument and one was a distinction the ticket had not drawn.
+
+**A before-value belongs to the precondition, not to the effect.** `Open...` changes the
+front image from the specimen to `o.tif`, so every front-image field reads `64>8` on one
+pass and `96>8` on the other: the *after* values agree exactly and only the *before*
+values differ, because the precondition differs by construction. So `obs` is the
+observable — the readable diff `field=before>after`, and what PyFiji will be asserted
+against — and **`after`** is its after-side alone, which is what the tier compares.
+
+**The after-side is taken over the union of the fields *either* pass moved.** "Did not
+move" and "moved to the value it already held" are the same outcome and not the same
+diff: `o.tif` is 8-bit, so `img.bd` moves on the 16-bit specimen and stays put on the
+8-bit one while both end at 8. Comparing changed-field sets calls that
+specimen-dependent; comparing after-values over the union calls it invariant, which is
+what it is.
+
+The column is `after` and not `eff`, because in [`CONTEXT.md`](../../CONTEXT.md)'s glossary
+an **effect** is *everything* a command changes and an **observable** is the part of it
+this reference can see — so a column named for the broadest term in the vocabulary while
+holding the narrowest projection of it would be read exactly backwards.
+
+### Four more sources of false divergence, all removed
+
+**`.recent.command*` is the harness watching itself.** Fiji installs an
+`Executer.CommandListener` that writes the label just run into the preferences, so every
+row showed a `prefs` diff whose *value* was the previous row's label — a function of run
+order, and different between the two passes by definition since pass A always runs first.
+Those keys are dropped from the dump and counted in the env table. Nothing else is
+dropped: the rows that write a real preference still show it, named.
+
+**A window's position is preference-mediated, and resetting the class's statics does not
+fix it.** `ImageWindow` cascades from `xbase`/`ybase`/`xloc`/`yloc`/`count`
+(`ImageWindow.java:41-45`), and clearing all of them by reflection still left the same
+command placing its output 24,16 px further along on every pass. The origin is not a
+static: `setLocationAndSize` reads `Prefs.getLocation("image.loc")` (`:164`) and
+`ImageWindow.close()` **writes it back** (`:458`). A four-pass probe showed `xbase`
+tracking it exactly — 1552 → 1576 → 1600 → 1624. The preference is now pinned before every
+row, to a value derived from ij1 itself: the key is removed, one window is opened so
+`setLocationAndSize` takes its `loc==null` branch, and whatever it computes is frozen.
+
+**Preferences are part of the precondition.** A finished run showed **14 of 174
+specimen-dependent rows differing only in the `prefs` term**, and every one read
+`(+some.key=…)` on pass A and `-` on pass B. The reason is one-directional and has nothing
+to do with the specimens: pass A always runs first, so a key it *creates* already exists
+when pass B writes the same value, and a created key is a delta while an unchanged one is
+not. `Edit ▸ Options ▸ Input/Output...`, `Plugins ▸ Utilities ▸ Monitor Memory...` and
+`Image ▸ Adjust ▸ Canvas Size...` are three of the fourteen. `Prefs.ijPrefs` is now
+snapshotted at startup and restored before every pass — mutated in place, never replaced,
+because `Prefs.props` is `new Properties(ijPrefs)` (`Prefs.java:208`) and swapping the
+object would sever that.
+
+**`OpenDialog.defaultDirectory` is a static pass A can move.** It also holds the last
+directory a *person* opened a file from, so pinning it to the working directory is a
+redaction measure as much as a determinism one.
+
+**The gap that remains, stated rather than hidden.** ij1 caches many preference values in
+**statics** that are read instead of the table — `Prefs.blackBackground`, `IJ.debugMode`
+and their kind. Restoring the table does not restore those, so a row that sets one
+(`Edit ▸ Options ▸ Fresh Start` sets `blackBackground`) still reaches the pass after it.
+Doing better means reflecting over every public static on `Prefs`, which is a different
+measurement.
+
+## Two controls, answering different questions
+
+`<no command>` runs the precondition and nothing else, so whatever it moves is drift in
+the reset and every other row's observable is contaminated by exactly that much. It moves
+nothing.
+
+`<unrecognised command>` sends a label no command table has through the whole harness —
+the `Run$_` thread, the options string, `macroRunning`, `Executer`'s dispatch chain and its
+error path — so what *it* records is the harness's own footprint, made visible instead of
+assumed absent. Both passes record it identically.
+
+`--check` fails if either control stops holding.
+
+## Dialogs: an always-on dismisser, and one surface it cannot reach
+
+Macro options are necessary and not sufficient. `GenericDialog.show` calls `dispose()`
+under them and every `getNext*` reads the options string (`:1509-1512`), so most dialogs
+never appear — but `OpenDialog(title, dir, name)` checks only a *title*-keyed option with
+**no `path=` fallback** (`:64-77`), `DirectoryChooser` the same, and `YesNoCancelDialog`
+has no macro escape at all.
+
+So a daemon polls `java.awt.Window.getWindows()`, records each showing `Dialog` and
+cancels it through its own button — Cancel, then No, then OK, because a cancel does the
+least. It runs for the whole launch and not just around a command, because the
+*precondition reset* can prompt too: closing a Results window that holds rows asks
+"Save N measurements?" (`TextWindow.java:353`), and that guard tests `IJ.macroRunning()`,
+which is false outside `IJ.run`.
+
+This turns a hang into a measurement, which is better than ADR 0014 expected: a row whose
+only effect is a message dialog records `dlg=MessageDialog["About Plugins" Submenu]`
+rather than timing out. A native `java.awt.FileDialog` has no reachable button, so it is
+hidden and disposed, which every ij1 caller reads as a cancel — `Plugins ▸ Macros ▸
+Install...` records exactly that.
+
+The gap is **native OS dialogs**, which are not `java.awt.Window`s at all. `File ▸ Print...`
+is the only row in the tree that reaches one, and it is excluded.
+
+## Rows that do not return, and ij1's own switch for them
+
+`Image ▸ Stacks ▸ Animation ▸ Start Animation [\]` never returns:
+`Animator.startAnimation` spins in `while (swin.getAnimate())` on the *calling* thread
+(`:112`) until something else stops it. A timeout alone therefore turns it into a
+halt-and-relaunch, and it cost exactly that once.
+
+So after — and only after — a timeout fires, the harness throws the switch ij1's own
+`Stop Animation` throws: `setAnimate(false)` on every image window, plus
+`running`/`running2`. The command thread then exits, the run continues, and the row records
+`TIMED OUT` with a **`stopped=animation`** pseudo-field, because "did not return in 300 s
+and what was still running was an animation" is more than a bare timeout says. Its slice
+lands wherever the loop happened to be — 4 on one specimen, 2 on the other — which is
+correctly *not* tiered, since a timed-out pass is not a measured one.
+
+`Stop Animation` consequently records nothing: by the time it runs, its own precondition
+has no animation to stop. That is a real gap in the precondition rather than a property of
+the row, and it is the second entry on the list of things to revisit, after
+`Properties...`.
+
+## The interface is the wrong floor, and the check is what found it
+
+[ADR 0014](../adr/0014-evidence-tiers.md) made `iface` a floor that can *promote* a row to
+specimen-dependent but never demote one, on the grounds that the 105 `PlugInFilter` and
+`ExtendedPlugInFilter` rows "write pixels by contract whatever a ticket thinks", and asked
+the pane to fail if any came back invariant. **22 did**, and none of them is a wrong
+reference. Implementing the interface is not what makes a filter write — `setup()`'s
+returned capability flags are, and `Printer.setup` returns `DONE` for `arg=setup` (`:23`)
+while `LutViewer.setup` returns `DOES_ALL+NO_UNDO+NO_CHANGES` (`:20`).
+
+Measured, the 22 are three things:
+
+- **8 refused for want of a specimen of the right kind.** *"8-bit binary image (0 and 255)
+  required"* four times over from `EDM`, *"requires a 32-bit image"*, *"Thresholded 32-bit
+  float image required"*, *"does not work with stacks"*, *"the filter cannot be the same as
+  the image"*. **This is ADR 0014's `NOT RUN` outcome arriving as a refusal** — and it is
+  why the reference never emits `NOT RUN` for that reason. ij1 does not decline when the
+  image is the wrong kind; it errors, and an identical error on both specimens reads as
+  invariant.
+- **9 ran and moved nothing.** A `GenericDialog` OK'd with its own defaults writes back
+  what was already there (`Set Scale...`, `Calibrate...`, `Properties...`), or the
+  operation is a genuine no-op on this data — no outliers for `Remove Outliers...` to
+  remove on a smooth ramp, no negatives for `Abs`.
+- **5 had a real effect that is genuinely specimen-independent** — a new window
+  (`Show LUT`, `Show Circular Masks...`) or the `ResultsTable` (`Summarize`,
+  `Clear Results`).
+
+So the assertion is not the interface. It is a **predicate over the observable**:
+
+> An invariant row may not change `img.px` **without** changing `img.title`.
+
+Pixels moving while the front image stays the same image is the thing that cannot be
+specimen-independent — an 8-bit 64×64×17 stack and a 16-bit 96×64×16 one cannot agree on
+what they ended up as. `img.px` *alone* is not that predicate, and this is the trap: **54
+invariant rows move that digest by fronting a different image**, every `File ▸ Open Samples`
+row among them.
+
+**80 rows rewrote the same image's pixels and all 80 are specimen-dependent.** That covers
+all 422 rows rather than the 105, needs no exemption list to stay green, and a new invariant
+pixel-writer still fails it. The interface cross-tab stays in the pane as a *report*,
+because asserting it would be asserting something false.
+
+The nine inert rows are the price of driving 418 rows through one options string. A command
+whose only effect is what its dialog says will read as a no-op when the dialog is OK'd with
+its own defaults, and that is the first thing to revisit if the split ever needs sharpening.
+
+## Redaction: naming the root is not enough
+
+Redaction is in the generator, per column: the working directory becomes `<tmp>`, the repo
+`<repo>`, the Fiji install `<fiji>`, the user's home `<home>`. **The first sweep of the
+output proved that insufficient, twice.**
+
+- `File ▸ Import ▸ AVI...` — the Log carried a `FileNotFoundException` naming
+  `OpenDialog`'s remembered directory, which is the last file this person opened.
+- `File ▸ Save As ▸ Image Sequence... ` — the same directory, this time inside a
+  *preference value* the command wrote.
+
+Both read `<home>/<a user folder>/<project> <dose> <compound> - vid1...`: the root was named and
+the leaf still said everything. And no punctuation terminator would have helped, because
+those names hold `(`, `)`, `[` and spaces. So a `<home>` subpath is collapsed to the end of
+its line, and any path still absolute after the known roots have been named becomes
+`<elsewhere>`. Losing the tail of a stack trace is the right direction to fail in.
+
+A URL is deliberately kept: `http://imagej.net/images/blobs.gif` is what `URLOpener`
+fetches and is the row's whole behaviour. That is why the drive-letter pattern requires a
+*single* letter not preceded by another — in `http:/` the candidate `p` is preceded by
+`t` — and why the UNC pattern refuses a `//` preceded by a colon. The sweep's own first
+version got this wrong and read every URL as a leak.
+
+## One byte that made two readers disagree
+
+Two rows are handed the `path=` option like every other row, and it points at a **TIFF**:
+`File ▸ Import ▸ Results... ` and `File ▸ Import ▸ Stack From List...` read it as text and
+echoed its header. `MM\0*` and the rest arrived in a `ResultsTable` heading and a Log
+line — including a **vertical tab**, which `[\t\r\n]` does not catch and which Python's
+`str.splitlines()` *does* treat as a line break.
+
+Eight of them turned 168 rows into 176 for one reader and not for the file, and every line
+still had 17 columns. `tsv()` now strips every C0 control at the source, and `read_tsv`
+splits on `\r?\n` alone — two independent guarantees, because a reference is read by more
+tools than the one that wrote it.
+
+## The sweep had to be stopped from quitting the application it was measuring
+
+Three launches ended mid-sweep with no exception, no final log line and no env table —
+at rows 167, 130 and (in a different run) 167 again, so not any one row. Each time
+`~/.imagej/IJ_Prefs.txt` had moved: **deleted** while `Edit ▸ Options ▸ Reset... ` was
+still in the sweep, and afterwards merely **rewritten**, 48 bytes shorter with a fresh
+timestamp.
+
+Only one thing does that. `Prefs.savePreferences()` (`Prefs.java:527-534`) has two callers,
+and the reachable one is `ImageJ.quit()` (`:864`), whose reachable caller is
+`ImageJ.windowClosing` (`:665-669`) — a listener ij1 registers on itself at
+`ImageJ.java:191`. So something was closing the ImageJ main window.
+
+**The listener is now removed, and one of ours logs the attempt in its place.** Not as a
+diagnostic convenience: a sweep that can quit the application it is measuring has failed
+whatever else it recorded, and quitting rewrites the file every measurement in this repo
+is verified against. `Runtime.getRuntime().halt(0)` was never protection against this — it
+governs the exit this script takes, and this was a different exit.
+
+**The guard has not yet had to fire.** The root cause turned out to be the unbounded EDT
+drain below: once that was bounded the launches stopped dying, and the final run logged zero
+close attempts. So the honest account is that the guard is a standing protection whose need
+has not recurred — not that it prevented the two rewrites, which the drain fix also
+explains. It stays because the failure it blocks is one this reference must not be capable
+of.
+
+The general lesson is the one this whole ticket keeps arriving at. Backing the preferences
+up before a launch and comparing after it is what turned three silent, unexplained deaths
+into something with a mechanism to look for. Nothing else in the run would have noticed.
+
+## How the run went
+
+Resumability is not a convenience here. A launch reads back the rows already in the TSV
+and skips them, so a watchdog halt, a per-command timeout or an unexplained JVM death
+costs **one row rather than the run** — and the same mechanism, used deliberately, is how
+a generator fix gets applied to rows already gathered: delete them and relaunch.
+
+It was needed **eight times**, and the reference is complete because of it. Two rows do not
+return by design and cost a 5-minute timeout each. Three launches ended abruptly at rows
+167, 130 and 130, and none of them was the row's fault — that was the unbounded
+`invokeAndWait` in the reset, which is not covered by the per-command timeout, so a busy
+EDT stalled the run with nothing to end it. Once the drain was bounded, the sweep ran 292
+rows in one launch and finished. Four generator fixes were applied to rows already gathered
+by deleting those rows and relaunching, which is the resume used deliberately rather than
+in recovery.
+
+The final launch: `EDT drains that timed out: 0`, no quit attempted, `IJ_Prefs.txt`
+byte-identical.
+
+`IJ_Prefs.txt` was backed up before every launch and compared after every one. It survived
+all of them byte-for-byte except the one described above, and that is how the
+`Reset... ` finding was made rather than missed.
