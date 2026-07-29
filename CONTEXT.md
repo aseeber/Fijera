@@ -103,6 +103,19 @@ row owes a purpose-built reference whose specimens separate candidate rules. The
 bars are deliberately not named — a named tier is a thing a ticket can claim, and this
 one is derived, for the same reason `prefs.Key.persisted` is computed rather than set.
 
+**Sample** — one of the 36 image files `File ▸ Open Samples` fetches, cached under
+`<imagej dir>/samples`. ij1's own word, from `URLOpener.getSampleImageNames`.
+
+**Not a specimen**, and the two are one letter of carelessness apart. A sample is a row's
+fixed *argument* and is the same on both of the effect reference's specimens; a specimen
+is an input chosen so that its **variation** separates candidate rules, which is what
+every caution below means by the word. The distinction has teeth rather than being
+tidiness: `Bat Cochlea Volume` is **invariant** because opening a sample does the same
+thing to an 8-bit odd-count square stack as to a 16-bit even-count non-square one — the
+sample is what *makes* the row's observable, and the specimens are what prove the
+observable does not depend on them. Written down because "the specimen is invariant
+across both specimens" is a sentence one can otherwise reach in three steps.
+
 **Declared divergence** — a module marked **transcription** whose *internals* are
 deliberately not ij1's, with the departure named in its own docstring. Behaviour stays
 ij1's and stays cited; only the shape underneath differs, and only where ij1's shape
