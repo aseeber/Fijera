@@ -1,0 +1,11 @@
+what	input	result
+samples	File > Open Samples, every row getSampleImageNames keeps	36
+total bytes	sum of the bytes column	66067704
+total, human	66067704 / 1048576	63.0 MiB
+tracked content for comparison	git ls-files, summed	5.8 MiB
+fetched by	PyFiji's own transcription of cacheSampleImages, URLOpener.java:152-183	tools/samples_survey.py --fetch
+fetched on	one run, no Fiji involved	2026-07-29
+hosts	distinct hosts across the 36 URLs	imagej.net, samples.fiji.sc, fiji.sc
+relative vs absolute arguments	imageURL's ternary, URLOpener.java:109	30 relative, 6 already absolute
+WHAT AGREED WITH THIS TABLE	the 36 files ij1's OWN Cache Sample Images row left in the team's Fiji install on 2026-07-28	36/36 identical
+corroboration run by	tools/samples_survey.py --check --fiji-dir <that install>, on 2026-07-29	36/36 identical

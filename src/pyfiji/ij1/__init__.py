@@ -59,6 +59,13 @@ exactly one module here:
                                             checkbox; RGB, doHyperStackProjection and
                                             float-AVG's double accumulator raise by
                                             name)
+    url_opener.py        ij/plugin/URLOpener.java  (only its `"cache"` argument —
+                                            `Cache Sample Images `; the other three
+                                            arms of its four-way dispatch raise by
+                                            name — #48)
+    plugin_installer.py  ij/plugin/PluginInstaller.java  (only `download(String,
+                                            String)`, the fetch the sample cache
+                                            borrows; nothing of the installer itself)
     roi.py               ij/gui/Roi.java
     byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java

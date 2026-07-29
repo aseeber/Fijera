@@ -269,7 +269,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-one standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -950,6 +950,29 @@ docstring of whatever reads it back. And when a claim is an *absence* ("no separ
 before believing the absence. The counter-evidence here was already committed and in
 agreement: `fiji-vs-imagej1.md` had this submenu at 32 items in ij1 against 42 measured
 leaves, and 32 − 30 − 1 is the separator nobody had looked for.
+
+**Thirty-first: a digest table written from the bytes it verifies is a tautology until
+something independent has agreed with it
+([#48](https://github.com/aseeber/PyFiji/issues/48)).**
+`docs/wayfinder/open-samples-digests.tsv` pins 36 sample files by SHA-256 because the
+files themselves are 63.0 MiB against a 5.8 MiB repository. But the table was written by
+the same fetch whose result it certifies, so on its own it can only ever say *the bytes I
+downloaded are the bytes I downloaded* — a corrupted transfer would be recorded, not
+caught, and every later run would agree with it forever.
+
+What breaks the circle is a second copy nobody wrote for the purpose: the team's Fiji
+install still holds the 36 files ij1's **own** `Cache Sample Images ` left behind the day
+before, and all 36 digests match. Two independent clients, months apart, same
+URLs. So the habit is to ask, of any committed digest or checksum table, *what disagreed
+with this and did not?* — and if the answer is nothing, say so in the asset rather than
+letting the table's precision imply a corroboration it has not got. Saying it *in the
+asset* is the operative half, and it is why `open-samples-digests-env.tsv` exists with a
+row literally called `WHAT AGREED WITH THIS TABLE`: prose in a findings document travels
+away from the numbers, and the next reader of a TSV full of hex digits has no way to know
+whether anything ever checked them. Adjacent to the
+twenty-ninth (a subject that already ships a reference is independent in the way that
+matters most) and to the tautological-test caution above, which is the same failure inside
+a test rather than inside an asset.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

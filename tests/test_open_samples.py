@@ -327,25 +327,32 @@ def test_the_twenty_five_are_exactly_the_rows_out_of_45s_scope():
     assert named == refusing
 
 
-def test_the_twelve_45_does_build_keep_the_class_naming_refusal():
-    """The eleven rows #45 builds plus `Cache Sample Images `.
+def test_the_eleven_45_does_build_keep_the_class_naming_refusal():
+    """**It was twelve until #48, and this test is how that was noticed.**
 
-    Truthful across this ticket precisely because the class genuinely is not there
-    yet — and it stops being truthful the moment #48 lands, which is what makes
-    this the assertion that notices.
+    #47 wrote it over the eleven rows #45 builds *plus* `Cache Sample Images `, saying
+    the class-naming refusal *"stops being truthful the moment #48 lands, which is what
+    makes this the assertion that notices"*. #48 landed and it failed on exactly that
+    row — the one designed hand-off in this file that fired.
+
+    The eleven remain, and they stay honest for the same reason: PyFiji has no reader
+    for a zipped TIFF yet, so *"ij1 answers this row with ij.plugin.URLOpener(...)"* is
+    still the most useful thing a click can say about them.
     """
     built_later = [
         "Bat Cochlea Volume", "Bat Cochlea Renderings", "Fly Brain", "MRI Stack",
         "M51 Galaxy (16-bits)", "T1 Head (16-bits)", "T1 Head Renderings",
         "Sintered Alumina (2.6MB)", "First-instar brain (6.3MB)",
-        "Malaria Sporozoites (9.2MB)", "Tracks for TrackMate (807K)",
-        "Cache Sample Images "]
-    assert len(built_later) == 12
+        "Malaria Sporozoites (9.2MB)", "Tracks for TrackMate (807K)"]
+    assert len(built_later) == 11
     for label in built_later:
         factory, arg = executer.COMMANDS[label]
         assert factory is executer.NotBuilt, label
         assert refusal(label) == f"ij1 answers this row with {arg}"
         assert arg.startswith("ij.plugin.URLOpener(")
+    # And the twelfth now runs, which is the whole of #48 seen from this file.
+    from pyfiji.ij1.url_opener import URLOpener
+    assert executer.COMMANDS["Cache Sample Images "] == (URLOpener, "cache")
 
 
 def test_every_image_row_is_registered_and_none_is_silent():
