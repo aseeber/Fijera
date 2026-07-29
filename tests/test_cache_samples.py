@@ -586,14 +586,14 @@ def test_the_other_arms_of_the_plugin_still_refuse_by_name():
 def test_the_registry_still_answers_every_image_row():
     """#47's guarantee, re-asserted because each ticket moves one row out of it.
 
-    Thirty-six image rows plus the cache row: 37 entries, of which **twelve** now run —
-    `Cache Sample Images ` (#48), `Bat Cochlea Volume` (#49) and the other ten of #45's
-    scope (#50). If a later edit registered `URLOpener` for all 37 the decoder refusals
-    would vanish and the remaining 25 would each try to open a file PyFiji cannot read,
-    which is what this counts.
+    Thirty-six image rows plus the cache row: 37 entries, of which **seventeen** now run —
+    `Cache Sample Images ` (#48), `Bat Cochlea Volume` (#49), the other ten of #45's scope
+    (#50) and #52's five composites. If a later edit registered `URLOpener` for all 37 the
+    decoder refusals would vanish and the remaining 20 would each try to open a file PyFiji
+    cannot read, which is what this counts.
 
-    Twenty-five is now the floor as well as the count: every refusal left is a
-    `NeedsDecoder`, so a drop below it means a row started claiming to open something.
+    Twenty is now the floor as well as the count: every refusal left is a `NeedsDecoder`,
+    so a drop below it means a row started claiming to open something.
     """
     rows = [r for r in menus.submenu_items(SUBMENU) if r != "-"]
     registered = [menus.row_command(r) for r in rows
@@ -602,7 +602,7 @@ def test_the_registry_still_answers_every_image_row():
     refusing = [label for label in registered
                 if executer.COMMANDS[label][0] in
                 (executer.NotBuilt, executer.NeedsDecoder)]
-    assert len(refusing) == 25
+    assert len(refusing) == 20
     assert all(executer.COMMANDS[label][0] is executer.NeedsDecoder
                for label in refusing)
 

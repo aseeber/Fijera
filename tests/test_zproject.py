@@ -994,7 +994,10 @@ def test_an_inverting_lut_asks_the_user_first_and_pyfiji_says_so():
     """
     from pyfiji.ij1 import lut
     imp = stack()
-    imp.luts[0] = lut.inverting()
+    # `:150` reads `getProcessor().isInvertedLut()`, so the palette that decides this
+    # is the **front processor's** and not channel 1's — #52 separated the two, and
+    # this used to assign `imp.luts[0]`.
+    imp.color_model = lut.inverting()
     with pytest.raises(NotTranscribed, match="showMessageWithCancel"):
         project("Max Intensity")
 

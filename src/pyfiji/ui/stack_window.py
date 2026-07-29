@@ -29,13 +29,16 @@ Three things NOT transcribed, each for a reason worth stating:
     [ADR 0009](../../../docs/adr/0009-command-threading.md) owns rather than a
     chrome one. The guard the thread's `run` provides — *don't act if the slice did
     not change* (`:251`) — is kept, in `_slice_changed`.
-  * **The hyperstack demotion gauntlet** (`:56-68`). Five conditions that decide
-    whether a stack *opened* as a hyperstack should be shown as one; they read
+  * ~~**The hyperstack demotion gauntlet**~~ — **transcribed by #52**, in
+    `ij1.image_window.scrollbar_axes`. This entry read *"they read
     `imp.getOpenAsHyperStack()`, a flag PyFiji's `ImagePlus` does not have, so
-    there is nothing to demote. Selectors are built straight from the c/z/t counts,
-    which is what the gauntlet resolves to once the flag is gone. Hyperstacks are
-    this map's fog; the three-selector shape is here because #36's control measured
-    it, not because this map opens one.
+    there is nothing to demote. Selectors are built straight from the c/z/t
+    counts, which is what the gauntlet resolves to once the flag is gone."* The
+    last sentence was wrong: with the flag absent ij1 builds **one** bar over the
+    whole stack, not one per axis, so building from the counts is the *opposite*
+    of what the gauntlet resolves to. #52's three hyperstack rows are 22 or 44 px
+    taller for it. The flag is now `ImagePlus.open_as_hyperstack` and this method
+    reads the rule rather than the counts.
   * **`SyncWindows`** (`:149-166`) and the mouse wheel's zoom branch (`:171-205`).
     Neither is chrome, and `SyncWindows` is a plugin frame that does not exist.
 """
@@ -224,23 +227,34 @@ class StackWindow(ImageWindow):
         hyperstack with frames animates on its t bar and a plain stack on its only
         bar. Measured both ways in #36.
         """
-        nc, nz, nt = imp.n_channels, imp.n_slices, imp.n_frames
+        # `:55-68`'s hyperstack gate decides how many bars there are and what each spans,
+        # and it lives in `ij1.image_window` — #52 moved it there so this and
+        # `command_survey`'s `img.win` derivation read one rule. Before that both assumed
+        # one bar per stack, which is right for every plain stack and wrong for all three
+        # of #52's hyperstack rows.
+        axes = image_window.scrollbar_axes(
+            imp.stack_size(), imp.n_channels, imp.n_slices, imp.n_frames,
+            imp.open_as_hyperstack, imp.composite)
         slider_height = 0
-        if nc > 1:                                         # :73-82
-            self.c_selector = self._add_selector(nc, "c", 1)
-            slider_height += self.c_selector.height() + image_window.VGAP
-        if nz > 1:                                         # :83-98
-            label = image_window.selector_label(nc, nz, nt)
-            self.z_selector = self._add_selector(
-                nz, label, image_window.block_increment(nz))
-            if label == "t":                               # :87
-                self.animation_selector = self.z_selector
-            slider_height += self.z_selector.height() + image_window.VGAP
-        if nt > 1:                                         # :99-110
-            self.t_selector = self._add_selector(
-                nt, "t", image_window.block_increment(nt))
-            self.animation_selector = self.t_selector      # :100, overwrites
-            slider_height += self.t_selector.height() + image_window.VGAP
+        for slot, label, n in axes:
+            # `:81` — the c selector's block increment is a literal 1, where the other two
+            # get `n/10` floored at 1 (`:93-94`, `:106-107`).
+            block = 1 if slot == "c" else image_window.block_increment(n)
+            selector = self._add_selector(n, label, block)
+            slider_height += selector.height() + image_window.VGAP
+            if slot == "c":                                # :73-82
+                self.c_selector = selector
+            elif slot == "z":                              # :83-98
+                self.z_selector = selector
+                # `:87` — `animationSelector` is the z bar only when its letter came out
+                # `'t'`, and is then overwritten by the t bar below if there is one. So a
+                # hyperstack with frames animates on its t bar and a plain stack on its
+                # only bar. Measured both ways in #36.
+                if label == "t":
+                    self.animation_selector = selector
+            else:                                          # :99-110
+                self.t_selector = selector
+                self.animation_selector = selector         # :100, overwrites
         self.set_slider_height(slider_height)              # :111-113
 
     def _add_selector(self, n, label, block):

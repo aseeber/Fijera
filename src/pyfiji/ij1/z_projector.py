@@ -421,7 +421,10 @@ class ZProjector:
         if imp.stack_size() == 1:                          # :144-147
             IJ.error("Z Project", "Stack required")
             return
-        if imp.luts[0].is_inverted():                      # :150-153
+        # `:150` is `imp.getProcessor().isInvertedLut()` — the front processor, not
+        # channel 1's LUT. The two are the same on every plain image and differ on a
+        # composite; #52 separated them and corrected this read.
+        if imp.color_model.is_inverted():                  # :150-153
             raise NotTranscribed(
                 "ZProjector.run2's inverting-LUT branch (ZProjector.java:150-153) "
                 "asks IJ.showMessageWithCancel first, and PyFiji has no message "

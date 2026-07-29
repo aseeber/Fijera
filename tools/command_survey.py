@@ -888,7 +888,10 @@ def lut_string(imp):
     """
     from pyfiji.ij1.image_plus import COLOR_RGB
 
-    lut = imp.lut
+    # `ip.getColorModel()`, which is **not** `luts[c]` for a composite — see
+    # `ImagePlus.color_model`, and #28's `composite.tif` for the reference that
+    # separates them. This read `imp.lut` until #52.
+    lut = imp.color_model
     if lut is None:
         return "none"
     if imp.image_type == COLOR_RGB:
@@ -1333,7 +1336,14 @@ def precondition(which, directory):
         two of the 21 keys wrong for one missing call.
         """
         WindowManager.set_current_image(imp)               # ImageWindow.java:103
-        band = ((image_window.SELECTOR_HEIGHT,) if imp.stack_size() > 1 else ())
+        # One `SELECTOR_HEIGHT` per bar `StackWindow.addScrollbars` would add, which is
+        # **not** one per stack: a hyperstack gets one per non-degenerate C/Z/T axis, so
+        # `Mitosis (5D stack)`'s frame is 44 px taller than this used to derive. #52 found
+        # it by being three rows short and moved the rule into `ij1.image_window`, where
+        # `ui/stack_window.py` reads the same one.
+        band = (image_window.SELECTOR_HEIGHT,) * len(image_window.scrollbar_axes(
+            imp.stack_size(), imp.n_channels, imp.n_slices, imp.n_frames,
+            imp.open_as_hyperstack, imp.composite))
         bounds, mag = image_window.place_window(
             cascade, imp.width, imp.height, len(WindowManager.images),
             base, MAX_WINDOW, band)                        # :130

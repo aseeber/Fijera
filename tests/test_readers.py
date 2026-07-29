@@ -41,7 +41,7 @@ import pathlib
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import lut as lut_mod, opener, pgm_reader
+from pyfiji.ij1 import composite_image, lut as lut_mod, opener, pgm_reader
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 
 WAYFINDER = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder"
@@ -795,13 +795,19 @@ def test_display_ranges_are_discarded_whole_when_the_channel_count_disagrees():
     palette[:, 0] = np.arange(256, dtype=np.uint8)
     h = opener.TiffHeader(display_ranges=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
                           channel_luts=(palette,))
-    opener.apply_channel_luts(imp, h)
-    assert imp.luts[0].min is None and imp.luts[1].min is None    # all discarded
+    # `setupLuts`, which #52 moved out of the reader and into `composite_image` — ij1 reads
+    # `fi.displayRanges` and `fi.channelLuts` in `CompositeImage` and nowhere else, so
+    # applying them during the read reached a single-channel image ij1 never wraps.
+    composite_image.setup_luts(imp, 2, h.channel_luts, h.display_ranges)
+    # **Discarded ranges fall back to the front processor's**, not to unset: `:168-171`'s
+    # else-arm is `lut[i].min = ip.getMin()`. This image is 16-bit and uniformly zero, so
+    # that is 0..0.
+    assert (imp.luts[0].min, imp.luts[1].min) == (0.0, 0.0)       # all discarded
     assert np.array_equal(imp.luts[0].palette, palette)           # applied anyway
     assert not np.array_equal(imp.luts[1].palette, palette)       # only channel 1
 
     h2 = opener.TiffHeader(display_ranges=(1.0, 2.0, 3.0, 4.0))
-    opener.apply_channel_luts(imp, h2)
+    composite_image.setup_luts(imp, 2, h2.channel_luts, h2.display_ranges)
     assert (imp.luts[0].min, imp.luts[1].max) == (1.0, 4.0)
 
 
@@ -883,13 +889,18 @@ def test_a_partial_dimension_header_is_completed_with_ones():
                         ({"channels": "2", "frames": "3"}, (2, 1, 3)),
                         ({"slices": "6"}, (1, 6, 1))]:
         imp = ImagePlus("t", np.zeros((6, 4, 4), np.uint16))
-        opener.set_calibration(imp, opener.TiffHeader(props=props,
-                                                     created_by_imagej=True))
+        # `hyperstack=true` in every case, because the flag it sets sits **inside** the
+        # product test (`FileOpener.java:479-481`) and so records whether the header was
+        # accepted. It replaces the `composite` flag this used to read, which #52 took out
+        # of `setCalibration`: that method does not wrap in ij1, `Opener.makeComposite`
+        # does, and the two rules are not the same one.
+        opener.set_calibration(imp, opener.TiffHeader(
+            props=dict(props, hyperstack="true"), created_by_imagej=True))
         got = (imp.n_channels, imp.n_slices, imp.n_frames)
         assert got == want, (props, got)
-        # A rejected header would leave the flat z-stack of six, so the composite
-        # flag is the second half of the assertion rather than decoration.
-        assert imp.composite == (want[0] > 1), props
+        # A rejected header would leave the flat z-stack of six *and* no flag, which is
+        # what tells an accepted `slices=6` from a rejected header — both read 1x6x1.
+        assert imp.open_as_hyperstack, props
 
 
 def test_the_frame_interval_guard_protects_a_value_already_set():

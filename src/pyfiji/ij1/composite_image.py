@@ -1,0 +1,320 @@
+"""TRANSCRIPTION — ij/CompositeImage.java, the three display modes and their LUTs.
+
+ij1 wraps a multi-channel `ImagePlus` in a `CompositeImage` at three call sites — the
+samples path (`URLOpener.java:42-51`), the RGB48 read (`FileOpener.java:135-142`) and the
+ordinary open (`Opener.makeComposite`) — and what the wrap decides is **how the channels
+reach the screen**, not what the pixels are.
+
+ADR 0007 made that a *mode* rather than a subclass, so this is a function over an
+`ImagePlus` and not a class: `wrap(imp, mode)` returns the image it was handed.
+The divergence that follows from having no subclass is worth naming — ij1's `new
+CompositeImage(imp, mode)` produces a **different object with a new `setID()`**, and
+`ImagePlus.java:137-158` copies one back into a plain image field by field. Nothing
+observable in #43's reference reads an image's identity (`Undo` does, and it is reset
+across an open), so the same object is returned; a ticket that makes identity observable
+owns the difference.
+
+WHAT THE THREE MODES ACTUALLY DECIDE, WHICH IS ONE LINE
+=======================================================
+`updateImage` is the only place a mode reaches the front processor's colour model:
+
+    if (mode!=COMPOSITE) {                                          // :226
+        if (newChannel) {
+            setupLuts(nChannels);
+            LUT cm = lut[currentChannel];
+            if (ip!=null && !(ip instanceof ColorProcessor)) {       // :230
+                if (mode==COLOR)                                    // :231
+                    ip.setLut(cm);                                  // :232
+                if (!(cm.min==0.0&&cm.max==0.0))
+                    ip.setMinAndMax(cm.min, cm.max);                // :233-234
+
+**COMPOSITE never reaches the branch, and GRAYSCALE reaches it and skips the `setLut`.**
+So two of the three modes leave the palette the reader installed exactly where it was, and
+only COLOR replaces it with the current channel's. COMPOSITE instead sets the channel LUTs
+on `cip[]` — the fresh processors `setup` pulls out of the stack (`:136-141`) — which is a
+different set of objects from the one the canvas reads.
+
+`:230`'s `!(ip instanceof ColorProcessor)` is the one term of that block PyFiji does not
+carry, and it is guarded twice over rather than dropped: no path here makes a packed-RGB
+image a composite (`Opener.makeComposite` excludes `COLOR_RGB` outright, and both
+`URLOpener` arms exclude it by channel count), and `command_survey.lut_string` returns
+`"direct"` for that type before it reads a palette at all.
+
+That single line is the whole of [#52](https://github.com/aseeber/PyFiji/issues/52)'s
+opening question. #51 predicted the four-versus-two `img.lut` divergence was *"not yet
+explicable from source"* and offered a channels-only rule; both red rows turn out to be red
+**in their own bytes** — `FluorescentCells.tif` through a ColorMap tag its reader installs
+and `Rat_Hippocampal_Neuron.tif` through this line, being the only one of the six that says
+`mode=color`. `tests/test_composite_image.py` is where that is measured.
+
+TWO PALETTE STORES, AND THE REFERENCE THAT INSISTED ON THEM
+==========================================================
+`setup_luts` fills `ImagePlus.luts[]`, which is `CompositeImage.lut[]` (`:26`) — the
+palettes the channels are *blended* through. `ImagePlus.color_model` is the other one,
+`ImageProcessor.cm`, which a single plane is *drawn* through and which `img.lut` measures.
+A first draft of this module made `luts[]` do both jobs, on the grounds that ADR 0007
+collapses ij1's three copies of the display *range* into one; the palettes do not collapse,
+and #28's `composite.tif` is the file that says so — `mode=composite`, `imp ch1 lut md5`
+the file's own green channel LUT, `imp isInvertedLut` the grayscale ramp's `false`, one
+image, both recorded. See `ImagePlus.color_model` for the one line that connects them.
+
+**What is not built is the blend itself.** `updateComposite`
+(`ImageProcessor.java:2732-2805`) combines the channels' 8-bit indices through those LUTs
+into one RGB raster, and PyFiji has no renderer for it: `ui/canvas.py` builds its `QImage`
+as `Format_Grayscale8`, so **no** palette is drawn today, composite or otherwise. That gap
+predates this module and is wider than it — `blobs.gif`'s inverting LUT would be drawn wrong
+too — but #52 is what puts colour images on screen for the first time, so it is worth
+naming here as well as there.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut
+
+# CompositeImage.java:13 — the four display modes, and `:12`'s own comment says
+# TRANSPARENT *"has not yet been implemented"*. It is still a legal argument, because
+# `:45-46` clamps rather than raises; see `wrap`.
+COMPOSITE = 1
+COLOR = 2
+GRAYSCALE = 3
+TRANSPARENT = 4
+
+#: `:14` — `public static final int MAX_CHANNELS = 8`. Two separate things hang off it:
+#: COMPOSITE falls back to COLOR above it (`:66-67`), and channel 9 onward gets white
+#: rather than an index into `COLORS` (`:156`, `:163-164`).
+MAX_CHANNELS = 8
+
+#: `:15` — `colors = {red, green, blue, white, cyan, magenta, yellow, white}`, as RGB
+#: triples. **Seven distinct colours in eight slots**: entries 3 and 7 are both white, so
+#: an eight-channel composite has two identical channels by construction.
+COLORS = ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255),
+          (0, 255, 255), (255, 0, 255), (255, 255, 0), (255, 255, 255))
+
+
+def lut_from_color(rgb) -> Lut:
+    """LUT.createLutFromColor, LUT.java:83-99 — a colour's own ramp.
+
+        double rIncr = ((double)red)/255d;
+        for (int i=0; i<256; ++i) rLut[i] = (byte)(i*rIncr);
+
+    So pure red is `0..255, 0, 0` and white is the grayscale ramp. **`(byte)` truncates
+    toward zero**, which is invisible on every entry of `COLORS` — each channel there is 0
+    or 255, so the increment is exactly 0.0 or 1.0 — and visible the moment a colour comes
+    from somewhere else, which `Image ▸ Color ▸ Channels Tool` is. Transcribed as the
+    truncation rather than as a round, because a round would differ on 137 of the 256
+    entries of a mid-grey.
+    """
+    ramp = np.arange(LUT_SIZE, dtype=np.float64)
+    palette = np.stack([(ramp * (c / 255.0)).astype(np.uint8) for c in rgb], axis=1)
+    return Lut(palette)
+
+
+def lut_from_bytes(raw) -> Lut:
+    """`:476-486` — a 768-byte channel LUT out of a TIFF, reds then greens then blues.
+
+        if (bytes==null || bytes.length!=768)
+            return createLutFromColor(Color.white);
+
+    **A wrong length is white, not an error and not the channel's default colour.** So a
+    truncated `LUTs` entry loses its colour and takes a grayscale ramp, where a *missing*
+    entry (past `channelLuts.length`) takes `COLORS[i]` instead — the two failures land on
+    different answers, which is ij1's.
+
+    `raw` here is already the 256x3 palette `TiffHeader.channel_luts` holds, since
+    `read_header` does the de-interleave tifffile hands it; the length test is on that
+    shape.
+    """
+    if raw is None:
+        return lut_from_color((255, 255, 255))
+    palette = np.asarray(raw)
+    if palette.shape != (LUT_SIZE, 3):
+        return lut_from_color((255, 255, 255))
+    return Lut(palette)
+
+
+def setup_luts(imp, channels, channel_luts=(), display_ranges=()):
+    """CompositeImage.setupLuts, `:147-175` — one `Lut` per channel, and where each comes from.
+
+        if (displayRanges!=null && channels!=displayRanges.length/2)
+            displayRanges = null;                                        // :151-152
+        ...
+        LUT lut2 = channels>MAX_CHANNELS?createLutFromColor(Color.white):null;
+        for (int i=0; i<channels; ++i) {
+            if (channelLuts!=null && i<channelLuts.length) {
+                lut[i] = createLutFromBytes(channelLuts[i]);             // :158-160
+                customLuts = true;
+            } else if (i<MAX_CHANNELS)
+                lut[i] = createLutFromColor(colors[i]);                  // :161-162
+            else
+                lut[i] = (LUT)lut2.clone();                              // :163-164
+            if (displayRanges!=null) {
+                lut[i].min = displayRanges[i*2];                         // :165-167
+                lut[i].max = displayRanges[i*2+1];
+            } else {
+                lut[i].min = ip.getMin();                                // :168-171
+                lut[i].max = ip.getMax();
+            }
+        }
+
+    **The two guards land on opposite sides of all-or-nothing.** A `displayRanges` whose
+    channel count disagrees with the file's is discarded *entirely* (`:151-152`), so a
+    truncated stack loses its ranges rather than getting the wrong ones; the LUT loop has no
+    such test and is bounded by `i<channelLuts.length`, so LUTs **are** applied partially.
+    That asymmetry was already transcribed as `opener.apply_channel_luts` and moved here,
+    which is where ij1 has it: `displayRanges` and `channelLuts` are read by nothing else in
+    ij1 (`FileInfo.java:145-146` are consumed only by this class and by `FileOpener`'s RGB48
+    guard), so applying them during the read was a misplacement — it reached a
+    single-channel image, which in ij1 is never a `CompositeImage` at all.
+
+    **No mode branch, because `setupLuts` has none.** Every mode gets the same per-channel
+    palettes and ranges; what the mode decides is whether the *front processor* follows
+    them, and that is `ImagePlus.color_model`'s one line. #28's `composite.tif` is the
+    reference that says so — `mode=composite`, and its `imp ch1 lut md5` is the file's own
+    green channel LUT while its `imp isInvertedLut` is the grayscale ramp's `false`.
+    """
+    ranges = tuple(display_ranges or ())
+    if ranges and channels != len(ranges) // 2:                     # :151-152
+        ranges = ()
+    # `:153-154` — with no saved ranges and an unset processor range, ij1 rescans the
+    # plane. PyFiji's `display_range()` already falls back to the plane when the Lut's
+    # range is unset (ADR 0007), so the rescan is the fallback rather than a call.
+    fallback = imp.display_range()
+    above = lut_from_color((255, 255, 255)) if channels > MAX_CHANNELS else None
+    for c in range(channels):
+        if c < len(channel_luts):                                   # :158-160
+            lut = lut_from_bytes(channel_luts[c])
+        elif c < MAX_CHANNELS:                                      # :161-162
+            lut = lut_from_color(COLORS[c])
+        else:                                                       # :163-164
+            lut = Lut(above.palette.copy())
+        imp.luts[c] = lut
+        if ranges:                                                  # :165-167
+            lut.min, lut.max = ranges[c * 2], ranges[c * 2 + 1]
+        else:                                                       # :168-171
+            lut.min, lut.max = fallback
+
+
+def wrap(imp, mode=COLOR, channels=None,
+         channel_luts=(), display_ranges=()):
+    """CompositeImage's constructor, `:44-97`. Returns the image it was handed.
+
+    `mode` defaults to COLOR because the one-argument constructor does (`:39-41`), and that
+    default is load-bearing at the third call site: `Opener.makeComposite` uses it for a
+    multi-channel file whose header names no mode, so such a file comes up **coloured**
+    rather than blended.
+
+    `channels`, `channel_luts` and `display_ranges` are ij1's `imp.getNChannels()` (`:48`)
+    and `imp.getOriginalFileInfo()`'s two fields (`:76-80`); they are parameters here
+    because PyFiji's `FileInfo` is six fields of forty and the two are read by this class
+    alone. `channels=None` means read it off the image, which is what `:48` does.
+
+    WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS UNREACHABLE FROM THE THREE CALL SITES
+    ---------------------------------------------------------------------------------
+    * **`:53-58`, the 24-bit arm.** `boolean isRGB = imp.getBitDepth()==24` sends the image
+      through `getRGBStack`, splitting one packed `ColorProcessor` into three byte channels
+      — and throwing `"RGB stacks not supported"` for a stack of them. An RGB `ImagePlus`
+      has `getNChannels()==1`, so `URLOpener.java:44`'s count term excludes it, `FileOpener`
+      reaches this only from the RGB48 arm (16-bit, not 24), and `Opener.makeComposite`
+      tests `getNChannels()>1` too. Nothing that can arrive here is 24-bit.
+    * **`:62-63`, `channels = stackSize` for a single-channel stack.** Guarded on
+      `!imp.dimensionsSet`, a field PyFiji does not have because ADR 0007's shape cannot
+      contradict its data. All three call sites require more than one channel, so the arm
+      has no case — and inventing `dimensionsSet` to express one would be inventing the
+      field the ADR removed.
+    * **`:86-90`, the `active[]` flags.** Which channels are *shown* in a composite blend:
+      all of them in COMPOSITE, channel 1 alone otherwise. Read only by `updateImage`'s
+      blend, which PyFiji has no renderer for — see the module docstring.
+    * **`:83-85`, the `Info` property and `setProperties`.** Both already reach the image
+      during the read (`opener._open_tiff`), which is where `FileOpener` puts them; the
+      constructor is re-copying them off the old object, and there is no old object here.
+    * **`:93-94`, `setRoi`/`setOverlay`.** Same: the wrap is carrying them across to a new
+      object, and PyFiji mutates the one it has.
+    """
+    if mode < COMPOSITE or mode > GRAYSCALE:            # :45-46
+        mode = COLOR
+    if channels is None:
+        channels = imp.n_channels                       # :48
+    stack_size = imp.stack_size()                       # :59
+    if channels < 1 or stack_size % channels:           # :64-65
+        raise ValueError(f"stacksize not multiple of channels: {stack_size} % "
+                         f"{channels}")
+    if mode == COMPOSITE and channels > MAX_CHANNELS:   # :66-67
+        mode = COLOR
+    imp.composite = True                                # :68, `compositeImage = true`
+    imp.display_mode = mode                             # :47
+    # `:71-74` — two conditions, one assignment. The first disjunct is the channels-only
+    # case; the second is a repair, replacing a triple that does not multiply out rather
+    # than trusting it. `set_dimensions` re-cuts the axes and copies `luts[0]` across the
+    # new channel count, which is why the LUT setup below has to come after it.
+    #
+    # **The first disjunct cannot change the answer here**, and a mutation removing it
+    # survived the suite before this comment existed. It needs `channels == stackSize`
+    # while `channels*z*t != stackSize` — that is, `z*t != 1` on an image whose channels
+    # already span the whole stack — and ADR 0007's shape makes that unconstructible:
+    # `nC*nZ*nT` *is* the stack size, so `nC == stackSize` forces `nZ*nT == 1` and both
+    # branches assign the same triple. In ij1 it is live, because `getNSlices()` reads a
+    # field that can disagree with the data until `verifyDimensions` repairs it. Kept as
+    # the transcription of `:71`; no test can distinguish it and none pretends to.
+    z, t = imp.n_slices, imp.n_frames                   # :69-70
+    if channels == stack_size or channels * z * t != stack_size:
+        imp.set_dimensions(channels, stack_size // channels, 1)
+    else:
+        imp.set_dimensions(channels, z, t)
+    setup_luts(imp, channels, channel_luts, display_ranges)
+    if channels != stack_size:                          # :95-96
+        imp.open_as_hyperstack = True
+    return imp
+
+
+def mode_for(description):
+    """`URLOpener.java:45-49` — the mode a sample's ImageJ description asks for.
+
+        int mode = IJ.COLOR;                                        // :45
+        if (fi.description.indexOf("mode=composite")!=-1)            // :46-47
+            mode = IJ.COMPOSITE;
+        else if (fi.description.indexOf("mode=gray")!=-1)            // :48-49
+            mode = IJ.GRAYSCALE;
+
+    `"mode=gray"` and not `"mode=grayscale"` — the substring ij1 tests is the shorter one,
+    so a header saying either matches. And `indexOf` means *anywhere* in the description,
+    so the test is on the whole header rather than on a parsed line.
+
+    **Not the same function as `rgb48_mode_for`**, which is the point of having two: see
+    there. A first draft had them share one helper differing only by a default, which is
+    what hid the difference.
+    """
+    if description is None:
+        return COLOR                                                # :45
+    if "mode=composite" in description:                             # :46-47
+        return COMPOSITE
+    if "mode=gray" in description:                                  # :48-49
+        return GRAYSCALE
+    return COLOR
+
+
+def rgb48_mode_for(description):
+    """`FileOpener.java:135-141` — the RGB48 arm's own pick, and it is the **mirror image**.
+
+        int mode = IJ.COMPOSITE;                                    // :135
+        if (fi.description!=null) {
+            if (fi.description.indexOf("mode=color")!=-1)            // :137-138
+                mode = IJ.COLOR;
+            else if (fi.description.indexOf("mode=gray")!=-1)        // :139-140
+                mode = IJ.GRAYSCALE;
+        }
+
+    **Different default *and* a different substring.** `URLOpener` starts at COLOR and tests
+    for `mode=composite`; this starts at COMPOSITE and tests for `mode=color`. Sharing one
+    helper with a `default` argument gets `mode=color` wrong — it would find neither
+    `mode=composite` nor `mode=gray` and return the COMPOSITE default where ij1 returns
+    COLOR. Unobservable on `hela-cells.tif`, which says `mode=composite` and comes out
+    COMPOSITE either way, and wrong on any 48-bit RGB TIFF that does not.
+    """
+    if description is None:
+        return COMPOSITE                                            # :135
+    if "mode=color" in description:                                 # :137-138
+        return COLOR
+    if "mode=gray" in description:                                  # :139-140
+        return GRAYSCALE
+    return COMPOSITE

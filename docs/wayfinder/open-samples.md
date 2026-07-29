@@ -1,4 +1,4 @@
-# `File ▸ Open Samples` — 42 leaves, 3 separators, 11 rows that open, 25 that refuse
+# `File ▸ Open Samples` — 42 leaves, 3 separators, 16 rows that open, 20 that refuse
 
 What [#47](https://github.com/aseeber/PyFiji/issues/47) put on screen, what it found
 there that its own ticket said was not, what
@@ -14,6 +14,11 @@ remaining row that can open**, and what
 cache row — twenty-five name a decoder PyFiji has not got, and five are macro files ij1
 itself answers with a script path. `executer.NotBuilt`, which answered ten rows here a
 ticket ago, now answers none.
+
+**Seventeen and twenty since [#52](https://github.com/aseeber/PyFiji/issues/52)**, which
+built `CompositeImage` and the RGB48 read: five composite rows opened and
+`HeLa Cells (48-bit RGB)` went from two reasons to one. Sixteen images, the cache row,
+twenty named refusals, five macros.
 
 Assets: [`open-samples-menu.tsv`](open-samples-menu.tsv) (one row per menu index, 45 of
 them) and [`open-samples-quirks.tsv`](open-samples-quirks.tsv), both written by
@@ -132,8 +137,12 @@ Twenty-five rows take it and keep it, because they are out of #45's scope perman
 | PNG decoder | 1 | `openUsingImageIO` (`:749`, the read at `:754`), reached from `case PNG` at `:359`. **Matched bit-exactly** (#53) |
 | DICOM decoder | **1** | a 6118-line class. `Cardio (RGB DICOM)` only — see the row below |
 | pixel-value calibration | 1 | `CT (16-bit DICOM)`, whose `.dcm.zip` holds a **TIFF** (#51) |
-| `CompositeImage` | 6 | `URLOpener.java:42-51` — **two** arms, and the six split across them |
-| `TextRoi` bounds from font metrics | 2 | **not** a ROI decoder — that is built (#54). Both rows hold a `TextRoi`, whose bounds AWT re-measures; `HeLa Cells (48-bit RGB)` needs this **and** `CompositeImage` |
+| `TextRoi` bounds from font metrics | 2 | **not** a ROI decoder — that is built (#54). Both rows hold a `TextRoi`, whose bounds AWT re-measures. `HeLa Cells (48-bit RGB)` used to need `CompositeImage` too; [#52](https://github.com/aseeber/PyFiji/issues/52) built that **and** its RGB48 read, so one reason is left |
+
+> **The `CompositeImage` row of this table is gone, and it held six.** #52 opened five and
+> took `HeLa Cells (48-bit RGB)` from two reasons to one, so the counts above are 16 open
+> and 20 refusing rather than 11 and 25. #52's own criterion predicted 17 and 19; the
+> difference is that row, which #54 made refuse on its overlay rather than open without it.
 
 Every citation in that table is the **warm** path's, which is the one #45 measured. The
 cold path reaches different methods for the same formats — `openJpegOrGifUsingURL`
@@ -545,6 +554,26 @@ does not touch pixels, so the `img.px` and `img.w/h/bd/n/dims` recorded for `HeL
 would all hold for the plain three-slice stack. What the wrap changes is `img.lut` — the
 per-channel LUTs — which is what #51 is for.
 
+> **[#52](https://github.com/aseeber/PyFiji/issues/52) built the read, and this section's
+> table is now history in two places.** `opener.refuse_file_type` is gone with its one arm,
+> `opener.rgb48_channels` reads the three interleaved samples into three channels, and the
+> row reaches the gate's first arm — where the wrap is `IJ.COMPOSITE` hard-coded at `:43`
+> rather than the description's mode, so a 48-bit RGB TIFF saying `mode=color` is blended
+> here even though `FileOpener.java:138-141` honoured that line one layer down.
+>
+> The prediction above held: the row's `img.px`, `img.w/h/bd/n/dims` and `img.labels` all
+> match Fiji's, asserted in `tests/test_composite_image.py` §5. **The row still does not
+> open**, one layer further on — its overlay holds a `TextRoi`, which #54 decided refuses
+> the whole open — so its `executer.OPEN_SAMPLES_GAPS` entry names the font metrics
+> [#60](https://github.com/aseeber/PyFiji/issues/60) owns and no longer names RGB48.
+>
+> One thing above is also wrong about the labels, and hela-cells is the file that shows it:
+> `:122-124`'s `Red`/`Green`/`Blue` are hard-coded in `FileOpener.open`, which never enters
+> `openStack` — so the header's own `sliceLabels` are **not** applied, and hela-cells carries
+> exactly one (`"Red"`). Applying them would have given `|Red|null|null` where Fiji records
+> `|Red|Green|Blue`. The single label goes to the `Slice_Label` prop instead (`:167-168`),
+> which `img.prop` cannot see.
+
 ### The one piece of arithmetic that is new: a single image is 22 px shorter
 
 `M51 Galaxy (16-bits)` is the only single image among the eleven, and its frame is `+60`
@@ -641,7 +670,7 @@ finished. So `pane_pyfiji` gained a line, and it is an **assertion** rather than
 
 ```
 == open samples: the one submenu whose scope is a milestone ==
-  42 rows: 12 run, 25 refuse by name, 5 answer with nothing
+  42 rows: 17 run, 20 refuse by name, 5 answer with nothing
   ok    every one of the 42 rows answers a click, or is one of the 5 macro rows …
 ```
 
@@ -801,11 +830,37 @@ and `channels=5, images=5`), and the three that stayed grey each carry z, t, or 
 different path, not a counter-example. That candidate is written into the composite ticket as
 where to start, flagged as unverified.
 
+> **Measured by [#52](https://github.com/aseeber/PyFiji/issues/52), and the candidate above
+> is refuted: the divergence is a property of the six *files*, not of `CompositeImage`.**
+> Read out of the cached bytes with `tifffile` —
+>
+> * `FluorescentCells.tif` is `PHOTOMETRIC.PALETTE` and carries a **ColorMap tag** that is
+>   exactly the red ramp, so its front processor is red before any wrap:
+>   `FileOpener.createColorModel` (`:509-514`) hands the reader that palette.
+> * `Rat_Hippocampal_Neuron.tif` has **no** ColorMap and is the only one of the six saying
+>   `mode=color`. It carries five per-channel LUTs in its `IJMetadata` tag, the first red,
+>   and COLOR is the one mode whose `updateImage` puts a channel's LUT on the front
+>   processor — `if (mode==COLOR) ip.setLut(cm)`, `CompositeImage.java:227-228`.
+> * The other four have **neither**, and all four say `mode=composite`. COMPOSITE never
+>   reaches that branch, so they keep the ramp their reader gave them.
+>
+> **The reference refutes §4 on its own**: if COMPOSITE installed channel 1's LUT then
+> `Confocal Series` would be red too. The two red rows being the two channels-only rows is a
+> coincidence of these six files. And point 1 above was half right — `256:42d2067b` is red,
+> but *which* red matters: for one row it is the file's palette and for the other the file's
+> channel LUT, and `createLutFromColor(Color.red)` produces the same 768 bytes as both, so
+> the digest cannot tell the three apart. Only the bytes can.
+>
+> **What #52 actually had to build was elsewhere.** With the gate neutralised, five of the
+> six matched every key except `img.win` — short by 22 or 44 px of frame height, because
+> `StackWindow.addScrollbars` gives a hyperstack **one selector per non-degenerate C/Z/T
+> axis** where the harness assumed one band per stack. `Mitosis (5D stack)` has three.
+
 ### Five tickets, scoped by decoder rather than by class
 
 | | rows | shape |
 | --- | --- | --- |
-| [`CompositeImage`](https://github.com/aseeber/PyFiji/issues/52) | 6 | a **measurement** first — the divergence above — then the three modes and an RGB48 read |
+| [`CompositeImage`](https://github.com/aseeber/PyFiji/issues/52) | 6 | **Built. Five opened and the sixth moved to #60** — the measurement refuted its own candidate, and the work turned out to be `StackWindow`'s slider count |
 | [JDK-delegated decoders](https://github.com/aseeber/PyFiji/issues/53) | 16 | **research**: is bit-exact agreement with `com.sun.imageio` reachable from Python at all? |
 | [ROI decoder](https://github.com/aseeber/PyFiji/issues/54) | 2 | plus every TIFF anywhere carrying a saved selection or overlay. **Built, and it closed neither row** — see below |
 | [DICOM](https://github.com/aseeber/PyFiji/issues/55) | **1** | `Cardio (RGB DICOM)` against 6118 lines — the worst evidence-per-line in the submenu |
@@ -832,7 +887,7 @@ and keeps what comes back. The fidelity target is another implementation's outpu
 
 ### What the counts moved to
 
-Nothing. 90 registered commands, 30 running, 11 rows of this submenu opening an image, 25
+Nothing. 90 registered commands, 30 running, 16 rows of this submenu opening an image, 20
 refusing, 5 silent — every number identical to #50's. One refusal message changed its wording
 and one row moved between gap groups; no row changed which side of the line it is on.
 
