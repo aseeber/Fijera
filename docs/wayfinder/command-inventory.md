@@ -16,6 +16,18 @@ screen, then asks each backing class which jar it is in and what it implements.
 popup. Not 913: the command table is keyed by label and 138 rows have no entry in it
 at all.
 
+> **`command-inventory.tsv` holds no separator rows, and that is a limit on what it can
+> be asked** ([#47](https://github.com/aseeber/PyFiji/issues/47)). The walk does
+> `if (label === "-") { separators++; continue; }`, so all 101 land in the env table as a
+> single total and none of them as a row. **A submenu's shape is therefore unmeasured
+> here**, and a table with no separator rows in it looks exactly like a menu with no
+> separators — which is how #45's spec and #47's ticket both came to assert that
+> `File ▸ Open Samples` has none, when it has three. When the question is *where* a
+> submenu's separators fall, walk it with a tool that emits them:
+> [`open-samples.md`](open-samples.md) explains the cost of finding that out late, and
+> `open-samples-menu.tsv`, `import-menu.tsv` and `stacks-menu.tsv` are the three
+> submenus so measured.
+
 | what backs the row | rows |
 | --- | --- |
 | an `ij.*` class in `ij-1.54p.jar` | 405 |

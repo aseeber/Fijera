@@ -146,6 +146,13 @@ into `addSubMenu` (`:874-875`). So the same loop that builds `Image ▸ Stacks` 
 submenus take that route and are deliberately still unbuilt, because nothing has measured
 them: `File>New`, `File>Open Samples`, `File>Save As` and `Image>Adjust`.
 
+**Three, as of [#47](https://github.com/aseeber/PyFiji/issues/47).**
+`docs/wayfinder/open-samples-menu.tsv` measured `File ▸ Open Samples` and it is built:
+thirty `open01`-`open30` rows through this same loop, at `Menus.java:114`. See
+[`open-samples.md`](open-samples.md) — including the part that should change how the
+remaining three are read, which is that this submenu turned out to have **three
+separators** where two documents said it had none.
+
 Every row's props value was dumped alongside it, so "Fiji injected this row" is a
 subtraction rather than a claim: rows 13-53 have **no** `importNN` value at all, which
 also means nothing in ij1 names their classes and they cannot be refused by name. The
@@ -353,3 +360,6 @@ its own two no-op lines: assert the *rule* the pair enforces, not the line.
 * **The four other props submenus** `getMenu(path, true)` builds — `File>New`,
   `File>Open Samples`, `File>Save As`, `Image>Adjust`. The mechanism would build them in
   one line each; nothing has measured what Fiji adds.
+  **`File>Open Samples` is done** ([#47](https://github.com/aseeber/PyFiji/issues/47)),
+  and it cost more than one line: the *shape* had to be measured too, because the
+  inventory cannot record a separator. Three remain.

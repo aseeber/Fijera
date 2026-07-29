@@ -241,6 +241,114 @@ class NotBuilt:
         raise NotTranscribed(f"ij1 answers this row with {arg}")
 
 
+class NeedsDecoder:
+    """NOT a transcription — what a row answers when the ij1 class is the wrong
+    thing to name, because **PyFiji is going to have it** and still cannot open the
+    row.
+
+    `NotBuilt` above says *"ij1 answers this row with `<class>`"*, which is the right
+    message while PyFiji has no transcription of that class. `File ▸ Open Samples`
+    is the first submenu where it would be a lie (#47): all 36 image rows are
+    `ij.plugin.URLOpener`, one 25-line arm that #45's later tickets transcribe, and
+    what is actually missing for 25 of them is a **decoder** several levels below it.
+    A user told *"ij1 answers this row with ij.plugin.URLOpener"* learns nothing
+    about which ticket they are waiting on.
+
+    So the argument is what **PyFiji** lacks rather than what ij1 uses, and every
+    future decoder ticket reuses it. `Executer._run_reporting` supplies the label, so
+    the message only has to supply the gap: *"Not built yet: Blobs"* in the status bar
+    and *"<<PyFiji: Blobs is not transcribed — PyFiji has no GIF decoder yet>>"* in
+    the log.
+
+    Two of the six gaps named through it are not file-format decoders —
+    `CompositeImage` is a display class and the ROI decoder reads a selection out of a
+    TIFF tag. The word is #45's own throughout ("name the *decoder* they are waiting
+    on"), and widening it would only mean two vocabularies for one seam.
+    """
+
+    def run(self, arg):
+        # Imported here for the reason `NotBuilt.run` gives above: `Executer.run`
+        # re-raises this class by identity.
+        from pyfiji.ij1.image_converter import NotTranscribed
+
+        raise NotTranscribed(f"PyFiji has no {arg} yet")
+
+
+#: PyFiji's OWN JUDGEMENT — a fourth kind of table beside `menus.py`'s transcriptions
+#: and scaffolding, and the only one here that is neither. Which decoder a row is
+#: waiting on is a statement about **PyFiji's** gaps, so no ij1 source and no
+#: measurement can be cited for the mapping itself; what is cited below is the ij1
+#: call each gap would have to reproduce. Read it as a plan, not as evidence.
+#:
+#: 25 rows, and `HeLa Cells (48-bit RGB)` needs two things so 11 + 4 + 1 + 2 + 6 + 2
+#: counts to 26. Out of #45's scope permanently: it builds the eleven rows that resolve
+#: through `openTiff` and need nothing beyond ADR 0012's readers.
+#:
+#: **A list and not a derivation, and that is the interesting part.** Sixteen of these
+#: — the JPEGs, the GIFs and the PNG — could be read off the argument's final
+#: extension, and doing so would cite the wrong dispatch: `Opener.openURL`'s
+#: extension chain (`Opener.java:455-473`) is the **cold** path, and #45's finding is
+#: that every measured row came back from `openCachedImage` before a socket opened. On
+#: that path ij1 sniffs the file's first bytes instead (`Opener.getFileType`, `:1304`)
+#: and the only extension it tests is `.gif` (`:536`).
+#:
+#: The other nine rows have no derivation to be wrong about. A final-extension test
+#: puts the two DICOM rows — `cardio.dcm.zip`, `ct.dcm.zip` — in with the **nine**
+#: `.zip` rows #45 builds, and nothing about the extension separates the six
+#: `CompositeImage` rows from those nine either. That gate has **two** arms
+#: (`URLOpener.java:42-51`) and the six rows do not all take the same one: `:42-43` is
+#: `fi.fileType==FileInfo.RGB48`, which is how `HeLa Cells (48-bit RGB)` reaches it,
+#: and `:44` is `getNChannels()>1` **and** a description containing `mode=`, which is
+#: where #50's "on the description, not the count" belongs — the count is a conjunct
+#: there, not the discriminator. #50 detects both at run time.
+#:
+#: `.gif` is the one worth reading twice. ij1 sends it to `openJpegOrGif` — the JPEG
+#: path, through `Toolkit.createImage` (`:700`) — and **not** to its own `GIF_Reader`,
+#: because that reader *"does not correctly handle inverting LUTs"* (`:536`, verbatim).
+#: So the GIF ticket starts from `com.sun.imageio`'s decoder and not from ij1's.
+OPEN_SAMPLES_GAPS = {
+    # eleven JPEGs, all reaching `Toolkit.createImage` (`Opener.java:700`) — and that
+    # citation is the **warm** path's, since `openCachedImage:537` sends a non-`.gif`
+    # to `IJ.openImage` and `getFileType` routes a JPEG to `openJpegOrGif` (`:353`).
+    "AuPbSn 40": "JPEG decoder",
+    "Cell Colony": "JPEG decoder",
+    "Clown": "JPEG decoder",
+    "Dot Blot": "JPEG decoder",
+    "Embryos": "JPEG decoder",
+    "Leaf": "JPEG decoder",
+    "Line Graph": "JPEG decoder",
+    "Nile Bend": "JPEG decoder",
+    "TEM Filter": "JPEG decoder",
+    "Tree Rings": "JPEG decoder",
+    "Centipede Drawing (45KB)": "JPEG decoder",
+    # four GIFs, reaching the same `Toolkit.createImage` — see above
+    "Blobs": "GIF decoder",
+    "Boats": "GIF decoder",
+    "Gel": "GIF decoder",
+    "Particles": "GIF decoder",
+    # one PNG, reaching `ImageIO.read` instead of the toolkit — and by a different
+    # route on each path, which is why the warm one is cited: warm is
+    # `getFileType` -> `case PNG` (`:359`) -> `openUsingImageIO` (`:749`, the read at
+    # `:754`); cold is `openPngUsingURL` (`:685`), which nothing measured reaches.
+    "Centipede Mivart (43KB)": "PNG decoder",
+    # two DICOMs, each inside a `.dcm.zip`, against a 6118-line class
+    "Cardio (RGB DICOM)": "DICOM decoder",
+    "CT (16-bit DICOM)": "DICOM decoder",
+    # six through `CompositeImage` (`URLOpener.java:42-51`). #51 hands on the
+    # measurement that has to come first: four of the six left the LUT key at the
+    # grayscale ramp and two moved it, which PyFiji's existing channel-LUT
+    # transcription would get wrong for four of them today.
+    "Confocal Series": "CompositeImage",
+    "Mitosis (5D stack)": "CompositeImage",
+    "Organ of Corti (4D stack)": "CompositeImage",
+    "Fluorescent Cells": "CompositeImage",
+    "Neuron (5 channels)": "CompositeImage",
+    # the row counted twice, and the message names both
+    "HeLa Cells (48-bit RGB)": "CompositeImage and no ROI decoder",
+    "Image with Overlay": "ROI decoder",
+}
+
+
 def _register_builtins():
     """The commands PyFiji has. One line per menu row, which is the point.
 
@@ -312,6 +420,31 @@ def _register_builtins():
         for label, ij1_class in menus.props_commands(name).items():
             if label not in COMMANDS:
                 register(label, NotBuilt, ij1_class)
+
+    # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
+    # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a
+    # different argument, so `NotBuilt` *could* answer all of them and would be
+    # naming a class #45's later tickets build. The 25 in `OPEN_SAMPLES_GAPS` name
+    # PyFiji's own gap instead; the other twelve — the eleven rows #45 builds plus
+    # `Cache Sample Images ` — keep the class-naming refusal, which stays truthful
+    # across this ticket precisely because the class is genuinely not there yet.
+    #
+    # Two sources, because the submenu has two: thirty rows from the props loop and
+    # seven more from `menus.extra_commands` — `Cache Sample Images ` transcribed
+    # from `Menus.java:116`, and six absolute-URL rows measured off the running Fiji.
+    # The five `.ijm` macro rows are in **neither**: their command-table entry names
+    # a macro file rather than a class, so they are labelled, enabled and silent,
+    # exactly as `File ▸ Import`'s forty-one Fiji rows are.
+    open_samples = dict(menus.props_commands("Open Samples"))
+    open_samples.update(menus.extra_commands("Open Samples>"))
+    for label, ij1_class in open_samples.items():
+        if label in COMMANDS:
+            continue
+        gap = OPEN_SAMPLES_GAPS.get(label)
+        if gap is None:
+            register(label, NotBuilt, ij1_class)
+        else:
+            register(label, NeedsDecoder, gap)
 
 
 _register_builtins()

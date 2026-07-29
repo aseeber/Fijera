@@ -269,7 +269,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Twenty-nine standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -931,6 +931,25 @@ writing tests, not only for reading them — whenever an expected value is deriv
 object under test rather than from a reference or a literal, ask which mutations move both
 sides. Adjacent to the twelfth caution (a survivor can mean the line does nothing) and
 distinct from it: here the line does something, and the test is blind by construction.
+
+**Thirtieth: a category a measuring tool counts and then skips is unmeasured in its
+output, and the absence reads as a measurement
+([#47](https://github.com/aseeber/PyFiji/issues/47)).**
+`tools/command_inventory.js` walks all 1065 menu leaves and does
+`if (label === "-") { separators++; continue; }` — so its 183 KB TSV records a separator
+**total** in the env table and not one separator *row*. Two documents then read that file
+and asserted `File ▸ Open Samples` has *"no separators anywhere in this submenu"*; it has
+three, one of them ij1's own unconditional `addSeparator()` at `Menus.java:115`. Nobody
+misread anything. The file simply cannot express the fact, and a table with no separator
+rows in it looks exactly like a menu with no separators.
+
+Two habits follow. When a tool drops a category, **say so where the output is consumed**,
+not only where the filter is written — the header of the TSV, the findings doc, the
+docstring of whatever reads it back. And when a claim is an *absence* ("no separators",
+"no calibration", "no accelerators"), check that the asset could have shown the presence
+before believing the absence. The counter-evidence here was already committed and in
+agreement: `fiji-vs-imagej1.md` had this submenu at 32 items in ij1 against 42 measured
+leaves, and 32 − 30 − 1 is the separator nobody had looked for.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

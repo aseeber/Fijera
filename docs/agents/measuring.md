@@ -285,6 +285,18 @@ jar — so a difference is Fiji's doing and nothing else's.
   `ij-1.54p.jar` name while holding a different build, so nothing downstream would
   notice. Never drive it. `Refresh Menus` is the same class at `arg=menus` and takes the
   `updateMenus()` early return, so it is safe.
+- **A filter in the walk becomes a silence in the output, and a later reader takes it
+  for a measurement.** `tools/command_inventory.js` inventories all 1065 menu leaves and
+  does `if (label === "-") { separators++; continue; }` — so its TSV carries a separator
+  *total* and not a separator *row*, and a submenu's shape is unmeasured there by
+  construction. Two documents later asserted `File ▸ Open Samples` has *"no separators
+  anywhere"* from that file; it has three, one of them ij1's own unconditional
+  `addSeparator()`. Nobody misread anything — the asset cannot express the fact. So when
+  a sweep skips a category, name the omission where the output is *consumed* and not only
+  where the filter is written; and treat any claim that is an **absence** as needing an
+  asset that could have shown the presence. The counter-evidence was already committed
+  and agreeing: `fiji-vs-imagej1.md` had the submenu at 32 items against 42 measured
+  leaves.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its
