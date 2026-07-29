@@ -121,18 +121,56 @@ var FileOutputStream = Java.type("java.io.FileOutputStream");
 var OutputStreamWriter = Java.type("java.io.OutputStreamWriter");
 var StringWriter = Java.type("java.io.StringWriter");
 var PrintWriter = Java.type("java.io.PrintWriter");
+var FileInputStream = Java.type("java.io.FileInputStream");
+var InputStreamReader = Java.type("java.io.InputStreamReader");
+var BufferedReader = Java.type("java.io.BufferedReader");
 var Runtime = Java.type("java.lang.Runtime");
 var Thread = Java.type("java.lang.Thread");
 var System = Java.type("java.lang.System");
 
-// The slice's own folder, from `docs/wayfinder/first-milestones.md`. Absolute,
-// because Fiji runs a script with its own install directory as the working
-// directory.
-var FOLDER = "C:/Users/Andrew/Downloads/" +
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
-    "zstack_Y65p498_bottom_fine_1000exposures";
+var REPO = "F:/PyFiji";
 var FILTER = "green_cam0";
-var OUT = "F:/PyFiji/build/stackwin-reference";
+var OUT = REPO + "/build/stackwin-reference";
+// ---------------------------------------------------------------- the fixture
+// The team's private specimen folder, which no checkout carries and which used to be
+// written out here as an absolute path under one teammate's home directory. Two doors,
+// in the order `tools/fixture.py` tries them: `PYFIJI_FIXTURE_DIR` in the environment,
+// then the first real line of `<repo>/fixture.local`. Inline rather than `load()`ed
+// because every generator here is deliberately standalone, and it throws before Fiji
+// opens anything -- a run against a null path writes a file that looks full.
+//
+// Still absolute once resolved, because Fiji runs a script with its own install
+// directory as the working directory -- a relative path here lands in `Fiji.app/build`.
+var SPECIMEN = "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
+    "zstack_Y65p498_bottom_fine_1000exposures";
+
+function firstLine(path) {
+    if (!new File(path).exists()) return null;
+    // UTF-8 explicitly: a `FileReader` reads this box's windows-1252.
+    var br = new BufferedReader(new InputStreamReader(new FileInputStream(path), "UTF-8"));
+    try {
+        var line;
+        while ((line = br.readLine()) !== null) {
+            var s = String(line).replace(/^\s+|\s+$/g, "");
+            if (s.length > 0 && s.charAt(0) !== "#") return s;
+        }
+    } finally {
+        br.close();
+    }
+    return null;
+}
+
+function fixtureRoot() {
+    var v = System.getenv("PYFIJI_FIXTURE_DIR");
+    if (v === null || String(v).length === 0) v = firstLine(REPO + "/fixture.local");
+    if (v === null || String(v).length === 0)
+        throw "no specimen folder: set PYFIJI_FIXTURE_DIR, or put its path on one " +
+              "line in " + REPO + "/fixture.local -- see tools/fixture.py";
+    return String(v).replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+var FOLDER = fixtureRoot() + "/" + SPECIMEN;
+
 var WATCHDOG_MS = 600000;
 var DIALOG_WAIT_MS = 30000;
 

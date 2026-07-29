@@ -47,14 +47,17 @@ import hashlib
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fixture                                                    # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
 BUILD = ROOT / "build" / "import-reference"
 
-FOLDER = pathlib.Path(
-    "C:/Users/Andrew/Downloads/"
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/"
-    "zstack_Y65p498_bottom_fine_1000exposures")
+#: The team's own folder, which no checkout carries: `PYFIJI_FIXTURE_DIR` or
+#: `fixture.local` says where it is, and is `None` when neither does. The four panes
+#: that need it skip and say so, which is what the module docstring promises.
+FOLDER = fixture.folder()
 
 #: The reference's options strings respelled for the macro door. See the module
 #: docstring on the one that is absent.
@@ -150,8 +153,9 @@ def pane_filter(report):
     from pyfiji.ij1 import folder_opener as fo
 
     print("\n== filter: getFilteredList's three arms ==")
-    if not FOLDER.exists():
-        print(f"  skip  the fixture folder is not on this machine: {FOLDER}")
+    why = fixture.absent(FOLDER)
+    if why:
+        print(f"  skip  {why}")
         return
     names = fo.trim_file_list(fo._listing(FOLDER))
     for row in read_tsv("import-filter.tsv"):
@@ -172,8 +176,9 @@ def pane_labels(report):
     from pyfiji.ij1 import folder_opener as fo, opener
 
     print("\n== labels: the chain, link by link ==")
-    if not FOLDER.exists():
-        print(f"  skip  the fixture folder is not on this machine: {FOLDER}")
+    why = fixture.absent(FOLDER)
+    if why:
+        print(f"  skip  {why}")
         return
     link = {r["link"]: r["value"] for r in read_tsv("import-labels.tsv")}
     imp = opener.open_temp_image(str(FOLDER), "z35000_green_cam0.pgm")
@@ -211,8 +216,9 @@ def pane_sequence(report, digests=False):
     from pyfiji.ij1.image_converter import NotTranscribed
 
     print("\n== sequence: ten imports, with the Log ==")
-    if not FOLDER.exists():
-        print(f"  skip  the fixture folder is not on this machine: {FOLDER}")
+    why = fixture.absent(FOLDER)
+    if why:
+        print(f"  skip  {why}")
         return
     image_plus.show_listener = lambda imp: object()
     want_rows = {r["case"]: r for r in read_tsv("import-sequence.tsv")}

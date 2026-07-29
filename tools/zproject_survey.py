@@ -55,10 +55,18 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
 BUILD = ROOT / "build" / "zproject-reference"
 
-DEFAULT_FOLDER = pathlib.Path(
-    "C:/Users/Andrew/Downloads/"
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/"
-    "zstack_Y65p498_bottom_fine_1000exposures")
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fixture                                                    # noqa: E402
+
+#: The team's own folder, which no checkout carries. `None` when this machine has not
+#: been told where it is, and `--folder` overrides either way. `--check` skips loudly
+#: on it, because a green tick that measured nothing is worse than a skip.
+DEFAULT_FOLDER = fixture.folder()
+
+#: How that folder is spelled in `zproject-quirks.tsv`, which was measured through it.
+#: The rows are keyed on the path Fiji was handed, so the key has to be reproducible on
+#: a machine that has not got the folder at all.
+REDACTED_FOLDER = fixture.redacted()
 FILTER = "green_cam0"
 
 
@@ -249,10 +257,10 @@ def main() -> int:
 
     if not args.check:
         return 0
-    if not args.folder.exists():
+    why = fixture.absent(args.folder)
+    if why:
         # Skip loudly. A green tick that measured nothing is worse than a skip.
-        print(f"\nSKIP --check: {args.folder} does not exist on this machine.",
-              file=sys.stderr)
+        print(f"\nSKIP --check: {why}", file=sys.stderr)
         return 0
     sys.path.insert(0, str(ROOT / "src"))
     print()

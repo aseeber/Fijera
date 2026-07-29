@@ -83,7 +83,7 @@ javaw -Dpython.cachedir.skip=true -Dplugins.dir=C:\Utility\Fiji.app
   machine-specific, and it is the number the status line's memory readout is
   measured against.
 - **Single-instance forwarding uses RMI** (`net.imagej.legacy.SingleInstance`)
-  through a stub at `%TEMP%\ImageJ-Andrew-7.stub`. On this machine it fails
+  through a stub at `%TEMP%\ImageJ-<user>-7.stub`. On this machine it fails
   noisily — `Connection refused to host: 172.30.128.1`, a Hyper-V/WSL adapter —
   and Fiji then starts a fresh instance anyway.
 - **`--dont-patch-ij1` exists**, which is the launcher admitting that Fiji

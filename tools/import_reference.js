@@ -95,13 +95,59 @@ var Thread = Java.type("java.lang.Thread");
 var Arrays = Java.type("java.util.Arrays");
 var StringWriter = Java.type("java.io.StringWriter");
 var PrintWriter = Java.type("java.io.PrintWriter");
+var System = Java.type("java.lang.System");
+var FileInputStream = Java.type("java.io.FileInputStream");
+var InputStreamReader = Java.type("java.io.InputStreamReader");
+var BufferedReader = Java.type("java.io.BufferedReader");
 
-var FOLDER = "C:/Users/Andrew/Downloads/" +
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
-    "zstack_Y65p498_bottom_fine_1000exposures";
+var REPO = "F:/PyFiji";
 var FILTER = "green_cam0";
-var OUT = "F:/PyFiji/build/import-reference";
+var OUT = REPO + "/build/import-reference";
 var WATCHDOG_MS = 900000;
+
+// ---------------------------------------------------------------- the fixture
+// The team's private specimen folder, which no checkout carries and which used to be
+// written out here as an absolute path under one teammate's home directory. Two doors,
+// in the order `tools/fixture.py` tries them: `PYFIJI_FIXTURE_DIR` in the environment,
+// then the first real line of `<repo>/fixture.local`. Inline rather than `load()`ed
+// because every generator here is deliberately standalone, and it throws before Fiji
+// opens anything -- a run against a null path writes a file that looks full.
+var SPECIMEN = "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
+    "zstack_Y65p498_bottom_fine_1000exposures";
+
+function firstLine(path) {
+    if (!new File(path).exists()) return null;
+    // UTF-8 explicitly: a `FileReader` reads this box's windows-1252.
+    var br = new BufferedReader(new InputStreamReader(new FileInputStream(path), "UTF-8"));
+    try {
+        var line;
+        while ((line = br.readLine()) !== null) {
+            var s = String(line).replace(/^\s+|\s+$/g, "");
+            if (s.length > 0 && s.charAt(0) !== "#") return s;
+        }
+    } finally {
+        br.close();
+    }
+    return null;
+}
+
+function fixtureRoot() {
+    var v = System.getenv("PYFIJI_FIXTURE_DIR");
+    if (v === null || String(v).length === 0) v = firstLine(REPO + "/fixture.local");
+    if (v === null || String(v).length === 0)
+        throw "no specimen folder: set PYFIJI_FIXTURE_DIR, or put its path on one " +
+              "line in " + REPO + "/fixture.local -- see tools/fixture.py";
+    return String(v).replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+var FIXTURE_ROOT = fixtureRoot();
+var FOLDER = FIXTURE_ROOT + "/" + SPECIMEN;
+
+// Only the **root** is replaced in a committed cell. The specimen's own folder name is
+// exactly what `trimTitle` returns, so redacting it would hide the measurement.
+function redact(s) {
+    return String(s).replace(/\\/g, "/").split(FIXTURE_ROOT).join("<fixture>");
+}
 
 new File(OUT).mkdirs();
 
@@ -179,7 +225,7 @@ function jsArray(javaArray) {
 // null is ambiguous. A sentinel string names the overload and keeps "unset"
 // distinguishable from "set to empty".
 quirk("import.sequence.dir at entry", "Prefs.get",
-    show(Prefs.get("import.sequence.dir", "<unset>")));
+    show(redact(Prefs.get("import.sequence.dir", "<unset>"))));
 
 // ============================================================== step 1
 // The one list no source can give: what is actually in `File > Import`.
@@ -306,7 +352,7 @@ var filterRows = [tsv(["case", "filter", "title", "kept", "names"])];
 try {
     var raw = new File(FOLDER).list();
     var trimmed = new FolderOpener().trimFileList(Arrays.copyOf(raw, raw.length));
-    quirk("File.list", FOLDER, raw.length + " entries");
+    quirk("File.list", redact(FOLDER), raw.length + " entries");
     quirk("trimFileList", raw.length + " entries",
         (trimmed === null ? "null" : trimmed.length + " kept"));
 
@@ -366,8 +412,9 @@ try {
         Arrays.toString(StringSorter.sortNumerically(padC)));
     // trimTitle, which names the window. `public static`, so it can be called on
     // the shapes a path can actually have rather than reasoned about.
-    quirk("trimTitle", FOLDER, FolderOpener.trimTitle(FOLDER));
-    quirk("trimTitle trailing slash", FOLDER + "/", FolderOpener.trimTitle(FOLDER + "/"));
+    quirk("trimTitle", redact(FOLDER), FolderOpener.trimTitle(FOLDER));
+    quirk("trimTitle trailing slash", redact(FOLDER) + "/",
+        FolderOpener.trimTitle(FOLDER + "/"));
     quirk("trimTitle backslashes", "C:\\a\\b\\", FolderOpener.trimTitle("C:\\a\\b\\"));
     quirk("trimTitle drive only", "C:\\", FolderOpener.trimTitle("C:\\"));
     quirk("trimTitle no separator", "plain", FolderOpener.trimTitle("plain"));
@@ -464,7 +511,7 @@ try {
 say("step 5: writing the reference");
 try {
     quirk("import.sequence.dir at exit", "Prefs.get",
-        show(Prefs.get("import.sequence.dir", "<unset>")));
+        show(redact(Prefs.get("import.sequence.dir", "<unset>"))));
     quirk("exit", "", "halt(0) -- prefs never written to disk");
     writeTsv("import-menu.tsv", menuRows);
     writeTsv("import-filter.tsv", filterRows);

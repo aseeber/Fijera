@@ -12,9 +12,10 @@ Three tiers, failing differently on purpose:
   pixels.
 - **Against nothing at all** — the rounding rule, on bytes built here. This is the
   tier that catches the mistake a reimplementation actually makes.
-- **Against the files themselves** — gated on the slice folder, one teammate's
-  Downloads directory. Skips loudly rather than passing, because a green tick that
-  measured nothing is worse than a skip.
+- **Against the files themselves** — gated on the slice folder, a private specimen
+  folder no checkout carries (`tools/fixture.py` says where it is on a machine that
+  has it). Skips loudly rather than passing, because a green tick that measured
+  nothing is worse than a skip.
 
 The one that matters most is `test_np_round_diverges_from_ij1s_rounding`. Every
 other test here would still pass if PyFiji rounded half to even: the milestone's own
@@ -78,7 +79,9 @@ def test_the_odd_file_is_dropped_by_size_and_says_so():
 def test_the_sidecars_survive_trimFileList_and_are_dropped_by_the_filter():
     """Nothing excludes `.json` or `.csv` by extension — 71 in, 71 kept."""
     assert zs.quirk("FolderOpener.trimFileList", "71 entries") == "71 kept"
-    assert zs.quirk("File.list", str(zs.DEFAULT_FOLDER).replace("\\", "/")) == "71 entries"
+    # Keyed on the redacted spelling, which is what the reference records and what a
+    # machine without the folder can still reproduce. See `tools/fixture.py`.
+    assert zs.quirk("File.list", zs.REDACTED_FOLDER) == "71 entries"
 
 
 def test_this_fixture_cannot_catch_a_wrong_sort():
@@ -232,8 +235,9 @@ def test_max_is_order_independent_so_only_the_source_list_pins_the_order():
 # ---------------------------------------------------------------------------
 
 def slice_folder() -> pathlib.Path:
-    if not zs.DEFAULT_FOLDER.exists():
-        pytest.skip(f"the slice folder is not on this machine: {zs.DEFAULT_FOLDER}")
+    why = zs.fixture.absent(zs.DEFAULT_FOLDER)
+    if why:
+        pytest.skip(why)
     return zs.DEFAULT_FOLDER
 
 

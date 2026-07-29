@@ -49,14 +49,58 @@ var FileOutputStream = Java.type("java.io.FileOutputStream");
 var Runtime = Java.type("java.lang.Runtime");
 var ByteBuffer = Java.type("java.nio.ByteBuffer");
 var ByteOrder = Java.type("java.nio.ByteOrder");
+var System = Java.type("java.lang.System");
+var FileInputStream = Java.type("java.io.FileInputStream");
+var InputStreamReader = Java.type("java.io.InputStreamReader");
+var BufferedReader = Java.type("java.io.BufferedReader");
 
-// The slice's own folder, from `docs/wayfinder/first-milestones.md`.
-var SLICE = "C:/Users/Andrew/Downloads/" +
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
+var REPO = "F:/PyFiji";
+var OUT = REPO + "/build/slice-reference";
+
+// ---------------------------------------------------------------- the fixture
+// The slice's own folder, from `docs/wayfinder/first-milestones.md`. It is the team's
+// private specimen folder, which no checkout carries and which used to be written out
+// here as an absolute path under one teammate's home directory. Two doors, in the order
+// `tools/fixture.py` tries them: `PYFIJI_FIXTURE_DIR` in the environment, then the
+// first real line of `<repo>/fixture.local`.
+//
+// This file is the reason `tools/redaction_sweep.py` reads bytes in Python rather than
+// shelling out to grep. It carries four raw control bytes including a NUL, in the PNM
+// header specimens below, so `grep -I` calls it **binary and skips it** -- the leak was
+// invisible to every grep run over this repo, and reported as "Binary file matches"
+// rather than as a hit. A sweep that silently drops a file is worse than no sweep.
+//
+// Still absolute once resolved, because Fiji runs a script with its own install
+// directory as the working directory -- a relative path here lands in `Fiji.app/build`.
+var SPECIMEN = "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
     "zstack_Y65p498_bottom_fine_1000exposures";
-// Absolute, because Fiji runs a script with its own install directory as the
-// working directory -- a relative path here lands in `Fiji.app/build`.
-var OUT = "F:/PyFiji/build/slice-reference";
+
+function firstLine(path) {
+    if (!new File(path).exists()) return null;
+    // UTF-8 explicitly: a `FileReader` reads this box's windows-1252.
+    var br = new BufferedReader(new InputStreamReader(new FileInputStream(path), "UTF-8"));
+    try {
+        var line;
+        while ((line = br.readLine()) !== null) {
+            var s = String(line).replace(/^\s+|\s+$/g, "");
+            if (s.length > 0 && s.charAt(0) !== "#") return s;
+        }
+    } finally {
+        br.close();
+    }
+    return null;
+}
+
+function fixtureRoot() {
+    var v = System.getenv("PYFIJI_FIXTURE_DIR");
+    if (v === null || String(v).length === 0) v = firstLine(REPO + "/fixture.local");
+    if (v === null || String(v).length === 0)
+        throw "no specimen folder: set PYFIJI_FIXTURE_DIR, or put its path on one " +
+              "line in " + REPO + "/fixture.local -- see tools/fixture.py";
+    return String(v).replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+var SLICE = fixtureRoot() + "/" + SPECIMEN;
 
 var HEX = "0123456789abcdef";
 

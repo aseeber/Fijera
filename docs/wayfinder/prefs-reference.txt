@@ -1,5 +1,5 @@
 # Fiji 2.14.0/1.54p -- the team's IJ_Prefs.txt, in force
-prefs_dir: C:\Users\Andrew\.imagej
+prefs_dir: <home>\.imagej
 custom_prefs_path: null
 custom_props_path: null
 ijPrefs_size: 196

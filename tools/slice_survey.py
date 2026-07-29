@@ -60,10 +60,13 @@ import sys
 import numpy as np
 
 HERE = pathlib.Path(__file__).resolve().parent
-DEFAULT_SLICE = pathlib.Path(
-    r"C:\Users\Andrew\Downloads"
-    r"\zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001"
-    r"\zstack_Y65p498_bottom_fine_1000exposures")
+sys.path.insert(0, str(HERE))
+import fixture                                                    # noqa: E402
+
+#: The team's own slice folder, which no checkout carries. `None` when this machine
+#: has not been told where it is, and `--slice` overrides either way. See
+#: `tools/fixture.py`; `tests/test_slice_readers.py` skips loudly on it.
+DEFAULT_SLICE = fixture.folder()
 BUILD_REF = HERE.parent / "build" / "slice-reference" / "slice-reference.tsv"
 COMMITTED_REF = HERE.parent / "docs" / "wayfinder" / "slice-reference.tsv"
 
@@ -314,12 +317,13 @@ def main(argv=None) -> int:
         print(f"no Fiji reference at {ref_path} -- run tools/slice_reference.js",
               file=sys.stderr)
         return 2
-    if not args.slice.exists():
-        print(f"slice folder not found: {args.slice}", file=sys.stderr)
+    why = fixture.absent(args.slice)
+    if why:
+        print(f"slice folder not usable: {why}", file=sys.stderr)
         return 2
 
     print(f"reference : {ref_path}  ({len(ref)} files)")
-    print(f"slice     : {args.slice}")
+    print(f"slice     : {fixture.redact(args.slice)}")
 
     # -- 1. what Fiji makes of each kind ------------------------------------
     kinds = collections.Counter(

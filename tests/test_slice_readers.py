@@ -6,10 +6,11 @@ quietly break. Three tiers, and they fail differently on purpose:
 - **Against the committed reference** (`docs/wayfinder/slice-reference.tsv` and
   `slice-quirks.tsv`) -- what the team's Fiji did, recorded once. These run
   anywhere and need neither Fiji nor the 1.6 GB of pixels.
-- **Against the files themselves** -- gated on the slice folder, which is one
-  teammate's Downloads directory and will not exist on another machine. They skip
-  loudly rather than pass, because a green tick that measured nothing is worse
-  than a skip.
+- **Against the files themselves** -- gated on the slice folder, a private specimen
+  folder that no checkout carries and that will not exist on another machine.
+  `tools/fixture.py` says where it is on a machine that has it; they skip loudly
+  rather than pass, because a green tick that measured nothing is worse than a
+  skip.
 - **Against nothing at all** -- the netpbm header rules, on bytes built here.
 
 The one that matters most is `test_a_little_endian_pgm_read_does_not_match_fiji`.
@@ -57,8 +58,9 @@ def quirk(what: str, inp: str = "") -> str:
 
 
 def slice_dir() -> pathlib.Path:
-    if not ss.DEFAULT_SLICE.exists():
-        pytest.skip(f"the slice folder is not on this machine: {ss.DEFAULT_SLICE}")
+    why = ss.fixture.absent(ss.DEFAULT_SLICE)
+    if why:
+        pytest.skip(why)
     return ss.DEFAULT_SLICE
 
 

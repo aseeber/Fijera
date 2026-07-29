@@ -52,6 +52,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixture                                                    # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 BUILD = REPO / "build" / "convert-reference"
 SYNTH = REPO / "build" / "convert-synth"
@@ -112,12 +115,11 @@ def read_reference():
         return [r for r in csv.DictReader(fh, delimiter="\t")]
 
 
-#: The milestone-1 fixture, from `docs/wayfinder/first-milestones.md`. One
-#: teammate's Downloads folder, so everything that needs it skips when absent.
-FIXTURE = (Path(r"C:\Users\Andrew\Downloads")
-           / "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001"
-           / "zstack_Y65p498_bottom_fine_1000exposures"
-           / "z35250_green_cam0_l12decon.tif")
+#: The milestone-1 fixture, from `docs/wayfinder/first-milestones.md`. It lives in
+#: one teammate's private specimen folder, which no checkout carries, so the pointer
+#: is `PYFIJI_FIXTURE_DIR` or `fixture.local` and everything that needs it skips when
+#: absent — `None` here when nothing is configured. See `tools/fixture.py`.
+FIXTURE = fixture.file(fixture.STACK_TIF)
 
 
 def open_display_range(imp):
@@ -198,7 +200,7 @@ def load_case_planes(case, source):
     if case.startswith("synth_"):
         name = case.split("_")[1]
         return SPECIMENS[name]() if name in SPECIMENS else None
-    if not FIXTURE.exists():
+    if fixture.absent(FIXTURE):
         return None
     with tifffile.TiffFile(FIXTURE) as tf:
         pages = [p.asarray() for p in tf.pages]

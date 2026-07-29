@@ -82,6 +82,14 @@ $RECYCLE.BIN/
 *.ome.tiff
 data/
 
+# ---- The private specimen folder's location ----
+# One line, one absolute path, per machine: where the microscope data most references
+# were measured from actually lives. Ignored because it is the *point* of the file to
+# name somebody's drive, and `tools/redaction_sweep.py` sweeps everything that is not
+# ignored — so this is the one place a path may be written down. `PYFIJI_FIXTURE_DIR`
+# in the environment does the same job without a file. See tools/fixture.py.
+/fixture.local
+
 # ---- Scratch ----
 .scratch/
 *.log

@@ -1,6 +1,6 @@
 # Every key in the team's IJ_Prefs.txt, and whether it can change PyFiji
 
-196 keys, from `C:\Users\Andrew\.imagej\IJ_Prefs.txt` at ImageJ 1.54p. Regenerate with
+196 keys, from `<home>\.imagej\IJ_Prefs.txt` at ImageJ 1.54p. Regenerate with
 `python tools/prefs_audit.py --doc`; the decision this feeds is
 [ADR 0011](../adr/0011-preferences.md) and the *effect* of the same file on a
 running Fiji is measured separately in [`prefs-reference.txt`](prefs-reference.txt).
