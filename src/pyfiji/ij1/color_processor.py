@@ -1,0 +1,134 @@
+"""TRANSCRIPTION — ij/process/ColorProcessor.java, the display range on packed RGB.
+
+**A third rule for the display range, and #55's `Cardio (RGB DICOM)` is what found it.**
+[ADR 0012](../../../docs/adr/0012-reader-packages.md) established that an RGB image's range
+is a fixed `0..255`, from `ColorProcessor.java:18` — `protected int min=0, max=255`, a field
+initialiser with no `findMinAndMax` behind it. That is true of the *fallback* and was true
+of everything reachable then, because nothing could open an RGB file whose format carries a
+window and a level. `Cardio (RGB DICOM)` does, `DICOM.run` applies it
+(`DICOM.java:144-154`), and the row records `img.dmax=254`.
+
+Two things separate this processor from the other three, and both are visible in that 254:
+
+* **It truncates.** `this.min = (int)min` (`:168-169`), where `ByteProcessor.java:436-437`
+  and `ShortProcessor.java:272-273` are both `(int)Math.round(...)`. The window tags give
+  `-0.5` and `254.5`; rounding would store `0..255` and be indistinguishable from the
+  fallback. So `254` is the truncation's own witness, and it is the only reason this row is
+  evidence rather than a coincidence.
+* **It rewrites the pixels.** `ByteProcessor` remaps the 256 colour-table entries and leaves
+  `pixels` alone; `ShortProcessor` rescales into a separate 8-bit display buffer. A
+  `ColorProcessor` has no palette to remap, so `setMinAndMax` builds a 256-entry table and
+  runs it over all three samples of every pixel in place (`:181-185` into `applyTable`,
+  `:629-642`). The stored range and the stored pixels both move.
+
+**On this one file the table is the identity, and that has to be said out loud.** The map is
+`(int)(256.0*(i - (int)min)/(max - min))` with the *doubles* in the divisor — `255.0` here —
+so it is `(int)(256.0*i/255.0)`, which is `i` for every `i` in `0..254` and clamps `255` back
+to `255`. `img.px` therefore agrees with a plain planar de-interleave and says **nothing**
+about whether the window was applied. `img.dmax` is the only key that witnesses it.
+
+NOT TRANSCRIBED, and each is a branch this row does not reach:
+
+* **`setMinAndMax(min, max, channels)`** (`:165-185` at anything but 7) and the
+  seven-way `applyTable(lut, channels)` fan-out (`:644-...`). `Channels`' per-sample
+  contrast reaches it; no reader does, and `setMinAndMax(double,double)` hard-codes 7
+  (`:161-163`).
+* **`reset()`/`snapshot()`** (`:188-201`). `setMinAndMax` calls `reset()` first so a second
+  application remaps from the original rather than from the already-remapped pixels — but
+  `snapshotPixels` is null on a freshly read processor, so the call is a no-op on every path
+  that opens a file. It becomes load-bearing the moment a filter has taken a snapshot, which
+  is `Undo`'s territory and not a reader's.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from pyfiji.ij1 import image_plus
+
+#: `LUT`'s size, and `applyTable`'s three lookups are all into 256 entries.
+TABLE_SIZE = 256
+
+
+def ramp(minimum: float, maximum: float) -> np.ndarray:
+    """`ColorProcessor.setMinAndMax`'s table, `ColorProcessor.java:168-179`, verbatim::
+
+        this.min = (int)min;
+        this.max = (int)max;
+        int v;
+        int[] lut = new int[256];
+        for (int i=0; i<256; i++) {
+            v = i-this.min;
+            v = (int)(256.0*v/(max-min));
+            if (v < 0) v = 0;
+            if (v > 255) v = 255;
+            lut[i] = v;
+        }
+
+    **The numerator uses the truncated `int` and the denominator uses the untruncated
+    `double`s**, and mixing those up is the difference between the identity and a table that
+    moves every pixel. With `-0.5`/`254.5` the numerator subtracts `0` and the divisor is
+    `255.0`; using the truncated pair would divide by `254` instead and shift 254 values.
+
+    `(int)` on a Java double truncates toward zero, so `int(...)` on a non-negative quotient
+    is right — and `v` can only be negative before the clamp, where the clamp takes over.
+    """
+    lo = int(minimum)                                       # :168 — `(int)`, not round
+    v = np.arange(TABLE_SIZE, dtype=np.float64) - lo        # :172
+    v = (256.0 * v / (maximum - minimum)).astype(np.int64)  # :174 — the *doubles* divide
+    return np.clip(v, 0, 255).astype(np.uint32)             # :175-178
+
+
+def apply_table(pixels: np.ndarray, table: np.ndarray) -> np.ndarray:
+    """`ColorProcessor.applyTable(int[] lut)`, `ColorProcessor.java:629-642`.
+
+        c = pixels[i];
+        r = lut[(c&0xff0000)>>16];
+        g = lut[(c&0xff00)>>8];
+        b = lut[c&0xff];
+        pixels[i] = 0xff000000 + (r<<16) + (g<<8) + b;
+
+    The alpha byte is **re-imposed** rather than preserved — `0xff000000 +` — so a pixel
+    that arrived with a different alpha loses it. Every ij1 reader packs `0xff` already, so
+    this is invisible on any path a file takes, and it is transcribed as the assignment it
+    is rather than as a mask.
+
+    ij1 walks the roi rectangle (`roiX`/`roiY`/`roiWidth`/`roiHeight`); PyFiji has no
+    processor-level roi, and every caller here is a whole-image one. Named rather than
+    silently whole-image: `Brightness/Contrast` on a selection would need it.
+    """
+    r = table[(pixels >> 16) & 0xFF]
+    g = table[(pixels >> 8) & 0xFF]
+    b = table[pixels & 0xFF]
+    return (0xFF000000 | (r << 16) | (g << 8) | b).astype(np.uint32)
+
+
+def set_min_and_max(imp, minimum: float, maximum: float) -> None:
+    """`ColorProcessor.setMinAndMax(double, double)`, `ColorProcessor.java:161-186`.
+
+    Both halves in one call, because ij1 has them in one method and splitting them is how a
+    caller ends up storing a range it never applied. The order is ij1's: the range is stored
+    **first** (`:168-169`) and the table reads the stored, truncated `this.min` back
+    (`:173`) — so a version that built the table before truncating would divide the wrong
+    numerator.
+
+    The truncation appears twice because ij1's method uses it twice: `ImagePlus._store_range`
+    carries it as the pixel type's rule, beside `ByteProcessor`'s and `ShortProcessor`'s
+    rounding — which is what makes `Brightness/Contrast` on an RGB image right for free — and
+    `ramp` re-derives it for the numerator, exactly as `:173` reads `this.min` back.
+
+    **`if (max<min) return`** (`:166`) is the only guard here. Note what is *absent*:
+    `ShortProcessor.java:268-271`'s `(0,0)` reset sentinel, which PyFiji's
+    `ImagePlus.set_display_range` applies to every type. That divergence predates this module
+    and stays: `DICOM` reaches this only under `windowWidth>0.0` (`DICOM.java:144`), which
+    makes `max` strictly greater than `min`, so no transcribed caller can pass `0,0`.
+    """
+    if imp.image_type != image_plus.COLOR_RGB:
+        raise ValueError(f"ColorProcessor.setMinAndMax on image type {imp.image_type}; "
+                         "ij1 dispatches this per processor class and the other three "
+                         "are byte_processor/short_processor's")
+    if maximum < minimum:                                   # :166
+        return
+    imp.set_display_range(minimum, maximum)                 # :168-169, truncating
+    table = ramp(minimum, maximum)                          # :168-179
+    # `reset()` at `:181` — a no-op with no snapshot, see the module docstring.
+    imp.planes.array[...] = apply_table(imp.planes.array, table)   # :183 applyTable(lut)

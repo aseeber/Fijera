@@ -181,6 +181,32 @@ represented one. ROI and overlay bytes are recovered onto `TiffHeader` and dropp
 the extent of the packed `0xFFrrggbb` ints — which for the specimen is about 4.28
 billion. Nothing could open an RGB image before, so nothing had asked.
 
+> **"Fixed" was the wrong word, and [#55](https://github.com/aseeber/PyFiji/issues/55) is
+> the specimen that shows it.** That ticket was raised partly to resolve this sentence
+> against `Cardio (RGB DICOM)`'s recorded `img.dmax=254`, and the answer is that **this ADR
+> is right about the fallback and wrong about "fixed"**. There is no open-time autoscale for
+> RGB — no reader moves the range, which is all this ADR could measure — but
+> `ColorProcessor.setMinAndMax` exists (`:161-186`) and `DICOM.run` calls it from the Window
+> Center and Window Width tags (`DICOM.java:144-154`).
+>
+> **And it is a third rule rather than a second.** `ColorProcessor` stores
+> `this.min = (int)min` — a **truncation** — where `ByteProcessor.java:436-437` and
+> `ShortProcessor.java:272-273` both apply `Math.round`. The window tags give `-0.5` and
+> `254.5`, so `254` is the truncation's own witness: rounding would have recorded `0..255`
+> and been indistinguishable from the fallback. `ImagePlus.TRUNCATED_RANGE_TYPES` carries it,
+> beside the two that round.
+>
+> **The range is not all it moves.** `setMinAndMax` on a `ColorProcessor` builds a 256-entry
+> table and runs it over all three samples of every pixel in place (`:181-185`), because
+> there is no palette to remap. On this one file the table is the **identity** —
+> `(int)(256.0*i/255.0)` is `i` for `0..254` — so `img.px` agrees with a plain planar
+> de-interleave and cannot witness the step at all. `ij1/color_processor.py` says so where
+> the arithmetic is, because a pixel digest that agrees for the wrong reason is worse than
+> one that disagrees.
+>
+> `ADR 0012`'s own arithmetic is untouched: this is a sentence about a *fallback* that
+> over-reached into a claim about a *value*.
+
 **Two ij1 defects reproduced and three deliberately not, each with a stated reason.**
 Reproduced: `getColor`'s reachable sentinel is ADR 0011's, and here a raw PBM's first
 eight pixels come out uniform because the unpack loop reads what it has just written
@@ -249,3 +275,19 @@ reading the array it was mutating, so it reproduced the defect it claimed to rem
 which belongs to the packaging question along with the Qt prune; the other 17 formats
 `Opener` sniffs; writing anything at all; and the three composite modes, which need
 something that renders more than one channel.
+
+> **One of the 17 is decided by [#55](https://github.com/aseeber/PyFiji/issues/55): DICOM.**
+> `ij1/dicom.py` transcribes `DicomDecoder`'s tag walk and `DICOM.run`'s uncompressed
+> single-frame RGB arm, so `Opener.openZip`'s `.dcm` branch opens instead of refusing. The
+> seam is the same one this ADR set for TIFF read backwards: there is **no third-party
+> decoder** here at all, because ij1's DICOM reader is a hand-rolled byte walk with no
+> library equivalent whose output could be compared — so the whole of it is `ij1/`'s, and the
+> tag dictionary travels as data (`ij1/dicom_dictionary.txt`, 5126 entries) in the same
+> `KEY=VRName` format ij1's own optional `DICOM_Dictionary.txt` override uses.
+>
+> **The reason the ticket looked expensive was a line count that was 84% table.**
+> `DICOM.java` is 6118 lines and `DicomDictionary.dict` is `:990-6115`; the decoder is 978.
+> Everything the one row does not reach — greyscale and 32-bit pixels, palettes, multi-frame
+> studies, compressed and big-endian transfer syntaxes, the ACR/NEMA fallback, interleaved
+> RGB — is refused **by name** with its ij1 lines cited, on this ADR's own rule that a
+> transcription with no specimen is a guess wearing a citation.

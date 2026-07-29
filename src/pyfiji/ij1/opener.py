@@ -130,7 +130,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from pyfiji.ij1 import image_converter, prefs, roi_decoder
-from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.calibration import (Calibration, EXP_RECOVERY,
+                                    NONE as CALIBRATION_NONE, STRAIGHT_LINE,
+                                    UNCALIBRATED_OD)
 from pyfiji.ij1.ij import IJ, get_directory
 from pyfiji.ij1.image_plus import (BIT_DEPTH, GRAY8, GRAY16, GRAY32, COLOR_RGB,
                                    ArrayPlanes, ImagePlus)
@@ -343,6 +345,11 @@ def rgb48_channels(page_array, samples_per_pixel: int):
 #: has nothing to revert to (`FolderOpener.java:382-384` sets it deliberately).
 FORMAT_UNKNOWN = 0
 FORMAT_TIFF = 2
+#: `FileInfo.java:83`. Set by `DicomDecoder.getFileInfo` at `:541` and then **overwritten**
+#: by `openZip` at `:1071`, so no `File ▸ Open Samples` row can show it — the value only
+#: survives on a `.dcm` opened directly. Named because `dicom` assigns it, not because
+#: anything reads it back.
+FORMAT_DICOM = 6
 FORMAT_ZIP_ARCHIVE = 7
 
 #: `FileInfo.java:11-74` — `fileType`, a **different numbering from `fileFormat`** and the
@@ -642,7 +649,7 @@ def _file_type(page) -> int:
             file_type = TYPE_RGB
     if file_type == TYPE_GRAY32_INT and fmt == _SAMPLE_FORMAT_FLOAT:          # :542-543
         file_type = TYPE_GRAY32_FLOAT
-    elif file_type == TYPE_GRAY16_UNSIGNED and fmt == _SAMPLE_FORMAT_SIGNED:  # :544-546
+    elif file_type == TYPE_GRAY16_UNSIGNED and fmt == _SAMPLE_FORMAT_SIGNED:  # :540-546
         file_type = TYPE_GRAY16_SIGNED
     return file_type
 
@@ -953,7 +960,7 @@ def open_temp_image(directory, name, silent_mode=True):
     control flow in the one direction that cannot lose data.
 
     `silent_mode` defaults to `True` because both of `FolderOpener`'s callers set
-    it (`:198`, `:275`) and nothing else calls this.
+    it (`:198`, `:281`) and nothing else calls this.
     """
     path = pathlib.Path(directory) / name if directory else pathlib.Path(name)
     file_type = get_file_type(path)
@@ -1100,14 +1107,12 @@ def _open_tiff(source, name, silent_mode, file_info):
         # path taken decides between `|Red|Green|Blue` and `|Red|null|null`.
         imp.slice_labels = list(rgb48_labels)
         imp.set_dimensions(len(rgb48_labels), 1, 1)              # :131
-        # `:162-163` — the single-label arm, which `open` *does* reach: one label becomes
-        # the `Slice_Label` **prop** rather than a stack label. `img.prop` cannot see it
-        # (`getProperties()` returns the other map), so this is invisible in the reference
-        # and is transcribed because `File ▸ Save As ▸ Tiff` will write it back.
-        if len(header.slice_labels) == 1 and header.slice_labels[0] is not None:
-            imp.slice_label_prop = header.slice_labels[0]
-    else:
-        apply_slice_labels(imp, header)
+    # `:162-163` versus `:285-288` — see `apply_slice_labels`, which holds both arms and the
+    # `fi.nImages` early return that separates them. `n_images` is 1 for the RGB48 arm even
+    # though the stack is three deep, so it takes the prop branch there too — and `img.prop`
+    # cannot see a prop (`getProperties()` returns ij1's other map), which is why the whole
+    # distinction was invisible until a row's `img.labels` depended on it.
+    apply_slice_labels(imp, header, 1 if rgb48_labels is not None else imp.stack_size())
     if header.info is not None:
         imp.info = header.info                       # FileOpener.java:290-291
 
@@ -1180,9 +1185,12 @@ def open_zip(path):
       `roiManager("Open", …)` through `IJ.runMacro`, so ij1's own route to it is the
       macro interpreter. PyFiji has none (`ij1/macro.py` is deliberately the options
       protocol and nothing else) and no `RoiManager`.
-    * **`.dcm`** (`:1050-1053`) needs `ij.plugin.DICOM`, 6,118 lines. Two
-      `File ▸ Open Samples` rows are `.dcm.zip` and both are named in
-      `executer.OPEN_SAMPLES_GAPS`.
+    * **`.dcm`** (`:1050-1053`) is **built as of #55** and reaches `dicom.open_dicom`.
+      It used to be refused for needing *"ij.plugin.DICOM, 6,118 lines"*, and both
+      numbers in that sentence were doing more work than they earned: 5140 of the 6118
+      are `class DicomDictionary` (`:979-6118`), a data table, and only **one** of the two `.dcm.zip`
+      rows is a DICOM at all — `ct.dcm.zip` holds a big-endian TIFF and comes through
+      the `.tif` arm above (#51).
     * **anything else** (`:1054-1061`) is ij1's own error, and *that* is transcribed —
       it is a real answer to a real file rather than a gap.
 
@@ -1193,6 +1201,12 @@ def open_zip(path):
     decoder are identical. What it changes is *when* a truncated archive fails —
     during the read here rather than mid-decode — and nothing asserts the difference.
     """
+    # Deferred, and the cycle is ij1's own shape rather than an accident: `DICOM` reads
+    # pixels through a `FileOpener` and `Opener.openZip` constructs a `DICOM`, so the two
+    # classes reference each other. `dicom` imports this module at the top because it needs
+    # the FileInfo constants; this end is the one that gives way.
+    from pyfiji.ij1 import dicom
+
     path = pathlib.Path(path)
     try:
         with zipfile.ZipFile(path) as zf:
@@ -1209,10 +1223,10 @@ def open_zip(path):
             if name.endswith(".tif"):                     # :1048-1049
                 imp = open_tiff_stream(io.BytesIO(zf.read(entries[0])), name)
             elif name.endswith(".dcm"):                   # :1050-1053
-                raise NotTranscribed(
-                    f"{path.name} holds {name}: ij1 opens it with ij.plugin.DICOM "
-                    "(Opener.java:1050-1052), 6,118 lines. ADR 0012 names the two "
-                    "readers that are built")
+                # #55. The name is the ZIP entry's and not the archive's, which is why
+                # `img.title` reads `Cardio.dcm` where `img.fi` reads `cardio.dcm.zip` —
+                # the four lines below overwrite the second and leave the first alone.
+                imp = dicom.open_dicom(zf.read(entries[0]), name)
             else:                                         # :1054-1061
                 IJ.error("Opener", "This ZIP archive does not contain a TIFF or "
                                    f"DICOM file, or ROIs:\n   {path}")
@@ -1233,10 +1247,15 @@ def open_zip(path):
         return None                          # Escape, through `open_tiff_stream`
     fi = imp.original_file_info()                          # :1069
     # `:1070` is **inert here and kept**, for the reason `cache_sample_images` keeps
-    # `:155`: it is ij1's own first statement about the value. It cannot be False today
-    # because the only arm that reaches this line is `.tif`, and `open_tiff_stream`
-    # always attaches a `FileInfo`. In ij1 it *can* be — `DICOM` builds its image
-    # without one — so a DICOM reader landing makes this live rather than adding it.
+    # `:155`: it is ij1's own first statement about the value.
+    #
+    # > **The prediction attached to this line was wrong, and #55 settled it.** It said the
+    # > guard *"can be False in ij1 — `DICOM` builds its image without one — so a DICOM
+    # > reader landing makes this live"*. A DICOM reader has landed and the guard is still
+    # > inert: `DICOM.run` ends with `setFileInfo(fi)` at `DICOM.java:162`, commented
+    # > *"needed for revert"*, so both arms that reach this line attach one. What would make
+    # > it live is an arm that does not, and neither of ij1's two does.
+    #
     # Contrast `:1073` below, which is dropped: that guard tests a value Python cannot
     # make null at all, so keeping it would be a test with no possible subject rather
     # than one with no subject yet.
@@ -1459,6 +1478,52 @@ def set_calibration(imp, header):
         cal.pixel_depth = pixel_depth
         cal.unit = _sanitize_unit(unit)
 
+    # :415-427 — the **density** calibration, which maps raw pixel values to physical
+    # ones. Built by #55 for `CT (16-bit DICOM)`, the only row in PyFiji's whole evidence
+    # that carries one::
+    #
+    #     if (fi.valueUnit!=null) {
+    #         if (imp.getBitDepth()==32) cal.setValueUnit(fi.valueUnit);
+    #         else {
+    #             int f = fi.calibrationFunction;
+    #             if ((f>=STRAIGHT_LINE && f<=EXP_RECOVERY && fi.coefficients!=null)
+    #                     || f==UNCALIBRATED_OD)
+    #                 cal.setFunction(f, fi.coefficients, fi.valueUnit, zeroClip);
+    #         }
+    #     }
+    #
+    # **A 32-bit image gets the unit and no function** (`:417-418`), which is not a
+    # simplification: a float image's samples already *are* the physical values, so a
+    # function would apply the mapping twice. The `||` arm matters too —
+    # `UNCALIBRATED_OD` (21) is outside the `0..13` range and needs no coefficients.
+    #
+    # `vunit`, `cf` and `c0..c4` come from `decodeDescriptionString` (`:622-637`), where
+    # the coefficient loop **breaks on the first missing key** and then keeps the array
+    # only if at least two were read — so `c0` alone is discarded and `c0`+`c2` yields
+    # just `c0`, because the break fires at `c1`.
+    value_unit = props.get("vunit")
+    if value_unit is not None:
+        if imp.bit_depth() == 32:
+            cal.value_unit = value_unit                   # :417-418
+        else:
+            coefficients = []
+            for i in range(5):                            # :625-631
+                c = header.number(f"c{i}")
+                if c is None:
+                    break
+                coefficients.append(c)
+            coefficients = tuple(coefficients) if len(coefficients) >= 2 else None
+            cf = header.number("cf")                      # :622-623
+            function = CALIBRATION_NONE if cf is None else int(cf)
+            if ((STRAIGHT_LINE <= function <= EXP_RECOVERY and coefficients is not None)
+                    or function == UNCALIBRATED_OD):      # :421-422
+                cal.function = function                   # :424 — setFunction
+                cal.coefficients = coefficients
+                cal.value_unit = value_unit
+                # `zeroclip` is read (`:423`) and PyFiji's `Calibration` has no field for
+                # it: ij1 uses it only inside `getCTable`, which nothing here builds.
+                # No sample carries the key.
+
     # :429-430 — the frame interval, guarded on non-zero so a file without one
     # keeps the default rather than being set to it.
     finterval = header.double("finterval")
@@ -1530,22 +1595,48 @@ def _sanitize_unit(unit: str) -> str:
     return unit
 
 
-def apply_slice_labels(imp, header):
-    """FileOpener.java:285-288 — all of them or none.
+def apply_slice_labels(imp, header, n_images):
+    """The label fork, which is **two mutually exclusive sites** and used to be one.
 
-        if (fi.sliceLabels!=null && fi.sliceLabels.length<=stack.size()) {
-            for (int i=0; i<fi.sliceLabels.length; i++)
-                stack.setSliceLabel(fi.sliceLabels[i], i+1);
-        }
+    `FileOpener.open` opens with `if (fi.nImages>1) return openStack(cm, show);`
+    (`FileOpener.java:72-73`) — an **early return**. So:
 
-    `<=` and not `==`: **fewer** labels than slices is allowed and leaves the tail
-    unlabelled, while **more** discards every one. So a header that disagrees with
-    the page count in one direction is partially honoured and in the other is
-    ignored — the same all-or-nothing/partial split as `apply_channel_luts`, and
-    the two guards land on opposite sides of it.
+    * a **stack** reaches `openStack`'s `:285-288`, which sets labels on the stack::
+
+          if (fi.sliceLabels!=null && fi.sliceLabels.length<=stack.size()) {
+              for (int i=0; i<fi.sliceLabels.length; i++)
+                  stack.setSliceLabel(fi.sliceLabels[i], i+1);
+          }
+
+    * a **single image** reaches `open`'s own `:162-163` instead, which puts a lone label
+      into the `Slice_Label` **prop**::
+
+          if (fi.sliceLabels!=null&&fi.sliceLabels.length==1&&fi.sliceLabels[0]!=null)
+              imp.setProp("Slice_Label", fi.sliceLabels[0]);
+
+    **This function applied the stack rule to both, and #55 is where that showed.**
+    `ct.dcm.tif` is a one-page TIFF carrying one label, so PyFiji gave it a stack label
+    where ij1 gives it a prop — and since `ImagePlus(String)`'s copy list drops
+    `imageProperties` but keeps `slice_labels` (`ImagePlus.java:135-158`), the two answers
+    differ by a whole key. `img.labels` for that row is `getStack()`'s **fallback**,
+    `title + "\\n" + Info`, and it can only be reached with the prop absent.
+
+    `<=` and not `==` in the stack arm: **fewer** labels than slices is allowed and leaves
+    the tail unlabelled, while **more** discards every one. So a header that disagrees with
+    the page count in one direction is partially honoured and in the other is ignored — the
+    same all-or-nothing/partial split as `apply_channel_luts`, and the two guards land on
+    opposite sides of it.
+
+    `n_images` is ij1's `fi.nImages` and **not** `imp.stack_size()`, because the RGB48 arm
+    reaches `:162-163` with `nImages==1` after `setDimensions(3,1,1)` has made the stack
+    three deep (`FileOpener.java:117-131`). Passing the stack size would send that arm down
+    the wrong branch.
     """
-    if header.slice_labels and len(header.slice_labels) <= imp.stack_size():
-        imp.slice_labels = list(header.slice_labels)
+    if n_images > 1:                                                  # :72-73
+        if header.slice_labels and len(header.slice_labels) <= imp.stack_size():
+            imp.slice_labels = list(header.slice_labels)              # :285-288
+    elif len(header.slice_labels) == 1 and header.slice_labels[0] is not None:
+        imp.slice_label_prop = header.slice_labels[0]                 # :162-163
 
 
 def make_composite(imp, fi, rgb48=False):

@@ -1,4 +1,4 @@
-# `File ▸ Open Samples` — 42 leaves, 3 separators, 16 rows that open, 20 that refuse
+# `File ▸ Open Samples` — 42 leaves, 3 separators, 18 rows that open, 18 that refuse
 
 What [#47](https://github.com/aseeber/PyFiji/issues/47) put on screen, what it found
 there that its own ticket said was not, what
@@ -135,13 +135,15 @@ Twenty-five rows take it and keep it, because they are out of #45's scope perman
 | JPEG decoder | 11 | `Toolkit.createImage` (`Opener.java:700`, reached from `case JPEG` at `:353`) — no ij1 source to transcribe. **Matched bit-exactly** (#53); the build is [#57](https://github.com/aseeber/PyFiji/issues/57) |
 | GIF decoder | 4 | the same call; see below. **Matched bit-exactly**, palette included (#53) |
 | PNG decoder | 1 | `openUsingImageIO` (`:749`, the read at `:754`), reached from `case PNG` at `:359`. **Matched bit-exactly** (#53) |
-| DICOM decoder | **1** | a 6118-line class. `Cardio (RGB DICOM)` only — see the row below |
-| pixel-value calibration | 1 | `CT (16-bit DICOM)`, whose `.dcm.zip` holds a **TIFF** (#51) |
+| ~~DICOM decoder~~ | ~~1~~ | **Built** (#55). `Cardio (RGB DICOM)`, and the 6118 lines were 978 of decoder plus a 5126-entry tag table — [`dicom.md`](dicom.md) |
+| ~~pixel-value calibration~~ | ~~1~~ | **Built** (#55). `CT (16-bit DICOM)`, whose `.dcm.zip` holds a **TIFF** (#51) — two fields of an ImageJ description |
 | `TextRoi` bounds from font metrics | 2 | **not** a ROI decoder — that is built (#54). Both rows hold a `TextRoi`, whose bounds AWT re-measures. `HeLa Cells (48-bit RGB)` used to need `CompositeImage` too; [#52](https://github.com/aseeber/PyFiji/issues/52) built that **and** its RGB48 read, so one reason is left |
 
 > **The `CompositeImage` row of this table is gone, and it held six.** #52 opened five and
 > took `HeLa Cells (48-bit RGB)` from two reasons to one, so the counts above are 16 open
-> and 20 refusing rather than 11 and 25. #52's own criterion predicted 17 and 19; the
+> and 20 refusing rather than 11 and 25 — and **18 and 18 since
+> [#55](https://github.com/aseeber/PyFiji/issues/55)**, which built both `.dcm.zip` rows.
+> #52's own criterion predicted 17 and 19; the
 > difference is that row, which #54 made refuse on its overlay rather than open without it.
 
 Every citation in that table is the **warm** path's, which is the one #45 measured. The
@@ -670,7 +672,7 @@ finished. So `pane_pyfiji` gained a line, and it is an **assertion** rather than
 
 ```
 == open samples: the one submenu whose scope is a milestone ==
-  42 rows: 17 run, 20 refuse by name, 5 answer with nothing
+  42 rows: 19 run, 18 refuse by name, 5 answer with nothing
   ok    every one of the 42 rows answers a click, or is one of the 5 macro rows …
 ```
 
@@ -795,6 +797,18 @@ the DICOM ticket is **one row**. `test_open_samples_rows.py` §9 holds both ends
 and the assertion that *exactly* those two keys differ — which fails the moment someone
 builds one without the other.
 
+> **Both are built by [#55](https://github.com/aseeber/PyFiji/issues/55), and the second prediction
+> above was wrong.** `img.labels` is **not** the metadata's `Labels`. ij1 puts a lone label in
+> the `Slice_Label` **prop** rather than on the stack (`FileOpener.java:162-163` versus `openStack`'s
+> `:285-288`, separated by an early return at `:72-73`), and then `ImagePlus(String)`'s copy
+> list **drops** the prop (`ImagePlus.java:135-158`). So what Fiji records is the label
+> `getStack()` *derives* — `title + "\n" + Info`, whose first line is `ct.dcm.tif` where the
+> file's stored label says `ct.dcm`. Four characters, two mechanisms, and only a running Fiji
+> settled it — [`dicom-reference.tsv`](dicom-reference.tsv) has the same row opened both ways.
+>
+> The assertion that *exactly* those two keys differ has fired, as designed, and inverts to the
+> whole cell. Three PyFiji defects fell out of it, all older than the ticket — see [`dicom.md`](dicom.md) §4.
+
 `executer.OPEN_SAMPLES_GAPS`' own comment already warned that reading these rows off the
 argument's extension would misclassify them. The warning was right and its example was
 backwards: for one of the two the extension test would have been **correct**. The lesson is
@@ -863,7 +877,7 @@ where to start, flagged as unverified.
 | [`CompositeImage`](https://github.com/aseeber/PyFiji/issues/52) | 6 | **Built. Five opened and the sixth moved to #60** — the measurement refuted its own candidate, and the work turned out to be `StackWindow`'s slider count |
 | [JDK-delegated decoders](https://github.com/aseeber/PyFiji/issues/53) | 16 | **research**: is bit-exact agreement with `com.sun.imageio` reachable from Python at all? |
 | [ROI decoder](https://github.com/aseeber/PyFiji/issues/54) | 2 | plus every TIFF anywhere carrying a saved selection or overlay. **Built, and it closed neither row** — see below |
-| [DICOM](https://github.com/aseeber/PyFiji/issues/55) | **1** | `Cardio (RGB DICOM)` against 6118 lines — the worst evidence-per-line in the submenu |
+| [DICOM](https://github.com/aseeber/PyFiji/issues/55) | **1** | `Cardio (RGB DICOM)`. **Built** — and the 6118 lines were 978 of decoder plus a 5126-entry tag table, so the evidence-per-line warning was mostly about a data file ([`dicom.md`](dicom.md)) |
 | [`File ▸ Import ▸ URL...`](https://github.com/aseeber/PyFiji/issues/56) | 1 | `URLOpener`'s 38th row, empty argument, the whole dialog arm — a different submenu |
 
 The JDK ticket carries the largest single share and is the one that must not start by writing
@@ -887,7 +901,7 @@ and keeps what comes back. The fidelity target is another implementation's outpu
 
 ### What the counts moved to
 
-Nothing. 90 registered commands, 30 running, 16 rows of this submenu opening an image, 20
+Nothing. 90 registered commands, 30 running, 18 rows of this submenu opening an image, 18
 refusing, 5 silent — every number identical to #50's. One refusal message changed its wording
 and one row moved between gap groups; no row changed which side of the line it is on.
 
@@ -955,12 +969,17 @@ reference, ij1's source in the build tree, and the sample bytes already on disk.
   3. **[The DICOM ticket](https://github.com/aseeber/PyFiji/issues/55) is one row, not two**, and it inherits a contradiction worth an hour:
      `Cardio (RGB DICOM)` records `img.dmax=254` where ADR 0012 established RGB's display
      range is a fixed `0..255` from a field initialiser. One of the two documents is wrong.
+     **Answered: the ADR, and it took an hour.** It is right about the *fallback* and wrong
+     about *fixed* — `ColorProcessor.setMinAndMax` truncates where the other two processors
+     round, and the `254` is that truncation's own witness ([`dicom.md`](dicom.md) §3).
   4. **[The URL ticket](https://github.com/aseeber/PyFiji/issues/56) has one measured cell and it is the cold path** — the only one in the
      reference. Four of its five arms have no cell at all, so they are evidenced from source
      and refused by name where unbuilt.
   5. **`CT (16-bit DICOM)` is looking for a home.** Two fields of an ImageJ description away
      from fully asserted, and belonging with whatever touches `FileOpener.setCalibration`
-     next rather than with DICOM.
+     next rather than with DICOM. **#55 took it in and closed both**, which was the right
+     call for a reason the prediction missed: one of the two turned out not to be a field of
+     the description at all.
 - **[#53](https://github.com/aseeber/PyFiji/issues/53) is answered, and it went the other way
   from every prediction in this document.** Bit-exact for **all three** formats, measured over
   the 16 rows and 169 synthetic specimens — [`jdk-image-decoders.md`](jdk-image-decoders.md).

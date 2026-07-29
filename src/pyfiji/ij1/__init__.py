@@ -28,6 +28,20 @@ exactly one module here:
                                             made composite a mode, so this is a
                                             function over an ImagePlus. The blend
                                             itself is unbuilt; see its docstring)
+    color_processor.py   ij/process/ColorProcessor.java  (setMinAndMax alone — the
+                                            truncation, the 256-entry table and
+                                            applyTable. A *third* display-range rule:
+                                            the other two processors round. #55)
+    dicom.py             ij/plugin/DICOM.java  (DicomDecoder's tag walk, getHeaderInfo,
+                                            getDicomInfo and the uncompressed
+                                            single-frame RGB arm of DICOM.run. Every
+                                            other pixel type, the compressed and
+                                            big-endian transfer syntaxes, palettes,
+                                            multi-frame studies and the ACR/NEMA
+                                            fallback are refused by name.
+                                            `dicom_dictionary.txt` beside it is
+                                            DicomDictionary.dict's 5126 entries —
+                                            84% of the class, and a data table)
     window_manager.py    ij/WindowManager.java
     executer.py          ij/Executer.java
     commands.py          ij/plugin/Commands.java  (only its `undo` argument; the

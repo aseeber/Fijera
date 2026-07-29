@@ -41,7 +41,7 @@ import pathlib
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import composite_image, lut as lut_mod, opener, pgm_reader
+from pyfiji.ij1 import composite_image, lut as lut_mod, opener, pgm_reader, prefs
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 
 WAYFINDER = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder"
@@ -1008,12 +1008,97 @@ def test_slice_labels_are_all_or_nothing_and_fewer_is_allowed():
     """
     imp = ImagePlus("t", np.zeros((2, 4, 4), np.uint16))
     assert imp.slice_labels is None
-    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("a", "b", "c")))
+    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("a", "b", "c")), 2)
     assert imp.slice_labels is None                       # three for two: dropped
-    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("a",)))
+    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("a",)), 2)
     assert imp.slice_labels == ["a"]                      # one for two: applied
-    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("x", "y")))
+    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("x", "y")), 2)
     assert imp.slice_labels == ["x", "y"]
+
+
+def test_the_density_calibration_needs_two_coefficients_a_vunit_and_a_function_in_range():
+    """`FileOpener.setCalibration:415-427`'s three guards, each on its own.
+
+    `CT (16-bit DICOM)` is the only file in PyFiji's whole evidence that carries this block,
+    and it satisfies every guard at once — `cf=0`, `c0`, `c1` and `vunit` all present — so the
+    row cannot tell a transcription of the guards from a version with none. Every case here
+    was a mutation survivor.
+
+    Three separate rules, and `decodeDescriptionString:625-631` owns the second:
+
+    * **No `vunit`, no block** (`:416`). Not *empty* `vunit` — absent. A file carrying only
+      `cf=0` and coefficients gets no function at all.
+    * **Fewer than two coefficients discards them** (`:632-635`), and the loop **breaks** on
+      the first gap — so `c0` plus `c2` yields one, which is then discarded.
+    * **The function must be in `STRAIGHT_LINE..EXP_RECOVERY` or be `UNCALIBRATED_OD`**
+      (`:421-422`). The second arm is a separate `||` because 21 is *outside* the 0..13 range
+      and needs no coefficients, so widening the range instead would be wrong twice.
+    """
+    def cal_for(description):
+        imp = ImagePlus("t", np.zeros((1, 4, 4), np.uint16))
+        opener.set_calibration(imp, opener.TiffHeader(
+            props=prefs.parse_properties(description)))
+        return imp.calibration
+
+    full = cal_for("ImageJ=1.54p\ncf=0\nc0=-32768.0\nc1=1.0\nvunit=Gray Value\n")
+    assert (full.function, full.coefficients) == (0, (-32768.0, 1.0))
+    assert full.value_unit == "Gray Value"
+
+    no_unit = cal_for("ImageJ=1.54p\ncf=0\nc0=-32768.0\nc1=1.0\n")
+    assert (no_unit.function, no_unit.coefficients) == (20, None)      # NONE
+
+    one_coeff = cal_for("ImageJ=1.54p\ncf=0\nc0=-32768.0\nvunit=Gray Value\n")
+    assert (one_coeff.function, one_coeff.coefficients) == (20, None)
+
+    # The break, not a filter: `c0` and `c2` with no `c1` reads one and then discards it.
+    gapped = cal_for("ImageJ=1.54p\ncf=0\nc0=1.0\nc2=3.0\nvunit=Gray Value\n")
+    assert (gapped.function, gapped.coefficients) == (20, None)
+
+    out_of_range = cal_for("ImageJ=1.54p\ncf=14\nc0=1.0\nc1=2.0\nvunit=Gray Value\n")
+    assert out_of_range.function == 20
+
+    # ...and `UNCALIBRATED_OD` gets through with no coefficients at all.
+    od = cal_for("ImageJ=1.54p\ncf=21\nvunit=Gray Value\n")
+    assert (od.function, od.coefficients) == (21, None)
+
+
+def test_a_32_bit_image_gets_the_value_unit_and_no_function():
+    """`if (imp.getBitDepth()==32) cal.setValueUnit(fi.valueUnit);` — `:417-418`.
+
+    Not a simplification: a float image's samples already *are* the physical values, so
+    applying the function would map them twice. Nothing in evidence is a calibrated 32-bit
+    file, so the branch is read out of the source and asserted here rather than measured.
+    """
+    imp = ImagePlus("t", np.zeros((1, 4, 4), np.float32))
+    assert imp.bit_depth() == 32
+    opener.set_calibration(imp, opener.TiffHeader(props=prefs.parse_properties(
+        "ImageJ=1.54p\ncf=0\nc0=-32768.0\nc1=1.0\nvunit=Gray Value\n")))
+    assert imp.calibration.value_unit == "Gray Value"
+    assert imp.calibration.function == 20                  # NONE — no function applied
+    assert imp.calibration.coefficients is None
+
+
+def test_a_single_image_gets_the_prop_and_a_stack_gets_the_labels(cached_sample):
+    """The `fi.nImages>1` early return, which is **two sites** and used to be read as one.
+
+    `FileOpener.open` opens `if (fi.nImages>1) return openStack(cm, show);` (`:72-73`), so
+    `openStack`'s `:285-288` and `open`'s own `:162-163` are mutually exclusive: a stack gets
+    stack labels, a single image gets a `Slice_Label` **prop**. #55 found this because
+    `CT (16-bit DICOM)` is a one-page TIFF with one label and PyFiji was giving it the
+    stack answer — a whole key of that row's cell.
+
+    The prop then only survives a direct open: `ImagePlus(String)`'s copy list drops
+    `imageProperties` (`ImagePlus.java:135-158`), which is why `open_tiff_stream` here shows
+    the prop and `url_opener.open_sample` does not.
+    """
+    imp = ImagePlus("t", np.zeros((1, 4, 4), np.uint16))
+    opener.apply_slice_labels(imp, opener.TiffHeader(slice_labels=("only",)), 1)
+    assert imp.slice_labels is None and imp.slice_label_prop == "only"
+
+    # Two labels on a single image reach **neither** arm: `:162-163` wants exactly one.
+    other = ImagePlus("t", np.zeros((1, 4, 4), np.uint16))
+    opener.apply_slice_labels(other, opener.TiffHeader(slice_labels=("a", "b")), 1)
+    assert other.slice_labels is None and other.slice_label_prop is None
 
 
 # ---------------------------------------------------------------------------

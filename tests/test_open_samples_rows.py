@@ -205,9 +205,10 @@ def test_all_eleven_rows_are_registered_from_the_command_table():
     """
     from pyfiji.ij1.url_opener import URLOpener
 
-    # Sixteen since #52 — the eleven of #45's scope plus its five composites. The loop is
-    # what this checks, so the count is the one thing that has to be written down.
-    assert len(executer.OPEN_SAMPLES_BUILT) == 16
+    # Sixteen since #52 — the eleven of #45's scope plus its five composites — and
+    # **eighteen since #55**, whose two are the `.dcm.zip` rows. The loop is what this
+    # checks, so the count is the one thing that has to be written down.
+    assert len(executer.OPEN_SAMPLES_BUILT) == 18
     for label in executer.OPEN_SAMPLES_BUILT:
         factory, arg = executer.COMMANDS[label]
         assert factory is URLOpener, label
@@ -228,13 +229,13 @@ def test_built_and_refusing_partition_all_thirtysix_sample_rows():
     assert len(labels) == 36
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)
     assert executer.OPEN_SAMPLES_BUILT | set(executer.OPEN_SAMPLES_GAPS) == labels
-    assert len(executer.OPEN_SAMPLES_GAPS) == 20
+    assert len(executer.OPEN_SAMPLES_GAPS) == 18
 
 
-def test_the_survey_tool_reports_seventeen_running_and_twenty_refusing(capsys):
+def test_the_survey_tool_reports_nineteen_running_and_eighteen_refusing(capsys):
     """Criterion 9's third half — **out of the tool's own mouth**, not recomputed here.
 
-        42 rows: 17 run, 20 refuse by name, 5 answer with nothing
+        42 rows: 19 run, 18 refuse by name, 5 answer with nothing
 
     #50 asks that *"the survey tool reports twelve registered rows and twenty-five named
     refusals under this path"*, and until this ticket it reported no such thing: the closest
@@ -242,23 +243,24 @@ def test_the_survey_tool_reports_seventeen_running_and_twenty_refusing(capsys):
     gained the line, and this asserts the line rather than the arithmetic behind it —
     otherwise the criterion would be met by a test and not by the tool.
 
-    Seventeen and not sixteen: `Cache Sample Images ` runs too and opens no image, which is
+    Nineteen and not eighteen: `Cache Sample Images ` runs too and opens no image, which is
     #48's row and the reason `url_opener`'s docstring has a section about evidence without
     an observable. The five that answer with nothing are ij1's own macro rows, whose
     command-table entry names a `.ijm` file rather than a class.
 
-    It read 12 and 25 until #52, and the line moving with the registry rather than being
+    It read 12 and 25 until #52 and 17 and 20 until #55, and the line moving with the
+    registry rather than being
     edited to match is the property: the tool counts `OPEN_SAMPLES_BUILT` and
     `OPEN_SAMPLES_GAPS`, so a ticket that builds rows without moving them between the two
     sets fails here.
     """
     cs.pane_pyfiji(cs.Report())
     printed = capsys.readouterr().out
-    assert "42 rows: 17 run, 20 refuse by name, 5 answer with nothing" in printed
+    assert "42 rows: 19 run, 18 refuse by name, 5 answer with nothing" in printed
     # And the tool's numbers are the registry's, which is what makes the line evidence
     # about PyFiji rather than a sentence in a tool.
-    assert len(executer.OPEN_SAMPLES_BUILT | {"Cache Sample Images "}) == 17
-    assert len(executer.OPEN_SAMPLES_GAPS) == 20
+    assert len(executer.OPEN_SAMPLES_BUILT | {"Cache Sample Images "}) == 19
+    assert len(executer.OPEN_SAMPLES_GAPS) == 18
 
 
 def test_the_four_absolute_urls_skip_the_images_location_preference(monkeypatch):
@@ -950,10 +952,14 @@ def test_the_ct_row_holds_a_tiff_and_the_cardio_row_holds_a_dicom(cached_sample)
     filename. `cardio.dcm.zip` really is one: `DICM` at offset 128, which is where the
     standard puts it and where `Opener.getFileType` looks.
 
-    So the gap for `CT (16-bit DICOM)` is **not** a DICOM decoder, and saying so was a
+    So the gap for `CT (16-bit DICOM)` was **not** a DICOM decoder, and saying so was a
     false statement about the file — the row resolves through `openZip` → `openTiff`, the
-    same path as the nine `.zip` rows #45 built. What it *is* waiting on is pinned by the
-    test below.
+    same path as the nine `.zip` rows #45 built.
+
+    **Both rows are built as of #55** and neither is in `OPEN_SAMPLES_GAPS` any more, so
+    what this keeps is the half that was never about refusing: which archive holds what.
+    That is the fact the misclassification turned on, and it is worth a test of its own
+    precisely because the *name* still says DICOM on both rows and always will.
     """
     import zipfile
 
@@ -965,43 +971,45 @@ def test_the_ct_row_holds_a_tiff_and_the_cardio_row_holds_a_dicom(cached_sample)
         assert z.namelist() == ["Cardio.dcm"]
         assert z.read("Cardio.dcm")[128:132] == b"DICM"
 
-    gaps = executer.OPEN_SAMPLES_GAPS
-    assert "DICOM" not in gaps["CT (16-bit DICOM)"]
-    assert gaps["Cardio (RGB DICOM)"] == "DICOM decoder"
+    assert not {"CT (16-bit DICOM)", "Cardio (RGB DICOM)"} & set(executer.OPEN_SAMPLES_GAPS)
+    assert {"CT (16-bit DICOM)", "Cardio (RGB DICOM)"} <= executer.OPEN_SAMPLES_BUILT
 
 
-def test_the_ct_row_already_matches_every_key_but_two(cached_sample, tmp_path):
-    """21 of its 23 keys match through the reader #45 built. **Exactly two do not.**
+def test_the_ct_rows_last_two_keys_were_reader_work_and_are_closed(cached_sample, tmp_path):
+    """**21 of 23, then all 23** — and the two were the things #55 predicted they were.
 
-    This is the same shape as the precondition's *"eleven of thirteen terms and names the
-    other two"*: asserting which keys differ is what makes *"nearly free"* evidence rather
-    than an impression, and it fails the moment someone builds one of the two without the
-    other.
-
-    Both come out of the ImageJ description, which `read_header` already recovers whole:
+    This test used to assert `sorted(differing) == ["img.cal", "img.labels"]`, which is the
+    same shape as the precondition's *"eleven of thirteen terms and names the other two"*:
+    naming the shortfall is what makes it evidence rather than an impression, and it fails
+    the moment somebody builds one of the two without the other. Both are built now, so the
+    assertion inverts to the whole cell and keeps the two derivations that were in doubt:
 
     * **`img.cal`'s seventh field** — `getFunction()`. The file carries `cf=0`, `c0=-32768.0`,
       `c1=1.0`, `vunit=Gray Value`: verbatim `Calibration.setSigned16BitCalibration()`
-      (`Calibration.java:495-500`), which is what ImageJ 1.48j applied because the DICOM
-      header says `Pixel Representation: 1` — signed 16-bit. **Not** the Rescale Intercept
-      and Slope, which that header gives as -1024 and 1. PyFiji answers `20`
-      — `Calibration.NONE` — because `FileOpener.setCalibration`'s calibration-function
-      block is not transcribed. No row #50 built carries one.
-    * **`img.labels`** — the metadata's `Labels` is `["ct.dcm"]`, a slice label on a
-      single-image TIFF. PyFiji leaves it unset.
-
-    Everything else already agrees, `img.px` and the `min=`/`max=` display range included,
-    which is why this row belongs with a reader ticket and not with the 6118-line DICOM one.
+      (`Calibration.java:495-500`), applied by ImageJ 1.48j because the DICOM header says
+      `Pixel Representation: 1`. **Not** its Rescale Intercept and Slope, which are -1024 and
+      1 — so a reader that took those would produce a plausible wrong answer.
+      `FileOpener.setCalibration:415-427` is what reads the description's block instead.
+    * **`img.labels`** — and this one was **not** what the ticket said. #55 predicted *"the
+      metadata's `Labels` is `["ct.dcm"]`, a slice label on a single-image TIFF; PyFiji
+      leaves it unset"*, and applying it would have been wrong twice over: ij1 puts a lone
+      label in the `Slice_Label` **prop** rather than on the stack (`FileOpener.java:162-163`
+      versus `openStack`'s `:285-288`, separated by an early return at `:72-73`), and then
+      `ImagePlus(String)`'s copy list **drops** the prop (`ImagePlus.java:135-158`). So the
+      label Fiji records is the one `getStack()` derives — `title + "\\n" + Info` — whose
+      first line is `ct.dcm.tif` where the file's stored label says `ct.dcm`. Four characters,
+      two mechanisms, and only a running Fiji settled it
+      (`docs/wayfinder/dicom-reference.tsv`).
     """
     cached_sample("CT (16-bit DICOM)")
     cell = ROWS["CT (16-bit DICOM)"]["after_a"]
     keys = [key for key, _ in cs.cell_keys(cell)]
 
     cs.precondition("a", tmp_path / "a")
-    url_opener.open_sample("ct.dcm.zip")
+    imp = url_opener.open_sample("ct.dcm.zip")
 
-    want, got = dict(cs.cell_keys(cell)), dict(cs.cell_keys(cs.observable(keys)))
-    assert sorted(k for k in keys if want[k] != got[k]) == ["img.cal", "img.labels"]
-    assert want["img.cal"].split(",")[-1] == "0"     # STRAIGHT_LINE, from `cf=0`
-    assert got["img.cal"].split(",")[-1] == "20"     # Calibration.NONE
-    assert want["img.cal"].rsplit(",", 1)[0] == got["img.cal"].rsplit(",", 1)[0]
+    assert cs.observable(keys) == cell
+    assert dict(cs.cell_keys(cell))["img.cal"].split(",")[-1] == "0"   # STRAIGHT_LINE
+    assert imp.calibration.coefficients == (-32768.0, 1.0)
+    assert imp.slice_label_prop is None
+    assert imp.slice_label(1).startswith("ct.dcm.tif\n")

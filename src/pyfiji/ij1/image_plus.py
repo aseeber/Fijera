@@ -87,6 +87,13 @@ LEGAL_16BIT_RANGES = (0, 8, 10, 12, 14, 15, 16)
 #: `ImagePlus.set_display_range`.
 INTEGER_RANGE_TYPES = frozenset({GRAY8, GRAY16, COLOR_256})
 
+#: And `ColorProcessor` **truncates** where those two round: `this.min = (int)min`
+#: (`ColorProcessor.java:168-169`). A third rule, not a second — #55 found it because
+#: `Cardio (RGB DICOM)`'s window tags give `-0.5` and `254.5` and Fiji records
+#: `img.dmin=0 img.dmax=254`, where `Math.round` would have given `0` and `255`. See
+#: `color_processor.set_min_and_max`, its only transcribed caller.
+TRUNCATED_RANGE_TYPES = frozenset({COLOR_RGB})
+
 
 def java_round(x) -> int:
     """`java.lang.Math.round` — floor(x + 0.5), which is round-**half-up**.
@@ -264,7 +271,7 @@ class FilePlanes(PlaneSource):
 #: ImagePlus.java:77 — `private static int currentID = -1`. Every image gets a
 #: **negative** id, counting down, so the first is -2 and no id is ever 0 or
 #: positive. `ij1/undo.py` relies on that: it uses 0 as its empty value, exactly
-#: as `Undo.java:112` does, and only a real id can therefore match.
+#: as `Undo.java:115` does, and only a real id can therefore match.
 _current_id = -1
 
 
@@ -360,8 +367,10 @@ class ImagePlus:
         #: (`FolderOpener.java:425-431`), so the single file behind a one-slice
         #: stack is named where a longer one names nothing. Distinct from
         #: `slice_labels`: ij1 reads this only in `ImagePlus.getStack()`, to label
-        #: the stack it builds for an image that has none (`ImagePlus.java:1487`),
-        #: so on a stack that already exists it is inert and merely recorded.
+        #: the stack it builds for an image that has none (`ImagePlus.java:1776-1781`
+        #: — **`:1487` until #55, which was wrong and is the rule `slice_label`
+        #: transcribes**), so on a stack that already exists it is inert and
+        #: merely recorded.
         #: Measured null for the milestone's 17-slice import (`import-quirks.tsv`).
         self.slice_label_prop = None
         self.changes = False        # ImagePlus.java:50 — closing prompts to save
@@ -464,9 +473,22 @@ class ImagePlus:
         gate needs the description too — so `url_opener.refuse_composite` would have
         inherited the wrong condition rather than transcribing ij1's.
 
-        Not copied because there is nothing to copy: `properties` is ij1's whole
-        property map and PyFiji has the two entries anything reads (`info`,
-        `slice_label_prop`), which are carried; `setID` happens in `__init__`.
+        **`slice_label_prop` is NOT carried, and #55 is where that was measured.** ij1 copies
+        `properties = imp.getProperties()` (`:149`) — the map `Info` lives in — and says
+        nothing about `imageProperties`, which is where `setProp` writes and so where
+        `Slice_Label` lives (`:1525-1537`). So this copy **drops** the prop, and
+        `ImagePlus.getStack()` then falls to its `getTitle()+"\\n"+info` arm for a one-slice
+        image (`:1776-1780`).
+
+        That is not a fine distinction: it is the whole of `CT (16-bit DICOM)`'s `img.labels`,
+        and it makes the same row answer differently through two doors. Opened directly,
+        `new Opener().openImage("ct.dcm.zip")` keeps the prop and labels the slice
+        `ct.dcm\\n…`; opened through `File ▸ Open Samples`, which comes through here, the prop
+        is gone and the label is `ct.dcm.tif\\n…`. Both measured in one launch —
+        `docs/wayfinder/dicom-reference.tsv` has a `[menu]` block for exactly this — because
+        no reading of the source settled which arm the reference had recorded.
+
+        `setID` happens in `__init__`.
         """
         from pyfiji.ij1 import opener
 
@@ -482,7 +504,8 @@ class ImagePlus:
         # ride across, where `compositeImage` and `openAsHyperStack` do not.
         out._color_model = imp._color_model                    # :144-147
         out.info = imp.info                                    # :149 — `properties`
-        out.slice_label_prop = imp.slice_label_prop
+        # `slice_label_prop` is deliberately absent: `imageProperties` is not on the copy
+        # list. See the docstring — it is a whole key of two rows' cells.
         out.slice_labels = imp.slice_labels
         out.file_info = imp.file_info                          # :150
         out.set_dimensions(imp.n_channels, imp.n_slices, imp.n_frames)   # :151
@@ -556,6 +579,42 @@ class ImagePlus:
     def stack_size(self):
         """ImagePlus.getStackSize — nC * nZ * nT."""
         return self.n_channels * self.n_slices * self.n_frames
+
+    def slice_label(self, n):
+        """`ImageStack.getSliceLabel(n)`, **including where a one-slice label comes from**.
+
+        ADR 0007 folded `ImageStack` into this class, so `getStack().getSliceLabel(n)` is one
+        call here. The half worth transcribing is the one that has no stack to read from:
+        `ImagePlus.getStack()`'s `if (stack==null)` branch invents a label for the one-slice
+        stack it builds (`ImagePlus.java:1771-1786`), and it does so in three steps::
+
+            String label = getProp("Slice_Label");                        // :1776
+            if (label==null) {
+                String info = (String)getProperty("Info");
+                label = info!=null?getTitle()+"\\n"+info:null; // DICOM metadata   // :1778-1779
+            }
+            s.addSlice(label, ip2);                                       // :1781
+
+        **The comment on `:1779` is ij1's own and it names the case.** A DICOM's whole tag
+        dump is its `Info` property (`DICOM.java:161`), so the label of a single-frame study
+        is the title, a newline, and every tag — which is why `Cardio (RGB DICOM)`'s
+        `img.labels` and `img.prop` are two digests over one string. #55 is the first ticket
+        with a row that reaches the second arm; `CT (16-bit DICOM)` reaches the first, because
+        the TIFF it was converted into carries that same label back in private tag 50839 and
+        `FileOpener.java:162-163` puts a length-one `sliceLabels` into the prop.
+
+        The three arms are ordered and the order is the finding: a `Slice_Label` prop
+        **wins over** `Info`. Getting that backwards gives an image with both a prop and an
+        `Info` the wrong label, and both DICOM rows have both.
+        """
+        if self.stack_size() > 1 or self.slice_labels is not None:
+            labels = self.slice_labels or ()
+            return labels[n - 1] if n - 1 < len(labels) else None
+        if self.slice_label_prop is not None:                       # :1776
+            return self.slice_label_prop
+        if self.info is not None:                                   # :1778-1779
+            return f"{self.title}\n{self.info}"
+        return None
 
     def short_slice_label(self, n=None):
         """ImageStack.getShortSliceLabel, ImageStack.java:281-294.
@@ -818,7 +877,14 @@ class ImagePlus:
 
         One consequence for whoever transcribes `ContrastAdjuster` further: ij1's
         `min`/`max` are `int` on these two types where every other processor's are
-        `double`, so `setMinAndMax` truncates on them alone.
+        `double`, so `setMinAndMax` **quantises** on them alone.
+
+        > **"Truncates" was the wrong verb and #55 corrected it.** `ByteProcessor.java:436-437`
+        > and `ShortProcessor.java:272-273` both apply `Math.round`; only
+        > `ColorProcessor.java:168-169` truncates with a bare `(int)`. Three rules, not two —
+        > and `Cardio (RGB DICOM)`'s `img.dmax=254` is the specimen that separates them,
+        > because its window tags give `254.5` and rounding would have recorded `255`. See
+        > `TRUNCATED_RANGE_TYPES` and `color_processor.set_min_and_max`.
         """
         lut = self.lut
         if lut.is_set:
@@ -860,6 +926,9 @@ class ImagePlus:
         does. The one place the rounding lives, so no caller can skip it."""
         if self.image_type in INTEGER_RANGE_TYPES:
             lo, hi = java_round(lo), java_round(hi)
+        elif self.image_type in TRUNCATED_RANGE_TYPES:
+            # `(int)` on a Java double truncates toward zero, which `int()` matches.
+            lo, hi = int(lo), int(hi)
         targets = ([self.position[0] - 1] if self.composite
                    else range(self.n_channels))
         for i in targets:
