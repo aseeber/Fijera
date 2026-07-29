@@ -211,7 +211,7 @@ a **LUT remap** and never a pixel change: `index = (int)(256.0*(i-min)/(max-min)
 
 - **476 tests pass** (424 before), 52 new, in four tiers that fail differently:
   against the committed reference (needs nothing), against the real fixture (skips
-  loudly — it is one teammate's Downloads), against the synthetic specimens (any
+  loudly — it is a private specimen folder), against the synthetic specimens (any
   machine can rebuild them), and against arithmetic built in the test.
 - **14 mutations, all caught** by a named test — the two divisor errors, banker's
   rounding in each of the two places, the clamp order, the unrounded range, the

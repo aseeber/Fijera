@@ -17,13 +17,13 @@ IJ_Props import09		"Stack From List...",ij.plugin.ListVirtualStack
 IJ_Props import10		"TIFF Virtual Stack...",ij.plugin.FileInfoVirtualStack
 IJ_Props import11		"AVI...",ij.plugin.AVI_Reader
 IJ_Props import12		"XY Coordinates... ",ij.plugin.XY_Reader
-File.list	<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	71 entries
+File.list	<fixture>/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	71 entries
 trimFileList	71 entries	71 kept
 sortNumerically per-ordinal padding	[a1b22.pgm, a11b2.pgm, a2b111.pgm]	[a1b22.pgm, a2b111.pgm, a11b2.pgm]
 sortNumerically with a digitless name	[nodigits.pgm, z9.pgm, z10.pgm]	[nodigits.pgm, z9.pgm, z10.pgm]
 sortNumerically leading digits	[1.pgm, 10.pgm, 2.pgm]	[1.pgm, 2.pgm, 10.pgm]
-trimTitle	<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	zstack_Y65p498_bottom_fine_1000exposures
-trimTitle trailing slash	<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures/	zstack_Y65p498_bottom_fine_1000exposures
+trimTitle	<fixture>/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	zstack_Y65p498_bottom_fine_1000exposures
+trimTitle trailing slash	<fixture>/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures/	zstack_Y65p498_bottom_fine_1000exposures
 trimTitle backslashes	C:\a\b\	b
 trimTitle drive only	C:\	C
 trimTitle no separator	plain	plain

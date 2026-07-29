@@ -140,8 +140,9 @@ def project(method, start=None, stop=None, arr=RAYS, arg=""):
 # ---------------------------------------------------------------------------
 
 def slice_folder() -> pathlib.Path:
-    if not zs.DEFAULT_FOLDER.exists():
-        pytest.skip(f"the slice folder is not on this machine: {zs.DEFAULT_FOLDER}")
+    why = zs.fixture.absent(zs.DEFAULT_FOLDER)
+    if why:
+        pytest.skip(why)
     return zs.DEFAULT_FOLDER
 
 

@@ -21,14 +21,20 @@ teammate's macro takes, so it is the one asserted; the `bitdepth=32` row is the 
 that cannot be replayed and it gets its own test.
 
 Anything needing the team's folder skips when the folder is absent, as
-`tests/test_convert.py` does — it lives in one teammate's Downloads.
+`tests/test_convert.py` does — it is a private specimen folder no checkout carries, so
+`tools/fixture.py` resolves it from `PYFIJI_FIXTURE_DIR` or `fixture.local` and is
+`None` when neither says where it is.
 """
 from __future__ import annotations
 
 import hashlib
 import pathlib
+import sys
 
 import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import fixture                                                    # noqa: E402
 
 from pyfiji.ij1 import (executer, folder_opener as fo, image_plus, macro, menus,
                         opener)
@@ -37,10 +43,7 @@ from pyfiji.ij1.image_converter import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 
-FOLDER = pathlib.Path(
-    "<home>/Downloads/"
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/"
-    "zstack_Y65p498_bottom_fine_1000exposures")
+FOLDER = fixture.folder()
 
 
 def rows(name):
@@ -75,8 +78,9 @@ def _clean():
 
 
 def _needs_folder():
-    if not FOLDER.exists():
-        pytest.skip(f"the fixture folder is not on this machine: {FOLDER}")
+    why = fixture.absent(FOLDER)
+    if why:
+        pytest.skip(why)
 
 
 def _import(options):
@@ -265,10 +269,16 @@ def test_the_padding_is_per_ordinal_and_the_rank_is_case_insensitive():
 
 
 def test_trim_title_matches_fiji_on_all_five_measured_cases():
-    """`import-quirks.tsv`'s five `trimTitle` rows, including `C:\\` → `C`."""
-    for what, given in (("trimTitle", str(FOLDER).replace("\\", "/")),
-                        ("trimTitle trailing slash",
-                         str(FOLDER).replace("\\", "/") + "/"),
+    """`import-quirks.tsv`'s five `trimTitle` rows, including `C:\\` → `C`.
+
+    The two folder rows are keyed on `fixture.redacted()` and not on the live path,
+    for two reasons that happen to point the same way: the reference records the
+    redacted spelling, and this test runs on machines that have no folder at all.
+    `trimTitle` returns the last path component either way, so the redacted key
+    measures exactly what the absolute one did.
+    """
+    for what, given in (("trimTitle", fixture.redacted()),
+                        ("trimTitle trailing slash", fixture.redacted() + "/"),
                         ("trimTitle backslashes", "C:\\a\\b\\"),
                         ("trimTitle drive only", "C:\\"),
                         ("trimTitle no separator", "plain")):

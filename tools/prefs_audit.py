@@ -102,6 +102,21 @@ RULES: list[tuple[str, str, str, str | None]] = [
 PATH_KEYS = ("last-path", "recent-files")
 
 
+def redact_home(path) -> str:
+    """`path` with the running user's home replaced by `<home>`.
+
+    The per-key redaction above covered the *values* and missed the one path that is
+    not a value: `write_doc` printed the `IJ_Prefs.txt` it read from into the
+    document's first line, so `docs/wayfinder/ij-prefs-audit.md` published the home
+    directory under a heading about redaction. `tools/redaction_sweep.py` is what
+    found it, which is the argument for sweeping committed source and not only
+    freshly generated TSVs.
+    """
+    s = str(path).replace("\\", "/")
+    home = str(Path.home()).replace("\\", "/").rstrip("/")
+    return "<home>" + s[len(home):] if home and s.startswith(home) else s
+
+
 def classify(key: str) -> tuple[str, str, str | None]:
     for pattern, category, site, default in RULES:
         if re.search(pattern, key):
@@ -178,7 +193,7 @@ def write_doc(rows, path: Path, out: Path) -> None:
     body = [
         "# Every key in the team's IJ_Prefs.txt, and whether it can change PyFiji",
         "",
-        f"{len(rows)} keys, from `{path}` at ImageJ 1.54p. Regenerate with",
+        f"{len(rows)} keys, from `{redact_home(path)}` at ImageJ 1.54p. Regenerate with",
         "`python tools/prefs_audit.py --doc`; the decision this feeds is",
         "[ADR 0011](../adr/0011-preferences.md) and the *effect* of the same file on a",
         "running Fiji is measured separately in [`prefs-reference.txt`](prefs-reference.txt).",

@@ -1,5 +1,5 @@
 what	input	result
-File.list	<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	71 entries
+File.list	<fixture>/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures	71 entries
 FolderOpener.trimFileList	71 entries	71 kept
 getFilteredList	filter=green_cam0	18 kept
 getFilteredList kept	filter=green_cam0	[z35000_green_cam0.pgm, z35250_green_cam0.pgm, z35250_green_cam0_l12decon.tif, z35500_green_cam0.pgm, z35750_green_cam0.pgm, z36000_green_cam0.pgm, z36250_green_cam0.pgm, z36500_green_cam0.pgm, z36750_green_cam0.pgm, z37000_green_cam0.pgm, z37250_green_cam0.pgm, z37500_green_cam0.pgm, z37750_green_cam0.pgm, z38000_green_cam0.pgm, z38250_green_cam0.pgm, z38500_green_cam0.pgm, z38750_green_cam0.pgm, z39000_green_cam0.pgm]
@@ -10,7 +10,7 @@ sortNumerically discriminating	[z9000_green_cam0.pgm, z10000_green_cam0.pgm, z80
 Arrays.sort discriminating	[z9000_green_cam0.pgm, z10000_green_cam0.pgm, z8000_green_cam0.pgm]	[z10000_green_cam0.pgm, z8000_green_cam0.pgm, z9000_green_cam0.pgm]
 filter matched slices vs files	filter=green_cam0	18 files matched, 17 are .pgm
 filter matches that are not .pgm	filter=green_cam0	z35250_green_cam0_l12decon.tif
-options string	IJ.run("Image Sequence...")	dir=[<home>/Downloads/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures] filter=green_cam0 sort
+options string	IJ.run("Image Sequence...")	dir=[<fixture>/zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/zstack_Y65p498_bottom_fine_1000exposures] filter=green_cam0 sort
 IJ.getLog after the import		z35250_green_cam0_l12decon.tif: wrong size; 4302x2862 expected, 2048x2048 found | 
 imported title		zstack_Y65p498_bottom_fine_1000exposures
 imported stackSize		17

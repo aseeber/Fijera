@@ -29,9 +29,13 @@ from __future__ import annotations
 import csv
 import hashlib
 import pathlib
+import sys
 
 import numpy as np
 import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import fixture                                                    # noqa: E402
 
 from pyfiji.ij1 import executer, image_plus, menus, prefs
 from pyfiji.ij1.calibration import Calibration
@@ -45,10 +49,9 @@ from pyfiji.ij1.undo import (COMPOUND_FILTER, COMPOUND_FILTER_DONE, FILTER,
                              TYPE_CONVERSION, Undo)
 from pyfiji.ij1.window_manager import WindowManager
 
-FIXTURE = pathlib.Path(
-    "<home>/Downloads/"
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/"
-    "zstack_Y65p498_bottom_fine_1000exposures/z35250_green_cam0_l12decon.tif")
+#: The private specimen folder no checkout carries; `None` when this machine has not
+#: been told where it is, which is a skip and not a failure. See `tools/fixture.py`.
+FIXTURE = fixture.file(fixture.STACK_TIF)
 DOCS = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 REFERENCE = DOCS / "convert-reference.tsv"
 UNDO_REFERENCE = DOCS / "undo-reference.txt"
@@ -88,8 +91,9 @@ def plane1_row():
 
 
 def fixture_plane1():
-    if not FIXTURE.exists():
-        pytest.skip(f"the milestone-1 fixture is not on this machine: {FIXTURE}")
+    why = fixture.absent(FIXTURE)
+    if why:
+        pytest.skip(why)
     tifffile = pytest.importorskip("tifffile")
     with tifffile.TiffFile(str(FIXTURE)) as tf:
         return tf.pages[0].asarray()

@@ -205,7 +205,13 @@ and that raise is reachable — the fixture folder imported whole is 17 z × 4 c
 
 ### Fixture
 
-`<home>\Downloads\zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001\zstack_Y65p498_bottom_fine_1000exposures\`
+`<fixture>\zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001\zstack_Y65p498_bottom_fine_1000exposures\`
+
+`<fixture>` is whatever `PYFIJI_FIXTURE_DIR` or a gitignored `fixture.local` names on a
+machine that has the folder — see [`tools/fixture.py`](../../tools/fixture.py). It is a
+private specimen folder: not committed, and its location is not a property of the repo,
+so nothing tracked writes it down. Everything that needs it skips and says so when it is
+absent.
 
 | | |
 | --- | --- |

@@ -40,7 +40,29 @@ var ImageConverter = Java.type("ij.process.ImageConverter");
 
 var OUT = "F:/PyFiji/build/prefs-reference";
 var out = [];
-function say(k, v) { out.push(k + ": " + v); }
+
+// Every value goes through the home directory's name on the way out, not just the one
+// that is obviously a directory. `prefs_dir` is `~/.imagej` and a *preference value*
+// can hold a path too — measuring.md's own note that a leak arrives inside a value the
+// command wrote. `docs/wayfinder/prefs-reference.txt` carried the account name for four
+// tickets on the strength of one line that read as a directory rather than as a person.
+//
+// Both slash spellings, and no normalising: `user.home` and `Prefs.getPrefsDir()` both
+// come back with backslashes on Windows, and rewriting the separators would change
+// every other value in the file for a cosmetic reason. `split().join()` rather than a
+// regex, because a home directory holding a regex metacharacter must not silently fail
+// to redact.
+var HOME = String(System.getProperty("user.home"));
+var HOME_FWD = HOME.replace(/\\/g, "/");
+
+function redactHome(v) {
+    var s = String(v);
+    if (HOME.length > 3) s = s.split(HOME).join("<home>");
+    if (HOME_FWD.length > 3) s = s.split(HOME_FWD).join("<home>");
+    return s;
+}
+
+function say(k, v) { out.push(k + ": " + redactHome(v)); }
 
 // A watchdog, in case anything below blocks on the event thread.
 new Thread(function () {

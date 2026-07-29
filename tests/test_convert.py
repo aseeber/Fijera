@@ -6,7 +6,8 @@ Four tiers, which fail differently on purpose:
      what the team's Fiji did to the milestone-1 fixture and to three specimens
      built to discriminate rules the fixture cannot. Needs nothing installed.
   2. **Against the real fixture's bytes** — skips loudly when the folder is not on
-     this machine, because it lives in one teammate's Downloads.
+     this machine, because it is a private specimen folder no checkout carries.
+     `tools/fixture.py` resolves it from `PYFIJI_FIXTURE_DIR` or `fixture.local`.
   3. **Against the synthetic specimens**, which any machine can rebuild, so the
      discriminating cases run everywhere.
   4. **Against arithmetic built in the test** — the formula's own edges, where no
@@ -92,8 +93,9 @@ def _clean():
 
 
 def fixture_planes():
-    if not cs.FIXTURE.exists():
-        pytest.skip(f"the fixture is not on this machine: {cs.FIXTURE}")
+    why = cs.fixture.absent(cs.FIXTURE)
+    if why:
+        pytest.skip(why)
     import tifffile
     with tifffile.TiffFile(cs.FIXTURE) as tf:
         return [p.asarray() for p in tf.pages]
@@ -243,8 +245,9 @@ def test_the_fixture_opens_at_the_range_fiji_opens_it_at():
     """PyFiji's own `Opener` rule, not a pinned value: `opener.set_open_display_range`
     against what Fiji recorded."""
     from pyfiji.ij1.opener import open_image
-    if not cs.FIXTURE.exists():
-        pytest.skip(f"the fixture is not on this machine: {cs.FIXTURE}")
+    why = cs.fixture.absent(cs.FIXTURE)
+    if why:
+        pytest.skip(why)
     imp = open_image(cs.FIXTURE)
     r = by_case()["stack_open"][0]
     assert imp.display_range() == (float(r["scale_min"]), float(r["scale_max"]))
@@ -258,8 +261,9 @@ def test_the_opener_reads_both_pages_where_imread_would_return_one():
     `imread()` returns series 0 alone."""
     import tifffile
     from pyfiji.ij1.opener import read_tiff_planes
-    if not cs.FIXTURE.exists():
-        pytest.skip(f"the fixture is not on this machine: {cs.FIXTURE}")
+    why = cs.fixture.absent(cs.FIXTURE)
+    if why:
+        pytest.skip(why)
     assert len(read_tiff_planes(cs.FIXTURE)) == 2
     assert tifffile.imread(cs.FIXTURE).shape == (2048, 2048)     # one plane
 
@@ -377,7 +381,7 @@ def test_a_fractional_range_set_through_the_command_reaches_the_formula_rounded(
 
 
 def test_a_fractional_range_rounds_on_a_specimen_too_so_it_runs_everywhere():
-    """The test above needs one teammate's Downloads folder. This one needs
+    """The test above needs the private specimen folder. This one needs
     nothing, and pins the same rule: 10.4..200.6 must scale by 256/192, which is
     what an unrounded 10.4..200.6 would not do."""
     a = np.arange(4001, dtype=np.uint16)[None, :]

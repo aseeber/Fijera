@@ -80,16 +80,71 @@ var ByteOrder = Java.type("java.nio.ByteOrder");
 var Arrays = Java.type("java.util.Arrays");
 var StringWriter = Java.type("java.io.StringWriter");
 var PrintWriter = Java.type("java.io.PrintWriter");
+var System = Java.type("java.lang.System");
+var FileInputStream = Java.type("java.io.FileInputStream");
+var InputStreamReader = Java.type("java.io.InputStreamReader");
+var BufferedReader = Java.type("java.io.BufferedReader");
 
-// The slice's own folder, from `docs/wayfinder/first-milestones.md`. Absolute,
-// because Fiji runs a script with its own install directory as the working
-// directory -- a relative path here lands in `Fiji.app/build`.
-var FOLDER = "<home>/Downloads/" +
-    "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
-    "zstack_Y65p498_bottom_fine_1000exposures";
+var REPO = "F:/PyFiji";
 var FILTER = "green_cam0";
-var OUT = "F:/PyFiji/build/zproject-reference";
+var OUT = REPO + "/build/zproject-reference";
 var WATCHDOG_MS = 900000;
+
+// ---------------------------------------------------------------- the fixture
+// The slice's own folder, from `docs/wayfinder/first-milestones.md`. It is the team's
+// private specimen folder, which no checkout carries and which used to be written out
+// here as an absolute path under one teammate's home directory. Two doors, in the order
+// `tools/fixture.py` tries them: `PYFIJI_FIXTURE_DIR` in the environment, then the
+// first real line of `<repo>/fixture.local`.
+//
+// Spelled out inline rather than `load()`ed from one place: every generator in this
+// directory is deliberately standalone, and a shared include is one more way to lose a
+// five-minute launch. It throws here, before Fiji opens anything -- a run that measures
+// a null path writes a file that looks full and says nothing, which measuring.md counts
+// as the worst outcome available.
+//
+// Still absolute once resolved, because Fiji runs a script with its own install
+// directory as the working directory -- a relative path here lands in `Fiji.app/build`.
+var SPECIMEN = "zstack_Y65p498_bottom_fine_1000exposures-20260714T234213Z-1-001/" +
+    "zstack_Y65p498_bottom_fine_1000exposures";
+
+function firstLine(path) {
+    if (!new File(path).exists()) return null;
+    // UTF-8 explicitly: a `FileReader` would read this box's windows-1252, and a path
+    // with one non-ASCII character would arrive mangled and merely "not found".
+    var br = new BufferedReader(new InputStreamReader(new FileInputStream(path), "UTF-8"));
+    try {
+        var line;
+        while ((line = br.readLine()) !== null) {
+            var s = String(line).replace(/^\s+|\s+$/g, "");
+            if (s.length > 0 && s.charAt(0) !== "#") return s;
+        }
+    } finally {
+        br.close();
+    }
+    return null;
+}
+
+function fixtureRoot() {
+    var v = System.getenv("PYFIJI_FIXTURE_DIR");
+    if (v === null || String(v).length === 0) v = firstLine(REPO + "/fixture.local");
+    if (v === null || String(v).length === 0)
+        throw "no specimen folder: set PYFIJI_FIXTURE_DIR, or put its path on one " +
+              "line in " + REPO + "/fixture.local -- see tools/fixture.py";
+    return String(v).replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+var FIXTURE_ROOT = fixtureRoot();
+var FOLDER = FIXTURE_ROOT + "/" + SPECIMEN;
+
+// How a path is spelled in anything this script commits. Only the **root** is replaced:
+// the specimen's own folder and file names are what `trimTitle` returned and what the
+// Log named when a file was skipped, so redacting them would hide a measurement rather
+// than a person. `split().join()` and not a regex, because a folder name holding a
+// regex metacharacter must not silently fail to redact.
+function redact(s) {
+    return String(s).replace(/\\/g, "/").split(FIXTURE_ROOT).join("<fixture>");
+}
 
 new File(OUT).mkdirs();
 
@@ -181,7 +236,7 @@ function writeTsv(name, rows) {
 say("step 1: the file list, stage by stage");
 try {
     var raw = new File(FOLDER).list();
-    quirk("File.list", FOLDER, raw.length + " entries");
+    quirk("File.list", redact(FOLDER), raw.length + " entries");
 
     // `Arrays.copyOf`, not `.clone()`: Nashorn does not expose a Java array's
     // `clone()` as a callable JS member, and the failure is a TypeError at the
@@ -252,7 +307,7 @@ var imp = null;
 try {
     IJ.log("\\Clear");
     var opts = "dir=[" + FOLDER + "] filter=" + FILTER + " sort";
-    quirk("options string", "IJ.run(\"Image Sequence...\")", opts);
+    quirk("options string", "IJ.run(\"Image Sequence...\")", redact(opts));
     var t0 = java.lang.System.currentTimeMillis();
     IJ.run("Image Sequence...", opts);
     var elapsed = java.lang.System.currentTimeMillis() - t0;
