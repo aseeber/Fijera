@@ -175,6 +175,35 @@ carry paths the way `File ▸ Open Recent` did, and the sweep before committing 
 **`command_survey.py` grows a tier pane**, and the asymmetric check it already carries extends:
 every invariant row PyFiji claims must match both of Fiji's recorded cells.
 
+## What running it moved
+
+[#43](https://github.com/aseeber/PyFiji/issues/43) built the effect reference and drove all
+422 labels. The decision above stands; four of the facts it rests on did not. Recorded here
+rather than edited into the Decision, because a decision record should show what it was
+decided on. Full detail in
+[`command-effects.md`](../wayfinder/command-effects.md).
+
+- **436 rows are 422 commands.** `Menus.getCommands()` is keyed by label, so two paths
+  sharing a label are one command. 14 labels sit at two paths.
+- **Four rows are irreducible, not one.** `Quit`, plus `Help ▸ Update ImageJ...` (overwrites
+  the running `ij-1.54p.jar` and rewrites the preferences), `File ▸ Print...` (the macro
+  door bypasses the print dialog, so it prints without the confirmation a click gets), and
+  `Edit ▸ Options ▸ Reset... ` — which **deleted `~/.imagej/IJ_Prefs.txt`** while recording
+  an observable of `-`. That last one is this ADR's own fifteenth-caution argument arriving
+  in the worst possible place, and it is why `NO INSTRUMENT` being *published* matters.
+- **The interface floor is wrong for 3 of the 105.** "`PlugInFilter` … write pixels by
+  contract whatever a ticket thinks" is not what the interface means: `setup()`'s returned
+  **capability flags** are. `Printer.setup("setup")` returns `DONE` (`:23`) and
+  `LutViewer.setup` returns `DOES_ALL+NO_UNDO+NO_CHANGES` (`:20`). The floor is now the
+  interface minus a cited, auditable exemption list in `command_survey.py`, so a *new*
+  invariant pixel-writer still fails the check. The check the ticket asked for is what
+  found this.
+- **"An observable identical on both" needed one refinement to discriminate at all.** The
+  tier compares the observable's **after-side**, over the union of the fields either
+  specimen moved. Comparing whole observables made every one of the first twelve rows
+  specimen-dependent, `Edit ▸ Undo` included, because a before-value belongs to the
+  precondition and the precondition differs by construction.
+
 ## What this does not decide
 
 - **Where the invariant/specimen-dependent line actually falls.** The floor is known — 105 rows

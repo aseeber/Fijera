@@ -211,6 +211,80 @@ jar — so a difference is Fiji's doing and nothing else's.
   (`Menus.java:104`) — 378 property entries against 90 built menus, and a
   `getProperty("stacks01")` on the wrong one returns null for every row while
   looking like an empty column rather than a bug.
+- **A window's position is preference-mediated, so resetting the class's statics is
+  not enough.** `ImageWindow` cascades from `private static xbase/ybase/xloc/yloc/count`
+  (`:41-45`), and clearing all four by reflection still left the same command placing
+  its output 24,16 px further along on every pass. The origin is not a static:
+  `setLocationAndSize` reads `Prefs.getLocation("image.loc")` (`:164`) and
+  `ImageWindow.close()` **writes it back** (`:458`), so the last window to close becomes
+  the next one's origin, through the preferences file. A four-pass probe showed `xbase`
+  tracking it exactly — 1552 → 1576 → 1600 → 1624. Pin the *preference*, and derive the
+  value you pin from ij1 rather than picking one: remove the key, open one window so
+  `setLocationAndSize` takes its `loc==null` branch, and freeze whatever it computes.
+  `Prefs.getLocation` rejects a point on a screen the ImageJ window is not on
+  (`Prefs.java:658-667`), and this desktop has two.
+- **Dismiss modal dialogs from a daemon that runs for the whole launch, not just
+  around the command.** Macro options are necessary and not sufficient:
+  `GenericDialog.show` does `dispose()` under them (`:1509-1512`), but
+  `OpenDialog(title, dir, name)` checks only a *title*-keyed option with **no `path=`
+  fallback** (`:64-77`), `DirectoryChooser` the same, and `YesNoCancelDialog` has no
+  macro escape at all — `Analyzer`, `TextWindow`, `RoiManager`, `ThresholdAdjuster`,
+  `Histogram` and `NextImageOpener` each reach one. The daemon matters because the
+  *setup* can prompt too: closing a Results window that holds rows asks
+  "Save N measurements?" (`TextWindow.java:353`), and that guard tests
+  `IJ.macroRunning()`, which is false outside `IJ.run`. Prefer Cancel, then No, then OK,
+  because a cancel does the least. A native `java.awt.FileDialog` has no reachable
+  button — `setVisible(false)` then `dispose()`, which every ij1 caller reads as a
+  cancel. Recording each dialog turns a hang into a measurement:
+  `dlg=MessageDialog["About Plugins" Submenu]` is an effect, and it is what the row does.
+- **`Executer.run` swallows every Throwable into a TextWindow titled "Exception"**
+  (`:74-118`), so a plugin that throws does not throw on *your* thread — the window is
+  the finding, and `getTextPanel().getText()` is the readable end of it. Two corollaries.
+  A command that merely *refuses* also arrives as a throw, because `IJ.error` calls
+  `Macro.abort()` and `IJ.run`'s `testAbort()` turns that into
+  `RuntimeException("Macro canceled")` (`IJ.java:329`); the message itself is in the Log,
+  via `IJ.redirectErrorMessages(true)`. And **never write a Nashorn stack trace into a
+  committed column** — it names your script's absolute path, which is a redaction leak
+  that arrives looking like a diagnostic. The exception's own `toString` is enough.
+- **Check an options string against every token ij1 sniffs for, not just the one that
+  bit you.** The `contains("use")` hazard below is one of **123** distinct substrings
+  that `options.contains(...)`/`indexOf(...)` tests for across the tree, and they include
+  `"z"`, `"1"`, `"no"`, `"row"`, `"open"` and `"save"` — so most paths trip something.
+  Grep them out of the source and test your candidate against all of them; that is what
+  made `path=F:/PyFiji/build/cef/w/o.tif` (which trips none) a choice rather than a hope.
+- **`Prefs.savePreferences()` has exactly two call sites in the whole v1.54p tree** —
+  `ImageJ.quit()` (`:864`) and `ij.plugin.ImageJ_Updater` (`:78`). That is what turns
+  `halt(0)` from hygiene into a guarantee: with those two unreachable, no command can
+  rewrite `IJ_Prefs.txt`. `Plugins ▸ Utilities ▸ Reset...` does reach
+  `Prefs.resetPreferences()`, but that only sets a flag consumed *inside*
+  `savePreferences()`.
+- **Bound every `EventQueue.invokeAndWait`, or a per-command timeout protects nothing.**
+  Draining the event queue between steps is the right way to let a command's
+  `invokeLater` work land before you read the state — but `invokeAndWait` has no timeout,
+  and if you call it from *setup* rather than from inside the timed section, a busy or
+  blocked EDT stalls the whole run with nothing to end it. Observed exactly that: a launch
+  stopped after one row, no exception, no timeout firing, because the stall was in the
+  reset. `invokeLater` plus a `CountDownLatch.await(3, SECONDS)` is the same barrier when
+  the EDT is free and costs three seconds when it is not — and count the timeouts, because
+  a drain that keeps failing is telling you something.
+- **A long sweep will eventually close the window you are measuring, and that rewrites
+  your preferences.** Three launches of the 419-row effect reference ended mid-sweep with
+  no exception, no final log line and no env table, and each time `IJ_Prefs.txt` had moved —
+  deleted or merely rewritten 48 bytes shorter with a fresh timestamp. The chain is short:
+  `ImageJ.windowClosing` (`:665-669`) → `quit()` → `savePreferences()` (`:864`), through a
+  listener ij1 registers on itself at `ImageJ.java:191`. **`halt(0)` is no defence** — it
+  governs the exit *your* script takes, and this is a different one. Remove the listener
+  (`getWindowListeners()`, drop the one that `== IJ.getInstance()`) and put a logging
+  `WindowAdapter` in its place, so the next attempt is recorded instead of vanishing. And
+  note which discipline caught it: backing the file up before the launch and comparing
+  after it, every time. Nothing else in a 400-row run would have noticed.
+- **One command overwrites the jar you are measuring against.**
+  `Help ▸ Update ImageJ...` (`ij.plugin.ImageJ_Updater` at the empty argument) picks
+  `versions[0]` under macro options, then calls `Prefs.savePreferences()`, writes a
+  downloaded `ij.jar` **over the running one** and `System.exit(0)`. The file keeps its
+  `ij-1.54p.jar` name while holding a different build, so nothing downstream would
+  notice. Never drive it. `Refresh Menus` is the same class at `arg=menus` and takes the
+  `updateMenus()` early return, so it is safe.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its

@@ -77,9 +77,27 @@ no observable is printed as `NO INSTRUMENT` and counted, never omitted. Not *pro
 this glossary a probe is an artifact of our own construction and the weakest rung, and
 the effect reference drives the real Fiji.
 
-**Invariant** — an observable identical across both of the effect reference's specimens
-(an 8-bit odd-count square stack against a 16-bit even-count non-square one). One that
-differs is **specimen-dependent**. This is the measured property PyFiji's evidence bar
+The reference has since **found the case that justifies the word**, and it is worse than
+the two guessed at above. `Edit ▸ Options ▸ Reset... ` records an observable of `-` —
+nothing moved — and what it did was arm `Prefs.resetPreferences()`, so the next JVM exit
+that was not `halt(0)` deleted `~/.imagej/IJ_Prefs.txt`. A row with no observable can
+destroy the artefact every measurement here rests on, which is why the backup-and-verify
+around each launch is the assertion and not the precaution
+([command-effects.md](docs/wayfinder/command-effects.md)).
+
+**Invariant** — an observable whose **after-side** is identical across both of the effect
+reference's specimens (an 8-bit odd-count square stack against a 16-bit even-count
+non-square one). One that differs is **specimen-dependent**.
+
+*After-side* is not a refinement for its own sake. Comparing whole observables made every
+one of the first twelve rows measured specimen-dependent, `Edit ▸ Undo` among them,
+because a before-value belongs to the **precondition** and the precondition differs by
+construction. And it is taken over the union of the fields *either* specimen moved,
+because "did not move" and "moved to the value it already held" are the same outcome and
+not the same diff: `File ▸ Open...` fronts an 8-bit image, so `img.bd` moves on the 16-bit
+specimen and stays put on the 8-bit one while both end at 8.
+
+This is the measured property PyFiji's evidence bar
 turns on: an invariant row's evidence *is* the effect reference, and a specimen-dependent
 row owes a purpose-built reference whose specimens separate candidate rules. The two
 bars are deliberately not named — a named tier is a thing a ticket can claim, and this
