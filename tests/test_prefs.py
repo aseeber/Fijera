@@ -511,6 +511,207 @@ def test_the_masks_are_the_bit_positions():
 
 
 # ===========================================================================
+# Where am I installed — one answer, two callers
+#
+# `Prefs.getImageJDir` and the `"imagej"` arm of `IJ.getDirectory`, which
+# `File ▸ Open Samples` needs because every sample is cached under
+# `<imagej dir>/samples`. Spans two of the four tiers above, so each test says
+# which one it is rather than the section claiming one.
+# ===========================================================================
+
+def test_the_effect_reference_measured_this_very_function():
+    """TIER 0. `<fiji>` in the reference is not a stand-in for the install root —
+    it is `IJ.getDirectory("imagej")`'s own return value, measured.
+
+    `tools/command_effects.js:349` builds the redaction token as
+    `String(IJ.getDirectory("imagej")).replace(/\\\\/g,"/").replace(/\\/$/,"")`, so
+    every `img.fi=<fiji>/samples/…` cell is this function's answer on the team's
+    running Fiji with one trailing separator stripped. That strip is the evidence
+    for the convention asserted below: it is there because the separator was.
+    """
+    effects = (DOCS / "command-effects.tsv").read_text(encoding="utf-8")
+    rows = [line.split("\t") for line in effects.split("\n")[1:] if line]
+    samples = [r for r in rows if r[1].startswith("File > Open Samples >")
+               and "img.fi=<fiji>" in r[9]]
+    assert len(samples) == 36
+    for row in samples:
+        assert "img.fi=<fiji>/samples/" in row[9], row[0]
+
+
+def test_the_answer_is_the_working_directory_with_one_separator():
+    """TIER 2. `Prefs.java:389` is `ijPath + File.separator` over a rung holding
+    `user.dir`, so the whole function is the working directory plus a separator."""
+    import os
+    from pyfiji.ij1 import ij
+    assert prefs.imagej_dir() == os.getcwd() + ij.FILE_SEPARATOR
+
+
+def test_the_drive_root_doubling_is_reproduced_not_smoothed_over(monkeypatch):
+    """TIER 2. `:389` is a bare `+`, and at a drive root `user.dir` already ends in
+    a separator — so ij1 answers `C:\\\\`. ADR 0005 reproduces Fiji's defects, and
+    asserting the doubling *away* would have been the improvement it forbids.
+    `command_effects.js:386`'s `FIJI_DIR.length > 3` guard is ij1-side corroboration
+    that the case is real.
+    """
+    import os
+    from pyfiji.ij1 import ij
+    root = "C:" + ij.FILE_SEPARATOR
+    prefs.reset()                                # a launch, so the capture is fresh
+    monkeypatch.setattr(os, "getcwd", lambda: root)
+    assert prefs.imagej_dir() == root + ij.FILE_SEPARATOR
+    # ...and `prefs_path`'s `[:-1]` takes it back off, which is why the doubling
+    # never reaches a path that gets opened.
+    assert prefs.imagej_dir()[:-1] == root
+
+
+def test_a_caller_concatenating_samples_lands_on_the_right_thing():
+    """TIER 2, and the ticket's third criterion — whose subject is
+    `IJ.getDirectory`, so it is asserted through the facade and not only on
+    `Prefs.getImageJDir`.
+
+    The convention the trailing separator exists for, and the reason
+    `Prefs.getHomeDir`'s javadoc (`:374-375`) names it as the difference between the
+    two methods. `Open Samples` reaches the cache by concatenation, so a missing
+    separator glues the directory to the folder name and an extra one doubles it.
+    """
+    import os
+    from pyfiji.ij1 import ij
+    assert ij.get_directory("imagej") + "samples" == os.path.join(os.getcwd(),
+                                                                 "samples")
+
+
+def test_the_answer_is_frozen_within_one_run_as_ij1s_is(tmp_path, monkeypatch):
+    """TIER 2, and **the assertion that stops a live `os.getcwd()` creeping back
+    in.** ij1 cannot move this answer mid-session twice over: Java has no `chdir`,
+    so `user.dir` is fixed at JVM start, and `Prefs.java:304`'s
+    `if (ImageJDir==null)` then freezes it again. `ImageJDir` is assigned at exactly
+    two lines in `Prefs.java` — the guarded `:305` and `setHomeDir`'s `:447`.
+
+    So a directory change *within* one run must not relocate the sample cache. A
+    `return os.getcwd() + sep` passes every other test in this section and fails
+    this one.
+    """
+    before = prefs.imagej_dir()
+    monkeypatch.chdir(tmp_path)
+    assert prefs.imagej_dir() == before
+
+
+def test_two_launches_from_two_directories_give_two_answers(tmp_path, monkeypatch):
+    """TIER 2, and the consequence `imagej_dir`'s docstring states out loud — for
+    *launches*, which is what the ticket asked for and what ij1 actually does.
+
+    `reset` is what makes this a second launch rather than a directory change:
+    ij1 captures `user.dir` once per JVM, so clearing the capture is the only
+    honest model of starting again somewhere else.
+    """
+    from pyfiji.ij1 import ij
+    first = prefs.imagej_dir()
+    monkeypatch.chdir(tmp_path)
+    prefs.reset()                                             # the second launch
+    second = prefs.imagej_dir()
+    assert second != first
+    assert second == str(tmp_path) + ij.FILE_SEPARATOR
+
+
+def test_the_facade_really_delegates_rather_than_recomputing(monkeypatch):
+    """TIER 2. `IJ.java:1884-1885` is `dir = Prefs.getImageJDir()`, so the facade
+    must *ask* rather than reach for the working directory itself — otherwise the
+    ticket's one-notion goal is two notions that happen to agree.
+
+    Moving the shared function's answer is the only assertion that can tell those
+    apart; equality against `prefs.imagej_dir()` cannot, since a duplicated
+    implementation satisfies it. Title matching is `toLowerCase(Locale.US)`
+    (`:1867`), so the case a caller types does not matter.
+    """
+    from pyfiji.ij1 import ij
+    monkeypatch.setattr(prefs, "imagej_dir", lambda: "Q:" + ij.FILE_SEPARATOR)
+    for spelling in ("imagej", "ImageJ", "IMAGEJ"):
+        assert ij.get_directory(spelling) == "Q:" + ij.FILE_SEPARATOR
+
+
+def test_every_other_arm_of_getDirectory_refuses_by_name():
+    """TIER 2. Thirteen of ij1's fourteen named titles reach `Menus`,
+    `OpenDialog` or a system property PyFiji has no equivalent of, and an
+    unrecognised title reaches a `DirectoryChooser`. A `None` return would be ij1's own answer for a
+    directory it cannot find, which is exactly why it must not be PyFiji's answer
+    for a branch it has not built."""
+    from pyfiji.ij1 import ij
+    from pyfiji.ij1.image_converter import NotTranscribed
+    for title in ("plugins", "macros", "luts", "home", "downloads", "current",
+                  "default", "preferences", "temp", "image", "file", "cwd",
+                  "Choose a folder"):
+        with pytest.raises(NotTranscribed) as e:
+            ij.get_directory(title)
+        assert title.lower() in str(e.value).lower(), title
+    # `startup` is the one other arm that is literally the same expression
+    # (`IJ.java:1882-1883`), and it still refuses: this ticket transcribed one
+    # arm, and a second arm arriving for free is how scope creeps.
+    with pytest.raises(NotTranscribed):
+        ij.get_directory("startup")
+
+
+def test_the_preferences_reader_asks_the_shared_function(tmp_path, monkeypatch):
+    """TIER 2, and the drift guard the ticket asks for.
+
+    `getPrefsDir`'s middle rung (`Prefs.java:420-429`) is reachable only when the
+    ImageJ directory differs from `user.dir`, which in ij1 means `-ijpath` was
+    passed. PyFiji has no `-ijpath`, so the rung is driven the only other way it
+    can be — by moving the shared function's answer — and a reader who deleted
+    the rung again would fail here.
+    """
+    from pyfiji.ij1 import ij
+    monkeypatch.chdir(tmp_path)                      # no IJ_Prefs.txt in the cwd
+    # Stubbed even though the middle rung answers before the home rung is reached:
+    # this module's rule is that the suite never reads the developer's own file, and
+    # a *broken* middle rung would otherwise fall through to it.
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path / "nohome"))
+    elsewhere = tmp_path / "installed"
+    elsewhere.mkdir()
+    (elsewhere / "IJ_Prefs.txt").write_text("menu.size=15\n", encoding="latin-1")
+    monkeypatch.setattr(prefs, "imagej_dir",
+                        lambda: str(elsewhere) + ij.FILE_SEPARATOR)
+    assert prefs.prefs_path() == elsewhere / "IJ_Prefs.txt"
+
+
+def test_that_rung_is_inert_today_and_the_transcription_says_so(tmp_path,
+                                                               monkeypatch):
+    """TIER 2. With nothing moved, the middle rung tests the *same file* the first
+    rung already tested — `user.dir` on both sides — so deriving it changes no
+    answer. Asserted rather than left implicit, because "the rung is now wired"
+    could otherwise be read as "the rung now does something."
+    """
+    from pyfiji.ij1 import ij
+    # The chdir comes before anything asks, so the capture takes `tmp_path` — this
+    # models a launch from there rather than a move after one, which is the only
+    # arrangement in which the claim below is true.
+    monkeypatch.chdir(tmp_path)
+    # The home rung is pointed at an empty directory rather than left alone: this
+    # module's own rule is that the suite never reads the developer's file, and
+    # `~/.imagej/IJ_Prefs.txt` exists on any machine with Fiji installed.
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path / "home"))
+    assert prefs.prefs_path() is None                # no rung finds a file
+    (tmp_path / "IJ_Prefs.txt").write_text("menu.size=15\n", encoding="latin-1")
+    assert prefs.prefs_path() == tmp_path / "IJ_Prefs.txt"
+    # ...and it is the first rung that answered, not the second: the second's
+    # directory is the first's.
+    assert prefs.imagej_dir() == str(tmp_path) + ij.FILE_SEPARATOR
+
+
+def test_the_home_rung_still_ends_the_search(tmp_path, monkeypatch):
+    """TIER 2. `Prefs.java:430-438` — unchanged by this ticket, and asserted so
+    that adding the middle rung cannot have shadowed it."""
+    from pyfiji.ij1 import ij
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prefs, "imagej_dir",
+                        lambda: str(tmp_path / "nowhere") + ij.FILE_SEPARATOR)
+    fake_home = tmp_path / "home"
+    (fake_home / ".imagej").mkdir(parents=True)
+    (fake_home / ".imagej" / "IJ_Prefs.txt").write_text("", encoding="latin-1")
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: fake_home))
+    assert prefs.prefs_path() == fake_home / ".imagej" / "IJ_Prefs.txt"
+
+
+# ===========================================================================
 # The reads happen where ij1's do — at class load for a static, in the UI for a row
 # ===========================================================================
 
