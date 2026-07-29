@@ -32,7 +32,7 @@ exactly one module here:
     opener.py            ij/io/Opener.java  (getFileType's whole switch and three of
                                             its twenty readers — TIFF, PGM and the
                                             zipped TIFF #49 added — plus the header
-                                            half of ij/io/FileOpener.java and three
+                                            half of ij/io/FileOpener.java and six
                                             fields of ij/io/FileInfo.java. The seam
                                             between tifffile and transcription is
                                             ADR 0012; openURL is the warm half only)
@@ -68,10 +68,12 @@ exactly one module here:
                                             name)
     url_opener.py        ij/plugin/URLOpener.java  (two of its four arguments:
                                             `"cache"` is `Cache Sample Images ` (#48)
-                                            and a sample name opens that sample
-                                            (#49). The URL dialog and the macro
-                                            install raise by name, as does the
-                                            CompositeImage gate #50 owns)
+                                            and a sample name opens that sample —
+                                            eleven rows do (#49, #50). The URL dialog
+                                            and the macro install raise by name, as
+                                            does the CompositeImage gate, whose two
+                                            arms are detected in full and handed to
+                                            #51)
     plugin_installer.py  ij/plugin/PluginInstaller.java  (only `download(String,
                                             String)`, the fetch the sample cache
                                             borrows; nothing of the installer itself)

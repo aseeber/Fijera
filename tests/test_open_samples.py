@@ -271,11 +271,15 @@ def test_the_two_refusals_say_different_things():
     not transcribed. `NeedsDecoder` names what **PyFiji** lacks, which is the only
     honest message for a row whose ij1 class is `ij.plugin.URLOpener` — a class
     #45's later tickets build.
+
+    **The `NotBuilt` example had to leave this submenu at #50**, and that is the point
+    rather than an inconvenience: it read `Bat Cochlea Volume` until #49, then `Fly Brain`
+    until #50, and now no row of `File ▸ Open Samples` takes that arm at all — every one of
+    the 36 either opens or names a decoder. So the contrast is drawn against
+    `File ▸ Import ▸ Raw...`, which is a genuine unbuilt class, and
+    `test_no_sample_row_keeps_the_class_naming_refusal` records that the arm is empty here.
     """
-    # `Fly Brain` is one of the ten #45 still has to build, so its ij1 class is the
-    # useful answer today. (This read `Bat Cochlea Volume` until #49 built it.)
-    assert refusal("Fly Brain") == (
-        'ij1 answers this row with ij.plugin.URLOpener("flybrain.zip")')
+    assert refusal("Raw...") == "ij1 answers this row with ij.plugin.Raw"
     assert refusal("Blobs") == "PyFiji has no GIF decoder yet"
     assert "URLOpener" not in refusal("Blobs")
 
@@ -327,34 +331,36 @@ def test_the_twenty_five_are_exactly_the_rows_out_of_45s_scope():
     assert named == refusing
 
 
-def test_the_ten_45_still_has_to_build_keep_the_class_naming_refusal():
-    """**It was twelve, then eleven, and now ten — and this test is how each was seen.**
+def test_no_sample_row_keeps_the_class_naming_refusal():
+    """**It was twelve, then eleven, then ten, and now none — three designed hand-offs.**
 
-    #47 wrote it over the eleven rows #45 builds *plus* `Cache Sample Images `, saying
+    #47 wrote this over the eleven rows #45 builds *plus* `Cache Sample Images `, saying
     the class-naming refusal *"stops being truthful the moment #48 lands, which is what
-    makes this the assertion that notices"*. #48 landed and it failed on exactly that
-    row. #49 built `Bat Cochlea Volume` and it failed again, on exactly that one. Two
-    designed hand-offs, both fired.
+    makes this the assertion that notices"*. #48 landed and it failed on exactly that row.
+    #49 built `Bat Cochlea Volume` and it failed again, on exactly that one. #50 built the
+    remaining ten and it failed a third time, on all ten at once. Every hand-off fired.
 
-    The ten remain, and they stay honest for the same reason the eleven did: PyFiji has
-    a zipped-TIFF reader now, but each of these needs something else first — a
-    `CompositeImage`, a mid-slice `setSlice`, a calibration, a LUT — so *"ij1 answers
-    this row with ij.plugin.URLOpener(...)"* is still the most useful thing a click can
-    say about them.
+    So the assertion inverts, and what it now says is the end of #45: **`NotBuilt` answers
+    no row of this submenu.** Twelve open something and twenty-five name a decoder PyFiji
+    has not got, which is a truthful message that stays truthful — it describes PyFiji's
+    own gap rather than a class that is now transcribed.
+
+    The arm itself is deliberately still in `_register_builtins`' loop, because that loop
+    is what makes this checkable: a row Fiji adds tomorrow lands in `NotBuilt` and fails
+    here rather than opening nothing quietly. `tests/test_open_samples_rows.py` asserts the
+    partition from the other side, over the two sets rather than over the outcome.
     """
-    built_later = [
-        "Bat Cochlea Renderings", "Fly Brain", "MRI Stack",
-        "M51 Galaxy (16-bits)", "T1 Head (16-bits)", "T1 Head Renderings",
-        "Sintered Alumina (2.6MB)", "First-instar brain (6.3MB)",
-        "Malaria Sporozoites (9.2MB)", "Tracks for TrackMate (807K)"]
-    assert len(built_later) == 10
-    for label in built_later:
-        factory, arg = executer.COMMANDS[label]
-        assert factory is executer.NotBuilt, label
-        assert refusal(label) == f"ij1 answers this row with {arg}"
-        assert arg.startswith("ij.plugin.URLOpener(")
-    # And the two that now run, which is #48 and #49 seen from this file.
     from pyfiji.ij1.url_opener import URLOpener
+
+    rows = {r["label"] for r in measured_leaves()} & set(executer.COMMANDS)
+    by_factory = {}
+    for label in rows:
+        by_factory.setdefault(executer.COMMANDS[label][0], []).append(label)
+    assert executer.NotBuilt not in by_factory, by_factory.get(executer.NotBuilt)
+    assert len(by_factory[URLOpener]) == 12
+    assert len(by_factory[executer.NeedsDecoder]) == 25
+    # And every one of the twelve carries the argument ij1's command table holds, which is
+    # what #48's row and #49's row each established one at a time.
     assert executer.COMMANDS["Cache Sample Images "] == (URLOpener, "cache")
     assert executer.COMMANDS["Bat Cochlea Volume"] == (URLOpener,
                                                       "bat-cochlea-volume.zip")
