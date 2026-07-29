@@ -127,7 +127,7 @@ Twenty-five rows take it and keep it, because they are out of #45's scope perman
 
 | gap | rows | why PyFiji has nothing |
 | --- | --- | --- |
-| JPEG decoder | 11 | `Toolkit.createImage` (`Opener.java:700`, reached from `case JPEG` at `:353`) — no ij1 source to transcribe |
+| JPEG decoder | 11 | `Toolkit.createImage` (`Opener.java:700`, reached from `case JPEG` at `:353`) — no ij1 source to transcribe; **matched bit-exactly**, [jdk-image-decoders.md](jdk-image-decoders.md) |
 | GIF decoder | 4 | the same call; see below |
 | PNG decoder | 1 | `openUsingImageIO` (`:749`, the read at `:754`), reached from `case PNG` at `:359` |
 | DICOM decoder | **1** | a 6118-line class. `Cardio (RGB DICOM)` only — see the row below |
@@ -814,10 +814,21 @@ where to start, flagged as unverified.
 The JDK ticket carries the largest single share and is the one that must not start by writing
 a decoder: these sixteen rows have **no ij1 source to transcribe**, because ij1 hands the
 bytes to `Toolkit.createImage` (`Opener.java:700`) and `ImageIO.read` (`:749`, the read at `:754`)
-and keeps what comes back. The fidelity target is another implementation's output, and for a baseline JPEG
-two conforming decoders may legitimately disagree by ±1 — so the answer may be *"yes for PNG
-and GIF, no for JPEG"*, which would change how every reader row in this repo is evidenced.
-That is a decision, not a build, and 11 of the 16 are JPEGs.
+and keeps what comes back. The fidelity target is another implementation's output.
+
+> **Measured, and the prediction here was wrong.** This paragraph read *"for a baseline JPEG
+> two conforming decoders may legitimately disagree by ±1 — so the answer may be 'yes for
+> PNG and GIF, no for JPEG'"*. It is **yes for all three**:
+> [`jdk-image-decoders.md`](jdk-image-decoders.md) reproduces all sixteen rows' `img.px`
+> digests with Pillow, bit for bit, and `tools/jdk_decoders.py --check` agrees with this
+> submenu's own effect reference 16/16. JPEG is not a tolerance question, because the JDK
+> is not running its own IDCT — OpenJDK 8 bundles **IJG libjpeg 6b** and Pillow binds
+> libjpeg-turbo, which documents mathematical compatibility with 6b. Two other claims here
+> also moved: `Toolkit.createImage` reaches `sun.awt.image.JPEGImageDecoder`, **not**
+> `com.sun.imageio` (they share the native library, which is why they agree); and
+> `convertGrayJpegTo8Bits` fires on **three** of the eleven, not on all the grey ones,
+> because a one-component JPEG arrives from AWT already 8-bit indexed. The one real
+> divergence is 4:4:0 chroma subsampling, which no row uses.
 
 ### What the counts moved to
 

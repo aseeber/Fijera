@@ -1,0 +1,17 @@
+label	file	fmt	jdk.repr	py.mode	py.note	shape	px	diff	frac	maxd	chan	parity	hist	worst	pal.diff	pal.maxd	naive.diff	naive.maxd	naive.frac	py.px	jdk.px	px.match	verdict
+AuPbSn 40	AuPbSn40.jpg	JPEG	indices	L	grey	same	247200	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	14204b66	14204b66	yes	EXACT
+Blobs	blobs.gif	GIF	indices	P	indices+palette	same	65024	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	ee68f65d	ee68f65d	yes	EXACT
+Boats	boats.gif	GIF	indices	L	grey	same	414720	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	2a0314e8	2a0314e8	yes	EXACT
+Cell Colony	Cell_Colony.jpg	JPEG	indices	L	grey	same	165648	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	46b60a3a	46b60a3a	yes	EXACT
+Clown	clown.jpg	JPEG	rgb	RGB	rgb	same	64000	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	cd66d465	cd66d465	yes	EXACT
+Dot Blot	Dot_Blot.jpg	JPEG	indices	RGB	rgb	same	144666	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns RGB with no palette, and ij1 defaults to the same ramp)	0	-	-	-	ff3f1642	ff3f1642	yes	EXACT
+Embryos	embryos.jpg	JPEG	rgb	RGB	rgb	same	1920000	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	99f6727b	99f6727b	yes	EXACT
+Gel	gel.gif	GIF	indices	L	grey	same	128892	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	db6d6436	db6d6436	yes	EXACT
+Leaf	leaf.jpg	JPEG	rgb	RGB	rgb	same	226122	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	974526ab	974526ab	yes	EXACT
+Line Graph	LineGraph.jpg	JPEG	indices	L	grey	same	183696	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	d9738732	d9738732	yes	EXACT
+Nile Bend	NileBend.jpg	JPEG	rgb	RGB	rgb	same	17640000	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	5d8bb829	5d8bb829	yes	EXACT
+Particles	particles.gif	GIF	indices	P	indices+palette	same	2000000	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	fe55ef42	fe55ef42	yes	EXACT
+TEM Filter	TEM_filter_sample.jpg	JPEG	indices	RGB	rgb	same	208500	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns RGB with no palette, and ij1 defaults to the same ramp)	0	-	-	-	4c0a4976	4c0a4976	yes	EXACT
+Tree Rings	Tree_Rings.jpg	JPEG	indices	L	grey	same	290952	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	a569a0ea	a569a0ea	yes	EXACT
+Centipede Drawing (45KB)	centipede-drawing.jpg	JPEG	indices	RGB	rgb	same	131054	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns RGB with no palette, and ij1 defaults to the same ramp)	0	-	-	-	82d99771	82d99771	yes	EXACT
+Centipede Mivart (43KB)	centipede-mivart.png	PNG	indices	P	indices+palette	same	1022424	0	0.000000	0	0@0	even=0 odd=0	-	-	0/2	0	-	-	-	2e435489	2e435489	yes	EXACT
