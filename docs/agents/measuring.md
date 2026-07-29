@@ -426,7 +426,50 @@ Two rules worth carrying in before reading it:
 `tools/menupopup.py` make each comparison a command rather than an act of
 archaeology.
 
+## Redaction
+
+**Nothing committed names anybody's machine**, and
+[`tools/redaction_sweep.py`](../../tools/redaction_sweep.py) is the check —
+`python tools/redaction_sweep.py --check`, also run by `tests/test_redaction.py`. Its
+surface is `git ls-files --cached --others --exclude-standard`: everything that would go
+into a commit, which is deliberately wider than the file the current ticket wrote.
+
+**The private specimen folder's location is a pointer, not a path.**
+`PYFIJI_FIXTURE_DIR` in the environment, or one line in a gitignored `fixture.local` at
+the repo root; [`tools/fixture.py`](../../tools/fixture.py) resolves both and every
+caller skips through `fixture.absent()` when neither is set. The Nashorn generators read
+the same two doors and throw before Fiji opens anything. `fixture.local` is the one place
+in the tree a path may be written down, and it is ignored for exactly that reason.
+
+Four things that make the sweep work, three of them learned by getting it wrong:
+
+- **A sweep that only sees freshly generated TSVs certifies one file and gets quoted as
+  having certified the repo.** Ten committed source files and five references carried an
+  absolute path under one teammate's home directory for four tickets. Not one was a fresh
+  TSV, so not one was ever looked at.
+- **`grep -I` silently skips a file with a NUL byte, and reports
+  `Binary file … matches` where a hit belongs.** `tools/slice_reference.js` holds four
+  control bytes in its PNM header specimens, so its leak was invisible to every grep ever
+  run here — the walk's filter became a silence in the output for the second time in one
+  ticket. Read bytes in Python and **assert the unread set is empty**, or the next such
+  file drops out the same way.
+- **A UNC pattern over *source* is 34-for-34 false.** In source a doubled backslash is an
+  escape, and this tree discusses `\\n`, `\\uXXXX`, `\\s+`, `\\Clear`, `\\Display1` and
+  `C\\:\\\\Users` constantly. The distinction is drawable over a runtime *value*, which
+  is where `command_effects.js` draws it and why the rule is right there and wrong in a
+  source sweep. Same for case: `IJ.getDir("downloads")` is ij1's own API, so
+  case-insensitivity cost eleven false hits before the pattern was measured.
+- **Name the class, not the incident, and fire every pattern at a planted line.**
+  `Users/<one teammate>` would have caught all fifteen and let the next teammate through,
+  so the pattern is any Windows user directory. And a redaction check's real failure mode
+  is being green because the regex never matches anything — so the terms are assembled
+  from halves (`"And" + "rew"`), the sweep is inside its own surface, there is no
+  exemption list, and each pattern has a test that plants a line for it.
+
 ## Environment
+
+**The fixture:** `PYFIJI_FIXTURE_DIR` or `fixture.local` — see Redaction above and
+`python tools/fixture.py`, which prints where this machine thinks the folder is.
 
 Python 3.10 (`C:\Program Files\Python310`) and `uv` are present. The repo-root
 `.venv` has PySide6, wxPython, Dear PyGui, numpy, Pillow, tifffile and pytest,
