@@ -903,3 +903,77 @@ def test_the_rgb_rows_report_a_direct_lut_and_a_packed_digest(label, tmp_path):
     assert cs.stack_digest(imp) == cell["img.px"]
     assert imp.planes.plane(0, 0, 0).dtype == np.uint32
     assert int(imp.planes.plane(0, 0, 0)[0, 0]) >> 24 == 0xFF
+
+
+# ---------------------------------------------------------------------------
+# 9. `CT (16-bit DICOM)` is a TIFF, and was never waiting on DICOM (#51)
+# ---------------------------------------------------------------------------
+# Found while scoping #51's hand-off, by opening the two `.dcm.zip` archives instead of
+# reading their names. #45 classified both DICOM rows off the argument's extension —
+# `executer.OPEN_SAMPLES_GAPS`' own comment calls that derivation out as the thing not to
+# do — and for one of the two the extension lies about the bytes.
+
+def test_the_ct_row_holds_a_tiff_and_the_cardio_row_holds_a_dicom(cached_sample):
+    """One `.dcm.zip` is a DICOM and the other is a big-endian TIFF.
+
+    `ct.dcm.zip` holds a single entry named `ct.dcm.tif` whose first four bytes are
+    `MM\0*` — ij1's own big-endian TIFF magic (`TiffDecoder.java`, and PyFiji's
+    `get_file_type_bytes`). Whoever built that sample converted it and kept `.dcm` in the
+    filename. `cardio.dcm.zip` really is one: `DICM` at offset 128, which is where the
+    standard puts it and where `Opener.getFileType` looks.
+
+    So the gap for `CT (16-bit DICOM)` is **not** a DICOM decoder, and saying so was a
+    false statement about the file — the row resolves through `openZip` → `openTiff`, the
+    same path as the nine `.zip` rows #45 built. What it *is* waiting on is pinned by the
+    test below.
+    """
+    import zipfile
+
+    with zipfile.ZipFile(cached_sample("CT (16-bit DICOM)")) as z:
+        assert z.namelist() == ["ct.dcm.tif"]
+        assert z.read("ct.dcm.tif")[:4] == b"MM\x00*"
+
+    with zipfile.ZipFile(cached_sample("Cardio (RGB DICOM)")) as z:
+        assert z.namelist() == ["Cardio.dcm"]
+        assert z.read("Cardio.dcm")[128:132] == b"DICM"
+
+    gaps = executer.OPEN_SAMPLES_GAPS
+    assert "DICOM" not in gaps["CT (16-bit DICOM)"]
+    assert gaps["Cardio (RGB DICOM)"] == "DICOM decoder"
+
+
+def test_the_ct_row_already_matches_every_key_but_two(cached_sample, tmp_path):
+    """21 of its 23 keys match through the reader #45 built. **Exactly two do not.**
+
+    This is the same shape as the precondition's *"eleven of thirteen terms and names the
+    other two"*: asserting which keys differ is what makes *"nearly free"* evidence rather
+    than an impression, and it fails the moment someone builds one of the two without the
+    other.
+
+    Both come out of the ImageJ description, which `read_header` already recovers whole:
+
+    * **`img.cal`'s seventh field** — `getFunction()`. The file carries `cf=0`, `c0=-32768.0`,
+      `c1=1.0`, `vunit=Gray Value`: verbatim `Calibration.setSigned16BitCalibration()`
+      (`Calibration.java:495-500`), which is what ImageJ 1.48j applied because the DICOM
+      header says `Pixel Representation: 1` — signed 16-bit. **Not** the Rescale Intercept
+      and Slope, which that header gives as -1024 and 1. PyFiji answers `20`
+      — `Calibration.NONE` — because `FileOpener.setCalibration`'s calibration-function
+      block is not transcribed. No row #50 built carries one.
+    * **`img.labels`** — the metadata's `Labels` is `["ct.dcm"]`, a slice label on a
+      single-image TIFF. PyFiji leaves it unset.
+
+    Everything else already agrees, `img.px` and the `min=`/`max=` display range included,
+    which is why this row belongs with a reader ticket and not with the 6118-line DICOM one.
+    """
+    cached_sample("CT (16-bit DICOM)")
+    cell = ROWS["CT (16-bit DICOM)"]["after_a"]
+    keys = [key for key, _ in cs.cell_keys(cell)]
+
+    cs.precondition("a", tmp_path / "a")
+    url_opener.open_sample("ct.dcm.zip")
+
+    want, got = dict(cs.cell_keys(cell)), dict(cs.cell_keys(cs.observable(keys)))
+    assert sorted(k for k in keys if want[k] != got[k]) == ["img.cal", "img.labels"]
+    assert want["img.cal"].split(",")[-1] == "0"     # STRAIGHT_LINE, from `cf=0`
+    assert got["img.cal"].split(",")[-1] == "20"     # Calibration.NONE
+    assert want["img.cal"].rsplit(",", 1)[0] == got["img.cal"].rsplit(",", 1)[0]

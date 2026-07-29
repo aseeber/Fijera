@@ -545,9 +545,17 @@ CODE_SUBMENUS = {
 #: `readFromProps` flag is what sends `getMenu` into `addSubMenu` (`:874-875`) — so
 #: the thirty `open01`-`open30` rows and the twelve `import01`-`import12` rows are
 #: read by exactly the loop `Stacks` uses, without `addSubMenu` being called by
-#: name anywhere near the File menu. Three other submenus take the same route and
-#: are **not** here because nothing has measured them: `File>New`, `File>Save As`
-#: and `Image>Adjust`.
+#: name anywhere near the File menu.
+#:
+#: **Twenty-one other submenus take this route, not three** (#51). `getMenu(path, true)`
+#: appears **26 times** in `Menus.java` (`:111`-`:255`) and this table holds five of them,
+#: so the props loop is how most of ij1's tree is built rather than a File-menu curiosity
+#: — the count here used to say *three*, which read it the other way and named only the
+#: File and Image rows nearest at hand. Twenty of the twenty-one are **not** here because
+#: nothing has measured them, `File>New`, `File>Save As` and `Image>Adjust` among them.
+#: The twenty-first is `Image ▸ Lookup Tables` (`:189`): its rows *are* on screen, from
+#: `SUBMENU_ITEMS`' measured list rather than from this loop — same submenu, different
+#: provenance, which is the distinction that table's own heading draws.
 #:
 #: `Open Samples` is also the one entry where the derived prefix **collides with a
 #: sibling's**: `submenu_key` truncates at the first space, so both `Open Samples`

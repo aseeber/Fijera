@@ -291,7 +291,10 @@ DECODERS = {
         "Centipede Drawing (45KB)"],
     "GIF decoder": ["Blobs", "Boats", "Gel", "Particles"],
     "PNG decoder": ["Centipede Mivart (43KB)"],
-    "DICOM decoder": ["Cardio (RGB DICOM)", "CT (16-bit DICOM)"],
+    # One DICOM, not two. `ct.dcm.zip` holds a big-endian TIFF and opens through
+    # `openTiff` today — #51, and `test_open_samples_rows.py` §9 has the bytes.
+    "DICOM decoder": ["Cardio (RGB DICOM)"],
+    "pixel-value calibration": ["CT (16-bit DICOM)"],
     "CompositeImage": [
         "Confocal Series", "Mitosis (5D stack)", "Organ of Corti (4D stack)",
         "Fluorescent Cells", "Neuron (5 channels)", "HeLa Cells (48-bit RGB)"],
@@ -306,8 +309,13 @@ def test_each_out_of_scope_row_names_the_decoder_it_waits_on(needs, label):
 
     `HeLa Cells (48-bit RGB)` is the row counted twice: it needs `CompositeImage`
     *and* the ROI decoder, so its message names both and this parametrisation finds
-    it under each. That is why 11 + 4 + 1 + 2 + 6 + 2 is 26 and the row count is
+    it under each. That is why 11 + 4 + 1 + 1 + 1 + 6 + 2 is 26 and the row count is
     25.
+
+    The two single-row gaps are the two `.dcm.zip` rows, and they are separate because
+    only one of them holds a DICOM (#51). The other holds `ct.dcm.tif` and needs two
+    fields of an ImageJ description, so naming a 6118-line class for it was a false
+    statement about the file rather than a coarse one.
 
     **The shape is asserted as well as the name, and a mutation is why.** Replacing
     `NeedsDecoder`'s message with `NotBuilt`'s left every one of these 26 passing,
