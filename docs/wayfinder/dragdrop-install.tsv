@@ -1,0 +1,40 @@
+ij.class	ij.ImageJ
+frame.component	ij.ImageJ
+frame.dropTarget	java.awt.dnd.DropTarget
+frame.dropTarget.active	true
+frame.listener	ij.plugin.DragAndDrop
+frame.listener.identity	693213767
+toolbar.component	ij.gui.Toolbar
+toolbar.dropTarget	java.awt.dnd.DropTarget
+toolbar.dropTarget.active	true
+toolbar.listener	ij.plugin.DragAndDrop
+toolbar.listener.identity	693213767
+statusbar.component	java.awt.Panel
+statusbar.dropTarget	java.awt.dnd.DropTarget
+statusbar.dropTarget.active	true
+statusbar.listener	ij.plugin.DragAndDrop
+statusbar.listener.identity	693213767
+listeners.all_same	true
+listener.declaredFields	iterator,convertToRGB,virtualStack,openAsVirtualStack
+Prefs.getGuiScale	1
+Toolbar.getButtonSize	30
+frame.x	1552
+frame.y	0
+frame.width	625
+frame.height	116
+toolbar.x	8
+toolbar.y	51
+toolbar.width	609
+toolbar.height	31
+statusbar.x	8
+statusbar.y	82
+statusbar.width	609
+statusbar.height	26
+frame.insets	51,8,8,8
+boundary.frame_x	585
+boundary.band_width	40
+boundary.toolbar_local_x	585
+toolbar.local_band_width	24
+status.dragdrop	<<Drag and Drop>>
+status.virtualstack	<<Open as virtual stack or text image>>
+status.cleared	[(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; ]

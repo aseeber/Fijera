@@ -99,6 +99,22 @@ exactly one module here:
     plugin_installer.py  ij/plugin/PluginInstaller.java  (only `download(String,
                                             String)`, the fetch the sample cache
                                             borrows; nothing of the installer itself)
+    drag_and_drop.py     ij/plugin/DragAndDrop.java  (the whole class **except**
+                                            `run(String)`, which is four AWT
+                                            `DropTarget` registrations and so is
+                                            `ui/`'s — the omission is deliberate and
+                                            its docstring says so. The right-edge rule
+                                            is *measured*, not read: its two terms are
+                                            in different coordinate spaces. `openFile`'s
+                                            four other arms, `openURL` and the Linux
+                                            and macOS branches raise or are named
+                                            absences — #62)
+    open_dialog.py       ij/io/OpenDialog.java  (only the four `private static` fields a
+                                            **drop** writes, `:196-198`, plus their
+                                            getters. The chooser itself forks on
+                                            `Prefs.useJFileChooser` and which arm Fiji
+                                            takes is #61's measurement, so
+                                            `show_dialog` raises by name — #62)
     roi.py               ij/gui/Roi.java
     byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java

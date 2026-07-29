@@ -1,0 +1,22 @@
+fiji	nonempty.t0	[<<Drag and Drop>>]
+fiji	nonempty.t1500	[<<Drag and Drop>>]
+fiji	nonempty.t4000	[<<Drag and Drop>>]
+fiji	empty.t0	[(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; ]
+fiji	empty.t1500	[(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; ]
+fiji	empty.t4000	[(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; ]
+fiji	virtual.t0	[<<Open as virtual stack or text image>>]
+fiji	cleared_again.t0	[(Fiji Is Just) ImageJ 2.14.0/1.54p; Java 1.8.0_322 [64-bit]; ]
+fiji	statusLine.class	javax.swing.JLabel
+fiji	statusLine.parent	java.awt.Panel
+fiji	statusLine.visible	true
+fiji	statusLine.bounds	0,4,334,18
+stock-ij1	ij.class	ij.ImageJ
+stock-ij1	statusLine.class	javax.swing.JLabel
+stock-ij1	nonempty	[<<Drag and Drop>>]
+stock-ij1	empty	[]
+stock-ij1	frame.listener	ij.plugin.DragAndDrop
+stock-ij1	toolbar.listener	ij.plugin.DragAndDrop
+stock-ij1	statusbar.listener	ij.plugin.DragAndDrop
+stock-ij1	frame.size	615x100
+stock-ij1	toolbar.x	8
+stock-ij1	buttonSize	30
