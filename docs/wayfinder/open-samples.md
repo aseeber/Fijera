@@ -735,7 +735,7 @@ one host, and this submenu exercises only the second.
 
 So `opener.open_cached_image`'s cache-miss refusal is still the right call — one cell on a
 different row does not evidence any of the 36 on that path — but its stated reason is now
-narrower than "unmeasured", and the URL ticket owns revisiting it.
+narrower than "unmeasured", and [the URL ticket](https://github.com/aseeber/PyFiji/issues/56) owns revisiting it.
 
 **And 81 rows moved nothing the reference can see**, published alongside: 65 `OK`, 12 whose
 effect is outside the JVM, 4 `NOT RUN`. `after=-` is never a passing grade, and
@@ -805,11 +805,11 @@ where to start, flagged as unverified.
 
 | | rows | shape |
 | --- | --- | --- |
-| `CompositeImage` | 6 | a **measurement** first — the divergence above — then the three modes and an RGB48 read |
-| JDK-delegated decoders | 16 | **research**: is bit-exact agreement with `com.sun.imageio` reachable from Python at all? |
-| ROI decoder | 2 | plus every TIFF anywhere carrying a saved selection or overlay |
-| DICOM | **1** | `Cardio (RGB DICOM)` against 6118 lines — the worst evidence-per-line in the submenu |
-| `File ▸ Import ▸ URL...` | 1 | `URLOpener`'s 38th row, empty argument, the whole dialog arm — a different submenu |
+| [`CompositeImage`](https://github.com/aseeber/PyFiji/issues/52) | 6 | a **measurement** first — the divergence above — then the three modes and an RGB48 read |
+| [JDK-delegated decoders](https://github.com/aseeber/PyFiji/issues/53) | 16 | **research**: is bit-exact agreement with `com.sun.imageio` reachable from Python at all? |
+| [ROI decoder](https://github.com/aseeber/PyFiji/issues/54) | 2 | plus every TIFF anywhere carrying a saved selection or overlay |
+| [DICOM](https://github.com/aseeber/PyFiji/issues/55) | **1** | `Cardio (RGB DICOM)` against 6118 lines — the worst evidence-per-line in the submenu |
+| [`File ▸ Import ▸ URL...`](https://github.com/aseeber/PyFiji/issues/56) | 1 | `URLOpener`'s 38th row, empty argument, the whole dialog arm — a different submenu |
 
 The JDK ticket carries the largest single share and is the one that must not start by writing
 a decoder: these sixteen rows have **no ij1 source to transcribe**, because ij1 hands the
@@ -878,16 +878,16 @@ reference, ij1's source in the build tree, and the sample bytes already on disk.
   be findings, and the five decoder tickets are raised — see the section above for each. What
   it hands on is a starting point per ticket rather than a queue:
 
-  1. **The composite ticket starts from a table, not from a hypothesis.** `mode=` is ruled
+  1. **[The composite ticket](https://github.com/aseeber/PyFiji/issues/52) starts from a table, not from a hypothesis.** `mode=` is ruled
      out, both LUT digests are identified, and one candidate is left standing and flagged
      unverified. It is also told that a row ending grey must emit **no** `img.lut` key.
-  2. **The JDK ticket starts by not writing a decoder.** Sixteen rows, no ij1 source, and a
+  2. **[The JDK ticket](https://github.com/aseeber/PyFiji/issues/53) starts by not writing a decoder.** Sixteen rows, no ij1 source, and a
      question about bit-exactness against `com.sun.imageio` whose answer decides whether the
      follow-on is one ticket or three — or an ADR.
-  3. **The DICOM ticket is one row, not two**, and it inherits a contradiction worth an hour:
+  3. **[The DICOM ticket](https://github.com/aseeber/PyFiji/issues/55) is one row, not two**, and it inherits a contradiction worth an hour:
      `Cardio (RGB DICOM)` records `img.dmax=254` where ADR 0012 established RGB's display
      range is a fixed `0..255` from a field initialiser. One of the two documents is wrong.
-  4. **The URL ticket has one measured cell and it is the cold path** — the only one in the
+  4. **[The URL ticket](https://github.com/aseeber/PyFiji/issues/56) has one measured cell and it is the cold path** — the only one in the
      reference. Four of its five arms have no cell at all, so they are evidenced from source
      and refused by name where unbuilt.
   5. **`CT (16-bit DICOM)` is looking for a home.** Two fields of an ImageJ description away
