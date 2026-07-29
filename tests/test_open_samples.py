@@ -298,7 +298,12 @@ DECODERS = {
     "CompositeImage": [
         "Confocal Series", "Mitosis (5D stack)", "Organ of Corti (4D stack)",
         "Fluorescent Cells", "Neuron (5 channels)", "HeLa Cells (48-bit RGB)"],
-    "ROI decoder": ["Image with Overlay", "HeLa Cells (48-bit RGB)"],
+    # Not "ROI decoder" — that is built (#54). Both rows wait one level up, on the
+    # bounds Fiji recomputes *after* decoding: `TextRoi.updateBounds` re-measures
+    # through `g.getFontMetrics`, and `HeLa Cells`' single overlay ROI is one of those
+    # despite the cell's `0:` reading as a rectangle.
+    "TextRoi bounds from font metrics": [
+        "Image with Overlay", "HeLa Cells (48-bit RGB)"],
 }
 
 

@@ -133,7 +133,7 @@ Twenty-five rows take it and keep it, because they are out of #45's scope perman
 | DICOM decoder | **1** | a 6118-line class. `Cardio (RGB DICOM)` only — see the row below |
 | pixel-value calibration | 1 | `CT (16-bit DICOM)`, whose `.dcm.zip` holds a **TIFF** (#51) |
 | `CompositeImage` | 6 | `URLOpener.java:42-51` — **two** arms, and the six split across them |
-| ROI decoder | 2 | a selection in a TIFF tag; `HeLa Cells (48-bit RGB)` needs this **and** `CompositeImage` |
+| `TextRoi` bounds from font metrics | 2 | **not** a ROI decoder — that is built (#54). Both rows hold a `TextRoi`, whose bounds AWT re-measures; `HeLa Cells (48-bit RGB)` needs this **and** `CompositeImage` |
 
 Every citation in that table is the **warm** path's, which is the one #45 measured. The
 cold path reaches different methods for the same formats — `openJpegOrGifUsingURL`
@@ -807,7 +807,7 @@ where to start, flagged as unverified.
 | --- | --- | --- |
 | [`CompositeImage`](https://github.com/aseeber/PyFiji/issues/52) | 6 | a **measurement** first — the divergence above — then the three modes and an RGB48 read |
 | [JDK-delegated decoders](https://github.com/aseeber/PyFiji/issues/53) | 16 | **research**: is bit-exact agreement with `com.sun.imageio` reachable from Python at all? |
-| [ROI decoder](https://github.com/aseeber/PyFiji/issues/54) | 2 | plus every TIFF anywhere carrying a saved selection or overlay |
+| [ROI decoder](https://github.com/aseeber/PyFiji/issues/54) | 2 | plus every TIFF anywhere carrying a saved selection or overlay. **Built, and it closed neither row** — see below |
 | [DICOM](https://github.com/aseeber/PyFiji/issues/55) | **1** | `Cardio (RGB DICOM)` against 6118 lines — the worst evidence-per-line in the submenu |
 | [`File ▸ Import ▸ URL...`](https://github.com/aseeber/PyFiji/issues/56) | 1 | `URLOpener`'s 38th row, empty argument, the whole dialog arm — a different submenu |
 
@@ -927,3 +927,36 @@ reference, ij1's source in the build tree, and the sample bytes already on disk.
   disagreement that was `getRGB` applying the sRGB transfer function to `TYPE_BYTE_GRAY`'s
   *linear* space. Not "read the wrong source" — **"compared against the wrong extraction"**,
   which is the same error one level down and is not what this document's cautions warn about.
+- **[#54](https://github.com/aseeber/PyFiji/issues/54) is done, and it closed neither of its
+  two rows.** `RoiDecoder` is built (`ij1/roi_decoder.py`) and asserted against a running
+  Fiji: `single.tif`'s selection and its two-ROI overlay match `tiff-reference.tsv`'s
+  `imp roi` and `imp overlay` exactly. What it did **not** do is produce either sample row's
+  `img.ovl`, and the reason is the one thing this document got wrong about them.
+
+  **`img.ovl` cannot distinguish a `TextRoi` from a rectangle, and both rows exploit that.**
+  The key is `type:x,y,w,h` per ROI (`ovlStr`), and `TextRoi extends Roi`, so a `TextRoi`
+  reports runtime type **`0` — `RECTANGLE`**. Read off the cell:
+
+  | row | this document said | the bytes say |
+  | --- | --- | --- |
+  | `Image with Overlay` | 13 ROIs, all type 4 `TRACED_ROI` | **three** stored types: 4 traced, 5 rect, 4 line — and of the "rects", **4 are `TextRoi`** and the 4 lines are all `Arrow` |
+  | `HeLa Cells (48-bit RGB)` | 1 ROI, type 0 `RECTANGLE`, *"the simplest case there is"* | **one `TextRoi`**, `SansSerif` PLAIN 14 — the hardest case in the set |
+
+  So of `Image with Overlay`'s thirteen, **five** decode from the file and **eight** do not,
+  because ij1 recomputes their bounds *after* decoding: `TextRoi.updateBounds` re-measures
+  width and height through `g.getFontMetrics` (`TextRoi.java:489-504`) and `Arrow.getBounds`
+  returns the arrowhead's envelope (`Arrow.java:290-295`). The proof is arithmetic rather
+  than inferred — `HeLa Cells`' overlay is **300** px wide in the file and **271** in the
+  cell, same origin, so something between the two re-measured it.
+
+  **The pair was supposed to be a hard case and an easy one. It is the same hard case
+  twice**, and the easy one was easy only because its cell lies about its type. What both
+  rows wait on is the AWT font-metric surface [`awt-peer-metrics.tsv`](awt-peer-metrics.tsv)
+  measures for dialogs — a ticket about *text*, not about readers, and nothing to do with
+  #52 for `HeLa Cells` beyond the two keys it already owed.
+
+  **Also settled: the selection half, which no row in this submenu reaches.** #54 warned that
+  a ticket stopping when both rows pass would leave `getRoi()` unevidenced. `single.tif`
+  carries a selection in tag 50838, so it is evidenced — by the one specimen in the tree
+  that has one, commissioned by [ADR 0012](../adr/0012-reader-packages.md) for an unrelated
+  reason two tickets earlier.

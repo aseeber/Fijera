@@ -94,8 +94,9 @@ NOT TRANSCRIBED
 
 The other 17 formats and `HandleExtraFileTypes`; the density-calibration function
 (`cf`/`c0..c4`, which needs `Calibration.setFunction` to mean something and no file
-in evidence carries); `order=zct` shuffling; ROI and overlay *decoding* — the bytes
-are carried onto the `ImagePlus` and `RoiDecoder` is a separate 700-line class;
+in evidence carries); `order=zct` shuffling; the five ROI subtypes `roi_decoder`
+refuses by name, whose bounds ij1 recomputes after decoding (#54 — this list used to
+say ROI decoding whole, and to price it at a "700-line class" that is 603 lines);
 `checkForCalibrationConflict`, which shows a `GenericDialog` PyFiji has not got;
 and `Prefs.convertToMicrons`, whose two branches rewrite `cm` to `um` below a
 threshold and cannot fire on any unit in evidence.
@@ -128,7 +129,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from pyfiji.ij1 import image_converter, prefs
+from pyfiji.ij1 import image_converter, prefs, roi_decoder
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ, get_directory
 from pyfiji.ij1.image_plus import (BIT_DEPTH, GRAY8, GRAY16, GRAY32, COLOR_RGB,
@@ -1040,11 +1041,14 @@ def _open_tiff(source, name, silent_mode, file_info):
     if header.info is not None:
         imp.info = header.info                       # FileOpener.java:290-291
 
-    # `fi.roi` and `fi.overlay` are read (they are on the header) and **dropped**:
-    # `decodeAndSetRoi` needs `RoiDecoder`, 700 lines transcribing ij1's own ROI
-    # serialisation, and nothing yet draws an overlay. So a TIFF saved with a
-    # selection reopens without one, which is a visible gap rather than a silent
-    # one — the bytes are in `TiffHeader.roi` for whoever transcribes the decoder.
+    # `FileOpener.java:293-299` — `fi.roi` and `fi.overlay` reach the image. Until #54
+    # they were read onto the header and **dropped**, with `RoiDecoder`'s size as the
+    # reason ("700 lines", which was itself wrong: it is 603). What replaced that is
+    # `roi_decoder`, which decodes every stored type and refuses five subtypes by name
+    # rather than returning the plain shape underneath them — a `TextRoi`'s bounds come
+    # from AWT font metrics, not from the file, so the shape underneath is the wrong
+    # answer rather than a partial one.
+    roi_decoder.decode_and_set_roi(imp, header)
 
     set_calibration(imp, header)
     apply_channel_luts(imp, header)
