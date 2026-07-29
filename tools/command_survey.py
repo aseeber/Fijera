@@ -67,6 +67,27 @@ IJ1_JAR_PREFIX = "ij-"          # `ij-1.54p.jar`: the only source this project t
 #: hollow. Named here so `--check` can tell a placeholder from an invented label.
 PLACEHOLDER = "(contents)"
 
+#: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
+#: rather than tested for one at a time. There are two now (#47): `NotBuilt` names the
+#: ij1 class a row would have reached, and `NeedsDecoder` names what *PyFiji* lacks —
+#: which is the only honest message for the 25 `File ▸ Open Samples` rows whose ij1
+#: class is `ij.plugin.URLOpener`, a class #45's later tickets build.
+#:
+#: Two panes below count "registered but not built" and both used to spell it
+#: `f.__name__ != "NotBuilt"`, which would have counted every one of those 25 as a
+#: working command — a survey that reported 43 commands running where 18 do.
+REFUSALS = ("NotBuilt", "NeedsDecoder")
+
+
+def is_built(factory):
+    """Does this registration actually run something?
+
+    A refusal is registered exactly like a command and differs only in what it does
+    when clicked, which is the point of ADR 0008's registry — so the distinction has
+    to be drawn on the class, and it is drawn in one place.
+    """
+    return factory.__name__ not in REFUSALS
+
 
 def read_tsv(name):
     p = WAYFINDER / name
@@ -550,7 +571,7 @@ def pane_pyfiji(report):
         report.ok(f"all {len(commands)} registered commands name a label Fiji has")
 
     # Not a failure -- this is the plan, and the number is the point.
-    built = [l for l, (f, _a) in commands.items() if f.__name__ != "NotBuilt"]
+    built = [l for l, (f, _a) in commands.items() if is_built(f)]
     shown = {r["label"] for r in ours}
     report.note()
     # What the placeholders stand for: the rows Fiji actually has *under those
@@ -561,7 +582,10 @@ def pane_pyfiji(report):
         behind += sum(1 for r in ref if r["path"].startswith(parent))
     report.note(f"{len(holes)} submenus open onto a single `{PLACEHOLDER}` row and "
                 f"nothing else,")
-    report.note(f"standing in for the {behind} rows Fiji has behind those same 29 titles.")
+    # `len(holes)` and not a literal: the count was written down as 29 and #47 took it
+    # to 28, so the sentence would have contradicted the one above it.
+    report.note(f"standing in for the {behind} rows Fiji has behind those same "
+                f"{len(holes)} titles.")
     report.note(f"of Fiji's {len(ref)} leaves, PyFiji puts {len(shown & ref_labels)} on screen,")
     report.note(f"registers {len(commands)} of them, and runs {len(built)}.")
     report.note(f"{len([r for r in ours if not r['registered']])} rows PyFiji shows "
@@ -577,11 +601,12 @@ def pane_keys(report):
     report.note(f"{on_screen} of them name a row that is on the menu bar")
 
     ours, commands = pyfiji_rows()
-    # Three buckets, not two. "Registered" is not "works": 35 of PyFiji's 53 commands
-    # are `NotBuilt`, which answers a click by naming the ij1 class it would need. An
-    # accelerator that reaches one of those has a *different* kind of gap behind it
-    # from one bound to a row with nothing registered at all.
-    built = {l for l, (f, _a) in commands.items() if f.__name__ != "NotBuilt"}
+    # Three buckets, not two. "Registered" is not "works": 72 of PyFiji's 90 commands
+    # refuse, either by naming the ij1 class they would need or -- since #47 -- by
+    # naming the decoder PyFiji has not got. An accelerator that reaches one of those
+    # has a *different* kind of gap behind it from one bound to a row with nothing
+    # registered at all.
+    built = {l for l, (f, _a) in commands.items() if is_built(f)}
     with_accel = [r for r in ours if r["accel"]]
     runs = [r for r in with_accel if r["label"] in built]
     refuses = [r for r in with_accel if r["registered"] and r["label"] not in built]

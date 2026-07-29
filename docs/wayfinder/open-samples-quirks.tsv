@@ -1,0 +1,43 @@
+what	input	result
+Prefs.props size	IJ_Props.txt, with IJ_Prefs.txt behind it as defaults	378
+Open Samples index within File	0-based	3
+Open Samples class		java.awt.Menu
+Open Samples item count	getItemCount()	45
+separators on screen	counted while walking	3
+leaves on screen	counted while walking	42
+labels ending in whitespace	counted while walking	2
+IJ_Props open01		"AuPbSn 40",ij.plugin.URLOpener("AuPbSn40.jpg")
+IJ_Props open02		"Bat Cochlea Volume",ij.plugin.URLOpener("bat-cochlea-volume.zip")
+IJ_Props open03		"Bat Cochlea Renderings",ij.plugin.URLOpener("bat-cochlea-renderings.zip")
+IJ_Props open04		"Blobs[B]",ij.plugin.URLOpener("blobs.gif")
+IJ_Props open05		"Boats",ij.plugin.URLOpener("boats.gif")
+IJ_Props open06		"Cardio (RGB DICOM)",ij.plugin.URLOpener("cardio.dcm.zip")
+IJ_Props open07		"Cell Colony",ij.plugin.URLOpener("Cell_Colony.jpg")
+IJ_Props open08		"Clown",ij.plugin.URLOpener("clown.jpg")
+IJ_Props open09		"Confocal Series",ij.plugin.URLOpener("confocal-series.zip")
+IJ_Props open10		"CT (16-bit DICOM)",ij.plugin.URLOpener("ct.dcm.zip")
+IJ_Props open11		"Dot Blot",ij.plugin.URLOpener("Dot_Blot.jpg")
+IJ_Props open12		"Embryos",ij.plugin.URLOpener("embryos.jpg")
+IJ_Props open13		"Fluorescent Cells",ij.plugin.URLOpener("FluorescentCells.zip")
+IJ_Props open14		"Fly Brain",ij.plugin.URLOpener("flybrain.zip")
+IJ_Props open15		"Gel",ij.plugin.URLOpener("gel.gif")
+IJ_Props open16		"HeLa Cells (48-bit RGB)",ij.plugin.URLOpener("hela-cells.zip")
+IJ_Props open17		"Image with Overlay",ij.plugin.URLOpener("ImageWithOverlay.zip")
+IJ_Props open18		"Leaf",ij.plugin.URLOpener("leaf.jpg")
+IJ_Props open19		"Line Graph",ij.plugin.URLOpener("LineGraph.jpg")
+IJ_Props open20		"Mitosis (5D stack)",ij.plugin.URLOpener("Spindly-GFP.zip")
+IJ_Props open21		"MRI Stack",ij.plugin.URLOpener("mri-stack.zip")
+IJ_Props open22		"M51 Galaxy (16-bits)",ij.plugin.URLOpener("m51.zip")
+IJ_Props open23		"Neuron (5 channels)",ij.plugin.URLOpener("Rat_Hippocampal_Neuron.zip")
+IJ_Props open24		"Nile Bend",ij.plugin.URLOpener("NileBend.jpg")
+IJ_Props open25		"Organ of Corti (4D stack)",ij.plugin.URLOpener("organ-of-corti.zip")
+IJ_Props open26		"Particles",ij.plugin.URLOpener("particles.gif")
+IJ_Props open27		"T1 Head (16-bits)",ij.plugin.URLOpener("t1-head.zip")
+IJ_Props open28		"T1 Head Renderings",ij.plugin.URLOpener("t1-rendering.zip")
+IJ_Props open29		"TEM Filter",ij.plugin.URLOpener("TEM_filter_sample.jpg")
+IJ_Props open30		"Tree Rings",ij.plugin.URLOpener("Tree_Rings.jpg")
+open<NN> keys declared	1..99, gaps included	30
+first missing open<NN>	where addSubMenu's loop breaks	31
+images.location	Prefs.getString	http://imagej.net/images/
+IJ.getDirectory("imagej")	redacted -- shape only	ends with separator: yes
+exit		halt(0) -- prefs never written to disk

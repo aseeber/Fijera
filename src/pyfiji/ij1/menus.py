@@ -41,10 +41,22 @@ theirs and get nothing, and the parser produces exactly that from the rule
 **scaffolding**, measured from the running window, because nothing in ij1 names
 the classes behind them.
 
+**And `File ▸ Open Samples` is the widest one built this way** (#47): thirty
+`open01`-`open30` rows through the same loop, ij1's own separator and
+`Cache Sample Images ` from `Menus.java:115-116`, then thirteen of Fiji's. It is
+also where the separator tables earned their keep — #47's ticket and #45's spec
+both say this submenu has **no** separators and it has **three**, because they were
+read off `docs/wayfinder/command-inventory.tsv` and `tools/command_inventory.js`
+counts separators and then skips them. `docs/wayfinder/open-samples-menu.tsv` is
+the measurement that settled it, and the one row of that submenu with bracket
+grammar — `open04="Blobs[B]"` — is what makes `Ctrl+Shift+B` a parse rather than a
+constant.
+
 So the honest reading of this file is now mixed rather than uniform: the `MENUS`
-table and `FIJI_SUBMENU_ITEMS` are scaffolding, `IJ_PROPS` and everything that
-reads it is a transcription, and the docstring line above about not citing the
-table means *the table*.
+table, `FIJI_SUBMENU_ITEMS` and `FIJI_SUBMENU_COMMANDS` are scaffolding, `IJ_PROPS`
+and everything that reads it is a transcription, `CODE_ROWS` and
+`CODE_ROW_COMMANDS` are transcriptions of the lines that add those rows, and the
+docstring line above about not citing the table means *the table*.
 
 **And the `Window` table's trailing separator is now a drawn row (#27).** It is ij1's own
 — `Menus.java:240` ends the menu with `addSeparator()` and the window list is inserted
@@ -391,6 +403,52 @@ def row_command(row):
 # user's file; this table stands in for `ij.jar`'s copy of `IJ_Props.txt`, which
 # PyFiji does not ship.
 IJ_PROPS = {
+    # `open01`-`open30`, IJ_Props.txt:442-471 — `File ▸ Open Samples`, the widest
+    # single-class surface in the tree: every one of the thirty is
+    # `ij.plugin.URLOpener` at a different argument. ij1 adds a thirty-first on the
+    # same class in code (`Menus.java:116`), and **Fiji adds eleven more rows, six of
+    # them on that class** (#47) — the ticket credits Fiji with twelve by counting
+    # `Cache Sample Images `, which is stock ij1's. Listed first because that is
+    # where the submenu sits on the File menu; the props file itself declares them
+    # after `import` and `stacks`, and `Prefs.getString` does not care.
+    #
+    # `open04` is the one row in this block with bracket grammar, and it is the
+    # reason the parser is load-bearing here: `"Blobs[B]"` is an **uppercase**
+    # letter, so `convertShortcutToCode` returns 66+200 and the row becomes the
+    # label `Blobs` with Ctrl+Shift+B. Fiji's own `MenuShortcut` reports exactly
+    # `getKey()==66, usesShiftModifier()==true`
+    # (`docs/wayfinder/open-samples-menu.tsv`), which is the measurement that
+    # validates the parser rather than the other way round.
+    "open01": '"AuPbSn 40",ij.plugin.URLOpener("AuPbSn40.jpg")',
+    "open02": '"Bat Cochlea Volume",ij.plugin.URLOpener("bat-cochlea-volume.zip")',
+    "open03": '"Bat Cochlea Renderings",ij.plugin.URLOpener("bat-cochlea-renderings.zip")',
+    "open04": '"Blobs[B]",ij.plugin.URLOpener("blobs.gif")',
+    "open05": '"Boats",ij.plugin.URLOpener("boats.gif")',
+    "open06": '"Cardio (RGB DICOM)",ij.plugin.URLOpener("cardio.dcm.zip")',
+    "open07": '"Cell Colony",ij.plugin.URLOpener("Cell_Colony.jpg")',
+    "open08": '"Clown",ij.plugin.URLOpener("clown.jpg")',
+    "open09": '"Confocal Series",ij.plugin.URLOpener("confocal-series.zip")',
+    "open10": '"CT (16-bit DICOM)",ij.plugin.URLOpener("ct.dcm.zip")',
+    "open11": '"Dot Blot",ij.plugin.URLOpener("Dot_Blot.jpg")',
+    "open12": '"Embryos",ij.plugin.URLOpener("embryos.jpg")',
+    "open13": '"Fluorescent Cells",ij.plugin.URLOpener("FluorescentCells.zip")',
+    "open14": '"Fly Brain",ij.plugin.URLOpener("flybrain.zip")',
+    "open15": '"Gel",ij.plugin.URLOpener("gel.gif")',
+    "open16": '"HeLa Cells (48-bit RGB)",ij.plugin.URLOpener("hela-cells.zip")',
+    "open17": '"Image with Overlay",ij.plugin.URLOpener("ImageWithOverlay.zip")',
+    "open18": '"Leaf",ij.plugin.URLOpener("leaf.jpg")',
+    "open19": '"Line Graph",ij.plugin.URLOpener("LineGraph.jpg")',
+    "open20": '"Mitosis (5D stack)",ij.plugin.URLOpener("Spindly-GFP.zip")',
+    "open21": '"MRI Stack",ij.plugin.URLOpener("mri-stack.zip")',
+    "open22": '"M51 Galaxy (16-bits)",ij.plugin.URLOpener("m51.zip")',
+    "open23": '"Neuron (5 channels)",ij.plugin.URLOpener("Rat_Hippocampal_Neuron.zip")',
+    "open24": '"Nile Bend",ij.plugin.URLOpener("NileBend.jpg")',
+    "open25": '"Organ of Corti (4D stack)",ij.plugin.URLOpener("organ-of-corti.zip")',
+    "open26": '"Particles",ij.plugin.URLOpener("particles.gif")',
+    "open27": '"T1 Head (16-bits)",ij.plugin.URLOpener("t1-head.zip")',
+    "open28": '"T1 Head Renderings",ij.plugin.URLOpener("t1-rendering.zip")',
+    "open29": '"TEM Filter",ij.plugin.URLOpener("TEM_filter_sample.jpg")',
+    "open30": '"Tree Rings",ij.plugin.URLOpener("Tree_Rings.jpg")',
     # `import01`-`import12`, IJ_Props.txt:59-70. Five of the twelve labels end in a
     # **trailing space** and it survives onto the screen — `LUT... `, `Text Image... `,
     # `Text File... `, `Results... `, `Table... ` and `XY Coordinates... `, six in
@@ -458,25 +516,47 @@ IJ_PROPS = {
 #: load-bearing trailing space this module's docstring warns about, arriving
 #: from the mechanism rather than from a typo.
 CODE_SUBMENUS = {
+    "Open Samples>": "Open Samples",  # :114 — see below
     "Import>": "Import",          # :118 — see below
     "Stacks>": "Stacks",          # :176
     "Animation >": "Animation_",  # :177
     "Tools >": "Tools_",          # :178
 }
 
-#: `File ▸ Import` reaches the same mechanism by a **different route**, which is why
-#: it is in the table above with a comment rather than beside the other three.
-#: `Menus.java:118` is `getMenu("File>Import", true)`, and the `readFromProps` flag
-#: is what sends `getMenu` into `addSubMenu` (`:874-875`) — so the twelve
-#: `import01`-`import12` rows are read by exactly the loop `Stacks` uses, without
-#: `addSubMenu` being called by name anywhere near the File menu. Four other
-#: submenus take the same route and are **not** here because nothing has measured
-#: them: `File>New`, `File>Open Samples`, `File>Save As` and `Image>Adjust`.
+#: `File ▸ Open Samples` and `File ▸ Import` reach the same mechanism by a
+#: **different route**, which is why they are in the table above with a comment
+#: rather than beside the other three. `Menus.java:114` and `:118` are
+#: `getMenu("File>Open Samples", true)` and `getMenu("File>Import", true)`, and the
+#: `readFromProps` flag is what sends `getMenu` into `addSubMenu` (`:874-875`) — so
+#: the thirty `open01`-`open30` rows and the twelve `import01`-`import12` rows are
+#: read by exactly the loop `Stacks` uses, without `addSubMenu` being called by
+#: name anywhere near the File menu. Three other submenus take the same route and
+#: are **not** here because nothing has measured them: `File>New`, `File>Save As`
+#: and `Image>Adjust`.
+#:
+#: `Open Samples` is also the one entry where the derived prefix **collides with a
+#: sibling's**: `submenu_key` truncates at the first space, so both `Open Samples`
+#: and `Open Recent` reduce to `open`. Harmless in ij1 and here, because
+#: `Menus.java:414` builds `File>Open Recent` with `getMenu(path)` — the one-argument
+#: overload, `readFromProps` false — so it never reaches the props loop. Worth
+#: naming: the safety comes from the *caller*, not from the key.
 
-#: The two submenus ij1 appends to `Image ▸ Stacks` **in code**, after the
-#: seventeen table rows (`Menus.java:177-178`). Not Fiji's, and not table rows:
-#: `IJ_Props.txt` has no `stacks18`, so `addSubMenu`'s loop has already stopped.
-NESTED_SUBMENUS = {"Stacks>": ["Animation >", "Tools >"]}
+#: Rows ij1 appends **in code**, after `addSubMenu`'s loop has already stopped —
+#: transcribed from the lines that add them, which is what distinguishes them from
+#: `FIJI_SUBMENU_ITEMS` below. Inserted between the props rows and Fiji's, because
+#: that is where ij1 adds them.
+#:
+#:   * `Image ▸ Stacks` gains two submenus after its seventeen table rows
+#:     (`Menus.java:177-178`); `IJ_Props.txt` has no `stacks18`.
+#:   * `File ▸ Open Samples` gains a **separator and `Cache Sample Images `**
+#:     (`Menus.java:115-116`), after `open30`. #47's ticket and #45's spec both say
+#:     this submenu has no separators; it has three, and this is the first of them.
+#:     The measurement cannot tell it from Fiji's other two — only the source can,
+#:     which is the whole reason these rows are not filed under Fiji's.
+CODE_ROWS = {
+    "Stacks>": ["Animation >", "Tools >"],
+    "Open Samples>": ["-", "Cache Sample Images "],
+}
 
 #: Rows **Fiji** installs — SCAFFOLDING, exactly like `MENUS` above. Measured
 #: from the running Fiji (`docs/wayfinder/stacks-menu.tsv`, rows 20-27), which is
@@ -514,6 +594,69 @@ FIJI_SUBMENU_ITEMS = {
                 "-", "Bio-Formats", "Bio-Formats (Remote)",
                 "Bio-Formats (Windowless)", "N5",
                 "-", "Image... ", "BigDataViewer..."],
+    # `File ▸ Open Samples`, rows 32-44 of `docs/wayfinder/open-samples-menu.tsv`
+    # (#47) — thirteen rows in two blocks, each opened by a separator.
+    #
+    # **Two separators, where the ticket said none.** The submenu is 45 items: ij1's
+    # thirty, ij1's own separator and `Cache Sample Images ` (both in `CODE_ROWS`),
+    # then these thirteen. #45's spec read `command-inventory.tsv`, and
+    # `tools/command_inventory.js` counts separators and then `continue`s past them,
+    # so a submenu's shape is unmeasured there by construction.
+    #
+    # The six URL rows are the only Fiji-added rows in this whole tree that ij1
+    # **can** name a class for: their command-table entry is
+    # `ij.plugin.URLOpener("<absolute url>")`, so unlike `Import`'s forty-one they
+    # are refusable — see `FIJI_SUBMENU_COMMANDS`. The five `.ijm` rows have an entry
+    # too and it is a **macro file**, `script:File/Open_Samples/Spirals_.ijm`, which
+    # is a different kind of absence: ij1 is not silent about them, it just does not
+    # name a class. #43's inventory recorded exactly that as `origin=NOT_LOADED`.
+    #
+    # `Spirals ` ends in a space, and it is the second of this submenu's two
+    # load-bearing ones.
+    "Open Samples>": ["-", "Malaria Sporozoites (9.2MB)",
+                      "First-instar brain (6.3MB)", "Centipede Drawing (45KB)",
+                      "Centipede Mivart (43KB)", "Sintered Alumina (2.6MB)",
+                      "Tracks for TrackMate (807K)",
+                      "-", "Adelsons Squares", "Comparing Lengths", "Spirals ",
+                      "Straight Lines", "Striped Circles"],
+}
+
+#: The ij1 class-and-argument for a **Fiji-added** row, where the measurement found
+#: one — SCAFFOLDING, like `FIJI_SUBMENU_ITEMS` beside it, and read out of the same
+#: file's `entry` column (`docs/wayfinder/open-samples-menu.tsv`).
+#:
+#: It exists for one submenu because `File ▸ Open Samples` is the one place Fiji adds
+#: rows backed by an **ij1** class rather than by a plugin of its own: six absolute
+#: URLs handed to `ij.plugin.URLOpener`. Everywhere else Fiji's rows name Fiji's
+#: classes, which no props value holds and this table could only invent.
+#:
+#: Keyed by label so `executer` can register a refusal against it. Labels are
+#: duplicated with `FIJI_SUBMENU_ITEMS` above, and
+#: `test_open_samples.py` asserts that every key here is a row that is on screen —
+#: the alternative was widening every entry of that table for one submenu's sake.
+FIJI_SUBMENU_COMMANDS = {
+    "Open Samples>": {
+        "Malaria Sporozoites (9.2MB)":
+            'ij.plugin.URLOpener("http://samples.fiji.sc/_malaria_parasites.tif")',
+        "First-instar brain (6.3MB)":
+            'ij.plugin.URLOpener("http://samples.fiji.sc/first-instar-brain.zip")',
+        "Centipede Drawing (45KB)":
+            'ij.plugin.URLOpener("http://imagej.net/media/centipede-drawing.jpg")',
+        "Centipede Mivart (43KB)":
+            'ij.plugin.URLOpener("http://imagej.net/media/centipede-mivart.png")',
+        "Sintered Alumina (2.6MB)":
+            'ij.plugin.URLOpener("http://fiji.sc/samples/Sintered_Alumina.tif.zip")',
+        "Tracks for TrackMate (807K)":
+            'ij.plugin.URLOpener("http://fiji.sc/samples/FakeTracks.tif")',
+    },
+}
+
+#: `Menus.java:116`, transcribed — the one `CODE_ROWS` row ij1 names a class for.
+#: Separate from `FIJI_SUBMENU_COMMANDS` because this one is ij1's own source and
+#: that one is a measurement of Fiji, which is the same split `CODE_ROWS` and
+#: `FIJI_SUBMENU_ITEMS` make one table up.
+CODE_ROW_COMMANDS = {
+    "Open Samples>": {"Cache Sample Images ": 'ij.plugin.URLOpener("cache")'},
 }
 
 
@@ -575,8 +718,26 @@ def props_commands(name):
             if label != "-" and class_name}
 
 
+def extra_commands(label):
+    """label -> ij1 class-and-argument, for the rows a submenu gains *outside* the
+    props loop — ij1's own in-code appends, then Fiji's.
+
+    The counterpart to `props_commands` for the two tables `submenu_items` reads
+    after it, so `executer` has one call per source rather than reaching into three
+    dicts. Empty for every submenu but `File ▸ Open Samples`, which is the only one
+    where a row outside the props loop is backed by an ij1 class — see
+    `FIJI_SUBMENU_COMMANDS`.
+
+    Keyed by the row label as it reaches the screen, trailing space included,
+    because that is what `Menus.getCommands()` is keyed by.
+    """
+    out = dict(CODE_ROW_COMMANDS.get(label, {}))
+    out.update(FIJI_SUBMENU_COMMANDS.get(label, {}))
+    return out
+
+
 def submenu_items(label):
-    """A submenu's rows: `IJ_Props.txt`'s, then ij1's nested ones, then Fiji's.
+    """A submenu's rows: `IJ_Props.txt`'s, then ij1's own code-added ones, then Fiji's.
 
     One function rather than a dict lookup because two submenus have contents
     that are not constants. `Plugins ▸ Shortcuts` was the first (#30): six rows
@@ -585,6 +746,12 @@ def submenu_items(label):
     (#39), and it is the first whose *prefix* is derived rather than written down
     — see `submenu_key`.
 
+    The three sources are read in **ij1's own order**, which is what puts
+    `File ▸ Open Samples`' separators where Fiji draws them (#47): thirty props
+    rows, then ij1's separator and `Cache Sample Images ` from `CODE_ROWS`
+    (`Menus.java:115-116`), then Fiji's thirteen. Get the order wrong and the
+    submenu still has 45 rows.
+
     `("(contents)",)` is the placeholder for an untabled submenu, which is what
     `View5D>` gets: a Fiji plugin's own submenu, with no source that names its
     rows.
@@ -592,7 +759,7 @@ def submenu_items(label):
     if label in CODE_SUBMENUS:
         rows = [row_text(lab, token, shift)
                 for lab, token, shift, _cls in props_rows(CODE_SUBMENUS[label])]
-        rows += NESTED_SUBMENUS.get(label, [])
+        rows += CODE_ROWS.get(label, [])
         rows += FIJI_SUBMENU_ITEMS.get(label, [])
         return rows
     items = list(SUBMENU_ITEMS.get(label, ["(contents)"]))

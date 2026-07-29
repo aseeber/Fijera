@@ -166,7 +166,13 @@ def test_the_path_index_joins_every_submenu_and_not_only_type():
     ("UNDO", ["Undo"]),                       # `toLowerCase` on both sides
     ("type 8", ["8-bit", "8-bit Color"]),     # one word hits the path, one the name
     ("8 type", ["8-bit", "8-bit Color"]),     # AND, so order cannot matter
-    ("rgb", ["RGB Color", "RGB Stack"]),
+    # Four since #47 put `File ▸ Open Samples` on screen, and the two new ones are
+    # the rule working rather than leaking: `allWordsMatch` is a case-folded
+    # substring test over the whole name, so `Cardio (RGB DICOM)` matches on `RGB`
+    # and `HeLa Cells (48-bit RGB)` on the same. ij1 answers this query with the
+    # same four.
+    ("rgb", ["Cardio (RGB DICOM)", "HeLa Cells (48-bit RGB)", "RGB Color",
+             "RGB Stack"]),
     ("gaussian", []),                         # 0 of 10, and it says so by showing 0
 ])
 def test_every_word_must_match_the_name_or_the_path(query, expected):
@@ -197,10 +203,12 @@ def test_rows_are_sorted_and_every_one_is_a_real_command():
     # refusing by name — then 41 in #39, which added `Z Project...` and refusals for
     # every other `Image ▸ Stacks` row `IJ_Props.txt` names a class for, 42 in #40
     # with `Image Sequence...`, and 53 in #41 with the other eleven `File ▸ Import`
-    # rows once their submenu had been measured. The literal is here rather than
-    # `len(executer.COMMANDS)` on purpose; see
+    # rows once their submenu had been measured, and 90 in #47 with the 37 rows of
+    # `File ▸ Open Samples` that ij1 names a class for — 25 of them refusing by
+    # naming a *decoder* rather than that class, which is the mechanism #47 added.
+    # The literal is here rather than `len(executer.COMMANDS)` on purpose; see
     # `test_the_command_count_comes_from_the_registry_and_not_a_constant`.
-    assert len(labels) == 53
+    assert len(labels) == 90
     # The finder searches the *registry*, so Fiji's forty-one injected import rows are
     # absent from it while being on screen — the inverse of #40's gap, where the row
     # was findable and unclickable. Both are facts about where a row comes from.
@@ -248,26 +256,29 @@ def test_the_startup_line_keeps_ij1s_shape_with_true_fields():
 def test_the_command_count_comes_from_the_registry_and_not_a_constant():
     """ADR 0008's registry is the count's only source, so the two cannot drift.
 
-    There are exactly forty-two commands today — ten, plus `Animator`'s six rows from
-    #38, plus #39's `Z Project...` and the 24 other `Image ▸ Stacks` rows
-    `IJ_Props.txt` names an ij1 class for, plus #40's `Image Sequence...`. The literal
-    is here rather than `len(executer.COMMANDS)` because a mutation replacing that call
-    with a constant survived, and only a literal on this side can tell the two apart.
+    There are exactly ninety commands today. The literal is here rather than
+    `len(executer.COMMANDS)` because a mutation replacing that call with a constant
+    survived, and only a literal on this side can tell the two apart.
 
-    **That the literal has now needed changing four times is the evidence the count is
-    live** — 16 in #38, 41 in #39, 42 in #40, 53 here. A test whose number never moves
-    while the registry grows is a test measuring the constant it was written to catch.
-    The jump of eleven is `File ▸ Import`'s other ij1 rows, each registered against a
-    named refusal now that #41 has measured the submenu they live in — and *only*
-    eleven, because Fiji's forty-one have no props value to name a class from.
+    **That the literal has now needed changing five times is the evidence the count is
+    live** — 16 in #38, 41 in #39, 42 in #40, 53 in #41, 90 here. A test whose number
+    never moves while the registry grows is a test measuring the constant it was
+    written to catch.
+
+    The jump of thirty-seven is `File ▸ Open Samples`, the widest single-class surface
+    in the tree: thirty `open01`-`open30` rows, `Cache Sample Images ` from
+    `Menus.java:116`, and the six absolute-URL rows Fiji adds on ij1's own
+    `URLOpener`. Not the whole submenu — its five `.ijm` macro rows are on screen and
+    registered against nothing, because what ij1 names for them is a macro file and
+    not a class.
     """
-    assert "53 commands" in imagej.startup_status()
+    assert "90 commands" in imagej.startup_status()
     executer.register("Mutation Probe", object)
     try:
-        assert "54 commands" in imagej.startup_status()
+        assert "91 commands" in imagej.startup_status()
     finally:
         del executer.COMMANDS["Mutation Probe"]
-    assert "53 commands" in imagej.startup_status()
+    assert "90 commands" in imagej.startup_status()
 
 
 def test_the_window_shows_the_startup_line_when_asked(app):
@@ -460,7 +471,10 @@ def test_the_run_button_actually_runs_the_selected_row(app):
 
     window = CommandFinderWindow()
     window.search("8-bit")
-    assert window.row_count() == 2                  # 8-bit and 8-bit Color
+    # Three since #47: `8-bit`, `8-bit Color`, and `HeLa Cells (48-bit RGB)` — whose
+    # `48-bit` contains `8-bit`, so the substring rule finds it and ij1's would too.
+    # Row 0 is still `8-bit`, because ASCII sorts digits before letters.
+    assert window.row_count() == 3
     window.table.selectRow(0)
     assert window.table.item(0, 0).text() == "8-bit"
     window._run_selected()

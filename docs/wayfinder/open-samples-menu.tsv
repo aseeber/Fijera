@@ -1,0 +1,46 @@
+idx	kind	label	trailing	enabled	accel	accel_shift	entry	props_key	props_value
+0	item	AuPbSn 40		yes			ij.plugin.URLOpener("AuPbSn40.jpg")	open01	"AuPbSn 40",ij.plugin.URLOpener("AuPbSn40.jpg")
+1	item	Bat Cochlea Volume		yes			ij.plugin.URLOpener("bat-cochlea-volume.zip")	open02	"Bat Cochlea Volume",ij.plugin.URLOpener("bat-cochlea-volume.zip")
+2	item	Bat Cochlea Renderings		yes			ij.plugin.URLOpener("bat-cochlea-renderings.zip")	open03	"Bat Cochlea Renderings",ij.plugin.URLOpener("bat-cochlea-renderings.zip")
+3	item	Blobs		yes	66	yes	ij.plugin.URLOpener("blobs.gif")	open04	"Blobs[B]",ij.plugin.URLOpener("blobs.gif")
+4	item	Boats		yes			ij.plugin.URLOpener("boats.gif")	open05	"Boats",ij.plugin.URLOpener("boats.gif")
+5	item	Cardio (RGB DICOM)		yes			ij.plugin.URLOpener("cardio.dcm.zip")	open06	"Cardio (RGB DICOM)",ij.plugin.URLOpener("cardio.dcm.zip")
+6	item	Cell Colony		yes			ij.plugin.URLOpener("Cell_Colony.jpg")	open07	"Cell Colony",ij.plugin.URLOpener("Cell_Colony.jpg")
+7	item	Clown		yes			ij.plugin.URLOpener("clown.jpg")	open08	"Clown",ij.plugin.URLOpener("clown.jpg")
+8	item	Confocal Series		yes			ij.plugin.URLOpener("confocal-series.zip")	open09	"Confocal Series",ij.plugin.URLOpener("confocal-series.zip")
+9	item	CT (16-bit DICOM)		yes			ij.plugin.URLOpener("ct.dcm.zip")	open10	"CT (16-bit DICOM)",ij.plugin.URLOpener("ct.dcm.zip")
+10	item	Dot Blot		yes			ij.plugin.URLOpener("Dot_Blot.jpg")	open11	"Dot Blot",ij.plugin.URLOpener("Dot_Blot.jpg")
+11	item	Embryos		yes			ij.plugin.URLOpener("embryos.jpg")	open12	"Embryos",ij.plugin.URLOpener("embryos.jpg")
+12	item	Fluorescent Cells		yes			ij.plugin.URLOpener("FluorescentCells.zip")	open13	"Fluorescent Cells",ij.plugin.URLOpener("FluorescentCells.zip")
+13	item	Fly Brain		yes			ij.plugin.URLOpener("flybrain.zip")	open14	"Fly Brain",ij.plugin.URLOpener("flybrain.zip")
+14	item	Gel		yes			ij.plugin.URLOpener("gel.gif")	open15	"Gel",ij.plugin.URLOpener("gel.gif")
+15	item	HeLa Cells (48-bit RGB)		yes			ij.plugin.URLOpener("hela-cells.zip")	open16	"HeLa Cells (48-bit RGB)",ij.plugin.URLOpener("hela-cells.zip")
+16	item	Image with Overlay		yes			ij.plugin.URLOpener("ImageWithOverlay.zip")	open17	"Image with Overlay",ij.plugin.URLOpener("ImageWithOverlay.zip")
+17	item	Leaf		yes			ij.plugin.URLOpener("leaf.jpg")	open18	"Leaf",ij.plugin.URLOpener("leaf.jpg")
+18	item	Line Graph		yes			ij.plugin.URLOpener("LineGraph.jpg")	open19	"Line Graph",ij.plugin.URLOpener("LineGraph.jpg")
+19	item	Mitosis (5D stack)		yes			ij.plugin.URLOpener("Spindly-GFP.zip")	open20	"Mitosis (5D stack)",ij.plugin.URLOpener("Spindly-GFP.zip")
+20	item	MRI Stack		yes			ij.plugin.URLOpener("mri-stack.zip")	open21	"MRI Stack",ij.plugin.URLOpener("mri-stack.zip")
+21	item	M51 Galaxy (16-bits)		yes			ij.plugin.URLOpener("m51.zip")	open22	"M51 Galaxy (16-bits)",ij.plugin.URLOpener("m51.zip")
+22	item	Neuron (5 channels)		yes			ij.plugin.URLOpener("Rat_Hippocampal_Neuron.zip")	open23	"Neuron (5 channels)",ij.plugin.URLOpener("Rat_Hippocampal_Neuron.zip")
+23	item	Nile Bend		yes			ij.plugin.URLOpener("NileBend.jpg")	open24	"Nile Bend",ij.plugin.URLOpener("NileBend.jpg")
+24	item	Organ of Corti (4D stack)		yes			ij.plugin.URLOpener("organ-of-corti.zip")	open25	"Organ of Corti (4D stack)",ij.plugin.URLOpener("organ-of-corti.zip")
+25	item	Particles		yes			ij.plugin.URLOpener("particles.gif")	open26	"Particles",ij.plugin.URLOpener("particles.gif")
+26	item	T1 Head (16-bits)		yes			ij.plugin.URLOpener("t1-head.zip")	open27	"T1 Head (16-bits)",ij.plugin.URLOpener("t1-head.zip")
+27	item	T1 Head Renderings		yes			ij.plugin.URLOpener("t1-rendering.zip")	open28	"T1 Head Renderings",ij.plugin.URLOpener("t1-rendering.zip")
+28	item	TEM Filter		yes			ij.plugin.URLOpener("TEM_filter_sample.jpg")	open29	"TEM Filter",ij.plugin.URLOpener("TEM_filter_sample.jpg")
+29	item	Tree Rings		yes			ij.plugin.URLOpener("Tree_Rings.jpg")	open30	"Tree Rings",ij.plugin.URLOpener("Tree_Rings.jpg")
+30	separator	-		yes				open31	
+31	item	Cache Sample Images 	yes	yes			ij.plugin.URLOpener("cache")	open32	
+32	separator	-		yes				open33	
+33	item	Malaria Sporozoites (9.2MB)		yes			ij.plugin.URLOpener("http://samples.fiji.sc/_malaria_parasites.tif")	open34	
+34	item	First-instar brain (6.3MB)		yes			ij.plugin.URLOpener("http://samples.fiji.sc/first-instar-brain.zip")	open35	
+35	item	Centipede Drawing (45KB)		yes			ij.plugin.URLOpener("http://imagej.net/media/centipede-drawing.jpg")	open36	
+36	item	Centipede Mivart (43KB)		yes			ij.plugin.URLOpener("http://imagej.net/media/centipede-mivart.png")	open37	
+37	item	Sintered Alumina (2.6MB)		yes			ij.plugin.URLOpener("http://fiji.sc/samples/Sintered_Alumina.tif.zip")	open38	
+38	item	Tracks for TrackMate (807K)		yes			ij.plugin.URLOpener("http://fiji.sc/samples/FakeTracks.tif")	open39	
+39	separator	-		yes				open40	
+40	item	Adelsons Squares		yes			script:File/Open_Samples/Adelsons_Squares.ijm	open41	
+41	item	Comparing Lengths		yes			script:File/Open_Samples/Comparing_Lengths.ijm	open42	
+42	item	Spirals 	yes	yes			script:File/Open_Samples/Spirals_.ijm	open43	
+43	item	Straight Lines		yes			script:File/Open_Samples/Straight_Lines.ijm	open44	
+44	item	Striped Circles		yes			script:File/Open_Samples/Striped_Circles.ijm	open45	
