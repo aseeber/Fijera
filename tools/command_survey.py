@@ -94,8 +94,8 @@ PLACEHOLDER = "(contents)"
 #: which is the only honest message for the `File ▸ Open Samples` rows whose ij1
 #: class is `ij.plugin.URLOpener` — a class #49 and #50 went on to build, which is why
 #: naming it would now be actively misleading for those rows: PyFiji *has* `URLOpener`
-#: and opens eighteen rows with it, and what the rest are missing is a **mechanism**
-#: several levels below it.
+#: and opens thirty-four rows with it, and what the last two are missing is a **mechanism**
+#: several levels below it — AWT font metrics, not a reader.
 #:
 #: **`NeedsMechanism` was `NeedsDecoder` until #58**, and this comment said *"what these
 #: 25 are missing is a decoder"* — which was true of 22 of them when #47 wrote it and of
@@ -890,15 +890,20 @@ def lut_string(imp):
     * **`"none"`** is a processor with no colour model at all. ij1 builds one in every
       `ImageProcessor` constructor, so this is unreachable there too — it guards
       against a processor mid-construction.
-    * **`"direct"`** is a `ColorProcessor`: RGB pixels carry their own colour, so
-      there is no palette to hash. PyFiji has `COLOR_RGB` as an image type and no
-      command that produces one yet.
-    * **`n + ":" + digest`** is every greyscale and indexed image — 256 entries and a
-      digest over reds, then greens, then blues, each 256 bytes.
+    * **`"direct"`** is a `ColorProcessor`: RGB pixels carry their own colour, so there is
+      no palette to hash. **Reached by real rows since #55 and #57** — this said *"PyFiji has
+      `COLOR_RGB` as an image type and no command that produces one yet"*, and there are now
+      six: `Cardio (RGB DICOM)` and the five colour JPEGs of `File ▸ Open Samples`.
+    * **`n + ":" + digest`** is every greyscale and indexed image — `getMapSize()` entries and
+      a digest over reds, then greens, then blues. **Not always 256**, which this also used to
+      say: `centipede-mivart.png` is a 2-entry indexed PNG and records `2:47e37c66`, so the
+      count is `len(palette)` and `ij1.lut.Lut` holds 1..256 entries as
+      `LUT.java:19-22` allows.
 
     The three-way branch is transcribed and `test_lut_string_has_all_three_shapes`
     exercises each, because a function with two dead arms and no test saying so is how
-    a later RGB row would silently get a greyscale answer.
+    a later RGB row would silently get a greyscale answer — which is exactly what #55 and
+    #57 turned out to be.
     """
     from pyfiji.ij1.image_plus import COLOR_RGB
 
@@ -1332,7 +1337,6 @@ def precondition(which, directory):
     WindowManager.reset()
     Undo.reset()
     cascade = image_window.WindowCascade()      # `resetWindowCascade`, :648-655
-    base = image_window.cascade_base(MAIN_WINDOW_BOUNDS, MAX_WINDOW)
 
     def show(imp):
         """`ImageWindow`'s constructor, reduced to the two fields `snapshot` reads.
@@ -1360,7 +1364,7 @@ def precondition(which, directory):
             imp.open_as_hyperstack, imp.composite))
         bounds, mag = image_window.place_window(
             cascade, imp.width, imp.height, len(WindowManager.images),
-            base, MAX_WINDOW, band)                        # :130
+            MAIN_WINDOW_BOUNDS, MAX_WINDOW, band)          # :130
         return _Window(bounds, mag)
 
     image_plus.show_listener = show

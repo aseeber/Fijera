@@ -49,6 +49,26 @@ from pyfiji.ij1 import image_plus
 TABLE_SIZE = 256
 
 
+def pack_rgb(arr):
+    """`(..., 3)` uint8 -> `(...)` uint32, ij1's packed `0xFFrrggbb`.
+
+    `ColorProcessor(Image)` grabs into an `int[]` through a `PixelGrabber`
+    (`ColorProcessor.java:30-41`) and `createColorModel` gives it
+    `new DirectColorModel(24, 0xff0000, 0xff00, 0xff)`. The alpha byte is whatever the
+    grabber filled, which for an opaque source is `0xff` — the same layout
+    `FileOpener.java:120` writes explicitly as `0xFF000000 | r | g | b` on the TIFF read
+    side, and the same one `command_effects.js` digests when it widens each `int`
+    big-endian into `FF RR GG BB`.
+
+    Shape-agnostic on purpose: `opener` calls it with `(nZ, H, W, 3)` planes and
+    `ImagePlus.from_awt_image` with a single `(H, W, 3)` frame.
+    """
+    r = arr[..., 0].astype(np.uint32) << 16
+    g = arr[..., 1].astype(np.uint32) << 8
+    b = arr[..., 2].astype(np.uint32)
+    return np.uint32(0xFF000000) | r | g | b
+
+
 def ramp(minimum: float, maximum: float) -> np.ndarray:
     """`ColorProcessor.setMinAndMax`'s table, `ColorProcessor.java:168-179`, verbatim::
 
@@ -132,3 +152,30 @@ def set_min_and_max(imp, minimum: float, maximum: float) -> None:
     table = ramp(minimum, maximum)                          # :168-179
     # `reset()` at `:181` — a no-op with no snapshot, see the module docstring.
     imp.planes.array[...] = apply_table(imp.planes.array, table)   # :183 applyTable(lut)
+
+
+def is_grayscale(packed) -> bool:
+    """ColorProcessor.isGrayscale, ColorProcessor.java:1391-1401 — `r==g==b` everywhere.
+
+        for (int i=0; i<pixels.length; i++) {
+            c = pixels[i];
+            r = (c&0xff0000)>>16; g = (c&0xff00)>>8; b = c&0xff;
+            if (r!=g || r!=b) return false;
+        }
+        return true;
+
+    **A full scan with no sampling and no tolerance**, which is what makes
+    `convertGrayJpegTo8Bits` a decision about the file rather than about the format: three
+    of the eleven `File ▸ Open Samples` JPEGs are three-component files whose every pixel
+    happens to be grey, and four others are three-component and are not. One differing
+    pixel anywhere declines the conversion, so the row's recorded `img.bd` is a property
+    of this loop.
+
+    `pixels.length` and not `width*height` — identical for a processor with no ROI, which
+    is every one on this path, and the distinction is `setRoi`'s rather than a reader's.
+    """
+    a = np.asarray(packed)
+    r = (a >> 16) & 0xFF
+    g = (a >> 8) & 0xFF
+    b = a & 0xFF
+    return bool(np.all(r == g) and np.all(r == b))

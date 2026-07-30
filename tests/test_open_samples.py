@@ -274,23 +274,36 @@ def test_the_two_refusals_say_different_things():
 
     **The `NotBuilt` example had to leave this submenu at #50**, and that is the point
     rather than an inconvenience: it read `Bat Cochlea Volume` until #49, then `Fly Brain`
-    until #50, and now no row of `File ▸ Open Samples` takes that arm at all — every one of
-    the 36 either opens or names a decoder. So the contrast is drawn against
-    `File ▸ Import ▸ Raw...`, which is a genuine unbuilt class, and
-    `test_no_sample_row_keeps_the_class_naming_refusal` records that the arm is empty here.
+    until #50, and now no row of `File ▸ Open Samples` takes that arm at all. So the
+    contrast is drawn against `File ▸ Import ▸ Raw...`, which is a genuine unbuilt class,
+    and `test_no_sample_row_keeps_the_class_naming_refusal` records that the arm is empty
+    here.
+
+    **And the `NeedsMechanism` example had to move too, at #57.** It read `Blobs` — *"PyFiji
+    has no GIF decoder yet"* — until that ticket built the sixteen JDK-decoded rows, which
+    is every remaining gap whose reason really was a decoder. What is left names an AWT
+    surface, which is exactly why #58 renamed the class: *mechanism* was always the true
+    word and *decoder* had become the false one.
     """
     assert refusal("Raw...") == "ij1 answers this row with ij.plugin.Raw"
-    assert refusal("Blobs") == "PyFiji has no GIF decoder yet"
-    assert "URLOpener" not in refusal("Blobs")
+    assert refusal("Image with Overlay") == (
+        "PyFiji has no TextRoi bounds from font metrics, and Arrow geometry yet")
+    assert "URLOpener" not in refusal("Image with Overlay")
+    assert "decoder" not in refusal("Image with Overlay")
 
 
+#: The mechanisms rows still wait on — **one, over two rows, and no longer a decoder.**
+#:
+#: Held here rather than read off `executer.OPEN_SAMPLES_GAPS` because the point is to
+#: disagree with it when it drifts: `test_the_two_are_exactly_the_rows_out_of_45s_scope`
+#: compares the two, so a row moving between the registries fails against a table written
+#: down independently rather than against itself.
+#:
+#: The keys have emptied one ticket at a time, and every deletion is a hand-off that fired:
+#: #52 the five `CompositeImage` rows and RGB48, #54 the ROI decoder, #55 both DICOM-named
+#: rows (only one of which was a DICOM — #51), and **#57 all sixteen JDK-decoded rows**, the
+#: JPEG, GIF and PNG keys with them.
 DECODERS = {
-    "JPEG decoder": [
-        "AuPbSn 40", "Cell Colony", "Clown", "Dot Blot", "Embryos", "Leaf",
-        "Line Graph", "Nile Bend", "TEM Filter", "Tree Rings",
-        "Centipede Drawing (45KB)"],
-    "GIF decoder": ["Blobs", "Boats", "Gel", "Particles"],
-    "PNG decoder": ["Centipede Mivart (43KB)"],
     # **No DICOM key and no pixel-value-calibration key, and #55 is why.** There was one
     # DICOM row and not two (#51 — `ct.dcm.zip` holds a big-endian TIFF), and both are now
     # built: `Cardio (RGB DICOM)` through `ij1/dicom.py`, and `CT (16-bit DICOM)` through
@@ -312,17 +325,14 @@ DECODERS = {
 @pytest.mark.parametrize("needs,label",
                          [(n, l) for n, ls in DECODERS.items() for l in ls])
 def test_each_out_of_scope_row_names_the_mechanism_it_waits_on(needs, label):
-    """Per row, and not in aggregate — 18 assertions over 18 rows.
+    """Per row, and not in aggregate — two assertions over two rows.
 
     **There is no longer a row counted twice.** `HeLa Cells (48-bit RGB)` was, needing
     `CompositeImage` *and* the ROI decoder; #52 built the first and #54 the second, so what
     is left is one reason (the AWT font metrics) and one entry.
 
-    **Eighteen since #55**, which built both `.dcm.zip` rows: 11 + 4 + 1 + 2. The two
-    single-row gaps that used to sit between the PNG and the `TextRoi` entries were the two
-    DICOM-named rows, and only one of them was a DICOM (#51) — the other needed two fields
-    of an ImageJ description, not the 6118-line class it was filed under, of which 5129
-    lines turned out to be a tag dictionary in any case.
+    **Two since #57**, which built all sixteen JDK-decoded rows at once — 11 JPEG, 4 GIF and
+    1 PNG. It was 25 when #47 coined the class, 20 after #52 and 18 after #55.
 
     **The shape is asserted as well as the name, and a mutation is why.** Replacing
     `NeedsMechanism`'s message with `NotBuilt`'s left every one of these 26 passing,
@@ -336,14 +346,16 @@ def test_each_out_of_scope_row_names_the_mechanism_it_waits_on(needs, label):
     assert "ij1 answers this row with" not in message
 
 
-def test_the_eighteen_are_exactly_the_rows_out_of_45s_scope():
+def test_the_two_are_exactly_the_rows_out_of_45s_scope():
     """The count, as a set — so a row drifting between the two refusals fails here
     rather than silently changing what the submenu claims.
 
-    **Twenty-five, then twenty, now eighteen**: #52 opened five and took
-    `HeLa Cells (48-bit RGB)` from two reasons to one; #55 opened both DICOM-named rows."""
+    **Twenty-five, then twenty, then eighteen, now two**: #52 opened five and took
+    `HeLa Cells (48-bit RGB)` from two reasons to one; #55 opened both DICOM-named rows;
+    #57 opened the sixteen the JDK decodes. #45's submenu is finished except for the AWT
+    font metrics #60 measures."""
     refusing = {l for ls in DECODERS.values() for l in ls}
-    assert len(refusing) == 18
+    assert len(refusing) == 2
     named = {label for label, (factory, _arg) in executer.COMMANDS.items()
              if factory is executer.NeedsMechanism}
     assert named == refusing
@@ -359,11 +371,11 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
     remaining ten and it failed a third time, on all ten at once. Every hand-off fired.
 
     So the assertion inverts, and what it now says is the end of #45: **`NotBuilt` answers
-    no row of this submenu.** Nineteen open something and eighteen name a decoder PyFiji has
+    no row of this submenu.** Thirty-five open something and two name a mechanism PyFiji has
     not got, which is a truthful message that stays truthful — it describes PyFiji's own gap
     rather than a class that is now transcribed. (Twelve and twenty-five until #52, then
-    seventeen and twenty; #55's two DICOM-named rows are the fifth hand-off this assertion
-    has caught.)
+    seventeen and twenty, then nineteen and eighteen after #55; #57's sixteen are the sixth
+    hand-off this assertion has caught.)
 
     The arm itself is deliberately still in `_register_builtins`' loop, because that loop
     is what makes this checkable: a row Fiji adds tomorrow lands in `NotBuilt` and fails
@@ -377,9 +389,9 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
     for label in rows:
         by_factory.setdefault(executer.COMMANDS[label][0], []).append(label)
     assert executer.NotBuilt not in by_factory, by_factory.get(executer.NotBuilt)
-    assert len(by_factory[URLOpener]) == 19
-    assert len(by_factory[executer.NeedsMechanism]) == 18
-    # And every one of the seventeen carries the argument ij1's command table holds, which
+    assert len(by_factory[URLOpener]) == 35
+    assert len(by_factory[executer.NeedsMechanism]) == 2
+    # And every one of the thirty-five carries the argument ij1's command table holds, which
     # is what #48's row and #49's row each established one at a time.
     assert executer.COMMANDS["Cache Sample Images "] == (URLOpener, "cache")
     assert executer.COMMANDS["Bat Cochlea Volume"] == (URLOpener,
@@ -387,7 +399,7 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
 
 
 def test_every_image_row_is_registered_and_none_is_silent():
-    """37 of the 42 leaves answer a click: 18 by decoder, 19 by class or argument."""
+    """37 of the 42 leaves answer a click: 2 by mechanism, 35 by class or argument."""
     registered = [r["label"] for r in measured_leaves()
                   if r["label"] in executer.COMMANDS]
     assert len(registered) == 37

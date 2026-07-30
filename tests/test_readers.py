@@ -41,7 +41,8 @@ import pathlib
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import composite_image, lut as lut_mod, opener, pgm_reader, prefs
+from pyfiji.ij1 import (composite_image, image_converter, lut as lut_mod, opener,
+                        pgm_reader, prefs)
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 
 WAYFINDER = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder"
@@ -731,14 +732,38 @@ def test_an_unreadable_format_is_refused_by_name(tmp_path):
     The second half moved in #49, which added `ZIP` — so the assertion is against
     `TRANSCRIBED_TYPES` rather than against a sentence, and a third reader arriving
     updates one place.
+
+    **The specimen changed in #57 and the reason is the interesting part.** This used to
+    hand `open_image` four JPEG magic bytes and a page of zeros, which reached the
+    "only TIFF, PGM and ZIP are transcribed" arm. #57 built JPEG, so those bytes now
+    reach `awt_image` — and refuse there instead, naming a missing SOF marker rather than
+    a missing reader. A `.bmp` is the right specimen now: `getFileType` recognises it
+    (`Opener.java:1419-1420`) and ij1 has a `BMP_Reader` this repository does not.
+    """
+    p = tmp_path / "x.bmp"
+    p.write_bytes(b"BM" + b"\x00" * 130)
+    with pytest.raises(opener.NotTranscribed) as e:
+        opener.open_image(p)
+    assert "getFileType returned bmp (8)" in str(e.value)
+    for file_type in opener.TRANSCRIBED_TYPES:
+        assert opener.type_name(file_type).upper() in str(e.value).upper()
+
+
+def test_a_jpeg_with_no_sof_marker_refuses_where_the_decoder_is_rather_than_at_the_door(
+        tmp_path):
+    """The old specimen above, and what it now says.
+
+    Four JPEG magic bytes with no frame header is not a file any decoder can read, and the
+    refusal has to come from the place that looked for the component count — `awt_image`,
+    not `open_image` — because the component count is what decides the representation
+    (findings §7.1). A refusal at the door would have said "no JPEG reader", which is now
+    false.
     """
     p = tmp_path / "x.jpg"
     p.write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 128)
-    with pytest.raises(opener.NotTranscribed) as e:
+    assert opener.get_file_type(p) == opener.JPEG
+    with pytest.raises(image_converter.NotTranscribed, match="no SOF marker"):
         opener.open_image(p)
-    assert "getFileType returned jpg (5)" in str(e.value)
-    for file_type in opener.TRANSCRIBED_TYPES:
-        assert opener.type_name(file_type).upper() in str(e.value).upper()
 
 
 # ---------------------------------------------------------------------------

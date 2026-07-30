@@ -823,17 +823,19 @@ def test_an_rgb48_tiff_with_no_overlay_opens_as_three_channels():
 # 6. The registry
 # ---------------------------------------------------------------------------
 
-def test_sixteen_rows_open_and_twenty_refuse():
-    """Criterion 8, corrected: 11 to **16**, and 25 to **20** — see the module docstring.
+def test_the_five_composites_are_among_the_built_and_hela_is_not():
+    """#52's criterion 8, which said 11 to **16** and 25 to **20**.
 
-    The literals are **18 and 18** because #55 landed after this and built both `.dcm.zip`
-    rows. What this file owns is that its own five are among the built and that `HeLa Cells`
-    is not; the totals are asserted here only so the partition stays exhaustive.
+    **The totals have moved twice since and this file does not own them.** #55 built both
+    `.dcm.zip` rows (18 and 18) and #57 the sixteen the JDK decodes (34 and 2), so the
+    literals below are the partition's *shape* rather than its size: what this file owns is
+    that its own five are built and that `HeLa Cells (48-bit RGB)` is not. The exhaustive
+    count lives in `test_open_samples_rows.py`, once.
     """
     labels = {label for label, _name in url_opener.sample_image_rows()}
     assert len(labels) == 36
-    assert len(executer.OPEN_SAMPLES_BUILT) == 18
-    assert len(executer.OPEN_SAMPLES_GAPS) == 18
+    assert len(executer.OPEN_SAMPLES_BUILT) == 34
+    assert len(executer.OPEN_SAMPLES_GAPS) == 2
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)
     assert executer.OPEN_SAMPLES_BUILT | set(executer.OPEN_SAMPLES_GAPS) == labels
     assert set(FIVE) <= executer.OPEN_SAMPLES_BUILT

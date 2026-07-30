@@ -603,7 +603,9 @@ def test_the_registry_still_answers_every_image_row():
     refusing = [label for label in registered
                 if executer.COMMANDS[label][0] in
                 (executer.NotBuilt, executer.NeedsMechanism)]
-    assert len(refusing) == 18
+    # Two since #57, which built the sixteen JDK-decoded rows. 25 at #47, 20 after #52,
+    # 18 after #55 — read the current count off `OPEN_SAMPLES_GAPS`, not from here.
+    assert len(refusing) == 2
     assert all(executer.COMMANDS[label][0] is executer.NeedsMechanism
                for label in refusing)
 

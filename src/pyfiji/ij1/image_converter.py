@@ -36,7 +36,8 @@ from __future__ import annotations
 
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, COLOR_256, COLOR_RGB
-from pyfiji.ij1.type_converter import convert_short_to_byte
+from pyfiji.ij1.lut import grayscale
+from pyfiji.ij1.type_converter import convert_rgb_to_byte, convert_short_to_byte
 
 
 class UnsupportedConversion(ValueError):
@@ -112,15 +113,36 @@ class ImageConverter:
             # array is ambiguous between GRAY8 and COLOR_256.
             imp.set_processor(None, out, GRAY8)
             _reset_byte_range(imp)
-        elif self.type in (GRAY8, COLOR_256, COLOR_RGB):
-            # :40-49. ij1 routes all three through a ColorProcessor built from the
-            # **displayed** image, so it is not the no-op it looks like for an
-            # already-8-bit image: with a display range of 50..200 the ramp is
-            # baked into the pixels. Reproducing it needs the weighted RGB-to-grey
-            # conversion, which no milestone-1 click reaches.
+        elif self.type == COLOR_RGB:
+            # :40-41 — `imp.setProcessor(null, ip.convertToByte(doScaling))`, straight
+            # through `TypeConverter.convertRGBToByte`'s weighted loop. **This arm is
+            # ij1's own `else if (type==ImagePlus.COLOR_RGB)` and it is not the same as
+            # the `else` two branches below**, which rebuild a `ColorProcessor` from the
+            # *displayed* image first (`:45-46`) and so bake the display range into the
+            # pixels. Splitting them was #57's, and the split matters: `Dot Blot` reaches
+            # this arm with a range of 0..255, and taking the `else` instead would agree
+            # on that file and disagree the moment a range had been narrowed.
+            #
+            # `doScaling` never reaches the arithmetic — `convertRGBToByte`'s only use of
+            # it is the dead `getNChannels()==1` guard (see `convert_rgb_to_byte`).
+            out = convert_rgb_to_byte(imp.plane())
+            # The explicit GRAY8 for the reason the 16-bit branch above gives, and the
+            # colour model is **dropped** here, which is `:117`'s `cm = null`: the
+            # resulting ByteProcessor has none and synthesises the grey ramp.
+            imp.set_processor(None, out, GRAY8)
+            imp.luts = [grayscale()]
+            imp.color_model = grayscale()
+            _reset_byte_range(imp)
+        elif self.type in (GRAY8, COLOR_256):
+            # :42-49, the two arms below `COLOR_RGB`. `isPseudoColorLut()` swaps the
+            # palette for a grey one and redraws; anything else rebuilds a
+            # `ColorProcessor` from `imp.getImage()` — the **displayed** 8-bit image —
+            # so it is not the no-op it looks like: with a display range of 50..200 the
+            # ramp is baked into the pixels. No transcribed click reaches either.
             raise NotTranscribed(
-                "ImageConverter.convertToGray8's RGB path (:40-49) — note it is "
-                "NOT a no-op for an 8-bit image whose display range is not 0..255")
+                "ImageConverter.convertToGray8's two 8-bit arms (:42-49) — note the "
+                "second is NOT a no-op for an image whose display range is not 0..255, "
+                "because ij1 rebuilds the ColorProcessor from getImage()")
         else:
             raise UnsupportedConversion(f"no 8-bit conversion for type {self.type}")
 

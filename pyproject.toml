@@ -26,25 +26,40 @@ dependencies = [
     # recovers the whole ImageJ header including private tag 50839, where Pillow
     # (15.1 MB) cannot open a 16-bit TIFF carrying an inverting LUT at all.
     "tifffile>=2023.7.10",
+    # JPEG, GIF and PNG per docs/adr/0012-reader-packages.md's Consequences, where #57
+    # reversed this ADR's own refusal of Pillow. **15,393,549 bytes installed and no
+    # runtime dependency of its own** — the figure this ADR recorded as "15.1 MB" and
+    # re-measured here against Pillow 12.3.0.
+    #
+    # The alternative was measured rather than argued: `simplejpeg` 1.9.0 binds the same
+    # statically-linked libjpeg-turbo for **0.83 MiB** and reproduces all eleven JPEG rows'
+    # digests exactly. It buys 13.85 MiB and costs two hand-written decoders — for PNG and
+    # GIF, whose target is a JDK implementation and whose only evidence would be one real
+    # row and four. ADR 0012 has the whole weighing; the short version is that Pillow's
+    # 15.4 MB is 69.9% capabilities PyFiji never uses (AVIF alone is 7.53 MiB), so the
+    # irreducible cost of *this* capability is nearer 2.5 MiB and the waste belongs to the
+    # packaging question rather than to a reader's.
+    #
+    # A floor and no ceiling, per ADR 0015: the tripwire for an upgrade that moves a pixel
+    # is `tests/test_jdk_decoders.py`'s digest comparison, not a version bound, and a `<`
+    # pin would block a security update to an image library.
+    "Pillow>=10",
 ]
 
 [project.optional-dependencies]
-# Pillow is here as well as in `tools` because `tests/test_jdk_decoders.py` asserts
-# ADR 0015's claim and Pillow is the library under test — skipping those tests when it is
-# absent would be the green tick over an unmade measurement the repo refuses. Still not a
-# baseline dependency: nothing in `src/` imports it.
-#
-# **A floor and no ceiling, per ADR 0015.** The bit-exactness claim is true of Pillow
-# 12.3.0 bundling libjpeg-turbo 3.1.4.1, and the tripwire for an upgrade that moves a
-# pixel is the digest comparison rather than a version bound: a `<` pin would block a
-# security update to an image library until somebody touched PyFiji.
-dev = ["pytest>=7", "Pillow>=10"]
+dev = ["pytest>=7"]
 # tools/ only — the capture and comparison harness, not the application.
 #
-# Pillow is NOT a baseline dependency, and two documents used to say it was
-# (#31): nothing in `src/` imports it, so choosing it for a format costs its full
-# 15.1 MB rather than nothing.
-tools = ["Pillow>=10"]
+# **Pillow left both extras at #57 and is a baseline dependency now**, which is the reverse
+# of what stood here through #31, #53 and #58: *"Pillow is NOT a baseline dependency … so
+# choosing it for a format costs its full 15.1 MB rather than nothing"*. It still costs that
+# — 15,393,549 bytes, re-measured — and #57 is the ticket that decided the sixteen
+# `File ▸ Open Samples` rows the JDK decodes are worth it. See ADR 0012's Consequences.
+#
+# The extra is empty rather than deleted: `tools/jdk_decoders.py` and
+# `tools/tiff_compressed.py` are still the only things that would need one, and a name that
+# has appeared in three documents is better left saying where it went than removed silently.
+tools = []
 # The one codec inside ij1's own set that tifffile cannot decode alone is LZW.
 # `ImageReader.uncompress` handles PackBits, LZW and Deflate and nothing else
 # (`ImageReader.java:946-952`), and of those tifffile does Deflate through stdlib

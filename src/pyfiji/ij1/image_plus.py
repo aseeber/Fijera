@@ -425,6 +425,78 @@ class ImagePlus:
         return cls(title, ArrayPlanes(arr), **kw)
 
     @classmethod
+    def from_awt_image(cls, title, awt):
+        """`new ImagePlus(String, Image)` -> `setImage(Image)`, ImagePlus.java:622-672.
+
+        **The one seam both JDK-decoded routes go through**, which is the whole reason it
+        is here and not two copies inside `opener`. `openJpegOrGif` and
+        `openUsingImageIO` differ in *which* decoder ran and in whether an alpha image
+        was composited first; from this line on they are the same code, and the
+        representation ij1 ends up with is decided by exactly four facts about the image
+        (`awt_image.AwtImage`) and by nothing about the format.
+
+        THE BUFFEREDIMAGE PRELUDE IS THE HALF A SOURCE READING DROPS
+        ===========================================================
+        `Opener`'s dispatch is usually cited as the `LookUpTable` block at `:657-663`, and
+        for the **Toolkit** route that is the whole of it: `Toolkit.createImage` returns a
+        `sun.awt.image.ToolkitImage`, which is not a `BufferedImage`, so `:623`'s
+        `instanceof` fails and the prelude is skipped entirely.
+
+        `ImageIO.read` returns one, so the prelude runs — and it is what keeps a 16-bit
+        PNG at sixteen bits::
+
+            if (bi.getType()==TYPE_USHORT_GRAY) { setProcessor(null, new ShortProcessor(bi)); return; }
+            else if (bi.getType()==TYPE_BYTE_GRAY) { setProcessor(null, new ByteProcessor(bi)); return; }
+
+        Both of those constructors take the **raster's own DataBuffer** with no
+        `PixelGrabber` in the path (`ShortProcessor.java:36-45`, `ByteProcessor.java:73-82`)
+        and pass `cm = null`, so the processor has no colour model and synthesises the
+        default grey ramp when asked — which is why `p-gry8` and `p-gry16` both record
+        `256:f3a25aa9` while carrying no palette at all.
+
+        WHAT IS TRANSCRIBED AND CANNOT FIRE
+        ==================================
+        `:632-638`'s multi-band arm — `nBands>1 && !rgb`, one stack slice per band — is
+        kept and unreachable on every measured specimen: the only images here with more
+        than one band are `TYPE_3BYTE_BGR`, `TYPE_4BYTE_ABGR` and `TYPE_INT_ARGB`, and all
+        three are in `RGB_TYPES`. It is a real branch for a PNG this does not read (a
+        16-bit RGB one), so it refuses by name rather than being dropped: an image that
+        reaches it would otherwise come out as a `ColorProcessor` built from bands that
+        were never packed.
+        """
+        from pyfiji.ij1 import awt_image
+        from pyfiji.ij1.color_processor import pack_rgb
+        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.lut import Lut
+
+        if awt.bi_type is not None:                            # :623
+            if awt.n_bands > 1 and awt.bi_type not in awt_image.RGB_TYPES:   # :632
+                raise NotTranscribed(
+                    f"a BufferedImage of type {awt.bi_type} with {awt.n_bands} bands: "
+                    "`setImage` splits it into one stack slice per band "
+                    "(ImagePlus.java:632-638) and no specimen here measures that")
+            if awt.bi_type == awt_image.TYPE_USHORT_GRAY:      # :639-641
+                return cls.from_array(title, awt.pixels, image_type=GRAY16)
+            if awt.bi_type == awt_image.TYPE_BYTE_GRAY:        # :642-644
+                return cls.from_array(title, awt.pixels, image_type=GRAY8)
+
+        # :657-659 — `LookUpTable(image)` grabs a **1x1** rectangle just to read the
+        # ColorModel (`LookUpTable.java:15-23`), so an `IndexColorModel` of *any* size
+        # sends the image down the 8-bit path: 2 entries and 256 behave alike.
+        if awt.palette is None:                                # mapSize == 0
+            # :660-661 — `ColorProcessor(image)`, a PixelGrabber into an `int[]`.
+            return cls.from_array(title, pack_rgb(awt.pixels), image_type=COLOR_RGB)
+        # :662-663 — `ByteProcessor(image)`, which keeps the palette **indices** and
+        # then rebuilds the `IndexColorModel` without its transparent entry
+        # (`ByteProcessor.java:38-48`). That rebuild is `new IndexColorModel(8, mapSize,
+        # reds, greens, blues)` — same size, same triples, only the transparency
+        # forgotten — so it moves no key of the observable and `awt.transparent` is
+        # simply not carried past here. Measured: `i-trans.gif` has
+        # `tk.lut == ij.lut == 256:c267d12e`.
+        return cls.from_array(title, awt.pixels, image_type=GRAY8,
+                              luts=[Lut(awt.palette)])
+
+    @classmethod
     def from_path_or_url(cls, path_or_url):
         """ImagePlus(String pathOrURL), ImagePlus.java:132-158.
 

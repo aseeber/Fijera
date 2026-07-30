@@ -37,6 +37,7 @@ from pyfiji.ij1.image_converter import (ImageConverter,           # noqa: E402
                                         NotTranscribed,
                                         UnsupportedConversion)
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus, java_round  # noqa: E402
+from pyfiji.ij1.lut import Lut                                    # noqa: E402
 from pyfiji.ij1.stack_converter import StackConverter             # noqa: E402
 from pyfiji.ij1.type_converter import convert_short_to_byte       # noqa: E402
 from pyfiji.ij1.undo import NOTHING, Undo  # noqa: E402
@@ -543,14 +544,40 @@ def test_an_unsupported_conversion_restores_changes_and_shows_the_list(monkeypat
     assert "16-bit -> 8-bit*" in SUPPORTED_CONVERSIONS
 
 
-def test_an_rgb_image_is_not_reported_as_an_unsupported_conversion():
-    """ij1 converts RGB to 8-bit grayscale, so saying "unsupported" would be a
-    fidelity lie that looks like faithfulness — the distinction
-    `NotTranscribed`/`UnsupportedConversion` exists for exactly this."""
-    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint32))   # COLOR_RGB
-    with pytest.raises(NotTranscribed):
-        ImageConverter(imp).convert_to_gray8()
+def test_an_rgb_image_converts_rather_than_reporting_an_unsupported_conversion():
+    """ij1 converts RGB to 8-bit grayscale, so saying "unsupported" would be a fidelity
+    lie that looks like faithfulness — the distinction `NotTranscribed`/
+    `UnsupportedConversion` exists for exactly this.
+
+    **Built by #57**, which needed it for the three grey `Nf3` JPEGs
+    `Opener.convertGrayJpegTo8Bits` collapses. It raised `NotTranscribed` until then, and
+    the two arms *below* `COLOR_RGB` in ij1's chain (`:42-49`) still do — see
+    `test_an_eight_bit_image_still_refuses_because_ij1_rebuilds_it_from_the_screen`.
+    """
+    rgb = np.full((4, 4), 0xFF204060, np.uint32)   # COLOR_RGB, r=0x20 g=0x40 b=0x60
+    imp = ImagePlus.from_array("s", rgb)
+    ImageConverter(imp).convert_to_gray8()
+    assert imp.image_type == GRAY8
+    # (0x20 + 0x40 + 0x60)/3 = 0x40 exactly, so the weighted loop is checkable by hand.
+    assert imp.plane().tolist() == [[0x40] * 4] * 4
+    assert imp.display_range() == (0.0, 255.0)
+    # `:117`'s `cm = null`: the converted processor has no colour model and synthesises
+    # the grey ramp, which is why the three real rows record no `img.lut` at all.
+    assert imp.color_model.palette.tolist() == Lut().palette.tolist()
     assert not issubclass(NotTranscribed, UnsupportedConversion)
+
+
+def test_an_eight_bit_image_still_refuses_because_ij1_rebuilds_it_from_the_screen():
+    """`:42-49`, the two arms below `COLOR_RGB`, and the refusal names why it matters.
+
+    ij1 rebuilds a `ColorProcessor` from `imp.getImage()` — the **displayed** 8-bit image
+    — so with a display range of 50..200 the ramp is baked into the pixels. Splitting this
+    off from the RGB arm was #57's, and the split is what stops "8-bit to 8-bit is a
+    no-op" from looking true.
+    """
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
+    with pytest.raises(NotTranscribed, match="getImage"):
+        ImageConverter(imp).convert_to_gray8()
 
 
 def test_no_image_open_reports_it_rather_than_raising():

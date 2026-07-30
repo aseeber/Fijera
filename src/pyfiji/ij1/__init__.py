@@ -28,10 +28,27 @@ exactly one module here:
                                             made composite a mode, so this is a
                                             function over an ImagePlus. The blend
                                             itself is unbuilt; see its docstring)
-    color_processor.py   ij/process/ColorProcessor.java  (setMinAndMax alone — the
+    color_processor.py   ij/process/ColorProcessor.java  (setMinAndMax — the
                                             truncation, the 256-entry table and
-                                            applyTable. A *third* display-range rule:
-                                            the other two processors round. #55)
+                                            applyTable, a *third* display-range rule
+                                            where the other two processors round
+                                            (#55) — plus `pack_rgb` (:30-41's own
+                                            0xFFrrggbb layout) and `is_grayscale`
+                                            (:1391-1401's full r==g==b scan), both
+                                            #57's)
+    awt_image.py         **NOT an ij1 file, and the only entry here that is not.** It
+                                            stands in for java.awt.Image plus
+                                            java.awt.image.ColorModel as the JDK's own
+                                            six decoders produce them — the surface
+                                            ImagePlus.setImage reads — because these
+                                            sixteen `File ▸ Open Samples` rows have no
+                                            ij1 arithmetic to transcribe: `Opener`
+                                            hands the bytes to the JDK and keeps what
+                                            comes back (:700, :754). So its target is
+                                            another implementation and its evidence is
+                                            ADR 0015's rather than a transcription's.
+                                            Pillow is imported here and nowhere else
+                                            in `src/`. #57
     dicom.py             ij/plugin/DICOM.java  (DicomDecoder's tag walk, getHeaderInfo,
                                             getDicomInfo and the uncompressed
                                             single-frame RGB arm of DICOM.run. Every

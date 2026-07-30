@@ -42,9 +42,18 @@ class Lut:
 
     def __post_init__(self):
         self.palette = np.ascontiguousarray(self.palette, dtype=np.uint8)
-        if self.palette.shape != (SIZE, 3):
-            raise ValueError(f"a LUT is {SIZE}x3 8-bit RGB, got "
-                             f"{self.palette.shape}")
+        shape = self.palette.shape
+        # **Up to 256, not exactly 256, and ij1's own second constructor is why.**
+        # `LUT(byte[],byte[],byte[])` requires 256 (`LUT.java:15-17`) but
+        # `LUT(int bits, int size, ...)` documents *"'size' must be less than or equal
+        # to 256"* (`:19-22`), and `ImageProcessor.cm` is a plain `IndexColorModel`
+        # whose map size is whatever the file's palette holds. Insisting on 256 here
+        # was stricter than ij1 and unobservable until #57: `centipede-mivart.png` is
+        # a 2-entry indexed PNG and the effect reference records its palette as
+        # `2:47e37c66` — a value `command_survey.lut_string` already digests by
+        # `len(palette)` rather than by a constant.
+        if len(shape) != 2 or shape[1] != 3 or not 1 <= shape[0] <= SIZE:
+            raise ValueError(f"a LUT is 1..{SIZE} x 3 8-bit RGB, got {shape}")
 
     @property
     def is_set(self) -> bool:

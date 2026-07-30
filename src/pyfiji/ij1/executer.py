@@ -261,8 +261,10 @@ class NeedsMechanism:
     So the argument is what **PyFiji** lacks rather than what ij1 uses, and every
     future gap-naming ticket reuses it. `Executer._run_reporting` supplies the label, so
     the message only has to supply the gap: *"Not built yet: Blobs"* in the status bar
-    and *"<<PyFiji: Blobs is not transcribed — PyFiji has no GIF decoder yet>>"* in
-    the log.
+    and *"<<PyFiji: Image with Overlay is not transcribed — PyFiji has no TextRoi bounds
+    from font metrics, and Arrow geometry yet>>"* in the log. (The example was `Blobs` and
+    *"no GIF decoder yet"* until #57 built that row, which is the fourth time this docstring's
+    example has had to move and the reason the *count* beside it is read off `len()`.)
 
     **This class was `NeedsDecoder` until [#58](https://github.com/aseeber/PyFiji/issues/58),
     and the word had stopped being true.** #51 noticed the strain and declined to act on
@@ -276,11 +278,12 @@ class NeedsMechanism:
       table now holds five distinct gaps rather than seven — and the docstring here went
       on saying "seven … three of which are not decoders" through all three tickets, which
       is precisely the drift a stale count causes.
-    - **[#57](https://github.com/aseeber/PyFiji/issues/57) empties the decoder half
-      entirely.** It builds the sixteen JDK-decoded rows, which are every remaining entry
-      whose gap *is* a decoder. What is left is `HeLa Cells (48-bit RGB)` and
-      `Image with Overlay`, both waiting on AWT font metrics. A class called
-      `NeedsDecoder` would then name nothing but non-decoders.
+    - **[#57](https://github.com/aseeber/PyFiji/issues/57) emptied the decoder half
+      entirely**, and has now landed. It built the sixteen JDK-decoded rows, which were every
+      remaining entry whose gap *was* a decoder. What is left is `HeLa Cells (48-bit RGB)` and
+      `Image with Overlay`, both waiting on AWT font metrics — so a class called
+      `NeedsDecoder` would today name nothing but non-decoders, and the rename is not a
+      prediction any more.
 
     So the rename is not a widening — it is the word catching up with what the seam has
     always meant, which ADR 0014 already calls a **mechanism**: a thing paid once,
@@ -298,101 +301,45 @@ class NeedsMechanism:
 
 
 #: PyFiji's OWN JUDGEMENT — a fourth kind of table beside `menus.py`'s transcriptions
-#: and scaffolding, and the only one here that is neither. Which decoder a row is
-#: waiting on is a statement about **PyFiji's** gaps, so no ij1 source and no
-#: measurement can be cited for the mapping itself; what is cited below is the ij1
-#: call each gap would have to reproduce. Read it as a plan, not as evidence.
+#: and scaffolding, and the only one here that is neither. Which **mechanism** a row is
+#: waiting on is a statement about *PyFiji's* gaps, so no ij1 source and no measurement
+#: can be cited for the mapping itself; what is cited below is the ij1 call each gap would
+#: have to reproduce. Read it as a plan, not as evidence.
 #:
-#: 25 rows, and `HeLa Cells (48-bit RGB)` needs two things so 11 + 4 + 1 + 2 + 6 + 2
-#: counts to 26. Out of #45's scope permanently: it builds the eleven rows that resolve
-#: through `openTiff` and need nothing beyond ADR 0012's readers.
+#: **Two rows, down from 25 when #47 coined the class.** Read the count off `len()` and not
+#: off a sentence — the number has moved five times (#52 took five, #54 one, #55 two, #57
+#: sixteen) and every intermediate value was written down somewhere that then went stale.
+#: `CONTEXT.md`'s thirty-second caution is that failure mode, and this table is where it
+#: has fired most.
 #:
-#: **A list and not a derivation, and that is the interesting part.** Sixteen of these
-#: — the JPEGs, the GIFs and the PNG — could be read off the argument's final
-#: extension, and doing so would cite the wrong dispatch: `Opener.openURL`'s
-#: extension chain (`Opener.java:455-473`) is the **cold** path, and #45's finding is
-#: that every measured row came back from `openCachedImage` before a socket opened. On
-#: that path ij1 sniffs the file's first bytes instead (`Opener.getFileType`, `:1304`)
+#: **Both survivors wait on the same AWT surface, and neither is a reader.** Every ROI
+#: whose bounds Fiji recomputes *after* decoding is refused by name (#54):
+#: `TextRoi.updateBounds` re-measures width and height through `g.getFontMetrics`
+#: (`TextRoi.java:489-504`) and `Arrow.getBounds` returns the arrowhead's envelope
+#: (`Arrow.java:290-295`). `HeLa Cells (48-bit RGB)`'s single overlay ROI is a `TextRoi`
+#: reporting runtime type `0` — `TextRoi extends Roi`, so the cell's `0:370,490,271,21`
+#: reads as a rectangle and is not one, and its width is 300 in the file against 271 there.
+#: `Image with Overlay` holds four more plus four `Arrow`s.
+#: `docs/wayfinder/awt-peer-metrics.tsv` is the surface that would answer both, measured
+#: for dialogs rather than for ROIs (#60).
+#:
+#: TWO LESSONS FROM ROWS THAT HAVE LEFT, KEPT BECAUSE THE NEXT TABLE WILL WANT THEM
+#: -------------------------------------------------------------------------------
+#: **A list and not a derivation.** The sixteen rows #57 built could have been read off the
+#: argument's final extension, and doing so would have cited the wrong dispatch:
+#: `Opener.openURL`'s extension chain (`Opener.java:455-473`) is the **cold** path, and
+#: #45's finding is that every measured row came back from `openCachedImage` before a
+#: socket opened. On that path ij1 sniffs the file's first bytes (`getFileType`, `:1304`)
 #: and the only extension it tests is `.gif` (`:536`).
 #:
-#: The other nine rows have no derivation to be wrong about. A final-extension test
-#: puts the two `.dcm.zip` rows in with the **nine** `.zip` rows #45 builds, and nothing
-#: about the extension separates the six `CompositeImage` rows from those nine either.
-#:
-#: **And on one of those two rows the extension test would have been right, which is
-#: the sharpest version of this warning** (#51). Opened rather than read by name,
-#: `ct.dcm.zip` holds one entry — `ct.dcm.tif`, first four bytes `MM\0*`, a big-endian
-#: TIFF — while `cardio.dcm.zip` holds `Cardio.dcm` with `DICM` at offset 128. So
-#: `CT (16-bit DICOM)` resolves through `openZip` → `openTiff` like the nine, and calling
-#: its gap a DICOM decoder was a false statement about the file: its cell already matches
-#: on 21 of 23 keys, and the two that miss are the description's calibration-function
-#: block (`cf=`/`c0=`/`c1=`) and its slice label. `test_open_samples_rows.py` §9 pins both
-#: ends. The lesson is not that extensions are unreliable — it is that **the derivation
+#: **And on one row the extension test would have been right, which is the sharpest version
+#: of the warning** (#51). Opened rather than read by name, `ct.dcm.zip` holds one entry —
+#: `ct.dcm.tif`, first four bytes 4D 4D 00 2A, a big-endian TIFF — while `cardio.dcm.zip` holds
+#: `Cardio.dcm` with `DICM` at offset 128. So `CT (16-bit DICOM)` resolved through
+#: `openZip` -> `openTiff` and calling its gap a DICOM decoder was a false statement about
+#: the file. The lesson is not that extensions are unreliable — it is that **the derivation
 #: and the name were both guesses, and only the bytes settle it.**
-#:
-#: That gate has **two** arms
-#: (`URLOpener.java:42-51`) and the six rows do not all take the same one: `:42-43` is
-#: `fi.fileType==FileInfo.RGB48`, which is how `HeLa Cells (48-bit RGB)` reaches it,
-#: and `:44` is `getNChannels()>1` **and** a description containing `mode=`, which is
-#: where #50's "on the description, not the count" belongs — the count is a conjunct
-#: there, not the discriminator. #50 detects both at run time.
-#:
-#: `.gif` is the one worth reading twice. ij1 sends it to `openJpegOrGif` — the JPEG
-#: path, through `Toolkit.createImage` (`:700`) — and **not** to its own `GIF_Reader`,
-#: because that reader *"does not correctly handle inverting LUTs"* (`:536`, verbatim).
-#: So the GIF ticket starts from `com.sun.imageio`'s decoder and not from ij1's.
 OPEN_SAMPLES_GAPS = {
-    # eleven JPEGs, all reaching `Toolkit.createImage` (`Opener.java:700`) — and that
-    # citation is the **warm** path's, since `openCachedImage:537` sends a non-`.gif`
-    # to `IJ.openImage` and `getFileType` routes a JPEG to `openJpegOrGif` (`:353`).
-    "AuPbSn 40": "JPEG decoder",
-    "Cell Colony": "JPEG decoder",
-    "Clown": "JPEG decoder",
-    "Dot Blot": "JPEG decoder",
-    "Embryos": "JPEG decoder",
-    "Leaf": "JPEG decoder",
-    "Line Graph": "JPEG decoder",
-    "Nile Bend": "JPEG decoder",
-    "TEM Filter": "JPEG decoder",
-    "Tree Rings": "JPEG decoder",
-    "Centipede Drawing (45KB)": "JPEG decoder",
-    # four GIFs, reaching the same `Toolkit.createImage` — see above
-    "Blobs": "GIF decoder",
-    "Boats": "GIF decoder",
-    "Gel": "GIF decoder",
-    "Particles": "GIF decoder",
-    # one PNG, reaching `ImageIO.read` instead of the toolkit — and by a different
-    # route on each path, which is why the warm one is cited: warm is
-    # `getFileType` -> `case PNG` (`:359`) -> `openUsingImageIO` (`:749`, the read at
-    # `:754`); cold is `openPngUsingURL` (`:685`), which nothing measured reaches.
-    "Centipede Mivart (43KB)": "PNG decoder",
-    # **Both DICOM rows are gone, and #55 is why.** `Cardio (RGB DICOM)` — the only one of
-    # the two that is a DICOM at all — opens through `ij1/dicom.py`, and
-    # `CT (16-bit DICOM)`'s last two keys were reader work: `FileOpener.setCalibration`'s
-    # `cf=`/`c0=`/`c1=` block, and a one-slice stack's label, which turned out to be
-    # *derived* rather than stored. Neither was a 6118-line class, and 5140 of those 6118
-    # are the tag dictionary's class rather than logic (`DICOM.java:979-6118`).
-    # **The five that said "CompositeImage" are gone, and #52 is why.** It is built
-    # (`composite_image`), and the divergence #51 handed on — four rows leaving `img.lut`
-    # at the grayscale ramp while two moved it to red — turned out not to be
-    # `CompositeImage`'s doing at all: both red rows are red in their own bytes, one
-    # through a ColorMap tag and one through `mode=color`. All five open and both of
-    # their cells match in full.
-    #
-    # **`HeLa Cells (48-bit RGB)`'s reason moved rather than going away**, and it no
-    # longer names RGB48: #52 built that read too (`opener.rgb48_channels`), so the row
-    # gets as far as its overlay and stops there. Every ROI whose bounds Fiji recomputes
-    # *after* decoding is refused by name (#54), and this row's single overlay ROI is a
-    # `TextRoi` — it reports runtime type `0` because `TextRoi extends Roi`, so the cell's
-    # `0:370,490,271,21` reads as a rectangle and is not one. Its width is 300 in the file
-    # and 271 there, because `TextRoi.updateBounds` re-measures it through
-    # `g.getFontMetrics`. `Image with Overlay` holds four more plus four `Arrow`s, whose
-    # bounds are the arrowhead polygon's envelope. `docs/wayfinder/awt-peer-metrics.tsv`
-    # is the surface that would answer both, measured for dialogs rather than for ROIs.
-    #
-    # So #52 took this submenu from 11 rows open to 16 and 25 refusing to 20 — not the
-    # 17-and-19 its own criterion predicted, because that criterion was written before
-    # #54 made a refused overlay subtype fail the whole open.
     "HeLa Cells (48-bit RGB)": "TextRoi bounds from font metrics",
     # **This one does not say "ROI decoder" either, and #54 is why.** The decoder is built
     # and decodes every stored type; five of this row's thirteen overlay ROIs already
@@ -445,6 +392,35 @@ OPEN_SAMPLES_BUILT = frozenset({
     # block and a one-slice stack's derived label.
     "Cardio (RGB DICOM)",
     "CT (16-bit DICOM)",
+    # **#57's sixteen — the rows with no ij1 arithmetic to transcribe.** ij1 hands the
+    # bytes to the JDK and keeps what comes back, so their evidence is ADR 0015's rather
+    # than a transcription's: a digest match against the effect reference, a named Pillow
+    # version, and specimens chosen to discriminate. `ij1/awt_image.py` is the shim and
+    # `ImagePlus.from_awt_image` the one seam all sixteen go through.
+    #
+    # Fifteen take `Toolkit.createImage` and one takes `ImageIO.read`, which is ij1's
+    # dispatch and not a property of the formats. The eleven JPEGs split **three** ways
+    # rather than two: four are one-component files that arrive from AWT already 8-bit
+    # indexed, three are three-component files whose every pixel is grey and so take
+    # `convertGrayJpegTo8Bits`, and four are real colour. `Blobs` and `Particles` carry an
+    # inverting LUT — the class of file `Opener.java:536` says `GIF_Reader` mishandles,
+    # which is why a cached GIF goes to `openJpegOrGif` instead.
+    "AuPbSn 40",
+    "Cell Colony",
+    "Clown",
+    "Dot Blot",
+    "Embryos",
+    "Leaf",
+    "Line Graph",
+    "Nile Bend",
+    "TEM Filter",
+    "Tree Rings",
+    "Centipede Drawing (45KB)",
+    "Blobs",                        # and `Ctrl+Shift+B`, from `open04="Blobs[B]"`
+    "Boats",
+    "Gel",
+    "Particles",
+    "Centipede Mivart (43KB)",      # the one row on the `ImageIO` route
 })
 
 

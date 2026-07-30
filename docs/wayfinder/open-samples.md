@@ -112,12 +112,17 @@ label `Blobs` with Ctrl+Shift+B. Fiji's own `MenuShortcut` reports `getKey()==66
 `menus.parse_plugin_item` rather than the other way round.
 
 It is the only accelerator this submenu declares. `tools/command_survey.py`'s keys pane
-now prints 1 running, 2 refusing and 29 reaching nothing out of 32 bound — so `Blobs` is
-the **third** of PyFiji's accelerators to reach a command at all and the second to reach
-one that refuses, after `Ctrl+Z` (runs) and `Ctrl+Shift+H` (refuses). #47's *"second of
-this menu's twenty-six declared accelerators"* is not restated here: PyFiji binds 32 and
-Fiji's shortcut table holds 57, so nothing measured produces 26 and the phrase cannot be
-checked.
+printed 1 running, 2 refusing and 29 reaching nothing out of 32 bound when #47 wrote this —
+so `Blobs` was the **third** of PyFiji's accelerators to reach a command at all and the
+second to reach one that *refuses*, after `Ctrl+Z` (runs) and `Ctrl+Shift+H` (refuses).
+#47's *"second of this menu's twenty-six declared accelerators"* is not restated here:
+PyFiji binds 32 and Fiji's shortcut table holds 57, so nothing measured produces 26 and the
+phrase cannot be checked.
+
+> **`Ctrl+Shift+B` runs as of [#57](https://github.com/aseeber/PyFiji/issues/57)**, which
+> built the `Blobs` row — so the pane reads **2 running, 1 refusing** and `Blobs` is the
+> *second* accelerator to reach a running command rather than the second to reach a refusal.
+> The count is the tool's; read it from the tool.
 
 ## The refusal that names PyFiji's gap instead of ij1's class
 
@@ -127,6 +132,11 @@ transcribe — so for 25 of them the message would be true about ij1 and useless
 PyFiji. `executer.NeedsMechanism` names the missing piece instead:
 
 > `<<PyFiji: Blobs is not transcribed — PyFiji has no GIF decoder yet>>`
+>
+> (`Blobs` opens as of [#57](https://github.com/aseeber/PyFiji/issues/57); the surviving
+> example is `Image with Overlay`, whose message names `TextRoi` bounds from font metrics.
+> The line is kept as written because what it illustrates is the *shape* of the message, and
+> that has not moved.)
 
 The class was `NeedsDecoder` here until [#58](https://github.com/aseeber/PyFiji/issues/58).
 The table below is why it could not stay: the four gaps struck through are closed, and
@@ -683,7 +693,7 @@ finished. So `pane_pyfiji` gained a line, and it is an **assertion** rather than
 
 ```
 == open samples: the one submenu whose scope is a milestone ==
-  42 rows: 19 run, 18 refuse by name, 5 answer with nothing
+  42 rows: 35 run, 2 refuse by name, 5 answer with nothing
   ok    every one of the 42 rows answers a click, or is one of the 5 macro rows …
 ```
 

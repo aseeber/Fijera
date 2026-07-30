@@ -321,10 +321,17 @@ def test_a_non_image_is_none_and_a_missing_reader_raises(tmp_path):
     for name in ("run_args.json", "zstack_index.csv", "notes.lut"):
         assert opener.open_temp_image(str(tmp_path), name) is None, name
 
-    (tmp_path / "shot.jpg").write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 128)
+    # **A GIF and not a JPEG since #57**, and the swap is the finding rather than a
+    # convenience. That ticket built JPEG and PNG, so both are in
+    # `opener.TRANSCRIBED_TYPES` now and a folder of JPEGs imports. `GIF` is deliberately
+    # not: `getFileType`'s `case GIF` goes to `ij.plugin.GIF_Reader` (`Opener.java:355-356`),
+    # which nothing here transcribes — and `openCachedImage` only avoids that reader for a
+    # *cached sample* (`:536-537`). So the same GIF opens through `File ▸ Open Samples` and
+    # refuses through an import, which is ij1's own asymmetry.
+    (tmp_path / "frames.gif").write_bytes(b"GIF89a" + b"\x00" * 128)
     with pytest.raises(NotTranscribed) as e:
-        opener.open_temp_image(str(tmp_path), "shot.jpg")
-    assert "jpg (5)" in str(e.value) and "no reader for" in str(e.value)
+        opener.open_temp_image(str(tmp_path), "frames.gif")
+    assert "gif (6)" in str(e.value) and "no reader for" in str(e.value)
     # And it is `image_converter.NotTranscribed` by inheritance, which is what
     # `Executer.run` catches to report a PyFiji shortfall in words rather than as an
     # ij1 exception report. Three same-named classes existed and only one was caught;

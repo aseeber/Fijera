@@ -205,10 +205,11 @@ def test_all_eleven_rows_are_registered_from_the_command_table():
     """
     from pyfiji.ij1.url_opener import URLOpener
 
-    # Sixteen since #52 — the eleven of #45's scope plus its five composites — and
-    # **eighteen since #55**, whose two are the `.dcm.zip` rows. The loop is what this
-    # checks, so the count is the one thing that has to be written down.
-    assert len(executer.OPEN_SAMPLES_BUILT) == 18
+    # Sixteen since #52 — the eleven of #45's scope plus its five composites — eighteen
+    # since #55, whose two are the `.dcm.zip` rows, and **thirty-four since #57**, which
+    # built every row the JDK decodes. The loop is what this checks, so the count is the
+    # one thing that has to be written down.
+    assert len(executer.OPEN_SAMPLES_BUILT) == 34
     for label in executer.OPEN_SAMPLES_BUILT:
         factory, arg = executer.COMMANDS[label]
         assert factory is URLOpener, label
@@ -229,13 +230,13 @@ def test_built_and_refusing_partition_all_thirtysix_sample_rows():
     assert len(labels) == 36
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)
     assert executer.OPEN_SAMPLES_BUILT | set(executer.OPEN_SAMPLES_GAPS) == labels
-    assert len(executer.OPEN_SAMPLES_GAPS) == 18
+    assert len(executer.OPEN_SAMPLES_GAPS) == 2
 
 
-def test_the_survey_tool_reports_nineteen_running_and_eighteen_refusing(capsys):
+def test_the_survey_tool_reports_thirtyfive_running_and_two_refusing(capsys):
     """Criterion 9's third half — **out of the tool's own mouth**, not recomputed here.
 
-        42 rows: 19 run, 18 refuse by name, 5 answer with nothing
+        42 rows: 35 run, 2 refuse by name, 5 answer with nothing
 
     #50 asks that *"the survey tool reports twelve registered rows and twenty-five named
     refusals under this path"*, and until this ticket it reported no such thing: the closest
@@ -248,19 +249,18 @@ def test_the_survey_tool_reports_nineteen_running_and_eighteen_refusing(capsys):
     an observable. The five that answer with nothing are ij1's own macro rows, whose
     command-table entry names a `.ijm` file rather than a class.
 
-    It read 12 and 25 until #52 and 17 and 20 until #55, and the line moving with the
-    registry rather than being
-    edited to match is the property: the tool counts `OPEN_SAMPLES_BUILT` and
-    `OPEN_SAMPLES_GAPS`, so a ticket that builds rows without moving them between the two
-    sets fails here.
+    It read 12 and 25 until #52, 17 and 20 until #55 and 19 and 18 until #57, and the line
+    moving with the registry rather than being edited to match is the property: the tool
+    counts `OPEN_SAMPLES_BUILT` and `OPEN_SAMPLES_GAPS`, so a ticket that builds rows
+    without moving them between the two sets fails here.
     """
     cs.pane_pyfiji(cs.Report())
     printed = capsys.readouterr().out
-    assert "42 rows: 19 run, 18 refuse by name, 5 answer with nothing" in printed
+    assert "42 rows: 35 run, 2 refuse by name, 5 answer with nothing" in printed
     # And the tool's numbers are the registry's, which is what makes the line evidence
     # about PyFiji rather than a sentence in a tool.
-    assert len(executer.OPEN_SAMPLES_BUILT | {"Cache Sample Images "}) == 19
-    assert len(executer.OPEN_SAMPLES_GAPS) == 18
+    assert len(executer.OPEN_SAMPLES_BUILT | {"Cache Sample Images "}) == 35
+    assert len(executer.OPEN_SAMPLES_GAPS) == 2
 
 
 def test_the_four_absolute_urls_skip_the_images_location_preference(monkeypatch):
@@ -918,7 +918,7 @@ def test_the_rgb_rows_report_a_direct_lut_and_a_packed_digest(label, tmp_path):
     evidence for that arm — #49 could only reach it through an image the test made up.
 
     And `img.px` for them is over **packed 32-bit ints**, big-endian, with alpha forced to
-    0xFF (`_pack_rgb`). That is four bytes per pixel where the file holds three, so the
+    0xFF (`color_processor.pack_rgb`). That is four bytes per pixel where the file holds three, so the
     digest would differ from any per-channel hash — it matching is what says the packing is
     ij1's.
     """
