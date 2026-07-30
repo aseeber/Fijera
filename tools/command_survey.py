@@ -90,11 +90,17 @@ PLACEHOLDER = "(contents)"
 
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
 #: rather than tested for one at a time. There are two now (#47): `NotBuilt` names the
-#: ij1 class a row would have reached, and `NeedsDecoder` names what *PyFiji* lacks —
-#: which is the only honest message for the 25 `File ▸ Open Samples` rows whose ij1
+#: ij1 class a row would have reached, and `NeedsMechanism` names what *PyFiji* lacks —
+#: which is the only honest message for the `File ▸ Open Samples` rows whose ij1
 #: class is `ij.plugin.URLOpener` — a class #49 and #50 went on to build, which is why
 #: naming it would now be actively misleading for those rows: PyFiji *has* `URLOpener`
-#: and opens eleven rows with it, and what these 25 are missing is a decoder.
+#: and opens eighteen rows with it, and what the rest are missing is a **mechanism**
+#: several levels below it.
+#:
+#: **`NeedsMechanism` was `NeedsDecoder` until #58**, and this comment said *"what these
+#: 25 are missing is a decoder"* — which was true of 22 of them when #47 wrote it and of
+#: three by the time #55 closed the DICOM rows. ADR 0015 has the rename's argument; the
+#: short version is that #57 builds every remaining row whose gap really is a decoder.
 #:
 #: `NotBuilt` answers **no** row of that submenu since #50 (see
 #: `executer.OPEN_SAMPLES_BUILT`); it still answers 35 rows of `File ▸ Import` and
@@ -103,7 +109,7 @@ PLACEHOLDER = "(contents)"
 #: Two panes below count "registered but not built" and both used to spell it
 #: `f.__name__ != "NotBuilt"`, which would have counted every one of those 25 as a
 #: working command — a survey that reported 43 commands running where 18 do.
-REFUSALS = ("NotBuilt", "NeedsDecoder")
+REFUSALS = ("NotBuilt", "NeedsMechanism")
 
 
 def is_built(factory):

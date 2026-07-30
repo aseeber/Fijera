@@ -42,6 +42,14 @@ STSV = REPO / "docs" / "wayfinder" / "jdk-decoders-stress.tsv"
 SOUT = REPO / "docs" / "wayfinder" / "jdk-decoders-stress-python.tsv"
 EFFECTS = REPO / "docs" / "wayfinder" / "command-effects.tsv"
 SAMPLES = REPO / "build" / "samples"
+#: The nine representation specimens, **committed** — ADR 0015. They exist in no other
+#: form: no URL serves them, no `command-effects.tsv` row records them, and regenerating
+#: them needs Fiji's bundled JRE. The other 160 stress specimens stay under gitignored
+#: `build/` because their value is a one-time measurement of *scale* already recorded in
+#: `jdk-decoders-stress-python.tsv`, and 5.58 MiB against a 7.09 MiB tree is the multiple
+#: ADR 0012 refused 63.0 MiB and 15.1 MB for.
+SPECIMENS = REPO / "docs" / "wayfinder" / "jdk-specimens"
+PYENV = REPO / "docs" / "wayfinder" / "jdk-decoders-python-env.tsv"
 
 
 # --------------------------------------------------------------------- netpbm
@@ -199,6 +207,115 @@ def effects_targets() -> dict:
     return out
 
 
+# ------------------------------------------------------------------- the tables
+# Reading and comparison behind named functions rather than inline in `digests`, because
+# ADR 0015 made this a *standing* claim and `tests/test_jdk_decoders.py` asserts it. Two
+# copies of the route logic — one in the tool and one in the test — is the shape of drift
+# where a test agrees with a bug, so both callers go through `compare_row`.
+
+
+def _read_tsv(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def sample_rows() -> list[dict]:
+    """The sixteen `File ▸ Open Samples` rows the JVM probe measured."""
+    return _read_tsv(TSV)
+
+
+def stress_rows() -> list[dict]:
+    """The 169 synthetic specimens. The stress table keys on ``case``, not ``label``."""
+    rows = _read_tsv(STSV)
+    for r in rows:
+        r["label"] = r["case"]
+    return rows
+
+
+def stress_python_rows() -> list[dict]:
+    """Pillow against the stress set, as last measured — the committed verdict table."""
+    return _read_tsv(SOUT)
+
+
+def env_pairs() -> list[tuple[str, str]]:
+    """The versions the numbers were measured against, in file order.
+
+    Two columns and **no header row** — the first row's key happens to be ``what``, which
+    is what makes `csv.DictReader` the wrong reader here. A list of pairs rather than a
+    mapping because ``pilinfo`` repeats by design, one row per Pillow feature, and the
+    libjpeg build is one of those rows: collapsing to a dict would drop the single line
+    that scopes the whole JPEG claim.
+    """
+    out = []
+    for line in PYENV.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        what, _, value = line.partition("\t")
+        out.append((what, value))
+    return out
+
+
+def env_value(what: str) -> str | None:
+    """The first value recorded for ``what``, or None."""
+    return next((v for k, v in env_pairs() if k == what), None)
+
+
+def is_committed(row: dict) -> bool:
+    """True when this row's specimen travels in the repository, under ``jdk-specimens/``.
+
+    A path test rather than a name list, so the table is the single place the distinction
+    is recorded and a specimen cannot be committed without its row saying so.
+
+    **Tested positively, against the specimens directory, and the negative form was a
+    latent trap.** ``not row["file"].startswith("build/")`` looks equivalent and is not: the
+    sixteen menu rows carry a *bare filename* (``AuPbSn40.jpg``, resolved against the fetched
+    cache), so the negative form called every one of them committed and left ``digests`` to
+    remember a ``stress and is_committed(r)`` guard. Asking where the bytes actually are is
+    true of both tables at once and needs no guard.
+    """
+    return row["file"].startswith("docs/wayfinder/jdk-specimens/")
+
+
+def specimen_path(row: dict, stress: bool) -> Path:
+    """Where this row's bytes are. Stress rows carry a repo-relative path; the sixteen
+    rows carry a bare filename in the fetched sample cache."""
+    return (REPO / row["file"]) if stress else (SAMPLES / row["file"])
+
+
+def compare_row(row: dict, path: Path) -> dict:
+    """Pillow's decode of ``path`` against the array **ij1 stored** for this row.
+
+    Returns ``{ok, got, target, mode, proc}``. The route ij1's dispatch picks decides
+    *both* the target digest and which `ImageProcessor` is on the other side, and they are
+    not always the same one: an indexed PNG with `tRNS` is a `ByteProcessor` through
+    `Toolkit` and a `ColorProcessor` through `ImageIO`, and ij1 takes `ImageIO` for a PNG
+    (§2.2 of `docs/wayfinder/jdk-image-decoders.md`). Reading ``ij.ip`` here instead of
+    ``ijio.ip`` was a real bug: it left the alpha uncomposited and failed one specimen.
+    """
+    imageio_route = row["ij.route"] == "imageio"
+    target = row["ijio.px"] if imageio_route else \
+        (row["ij.pxafter"] if row["ij.grayjpeg"] == "yes" else row["ij.px"])
+    proc = row["ijio.ip"] if imageio_route else row["ij.ip"]
+    lut = row["ijio.lut"] if imageio_route else row["ij.lut"]
+    py, _pal, mode, _n = pillow_decode(path, lut not in ("direct", "none"))
+    collapsed = row["ij.grayjpeg"] == "yes"
+    if collapsed and py.ndim == 3:
+        py = py[..., 0]
+    # ...and only then the alpha composite, because a collapsed grey JPEG is now one band
+    # and would otherwise be mistaken for an image needing one.
+    if not collapsed and proc == "ColorProcessor" \
+            and (py.ndim == 2 or mode in ("RGBA", "LA", "PA")):
+        from PIL import Image
+        with Image.open(path) as im:
+            rgba = im.convert("RGBA")
+            bg = Image.new("RGB", im.size, (255, 255, 255))
+            bg.paste(rgba, mask=rgba.split()[3])
+            py = np.asarray(bg, dtype=np.uint8)
+    got = ij_px_digest(py, packed=(py.ndim == 3))
+    return {"ok": got == target, "got": got, "target": target,
+            "mode": mode, "proc": proc}
+
+
 COLS = [
     "label", "file", "fmt", "jdk.repr", "py.mode", "py.note",
     "shape", "px", "diff", "frac", "maxd", "chan", "parity", "hist", "worst",
@@ -223,12 +340,7 @@ def main(argv=None) -> int:
         print(f"missing {src.relative_to(REPO)} — run tools/jdk_decoders.js"
               f"{' -- stress' if args.stress else ''} first", file=sys.stderr)
         return 2
-    with src.open(encoding="utf-8", newline="") as fh:
-        rows = list(csv.DictReader(fh, delimiter="\t"))
-    for r in rows:                       # the stress table keys on `case`, not `label`/`file`
-        r.setdefault("label", r.get("case", "?"))
-        if args.stress:
-            r["label"] = r["case"]
+    rows = stress_rows() if args.stress else sample_rows()
 
     if args.check:
         return check(rows)
@@ -392,57 +504,53 @@ def _pilinfo() -> str:
 def digests(rows, stress: bool) -> int:
     """The repeatable check: Pillow's decode against the committed ij1 digests.
 
-    Needs ``build/samples/`` and ``docs/wayfinder/jdk-decoders.tsv`` and nothing else — no
-    JVM, no Fiji, and none of the 254 MB of netpbm the pixel-level comparison reads. This
-    is the form a suite can assert: the target is 16 eight-character digests that a
-    running Fiji produced, and a Pillow upgrade that moved one pixel would fail it.
+    Needs the specimens and the committed TSV and nothing else — no JVM, no Fiji, and none
+    of the 254 MB of netpbm the pixel-level comparison reads. The target is a set of
+    eight-character digests a running Fiji produced, and a Pillow upgrade that moved one
+    pixel fails it.
+
+    **An absent committed specimen is a failure; an absent regenerable one is a skip** —
+    ADR 0015. This returned 0 while measuring *nothing* before that: on a fresh checkout
+    every one of the 169 stress specimens was under gitignored ``build/``, so
+    ``--digests --stress`` printed ``0/0`` and exited clean, which is the *"green tick over
+    a measurement nobody made"* shape the repo refuses. The skipped set is now named where
+    the output is read rather than only counted, per CONTEXT.md's no-silent-caps habit.
     """
-    bad, skipped = 0, 0
+    bad, missing, skipped = 0, [], []
     for r in rows:
-        subject = (REPO / r["file"]) if stress else (SAMPLES / r["file"])
+        subject = specimen_path(r, stress)
         if not subject.exists():
-            print(f"  --  {r['label']:26} specimen absent: {subject.name}")
-            skipped += 1
+            # No `stress and` guard needed: `is_committed` asks where the bytes are, and a
+            # sample row's bare filename is not under `jdk-specimens/`.
+            committed = is_committed(r)
+            (missing if committed else skipped).append(r["label"])
+            print(f"  {'BAD' if committed else ' --'} {r['label']:26} specimen absent: "
+                  f"{subject.name}{' (COMMITTED)' if committed else ''}")
             continue
-        # The route ij1's dispatch picks decides BOTH the target digest and which
-        # ImageProcessor is on the other side — and they are not always the same one.
-        # An indexed PNG with tRNS is a `ByteProcessor` through `Toolkit` and a
-        # `ColorProcessor` through `ImageIO`, and ij1 takes `ImageIO` for a PNG (§2.2 of
-        # docs/wayfinder/jdk-image-decoders.md). Reading `ij.ip` here instead of `ijio.ip`
-        # was a real bug: it left the alpha uncomposited and failed one specimen.
-        imageio_route = r["ij.route"] == "imageio"
-        target = r["ijio.px"] if imageio_route else \
-            (r["ij.pxafter"] if r["ij.grayjpeg"] == "yes" else r["ij.px"])
-        proc = r["ijio.ip"] if imageio_route else r["ij.ip"]
-        lut = r["ijio.lut"] if imageio_route else r["ij.lut"]
         try:
-            py, _pal, mode, _n = pillow_decode(subject, lut not in ("direct", "none"))
-            collapsed = r["ij.grayjpeg"] == "yes"
-            if collapsed and py.ndim == 3:
-                py = py[..., 0]
-            # ...and only then the alpha composite, because a collapsed grey JPEG is now
-            # one band and would otherwise be mistaken for an image needing one.
-            if not collapsed and proc == "ColorProcessor" \
-                    and (py.ndim == 2 or mode in ("RGBA", "LA", "PA")):
-                from PIL import Image
-                with Image.open(subject) as im:
-                    rgba = im.convert("RGBA")
-                    bg = Image.new("RGB", im.size, (255, 255, 255))
-                    bg.paste(rgba, mask=rgba.split()[3])
-                    py = np.asarray(bg, dtype=np.uint8)
-            got = ij_px_digest(py, packed=(py.ndim == 3))
+            got = compare_row(r, subject)
         except Exception as exc:                                    # noqa: BLE001
             print(f"  BAD {r['label']:26} {type(exc).__name__}: {exc}")
             bad += 1
             continue
-        ok = got == target
-        bad += 0 if ok else 1
-        print(f"  {'ok ' if ok else 'BAD'} {r['label']:26} {mode:5} py.px {got} "
-              f"{'==' if ok else '!='} ij1 {target}")
-    n = len(rows) - skipped
-    print(f"\n{n - bad}/{n} decodes reproduce ij1's stored pixel array, digest for digest"
-          + (f" ({skipped} specimen(s) absent)" if skipped else ""))
-    return 1 if bad else 0
+        bad += 0 if got["ok"] else 1
+        print(f"  {'ok ' if got['ok'] else 'BAD'} {r['label']:26} {got['mode']:5} "
+              f"py.px {got['got']} {'==' if got['ok'] else '!='} ij1 {got['target']}")
+    n = len(rows) - len(skipped) - len(missing)
+    print(f"\n{n - bad}/{n} decodes reproduce ij1's stored pixel array, digest for digest")
+    if skipped:
+        print(f"{len(skipped)} regenerable specimen(s) absent, not measured — rerun "
+              f"tools/jdk_decoders.js -- stress to produce them: "
+              f"{', '.join(skipped[:6])}{' ...' if len(skipped) > 6 else ''}")
+    if missing:
+        # ASCII in tool stdout on purpose: a Windows console at cp1252 cannot encode an
+        # em dash, and this is the line a checkout problem is diagnosed from.
+        print(f"{len(missing)} COMMITTED specimen(s) absent - a checkout problem, not a "
+              f"build one: {', '.join(missing)}")
+    if n == 0:
+        print("nothing was measured, so this is not a pass")
+        return 2
+    return 1 if (bad or missing) else 0
 
 
 def check(rows) -> int:

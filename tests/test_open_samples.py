@@ -268,7 +268,7 @@ def test_the_two_refusals_say_different_things():
     """The whole reason this ticket adds a mechanism.
 
     `NotBuilt` names the ij1 class, which is right for a row whose class PyFiji has
-    not transcribed. `NeedsDecoder` names what **PyFiji** lacks, which is the only
+    not transcribed. `NeedsMechanism` names what **PyFiji** lacks, which is the only
     honest message for a row whose ij1 class is `ij.plugin.URLOpener` — a class
     #45's later tickets build.
 
@@ -311,7 +311,7 @@ DECODERS = {
 
 @pytest.mark.parametrize("needs,label",
                          [(n, l) for n, ls in DECODERS.items() for l in ls])
-def test_each_out_of_scope_row_names_the_decoder_it_waits_on(needs, label):
+def test_each_out_of_scope_row_names_the_mechanism_it_waits_on(needs, label):
     """Per row, and not in aggregate — 18 assertions over 18 rows.
 
     **There is no longer a row counted twice.** `HeLa Cells (48-bit RGB)` was, needing
@@ -325,7 +325,7 @@ def test_each_out_of_scope_row_names_the_decoder_it_waits_on(needs, label):
     lines turned out to be a tag dictionary in any case.
 
     **The shape is asserted as well as the name, and a mutation is why.** Replacing
-    `NeedsDecoder`'s message with `NotBuilt`'s left every one of these 26 passing,
+    `NeedsMechanism`'s message with `NotBuilt`'s left every one of these 26 passing,
     because *"ij1 answers this row with GIF decoder"* contains `GIF decoder` too. A
     substring test cannot tell the two refusals apart, and telling them apart is the
     entire point of the ticket that added the second one.
@@ -345,7 +345,7 @@ def test_the_eighteen_are_exactly_the_rows_out_of_45s_scope():
     refusing = {l for ls in DECODERS.values() for l in ls}
     assert len(refusing) == 18
     named = {label for label, (factory, _arg) in executer.COMMANDS.items()
-             if factory is executer.NeedsDecoder}
+             if factory is executer.NeedsMechanism}
     assert named == refusing
 
 
@@ -378,7 +378,7 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
         by_factory.setdefault(executer.COMMANDS[label][0], []).append(label)
     assert executer.NotBuilt not in by_factory, by_factory.get(executer.NotBuilt)
     assert len(by_factory[URLOpener]) == 19
-    assert len(by_factory[executer.NeedsDecoder]) == 18
+    assert len(by_factory[executer.NeedsMechanism]) == 18
     # And every one of the seventeen carries the argument ij1's command table holds, which
     # is what #48's row and #49's row each established one at a time.
     assert executer.COMMANDS["Cache Sample Images "] == (URLOpener, "cache")
