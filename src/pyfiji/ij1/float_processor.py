@@ -1,0 +1,226 @@
+"""TRANSCRIPTION — ij/process/FloatProcessor.java, 32-bit float pixels to screen.
+
+**A fourth formula for the display range, and it is not the 16-bit one with a wider
+type.** `ShortProcessor` scales by `256.0/(max-min+1)`; this scales by
+`255.0/(max-min)`. Both then add `0.5` and clamp at 255, so the two look alike and
+disagree on nearly every pixel — at `float.tif`'s own 0.5..60.25 window the scales are
+`256/60.75 = 4.21399` and `255/59.75 = 4.26778`, **1.26%** apart, which walks a pixel's
+grey level further apart as the value climbs: 1 level at 10.0, 2 at 30.0 and 3 at the top
+of the window. Small enough that neither is obviously wrong on a screenshot, which is why
+`test_the_float_range_is_applied_and_could_not_be_the_data_s_extent` asserts the 16-bit
+spelling differs on more than half of the 4096 pixels rather than trusting the reasoning.
+Four processors, four rules:
+
+    8-bit    index = (int)(256.0*(i-min)/(max-min))        ByteProcessor.java:461
+    16-bit   value = (int)((v-min)*256.0/(max-min+1)+0.5)  ShortProcessor.java:132,140
+    32-bit   value = (int)((v-min)*255.0/(max-min)+0.5)    FloatProcessor.java:198,203
+    RGB      lut[i] = (int)(256.0*(i-(int)min)/(max-min))  ColorProcessor.java:174
+
+**And this one is the only one that has to reproduce Java's casts rather than merely
+its arithmetic.** A float plane can hold NaN and both infinities, ij1 guards for
+neither, and what `(int)` then does is behaviour a Python transcription gets wrong by
+default — `numpy`'s `astype(int32)` of a NaN is not 0. Every case is measured in
+`docs/wayfinder/canvas-pixels-sweep.tsv` rather than reasoned about; see `java_int`.
+
+Two more things the source says and a first reading does not:
+
+* **There is no lower clamp.** `if (ivalue>maxValue)` is the only bound, and the store
+  is `pixels8[i] = (byte)ivalue` — so a negative `ivalue` **wraps** into 0..255 rather
+  than clamping to 0. Unreachable on a sane range, because `value` is clamped at 0
+  before scaling and a positive `scale` keeps the product positive; reachable the moment
+  `max < min`, which `FloatProcessor.setMinAndMax` does not guard where
+  `ByteProcessor.java:434-435` does. Measured at the inverted range `(10, 5)`: value
+  255.0 draws **50**, not 0.
+* **The stored range is `float`, not `double`.** `setMinAndMax` is
+  `min = (float)minimum` (`:128-129`), so a 32-bit image quantises its display range on
+  the way in exactly as `ShortProcessor` rounds its and `ColorProcessor` truncates its.
+  `docs/wayfinder/canvas-pixels-cast.tsv` is the measurement: `1.0E40` comes back as
+  `Infinity` and `16777217` as `16777216`. `ImagePlus._store_range` carries it, beside
+  the other two, so no caller can skip it.
+
+NOT TRANSCRIBED, and each is a branch nothing here reaches:
+
+* **The no-argument `create8BitImage()` override** (`:211-212`), which is
+  `create8BitImage(false)` under a different name and a different caller. It is
+  `TypeConverter`'s door (`TypeConverter.java:78,97`), reached by
+  `Image ▸ Type ▸ 8-bit` and not by the canvas — #63's first acceptance criterion asks
+  for the method the canvas does *not* reach to be refused by name, and this is it. What
+  the canvas reaches is the **private `create8BitImage(boolean)`** at `:190-207`, through
+  `createImage` (`:157-186`). `to_display` below is that one; `image_converter` owns the
+  conversion path and does not call it.
+* **The thresholding arm.** `createImage` passes `thresholding && lutUpdateMode==RED_LUT`
+  into `create8BitImage` (`:164`), which caps at **254** rather than 255 to leave the top
+  index for the threshold colour, and then `:167-184` overwrites the in-range pixels with
+  255 outright. PyFiji has no thresholds — `Image ▸ Adjust ▸ Threshold` is not built — so
+  `to_display` takes the `thresholding=False` shape and says so rather than carrying a
+  flag no caller can set.
+* **`pixels8` and `image` caching** (`:158-164`, `:215-227`). `createImage` recomputes
+  whenever `firstTime || !lutAnimation`, and `createBufferedImage` sets `lutAnimation`
+  false on its way out, so on every path a file takes the cache is a cache and not a
+  behaviour. `ui.canvas.Canvas._rebuild` is the analogue and rebuilds unconditionally.
+* **`fixedScale`** (`:93-94`). `findMinAndMax` returns early under it and `setMinAndMax`
+  sets it, which is ij1's way of remembering that a range was set explicitly.
+  `lut.Lut.is_set` is PyFiji's, and it is the same bit read from the other side.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+#: `Integer.MIN_VALUE`/`MAX_VALUE`, which is what a Java `(int)` cast saturates to.
+INT_MIN = -(2 ** 31)
+INT_MAX = 2 ** 31 - 1
+
+#: `create8BitImage(boolean)`'s cap, `FloatProcessor.java:199` — 254 under thresholding,
+#: 255 otherwise, and only the second is reachable here. See the module docstring.
+MAX_VALUE = 255
+
+
+def java_float(a):
+    """A Java `(float)` cast, which numpy's is except for the warning.
+
+    The other half of JLS §5.1.3, and it appears at three citations for one operation:
+    `FloatProcessor.pixels` is a `float[]` (so both entry points below narrow whatever
+    they are handed), and `setMinAndMax` stores `min = (float)minimum`
+    (`FloatProcessor.java:123-132`, whose cast is `:128-129`, and which
+    `ImagePlus._store_range` calls this for).
+
+    **A value too large for float32 becomes an infinity, not an error.** Java's narrowing
+    conversion says so; numpy computes the same answer and emits a `RuntimeWarning` on the
+    way, so the warning is suppressed rather than the value special-cased.
+    `docs/wayfinder/canvas-pixels-cast.tsv` measures it: `1.0E40` comes back as
+    `Infinity` and `16777217` as `16777216`.
+    """
+    with np.errstate(over="ignore"):
+        return np.asarray(a, dtype=np.float32)
+
+
+def java_int(a):
+    """A Java `(int)` cast of a `double` array, which `astype(np.int32)` is not.
+
+    The JLS §5.1.3 narrowing conversion, and all three arms are load-bearing on a float
+    plane:
+
+      * **NaN becomes 0.** `astype` on a NaN is undefined in C and gives `INT_MIN` on
+        this platform. Measured: every NaN row of `canvas-pixels-sweep.tsv` draws 0, at
+        all seven ranges.
+
+        > **And through `to_display` alone that arm is inert**, which a mutation found and
+        > is worth writing down rather than papering over: `INT_MIN` is `-2**31`, whose
+        > low byte is **0**, and `to_display` ends in `& 0xFF` — so the two spellings agree
+        > on every pixel of every image. It is `java_int`'s own contract that separates
+        > them, so that is what
+        > `test_java_int_is_the_Java_cast_and_not_numpys` asserts. The arm stays because
+        > this function claims to be Java's cast and the next caller (a float `Z Project`,
+        > `getValueAsString`) will not end in a byte mask.
+      * **Out of range saturates**, rather than wrapping or being undefined. `1.0E30`
+        through a positive scale gives `INT_MAX`, which the caller's `>255` bound then
+        pulls to 255; through the inverted range it gives `INT_MIN`, whose low byte is
+        **0**. Both are in the sweep.
+      * **Truncation is toward zero**, not toward negative infinity, so `-12494.5`
+        becomes `-12494` and its low byte is 50. `np.trunc` and not `np.floor`.
+    """
+    a = np.asarray(a, dtype=np.float64)
+    out = np.trunc(a)                        # toward zero, +/-inf preserved
+    out = np.where(np.isnan(a), 0.0, out)    # NaN -> 0
+    return np.clip(out, INT_MIN, INT_MAX).astype(np.int64)
+
+
+def find_min_and_max(plane):
+    """`FloatProcessor.findMinAndMax`, FloatProcessor.java:92-115 — **NaN is skipped**.
+
+    Verbatim, `:93-115`, indentation flattened and nothing else::
+
+        if (fixedScale)
+            return;
+        float min = Float.NaN;
+        float max = Float.NaN;
+        int len = width*height;
+        int i=0;
+        for (; i<len; i++)
+            if (!Float.isNaN(pixels[i]))
+                break;
+        if (i<len) {
+            min = pixels[i];
+            max = pixels[i];
+        }
+        for (; i<len; i++) {
+            float value = pixels[i];
+            if (value<min)
+                min = value;
+            else if (value>max)
+                max = value;
+        }
+        this.min = min;
+        this.max = max;
+        minMaxSet = true;
+
+    The `else if` looks like a bug and is not: `min <= max` holds after the seed, so a
+    value below `min` cannot also be above `max`.
+
+    `fixedScale` is `lut.Lut.is_set` read from the other side, so the early return is the
+    caller's `if lut.is_set` in `ImagePlus.display_range` and not a line here.
+
+    **This is the one place a plain `plane.min()` gives a different answer**, and the
+    difference is not small — one NaN anywhere makes numpy's answer NaN, the scale NaN
+    and every drawn pixel 0, so a float image with a single bad pixel would come up
+    black. `docs/wayfinder/canvas-pixels-nan.tsv` has it at four NaN positions.
+
+    An **all**-NaN plane leaves both at NaN, which is ij1's answer and not an error: the
+    first loop never breaks, the seed never runs, and `create8BitImage` then draws 0
+    everywhere through `java_int`'s NaN arm. Returned as NaN rather than raising, because
+    a raise here would be PyFiji's rule and not ij1's.
+    """
+    # `java_float` and not the caller's dtype, here and in `to_display`: ij1's `pixels` is
+    # a `float[]`, so both of these model a 32-bit array whatever they are handed. Inert on
+    # every real plane — `image_plus.DTYPE[GRAY32]` is `np.float32`, so no caller in the
+    # tree can reach it — and kept rather than dropped because it is the one line that
+    # says GRAY32 is 32 bits. Driven directly in
+    # `test_the_two_float_entry_points_model_a_float_array_and_not_a_double_one`, where a
+    # `1e300` handed in as float64 comes back as the infinity Java would store.
+    a = java_float(plane)
+    finite = a[~np.isnan(a)]
+    if finite.size == 0:
+        return float("nan"), float("nan")
+    return float(finite.min()), float(finite.max())
+
+
+def to_display(plane, dmin, dmax):
+    """`FloatProcessor.create8BitImage(false)`, FloatProcessor.java:190-207, verbatim:
+
+        double scale = 255.0/(max2-min2);
+        int maxValue = thresholding?254:255;
+        for (int i=0; i<size; i++) {
+            value = pixels[i]-min2;
+            if (value<0.0) value=0.0;
+            ivalue = (int)(value*scale+0.5);
+            if (ivalue>maxValue) ivalue = maxValue;
+            pixels8[i] = (byte)ivalue;
+        }
+
+    Every step in ij1's order, because two of them commute the wrong way round:
+
+      * the **clamp at zero happens before the scaling**, so under an inverted range a
+        value below `min` draws 0 rather than wrapping;
+      * `value < 0.0` is **false for NaN**, so a NaN passes the clamp untouched and it is
+        `java_int` that decides what it draws — 0.
+
+    `scale` divides by zero when `max == min`, which Java answers with an infinity rather
+    than an error. `0.0 * Infinity` is NaN, so a pixel *at* the collapsed range draws 0
+    while one above it draws 255: measured at `(5, 5)` in the sweep, where 3.125 gives 0
+    and 10.0 gives 255. Reproduced with the same arithmetic under
+    `np.errstate(invalid="ignore", divide="ignore")` rather than special-cased, so the
+    answer comes from IEEE-754 here as it does there.
+    """
+    # float32 in, float64 out — the widening `value = pixels[i]-min2` does, where `value`
+    # is a `double`. See `find_min_and_max` on why the narrowing is here at all.
+    a = java_float(plane).astype(np.float64)
+    # `np.float64` and not Python's float: `255.0 / 0.0` raises in Python where Java
+    # answers `Infinity`, and the collapsed range is a case ij1 reaches.
+    dmin, dmax = np.float64(dmin), np.float64(dmax)
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        scale = np.float64(255.0) / (dmax - dmin)        # :198
+        value = a - dmin                                 # :201
+        value = np.where(value < 0.0, 0.0, value)        # :202 — false for NaN
+        ivalue = java_int(value * scale + 0.5)           # :203
+    ivalue = np.where(ivalue > MAX_VALUE, MAX_VALUE, ivalue)   # :204 — no lower bound
+    return (ivalue & 0xFF).astype(np.uint8)              # :205 — `(byte)`, so it wraps

@@ -22,6 +22,7 @@ import zipfile
 
 import numpy as np
 import pytest
+from PySide6.QtGui import QImage
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
@@ -29,6 +30,8 @@ from pyfiji.ij1 import drag_and_drop as dnd                          # noqa: E40
 from pyfiji.ij1 import image_plus, imagej, opener, toolbar                       # noqa: E402
 from pyfiji.ij1.ij import IJ                                         # noqa: E402
 from pyfiji.ij1.image_converter import NotTranscribed                # noqa: E402
+
+import canvas_pixels_survey as cps                                   # noqa: E402
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 
@@ -638,11 +641,19 @@ def cardio_zip(cached_sample):
 
 @pytest.fixture
 def specimens(tmp_path, cardio_zip):
-    """One of each readable format, as files a drop can name."""
+    """One of each readable format, as files a drop can name.
+
+    **One per *image type* as well as per format since #63**, which is the axis that
+    decides whether the canvas can draw the result: `single.tif` is GRAY16, `drop.pgm`
+    GRAY8, `cardio.dcm.zip` COLOR_RGB and `float.tif` GRAY32. The two colour types were
+    the ones with no canvas path, so a matrix over formats alone would have gone green on
+    a drop that still could not be shown.
+    """
     tif = WAYFINDER / "tiff-specimens" / "single.tif"
     pgm = tmp_path / "drop.pgm"
     pgm.write_bytes(b"P5\n2 2\n255\n" + bytes([0, 50, 100, 200]))
-    return {"tif": tif, "pgm": pgm, "dcm.zip": pathlib.Path(cardio_zip)}
+    return {"tif": tif, "pgm": pgm, "dcm.zip": pathlib.Path(cardio_zip),
+            "float.tif": WAYFINDER / "tiff-specimens" / "float.tif"}
 
 
 def test_every_readable_format_opens_when_dropped(specimens):
@@ -729,7 +740,7 @@ def test_the_drop_leaves_the_last_directory_and_name_where_open_would_find_them(
 
 
 @pytest.mark.parametrize("surface", ["window", "toolbar", "statusbar"])
-@pytest.mark.parametrize("kind", ["tif", "pgm"])
+@pytest.mark.parametrize("kind", ["tif", "pgm", "dcm.zip", "float.tif"])
 def test_a_real_qt_drop_on_each_surface_opens_the_same_window_open_does(
         app, real_fonts, no_windows, surface, kind, specimens):
     """**The acceptance criterion**: three formats × three surfaces, through Qt's events.
@@ -743,10 +754,20 @@ def test_a_real_qt_drop_on_each_surface_opens_the_same_window_open_does(
     surfaces and the three formats through `open_file` only, so no other format ever
     reached a Qt event.
 
-    **The zipped DICOM is deliberately not in this matrix**, and the reason is a gap
-    rather than an omission — see
-    `test_a_dropped_colour_image_reads_but_cannot_be_drawn_yet`, which crosses it and
-    says what stops it.
+    **The zipped DICOM and `float.tif` joined this matrix in
+    [#63](https://github.com/aseeber/PyFiji/issues/63).** The DICOM used to be excluded
+    for a gap rather than an omission: `Cardio.dcm` is 24-bit RGB and `ui/canvas.py` built
+    every `QImage` as `Format_Grayscale8`, so the reader worked, the window did not, and
+    `test_a_dropped_colour_image_reads_but_cannot_be_drawn_yet` crossed the gap on all
+    three surfaces so it failed loudly. #63 gave the canvas a per-type format and that
+    test is **replaced** by `test_a_dropped_colour_image_is_drawn_with_ij1s_own_pixels`
+    below, which asserts the window rather than the gap.
+
+    So the matrix is now **four specimens covering four of ij1's five image types** —
+    GRAY16, GRAY8, COLOR_RGB and GRAY32 — rather than three formats, because the type is
+    what decides whether the canvas can draw the result. #62's criterion is met for all
+    three of its formats and #63's fourth criterion (*"A 32-bit float image likewise"*)
+    reaches the drop door here.
 
     **And the window is compared, not just the image.** The docstring used to claim the
     comparison covered "the window's geometry" while the body checked only width,
@@ -780,26 +801,25 @@ def test_a_real_qt_drop_on_each_surface_opens_the_same_window_open_does(
 
 
 @pytest.mark.parametrize("surface", ["window", "toolbar", "statusbar"])
-def test_a_dropped_colour_image_reads_but_cannot_be_drawn_yet(
+def test_a_dropped_colour_image_is_drawn_with_ij1s_own_pixels(
         app, real_fonts, no_windows, surface, specimens):
-    """**The zipped DICOM's honest state: the reader works, the canvas does not.**
+    """**#63 replacing #62's honest gap: the window, asserted against ij1's raster.**
 
-    `Cardio.dcm` is 24-bit RGB, and `ImagePlus.display_plane` transcribes
-    `create8BitImage` for GRAY8, COLOR_256 and GRAY16 **only** — so `ui/canvas.py`
-    cannot draw a colour image, and no path in PyFiji can put one on screen. Not this
-    ticket's gap: it predates #62, `python -m pyfiji --open cardio.dcm.zip` fails the
-    same way, and `docs/wayfinder/dicom.md` already names it.
+    This test used to assert the *absence*. `Cardio.dcm` is 24-bit RGB and
+    `ImagePlus.display_plane` had arms for GRAY8, COLOR_256 and GRAY16 only, so the
+    reader worked and no path in PyFiji could put the image on screen — `--open` failed
+    the same way, and what #62 owed was that the failure be **loud** rather than a
+    traceback on a dead worker thread. That is what §6's `Throwable` catch bought.
 
-    What #62 owes is that the failure is **loud**, and it was not. The worker caught
-    only `NotTranscribed`, so this died on the drop thread with a traceback Python
-    printed to stderr — silent, and the shape
-    [#15](https://github.com/aseeber/PyFiji/issues/15) refuses. ij1's own catch here is
-    `Throwable` (`DragAndDrop.java:203-206`); transcribing it properly is what makes
-    this test able to assert anything at all.
+    Now the canvas has a per-type `QImage` format, so what there is to assert is the
+    picture: one million pixels through Qt, against the raster ij1's own
+    `ImagePlus.getImage()` produced from the same archive
+    (`tools/canvas_pixels_reference.js`, driven under `jjs` with no Fiji launched).
 
-    So the criterion "a zipped DICOM opens when dropped on all three surfaces" is
-    **partially unmet**, and this is where that is written down rather than hidden by
-    quietly dropping the format from the matrix above.
+    **Through the widget and not through `display_image`.** `tests/test_canvas_pixels.py`
+    already compares the transcription's buffer; the point of doing it here is that a
+    *drop* is the only door that reaches this on a worker thread, and the digest covers
+    the format constant and the stride as well as the bytes.
     """
     from pyfiji.ui.main_window import MainWindow
 
@@ -808,17 +828,36 @@ def test_a_dropped_colour_image_reads_but_cannot_be_drawn_yet(
               "statusbar": win.status_bar}[surface]
 
     IJ.logs.clear()
-    _qt_drop(widget, specimens["dcm.zip"])
-    reported = "\n".join(IJ.logs)
-    # Reported through ij1's own catch, not swallowed and not killing the thread.
-    assert "Exception" in reported
-    assert "create8BitImage" in reported and "image type 4" in reported
+    dropped = _qt_drop(widget, specimens["dcm.zip"])
+    # Nothing was reported, which is the half of this that used to be inverted.
+    assert IJ.logs == [], IJ.logs
+    assert dropped is not None
+    assert dropped.image_type == image_plus.COLOR_RGB
+    assert (dropped.width, dropped.height) == (1000, 1000)
+    assert dropped.stack_size() == 1
 
-    # And the read itself is sound: the reader produced the RGB image it should.
-    imp = opener.open_image(specimens["dcm.zip"])
-    assert imp.image_type == image_plus.COLOR_RGB
-    assert (imp.width, imp.height) == (1000, 1000)
-    assert imp.stack_size() == 1
+    # The window, and the pixels Qt is holding in it.
+    meta, _ = cps.read_pane("canvas-pixels-big.tsv")
+    qimg = dropped.win.canvas._qimg
+    assert qimg.format() == QImage.Format_RGB32
+    assert (qimg.width(), qimg.height()) == (1000, 1000)
+    assert cps.raster_digest(dropped.win.canvas._disp) == meta["raster.sha256"]
+    # Read back through Qt at the reference's own probes, so the format and the stride
+    # are in the comparison and not only the buffer.
+    for name, x, y, want in _big_probes():
+        assert qimg.pixel(x, y) & 0xFFFFFF == want, (name, x, y)
+
+
+def _big_probes():
+    """`canvas-pixels-big.tsv`'s probe rows as `(name, x, y, rgb)`."""
+    import csv as _csv
+    out = []
+    with (WAYFINDER / "canvas-pixels-big.tsv").open(encoding="utf-8") as fh:
+        for rec in _csv.reader(fh, delimiter="\t"):
+            if rec and rec[0] == "probe":
+                out.append((rec[1], int(rec[2]), int(rec[3]), int(rec[4], 16)))
+    assert out, "the probe rows are the localisation half of the comparison"
+    return out
 
 
 @pytest.mark.parametrize("surface", ["window", "toolbar", "statusbar"])

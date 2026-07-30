@@ -305,7 +305,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-four standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-five standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -1096,6 +1096,31 @@ re-measured it*) rather than the label. Sibling to the caution about a filter in
 becoming a silence in the output — there the asset omits a category, here it conflates one —
 and the same fix applies: name the limit where the asset is **consumed**, not only where it is
 written.
+
+**Thirty-fifth: a harness that stands in for a layer makes that layer invisible to every
+assertion that runs through it ([#63](https://github.com/aseeber/PyFiji/issues/63)).**
+`Cardio (RGB DICOM)`'s **whole observable cell** matched Fiji's own across #51, #52 and #55 —
+every key, every digest — while nothing in PyFiji could put the image on screen at all. The
+reason is one line of test scaffolding: `command_survey.precondition` installs a *stand-in*
+show listener rather than a real Qt window, because the standing rule is that the suite puts
+no window on anyone's screen. So `imp.show()` returned, the cell was recorded, and the widget
+that would have raised was never built. Three tickets of green over a layer nobody had run.
+
+This is the third member of a family and the one hardest to see, because the other two are
+properties of the *asset* and this one is a property of the *harness*. A filter in a sweep
+makes the asset omit a category; a derived accessor makes it conflate one; a substituted
+layer leaves the asset **complete and correct** about everything it covers and silent about
+a layer it never reached. Nothing is wrong anywhere, and no amount of reading the reference
+would reveal it.
+
+**So the habit is: for every layer a test harness substitutes, name what that substitution
+can no longer witness — and put the naming where the substitution is *installed*, not where
+the layer is missing.** The tell is a stand-in, a fake, a `show=False`, or any seam whose
+whole job is "do not build the real thing"; ask what the real thing would have refused. The
+cheap remedy is a test per substituted layer that drives the real one on one specimen —
+`test_canvas_pixels.py` §5 reads back through `QImage.pixel()` for exactly that reason,
+where every other assertion in the file compares the transcription's buffer and would pass
+with no widget in the process.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

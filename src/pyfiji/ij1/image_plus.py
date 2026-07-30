@@ -31,6 +31,7 @@ always taken a plain array.
 """
 from __future__ import annotations
 
+import collections
 import math
 import threading
 
@@ -93,6 +94,42 @@ INTEGER_RANGE_TYPES = frozenset({GRAY8, GRAY16, COLOR_256})
 #: `img.dmin=0 img.dmax=254`, where `Math.round` would have given `0` and `255`. See
 #: `color_processor.set_min_and_max`, its only transcribed caller.
 TRUNCATED_RANGE_TYPES = frozenset({COLOR_RGB})
+
+#: And the fourth rule: `FloatProcessor.setMinAndMax` is `min = (float)minimum`
+#: (`FloatProcessor.java:128-129`), so a 32-bit image quantises its range to **float32**
+#: where the other three quantise to an integer. Not a rounding rule but a *precision*
+#: one, and it is the reason this is a third set rather than a "does it round" flag:
+#: `docs/wayfinder/canvas-pixels-cast.tsv` measures `1.0E40` coming back as `Infinity`
+#: and `16777217` as `16777216`. See `float_processor` for what then reads it.
+FLOAT32_RANGE_TYPES = frozenset({GRAY32})
+
+# ---------------------------------------------------------------------------
+# The two colour models a drawn image can carry, `ImagePlus.getImage`'s real product.
+# ---------------------------------------------------------------------------
+# ij1 gets these from polymorphism: `getImage` calls `ip.createImage()` and each
+# processor wraps its own buffer in its own `ColorModel`. There is no processor object
+# here (ADR 0007), so the pair travels as a value — and it has to be a *pair*, because
+# the buffer alone does not say how to read it. #63 is where that stopped being
+# theoretical: `display_image` used to return 8-bit bytes and nothing else, which is the
+# wrong shape for an RGB image whose pixels are packed 32-bit ints.
+
+#: `ImageProcessor.getDefaultColorModel`, ImageProcessor.java:2668-2681 — a 256-entry
+#: `IndexColorModel` over `r[i]=g[i]=b[i]=i`. What `ByteProcessor`, `ShortProcessor` and
+#: `FloatProcessor` all hand over, so the buffer is one byte per pixel and the byte is an
+#: **index** into a palette that happens to be the grey ramp by default.
+INDEX_COLOR_MODEL = "IndexColorModel"
+
+#: `ColorProcessor.createColorModel`, ColorProcessor.java:60-62 —
+#: `new DirectColorModel(24, 0xff0000, 0xff00, 0xff)`. Four bytes per pixel, no palette,
+#: and `hasAlpha()` is **false**, so the top byte is ignored rather than blended. The
+#: masks and that flag are read off the real object in
+#: `docs/wayfinder/canvas-pixels-env.tsv`.
+DIRECT_COLOR_MODEL = "DirectColorModel"
+
+#: What `display_image` returns: the buffer, and which of the two above says how to read
+#: it. A named tuple rather than a bare pair so a caller that unpacks it in the wrong
+#: order fails at the name instead of drawing garbage.
+DisplayImage = collections.namedtuple("DisplayImage", "pixels color_model")
 
 
 def java_round(x) -> int:
@@ -832,32 +869,91 @@ class ImagePlus:
         """ImagePlus.getBitDepth, ImagePlus.java:1376-1396. 24 for RGB, not 32."""
         return BIT_DEPTH[self.image_type]
 
-    def display_plane(self):
-        """The 8-bit image actually drawn — ImagePlus.getImage, ImagePlus.java:410.
+    def display_image(self):
+        """The image actually drawn — `ImagePlus.getImage`, ImagePlus.java:597-601::
 
-        ij1 gets the per-type behaviour from polymorphism: `getImage` calls
-        `ip.createImage()` and each processor has its own `create8BitImage`. There
-        is no processor object here, so the dispatch is explicit — and it has to
-        exist somewhere, because **the three types use three different formulas**
-        and not one formula with a bit depth substituted:
+            public Image getImage() {
+                if (img==null && ip!=null)
+                    img = ip.createImage();
+                return img;
+            }
+
+        **`createImage`, not `create8BitImage`** — that is #63's first acceptance
+        criterion and it took a reflection probe rather than a reading, because the
+        obvious answer is wrong for the type that matters most.
+        `docs/wayfinder/canvas-pixels-env.tsv` lists every declared method of all six
+        processors:
+
+            ImageProcessor    create8BitImage/0 createImage/0
+            ByteProcessor     create8BitImage/0 createBufferedImage/0 createImage/0
+            ShortProcessor    create8BitImage/0 create8BitImage/1 ...
+            FloatProcessor    create8BitImage/0 create8BitImage/1 ...
+            ColorProcessor                      createBufferedImage/0 createImage/0
+            IntProcessor      create8BitImage/0 create8BitImage/1 ...
+
+        `ColorProcessor` **does not declare `create8BitImage` at all**. The base is a
+        stub returning null (`ImageProcessor.java:2808`), and invoked on a
+        `ColorProcessor` by reflection it does return null — so an error message naming
+        `create8BitImage` for image type 4, which is what this method used to raise,
+        cited a method that does not exist for that type. `FloatProcessor.createImage`
+        *does* reach one, but the **private** `create8BitImage(boolean)` at `:190-207`;
+        the no-arg override at `:211-212` is `TypeConverter`'s door
+        (`TypeConverter.java:78,97`) and is refused by name in `float_processor`.
+
+        ij1 gets the per-type behaviour from polymorphism, so the dispatch here is
+        explicit — and it has to exist somewhere, because **the four types use four
+        different formulas** and not one formula with a bit depth substituted:
 
             16-bit  rescales the samples      `256.0/(max-min+1)`, `+0.5`
             8-bit   remaps the 256-entry LUT  `256.0*(i-min)/(max-min)`, no `+0.5`
-            32-bit  rescales as float
+            32-bit  rescales the samples      `255.0/(max-min)`, `+0.5`, and Java's casts
+            RGB     **nothing at all**
 
-        Putting it here rather than in `ui/canvas.py` keeps the type knowledge in
-        the transcription layer, where a citation can be checked.
+        **The RGB arm has no arithmetic, and that is a finding rather than a shortcut.**
+        `createBufferedImage` (`ColorProcessor.java:68-80`) wraps the packed `int[]` in a
+        `DataBufferInt` and a `DirectColorModel` and hands it over; no display range is
+        consulted. Driven both ways in `canvas-pixels-env.tsv`: writing the private
+        `min`/`max` fields to 0..64 leaves `0xffaabbcc` exactly where it was, where
+        `setMinAndMax(0, 64)` moves it to `0xffffffff` — because that method rewrites the
+        **pixels** through a 256-entry table (`:181-185`), which is #55's finding and now
+        also its reason. There is no palette in this path to remap, so a window can only
+        be applied by baking it in, and by the time the canvas sees the array it already
+        is. `color_processor.set_min_and_max` is where that happens.
+
+        Returns a `DisplayImage`, not a bare array: the buffer alone does not say how to
+        read it, and one of the two is four bytes per pixel where the other is one.
         """
-        from pyfiji.ij1 import byte_processor, short_processor
+        from pyfiji.ij1 import byte_processor, float_processor, short_processor
 
-        lo, hi = self.display_range()
         plane = self.plane()
+        if self.image_type == COLOR_RGB:
+            # `:68-80` — the pixels, untouched. Not even a copy: `DataBufferInt` wraps
+            # the same array, which is why `ColorProcessor.applyTable` writing in place
+            # is visible on screen without anything being rebuilt.
+            return DisplayImage(plane, DIRECT_COLOR_MODEL)
+        lo, hi = self.display_range()
+        if self.image_type == GRAY32:
+            return DisplayImage(float_processor.to_display(plane, lo, hi),
+                                INDEX_COLOR_MODEL)
         if self.image_type == GRAY16:
-            return short_processor.to_display(plane, lo, hi)
+            return DisplayImage(short_processor.to_display(plane, lo, hi),
+                                INDEX_COLOR_MODEL)
         if self.image_type in (GRAY8, COLOR_256):
-            return byte_processor.to_display(plane, lo, hi)
-        raise NotImplementedError(
-            f"no create8BitImage transcription for image type {self.image_type}")
+            return DisplayImage(byte_processor.to_display(plane, lo, hi),
+                                INDEX_COLOR_MODEL)
+        # **This is unreachable, and here is what would make it fire** (thirty-third
+        # caution: state the threshold, never "cannot happen"). All five of ij1's image
+        # types are handled above, and `DTYPE` is the closed set — so this needs a
+        # *sixth* type, which means someone adding one to `ImagePlus.java:32-45`'s
+        # constants. `ij.process.IntProcessor` is the standing candidate: it has a
+        # `createImage` and a `create8BitImage` of its own (see the `env` reference) and
+        # no `imageType` constant, so it arrives as GRAY32 today.
+        raise NotImplementedError(                       # pragma: no cover — see above
+            f"ImagePlus.getImage: no createImage transcription for image type "
+            f"{self.image_type}; ij1's five are {sorted(DTYPE)}. Note this names "
+            f"createImage and NOT create8BitImage: ColorProcessor does not declare "
+            f"create8BitImage at all (ImageProcessor.java:2808's stub returns null), and "
+            f"FloatProcessor's no-arg override is TypeConverter's door, not the canvas's")
 
     # -- display range -----------------------------------------------------
     @property
@@ -957,13 +1053,26 @@ class ImagePlus:
         > and `Cardio (RGB DICOM)`'s `img.dmax=254` is the specimen that separates them,
         > because its window tags give `254.5` and rounding would have recorded `255`. See
         > `TRUNCATED_RANGE_TYPES` and `color_processor.set_min_and_max`.
+
+        > **And the derived answer is not `plane.min()`.** #63 found the third rule in
+        > this method: `FloatProcessor.findMinAndMax` **skips NaN** (`:92-115`), where
+        > `numpy`'s `.min()` propagates it. One NaN pixel therefore made the whole range
+        > NaN, the scale NaN and every drawn pixel 0 — a float image with a single bad
+        > sample came up black. `float_processor.find_min_and_max` is the transcription
+        > and `docs/wayfinder/canvas-pixels-nan.tsv` is the measurement, at four NaN
+        > positions plus the all-NaN plane, whose range really is NaN in ij1 too.
+        > `ShortProcessor.findMinAndMax` needs no such care: a `short` cannot be NaN.
         """
+        from pyfiji.ij1 import float_processor
+
         lut = self.lut
         if lut.is_set:
             return lut.min, lut.max
         if self.image_type in (GRAY8, COLOR_256, COLOR_RGB):
             return 0.0, 255.0
         p = self.plane()
+        if self.image_type == GRAY32:
+            return float_processor.find_min_and_max(p)
         return float(p.min()), float(p.max())
 
     def set_display_range(self, lo, hi):
@@ -1001,6 +1110,14 @@ class ImagePlus:
         elif self.image_type in TRUNCATED_RANGE_TYPES:
             # `(int)` on a Java double truncates toward zero, which `int()` matches.
             lo, hi = int(lo), int(hi)
+        elif self.image_type in FLOAT32_RANGE_TYPES:
+            # `min = (float)minimum`, FloatProcessor.java:128-129 — a *precision*
+            # quantisation rather than a rounding one, and the only arm where an
+            # in-range argument can come back as an infinity. `float_processor.java_float`
+            # is the one place that cast lives, because it is the same JLS §5.1.3
+            # conversion the pixel array goes through.
+            from pyfiji.ij1 import float_processor
+            lo, hi = (float(v) for v in float_processor.java_float([lo, hi]))
         targets = ([self.position[0] - 1] if self.composite
                    else range(self.n_channels))
         for i in targets:

@@ -184,10 +184,18 @@ real gate back to that survived the suite until a test for the other three conju
 
 **The blend.** `updateComposite` (`ImageProcessor.java:2732-2805`) combines the channels'
 8-bit indices through their LUTs into one RGB raster, and PyFiji has no renderer for it.
-That is wider than this ticket and predates it: `ui/canvas.py` builds its `QImage` as
-`Format_Grayscale8`, so **no** palette is drawn today — `blobs.gif`'s inverting LUT would be
-wrong too. #52 is the first ticket to put colour images on screen, so it is the first place
-the gap is visible rather than latent.
+That is wider than this ticket and predates it: no palette is drawn today, so
+`blobs.gif`'s inverting LUT would be wrong too. #52 is the first ticket to put colour
+images on screen, so it is the first place the gap is visible rather than latent.
+
+> **[#63](https://github.com/aseeber/PyFiji/issues/63) narrowed this and did not close
+> it.** `ui/canvas.py` used to build every `QImage` as `Format_Grayscale8`; it now picks
+> the format from ij1's own colour model, so a `DirectColorModel` image draws as
+> `Format_RGB32` and a real RGB image reaches the screen. The `IndexColorModel` row is
+> still `Format_Grayscale8` — the index drawn as the grey, which is right only for the
+> default ramp. So what remains is **exactly the palette**, on one line
+> (`ui.canvas.QIMAGE_FORMAT`), and `Format_Indexed8` with `setColorTable` is the shape
+> that closes it. See [`canvas-pixels.md`](canvas-pixels.md) §7 and §9.
 
 **`HeLa Cells (48-bit RGB)` still does not open.** Its overlay holds a `TextRoi`, which #54
 decided refuses the whole open rather than opening without it, so the row waits on
