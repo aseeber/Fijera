@@ -307,6 +307,44 @@ jar — so a difference is Fiji's doing and nothing else's.
   corroboration — `open-samples-digests-env.tsv` carries a row called
   `WHAT AGREED WITH THIS TABLE` for exactly that, because prose in a findings document
   travels away from the numbers it is about.
+- **`IJ.doCommand(label)` IS the click path, not a stand-in for it.** It is one line —
+  `new Executer(command, null)` (`IJ.java:287-289`) — and `ImageJ.actionPerformed` ends in
+  `new Executer(cmd, imp)` (`:383`). The same constructor, the same thread, the same
+  `resetEscape`. A click differs in the modifier keys `actionPerformed` presses down first
+  and in `imp`, which is non-null only for the image canvas's popup menu. So a question of
+  the form *"which arm does a **click** take"* is answerable from inside the JVM, which is
+  what let #61 settle `File ▸ Open...`'s dialog by measurement where a source reading gets
+  it wrong. Watch the two flags that separate the entry points:
+  `IJ.macroRunning()` is set by `IJ.run` and **not** by `doCommand`, and
+  `Commands.java:24` reads it.
+- **When a probe infers that code ran from a trace, ask who else writes that trace.**
+  #61 needed to know whether `ImageJ.java:198`'s block ran and recorded two witnesses from
+  inside it — `isResizable()` (one author in the whole file) and `getIconImage()`. They
+  disagreed, because Fiji's own `IJ1Helper` and ij1-patcher's `LegacyExtensions` also set
+  a window icon. Recording two is what made the contamination visible; one would have been
+  decisive and wrong. `CONTEXT.md`'s thirty-seventh caution, and the general form: a
+  host application that patches its guest's bytecode is not a safe sole-author assumption.
+  `Class.forName(...).getDeclaredMethods().length` against the jar's own `methods_count`
+  bounds the question (they agree once constructors and `<clinit>` are counted) without
+  answering it — a count cannot see a rewritten body.
+- **A native `FileDialog` reports `getSize()` as 0×0, and that zero is the measurement.**
+  On Windows the thing on screen is a Win32 shell common dialog: AWT owns a handle and the
+  shell draws everything inside it, so Java has no component tree and no geometry. Win32
+  does — class `#32770` with a `SHELLDLL_DefView` descendant and a dozen child window
+  classes, against `SunAwtDialog` with **zero** children for the Swing chooser. That
+  contrast is technique 4's sharpest use: it distinguishes two dialogs by *who drew them*
+  rather than by what they contain. `tools/native_filedialog.py --watch` runs beside a
+  `--run` launch and the two processes hand off through a marker file.
+  **Do not capture its pixels**: a shell file dialog draws this machine's folder listing
+  and its address bar spells the default directory, so the capture is a redaction leak in
+  the shape of a reference asset and the sweep cannot read a PNG.
+- **Two probe processes on one output file produce a table that looks complete.** #61's
+  Win32 watcher was started twice from a shell one-liner that ran and then looked like it
+  had failed; both truncated the TSV at start and both appended, so the committed file
+  ended up with the new header above the *previous* run's rows. Every row agreed with
+  itself. Take a lock, put the holder's **pid** in it, and check whether that process is
+  alive — a refusal that says *"delete this if it is stale"* is a refusal an operator waves
+  away.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its
@@ -433,7 +471,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the thirty-five standing cautions that
+files without Fiji or Python being the judge). And the thirty-seven standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

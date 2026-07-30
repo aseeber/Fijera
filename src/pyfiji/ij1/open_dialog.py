@@ -52,6 +52,8 @@ not make and the same reason every measuring script exits through `halt(0)`.
 from __future__ import annotations
 
 from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1 import macro, prefs
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import NotTranscribed
 
 #: `private static String defaultDirectory` (`:20`), `lastDir, lastName` (`:23`) and
@@ -159,28 +161,310 @@ def reset() -> None:
     _default_directory_set = False
 
 
-def show_dialog(title: str, default_dir: str | None = None,
-                default_name: str | None = None):
-    """OpenDialog's constructors and the fork they reach — **not built**, by name.
+#: `ui/open_dialog.install` points this at the function that puts a real file dialog on
+#: screen. `None` in a test and in a headless run, and `open` below then says so by name
+#: rather than failing inside Qt — the same seam shape `generic_dialog.show_listener` has.
+show_listener = None
 
-    `OpenDialog(title, path)` (`:36-62`) forks at `:48-51` into one of two
-    package-private methods, and which one is a *measurement* rather than a reading:
 
-      * **`jOpen`** (`:94-102`), the Swing `JFileChooser` arm — which forks again on
-        `EventQueue.isDispatchThread()` into `jOpenDispatchThread` (`:106-126`) or
-        `jOpenInvokeAndWait` (`:129-156`), so the Swing half is thread-dependent;
-      * **`open`** (`:159-188`), an AWT `FileDialog`, which on Windows is the native
-        shell dialog.
+def j_open(title, path, file_name):
+    """OpenDialog.jOpen, OpenDialog.java:94-102 — **not built**, and measured unreachable.
 
-    `Prefs.useJFileChooser` picks between them, and `ImageJ.java:208-214` overrides
-    that preference to `true` on Windows at startup — yet the running Fiji measures it
-    **false** with every conjunct of the override satisfied.
-    [#61](https://github.com/aseeber/PyFiji/issues/61) is where that gets measured
-    through the click path, and until it does, building either arm would be building
-    the wrong one half the time.
+    The Swing arm, and #61 measured that Fiji does not take it: `Prefs.useJFileChooser`
+    reads **false** at the moment `Commands.run` tests it, so `:48-51` goes to `open`
+    below. Forced true in the same launch, the command put a `javax.swing.JDialog` on
+    screen holding a **multi-select** `JFileChooser` — so the arm that would run is not
+    even this one but `Opener.openMultiple` (`Opener.java:181-222`), because
+    `Commands.java:24`'s second conjunct `!IJ.macroRunning()` holds for a click.
+    `docs/wayfinder/open-dialog-arm.tsv` is both rows.
+
+    Three methods deep, and each fork is real:
+
+      * `jOpen` (`:94-102`) saves the look and feel, calls `Java2.setSystemLookAndFeel`,
+        and forks on `EventQueue.isDispatchThread()`;
+      * `jOpenDispatchThread` (`:106-126`) builds the `JFileChooser` in place;
+      * `jOpenInvokeAndWait` (`:129-156`) posts the same body through
+        `EventQueue.invokeAndWait` and, uniquely, aborts the **interpreter** rather than
+        the macro when the user cancels (`:146-150`).
+
+    Refused rather than approximated: a Swing `JFileChooser` is Java drawing its own
+    widgets, so reproducing it is a whole surface in the class of the native menu bar,
+    and PyFiji would be showing a *third* dialog rather than either of ij1's two.
     """
     raise NotTranscribed(
-        f"OpenDialog({title!r}) — the chooser forks at OpenDialog.java:48-51 on "
-        "Prefs.useJFileChooser, between jOpen (:94-102, Swing, itself forking on "
-        "EventQueue.isDispatchThread) and open (:159-188, native AWT), and which "
-        "arm Fiji takes is issue #61's measurement rather than a source reading")
+        f"OpenDialog.jOpen({title!r}) — the Swing arm (OpenDialog.java:94-102, forking "
+        "again at :97-100 into jOpenDispatchThread :106-126 or jOpenInvokeAndWait "
+        ":129-156). #61 measured that Fiji does not reach it: Prefs.useJFileChooser is "
+        "false at the fork (docs/wayfinder/open-dialog-env.tsv), and forced true the "
+        "command reaches Opener.openMultiple's multi-select chooser rather than this "
+        "one. Reproducing JFileChooser's own widgets is a surface, not a branch")
+
+
+def open_multiple():
+    """Opener.openMultiple, Opener.java:181-222 — **not built**, by name.
+
+    `Commands.run`'s `"open"` takes this and not `Opener.open()` when
+    `Prefs.useJFileChooser && !IJ.macroRunning()` (`Commands.java:24-25`), so it is the
+    *first* fork and `OpenDialog`'s is the second. Measured: forcing the flag true put a
+    `JFileChooser` with `isMultiSelectionEnabled()` **true** on screen, which is this
+    method's `:189` and not `jOpen`'s chooser.
+
+    It lives here rather than in `opener.py` because what makes it unbuilt is the
+    chooser, not the opening: `:213-216` is a loop over `Opener.open(path)`, which
+    PyFiji has. Named in the module that owns the dialog question.
+    """
+    raise NotTranscribed(
+        "Opener.openMultiple (Opener.java:181-222) — the multi-select JFileChooser "
+        "Commands.java:24-25 reaches when Prefs.useJFileChooser is true. #61 measured "
+        "the flag false on the target install, so this is the arm Fiji does not take; "
+        "its opening half is Opener.open(path), which PyFiji has")
+
+
+class OpenDialog:
+    """OpenDialog's two public constructors and the four readers — the AWT arm built.
+
+    ij1's object holds the answer in two instance fields, `dir` and `name` (`:17-18`),
+    both null until the dialog fills them. That is the whole state, and it is why a
+    cancel needs no flag: `name` stays null.
+
+    **WHICH ARM, AND HOW IT WAS SETTLED.** `:48-51` forks on `Prefs.useJFileChooser`.
+    ij1 overrides that preference to `true` on Windows at startup (`ImageJ.java:208-214`)
+    and every conjunct of the override's condition holds on the target desktop — so a
+    source reading says Swing. #61 drove `IJ.doCommand("Open...")`, which is the
+    **identical** `Executer(cmd, imp)` constructor a menu click uses (`IJ.java:287-289`
+    against `ImageJ.java:383`), and got a `java.awt.FileDialog`. Windows agreed from the
+    other side: class `#32770` with a `SHELLDLL_DefView` child, the shell's own common
+    dialog. Forced the other way in the same launch it gave `SunAwtDialog` with **no
+    child window at all**, which is Swing painting itself.
+
+    So the built arm is `open` (`:159-188`) and `j_open` refuses. The stored
+    `JFILE_CHOOSER` bit is clear (`prefs.JFILE_CHOOSER_BIT`), which is where the value
+    comes from; the override's failure to fire is a Fiji-versus-ij1 finding rather than a
+    rule of ij1, and `docs/wayfinder/open-dialog.md` §3 carries it.
+
+    **THE MACRO ARM IS LIVE AND IS WHAT #43 MEASURED.** `:37-45` reads `path=` out of the
+    macro options before showing anything, so `command-effects.tsv`'s row for
+    `File ▸ Open...` is this class with **no dialog** — the only reason a 419-row sweep
+    could include a row whose whole job is to ask a person. Both arms are transcribed and
+    the tests drive both.
+    """
+
+    def __init__(self, title, path=None):
+        """OpenDialog(title, path), OpenDialog.java:36-62 — the two-argument constructor.
+
+        ij1 has three and Python has one name, so the third gets a method of its own —
+        `with_default_dir` below — rather than a fourth parameter here. That is the choice
+        `executer.py` made for `Executer`'s two constructors, and the reason is the same:
+        the overloads are **not** one method with a default. `OpenDialog(title)` (`:28-30`)
+        *is* `this(title, null)` and needs nothing; `OpenDialog(title, defaultDir,
+        defaultName)` (`:66-81`) reads a different macro option and skips
+        `setDefaultDirectory`, so folding it in would hide two differences behind an
+        argument's presence.
+
+        The order in this body is worth reading rather than summarising:
+
+            IJ.showStatus(title);              # :47 — the title goes on the status bar
+            jOpen(...) or open(...)            # :48-51
+            IJ.showStatus("");                 # :52 — cleared whichever way it went
+            if (name!=null) setDefaultDirectory(dir);   # :53-54 — only on success
+            recordPath = true;                 # :56
+
+        `:52` is **not** in a `finally`, so a dialog that threw would leave the title on
+        the status bar — the same shape `opener.open_url` has at `:477` and transcribed
+        the same way, because both are ij1's.
+        """
+        self.dir = None                                   # :17
+        self.name = None                                  # :18
+        self.title = None                                 # :22
+        self.record_path = False                          # :19
+        macro_options = macro.get_options()               # :37
+        if macro_options is not None and (path is None or path == ""):   # :38
+            path = macro.get_value(macro_options, title, path)           # :39
+            if path is None or path == "":                               # :40
+                path = macro.get_value(macro_options, "path", path)      # :41
+            if (path is None or path == "") and title == "Open As String":  # :42
+                path = macro.get_value(macro_options, "OpenAsString", path)  # :43
+            path = lookup_path_variable(path)                            # :44
+        if path is None or path == "":                    # :46
+            IJ.show_status(title)                         # :47
+            if prefs.bit(prefs.JFILE_CHOOSER_BIT):        # :48
+                j_open(title, get_default_directory(), None)             # :49
+            else:
+                self._open(title, get_default_directory(), None)         # :51
+            IJ.show_status("")                            # :52 — NOT a finally
+            if self.name is not None:                     # :53
+                set_default_directory(self.dir)           # :54
+            self.title = title                            # :55
+            self.record_path = True                       # :56
+        else:
+            self.decode_path(path)                        # :58
+            self.record_path = IJ.macro_running()         # :59
+
+    @classmethod
+    def with_default_dir(cls, title, default_dir, default_name):
+        """OpenDialog(title, defaultDir, defaultName), OpenDialog.java:66-81.
+
+        **A different method, not the constructor above with two more arguments**, and the
+        two differences are the kind a summary loses: the macro lookup is **title-keyed
+        only** (`:70`, no `path=` fallback and no `lookupPathVariable`), and there is **no
+        `setDefaultDirectory`** afterwards — so a caller who supplies the directory does
+        not move the application's idea of where the user is.
+
+        A `classmethod` rather than a fourth parameter because `measuring.md` records the
+        first difference as the reason a dialog-dismissing daemon has to cover this
+        constructor — macro options cannot — and a difference that decides whether a
+        harness hangs should not be reachable by passing an extra keyword.
+        """
+        self = cls.__new__(cls)
+        self.dir = None                                   # :17
+        self.name = None                                  # :18
+        self.title = None                                 # :22
+        self.record_path = False                          # :19
+        path = None                                       # :67
+        macro_options = macro.get_options()               # :68
+        if macro_options is not None:                     # :69
+            path = macro.get_value(macro_options, title, path)           # :70
+        if path is not None:                              # :71
+            self.decode_path(path)                        # :72
+        elif prefs.bit(prefs.JFILE_CHOOSER_BIT):          # :74
+            j_open(title, default_dir, default_name)      # :75
+        else:
+            self._open(title, default_dir, default_name)  # :77
+            self.title = title                            # :78
+            self.record_path = True                       # :79
+        return self
+
+    def _open(self, title, path, file_name):
+        """OpenDialog.open, OpenDialog.java:159-188 — the AWT arm, **the built one**.
+
+            FileDialog fd = new FileDialog(parent, title);
+            if (path!=null) {
+                if (IJ.isWindows() && path.contains("/"))
+                    path = path.replaceAll("/","\\\\");   # :174-175
+                fd.setDirectory(path);
+            }
+            if (fileName!=null) fd.setFile(fileName);
+            fd.show();
+            name = fd.getFile();
+            if (name==null) { ...; Macro.abort(); } else dir = fd.getDirectory();
+
+        **`:174-175` is a bug workaround with a comment**, and it is transcribed rather
+        than tidied: `FileDialog.setDirectory` on Windows mishandles forward slashes, so
+        ij1 rewrites them. PyFiji's dialog is Qt's and takes either — but the *stored*
+        directory the next caller reads has been through this, and
+        `set_last_directory`'s docstring already turns on which caller supplied which
+        separator. Reproducing it keeps those two agreeing.
+
+        `:160-171` picks the dialog's owner: `IJ.getInstance()`, a lazily made shared
+        `Frame` when there is none, and a macOS-and-Java-8 special case. The owner is
+        `ui/`'s business — Qt needs a parent for stacking (`ui/generic_dialog._parent`
+        says why) — so the choice is not made here, and the macOS arm is unreachable on
+        the target platform either way.
+
+        **`Macro.abort()` on a cancel (`:185`) is not transcribed.** Its consumers are
+        `IJ.run`'s `testAbort` and the macro interpreter, and PyFiji has neither; the
+        cancel is `name` staying `None`, which is what `Opener.open`'s `:71` tests and
+        the only thing that reaches PyFiji. Named because a macro layer will need it.
+        """
+        if show_listener is None:
+            raise NotTranscribed(
+                f"OpenDialog({title!r}) reached the AWT arm (OpenDialog.java:159-188) "
+                "with no dialog installed — ui/open_dialog.install has not run, so "
+                "there is nothing to put on screen. A test wanting no window should "
+                "substitute the listener rather than reach this")
+        if path is not None and IJ.is_windows() and "/" in path:   # :174
+            path = path.replace("/", "\\")                         # :175
+        picked = show_listener(title, path, file_name)              # :176-180
+        if picked is None:                                # :182 — getFile() was null
+            self.name = None                              # :181
+        else:
+            directory, self.name = picked                  # :181, :187
+            self.dir = directory
+
+    def decode_path(self, path):
+        """OpenDialog.decodePath, OpenDialog.java:190-201 — split at the last separator.
+
+        `'/'` first, `'\\'` only if there was no `'/'` (`:191-193`), so a mixed path is
+        split at its **forward** slash however far left that is: `C:\\a/b\\c.tif` gives
+        the directory `C:\\a/` and the name `b\\c.tif`. Reproduced rather than repaired,
+        because the macro arm above is the only caller and what a macro passed is what it
+        passed.
+
+        **`i>0` and not `i>=0`** (`:194`): a path beginning with a separator and holding
+        no other — `/f.tif` — takes the else and comes back as directory `""`, name
+        `/f.tif`. One character of difference and it is the only input that separates the
+        two spellings.
+        """
+        i = path.rfind("/")                               # :191
+        if i == -1:                                       # :192
+            i = path.rfind("\\")                          # :193
+        if i > 0:                                         # :194
+            self.dir = path[:i + 1]                       # :195
+            self.name = path[i + 1:]                      # :196
+        else:
+            self.dir = ""                                 # :198
+            self.name = path                              # :199
+
+    def get_directory(self):
+        """OpenDialog.getDirectory, OpenDialog.java:204-207 — **and it writes**.
+
+        The getter sets the static `lastDir` on every call (`:205`), including a call
+        that returns `None`. So `Opener.open()`'s `od.getDirectory()` at `:69` is what
+        moves `getLastDirectory` for the whole application, and reading the directory
+        twice is not free. Transcribed as the assignment it is.
+        """
+        global _last_dir
+        _last_dir = self.dir                              # :205
+        return self.dir                                   # :206
+
+    def get_file_name(self):
+        """OpenDialog.getFileName, OpenDialog.java:210-217 — likewise, and guarded.
+
+        `lastName` is set **only when `name` is non-null** (`:211`, `:214`), where
+        `getDirectory` sets `lastDir` unconditionally. So after a cancelled dialog
+        `getLastDirectory()` has been overwritten with null and `getLastName()` still
+        holds the previous file — an asymmetry in adjacent methods, and the sort of thing
+        a summary flattens.
+
+        `:212-213`'s `Recorder.recordPath` is not transcribed: PyFiji has no macro
+        recorder, and `record_path` is kept as the field it is so the day one lands the
+        guard is already right.
+        """
+        global _last_name
+        if self.name is not None:                         # :211
+            _last_name = self.name                        # :214
+        return self.name                                  # :216
+
+    def get_path(self):
+        """OpenDialog.getPath, OpenDialog.java:220-225 — *"or null if canceled"*.
+
+        Calls `getFileName()` **then** `getDirectory()` (`:221`, `:224`), so both statics
+        move, and in that order. It reads `getFileName()` twice on the success path
+        because ij1's expression does.
+        """
+        if self.get_file_name() is None:                  # :221
+            return None                                   # :222
+        return self.get_directory() + self.get_file_name()  # :224
+
+
+def lookup_path_variable(path):
+    """OpenDialog.lookupPathVariable, OpenDialog.java:83-91 — **inert here**, by proof.
+
+        if (path!=null && path.indexOf(".")==-1 && !((new File(path)).exists())) {
+            if (path.startsWith("&")) path=path.substring(1);
+            Interpreter interp = Interpreter.getInstance();
+            String path2 = interp!=null?interp.getStringVariable(path):null;
+            if (path2!=null) path = path2;
+        }
+
+    The body's only effect is to replace the argument with a **macro variable's** value,
+    and `Interpreter.getInstance()` is null with no interpreter running. PyFiji has no
+    macro interpreter at all, so the inner branch cannot fire and this returns its
+    argument for every input.
+
+    Transcribed as the identity with the proof attached, in the shape `CONTEXT.md`'s
+    twelfth caution asks for, rather than deleted: the `&` strip at `:85` is the part a
+    later macro layer will have to get right, and a deleted line is one nobody will look
+    for.
+    """
+    return path

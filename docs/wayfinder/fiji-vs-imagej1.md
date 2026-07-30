@@ -90,6 +90,26 @@ javaw -Dpython.cachedir.skip=true -Dplugins.dir=C:\Utility\Fiji.app
   *runtime-patches ImageJ1* by default. §5 is what that patching does.
 - `plugins/Scripts/Plugins/AutoRun/Check_Required_Update_Sites.js` plus
   `macros/AutoRun/` run automatically at startup.
+- **`ImageJ`'s constructor does not take its `mode!=NO_SHOW` branch**, and that changes a
+  user-visible behaviour rather than a detail
+  ([#61](https://github.com/aseeber/PyFiji/issues/61)). `ImageJ.java:198-221` is the block
+  ij1's own `main` runs after `pack()`: it sets the icon, makes the frame non-resizable,
+  applies `Prefs.alwaysOnTop`, shows the window, and — on Windows, at `:208-214` — **forces
+  `Prefs.useJFileChooser = true`**, which decides which file dialog `File ▸ Open...`,
+  `File ▸ Save As...` and `DirectoryChooser` show.
+  Measured inside the running Fiji: **every conjunct of that condition holds and the flag
+  reads `false`** at three moments of one launch, including the moment `Commands.java:24`
+  tests it. `frame.isResizable()` reads `true` and `setResizable(false)` at `:200` is the
+  only such call in the file, so the enclosing branch never ran; `ImageJ.embedded` (`:122`,
+  private) reads `true`, which narrows the constructor's `mode` to `EMBEDDED` or `NO_SHOW`.
+  So Fiji constructs ij1's frame invisibly and shows it itself.
+  Two consequences. **`File ▸ Open...` in Fiji is a native Win32 shell dialog where stock
+  ij1 on Windows would show Swing's `JFileChooser`** — measured both ways in
+  [`open-dialog.md`](open-dialog.md), which is also where PyFiji's target comes from. And
+  `getIconImage()` is non-null although `setIcon()` is inside the same skipped block,
+  because `net.imagej.legacy.IJ1Helper` and `net.imagej.patcher.LegacyExtensions` set the
+  window icon themselves — so the icon is **not** a witness for this finding, which is
+  `CONTEXT.md`'s thirty-seventh caution.
 
 ## 2. The main window
 

@@ -164,6 +164,22 @@ values differ, because the precondition differs by construction. So `obs` is the
 observable — the readable diff `field=before>after`, and what a person reads — and
 **`after`** is its after-side alone, which is what the tier compares.
 
+> **And `File ▸ Open...` is built as of [#61](https://github.com/aseeber/PyFiji/issues/61)**,
+> which makes it the second row to check that distinction from PyFiji's side rather than
+> from the sweep's — the row whose confusion the paragraph above was written about now
+> matches its own cell, 21 keys on both specimens
+> ([`open-dialog.md`](open-dialog.md) §6). Two things about that are worth carrying:
+>
+> * **The specimen needed no file.** `o.tif` is built from arithmetic in the generator
+>   (`command_effects.js:1148-1153`, an 8×8 `ByteProcessor` at `x*8+y`), so `img.px` is a
+>   digest over 64 values this repo can rebuild. A row whose specimen is *derivable* is far
+>   cheaper to assert against than one whose specimen is a download.
+> * **The row is measurable at all only because of `OpenDialog`'s macro arm.** `:37-45`
+>   reads `path=` out of the options before showing anything, so the sweep's own
+>   `IJ.run(label, "path=…")` never opened a dialog. What the cell measures is the
+>   *opening*; which dialog Fiji would have shown is a separate measurement, and
+>   [`open-dialog.md`](open-dialog.md) is it.
+
 > **Corrected by [#49](https://github.com/aseeber/PyFiji/issues/49).** This paragraph
 > used to say `obs` was *"what PyFiji will be asserted against"*, and the first row to be
 > asserted showed why it cannot be: `obs` carries a before-value, the before-value is the
@@ -449,9 +465,12 @@ opening on the cold path would put an observable nothing had recorded behind a t
 looks like it passed.
 
 **[#56](https://github.com/aseeber/PyFiji/issues/56) discharged that, and found the reason
-had been half wrong from the start.** The cold shape *was* recorded — in this row, row 54 of
-the reference, while the sample rows the refusal was written from are rows 11–40 — so the
-missing evidence was fourteen rows further down the same file. The fall-through is real now
+had been half wrong from the start.** The cold shape *was* recorded — in this row, **line 55**
+of the reference, while the sample rows the refusal was written from are **lines 11–47** — so
+the missing evidence was eight lines further down the same file. (Those two numbers read
+*"row 54"* and *"rows 11–40"* here until #61 checked them against the file; the same three
+numbers were wrong in `CONTEXT.md`'s thirty-sixth caution, which is where the habit they
+prescribe lives. Verified now.) The fall-through is real now
 (`opener.open_url` carries `Opener.java:448-486`'s chain) and
 [`import-url.md`](import-url.md) has what the cell settles. CONTEXT.md's **thirty-sixth**
 caution is that failure mode: a refusal's reason is a claim about the evidence, and the test

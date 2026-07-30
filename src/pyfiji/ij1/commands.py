@@ -32,6 +32,7 @@ ij1 is silent, and the menu row is never greyed out. Reproduced by doing nothing
 """
 from __future__ import annotations
 
+from pyfiji.ij1 import open_dialog, opener, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.undo import Undo
@@ -42,12 +43,50 @@ class Commands:
     """Commands, Commands.java:14-63. `run(arg)` dispatches on the argument."""
 
     def run(self, arg):
-        """Commands.run, Commands.java:23-63 — one `equals` chain on the argument."""
+        """Commands.run, Commands.java:17-48 — one `equals` chain on the argument."""
         if arg == "undo":
-            self.undo()                                  # :26
+            self.undo()                                  # :37
+        elif arg == "open":
+            self.open()                                  # :23-27
         else:
             raise NotTranscribed(
-                f"Commands.run's {arg!r} branch (Commands.java:23-63)")
+                f"Commands.run's {arg!r} branch (Commands.java:17-48)")
+
+    def open(self):                                      # noqa: A001 — ij1's own name
+        """Commands' `"open"` branch, Commands.java:23-27 — **a fork, in two lines**.
+
+            } else if (cmd.equals("open")) {
+                if (Prefs.useJFileChooser && !IJ.macroRunning())
+                    new Opener().openMultiple();
+                else
+                    new Opener().open();
+
+        Not a method of ij1's — the branch is inline in `run` — but it is nine lines of
+        transcription with two citations in it, and `undo` above set the precedent of
+        giving a branch its own name.
+
+        **The condition is two conjuncts and each rules out a different arm.**
+
+        * `Prefs.useJFileChooser` is **false** on the target install, measured at the
+          moment this line reads it and corroborated by Windows naming the resulting
+          window a shell common dialog (`docs/wayfinder/open-dialog-arm.tsv`, and
+          `prefs.JFILE_CHOOSER_BIT` for where the value comes from). So the `else` is the
+          live arm here.
+        * `!IJ.macroRunning()` is what makes the `else` live **even if the preference
+          were true**, for every scripted caller: `IJ.run` brackets itself in that flag
+          (`IJ.java:324-327`) and `IJ.doCommand` does not (`:287-289`). So
+          `executer.run("Open...")` can never reach `openMultiple` and
+          `executer.do_command("Open...")` could. That asymmetry is why #43's 419-row
+          effect sweep has a cell for this row at all — see `ij.IJ.macro_running`.
+
+        Both arms are transcribed. `open_multiple` refuses by name with its ij1 lines,
+        which is criterion 5: the unbuilt arm of the fork says which arm it is rather
+        than being absent.
+        """
+        if prefs.bit(prefs.JFILE_CHOOSER_BIT) and not IJ.macro_running():   # :24
+            open_dialog.open_multiple()                  # :25
+        else:
+            opener.open()                                # :27
 
     def undo(self):
         """Commands.undo, Commands.java:72-78.

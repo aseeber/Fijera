@@ -92,6 +92,31 @@ no `parse`, which is the audit's line drawn in the type: `Key.read_from_file` is
 `parse is not None and load is not None`, so a key ij1 does not load cannot be read
 here whatever parser it carries.
 
+> **A seventh key as of [#61](https://github.com/aseeber/PyFiji/issues/61), and it is
+> the one this decision's *other* half was written for.** `File ▸ Open...` needs
+> `dir.image` — the folder the dialog opens on, read through
+> `OpenDialog.getDefaultDirectory`'s preference arm (`OpenDialog.java:236-237`). The
+> count in the paragraph above is left as it was written and corrected here rather than
+> silently edited, because `CONTEXT.md`'s thirty-second caution is about exactly this
+> sentence shape; `tests/test_prefs.py` asserts the set and is the authority.
+>
+> Two things make it worth naming rather than adding quietly. It is the first read key
+> whose value is **a teammate's own absolute path**, so it is the sharpest case for the
+> read-never-write rule: ij1 rewrites it from `savePreferences()` on every quit, and a
+> PyFiji that wrote preferences would move a committed line on any run that happened to
+> open a file. And #61's measurement had to record it as a **shape** — `set:len=26,
+> sep=true` — rather than a value, which is the same reason `ij-prefs-fixture.txt`
+> carries `C\:\\fixture\\dir\\` in its place.
+>
+> The same ticket added two `prefs.options` bits, and one of them makes a point about
+> this decision's audit rather than about the dialog: `JFILE_CHOOSER` (bit 5 of
+> `options`) decides which file dialog `File ▸ Open...` shows, and `USE_FILE_CHOOSER`
+> (bit 1 of **`options2`**) is one character away in the field name, defaults **on**,
+> and is read by nothing in the whole install but the checkbox that sets it. Two
+> similarly-named preferences with opposite values on the team's machine —
+> `prefs.USE_FILE_CHOOSER_BIT`'s note is where a later reader meets that, and it is
+> #33's dead-preference lesson recurring.
+
 The hotkeys earn their place by being **the only part of this file visible in a
 screenshot**. `plugin00`–`plugin03` add four rows to `Plugins ▸ Shortcuts` with
 `Ctrl+U`, `Ctrl+Shift+J`, `Ctrl+0` and `Ctrl+9`, so that submenu has ten rows on the

@@ -129,7 +129,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from pyfiji.ij1 import image_converter, prefs, roi_decoder
+from pyfiji.ij1 import image_converter, open_dialog, prefs, roi_decoder
 from pyfiji.ij1.calibration import (Calibration, EXP_RECOVERY,
                                     NONE as CALIBRATION_NONE, STRAIGHT_LINE,
                                     UNCALIBRATED_OD)
@@ -970,6 +970,203 @@ def open_image(path, silent_mode=False):
         f"{path.name}: getFileType returned {type_name(file_type)} "
         f"({file_type}); only {have} are transcribed. "
         "`Opener.openImage` switches over twenty types (Opener.java:333-386)")
+
+
+def is_full_path(path) -> bool:
+    """Opener.isFullPath, Opener.java:287-292 — five tests, all substring or prefix.
+
+        return path.startsWith("/") || path.startsWith("\\")
+            || path.contains(":\\") || path.contains(":/") || path.contains("://");
+
+    **Not `os.path.isabs`.** `C:x` is absolute to Windows and not to this rule, and
+    `//host/share` is absolute to this rule on every platform including the Unix ij1
+    ran on. So it is transcribed rather than delegated: a caller reaching this from
+    `make_full_path` is asking *"would ij1 prepend the default directory"*, which is a
+    question about ij1's five tests and not about the filesystem.
+    """
+    if path is None:
+        return False                                      # :288-289
+    return (path.startswith("/") or path.startswith("\\")
+            or ":\\" in path or ":/" in path or "://" in path)      # :291
+
+
+def make_full_path(path):
+    """Opener.makeFullPath, Opener.java:274-285 — a relative path against the dialog's.
+
+    Two fallbacks and the order matters: the **default directory** first, and only if
+    that is null the working directory. So on a fresh launch with no `dir.image` a
+    relative path resolves against the process's cwd, and on any later one against
+    wherever the user last opened something. Both arms are live in PyFiji because
+    `open_dialog.get_default_directory` can return `None`.
+
+    The concatenation is bare (`:279`) — no separator is inserted — which is why
+    `set_default_directory` runs its argument through `IJ.add_separator` first.
+    """
+    if path is None:
+        return path                                       # :275-276
+    if not is_full_path(path):                            # :277
+        default_dir = open_dialog.get_default_directory()  # :278
+        if default_dir is not None:                       # :279
+            path = default_dir + path                     # :280
+        else:
+            path = str(pathlib.Path(path).absolute())     # :282
+    return path
+
+
+def looks_extensionless(s: str) -> bool:
+    """*"no extension"* by the last dot — **six lines that appear twice in ij1**.
+
+        int lastSlash = s.lastIndexOf("/");
+        if (lastSlash==-1) lastSlash = 0;
+        int lastDot = s.lastIndexOf(".");
+        if (lastDot==-1 || lastDot<lastSlash || (s.length()-lastDot)>6)
+            return true;  // no extension
+        else
+            return false;
+
+    Byte for byte the tail of **`URLOpener.noExtension`** (`URLOpener.java:115-121`) and
+    of **`Opener.isText`** (`Opener.java:299-305`), with a different extension list in
+    front of each. #56 transcribed the first without noticing the second; this is the
+    shared half, cited to both sites, so the rule has one home and the two callers differ
+    only in their prefix.
+
+    Three clauses, and `url_opener.no_extension`'s docstring holds the discrimination
+    work: which specimen separates the directory clause from the length rule, why `>6`
+    counts the dot so `.tiff` at five is an extension and `.tiffff` at seven is not, and
+    the **proof** that resetting `lastSlash` from -1 to 0 cannot change any answer.
+    """
+    last_slash = s.rfind("/")                             # :299 / URLOpener.java:115
+    if last_slash == -1:                                  # :300 / :116 — inert, see above
+        last_slash = 0
+    last_dot = s.rfind(".")                               # :301 / :117
+    return (last_dot == -1 or last_dot < last_slash       # :302 / :118
+            or (len(s) - last_dot) > 6)
+
+
+def is_text(path: str) -> bool:
+    """Opener.isText, Opener.java:294-306 — *"open this in an editor, not a window"*.
+
+    Eight extensions and a trailing slash (`:295-298`), then `looks_extensionless`. Only
+    ever consulted for a **URL** (`open`'s `:88`), which is why the trailing-slash test
+    looks necessary: `http://host/dir/` is a page and not a file.
+
+    **The trailing-slash test is inert, and here is the proof.** `looks_extensionless`
+    returns `True` for *every* string ending in `/`. If the string ends in `/` then a slash
+    exists, so `last_slash` is `len(s)-1`; a dot can only be at an index below that, so
+    either `last_dot == -1` (the first clause returns) or `last_dot < last_slash` (the
+    second does). No input can distinguish `endsWith("/") || looks_extensionless(s)` from
+    `looks_extensionless(s)` alone. Transcribed because it is ij1's line, and recorded as
+    inert with the proof rather than as a claim — the same shape `no_extension`'s
+    `lastSlash` reset carries, and the second such line the two duplicated halves have
+    between them. A mutation sweep found it by deleting the test and surviving;
+    `test_the_trailing_slash_test_is_inert_and_here_is_the_sweep` is the proof as an
+    assertion.
+
+    `.htm` is in this list and **not** in `getFileType`'s (`:1387-1389`), which has
+    `.html` alone — so a local `page.htm` sniffs as `TEXT` by the printable-prefix test
+    at `:1408-1416` while a `page.html` is `JAVA_OR_TEXT` by name. Both come back null
+    from `openImage`; the difference is which `case` of `open`'s switch reports them.
+    """
+    if path.endswith((".txt", ".ijm", ".java", ".js", ".html", ".htm", ".bsh",
+                      ".py", "/")):                       # :295-298
+        return True
+    return looks_extensionless(path)                      # :299-305
+
+
+def open(path=None):                                      # noqa: A001 — ij1's own name
+    """Opener.open — **both overloads**, and ij1's own File ▸ Open... entry point.
+
+    ij1 has two methods called `open`, and Python has one name, so the argument's
+    absence selects the body. `prefs.set` already carries the same `noqa` for the same
+    reason: a transcription is worth more than avoiding a shadow, and this module calls
+    the builtin `open` nowhere.
+
+    `open()` — **Opener.open, Opener.java:67-77.** Its javadoc calls it *"the method
+    that ImageJ's File/Open command uses to open files"*, and that is exactly what it
+    is: four lines of dialog and one call into the overload below.
+
+        OpenDialog od = new OpenDialog("Open", "");
+        String directory = od.getDirectory();
+        String name = od.getFileName();
+        if (name!=null) { ... open(path); if (!error) Menus.addOpenRecentItem(path); }
+
+    The `""` second argument is not the same as `null` and it matters: `OpenDialog(title,
+    path)` treats blank and null alike (`:46`), so both show the dialog — but the blank
+    is what lets a **macro** supply `path=` instead, which is how #43's effect sweep
+    measured this row with no dialog at all. `command-effects.tsv`'s row for
+    `File ▸ Open...` is that branch.
+
+    **`name==null` is the cancel** (`:71`), and it is the only thing a cancel does here:
+    no message, no status change, no log line. `open_dialog.OpenDialog.get_file_name`
+    returns `None` for exactly the two ij1 cases — the user dismissed the dialog, or
+    `getFile()` came back null — so the guard transcribes to `is not None`.
+
+    NOT TRANSCRIBED, and named because each is a decision rather than an omission:
+
+    * **`:75`, `Menus.addOpenRecentItem(path)`.** `File ▸ Open Recent` is #61's declared
+      out-of-scope, and with it goes `Opener.error` (`:73`, `:169`) — the field's only
+      reader is this guard and `openAndAddToRecent`'s return. So the flag would be a
+      field nothing consults, which is a worse lie than an absence: this returns the
+      `ImagePlus` it showed instead, and the caller that wants Open Recent will need the
+      flag and the menu together.
+
+    `open(path)` — **Opener.open(String), Opener.java:86-173.** Five things before the
+    read and a nine-case switch after it. What PyFiji reaches is the read and the show;
+    the switch's cases are the formats it has no reader for, and each refuses by name.
+    """
+    if path is None:
+        # ---- Opener.open(), :67-77
+        od = open_dialog.OpenDialog("Open", "")           # :68
+        directory = od.get_directory()                    # :69
+        name = od.get_file_name()                         # :70
+        if name is None:                                  # :71 — the cancel, silently
+            return None
+        return open(directory + name)                     # :72-74
+
+    # ---- Opener.open(String), :86-173
+    is_url = "://" in path or "file:/" in path            # :87
+    if is_url and is_text(path):                          # :88
+        raise NotTranscribed(
+            f"{path}: a text URL goes to Opener.openTextURL (Opener.java:89 -> :542-562), "
+            "which builds an ij.plugin.frame.Editor or a TextWindow — PyFiji has "
+            "neither window")
+    if path.endswith((".jar", ".class")):                 # :92
+        raise NotTranscribed(
+            f"{path}: a jar or class goes to PluginInstaller.install "
+            "(Opener.java:93), which copies it into the plugins folder and calls "
+            "Menus.updateImageJMenus — PyFiji installs no plugins")
+    path = make_full_path(path)                           # :96
+    # `:97-98`, and the guard is ij1's own `silentMode` field. PyFiji has no Opener
+    # instance to carry it, and every caller of this function is a click.
+    IJ.show_status("Opening: " + path)                    # :98
+    imp = open_image(path)                                # :104-105
+    # `:107-108` is unreachable from here: `open_image` raises where ij1's returns null
+    # for a format it cannot read, so the `imp==null && isURL` early return has no live
+    # arm and the switch below it is reached by a raise instead. That asymmetry is
+    # `open_image`'s own docstring and the reason this function has no `case UNKNOWN`:
+    # ij1 words the refusal at `:154-170` and PyFiji words it in `NotTranscribed`, which
+    # `Executer` already reports in the house style.
+    if imp is None:                                       # :109's else, via a null read
+        return None                                       # a cancelled read; :851-853
+    # `:110`, `WindowManager.checkForDuplicateName = true`. Not transcribed, and the
+    # same named absence `url_opener.open_sample` carries: PyFiji's `make_unique_name`
+    # exists and nothing arms it, so opening one file twice gives two windows with one
+    # title where ij1 gives `name-1`. A real gap, and a shared one.
+    #
+    # `:111-112`, `openRGB48`. Already done, one layer lower: `_open_tiff` wraps an
+    # RGB48 read in a `CompositeImage` through `make_composite(..., rgb48=True)`
+    # (`FileOpener.java:135-142`, ij1's *other* site for the same wrap). So ij1's flag
+    # is set by the reader and consumed here, while PyFiji's reader consumes it itself
+    # — one wrap either way, and the difference is only where it lives.
+    #
+    # `:99` and `:114`, `imp.show(getLoadRate(start, imp))` — the *"1.20 seconds
+    # (2.3 MB/sec)"* suffix on the status line. Not transcribed, so `:99`'s `start` is
+    # not taken either: `getLoadRate` divides by an elapsed time this machine would
+    # measure differently on every run, and the status line is not a column of #43's
+    # reference. `url_opener` carries the same absence for the same reason, which is why
+    # it is named in both rather than fixed in neither.
+    imp.show()                                            # :114
+    return imp
 
 
 def convert_gray_jpeg_to_8_bits(imp):

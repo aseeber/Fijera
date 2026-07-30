@@ -268,10 +268,17 @@ def test_reading_the_file_needs_a_load_site_as_well_as_a_parser():
     assert not prefs.DO_SCALING.read_from_file      # load commented out in ij1
 
 
-def test_the_read_keys_are_the_six_the_decision_named():
+def test_the_read_keys_are_the_seven_the_decision_names():
+    """ADR 0011 decision 2's list, and it was six until #61 added `dir.image`.
+
+    The seventh is the folder `File ▸ Open...` opens on, and it is the first read key
+    whose value is **one teammate's own path** — which is why the ADR's amendment spells
+    out that it is read and never written, and why #61's measurement records the real
+    value only as a length.
+    """
     read = {k.name for k in prefs.REGISTRY if k.read_from_file}
     assert read == {"roicolor", "showcolor", "fcolor", "bcolor", "menu.size",
-                    "gui.scale"}
+                    "gui.scale", "dir.image"}
 
 
 def test_every_persisted_key_cites_both_ends_and_a_timing():
