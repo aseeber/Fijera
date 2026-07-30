@@ -304,6 +304,18 @@ no Fiji.
 >    4:4:0 divergence [#59](https://github.com/aseeber/PyFiji/issues/59) owns, which this
 >    decision does not move. PNG and GIF are lossless and exactly specified: a hand-written
 >    reader would be *correct*, just 500-odd lines bought at 13.85 MiB.
+>
+>    > **They do not tie, and #59 is where that mattered.** Both *link* libjpeg-turbo, so
+>    > their pixels agree — but only `simplejpeg` **exposes `do_fancy_upsampling`**, and that
+>    > flag is the whole of the 4:4:0 divergence: libjpeg 6b has no `h1v2` fancy upsampler and
+>    > turbo gates its own on that flag. Pillow's is unreachable (its `draft` flag is a
+>    > literal `0`) and `imagecodecs` has no such parameter — both measured. So the two
+>    > candidates tie on *output* and differ on *reachable configuration*, which is a
+>    > distinction this paragraph flattened. The consequence is additive rather than a
+>    > reversal: [ADR 0016](0016-jpeg-chroma-upsampling.md) ships `simplejpeg` **as well**, at
+>    > 0.83 MiB, for files whose SOF says 4:4:0 and for nothing else. The weighing above still
+>    > stands for the 13.85 MiB it was about — that was Pillow *versus* simplejpeg, and this
+>    > is neither.
 > 3. **This is this ADR's arithmetic applied, not overturned.** It refused `imagecodecs` at
 >    68.1 MB against a ~206 MB install (33%), and Pillow at 15.1 MB *for a format that needed
 >    nothing* — PGM needs no dependency and TIFF had a 1.5 MB alternative that was strictly

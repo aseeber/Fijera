@@ -57,6 +57,15 @@ files whose vertical bands leave no vertical chroma to interpolate — so it can
 green test until [#59](https://github.com/aseeber/PyFiji/issues/59) rules on that
 divergence.
 
+> **#59 ruled, and the set is 169/169.** The divergence turned out to be a *flag* rather than
+> a reimplementation — libjpeg 6b has no `h1v2` fancy upsampler, libjpeg-turbo added one and
+> gates it on `do_fancy_upsampling` — so [ADR 0016](0016-jpeg-chroma-upsampling.md) ships a
+> second binding that can reach it and routes only a 4:4:0 file through it. Two things below
+> move with it: this ADR names **one** library version and there are now two, and the
+> committed-specimen rule is narrowed by three JPEGs (see the note at *"the sixteen rows'
+> bytes"*). What did **not** move is `jdk-decoders-stress-python.tsv`'s fifteen — that table
+> measures Pillow, deliberately, because those columns are the divergence 0016 answers.
+
 And *"a 5.8 MiB repository"* — the denominator in every dependency and specimen argument
 this project has made — was stale in **seven** places, with two *derived* multiples stale on
 top of it (*"eleven times the repository"*, *"a tenfold repository"*). Measured with
@@ -203,6 +212,11 @@ renamed with the class rather than being left as the last place the old word sur
 - **What PyFiji does about 4:4:0.** [#59](https://github.com/aseeber/PyFiji/issues/59) owns
   it, and owns its specimens: this ADR pins the divergence's *count* from the committed
   table so it cannot grow unnoticed, and deliberately does not carry the twenty 4:4:0 files.
+  > **Decided — [ADR 0016](0016-jpeg-chroma-upsampling.md).** It carries **three** of the
+  > twenty at 56.9 KiB rather than none or all: a 4:4:0 file that diverges, a 4:4:0 file that
+  > does not, and a 4:2:0 file that the fix would break if it were applied unconditionally.
+  > That is this ADR's own rule narrowed — *committed when the bytes hold a property no other
+  > specimen can show* — rather than an exception to it.
 - **Whether Pillow ships at all.** [#57](https://github.com/aseeber/PyFiji/issues/57) builds
   the sixteen rows and therefore inherits ADR 0012's open packaging question — 15.1 MB
   marginal, against a hand-written PNG reader over stdlib `zlib` plus a smaller JPEG
@@ -210,6 +224,13 @@ renamed with the class rather than being left as the last place the old word sur
 - **`imagecodecs`.** Not installed and there is no `pip` here, so whether it offers a
   libjpeg-6b-compatible upsampler remains unknown rather than ruled out — #53 §12 says so
   and nothing since has measured it.
+  > **Measured by #59, and the answer is no.** `uv` made it installable, and
+  > `jpeg8_decode(data, tables, colorspace, outcolorspace, shape, out)` has no upsampling
+  > parameter and no IDCT parameter at all (imagecodecs 2025.3.30, libjpeg-turbo 3.1.0).
+  > Worth having settled rather than left open: `imagecodecs` is *already* a named optional
+  > extra for LZW, so the cheapest-looking answer was to reach for a dependency the project
+  > had already priced — and it is measurably unavailable. See
+  > [ADR 0016](0016-jpeg-chroma-upsampling.md).
 - **The PNG colour-management chunks.** `gAMA`, `iCCP`, `sRGB` and interlacing are untouched
   by the stress set, `PNGImageReader` and Pillow could legitimately differ on them, and the
   PNG claim rests on **one** real row. The largest remaining hole in the measurement, named

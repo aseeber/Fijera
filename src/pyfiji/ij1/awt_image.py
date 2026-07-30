@@ -14,6 +14,14 @@ dependency where that ADR refused it. The version that the claim is true of is r
 `docs/wayfinder/jdk-decoders-python-env.tsv` beside the numbers it was measured with, and
 `tests/test_jdk_decoders.py` is the tripwire that fails when an upgrade moves a pixel.
 
+**With one exception, and it is one file class rather than one format**: a **4:4:0** JPEG
+goes through `simplejpeg` instead, because that is the only binding measured to expose
+`do_fancy_upsampling` — the flag that is the whole of libjpeg-turbo's documented divergence
+from the libjpeg 6b the JDK bundles. `_decode_440` has the mechanism and
+[ADR 0016](../../../docs/adr/0016-jpeg-chroma-upsampling.md) the decision. So **two** library
+versions are fidelity-relevant here where ADR 0015 named one, and the routing is decided by
+the file's own SOF marker rather than by a format.
+
 WHAT THIS MODULE STANDS IN FOR, AND WHY IT IS ONE MODULE AND NOT THREE
 =====================================================================
 `java.awt.Image` plus `java.awt.image.ColorModel`, as the six JDK decoders produce them.
@@ -251,22 +259,157 @@ def jpeg_segments(raw: bytes):
         i += 2 + length
 
 
-def _sof_components(raw: bytes) -> int:
-    """`Nf` from the JPEG's SOF marker — T.81 Table B.2, byte 5 of the payload.
+def _sof_payload(raw: bytes) -> bytes:
+    """The frame header's payload — T.81 Table B.2, `P(1) Y(2) X(2) Nf(1)` then `Nf`x3.
 
-    The component count is what `sun.awt.image.JPEGImageDecoder` dispatches on, and
-    therefore what decides whether ij1 gets a `ByteProcessor` or a `ColorProcessor`
-    (findings §7.1). Read from the file rather than inferred from Pillow's mode, because
-    Pillow's mode is a *second* notion of the same fact.
+    Two facts are read off it and they must come from the *same* frame: the component
+    count (findings §7.1) and the per-component sampling factors (§5.2). Two independent
+    walks could in principle land on two different SOF markers in a malformed file and
+    then disagree about one frame, which is the class of bug where each half is right.
 
-    Every `SOF` marker from `SOF0` to `SOF15` carries `Nf` in the same place, so this
+    Every `SOF` marker from `SOF0` to `SOF15` lays these fields out identically, so this
     accepts all of them and does not privilege baseline: `0xC4`, `0xC8` and `0xCC` are
     `DHT`, `JPG` and `DAC`, which sit inside that range without being frames.
     """
     for marker, payload in jpeg_segments(raw):
         if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
-            return payload[5]                            # P(1) Y(2) X(2) Nf(1)
-    raise NotTranscribed("no SOF marker in this JPEG, so its component count is unknown")
+            return payload
+    raise NotTranscribed("no SOF marker in this JPEG, so neither its component count nor "
+                         "its sampling factors can be read — both callers need this frame")
+
+
+def _sof_components(raw: bytes) -> int:
+    """`Nf` from the JPEG's SOF marker — byte 5 of the payload.
+
+    The component count is what `sun.awt.image.JPEGImageDecoder` dispatches on, and
+    therefore what decides whether ij1 gets a `ByteProcessor` or a `ColorProcessor`
+    (findings §7.1). Read from the file rather than inferred from Pillow's mode, because
+    Pillow's mode is a *second* notion of the same fact.
+    """
+    return _sof_payload(raw)[5]
+
+
+def jpeg_sampling(raw: bytes) -> tuple[tuple[int, int], ...]:
+    """`(Hi, Vi)` per component, in frame order — T.81 Table B.2's `Ci Hi/Vi Tqi` triples.
+
+    Transcribed against `jpegSOF` in `tools/jdk_decoders.js:310-341`, which read the same
+    bytes from the JVM side and wrote the `sof` column of
+    `docs/wayfinder/jdk-decoders-stress.tsv`. That column is where §5.2's *"none of the
+    eleven rows is 4:4:0"* comes from, so the two parsers agreeing is load-bearing for a
+    claim beyond this function; `test_jdk_decoders.py` asserts them against each other over
+    every JPEG in the tree.
+
+    `Hi` and `Vi` are the high and low nibbles of one byte, which is the whole of the
+    encoding — the JS spells it `(b >> 4) + "x" + (b & 15)` and this returns the pair
+    unjoined, because the caller does arithmetic on it rather than string matching.
+    """
+    payload = _sof_payload(raw)
+    nf = payload[5]
+    out = []
+    for i in range(nf):
+        hv = payload[6 + i * 3 + 1]                      # Ci(1) HiVi(1) Tqi(1)
+        out.append(((hv >> 4) & 0xF, hv & 0xF))
+    return tuple(out)
+
+
+def needs_replicated_upsampling(sampling: tuple[tuple[int, int], ...]) -> bool:
+    """True for a **4:4:0** frame — the one case libjpeg 6b and libjpeg-turbo disagree on.
+
+    ADR 0016 has the decision and `docs/wayfinder/jpeg-upsampling.tsv` the measurement.
+    The mechanism, which is what this transcribes:
+
+    libjpeg picks an upsampler per component from that component's **upsampling group** —
+    how far its samples have to be stretched to reach the frame's maximum, `max_h/Hi` by
+    `max_v/Vi`. libjpeg 6b has fancy (triangle-filter) upsamplers for the `h2v1` and
+    `h2v2` groups and **none for `h1v2`**, so a vertically-subsampled-only frame falls
+    through to plain replication. libjpeg-turbo added an `h1v2` fancy upsampler and gates
+    it on `do_fancy_upsampling` — its README's first named mathematical difference from 6b.
+    So turning that flag off *is* 6b for this group, and measured, it is: exact on all
+    twenty 4:4:0 specimens.
+
+    **Computed from the ratios, not matched against the string `1x2`**, and the difference
+    is not academic. A **one-component** JPEG whose single component reads `1x2` has its own
+    factors as the maximum, so its group is `(1, 1)`, nothing is upsampled and no divergence
+    exists. Four of the eleven `Open Samples` JPEG rows are one-component, and a substring
+    test would have re-routed them onto a second decoder for nothing.
+
+    The flag must stay gated for the opposite reason as well: 6b *does* use its fancy
+    filters for `h2v1` and `h2v2`, so replicating there is wrong on every 4:2:0 and 4:2:2
+    specimen measured — 40 of them, `maxd` to 143 for 4:2:0 and 114 for 4:2:2.
+
+    **And a frame that mixes h1v2 with another upsampled group refuses, because the flag is
+    per-file and the answer would be per-component.** T.81 lets each component carry its own
+    `Hi`/`Vi`, so `2x2,1x1,2x1` is legal: its `Cr` lands in the h1v2 group while `Cb` lands in
+    h2v2, and 6b would replicate one and fancy-upsample the other. `do_fancy_upsampling` is a
+    single decompression parameter, so **neither value is right** for such a file and no
+    specimen in evidence is one — every sampling measured has uniform chroma. Returning True
+    would be the 40-specimen error on one component; returning False would be the 20-specimen
+    error on the other. Refusing by name is the only honest answer, and it is this ADR's own
+    rule (a transcription with no specimen is a guess wearing a citation) rather than caution.
+    """
+    if not sampling:
+        return False
+    if any(h <= 0 or v <= 0 for h, v in sampling):
+        # T.81 Table B.2 gives `Hi`/`Vi` the range 1-4, so a zero is a malformed frame and
+        # not a sampling. Named rather than left to divide: `max_h // h` would raise
+        # `ZeroDivisionError` from inside a predicate, which tells a reader nothing.
+        raise NotTranscribed(
+            f"this JPEG's frame header gives a sampling factor of zero ({sampling}), which "
+            "T.81 Table B.2 does not permit (Hi and Vi are 1-4), so which upsampler libjpeg "
+            "would choose for it is undefined rather than measured")
+    max_h = max(h for h, _v in sampling)
+    max_v = max(v for _h, v in sampling)
+    # Integer division is what libjpeg does; a non-integral ratio is not a sampling a
+    # conforming encoder writes, and if one arrives it simply is not the h1v2 group.
+    groups = {(max_h // h, max_v // v) for h, v in sampling}
+    if (1, 2) not in groups:
+        return False
+    # (1, 1) is "already full size, nothing to upsample", so it never conflicts.
+    mixed = groups - {(1, 1), (1, 2)}
+    if mixed:
+        raise NotTranscribed(
+            f"this JPEG mixes the h1v2 upsampling group with {sorted(mixed)}, and "
+            "`do_fancy_upsampling` is one flag for the whole file — so libjpeg 6b would "
+            "replicate one component and interpolate another, and no single decode "
+            "reproduces it. Every sampling measured here has uniform chroma (ADR 0016)")
+    return True
+
+
+def _decode_440(raw: bytes) -> np.ndarray:
+    """A 4:4:0 JPEG, upsampled the way libjpeg 6b does — `(h, w, 3)` uint8 RGB.
+
+    **`simplejpeg` and not Pillow, and that is the whole of why a second JPEG binding
+    ships** (ADR 0016). All three candidates link libjpeg-turbo and only this one exposes
+    `do_fancy_upsampling`; both refusals were measured rather than read:
+
+    * **Pillow 12.3.0** sets the flag only under its `draft` path, and
+      `JpegImagePlugin.draft` ends `self.decoderconfig = (scale, 0)` with that `0` the draft
+      flag — a literal, assigned nowhere else. Measured: calling `draft("RGB", im.size)`
+      leaves `decoderconfig` at `(1, 0)` and returns a **byte-identical** array.
+    * **imagecodecs 2025.3.30** offers `jpeg8_decode(data, tables, colorspace,
+      outcolorspace, shape, out)` — no upsampling and no IDCT parameter at all. #53 §12
+      recorded this as *unknown rather than ruled out* because nothing could install it;
+      `uv` made it measurable and this is the measurement.
+
+    `fastupsample=True` is simplejpeg's spelling of `do_fancy_upsampling = FALSE`. The
+    other flag stays default: `fastdct=False` keeps `JDCT_ISLOW`, which is the accurate
+    integer IDCT both libraries share and the reason everything *except* this upsampler
+    already agreed (findings §5.1). Turning both off would fix the chroma and move the luma.
+
+    The import is local because it is reached only by a 4:4:0 file, so an install missing
+    the wheel fails here — naming this decision — rather than at import time on every
+    launch. The refusal it raises is `NotTranscribed`'s neighbour in spirit: a named cause
+    beats an `ImportError` from a module a reader has no reason to expect.
+    """
+    try:
+        import simplejpeg
+    except ImportError as exc:                                    # pragma: no cover
+        raise NotTranscribed(
+            "this JPEG is 4:4:0, which libjpeg 6b upsamples by replicating the chroma row "
+            "and libjpeg-turbo interpolates — a 45-94 divergence in a channel on up to "
+            "99% of pixels (ADR 0016). Reproducing 6b needs simplejpeg, which is a "
+            "baseline dependency and is not installed") from exc
+    return simplejpeg.decode_jpeg(raw, colorspace="RGB", fastupsample=True)
 
 
 def _png_header(raw: bytes) -> tuple[int, int, int]:
@@ -351,6 +494,12 @@ def create_image(path, raw=None) -> AwtImage:
         raise NotTranscribed(
             f"this JPEG has {nf} components, and ij1 says so itself: "
             '"ImageJ cannot open CMYK JPEGs" (Opener.java:705)')
+    # **Before `Image.open`, not inside it.** A 4:4:0 file is decoded by `_decode_440` and
+    # Pillow's answer is never used, so letting `im.load()` run first would decode the
+    # whole image twice — and these are the only files in the tree where two decoders
+    # could both be asked.
+    if is_jpeg and needs_replicated_upsampling(jpeg_sampling(raw)):
+        return AwtImage(_decode_440(raw), None)
     with Image.open(io.BytesIO(raw)) as im:
         im.load()
         mode = im.mode

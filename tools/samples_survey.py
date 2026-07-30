@@ -114,7 +114,7 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: The *derived multiple* is what went stale in seven places before #58; it is not restated
 #: in prose anywhere any more, and `test_the_samples_dwarf_the_repository` divides rather
 #: than quoting a figure — which is why this update touches one constant and no documents.
-TRACKED_BYTES = 9_107_861
+TRACKED_BYTES = 9_236_725
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

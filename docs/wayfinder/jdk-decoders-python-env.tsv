@@ -15,5 +15,6 @@ pilinfo	--- LIBTIFF support ok, loaded 4.7.1
 pilinfo	*** RAQM (Bidirectional Text) support not installed
 pilinfo	*** LIBIMAGEQUANT (Quantization method) support not installed
 pilinfo	*** XCB (X protocol) support not installed
-imagecodecs	NOT INSTALLED, and there is no pip here — so every claim about it in this asset is a reading of its source, never a measurement
-WHAT AGREED WITH THIS TABLE	the SIXTEEN MENU ROWS agreed independently: tools/jdk_decoders.py --check joins the JVM probe's ij.bd/ij.px/ij.lut onto command-effects.tsv, which a RUNNING Fiji wrote on a different day by driving each real menu row (16/16). The NINE synthetic specimens of docs/wayfinder/jdk-specimens/ have NO such second source - their digests were written by the probe that generated the files, so the method is corroborated and these nine are not. ADR 0015 and CONTEXT.md's 31st caution.
+simplejpeg	1.9.0
+imagecodecs	NOT INSTALLED here - it is an optional extra (codecs, for LZW). #59 measured it elsewhere and found no do_fancy_upsampling parameter on jpeg8_decode, so it cannot serve ADR 0016's 4:4:0 case
+WHAT AGREED WITH THIS TABLE	the SIXTEEN MENU ROWS agreed independently: tools/jdk_decoders.py --check joins the JVM probe's ij.bd/ij.px/ij.lut onto command-effects.tsv, which a RUNNING Fiji wrote on a different day by driving each real menu row (16/16). The TWELVE synthetic specimens of docs/wayfinder/jdk-specimens/ have NO such second source - their digests were written by the probe that generated the files, so the method is corroborated and these twelve are not. ADR 0015 and CONTEXT.md's 31st caution.
