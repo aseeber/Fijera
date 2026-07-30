@@ -77,7 +77,19 @@ from PIL import Image  # noqa: E402,F401
 # the probe rather than fetched — §2.2, §6 and §8 of
 # `docs/wayfinder/jdk-image-decoders.md` each rest on one of them.
 
-TRAPS = [r for r in jd.stress_rows() if jd.is_committed(r)]
+#: **The nine, by their labels — not by `jd.is_committed`, and #59 is why.**
+#:
+#: Through #58 the two notions were the same set: the nine representation traps were the only
+#: committed specimens, so `is_committed` named them by accident of there being nothing else.
+#: #59 commits three of the 160 synthetic JPEGs (section 7), and `is_committed` is a *path*
+#: test — so it silently grew to twelve, enrolling three 4:4:0 files in a parametrised test
+#: whose target column and whose whole argument are about representation.
+#:
+#: The label rule is the one `test_every_representation_row_in_the_table_has_its_specimen_committed`
+#: already used, which is what made the divergence visible: two tests disagreeing about what
+#: a "trap" is. Two notions that coincide are one notion until something separates them, and
+#: the separation belongs in the name rather than in a reader's head.
+TRAPS = [r for r in jd.stress_rows() if not r["label"].startswith(("j-", "s-"))]
 
 
 def test_the_trap_specimens_are_the_nine_the_findings_doc_names():
@@ -153,7 +165,22 @@ def test_every_representation_row_in_the_table_has_its_specimen_committed():
         assert jd.specimen_path(row, stress=True).exists()
 
 
-def test_the_synthetic_jpeg_sweep_is_deliberately_not_committed():
+#: The three synthetic JPEGs #59 commits, and the property each one is carried for. Named
+#: here so the sweep test below asserts an exact set rather than a count: a fourth arriving
+#: without a reason is the drift ADR 0015 draws this line to prevent.
+UPSAMPLING = {
+    # 4:4:0 where the two upsamplers disagree — the divergence itself, maxd 83.
+    "s-zone-440-q75": "diverges under turbo's fancy upsampler",
+    # 4:4:0 with no vertical chroma variation, so both filters agree. The inert control:
+    # without it "we fixed 4:4:0" could be a decoder that is wrong in a compensating way.
+    "s-primaries-440-q75": "4:4:0 that is exact either way",
+    # 4:2:0, where replicating is WRONG. The gate's control: it fails if the flag is
+    # applied unconditionally, which is the one way to get 4:4:0 right and lose 40 rows.
+    "s-zone-420-q75": "4:2:0 that replication would break",
+}
+
+
+def test_the_synthetic_jpeg_sweep_is_committed_only_where_a_property_needs_it():
     """The other half of the same decision, so neither drifts without the other failing.
 
     160 specimens at 4.99 MiB would have taken a 7.67 MiB tree to ~12.7 MiB — the
@@ -161,10 +188,23 @@ def test_the_synthetic_jpeg_sweep_is_deliberately_not_committed():
     measurement of *scale* and it is already recorded in
     `jdk-decoders-stress-python.tsv`; the traps' value is per-run discrimination, which
     is why only they are carried.
+
+    **#59 carries three of the 160, at 56.9 KiB, and that is a narrowing of ADR 0015's rule
+    rather than an exception to it.** The rule is *"committed when the bytes hold a property
+    no other specimen can show"*, and until #59 that was true of exactly the nine
+    representation traps. A 4:4:0 file now holds one too: PyFiji decodes it through a
+    different upsampler, and a fix asserted only from
+    `jdk-decoders-stress-python.tsv` would be asserting a table this ticket wrote rather
+    than a decode. The other 157 stay regenerable, because their property is *scale* and
+    scale was measured once.
     """
     jpegs = [r for r in jd.stress_rows() if r["label"].startswith(("j-", "s-"))]
     assert len(jpegs) == 160
-    assert not any(jd.is_committed(r) for r in jpegs)
+    committed = {r["label"] for r in jpegs if jd.is_committed(r)}
+    assert committed == set(UPSAMPLING), (
+        "the committed synthetic JPEGs are exactly the three section 7 needs; a fourth "
+        "means either a new property or bytes carried for no reason")
+    assert len(jpegs) - len(committed) == 157
 
 
 # -- 3. the sixteen menu rows ---------------------------------------------------
@@ -296,12 +336,17 @@ def test_the_only_pixel_divergence_is_the_documented_440_upsampling():
     to **94** in a channel on 99% of pixels, because 6b replicates the chroma row where
     turbo interpolates it. Both decoders conform; T.81 specifies neither.
 
-    Asserted from `jdk-decoders-stress-python.tsv` rather than by decoding, because the
-    440 specimens are deliberately **not** committed —
-    [#59](https://github.com/aseeber/PyFiji/issues/59) decides whether PyFiji declares
-    the divergence, refuses a 4:4:0 file by name, or reproduces 6b's replication, and
-    that ticket owns the bytes. What this guards is the *count*: a fifteen that became a
-    sixteen would mean a second divergence had appeared somewhere else.
+    **This still reads 15 after #59, and that is not staleness — it is a different
+    subject.** `jdk-decoders-stress-python.tsv` measures **Pillow**, which still
+    interpolates the chroma row, and it must keep doing so: those columns are §5.2's
+    divergence and the entire justification for ADR 0016. What #59 changed is the decode
+    *PyFiji ships* — `awt_image.create_image` routes a 4:4:0 file through an upsampler that
+    replicates, and `tools/jdk_decoders.py --digests --stress` reports **169/169** where it
+    reported 154. Section 7 asserts that side. Two numbers, two subjects, and a reader who
+    finds only one of them should find this paragraph.
+
+    What this guards is the *count*: a fifteen that became a sixteen would mean a second
+    divergence had appeared somewhere else in the library.
 
     **"Pixel" in the name is load-bearing, and the first version of this test got it
     wrong.** It filtered `px.match` and called itself *"the only divergence"*, which is
@@ -634,3 +679,243 @@ def test_a_gif_with_a_short_colour_table_refuses_because_nothing_measured_one(tm
     for row in jd.stress_rows() + jd.sample_rows():
         if row["fmt"] == "GIF":
             assert row["tk.map"] == "256", row["label"]
+
+
+# ---------------------------------------------------------------------------
+# 7. 4:4:0 chroma upsampling — #59's decision, and its gate
+# ---------------------------------------------------------------------------
+#
+# Section 5 pins the divergence *as Pillow has it*, from the committed verdict table, and
+# that stays true: Pillow still interpolates the chroma row where libjpeg 6b replicates it.
+# What changed is that PyFiji no longer decodes a 4:4:0 file with Pillow.
+#
+# **The finding that decided the ticket is that the "documented incompatibility" is a flag.**
+# libjpeg 6b has no h1v2 fancy upsampler at all, so a 4:4:0 file falls to plain replication;
+# libjpeg-turbo added one and gates it on `do_fancy_upsampling`. Turning that off therefore
+# *is* 6b for this case — measured exactly, on all twenty specimens
+# (`docs/wayfinder/jpeg-upsampling.tsv`), which turned #53 §11.C's "expensive" third option
+# into a one-flag one.
+#
+# The flag is unreachable from Pillow and from imagecodecs, both measured rather than read,
+# so `simplejpeg` ships for this one case — ADR 0016.
+#
+# Every test here asserts the **gate** alongside the fix, because the single way to get 4:4:0
+# right and be badly wrong is to disable fancy upsampling for every JPEG: that reproduces 6b
+# on the twenty and breaks forty.
+
+UPSAMPLING_ROWS = [r for r in jd.stress_rows() if r["label"] in UPSAMPLING]
+
+
+def test_the_three_upsampling_specimens_are_present_and_are_the_three():
+    """A count first, for `test_cache_samples.py`'s reason: an empty parametrise passes."""
+    assert {r["label"] for r in UPSAMPLING_ROWS} == set(UPSAMPLING)
+    for row in UPSAMPLING_ROWS:
+        path = jd.specimen_path(row, stress=True)
+        assert path.exists(), (
+            f"{row['label']}'s bytes are committed, so this is a checkout problem — {path}")
+
+
+@pytest.mark.parametrize("row", UPSAMPLING_ROWS, ids=[r["label"] for r in UPSAMPLING_ROWS])
+def test_pyfiji_reproduces_the_jdk_exactly_on_each_upsampling_specimen(row):
+    """The fix and its two controls in one assertion, per specimen.
+
+    `ij.px` is the digest a JVM probe recorded for the array **ij1 stored** after
+    `Toolkit.createImage` — the same eight hex characters `command_effects.js` writes for a
+    real menu row. So this is not "our replication looks like replication": it is PyFiji's
+    reader against libjpeg 6b's actual output, through `awt_image.create_image`.
+
+    All three specimens go through the identical call. That is the point — the routing is
+    read off each file's own SOF marker, so the 4:2:0 control passing is the gate working
+    rather than the gate being absent.
+    """
+    imp, _awt = _open_specimen(row)
+    assert PROCESSOR[imp.image_type] == row["ij.ip"]
+    assert _px_string(imp) == row["ij.px"], (
+        f"{row['label']} ({UPSAMPLING[row['label']]}): PyFiji decoded a different array "
+        f"than the JDK's libjpeg 6b stored")
+
+
+@pytest.mark.parametrize("row", UPSAMPLING_ROWS, ids=[r["label"] for r in UPSAMPLING_ROWS])
+def test_the_tool_reaches_the_same_array_as_the_reader_on_each_upsampling_specimen(row):
+    """The **tool's** side of the fix, which is what `--digests --stress` reports as 169/169.
+
+    `tools/jdk_decoders.py` has its own decode path — `compare_row` — and ADR 0015 exists
+    because that path had no tripwire at all: `--digests` was a mode somebody ran by hand.
+    Section 3 asserts it for the sixteen rows; this asserts it for the three specimens whose
+    decoder the tool now chooses rather than assumes.
+
+    **A mutation sweep is why this test exists.** Reverting `compare_row` to raw
+    `pillow_decode` — undoing #59 on the tool side while leaving `src/` correct — *survived*
+    the first sweep, because nothing in the suite exercised the tool over a 4:4:0 file. The
+    154/169 would have come back and only a person running the command by hand would have
+    seen it, which is the exact failure ADR 0015 was written about.
+    """
+    got = jd.compare_row(row, jd.specimen_path(row, stress=True))
+    assert got["ok"], (
+        f"{row['label']}: the tool decoded {got['got']} where ij1 stored {got['target']} — "
+        f"`--digests --stress` would report {'154' if '-440-' in row['label'] else 'fewer'}"
+        f"/169 again")
+
+
+def test_the_replicating_decoder_is_chosen_by_the_sof_and_only_for_h1v2():
+    """The rule, at the seam, against every sampling in evidence.
+
+    Transcribed from the *mechanism* rather than from the string `1x2`: libjpeg selects an
+    upsampler per component from its **upsampling group** — `max_h/Hi` by `max_v/Vi` — and
+    the h1v2 group is the one 6b has no fancy filter for. So the test drives the sampling
+    factors, not the file names.
+
+    The last case is the one a `"1x2" in sof` shortcut gets wrong: a **one-component** JPEG
+    whose single component reads `1x2`. Its own factors are the maximum, so its group is
+    (1,1), nothing is upsampled and no divergence exists — but the substring is there. Four
+    of the eleven menu rows are one-component, so the shortcut would have re-routed real
+    rows onto a second decoder for no reason.
+    """
+    # 4:4:0 — luma 1x2, chroma 1x1, so chroma's group is (1, 2). The one affected case.
+    assert awt_image.needs_replicated_upsampling([(1, 2), (1, 1), (1, 1)])
+    # 4:2:0 (2x2) and 4:2:2 (2x1): groups (2, 2) and (2, 1). 6b has fancy filters for both
+    # and uses them by default, so replicating here is the wrong answer — measured, and
+    # `s-zone-420-q75` is the specimen that fails if this line flips.
+    assert not awt_image.needs_replicated_upsampling([(2, 2), (1, 1), (1, 1)])
+    assert not awt_image.needs_replicated_upsampling([(2, 1), (1, 1), (1, 1)])
+    # 4:4:4: no upsampling at all, group (1, 1). The flag is inert, measured both ways.
+    assert not awt_image.needs_replicated_upsampling([(1, 1), (1, 1), (1, 1)])
+    # One component reading 1x2 — the substring trap. Its group is (1, 1), not (1, 2).
+    assert not awt_image.needs_replicated_upsampling([(1, 2)])
+    # And no components at all. Unreachable from `create_image`, which refuses any `Nf`
+    # that is not 1 or 3 before it asks — but this is a public function, and the guard is
+    # what stops `max()` raising on an empty sequence for a direct caller. Asserted rather
+    # than trusted: a mutation sweep flipped it to `True` and nothing failed.
+    assert not awt_image.needs_replicated_upsampling([])
+
+
+def test_a_frame_mixing_h1v2_with_another_upsampled_group_refuses_by_name():
+    """The one case where **no** value of the flag is right, so neither is chosen.
+
+    `do_fancy_upsampling` is a single decompression parameter and T.81 lets each component
+    carry its own `Hi`/`Vi`. `2x2,1x1,2x1` is legal and mixes the groups: `max` is 2x2, so
+    `Cb` (`1x1`) lands in h2v2 and `Cr` (`2x1`) lands in **h1v2**. libjpeg 6b would replicate
+    one and interpolate the other, and one flag cannot say both — True would be the
+    40-specimen error on `Cb`, False the 20-specimen error on `Cr`.
+
+    No specimen in evidence is such a frame: every sampling measured has uniform chroma. So
+    this is ADR 0012's rule rather than caution — a transcription with no specimen is a guess
+    wearing a citation — and a **mutation sweep is what put it under test**, having deleted
+    the refusal and survived.
+    """
+    from pyfiji.ij1.image_converter import NotTranscribed
+
+    with pytest.raises(NotTranscribed, match="mixes the h1v2 upsampling group"):
+        awt_image.needs_replicated_upsampling([(2, 2), (1, 1), (2, 1)])
+    # The control: the same frame without the h1v2 component is an ordinary 4:2:0 and
+    # answers False rather than refusing, so the refusal is narrow and not a catch-all.
+    assert not awt_image.needs_replicated_upsampling([(2, 2), (1, 1), (1, 1)])
+
+    # A sampling factor of zero is a malformed frame, not a subsampling — T.81 Table B.2
+    # gives Hi and Vi the range 1-4. Named, because the alternative is `ZeroDivisionError`
+    # raised from inside a predicate, which tells a reader nothing about the file.
+    with pytest.raises(NotTranscribed, match="sampling factor of zero"):
+        awt_image.needs_replicated_upsampling([(1, 0), (1, 1), (1, 1)])
+
+
+def test_the_sampling_factors_come_from_the_file_and_agree_with_the_probes_sof_column():
+    """`jpeg_sampling` against `jpegSOF`, which measured the same bytes from the JVM side.
+
+    `tools/jdk_decoders.js:310-341` walked these files under `jjs` and wrote the `sof`
+    column; this reads them in Python. Two programs over one file, so agreement is evidence
+    rather than a tautology — and the `sof` column is where §5.2's "none of the eleven rows
+    is 4:4:0" claim comes from, so a Python parser that disagreed would undermine that too.
+    """
+    for row in jd.stress_rows() + jd.sample_rows():
+        if row["fmt"] != "JPEG" or not jd.specimen_path(
+                row, stress=row in jd.stress_rows()).exists():
+            continue
+        path = jd.specimen_path(row, stress=row in jd.stress_rows())
+        got = awt_image.jpeg_sampling(path.read_bytes())
+        # The JS wrote "SOF0/baseline/P8/Nf3/1x2,1x1,1x1"; the factors are the last field.
+        expected = row["sof"].rsplit("/", 1)[1]
+        assert ",".join(f"{h}x{v}" for h, v in got) == expected, row["label"]
+
+
+def test_no_open_samples_row_is_440_so_this_decision_is_what_fails_if_one_becomes_one():
+    """**Criterion 6**, from each file's own SOF marker as the probe recorded it.
+
+    The eleven JPEG rows are four one-component, five 4:2:0 and two 4:4:4. None is 4:4:0,
+    which is why #53 §11.C separated this ticket from the build: folding it in would have
+    made a green suite depend on a file none of the rows contains.
+
+    Asserted so that the day a row *does* arrive 4:4:0 — a re-encoded sample upstream, a
+    thirty-seventh row — **this line fails by name** rather than a digest failing with no
+    explanation. The distinction is the whole reason the criterion exists: a digest
+    mismatch on `Clown` sends a reader to the decoder, and this sends them here.
+    """
+    jpegs = [r for r in jd.sample_rows() if r["fmt"] == "JPEG"]
+    assert len(jpegs) == 11
+    samplings = [r["sof"].rsplit("/", 1)[1] for r in jpegs]
+    assert samplings.count("1x1") == 4                       # Nf1, no chroma at all
+    assert samplings.count("2x2,1x1,1x1") == 5               # 4:2:0
+    assert samplings.count("1x1,1x1,1x1") == 2               # 4:4:4
+    assert not any(awt_image.needs_replicated_upsampling(awt_image.jpeg_sampling(
+        (jd.SAMPLES / r["file"]).read_bytes())) for r in jpegs
+        if (jd.SAMPLES / r["file"]).exists()), (
+        "an Open Samples row is now 4:4:0 — ADR 0016's routing covers it, and this "
+        "assertion is here so that the fact is noticed rather than absorbed")
+
+
+def test_the_upsampling_table_records_both_arms_and_the_control_that_names_the_mechanism():
+    """The committed measurement, asserted as a shape rather than re-run.
+
+    `docs/wayfinder/jpeg-upsampling.tsv` is 80 rows — 4 patterns x 4 samplings x 5
+    qualities — with a verdict per arm. What makes it evidence for a *mechanism* is the
+    pair of columns: replicating is exact on every 4:4:0 file and wrong on every 4:2:0 and
+    4:2:2 one. One column alone would leave "we found a flag that helps here" indistinguishable
+    from "we found a flag that helps everywhere", and the second is false.
+    """
+    rows = jd.upsampling_rows()
+    assert len(rows) == 80
+    by = {}
+    for r in rows:
+        by.setdefault(r["sampling"], []).append(r)
+    assert sorted(by) == ["420", "422", "440", "444"]
+    for sampling, group in by.items():
+        assert len(group) == 20
+        fancy = sum(1 for r in group if r["fancy.verdict"] == "exact")
+        repl = sum(1 for r in group if r["replicate.verdict"] == "exact")
+        if sampling == "440":
+            # Five of twenty agree under either filter: `primaries` is vertical bands, so
+            # there is no vertical chroma variation and the two cannot disagree.
+            assert (fancy, repl) == (5, 20), sampling
+        elif sampling == "444":
+            assert (fancy, repl) == (20, 20), sampling      # nothing to upsample
+        else:
+            assert (fancy, repl) == (20, 0), sampling       # the gate's whole justification
+
+
+def test_the_committed_tables_two_arms_agree_with_a_fresh_decode_of_the_three_specimens():
+    """Re-derive both arms for the three committed rows, so the table is not self-certifying.
+
+    The test above asserts the table's *shape*; this asserts that its numbers are what the
+    two upsamplers actually produce, for the three specimens whose bytes travel. Without it
+    the 80 rows are a table checkable only on a machine holding 254 MB of gitignored dumps —
+    which is the `--digests` shape ADR 0015 was written about, one artifact along.
+
+    **A mutation sweep is what asked for this**, and it is honest about what it does not
+    reach: mutating the *generator* so it records one arm twice still survives, because no
+    test runs the generator (its inputs are gitignored). What this closes is the artifact —
+    a committed table whose columns disagree with the decoders now fails here rather than on
+    somebody's next regeneration. The generator itself stays in the same class as this
+    repository's `*_reference.js` probes: exercised by running it, not by the suite.
+    """
+    import simplejpeg
+
+    by_case = {r["case"]: r for r in jd.upsampling_rows()}
+    for row in UPSAMPLING_ROWS:
+        table_row = by_case[row["label"]]
+        raw = jd.specimen_path(row, stress=True).read_bytes()
+        jdk_digest = table_row["jdk.px"]
+        for arm, fast in (("fancy", False), ("replicate", True)):
+            got = simplejpeg.decode_jpeg(raw, colorspace="RGB", fastupsample=fast)
+            exact = jd.ij_px_digest(got, packed=True) == jdk_digest
+            assert exact == (table_row[f"{arm}.verdict"] == "exact"), (
+                f"{row['label']} {arm}: the committed table says "
+                f"{table_row[f'{arm}.verdict']!r} and a fresh decode disagrees")

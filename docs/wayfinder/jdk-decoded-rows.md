@@ -222,6 +222,13 @@ Both now have a direct test on a synthetic input, which is the caution's own rem
   is **unaffected** by the packaging decision: both candidates are libjpeg-turbo, so either
   choice inherits the same 45–94 in a channel on 24–99% of a 4:4:0 file's pixels. None of the
   sixteen rows is 4:4:0.
+  > **Resolved, and the "either choice inherits it" is where this was wrong.** The two
+  > candidates inherit the same *default*, not the same *options*: only `simplejpeg` exposes
+  > `do_fancy_upsampling`, which turns out to be the entire divergence. #59 ships it beside
+  > Pillow for 4:4:0 files alone and the gap is now **zero** —
+  > [ADR 0016](../adr/0016-jpeg-chroma-upsampling.md). None of the sixteen rows is 4:4:0
+  > either way, and a test asserts that from their SOF markers so the day one becomes 4:4:0 it
+  > is that assertion which fails rather than a digest.
 - **The two rows still refusing.** `HeLa Cells (48-bit RGB)` and `Image with Overlay` wait on
   `TextRoi.updateBounds` re-measuring through `g.getFontMetrics`
   ([#60](https://github.com/aseeber/PyFiji/issues/60)) — an AWT surface, not a reader.
@@ -233,3 +240,8 @@ Both now have a direct test on a synthetic input, which is the caution's own rem
 - **`imagecodecs`.** Still unmeasured — but *measurable* now that `uv` is known to be here,
   which is a different statement from #53's *"no `pip`"* and the one to correct if #59 wants
   it.
+  > **#59 wanted it, and measured it: no libjpeg-6b-compatible path.**
+  > `jpeg8_decode(data, tables, colorspace, outcolorspace, shape, out)` takes no upsampling
+  > and no IDCT parameter (2025.3.30, libjpeg-turbo 3.1.0). The line above was right that the
+  > statement needed correcting and right about why — so the correction is a measurement and
+  > not another reading.

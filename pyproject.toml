@@ -44,6 +44,32 @@ dependencies = [
     # is `tests/test_jdk_decoders.py`'s digest comparison, not a version bound, and a `<`
     # pin would block a security update to an image library.
     "Pillow>=10",
+    # **A second JPEG binding, for one flag** — docs/adr/0016-jpeg-chroma-upsampling.md.
+    #
+    # A 4:4:0 JPEG is the one decompression case libjpeg-turbo documents as differing from
+    # the libjpeg 6b that OpenJDK 8 bundles: 6b has no `h1v2` fancy upsampler and replicates
+    # the chroma row, turbo interpolates it, and the gap is 45-94 in a channel on up to 99%
+    # of pixels — not a tolerance. ADR 0001 makes that a bug.
+    #
+    # It is reachable by turning `do_fancy_upsampling` off, and **`simplejpeg` is the only
+    # one of the three candidate bindings that exposes it** — measured, not read: Pillow sets
+    # the flag only under a `draft` path whose flag is the literal `0` in
+    # `JpegImagePlugin.draft` (calling `draft()` returns a byte-identical array), and
+    # `imagecodecs`' `jpeg8_decode` has no upsampling parameter at all. So the `codecs` extra
+    # below cannot serve this even though it is already named for LZW.
+    #
+    # 0.83 MiB, one `.pyd`, no dependency of its own — the figure #57 measured when it
+    # weighed this same library as a *replacement* for Pillow and declined. It is additive
+    # here rather than a reversal: Pillow still decodes every other JPEG, GIF and PNG, and
+    # only a file whose own SOF marker says 4:4:0 reaches this one.
+    #
+    # **The floor is the measured version, unlike `Pillow>=10` above, and for a reason.**
+    # This is a compiled extension against numpy's ABI: 1.7.0 under this project's numpy
+    # 2.2.6 raises `ValueError: numpy.dtype size changed` on import, which `_decode_440`
+    # does not catch — so a permissive floor would turn its named refusal into a bare
+    # ValueError from a module the reader has no reason to expect. Still no ceiling, per
+    # ADR 0015: the tripwire for an upgrade that moves a pixel is the digest comparison.
+    "simplejpeg>=1.9",
 ]
 
 [project.optional-dependencies]

@@ -39,9 +39,9 @@ JRE=C:/Utility/Fiji.app/java/win64/zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64/jre/bi
 
 The last of those is the one a test suite runs, and
 [`tests/test_jdk_decoders.py`](../../tests/test_jdk_decoders.py) is where it does
-([ADR 0015](../adr/0015-evidence-for-another-implementation.md)) — 33 tests over the same
-comparison, of which the nine representation specimens need **no network either**, their
-bytes being committed under [`jdk-specimens/`](jdk-specimens). `--digests` compares
+([ADR 0015](../adr/0015-evidence-for-another-implementation.md)) — 64 tests over the same
+comparison, of which the twelve committed specimens need **no network either**, their
+bytes travelling under [`jdk-specimens/`](jdk-specimens). `--digests` compares
 Pillow's decode against the committed ij1 digests and needs **only `build/samples/` and
 [`jdk-decoders.tsv`](jdk-decoders.tsv)** — no JVM, no Fiji, and none of the 254 MB of
 netpbm the pixel-level comparison reads. It prints:
@@ -50,17 +50,35 @@ netpbm the pixel-level comparison reads. It prints:
 16/16 decodes reproduce ij1's stored pixel array, digest for digest
 ```
 
-and, on the synthetic set, `154/169` — the 15 failures being exactly the 4:4:0
-specimens of §5.2.
+and, on the synthetic set, **`169/169`** — where it read `154/169` until
+[#59](https://github.com/aseeber/PyFiji/issues/59), the 15 failures having been exactly the
+4:4:0 specimens of §5.2. They pass because PyFiji no longer decodes a 4:4:0 file the way
+Pillow decodes it: the divergence turned out to be a **flag**, and
+[ADR 0016](../adr/0016-jpeg-chroma-upsampling.md) reaches it.
+
+> **§5.2's numbers below are unchanged and are still Pillow's**, deliberately. This document
+> measures the libraries; ADR 0016 records what PyFiji ships. `jdk-decoders-stress-python.tsv`
+> therefore still shows fifteen divergences while `--digests --stress` shows none, and the two
+> are different subjects rather than one of them being stale. The new pane is
+> [`jpeg-upsampling.tsv`](jpeg-upsampling.tsv), from
+> `tools/jdk_decoders.py --upsampling`.
 
 Versions pinned throughout, from
 [`jdk-decoders-env.tsv`](jdk-decoders-env.tsv) and
 [`jdk-decoders-python-env.tsv`](jdk-decoders-python-env.tsv): **Zulu OpenJDK
 1.8.0_322-b06 win64** (`sun.awt.windows.WToolkit`), **ij1 1.54p** off
 `C:\Utility\Fiji.app\jars\ij-1.54p.jar`, **Pillow 12.3.0 bundling libjpeg-turbo
-3.1.4.1 and zlib-ng 1.3.1**, numpy 2.2.6, Python 3.10.10. **`imagecodecs` is not
-installed and there is no `pip` here**, so every statement about it below is a reading
-of its documentation, never a measurement.
+3.1.4.1 and zlib-ng 1.3.1**, numpy 2.2.6, Python 3.10.10 — and, since
+[#59](https://github.com/aseeber/PyFiji/issues/59), **simplejpeg 1.9.0**, which decodes a
+4:4:0 JPEG and nothing else ([ADR 0016](../adr/0016-jpeg-chroma-upsampling.md)). Two builds
+are fidelity-relevant now, not one.
+
+This paragraph used to read *"`imagecodecs` is not installed and there is no `pip` here, so
+every statement about it below is a reading of its documentation, never a measurement"*. **The
+statements about it are measurements now**: #59 installed it with `uv` and found
+`jpeg8_decode` exposes no upsampling parameter at all (2025.3.30, libjpeg-turbo 3.1.0). §12
+carries the result, and `jdk-decoders-python-env.tsv` now derives that row by asking the
+module rather than by quoting an answer.
 
 Committed tables: [`jdk-decoders.tsv`](jdk-decoders.tsv) (the sixteen rows, 58 columns),
 [`jdk-decoders-python.tsv`](jdk-decoders-python.tsv) (Pillow against them),
@@ -68,12 +86,15 @@ Committed tables: [`jdk-decoders.tsv`](jdk-decoders.tsv) (the sixteen rows, 58 c
 [`jdk-decoders-stress-python.tsv`](jdk-decoders-stress-python.tsv). The decoded pixels
 themselves are 254 MB of netpbm under gitignored `build/jdk-decoders/`.
 
-Committed **specimens**: the nine of [`jdk-specimens/`](jdk-specimens), 606.2 KiB —
-`p-gry8`, `p-rgb8`, `p-argb`, `p-gry16`, `p-bilevel`, `i-opaque` and `i-trans` in both PNG
-and GIF. They are the ones that hold a *representation* finding rather than a bit-exactness
-one, so they discriminate on every run where the 160 JPEGs discriminated once; ADR 0015 has
-the split and its arithmetic. The remaining 160 stay under `build/jdk-decoders/stress/` and
-come back with one `jjs` command.
+Committed **specimens**: **twelve** of [`jdk-specimens/`](jdk-specimens), 663.1 KiB. Nine
+hold a *representation* finding rather than a bit-exactness one — `p-gry8`, `p-rgb8`,
+`p-argb`, `p-gry16`, `p-bilevel`, `i-opaque` and `i-trans` in both PNG and GIF — so they
+discriminate on every run where the 160 JPEGs discriminated once; ADR 0015 has the split and
+its arithmetic. #59 added **three of the 160 synthetic JPEGs** at 56.9 KiB, because a 4:4:0
+file turned out to hold a property of its own: `s-zone-440-q75` (the divergence),
+`s-primaries-440-q75` (4:4:0 that is exact either way) and `s-zone-420-q75` (4:2:0, which the
+fix would break if it were applied unconditionally). The remaining 157 stay under
+`build/jdk-decoders/stress/` and come back with one `jjs` command.
 
 ## 1. The answer first
 
@@ -329,6 +350,16 @@ libjpeg-turbo interpolates it. T.81 specifies neither — upsampling is a decode
 choice, and clause A.3.3 is informative about even the transform. So this is not a
 rounding tolerance that could be papered over with a `±1`: it is two different
 reconstruction filters, and the honest number is **94, not 1**.
+
+> **And the second filter is switchable, which §11.C did not know when it costed the
+> options.** libjpeg 6b has fancy upsamplers for the `h2v1` and `h2v2` groups and **none for
+> `h1v2`**, so a 4:4:0 frame falls through to plain replication; libjpeg-turbo *added* an
+> `h1v2` fancy upsampler and gates it on `do_fancy_upsampling`. Turning that off is therefore
+> 6b for this group — measured exactly, on all twenty
+> ([`jpeg-upsampling.tsv`](jpeg-upsampling.tsv)) — and it must stay gated, because the same
+> flag breaks all forty 4:2:0 and 4:2:2 specimens where 6b *does* use its fancy filters.
+> `#59` ships that, per [ADR 0016](../adr/0016-jpeg-chroma-upsampling.md). The numbers in this
+> section remain what **Pillow** does, because that is the divergence the ADR answers.
 
 **None of the eleven rows is 4:4:0**, measured from each file's SOF marker:
 
@@ -619,13 +650,28 @@ options, none of them free, and the ticket's job is to pick one:
 Not part of A because the sixteen rows do not need it, and putting it there would make
 a green suite depend on a file none of the rows contains.
 
+> **Decided by #59: option 3, and this costing of it was wrong.** Reproducing 6b needs no
+> hand-written upsampler and no chroma-plane decode — it needs `do_fancy_upsampling = FALSE`,
+> because 6b has no `h1v2` fancy filter to begin with. Exact on all twenty specimens. The
+> flag is unreachable from Pillow (its `draft` flag is the literal `0` in
+> `JpegImagePlugin.draft`; calling `draft()` returns a byte-identical array) and absent from
+> `imagecodecs` (`jpeg8_decode` has no upsampling parameter) — **both measured, the second
+> closing the unknown this option's own text named**. `simplejpeg` exposes it, so it ships at
+> 0.83 MiB beside Pillow and a file whose SOF says 4:4:0 goes through it. The two rejected
+> options and their reasons are in [ADR 0016](../adr/0016-jpeg-chroma-upsampling.md); the
+> short of it is that option 1 was only cheapest while option 3 was believed expensive, and
+> option 2 would now refuse a file this repository can decode exactly.
+
 ## 12. What this does not say
 
-- **Nothing about `imagecodecs`.** Not installed, no `pip`. Whether it exposes a
-  libjpeg-6b-compatible upsampler is unknown, and §11C says so rather than guessing.
-  (**The `pip` half of that expired**: #57 found `uv` on this machine and used it to install
-  and measure `simplejpeg`. `imagecodecs` is therefore *measurable* now and still
-  unmeasured — a different statement, and the one to correct if #59 wants it.)
+- ~~**Nothing about `imagecodecs`.**~~ **Measured by #59, and the answer is no.** Installed
+  with `uv` at 2025.3.30 (libjpeg-turbo 3.1.0): `jpeg8_decode(data, tables, colorspace,
+  outcolorspace, shape, out)` exposes **no upsampling parameter and no IDCT parameter**, so it
+  offers no libjpeg-6b-compatible path. This entry stood for three tickets as *"unknown rather
+  than ruled out"*, then as *"measurable now and still unmeasured"* — worth noting that the
+  distinction was maintained honestly each time rather than collapsing into a guess, because
+  the guess available all along ("a codec library surely exposes its codec's flags") was
+  wrong.
 - **Nothing about T.83's numeric bounds.** The text is sale-only and the ITU PDF
   endpoint returned HTTP 500. No bound is quoted anywhere above, and nothing here
   needs one — the two implementations share an IDCT rather than merely conforming to

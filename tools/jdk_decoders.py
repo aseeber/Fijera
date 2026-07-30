@@ -50,6 +50,10 @@ SAMPLES = REPO / "build" / "samples"
 #: ADR 0012 refused 63.0 MiB and 15.1 MB for.
 SPECIMENS = REPO / "docs" / "wayfinder" / "jdk-specimens"
 PYENV = REPO / "docs" / "wayfinder" / "jdk-decoders-python-env.tsv"
+#: #59's pane: the same 80 subsampling specimens decoded **both ways**, so the 4:4:0 fix is
+#: recorded beside the control that says the flag must stay gated. ADR 0016.
+UPSV = REPO / "docs" / "wayfinder" / "jpeg-upsampling.tsv"
+STRESS = REPO / "build" / "jdk-decoders" / "stress"
 
 
 # --------------------------------------------------------------------- netpbm
@@ -192,6 +196,34 @@ def pillow_decode(path: Path, want_indexed: bool):
         raise ValueError(f"unhandled Pillow mode {mode}")
 
 
+def decode_as_pyfiji_does(path: Path, want_indexed: bool):
+    """`pillow_decode`, except a 4:4:0 JPEG goes through the upsampler ij1's libjpeg uses.
+
+    **The rule is imported from `src/` rather than restated here**, for the reason the
+    comment above `_read_tsv` gives about `compare_row`: two copies of a routing rule is the
+    shape of drift where the tool reports green over a reader that is wrong, or the reverse.
+    `awt_image.needs_replicated_upsampling` is the one place the h1v2 group is recognised.
+
+    `pillow_decode` is left alone and still measures **raw Pillow**, because that is what
+    the `maxd`/`chan`/`parity` columns of `jdk-decoders-stress-python.tsv` are *for*: they
+    are §5.2's divergence, and gating them would delete the measurement that justifies this
+    function existing. So the two coexist on purpose — one measures the library, the other
+    measures the decode PyFiji ships.
+    """
+    if path.suffix.lower() in (".jpg", ".jpeg"):
+        from pyfiji.ij1 import awt_image
+        raw = path.read_bytes()
+        if awt_image.needs_replicated_upsampling(awt_image.jpeg_sampling(raw)):
+            # **`_decode_440` itself, not a second `decode_jpeg` call with the same flags.**
+            # An earlier version of this line restated
+            # `simplejpeg.decode_jpeg(raw, colorspace="RGB", fastupsample=True)`, which let the
+            # tool and the reader drift on `colorspace` or `fastdct` with both green — and
+            # `fastdct` is the flag that would silently move the IDCT. The private name is
+            # reached on purpose: this module is the reader's own tripwire, not a client.
+            return awt_image._decode_440(raw), None, "RGB", "rgb, chroma replicated (ADR 0016)"
+    return pillow_decode(path, want_indexed)
+
+
 # --------------------------------------------------------------------- the join
 def effects_targets() -> dict:
     """``img.bd``/``img.px``/``img.lut`` per label, from the running-Fiji effect reference."""
@@ -235,6 +267,96 @@ def stress_rows() -> list[dict]:
 def stress_python_rows() -> list[dict]:
     """Pillow against the stress set, as last measured — the committed verdict table."""
     return _read_tsv(SOUT)
+
+
+def upsampling_rows() -> list[dict]:
+    """#59's committed both-arms table — 80 rows, one per subsampling specimen."""
+    return _read_tsv(UPSV)
+
+
+UPCOLS = ["case", "sampling", "pattern", "quality", "shape",
+          "fancy.verdict", "fancy.maxd", "fancy.frac", "fancy.px",
+          "replicate.verdict", "replicate.maxd", "replicate.frac", "replicate.px",
+          "jdk.px"]
+
+
+def upsampling() -> int:
+    """Decode each subsampling specimen with fancy upsampling **on and off**, against the JDK.
+
+    The pane #59 rests on, and the reason it has two arms rather than one. libjpeg 6b has no
+    `h1v2` fancy upsampler, so a 4:4:0 file falls to replication; libjpeg-turbo added one and
+    gates it on `do_fancy_upsampling`. Turning it off should therefore reproduce 6b *for that
+    group only* — and the way to know it is the mechanism and not a coincidence is that the
+    same flag must **break** 4:2:0 and 4:2:2, where 6b does have fancy filters and uses them.
+
+    One column would not say that. `naive.*` in the stress pane set the precedent: keep the
+    wrong answer measured, because a number a reader can check beats a paragraph claiming it
+    would be wrong.
+
+    Needs `build/jdk-decoders/stress/`'s dumps, so it is a regenerating mode rather than a
+    check — `tests/test_jdk_decoders.py` asserts the committed table's *shape* instead, and
+    the three committed specimens carry the property on a fresh checkout.
+    """
+    import simplejpeg
+
+    if not STRESS.exists():
+        print(f"missing {STRESS.relative_to(REPO)} — run tools/jdk_decoders.js -- stress "
+              f"under Fiji's bundled jjs first", file=sys.stderr)
+        return 2
+    out, absent = [], []
+    for row in stress_rows():
+        if row["fmt"] != "JPEG":
+            continue
+        case = row["label"]
+        sampling = next((s for s in ("444", "422", "420", "440")
+                         if f"-{s}-" in case), None)
+        if sampling is None:                       # the 80 default-sampled ones: not this sweep
+            continue
+        jpg = STRESS / (case + ".jpg")
+        dump = STRESS / (case + ".ij.ppm")
+        if not (jpg.exists() and dump.exists()):
+            absent.append(case)
+            continue
+        jdk = read_pnm(dump)
+        raw = jpg.read_bytes()
+        rec = {"case": case, "sampling": sampling,
+               "pattern": case.split("-")[1], "quality": case.rsplit("-", 1)[1],
+               "shape": "x".join(str(n) for n in jdk.shape),
+               "jdk.px": ij_px_digest(jdk, packed=True)}
+        for arm, fast in (("fancy", False), ("replicate", True)):
+            got = simplejpeg.decode_jpeg(raw, colorspace="RGB", fastupsample=fast)
+            cmp_ = compare(jdk, got)
+            rec[f"{arm}.verdict"] = "exact" if cmp_["maxd"] == "0" else "differs"
+            rec[f"{arm}.maxd"] = cmp_["maxd"]
+            rec[f"{arm}.frac"] = cmp_["frac"]
+            rec[f"{arm}.px"] = ij_px_digest(got, packed=True)
+        out.append(rec)
+
+    with UPSV.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=UPCOLS, delimiter="\t",
+                           lineterminator="\n", extrasaction="raise")
+        w.writeheader()
+        for rec in out:
+            w.writerow(rec)
+
+    print(f"wrote {UPSV.relative_to(REPO)} — {len(out)} specimens, both arms\n")
+    for sampling in ("444", "422", "420", "440"):
+        group = [r for r in out if r["sampling"] == sampling]
+        if not group:
+            continue
+        f_ok = sum(1 for r in group if r["fancy.verdict"] == "exact")
+        r_ok = sum(1 for r in group if r["replicate.verdict"] == "exact")
+        print(f"  {sampling}: {len(group):3} specimens | fancy exact {f_ok:3} | "
+              f"replicate exact {r_ok:3}")
+    if absent:
+        # Never a silent cap: a partial sweep that printed only its own totals would read
+        # as a complete one.
+        print(f"\n{len(absent)} specimen(s) absent, NOT measured — rerun the jjs probe: "
+              f"{', '.join(absent[:6])}{' ...' if len(absent) > 6 else ''}")
+    if not out:
+        print("nothing was measured, so this is not a pass")
+        return 2
+    return 0
 
 
 def env_pairs() -> list[tuple[str, str]]:
@@ -297,7 +419,7 @@ def compare_row(row: dict, path: Path) -> dict:
         (row["ij.pxafter"] if row["ij.grayjpeg"] == "yes" else row["ij.px"])
     proc = row["ijio.ip"] if imageio_route else row["ij.ip"]
     lut = row["ijio.lut"] if imageio_route else row["ij.lut"]
-    py, _pal, mode, _n = pillow_decode(path, lut not in ("direct", "none"))
+    py, _pal, mode, _n = decode_as_pyfiji_does(path, lut not in ("direct", "none"))
     collapsed = row["ij.grayjpeg"] == "yes"
     if collapsed and py.ndim == 3:
         py = py[..., 0]
@@ -333,7 +455,13 @@ def main(argv=None) -> int:
     ap.add_argument("--digests", action="store_true",
                     help="digest-only: needs build/samples/ and the committed TSV, no JVM "
                          "and none of build/jdk-decoders/'s 254 MB of dumps")
+    ap.add_argument("--upsampling", action="store_true",
+                    help="#59's pane: the 80 subsampling specimens with fancy upsampling "
+                         "on and off, against the JDK. Needs the stress dumps")
     args = ap.parse_args(argv)
+
+    if args.upsampling:
+        return upsampling()
 
     src, dst = (STSV, SOUT) if args.stress else (TSV, OUT)
     if not src.exists():
@@ -479,8 +607,27 @@ def main(argv=None) -> int:
         s = line.strip()
         if s.startswith(("--- ", "*** ")):
             lines.append("pilinfo\t" + s)
-    lines.append("imagecodecs\tNOT INSTALLED, and there is no pip here — so every claim "
-                 "about it in this asset is a reading of its source, never a measurement")
+    # **The second fidelity-relevant version, since #59.** ADR 0015's rule is that a digest
+    # claim is true of a *named build*, and there are two builds now: a 4:4:0 JPEG is decoded
+    # by simplejpeg with `do_fancy_upsampling` off (ADR 0016) and by nothing else.
+    lines.append(f"simplejpeg\t{_simplejpeg_version()}")
+    # Measured by #59 rather than read, which is why this row no longer says the opposite.
+    # It stood as "NOT INSTALLED, and there is no pip here" through #53, #57 and #58 — true
+    # each time it was written, and false once `uv` made the library installable.
+    lines.append("imagecodecs\t" + _imagecodecs_note())
+    # **Emitted here, not hand-appended.** `test_the_asset_says_what_agreed_with_it` requires
+    # this row, and it used to be maintained by hand in the file — so *regenerating* the asset
+    # deleted a row a test asserts, and the next person to run the pixel-level pane would have
+    # found a red suite with no idea why. CONTEXT.md's own rule about reference assets applies
+    # to the generator as much as to the table.
+    lines.append(
+        "WHAT AGREED WITH THIS TABLE\tthe SIXTEEN MENU ROWS agreed independently: "
+        "tools/jdk_decoders.py --check joins the JVM probe's ij.bd/ij.px/ij.lut onto "
+        "command-effects.tsv, which a RUNNING Fiji wrote on a different day by driving each "
+        "real menu row (16/16). The TWELVE synthetic specimens of "
+        "docs/wayfinder/jdk-specimens/ have NO such second source - their digests were "
+        "written by the probe that generated the files, so the method is corroborated and "
+        "these twelve are not. ADR 0015 and CONTEXT.md's 31st caution.")
     env.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     jpegv = next((line.strip() for line in _pilinfo().splitlines() if "JPEG support" in line), "?")
@@ -499,6 +646,44 @@ def _pilinfo() -> str:
     buf = io.StringIO()
     features.pilinfo(out=buf, supported_formats=False)
     return buf.getvalue()
+
+
+def _simplejpeg_version() -> str:
+    """simplejpeg's version, or why it is absent. Baseline since #59 — ADR 0016."""
+    try:
+        import simplejpeg
+    except ImportError:
+        return ("NOT INSTALLED - it is a baseline dependency since #59, so this is a "
+                "broken environment rather than a scoping note; a 4:4:0 JPEG refuses")
+    return simplejpeg.__version__
+
+
+def _imagecodecs_note() -> str:
+    """What imagecodecs offers for 4:4:0, **measured at write time rather than recalled**.
+
+    #59 settled that it offers nothing: `jpeg8_decode` takes no upsampling parameter, so the
+    `codecs` extra already named for LZW cannot serve ADR 0016. Written by asking the
+    installed module rather than by quoting the answer, because this row's whole job is to
+    say which statements in the asset are measurements — and it spent three tickets asserting
+    the reverse of what is true now.
+    """
+    try:
+        import inspect
+
+        import imagecodecs
+    except ImportError:
+        return ("NOT INSTALLED here - it is an optional extra (codecs, for LZW). #59 "
+                "measured it elsewhere and found no do_fancy_upsampling parameter on "
+                "jpeg8_decode, so it cannot serve ADR 0016's 4:4:0 case")
+    try:
+        sig = str(inspect.signature(imagecodecs.jpeg8_decode))
+    except (TypeError, ValueError):                            # pragma: no cover
+        sig = "signature unavailable"
+    fancy = "fancy" in sig or "upsampl" in sig
+    return (f"{imagecodecs.__version__}, {imagecodecs.jpeg8_version()}; "
+            f"jpeg8_decode{sig}; do_fancy_upsampling reachable={fancy} - MEASURED. "
+            "This row read 'NOT INSTALLED, and there is no pip here' through #53, #57 and "
+            "#58; uv made it installable and #59 measured it (ADR 0016)")
 
 
 def digests(rows, stress: bool) -> int:

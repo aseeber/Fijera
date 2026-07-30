@@ -54,7 +54,10 @@ transparent entry becomes a 24-bit `ColorProcessor` in a PNG and an 8-bit indexe
 them — `Toolkit` for JPEG and GIF, `ImageIO` for PNG — so *"the JPEG decoder"* names a choice
 ij1 made rather than a property of a JPEG. `ij1/awt_image.py` is the seam, and it is the one
 module here whose target is another implementation rather than ij1
-([ADR 0015](docs/adr/0015-evidence-for-another-implementation.md)).
+([ADR 0015](docs/adr/0015-evidence-for-another-implementation.md)). It is also the one place
+**two** libraries decode, since a 4:4:0 JPEG needs an upsampler flag only `simplejpeg` exposes
+([ADR 0016](docs/adr/0016-jpeg-chroma-upsampling.md)) — so even *"the library"* names a
+per-file choice here, one level down from the same trap as *"the JPEG decoder"*.
 
 **Mechanism** — a thing PyFiji builds **once**, beneath the level of a command, that
 several menu rows then wait on: preferences, threading, `GenericDialog`, the readers, the
@@ -305,7 +308,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-seven standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-eight standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -1189,6 +1192,39 @@ corroborating.
 The habit: before treating a trace as evidence that code ran, grep for the other writers of
 that state; record two traces where two exist; and when they disagree, say which one you
 kept and why rather than picking the convenient one.
+
+**Thirty-eighth: a documented incompatibility between two implementations may be a
+*setting* rather than a difference — check what the library lets you configure before you
+declare a divergence, and check it in every binding, because the flag and the reach are two
+facts ([#59](https://github.com/aseeber/PyFiji/issues/59)).** A 4:4:0 JPEG decoded through
+Pillow differed from Fiji's libjpeg 6b by up to **94 in a channel on 99% of pixels**, and
+three measurements said it was a real mechanism and not a tolerance: per-channel ordering
+B > R > G, both row parities moving equally, magnitude tracking chroma gradient. All of that
+was right, and the conclusion drawn from it — that reproducing 6b meant decoding chroma
+planes and upsampling by hand, and was therefore *expensive* — was wrong. libjpeg 6b has no
+`h1v2` fancy upsampler **at all**, so it replicates by default; libjpeg-turbo added one and
+gates it on `do_fancy_upsampling`. The fix was `fastupsample=True`.
+
+**The measurement that mattered was the one that proved the flag must stay gated**, and it is
+the same shape as technique 1's control: turning it off is exact on all twenty 4:4:0
+specimens and **wrong on all forty** 4:2:0 and 4:2:2 ones, where 6b does have fancy filters
+and uses them. Without that second column, *"a flag that fixes this case"* and *"a flag that
+should always be off"* look identical, and the second is false and would have broken forty
+green specimens to fix twenty.
+
+**And the reach was a second fact, false in two of three bindings.** All three candidates
+link libjpeg-turbo, so a reasonable reader concludes they are interchangeable — one ADR in
+this repo said so in as many words. They are not: Pillow sets the flag only under a `draft`
+path whose flag is the literal `0`, and `imagecodecs` — which this project *already* names as
+an optional extra — has no such parameter. Both were established by running them, and the
+`imagecodecs` half had stood as *"unknown rather than ruled out"* for three tickets, which was
+the right thing to say and eventually the right thing to go and settle.
+
+The habit: when a library's own release notes name a divergence from the thing you are
+matching, read them for the **knob** before you cost a reimplementation — the authors usually
+kept the old behaviour reachable, because someone needed compatibility before you did. Then
+measure the knob's *blast radius*, not only its effect on the case that led you there. Then
+check each binding separately: sharing a C library is not sharing an API.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**
