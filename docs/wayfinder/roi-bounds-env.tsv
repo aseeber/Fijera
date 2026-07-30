@@ -1,0 +1,12 @@
+what	value
+ij.version	1.54p
+java.version	1.8.0_322
+java.vendor	Azul Systems, Inc.
+os.name	Windows 10
+awt.toolkit	sun.awt.windows.WToolkit
+java.awt.headless	null
+fiji.launched	no -- jjs with ij-1.54p.jar on the classpath, no ij.ImageJ instance
+ij.instance	null
+aa.ij1.uses	LCD HRGB antialiasing text mode
+aa.ij1.uses.when.false	Nonantialiased text mode
+WHAT AGREED WITH THIS TABLE	the overlay pane is the same quantity command-effects.tsv records as img.ovl for these two rows, measured through a second door (RoiDecoder direct, no window); tests/test_roi_bounds.py asserts the two against each other

@@ -1,0 +1,28 @@
+style	size	aa	boundsWidth	stringWidth	text
+PLAIN	14	lcd_hrgb	269	269	Press "I" (Image>Show Info) for information
+PLAIN	14	on	269	269	Press "I" (Image>Show Info) for information
+PLAIN	14	off	269	269	Press "I" (Image>Show Info) for information
+PLAIN	18	lcd_hrgb	175	175	The cell outlines were
+PLAIN	18	on	175	175	The cell outlines were
+PLAIN	18	off	175	175	The cell outlines were
+PLAIN	18	lcd_hrgb	119	119	created by the 
+PLAIN	18	on	119	119	created by the 
+PLAIN	18	off	119	119	created by the 
+PLAIN	18	lcd_hrgb	135	135	particle analyzer.
+PLAIN	18	on	135	135	particle analyzer.
+PLAIN	18	off	135	135	particle analyzer.
+PLAIN	60	lcd_hrgb	510	510	Image with Overlay
+PLAIN	60	on	510	510	Image with Overlay
+PLAIN	60	off	510	510	Image with Overlay
+BOLD	14	lcd_hrgb	40	40	15 µm
+BOLD	14	on	40	40	15 µm
+BOLD	14	off	40	40	15 µm
+BOLD	14	lcd_hrgb	148	148	This box was created
+BOLD	14	on	148	148	This box was created
+BOLD	14	off	148	148	This box was created
+BOLD	14	lcd_hrgb	163	163	using the new rounded
+BOLD	14	on	163	163	using the new rounded
+BOLD	14	off	163	163	using the new rounded
+BOLD	14	lcd_hrgb	102	102	rectangle tool.
+BOLD	14	on	102	102	rectangle tool.
+BOLD	14	off	102	102	rectangle tool.

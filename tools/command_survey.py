@@ -94,8 +94,9 @@ PLACEHOLDER = "(contents)"
 #: which is the only honest message for the `File ▸ Open Samples` rows whose ij1
 #: class is `ij.plugin.URLOpener` — a class #49 and #50 went on to build, which is why
 #: naming it would now be actively misleading for those rows: PyFiji *has* `URLOpener`
-#: and opens thirty-four rows with it, and what the last two are missing is a **mechanism**
-#: several levels below it — AWT font metrics, not a reader.
+#: and opens **all thirty-six** rows with it as of #60, so `NeedsMechanism` answers no row of
+#: that submenu any longer. The class stays because it is the seam the next gap-naming ticket
+#: reuses; the count is `len(OPEN_SAMPLES_GAPS)` and not this comment.
 #:
 #: **`NeedsMechanism` was `NeedsDecoder` until #58**, and this comment said *"what these
 #: 25 are missing is a decoder"* — which was true of 22 of them when #47 wrote it and of

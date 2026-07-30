@@ -67,13 +67,16 @@ refusal uses. `executer.NeedsMechanism` names what **PyFiji** lacks for a row, a
 different moments: `NotBuilt` while PyFiji has no transcription of the class, and
 `NeedsMechanism` once it *has* the class and the gap is further down — the
 `File ▸ Open Samples` rows whose ij1 class is `ij.plugin.URLOpener`, which PyFiji built
-and opens **34** rows with while **2** still refuse (25 refused when
-[#47](https://github.com/aseeber/PyFiji/issues/47) coined the class; `executer`'s two
+and now opens **every one** of them with — `OPEN_SAMPLES_GAPS` is empty as of
+[#60](https://github.com/aseeber/PyFiji/issues/60), where 25 refused when
+[#47](https://github.com/aseeber/PyFiji/issues/47) coined the class (`executer`'s two
 dictionaries are the count, and no prose here restates it). The class was `NeedsDecoder`
 until [#58](https://github.com/aseeber/PyFiji/issues/58) and
 [#57](https://github.com/aseeber/PyFiji/issues/57) is why the word had to change: it built
-every remaining row whose gap really was a decoder, leaving two that wait on AWT font
-metrics. The thirty-second caution has what let the drift happen.
+every remaining row whose gap really was a decoder, leaving two that waited on AWT font
+metrics and are now built too. **An empty table is not a dead one** — it is the seam the next
+gap-naming ticket reuses, and the rule that no gap's reason may name a decoder is still
+armed. The thirty-second caution has what let the drift happen.
 
 **Measured** — values read out of the **running** install rather than out of
 source: `pyfiji.fiji_toolset`, `pyfiji.fiji_status_bar` and `pyfiji.fiji_menubar`. A
@@ -302,7 +305,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-three standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-four standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -1071,6 +1074,28 @@ clamp's steps, `Nile Bend` being the only measured row that reaches the second. 
 the twenty-second (a path only the tests have ever driven) read backwards: there the tests
 were the *only* driver, here they were not a driver at all, and either way a branch's
 behaviour is something nobody has seen.
+
+**Thirty-fourth: a reference key can be *lossy* rather than wrong, and scoping work off it
+inherits the loss ([#60](https://github.com/aseeber/PyFiji/issues/60)).**
+`command-effects.tsv`'s `img.ovl` emits `type:x,y,w,h` per overlay ROI, and `getType()` is
+**inherited**: `TextRoi extends Roi` and a plain `Roi` *is* `RECTANGLE`, so a text box reports
+`0`; `Arrow extends Line`, so an arrow reports `5`. Four ij1 classes come out as three
+numbers. #54 read both overlay-carrying sample rows off that cell and got both wrong — calling
+one *"type 0 = `RECTANGLE`, the simplest case there is"* when it is a `TextRoi` whose width the
+file gets wrong by 29 px, and the other's thirteen *"every one type 4 = `TRACED_ROI`"* when
+they are three stored types with two subtypes among them. **Nobody misread anything.** The
+cell is accurate and the fact is not in it.
+
+**So the habit is: before scoping work off a reference cell, ask what the cell cannot say.**
+The tell is a key whose value passes through a *derived* accessor — an inherited method, a
+formatted string, a class hierarchy flattened to an integer — where the thing that decides the
+value and the thing that reports it are different. Two cheap remedies, both used here:
+`roi-bounds-overlay.tsv` carries the runtime **class** as its own column beside the type, and
+the arithmetic is what carries the argument (*same origin, different size, so something
+re-measured it*) rather than the label. Sibling to the caution about a filter in a sweep
+becoming a silence in the output — there the asset omits a category, here it conflates one —
+and the same fix applies: name the limit where the asset is **consumed**, not only where it is
+written.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

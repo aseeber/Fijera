@@ -14,6 +14,8 @@ import pathlib
 import struct
 import sys
 
+import numpy as np
+
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
@@ -116,24 +118,33 @@ def test_the_decoded_overlay_feeds_the_serialiser_the_reference_already_had():
     assert all(isinstance(r, roi.Roi) for r in imp.overlay)
 
 
-def test_a_tiff_whose_overlay_holds_a_refused_subtype_refuses_to_open(cached_sample):
+def test_a_tiff_whose_overlay_holds_a_refused_subtype_refuses_to_open():
     """A deliberate behaviour change, recorded because it is one (#54).
 
     Before this decoder existed the bytes were dropped and the image opened **without**
-    its overlay. Now a refused subtype propagates out of `open_image`, so a TIFF with a
-    text overlay does not open at all.
+    its overlay. Now a refused subtype propagates out of `open_image`, so a TIFF with an
+    `EllipseRoi` overlay does not open at all.
 
     That is the harsher of the two and it is the right one under [ADR 0001]: an image
-    silently missing its text is a *visible* deviation from what Fiji shows, so opening
-    it would be a wrong answer rather than a partial one. The refusal names the class.
-    """
-    import zipfile
+    silently missing a shape is a *visible* deviation from what Fiji shows, so opening it
+    would be a wrong answer rather than a partial one. The refusal names the class.
 
-    with zipfile.ZipFile(cached_sample("Image with Overlay")) as z:
-        name = z.namelist()[0]
-        extracted = z.extract(name, path=pathlib.Path(__file__).parent / "__pycache__")
-    with pytest.raises(roi_decoder.NotTranscribed, match="TextRoi"):
-        opener.open_image(pathlib.Path(extracted))
+    **The specimen used to be `ImageWithOverlay.tif` and had to change at #60**, which
+    built the `TextRoi` and `Arrow` that row refused on — so the one real file in the tree
+    carrying a refused subtype stopped carrying one. The propagation is the claim, not the
+    file, so it is made over a TIFF this test writes with an ellipse in its overlay tag:
+    that keeps the assertion alive against the three subtypes still refused rather than
+    letting it retire with the two that were built.
+    """
+    import tifffile
+
+    blob = _header(roi_decoder.STORED_FREEHAND, roi_decoder.SUBTYPE_ELLIPSE)
+    path = pathlib.Path(__file__).parent / "__pycache__" / "overlay-ellipse.tif"
+    path.parent.mkdir(exist_ok=True)
+    tifffile.imwrite(path, np.zeros((4, 4), dtype=np.uint8), imagej=True,
+                     metadata={"Overlays": [blob]})
+    with pytest.raises(roi_decoder.NotTranscribed, match="EllipseRoi"):
+        opener.open_image(path)
 
 
 # ---------------------------------------------------------------------------
@@ -157,8 +168,6 @@ def _header(stored_type: int = 1, subtype: int = 0, *, version: int = 228,
 @pytest.mark.parametrize(
     "subtype, wanted",
     [
-        (roi_decoder.SUBTYPE_TEXT, "TextRoi"),
-        (roi_decoder.SUBTYPE_ARROW, "Arrow"),
         (roi_decoder.SUBTYPE_ELLIPSE, "EllipseRoi"),
         (roi_decoder.SUBTYPE_ROTATED_RECT, "RotatedRectRoi"),
         (roi_decoder.SUBTYPE_IMAGE, "ImageRoi"),
@@ -167,14 +176,32 @@ def _header(stored_type: int = 1, subtype: int = 0, *, version: int = 228,
 def test_each_unbuilt_subtype_is_refused_by_name(subtype, wanted):
     """Refused **by name**, not decoded to the plain ROI underneath it.
 
-    Every one of these five replaces the ROI the switch just built (`:367-371`,
-    `:321-332`), so returning that ROI would be a wrong answer that looks right —
-    a rectangle where Fiji shows text.
+    Each of these three replaces the ROI the switch just built (`:370-371`, `:321-332`), so
+    returning that ROI would be a wrong answer that looks right — a rectangle where Fiji
+    shows an ellipse.
+
+    **It was five until #60**, which built `TextRoi` and `Arrow`. Their entries are gone
+    from the parametrisation rather than inverted in place, and the two are asserted
+    positively in `tests/test_roi_bounds.py` instead — a refusal test that has become an
+    "it does not refuse" test says nothing about whether the answer is right.
     """
     stored = roi_decoder.STORED_FREEHAND if subtype in (
         roi_decoder.SUBTYPE_ELLIPSE, roi_decoder.SUBTYPE_ROTATED_RECT) else roi_decoder.STORED_RECT
     with pytest.raises(roi_decoder.NotTranscribed, match=wanted):
         roi_decoder.decode(_header(stored, subtype))
+
+
+@pytest.mark.parametrize("subtype", [roi_decoder.SUBTYPE_TEXT, roi_decoder.SUBTYPE_ARROW])
+def test_the_two_subtypes_60_built_are_no_longer_in_the_refusal_table(subtype):
+    """The other side of the parametrisation above, so removing an entry cannot pass quietly.
+
+    A mutation that puts `TEXT` or `ARROW` back into `_REFUSED_SUBTYPE` would make the list
+    above longer and nothing shorter — every remaining case would still pass. This is the
+    assertion that notices, and it is about the **table** rather than about a decode, so it
+    fails on the mutation itself rather than on a downstream box.
+    """
+    assert subtype not in roi_decoder._REFUSED_SUBTYPE
+    assert len(roi_decoder._REFUSED_SUBTYPE) == 3
 
 
 def test_a_composite_roi_is_refused_by_name():
@@ -291,8 +318,10 @@ def test_hela_cells_one_overlay_roi_is_a_textroi_not_the_rectangle_it_reports(
     reference key at face value gives exactly the wrong answer.
 
     The proof it is not a rectangle is the width: the file says **300** and Fiji shows
-    **271**, because `updateBounds` re-measured it. So this row's `img.ovl` waits on AWT
-    font metrics, not on this decoder, and not on #52 either.
+    **271**, because `updateBounds` re-measured it. That was this row's whole remaining gap,
+    and #60 closed it — so the last assertion here is now that the decode **agrees** with
+    the cell rather than refusing, and the argument above is what makes that agreement
+    meaningful instead of a coincidence of two rectangles.
     """
     blobs = _overlay_bytes(cached_sample, "HeLa Cells (48-bit RGB)")
     assert len(blobs) == 1
@@ -313,18 +342,26 @@ def test_hela_cells_one_overlay_roi_is_a_textroi_not_the_rectangle_it_reports(
     assert (cw, ch) != (right - left, bottom - top)      # ...and not the file's size
     assert (cw, ch) == (271, 21) and (right - left, bottom - top) == (300, 19)
 
-    with pytest.raises(roi_decoder.NotTranscribed, match="TextRoi"):
-        roi_decoder.decode(blobs[0])
+    # And the decode lands on the cell's box, not the file's — which is the one comparison
+    # that could not be made while the subtype refused.
+    got = roi_decoder.decode(blobs[0])
+    assert (got.type, got.x, got.y, got.width, got.height) == (roi.RECTANGLE, cx, cy, cw, ch)
 
 
-def test_image_with_overlay_splits_five_decodable_from_eight_that_are_not(cached_sample):
+def test_image_with_overlays_thirteen_rois_are_three_stored_types_and_two_subtypes(
+        cached_sample):
     """The count #54 got wrong, pinned so it cannot drift.
 
-    #54 said *"13 ROIs, every one type 4 = `TRACED_ROI`"*. The bytes say three
-    stored types and two subtypes: **4 traced + 1 plain rect** decode from the
-    header and coordinates, while **4 `TextRoi` + 4 `Arrow`** have their bounds
-    recomputed outside this decoder — by AWT font metrics and by arrowhead
-    geometry. So five of thirteen, and the row's cell needs all thirteen.
+    #54 said *"13 ROIs, every one type 4 = `TRACED_ROI`"*. The bytes say three stored types
+    and two subtypes: **4 traced + 1 plain rect** come straight from the header and
+    coordinates, and **4 `TextRoi` + 4 `Arrow`** have their bounds recomputed outside this
+    decoder, by AWT font metrics and by arrowhead geometry.
+
+    **All thirteen decode since #60**, so what this keeps is the *composition* rather than
+    the five-of-thirteen split: the two subtype counts and the five plain boxes, which is
+    the part #54 got wrong and the part a future ticket scoping work off the cell would get
+    wrong again. The boxes of the eight are asserted in `tests/test_roi_bounds.py` against
+    ij1's own numbers.
     """
     import io
     import zipfile
@@ -338,20 +375,24 @@ def test_image_with_overlay_splits_five_decodable_from_eight_that_are_not(cached
     overlays = md["Overlays"]
     assert len(overlays) == 13
 
-    decoded, refused = [], []
-    for b in overlays:
-        try:
-            decoded.append(roi_decoder.decode(b))
-        except roi_decoder.NotTranscribed as exc:
-            refused.append(str(exc))
-    assert len(decoded) == 5
-    assert len(refused) == 8
-    assert sum("TextRoi" in m for m in refused) == 4
-    assert sum("Arrow" in m for m in refused) == 4
+    # Counted off the **bytes**, not off what decoding produced: `TextRoi` and `Arrow` both
+    # report an inherited runtime type, so a count taken after the decode could not tell
+    # either from plain geometry — which is exactly the mistake #54 made off the cell.
+    subtypes = [struct.unpack_from(">h", b, roi_decoder.SUBTYPE)[0] for b in overlays]
+    stored = [b[roi_decoder.TYPE] & 255 for b in overlays]
+    assert subtypes.count(roi_decoder.SUBTYPE_TEXT) == 4
+    assert subtypes.count(roi_decoder.SUBTYPE_ARROW) == 4
+    assert sorted(set(stored)) == sorted({roi_decoder.STORED_RECT,
+                                         roi_decoder.STORED_LINE,
+                                         roi_decoder.STORED_TRACED})
 
-    # The five that do decode are right, against the cell's own substrings.
-    got = {(r.type, r.x, r.y, r.width, r.height) for r in decoded}
-    assert got == {
+    decoded = [roi_decoder.decode(b) for b in overlays]
+    assert len(decoded) == 13
+
+    # The five that come from the header and the coordinates alone, unchanged from #54.
+    plain = {(r.type, r.x, r.y, r.width, r.height)
+             for r, sub in zip(decoded, subtypes) if sub == 0}
+    assert plain == {
         (roi.TRACED_ROI, 402, 99, 110, 162),
         (roi.TRACED_ROI, 230, 112, 144, 122),
         (roi.TRACED_ROI, 77, 208, 127, 145),

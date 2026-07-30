@@ -128,31 +128,40 @@ def test_both_recorded_cells_are_identical_which_is_fijis_property_not_ours(labe
 # 2. The registry: nothing left refusing by decoder
 # ---------------------------------------------------------------------------
 
-def test_open_samples_now_opens_thirty_four_rows_and_two_still_refuse():
-    """Criterion 9, with the ticket's own figures corrected.
+def test_the_sixteen_this_ticket_built_are_all_registered():
+    """Criterion 9's own half, with the ticket's figures corrected and then superseded.
 
     #57 was written when the split was **11 open / 25 refusing** and says so. #52, #54 and
-    #55 moved seven rows across before this ticket started, so the arithmetic it states is
-    stale in both terms: the real move is **18 -> 34** and **18 -> 2**. Asserted as the two
-    registry lengths rather than as literals in prose, so the next row to land cannot leave
-    a document saying a number nothing checks — `CONTEXT.md`'s thirty-second caution.
+    #55 moved seven rows across before it started, so its arithmetic was stale in both
+    terms: the real move was **18 -> 34** and **18 -> 2**.
+
+    **And 34/2 has itself expired** — #60 built the last two, so the totals now live in
+    `test_roi_bounds.py` and this test asserts only what #57 owns: that its own sixteen are
+    registered and none of them is refusing. A total asserted in two files is a total that
+    goes stale in one of them, which is what #57 spent a paragraph warning about.
     """
-    assert len(executer.OPEN_SAMPLES_BUILT) == 34
-    assert len(executer.OPEN_SAMPLES_GAPS) == 2
+    assert len(SIXTEEN) == 16
+    assert set(SIXTEEN) <= executer.OPEN_SAMPLES_BUILT
+    assert not set(SIXTEEN) & set(executer.OPEN_SAMPLES_GAPS)
 
 
-def test_the_two_that_still_refuse_are_held_by_font_metrics_and_not_by_a_decoder():
-    """The rename #58 made, discharged: no gap's reason is a decoder any more.
+def test_no_gap_is_held_by_a_decoder_which_is_the_rename_58_made():
+    """The rename #58 made, discharged — and now vacuously, which is worth saying.
 
-    `NeedsMechanism` was `NeedsDecoder` until #58, and this ticket is why the word had
-    stopped being true. Both survivors wait on `TextRoi.updateBounds` re-measuring through
-    `g.getFontMetrics` (#60), which is an AWT surface rather than a reader.
+    `NeedsMechanism` was `NeedsDecoder` until #58, and #57 is why the word had stopped
+    being true: the two survivors waited on `TextRoi.updateBounds` re-measuring through
+    `g.getFontMetrics`, an AWT surface rather than a reader.
+
+    #60 built those two, so the set is empty and this assertion passes over nothing. Kept
+    anyway, because the claim it makes is about the *table* and not about those two rows: a
+    future gap whose reason names a decoder would fail here, which is the tripwire #58's
+    rename exists to arm. ADR 0014 calls out a vacuous assertion as worth nothing when it
+    is about PyFiji's own state — this one is about a rule for future entries, and the
+    length is asserted beside it so "empty" cannot pass for "checked".
     """
-    assert set(executer.OPEN_SAMPLES_GAPS) == {"HeLa Cells (48-bit RGB)",
-                                               "Image with Overlay"}
+    assert executer.OPEN_SAMPLES_GAPS == {}
     for reason in executer.OPEN_SAMPLES_GAPS.values():
         assert "decoder" not in reason
-        assert "font metrics" in reason
 
 
 @pytest.mark.parametrize("label", SIXTEEN)
@@ -320,7 +329,7 @@ def test_ctrl_shift_b_reaches_blobs():
     assert rows == ["Blobs ^^B"]
     assert "Blobs" in executer.OPEN_SAMPLES_BUILT
     # And it is the only accelerator in this submenu, so "the third in the menu bar" is a
-    # claim about the whole bar rather than about these thirty-four rows.
+    # claim about the whole bar rather than about this submenu's rows.
     accelerated = [r for r in menus.submenu_items(url_opener.SUBMENU) if " ^" in r]
     assert accelerated == ["Blobs ^^B"]
 

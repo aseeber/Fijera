@@ -823,38 +823,48 @@ def test_an_rgb48_tiff_with_no_overlay_opens_as_three_channels():
 # 6. The registry
 # ---------------------------------------------------------------------------
 
-def test_the_five_composites_are_among_the_built_and_hela_is_not():
+def test_the_five_composites_are_among_the_built_and_so_is_hela_now():
     """#52's criterion 8, which said 11 to **16** and 25 to **20**.
 
-    **The totals have moved twice since and this file does not own them.** #55 built both
-    `.dcm.zip` rows (18 and 18) and #57 the sixteen the JDK decodes (34 and 2), so the
-    literals below are the partition's *shape* rather than its size: what this file owns is
-    that its own five are built and that `HeLa Cells (48-bit RGB)` is not. The exhaustive
-    count lives in `test_open_samples_rows.py`, once.
+    **The totals have moved three times since and this file does not own them.** #55 built
+    both `.dcm.zip` rows (18 and 18), #57 the sixteen the JDK decodes (34 and 2), and #60
+    the last two (36 and 0), so the literals below are the partition's *shape* rather than
+    its size: what this file owns is that its own five are built. The exhaustive count
+    lives in `test_open_samples_rows.py`, once.
+
+    `HeLa Cells (48-bit RGB)` used to be asserted **out** of the built set here, and the
+    test's name said so. It is in now — #52 gave it its pixels and #60 its overlay — and
+    renaming rather than deleting keeps the pair legible: this file built the half that was
+    a `CompositeImage`, and a different ticket built the half that was a `TextRoi`.
     """
     labels = {label for label, _name in url_opener.sample_image_rows()}
     assert len(labels) == 36
-    assert len(executer.OPEN_SAMPLES_BUILT) == 34
-    assert len(executer.OPEN_SAMPLES_GAPS) == 2
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)
     assert executer.OPEN_SAMPLES_BUILT | set(executer.OPEN_SAMPLES_GAPS) == labels
     assert set(FIVE) <= executer.OPEN_SAMPLES_BUILT
-    assert HELA in executer.OPEN_SAMPLES_GAPS
+    assert HELA in executer.OPEN_SAMPLES_BUILT
 
 
-def test_helas_refusal_names_the_font_metrics_and_no_longer_names_rgb48(tmp_path,
-                                                                       cached_six):
-    """The row's reason moved, and both halves of that are the point.
+def test_hela_stopped_at_its_overlay_and_no_longer_stops_at_all(tmp_path, cached_six):
+    """The row's reason moved twice, and the second move ended it.
 
-    RGB48 is built, so a refusal naming it would be false; what stops the row is its
-    overlay, and the message has to say so or the reason on screen and the reason in the
-    code disagree about which ticket the row waits on.
+    #52 built RGB48, so a refusal naming it became false and the message was corrected to
+    name the overlay instead — which is what this test used to assert. #60 built the
+    overlay, so there is no refusal left to inspect and the row opens.
+
+    What is worth keeping is the *shape* of the claim: `img.px` is the RGB48 half this file
+    built and `img.ovl` is the `TextRoi` half #60 built, so asserting both here is how a
+    regression in either one reads as this row rather than as a decoder.
+
+    **There is no `img.lut` key on this row** — it does not move one, which is why the cell
+    is 24 keys and not 25 — so the composite half is evidenced by the pixels. Reading a key
+    the cell does not carry would be a `KeyError` here rather than a weaker assertion, which
+    is how this line got written correctly on the second attempt.
     """
-    why = executer.OPEN_SAMPLES_GAPS[HELA]
-    assert "RGB48" not in why
-    assert "TextRoi" in why
-    cs.precondition("a", tmp_path / "a")     # or the refusal would be the cache's
-    with pytest.raises(NotTranscribed) as caught:
-        url_opener.open_sample(ROWS[HELA]["arg"])
-    assert "RGB48" not in str(caught.value)
-    assert "TextRoi" in str(caught.value)
+    assert HELA not in executer.OPEN_SAMPLES_GAPS
+    cs.precondition("a", tmp_path / "a")     # or the open would be the cache's
+    imp = url_opener.open_sample(ROWS[HELA]["arg"])
+    cell = _cell(HELA)
+    assert "img.lut" not in cell
+    assert cs.overlay_string(imp) == cell["img.ovl"]
+    assert cs.stack_digest(imp) == cell["img.px"]
