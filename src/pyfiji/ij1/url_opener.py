@@ -76,7 +76,7 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import menus, plugin_installer, prefs
+from pyfiji.ij1 import menus, opener, plugin_installer, prefs
 from pyfiji.ij1.ij import IJ, URL2, get_directory
 from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.image_plus import ImagePlus
@@ -518,12 +518,11 @@ def no_extension(url):
     """
     if ".jpg?" in url or ".jpeg?" in url or ".png?" in url:   # :113
         return False                                          # :114
-    last_slash = url.rfind("/")                               # :115
-    if last_slash == -1:                                      # :116
-        last_slash = 0
-    last_dot = url.rfind(".")                                 # :117
-    return (last_dot == -1 or last_dot < last_slash           # :118
-            or (len(url) - last_dot) > 6)
+    # `:115-121`, and they are **byte for byte** `Opener.isText`'s `:299-305` — so the six
+    # lines live in one place and this is the caller with the query-string prefix in front.
+    # #61 found the duplication; it was inlined here until then, and a findings document
+    # briefly claimed the shared home before the delegation existed.
+    return opener.looks_extensionless(url)                    # :115-121
 
 
 def enter_a_url_dialog(url):

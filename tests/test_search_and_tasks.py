@@ -206,9 +206,11 @@ def test_rows_are_sorted_and_every_one_is_a_real_command():
     # rows once their submenu had been measured, and 90 in #47 with the 37 rows of
     # `File ▸ Open Samples` that ij1 names a class for — 25 of them refusing by
     # naming a *decoder* rather than that class, which is the mechanism #47 added.
+    # Then 91 in #61 with `Open...`, the second of `Commands`' eleven arguments to be
+    # built and the first row here that opens a *file the user chose*.
     # The literal is here rather than `len(executer.COMMANDS)` on purpose; see
     # `test_the_command_count_comes_from_the_registry_and_not_a_constant`.
-    assert len(labels) == 90
+    assert len(labels) == 91
     # The finder searches the *registry*, so Fiji's forty-one injected import rows are
     # absent from it while being on screen — the inverse of #40's gap, where the row
     # was findable and unclickable. Both are facts about where a row comes from.
@@ -256,29 +258,32 @@ def test_the_startup_line_keeps_ij1s_shape_with_true_fields():
 def test_the_command_count_comes_from_the_registry_and_not_a_constant():
     """ADR 0008's registry is the count's only source, so the two cannot drift.
 
-    There are exactly ninety commands today. The literal is here rather than
+    There are exactly ninety-one commands today. The literal is here rather than
     `len(executer.COMMANDS)` because a mutation replacing that call with a constant
     survived, and only a literal on this side can tell the two apart.
 
-    **That the literal has now needed changing five times is the evidence the count is
-    live** — 16 in #38, 41 in #39, 42 in #40, 53 in #41, 90 here. A test whose number
-    never moves while the registry grows is a test measuring the constant it was
-    written to catch.
+    **That the literal has now needed changing six times is the evidence the count is
+    live** — 16 in #38, 41 in #39, 42 in #40, 53 in #41, 90 in #47, 91 in #61. A test
+    whose number never moves while the registry grows is a test measuring the constant it
+    was written to catch.
 
-    The jump of thirty-seven is `File ▸ Open Samples`, the widest single-class surface
+    The jump of thirty-seven was `File ▸ Open Samples`, the widest single-class surface
     in the tree: thirty `open01`-`open30` rows, `Cache Sample Images ` from
     `Menus.java:116`, and the six absolute-URL rows Fiji adds on ij1's own
     `URLOpener`. Not the whole submenu — its five `.ijm` macro rows are on screen and
     registered against nothing, because what ij1 names for them is a macro file and
     not a class.
+
+    #61's one is `Open...`, and it is the first row in the registry whose behaviour
+    depends on a **person**: everything before it opens a fixed thing.
     """
-    assert "90 commands" in imagej.startup_status()
+    assert "91 commands" in imagej.startup_status()
     executer.register("Mutation Probe", object)
     try:
-        assert "91 commands" in imagej.startup_status()
+        assert "92 commands" in imagej.startup_status()
     finally:
         del executer.COMMANDS["Mutation Probe"]
-    assert "90 commands" in imagej.startup_status()
+    assert "91 commands" in imagej.startup_status()
 
 
 def test_the_window_shows_the_startup_line_when_asked(app):

@@ -1,0 +1,7 @@
+case	hwnd_order	win32_class	title	visible	rect	size	child_classes	child_count	enumerated_total	java_class	verdict
+ambient	5	#32770	Open	True	2,25,573,449	571x424	Static;ComboBox;ToolbarWindow32;ListBox;SHELLDLL_DefView;SysListView32;SysHeader32;ComboBoxEx32;Edit;Button;ScrollBar;#32770	12	17	java.awt.FileDialog	native shell common dialog — OpenDialog.open, :159-188
+ambient	11	SunAwtFrame	Log	True	158,96,558,346	400x250	SunAwtCanvas;ScrollBar	2	17	java.awt.FileDialog	neither — see win32_class
+ambient	12	SunAwtFrame	(Fiji Is Just) ImageJ	True	1552,0,2177,116	625x116	SunAwtCanvas	1	17	java.awt.FileDialog	neither — see win32_class
+forced-true	2	SunAwtDialog	Open	True	1565,0,2163,436	598x436	none	0	9	javax.swing.JDialog	AWT/Swing dialog peer — OpenDialog.jOpen (:94-102) or Opener.openMultiple
+forced-true	3	SunAwtFrame	(Fiji Is Just) ImageJ	True	1552,0,2177,116	625x116	SunAwtCanvas	1	9	javax.swing.JDialog	neither — see win32_class
+forced-true	4	SunAwtFrame	Log	True	158,96,558,346	400x250	SunAwtCanvas;ScrollBar	2	9	javax.swing.JDialog	neither — see win32_class

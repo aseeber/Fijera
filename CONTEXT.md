@@ -305,7 +305,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-six standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-seven standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -1130,8 +1130,18 @@ unmeasured: #43's reference ran with the cache full, so every measured cell is
 `openCachedImage`'s."* The second half was true and the first was false. One cell in that
 same reference takes the cold path — `File ▸ Import ▸ URL...`, whose default URL is not one
 of the 36 samples — and records `img.fi=Untitled|<url>`, which is the cold shape exactly.
-The sample rows the refusal was written from are rows 11–40 of `command-effects.tsv`; the
-counter-example is **row 54** of the same file, and had been there since the sweep.
+The sample rows the refusal was written from are **lines 11–47** of `command-effects.tsv`;
+the counter-example is **line 55** of the same file, and had been there since the sweep.
+
+> **And those two numbers were wrong here until [#61](https://github.com/aseeber/PyFiji/issues/61),
+> which is the caution failing a second time in its own home.** #56's review caught three
+> wrong row numbers, and the correction went into the commit message and the findings
+> document — not into this paragraph, which went on saying *"rows 11–40"* and *"row 54"*.
+> So the sentence prescribing *"name the asset and the column so the claim is falsifiable
+> by opening a file"* was itself unfalsifiable-by-habit: nobody opens a caution to check
+> its arithmetic. The numbers above are now verified against the file, and
+> `tests/test_open_dialog.py` keys its own row by **label** rather than by number for
+> exactly this reason.
 
 **What made it durable is the test.** `test_a_cache_miss_refuses_by_name_and_cites_the_
 uncached_observable` asserted that the message contained the word `"unmeasured"` — so the
@@ -1149,6 +1159,36 @@ the column, so the claim is falsifiable by opening a file.** *"No measured cell 
 by URL"* is checkable; *"unmeasured"* is not. And prefer asserting what the refusal
 **prevents** — that no image opened, that no window appeared — over asserting the words it
 uses, which is what `test_import_url.py` §6 does for the four arms that still refuse.
+
+**Thirty-seventh: when you infer that code ran from a trace it leaves behind, check who
+else writes that trace — and record more than one witness, so a contaminated one is
+visible instead of decisive
+([#61](https://github.com/aseeber/PyFiji/issues/61)).** The question was whether
+`ImageJ.java:198`'s `if (mode!=NO_SHOW)` block ran, because the Windows override that
+decides `File ▸ Open...`'s dialog sits inside it and the flag it sets measures **false**
+with every conjunct of its own condition satisfied. Two statements in that block leave a
+trace that survives to measurement time: `setResizable(false)` at `:200` — the only such
+call in the file, against `java.awt.Frame`'s resizable-by-default — and `setIcon()` at
+`:199`, whose body is `setIconImage`.
+
+**They disagreed.** `isResizable()` reads `true`, so the block did not run; `getIconImage()`
+is non-null, so it did. A scan of all 545 jars in the install resolves it: `setIconImage`
+also appears in `net.imagej.legacy.IJ1Helper` and `net.imagej.patcher.LegacyExtensions`, so
+Fiji sets its own window icon and that witness says nothing about ij1's block at all. The
+resizable flag has exactly one author and is the clean one.
+
+**A probe that had recorded only the icon would have concluded the opposite with equal
+confidence, and nothing would have looked wrong.** That is the failure mode: a
+single-witness inference from a side effect is only as sound as the assumption that the
+subject is the side effect's only author — and in a host application patching its guest's
+bytecode, that assumption is the least safe thing in the room. This is distinct from
+measuring.md technique 1's *"sample a change with a control"*, which is about a **reading**
+needing a baseline; here the reading is fine and the **attribution** is what needs
+corroborating.
+
+The habit: before treating a trace as evidence that code ran, grep for the other writers of
+that state; record two traces where two exist; and when they disagree, say which one you
+kept and why rather than picking the convenient one.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

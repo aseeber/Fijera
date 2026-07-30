@@ -1,0 +1,3 @@
+case	useJFileChooser	macroRunning	appeared_ms	window_class	is_FileDialog	title	modal	size	chooser	multi_select	chooser_dir_shape	cancelled	gone_after_ms	log_after
+ambient	false	false	133	java.awt.FileDialog	true	Open	true	java.awt.Dimension[width=0,height=0]	none	-	set:len=26,sep=true	setVisible(false)+dispose -- FileDialog has no button	1	case ambient: win32 probe done after 500 ms | 
+forced-true	true	false	1212	javax.swing.JDialog	false	Open	true	java.awt.Dimension[width=598,height=436]	JFileChooser	true	set:len=25,sep=false	JFileChooser.cancelSelection() on the EDT	443	case forced-true: win32 probe done after 250 ms | 

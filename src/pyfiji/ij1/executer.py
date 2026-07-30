@@ -501,6 +501,12 @@ def _register_builtins():
     # the only row anywhere that takes `Opener.openURL`'s **cold** path — see
     # `opener.open_url`.
     register("URL...", URLOpener)                          # import08
+    # `Menus.java:112` — `File ▸ Open... ^O`, and the second of `Commands`' eleven
+    # arguments to be built. Measured rather than assumed: Fiji's own command table maps
+    # this label to `ij.plugin.Commands("open")` and nothing of its own
+    # (`docs/wayfinder/open-dialog-env.tsv`), so the row needs no Fiji special case the
+    # way `File ▸ Import`'s forty-one do.
+    register("Open...", Commands, "open")                  # Menus.java:112
 
     # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
     # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this
@@ -571,8 +577,24 @@ def run(label):
     An earlier version cleared the status bar first. ij1 does not, and a status
     message in ij1 really is sticky until something replaces it, so the line is
     gone.
+
+    **`macroRunning` is set for the duration, as `IJ.java:324-327` sets it**, and it is
+    not decoration: `Commands.java:24` reads it, so `File ▸ Open...` reached through this
+    entry point can never take the multi-select arm. `do_command` deliberately does not
+    set it, because `IJ.doCommand` is one line and sets nothing (`:287-289`) — which is
+    the whole reason a click and a script can take different arms of the same fork.
+
+    The `finally` is ij1's `:327` made safe. ij1 can put that line after `e.run()`
+    because `Executer.run` catches `Throwable`; PyFiji's re-raises `NotTranscribed`
+    through it, so without the `finally` one unbuilt command would leave the flag set
+    for every command after it — and the symptom would be a *different* fork silently
+    taking the scripted arm.
     """
-    return Executer(label).run()
+    IJ.set_macro_running(True)                          # IJ.java:324
+    try:
+        return Executer(label).run()                    # :325-326
+    finally:
+        IJ.set_macro_running(False)                     # :327
 
 
 def do_command(label, imp=None):

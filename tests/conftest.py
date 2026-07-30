@@ -33,6 +33,41 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _marshal_on_the_main_thread():
+    """Build the `Marshal` on the main thread, before any test's worker can.
+
+    A `QObject` takes its thread affinity from whoever constructs it, and
+    `command_thread.marshal()` is lazy — so the first *use* decides. A worker that reached
+    `IJ.showStatus` before any main window existed would bind it, and every **backwards**
+    seam would then break silently: `dialog`, `show_image` and `file_dialog` all emit and
+    wait on a `threading.Event`, and a cross-thread emit to an object on a finished thread
+    is queued to an event loop that never runs. Not an error — `Event.wait()` forever.
+
+    **What this fixture does NOT do**, stated because the first version of this docstring
+    claimed it: it did **not** fix #61's hang. That hang was a boolean connection guard in
+    `ui/open_dialog.install` going stale when `test_command_marshal.py` reset
+    `command_thread._marshal` — a different mechanism with the same symptom, fixed in that
+    module by remembering the object. The affinity hazard here is real and demonstrable
+    (a worker's first `marshal()` call does bind it), and this fixture forecloses it; the
+    two are separate, and asserting the second cannot check the first.
+
+    Nor is it a complete guarantee: `test_command_marshal.py` rebinds by resetting the
+    global, and what makes *that* safe is that its own fixture runs on the main thread.
+    A session fixture cannot promise more than "the first binding was right".
+
+    #61 met the hang as `test_a_tiff_opens_through_the_dialog` passing alone and stalling
+    the suite at 57%. `faulthandler.dump_traceback_later(60, file=..., exit=True)` is what
+    found it, and is worth remembering: a hang has a stack, and the stack named the line.
+    """
+    from pyfiji.ui.command_thread import ensure_main_thread
+
+    assert ensure_main_thread(), (
+        "the Marshal was already bound to another thread before the session fixture ran — "
+        "something imported-and-used it at collection time, and every backwards seam "
+        "(dialog, show_image, file_dialog) will now hang rather than fail")
+
+
 @contextlib.contextmanager
 def lock_held_elsewhere(imp):
     """Hold `imp`'s lock on another thread for the body of the `with`.

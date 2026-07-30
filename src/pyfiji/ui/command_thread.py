@@ -25,7 +25,7 @@ it before the emit posts twenty. So `_progress` below runs the state machine on 
 calling thread — it touches plain Python and no widget — and emits only when ij1
 would have repainted.
 """
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QThread, Signal
 
 from pyfiji.ij1 import progress_bar
 from pyfiji.ij1.ij import IJ
@@ -58,6 +58,14 @@ class Marshal(QObject):
     #: waits; unlike `dialog` there is no person in the loop, only Qt's thread
     #: affinity. `ui/main_window` owns both ends. See ADR 0009.
     show_image = Signal(object)
+    #: `(title, directory, file_name, box)` — the third backwards seam, and the one
+    #: that most resembles `dialog`: a modal window with a person in it, emitted from
+    #: whichever thread `Commands.run` is on. It is separate from `dialog` rather than
+    #: folded into it because the payload is not a `GenericDialog` and there is nothing
+    #: to lay out: `OpenDialog`'s AWT arm hands the whole widget to the platform
+    #: (`OpenDialog.java:172-180`), so what crosses the seam is three strings out and
+    #: two back. `ui/open_dialog.py` owns both ends.
+    file_dialog = Signal(object)
 
     def __init__(self):
         super().__init__()
@@ -116,8 +124,50 @@ def marshal():
     Lazy because a `QObject` gets its thread affinity from whoever constructs it,
     and constructing one at import time would bind it to whichever thread happened
     to import the module first.
+
+    **And lazy has the same hazard one step further out, which is what #61 hit.** The
+    affinity comes from whoever *first uses* it, not from whoever imports — so if a worker
+    thread reaches `IJ.showStatus` before the main window is built, the `Marshal` binds to
+    that worker. Every one of the three **backwards** seams then stops working: `dialog`,
+    `show_image` and `file_dialog` all emit and then wait on a `threading.Event`, and a
+    cross-thread emit to a QObject living on a *finished* thread is queued to an event loop
+    that will never run. The symptom is not an error — it is `Event.wait()` **forever**,
+    which is the worst outcome available and exactly what a hung test looks like.
+
+    In the application it cannot happen: `MainWindow.__init__` calls this on the main
+    thread before any command exists. In the suite it did, because test files run in
+    alphabetical order and `test_command_marshal.py` drives `do_command` — so a worker
+    created the object and every later `file_dialog` emit was queued into nothing. The
+    fix is `ensure_main_thread` below, called by `tests/conftest.py`; this docstring is
+    where the hazard is written down, because the next backwards seam will meet it too.
     """
     global _marshal
     if _marshal is None:
         _marshal = Marshal()
     return _marshal
+
+
+def marshal_thread_is_current():
+    """Whether `marshal()`'s QObject lives on the calling thread.
+
+    The readable end of the hazard above: a **direct** emit needs this true, and a
+    backwards seam needs a direct emit or a running event loop on the object's own thread.
+    `AutoConnection` decides per emit and says nothing, so this is what a harness checks.
+    """
+    return marshal().thread() is QThread.currentThread()
+
+
+def ensure_main_thread():
+    """Create the `Marshal` **now**, on the calling thread, and say so if it is too late.
+
+    Not needed by the application — `MainWindow.__init__` already does it by being first.
+    Called by the suite's session fixture from the main thread, so no test's worker can
+    win the race. Returns `True` if the object now lives here.
+
+    It does not *move* an already-bound object. `QObject.moveToThread` can only be called
+    from the object's own thread, and by the time this is asked the thread that owns it may
+    have finished; a silent reparent would also make the failure reappear somewhere else.
+    So the honest contract is: get in first, or find out.
+    """
+    marshal()
+    return marshal_thread_is_current()

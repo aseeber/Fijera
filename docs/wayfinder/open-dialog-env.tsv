@@ -1,0 +1,46 @@
+key	value
+WHAT THIS MEASURES	which arm of OpenDialog.java:48-51 File > Open... reaches, driven through IJ.doCommand -- the same Executer(cmd, imp) constructor ImageJ.actionPerformed uses (IJ.java:287-289, ImageJ.java:383)
+WHAT AGREED WITH THIS TABLE	nothing independent yet for the flag itself -- one JVM, read three times with a wait between. What corroborates the ARM is the win32 pane: Windows names the window class of the thing on screen, and #32770 (a shell common dialog) and SunAwtDialog (Swing) are different answers from a different authority
+ij.jar	code source with a null location
+ij.getFullVersion	1.54p99
+java.version	1.8.0_322
+pid	35596
+quit guard	1 ij1 listener(s) removed
+IJ_Prefs.txt prefs.options	549601296
+IJ_Prefs.txt prefs.options2	2
+JFILE_CHOOSER (1<<5) in the stored options	false
+ij.ImageJ classloader	sun.misc.Launcher$AppClassLoader@764c12b6
+ij.ImageJ getDeclaredMethods().length	49
+ij.ImageJ declared constructor count	4
+net.imagej.patcher.LegacyInjector present	inject,injectHooks,injectHooks
+Prefs.useJFileChooser@t0	false
+Prefs.useFileChooser@t0	true
+Prefs.jFileChooserSettingChanged	false
+Prefs.useJFileChooser@t_after_3s_wait	false
+IJ.getInstance()	ij.ImageJ
+IJ.isWindows()	true
+IJ.javaVersion()	8
+frame.getSize()	java.awt.Dimension[width=625,height=116]
+frame.height>108	true
+override would fire (all conjuncts)	true
+ImageJ.embedded (private, :122)	true
+frame.isResizable() -- false iff :200 ran	true
+frame.getIconImage()!=null -- iff :199 ran	true
+frame.isAlwaysOnTop() -- :201 sets it from Prefs.alwaysOnTop	false
+Prefs.alwaysOnTop	false
+frame.isVisible()	true
+frame.isShowing()	true
+ImageJ.STANDALONE, EMBEDDED, NO_SHOW	STANDALONE=0, EMBEDDED=1, NO_SHOW=2
+net.imagej.legacy.OptionsSynchronizer	appearanceOptions,arrowOptions,colorOptions,colorOptions,compilerOptions,conversionsOptions,dicomOptions,fontOptions,getCompilerField,getIJ1CompilerDebugFlag,getIJ1CompilerTarget,getIJ1DefaultRoi,getIJ1DefaultStrokeWidth,getIJ1WandMode,getIJ1WandTolerance,ioOptions,lineWidthOptions,memoryAndThreadsOptions,miscOptions,overlayOptions,pointOptions,profilePlotOptions,proxyOptions,roundRectOptions,setIJ1CompilerDebugFlag,setIJ1CompilerTarget,setIJ1DefaultStrokeWidth,setIJ1WandMode,setIJ1WandTolerance,setOptionsFromStatics,updateLegacyImageJSettingsFromModernImageJ,updateModernImageJSettingsFromLegacyImageJ,wandToolOptions
+net.imagej.options.OptionsInputOutput#*JFileChooser*	isUseJFileChooser,setUseJFileChooser
+OptionsSynchronizer origin	imagej-legacy-1.2.0.jar
+Menus.getCommands().get("Open...")	ij.plugin.Commands("open")
+Menus.getCommands().get("Open Next")	ij.plugin.NextImageOpener
+Menus.getShortcuts().get("O")	Open...
+OpenDialog.getDefaultDirectory() shape	set:len=26,sep=true
+Prefs.getDefaultDirectory() shape	set:len=26,sep=true
+OpenDialog.getLastDirectory() shape	set:len=52,sep=true
+Prefs.commandLineMacro()	false
+IJ.macroRunning() at script scope	false
+Prefs.useJFileChooser@t_after_command	false
+Prefs.useJFileChooser restored to	false

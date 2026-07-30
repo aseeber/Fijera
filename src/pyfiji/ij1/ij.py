@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import math
 import ntpath
+import sys
 import threading
 import time
 
@@ -387,6 +388,9 @@ class Ij:
         self.waits: list[int] = []
         # IJ.java:75 — `private static boolean escapePressed`.
         self._escape_pressed = False
+        # IJ.java:69 — `private static boolean macroRunning`. See `macro_running` for
+        # why the name is misleading and which fork reads it.
+        self._macro_running = False
 
     # -- IJ.showStatus, IJ.java:519 ---------------------------------------
     def show_status(self, s):
@@ -525,6 +529,69 @@ class Ij:
         (`:608,640` and `:1117-1121`), neither of which exists here.
         """
         self._escape_pressed = True
+
+    # -- IJ.macroRunning, IJ.java:434-436 ---------------------------------
+    def macro_running(self):
+        """`return macroRunning`, IJ.java:434-436 — **and it is not what it sounds like.**
+
+        ij1's javadoc is exact and the method name is not: *"Returns true if the run(),
+        open() or newImage() method is executing."* The field is a `private static
+        boolean` bracketed around four of `IJ`'s own scripted entry points and nothing
+        else — `IJ.run` (`:324-327`), `IJ.open(String)` (`:1957-1962`),
+        `IJ.openImage` (`:1983-1985`) and `IJ.newImage` (`:2380-2382`).
+
+        **`IJ.isMacro()` is the one that means what `macroRunning` looks like it means**
+        (`:440-442`): `macroRunning || Interpreter.getInstance()!=null`. Two methods, one
+        letter of difference in the concept, and reading them the other way round makes a
+        fork take the wrong arm — which is exactly what this flag does at
+        `Commands.java:24`.
+
+        **The fork it decides.** `Commands.run`'s `"open"` branch is
+        `Prefs.useJFileChooser && !IJ.macroRunning()`, so a command driven through
+        `IJ.run("Open...")` takes `Opener.open()` — the single-file dialog — *whatever*
+        the preference says, and a menu click can reach `openMultiple`. That is why
+        `command-effects.tsv`'s row for `File ▸ Open...` measured the single-file arm and
+        why it could be measured at all: the same `IJ.run` that set this flag also set
+        the macro options `OpenDialog` reads a `path=` out of.
+
+        `IJ.doCommand` does **not** set it (`:287-289` is one line), so a click reads
+        false. `executer.run` sets it and `executer.do_command` does not, which is where
+        the asymmetry is reproduced.
+        """
+        return self._macro_running
+
+    def set_macro_running(self, running):
+        """`macroRunning = <bool>`, the assignment at IJ.java:324 and :327.
+
+        Not a method ij1 has — its assignments are inline in the four bracketed entry
+        points. `executer.run` is PyFiji's `IJ.run`, so it owns the bracket; a setter
+        exists because the field is private and the bracket has to be a `try/finally`
+        here for the reason `Executer.run`'s own recovery exists: a command that throws
+        must not leave the flag set for every command after it. ij1's `:327` is *not*
+        in a finally, so a throw out of `e.run()` would leave it true — but
+        `Executer.run` catches `Throwable` one level down, so ij1's line is only
+        reachable after the catch has run. PyFiji's `NotTranscribed` is deliberately
+        **not** caught there, so this one needs the `finally` ij1 can do without.
+        """
+        self._macro_running = bool(running)
+
+    # -- IJ.isWindows, IJ.java:1174-1176 ----------------------------------
+    def is_windows(self):
+        """`return isWin`, IJ.java:1174-1176, off `os.name` at class load (`:92`).
+
+            isWin = osname.startsWith("Windows");
+
+        A **prefix** test on `os.name`, so `"Windows 11"` and `"Windows 95"` both pass —
+        which is why `ij1/opener.py`'s neighbours can test the platform without a version.
+
+        PyFiji reads `sys.platform` instead of `os.name`, because Python has no `os.name`
+        with Java's spelling. Not an approximation: the two disagree on nothing that
+        matters here, and the alternative — hardcoding `True` because ADR 0001's target
+        is a Windows Fiji — would make the one caller
+        (`open_dialog.OpenDialog._open`'s `:174-175` slash rewrite) fire on a machine
+        where ij1's would not, which is the opposite of fidelity.
+        """
+        return sys.platform == "win32"
 
     # -- IJ.log, IJ.java:405 ----------------------------------------------
     def log(self, s):

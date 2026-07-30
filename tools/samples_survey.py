@@ -96,7 +96,25 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: 5% tolerance, and the suite went red on this assertion alone. Worth recording that the
 #: trigger worked rather than only that the number changed: nothing else in the run would
 #: have noticed, and a stale denominator is what #58 spent a ticket undoing.
-TRACKED_BYTES = 8_591_138
+#:
+#: **It fired again at [#61](https://github.com/aseeber/PyFiji/issues/61)**, at 8.69 MiB —
+#: a 6.0% move, mostly prose: a 962-line test file, a 574-line Nashorn probe, a findings
+#: document and three small measurement panes. Two things about that second firing are
+#: worth more than the number.
+#:
+#: **It only fired once the new files were *staged*.** `tracked_bytes` reads the **index**
+#: (see below), so an untracked file is invisible to it — every full-suite run of #61 was
+#: green until `git add`, and the review that found it ran after staging. That is the
+#: function working as documented rather than a flaw, but it means *"the suite was green"*
+#: is not the same claim before and after staging, and a ticket that adds files should run
+#: the suite once more after adding them. Written here because this is where the reader
+#: with the failing assertion arrives.
+#:
+#: **And 8.69 MiB is now 7.3× smaller than the 63.0 MiB of samples**, not eleven times.
+#: The *derived multiple* is what went stale in seven places before #58; it is not restated
+#: in prose anywhere any more, and `test_the_samples_dwarf_the_repository` divides rather
+#: than quoting a figure — which is why this update touches one constant and no documents.
+TRACKED_BYTES = 9_107_861
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

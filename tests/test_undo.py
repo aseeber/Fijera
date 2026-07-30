@@ -617,9 +617,16 @@ def test_edit_undo_is_registered_as_commands_undo():
 
 
 def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
-    """A class named after an ij1 file is only as transcribed as the branch you
-    reach. `Commands` has 31 arguments and one is built."""
-    for arg in ("open", "close", "save", "quit", "revert"):
+    """A class named after an ij1 file is only as transcribed as the branch you reach.
+
+    `Commands.run`'s chain is **eleven** `cmd.equals` tests — the count read 31 here and
+    in `ij1/commands.py` until #15 counted them against the tree — and **two** are now
+    built: `undo` since #33 and `open` since #61. So `"open"` has left this list, which
+    is the whole point of a test that enumerates the unbuilt arms rather than asserting a
+    number: the arm that got built is the one that fails the test.
+    """
+    for arg in ("close", "close-all", "save", "quit", "revert", "new", "ij", "tab",
+                "startup"):
         with pytest.raises(NotTranscribed, match="Commands.run"):
             Commands().run(arg)
 

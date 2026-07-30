@@ -913,11 +913,38 @@ DEFAULT_16BIT_RANGE = Key(
          "(ImagePlus.java:3160-3161), so it changes what a conversion exports.",
 )
 
+DIR_IMAGE = Key(
+    "dir.image", "",
+    load="Prefs.java:455, inside getDefaultDirectory",
+    save="Prefs.java:496-498, from OpenDialog.getDefaultDirectory()",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The folder `File ▸ Open...` opens on. Read only through "
+         "`OpenDialog.getDefaultDirectory`'s second arm (`OpenDialog.java:236-237` -> "
+         "`Prefs.getDefaultDirectory` -> here), and written by `savePreferences` from "
+         "whatever that getter last returned — so the dialog's own "
+         "`setDefaultDirectory` (`:54`) is what decides the next launch's value.\n"
+         "\n"
+         "**Read here and never written**, which is ADR 0011's rule and matters more "
+         "for this key than for any other in the registry: it is the one key the *user* "
+         "moves simply by opening a file, so a PyFiji that wrote it would rewrite a "
+         "teammate's committed line on any run that happened to open something. The "
+         "session-scoped `set` this module provides is the whole divergence, and it is "
+         "invisible in practice because ij1 only persists it inside "
+         "`savePreferences()`, which PyFiji does not call and which every measuring "
+         "script deliberately bypasses through `halt(0)`.\n"
+         "\n"
+         "Its value is one teammate's absolute path, so it is **not** in "
+         "`docs/wayfinder/ij-prefs-fixture.txt` as itself: the fixture carries "
+         "`C\\:\\\\fixture\\\\dir\\\\` in its place. #61's measurement records the "
+         "real one only as a shape — `set:len=26,sep=true` — for the same reason.",
+)
+
 REGISTRY: tuple[Key, ...] = (
     ROICOLOR, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
     USE_INVERTING_LUT,
     DO_SCALING, CALIBRATE_CONVERSIONS, AUTO_CONTRAST,
-    OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE,
+    OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE, DIR_IMAGE,
 )
 
 # ---------------------------------------------------------------------------
@@ -1007,13 +1034,64 @@ SHOW_ALL_SLICE_ONLY_BIT = Bit(
          "reason to key off `loaded` and not off agreement.",
 )
 
+JFILE_CHOOSER_BIT = Bit(
+    "JFILE_CHOOSER", 5, "Prefs.useJFileChooser", loaded=True, default=False,
+    note="Prefs.java:561. **The bit that decides which file dialog `File ▸ Open...` "
+         "shows**, read by `OpenDialog.java:48` and `:74`, `SaveDialog.java:33` and "
+         "`:51`, `DirectoryChooser.java:19` and `Commands.java:24`. The team's word has "
+         "it CLEAR, measured false at three moments of one launch "
+         "(`docs/wayfinder/open-dialog-env.tsv`), and PyFiji therefore builds the AWT "
+         "arm.\n"
+         "\n"
+         "**And the override PyFiji does not reproduce.** `ImageJ.java:208-214` sets "
+         "this field `true` on Windows at startup, and every conjunct of its condition "
+         "holds on the target desktop — `IJ.isWindows()`, a 625x116 frame so "
+         "`height>108`, and `jFileChooserSettingChanged` clear. It measures **false "
+         "anyway**, so the override did not fire. `frame.isResizable()` reads `true` and "
+         "`setResizable(false)` (`:200`) is the only such call in the file, so the "
+         "enclosing `if (mode!=NO_SHOW)` (`:198`) was false: Fiji does not construct "
+         "ij1's frame the way ij1's own `main` does. That is a Fiji-versus-ij1 finding "
+         "(`docs/wayfinder/fiji-vs-imagej1.md`) and not a rule of ij1, which is why the "
+         "bit is transcribed as loaded-and-believed with no Windows special case. The "
+         "arm was measured; the reason is explanatory. See "
+         "`docs/wayfinder/open-dialog.md`.",
+)
+
+USE_FILE_CHOOSER_BIT = Bit(
+    "USE_FILE_CHOOSER", 1, "Prefs.useFileChooser", loaded=True, default=False,
+    note="Prefs.java:587, in `options2`. **DEAD in 1.54p, and it is one character away "
+         "from the bit above** — which is the whole reason it is in this table. #61's "
+         "first trap was that `Prefs.useFileChooser` and `Prefs.useJFileChooser` are "
+         "different preferences in different words with OPPOSITE values on the team's "
+         "install: this one measures **true** and the other **false**, so confusing "
+         "them picks the wrong dialog with confidence.\n"
+         "\n"
+         "Dead as measured, not as read. Grepped over all of `ij/`: the field's only "
+         "appearances are its declaration (`Prefs.java:150`), the load (`:587`), the "
+         "save (`:623`) and `Options.java:124`/`:157` — the *\"Use file chooser to "
+         "import sequences\"* checkbox that displays and sets it. Nothing consumes it. "
+         "A scan of all 545 jars in the team's install for the identifier finds it in "
+         "only two classes outside ij1, `bUnwarpJ_` and `Trainable_Segmentation`, "
+         "neither of which is ij1's `Prefs` field. So the checkbox on screen remembers "
+         "an answer and changes nothing — `FolderOpener` names no chooser at all.\n"
+         "\n"
+         "It reads true because ij1 puts it in `options2`'s own default on every "
+         "non-Mac platform (`Prefs.java:584`), so a fresh Fiji has it set. A "
+         "preference that defaults ON and is read by nothing is the sharpest form of "
+         "#33's lesson, and this note is where a later reader meets it.",
+)
+
 OPTIONS_BITS: tuple[Bit, ...] = (
     MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
     ANTIALIASED_TOOLS_BIT, ANTIALIASING_BIT, DOUBLE_BUFFER_BIT,
-    SHOW_ALL_SLICE_ONLY_BIT,
+    SHOW_ALL_SLICE_ONLY_BIT, JFILE_CHOOSER_BIT,
 )
 
-OPTIONS2_BITS: tuple[Bit, ...] = ()
+#: **No longer empty, as of #61.** `bit()` picks the word off membership here, so a
+#: bit of `options2` that was not in this tuple would be masked against `options` —
+#: silently, and with an answer that is sometimes right. `USE_FILE_CHOOSER` at
+#: position 1 would have read `ANTIALIASING`'s bit out of the wrong word.
+OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT,)
 
 #: The four bits of the team's `prefs.options` that differ from ij1's default,
 #: none of which is loaded. Their arithmetic is asserted in the test suite:

@@ -19,6 +19,7 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
+from pyfiji.ui import open_dialog as open_dialog_ui
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
@@ -220,6 +221,13 @@ class MainWindow(QWidget):
         # back. `ui/generic_dialog` owns both ends because the reason for the hop is
         # Qt's thread affinity, which is a `ui/` fact and not ij1's.
         generic_dialog_ui.install(self)
+        # The **third** backwards seam, and the second modal one: `File ▸ Open...`'s file
+        # dialog. Separate from `generic_dialog`'s because the payload is three strings
+        # rather than a laid-out `GenericDialog` — #61 measured that ij1 hands this whole
+        # window to the platform (`OpenDialog.java:159-188`), so there is nothing here to
+        # position or measure. `ui/open_dialog` says why that makes it the one surface
+        # PyFiji does not draw.
+        open_dialog_ui.install(self)
         # The second backwards seam, and the first one a *command* needs to open a
         # window with: `ImagePlus.show`. Emit-and-wait like the dialog's, because
         # ij1's `show()` is synchronous and leaves the new image current on the next
