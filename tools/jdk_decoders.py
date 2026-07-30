@@ -46,7 +46,7 @@ SAMPLES = REPO / "build" / "samples"
 #: form: no URL serves them, no `command-effects.tsv` row records them, and regenerating
 #: them needs Fiji's bundled JRE. The other 160 stress specimens stay under gitignored
 #: `build/` because their value is a one-time measurement of *scale* already recorded in
-#: `jdk-decoders-stress-python.tsv`, and 5.58 MiB against a 7.09 MiB tree is the multiple
+#: `jdk-decoders-stress-python.tsv`, and 4.99 MiB against a 7.67 MiB tree is the multiple
 #: ADR 0012 refused 63.0 MiB and 15.1 MB for.
 SPECIMENS = REPO / "docs" / "wayfinder" / "jdk-specimens"
 PYENV = REPO / "docs" / "wayfinder" / "jdk-decoders-python-env.tsv"

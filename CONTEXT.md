@@ -42,6 +42,20 @@ upstream revision. Contrast **scaffolding**.
 something plausible and will be replaced once the corresponding ij1 class is
 transcribed.
 
+**Route** — which of the JDK's two front doors a file's bytes went through before ij1 saw
+them: `Toolkit.createImage`, reaching `sun.awt.image.*`, or `ImageIO.read`, reaching
+`com.sun.imageio.plugins.*`. **The route and not the format is what decides the
+representation ij1 ends up with**
+([#53](https://github.com/aseeber/PyFiji/issues/53), built by
+[#57](https://github.com/aseeber/PyFiji/issues/57)): the same indexed palette with a
+transparent entry becomes a 24-bit `ColorProcessor` in a PNG and an 8-bit indexed
+`ByteProcessor` in a GIF, because `openUsingImageIO` composites onto white first and
+`Toolkit` never asks. The JDK ships **six** decoders for three formats and ij1 uses three of
+them — `Toolkit` for JPEG and GIF, `ImageIO` for PNG — so *"the JPEG decoder"* names a choice
+ij1 made rather than a property of a JPEG. `ij1/awt_image.py` is the seam, and it is the one
+module here whose target is another implementation rather than ij1
+([ADR 0015](docs/adr/0015-evidence-for-another-implementation.md)).
+
 **Mechanism** — a thing PyFiji builds **once**, beneath the level of a command, that
 several menu rows then wait on: preferences, threading, `GenericDialog`, the readers, the
 stack chrome, the reference apparatus.
@@ -53,12 +67,13 @@ refusal uses. `executer.NeedsMechanism` names what **PyFiji** lacks for a row, a
 different moments: `NotBuilt` while PyFiji has no transcription of the class, and
 `NeedsMechanism` once it *has* the class and the gap is further down — the
 `File ▸ Open Samples` rows whose ij1 class is `ij.plugin.URLOpener`, which PyFiji built
-and opens **18** rows with while **18** still refuse (25 refused when
+and opens **34** rows with while **2** still refuse (25 refused when
 [#47](https://github.com/aseeber/PyFiji/issues/47) coined the class; `executer`'s two
 dictionaries are the count, and no prose here restates it). The class was `NeedsDecoder`
-until
-[#58](https://github.com/aseeber/PyFiji/issues/58); the thirty-second caution has why the
-word had to change and what let it drift.
+until [#58](https://github.com/aseeber/PyFiji/issues/58) and
+[#57](https://github.com/aseeber/PyFiji/issues/57) is why the word had to change: it built
+every remaining row whose gap really was a decoder, leaving two that wait on AWT font
+metrics. The thirty-second caution has what let the drift happen.
 
 **Measured** — values read out of the **running** install rather than out of
 source: `pyfiji.fiji_toolset`, `pyfiji.fiji_status_bar` and `pyfiji.fiji_menubar`. A
@@ -287,7 +302,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-two standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-three standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -634,11 +649,18 @@ while all 144 dot-prefixed keys survive whether or not their plugin is loaded.
 **Fourteenth: what is installed is not what ships, and a dependency's cost is measured
 against the manifest ([#31](https://github.com/aseeber/PyFiji/issues/31)).** Two documents
 recorded Pillow as *"already a baseline dependency"* and priced it at **0 MB**, on the
-strength of its being importable in the repo's `.venv`. It is a `tools` extra (and a `dev`
-one as of [#58](https://github.com/aseeber/PyFiji/issues/58), which asserts Pillow's own
-output), imported
-nowhere in `src/`, so the real figure is **15.1 MB** — ten times the 1.5 MB of the package it
-was being weighed against, which inverted the comparison it was there to inform. #28 had
+strength of its being importable in the repo's `.venv`. At the time it was a `tools` extra
+imported nowhere in `src/`, so the real figure was **15.1 MB** — ten times the 1.5 MB of the
+package it was being weighed against, which inverted the comparison it was there to inform.
+
+> **Pillow is a baseline dependency as of [#57](https://github.com/aseeber/PyFiji/issues/57),
+> and that does not weaken this caution — it is the caution being *applied*.** The figure was
+> re-measured (15,393,549 bytes) rather than re-quoted, the named alternative was installed
+> into a scratch tree and run rather than read about (`simplejpeg` 1.9.0, 0.83 MiB, exact on
+> all eleven JPEG rows), and the reason to pay it is that the sixteen rows ij1 hands to the
+> JDK need *something* where PGM needed nothing and TIFF had a better 1.5 MB answer. ADR 0012
+> has the weighing. What the caution forbids is pricing a dependency at 0 MB because it is
+> importable; what it permits is paying a measured price for a measured gain. #28 had
 already met the mirror image and not generalised it: `imageio` is named in #5's table and is
 **not** installed here, so those rows describe some other environment.
 
@@ -1027,6 +1049,28 @@ becoming imprecise, it was becoming false. Sibling to the thirteenth and fourtee
 shape — a stored value with no reader, an installed package with no importer, and now a
 name with no instance — and the same fix applies, which is to ask what the thing is *true
 of* rather than what it is attached to.
+
+**Thirty-third: *"this branch cannot fire"* is a claim about today's inputs, and nothing
+tests it ([#57](https://github.com/aseeber/PyFiji/issues/57)).**
+`image_window.cascade_base`'s docstring said the `:190-194` clamp *"cannot fire for any
+measured row: the widest sample is 121 px"*, and `next_location`'s said of the `:179`
+cascade reset *"no measured row reaches this"*. Both were **true when written** — #49's
+eleven rows are all small — and both became false the moment `File ▸ Open Samples` grew a
+wide image. Four of #57's rows take them: `Embryos` at 1600 px, `Tree Rings` 1796,
+`Particles` 2000 and `Nile Bend` 4200, whose recorded `img.win` x-coordinates are 950, 754,
+550 and **5** rather than the cascade's 1552. It surfaced as five wrong cells, and nothing
+pointed at either sentence.
+
+**So an inertness claim needs the same treatment as a count: put it where it runs, or write
+down what would make it fire.** The cheap version is to state the *threshold* rather than
+the verdict — "the clamp fires above 1008 px and the widest sample is 121" says when to look
+again, where "cannot fire" does not. The expensive version, worth it wherever the branch
+reaches pixels, is a test that drives it on a synthetic input, so the code is exercised while
+no real row needs it — which is what `test_bat_cochlea_volume.py` now does at both of the
+clamp's steps, `Nile Bend` being the only measured row that reaches the second. Sibling to
+the twenty-second (a path only the tests have ever driven) read backwards: there the tests
+were the *only* driver, here they were not a driver at all, and either way a branch's
+behaviour is something nobody has seen.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

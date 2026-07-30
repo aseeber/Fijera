@@ -252,10 +252,81 @@ no Fiji.
 > form: no URL serves them, no `command-effects.tsv` row records them, and regenerating
 > them needs Fiji's bundled JRE. They are the first reader evidence here that needs neither
 > Fiji nor the network. **The arithmetic above is unchanged and is what chose the number**:
-> the other 160 specimens from the same probe stay in `build/` at 5.58 MiB, which against a
-> 7.09 MiB tree is the multiple this ADR refused 63.0 MiB and 15.1 MB for. What separates
+> the other 160 specimens from the same probe stay in `build/` at 4.99 MiB, which against a
+> 7.67 MiB tree is the multiple this ADR refused 63.0 MiB and 15.1 MB for. What separates
 > them is not size but what each set is evidence *of* — the nine discriminate every run, the
 > 160 discriminated once and their result is already tabulated.
+
+> **THIS ADR'S OWN REFUSAL OF PILLOW IS REVERSED BY
+> [#57](https://github.com/aseeber/PyFiji/issues/57), and the gap it named is what replaced
+> it.** `pyproject.toml`'s `dependencies` now carries `Pillow>=10`, and the comment that
+> said *"Pillow is NOT a baseline dependency"* is gone with the `tools` extra it justified.
+> The obligation this discharges is the one #51 discharged for the 63.0 MiB of sample
+> bytes: a named gap does not close silently.
+>
+> **What the sixteen rows are, and why no smaller answer covers them.** `File ▸ Open Samples`
+> holds 11 JPEG, 4 GIF and 1 PNG whose pixels ij1 does not compute — it hands the bytes to
+> the JDK and keeps what comes back (`Opener.java:700`, `:754`). So there is no ij1
+> arithmetic to transcribe and no third decision like PGM's, where the format needed
+> nothing at all. Something has to decode them.
+>
+> **The alternative was measured, not argued, and it is real.** This ADR named *"a
+> hand-written PNG reader over stdlib `zlib` plus a smaller JPEG binding, if one exists"*.
+> One does: **`simplejpeg` 1.9.0, 0.83 MiB**, statically linked against the same
+> libjpeg-turbo (verified from the binary's import table — only the CRT and `python310.dll`),
+> and it reproduces **all eleven** JPEG rows' `img.px` digests exactly. #53's *"there is no
+> `pip` here"* had also expired: `uv` is on this machine, so the candidate was installed into
+> a scratch tree and run rather than read about.
+>
+> | | installed | covers | new decoder code |
+> | --- | --- | --- | --- |
+> | **Pillow 12.3.0** | **15,393,549 B** (14.68 MiB) | all 16 rows and all 9 specimens | none |
+> | `simplejpeg` 1.9.0 | 871,746 B (0.83 MiB) | 11 rows, measured exact | PNG and GIF, by hand |
+>
+> **Four reasons the 13.85 MiB is not worth taking, in order of weight.**
+>
+> 1. **A hand-written decoder has no version to name, and that is a loss rather than a
+>    saving.** [ADR 0015](0015-evidence-for-another-implementation.md) settled that a row
+>    whose target is another implementation is evidenced by a digest, a **named library
+>    version** and discriminating specimens. Pillow and `simplejpeg` both satisfy it; own
+>    code satisfies the digest and the specimens and has nothing to scope the claim to. The
+>    PNG claim already rests on **one** real row (findings §12 — interlace, `gAMA`, `iCCP`
+>    and `sRGB` are untouched), and making PyFiji's own code carry that thin evidence is
+>    worse than making a widely-exercised library carry it.
+> 2. **Where fidelity is actually hard the two options are identical**, so the whole saving
+>    is on the two formats where writing a decoder is pure cost. JPEG is the only lossy one
+>    and the only one where bit-exactness is a property of shared arithmetic rather than of
+>    the format; both candidates *are* libjpeg-turbo, so they tie there — including on the
+>    4:4:0 divergence [#59](https://github.com/aseeber/PyFiji/issues/59) owns, which this
+>    decision does not move. PNG and GIF are lossless and exactly specified: a hand-written
+>    reader would be *correct*, just 500-odd lines bought at 13.85 MiB.
+> 3. **This is this ADR's arithmetic applied, not overturned.** It refused `imagecodecs` at
+>    68.1 MB against a ~206 MB install (33%), and Pillow at 15.1 MB *for a format that needed
+>    nothing* — PGM needs no dependency and TIFF had a 1.5 MB alternative that was strictly
+>    better, reading an ij1 header where Pillow cannot open the file at all. Neither holds
+>    here: these sixteen rows need *something*, and the cheapest thing that covers all of
+>    them is this. 13.85 MiB is 6.7% of an install whose largest component is a Qt build
+>    [ADR 0004](0004-licences.md) already accepted at 210.9 MB.
+> 4. Fifteen of the sixteen rows are `Toolkit`'s and one is `ImageIO`'s, and the split is
+>    ij1's dispatch rather than a format property — so a per-format packaging decision would
+>    have been answering the wrong question in any case.
+>
+> **The uncomfortable number, stated rather than buried: 69.9% of Pillow is capabilities
+> PyFiji will never use.** Of the 14.68 MiB, `_avif.pyd` is **7.53 MiB**, `_imagingft`
+> (FreeType) 2.07, `_webp` 0.40 and `_imagingcms` (LittleCMS) 0.26 — 10.26 MiB for AVIF,
+> WebP, text rendering and colour management, none of which is reachable from anything here.
+> The extension that decodes these sixteen rows is `_imaging.pyd`, **2.51 MiB**. So the
+> irreducible cost of the *capability* is nearer 2.5 MiB and the other 12.2 is Pillow's
+> packaging, which cannot be pip-installed apart. That waste is real and it belongs to the
+> **packaging question** — beside the Qt prune this ADR already left there — rather than to a
+> reader's: a bundled artifact that prunes unreachable extension modules would recover most
+> of it, and nothing about these sixteen rows depends on whether it does.
+>
+> **The denominator is this ADR's and was not re-measured.** The venv this work ran in is a
+> development tree carrying `wx`, `dearpygui` and the full `PySide6` metapackage — 762.8 MiB
+> — which is not what the artifact installs, so quoting it as *"the install"* would be
+> `CONTEXT.md`'s twenty-first caution: a derived quantity inheriting the weakest provenance
+> of its terms. The ~206 MB above is the figure this ADR recorded, used as recorded.
 
 **67 mutations, all caught — and three of them were caught by changing the code.**
 Nine of the first sixty-one survived, and unlike [#33](https://github.com/aseeber/PyFiji/issues/33)
@@ -286,6 +357,19 @@ reading the array it was mutating, so it reproduced the defect it claimed to rem
 which belongs to the packaging question along with the Qt prune; the other 17 formats
 `Opener` sniffs; writing anything at all; and the three composite modes, which need
 something that renders more than one channel.
+
+> **Three of the 17 are decided above** — DICOM by #55, and JPEG and PNG by #57, which put
+> both in `opener.TRANSCRIBED_TYPES` so a folder of either imports. **GIF is deliberately
+> not**, and it is the one entry where the same file behaves differently on two paths:
+> `getFileType`'s `case GIF` reaches `ij.plugin.GIF_Reader` (`Opener.java:355-356`), which
+> nothing here transcribes and nothing has measured, while `openCachedImage` avoids that
+> reader by name for a **cached sample** only (`:536-537`, on ij1's own comment that it
+> *"does not correctly handle inverting LUTs"*). So `Blobs` opens through
+> `File ▸ Open Samples` and the same bytes refuse through an import. That is ij1's
+> asymmetry reproduced, not a gap in the set — and `Blobs`' own `img.lut=256:6791bece` is the
+> inverting LUT the comment names, so the four GIF rows are their own evidence for taking
+> the branch. **And the packaging question gained a term**: 12.2 MiB of unreachable Pillow
+> extension modules, above.
 
 > **One of the 17 is decided by [#55](https://github.com/aseeber/PyFiji/issues/55): DICOM.**
 > `ij1/dicom.py` transcribes `DicomDecoder`'s tag walk and `DICOM.run`'s uncompressed

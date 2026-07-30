@@ -284,9 +284,11 @@ def test_every_persisted_key_cites_both_ends_and_a_timing():
 
 def test_every_session_scoped_key_says_why_it_is_not_persisted():
     """A bare `persisted=False` would be an assertion; the note is the evidence.
-    Four of them, each failing the check a different way."""
+    Five of them, each failing the check a different way — and the fifth, #57's
+    `OPEN_GRAYSCALE_JPEGS_AS_RGB`, fails it the most completely: no key, no bit constant
+    and nothing commented out either, so its only writer is a macro function."""
     session = [k for k in prefs.REGISTRY if not k.persisted]
-    assert len(session) == 4
+    assert len(session) == 5
     for k in session:
         assert k.note, f"{k.name} claims to be session-scoped without saying why"
         assert not k.read_from_file

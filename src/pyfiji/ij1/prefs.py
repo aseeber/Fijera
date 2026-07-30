@@ -887,6 +887,21 @@ AUTO_CONTRAST = Key(
          "the pixels a conversion would export.",
 )
 
+OPEN_GRAYSCALE_JPEGS_AS_RGB = Key(
+    "prefs.openGrayscaleJpegsAsRGB", False,
+    note="Declared at Prefs.java:199 and **never loaded and never saved** — no bit "
+         "constant, no key, and nothing commented out either, which is what "
+         "separates it from CALIBRATE_CONVERSIONS. Grepped: the field has exactly "
+         "three appearances in 1.54p — the declaration, its one reader "
+         "(Opener.java:788) and one writer, Functions.java:4794's `setOption` "
+         "macro function. So `false` is not a measurement of one JVM but a "
+         "property of the application: a fresh Fiji cannot have it true, and the "
+         "only way to see the other branch is a macro. When true, three "
+         "File > Open Samples rows stay 24-bit — Dot Blot, TEM Filter and "
+         "Centipede Drawing (45KB) — so the default is load-bearing for their "
+         "recorded img.bd and img.px.",
+)
+
 DEFAULT_16BIT_RANGE = Key(
     "16-bit range", 0,
     note="ImagePlus.default16bitDisplayRange (ImagePlus.java:98), reachable only "
@@ -901,7 +916,8 @@ DEFAULT_16BIT_RANGE = Key(
 REGISTRY: tuple[Key, ...] = (
     ROICOLOR, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
     USE_INVERTING_LUT,
-    DO_SCALING, CALIBRATE_CONVERSIONS, AUTO_CONTRAST, DEFAULT_16BIT_RANGE,
+    DO_SCALING, CALIBRATE_CONVERSIONS, AUTO_CONTRAST,
+    OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE,
 )
 
 # ---------------------------------------------------------------------------

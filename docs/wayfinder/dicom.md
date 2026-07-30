@@ -10,8 +10,13 @@ big-endian TIFF, and never reaches `ij.plugin.DICOM` at all.
 
 Both rows are built, so `File ▸ Open Samples` goes from **16 rows open and 20 refusing to
 18 and 18**. The survey tool's own line counts *rows that run* rather than rows that open an
-image, so it reads `19 run, 18 refuse` — the extra one is `Cache Sample Images `, which runs
+image, so it read `19 run, 18 refuse` — the extra one is `Cache Sample Images `, which runs
 and opens nothing.
+
+> Both figures have moved on: [#57](https://github.com/aseeber/PyFiji/issues/57) built the
+> sixteen rows the JDK decodes, so the submenu is **34 open and 2 refusing** and the tool
+> reads `35 run, 2 refuse`. Left as written because it is this ticket's own arithmetic;
+> `executer`'s two dictionaries are the count, and no document should be read for it.
 
 ## 1. The ratio the ticket warned about is 84% data table
 

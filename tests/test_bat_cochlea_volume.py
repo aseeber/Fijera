@@ -375,7 +375,7 @@ def test_the_window_is_1576_153_153_236_and_every_term_is_derived(ran):
     """
     assert cs.snapshot()["img.win"] == "1576,153,153,236"
 
-    base = image_window.cascade_base(cs.MAIN_WINDOW_BOUNDS, cs.MAX_WINDOW)
+    base = image_window.cascade_base(cs.MAIN_WINDOW_BOUNDS, cs.MAX_WINDOW, 0)
     assert base == (1552, 121)                              # the reference's env row
     assert base[1] == cs.MAIN_WINDOW_BOUNDS[1] + cs.MAIN_WINDOW_BOUNDS[3] + 5
     x = base[0] + 2 * image_window.XINC
@@ -424,8 +424,8 @@ def test_the_cascade_steps_by_twelve_and_sixteen_and_wraps_after_six():
     not the position, so `xloc` is reset rather than merely clamped.
     """
     cascade = image_window.WindowCascade()
-    base, mw = (1552, 121), cs.MAX_WINDOW
-    got = [cascade.next_location(64, n, base, mw) for n in range(1, 8)]
+    ijf, mw = cs.MAIN_WINDOW_BOUNDS, cs.MAX_WINDOW
+    got = [cascade.next_location(64, n, ijf, mw) for n in range(1, 8)]
     assert got[:6] == [(1552, 121), (1564, 137), (1576, 153),
                        (1588, 169), (1600, 185), (1612, 201)]
     assert got[6] == (1552, 121)
@@ -440,26 +440,54 @@ def test_the_cascade_restarts_when_its_own_window_is_the_only_one():
     a test of its own rather than living in the walk above.
     """
     cascade = image_window.WindowCascade()
-    base, mw = (1552, 121), cs.MAX_WINDOW
-    assert cascade.next_location(64, 1, base, mw) == (1552, 121)
-    assert cascade.next_location(64, 2, base, mw) == (1564, 137)
+    ijf, mw = cs.MAIN_WINDOW_BOUNDS, cs.MAX_WINDOW
+    assert cascade.next_location(64, 1, ijf, mw) == (1552, 121)
+    assert cascade.next_location(64, 2, ijf, mw) == (1564, 137)
     # A window arriving as the only one restarts the cascade even mid-column.
-    assert cascade.next_location(64, 1, base, mw) == (1552, 121)
+    assert cascade.next_location(64, 1, ijf, mw) == (1552, 121)
 
 
 def test_a_wide_image_restarts_the_cascade_too():
     """`:179` — wider than half the work area, and the base already marched right.
 
     `xbase > maxWindow.x + 5 + XINC*6` is 77, so a base of 1552 is past it and any image
-    over 1280 px wide restarts. No measured row reaches this: the widest sample frame is
-    153 px.
+    over 1280 px wide restarts.
+
+    **This said "no measured row reaches this" until #57, and four now do.** `Embryos`
+    (1600), `Tree Rings` (1796), `Particles` (2000) and `Nile Bend` (4200) all take the
+    branch, and because the restart recomputes the base with *this* image's width, the
+    `:190-194` clamp comes with it — so the restart does not put them back at 1552 as a
+    narrow image would be. The threshold is asserted from both sides at 1280/1281 and the
+    clamp's two steps are `test_a_wide_image_is_pulled_left_and_a_wider_one_flush_left`.
     """
     cascade = image_window.WindowCascade()
-    base, mw = (1552, 121), cs.MAX_WINDOW
-    cascade.next_location(64, 1, base, mw)
-    cascade.next_location(64, 2, base, mw)
-    assert cascade.next_location(1281, 3, base, mw) == (1552, 121)
-    assert cascade.next_location(1280, 4, base, mw) == (1564, 137)
+    ijf, mw = cs.MAIN_WINDOW_BOUNDS, cs.MAX_WINDOW
+    cascade.next_location(64, 1, ijf, mw)
+    cascade.next_location(64, 2, ijf, mw)
+    # 1281 restarts; the base it restarts to is clamped by the same width, and
+    # `1552 + 1281 = 2833` overflows 2560, so it is `2560 - 1281 - 10`.
+    assert cascade.next_location(1281, 3, ijf, mw) == (1269, 121)
+    assert cascade.next_location(1280, 4, ijf, mw) == (1281, 137)
+
+
+def test_a_wide_image_is_pulled_left_and_a_wider_one_flush_left():
+    """`:190-194`'s two steps, one measured row each — see `image_window.cascade_base`.
+
+    Step one pulls the base to `maxWindow.x + maxWindow.width - width - 10`; step two
+    fires when that lands left of `maxWindow.x` and puts it at `maxWindow.x + 5`. Only
+    `Nile Bend`, at 4200 px against a 2560 px work area, reaches the second — which is why
+    two rows are needed for the pair to be evidence rather than one row and a reading.
+    """
+    ijf, mw = cs.MAIN_WINDOW_BOUNDS, cs.MAX_WINDOW
+    assert image_window.cascade_base(ijf, mw, 0) == (1552, 121)       # unclamped
+    assert image_window.cascade_base(ijf, mw, 1508)[0] == 1042        # Centipede Mivart
+    assert image_window.cascade_base(ijf, mw, 1600)[0] == 950         # Embryos
+    assert image_window.cascade_base(ijf, mw, 1796)[0] == 754         # Tree Rings
+    assert image_window.cascade_base(ijf, mw, 2000)[0] == 550         # Particles
+    assert image_window.cascade_base(ijf, mw, 4200)[0] == 5           # Nile Bend, step 2
+    # The boundary between the two steps: 2550 leaves x=0 and 2551 overshoots to x=5.
+    assert image_window.cascade_base(ijf, mw, 2550)[0] == 0
+    assert image_window.cascade_base(ijf, mw, 2551)[0] == 5
 
 
 # ---------------------------------------------------------------------------
@@ -585,19 +613,27 @@ def test_a_cached_gif_refuses_with_ij1s_own_reason(tmp_path, cached_sample):
     """`:536-537` — ij1 sends a cached `.gif` to `openJpegOrGif`, not to `GIF_Reader`.
 
     Its comment says why, verbatim: *"ij.plugin.GIF_Reader does not correctly handle
-    inverting LUTs"*. Four `File ▸ Open Samples` rows reach it and all four are in
-    `executer.OPEN_SAMPLES_GAPS`, so the arm is a refusal rather than a route — and the
-    message carries ij1's reason so the next reader starts from `com.sun.imageio`
-    rather than from ij1's own reader.
+    inverting LUTs"*, and `Blobs` records `img.lut=256:6791bece` — an inverting LUT, which
+    is exactly the class of file the comment names.
+
+    **This asserted a refusal until #57 and now asserts the route**, which is the same
+    claim from the other side: the arm has to reach `openJpegOrGif`'s Toolkit decode and
+    *not* `getFileType`'s `case GIF`. The discriminator is that the two really do differ —
+    `open_image` on the same file raises and names `GIF_Reader`, so a version of this arm
+    that fell through to `open_image` would fail here rather than quietly taking ij1's
+    other path.
 
     The file has to be **present** for this to test anything: the existence check is one
-    line above, so a missing `blobs.gif` gives the cache-miss message and this would pass
-    on the wrong refusal.
+    line above, so a missing `blobs.gif` gives the cache-miss message.
     """
-    cached_sample("Blobs")
+    path = cached_sample("Blobs")
     cs.precondition("a", tmp_path / "a")
-    with pytest.raises(NotTranscribed, match="inverting LUTs"):
-        opener.open_cached_image("http://imagej.net/images/blobs.gif")
+    imp = opener.open_cached_image("http://imagej.net/images/blobs.gif")
+    assert imp.title == "blobs.gif"
+    assert imp.original_file_info().file_format == opener.FORMAT_GIF_OR_JPG
+    # The other route, on the same bytes, is still a refusal that names ij1's reader.
+    with pytest.raises(NotTranscribed, match="GIF_Reader"):
+        opener.open_image(path)
 
 
 def test_the_warm_path_opens_without_touching_the_network(tmp_path, cached_zip,

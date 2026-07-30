@@ -13,21 +13,24 @@ It is also `File ▸ Import ▸ URL...` (`import08`).
   **five** arms (`:75-104`), two of which launch a browser.
 * a path ending `StartupMacros.txt` installs macros, and PyFiji has no interpreter.
 
-A sample name reaching `open_sample` **opens the image for eleven of the 36 and refuses
-for 25**, and it refuses from *inside* rather than at the door: which rows work is a
-property of ADR 0012's reader set and of the `CompositeImage` gate, not of this dispatch,
-so `executer.OPEN_SAMPLES_GAPS` answers a click before it gets here and the arms below name
-what is missing when one does. After #50 nothing in the submenu is silent — every row
-either opens or says what is absent.
+A sample name reaching `open_sample` **opens the image for 34 of the 36 and refuses for
+2** — read the split off `executer`'s two dictionaries, not off this sentence, which has been
+wrong four times. It refuses from *inside* rather than at the door: which rows work is a
+property of ADR 0012's reader set, not of this dispatch, so `executer.OPEN_SAMPLES_GAPS`
+answers a click before it gets here and the arms below name what is missing when one does.
+After #50 nothing in the submenu is silent — every row either opens or says what is absent,
+and after #57 the two that refuse name an AWT surface rather than a decoder.
 
-TIER (ADR 0014) — **invariant, for all twelve rows this module puts on screen.**
-`Cache Sample Images ` moves nothing #43's reference has a column for, and each of the
-eleven image rows has a cell identical against the 8-bit and the 16-bit specimen: the row
-replaces the front image outright, so nothing about the outgoing one survives into the
-observable. Measured, in `docs/wayfinder/command-effects.tsv`'s `tier` column, and asserted
-against both recorded cells in `tests/test_bat_cochlea_volume.py` and
-`tests/test_open_samples_rows.py` rather than as cross-specimen agreement, which an unbuilt
-row satisfies for free.
+TIER (ADR 0014) — **invariant, for all thirty-five rows this module puts on screen.**
+`Cache Sample Images ` moves nothing #43's reference has a column for, and **every** image
+row has a cell identical against the 8-bit and the 16-bit specimen: the row replaces the
+front image outright, so nothing about the outgoing one survives into the observable.
+Measured, in `docs/wayfinder/command-effects.tsv`'s `tier` column, and asserted against both
+recorded cells in `tests/test_bat_cochlea_volume.py`, `tests/test_open_samples_rows.py`,
+`tests/test_composite_image.py` and `tests/test_jdk_decoded_rows.py` rather than as
+cross-specimen agreement, which an unbuilt row satisfies for free. (This said *"each of the
+eleven image rows"* through #52, #55 and #57 while the heading above it was corrected three
+times — the same drift the paragraph below warns about, in the paragraph doing the warning.)
 
 WHAT THIS ROW'S EVIDENCE IS, SINCE IT HAS NO OBSERVABLE
 ------------------------------------------------------
@@ -368,8 +371,12 @@ def open_sample(url_or_name):
 
     NOT TRANSCRIBED, and each one is somebody's ticket rather than a shortcut:
 
-    * **`:37-38`, `convertGrayJpegTo8Bits`** for a `COLOR_RGB` result. No zipped-TIFF
-      row can be RGB and every JPEG row is in `executer.OPEN_SAMPLES_GAPS`.
+    * **`:37-38`, `convertGrayJpegTo8Bits`** for a `COLOR_RGB` result. **Still not
+      transcribed here, and #57 is why it is not needed here**: no zipped-TIFF row can be
+      RGB, and the eleven JPEG rows reach the *same* call one layer down, inside
+      `opener.open_jpeg_or_gif` (`Opener.java:708-709`). Two call sites in ij1, one of them
+      unreachable from this path — so a transcription of this line would fire on nothing and
+      a reader who saw it missing would look for the collapse in the wrong module.
     * **`:39`, `WindowManager.checkForDuplicateName = true`**, which makes the *next*
       `addWindow` rename a colliding title. PyFiji's `make_unique_name` exists
       (`window_manager.py`) and nothing sets a flag to arm it; the eleven sample titles

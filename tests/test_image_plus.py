@@ -383,9 +383,21 @@ def test_entry_255_is_never_examined():
     assert Lut(pal).is_inverted()
 
 
-def test_a_lut_must_be_256_by_3():
-    with pytest.raises(ValueError):
-        Lut(np.zeros((128, 3), np.uint8))
+def test_a_lut_holds_one_to_256_entries_of_three_bytes():
+    """**Up to 256, and `LUT.java:19-22` is why it is not exactly 256.**
+
+    `LUT(byte[],byte[],byte[])` requires 256 (`:15-17`), but the second constructor
+    documents *"'size' must be less than or equal to 256"* — and `ImageProcessor.cm` is a
+    plain `IndexColorModel` of whatever size the file's palette holds. This asserted
+    exactly 256 until #57, which was stricter than ij1 and unobservable until a row
+    carried a short palette: `centipede-mivart.png` is 2-entry indexed and Fiji records
+    its `img.lut` as `2:47e37c66`.
+    """
+    assert len(Lut(np.zeros((2, 3), np.uint8)).palette) == 2
+    assert len(Lut(np.zeros((256, 3), np.uint8)).palette) == 256
+    for bad in ((0, 3), (257, 3), (256, 4)):
+        with pytest.raises(ValueError):
+            Lut(np.zeros(bad, np.uint8))
 
 
 # -- plane sources ----------------------------------------------------------

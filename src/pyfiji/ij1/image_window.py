@@ -600,13 +600,17 @@ def frame_size(img_w, img_h, mag=1.0, selector_heights=()):
             + top - TEXT_GAP + bottom)                         # :41
 
 
-def cascade_base(main_bounds, max_window):
+def cascade_base(main_bounds, max_window, img_w):
     """ImageWindow.setLocationAndSize's `ij!=null` branch, ImageWindow.java:186-205.
 
         Rectangle ijBounds = ij.getBounds();
         if (ijBounds.y-maxWindow.x<maxWindow.height/8) {
             xbase = ijBounds.x;
-            if (xbase+width>maxWindow.x+maxWindow.width) { ... }
+            if (xbase+width>maxWindow.x+maxWindow.width) {
+                xbase = maxWindow.x+maxWindow.width - width - 10;
+                if (xbase<maxWindow.x)
+                    xbase = maxWindow.x + 5;;
+            }
             ybase = ijBounds.y + ijBounds.height + 5;
         } else { ... centre it instead ... }
         xbase = Math.max(xbase, maxWindow.x);
@@ -624,18 +628,43 @@ def cascade_base(main_bounds, max_window):
     x=2560 and the test becomes `0 - 2560 < 174`, still true for a different reason.
     It reads as though `maxWindow.y` were meant. Reproduced as written.
 
-    The `:190-194` clamp — pull the base left when the image would overflow the right
-    edge, then to `maxWindow.x + 5` if that overshoots — tests `xbase + width` and so
-    depends on the *image's* width rather than on the base alone; it belongs to the
-    window, not here. It cannot fire for any measured row: the widest sample is 121 px,
-    and `1552 + 121` is 1673 against a right edge of 2560. (121 is the width; that the
-    cascade's `ybase` is also 121 on this desktop is a coincidence.) Not transcribed;
+    **THE `:190-194` CLAMP IS LIVE, AND #57 IS WHAT MADE IT SO.** This docstring used to
+    say it *"cannot fire for any measured row: the widest sample is 121 px"*, which was
+    true of #49's eleven and false the moment `File ▸ Open Samples` grew a wide image.
+    `Embryos` is 1600 px, `Tree Rings` 1796, `Particles` 2000 and `Nile Bend` 4200 — and
+    the four rows' recorded `img.win` x-coordinates are 950, 754, 550 and **5**, none of
+    them the cascade's 1552. So the clamp is not a corner: it decides where four of
+    thirty-four rows open.
+
+    The arithmetic, and it is two steps rather than one. `1552 + 1600 = 3152` overflows a
+    right edge of 2560, so the base is pulled to `2560 - 1600 - 10 = 950`. For `Nile Bend`
+    that first step gives `2560 - 4200 - 10 = -1650`, which is left of `maxWindow.x`, so
+    the **second** step takes over and puts it at `maxWindow.x + 5 = 5`. An image wider
+    than the whole work area therefore opens flush left with a 5 px margin rather than
+    at a negative x — and only `Nile Bend` shows it, which is why the two steps needed a
+    row each to be evidence rather than one row and a plausible reading.
+
+    **`img_w` is required and has no default, which is the thirty-third caution applied to
+    this function rather than merely recorded in it.** A default of 0 would have made the
+    clamp opt-in, and *"0 + xbase can never overflow"* is itself an inertness claim resting on
+    the main window being at x=1552 — the twenty-eighth caution records a monitor at x=2560,
+    where `mx + mw` is a different number. Every `src/` caller has the width in hand
+    (`next_location` passes it), so a default would have served nothing but the tests, and a
+    test that omits the width should say `0` where a reader can see it.
     `:193`'s stray double semicolon is ij1's.
+
+    **The clamp reads the image's width and the fitting loop then reads the clamped base**,
+    so the order is load-bearing: `Nile Bend` fits to 0.25 against `xbase = 5`, and against
+    the unclamped 1552 it would have gone one rung further down.
     """
     ij_x, ij_y, _ij_w, ij_h = main_bounds
-    mx, my, _mw, mh = max_window
+    mx, my, mw, mh = max_window
     if ij_y - mx < mh // 8:                                    # :188
         xbase, ybase = ij_x, ij_y + ij_h + 5                   # :189, :195
+        if xbase + img_w > mx + mw:                            # :190
+            xbase = mx + mw - img_w - 10                       # :191
+            if xbase < mx:                                     # :192
+                xbase = mx + 5                                 # :193
     else:
         raise NotImplementedError(
             "ImageWindow.java:196-199 centres the cascade when the main window is "
@@ -644,7 +673,7 @@ def cascade_base(main_bounds, max_window):
     return max(xbase, mx), max(ybase, my)                      # :204-205
 
 
-def place_window(cascade, img_w, img_h, window_count, base, max_window,
+def place_window(cascade, img_w, img_h, window_count, main_bounds, max_window,
                  selector_heights=()):
     """setLocationAndSize's remainder, ImageWindow.java:210-246 — one window's bounds.
 
@@ -674,7 +703,7 @@ def place_window(cascade, img_w, img_h, window_count, base, max_window,
     business, and `:238-243`'s `Prefs.open100Percent` branch — the preference is clear
     on the team's install and turning it on would undo the whole fit.
     """
-    x, y = cascade.next_location(img_w, window_count, base, max_window)
+    x, y = cascade.next_location(img_w, window_count, main_bounds, max_window)
     mx, my, mw, mh = max_window
     screen_h = my + mh                                         # :220
     screen_w = mx + mw                                         # :221
@@ -733,20 +762,33 @@ class WindowCascade:
         self.yloc = 0
         self.count = 0
 
-    def next_location(self, img_w, window_count, base, max_window):
+    def next_location(self, img_w, window_count, main_bounds, max_window):
         """The `(x, y)` the next window goes at, advancing the cascade.
 
         `window_count` is `WindowManager.getWindowCount()` **including** the window
         being placed — see the class docstring on why.
+
+        **`main_bounds` rather than a precomputed base, and #57 is why.** ij1 computes
+        the base *inside* the reset block (`:186-205`) using the width of the image being
+        placed, and the `:190-194` clamp reads that width — so a base computed once by the
+        caller is only correct while every image is narrow enough for the clamp to be
+        inert. Four of `File ▸ Open Samples`' rows are not.
         """
         if window_count <= 1:                                  # :177-178
             self.xbase = -1
         mx, _my, mw, _mh = max_window
         if img_w > mw // 2 and self.xbase > mx + 5 + XINC * 6:  # :179-180
+            # **The second reset, and it is what puts a wide image somewhere else
+            # entirely.** An image wider than half the work area whose base has already
+            # marched past six cascade steps restarts the cascade — and because the
+            # restart recomputes the base *with this image's width*, the clamp above
+            # applies. `Embryos`, `Tree Rings`, `Particles` and `Nile Bend` all take it,
+            # which is why their `img.win` x is not 1552.
             self.xbase = -1
         if self.xbase == -1:                                   # :181
             self.count = 0                                     # :182
-            self.xbase, self.ybase = base                      # :183-205
+            self.xbase, self.ybase = cascade_base(             # :183-205
+                main_bounds, max_window, img_w)
             self.xloc, self.yloc = self.xbase, self.ybase      # :207-208
         x, y = self.xloc, self.yloc                            # :210-211
         self.xloc += XINC                                      # :212

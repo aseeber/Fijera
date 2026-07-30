@@ -97,3 +97,56 @@ def convert_short_to_byte(pixels16, dmin, dmax, do_scaling=True):
     v = (v * scale + 0.5).astype(np.int64)      # round-half-up, then truncate
     np.clip(v, None, 255, out=v)                # and after it
     return v.astype(np.uint8)
+
+
+#: `ColorProcessor.java:26` — `private static double rWeight=1d/3d, gWeight=1d/3d,
+#: bWeight=1d/3d`. Unweighted is the default and `ColorProcessor.setWeightingFactors` is
+#: the only thing that moves it; nothing PyFiji builds calls it, so these three are the
+#: live values and `getWeightingFactors` (`:1359-1365`) hands back exactly them.
+RGB_WEIGHTS = (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+
+
+def convert_rgb_to_byte(packed):
+    """TypeConverter.convertRGBToByte, TypeConverter.java:95-117 — the weighted loop.
+
+        double rw=w[0], gw=w[1], bw=w[2];
+        for (int i=0; i < width*height; i++) {
+            c = pixels32[i];
+            r = (c&0xff0000)>>16; g = (c&0xff00)>>8; b = c&0xff;
+            pixels8[i] = (byte)(r*rw + g*gw + b*bw + 0.5);
+        }
+        return new ByteProcessor(width, height, pixels8, null);
+
+    **The method's first branch is dead for a `ColorProcessor` and it takes a look to
+    see why.** `:96` is `if (ip.getNChannels()==1 && doScaling)`, which would go to
+    `create8BitImage` instead — but `ColorProcessor.getNChannels()` returns a hard-coded
+    **3** (`ColorProcessor.java:1418-1421`), so a packed-RGB source can never satisfy it
+    and the weighted loop below is the only reachable arm. Worth stating rather than
+    silently omitting, because the two arms give different answers when a display range
+    has been set: `create8BitImage` bakes the range in, this does not.
+
+    **`cm = null` is the last argument and it is observable.** The returned
+    `ByteProcessor` carries *no* colour model, so `getColorModel()` synthesises the
+    default grey ramp and the row records `img.lut=256:f3a25aa9` — which for these three
+    rows equals the precondition's palette, so the reference has no `img.lut` key at all.
+    A transcription that copied the source's colour model over would have kept `direct`.
+
+    **The result is exactly `r` where the pixels are grey, and that is arithmetic rather
+    than luck.** `convertGrayJpegTo8Bits` only calls this when `ColorProcessor.isGrayscale`
+    has scanned every pixel and found `r == g == b`, so the sum is `3 * (v/3) + 0.5`.
+    The weights are not exactly representable, but `1/3` is the nearest double to a third
+    and three of them sum to within 2^-52 of 1, so the total lands in
+    `[v + 0.5 - eps, v + 0.5 + eps]` and Java's `(byte)` cast — a truncation toward zero,
+    not a round — gives `v`. Verified against three measured rows rather than argued:
+    `Dot Blot`, `TEM Filter` and `Centipede Drawing (45KB)` each come back at the
+    reference's own `img.px`.
+    """
+    a = np.asarray(packed)
+    rw, gw, bw = RGB_WEIGHTS
+    r = ((a >> 16) & 0xFF).astype(np.float64)
+    g = ((a >> 8) & 0xFF).astype(np.float64)
+    b = (a & 0xFF).astype(np.float64)
+    # `(byte)` of a double is `(int)` — truncation toward zero — and then the low eight
+    # bits. Nothing here exceeds 255.5, so the mask cannot fire and `astype(np.uint8)`
+    # after a truncation is the same operation.
+    return (r * rw + g * gw + b * bw + 0.5).astype(np.int64).astype(np.uint8)

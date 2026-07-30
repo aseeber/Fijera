@@ -194,12 +194,26 @@ READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG
 #: (`:336-338`), so treating it as a TIFF would open the wrong image rather than
 #: fail to open one.
 #:
-#: `ZIP` joined them in #49 and it is a **conditional** member, which the other two
+#: `ZIP` joined them in #49 and it is a **conditional** member, which `TIFF` and `PGM`
 #: are not: `open_zip` opens an archive holding a `.tif` and refuses one holding a
 #: `.dcm` or a `.roi`. That is ij1's own shape — `openZip` is one method with four
 #: arms — so the set stays a set of `getFileType` answers and the arm that has no
 #: reader raises from inside, where it can name which entry it refused.
-TRANSCRIBED_TYPES = frozenset({TIFF, PGM, ZIP})
+#:
+#: **`JPEG` and `PNG` joined in #57 and are conditional in the same way**, which is worth
+#: separating from the sixteen `File ▸ Open Samples` rows that ticket was about: a member
+#: here is reached by `open_temp_image`, i.e. by `File ▸ Import ▸ Image Sequence...`, so a
+#: folder of JPEGs now imports where it used to refuse by name. What each of the two
+#: refuses from inside is in `awt_image`'s docstring — a CMYK JPEG, an interlaced PNG, a
+#: colour-type/bit-depth pair no specimen measured.
+#:
+#: **`GIF` is deliberately absent**, and it is the one entry where the same file behaves
+#: differently on two paths. `getFileType`'s `case GIF` goes to `ij.plugin.GIF_Reader`
+#: (`Opener.java:355-356`), which nothing here transcribes and nothing has measured;
+#: `openCachedImage` avoids it by name for a *cached sample* only (`:536-537`). So a GIF
+#: dropped into an import folder refuses, and the same GIF through `File ▸ Open Samples`
+#: opens — ij1's own asymmetry, not a gap in the set.
+TRANSCRIBED_TYPES = frozenset({TIFF, PGM, ZIP, JPEG, PNG})
 
 #: CompositeImage.java:20-22 — the three display modes `mode=` can name.
 COMPOSITE = 1
@@ -345,6 +359,13 @@ def rgb48_channels(page_array, samples_per_pixel: int):
 #: has nothing to revert to (`FolderOpener.java:382-384` sets it deliberately).
 FORMAT_UNKNOWN = 0
 FORMAT_TIFF = 2
+#: `FileInfo.java:80` — `GIF_OR_JPG`, **one value for both**, set by `openJpegOrGif` at
+#: `Opener.java:711`. Fifteen `File ▸ Open Samples` rows carry it and none can be told from
+#: another by it, which is the point: ij1 records *how* the pixels arrived (a Toolkit
+#: decode) rather than which of the two formats they arrived in.
+FORMAT_GIF_OR_JPG = 3
+#: `FileInfo.java:86` — `IMAGEIO`, set by `openUsingImageIO` at `:772`. One row.
+FORMAT_IMAGEIO = 9
 #: `FileInfo.java:83`. Set by `DicomDecoder.getFileInfo` at `:541` and then **overwritten**
 #: by `openZip` at `:1071`, so no `File ▸ Open Samples` row can show it — the value only
 #: survives on a `.dcm` opened directly. Named because `dicom` assigns it, not because
@@ -916,10 +937,216 @@ def open_image(path, silent_mode=False):
         return pgm_reader.run(path)
     if file_type == ZIP:                         # Opener.java:365-366
         return open_zip(path)
+    if file_type == JPEG:                        # Opener.java:353-354
+        return open_jpeg_or_gif(_with_separator(str(path.parent)), path.name)
+    if file_type == PNG:                         # Opener.java:359-360
+        return open_using_image_io(path)
+    if file_type == GIF:                         # Opener.java:355-356
+        # **The one arm that is a different reader from the same file's other route.**
+        # `openCachedImage` sends a cached `.gif` to `openJpegOrGif` by name (`:536-537`)
+        # because `GIF_Reader` *"does not correctly handle inverting LUTs"* — so a GIF
+        # reaching *here* came through `File ▸ Open...` or an import, and ij1 gives it to
+        # `GIF_Reader` (741 lines, a transcription no measured row would exercise).
+        raise NotTranscribed(
+            f"{path.name}: `getFileType`'s `case GIF` goes to `ij.plugin.GIF_Reader` "
+            "(Opener.java:355-356), which is a *different* path from the same file "
+            "opened through `File ▸ Open Samples` — that one is `openJpegOrGif` by ij1's "
+            "own special case at :536-537. Nothing has measured GIF_Reader's output")
+    # The list of what *is* built comes out of `TRANSCRIBED_TYPES` rather than being
+    # written here, so a reader arriving updates one place. It was a sentence until #57
+    # added two types and the sentence spelled one of them differently from
+    # `type_name` — `JPEG` against ij1's own `jpg`.
+    have = ", ".join(sorted(type_name(t) for t in TRANSCRIBED_TYPES))
     raise NotTranscribed(
         f"{path.name}: getFileType returned {type_name(file_type)} "
-        f"({file_type}); only TIFF, PGM and ZIP are transcribed. "
+        f"({file_type}); only {have} are transcribed. "
         "`Opener.openImage` switches over twenty types (Opener.java:333-386)")
+
+
+def convert_gray_jpeg_to_8_bits(imp):
+    """Opener.convertGrayJpegTo8Bits, Opener.java:782-788 — the whole method.
+
+        ImageProcessor ip = imp.getProcessor();
+        if (!Prefs.openGrayscaleJpegsAsRGB && ip.getBitDepth()==24 && ip.isGrayscale()) {
+            IJ.showStatus("Converting to 8-bit grayscale");
+            new ImageConverter(imp).convertToGray8();
+        }
+
+    **Three conjuncts, and each one excludes a different group of the eleven JPEG rows.**
+    Findings §7.1 measured the split and it is not the one #53's parent ticket implied:
+
+    * `openGrayscaleJpegsAsRGB` reads **false** on the measured JVM (`Prefs.java`'s default),
+      so the preference is load-bearing for three rows by being off.
+    * `getBitDepth()==24` excludes the four `Nf1` files outright. A one-component JPEG
+      arrives from AWT as an `IndexColorModel` image, so ij1 already calls it GRAY8 and
+      this cannot run — `bd=8` there is the **decoder's** doing, not this call's.
+    * `isGrayscale()` is a full `r==g==b` scan (`color_processor.is_grayscale`) and
+      declines the four real-colour rows.
+
+    So it fires on exactly **three of the eleven**: `Dot Blot`, `TEM Filter` and
+    `Centipede Drawing (45KB)`. A reader that implemented *"collapse every grey JPEG"*
+    would be right on those three and right by a **different route** on the four `Nf1`
+    ones — indistinguishable until a `Nf1` JPEG carries a palette that is not the identity
+    ramp, which the JDK does not produce. Written as the three-conjunct guard rather than
+    as the rule that happens to agree with it.
+
+    `IJ.showStatus` at `:785` is transcribed: it is one of the four seams `executer`
+    marshals, and the string is ij1's.
+    """
+    from pyfiji.ij1 import color_processor, prefs
+    from pyfiji.ij1.image_converter import ImageConverter
+
+    if prefs.get(prefs.OPEN_GRAYSCALE_JPEGS_AS_RGB):        # :784
+        return
+    if imp.bit_depth() != 24:                               # :784
+        return
+    if not color_processor.is_grayscale(imp.plane()):       # :784
+        return
+    IJ.show_status("Converting to 8-bit grayscale")         # :785
+    ImageConverter(imp).convert_to_gray8()                  # :786
+
+
+def open_jpeg_or_gif(directory, name):
+    """Opener.openJpegOrGif, Opener.java:698-746 — the Toolkit route, fifteen rows.
+
+    `Toolkit.getDefaultToolkit().createImage(dir+name)` (`:700`) reaches
+    `sun.awt.image.JPEGImageDecoder` or `GifImageDecoder`, and `awt_image.create_image`
+    stands in for both — see that module for why it is not a transcription and what
+    evidence ADR 0015 asks of it instead.
+
+    **Package-private in ij1** (`:698`, no modifier), which is why `tools/jdk_decoders.js`
+    reaches it by reflection rather than calling it: the probe drives ij1's *real* method
+    so that this postlude runs for real instead of being reconstructed.
+
+    THREE THINGS ARE TRANSCRIBED AND ONE OF THEM CANNOT FIRE
+    =======================================================
+    * **The CMYK catch** (`:703-707`). ij1 wraps `new ImagePlus(name, img)` and turns any
+      exception into an `IJ.error` naming CMYK. `awt_image` refuses a `Nf` that is neither
+      1 nor 3 with that same citation, so the message survives; what does not survive is
+      ij1 returning **null** afterwards, because a refusal here is a gap in this repo and
+      not a property of the file (ADR 0012's split, `open_temp_image`'s docstring).
+    * **The grey collapse** (`:708-709`) — `convert_gray_jpeg_to_8_bits`, three rows.
+    * **The EXIF rotation** (`:716-745`). Measured **not taken on all sixteen rows**:
+      `ij.exif` reads `none` for every one, i.e. `ImageInfo.getExifData`
+      (`ImageInfo.java:91`) returns null and the rotation cannot run. Worth measuring
+      rather than inferring from the dimensions, because a 180-degree rotation would not
+      swap them. Refused by name rather than dropped, so a JPEG that *does* carry an
+      orientation tag says what is missing instead of opening un-rotated.
+    """
+    from pyfiji.ij1 import awt_image
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    path = pathlib.Path(directory) / name
+    raw = path.read_bytes()
+    awt = awt_image.create_image(path, raw)                  # :700
+    imp = ImagePlus.from_awt_image(name, awt)                # :703
+    if imp.image_type == COLOR_RGB:                          # :708
+        convert_gray_jpeg_to_8_bits(imp)                     # :709
+    imp.file_info = FileInfo(                                # :710-714
+        directory=_with_separator(str(directory)), file_name=name,
+        file_format=FORMAT_GIF_OR_JPG)
+    _refuse_exif_rotation(raw)                               # :716-745
+    return imp
+
+
+def _refuse_exif_rotation(raw):
+    """`:716-745`'s guard, and nothing under it. See `open_jpeg_or_gif`.
+
+    ij1 asks `new ImageInfo().getExifData(imp)` and rotates the processor when a line holds
+    both `"Orientation:"` and `"Rotate"`. `ImageInfo.getExifData` returns null unless the
+    file carries an `APP1`/`Exif` segment, which is what makes `ij.exif=none` on all sixteen
+    rows a measurement of this branch in the not-taken direction. Reproducing `ImageInfo`'s
+    whole metadata dump to read one line out of it is a different ticket; refusing a file
+    that *has* the segment costs a marker walk.
+
+    **A walk and not a fixed offset, and the difference is a file that would have opened
+    wrong.** This tested `raw[6:10] == b"Exif"` — true only when `APP1` is the *first*
+    segment. Every one of the eleven measured JPEGs is `APP0`/JFIF-first, so the guard was
+    inert for the wrong reason: a JFIF-then-Exif JPEG carrying an `Orientation` tag would
+    have passed the sniff and opened **un-rotated**, which is a wrong answer where the whole
+    point of the guard is to give none. `awt_image.jpeg_segments` is the same walk
+    `_sof_components` uses, so there is one notion of where a JPEG's segments are.
+    """
+    from pyfiji.ij1.awt_image import jpeg_segments
+
+    if raw[:3] != b"\xff\xd8\xff":                       # a GIF has no Exif to carry
+        return
+    for marker, payload in jpeg_segments(raw):
+        if marker == 0xE1 and payload[:4] == b"Exif":     # APP1, wherever it sits
+            raise NotTranscribed(
+                "this JPEG carries an Exif segment, and `openJpegOrGif` rotates the "
+                "processor for an `Orientation: ... Rotate N` line (Opener.java:716-745). "
+                "`ij.exif` reads `none` on all sixteen measured rows, so the rotation is "
+                "measured only in the not-taken direction and reproducing it would be a "
+                "guess")
+
+
+def open_using_image_io(path):
+    """Opener.openUsingImageIO, Opener.java:749-780 — the ImageIO route, one row.
+
+    Reached only by `getFileType`'s `case PNG` (`:359-360`). `ImageIO.read` returns a
+    **`BufferedImage`**, which is what makes this route different from the Toolkit one in a
+    way that reaches pixels: `ImagePlus.from_awt_image`'s prelude keeps a 16-bit PNG at
+    sixteen bits where `sun.awt.image.PNGImageDecoder` would have truncated it.
+
+    **The white composite is the finding, and its gate has two arms.**
+
+        boolean custom8Bit = img.getType()==0 && img.getSampleModel().getDataType()==0;
+        if (img.getColorModel().hasAlpha() || custom8Bit) { ...fill white, draw over... }
+
+    `hasAlpha()` is the **ColorModel's**, so it is true of an *indexed* model carrying a
+    transparent entry — which is why an indexed PNG with `tRNS` comes out 24-bit RGB while
+    the same palette in a GIF stays 8-bit indexed. Not a decoder difference at all. The
+    `custom8Bit` arm is inert on every measured specimen and is kept as a named property
+    (`awt_image.AwtImage.custom_8bit`) so that its inertness is a statement.
+
+    TWO LINES BELOW THE COMPOSITE, BOTH INERT AND BOTH KEPT
+    ======================================================
+    `:770-771` wraps a 16-bit result in a `CompositeImage` when `getStackSize()>1`, and a
+    PNG `ImageIO` reads here is always one image, so the count cannot pass. `:775-777`'s
+    `if (parent!=null)` is the same guard `openZip` has, and it is what leaves `directory`
+    null for a file at a filesystem root — a state `command_survey.fi_string`'s four-way
+    branch reads.
+    """
+    from pyfiji.ij1 import awt_image
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    path = pathlib.Path(path)
+    awt = awt_image.read(path)                               # :754
+    if awt.has_alpha or awt.custom_8bit:                     # :760-761
+        awt = awt_image.composite_onto_white(awt)            # :762-768
+    imp = ImagePlus.from_awt_image(path.name, awt)           # :769
+    if imp.bit_depth() == 16 and imp.stack_size() > 1:       # :770-771 — inert, see above
+        raise NotTranscribed(
+            "a 16-bit ImageIO image with more than one slice becomes a CompositeImage "
+            "(Opener.java:770-771); no PNG reaches it")
+    # **`:775-776`'s `if (parent!=null)` has no counterpart, and that is a divergence rather
+    # than an omission.** `File.getParent()` returns **null** for a bare filename;
+    # `pathlib.Path("x.png").parent` returns `Path(".")`, which is never null and never
+    # empty. So the guard is unreachable here whatever it is written as — a first version
+    # tested `path.parent is not None` and was dead code with a docstring claiming it was
+    # what leaves `fi.directory` null. The honest form is `resolve()`, which gives an
+    # absolute parent for a relative path and so agrees with ij1 on every path a caller can
+    # actually take: `openUsingImageIO` is reached only from `open_image`, whose argument is
+    # a real file. A caller who somehow arrives with a bare name gets the working directory
+    # where ij1 would get `null` — stated here rather than guarded against, because a guard
+    # that cannot fire is what this replaced.
+    imp.file_info = FileInfo(                                # :772-778
+        directory=_with_separator(str(path.resolve().parent)),
+        file_name=path.name, file_format=FORMAT_IMAGEIO)
+    return imp
+
+
+def _with_separator(directory: str) -> str:
+    """`dir + File.separator` — one trailing separator, never two.
+
+    `openJpegOrGif` is handed a directory that already ends in one (`openCachedImage`
+    builds it that way at `:533`) while `openUsingImageIO` appends one to `getParent()`
+    (`:776`). Both end up in `fi.directory`, whose contract is *"ends in a separator when
+    set"* — see `FileInfo.directory` — and `img.fi` prints it verbatim, so a doubled
+    separator would be a visible wrong answer rather than a tidiness question.
+    """
+    return directory if directory.endswith(os.sep) else directory + os.sep
 
 
 def type_name(file_type: int) -> str:
@@ -1072,7 +1299,13 @@ def _open_tiff(source, name, silent_mode, file_info):
     if image_type == COLOR_RGB:
         # A chunky RGB page is (H, W, 3); ij1 packs it into one int per pixel
         # (`ColorProcessor`), which is what `type_for_dtype` expects.
-        arr = _pack_rgb(arr)
+        # `color_processor.pack_rgb`, which is where `ColorProcessor`'s own bit layout
+        # belongs — #57 needed the same three shifts for a `Nf3` JPEG through
+        # `Toolkit.createImage`, and two copies of a layout is a divergence nothing would
+        # catch because both copies stay *self* consistent. This was a one-line `_pack_rgb`
+        # wrapper until code review named it a Middle Man.
+        from pyfiji.ij1.color_processor import pack_rgb
+        arr = pack_rgb(arr)
     # FileOpener.createColorModel, FileOpener.java:508-514 — the ColorMap tag if
     # there is one, otherwise a grayscale ramp built *from `whiteIsZero`*:
     #
@@ -1369,11 +1602,14 @@ def open_cached_image(url):
             "`File ▸ Open Samples ▸ Cache Sample Images ` (or "
             "`python tools/samples_survey.py --fetch`) first")
     if url.endswith(".gif"):                               # :536-537
-        raise NotTranscribed(
-            f"{name} is a GIF, and ij1 sends a cached one to `openJpegOrGif` "
-            "(Opener.java:536-537) rather than to its own GIF_Reader, because that "
-            "reader \"does not correctly handle inverting LUTs\". ADR 0012 has no "
-            "GIF decoder")
+        # ij1's own reason, on the line above, verbatim: *"ij.plugin.GIF_Reader does not
+        # correctly handle inverting LUTs"*. `Blobs` and `Particles` both record
+        # `img.lut=256:6791bece`, an inverting LUT, which is exactly the class of file the
+        # comment names — and `Boats` and `Gel` carry the plain grey ramp, so the two
+        # pairs are their own control. The branch is also what makes this a *different*
+        # path from the same file through `File ▸ Open...`, where `getFileType`'s
+        # `case GIF` really does reach `GIF_Reader` (`:355-356`).
+        return open_jpeg_or_gif(_with_separator(str(path.parent)), path.name)
     return open_image(path)                                # :538 — IJ.openImage
 
 
@@ -1390,19 +1626,6 @@ def _image_type(arr, name):
     raise NotTranscribed(
         f"{name} is {arr.dtype}{'' if arr.ndim == 3 else f' shape {arr.shape}'}; "
         f"transcribed types are {sorted(BIT_DEPTH)} by ij1's numbering")
-
-
-def _pack_rgb(arr):
-    """(nZ, H, W, 3) uint8 -> (nZ, H, W) int32, ij1's packed 0xFFrrggbb.
-
-    `ColorProcessor` holds one `int` per pixel with alpha forced opaque
-    (`FileOpener.java:120`'s `0xFF000000 | r | g | b` is the same packing on the
-    read side).
-    """
-    r = arr[..., 0].astype(np.uint32) << 16
-    g = arr[..., 1].astype(np.uint32) << 8
-    b = arr[..., 2].astype(np.uint32)
-    return np.uint32(0xFF000000) | r | g | b
 
 
 def set_open_display_range(imp):

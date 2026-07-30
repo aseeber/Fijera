@@ -2,7 +2,17 @@
 
 Asset for [Can Python match the JDK's own JPEG, GIF and PNG decoders bit for bit?](https://github.com/aseeber/PyFiji/issues/53),
 which blocks the sixteen `File ▸ Open Samples` rows — 11 JPEG, 4 GIF, 1 PNG — that
-[#45](https://github.com/aseeber/PyFiji/issues/45) refuses by decoder.
+[#45](https://github.com/aseeber/PyFiji/issues/45) refused by decoder.
+
+> **Built by [#57](https://github.com/aseeber/PyFiji/issues/57).** All sixteen open and each
+> one's whole observable matches both of Fiji's recorded cells
+> (`tests/test_jdk_decoded_rows.py`), so `File ▸ Open Samples` is **34 rows open and 2
+> refusing** — both of the survivors on AWT font metrics rather than on a reader. The shim is
+> `src/pyfiji/ij1/awt_image.py` and the one seam all sixteen go through is
+> `ImagePlus.from_awt_image`. Two things this document did not have: §11.A's open packaging
+> question is **answered** (see the note there), and one number below was measured wrong —
+> `n_bands` for a `TYPE_4BYTE_ABGR` image is 4 and not 3, which the `io.bands` column had
+> right all along and a first draft of the shim did not.
 
 These rows are unlike every other reader in this project: there is **no ij1 source to
 transcribe**, because ij1 hands the bytes to the JDK and keeps what comes back. So the
@@ -533,6 +543,23 @@ sufficient. Whether these sixteen rows are worth 15.1 MB, or whether a hand-writ
 reader over stdlib `zlib` plus a smaller JPEG binding is better, is a live question this
 document does not answer.
 
+> **Answered by [#57](https://github.com/aseeber/PyFiji/issues/57): Pillow ships, and the
+> alternative was measured rather than argued.** `simplejpeg` 1.9.0 exists, binds the same
+> statically-linked libjpeg-turbo for **0.83 MiB**, and reproduces **all eleven** JPEG rows'
+> `img.px` digests exactly — so the question this document left open had a real second answer,
+> not a hypothetical one. #53's *"there is no `pip` here"* had expired too: `uv` is on the
+> machine, so the candidate was installed into a scratch tree and run.
+>
+> It loses on three grounds, and the first is ADR 0015's own: a hand-written PNG and GIF
+> decoder — which the 0.83 MiB does not include — would have **no version to name**, and the
+> PNG claim already rests on one real row (§12). Where fidelity is hard the two candidates are
+> *identical*, both being libjpeg-turbo, so the whole 13.85 MiB saving is on the two lossless
+> formats where writing a decoder is pure cost. And the honest counterweight, which belongs
+> here rather than only in the ADR: **69.9% of Pillow is capabilities PyFiji never uses** —
+> `_avif.pyd` alone is 7.53 MiB against `_imaging.pyd`'s 2.51 — so the irreducible cost of
+> this capability is nearer 2.5 MiB and the other 12.2 is packaging that cannot be installed
+> apart. ADR 0012's Consequences carry the whole weighing.
+
 ### B. An ADR: how a reader row is evidenced when the target is another implementation
 
 > **Answered by [#58](https://github.com/aseeber/PyFiji/issues/58) —
@@ -589,6 +616,9 @@ a green suite depend on a file none of the rows contains.
 
 - **Nothing about `imagecodecs`.** Not installed, no `pip`. Whether it exposes a
   libjpeg-6b-compatible upsampler is unknown, and §11C says so rather than guessing.
+  (**The `pip` half of that expired**: #57 found `uv` on this machine and used it to install
+  and measure `simplejpeg`. `imagecodecs` is therefore *measurable* now and still
+  unmeasured — a different statement, and the one to correct if #59 wants it.)
 - **Nothing about T.83's numeric bounds.** The text is sale-only and the ITU PDF
   endpoint returned HTTP 500. No bound is quoted anywhere above, and nothing here
   needs one — the two implementations share an IDCT rather than merely conforming to
