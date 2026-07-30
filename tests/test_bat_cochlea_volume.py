@@ -591,22 +591,21 @@ def test_an_empty_zip_returns_none_with_no_error(tmp_path):
 # 5. The cache, and what a miss is allowed to do
 # ---------------------------------------------------------------------------
 
-def test_a_cache_miss_refuses_by_name_and_cites_the_uncached_observable(tmp_path):
-    """Acceptance criterion 8.
+def test_a_cache_miss_falls_through_as_ij1s_does(tmp_path):
+    """Acceptance criterion 8, **as #56 corrected it**.
 
-    A declared divergence: ij1 returns `null` here and `openURL` then downloads. The
-    refusal is because **what the download produces has never been measured** — #43's
-    reference ran with the cache full, so every recorded cell is `openCachedImage`'s,
-    and a cold `img.fi` was seen once in a smoke run as `Untitled|<url>`, a different
-    cell. Opening on a guess would put an unmeasured observable behind a passing test.
+    This asserted a refusal until #56, and the refusal's stated reason was wrong in one
+    word: *"what the download produces has never been measured"*. One cell measures it —
+    `File ▸ Import ▸ URL...`, whose default URL is not one of the 36 samples, so it fetched
+    `clown.gif` and recorded `img.fi=Untitled|<url>`. The cold shape was in #43's reference
+    lines 11-47 of `command-effects.tsv`, where this test's own row is line 12; the
+    counter-example is **line 55** of the same file.
+
+    So the divergence is gone and ij1's own `return null` is here: the fall-through is
+    `opener.open_url`'s chain, and `tests/test_import_url.py` is where it is asserted.
     """
     cs.precondition("a", tmp_path / "a")
-    with pytest.raises(NotTranscribed) as excinfo:
-        opener.open_cached_image("http://imagej.net/images/no-such-sample.zip")
-    message = str(excinfo.value)
-    assert "no-such-sample.zip" in message
-    assert "unmeasured" in message
-    assert "samples_survey.py --fetch" in message
+    assert opener.open_cached_image("http://imagej.net/images/no-such-sample.zip") is None
 
 
 def test_a_cached_gif_refuses_with_ij1s_own_reason(tmp_path, cached_sample):
@@ -811,12 +810,19 @@ def test_fi_string_has_four_branches_and_the_empty_url_is_the_live_one():
     tests null **or** empty on one field. `TiffDecoder`'s stream constructor sets
     `url = ""` and not null (`:90`), so the or-empty test is what a zipped sample takes —
     and it is why `URLOpener:53` uses the same guard.
+
+    **A default `FileInfo` prints `Untitled|-`, not `-|-`**, and #56 is what made that
+    visible: `FileInfo`'s constructor sets `fileName = "Untitled"` (`FileInfo.java:160`),
+    which is where `File ▸ Import ▸ URL...`'s `img.fi` comes from. The `-|-` branch needs an
+    explicitly **nulled** name, so that is what the assertion now passes — the branch is
+    still live and reaching it now says which state it is about.
     """
     assert cs.fi_string(None) == "none"
-    assert cs.fi_string(opener.FileInfo()) == "-|-"
-    assert cs.fi_string(opener.FileInfo(url="")) == "-|-"
+    assert cs.fi_string(opener.FileInfo()) == "Untitled|-"
+    assert cs.fi_string(opener.FileInfo(file_name=None)) == "-|-"
+    assert cs.fi_string(opener.FileInfo(file_name=None, url="")) == "-|-"
     assert cs.fi_string(opener.FileInfo(file_name="s.tif")) == "s.tif|-"
-    assert cs.fi_string(opener.FileInfo(directory="d/")) == "d/|-"
+    assert cs.fi_string(opener.FileInfo(directory="d/", file_name=None)) == "d/|-"
     assert (cs.fi_string(opener.FileInfo(directory="d/", file_name="s.tif", url="u"))
             == "d/s.tif|u")
 

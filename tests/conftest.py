@@ -115,6 +115,94 @@ def cached_sample():
     return ensure
 
 
+@pytest.fixture(scope="session")
+def fetched_url():
+    """`url -> bytes`: what the network serves, out of the build tree.
+
+    Only `URLOpener`'s static default is in the table, and any other URL a test wants is
+    served from bytes the test itself supplies — see `served_urls` below, which is the
+    fixture tests actually install.
+
+    **Fails by name, never skips**, `cached_sample`'s rule: the digest table is committed,
+    so a mismatch is either a cold build tree (repaired here) or bytes that moved upstream
+    (a finding, not a skip).
+    """
+    import pathlib
+    import sys
+
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import url_open_survey as us
+
+    def ensure(url):
+        row = us.row()
+        assert url == row["url"], f"{url} is not the table's URL, {row['url']}"
+        us.URLS.mkdir(parents=True, exist_ok=True)
+        path = us.URLS / row["file"]
+        why = us.matches(path, row)
+        if why is not None:
+            try:
+                path.write_bytes(us.fetch(url))
+            except Exception as e:                                 # noqa: BLE001
+                pytest.fail(f"{row['file']} is {why} and re-fetching {url} failed: "
+                            f"{type(e).__name__}: {e}. Run "
+                            "`python tools/url_open_survey.py --fetch`")
+            assert us.matches(path, row) is None, "not the table's bytes"
+        return path.read_bytes()
+
+    return ensure
+
+
+@pytest.fixture
+def served_urls():
+    """`{url: bytes}` behind `opener.url_bytes`, for the length of one test.
+
+    **WHAT THIS SUBSTITUTION CANNOT WITNESS: the transfer.** `opener.url_bytes` is the one
+    socket in `ij1/`, and replacing it means no assertion reached through this fixture says
+    anything about the request — not the `%20` escaping `openURL` applies at
+    `Opener.java:450-451` and then hands to `urlopen`, not a redirect, not a content
+    encoding, not the `IJ.error("Open URL", …)` a failed fetch produces (`:479-485`).
+    CONTEXT.md's **thirty-fifth** caution is that a substituted layer is invisible to
+    everything through it, and its rule is that the naming belongs here, at the
+    installation. So: **every cell asserted through this fixture is silent about the
+    network.**
+
+    What covers the fetch instead is `fetched_url` above, which performs the **real**
+    request through `url_open_survey.fetch` whenever `build/urls` is cold or stale, and
+    certifies the result against the committed digest — so the bytes these tests are
+    handed are bytes the network actually served, even though the moment of serving them
+    is not inside the test.
+
+    Why substitute at all rather than let the tests fetch: the URL string is part of what
+    is being asserted. `img.fi` records it, so a test cannot point the row at
+    `http://localhost:…` and still compare against Fiji's cell.
+
+    Requests are recorded on `.requested`, because for two of the rules under test the
+    *request* is the observable: `openURL` escapes spaces (`:450-451`) and `URLOpener`
+    prefixes a missing scheme (`:73-74`), and both are only visible in what the arm asked
+    for. A test that inspected the returned image could not tell them from a no-op.
+    """
+    from pyfiji.ij1 import opener
+
+    class Served(dict):
+        """`{url: bytes}`, plus every URL actually asked for, in order."""
+
+        requested: list
+
+    served = Served()
+    served.requested = []
+    real = opener.url_bytes
+
+    def stub(url):
+        served.requested.append(url)
+        if url not in served:
+            raise OSError(f"nothing served for {url}; served: {sorted(served)}")
+        return served[url]
+
+    opener.url_bytes = stub
+    yield served
+    opener.url_bytes = real
+
+
 @pytest.fixture
 def sample_row_state():
     """The two globals `command_survey.precondition` installs, put back afterwards.

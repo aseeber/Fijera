@@ -1,0 +1,13 @@
+what	input	result
+files	the one URL File > Import > URL... fetches with no url= supplied	1
+url	IJ.URL2 + "/images/clown.gif", URLOpener.java:18	http://imagej.net/ij/images/clown.gif
+root	IJ.URL2, IJ.java:48 -- NOT the images.location preference	http://imagej.net/ij
+other root for comparison	images.location, IJ_Props.txt:437, which all 36 samples read	http://imagej.net/images/
+bytes	the file's length	51065
+bytes, human	51065 / 1024	49.9 KiB
+format	first six bytes of the file	GIF87a
+fetched by	tools/url_open_survey.py --fetch, no Fiji involved	2026-07-30
+independent copy	searched: ij1 source distribution images/, ij-1.54p.jar, the install's samples/	none -- source ships about.jpg and microscope.gif only; samples/ holds clown.jpg, a different file
+WHAT AGREED WITH THIS TABLE	a running Fiji's own decode of its own download, recorded in command-effects.tsv as img.px and img.lut for the URL... row	img.px=f4413661 and img.lut=256:fbb5900f, both reproduced from these bytes
+why that is the stronger witness	a second file copy would agree about bytes; this agrees about the pixels the bytes are wanted for	Fiji fetched, decoded and hashed independently of this fetch
+what it does not corroborate	the transfer itself -- byte count, content encoding, any redirect	nothing here re-fetched from a second network path

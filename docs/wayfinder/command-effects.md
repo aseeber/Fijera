@@ -441,14 +441,26 @@ a future transcription of `openURL`'s fetch branches can be held to — thin, bu
 shape *"not in the reference"*; it is, in the one row nobody had reason to look at while the
 submenu was the subject.
 
-Consequence, and it is a decision rather than a note:
+Consequence, and it was a decision rather than a note:
 [#45](https://github.com/aseeber/PyFiji/issues/45) built the disk path because the disk path
-is what the submenu measured, and a cache miss **refuses by name** in
-`opener.open_cached_image` rather than falling through to ij1's fetch. Opening on the cold
-path would have put an observable no *sample* row recorded behind a test that looks like it
-passed — this file's own fifteenth-caution argument, arriving on the reader side. The
-`URL...` cell narrows what a later ticket would have to reproduce; it does not make any of
-the 36 rows evidenced on that path.
+is what the submenu measured, and a cache miss **refused by name** in
+`opener.open_cached_image` rather than falling through to ij1's fetch — on the ground that
+opening on the cold path would put an observable nothing had recorded behind a test that
+looks like it passed.
+
+**[#56](https://github.com/aseeber/PyFiji/issues/56) discharged that, and found the reason
+had been half wrong from the start.** The cold shape *was* recorded — in this row, row 54 of
+the reference, while the sample rows the refusal was written from are rows 11–40 — so the
+missing evidence was fourteen rows further down the same file. The fall-through is real now
+(`opener.open_url` carries `Opener.java:448-486`'s chain) and
+[`import-url.md`](import-url.md) has what the cell settles. CONTEXT.md's **thirty-sixth**
+caution is that failure mode: a refusal's reason is a claim about the evidence, and the test
+that asserted its wording certified the message rather than the claim.
+
+What has *not* changed is the narrower half: this one cell is `clown.gif`'s, so it evidences
+the GIF/JPEG arm and the `img.fi` shape. **None of the 36 sample rows is evidenced on the
+cold path**, and the `.tif` arm is checked a different way — against the warm cell for the
+same bytes, which is `import-url.md` §7.
 
 ## Redaction: naming the root is not enough
 

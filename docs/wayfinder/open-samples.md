@@ -166,8 +166,11 @@ Twenty-five rows take it and keep it, because they are out of #45's scope perman
 
 Every citation in that table is the **warm** path's, which is the one #45 measured. The
 cold path reaches different methods for the same formats — `openJpegOrGifUsingURL`
-(`:671`) and `openPngUsingURL` (`:685`) — and nothing in the reference goes through
-them.
+(`:668-677`) and `openPngUsingURL` (`:679-696`) — and **no sample row** in the reference goes
+through them. One row elsewhere does: `File ▸ Import ▸ URL...`, which
+[#56](https://github.com/aseeber/PyFiji/issues/56) built, and the two methods are not the
+warm pair with a different argument — the first is two lines where `openJpegOrGif` is forty
+([`import-url.md`](import-url.md) §2).
 
 11 + 4 + 1 + 1 + 1 + 6 + 2 = 26 over 25 rows, because HeLa is counted twice and its message
 names both.
@@ -451,20 +454,26 @@ and fails on every row for the same uninformative reason. The URL half comes fro
 `TiffDecoder`'s stream constructor sets `url = ""` rather than null (`:90`), so the
 or-empty test is the live one and the null test is dead on this path.
 
-### A cache miss refuses by name, which is a declared divergence
+### A cache miss refused by name, and #56 discharged the divergence
 
 `openCachedImage` (`Opener.java:526-538`) is the *first* thing `openURL` does, and it
 returns before a socket opens — which is #45's finding, and why no ticket after #48 needs
-the network. ij1 returns `null` on a miss and then downloads. PyFiji raises, and the reason
-is not caution: **what the download produces has never been measured.** #43's reference ran
-with the cache full, so every recorded cell is the warm path's, and the one cold `img.fi`
-anybody has seen — `Untitled|<url>`, in a smoke run — is a *different cell*. Opening on a
-guess would put an unmeasured observable behind a test that looks like it passed. The
-message names the file, the directory and `samples_survey.py --fetch`.
+the network for a sample. ij1 returns `null` on a miss and then downloads. PyFiji raised,
+and the stated reason was **"what the download produces has never been measured"**.
+
+**That was wrong, and [#56](https://github.com/aseeber/PyFiji/issues/56) is where it came
+out.** One cell in #43's reference takes the cold path — `File ▸ Import ▸ URL...`, row 54,
+where the sample rows are 11–40 — and its `img.fi=Untitled|<url>` is the cold shape exactly.
+The miss now returns `None` as ij1's does and `opener.open_url` carries the chain; see
+[`import-url.md`](import-url.md). CONTEXT.md's **thirty-sixth** caution is the failure mode,
+and the sharp part is that a test asserted the word *"unmeasured"* appeared in the message —
+so the suite certified the claim rather than checking it.
 
 The `.gif` arm (`:536-537`) carries ij1's own reason verbatim — *"ij.plugin.GIF_Reader does
-not correctly handle inverting LUTs"* — so a cached GIF goes to the JPEG path. All four
-rows that reach it are refusing, and the message says where a GIF ticket has to start.
+not correctly handle inverting LUTs"* — so a cached GIF goes to the JPEG path. Four rows
+reach it and #57 built all four. **`openURL`'s own `.gif` arm avoids `GIF_Reader` too**, by
+`Toolkit.createImage(URL)` (`:460-461`), so of ij1's three doors into a GIF only
+`File ▸ Open...`'s `case GIF` (`:355-356`) reaches the reader nothing here has read.
 
 ### What the counts moved to
 
@@ -791,9 +800,12 @@ records `img.fi=Untitled|http://imagej.net/ij/images/clown.gif`. Note the root: 
 `http://imagej.net/ij`, where `images.location` is `http://imagej.net/images/`. Two roots on
 one host, and this submenu exercises only the second.
 
-So `opener.open_cached_image`'s cache-miss refusal is still the right call — one cell on a
-different row does not evidence any of the 36 on that path — but its stated reason is now
-narrower than "unmeasured", and [the URL ticket](https://github.com/aseeber/PyFiji/issues/56) owns revisiting it.
+So the cache-miss refusal's *stated reason* was wrong, and
+[#56](https://github.com/aseeber/PyFiji/issues/56) replaced it with ij1's own `return null`.
+What survives of the argument is the narrow half: **one cell on a different row does not
+evidence any of the 36 on that path.** It is a GIF, so it evidences the GIF/JPEG arm and the
+`img.fi` shape and nothing else; the `.tif` arm is checked against the warm cell for the same
+bytes instead (`import-url.md` §7), and the zip, DICOM and PNG arms still refuse by name.
 
 **And 81 rows moved nothing the reference can see**, published alongside: 65 `OK`, 12 whose
 effect is outside the JVM, 4 `NOT RUN`. `after=-` is never a passing grade, and
@@ -1001,7 +1013,10 @@ reference, ij1's source in the build tree, and the sample bytes already on disk.
      round, and the `254` is that truncation's own witness ([`dicom.md`](dicom.md) §3).
   4. **[The URL ticket](https://github.com/aseeber/PyFiji/issues/56) has one measured cell and it is the cold path** — the only one in the
      reference. Four of its five arms have no cell at all, so they are evidenced from source
-     and refused by name where unbuilt.
+     and refused by name where unbuilt. **Done, and the prediction was right about the shape
+     and wrong about the blocker**: it was filed blocked on the GIF decoder, and the cold
+     `.gif` arm goes to `Toolkit.createImage(URL)` rather than to `GIF_Reader`, so it was
+     unblocked from the moment #57 landed ([`import-url.md`](import-url.md) §1).
   5. **`CT (16-bit DICOM)` is looking for a home.** Two fields of an ImageJ description away
      from fully asserted, and belonging with whatever touches `FileOpener.setCalibration`
      next rather than with DICOM. **#55 took it in and closed both**, which was the right

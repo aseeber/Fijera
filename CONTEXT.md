@@ -305,7 +305,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-five standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-six standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -1121,6 +1121,34 @@ cheap remedy is a test per substituted layer that drives the real one on one spe
 `test_canvas_pixels.py` §5 reads back through `QImage.pixel()` for exactly that reason,
 where every other assertion in the file compares the transcription's buffer and would pass
 with no widget in the process.
+
+**Thirty-sixth: a refusal's stated reason is a claim about the evidence, and a test that
+asserts its wording certifies the message rather than the claim
+([#56](https://github.com/aseeber/PyFiji/issues/56)).** `opener.open_cached_image` refused a
+cache miss for four tickets, and its reason was *"what ij1's cold path produces is
+unmeasured: #43's reference ran with the cache full, so every measured cell is
+`openCachedImage`'s."* The second half was true and the first was false. One cell in that
+same reference takes the cold path — `File ▸ Import ▸ URL...`, whose default URL is not one
+of the 36 samples — and records `img.fi=Untitled|<url>`, which is the cold shape exactly.
+The sample rows the refusal was written from are rows 11–40 of `command-effects.tsv`; the
+counter-example is **row 54** of the same file, and had been there since the sweep.
+
+**What made it durable is the test.** `test_a_cache_miss_refuses_by_name_and_cites_the_
+uncached_observable` asserted that the message contained the word `"unmeasured"` — so the
+suite went green on the *claim being made*, and reading the test told you the reason was
+covered. A refusal is the one construct where the assertion and the thing asserted can drift
+in opposite directions: the code is right about what it does not do, and wrong about why.
+
+A refusal differs from a stale count (the thirty-second) in what goes stale. A count is
+wrong about *PyFiji*, which the next ticket touching that code trips over. A refusal is
+wrong about *the reference*, which nobody re-reads — and it argues for its own permanence,
+because "nothing measured this" is also a reason not to go looking.
+
+**So the habit is: when a refusal's reason names an absence of evidence, name the asset and
+the column, so the claim is falsifiable by opening a file.** *"No measured cell opens a zip
+by URL"* is checkable; *"unmeasured"* is not. And prefer asserting what the refusal
+**prevents** — that no image opened, that no window appeared — over asserting the words it
+uses, which is what `test_import_url.py` §6 does for the four arms that still refuse.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

@@ -449,7 +449,16 @@ class FileInfo:
     #: puts one there (`TiffDecoder` through `IJ.addSeparator`, `openZip` by
     #: appending `File.separator`).
     directory: str | None = None
-    file_name: str | None = None
+    #: **`"Untitled"`, which is ij1's own constructor default** (`FileInfo.java:160`) and
+    #: not an empty string. Every reader here overwrites it, so it was invisible until #56
+    #: reached the one `FileInfo` nobody fills: `ImagePlus.getOriginalFileInfo`'s lazy
+    #: branch (`ImagePlus.java:2461-2469`) sets `url` and `directory` and leaves the name
+    #: alone, which is why `File ▸ Import ▸ URL...` records `img.fi=Untitled|<url>` where a
+    #: reader's `FileInfo` would name a file. `None` is still reachable and still means
+    #: *"ij1 nulled it"*, which `command_survey.fi_string`'s four-way branch reads
+    #: separately — see `folder_opener._finish` for the one place ij1 blanks a name on
+    #: purpose.
+    file_name: str | None = "Untitled"
     #: The URL an image was fetched from, filled by `URLOpener` at `:53-56` and left
     #: empty by every file-based path — which is why `img.fi` for a local TIFF ends
     #: in `|-`.
@@ -1131,7 +1140,7 @@ def open_using_image_io(path):
     # a real file. A caller who somehow arrives with a bare name gets the working directory
     # where ij1 would get `null` — stated here rather than guarded against, because a guard
     # that cannot fire is what this replaced.
-    imp.file_info = FileInfo(                                # :772-778
+    imp.file_info = FileInfo(                                # :775-781
         directory=_with_separator(str(path.resolve().parent)),
         file_name=path.name, file_format=FORMAT_IMAGEIO)
     return imp
@@ -1536,27 +1545,257 @@ def update_url(url):
     return url.replace("http:", "https:")                  # :516-517
 
 
-def open_url(url):
-    """Opener.openURL, Opener.java:442-486 — reduced to the warm half.
+def url_bytes(url):
+    """`u.openStream()` read whole — **the only socket in this module**.
 
-    Three lines, and the third is the whole of what `File ▸ Open Samples` measured::
+    ij1 has no such function: each of `openURL`'s arms gets its own stream — four directly
+    (`Opener.java:457`, `:468`, `:601`, `:684`) and one by handing the `URL` to a decoder
+    that opens its own (`Toolkit.createImage(URL)`, `:671`). PyFiji reads the bytes once and passes the buffer,
+    which is why `awt_image.create_image` and `read` both take a `raw`.
+
+    **One difference that is visible, and it is a repair rather than a divergence.**
+    `openTiff(InputStream, name)` has to **reopen** the stream after `TiffDecoder` has
+    consumed the header (`:1013-1022`, guarded by the `this.url` field `:456` sets) because
+    a socket cannot be rewound. A `BytesIO` over the whole response can, so the reopen has
+    nothing to do here — the field, the guard and the second `openStream()` are all named in
+    `open_url` and none of them is reproduced.
+
+    NOT `plugin_installer.download`, WHICH IS A DIFFERENT ij1 METHOD
+    ==============================================================
+    `PluginInstaller.download` reports failure through `IJ.error` and returns `None`, drives
+    the progress bar, and is what `cacheSampleImages` calls (`URLOpener.java:169`). This is
+    `openURL`'s own stream, whose failure ij1 turns into a *different* dialog
+    (`Opener.java:479-485`). Two ij1 methods, two error surfaces; sharing one function here
+    would merge them.
+    """
+    import urllib.request
+
+    with urllib.request.urlopen(url, timeout=120) as response:     # noqa: S310
+        return response.read()
+
+
+def get_url_name(url):
+    """Opener.getUrlName, Opener.java:489-510 — the last path segment, query stripped.
+
+        int ndx = url.lastIndexOf(".jpeg?");
+        if (ndx>0) url = url.substring(0, ndx+5);
+        else { ndx = url.lastIndexOf(".jpg?");
+               if (ndx==-1) ndx = url.lastIndexOf(".png?");
+               if (ndx>0) url = url.substring(0, ndx+4); }
+
+    **The three offsets are the extension's own length**, so the truncation keeps
+    `…/x.jpeg` from `…/x.jpeg?w=1` and `…/x.png` from `…/x.png?w=1`. That is the whole
+    reason the arm exists: `getUrlName` is what titles the window, and without it a
+    thumbnail URL would name the image `x.png?w=1`.
+
+    **`.jpg?` and `.png?` share one `ndx+4` and cannot be told apart afterwards** — the
+    second `lastIndexOf` overwrites the first only when the first found nothing, so a URL
+    holding both takes the `.jpg?` position. Faithful, and worth naming because it looks
+    like a bug and is not one: both extensions are four characters.
+
+    Three more things a reading drops:
+
+    * **`String origUrl = url` (`:490`) is dead.** Assigned and never read; not
+      transcribed, because a variable nothing reads is `CONTEXT.md`'s twelfth caution.
+    * **`ndx>0` and not `>=0`** (`:493`, `:499`), so a URL *beginning* `.jpg?` keeps its
+      query. The same off-by-one as `url_opener.image_url`'s, and unreachable for the same
+      reason: nothing that gets here can start with a dot.
+    * **A backslash is tried after a forward slash** (`:503-504`), which is how a Windows
+      path handed to `new ImagePlus(String)` still gets a name — and `index>0` again, so a
+      name at position 0 raises rather than returning the whole string.
+
+    The raise (`:507-508`) is an `IllegalArgumentException`, which `openURL`'s catch turns
+    into an `IJ.error("Open URL", …)`. It is transcribed as `ValueError` so that
+    `open_url`'s own handler can tell it from a refusal — see there.
+    """
+    ndx = url.rfind(".jpeg?")                              # :492
+    if ndx > 0:                                            # :493
+        url = url[:ndx + 5]                                # :494
+    else:
+        ndx = url.rfind(".jpg?")                           # :496
+        if ndx == -1:                                      # :497
+            ndx = url.rfind(".png?")                       # :498
+        if ndx > 0:                                        # :499
+            url = url[:ndx + 4]                            # :500
+    index = url.rfind("/")                                 # :502
+    if index == -1:                                        # :503
+        index = url.rfind("\\")                            # :504
+    if index > 0:                                          # :505
+        return url[index + 1:]                             # :506
+    raise ValueError(f"Invalid URL: {url}")                # :508
+
+
+def open_jpeg_or_gif_using_url(title, url):
+    """Opener.openJpegOrGifUsingURL, Opener.java:668-677 — and it is **not**
+    `openJpegOrGif`.
+
+        Image img = Toolkit.getDefaultToolkit().createImage(url);
+        if (img!=null) { ImagePlus imp = new ImagePlus(title, img); return imp; }
+        else return null;
+
+    Two lines against `openJpegOrGif`'s forty (`:698-746`), and the four things it does
+    **not** do are what make `File ▸ Import ▸ URL...`'s cell a different shape from every
+    `File ▸ Open Samples` cell:
+
+    | `openJpegOrGif` (`:698-746`) | here |
+    | --- | --- |
+    | the CMYK catch (`:703-707`) | nothing; a bad decode is `openURL`'s catch |
+    | `convertGrayJpegTo8Bits` (`:708-709`) | **not called** — a grey JPEG by URL stays RGB |
+    | `fi.directory`/`fileName`/`fileFormat` (`:710-714`) | **no `FileInfo` at all** |
+    | the EXIF rotation (`:716-745`) | **not applied** |
+
+    The third is the measured one. With no reader-supplied `FileInfo`, the `ImagePlus`
+    `URLOpener` builds gets its own from the **lazy** branch of `getOriginalFileInfo`
+    (`ImagePlus.java:2461-2469`), whose `fileName` is `FileInfo`'s default `"Untitled"`
+    (`FileInfo.java:160`) and whose `directory` is explicitly null. That is exactly the
+    `img.fi=Untitled|<url>` the reference records — the *only* cell in it that is not a
+    reader's `FileInfo`, and the reason `FileInfo.file_name` defaults to `"Untitled"` here.
+
+    The second is a *divergence in ij1 itself* worth naming: the same grey JPEG opens
+    8-bit through `File ▸ Open Samples` and 24-bit RGB through this row, because only one of
+    the two call sites collapses it. Nothing measured takes it — the one cell is a GIF.
+    """
+    from pyfiji.ij1 import awt_image
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    awt = awt_image.create_image(title, url_bytes(url))     # :671
+    return ImagePlus.from_awt_image(title, awt)             # :673
+
+
+def open_png_using_url(title, url):
+    """Opener.openPngUsingURL, Opener.java:679-696 — `ImageIO.read` over a stream.
+
+    The same reader `open_using_image_io` uses and, like the JPEG/GIF pair above, without
+    the postlude: no white composite (`:762-771`), no `FileInfo` (`:775-781`). So an
+    indexed PNG with a transparent entry — `openUsingImageIO`'s trap, `i-trans-png` —
+    arrives here **uncomposited**, which is a second place the route decides the
+    representation and the *entry point* decides the pixels.
+
+    Refused rather than guessed at, and the guess is the part worth refusing: reusing
+    `open_using_image_io`'s composite would be right for `File ▸ Open...` and wrong here,
+    while omitting it silently would leave a transparent PNG's pixels different from
+    anything measured. Nothing in #43's reference opens a PNG by URL.
+    """
+    raise NotTranscribed(
+        f"{title}: openPngUsingURL (Opener.java:679-696) is `ImageIO.read` with none of "
+        "`openUsingImageIO`'s postlude — no white composite over a transparent entry "
+        "(:762-771) and no FileInfo (:775-781) — so an indexed PNG's pixels here differ "
+        "from the same file through `File ▸ Open...`, and no measured cell opens a PNG by "
+        "URL. What would make this fire: a reference cell for a `.png` URL")
+
+
+def open_url(url):
+    """Opener.openURL, Opener.java:442-486 — the warm return, then the cold chain.
 
         url = updateUrl(url);                              // :443
         ImagePlus imp = openCachedImage(url);              // :445
         if (imp!=null) return imp;                         // :446-447
 
-    Everything after `:448` is the **cold** path: a five-arm extension chain over
-    `.tif`, `.zip`, JPEG/GIF, `.dcm`/`.ima` and `.png`, then a content-type sniff, then
-    `HandleExtraFileTypes` (`:455-476`). It is not transcribed and `open_cached_image`
-    explains why in one sentence: nothing has measured what it produces, because #43's
-    reference ran with the cache full. The refusal is raised there rather than here so
-    that it can name the file it wanted and the tool that fetches it.
+    **The warm half is what all 36 `File ▸ Open Samples` rows take** and the cold half is
+    what `File ▸ Import ▸ URL...` takes, because `clown.gif` is not one of the 36 (the
+    menu's `Clown` row is `clown.jpg`, and the cached GIFs are `blobs`, `boats`, `gel` and
+    `particles`). #45 recorded that the whole submenu therefore says nothing about the
+    fetch; the one cell that does is on a different row, and #56 is where the chain below
+    was built against it.
 
-    Also not transcribed: `:479-485`'s catch, which turns any exception into an
-    `IJ.error("Open URL", …)` dialog with the URL appended. There is no socket on this
-    path to fail.
+    THE ARM THE MEASURED CELL TAKES IS THE ONE #56's TICKET DID NOT EXPECT
+    ====================================================================
+    `.gif` goes to `openJpegOrGifUsingURL` (`:460-461`), which is
+    `Toolkit.createImage(URL)` — **`ij.plugin.GIF_Reader` is not on this path at all.**
+    That is the same route `awt_image` already stands in for, so the cell was reproducible
+    the day #57 landed; the ticket's *"needs the GIF decoder"* named `getFileType`'s
+    `case GIF` (`:355-356`), which is `File ▸ Open...`'s dispatch and not this one. Three
+    ways into a GIF, two of which avoid `GIF_Reader`, and only the third is blocked.
+
+    ORDER IS THE TRANSCRIPTION, AND TWO PAIRS ARE ASYMMETRIC
+    ======================================================
+    `.tif` is tested and `.tiff` is not, so `x.tiff` falls past four arms to the
+    content-type sniff (`:467-475`); `.jpg`/`.jpeg` both are. `.jpg?`/`.jpeg?` are matched
+    with `contains` where the extensions use `endsWith` (`:460`), and `.png?` likewise
+    (`:465`) — but there is **no `.gif?`**, so a GIF with a query string reaches the sniff
+    while a JPEG with one does not.
+
+    THE CASE FOLD IS ON A COPY, WHICH DECIDES WHAT THE TITLE IS
+    =========================================================
+    `lurl` (`:454`) is only ever tested; `name` came from the **unfolded** url at `:449`
+    and `fi.url` is the unfolded one too. So `…/CLOWN.GIF` dispatches as a GIF and is
+    titled `CLOWN.GIF`. `Locale.US` is explicit in ij1, which matters for a Turkish locale's
+    dotless *ı*; Python's `str.lower()` is not locale-sensitive, so the two agree here and
+    the reason is written down rather than the call.
+
+    THREE ARMS REFUSE, AND ONE OF THEM WOULD OTHERWISE HAVE OPENED
+    =============================================================
+    `openZipUsingUrl` (`:458-459`), the DICOM plugin (`:462-464`) and the content-type
+    sniff with `HandleExtraFileTypes` under it (`:467-475`) all raise by name. The zip arm
+    is the one to be careful about: `open_zip` exists and takes a **path**, and
+    `openZipUsingUrl` reads a `ZipInputStream` in *archive* order where `zipfile` gives
+    central-directory order — usually the same and not always, and it also has an arm for a
+    multi-entry DICOM stack (`openDicomStack`, `:618-666`) that nothing here has. Opening
+    it by reusing `open_zip` would look right and be a different function.
+
+    THE CATCH IS TRANSCRIBED, AND IT MUST NOT SWALLOW A REFUSAL
+    =========================================================
+    `:479-485` turns **any** `Exception` into `IJ.error("Open URL", msg + "\\n" + url)` and
+    returns null. Reproduced for what ij1 means by it — a socket that failed, a URL that
+    would not parse — and `NotTranscribed` is re-raised first, because a gap in this repo
+    reaching an `IJ.error` dialog would report PyFiji's own absence as the file's fault.
+    That is a declared divergence, not a shortcut: ij1 has nothing this could hide.
+
+    **And the status line is cleared inside the `try`, not in a `finally`** (`:477`), which
+    is a difference a tidier shape would erase: a failed fetch leaves the URL in the status
+    bar, because ij1 never reaches `:477`. The first version here used `finally` and would
+    have cleaned up after a failure ij1 leaves on screen.
     """
-    return open_cached_image(update_url(url))
+    url = update_url(url)                                  # :443
+    imp = open_cached_image(url)                            # :445
+    if imp is not None:                                    # :446-447
+        return imp
+    try:                                                   # :448
+        name = get_url_name(url)                           # :449
+        if " " in url:                                     # :450
+            url = url.replace(" ", "%20")                  # :451
+        IJ.show_status(url)                                # :453
+        lurl = url.lower()                                 # :454 — see the case-fold note
+        if lurl.endswith(".tif"):                          # :455
+            # `:456`'s `this.url = url` and the stream reopen it arms (`:1013-1022`) are
+            # named in `url_bytes` and not reproduced: a `BytesIO` rewinds.
+            imp = open_tiff_stream(io.BytesIO(url_bytes(url)), name)       # :457
+        elif lurl.endswith(".zip"):                        # :458
+            raise NotTranscribed(
+                f"{name}: openZipUsingUrl (Opener.java:600-616) reads a ZipInputStream in "
+                "archive order and has an arm for a multi-entry DICOM stack "
+                "(openDicomStack, :618-666); `open_zip` is a path reader in "
+                "central-directory order and is not the same function. No measured cell "
+                "opens a zip by URL")
+        elif (lurl.endswith((".jpg", ".jpeg", ".gif"))      # :460
+                or ".jpg?" in lurl or ".jpeg?" in lurl):
+            imp = open_jpeg_or_gif_using_url(name, url)    # :461
+        elif lurl.endswith((".dcm", ".ima")):              # :462
+            raise NotTranscribed(
+                f'{name}: `IJ.runPlugIn("ij.plugin.DICOM", url)` (Opener.java:463) hands '
+                "the DICOM plugin a URL, where `dicom.DICOM` reads a path — and ij1 then "
+                "tests `getWidth()==0` (:464) to turn a failed decode into null, which is "
+                "a second outcome nothing here produces. No measured cell opens a DICOM "
+                "by URL")
+        elif lurl.endswith(".png") or ".png?" in lurl:     # :465
+            imp = open_png_using_url(name, url)            # :466
+        else:
+            raise NotTranscribed(                          # :467-475
+                f"{name}: this URL's extension matches none of ij1's five, so `openURL` "
+                "opens a URLConnection and dispatches on `getContentType()` "
+                "(Opener.java:467-473), falling through to `HandleExtraFileTypes` (:475) — "
+                "a plugin that is its own ticket. Reachable for `.tiff`, which `:455` does "
+                "not match, and for a GIF with a query string, which `:460` does not either")
+        IJ.show_status("")                                 # :477
+        return imp                                         # :478
+    except NotTranscribed:
+        # Re-raised **before** the catch below, so PyFiji's own gaps stay refusals. See
+        # the docstring: ij1's catch has nothing to hide because ij1 has no gaps.
+        raise
+    except Exception as e:                                 # :479
+        msg = str(e) or type(e).__name__                   # :480-482
+        IJ.error("Open URL", f"{msg}\n{url}")              # :483-484
+        return None                                        # :485
 
 
 def open_cached_image(url):
@@ -1569,12 +1808,20 @@ def open_cached_image(url):
     cold path's extension chain (`:455-473`) is cited nowhere in this repo as the
     dispatch a sample takes.
 
-    A **miss refuses by name** rather than falling through to the fetch, and that is
-    a declared divergence with a reason: ij1 returns `null` here and `openURL` then
-    downloads. What the download produces has never been measured — the reference
-    only ever ran warm — and a cold `img.fi` was seen once, in a smoke run, as
-    `Untitled|<url>`, which is a *different cell* from the warm path's. Opening on a
-    guess would put an unmeasured observable behind a test that looks like it passed.
+    **A miss returns `None`, as ij1's does, and #56 is what changed that.** It used to
+    refuse by name, on the ground that nothing had measured what the fetch produces. That
+    reason was wrong in one word: one cell measures it, on a different row —
+    `File ▸ Import ▸ URL...` reaches `clown.gif`, which is not one of the 36, so its
+    recorded `img.fi=Untitled|<url>` *is* the cold shape. The refusal cited an absence of
+    evidence that was in the reference all along: the sample rows it was written from are
+    lines 11-47 of `command-effects.tsv` and the counter-example is **line 55** of the same
+    file.
+    So the fall-through is now real and `open_url` carries the chain.
+
+    The refusal's *other* half is still true and now lives where it belongs: a **cold
+    sample row** reaches the network, so `test_cache_samples.py`'s fixture and the digest
+    table are what keep the suite from silently depending on a socket. What ij1 does when
+    the fetch fails is `openURL`'s `IJ.error`, not a refusal here.
 
     Two of the six statements in ij1's body (`:527-538`) are guards on state PyFiji
     cannot produce: `url==null` (`:527-528`) and `ijDir==null` (`:530-531`). #46 made
@@ -1582,9 +1829,14 @@ def open_cached_image(url):
     never null, so the second cannot fire; kept, cited, inert.
 
     The `.gif` arm (`:535-536`) carries ij1's own reason verbatim — *"ij.plugin.
-    GIF_Reader does not correctly handle inverting LUTs"* — so a cached GIF goes to
-    the JPEG path instead. Four rows reach it and all four are in
-    `executer.OPEN_SAMPLES_GAPS`; it is transcribed as the refusal it would be.
+    GIF_Reader does not correctly handle inverting LUTs"* — so a cached GIF goes to the
+    JPEG path instead. **Four rows reach it and #57 built all four**; the sentence here
+    said they were in `executer.OPEN_SAMPLES_GAPS`, which was true when written and has
+    been empty since #60.
+
+    **`openURL`'s `.gif` arm avoids `GIF_Reader` too**, by a different route
+    (`Toolkit.createImage(URL)`, `:460-461`), so of ij1's three ways into a GIF only
+    `File ▸ Open...`'s `case GIF` (`:355-356`) reaches the reader nothing here has read.
     """
     if url is None:                                        # :527-528
         return None
@@ -1595,12 +1847,7 @@ def open_cached_image(url):
     name = url[slash + 1:]                                 # :533
     path = pathlib.Path(ij_dir + "samples") / name         # :533
     if not path.exists():                                  # :534-535
-        raise NotTranscribed(
-            f"{name} is not in the sample cache ({path.parent}), and what ij1's "
-            "cold path produces is unmeasured: #43's effect reference ran with the "
-            "cache full, so every measured cell is `openCachedImage`'s. Run "
-            "`File ▸ Open Samples ▸ Cache Sample Images ` (or "
-            "`python tools/samples_survey.py --fetch`) first")
+        return None
     if url.endswith(".gif"):                               # :536-537
         # ij1's own reason, on the line above, verbatim: *"ij.plugin.GIF_Reader does not
         # correctly handle inverting LUTs"*. `Blobs` and `Particles` both record
