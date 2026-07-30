@@ -433,8 +433,15 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the twenty-nine standing cautions that
+files without Fiji or Python being the judge). And the thirty-five standing cautions that
 attach to them.
+
+One of those is worth carrying into any capture work rather than being looked up: **for
+every layer a harness substitutes, name what the substitution can no longer witness.**
+`command_survey.precondition` installs a stand-in show listener because the suite puts no
+window on anyone's screen — and that made `Cardio (RGB DICOM)`'s whole observable cell
+match Fiji's for three tickets while nothing in PyFiji could draw the image at all
+(the thirty-fifth caution, [#63](https://github.com/aseeber/PyFiji/issues/63)).
 
 Two rules worth carrying in before reading it:
 

@@ -1342,6 +1342,20 @@ def precondition(which, directory):
     def show(imp):
         """`ImageWindow`'s constructor, reduced to the two fields `snapshot` reads.
 
+        **WHAT THIS SUBSTITUTION CANNOT WITNESS: everything a widget would refuse.**
+        This is a stand-in for `ImagePlus.show`, installed because the suite puts no
+        window on anyone's screen — so a whole-cell match recorded through it says
+        nothing about whether `ui/canvas.py` could have drawn the image. It cost three
+        tickets: `Cardio (RGB DICOM)`'s 21 keys matched Fiji's across #51, #52 and #55
+        while PyFiji could not put a colour image on screen at all, because the canvas
+        built every `QImage` as `Format_Grayscale8` and nothing here ever built one.
+        CONTEXT.md's **thirty-fifth** caution is that incident, and its rule is that the
+        naming belongs *here*, at the installation, and not only where the layer was
+        missing. So: **every cell in `command-effects.tsv`'s PyFiji column is silent
+        about the widget.** What covers that layer instead is
+        `tests/test_canvas_pixels.py` §5, which reads the real `QImage` back through
+        `pixel()` and paints the real `Canvas` into a pixmap, per image type.
+
         **`addWindow` before `setLocationAndSize`, and that order decides two cells.**
         `WindowManager.addWindow` (`:103`) reaches `addImageWindow`, which appends to
         `imageList` and *then* calls `setCurrentWindow` (`WindowManager.java:310-317`);

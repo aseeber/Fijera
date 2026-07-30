@@ -60,11 +60,18 @@ image, both recorded. See `ImagePlus.color_model` for the one line that connects
 
 **What is not built is the blend itself.** `updateComposite`
 (`ImageProcessor.java:2732-2805`) combines the channels' 8-bit indices through those LUTs
-into one RGB raster, and PyFiji has no renderer for it: `ui/canvas.py` builds its `QImage`
-as `Format_Grayscale8`, so **no** palette is drawn today, composite or otherwise. That gap
-predates this module and is wider than it — `blobs.gif`'s inverting LUT would be drawn wrong
-too — but #52 is what puts colour images on screen for the first time, so it is worth
-naming here as well as there.
+into one RGB raster, and PyFiji has no renderer for it. Nor is any *single* palette drawn:
+`ui/canvas.py` draws an `IndexColorModel` buffer as `Format_Grayscale8`, which shows the
+index as the grey — right for the default ramp and wrong for `blobs.gif`'s inverting LUT
+or any coloured channel. That gap predates this module and is wider than it.
+
+> **#63 narrowed it without closing it, and moved where it is decided.** The canvas now
+> picks its format from ij1's own colour model, so `DirectColorModel` gets
+> `Format_RGB32` and a real RGB image draws — but the `IndexColorModel` row is still
+> `Format_Grayscale8` rather than `Format_Indexed8` with the palette as a colour table.
+> So the remaining gap is **exactly the palette**, it lives on one line
+> (`ui.canvas.QIMAGE_FORMAT`), and it is named there as well as here. See
+> [`canvas-pixels.md`](../../../docs/wayfinder/canvas-pixels.md) §7 and §9.
 """
 from __future__ import annotations
 

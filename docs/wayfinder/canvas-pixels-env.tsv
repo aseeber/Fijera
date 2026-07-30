@@ -1,0 +1,25 @@
+key	value
+generator	tools/canvas_pixels_reference.js
+java.version	1.8.0_322
+java.vendor	Azul Systems, Inc.
+ij.version	1.54p
+ij.codesource	file:/C:/Utility/Fiji.app/jars/ij-1.54p.jar
+fiji.launched	no -- jjs, see the header
+declares.ImageProcessor	create8BitImage/0 createImage/0
+declares.ByteProcessor	create8BitImage/0 createBufferedImage/0 createImage/0
+declares.ShortProcessor	create8BitImage/0 create8BitImage/1 createBufferedImage/0 createImage/0
+declares.FloatProcessor	create8BitImage/0 create8BitImage/1 createBufferedImage/0 createImage/0
+declares.ColorProcessor	createBufferedImage/0 createImage/0
+declares.IntProcessor	create8BitImage/0 create8BitImage/1 createBufferedImage/0 createImage/0
+ColorProcessor.create8BitImage()	null
+rgb.image.class	java.awt.image.BufferedImage
+rgb.cm.class	java.awt.image.DirectColorModel
+rgb.cm.masks	ff0000 00ff00 0000ff
+rgb.cm.bits	24
+rgb.cm.hasAlpha	false
+rgb.range.by_field	ffaabbcc
+rgb.range.by_setMinAndMax	ffffffff
+rgb.range.untouched	ffaabbcc
+float.cm.class	java.awt.image.IndexColorModel
+float.cm.size	256
+float.cm.is_gray_ramp	true

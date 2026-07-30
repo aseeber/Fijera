@@ -149,6 +149,14 @@ exactly one module here:
                                             outline width are named absences — #60)
     byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java
+    float_processor.py   ij/process/FloatProcessor.java  (create8BitImage's *fourth*
+                                            display-range rule — `255.0/(max-min)`
+                                            where 16-bit uses `256.0/(max-min+1)` —
+                                            plus findMinAndMax's NaN skip and, alone
+                                            among the four, Java's `(int)` and
+                                            `(float)` casts, because a float plane
+                                            can hold NaN and ij1 does not guard for
+                                            it (#63))
     contrast_adjuster.py ij/plugin/frame/ContrastAdjuster.java
     fonts.py             NOT a transcription — see its docstring
 

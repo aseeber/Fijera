@@ -8,16 +8,55 @@ arriving (ADR 0007) and survives the type changing under it (#29).
 **It takes an `ImagePlus`, not an array.** It used to take a bare `uint16` plane,
 which was fine while nothing could change an image's type; `Image ▸ Type ▸ 8-bit`
 can, so the canvas has to be able to ask what type it is now. The bytes to draw
-come from `imp.display_plane()`, which does the per-type dispatch in the
+come from `imp.display_image()`, which does the per-type dispatch in the
 transcription layer.
+
+**And the buffer format is per type, which is #63's half of the work.** This used to
+build every `QImage` as `Format_Grayscale8` — one buffer format for one kind of pixel —
+so a colour image could be read and not shown, and the failure was a `NotImplementedError`
+rather than a wrong picture. ij1 gets the format from the `ColorModel` its processor
+wraps the buffer in, and there are exactly two of those on this path
+(`ImagePlus.INDEX_COLOR_MODEL` / `DIRECT_COLOR_MODEL`), so `QIMAGE_FORMAT` is a
+two-row table and not a branch.
+
+WHAT THAT LEAVES OPEN, deliberately and by name:
+
+* **The palette.** `Format_Grayscale8` draws the *index* as the grey, which is right
+  only while the `IndexColorModel` is the ramp `getDefaultColorModel` builds. It is not
+  the ramp for a `COLOR_256` image, for `blobs.gif`'s inverting LUT, or for any channel
+  of a composite — `Format_Indexed8` with `setColorTable` is the shape that fixes it.
+  The gap predates #63 and is wider than it: `ij1/composite_image.py` names it for the
+  blend and `docs/wayfinder/composite-image.md` for the LUT. Recorded here too because
+  this is now the line of code that decides it.
+* **The status bar's `value=`.** `ImageCanvas` shows an RGB pixel as `r,g,b` and a
+  calibrated one through `ImagePlus.getValueAsString`; `mouseMoveEvent` below prints the
+  raw sample, so a colour image reads `value=4283782485`. Wrong, visible, and a
+  different transcription — `getValueAsString` carries the calibration function with it.
 """
 import numpy as np
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from pyfiji.ij1 import image_canvas, roi
+from pyfiji.ij1 import image_canvas, image_plus, roi
 from pyfiji.ui.painter import QtPainter
+
+#: Which Qt buffer format each of ij1's two drawn colour models is.
+#:
+#: `Format_RGB32` is `0xffRRGGBB` in a 32-bit native-endian word, which is exactly
+#: `DirectColorModel(24, 0xff0000, 0xff00, 0xff)` over an `int[]` — same masks, same
+#: word, and Qt ignores the top byte just as `hasAlpha()==false` does. So the packed
+#: array goes to Qt untouched, which is the point: `ColorProcessor.createBufferedImage`
+#: does not copy either.
+#:
+#: **Not `Format_ARGB32`.** That one *blends* the top byte, so a pixel whose alpha the
+#: reader left at something other than 0xff would come out translucent over the widget
+#: rather than opaque — a difference no digest of the buffer can see, because the buffer
+#: is identical and only the compositing differs.
+QIMAGE_FORMAT = {
+    image_plus.INDEX_COLOR_MODEL: QImage.Format_Grayscale8,
+    image_plus.DIRECT_COLOR_MODEL: QImage.Format_RGB32,
+}
 
 
 class Canvas(QWidget):
@@ -42,11 +81,16 @@ class Canvas(QWidget):
         **After a conversion it is a pixel change**, because the conversion already
         rewrote the samples; that is the whole point of `Image ▸ Type ▸ 8-bit` and
         why this has to be re-run rather than merely repainted.
+
+        The **format** can move too, not just the bytes: `Image ▸ Type ▸ 8-bit` on an RGB
+        image takes the buffer from 4 bytes per pixel to 1, so the `QImage` is rebuilt
+        from the colour model every time rather than being reconfigured in place.
         """
-        disp = np.ascontiguousarray(self.imp.display_plane())
+        pixels, color_model = self.imp.display_image()
+        disp = np.ascontiguousarray(pixels)
         self._disp = disp                     # keep the buffer alive for QImage
         self._qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
-                            QImage.Format_Grayscale8)
+                            QIMAGE_FORMAT[color_model])
 
     def refresh_pixels(self):
         """Re-read the image after a command changed it, and repaint."""

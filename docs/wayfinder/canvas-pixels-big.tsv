@@ -1,0 +1,47 @@
+key	value
+file	build/samples/cardio.dcm.zip
+label	Cardio (RGB DICOM)
+imp.type	4
+ip.class	ij.process.ColorProcessor
+width	1000
+height	1000
+ip.min	0.0
+ip.max	254.0
+cm.class	java.awt.image.DirectColorModel
+raster.sha256	2929a1bcd861b68692715c81c5132013f9727df99b2a2adb12b1ff6a04829775
+#	probe pixels below: probe, name, x, y, rrggbb
+probe	b_over_g	489	156	656667
+probe	b_over_r	392	177	a3a6a7
+probe	g_over_b	976	891	ffff00
+probe	g_over_r	430	189	738236
+probe	max_spread	976	891	ffff00
+probe	max_sum	735	14	ffffff
+probe	min_sum	0	0	000000
+probe	r_over_b	976	891	ffff00
+probe	r_over_g	652	546	a01e18
+probe	at_lo_lo	0	0	000000
+probe	at_lo_mid	0	500	000000
+probe	at_lo_hi	0	999	000000
+probe	at_mid_lo	500	0	000000
+probe	at_mid_mid	500	500	603c29
+probe	at_mid_hi	500	999	000000
+probe	at_hi_lo	999	0	000000
+probe	at_hi_mid	999	500	000000
+probe	at_hi_hi	999	999	000000
+#	row-band digests below: band, y, sha256 of that single row
+band	0	4e29305f01100e718a391f62e1cb3fe2e636c25c864cdef3648b6563ee18028e
+band	64	c63823be845a9f502fa9bb382a31e025cca8b490342c7958825d18773358dd6a
+band	128	a953c1eabb7d65a13f1ee9290cdd7e9d210086f8c28904f2b007e564da4d3c4a
+band	192	6124a47ec73dbe57ef05c5705e9dd0e4218341753eb0d6611fefa0c8d29bee70
+band	256	954d8029216b3b1fc89039b091187f1a974c66876803a69f606bd20abfdbe671
+band	320	ec7c040eb853acbaae5e74a304a9f22c9cb6db57fa9a79a8b261402fc97d615f
+band	384	e5eadf1e24f0befee9e34fd5a12f8d91d4c5d7e4d8f30808864ea4d707834373
+band	448	3c23e501211d641f4697ad6b2fa962f130808978fa1ad61bb8b72f84397c41e5
+band	512	c7e4fb4bd524e3ba17778b411f5b4a55615104005714891b7e3875baa95e893b
+band	576	31d5cbabc5c204ab1d95858822d2c12d8c93380fdcf492adf7d3b739b78a83b4
+band	640	7c84725a603f411494c8204c10fbf8b7e95d8c1490853dde35a36f8b54abb5b0
+band	704	b235ffa85e3b66273add0e7385413d0aa64da23ab1c14bf495e8988c5ec6d87d
+band	768	e8f184fef8637df5ef6f9850b308ff5b4d0c1e1ca50d101cc98b6ab905f0542b
+band	832	4e29305f01100e718a391f62e1cb3fe2e636c25c864cdef3648b6563ee18028e
+band	896	4e9501a2c764b9ac14d1d1a972389c103e96a334299b05258dfedd2288e295c3
+band	960	4e29305f01100e718a391f62e1cb3fe2e636c25c864cdef3648b6563ee18028e

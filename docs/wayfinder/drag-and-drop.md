@@ -236,26 +236,35 @@ helper waited by scanning `threading.enumerate()` for ij1's thread *name*, so a 
 would have made the wait vacuous and left the drop tests racing rather than red.
 `DropFilter.last_thread` now hands the thread back.
 
-## 7. A colour image cannot be drawn, so one criterion is only partly met
+## 7. A colour image could not be drawn — closed by #63
 
-`ImagePlus.display_plane` transcribes `create8BitImage` for **GRAY8, COLOR_256 and
-GRAY16 only**, so `ui/canvas.py` cannot draw a 24-bit RGB image and no path in PyFiji
-puts one on screen — `python -m pyfiji --open cardio.dcm.zip` fails exactly as a drop
-does. Predates #62 and already named in [`dicom.md`](dicom.md), where the row's whole
-observable matches Fiji because the effect reference drives a **stand-in** show listener
-rather than a real Qt window.
+**Closed.** [#63](https://github.com/aseeber/PyFiji/issues/63) gave the canvas a per-type
+`QImage` format, so all three of #62's formats now open on all three surfaces and the
+matrix in `test_a_real_qt_drop_on_each_surface_opens_the_same_window_open_does` carries
+`dcm.zip` beside the TIFF and the PGM. See
+[`canvas-pixels.md`](canvas-pixels.md); what follows is what this section recorded while
+the gap was open, kept because the *reason* it survived is the reusable part.
 
-So #62's criterion *"a TIFF, a PGM and a zipped DICOM each open when dropped on all
-three surfaces"* is **met for two of the three formats**. The DICOM's reader is right —
-1000×1000, `COLOR_RGB`, one slice, and the whole cell asserted in `test_dicom.py` — and
-the window is what is missing. Written down here, and crossed on all three surfaces by
-`test_a_dropped_colour_image_reads_but_cannot_be_drawn_yet`, rather than hidden by
-quietly dropping the format from the matrix. What #62 does owe and now delivers is that
-the failure is **loud**: §6's `Throwable` catch is what makes it a logged exception
-instead of a dead worker thread.
+`ImagePlus.display_plane` transcribed `create8BitImage` for **GRAY8, COLOR_256 and GRAY16
+only**, so `ui/canvas.py` could not draw a 24-bit RGB image and no path in PyFiji put one
+on screen — `python -m pyfiji --open cardio.dcm.zip` failed exactly as a drop did. It
+predated #62 and was already named in [`dicom.md`](dicom.md), where the row's whole
+observable matches Fiji **because the effect reference drives a stand-in show listener
+rather than a real Qt window**. That is the reusable part: a reference that stands in for
+the widget cannot witness the widget, so a display-only gap can sit behind a completely
+green whole-cell assertion for three tickets. #51, #52 and #55 all passed over it.
 
-**This is the first thing a demo will hit**, because most images anyone reaches for are
-colour, and it is a `ui/canvas.py` ticket rather than a drag-and-drop one.
+So #62's criterion *"a TIFF, a PGM and a zipped DICOM each open when dropped on all three
+surfaces"* was **met for two of the three formats**, written down here and crossed on all
+three surfaces by a test that asserted the *gap*, rather than hidden by quietly dropping
+the format from the matrix. What #62 did owe and delivered is that the failure be
+**loud**: §6's `Throwable` catch is what made it a logged exception instead of a dead
+worker thread — and it is also what let the replacement test assert `IJ.logs == []` rather
+than merely observing that nothing crashed.
+
+**It was the first thing a demo would hit**, because most images anyone reaches for are
+colour, and it was a `ui/canvas.py` ticket rather than a drag-and-drop one — which is why
+#63 rather than a follow-up to this one.
 
 ## 8. What is not measured
 
