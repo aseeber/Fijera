@@ -14,10 +14,11 @@ SHA-256 for all 36. Findings in `docs/wayfinder/open-samples.md`.
 
 **Needs the network exactly once.** After `--fetch`, the digest table is committed and
 `--check` runs offline against the bytes in `build/`, which git ignores. 63.0 MiB —
-measured, 66,067,704 bytes, not the 24.1 MB three tickets claim — against 5.8 MiB of
-tracked content is why the bytes themselves are not tracked; ADR 0012 refused a 15.1 MB
-dependency on the same arithmetic, and eleven times the repository carries that further
-rather than less far.
+measured, 66,067,704 bytes, not the 24.1 MB three tickets claim — against the tracked
+content `TRACKED_BYTES` records is why the bytes themselves are not tracked; ADR 0012
+refused a 15.1 MB dependency on the same arithmetic, and several times the repository
+carries that further rather than less far. (The multiple is not written down: it was
+*"eleven times"* at #48's 5.8 MiB and is smaller now — see `TRACKED_BYTES`.)
 
 NO FIJI ANYWHERE IN HERE, WHICH IS NEW
 --------------------------------------
@@ -72,6 +73,88 @@ DIGESTS = WAYFINDER / "open-samples-digests.tsv"
 DIGESTS_ENV = WAYFINDER / "open-samples-digests-env.tsv"
 
 COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
+
+#: The tracked size of this repository, in bytes, and the one place it is written down.
+#:
+#: **It is a denominator, and it had gone stale in seven places before
+#: [#58](https://github.com/aseeber/PyFiji/issues/58) noticed.** Every "committed X because
+#: it is nothing against the repository" argument this project has made divides by it —
+#: ADR 0012's 261 KB of TIFF specimens, its refusal of 15.1 MB of Pillow, #48's refusal to
+#: commit 63.0 MiB of samples, and ADR 0015's nine at 606.2 KiB. #48 measured **5.8 MiB**
+#: and seven documents copied the figure; by #58 the tree was **7.67 MiB** and the *derived*
+#: multiple ("eleven times the repository") was wrong with it.
+#:
+#: So the figure lives here, `tracked_bytes()` re-measures it, and
+#: `tests/test_cache_samples.py` fails when the two drift more than
+#: `TRACKED_TOLERANCE`. That is `CONTEXT.md`'s thirty-second caution applied to itself: a
+#: deferral needs a trigger that fires, and prose next to a number is not one.
+TRACKED_BYTES = 8_045_793
+#: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
+#: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
+#: the figure is used for is always a ratio.
+TRACKED_TOLERANCE = 0.05
+
+
+def tracked_bytes() -> int | None:
+    """The summed size of every blob in the **index**, or None outside a git checkout.
+
+    Three choices here, each of which was wrong first:
+
+    **Not `du` over `git ls-files`.** That measures the *working tree*, where
+    `core.autocrlf` has expanded every text file's line endings — it reads 7.09 MiB where
+    the blobs are 7.03. A repository-size argument is about what is stored, and a 0.9% gap
+    is enough to make a figure look re-measured when it has only been re-derived
+    differently.
+
+    **Not `git ls-tree HEAD`.** That is the *previous* commit, so a change that adds bytes
+    fails its own tripwire until it lands — which is how this function was written, and the
+    test went red on the very commit that documented the new figure. The number a document
+    quotes is the tree the reader has, so the index is the right tense.
+
+    **Not `git write-tree`.** It gives the right answer and creates a dangling tree object
+    to do it; a measurement should not write to the thing it measures.
+
+    So: `ls-files -s` for the staged blob ids, `cat-file --batch-check` for their sizes.
+    None rather than a raise when git is absent, because a source tarball is a legitimate
+    way to have this file and the caller's job is to skip, not to fail.
+    """
+    import subprocess
+
+    def _git(*args: str) -> str | None:
+        try:
+            out = subprocess.run(["git", "-C", str(ROOT), *args],
+                                 capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return out.stdout if out.returncode == 0 else None
+
+    listing = _git("ls-files", "-s")
+    if not listing:
+        return None
+    # "<mode> <sha> <stage>\t<path>" — stage is 0 unless a merge is in progress, and a
+    # conflicted index would double-count, so anything but stage 0 is a refusal to guess.
+    shas = []
+    for line in listing.splitlines():
+        meta, _, _path = line.partition("\t")
+        fields = meta.split()
+        if len(fields) != 3 or fields[2] != "0":
+            return None
+        shas.append(fields[1])
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "cat-file", "--batch-check"],
+            input="\n".join(shas) + "\n", capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    total = 0
+    for line in out.stdout.split("\n"):
+        fields = line.split()
+        # "<sha> blob <size>"; a missing object prints "<sha> missing".
+        if len(fields) == 3 and fields[1] == "blob" and fields[2].isdigit():
+            total += int(fields[2])
+    return total or None
 
 
 def _rows(path: pathlib.Path) -> list[dict[str, str]]:

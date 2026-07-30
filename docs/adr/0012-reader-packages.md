@@ -234,7 +234,7 @@ no Fiji.
 > the sample tests can run.
 >
 > **This is the arithmetic above, not an exception to it.** The specimens were committed
-> because 261 KB against a 5.8 MiB repository is nothing, and `imagecodecs` was refused
+> because 261 KB against a then-5.8 MiB repository is nothing, and `imagecodecs` was refused
 > because 68.1 MB against a ~206 MB install is not. 63.0 MiB is the same rule reaching the
 > same answer as the 15.1 MB it already refused: a tenfold repository for bytes that a URL
 > and a digest pin just as tightly. Committing them would have contradicted the decision this
@@ -245,6 +245,17 @@ no Fiji.
 > is load-bearing rather than scaffolding; and a test whose samples are missing **fails by
 > name and never skips**, so "runs with no Fiji" cannot quietly decay into "passes having
 > measured nothing". The 708 tests in this ADR's own count still need neither.
+>
+> **[ADR 0015](0015-evidence-for-another-implementation.md) adds one exception, in the
+> honest direction.** Nine specimens are now committed at **606.2 KiB** —
+> `docs/wayfinder/jdk-specimens/` — because unlike the 36 samples they exist in no other
+> form: no URL serves them, no `command-effects.tsv` row records them, and regenerating
+> them needs Fiji's bundled JRE. They are the first reader evidence here that needs neither
+> Fiji nor the network. **The arithmetic above is unchanged and is what chose the number**:
+> the other 160 specimens from the same probe stay in `build/` at 5.58 MiB, which against a
+> 7.09 MiB tree is the multiple this ADR refused 63.0 MiB and 15.1 MB for. What separates
+> them is not size but what each set is evidence *of* — the nine discriminate every run, the
+> 160 discriminated once and their result is already tabulated.
 
 **67 mutations, all caught — and three of them were caught by changing the code.**
 Nine of the first sixty-one survived, and unlike [#33](https://github.com/aseeber/PyFiji/issues/33)

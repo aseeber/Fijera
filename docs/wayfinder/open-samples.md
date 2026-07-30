@@ -124,9 +124,17 @@ checked.
 The existing named refusal says *"ij1 answers this row with `<class>`"*. For all 36 image
 rows here that class is `ij.plugin.URLOpener` — one 25-line arm that #45's later tickets
 transcribe — so for 25 of them the message would be true about ij1 and useless about
-PyFiji. `executer.NeedsDecoder` names the missing piece instead:
+PyFiji. `executer.NeedsMechanism` names the missing piece instead:
 
 > `<<PyFiji: Blobs is not transcribed — PyFiji has no GIF decoder yet>>`
+
+The class was `NeedsDecoder` here until [#58](https://github.com/aseeber/PyFiji/issues/58).
+The table below is why it could not stay: the four gaps struck through are closed, and
+[#57](https://github.com/aseeber/PyFiji/issues/57) closes the three remaining ones that
+really *are* decoders — leaving two rows waiting on AWT font metrics, which is not a decoder
+by any reading. `CONTEXT.md`'s thirty-second caution has the full argument; the message
+above is unchanged, because the **argument** was always the gap and only the class name said
+"decoder".
 
 Twenty-five rows take it and keep it, because they are out of #45's scope permanently:
 
@@ -253,8 +261,11 @@ three parts instead, which is #48's own framing and now
 
 #45, #48 and #51 each say *"24.1 MB against a 5.8 MiB repository"*, and #45 and #48 also
 say *"64 MB of downloads"* within a few lines of it. The second figure is the right one:
-the 36 files total **66,067,704 bytes — 63.0 MiB**, measured, against **5.8 MiB of
-tracked content**. So the samples are eleven times the repository rather than four, and
+the 36 files total **66,067,704 bytes — 63.0 MiB**, measured, against the **5.8 MiB of
+tracked content** the repository held at the time (7.67 MiB by
+[#58](https://github.com/aseeber/PyFiji/issues/58); `samples_survey.TRACKED_BYTES` is the
+live figure and a test re-measures it). So the samples are several times the repository
+rather than the fraction "24.1 MB" implied, and
 ADR 0012's refusal of a 15.1 MB dependency carries *further* than the ticket thought.
 `test_the_table_totals_the_size_that_kept_it_out_of_the_repository` pins the exact
 number, because it is a property of 36 files whose digests sit beside it — a wobble means
@@ -734,9 +745,10 @@ fixture fetches 63.0 MiB once.
 
 The qualification **strengthens** the ADR rather than denting it, and that is why it is
 written as its own consequence rather than a hedge on the old one. The ADR refused a 15.1 MB
-dependency on weight and committed a 261 KB specimen set because it was nothing against a
-5.8 MiB repository. 63.0 MiB is the same rule reaching the same answer: a tenfold repository
-for bytes a URL and a SHA-256 pin just as tightly. Two properties keep it narrow — the bytes
+dependency on weight and committed a 261 KB specimen set because it was nothing against the
+repository. 63.0 MiB is the same rule reaching the same answer: several times over the whole
+tracked tree, for bytes a URL and a SHA-256 pin just as tightly. Two properties keep it
+narrow — the bytes
 arrive through PyFiji's own transcription of `Cache Sample Images `, so the fetch is
 load-bearing rather than scaffolding, and a test whose samples are missing **fails by name
 and never skips**.

@@ -25,8 +25,12 @@ JRE=C:/Utility/Fiji.app/java/win64/zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64/jre/bi
 ./.venv/Scripts/python.exe tools/jdk_decoders.py --digests    # needs only build/samples/
 ```
 
-The last of those is the one a test suite can run. `--digests` compares Pillow's decode
-against the committed ij1 digests and needs **only `build/samples/` and
+The last of those is the one a test suite runs, and
+[`tests/test_jdk_decoders.py`](../../tests/test_jdk_decoders.py) is where it does
+([ADR 0015](../adr/0015-evidence-for-another-implementation.md)) — 33 tests over the same
+comparison, of which the nine representation specimens need **no network either**, their
+bytes being committed under [`jdk-specimens/`](jdk-specimens). `--digests` compares
+Pillow's decode against the committed ij1 digests and needs **only `build/samples/` and
 [`jdk-decoders.tsv`](jdk-decoders.tsv)** — no JVM, no Fiji, and none of the 254 MB of
 netpbm the pixel-level comparison reads. It prints:
 
@@ -51,6 +55,13 @@ Committed tables: [`jdk-decoders.tsv`](jdk-decoders.tsv) (the sixteen rows, 58 c
 [`jdk-decoders-stress.tsv`](jdk-decoders-stress.tsv) (169 synthetic specimens) and
 [`jdk-decoders-stress-python.tsv`](jdk-decoders-stress-python.tsv). The decoded pixels
 themselves are 254 MB of netpbm under gitignored `build/jdk-decoders/`.
+
+Committed **specimens**: the nine of [`jdk-specimens/`](jdk-specimens), 606.2 KiB —
+`p-gry8`, `p-rgb8`, `p-argb`, `p-gry16`, `p-bilevel`, `i-opaque` and `i-trans` in both PNG
+and GIF. They are the ones that hold a *representation* finding rather than a bit-exactness
+one, so they discriminate on every run where the 160 JPEGs discriminated once; ADR 0015 has
+the split and its arithmetic. The remaining 160 stay under `build/jdk-decoders/stress/` and
+come back with one `jjs` command.
 
 ## 1. The answer first
 
@@ -523,6 +534,18 @@ reader over stdlib `zlib` plus a smaller JPEG binding is better, is a live quest
 document does not answer.
 
 ### B. An ADR: how a reader row is evidenced when the target is another implementation
+
+> **Answered by [#58](https://github.com/aseeber/PyFiji/issues/58) —
+> [ADR 0015](../adr/0015-evidence-for-another-implementation.md).** The three-part claim
+> below is adopted as written. The open question it names — fetch, skip, or carry a smaller
+> set — turned out to be **three questions**, because the specimens are two sets doing two
+> jobs: the sixteen rows' bytes come from a URL pinned by SHA-256 and are fetched, while the
+> nine *representation* specimens (§2.2, §6, §8) come from no URL at all and are now
+> committed at 606.2 KiB under [`jdk-specimens/`](jdk-specimens). The 160 synthetic JPEGs
+> stay regenerable. And the premise that losing `--digests`' no-Fiji property *"would be a
+> regression"* was wrong in the useful direction: **nothing asserted any of this** — no test
+> file mentioned the tool, and `--digests --stress` exited 0 on a fresh checkout having
+> measured nothing. `tests/test_jdk_decoders.py` is the tripwire that was missing.
 
 Not a build, and it is the thing #53 was really protecting. Every reader row so far has
 been evidenced by transcription-plus-digest. These sixteen cannot be, and the honest

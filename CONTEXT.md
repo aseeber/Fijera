@@ -42,6 +42,24 @@ upstream revision. Contrast **scaffolding**.
 something plausible and will be replaced once the corresponding ij1 class is
 transcribed.
 
+**Mechanism** — a thing PyFiji builds **once**, beneath the level of a command, that
+several menu rows then wait on: preferences, threading, `GenericDialog`, the readers, the
+stack chrome, the reference apparatus.
+[ADR 0014](docs/adr/0014-evidence-tiers.md) coined it to fix the ticket arithmetic — of 13
+delivery tickets only five transcribed a *command* and the other eight built mechanisms,
+which is why the projection is ~200 tickets and not ~1,700 — and it is also the word a
+refusal uses. `executer.NeedsMechanism` names what **PyFiji** lacks for a row, as against
+`NotBuilt`, which names the ij1 class the row would have reached. Both are honest at
+different moments: `NotBuilt` while PyFiji has no transcription of the class, and
+`NeedsMechanism` once it *has* the class and the gap is further down — the
+`File ▸ Open Samples` rows whose ij1 class is `ij.plugin.URLOpener`, which PyFiji built
+and opens **18** rows with while **18** still refuse (25 refused when
+[#47](https://github.com/aseeber/PyFiji/issues/47) coined the class; `executer`'s two
+dictionaries are the count, and no prose here restates it). The class was `NeedsDecoder`
+until
+[#58](https://github.com/aseeber/PyFiji/issues/58); the thirty-second caution has why the
+word had to change and what let it drift.
+
 **Measured** — values read out of the **running** install rather than out of
 source: `pyfiji.fiji_toolset`, `pyfiji.fiji_status_bar` and `pyfiji.fiji_menubar`. A
 third provenance alongside the two above, and the strongest of the three, because it
@@ -269,7 +287,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-one standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-two standing cautions. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -616,7 +634,9 @@ while all 144 dot-prefixed keys survive whether or not their plugin is loaded.
 **Fourteenth: what is installed is not what ships, and a dependency's cost is measured
 against the manifest ([#31](https://github.com/aseeber/PyFiji/issues/31)).** Two documents
 recorded Pillow as *"already a baseline dependency"* and priced it at **0 MB**, on the
-strength of its being importable in the repo's `.venv`. It is a `tools` extra, imported
+strength of its being importable in the repo's `.venv`. It is a `tools` extra (and a `dev`
+one as of [#58](https://github.com/aseeber/PyFiji/issues/58), which asserts Pillow's own
+output), imported
 nowhere in `src/`, so the real figure is **15.1 MB** — ten times the 1.5 MB of the package it
 was being weighed against, which inverted the comparison it was there to inform. #28 had
 already met the mirror image and not generalised it: `imageio` is named in #5's table and is
@@ -973,6 +993,40 @@ whether anything ever checked them. Adjacent to the
 twenty-ninth (a subject that already ships a reference is independent in the way that
 matters most) and to the tautological-test caution above, which is the same failure inside
 a test rather than inside an asset.
+
+**A second instance, and it needed the answer written down before anyone asked
+([#58](https://github.com/aseeber/PyFiji/issues/58)).** The nine specimens now committed
+at `docs/wayfinder/jdk-specimens/` carry digests written by the very probe that generated
+the files, which is this caution exactly. What independently agreed is
+`tools/jdk_decoders.py --check`, joining the probe's columns onto
+[`command-effects.tsv`](docs/wayfinder/command-effects.tsv) — a table a **running Fiji**
+wrote on a different day, from a different program, by driving the real menu rows. The
+join covers the sixteen rows rather than the nine synthetic specimens, so the honest
+statement is that the *method* is corroborated and the nine themselves are not, and
+[ADR 0015](docs/adr/0015-evidence-for-another-implementation.md) says so rather than
+letting sixteen agreements imply twenty-five.
+
+**Thirty-second: a word that was true when it was chosen goes on being used after its
+referents leave ([#58](https://github.com/aseeber/PyFiji/issues/58)).**
+`executer.NeedsDecoder` named what PyFiji lacks for a menu row, and when
+[#47](https://github.com/aseeber/PyFiji/issues/47) coined it 22 of its 25 entries really
+were file-format decoders. [#51](https://github.com/aseeber/PyFiji/issues/51) noticed the
+strain — three of seven gaps by then were not decoders — and **declined to act, on a sound
+argument**: widening the word would mean two vocabularies for one seam, and the seventh
+entry was *"the point at which that trade is worth re-examining rather than the point at
+which it fails"*. That was right. What went wrong is that nothing re-examined it: #52, #54
+and #55 closed four of the seven, and the docstring went on saying *"seven … three of which
+are not decoders"* through all three tickets while the table said five.
+
+Two habits. **A deliberate deferral needs a trigger that fires, not a sentence saying when
+it should** — #51's own condition was met and unnoticed, because the condition lived in
+prose next to the thing it described rather than in anything that runs. And **when a name
+is under strain, ask which direction its referents are moving**: here #57 was about to
+remove *every* remaining entry whose gap really was a decoder, so the word was not
+becoming imprecise, it was becoming false. Sibling to the thirteenth and fourteenth in
+shape — a stored value with no reader, an installed package with no importer, and now a
+name with no instance — and the same fix applies, which is to ask what the thing is *true
+of* rather than what it is attached to.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

@@ -573,7 +573,7 @@ def test_the_row_no_longer_refuses():
 def test_the_other_arms_of_the_plugin_still_refuse_by_name():
     """`URLOpener.run` is a four-way branch (`:27-32`) and one arm is built.
 
-    The 36 image rows keep their own `NeedsDecoder` registrations from #47, so this
+    The 36 image rows keep their own `NeedsMechanism` registrations from #47, so this
     class is only ever reached at `"cache"` from the menu — but `IJ.run` can reach
     any of them, and a class named after a file is only as transcribed as the branch
     you land on.
@@ -592,7 +592,7 @@ def test_the_registry_still_answers_every_image_row():
     decoder refusals would vanish and the remaining 18 would each try to open a file PyFiji
     cannot read, which is what this counts.
 
-    Eighteen is now the floor as well as the count: every refusal left is a `NeedsDecoder`,
+    Eighteen is now the floor as well as the count: every refusal left is a `NeedsMechanism`,
     so a drop below it means a row started claiming to open something. It was 20 until #55
     built both `.dcm.zip` rows.
     """
@@ -602,9 +602,9 @@ def test_the_registry_still_answers_every_image_row():
     assert len(registered) == 37
     refusing = [label for label in registered
                 if executer.COMMANDS[label][0] in
-                (executer.NotBuilt, executer.NeedsDecoder)]
+                (executer.NotBuilt, executer.NeedsMechanism)]
     assert len(refusing) == 18
-    assert all(executer.COMMANDS[label][0] is executer.NeedsDecoder
+    assert all(executer.COMMANDS[label][0] is executer.NeedsMechanism
                for label in refusing)
 
 
@@ -627,16 +627,49 @@ def test_the_table_totals_the_size_that_kept_it_out_of_the_repository():
 
     #45 and #48 each give two figures: *"24.1 MB against a 6.3 MB repository"* in the
     fixture paragraph and *"re-downloads 64 MB"* a few lines away. The second is the
-    right one. The 36 files total 66,067,704 bytes, which is 63.0 MiB, against 5.8 MiB
-    of tracked content — so the samples are **eleven times the repository**, not four,
-    and ADR 0012's refusal of a 15.1 MB dependency carries further than the ticket
-    thought rather than less far.
+    right one. The 36 files total 66,067,704 bytes, which is 63.0 MiB, against
+    `samples_survey.TRACKED_BYTES` of tracked content — so the samples are several times
+    the repository, not the fraction "24.1 MB" would have made them, and ADR 0012's
+    refusal of a 15.1 MB dependency carries further than the ticket thought rather than
+    less far.
+
+    **The multiple is deliberately not written down here.** It used to say *"eleven times
+    the repository"*, which was 63.0/5.8 when #48 measured it and 63.0/7.66 by
+    [#58](https://github.com/aseeber/PyFiji/issues/58) — a derived figure that goes stale
+    whenever either term moves, in the one place a reader would trust it most. The
+    numerator is pinned below and the denominator has its own test; the ratio is left to be
+    computed rather than remembered.
 
     Pinned exactly rather than as a range: it is a property of 36 files whose digests
     are committed beside it, so a wobble here means one of them changed upstream and
     that is a finding, not a tolerance.
     """
     assert sum(int(row["bytes"]) for row in DIGESTS) == 66_067_704
+
+
+def test_the_repositorys_own_tracked_size_still_matches_what_the_documents_divide_by():
+    """The denominator, re-measured — CONTEXT.md's **thirty-second** caution on itself.
+
+    Seven documents divided by *"a 5.8 MiB repository"* and none of them re-measured it, so
+    when [#58](https://github.com/aseeber/PyFiji/issues/58) added 606.2 KiB of specimens the
+    figure had already been wrong for three tickets and two *derived* multiples were wrong
+    with it. Prose beside a number is not a trigger; this is.
+
+    A tolerance rather than an equality, because the point is not the exact byte count — it
+    is whether the arguments built on the figure still hold. 5% lets an ordinary commit
+    through and catches a change of #58's size (+8%). When it fires, re-measure with
+    `samples_survey.tracked_bytes()` and update `TRACKED_BYTES` *and* every document that
+    quotes it; the docstring on that constant lists them.
+    """
+    measured = ss.tracked_bytes()
+    if measured is None:
+        pytest.skip("not a git checkout, so the tracked size cannot be measured")
+    drift = abs(measured - ss.TRACKED_BYTES) / ss.TRACKED_BYTES
+    assert drift <= ss.TRACKED_TOLERANCE, (
+        f"the repository is {measured} bytes ({measured / 1048576:.2f} MiB) against a "
+        f"recorded {ss.TRACKED_BYTES} ({ss.TRACKED_BYTES / 1048576:.2f} MiB) — "
+        f"{drift:.1%} drift. Every 'X against the repository' argument divides by this; "
+        f"see samples_survey.TRACKED_BYTES for the list to update.")
 
 
 def test_the_table_says_what_agreed_with_it():

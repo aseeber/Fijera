@@ -241,7 +241,7 @@ class NotBuilt:
         raise NotTranscribed(f"ij1 answers this row with {arg}")
 
 
-class NeedsDecoder:
+class NeedsMechanism:
     """NOT a transcription — what a row answers when the ij1 class is the wrong
     thing to name, because **PyFiji is going to have it** and still cannot open the
     row.
@@ -250,25 +250,43 @@ class NeedsDecoder:
     message while PyFiji has no transcription of that class. `File ▸ Open Samples`
     is the first submenu where it would be a lie (#47): all 36 image rows are
     `ij.plugin.URLOpener`, one 25-line arm that #45's later tickets transcribe, and
-    what is actually missing for 25 of them is a **decoder** several levels below it.
+    what is actually missing for 18 of them is a **mechanism** several levels below it.
     A user told *"ij1 answers this row with ij.plugin.URLOpener"* learns nothing
     about which ticket they are waiting on.
 
+    (25 when #47 coined this, 18 now — `OPEN_SAMPLES_GAPS` is the count and this sentence
+    is not, so read it there. The number moving is the whole subject of the paragraph
+    below.)
+
     So the argument is what **PyFiji** lacks rather than what ij1 uses, and every
-    future decoder ticket reuses it. `Executer._run_reporting` supplies the label, so
+    future gap-naming ticket reuses it. `Executer._run_reporting` supplies the label, so
     the message only has to supply the gap: *"Not built yet: Blobs"* in the status bar
     and *"<<PyFiji: Blobs is not transcribed — PyFiji has no GIF decoder yet>>"* in
     the log.
 
-    **Three of the seven gaps named through it are not file-format decoders** —
-    `CompositeImage` is a display class, the ROI decoder reads a selection out of a TIFF
-    tag, and `CT (16-bit DICOM)`'s is two fields of an ImageJ description that
-    `read_header` already recovers (#51). The word is #45's own throughout ("name the
-    *decoder* they are waiting on") and `test_open_samples.py` still calls its
-    parametrisation `test_each_out_of_scope_row_names_the_decoder_it_waits_on`, so the
-    vocabulary is one word doing duty for *"whatever PyFiji is missing"*. Widening it
-    would mean two vocabularies for one seam; the seventh entry is the point at which
-    that trade is worth re-examining rather than the point at which it fails.
+    **This class was `NeedsDecoder` until [#58](https://github.com/aseeber/PyFiji/issues/58),
+    and the word had stopped being true.** #51 noticed the strain and declined to act on
+    it: three of the seven gaps then named through it were not file-format decoders
+    (`CompositeImage` is a display class, the ROI decoder reads a selection out of a TIFF
+    tag, `CT (16-bit DICOM)`'s was two fields of an ImageJ description), and the argument
+    for keeping one word was that widening it would mean two vocabularies for one seam.
+    That argument was sound and its premise expired. Two things settled it:
+
+    - **The count moved the other way.** #52, #54 and #55 closed four of the seven, so the
+      table now holds five distinct gaps rather than seven — and the docstring here went
+      on saying "seven … three of which are not decoders" through all three tickets, which
+      is precisely the drift a stale count causes.
+    - **[#57](https://github.com/aseeber/PyFiji/issues/57) empties the decoder half
+      entirely.** It builds the sixteen JDK-decoded rows, which are every remaining entry
+      whose gap *is* a decoder. What is left is `HeLa Cells (48-bit RGB)` and
+      `Image with Overlay`, both waiting on AWT font metrics. A class called
+      `NeedsDecoder` would then name nothing but non-decoders.
+
+    So the rename is not a widening — it is the word catching up with what the seam has
+    always meant, which ADR 0014 already calls a **mechanism**: a thing paid once,
+    beneath the command, that several rows wait on. One vocabulary still, and now a true
+    one. `CONTEXT.md` carries the term; the parametrisation in `test_open_samples.py`
+    renamed with it, because a test name is where a reader meets a word first.
     """
 
     def run(self, arg):
@@ -545,7 +563,7 @@ def _register_builtins():
         if gap is None:
             register(label, NotBuilt, ij1_class)
         else:
-            register(label, NeedsDecoder, gap)
+            register(label, NeedsMechanism, gap)
 
 
 _register_builtins()

@@ -159,12 +159,12 @@ s-primaries-440-q50	build/jdk-decoders/stress/s-primaries-440-q50.jpg	JPEG	rgb	R
 s-primaries-440-q75	build/jdk-decoders/stress/s-primaries-440-q75.jpg	JPEG	rgb	RGB	rgb	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	3a3562b2	3a3562b2	yes	EXACT
 s-primaries-440-q90	build/jdk-decoders/stress/s-primaries-440-q90.jpg	JPEG	rgb	RGB	rgb	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	3a3562b2	3a3562b2	yes	EXACT
 s-primaries-440-q100	build/jdk-decoders/stress/s-primaries-440-q100.jpg	JPEG	rgb	RGB	rgb	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	3a3562b2	3a3562b2	yes	EXACT
-p-gry8	build/jdk-decoders/stress/p-gry8.png	PNG	indices	L	grey	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	cb33e48e	cb33e48e	yes	EXACT
-p-rgb8	build/jdk-decoders/stress/p-rgb8.png	PNG	rgb	RGB	rgb	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	6a87f1ee	6a87f1ee	yes	EXACT
-p-argb	build/jdk-decoders/stress/p-argb.png	PNG	rgb	RGBA	composited onto white, as Opener.java:762-768 does	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	65280	255	0.996094	394ea7f8	394ea7f8	yes	EXACT
-p-gry16	build/jdk-decoders/stress/p-gry16.png	PNG	grey16	I;16	16-bit grey	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns I;16 with no palette, and ij1 defaults to the same ramp)	0	-	-	-	78523d0e	78523d0e	yes	EXACT
-p-bilevel	build/jdk-decoders/stress/p-bilevel.png	PNG	indices	1	bilevel, 0/255 rescaled to 0/1	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	LOST: ij1 keeps 2 entries 0,0,0;255,255,255, Pillow returns none	-	-	-	-	91411a1c	91411a1c	yes	DIFFERS maxd=0 on 0.000000 of pixels + palette
-i-opaque-png	build/jdk-decoders/stress/i-opaque.png	PNG	indices	P	indices+palette	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	f0a3a429	f0a3a429	yes	EXACT
-i-opaque-gif	build/jdk-decoders/stress/i-opaque.gif	GIF	indices	P	indices+palette	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	f0a3a429	f0a3a429	yes	EXACT
-i-trans-png	build/jdk-decoders/stress/i-trans.png	PNG	rgb	P	composited onto white, as Opener.java:762-768 does	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	256	238	0.003906	d04fd68f	d04fd68f	yes	EXACT
-i-trans-gif	build/jdk-decoders/stress/i-trans.gif	GIF	indices	P	indices+palette	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	f0a3a429	f0a3a429	yes	EXACT
+p-gry8	docs/wayfinder/jdk-specimens/p-gry8.png	PNG	indices	L	grey	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns L with no palette, and ij1 defaults to the same ramp)	0	-	-	-	cb33e48e	cb33e48e	yes	EXACT
+p-rgb8	docs/wayfinder/jdk-specimens/p-rgb8.png	PNG	rgb	RGB	rgb	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	-	-	-	6a87f1ee	6a87f1ee	yes	EXACT
+p-argb	docs/wayfinder/jdk-specimens/p-argb.png	PNG	rgb	RGBA	composited onto white, as Opener.java:762-768 does	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	65280	255	0.996094	394ea7f8	394ea7f8	yes	EXACT
+p-gry16	docs/wayfinder/jdk-specimens/p-gry16.png	PNG	grey16	I;16	16-bit grey	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256 (identity ramp; Pillow returns I;16 with no palette, and ij1 defaults to the same ramp)	0	-	-	-	78523d0e	78523d0e	yes	EXACT
+p-bilevel	docs/wayfinder/jdk-specimens/p-bilevel.png	PNG	indices	1	bilevel, 0/255 rescaled to 0/1	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	LOST: ij1 keeps 2 entries 0,0,0;255,255,255, Pillow returns none	-	-	-	-	91411a1c	91411a1c	yes	DIFFERS maxd=0 on 0.000000 of pixels + palette
+i-opaque-png	docs/wayfinder/jdk-specimens/i-opaque.png	PNG	indices	P	indices+palette	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	f0a3a429	f0a3a429	yes	EXACT
+i-opaque-gif	docs/wayfinder/jdk-specimens/i-opaque.gif	GIF	indices	P	indices+palette	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	f0a3a429	f0a3a429	yes	EXACT
+i-trans-png	docs/wayfinder/jdk-specimens/i-trans.png	PNG	rgb	P	composited onto white, as Opener.java:762-768 does	same	65536	0	0.000000	0	0@0/0@0/0@0	even=0 odd=0	-	-	-	-	256	238	0.003906	d04fd68f	d04fd68f	yes	EXACT
+i-trans-gif	docs/wayfinder/jdk-specimens/i-trans.gif	GIF	indices	P	indices+palette	same	65536	0	0.000000	0	0@0	even=0 odd=0	-	-	0/256	0	-	-	-	f0a3a429	f0a3a429	yes	EXACT
