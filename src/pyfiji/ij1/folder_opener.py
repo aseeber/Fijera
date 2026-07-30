@@ -88,7 +88,7 @@ from functools import cmp_to_key
 
 import numpy as np
 
-from pyfiji.ij1 import macro, opener, prefs
+from pyfiji.ij1 import generic_dialog, macro, opener, prefs
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FILE_SEPARATOR, FONT10, IJ
@@ -108,10 +108,6 @@ HELP_URL = "http://imagej.net/ij/docs/menus/file.html#seq1"
 #: `.docx`/`.xlsx`, which is ij1's list and not an oversight worth fixing here.
 EXCLUDED_TYPES = (".txt", ".lut", ".roi", ".pty", ".hdr", ".java", ".ijm", ".py",
                   ".js", ".bsh", ".xml", ".rar", ".h5", ".doc", ".xls")
-
-#: `Color.darkGray`, which both `addMessage` hints are drawn in. The same (64,64,64)
-#: `ij1/image_window.py` uses for the idle play-pause icon.
-DARK_GRAY = (64, 64, 64)
 
 #: `MAX_SEPARATE`, FolderOpener.java:18. Read only by the opening, so it is here for
 #: the reader rather than for a caller.
@@ -484,11 +480,13 @@ class FolderOpener:
         gd.set_insets(5, 0, 0)                                # :577
         gd.add_directory_field("Dir:", self.directory)         # :578
         gd.set_insets(2, 55, 10)                              # :579
-        gd.add_message("drag and drop target", FONT10, DARK_GRAY)   # :580
+        gd.add_message("drag and drop target", FONT10,               # :580
+                       generic_dialog.DARK_GRAY)
         gd.add_choice("Type:", TYPES, bit_depth_to_type(self.bit_depth))  # :581
         gd.add_string_field("Filter:", "", 10)                # :582
         gd.set_insets(0, 55, 0)                               # :583
-        gd.add_message("enclose regex in parens", FONT10, DARK_GRAY)  # :584
+        gd.add_message("enclose regex in parens", FONT10,            # :584
+                       generic_dialog.DARK_GRAY)
         gd.add_numeric_field("Start:", self.start, 0, 6, "")   # :585
         gd.add_string_field("Count:", count_str, 6)            # :586
         gd.add_numeric_field("Step:", self.step, 0, 6, "")     # :587

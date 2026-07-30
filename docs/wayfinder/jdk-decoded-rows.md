@@ -184,7 +184,11 @@ reproduced — and `Blobs` and `Particles` both record `img.lut=256:6791bece`, t
 LUT the comment names, while `Boats` and `Gel` carry the plain ramp. The two pairs are their
 own control for taking the branch at all.
 
-`GIF_Reader.java`'s 741 lines were not read.
+`GIF_Reader.java`'s 741 lines were not read. **And #56 narrowed the asymmetry rather than
+widening it**: `openURL`'s cold `.gif` arm also avoids the reader
+(`Toolkit.createImage(URL)`, `:460-461`), so a GIF by **URL** opens too and only
+`File ▸ Open...` still refuses. Three doors, one reader, two ways past it —
+[`import-url.md`](import-url.md) §1.
 
 ## 5. The evidence, and what it adds to `--digests`
 

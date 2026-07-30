@@ -494,6 +494,13 @@ def _register_builtins():
     # did after #47: the loop only fills gaps, so this line is what takes the row out of
     # `NotBuilt`'s hands. The other three arms of `URLOpener.run` still raise by name.
     register("Cache Sample Images ", URLOpener, "cache")   # Menus.java:116
+    # `import08`, and the **empty** argument — the whole other half of `URLOpener`
+    # (`:64-105`), which #56 built. The default `arg` is `""`, so this line says the same
+    # thing ij1's props value does: `"URL...",ij.plugin.URLOpener` with nothing after the
+    # class. It is the second of the fifty-three `File ▸ Import` rows to do anything, and
+    # the only row anywhere that takes `Opener.openURL`'s **cold** path — see
+    # `opener.open_url`.
+    register("URL...", URLOpener)                          # import08
 
     # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
     # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this

@@ -135,6 +135,21 @@ REMAINDER = 0
 NONE = 0
 HORIZONTAL = 2
 
+#: `java.awt.Color.darkGray` — (64,64,64), the one colour any built dialog names.
+#: **Here rather than in a caller**, because the parameter it is passed to is
+#: `add_message`'s third — the three-argument overload begins at `:791` — and two
+#: callers now want it: `FolderOpener`'s two
+#: hints (`FolderOpener.java:580,584`, both in `IJ.font10`) and `URLOpener`'s one
+#: (`URLOpener.java:66`, with a **null** font, so the dialog's own). It lived in
+#: `folder_opener` while there was one caller; a second would have copied it.
+#:
+#: `image_window.ICON_IDLE_COLOR` is the same triple and is deliberately **not** this
+#: constant: it is a measured pixel colour off the play-pause icon
+#: (`ScrollbarWithLabel.java:202`; `:173` is the `Color.white` fill), not a colour ij1
+#: names in a dialog, and merging them
+#: would make a change to one silently move the other.
+DARK_GRAY = (64, 64, 64)
+
 # -- java.awt.FlowLayout's two alignments, the only ones GenericDialog uses -----
 #: `FlowLayout(LEFT, 0, 0)` — `addDirectoryField`'s panel (`:340`) and
 #: `addNumericField`'s units panel (`:215`).

@@ -360,18 +360,20 @@ def test_the_command_is_registered_against_folder_opener():
     """`import01`, and the second row whose props value is a bare class name.
 
     **And it is in the menu as of #41**, which measured the submenu #40 had to leave
-    empty. The row is first of fifty-three and the only one that does anything; eleven
-    of ij1 twelve are registered against a named refusal, and Fiji forty-one are
-    registered against nothing at all, because no props value names their classes.
+    empty. The row is first of fifty-three; **`URL...` is the second that does anything**,
+    as of #56, so ten of ij1's twelve are registered against a named refusal and Fiji's
+    forty-one are registered against nothing at all, because no props value names their
+    classes.
     """
-    from pyfiji.ij1 import menus
+    from pyfiji.ij1 import menus, url_opener
     from pyfiji.ij1.executer import NotBuilt
 
     factory, arg = executer.COMMANDS["Image Sequence..."]
     assert (factory, arg) == (fo.FolderOpener, "")
     rows = menus.submenu_items("Import>")
     assert len(rows) == 53 and rows[0] == "Image Sequence..."
-    for label in ("Raw...", "LUT... ", "URL...", "AVI...", "XY Coordinates... "):
+    assert executer.COMMANDS["URL..."] == (url_opener.URLOpener, "")
+    for label in ("Raw...", "LUT... ", "AVI...", "XY Coordinates... "):
         assert executer.COMMANDS[label][0] is NotBuilt
     for label in ("Bio-Formats", "HDF5...", "BigDataViewer..."):
         assert label not in executer.COMMANDS

@@ -60,6 +60,19 @@ import time
 #: that ij1's sizes are **pixels**, not points.
 FONT10 = ("SansSerif", 10)
 
+#: `IJ.URL2`, `IJ.java:48` — `"http://imagej.net/ij"`, and **not the same root as the
+#: `images.location` preference**, which is `http://imagej.net/images/`
+#: (`IJ_Props.txt:437`). Two roots on one host: every `File ▸ Open Samples` row resolves
+#: through the preference (`url_opener.image_url`) and the only thing reading this is
+#: `URLOpener`'s static default URL (`URLOpener.java:18`), which is what
+#: `File ▸ Import ▸ URL...` offers in its dialog. So the one measured cold-path cell in
+#: the whole reference is under `/ij/images/` and the 36 warm ones are not.
+#:
+#: `IJ.URL` (`:45`) is the same string and is read by the help rows; one constant here
+#: rather than two, with the duplication named — ij1 has both because they diverged
+#: historically, and 1.54p has them equal.
+URL2 = "http://imagej.net/ij"
+
 #: `File.separator` on the branch ADR 0001 pins. `ntpath.sep` rather than `os.sep`
 #: so the rule is the Windows one wherever this runs, which matters because the tests
 #: assert a path shape and a POSIX CI box would otherwise assert a different one.

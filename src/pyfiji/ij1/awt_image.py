@@ -79,6 +79,7 @@ None of the three touches a `File ▸ Open Samples` row.
 """
 from __future__ import annotations
 
+import io
 import struct
 from dataclasses import dataclass
 
@@ -316,6 +317,14 @@ def create_image(path, raw=None) -> AwtImage:
     them once for `_refuse_exif_rotation` and hands the same buffer here, so a 4200x4200
     JPEG is not read off disk twice for two header sniffs.
 
+    **The decode is always from the buffer, never from `path` again**, which is what lets
+    `openJpegOrGifUsingURL` (`Opener.java:668-677`) reach this at all: `Toolkit.createImage`
+    is overloaded on `String` *and* `URL` and both land on the same
+    `InputStreamImageSource`, so a URL's bytes are the same decoder input as a file's. When
+    a caller has no file it passes the name as `path` — used only for the messages below —
+    and the bytes as `raw`. It also removes a second disk read this docstring already
+    claimed was gone: `Image.open(path)` reopened the file the sniffs had just read.
+
     Reaches `sun.awt.image.JPEGImageDecoder` or `GifImageDecoder`, and returns something
     that is **not** a `BufferedImage` — so `bi_type` stays None and `ImagePlus.setImage`
     skips its whole `BufferedImage` prelude. Fifteen of the sixteen rows come through here.
@@ -342,7 +351,7 @@ def create_image(path, raw=None) -> AwtImage:
         raise NotTranscribed(
             f"this JPEG has {nf} components, and ij1 says so itself: "
             '"ImageJ cannot open CMYK JPEGs" (Opener.java:705)')
-    with Image.open(path) as im:
+    with Image.open(io.BytesIO(raw)) as im:
         im.load()
         mode = im.mode
         if is_jpeg and nf == 1:
@@ -376,6 +385,14 @@ def read(path) -> AwtImage:
     so `bi_type` is set and `ImagePlus.setImage`'s prelude runs. That prelude is the whole
     of why `p-gry16` keeps sixteen bits.
 
+    **No `raw` parameter here, where `create_image` has one**, and the asymmetry is the
+    honest state rather than an oversight. ij1's second entry point,
+    `openPngUsingURL` (`Opener.java:679-696`), is `ImageIO.read(url.openStream())` — the same
+    reader over a stream — so a `raw` is exactly what it would need. But
+    `opener.open_png_using_url` **refuses**, so nothing would pass one: a parameter for a
+    refused arm is a hook for a need the spec does not have. The ticket that builds that arm
+    adds it, and this paragraph is the note it will find.
+
     `getFileType`'s `case PNG` is the only arm of `Opener.openImage` that goes to
     `openUsingImageIO` (`:359-360`), so nothing else reaches this. A `.gif` opened through
     `File ▸ Open...` would take `GIF_Reader` instead (`:355-356`) — a different path from
@@ -401,7 +418,7 @@ def read(path) -> AwtImage:
             "measured specimens cover (0,1) (0,8) (0,16) (2,8) (3,1) (3,8) and (6,8), "
             "and what `ImageIO` materialises for the rest is unmeasured here")
 
-    with Image.open(path) as im:
+    with Image.open(io.BytesIO(raw)) as im:
         im.load()
         mode = im.mode
         if mode == "P":

@@ -212,7 +212,12 @@ Two things make this more than a source reading. `getFileType`'s `case GIF` real
 go to `GIF_Reader` (`Opener.java:355-356`), so a `.gif` opened through
 `File ▸ Open...` takes a *different* path from the same file opened through
 `Open Samples` — the branch is live, and it is the cached-sample special case that
-avoids it. And the reason in the comment is measurable: `Blobs` and `Particles` both
+avoids it. **And it is one of three doors, not one of two**
+([#56](https://github.com/aseeber/PyFiji/issues/56)): `openURL`'s cold `.gif` arm goes to
+`openJpegOrGifUsingURL` (`:460-461`), which is `Toolkit.createImage(URL)`, so `File ▸ Import
+▸ URL...` avoids `GIF_Reader` as well. Two of ij1's three GIF doors take the JDK's Toolkit
+decoder and only `File ▸ Open...` wants the 741 lines — which is why #56 turned out not to
+be blocked on them ([`import-url.md`](import-url.md) §1). And the reason in the comment is measurable: `Blobs` and `Particles` both
 record `img.lut=256:6791bece`, an **inverting** LUT, which is exactly the class of file
 the comment says `GIF_Reader` mishandles. `Boats` and `Gel` carry the plain grey ramp
 `256:f3a25aa9`, so the two pairs are their own control.
