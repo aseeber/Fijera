@@ -693,9 +693,14 @@ finished. So `pane_pyfiji` gained a line, and it is an **assertion** rather than
 
 ```
 == open samples: the one submenu whose scope is a milestone ==
-  42 rows: 35 run, 2 refuse by name, 5 answer with nothing
+  42 rows: 37 run, 0 refuse by name, 5 answer with nothing
   ok    every one of the 42 rows answers a click, or is one of the 5 macro rows …
 ```
+
+The line read `35 run, 2 refuse by name` until
+[#60](https://github.com/aseeber/PyFiji/issues/60), and 12/25, 17/20 and 19/18 before that.
+It is the tool's own arithmetic over `executer`'s two dictionaries, so it moves when they do —
+which is why the assertion is on the printed line and not on a recomputation of it.
 
 The three outcomes have to partition the submenu, so a row that stopped being either built or
 refused fails `--check` instead of becoming a silent menu entry. That is the property the two
@@ -1046,10 +1051,20 @@ reference, ij1's source in the build tree, and the sample bytes already on disk.
   cell, same origin, so something between the two re-measured it.
 
   **The pair was supposed to be a hard case and an easy one. It is the same hard case
-  twice**, and the easy one was easy only because its cell lies about its type. What both
-  rows wait on is the AWT font-metric surface [`awt-peer-metrics.tsv`](awt-peer-metrics.tsv)
-  measures for dialogs — a ticket about *text*, not about readers, and nothing to do with
-  #52 for `HeLa Cells` beyond the two keys it already owed.
+  twice**, and the easy one was easy only because its cell lies about its type.
+
+  > **Built by [#60](https://github.com/aseeber/PyFiji/issues/60), and this paragraph named
+  > the wrong file.** It said both rows wait on *"the AWT font-metric surface
+  > [`awt-peer-metrics.tsv`](awt-peer-metrics.tsv) measures for dialogs"*. That file measures
+  > dialog **peers** at dialog sizes and has **no `SansSerif` row at all**, so it could not
+  > have answered either row; #60 wrote a fresh probe
+  > ([`roi-bounds.md`](roi-bounds.md), `tools/roi_bounds_reference.js`). A pointer can go
+  > stale exactly as a count can, and this one was never checkable by opening it —
+  > `CONTEXT.md`'s thirty-second caution.
+  >
+  > The rest of the paragraph holds: it is a ticket about *text*, not about readers. And the
+  > `HeLa Cells` half was over sooner than written — #52 landed first, so its `img.lut` was
+  > never outstanding by the time #60 opened.
 
   **Also settled: the selection half, which no row in this submenu reaches.** #54 warned that
   a ticket stopping when both rows pass would leave `getRoi()` unevidenced. `single.tif`

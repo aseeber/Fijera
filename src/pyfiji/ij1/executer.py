@@ -306,22 +306,17 @@ class NeedsMechanism:
 #: can be cited for the mapping itself; what is cited below is the ij1 call each gap would
 #: have to reproduce. Read it as a plan, not as evidence.
 #:
-#: **Two rows, down from 25 when #47 coined the class.** Read the count off `len()` and not
-#: off a sentence — the number has moved five times (#52 took five, #54 one, #55 two, #57
-#: sixteen) and every intermediate value was written down somewhere that then went stale.
-#: `CONTEXT.md`'s thirty-second caution is that failure mode, and this table is where it
-#: has fired most.
+#: **EMPTY, down from 25 when #47 coined the class** — `File ▸ Open Samples` has no row
+#: left that answers a click with a refusal. Read the count off `len()` and not off a
+#: sentence: the number has moved six times (#52 took five, #54 one, #55 two, #57 sixteen,
+#: #60 the last two) and every intermediate value was written down somewhere that then
+#: went stale. `CONTEXT.md`'s thirty-second caution is that failure mode, and this table is
+#: where it has fired most — including in this very comment, five times.
 #:
-#: **Both survivors wait on the same AWT surface, and neither is a reader.** Every ROI
-#: whose bounds Fiji recomputes *after* decoding is refused by name (#54):
-#: `TextRoi.updateBounds` re-measures width and height through `g.getFontMetrics`
-#: (`TextRoi.java:489-504`) and `Arrow.getBounds` returns the arrowhead's envelope
-#: (`Arrow.java:290-295`). `HeLa Cells (48-bit RGB)`'s single overlay ROI is a `TextRoi`
-#: reporting runtime type `0` — `TextRoi extends Roi`, so the cell's `0:370,490,271,21`
-#: reads as a rectangle and is not one, and its width is 300 in the file against 271 there.
-#: `Image with Overlay` holds four more plus four `Arrow`s.
-#: `docs/wayfinder/awt-peer-metrics.tsv` is the surface that would answer both, measured
-#: for dialogs rather than for ROIs (#60).
+#: **The table stays.** It is the seam every future gap-naming ticket reuses, and
+#: `test_open_samples.py` parametrises over it, so an empty dictionary is the honest
+#: statement that there is nothing to name — not a reason to delete the mechanism. #47
+#: coined it for 25 rows and the shape outlived all of them.
 #:
 #: TWO LESSONS FROM ROWS THAT HAVE LEFT, KEPT BECAUSE THE NEXT TABLE WILL WANT THEM
 #: -------------------------------------------------------------------------------
@@ -339,13 +334,19 @@ class NeedsMechanism:
 #: `openZip` -> `openTiff` and calling its gap a DICOM decoder was a false statement about
 #: the file. The lesson is not that extensions are unreliable — it is that **the derivation
 #: and the name were both guesses, and only the bytes settle it.**
-OPEN_SAMPLES_GAPS = {
-    "HeLa Cells (48-bit RGB)": "TextRoi bounds from font metrics",
-    # **This one does not say "ROI decoder" either, and #54 is why.** The decoder is built
-    # and decodes every stored type; five of this row's thirteen overlay ROIs already
-    # match, and the eight that do not are four `TextRoi` and four `Arrow`.
-    "Image with Overlay": "TextRoi bounds from font metrics, and Arrow geometry",
-}
+#: **THE LAST TWO LESSONS, FROM THE ROWS THAT LEFT IN #60**
+#: -------------------------------------------------------
+#: Both survivors said *"TextRoi bounds from font metrics"* and one added *"and Arrow
+#: geometry"*, and both names were right about the mechanism and wrong about where the
+#: work was. `HeLa Cells (48-bit RGB)` was also expected to be waiting on #52 for its
+#: `img.lut`; #52 landed first, so by the time #60 opened, its whole cell but one key was
+#: already reproducible and the gap was a single overlay ROI.
+#:
+#: And the AWT surface the gap pointed at — `docs/wayfinder/awt-peer-metrics.tsv` — was the
+#: **wrong file**. It measures dialog *peers* at dialog sizes and has no `SansSerif` row at
+#: all, so it could not have answered either row; #60 wrote a new probe.
+#: `CONTEXT.md`'s thirty-second caution again, on a pointer rather than a count.
+OPEN_SAMPLES_GAPS: dict[str, str] = {}
 
 #: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
 #: landed by #49 (the first), #50 (the next ten) and #52 (the five composites). Every one
@@ -421,6 +422,13 @@ OPEN_SAMPLES_BUILT = frozenset({
     "Gel",
     "Particles",
     "Centipede Mivart (43KB)",      # the one row on the `ImageIO` route
+    # **#60's two, and with them the submenu closes.** Both carry an overlay whose boxes
+    # ij1 recomputes after `RoiDecoder` has read them: five `TextRoi` through
+    # `TextRoi.updateBounds` and four `Arrow` through `Arrow.getBounds`. Neither reports a
+    # class of its own to `ovlStr` — text reads as `RECTANGLE` and an arrow as `LINE` —
+    # which is why #54 scoped both rows off the cell and got both wrong.
+    "HeLa Cells (48-bit RGB)",      # one TextRoi; a CompositeImage since #52
+    "Image with Overlay",           # thirteen ROIs, three stored types, two subtypes
 })
 
 

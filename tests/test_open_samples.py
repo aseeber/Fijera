@@ -279,31 +279,35 @@ def test_the_two_refusals_say_different_things():
     and `test_no_sample_row_keeps_the_class_naming_refusal` records that the arm is empty
     here.
 
-    **And the `NeedsMechanism` example had to move too, at #57.** It read `Blobs` — *"PyFiji
-    has no GIF decoder yet"* — until that ticket built the sixteen JDK-decoded rows, which
-    is every remaining gap whose reason really was a decoder. What is left names an AWT
-    surface, which is exactly why #58 renamed the class: *mechanism* was always the true
-    word and *decoder* had become the false one.
+    **And the `NeedsMechanism` example has left this submenu entirely, at #60.** It read
+    `Blobs` — *"PyFiji has no GIF decoder yet"* — until #57 built the sixteen JDK-decoded
+    rows, then `Image with Overlay` — *"no TextRoi bounds from font metrics, and Arrow
+    geometry"* — until #60 built those. So **both** arms are empty here now and the contrast
+    has to be drawn entirely outside the submenu: the fourth time this docstring's example
+    has had to move, and the reason the surviving assertions name a `File > Import` row.
     """
     assert refusal("Raw...") == "ij1 answers this row with ij.plugin.Raw"
-    assert refusal("Image with Overlay") == (
-        "PyFiji has no TextRoi bounds from font metrics, and Arrow geometry yet")
-    assert "URLOpener" not in refusal("Image with Overlay")
-    assert "decoder" not in refusal("Image with Overlay")
+    # The shape the two refusals differ by, asserted on the one still reachable: a
+    # `NeedsMechanism` message says what PyFiji lacks and a `NotBuilt` one what ij1 uses.
+    # A substring test cannot tell them apart — see the mutation note below — so the
+    # prefix is what carries the distinction.
+    assert not refusal("Raw...").startswith("PyFiji has no ")
 
 
-#: The mechanisms rows still wait on — **one, over two rows, and no longer a decoder.**
+#: The mechanisms rows still wait on — **none, and #60 is the ticket where it emptied.**
 #:
 #: Held here rather than read off `executer.OPEN_SAMPLES_GAPS` because the point is to
-#: disagree with it when it drifts: `test_the_two_are_exactly_the_rows_out_of_45s_scope`
+#: disagree with it when it drifts: `test_no_row_of_45s_scope_is_out_of_it_any_more`
 #: compares the two, so a row moving between the registries fails against a table written
-#: down independently rather than against itself.
+#: down independently rather than against itself. An empty table still does that job — it
+#: is the claim that the registry is empty too, made from the other side.
 #:
-#: The keys have emptied one ticket at a time, and every deletion is a hand-off that fired:
+#: The keys emptied one ticket at a time, and every deletion is a hand-off that fired:
 #: #52 the five `CompositeImage` rows and RGB48, #54 the ROI decoder, #55 both DICOM-named
-#: rows (only one of which was a DICOM — #51), and **#57 all sixteen JDK-decoded rows**, the
-#: JPEG, GIF and PNG keys with them.
-DECODERS = {
+#: rows (only one of which was a DICOM — #51), #57 all sixteen JDK-decoded rows with the
+#: JPEG, GIF and PNG keys, and **#60 the last key of all** — `TextRoi bounds from font
+#: metrics`, over `Image with Overlay` and `HeLa Cells (48-bit RGB)`.
+DECODERS: dict[str, list[str]] = {
     # **No DICOM key and no pixel-value-calibration key, and #55 is why.** There was one
     # DICOM row and not two (#51 — `ct.dcm.zip` holds a big-endian TIFF), and both are now
     # built: `Cardio (RGB DICOM)` through `ij1/dicom.py`, and `CT (16-bit DICOM)` through
@@ -313,52 +317,58 @@ DECODERS = {
     # names RGB48 either — that read is built too — so it appears once, below, rather than
     # being the row counted twice.
     #
-    # Not "ROI decoder" — that is built (#54). Both rows wait one level up, on the
-    # bounds Fiji recomputes *after* decoding: `TextRoi.updateBounds` re-measures
-    # through `g.getFontMetrics`, and `HeLa Cells`' single overlay ROI is one of those
-    # despite the cell's `0:` reading as a rectangle.
-    "TextRoi bounds from font metrics": [
-        "Image with Overlay", "HeLa Cells (48-bit RGB)"],
+    # **No "TextRoi bounds from font metrics" key, and #60 is why.** It was never a ROI
+    # decoder — that was built at #54 — but the bounds Fiji recomputes *after* decoding:
+    # `TextRoi.updateBounds` re-measures through `g.getFontMetrics` and `Arrow.getBounds`
+    # returns a stroked envelope. Both are built, so both rows open.
 }
 
 
-@pytest.mark.parametrize("needs,label",
-                         [(n, l) for n, ls in DECODERS.items() for l in ls])
-def test_each_out_of_scope_row_names_the_mechanism_it_waits_on(needs, label):
-    """Per row, and not in aggregate — two assertions over two rows.
+def test_the_mechanism_refusals_message_shape_still_holds_where_it_is_reachable():
+    """What the per-row parametrisation over `DECODERS` used to assert, kept unskippable.
 
-    **There is no longer a row counted twice.** `HeLa Cells (48-bit RGB)` was, needing
-    `CompositeImage` *and* the ROI decoder; #52 built the first and #54 the second, so what
-    is left is one reason (the AWT font metrics) and one entry.
+    This was `test_each_out_of_scope_row_names_the_mechanism_it_waits_on`, one case per
+    (mechanism, row). #60 emptied `DECODERS`, and an empty parametrisation **skips** — which
+    `tests/conftest.py`'s own rule calls a green tick over a measurement nobody made. So the
+    claim is restated over the class rather than over rows that no longer exist.
 
-    **Two since #57**, which built all sixteen JDK-decoded rows at once — 11 JPEG, 4 GIF and
-    1 PNG. It was 25 when #47 coined the class, 20 after #52 and 18 after #55.
-
-    **The shape is asserted as well as the name, and a mutation is why.** Replacing
-    `NeedsMechanism`'s message with `NotBuilt`'s left every one of these 26 passing,
-    because *"ij1 answers this row with GIF decoder"* contains `GIF decoder` too. A
-    substring test cannot tell the two refusals apart, and telling them apart is the
-    entire point of the ticket that added the second one.
+    **The shape is what matters, and a mutation is why.** Replacing `NeedsMechanism`'s
+    message with `NotBuilt`'s left every one of the 26 old cases passing, because
+    *"ij1 answers this row with GIF decoder"* contains `GIF decoder` too. A substring test
+    cannot tell the two refusals apart, and telling them apart is the entire point of the
+    ticket that added the second one — so what is asserted is the **prefix and suffix**,
+    driven through the class directly since no menu row reaches it any more.
     """
-    message = refusal(label)
-    assert needs in message
+    with pytest.raises(NotTranscribed) as caught:
+        executer.NeedsMechanism().run("a mechanism nobody has built")
+    message = str(caught.value)
+    assert message == "PyFiji has no a mechanism nobody has built yet"
     assert message.startswith("PyFiji has no ") and message.endswith(" yet")
     assert "ij1 answers this row with" not in message
+    # And the other class still says the other thing, which is the half a substring test
+    # could not see.
+    with pytest.raises(NotTranscribed) as caught:
+        executer.NotBuilt().run("ij.plugin.Whatever")
+    assert str(caught.value) == "ij1 answers this row with ij.plugin.Whatever"
 
 
-def test_the_two_are_exactly_the_rows_out_of_45s_scope():
-    """The count, as a set — so a row drifting between the two refusals fails here
-    rather than silently changing what the submenu claims.
+def test_no_row_of_45s_scope_is_out_of_it_any_more():
+    """The count, as a set — so a row drifting into a refusal fails here rather than
+    silently changing what the submenu claims.
 
-    **Twenty-five, then twenty, then eighteen, now two**: #52 opened five and took
-    `HeLa Cells (48-bit RGB)` from two reasons to one; #55 opened both DICOM-named rows;
-    #57 opened the sixteen the JDK decodes. #45's submenu is finished except for the AWT
-    font metrics #60 measures."""
+    **Twenty-five, then twenty, then eighteen, then two, now none**: #52 opened five and
+    took `HeLa Cells (48-bit RGB)` from two reasons to one; #55 opened both DICOM-named
+    rows; #57 opened the sixteen the JDK decodes; #60 opened the last two. #45's submenu is
+    finished.
+
+    Equality between two empty sets is worth little on its own, so the registration count
+    is asserted beside it: that is what would catch a row losing its *registration* rather
+    than losing its refusal, which is the failure an all-empty comparison cannot see."""
     refusing = {l for ls in DECODERS.values() for l in ls}
-    assert len(refusing) == 2
     named = {label for label, (factory, _arg) in executer.COMMANDS.items()
              if factory is executer.NeedsMechanism}
-    assert named == refusing
+    assert named == refusing == set()
+    assert len({r["label"] for r in measured_leaves()} & set(executer.COMMANDS)) == 37
 
 
 def test_no_sample_row_keeps_the_class_naming_refusal():
@@ -370,12 +380,11 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
     #49 built `Bat Cochlea Volume` and it failed again, on exactly that one. #50 built the
     remaining ten and it failed a third time, on all ten at once. Every hand-off fired.
 
-    So the assertion inverts, and what it now says is the end of #45: **`NotBuilt` answers
-    no row of this submenu.** Thirty-five open something and two name a mechanism PyFiji has
-    not got, which is a truthful message that stays truthful — it describes PyFiji's own gap
-    rather than a class that is now transcribed. (Twelve and twenty-five until #52, then
-    seventeen and twenty, then nineteen and eighteen after #55; #57's sixteen are the sixth
-    hand-off this assertion has caught.)
+    So the assertion inverts, and what it now says is the end of #45: **neither refusal
+    answers any row of this submenu.** All thirty-seven open something. (Twelve and
+    twenty-five until #52, then seventeen and twenty, then nineteen and eighteen after #55,
+    then thirty-five and two after #57; #60's last two are the seventh hand-off this
+    assertion has caught, and the one that empties the other arm as well.)
 
     The arm itself is deliberately still in `_register_builtins`' loop, because that loop
     is what makes this checkable: a row Fiji adds tomorrow lands in `NotBuilt` and fails
@@ -389,17 +398,18 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
     for label in rows:
         by_factory.setdefault(executer.COMMANDS[label][0], []).append(label)
     assert executer.NotBuilt not in by_factory, by_factory.get(executer.NotBuilt)
-    assert len(by_factory[URLOpener]) == 35
-    assert len(by_factory[executer.NeedsMechanism]) == 2
-    # And every one of the thirty-five carries the argument ij1's command table holds, which
-    # is what #48's row and #49's row each established one at a time.
+    assert executer.NeedsMechanism not in by_factory, \
+        by_factory.get(executer.NeedsMechanism)
+    assert len(by_factory[URLOpener]) == 37
+    # And every one of the thirty-seven carries the argument ij1's command table holds,
+    # which is what #48's row and #49's row each established one at a time.
     assert executer.COMMANDS["Cache Sample Images "] == (URLOpener, "cache")
     assert executer.COMMANDS["Bat Cochlea Volume"] == (URLOpener,
                                                       "bat-cochlea-volume.zip")
 
 
 def test_every_image_row_is_registered_and_none_is_silent():
-    """37 of the 42 leaves answer a click: 2 by mechanism, 35 by class or argument."""
+    """37 of the 42 leaves answer a click, and since #60 every one of them opens."""
     registered = [r["label"] for r in measured_leaves()
                   if r["label"] in executer.COMMANDS]
     assert len(registered) == 37

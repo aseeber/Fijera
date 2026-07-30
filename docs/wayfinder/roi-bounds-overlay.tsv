@@ -1,0 +1,15 @@
+row	index	class	type	x	y	w	h	fx	fy	fw	fh	detail
+HeLa Cells (48-bit RGB)	0	TextRoi	0	370	490	271	21	370	490	271	21	font=SansSerif style=0 size=14 just=0 nlines=1
+Image with Overlay	0	PolygonRoi	4	402	99	110	162	402	99	110	162	
+Image with Overlay	1	PolygonRoi	4	230	112	144	122	230	112	144	122	
+Image with Overlay	2	PolygonRoi	4	77	208	127	145	77	208	127	145	
+Image with Overlay	3	PolygonRoi	4	267	333	123	144	267	333	123	144	
+Image with Overlay	4	TextRoi	0	41	391	177	74	41	391	177	74	font=SansSerif style=0 size=18 just=0 nlines=3
+Image with Overlay	5	TextRoi	0	69	2	512	79	69	2	512	79	font=SansSerif style=0 size=60 just=0 nlines=1
+Image with Overlay	6	Arrow	5	527	90	134	45	528	110	132	4	style=1 headSize=10 strokeWidth=9 double=false outline=false
+Image with Overlay	7	Arrow	5	527	139	134	43	528	158	132	4	style=0 headSize=10 strokeWidth=9 double=false outline=false
+Image with Overlay	8	Arrow	5	539	193	119	42	538	214	120	0	style=2 headSize=8 strokeWidth=9 double=false outline=false
+Image with Overlay	9	Arrow	5	96	214	91	121	93	215	93	125	style=1 headSize=7 strokeWidth=4 double=true outline=false
+Image with Overlay	10	TextRoi	0	144	278	42	21	144	278	42	21	font=SansSerif style=1 size=14 just=0 nlines=1
+Image with Overlay	11	Roi	0	438	336	192	90	438	336	192	90	
+Image with Overlay	12	TextRoi	0	452	353	165	59	452	353	165	59	font=SansSerif style=1 size=14 just=0 nlines=3

@@ -45,6 +45,7 @@ for *metrics* — `FontMetrics` at a 15 px em reports 16 / 4 / 20 rather than
 14 / 3 / 17. See `java_font_metrics` below (#18), which is where that comes from
 and what to use wherever a dimension is derived rather than drawn.
 """
+import pathlib
 
 # Arial is proprietary and cannot be bundled. Liberation Sans is metric-compatible
 # with it (SIL OFL 1.1, so redistributable) and is ij1's OWN nominated substitute
@@ -183,6 +184,106 @@ def java_font_metrics(size, family="SansSerif"):
     below = int(0.95 + d + gap * size / UNITS_PER_EM)
     ascent, descent = int(0.95 + a), int(0.95 + d)
     return ascent, descent, below - descent, ascent + below
+
+
+# --------------------------------------------------------------------------
+# What one character advances by, which no formula reproduces (#60)
+# --------------------------------------------------------------------------
+# Everything above is exact arithmetic over two numbers parsed out of a font file.
+# This is not, and the difference is the point: `FontMetrics`' *vertical* numbers come
+# from `hhea` scaled linearly, but an **advance width** is grid-fitted through the
+# face's own hinting bytecode before it is reported. So there is no `round(hmtx * size
+# / unitsPerEm)` that agrees:
+#
+#     size:      9  10  11  12  13  14  15  16  17  18  19  20  24  30  40  48  60
+#     PLAIN:    40  10  64  23  30  31  47  47  42  28  51  29  39  44  36  26  21
+#     BOLD:     55   9  44  42  28  33  28  17  31  24  28  25  17  19  31  17  15
+#                          (characters out of 224 the linear model gets wrong)
+#
+# and the error does not shrink with size — `"!"` at 40 px is 14 where linear says 11.
+# Running the hinting engine is not something to reimplement, so the numbers are
+# **measured** from the JVM Fiji bundles and shipped as `font_advances.txt`, the same
+# shape `dicom_dictionary.txt` takes for the same reason: `src/` needs it at run time.
+#
+# `tools/roi_bounds_reference.js` writes it and `tools/roi_bounds_survey.py --check`
+# checks it. Extending it to a size or style not in the table means running the probe;
+# guessing one would be the twenty-first caution with a font in it.
+#
+# **This module raises nothing, and imports nothing from this package.** `ui/fonts.py`
+# depends on it, so giving it `image_converter.NotTranscribed` would drag the whole
+# conversion graph into the UI layer for one exception class. (`pathlib`, added with the
+# table below, is stdlib and costs nothing.) So `advances` returns `None` for a combination
+# nobody measured and the caller refuses; `ij1/text_roi.py` is the caller and its
+# `NotTranscribed` is what `Executer` reports.
+
+_ADVANCES_ASSET = pathlib.Path(__file__).with_name("font_advances.txt")
+
+_ADVANCES: dict[tuple[str, str, int], tuple[int, tuple[int, ...]]] | None = None
+
+
+def _load_advances():
+    global _ADVANCES
+    if _ADVANCES is None:
+        table = {}
+        with _ADVANCES_ASSET.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("#") or line.startswith("family\t"):
+                    continue
+                family, style, size, first, payload = line.rstrip("\n").split("\t")
+                table[(family, style, int(size))] = (
+                    int(first), tuple(int(v) for v in payload.split(",")))
+        _ADVANCES = table
+    return _ADVANCES
+
+
+def advances(size, style="PLAIN", family="SansSerif"):
+    """`(first_code_point, per-code-point advances)`, or `None` if unmeasured.
+
+    `None` rather than a raise, and rather than a fallback: see the note above. A caller
+    that treated a missing row as "close enough to the nearest size" would be inventing
+    a number Fiji can disagree with, which is the whole failure mode the table exists to
+    avoid.
+    """
+    return _load_advances().get((family, style, int(size)))
+
+
+def java_string_bounds_width(text, size, style="PLAIN", family="SansSerif"):
+    """`TextRoi.stringWidth`, `TextRoi.java:544-547` — an **unrounded double**.
+
+        double stringWidth(String s, FontMetrics metrics, Graphics g) {
+            java.awt.geom.Rectangle2D r = metrics.getStringBounds(s, g);
+            return r.getWidth();
+        }
+
+    **This is the method `updateBounds` calls, and it is not `FontMetrics.stringWidth`.**
+    That one (`FontDesignMetrics:459-486`) sums the same float advances and rounds the total
+    with `(int)(0.5 + width)`; this one returns the sum. An earlier version of this function
+    transcribed the rounding one and cited it, which code review caught — the two agree on
+    every string in evidence and would part company on a face whose advances are not
+    grid-fitted, where a fractional sum would be rounded down here and ceilinged by
+    `Roi.setBounds` there.
+
+    Both were driven on the real `TextRoi` to settle which is which: `stringWidth` is
+    declared `double`, and all three spellings return 269 for the `HeLa Cells` line because
+    every measured advance is an integer (`roi-bounds-metrics.tsv`'s `nonIntegral` column is
+    0 for all 114 rows). So the difference is unobservable *here* and the citation still has
+    to name the method on the path.
+
+    Returns `None` when the (family, style, size) has no measured row, or when the text uses
+    a code point outside it — see `advances`. A character outside the range must **not** be
+    skipped: it would silently measure a glyph as zero-width.
+    """
+    row = advances(size, style, family)
+    if row is None:
+        return None
+    first, table = row
+    total = 0.0
+    for ch in text:
+        i = ord(ch) - first
+        if not 0 <= i < len(table):
+            return None
+        total += table[i]
+    return total
 
 
 def swing_label_baseline(box_h, size, family="SansSerif"):

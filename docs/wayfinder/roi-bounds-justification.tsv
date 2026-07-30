@@ -1,0 +1,10 @@
+style	size	boxX	boxY	boxW	boxH	justification	x	y	w	h	floatX	oldX	oldWidth	text
+PLAIN	14	370	490	300	19	LEFT	370	490	271	21	370	370	300	Press "I" (Image>Show Info) for information\n
+PLAIN	14	370	490	300	19	CENTER	534	490	271	21	534.5	370	300	Press "I" (Image>Show Info) for information\n
+PLAIN	14	370	490	300	19	RIGHT	399	490	271	21	399	370	300	Press "I" (Image>Show Info) for information\n
+PLAIN	14	370	490	10	19	LEFT	370	490	271	21	370	370	10	Press "I" (Image>Show Info) for information\n
+PLAIN	14	370	490	10	19	CENTER	244	490	271	21	244.5	370	10	Press "I" (Image>Show Info) for information\n
+PLAIN	14	370	490	10	19	RIGHT	109	490	271	21	109	370	10	Press "I" (Image>Show Info) for information\n
+PLAIN	14	0	0	0	0	LEFT	0	0	271	21	0	0	1	Press "I" (Image>Show Info) for information\n
+PLAIN	14	0	0	0	0	CENTER	-134	0	271	21	-134.5	0	1	Press "I" (Image>Show Info) for information\n
+PLAIN	14	0	0	0	0	RIGHT	-270	0	271	21	-270	0	1	Press "I" (Image>Show Info) for information\n

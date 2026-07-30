@@ -34,22 +34,29 @@ two spellings of one domain concept, and the reversed field order of the obvious
 shorthand (`type` first, since that is what is read first) is exactly how the two would
 later be confused.
 
+## Two subtypes whose bounds are not the file's, built in #60
+
+`TEXT` and `ARROW` are the two that **replace** the box the header carries, and both are
+now decoded rather than refused. Neither computation lives here — they are ij1 classes in
+their own right, and each gets its own module:
+
+* `TEXT` (`:367-368`) — `getTextRoi` hands the header's box to `TextRoi`, whose `init`
+  calls `updateBounds`, and that re-measures width and height through
+  `g.getFontMetrics(font)`. See `ij1/text_roi.py`.
+* `ARROW` (`:257-266`) — `Arrow extends Line` but overrides `getBounds` to return the
+  arrowhead polygon's stroked envelope. See `ij1/arrow.py`.
+
+Both report an **inherited** runtime type — `0` for text, `5` for an arrow — so
+`command_survey.overlay_string` cannot tell either from plain geometry. That is why #54
+read both sample rows off the cell and got both wrong, and the reason
+`docs/wayfinder/roi-bounds-overlay.tsv` carries the runtime *class* as its own column.
+
 ## What this refuses, and why each one is a wrong answer rather than a missing one
 
-Five subtypes and one option **replace or move** the ROI the type switch just built.
-Returning the underlying ROI would be a confident wrong answer — a rectangle where Fiji
-draws text — so each raises instead:
+Three subtypes **replace or move** the ROI the type switch just built. Returning the
+underlying ROI would be a confident wrong answer — an ellipse where Fiji draws a
+rectangle — so each raises instead:
 
-* `TEXT` (`:367-368`) — `getTextRoi` hands the header's bounds to `TextRoi`, whose `init`
-  calls `updateBounds` (`TextRoi.java:112` and `TextRoi.java:489-504`), and that
-  **recomputes width and height from `g.getFontMetrics(font)`**. The bounds in the file
-  are discarded. Matching it needs AWT font metrics for the ROI's own font, which is the
-  surface `docs/wayfinder/awt-peer-metrics.tsv` measures for dialogs — a different
-  ticket, and the reason neither `File ▸ Open Samples` overlay row closes on this one
-  (#54).
-* `ARROW` (`:257-266`) — `Arrow` extends `Line` but overrides `getBounds`
-  (`Arrow.java:290-295`) to return the arrowhead polygon's envelope, so its bounds are
-  neither the header's nor the endpoints'.
 * `ELLIPSE`, `ROTATED_RECT` (`:321-332`) — both leave the polygon arm early and construct
   from four floats plus an aspect parameter.
 * `IMAGE` (`:370-371`) — an embedded image, not a shape.
@@ -63,13 +70,33 @@ draws text — so each raises instead:
 
 `point` decodes: its bounds come from the coordinates like the rest of the polygon
 family, and `PointRoi`'s extras (`:307-315`) are display state nothing here reads.
+
+## `SUB_PIXEL_RESOLUTION` is set by four of the five text ROIs in evidence
+
+This module used to refuse the bit outright, saying *"no specimen in evidence sets it"*.
+That was true of `single.tif` and false of `ImageWithOverlay.tif`, whose four `TextRoi`
+all set it — a claim that went stale the moment the specimen that contradicts it was
+already committed, and #57's thirty-third caution in a different file.
+
+ij1 splits the bit two ways and the split is what makes the arms tractable:
+
+* `subPixelRect` (`:192`) — `version>=223 && subPixelResolution && (type==rect||oval)`.
+  Four **floats** at 18..33 supersede the header's shorts, and `Roi`'s double constructor
+  (`Roi.java:183-187`) truncates the origin, ceilings the size and keeps the exact
+  rectangle in `bounds`. Built here, because that is the arm the four ROIs take.
+* the **polygon** family's float coordinates (`:293-301`) — a second, float copy of every
+  vertex. Still refused, still by name: nothing in evidence sets the bit on a polygon, so
+  building it would be an unexercised branch.
 """
 
 from __future__ import annotations
 
+import math
 import struct
 
+from pyfiji.ij1 import arrow as arrow_module
 from pyfiji.ij1 import image_converter, roi as roi_module
+from pyfiji.ij1 import text_roi as text_roi_module
 from pyfiji.ij1.roi import (ANGLE, FREELINE, FREEROI, LINE, OVAL, POINT, POLYGON,
                             POLYLINE, RECTANGLE, TRACED_ROI)
 
@@ -130,7 +157,15 @@ BOTTOM = 12
 RIGHT = 14
 N_COORDINATES = 16
 X1, Y1, X2, Y2 = 18, 22, 26, 30
+#: `:58-61` — the sub-pixel rectangle's four floats. ij1 gives the **same four offsets**
+#: two names, because a rect and a line read the bytes differently; spelled twice here for
+#: the same reason, so neither arm reads under the other's name.
+XD, YD, WIDTHD, HEIGHTD = 18, 22, 26, 30
 SIZE = 18
+#: `:69` and `:72` — one byte each, and `FLOAT_PARAM`/`POINT_TYPE` (`:70-71`) share the
+#: first with a different meaning per subtype.
+ARROW_STYLE = 52
+ARROW_HEAD_SIZE = 53
 STROKE_WIDTH = 34
 SHAPE_ROI_SIZE = 36
 STROKE_COLOR = 40
@@ -162,20 +197,12 @@ SUBTYPE_ROTATED_RECT = 5
 
 # --- RoiDecoder.java:100-114 — the options bit field. -------------------------------
 SPLINE_FIT = 1
+DOUBLE_HEADED = 2
+OUTLINE = 4
 SUB_PIXEL_RESOLUTION = 128
 
 #: What each refused subtype is refused *as*, so the message names ij1's own class.
 _REFUSED_SUBTYPE = {
-    SUBTYPE_TEXT: (
-        "TextRoi",
-        "its bounds are recomputed from AWT font metrics by TextRoi.updateBounds "
-        "(TextRoi.java:489-504), so the ones in the file are discarded",
-    ),
-    SUBTYPE_ARROW: (
-        "Arrow",
-        "Arrow.getBounds (Arrow.java:290-295) returns the arrowhead polygon's "
-        "envelope, which is neither the header's box nor the endpoints'",
-    ),
     SUBTYPE_ELLIPSE: (
         "EllipseRoi",
         "RoiDecoder.java:321-332 leaves the polygon arm early and builds it from "
@@ -246,9 +273,8 @@ def _rgb(packed: int) -> tuple[int, int, int] | None:
 def _roi_name(data: bytes, hdr2: int, fallback: str | None) -> str | None:
     """`:509-523` — UTF-16BE chars out of header2, with three ways to decline.
 
-    `_get_unsigned_short` rather than `_get_short` for the characters: Java's
-    `(char)getShort(...)` truncates to 16 unsigned bits, so a code point above 0x7FFF
-    survives there and would raise here from a negative `chr`.
+    The character loop is `_utf16`, which `getTextRoi` needs for the same reason — ij1
+    spells `(char)getShort(...)` twice and so did a first draft of this module.
     """
     if hdr2 == 0:
         return fallback
@@ -258,7 +284,144 @@ def _roi_name(data: bytes, hdr2: int, fallback: str | None) -> str | None:
         return fallback
     if offset + length * 2 > len(data):
         return fallback
-    return "".join(chr(_get_unsigned_short(data, offset + i * 2)) for i in range(length))
+    return _utf16(data, offset, length)
+
+
+def is_sub_pixel_rect(version: int, sub_pixel: bool, stored_type: int) -> bool:
+    """`RoiDecoder.java:192`, its own line:
+
+        boolean subPixelRect = version>=223 && subPixelResolution && (type==rect||type==oval);
+
+    A **named function** rather than an inline conjunction, because two of the three terms
+    are inert at PyFiji's call site and a mutation removing either one survives the whole
+    suite. Every specimen in evidence is version 226, so the `>=223` never bites; and the
+    only consumer of the answer is the rect/oval arm, so the type test is redundant *there*
+    while being what stops `subPixelResolution` meaning something else on the polygon arm.
+    Named, it can be driven directly — which is #57's sixteenth-caution fix applied again,
+    and the same shape as `image_window.cascade_base` taking a width.
+    """
+    return version >= 223 and sub_pixel and stored_type in (STORED_RECT, STORED_OVAL)
+
+
+def _stroke_width(data: bytes, hdr2: int, default: float) -> float:
+    """`getStrokeWidthAndColor`'s width half, `:412-424`.
+
+        double strokeWidth = getShort(STROKE_WIDTH);
+        if (hdr2Offset>0) {
+            double strokeWidthD = getFloat(hdr2Offset+FLOAT_STROKE_WIDTH);
+            if (strokeWidthD>0.0) strokeWidth = strokeWidthD;
+        }
+        if (strokeWidth>0.0) { ... roi.setStrokeWidth(strokeWidth); ... }
+
+    Three-way, and the last arm is the one a transcription is likely to drop: a width of
+    **zero leaves the ROI's own** — `setStrokeWidth` is never called, so an `Arrow` keeps
+    the `2` its constructor set (`Arrow.java:38`) rather than becoming zero-width. Hence
+    the required `default`: there is no sensible fallback for a caller that has not said
+    what the object would have kept.
+
+    `setStrokeWidth(double)` casts to `float` (`Roi.java:2092-2094`), and **no cast is
+    applied here** because neither source can lose anything to it: a `short` is exact in
+    float32 for its whole range, and `_get_float` has already read a float32. Written down
+    rather than left implicit, so a later `strokeWidth * something` on this line is a
+    change somebody has to notice.
+    """
+    width = float(_get_short(data, STROKE_WIDTH))
+    if hdr2 > 0 and hdr2 + FLOAT_STROKE_WIDTH + 4 <= len(data):
+        wide = _get_float(data, hdr2 + FLOAT_STROKE_WIDTH)
+        if wide > 0.0:
+            width = wide
+    return width if width > 0.0 else default
+
+
+def _text_roi(data, base, version, name, hdr2, channel, slice_, frame):
+    """`RoiDecoder.getTextRoi`, `:461-492` — the payload, then `TextRoi`'s own remeasure.
+
+    The payload starts at `RoiEncoder.HEADER_SIZE`, **not** at `COORDINATES`, and the two
+    are the same 64 by coincidence of the format rather than by definition; ij1 spells it
+    `hdrSize` here and `COORDINATES` on the polygon arm, so both names are kept.
+
+        int size = getInt(hdrSize);
+        int styleAndJustification = getInt(hdrSize+4);
+        int style = styleAndJustification&255;
+        int justification = (styleAndJustification>>8) & 3;
+        int nameLength = getInt(hdrSize+8);
+        int textLength = getInt(hdrSize+12);
+
+    The font *name* is a UTF-16BE run of `nameLength` chars, then the text is a second run
+    of `textLength` — so the text's offset depends on the name's length and nothing else.
+    `drawStringMode` (bit 1024) and `angle` (`version>=225`) are read by ij1 and change no
+    bound; `angle` is `0.0` on all five ROIs in evidence and a non-zero one would rotate
+    the *drawing* through `TextRoi.draw`'s transform, leaving `updateBounds` alone.
+
+    ij1 builds the `Font` from the payload's own name/style/size with no fallback
+    (`:479`), so an unmeasured face reaches `text_roi.update_bounds` and refuses by name
+    there rather than being silently substituted.
+    """
+    hdr = HEADER_SIZE
+    size = _get_int(data, hdr)
+    style_and_justification = _get_int(data, hdr + 4)
+    style = style_and_justification & 255
+    justification = (style_and_justification >> 8) & 3
+    name_length = _get_int(data, hdr + 8)
+    text_length = _get_int(data, hdr + 12)
+    font_name = _utf16(data, hdr + 16, name_length)
+    text = _utf16(data, hdr + 16 + name_length * 2, text_length)
+
+    # `:480-484` — **two constructors, and they are value-equal through `updateBounds`.**
+    #
+    #     if (roi.subPixelResolution()) {
+    #         Rectangle2D fb = roi.getFloatBounds();
+    #         roi2 = new TextRoi(fb.getX(), fb.getY(), fb.getWidth(), fb.getHeight(), …);
+    #     } else
+    #         roi2 = new TextRoi(r.x, r.y, r.width, r.height, …);
+    #
+    # Four of `ImageWithOverlay.tif`'s five text ROIs take the first. The **integer** box is
+    # passed here anyway, and that is a claim rather than a shortcut: `Roi(double,…)`
+    # (`Roi.java:183-187`) derives its ints as exactly `(int)x` and `(int)ceil(width)`, which
+    # is what `roi_decoder` already stored in `base`, and `updateBounds` reads nothing else —
+    # it truncates the origin and re-measures the size. So the float rectangle survives only
+    # into `bounds`, which `getFloatBounds` reports and no reference in the tree reads.
+    #
+    # A branch was written first, and both of its arms gave the same answer for every input:
+    # a mutation collapsing it survived the suite, because it *is* equivalent. Named as the
+    # equivalence rather than kept as a choice.
+    #
+    # The **whole box** goes in, not just the origin: `updateBounds` reads the width back as
+    # `oldWidth` for its justification arms.
+    fx, fy, fw, fh = base.x, base.y, base.width, base.height
+    # `:485` — `roi2.setBounds` is not called; the constructor's `init` already ran
+    # `updateBounds`, and `setJustification` (`:487`) runs it a second time. Idempotent,
+    # so one call here is the same answer; see `text_roi.update_bounds`.
+    box = text_roi_module.update_bounds(
+        fx, fy, fw, fh, text, size,
+        style=_FONT_STYLE.get(style, _FONT_STYLE[0]),
+        family=font_name,
+        justification=justification,
+    )
+    out = roi_module.Roi(*box, type=RECTANGLE)
+    out.name = _roi_name(data, hdr2, name)
+    if version >= 218:
+        out.stroke_color = _rgb(_get_int(data, STROKE_COLOR))
+        out.fill_color = _rgb(_get_int(data, FILL_COLOR))
+    if channel > 0 or slice_ > 0 or frame > 0:
+        out.channel, out.slice, out.frame = channel, slice_, frame
+    return out
+
+
+#: `java.awt.Font`'s style bits, which is what the payload's low byte carries. Only PLAIN
+#: and BOLD are measured; ITALIC and BOLD|ITALIC reach `text_roi`'s refusal by name
+#: through `fonts.advances` having no row for them.
+_FONT_STYLE = {0: "PLAIN", 1: "BOLD", 2: "ITALIC", 3: "BOLDITALIC"}
+
+
+def _utf16(data: bytes, base: int, length: int) -> str:
+    """`(char)getShort(...)` per character, `:472-475`.
+
+    `_get_unsigned_short` rather than `_get_short` for the same reason `_roi_name` uses
+    it: Java's `(char)` truncates to 16 unsigned bits, so a code point above 0x7FFF
+    survives there and would raise here from a negative `chr`.
+    """
+    return "".join(chr(_get_unsigned_short(data, base + i * 2)) for i in range(length))
 
 
 def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
@@ -312,15 +475,30 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
         klass, why = _REFUSED_SUBTYPE[subtype]
         raise NotTranscribed(f"this ROI is a {klass}: {why}; PyFiji has not built it")
 
+    sub_pixel_rect = is_sub_pixel_rect(version, sub_pixel, stored_type)
+
     out: roi_module.Roi
     if stored_type in (STORED_RECT, STORED_OVAL):                           # :237-251
-        # `subPixelRect` (`:193`) would take the four floats at 18..33 instead. No
-        # specimen in evidence sets it, so it is a named gap rather than an untested
-        # branch: a sub-pixel rect refuses below with the rest of #54's hand-off.
-        out = roi_module.Roi(
-            left, top, right - left, bottom - top,
-            type=RECTANGLE if stored_type == STORED_RECT else OVAL,
-        )
+        if sub_pixel_rect:                                                  # :193-199
+            xd = _get_float(data, XD)
+            yd = _get_float(data, YD)
+            wd = _get_float(data, WIDTHD)
+            hd = _get_float(data, HEIGHTD)
+            # `Roi(double, double, double, double)`, `Roi.java:183-187`: the ints
+            # truncate/ceiling and `bounds` keeps the exact rectangle. `Roi.getBounds`
+            # returns the ints, so those are what `ovlStr` reports.
+            out = roi_module.Roi(
+                int(xd), int(yd), math.ceil(wd), math.ceil(hd),
+                type=RECTANGLE if stored_type == STORED_RECT else OVAL,
+                bounds=(xd, yd, wd, hd),
+            )
+        else:
+            out = roi_module.Roi(
+                left, top, right - left, bottom - top,
+                type=RECTANGLE if stored_type == STORED_RECT else OVAL,
+            )
+        if subtype == SUBTYPE_TEXT:                                         # :367-368
+            return _text_roi(data, out, version, name, hdr2, channel, slice_, frame)
 
     elif stored_type == STORED_LINE:                                        # :252-270
         x1 = _get_float(data, X1)
@@ -330,9 +508,47 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
         # `Line`'s bounds are the endpoints' envelope, **not** the header's box, which
         # is why `left`/`top` are not consulted on this arm. `single.tif` has no line,
         # so the test builds one whose header box deliberately disagrees.
-        lx, ly = int(min(x1, x2)), int(min(y1, y2))
-        out = roi_module.Roi(lx, ly, int(max(x1, x2)) - lx, int(max(y1, y2)) - ly,
-                            type=LINE, bounds=(x1, y1, x2, y2))
+        if subtype == SUBTYPE_ARROW:                                        # :257-266
+            # **ij1's two guards are independent statements, and fusing them diverges.**
+            # `:261-266`:
+            #
+            #     int style = getByte(ARROW_STYLE);
+            #     if (style>=Arrow.FILLED && style<=Arrow.BAR) ((Arrow)roi).setStyle(style);
+            #     int headSize = getByte(ARROW_HEAD_SIZE);
+            #     if (headSize>=0 && style<=30) ((Arrow)roi).setHeadSize(headSize);
+            #
+            # So a style of 7 keeps the field's declared 0 (`Arrow.java:22`) **and still
+            # takes the file's head size** — the second guard tests `style<=30`, not the
+            # style's validity. A first draft fused them into one if/else and dropped the
+            # head on that path; code review caught it.
+            #
+            # Two ij1 quirks kept rather than tidied. `headSize>=0` is **inert**: `getByte`
+            # is `data[base]&255` (`:558-560`), so it is never negative — named because the
+            # sixteenth caution is about exactly this. And `style<=30` plainly means
+            # `headSize<=30`; transcribing the correction would clamp a head Fiji does not.
+            style = _get_byte(data, ARROW_STYLE)
+            head = _get_byte(data, ARROW_HEAD_SIZE)
+            if not arrow_module.FILLED <= style <= arrow_module.BAR:      # :262-263
+                style = arrow_module.FILLED
+            head_size = (float(head) if head >= 0 and _get_byte(data, ARROW_STYLE) <= 30
+                         else arrow_module.DEFAULT_HEAD_SIZE)             # :265-266
+            box = arrow_module.bounds(
+                x1, y1, x2, y2, style, head_size,
+                _stroke_width(data, hdr2, default=2.0),
+                bool(options & DOUBLE_HEADED),                              # :259
+            )
+            # Runtime type **`LINE`**, because `Arrow extends Line` and neither overrides
+            # `getType`. `bounds` keeps the endpoints, which is what `getFloatBounds`
+            # still reports — measured, and it disagrees with `getBounds` on all four
+            # arrows in evidence.
+            out = roi_module.Roi(*box, type=LINE, bounds=(x1, y1, x2, y2))
+        else:
+            # `Line`'s bounds are the endpoints' envelope, **not** the header's box, which
+            # is why `left`/`top` are not consulted on this arm. `single.tif` has no line,
+            # so the test builds one whose header box deliberately disagrees.
+            lx, ly = int(min(x1, x2)), int(min(y1, y2))
+            out = roi_module.Roi(lx, ly, int(max(x1, x2)) - lx, int(max(y1, y2)) - ly,
+                                type=LINE, bounds=(x1, y1, x2, y2))
 
     elif stored_type in _POLYGON_FAMILY:                                    # :272-348
         if n <= 0:
@@ -378,14 +594,16 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
             "moves the coordinates, so the bounds PyFiji would report are the "
             "unfitted ones; PyFiji has not built it"
         )
-    if sub_pixel:
-        # `:293-301` reads a second, float copy of the coordinates and `:296-297`
-        # prefers it. Nothing in evidence sets the bit, so rather than carry an
-        # unexercised branch this refuses and says which.
+    if sub_pixel and stored_type in _POLYGON_FAMILY:
+        # `:293-301` reads a second, float copy of every vertex and `:296-297` prefers
+        # it. Still refused, and now for a narrower reason than before #60: the *rect*
+        # arm of the bit is built above, because four of `ImageWithOverlay.tif`'s five
+        # text ROIs set it. Nothing in evidence sets it on a polygon.
         raise NotTranscribed(
-            "this ROI sets SUB_PIXEL_RESOLUTION: RoiDecoder.java:293-301 reads float "
-            "coordinates that supersede the integer ones, and no specimen in evidence "
-            "sets the bit; PyFiji has not built it"
+            "this ROI sets SUB_PIXEL_RESOLUTION on a polygon-family type: "
+            "RoiDecoder.java:293-301 reads float coordinates that supersede the integer "
+            "ones, and no specimen in evidence sets the bit on a polygon; PyFiji has "
+            "not built it"
         )
 
     out.name = _roi_name(data, hdr2, name)                                  # :355

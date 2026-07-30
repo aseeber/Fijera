@@ -133,6 +133,20 @@ exactly one module here:
                                             takes is #61's measurement, so
                                             `show_dialog` raises by name — #62)
     roi.py               ij/gui/Roi.java
+    roi_decoder.py       ij/io/RoiDecoder.java  (the selection and the overlay a TIFF
+                                            carries in tags 50838 and 50839. **Was
+                                            missing from this map** until #60 added the
+                                            two modules below and noticed — #54 built it
+                                            and did not list it)
+    text_roi.py          ij/gui/TextRoi.java  (only `updateBounds`, `:489-504`, which is
+                                            the one method that decides a number: it
+                                            re-measures the box the file carried, so a
+                                            text overlay's bounds are AWT's and not the
+                                            decoder's — #60)
+    arrow.py             ij/gui/Arrow.java  (`calculatePoints` and the stroked-outline
+                                            box `getBounds` reports, `:290-295`. The
+                                            drawing, the double-headed flip and the
+                                            outline width are named absences — #60)
     byte_processor.py    ij/process/ByteProcessor.java
     short_processor.py   ij/process/ShortProcessor.java
     contrast_adjuster.py ij/plugin/frame/ContrastAdjuster.java

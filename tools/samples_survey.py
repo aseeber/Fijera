@@ -82,13 +82,21 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: ADR 0012's 261 KB of TIFF specimens, its refusal of 15.1 MB of Pillow, #48's refusal to
 #: commit 63.0 MiB of samples, and ADR 0015's nine at 606.2 KiB. #48 measured **5.8 MiB**
 #: and seven documents copied the figure; by #58 the tree was **7.67 MiB** and the *derived*
-#: multiple ("eleven times the repository") was wrong with it.
+#: multiple ("eleven times the repository") was wrong with it. #60 took it to
+#: **8.19 MiB**.
 #:
 #: So the figure lives here, `tracked_bytes()` re-measures it, and
 #: `tests/test_cache_samples.py` fails when the two drift more than
 #: `TRACKED_TOLERANCE`. That is `CONTEXT.md`'s thirty-second caution applied to itself: a
 #: deferral needs a trigger that fires, and prose next to a number is not one.
-TRACKED_BYTES = 8_045_793
+#:
+#: **And it fired, at [#60](https://github.com/aseeber/PyFiji/issues/60)** — the first time
+#: since #58 built it. That ticket's references add ~545 KB (a 4620-row arrow sweep at
+#: 218 KB, the 23.7 KB shipped advance table, and four smaller panes), a 6.8% move against a
+#: 5% tolerance, and the suite went red on this assertion alone. Worth recording that the
+#: trigger worked rather than only that the number changed: nothing else in the run would
+#: have noticed, and a stale denominator is what #58 spent a ticket undoing.
+TRACKED_BYTES = 8_591_138
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

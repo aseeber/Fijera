@@ -633,8 +633,8 @@ def cascade_base(main_bounds, max_window, img_w):
     true of #49's eleven and false the moment `File ▸ Open Samples` grew a wide image.
     `Embryos` is 1600 px, `Tree Rings` 1796, `Particles` 2000 and `Nile Bend` 4200 — and
     the four rows' recorded `img.win` x-coordinates are 950, 754, 550 and **5**, none of
-    them the cascade's 1552. So the clamp is not a corner: it decides where four of
-    thirty-four rows open.
+    them the cascade's 1552. So the clamp is not a corner: it decides where four of the
+    submenu's thirty-six rows open.
 
     The arithmetic, and it is two steps rather than one. `1552 + 1600 = 3152` overflows a
     right edge of 2560, so the base is pulled to `2560 - 1600 - 10 = 950`. For `Nile Bend`

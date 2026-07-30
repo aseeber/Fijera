@@ -586,15 +586,15 @@ def test_the_other_arms_of_the_plugin_still_refuse_by_name():
 def test_the_registry_still_answers_every_image_row():
     """#47's guarantee, re-asserted because each ticket moves one row out of it.
 
-    Thirty-six image rows plus the cache row: 37 entries, of which **seventeen** now run —
-    `Cache Sample Images ` (#48), `Bat Cochlea Volume` (#49), the other ten of #45's scope
-    (#50) and #52's five composites. If a later edit registered `URLOpener` for all 37 the
-    decoder refusals would vanish and the remaining 18 would each try to open a file PyFiji
-    cannot read, which is what this counts.
+    Thirty-six image rows plus the cache row: **37 entries and 37 that run**, since #60
+    took the last two. The guarantee has not changed shape — it is that no row is
+    registered to something that cannot answer it — but the way it can now fail has: for
+    the first time there is no refusal left to lose, so what this counts is that every one
+    of the 37 is registered *and* that none of them is a refusal class.
 
-    Eighteen is now the floor as well as the count: every refusal left is a `NeedsMechanism`,
-    so a drop below it means a row started claiming to open something. It was 20 until #55
-    built both `.dcm.zip` rows.
+    The refusal count went 25 (#47) → 20 (#52) → 18 (#55) → 2 (#57) → **0**, and it is read
+    off `executer.OPEN_SAMPLES_GAPS` rather than written here, which is the discipline that
+    comment history is the argument for.
     """
     rows = [r for r in menus.submenu_items(SUBMENU) if r != "-"]
     registered = [menus.row_command(r) for r in rows
@@ -603,11 +603,8 @@ def test_the_registry_still_answers_every_image_row():
     refusing = [label for label in registered
                 if executer.COMMANDS[label][0] in
                 (executer.NotBuilt, executer.NeedsMechanism)]
-    # Two since #57, which built the sixteen JDK-decoded rows. 25 at #47, 20 after #52,
-    # 18 after #55 — read the current count off `OPEN_SAMPLES_GAPS`, not from here.
-    assert len(refusing) == 2
-    assert all(executer.COMMANDS[label][0] is executer.NeedsMechanism
-               for label in refusing)
+    assert refusing == []
+    assert len(executer.OPEN_SAMPLES_GAPS) == len(refusing)
 
 
 # ---------------------------------------------------------------------------

@@ -140,8 +140,12 @@ represented one. ROI and overlay bytes are recovered onto `TiffHeader` and dropp
 > re-measures width and height through `g.getFontMetrics` (`TextRoi.java:489-504`) and
 > `Arrow.getBounds` returns the arrowhead's envelope (`Arrow.java:290-295`). Both
 > `File ▸ Open Samples` rows that carry an overlay are held by exactly that, so what
-> they wait on is the AWT font-metric surface `awt-peer-metrics.tsv` measures for
-> dialogs — not a reader.
+> they waited on was an AWT font-metric surface rather than a reader — **but not the one this
+> sentence originally named.** It said `awt-peer-metrics.tsv`, which measures dialog *peers*
+> at dialog sizes and has no `SansSerif` row at all, so it could not have answered either
+> row; [#60](https://github.com/aseeber/PyFiji/issues/60) measured a fresh surface
+> (`docs/wayfinder/roi-bounds.md`, `tools/roi_bounds_reference.js`) and built both. A pointer
+> goes stale exactly as a count does, and this one was never checkable by opening it.
 >
 > **One consequence of this ADR reverses.** A TIFF whose overlay holds a refused subtype
 > now **fails to open** where it used to open without its overlay. Under

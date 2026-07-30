@@ -6,8 +6,10 @@ which blocks the sixteen `File ▸ Open Samples` rows — 11 JPEG, 4 GIF, 1 PNG 
 
 > **Built by [#57](https://github.com/aseeber/PyFiji/issues/57).** All sixteen open and each
 > one's whole observable matches both of Fiji's recorded cells
-> (`tests/test_jdk_decoded_rows.py`), so `File ▸ Open Samples` is **34 rows open and 2
-> refusing** — both of the survivors on AWT font metrics rather than on a reader. The shim is
+> (`tests/test_jdk_decoded_rows.py`), so `File ▸ Open Samples` was **34 rows open and 2
+> refusing** — both of the survivors on AWT font metrics rather than on a reader, and
+> [#60](https://github.com/aseeber/PyFiji/issues/60) has since built those, taking the
+> submenu to **36 and 0**. The shim is
 > `src/pyfiji/ij1/awt_image.py` and the one seam all sixteen go through is
 > `ImagePlus.from_awt_image`. Two things this document did not have: §11.A's open packaging
 > question is **answered** (see the note there), and one number below was measured wrong —
