@@ -286,17 +286,22 @@ jar — so a difference is Fiji's doing and nothing else's.
   notice. Never drive it. `Refresh Menus` is the same class at `arg=menus` and takes the
   `updateMenus()` early return, so it is safe.
 - **A filter in the walk becomes a silence in the output, and a later reader takes it
-  for a measurement.** `tools/command_inventory.js` inventories all 1065 menu leaves and
-  does `if (label === "-") { separators++; continue; }` — so its TSV carries a separator
-  *total* and not a separator *row*, and a submenu's shape is unmeasured there by
+  for a measurement.** `tools/command_inventory.js` inventoried all 1065 menu leaves and
+  did `if (label === "-") { separators++; continue; }` — so its TSV carried a separator
+  *total* and not a separator *row*, and a submenu's shape was unmeasured there by
   construction. Two documents later asserted `File ▸ Open Samples` has *"no separators
   anywhere"* from that file; it has three, one of them ij1's own unconditional
-  `addSeparator()`. Nobody misread anything — the asset cannot express the fact. So when
-  a sweep skips a category, name the omission where the output is *consumed* and not only
-  where the filter is written; and treat any claim that is an **absence** as needing an
-  asset that could have shown the presence. The counter-evidence was already committed
+  `addSeparator()`. Nobody misread anything — the asset could not express the fact. So
+  when a sweep skips a category, name the omission where the output is *consumed* and not
+  only where the filter is written; and treat any claim that is an **absence** as needing
+  an asset that could have shown the presence. The counter-evidence was already committed
   and agreeing: `fiji-vs-imagej1.md` had the submenu at 32 items against 42 measured
-  leaves.
+  leaves. **The filter is gone** — every structural item is a row and `idx` is its
+  position inside its own menu — and the test that broke when it went was the one whose
+  docstring said the asset *cannot* hold a separator, which is the right test to have had.
+  Where a walk must still drop something, prefer a row that says what was dropped: the
+  15 `File ▸ Open Recent` rows are written `<recent N>` rather than skipped, for the same
+  reason.
 - **A checksum table written from the bytes it certifies has agreed with nothing.** #48
   commits SHA-256 for 36 sample images because the files are 63.0 MiB, but the table came
   out of the same fetch it judges — so by itself it says only *the bytes I downloaded are
