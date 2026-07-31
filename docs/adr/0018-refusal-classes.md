@@ -264,3 +264,32 @@ it. One row, and it is the one the two axes disagree about most cleanly.
 made all 102 labelled, enabled and silent. §5 argues the ratchet makes a new silent row
 impossible to add without noticing; that is true of the *count*, and what caught this was
 mutating the **call site**. See `CONTEXT.md`'s forty-second caution.
+
+## Addendum, #81: a non-`ij.` target that runs, and there is still no fourth class
+
+[How PyFiji finds, registers and invokes a `.py` under
+`plugins/`](https://github.com/aseeber/PyFiji/issues/81) produced the case §2 could not
+have: a target that is **not `ij.`** and **does run**, so *"the namespace is not `ij.`"*
+stops implying *stop waiting*. [ADR 0020](0020-python-plugin-contract.md) is the decision
+and it costs this ADR less than #81 predicted.
+
+- **§1 survives intact.** The target still decides. What grows is the set of entry shapes:
+  a third-party Python plugin's rows carry their own shape, the first one that means
+  *runs* rather than *refuses*.
+- **No fourth refusal class.** A registered command is not a refusal, and
+  `register_menu_rows` registers **only into gaps** (`executer.py:892`) — so the guard
+  written to make a second call safe is what keeps every branch here away from a plugin's
+  rows. A class with no refusal behind it is the inert coverage §4 and the #69 addendum
+  both declined.
+- **§2's justification narrows rather than breaks.** The namespace test was always
+  evaluated after `label in COMMANDS`; it is now a **residue** rather than a derivation,
+  and that guard carries real weight instead of only shielding built ij1 commands.
+- **One new sentence is owed and it is not a refusal.** A declared module that will not
+  import is an **accident** — ij1's own `Plugin or class not found` situation — so §3's
+  reason for diverging from ij1's wording, *"PyFiji's is a ruling — permanent"*, does not
+  apply to it. Its home is the plugin arm, not `REFUSALS`.
+- **And a near miss worth recording**: `NotIj1` requires `jar is not None`
+  (`executer.py:915`), so a plugin row that reached this ladder would fall through to
+  `NotBuilt` and say *"ij1 answers this row with …"* — naming ij1 for a row ij1 has never
+  heard of. The rows this ADR's three classes answer are unchanged; what ADR 0020 §5 does
+  is keep that path unreachable.
