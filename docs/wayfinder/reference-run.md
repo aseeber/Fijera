@@ -1,11 +1,12 @@
-# TurboReg 2.0.1 is one 94 KB file that may not be redistributed, which is why the reference run has three human steps
+# TurboReg 2.0.1 is one 96 KB file that may not be redistributed, and the reference run waits on the specimen
 
 The runbook for [The Java plugin's own output on the lab's data, as the reference the port
 answers to](https://github.com/aseeber/PyFiji/issues/79) — the reference
 [Milestone 4](https://github.com/aseeber/PyFiji/issues/77)'s port is asserted against.
 
-Everything here that does not need the specimen was settled **without launching Fiji**, so
-`IJ_Prefs.txt` was never at risk. What remains needs a human, and this doc is the checklist.
+Everything here was settled **without launching Fiji**, so `IJ_Prefs.txt` was never at risk —
+including installing TurboReg, which was verified out of process. What remains needs the
+specimen, and this doc is the checklist.
 
 ## Status
 
@@ -13,11 +14,11 @@ Everything here that does not need the specimen was settled **without launching 
 | --- | --- |
 | 1. Obtain the specimen (Google Drive) | **needs a human** — not reachable from this account |
 | 2. Obtain the plugin jar | **needs a human** — no compiler on this desktop |
-| 3. Obtain and install TurboReg 2.0.1 | **needs a human** — exact file identified below |
+| 3. Obtain and install TurboReg 2.0.1 | **done** — installed and verified, digest below |
 | 4. Run the three stages | blocked on 1–3; every parameter value is already pinned |
 | 5. Record the 15 outputs | blocked on 4; the manifest is already pinned |
 
-## The three human steps
+## The steps, in order
 
 ### 1. The specimen
 
@@ -44,17 +45,44 @@ If a jar is not in the folder, building it means installing a JDK and Maven firs
 larger decision than this ticket — say so on the ticket rather than quietly installing a
 toolchain.
 
-### 3. TurboReg 2.0.1
+### 3. TurboReg 2.0.1 — done
 
-**The file is `TurboReg_-2.0.1.jar-20241012175606`, 94 KB, on Fiji's own BIG-EPFL update site
-at `sites.imagej.net/BIG-EPFL/plugins/`.** The same directory still carries 2.0.0
-(`TurboReg_-2.0.0.jar-20170503161700`, 89 KB), so pin the version deliberately.
+**The file is `TurboReg_-2.0.1.jar-20241012175606`, on Fiji's own BIG-EPFL update site at
+`sites.imagej.net/BIG-EPFL/plugins/`.** The same directory still carries 2.0.0
+(`TurboReg_-2.0.0.jar-20170503161700`, 89 KB), so the version is pinned deliberately.
 
-Download that one file and drop it in `plugins/` as `TurboReg_-2.0.1.jar`. **Do not enable the
-BIG-EPFL update site**, which is what `imagej.net/plugins/turboreg` tells you to do: enabling an
-update site runs the ImageJ Updater, and `docs/agents/measuring.md` forbids driving
-`Help ▸ Update ImageJ...`. Installing a plugin by hand is not the updater, and the update site's
-files are plain static downloads — the same bytes, without the mechanism.
+Installed as `plugins/TurboReg_-2.0.1.jar`:
+
+| | |
+| --- | --- |
+| size | **96 387 bytes** |
+| `sha256` | `e7fde441f1913e9818f6c7de7baf6cd3e728b4972b4a0e674550a3f9471b1817` |
+| `md5` | `d00e84d704c818642bbf8ef7b14f1b1d` |
+| entries | 30 — `TurboReg_.class` plus 26 `turboReg*` classes, `META-INF/MANIFEST.MF`, a stray `Manifest` |
+| manifest | `Main-Class: TurboReg_`, `Created-By: 22.0.2+9 (Eclipse Adoptium)`, `Ant-Version: 1.10.14` |
+
+**The updater was not used.** `imagej.net/plugins/turboreg` tells you to enable the BIG-EPFL
+update site, which runs the ImageJ Updater — and `docs/agents/measuring.md` forbids driving
+`Help ▸ Update ImageJ...`. The update site's files are plain static downloads, so installing by
+hand gets the same bytes without the mechanism. The installed file's digest is byte-identical to
+what was downloaded.
+
+Three things were checked before installing, none of which needed Fiji to run:
+
+- **All three reflected methods are present** in `TurboReg_.class`'s constant pool —
+  `getSourcePoints`, `getTargetPoints`, `getTransformedImage`. A rename would have surfaced as a
+  `NoSuchMethodException` mid-run.
+- **`Created-By: 22.0.2+9` is a false alarm.** All 27 class files are **major 52, minor 0 —
+  Java 8**, so they load in Fiji's Java 8 runtime. Built with a JDK 22 toolchain targeting 8.
+- **There is no `plugins.config`**, so ij1 discovers the plugin by the trailing-underscore class
+  name at the jar root — the `installJarPlugin` path, not the config path.
+
+**This moves the install away from the committed menu reference, on purpose.** A new jar in
+`plugins/` adds a Plugins-menu row, so `docs/wayfinder/jar-plugins.tsv` and
+`command-inventory.tsv` no longer describe this desktop exactly. Nothing breaks — the tests
+assert against the committed TSVs, not against the live install — but a future re-measurement
+will pick up TurboReg and, once step 2 lands, smFRETAnalyzer too. Remove both jars to get a
+pristine install back.
 
 **The licence gate the ticket flagged is real, and it resolves in this ticket's favour.**
 `github.com/fiji/TurboReg` carries EPFL's own terms, not an OSS licence:
@@ -220,8 +248,10 @@ quit rewrites preferences.
 ## What this does not say
 
 Nothing here is a measurement of the plugin **running**. Every claim above comes from the four
-Java files, the pom, the install's `jars/` directory, ij1 1.54p's own source, and two web pages —
-so it pins what the run *should* produce and cannot confirm that it does. The first thing the run
+Java files, the pom, the install's `jars/` directory, ij1 1.54p's own source, two web pages, and
+TurboReg's own bytecode — so it pins what the run *should* produce and cannot confirm that it
+does. **TurboReg is installed but has never been loaded**: its classes are Java 8 and its three
+methods exist, which is necessary and not sufficient. The first thing the run
 may falsify is the output manifest: a stage that throws writes fewer than 15 files, and
 `saveToTracesFile` swallows its exception into `log.info` before handing it to
 `IJ.handleException`, so a missing `.traces` is a log line rather than a failure.
