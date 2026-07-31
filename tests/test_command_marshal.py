@@ -282,7 +282,11 @@ def test_every_registered_command_is_reachable_from_the_menu_that_lists_it(app):
     monkey = win2._run
     win2._run = ran.append
     for act in _rows(win2.menubar):
-        label = menus.row_command(act.text().split("\t")[0])
+        # The label *is* the command since #68 — ij1 strips the accelerator bracket
+        # before keying its table, so a row carries no suffix to undo. The tab split is
+        # still needed because `ui/main_window._add_row` puts AWT's accelerator text
+        # after one.
+        label = act.text().split("\t")[0]
         if label in executer.COMMANDS:
             act.trigger()
     win2._run = monkey

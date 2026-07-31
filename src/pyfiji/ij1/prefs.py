@@ -617,6 +617,125 @@ _session: dict[str, Any] = {}
 _read: list[str] = []
 
 
+# ---------------------------------------------------------------------------
+# IJ_Props.txt — the OTHER file, and the one the menu tree is made of
+# ---------------------------------------------------------------------------
+# `Prefs.PROPS_NAME`, `Prefs.java:27`. Two rungs, and ADR 0017 turns on the fact that
+# the second one is ij1's own rather than a PyFiji invention: `Prefs.load` looks for a
+# loose copy in the ImageJ directory first and falls back to the copy inside the
+# artifact it is running from (`:307-315`). PyFiji's wheel plays `ij.jar`'s part.
+
+#: `Prefs.PROPS_NAME`, `Prefs.java:27`.
+PROPS_NAME = "IJ_Props.txt"
+
+#: The vendored copy — rung 2, `getResourceAsStream("/IJ_Props.txt")`'s counterpart.
+#: **21847 bytes, byte-identical to the entry at the root of `ij-1.54p.jar`**, asserted
+#: by digest in `tests/test_menus.py` and kept that way by a `.gitattributes` rule.
+#: Beside `dicom_dictionary.txt`, which set the precedent for shipping another
+#: project's data table as a file rather than as a Python literal.
+VENDORED_PROPS = Path(__file__).resolve().parent / PROPS_NAME
+
+_props: dict[str, str] = {}
+_props_loaded = False
+_properties_path: Path | None = None
+_images_url: str | None = None
+
+
+def load_props() -> Path | None:
+    """`Prefs.load`'s first half, `Prefs.java:306-330` — find and read `IJ_Props.txt`.
+
+        try { // Look for IJ_Props.txt in ImageJ folder
+            f = new FileInputStream(ImageJDir+"/"+PROPS_NAME);
+            propertiesPath = ImageJDir+"/"+PROPS_NAME;
+        } catch (FileNotFoundException e) { f = null; }
+        if (f==null)
+            f = ij.getClass().getResourceAsStream("/"+PROPS_NAME);
+        ...
+        props.load(f);
+        imagesURL = props.getProperty(IJ.isJava18()?"images.location":"images.location2");
+
+    Returns the path actually read. **The literal `"/"` is ij1's** and not
+    `File.separator`, which is why this is not built with `os.path.join`: a Windows
+    launch really does open `C:\\Utility\\Fiji.app/IJ_Props.txt`, and Windows accepts it.
+
+    Rung 1 is the install's own file, so `--ijpath` moves it — which is the whole of what
+    ADR 0017 means by *"a loose file still wins"*. Rung 2 cannot fail here where ij1's
+    can (`:321-322` returns `PROPS_NAME+" not found in ij.jar or in "+ImageJDir`): the
+    file is inside the package and a checkout missing it is a broken checkout, so an
+    absent `VENDORED_PROPS` raises rather than yielding a one-menu application.
+
+    DECLARED DIVERGENCE, in *when* rather than in what: ij1 calls this inside
+    `Prefs.load`, which `ImageJ.java:160` runs before `Menus` (`:162`), so the ordering
+    is guaranteed by construction. `load` below calls it at exactly that moment — but
+    `props` may also load it lazily on first ask, because PyFiji has `--no-prefs` and a
+    test suite, neither of which ij1 has. Same shape as `home_dir`'s capture, and the
+    same reason: the alternative is an empty menu bar whenever something forgot to load.
+    """
+    global _props_loaded, _properties_path, _images_url
+    # :308-311. `home_dir()` is `ImageJDir` — no trailing separator, which is why the
+    # `"/"` here is ij1's own and not doubled.
+    loose = Path(home_dir() + "/" + PROPS_NAME)
+    if loose.is_file():
+        _properties_path = loose                                   # :310
+        source = loose
+    else:
+        _properties_path = None                                    # :312, f = null
+        source = VENDORED_PROPS                                    # :316
+    _props.clear()
+    _props.update(parse_properties(source.read_text(encoding="latin-1")))   # :324
+    _props_loaded = True
+    # :329 — the one key in this file that is not a menu row. The ternary is
+    # `IJ.isJava18()`, which is `javaVersion >= 8` and so always true; see
+    # `get_images_url`, which is where the reasoning lives.
+    _images_url = _props.get("images.location")
+    return source
+
+
+def props() -> dict[str, str]:
+    """`Prefs.props`' own entries, loading them on first ask.
+
+    The lazy load is `load_props`' declared divergence and this is where it fires. Read
+    through a function rather than as a global for the reason `menus.imagej_path` is:
+    ij1 reaches this state through `Prefs.getString`, so the read is a call there too.
+    """
+    if not _props_loaded:
+        load_props()
+    return _props
+
+
+def properties_path() -> Path | None:
+    """`Prefs.getPropertiesPath`, `Prefs.java:740-742` — *"the custom properties
+    (IJ_Props.txt) file path"*, or `None` when the vendored copy answered.
+
+    `Prefs.propertiesPath` (`:218`) is assigned at exactly one line, `:310`, and only on
+    the rung that found a loose file — so `None` is ij1's own `null` and means *this
+    launch read the shipped copy*, which is the observable ADR 0017's two rungs have.
+    """
+    if not _props_loaded:
+        load_props()
+    return _properties_path
+
+
+def get_string(key: str) -> str | None:
+    """`Prefs.getString(String)`, `Prefs.java:763-765` — `props.getProperty(key)`.
+
+    **The chained lookup, and this is the only place it is observable.**
+    `props = new Properties(ijPrefs)` (`:208`), so `getProperty` tries `IJ_Props.txt`'s
+    own entries and then falls through to the user's `IJ_Prefs.txt`. Overlap between the
+    two files on this install is zero keys, measured — so the precedence is unexercised
+    and a future `IJ_Props.txt` key would silently win over a user's setting. That is
+    ij1's, reproduced.
+
+    Every menu row of the tree comes through here: `addSubMenu` (`Menus.java:475`),
+    `addPluginsMenu` (`:568`) and `installPlugins` (`:603`) all call
+    `Prefs.getString(key)` and all three read the same two files in the same order.
+    """
+    p = props()
+    if key in p:
+        return p[key]
+    return _file.get(key)
+
+
 def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Path | None:
     """Read the preferences file. Never writes one — see ADR 0011.
 
@@ -633,6 +752,12 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
     another one cannot be honoured *or* ignored quietly.
     """
     global _loaded_path
+    # `Prefs.load` reads `IJ_Props.txt` **first** (`:306-330`) and only then calls
+    # `loadPreferences()` (`:332`), so the shipped file is in memory before a single
+    # preference is. Kept in that order here, unconditionally, because the props file is
+    # the application's own data rather than a setting: `--no-prefs` skips the half below
+    # and not this one — see `__main__`.
+    load_props()
     if _read:
         # dict.fromkeys, not set(): this module defines its own `set`, and
         # calling the builtin here would call `prefs.set` instead.
@@ -696,26 +821,23 @@ def get_images_url() -> str:
     `imagej_dir`'s rungs 3 and 4 are: `IJ.isJava18()` is `javaVersion >= 8`
     (`IJ.java:1210-1212`) and no Fiji runs on less, so `images.location2` is
     unreachable — and `IJ_Props.txt:437-438` gives the two keys the *same value*, so
-    the branch is unobservable twice over. Both keys are transcribed in
-    `menus.IJ_PROPS` so a reader can see that for themselves.
+    the branch is unobservable twice over. Both keys are in the vendored file, so a
+    reader can see that for themselves without leaving the repo.
 
-    The table is read out of `menus` rather than held here, which is the one thing
-    about this function that is not shaped like ij1. ij1 keeps `props` on `Prefs` and
-    `Menus` reads it; PyFiji's stand-in for `IJ_Props.txt` is `menus.IJ_PROPS`, as this
-    module's own docstring has said since #30, so the read crosses in the opposite
-    direction. That is a divergence in *where the table lives*, not in what it yields,
-    and #46's argument applies: one notion of the file beats two that can drift.
+    **This used to read `menus.IJ_PROPS`, a hand-copied Python literal, and the read
+    crossed the wrong way** — ij1 keeps `props` on `Prefs` and lets `Menus` read it.
+    Since #68 the table is `_props` here, filled by `load_props` from the file, so the
+    direction is ij1's and the divergence that docstring declared is gone rather than
+    restated. `_images_url` is `Prefs.imagesURL` (`:212`), assigned at `:329` and by
+    nothing else on this path, which is why it is a field rather than a lookup.
 
     `setImagesURL` (`:370-372`) has no counterpart — nothing in ij1 calls it outside
     the applet path (`loadAppletProps`, `:357-358`), which is dead code on a desktop
     install.
     """
-    # Imported here, not at module scope: `menus` reaches back into this module for
-    # the hotkey rows, and a top-level import in both directions is a cycle waiting
-    # for whichever is imported first.
-    from pyfiji.ij1 import menus
-
-    return menus.IJ_PROPS["images.location"]
+    if not _props_loaded:
+        load_props()
+    return _images_url
 
 
 def get(key: Key) -> Any:
@@ -777,10 +899,25 @@ def reset() -> None:
     _session.clear()
     _file.clear()
     _read.clear()
-    global _loaded_path, _imagej_dir
+    global _loaded_path, _imagej_dir, _props_loaded, _properties_path, _images_url
     _loaded_path = None
     _imagej_dir = None
+    # **`IJ_Props.txt` goes too, and for the same reason the capture does**: which of
+    # its two rungs answers depends on `--ijpath`, so a props table left behind by a
+    # test that pointed at an install would be the *install's* menu rows in a test that
+    # pointed nowhere. Cleared rather than reloaded, so the next ask re-runs the search.
+    _props.clear()
+    _props_loaded = False
+    _properties_path = None
+    _images_url = None
     menus.clear_paths()
+    # **And the built menu bar, since #68.** A tree is a function of both files and of
+    # `--ijpath`, so leaving one behind would let a test that pointed at an install answer
+    # `menus.get_commands()` for a test that pointed nowhere. `addMenuBar` re-initialises
+    # every one of these fields at `Menus.java:99-107` anyway, so this is that block —
+    # what makes it belong in `reset` is that the *next* build has to be able to see a
+    # different props file.
+    menus.reset_menu_bar()
 
 
 def read_log() -> tuple[str, ...]:

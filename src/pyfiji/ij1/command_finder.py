@@ -107,47 +107,39 @@ class CommandAction:
 
 
 def menu_paths():
-    """`parseMenu` over PyFiji's menu tables — label -> containing menu path.
+    """`parseMenu`, `CommandFinder.java:387-409` — label -> containing menu path.
 
-    ij1 walks the live `MenuBar` (`:387-409`); PyFiji walks `ij1/menus.py`'s tables,
-    which is the same shape of walk over the same kind of data.
+    **A walk of the live menu bar, as ij1's is** (#68). It used to walk `menus.MENUS`
+    and `menus.SUBMENU_ITEMS`, two hand-written tables, and this docstring said so at
+    length: *"the values that reach the table are transcribed even though the table they
+    are looked up in is not"*. Both tables are gone and `menus.menu_bar()` is the thing
+    ij1 walks, so the qualification goes with them.
 
-    **This reads a scaffolding table and the result is used for one column of ten
-    rows.** Only the ten labels `executer.COMMANDS` holds ever reach the finder, and
-    each of their paths is independently citable — `Edit ▸ Undo` at `Menus.java:140`
-    and the nine `Image ▸ Type` rows at `Menus.java:159-169`. So the *values* that
-    reach the table are transcribed even though the table they are looked up in is
-    not; a label with no entry gets `None`, which ij1 also allows (`:92-93`).
+    ij1 recurses on a `Menu` and records a leaf (`:391-397`); the path names the
+    **containing** menus only, so `8-bit`'s is `Image>Type` with the item's own label in
+    column 0. `findAllMenuItems` (`:416-422`) seeds it with the top-level menu's label,
+    which is what the outer loop here does.
+
+    Keyed by label, so a label at two paths keeps the **last** one — which is ij1's
+    behaviour too: its `menuItemPath` is a `Hashtable` written in the same walk order.
+    Fifteen labels appear twice in Fiji's full tree and eleven of those are the popup
+    repeating a menu row, a surface this walk does not reach at all.
     """
     from pyfiji.ij1 import menus
 
     paths: dict[str, str] = {}
 
-    def label_of(entry):
-        # menus.py's own notation: "Open... ^O" is a shortcut, "New>" a submenu.
-        return entry.split(" ^")[0].rstrip(">").strip()
+    def parse(menu, path):
+        for item in menu.items:
+            if item.separator:
+                continue
+            if isinstance(item, menus.Menu):                # :391-394
+                parse(item, path + PATH_SEPARATOR + item.label)
+            else:
+                paths[item.label] = path                    # :396-405
 
-    for menu_name, items in menus.MENUS:
-        for entry in items:
-            if entry == "-":
-                continue
-            if entry.rstrip().endswith(">"):
-                # A submenu header: its children are keyed under the joined path.
-                # **`SUBMENU_ITEMS` is keyed on the header *with* its `>`** — the
-                # keys are `Type>`, `Lookup Tables>`, `Shortcuts>` — so the lookup
-                # uses the entry rather than the stripped label. It was the stripped
-                # label at first, which matched nothing: every submenu row came out
-                # with no path, and the nine `Image ▸ Type` rows only had one because
-                # a second block special-cased `TYPE_ITEMS`. A mutation on the dead
-                # branch survived, which is how it was found. `CONTEXT.md`'s twelfth
-                # caution, and the special case is gone with it.
-                header = entry.split(" ^")[0].strip()
-                child = label_of(entry)
-                for sub in menus.SUBMENU_ITEMS.get(header, ()):
-                    if sub != "-":
-                        paths[label_of(sub)] = menu_name + PATH_SEPARATOR + child
-                continue
-            paths[label_of(entry)] = menu_name
+    for menu in menus.menu_bar().menus:                     # :416-422
+        parse(menu, menu.label)
     return paths
 
 

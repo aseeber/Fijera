@@ -149,15 +149,20 @@ def test_the_path_index_joins_every_submenu_and_not_only_type():
     paths = cf.menu_paths()
     assert paths["Undo"] == "Edit"
     assert paths["8-bit"] == "Image>Type"
-    # A row from SUBMENU_ITEMS rather than TYPE_ITEMS — no command backs it yet.
+    # A row one level down that is not in `Image ▸ Type` — the recursion, not a special
+    # case for the nine checkboxes.
     submenu_rows = {label: path for label, path in paths.items()
                     if path.count(cf.PATH_SEPARATOR) == 1
                     and not path.startswith("Image>Type")}
-    assert submenu_rows, "the SUBMENU_ITEMS branch produced nothing"
+    assert submenu_rows, "the recursion into submenus produced nothing"
+    tops = {m.label for m in _menu_names().menus}
     for label, path in submenu_rows.items():
         parent, child = path.split(cf.PATH_SEPARATOR)
         assert parent and child, (label, path)
-        assert parent in {name for name, _ in _menu_names()}
+        assert parent in tops
+    # And three levels deep, which the old table could not reach: `Menus.java:178` hangs
+    # `Animation ` off `Image ▸ Stacks`, so its rows carry a two-separator path.
+    assert paths["Stop Animation"] == "Image>Stacks>Animation "
 
 
 # -- tier 2: the match rule ----------------------------------------------------
@@ -171,9 +176,15 @@ def test_the_path_index_joins_every_submenu_and_not_only_type():
     # substring test over the whole name, so `Cardio (RGB DICOM)` matches on `RGB`
     # and `HeLa Cells (48-bit RGB)` on the same. ij1 answers this query with the
     # same four.
-    ("rgb", ["Cardio (RGB DICOM)", "HeLa Cells (48-bit RGB)", "RGB Color",
-             "RGB Stack"]),
-    ("gaussian", []),                         # 0 of 10, and it says so by showing 0
+    # **Six since #68 put the whole tree on screen**, and the two new ones are the rule
+    # working rather than leaking: `3-3-2 RGB` is `lookup05` and `Stack to RGB` is
+    # `color12`, both props rows that refuse by naming their ij1 class. ij1 answers this
+    # query with the same six plus whatever its install adds.
+    ("rgb", ["3-3-2 RGB", "Cardio (RGB DICOM)", "HeLa Cells (48-bit RGB)", "RGB Color",
+             "RGB Stack", "Stack to RGB"]),
+    # Was 0 of 10 and is 2 of 422: `filters09` and `filters10`. A query that found nothing
+    # in a hand-written table finds ij1's own rows now, which is the port in one line.
+    ("gaussian", ["Gaussian Blur 3D...", "Gaussian Blur..."]),
 ])
 def test_every_word_must_match_the_name_or_the_path(query, expected):
     """CommandFinder.java:104-117 — `allWordsMatch`, over two haystacks.
@@ -199,18 +210,19 @@ def test_rows_are_sorted_and_every_one_is_a_real_command():
     labels = [row[0] for row in rows]
     assert labels == sorted(labels)                  # :471-472, Arrays.sort
     assert set(labels) == set(executer.COMMANDS)
-    # Ten until #38, which registered `Animator`'s six rows — two built, four
-    # refusing by name — then 41 in #39, which added `Z Project...` and refusals for
-    # every other `Image ▸ Stacks` row `IJ_Props.txt` names a class for, 42 in #40
-    # with `Image Sequence...`, and 53 in #41 with the other eleven `File ▸ Import`
-    # rows once their submenu had been measured, and 90 in #47 with the 37 rows of
-    # `File ▸ Open Samples` that ij1 names a class for — 25 of them refusing by
-    # naming a *decoder* rather than that class, which is the mechanism #47 added.
-    # Then 91 in #61 with `Open...`, the second of `Commands`' eleven arguments to be
-    # built and the first row here that opens a *file the user chose*.
+    # Ten until #38, then 41 (#39), 42 (#40), 53 (#41), 90 (#47) and 91 (#61) — one
+    # submenu at a time, each ticket registering the rows whose class `IJ_Props.txt` named.
+    #
+    # **422 as of #68, and the jump is a change of mechanism rather than of scope.** The
+    # refusal loop used to walk four named submenus through `menus.props_commands`; it
+    # walks `Menus.getCommands()` now, so every row in the tree that ij1 names a class for
+    # refuses by that name and the "labelled, enabled and silent" failure is closed by
+    # construction. 416 come off the built command table, plus the six
+    # `executer.FIJI_SAMPLE_ROWS` measured off Fiji's own.
+    #
     # The literal is here rather than `len(executer.COMMANDS)` on purpose; see
     # `test_the_command_count_comes_from_the_registry_and_not_a_constant`.
-    assert len(labels) == 91
+    assert len(labels) == 422
     # The finder searches the *registry*, so Fiji's forty-one injected import rows are
     # absent from it while being on screen — the inverse of #40's gap, where the row
     # was findable and unclickable. Both are facts about where a row comes from.
@@ -277,13 +289,13 @@ def test_the_command_count_comes_from_the_registry_and_not_a_constant():
     #61's one is `Open...`, and it is the first row in the registry whose behaviour
     depends on a **person**: everything before it opens a fixed thing.
     """
-    assert "91 commands" in imagej.startup_status()
+    assert "422 commands" in imagej.startup_status()
     executer.register("Mutation Probe", object)
     try:
-        assert "92 commands" in imagej.startup_status()
+        assert "423 commands" in imagej.startup_status()
     finally:
         del executer.COMMANDS["Mutation Probe"]
-    assert "91 commands" in imagej.startup_status()
+    assert "422 commands" in imagej.startup_status()
 
 
 def test_the_window_shows_the_startup_line_when_asked(app):
@@ -494,7 +506,11 @@ def test_run_with_nothing_selected_says_so(app):
     from pyfiji.ui.command_finder import CommandFinderWindow
 
     window = CommandFinderWindow()
-    window.search("gaussian")                        # 0 rows, so nothing selectable
+    # **The query had to move with #68.** It was `gaussian`, which matched nothing while
+    # the registry was 91 hand-written rows and matches `filters09`/`filters10` now that
+    # the tree comes out of `IJ_Props.txt`. A string no ij1 label and no menu path can
+    # contain is what this test needs, so it says so rather than picking another real word.
+    window.search("zznosuchcommandzz")               # 0 rows, so nothing selectable
     assert window.row_count() == 0
     IJ.logs.clear()
     window._run_selected()
@@ -611,7 +627,7 @@ def _focus_event(gained):
 
 def _menu_names():
     from pyfiji.ij1 import menus
-    return menus.MENUS
+    return menus.menu_bar()
 
 
 def _ramp16():

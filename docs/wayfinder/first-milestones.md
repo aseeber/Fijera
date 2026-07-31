@@ -184,7 +184,7 @@ and that raise is reachable — the fixture folder imported whole is 17 z × 4 c
 
 ### What milestone 2 needs beyond milestone 1
 
-- `Image ▸ Stacks` submenu **contents** — declared in the menu table but empty (`ij1/menus.py:98`); only `Type>` and `Lookup Tables>` have rows so far.
+- ~~`Image ▸ Stacks` submenu **contents** — declared in the menu table but empty; only `Type>` and `Lookup Tables>` have rows so far.~~ **There is no menu table.** [#39](https://github.com/aseeber/PyFiji/issues/39) filled this submenu from `IJ_Props.txt` and [#68](https://github.com/aseeber/PyFiji/issues/68) ported `Menus.addMenuBar` outright, so every submenu the vendored file describes has its rows — 418 leaves of Fiji's 1065, with the remainder named as four seams rather than as blanks.
 - ~~**The stack half of the data model**, and the image window's slice scrollbar.~~
   **Both halves done.** The model existed already (milestone 1 built `PlaneSource`,
   `n_slices` and the position↔index arithmetic), and

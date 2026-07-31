@@ -324,14 +324,19 @@ def test_ctrl_shift_b_reaches_blobs():
     """
     from pyfiji.ij1 import menus
 
-    rows = [r for r in menus.submenu_items(url_opener.SUBMENU)
-            if menus.row_command(r) == "Blobs"]
-    assert rows == ["Blobs ^^B"]
+    rows = [i for i in menus.find_menu(url_opener.SUBMENU).items
+            if i.label == "Blobs"]
+    # A key code and a shift flag, which is `MenuShortcut(66, true)` — the label carries
+    # no accelerator of its own since #68, so `^^B` is the *rendering* and 66-plus-shift is
+    # the state. `Menus.getShortcuts()` keys the shifted form as code+200.
+    assert [(i.label, i.shortcut, i.shift) for i in rows] == [("Blobs", 66, True)]
+    assert menus.shortcuts()[66 + 200] == "Blobs"
     assert "Blobs" in executer.OPEN_SAMPLES_BUILT
     # And it is the only accelerator in this submenu, so "the third in the menu bar" is a
     # claim about the whole bar rather than about this submenu's rows.
-    accelerated = [r for r in menus.submenu_items(url_opener.SUBMENU) if " ^" in r]
-    assert accelerated == ["Blobs ^^B"]
+    accelerated = [i.label for i in menus.find_menu(url_opener.SUBMENU).items
+                   if i.shortcut]
+    assert accelerated == ["Blobs"]
 
 
 # ---------------------------------------------------------------------------

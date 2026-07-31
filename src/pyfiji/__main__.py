@@ -22,6 +22,11 @@ written; `--no-prefs` skips it, which is what a fidelity review on a machine who
 Fiji is configured differently wants. On the team's own install it changes exactly
 one visible thing: `Plugins ▸ Shortcuts` gains four rows with accelerators.
 
+**`IJ_Props.txt` is a second file and `--no-prefs` does not skip it** (ADR 0017): it is
+the application's own data — a third of the menu tree — and PyFiji ships a copy as ij1's
+own second rung, `src/pyfiji/ij1/IJ_Props.txt`. An install's loose copy wins, so
+`--ijpath` moves which one is read; the launch prints whichever answered.
+
 **`--ijpath` is ij1's own `-ijpath`** (`ImageJ.java:741-743`), and ADR 0017 makes it
 the way PyFiji is told where an install is — the tree is read out of that directory
 rather than out of bytes the repo ships. One flag moves four things at once: the
@@ -74,10 +79,20 @@ def main(argv=None):
     # where the install is, and skipping the preferences file does not change that.
     if args.ijpath:
         prefs.set_home_dir(args.ijpath)
-    if not args.no_prefs:
+    if args.no_prefs:
+        # **`--no-prefs` names `IJ_Prefs.txt`, and `IJ_Props.txt` is a different file.**
+        # ij1 reads both inside one method (`Prefs.load`) and has no flag to skip either,
+        # so the split is PyFiji's; what makes it the right split is that one file is the
+        # user's settings and the other is the application's own menu data (ADR 0017).
+        # Skipping the props file would empty the menu bar, which is not what a fidelity
+        # review on a differently-configured machine is asking for.
+        prefs.load_props()
+    else:
         loaded = prefs.load()
         if loaded is not None:
             print(f"prefs: {loaded}", file=sys.stderr)
+        props_from = prefs.properties_path()
+        print(f"props: {props_from or prefs.VENDORED_PROPS}", file=sys.stderr)
 
     from PySide6.QtWidgets import QApplication
 

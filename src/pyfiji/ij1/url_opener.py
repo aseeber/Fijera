@@ -81,11 +81,11 @@ from pyfiji.ij1.ij import IJ, URL2, get_directory
 from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.image_plus import ImagePlus
 
-#: The submenu whose rows are the sample list. ij1 asks
-#: `Menus.getImageJMenu("File>Open Samples")` (`:188`) and walks the live AWT menu;
-#: PyFiji asks `menus.submenu_items` for the same submenu's rows — see
-#: `sample_image_rows` for what that changes and what it does not.
-SUBMENU = "Open Samples>"
+#: The submenu whose rows are the sample list — `Menus.getImageJMenu("File>Open
+#: Samples")` (`:188`), and PyFiji now walks the same live menu rather than a table.
+#: Spelled the way `menus.find_menu` spells a path, which is the reference's spelling
+#: and not ij1's `">"`; see that function for why.
+SUBMENU = "File > Open Samples"
 
 
 def sample_name(command):
@@ -135,16 +135,24 @@ def sample_image_rows():
       text; here it is not.
     * **The five `.ijm` rows** go on the quote-split — see `sample_name`.
 
-    The lookup is built from the same two tables `executer` registers against, which
-    is what makes this ij1's `Menus.getCommands()` restricted to one submenu rather
-    than a second notion of the command table.
+    The lookup is `Menus.getCommands()` itself as of #68, restricted to nothing: ij1
+    looks each label up in the whole command table (`:196`) and the label is the key, so
+    a per-submenu table was a narrowing PyFiji had no reason for once the real one
+    existed.
+
+    **The walk is the live menu, as ij1's is** (`Menus.getImageJMenu("File>Open
+    Samples")`, `:188`) — which makes the count a property of the launch. With no
+    install it is **30**; the six rows Fiji's `Samples_` and `TopoJ_` jars add come back
+    with [#69](https://github.com/aseeber/PyFiji/issues/69), and their command-table
+    entries are `executer.FIJI_SAMPLE_ROWS`. That is the same shape ADR 0017 §4 gives
+    the whole menu, applied to one submenu: ij1 with no `plugins/` caches thirty
+    samples too.
     """
-    commands = dict(menus.props_commands("Open Samples"))
-    commands.update(menus.extra_commands(SUBMENU))
+    commands = menus.get_commands()
     out = []
-    for row in menus.submenu_items(SUBMENU):            # :191
-        label = menus.row_command(row)
-        if label == "-":                                # :193 — see above
+    for item in menus.find_menu(SUBMENU).items:          # :191
+        label = item.label
+        if item.separator:                              # :193 — see above
             continue
         if "Cache Sample Images" in label:              # :195
             continue

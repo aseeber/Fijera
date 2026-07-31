@@ -31,6 +31,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import fiji_rows                                                     # noqa: E402
 import zproject_survey as zs                                         # noqa: E402
 
 from pyfiji.ij1 import executer, image_plus, macro, menus, prefs     # noqa: E402
@@ -1082,20 +1083,28 @@ def test_the_stacks_submenu_has_fijis_twenty_seven_rows_in_fijis_order():
     """`docs/wayfinder/stacks-menu.tsv`, measured from the running Fiji (#36).
 
     27 where `IJ_Props.txt` has 17: the seventeen, then two submenus ij1 adds in code
-    (`Menus.java:177-178`), then a separator and seven rows **Fiji** installs. ADR
+    (`Menus.java:178-179`), then a separator and seven rows **Fiji** installs. ADR
     0005 makes Fiji's window the target, so 27 is the number.
+
+    Fiji's eight come from `plugins/Stack_Manipulation-2.1.2.jar` and
+    `plugins/View5D_-2.5.0.jar`, so a bare tree has nineteen — ADR 0017 §4.
+    `tests/fiji_rows.py` replays the measured rows where
+    [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will produce them; #68
+    took the hand-written list of them out of `ij1/menus.py`, which is what makes this a
+    measurement rather than a table asserting itself.
+
+    A row's label no longer carries its accelerator, so the comparison is against the
+    label Fiji renders and the shortcut is asserted separately below.
     """
-    rows = menus.submenu_items("Stacks>")
+    menus.add_menu_bar()
+    fiji_rows.install("Image > Stacks")
+    rows = menus.menu_rows("Image > Stacks")
     assert len(rows) == 27
-    for (idx, kind, label, shortcut, _key, _value), row in zip(MEASURED, rows):
+    for (idx, kind, label, _shortcut, _key, _value), row in zip(MEASURED, rows):
         if kind == "separator":
             assert row == "-", idx
             continue
-        if kind == "submenu":
-            assert row == label + ">", idx
-            continue
-        want = label if not shortcut else f"{label} ^^{shortcut[-1]}"
-        assert row == want, f"row {idx}: {row!r} != {want!r}"
+        assert row == label, f"row {idx}: {row!r} != {label!r}"
 
 
 def test_the_three_bracket_rows_and_only_one_of_them_loses_its_bracket():
@@ -1108,9 +1117,11 @@ def test_the_three_bracket_rows_and_only_one_of_them_loses_its_bracket():
     (`:529-537`). A uniform strip would render two rows wrong, and the measurement is
     what says which two.
     """
-    rows = menus.submenu_items("Stacks>")
-    assert "Orthogonal Views ^^H" in rows
-    assert "Next Slice [>]" in rows and "Previous Slice [<]" in rows
+    rows = {i.label: i for i in menus.find_menu("Image > Stacks").items}
+    ortho = rows["Orthogonal Views"]
+    assert (ortho.shortcut, ortho.shift) == (72, True), "H, uppercase, so Ctrl+Shift+H"
+    for label in ("Next Slice [>]", "Previous Slice [<]"):
+        assert rows[label].shortcut == 0, "not a letter, so the bracket stays in the label"
     assert "Reslice [/]..." in rows, "no trailing ] at all, so no bracket handling"
 
 
@@ -1191,10 +1202,12 @@ def test_fijis_own_rows_stay_silent_because_nothing_names_their_class():
     name and inventing one would be worse than silence. They render — ADR 0005 makes
     Fiji's window the target — and do nothing.
     """
-    fiji_rows = ["Radial Reslice", "Dynamic Reslice", "Series Labeler",
-                 "Kalman Stack Filter", "Time Stamper", "Reslice Z"]
-    for label in fiji_rows:
-        assert label in menus.submenu_items("Stacks>")
+    menus.add_menu_bar()
+    fiji_rows.install("Image > Stacks")
+    rows = menus.menu_rows("Image > Stacks")
+    for label in ("Radial Reslice", "Dynamic Reslice", "Series Labeler",
+                  "Kalman Stack Filter", "Time Stamper", "Reslice Z"):
+        assert label in rows
         assert label not in executer.COMMANDS
 
 
@@ -1205,8 +1218,13 @@ def test_the_nested_submenus_carry_their_own_props_rows():
     producing exactly the load-bearing trailing space `ij1/menus.py`'s docstring warns
     about rather than a typo.
     """
-    assert menus.submenu_items("Animation >") == [
+    assert menus.menu_rows("Image > Stacks > Animation ") == [
         "Start Animation [\\]", "Stop Animation", "Animation Options..."]
-    assert menus.CODE_SUBMENUS["Animation >"] == "Animation_"
-    assert len(menus.submenu_items("Tools >")) == 12
-    assert menus.submenu_items("View5D>") == ["(contents)"], "a Fiji plugin's own"
+    # The prefix is derived from the name `getMenu` was asked for, underscore and all —
+    # `Image>Stacks>Animation_` at `Menus.java:178` — while the title on screen is
+    # `name.replace('_', ' ')`. So the cache key keeps the underscore and the row does not.
+    assert menus.submenu_key("Animation_") == "animation_"
+    assert len(menus.menu_rows("Image > Stacks > Tools ")) == 12
+    # `View5D` is a Fiji plugin's own submenu, so it is absent rather than hollow: the
+    # `(contents)` placeholder is gone with the table that produced it (#68).
+    assert menus.find_menu("Image > Stacks > View5D") is None

@@ -135,6 +135,27 @@ MENUBAR_STYLESHEET = (
 WINDOW_STYLESHEET = f"MainWindow {{ background-color: rgb{imagej.BACKGROUND}; }}"
 
 
+def qt_label(label):
+    """One ij1 menu label, as Qt has to be given it.
+
+    **Qt reads `&` as a mnemonic marker and AWT does not**, so `Edit ▸ Options ▸ Memory &
+    Threads...` — `options13` of `IJ_Props.txt` — renders as `Memory  Threads...` with the
+    T underlined unless the ampersand is doubled. `QMenu` has no way to turn the
+    interpretation off; `&&` is the escape.
+
+    One row of the 1065 needs this and #68 is what found it: while `ij1/menus.py` was a
+    hand-written table no label in it had an ampersand, and the moment the tree came out
+    of the props file `tools/command_survey.py --check` reported a label no Fiji menu has.
+    A one-row bug that the port could not avoid producing and could not fail to notice,
+    which is the shape a good `--check` is for.
+
+    Applied at the last possible moment — here, where a `str` becomes a `QAction` — so
+    nothing upstream carries a Qt-shaped label. `Menus.getCommands()` is keyed by ij1's
+    text, and a doubled ampersand reaching `executer` would be a command nothing can find.
+    """
+    return label.replace("&", "&&")
+
+
 def display(window):
     """`window.show()` — the only line that puts an image window on screen.
 
@@ -246,102 +267,92 @@ class MainWindow(QWidget):
         self.drop_filter = drag_and_drop_ui.install(self)
 
     def _build_menus(self):
-        # `Menus.java:109` — the opening statement of `addMenuBar`, before a single row
-        # is added, and here for the same reason: it is what turns *where am I
-        # installed* into a plugins directory and a macros directory, and every source
-        # of rows ADR 0017 reads live hangs off those two. Nothing below reads them
-        # yet — the jar, LUT and macro rows are later tickets on map #64 — so today its
-        # one visible effect is that `prefs.imagej_dir`'s rung 1 has state to read.
-        #
-        # Repeated on every rebuild in ij1, since `addMenuBar` runs again on
-        # `Help ▸ Refresh Menus`; `:1002` nulls all three first, so a second call is a
-        # recompute and not a patch.
-        menus.setup_plugins_and_macros_paths()
-        for name, items in menus.MENUS:
+        # **One call, and the frame is a consumer rather than the builder.**
+        # `Menus.addMenuBar` (`Menus.java:95-283`) builds the whole tree — from
+        # `IJ_Props.txt`, the preferences file and the imperative rows, with
+        # `setupPluginsAndMacrosPaths` as its own opening statement (`:109`) — and hands it
+        # over at `:271-273`'s `ij.setMenuBar(mbar)`. So this asks for the bar
+        # (`menu_bar()`, building it if nothing has yet) rather than calling `add_menu_bar`
+        # itself, which is the same division ij1 has: `Menus` owns the build and `ImageJ`
+        # receives the result. Until #68 this loop read a hand-written table and called the
+        # plugins scan by hand; `ui/` now holds no menu content at all.
+        for menu in menus.menu_bar().menus:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
             # know its *bar*, because Windows hangs it off the bar item's 19 px band
             # where Qt measures the 20 px footprint — and shifts it sideways by the
             # item's width when it fits neither below nor above. See pyfiji.ui.menu.
-            m = Ij1Menu(name, self, parent_bar=self.menubar)
+            m = Ij1Menu(qt_label(menu.label), self, parent_bar=self.menubar)
             self.menubar.addMenu(m)
             m.setFont(self.menu_font)
             m.setStyle(self.menu_style)
-            self._fill(m, items)
+            self._fill(m, menu)
 
-    def _fill(self, menu, rows):
-        """One menu's rows, recursing into submenus.
+    def _fill(self, qmenu, menu):
+        """One `ij1.menus.Menu` rendered into one `QMenu`, recursing into submenus.
 
-        **Recursive since #39**, because `Image ▸ Stacks` is the first submenu with
-        submenus of its own: `Menus.java:177-178` appends `Animation ` and `Tools `
-        to it in code, so the tree is two levels deep below the bar and a loop that
-        handled exactly one level rendered them as `(contents)`.
+        **The whole method is now a walk of ij1's own tree** (#68). It used to read a
+        hand-written table of `Label ^X` strings and ask `menus.submenu_items` for one
+        level at a time; `Menus.addMenuBar` builds the tree, so what is left here is
+        AWT-node to Qt-widget and nothing else. Two things that used to live in this
+        loop have gone with the table: parsing an accelerator out of a label (it is
+        `MenuItem.shortcut` now) and the `(contents)` placeholder for a submenu nothing
+        described.
 
-        Two things that were true of the old shape and are worth not losing. Every
-        row goes through `_add_row`, so an accelerator suffix is honoured at any
-        depth (#30 needed that for `Plugins ▸ Shortcuts`). And `submenu_items` is
-        asked rather than `SUBMENU_ITEMS` read, because two submenus have contents
-        that are not constants — `Shortcuts>` from the user's own preferences file
-        and `Stacks>` from `IJ_Props.txt` through `addSubMenu`'s own derivation.
+        Depth is whatever the tree has — `Image ▸ Stacks ▸ Tools ` is three deep below
+        the bar and `Plugins ▸ Utilities` two, and neither needs a special case.
         """
-        for label in rows:
-            if label == "-":
-                menu.addSeparator()
+        for item in menu.items:
+            if item.separator:
+                qmenu.addSeparator()
                 continue
-            if label.endswith(">"):
+            if isinstance(item, menus.Menu):
                 # Ij1Menu rather than addMenu(str): a submenu has to know the menu
                 # it hangs off, because Windows places it against that menu's *item*
                 # and Qt's own answer is a pixel out horizontally and much further
                 # out when the submenu will not fit below. See pyfiji.ui.menu.
-                sub = Ij1Menu(label[:-1], self, parent_menu=menu)
-                menu.addMenu(sub)
+                sub = Ij1Menu(qt_label(item.label), self, parent_menu=qmenu)
+                qmenu.addMenu(sub)
                 sub.setFont(self.menu_font)
                 sub.setStyle(self.menu_style)
-                self._fill(sub, menus.submenu_items(label))
+                self._fill(sub, item)
                 continue
-            act = self._add_row(menu, label)
-            command = menus.row_command(label)
-            # `Image ▸ Type`'s nine rows are the checkable ones — the only
-            # CheckboxMenuItems in ij1's menu bar besides
-            # `Help ▸ Examples ▸ Autorun Examples` (`Menus.java:1236`).
-            if command in menus.TYPE_ITEMS:
+            act = self._add_row(qmenu, item)
+            # `Menus.addCheckboxItem` marks these, and there are exactly ten:
+            # `Image ▸ Type`'s nine plus `Help ▸ Examples ▸ Autorun Examples`
+            # (`Menus.java:1236`, and #70 builds the tenth). Read off the item rather
+            # than by testing the label against `TYPE_ITEMS`, which is what the table
+            # forced and which would have made the Examples one a type row.
+            if item.checkbox:
                 act.setCheckable(True)
-                self._type_actions[command] = act
-            # The command is the row without its accelerator — ij1 strips the
-            # bracket before keying its table.
-            #
-            # **Top-level rows are connected too, which they were not before #39.**
-            # The old loop wired only the submenu branch, so `Edit ▸ Undo` — the one
-            # registered command that sits directly under a menu — did nothing when
-            # clicked, from ADR 0010 until here. Nothing caught it because the undo
-            # tests drive `executer` and the menu tests count pixels; the row existed,
-            # was enabled, and was silent.
-            self._connect_command(act, command)
+                self._type_actions[item.label] = act
+            # **The label IS the command** — ij1 strips the accelerator bracket before
+            # keying its table (`Menus.java:526-536`, then `:553`), so by the time a
+            # row exists there is nothing left to strip. `menus.row_command` existed to
+            # undo this module's own `^X` notation and is gone with it.
+            self._connect_command(act, item.label)
 
-    def _add_row(self, menu, label):
-        """One menu row from this module's `Label ^X` / `Label ^^X` notation.
+    def _add_row(self, qmenu, item):
+        """One `QAction` from one `ij1.menus.MenuItem`.
 
-        Shared by the top-level and submenu branches. It was the top-level
-        branch's alone until [#30](https://github.com/aseeber/PyFiji/issues/30),
-        which put the first accelerator inside a submenu — the four
-        `Plugins ▸ Shortcuts` rows the team's preferences file adds — so a
-        submenu that ignored the suffix would have rendered `*Tile ^^J` as
-        literal text and measured the popup too wide.
+        The accelerator arrives as a **Java key code** with 0 meaning none, which is
+        `Menus.addItem`'s own sentinel, and `menus.shortcut_token` turns it into the
+        token `fiji_menubar` measured its column against.
         """
-        txt, _, sc = label.rpartition(" ^")
-        if not txt:
-            act = QAction(label, self)
-            menu.addAction(act)
+        if item.shortcut == 0:
+            act = QAction(qt_label(item.label), self)
+            qmenu.addAction(act)
             return act
-        shift = sc.startswith("^")      # "^^X" in the table means Ctrl+Shift+X
-        key = sc.lstrip("^")
+        key = menus.shortcut_token(item.shortcut)
         # The accelerator's *text* is AWT's, not Qt's. Qt appends
         # `QKeySequence::toString(NativeText)` only when the text carries no tab of
         # its own, so writing the tab here displaces it — and NativeText is per-OS,
         # which ADR 0001 forbids. The QAction keeps the real sequence, so key
         # handling is untouched. See `fiji_menubar.accelerator_text`.
-        act = QAction(f"{txt}\t{fiji_menubar.accelerator_text(key, shift)}", self)
-        act.setShortcut(QKeySequence(("Ctrl+Shift+" if shift else "Ctrl+") + key))
-        menu.addAction(act)
+        act = QAction(f"{qt_label(item.label)}\t"
+                      f"{fiji_menubar.accelerator_text(key, item.shift)}", self)
+        act.setShortcut(QKeySequence(
+            ("Ctrl+Shift+" if item.shift else "Ctrl+") + key))
+        qmenu.addAction(act)
         return act
 
     # -- the command layer's UI end ---------------------------------------

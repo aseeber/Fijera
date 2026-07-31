@@ -365,12 +365,19 @@ def test_the_command_is_registered_against_folder_opener():
     forty-one are registered against nothing at all, because no props value names their
     classes.
     """
+    import fiji_rows
+
     from pyfiji.ij1 import menus, url_opener
     from pyfiji.ij1.executer import NotBuilt
 
     factory, arg = executer.COMMANDS["Image Sequence..."]
     assert (factory, arg) == (fo.FolderOpener, "")
-    rows = menus.submenu_items("Import>")
+    # Fiji's forty-one come from its own plugin jars, so a bare tree has ij1's twelve —
+    # ADR 0017 §4. `tests/fiji_rows.py` replays the measured rows where #69's jar read will
+    # produce them, which is what makes 53 the number here.
+    menus.add_menu_bar()
+    fiji_rows.install("File > Import")
+    rows = menus.menu_rows("File > Import")
     assert len(rows) == 53 and rows[0] == "Image Sequence..."
     assert executer.COMMANDS["URL..."] == (url_opener.URLOpener, "")
     for label in ("Raw...", "LUT... ", "AVI...", "XY Coordinates... "):

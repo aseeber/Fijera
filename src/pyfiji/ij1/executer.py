@@ -445,6 +445,41 @@ OPEN_SAMPLES_BUILT = frozenset({
 })
 
 
+#: The six `File ▸ Open Samples` rows **Fiji** adds that name an ij1 class — a
+#: MEASUREMENT of the running Fiji's command table, read off the `entry` column of
+#: `docs/wayfinder/open-samples-menu.tsv` (#47).
+#:
+#: **This is a command-table entry, not a menu row, and #68 is what made the difference
+#: matter.** It used to be `menus.FIJI_SUBMENU_COMMANDS` beside a `FIJI_SUBMENU_ITEMS`
+#: that put the rows on screen. Porting `Menus` deleted the second: five of these six come
+#: from `plugins/Samples_-2.0.3.jar` and `plugins/TopoJ_-2.0.1.jar` reading their own
+#: `plugins.config` ([#69](https://github.com/aseeber/PyFiji/issues/69)), so with no
+#: install ij1 does not show them either and a hand-written list of them inside the ported
+#: `menus.py` would be the one lie that port exists to remove. What could not go is the
+#: *argument*: all six rows are **built** — their whole observable is asserted against
+#: Fiji's own recorded cell — so PyFiji must know which URL each one opens.
+#:
+#: So they live here, in the same shape as ij1's own two rowless registrations
+#: (`Menus.java:275-277`'s `Lena (68K)` and `Bridge (174K)`, transcribed in
+#: `menus.add_menu_bar`): a label that answers `IJ.run` and the command finder, with no
+#: row until an install supplies one. `Tracks for TrackMate (807K)` is the one of the six
+#: the jar oracle names no jar for.
+FIJI_SAMPLE_ROWS = {
+    "Malaria Sporozoites (9.2MB)":
+        'ij.plugin.URLOpener("http://samples.fiji.sc/_malaria_parasites.tif")',
+    "First-instar brain (6.3MB)":
+        'ij.plugin.URLOpener("http://samples.fiji.sc/first-instar-brain.zip")',
+    "Centipede Drawing (45KB)":
+        'ij.plugin.URLOpener("http://imagej.net/media/centipede-drawing.jpg")',
+    "Centipede Mivart (43KB)":
+        'ij.plugin.URLOpener("http://imagej.net/media/centipede-mivart.png")',
+    "Sintered Alumina (2.6MB)":
+        'ij.plugin.URLOpener("http://fiji.sc/samples/Sintered_Alumina.tif.zip")',
+    "Tracks for TrackMate (807K)":
+        'ij.plugin.URLOpener("http://fiji.sc/samples/FakeTracks.tif")',
+}
+
+
 def _register_builtins():
     """The commands PyFiji has. One line per menu row, which is the point.
 
@@ -521,25 +556,6 @@ def _register_builtins():
     # way `File ▸ Import`'s forty-one do.
     register("Open...", Commands, "open")                  # Menus.java:112
 
-    # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
-    # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this
-    # rather than ten modules or thirty silent rows. Registered **last and only into
-    # gaps**, so the six `Animator` rows, `Z Project...` and `Image Sequence...`
-    # above keep their own registrations: theirs name the unbuilt *branch*
-    # (`Animator.run`'s `set` arm) where this can only name the class, which is the
-    # more useful of the two messages.
-    #
-    # `Import` joins the three `Menus.java:176-178` names for a reason worth stating:
-    # it is read by the same `addSubMenu` loop but reached through
-    # `getMenu("File>Import", true)` at `:118` — see `menus.CODE_SUBMENUS`. Its
-    # forty-one Fiji rows get **no** registration at all, because no props value
-    # names their classes; they are labelled, enabled and silent, which is exactly
-    # what #39 found `Edit ▸ Undo` had been and is why the sweep test exists.
-    for name in ("Import", "Stacks", "Animation_", "Tools_"):
-        for label, ij1_class in menus.props_commands(name).items():
-            if label not in COMMANDS:
-                register(label, NotBuilt, ij1_class)
-
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a
     # different argument, and **after #50 this one loop decides all three outcomes**:
@@ -549,12 +565,11 @@ def _register_builtins():
     # it stays in the loop because the loop is what says so, and because a row Fiji adds
     # tomorrow would land there rather than silently opening nothing.
     #
-    # Two sources, because the submenu has two: thirty rows from the props loop and
-    # seven more from `menus.extra_commands` — `Cache Sample Images ` transcribed
-    # from `Menus.java:116`, and six absolute-URL rows measured off the running Fiji.
-    # The five `.ijm` macro rows are in **neither**: their command-table entry names
-    # a macro file rather than a class, so they are labelled, enabled and silent,
-    # exactly as `File ▸ Import`'s forty-one Fiji rows are.
+    # Two sources, because the submenu has two: thirty rows from the props loop and six
+    # measured off the running Fiji (`FIJI_SAMPLE_ROWS` below). `Cache Sample Images ` is
+    # in neither — it is `Menus.java:116` and registered by name above. The five `.ijm`
+    # macro rows are in neither either: their command-table entry names a macro file
+    # rather than a class, so they are labelled, enabled and silent.
     #
     # The argument comes out of the command table through `sample_name`, not out of a
     # list written here. That is the point of doing it in the loop: the eleven arguments
@@ -562,7 +577,7 @@ def _register_builtins():
     # *different sample* under the right label — the one kind of drift no test of the
     # registration itself could see.
     open_samples = dict(menus.props_commands("Open Samples"))
-    open_samples.update(menus.extra_commands("Open Samples>"))
+    open_samples.update(FIJI_SAMPLE_ROWS)
     for label, ij1_class in open_samples.items():
         if label in COMMANDS:
             continue
@@ -574,6 +589,32 @@ def _register_builtins():
             register(label, NotBuilt, ij1_class)
         else:
             register(label, NeedsMechanism, gap)
+
+    # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
+    # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this
+    # rather than ten modules or thirty silent rows. Registered **last and only into
+    # gaps**, so the six `Animator` rows, `Z Project...` and `Image Sequence...`
+    # above keep their own registrations: theirs name the unbuilt *branch*
+    # (`Animator.run`'s `set` arm) where this can only name the class, which is the
+    # more useful of the two messages.
+    #
+    # **Every row of the whole tree, as of #68** — `menus.get_commands()` is
+    # `Menus.getCommands()`, the flat label-keyed table `addMenuBar` fills, so this loop
+    # is *"refuse by name whatever ij1 names a class for and PyFiji has not built"* with
+    # no list of submenus in it. It used to name four (`Import`, `Stacks`, `Animation_`,
+    # `Tools_`) and reach them through `menus.props_commands`, which meant a row in any
+    # other submenu was labelled, enabled and **silent** — the shape #39 found
+    # `Edit ▸ Undo` in and the reason the sweep test exists. That class of gap is now
+    # closed by construction rather than one submenu at a time.
+    #
+    # A row ij1 names no class for still gets nothing, and that is not the same failure:
+    # `Process ▸ Repeat Command` is added with `addItem` and answered by
+    # `Executer.runCommand`'s `repeatingCommand` rung, and the 36 LUT rows and 15
+    # `Open Recent` rows are answered by two more rungs of the same ladder. Those are
+    # #70's, and `ADR 0018`'s `NeedsMechanism` is the word for them.
+    for label, ij1_class in menus.get_commands().items():
+        if label not in COMMANDS:
+            register(label, NotBuilt, ij1_class)
 
 
 _register_builtins()

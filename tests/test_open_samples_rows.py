@@ -59,6 +59,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
+import fiji_rows                                                   # noqa: E402
 
 from pyfiji.ij1 import composite_image, executer, image_window      # noqa: E402
 from pyfiji.ij1 import opener, url_opener                           # noqa: E402
@@ -233,6 +234,14 @@ def test_built_and_refusing_partition_all_thirtysix_sample_rows():
     that has to cover all 36 on its own. A row Fiji adds tomorrow fails here whichever arm
     it lands in.
     """
+    # Six of the 36 are Fiji's, from `plugins/Samples_-2.0.3.jar` and
+    # `plugins/TopoJ_-2.0.1.jar`, so a bare tree has 30 — ADR 0017 §4, and #68 took the
+    # list of them out of `ij1/menus.py`. `tests/fiji_rows.py` replays the measurement
+    # where #69's jar read will produce it, so the partition is still over all 36.
+    from pyfiji.ij1 import menus
+
+    menus.add_menu_bar()
+    fiji_rows.install("File > Open Samples")
     labels = {label for label, _name in url_opener.sample_image_rows()}
     assert len(labels) == 36
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)
@@ -263,7 +272,11 @@ def test_the_survey_tool_reports_all_thirtyseven_running_and_none_refusing(capsy
     """
     cs.pane_pyfiji(cs.Report())
     printed = capsys.readouterr().out
-    assert "42 rows: 37 run, 0 refuse by name, 5 answer with nothing" in printed
+    # **31 and not 42 without an install**, and the eleven missing are the six jar rows
+    # plus the five `.ijm` scripts — ADR 0017 §4, and #68's deletion of the table that
+    # stood in for them. What the tool asserts is unchanged: the three outcomes partition
+    # whatever the submenu holds.
+    assert "31 rows: 31 run, 0 refuse by name, 0 answer with nothing" in printed
     # And the tool's numbers are the registry's, which is what makes the line evidence
     # about PyFiji rather than a sentence in a tool.
     assert len(executer.OPEN_SAMPLES_BUILT | {"Cache Sample Images "}) == 37

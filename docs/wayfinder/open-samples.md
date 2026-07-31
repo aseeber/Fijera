@@ -91,6 +91,15 @@ the rows) is a different table from `menus.FIJI_SUBMENU_ITEMS` (scaffolding, mea
 and why `submenu_items` reads them in ij1's own order: props rows, then `CODE_ROWS`, then
 Fiji's. Get the order wrong and the submenu still has 45 rows.
 
+**`menus.FIJI_SUBMENU_ITEMS` is gone** ([#68](https://github.com/aseeber/PyFiji/issues/68)).
+The distinction the paragraph above draws is the right one and it outlived the tables: ij1's
+separator and `Cache Sample Images ` are added by `menus.add_menu_bar` at the lines that add
+them (`Menus.java:115-116`), and Fiji's thirteen come from `plugins/Samples_-2.0.3.jar`,
+`plugins/TopoJ_-2.0.1.jar` and five `.ijm` files in an install — so with no install ij1 shows
+32 rows too, and the measured thirteen live in `tests/fiji_rows.py` where
+[#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will replace them. The order
+is still ij1's own and still what puts the separators where Fiji draws them.
+
 Two other facts the run pinned:
 
 - **Fiji moved nothing.** Index N of the screen is `open<NN>` of the file for all thirty,

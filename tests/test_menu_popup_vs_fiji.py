@@ -1710,7 +1710,7 @@ def test_pyfijis_own_window_drop_down_draws_its_trailing_separator(popups):
     over, since #26's lesson is that a number nobody has provenance for gets quoted back.
     """
     menu = next(m for name, m, _ in popups if name == "Window")
-    rows = next(entry[1] for entry in menus.MENUS if entry[0] == "Window")
+    rows = menus.menu_rows("Window")
     table = [row if isinstance(row, str) else row[0] for row in rows]
     assert table[-1] == "-", "the scaffolding Window table no longer ends with a separator"
     assert [a.isSeparator() for a in _live(menu)] == [l == "-" for l in table]
@@ -2533,7 +2533,7 @@ def test_image_type_has_the_ten_rows_fijis_dump_recorded(real_fonts):
     ten checkboxes, which is what hid it. Nine rows made the submenu 240 px where the
     pinned rule gives 249 for ten.
     """
-    rows = menus.SUBMENU_ITEMS["Type>"]
+    rows = menus.menu_rows("Image > Type")
     assert len(rows) == 10
     assert rows.index("-") == 5
     assert rows[4] == "RGB Color" and rows[6] == "RGB Stack"

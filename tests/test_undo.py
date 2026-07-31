@@ -632,10 +632,20 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
 
 
 def test_an_unregistered_label_is_still_a_silent_no_op():
-    """Undo being wired must not have made `Executer` louder about the rest of
-    `ij1/menus.py`'s hand-written rows, which back no command at all."""
+    """Undo being wired must not have made `Executer` louder about a row nothing backs.
+
+    **The example had to move with #68.** It was `Fill`, which was silent while
+    `ij1/menus.py` was a hand-written table and now refuses by naming
+    `ij.plugin.filter.Filler("fill")` — the whole point of porting `Menus`.
+    `Process ▸ Repeat Command` is the honest replacement and a better one: it is the one
+    row in the entire tree ij1 adds with `addItem` rather than `addPlugInItem`
+    (`Menus.java:208`), so it has **no command-table entry at all** and
+    `Executer.runCommand`'s `repeatingCommand` rung is what answers it there. So this is
+    still the silent-no-op branch, now reached through a row that is permanently in it.
+    """
     imp = gray16(np.zeros((4, 4), np.uint16))
-    executer.run("Fill")
+    assert "Repeat Command" not in menus.get_commands()
+    executer.run("Repeat Command")
     assert IJ.logs == []
     assert imp.image_type == GRAY16
 

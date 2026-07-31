@@ -118,22 +118,38 @@ def _hex(rgb):
     return "#%02X%02X%02X" % rgb
 
 
-def test_the_shortcuts_submenu_matches_fijis_ten_rows():
+def test_the_shortcuts_submenu_matches_fijis_ten_rows_less_the_one_an_install_supplies():
     """The only part of `IJ_Prefs.txt` visible in a screenshot: six rows from
-    `IJ_Props.txt` and four the user's own file appends, with accelerators."""
+    `IJ_Props.txt` and the user's own file's, with accelerators.
+
+    **Nine and not ten as of #68, and the missing one is ij1's own behaviour.**
+    `installPlugins` only installs a `plugin<NN>` row whose class starts with `ij.` unless
+    the `plugins/` folder listing confirms it (`Menus.java:621-631`), and the team's
+    `plugin03` is `*recent commands[9]` on `fiji.util.Recent_Commands`. With no install
+    `getPlugins()` returns null, the confirming loop never runs and ij1 drops the row —
+    so nine is what ij1 launched from a directory without a `plugins/` shows too.
+    #30's `hotkey_rows` drew all four by filtering on the menu code alone and believing
+    every row; porting `installPlugins` is what put the check back.
+    ([#69](https://github.com/aseeber/PyFiji/issues/69) restores the tenth, from the
+    listing.)
+    """
     from pyfiji import fiji_menubar
     prefs.load(FIXTURE)
     m = measured()
-    rows = menus.submenu_items("Shortcuts>")
-    assert len(rows) == int(m["shortcuts_item_count"]) == 10
-    for i, row in enumerate(rows):
-        label, _, sc = row.rpartition(" ^")
-        if not label:                       # no accelerator on this row
-            label, accel = row, "none"
+    items = menus.find_menu("Plugins > Shortcuts").items
+    assert len(items) == 9
+    assert int(m["shortcuts_item_count"]) == 10        # Fiji's own, with its install
+    assert "*recent commands" not in [i.label for i in items]
+    for i, item in enumerate(items):
+        # The accelerator is a **key code** on the item now, not a suffix on its label
+        # (#68), so the rendered column is derived here rather than parsed back out —
+        # which is what `ui/main_window._add_row` does with the same two functions.
+        if item.shortcut == 0:
+            accel = "none"
         else:
-            accel = fiji_menubar.accelerator_text(sc.lstrip("^"),
-                                                  sc.startswith("^"))
-        assert m[f"shortcuts_item{i}"] == f"{label} | shortcut={accel}"
+            accel = fiji_menubar.accelerator_text(
+                menus.shortcut_token(item.shortcut), item.shift)
+        assert m[f"shortcuts_item{i}"] == f"{item.label} | shortcut={accel}"
 
 
 def test_each_hotkey_runs_the_class_fiji_records():
@@ -431,23 +447,50 @@ def test_a_gap_in_the_plugin_numbering_truncates_the_list():
     assert [e[1] for e in menus.hotkeys()] == ["*Z Project...", "*Tile"]
 
 
-def test_the_command_of_a_row_is_the_row_without_its_accelerator():
-    assert menus.row_command("*Tile ^^J") == "*Tile"
-    assert menus.row_command("8-bit") == "8-bit"
+def test_a_rows_label_carries_no_accelerator_because_ij1_strips_it_first():
+    """**`menus.row_command` is gone with the table it undid** (#68).
+
+    It existed to strip this module's own `^^J` notation back off a row, because `MENUS`
+    spelled an accelerator into the label. ij1 never does: `addPluginItem` removes the
+    bracket at `:529-537` and only then keys `pluginsTable` at `:553`, so by the time a
+    row exists its label *is* its command and there is nothing to undo. Asserted on the
+    row that used to need it — the team's `plugin01`, `"*Tile[J]"`.
+    """
+    prefs.load(FIXTURE)
+    tile = next(i for i in menus.find_menu("Plugins > Shortcuts").items
+                if i.label.startswith("*Tile"))
+    assert tile.label == "*Tile"
+    assert (tile.shortcut, tile.shift) == (74, True)          # J, uppercase
+    assert menus.get_commands()["*Tile"] == 'ij.plugin.Hotkeys("Tile")'
 
 
-def test_an_untabled_submenu_still_renders():
-    assert menus.submenu_items("Macros>") == ["(contents)"]
+def test_there_is_no_untabled_submenu_left_to_render():
+    """`Plugins ▸ Macros` was the example of a submenu no table described, so
+    `submenu_items` answered it with one `(contents)` row. It has its seven props rows now
+    — `macros01`-`macros07`, declared by `plug-in01=>"Macros"` rather than by a source line
+    — and **nothing in the tree is a placeholder**, which is `--check`'s own assertion.
+
+    The empty submenu that remains is a different thing: `File ▸ Open Recent` is created
+    and attached with no rows (`addOpenRecentSubMenu` puts `menu.add` outside the loop,
+    `Menus.java:414-422`), which is what ij1 shows on a fresh install. Empty because ij1's
+    is, not hollow because PyFiji has no table.
+    """
+    assert len(menus.menu_rows("Plugins > Macros")) == 7
+    assert menus.menu_rows("File > Open Recent") == []
+    assert not [i for _p, i in menus.menu_bar().leaves() if i.label == "(contents)"]
 
 
 def test_the_shortcuts_table_keeps_its_load_bearing_trailing_spaces():
     """`Menus.getMenu` matches a label exactly, which is why Fiji has two
     `Plugins ▸ Utilities` menus. `IJ_Props.txt` writes two of these six with a
     trailing space and Fiji's own menu reports them that way."""
-    rows = menus.SUBMENU_ITEMS["Shortcuts>"]
+    rows = menus.menu_rows("Plugins > Shortcuts")
     assert rows[0] == "Add Shortcut... "
     assert rows[1] == "Add Shortcut by Name... "
     assert rows[2] == "Remove Shortcut..."
+    # And the command table is keyed by the untrimmed label, or a click cannot find it.
+    assert "Add Shortcut... " in menus.get_commands()
+    assert "Add Shortcut..." not in menus.get_commands()
 
 
 def test_the_inert_bits_are_the_four_that_differ_from_ij1s_default():
@@ -781,10 +824,12 @@ def test_the_hotkey_rows_render_with_their_accelerators(app):
             if item.text() == "Shortcuts":
                 rows = item.menu().actions()
     assert rows is not None, "Plugins > Shortcuts is not in the menu bar"
-    assert len(rows) == 10
+    # Nine, not ten: the fourth prefs row names a Fiji class and needs the `plugins/`
+    # listing to be confirmed — see
+    # `test_the_shortcuts_submenu_matches_fijis_ten_rows_less_the_one_an_install_supplies`.
+    assert len(rows) == 9
     assert rows[5].isSeparator()
     assert rows[6].text() == "*Z Project...\tCtrl+U"
     assert rows[7].text() == "*Tile\tCtrl+Shift+J"
     assert rows[7].shortcut().toString() == "Ctrl+Shift+J"
     assert rows[8].shortcut().toString() == "Ctrl+0"
-    assert rows[9].shortcut().toString() == "Ctrl+9"

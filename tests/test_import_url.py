@@ -143,7 +143,7 @@ def test_the_row_is_registered_from_the_command_table():
     """
     from pyfiji.ij1 import menus
 
-    assert menus.IJ_PROPS["import08"] == '"URL...",ij.plugin.URLOpener'
+    assert prefs.get_string("import08") == '"URL...",ij.plugin.URLOpener'
     assert menus.props_commands("Import")[LABEL] == "ij.plugin.URLOpener"
     assert url_opener.sample_name("ij.plugin.URLOpener") is None, (
         "no quotes, so the sample-name parse drops it — which is why this row cannot be "
