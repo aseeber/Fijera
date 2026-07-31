@@ -1,0 +1,226 @@
+# 97 of smFRETanalyzer's 159 ij1 calls go where no menu row can answer
+
+Findings from [Every ij1 call smFRETanalyzer makes, against the command inventory row by
+row](https://github.com/aseeber/PyFiji/issues/78), on
+[map #77](https://github.com/aseeber/PyFiji/issues/77).
+
+**159 call sites, 44 distinct APIs**, enumerated from the four Java files of
+[TJHaLab/smFRETanalyzer](https://github.com/TJHaLab/smFRETanalyzer) at `1.0.0-SNAPSHOT`
+with comments and commented-out code stripped, then looked up in
+`docs/wayfinder/command-inventory.tsv` (1065 leaves) and checked against `ij` 1.54p's own
+source.
+
+| bucket | APIs | call sites | what it means |
+| --- | --- | --- | --- |
+| **built** | 2 | 3 | PyFiji runs it today |
+| **planned** | 12 | 49 | an inventory row exists — 11 distinct rows, one issue each |
+| **mechanism** | 26 | 97 | an `ij.*` class **no row names**, so the rule has no answer |
+| **no row** | 4 | 10 | nothing in ij1 — `scipy` / `h5py` / stdlib, or refused |
+
+The map's rule — *look the operation up in the inventory; if it is a row PyFiji plans to
+build, file an issue; if there is no row at all, `scipy`* — is a clean rule with two
+buckets, and **61% of this plugin's ij1 traffic lands between them.** That is the finding
+this ticket exists to deliver, and it is the reason the third column above is not a
+rounding error.
+
+## The rule works, and it works on the smaller half
+
+Eleven distinct rows, verified pair by pair against 1.54p — the row's `klass` on the left,
+the method the plugin actually calls on the right. The ticket warned that these are not the
+same thing; on nine of the eleven they meet, and on two they do not.
+
+| plugin's call | sites | row | row's class | do they meet? |
+| --- | --- | --- | --- | --- |
+| `MaximumFinder.getMaxima(ip, tol, true)` | 1 | `Process ▸ Find Maxima...` | `ij.plugin.filter.MaximumFinder` | yes — public overload, `MaximumFinder.java:263` |
+| `ImageCalculator.run(a, b, opts)` | 5 | `Process ▸ Image Calculator...` | `ij.plugin.ImageCalculator` | yes — the static at `:95`, which the row's `run(String)` at `:31` also feeds |
+| `ip.blurGaussian(sigma)` | 7 | `Process ▸ Filters ▸ Gaussian Blur...` | `ij.plugin.filter.GaussianBlur` | **yes, exactly** — see below |
+| `Filters3D.filter(stack, MEAN, 1, 1, n)` | 1 | `Process ▸ Filters ▸ Mean 3D...` | `ij.plugin.Filters3D` arg `mean` | yes — same static, `Filters3D.java:75`, `MEAN=10` at `:16` |
+| `FileSaver.saveAsTiff(path)` | 12 | `File ▸ Save As ▸ Tiff...` | `ij.plugin.filter.Writer` arg `tiff` | yes, through a dialog — see below |
+| `RGBStackMerge.mergeChannels(imps, false)` | 1 | `Image ▸ Color ▸ Merge Channels...` | `ij.plugin.RGBStackMerge` | yes — the static at `:28` |
+| `new Concatenator().concatenate(a, b, false)` | 1 | `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | `ij.plugin.Concatenator` | yes — the two-image overload at `:136` |
+| `new ImageConverter(imp).convertToGray32()` | 4 | `Image ▸ Type ▸ 32-bit` | `ij.plugin.Converter` arg `32-bit` | yes — the 8-bit sibling is already built |
+| `IJ.createImage(t, "16-bit black", w, h, 1)` | 3 | `File ▸ New ▸ Image...` | `ij.plugin.Commands` arg `new` | **no** — see below |
+| `imp.duplicate()` | 11 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | yes — `ImagePlus.java:2521` is `(new Duplicator()).run(this)` |
+| `imp.crop()` | 2 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | **not the obvious row** — see below |
+| `ip.multiply(1.0/255.0)` | 1 | `Process ▸ Math ▸ Multiply...` | `ij.plugin.filter.ImageMath` arg `mul` | yes — `ImageMath.java:62` is `ip.multiply(mulValue)` |
+
+### Gaussian Blur is the pair that most changes the map
+
+`ImageProcessor.blurGaussian(double)` (`:2883`) is `resetRoi()`, then
+`GaussianBlur.blurGaussian(this, sigma)` (`:164`), which computes
+
+```java
+double accuracy = (ip instanceof ByteProcessor||ip instanceof ColorProcessor)?0.002:0.0002;
+```
+
+and calls the four-argument `blurGaussian(ip, sigmaX, sigmaY, accuracy)` at `:176`. The
+menu row's `run(ImageProcessor ip)` at `:132` computes **that same expression, character
+for character**, and calls the same four-argument method.
+
+So the row PyFiji plans to build *is* the implementation of all seven of the plugin's blur
+calls. The port should not reach for `scipy.ndimage.gaussian_filter` here — there is a row,
+and the row's arithmetic is the plugin's arithmetic. This retires most of the worry
+[#83](https://github.com/aseeber/PyFiji/issues/83) carries about a port whose numbers are
+"neither Fiji's nor evidenced": for the blur they can be Fiji's.
+
+### `Save As ▸ Tiff...` reaches the plugin's method through a dialog, and through a second method
+
+`Writer.java:22` is `new FileSaver(imp).saveAsTiff()` — the **no-argument** arm, which pops
+a `SaveDialog` (`FileSaver.java:86-87`) and then calls either `saveAsTiff(path)` (`:98`) or
+**`saveAsTiffStack(path)`** (`:181`) depending on `fi.nImages>1`. The plugin calls the path
+arm directly, 12 times, and several of those images are stacks (the two background
+estimates, the concatenated masks), so the row's build must cover both methods and the port
+needs the path arm without the dialog. Building the row gives the port what it needs plus a
+dialog it must bypass — not the other way round.
+
+### `File ▸ New ▸ Image...` is not `IJ.createImage`'s row
+
+The map's Notes said it was. `Commands.java:18-22` is:
+
+```java
+if (cmd.equals("new")) {
+    if (IJ.altKeyDown()) IJ.runPlugIn("ij.plugin.HyperStackMaker", "");
+    else new NewImage();
+}
+```
+
+— the `NewImage` **constructor**, which is a dialog. `IJ.createImage(title, type, w, h,
+depth)` (`IJ.java:2297-2322`) is a separate static that parses the type string into a
+`bitDepth`, ORs in `NewImage.FILL_BLACK` and `CHECK_AVAILABLE_MEMORY`, and calls
+`NewImage.createImage(...)`.
+
+Both doors open onto **`ij.gui.NewImage`**, and `NewImage` appears in the inventory as
+nobody's `klass`. So the row and the call share a mechanism rather than a class: building
+`File ▸ New ▸ Image...` will produce `NewImage`, and the plugin's three
+`IJ.createImage(..., "16-bit black", ...)` calls then need `IJ.createImage`'s option
+mapping on top of it. Small, but it is one more thing than the map implied.
+
+### `imp.crop()`'s row is `Duplicate...`, not `Crop`
+
+`ImagePlus.crop()` (`:2549`) is `(new Duplicator()).crop(this)`. `Image ▸ Crop`'s class is
+`ij.plugin.Resizer` arg `crop`, and `Resizer` takes its own path: it reads the ROI bounds,
+sets `interpolationMethod = ImageProcessor.NONE` and resizes (`Resizer.java:70-74`). It
+never calls `ImagePlus.crop`.
+
+So the obvious row is the wrong row, and the right row is one already on the list for
+`duplicate()`. This is the hazard the ticket named, and it happens to cost nothing here —
+but a session that had looked up "crop" and filed `Image ▸ Crop` would have filed a row
+that does not deliver the call.
+
+## The mechanisms are the majority, and the rule is silent about them
+
+Twenty-six APIs across **97 call sites** belong to `ij.*` classes that back no menu row at
+all — so *"if there is no row, use scipy"* fires on them, and for most of them that is the
+wrong answer, because they have ij1 semantics a Python library will not reproduce by
+accident.
+
+| mechanism | the plugin's use | sites | PyFiji today |
+| --- | --- | --- | --- |
+| **`ImageProcessor`** — `putPixel`, `getValue`, `setColor`, `setLineWidth`, `fillRect`, `fillOval`, `threshold`, `convertToShort` | draws the masks, reads the traces | 21 | **nothing.** `short_processor.py` / `float_processor.py` / `byte_processor.py` are display helpers (`to_display`, `find_min_and_max`) — there is no object whose pixels you can write |
+| **`ImagePlus`** pixel surface — `getPixel`, `getProcessor`, `getStack`, `setRoi`, `updateAndDraw`, `setOverlay` | everything | 52 | `ImagePlus` exists, none of these do; it is planes and numpy arrays |
+| **`ImageStack`** — construction, `addSlice`, `size` | assembles the two background stacks | 16 | no `image_stack.py` |
+| **`ResultsTable`** — `open2`, `getCounter`, `getValue`, `incrementCounter`, `addValue`, `saveAs` | the spots CSV, written by stage 2 and read by stage 3 | 7 | nothing. **0 rows** carry `ResultsTable` as `klass`, confirming the map's call that it is a mechanism |
+| **`Overlay`** + `Roi(x, y, w, h, cornerDiameter)` + `setStrokeColor` | draws the green spot circles | 4 | `ij1/roi.py`'s `Roi` is a read-only dataclass with `stroke_color`, decoded from TIFFs by [#60](https://github.com/aseeber/PyFiji/issues/60). No `Overlay` container, no rounded-rect constructor, nothing that builds a `Roi` from code |
+| **`IJ.handleException`** | every `catch` in all three classes | 9 | executer has ADR 0009's error handler; no `handle_exception` |
+| **`IJ.getDirectory("temp")`** | the TurboReg scratch files | 2 | **a named refusal on a built function** — `ij.py:117` lists it as *"the java.io.tmpdir system property"* and raises `NotTranscribed`. The cheapest unblock on this page |
+
+Three of these carry real fidelity risk and the rest are structural:
+
+- **`fillOval` decides which spots survive.** `createSpotsNeighborhoodMask` fills
+  `fillOval(x-r, y-r, 2r+1, 2r+1)` per spot and then a spot is kept or dropped on a single
+  pixel's value. ij1's oval rasterisation and `skimage.draw.disk` will not agree at the
+  boundary, and every disagreement is a spot that appears or vanishes. This one needs ij1's
+  own algorithm, not a substitute.
+- **`getValue` is not `getPixel`, and the plugin's author hit it.**
+  `smFRETAnalyzer.measureTimeTraces` reads `getValue(x, y)` with the `getPixel(x,y)[0]`
+  version left commented out two lines below — on a `FloatProcessor` (the traces are read
+  after `convertToGray32`) `getPixel` returns the float's *bits* and `getValue` returns the
+  float. Any port that picks the wrong one is wrong by a factor of ~10^38, silently.
+- **`ip.threshold(190)` has no row and can never have one.** The one-argument
+  `ImageProcessor.threshold(int)` is abstract at `:2285`, implemented by `ByteProcessor`
+  (`:1187`) and `ShortProcessor` (`:1202`), and **`{}` — an empty body — on
+  `FloatProcessor` (`:1105`) and `ColorProcessor` (`:1416`)**. Across all of 1.54p there is
+  exactly **one** `.threshold(` call site, `Binary.java:172`, and it uses the *two*-argument
+  form. So no Fiji menu command reaches this method at all: it is plugin-only API, and no
+  inventory row will ever answer for it. `ShortProcessor`'s arm sets pixels to `0` or
+  `(short)255`, which is why the `multiply(1.0/255.0)` on the next line yields exactly 1 and
+  the masks compare cleanly against `0` and `1`.
+
+  It also means the plugin is one image type away from a silent no-op. Had
+  `overlapSumImage` come back 32-bit rather than 16-bit, `threshold(190)` would have done
+  **nothing** and every mask would be uniform. It comes back 16-bit because
+  `transformImagePlus` ends in `imp.convertToShort(false)` — which is what the
+  `createOverlapMask` comment is groping at when it says 16-bit images "don't get
+  auto-scaled when converted back from float32, but 8 bit images do, why IDK".
+
+`ImageStack`, `ResultsTable` and `Overlay` carry no arithmetic risk, but `ResultsTable`'s
+CSV *format* is a contract: stage 2 writes it with `saveAs` and stage 3 reads it back with
+`open2`, and the reference run in
+[#79](https://github.com/aseeber/PyFiji/issues/79) will produce ij1's version of that file.
+If the port is asserted against that file, the format is part of the assertion.
+
+## Four things with no row, and no ij1 either
+
+| what | the plugin's use | answer |
+| --- | --- | --- |
+| **TurboReg** — `IJ.runPlugIn("TurboReg_", …)` ×2 plus reflection | every affine fit and warp | **0 of 1065 rows**, and not installed. [#84](https://github.com/aseeber/PyFiji/issues/84) |
+| **HDF5** — `HDF5Factory.configure(...).writer()` | the `.h5` output | `h5py` |
+| **`LittleEndianDataOutputStream`** (Guava) | the `.traces` output | `struct` |
+| **Jackson `ObjectMapper`** | `_mapping.json` and `_spotf_finding.json`, read and written | `json` |
+
+SciJava's `LogService`, `UIService`, `@Parameter` and the declared-and-never-used
+`OpService` are not ij1 and not the port's business either — they are the host contract,
+[#81](https://github.com/aseeber/PyFiji/issues/81) and
+[#82](https://github.com/aseeber/PyFiji/issues/82).
+
+## Two facts the later tickets should take from here rather than re-measure
+
+**The third command's `headless = true` is not true of its own code.** All three classes
+declare `private final boolean isHeadless = GraphicsEnvironment.isHeadless()`.
+`smFRETChannelMapper` guards its two `ui.show` calls with it (`:337`) and
+`smFRETSpotFinder` guards its one (`:598`). **`smFRETAnalyzer` never reads the field** — its
+two `ui.show` calls at `:291-292` are unguarded. So of the five `ui.show` sites, three are
+guarded and two are not, in the class that also declares `headless = true`. The map's
+headless fog should not assume the plugin is consistent about it.
+
+**The parameter counts, since a draft of these tickets got them wrong twice.** 25
+`@Parameter` fields: 5 + 15 + 5. Seven are injected services (`LogService` ×3, `UIService`
+×3, `OpService` ×1), leaving **18 user parameters** — 3, 13 and 2 — of which **4 are
+`File`**. Twelve `saveAsTiff` call sites write 12 of the 15 files a full run produces, and
+**seven** of those files exist only because `diagnostic_mode = true` is hard-coded in all
+three classes.
+
+## What was filed
+
+Eleven issues, not twelve, because `duplicate()` and `crop()` share `Image ▸ Duplicate...`.
+Each is labelled `ready-for-agent` and carries the pair check for its own row. They are
+ordinary PyFiji row tickets: they belong to whichever milestone takes them, and the port
+waits on them or does not, which is
+[#83](https://github.com/aseeber/PyFiji/issues/83)'s decision rather than this ticket's.
+
+| row | sites | issue |
+| --- | --- | --- |
+| `File ▸ Save As ▸ Tiff...` | 12 | [#89](https://github.com/aseeber/PyFiji/issues/89) |
+| `Image ▸ Duplicate...` | 13 | [#94](https://github.com/aseeber/PyFiji/issues/94) |
+| `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) |
+| `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) |
+| `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) |
+| `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) |
+| `Process ▸ Find Maxima...` | 1 | [#85](https://github.com/aseeber/PyFiji/issues/85) |
+| `Process ▸ Filters ▸ Mean 3D...` | 1 | [#88](https://github.com/aseeber/PyFiji/issues/88) |
+| `Image ▸ Color ▸ Merge Channels...` | 1 | [#90](https://github.com/aseeber/PyFiji/issues/90) |
+| `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | 1 | [#91](https://github.com/aseeber/PyFiji/issues/91) |
+| `Process ▸ Math ▸ Multiply...` | 1 | [#95](https://github.com/aseeber/PyFiji/issues/95) |
+
+And one new map ticket, because the mechanism column above is a hole in the map's rule
+rather than an answer to it:
+[What a plugin gets below the command level, where PyFiji has no ImageProcessor at
+all](https://github.com/aseeber/PyFiji/issues/96).
+
+## What this does not say
+
+The inventory is **one install on one day** with this team's update sites, and
+[#71](https://github.com/aseeber/PyFiji/issues/71) established it is the weakest measured
+thing in the repo. Every *"no row"* above means **not on this team's menu bar**, never *not
+in ij1* — and the `ImageProcessor` cluster proves the distinction matters, since those
+classes are ij1 through and through while no row names them.
