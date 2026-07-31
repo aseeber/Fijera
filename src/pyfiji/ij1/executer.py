@@ -429,6 +429,57 @@ class NotBuilt:
         raise NotTranscribed(f"ij1 answers this row with {arg}")
 
 
+class NotIj1:
+    """NOT a transcription — what a row answers when the class that would run it is **not
+    ij1's**, and never will be PyFiji's.
+
+    [ADR 0018](../../../docs/adr/0018-refusal-classes.md)'s third class, and
+    [#69](https://github.com/aseeber/PyFiji/issues/69) is where it finally has rows: the
+    383 that `Menus.installJarPlugin` installs from the plugin jars' own `plugins.config`.
+    It was deliberately **not** added ahead of them — `command_survey.py`'s `is_built` tests
+    `factory.__name__ not in REFUSALS`, so a third entry with no rows behind it would have
+    been inert rather than wrong, and an inert entry that looks like coverage is ADR 0014's
+    fifteenth caution.
+
+    **The axis is the entry's namespace, not the fact that a jar produced the row.** Six of
+    the 383 name an `ij.*` class — five `ij.plugin.URLOpener` out of `Samples_-2.0.3.jar`
+    and one `ij.plugin.BrowserLauncher` — and PyFiji already **runs** four of them. A branch
+    on *"a jar installed this"* would tell a reader that four working rows are permanently
+    out of scope, which is the exact failure ADR 0018 was written to prevent: the promise,
+    not the generator.
+
+    **The sentence names the class and the jar's file name, never the path.** *"PyFiji does
+    not build `ini.trakem2.New_Project`, which Fiji answers this row from
+    `TrakEM2_-1.3.8.jar`"* — both read out of the same live `plugins.config` scan, so the
+    version in the message cannot disagree with the install it came from. Not the path,
+    because a refusal gets pasted into an issue and `--ijpath` can put the install under
+    somebody's home directory.
+
+    **ij1's own words are not reused, and this is the class where that matters most**,
+    because these are the rows ij1 itself would report on. `IJ.runUserPlugIn` says
+    `Plugin or class not found: "X"` through `IJ.error` — but only
+    `if (className.contains("_"))` (`IJ.java:248-252`), and **50 of the 383 have no
+    underscore**: all four Bio-Formats importers, all five `mpicbg.ij.plugin.*`,
+    `bdv.ij.BigWarpImagePlusPlugIn`, `fiji.ffmpeg.Importer`. Transcribing that gate would
+    put 50 silent rows on the bar, which is ADR 0018 §3's argument and the reason the
+    divergence is declared rather than avoided.
+
+    The difference from `NotBuilt` is the **promise**. `NotBuilt` says *"wait for a
+    ticket"*; this says *"stop waiting"* — the class lives in a third-party jar, map #64
+    ruled transcribing one out of scope, and no ticket on this map will build it.
+    """
+
+    def run(self, arg):
+        # Imported here for the reason `NotBuilt.run` gives above: `Executer.run`
+        # re-raises this class by identity.
+        from pyfiji.ij1.image_converter import NotTranscribed
+
+        class_name, jar = arg
+        raise NotTranscribed(
+            f"PyFiji does not build {class_name}, "
+            f"which Fiji answers this row from {jar}")
+
+
 class NeedsMechanism:
     """NOT a transcription — what a row answers when a **mechanism** is the honest
     thing to name, because naming a class would not tell a reader what they are
@@ -807,8 +858,20 @@ def _register_builtins():
     # `Executer.runCommand`'s own ladder, none of which needs a table entry. What is left is
     # `Process ▸ Repeat Command`, added with `addItem` and answered by the `repeatingCommand`
     # rung — the one row in the whole tree this loop and that ladder both decline.
+    #
+    # **The jar rows branch here as of #69.** `menus.get_jar_file_for_menu_entry` is
+    # `Menus.getJarFileForMenuEntry` — the same oracle `command-inventory.tsv`'s `jar`
+    # column was measured through — and a row it names a jar for whose class is **not**
+    # `ij.*` gets `NotIj1` and the jar's base name. A row it names a jar for whose class
+    # *is* `ij.*` stays `NotBuilt`, because six of the 383 are exactly that and four of
+    # them already run. See `NotIj1` on why the branch is on the namespace.
     for label, ij1_class in menus.get_commands().items():
-        if label not in COMMANDS:
+        if label in COMMANDS:
+            continue
+        jar = menus.get_jar_file_for_menu_entry(label)
+        if jar is not None and not ij1_class.startswith("ij."):
+            register(label, NotIj1, (ij1_class, os.path.basename(jar)))
+        else:
             register(label, NotBuilt, ij1_class)
 
 

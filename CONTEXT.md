@@ -1331,6 +1331,21 @@ was wrong, not a test that was missing; the fix is to move the mutant to the lin
 does the work (`break` above the attach, `getMenu(path, true)` for the collision) and let
 the true claim be what fails.
 
+**[#69](https://github.com/aseeber/PyFiji/issues/69) added three more instances, and with
+them a pattern.** `installJarPlugins`' `s.length() >= 3` is **unfalsifiable**: a config line
+that produces a row needs a quote *and* a comma, so three characters is already the minimum
+and the floor cannot decide anything. `installJarPlugin`'s third `addSorted = false` is inert
+because `:765` runs at the top of every call and nothing reads the flag in between.
+`autoGenerateConfigFile`'s `indexOf("_") > 0` is inert because `!startsWith("_")`, two
+conditions later, rejects every input that would tell them apart. All three survived mutation
+and none is a gap.
+
+The pattern is that **ij1's folder-scanning code carries redundant guards** — five of them
+across `Menus` now, all in the scan-and-install half — so on a scan, read a surviving mutant
+as a candidate *finding* before assuming a missing test. `addLuts`'
+`contains("_") && !contains(" ")` being unfalsifiable on Fiji's own 36 filenames is the same
+shape from #70, and it took a survivor to see that too.
+
 `CONTEXT.md`'s twelfth caution is the near-inverse — a line that looks dead and is not —
 and the two together are why *"which line is load-bearing"* is a question to answer by
 experiment rather than by reading.
@@ -1350,6 +1365,33 @@ is invisible on a read: it turns the transcribed line into a line credited with 
 it no longer implements (the twelfth caution) *while the docstring still cites it*. The rule
 is that **an `and` PyFiji introduces needs the same justification as a divergence**, because
 it is one — and if a mutant on the ij1 half survives, the PyFiji half is why.
+
+**A folder scan's order may be Fiji's — not ij1's and not the filesystem's.**
+`Menus.getPlugins` does not sort `plugins/`, and `File.list()` on this NTFS volume collates
+case-**insensitively**. Yet Fiji's menu is in `String.compareTo` order, uppercase before
+lowercase, and 4 of the 32 menus that jar rows land in are provably wrong under the
+filesystem's order. **`ij1-patcher` rewrites the call site**:
+`net.imagej.patcher.LegacyExtensions.addExtraPlugins` replaces the `java.io.File.list()` call
+*inside* `getPlugins` with `$_ = $proceed($$); if ($_ != null) java.util.Arrays.sort($_);`,
+read off the bytecode of `jars/ij1-patcher-1.2.6.jar`
+([#69](https://github.com/aseeber/PyFiji/issues/69)).
+
+The sixteenth caution says *"it matched on this machine"* is not evidence. This is that hazard
+with a third branch nobody had allowed for — not ij1's code, not the filesystem's collation,
+but a bytecode patch between them — and the *neighbouring* scan resolves the other way:
+`addLuts` has ij1's own `Arrays.sort` guarded off on Windows, so its order really is the
+filesystem's. A third case, `checkSubdirectory`'s `f.list()`, is unpatched because the patch
+names the enclosing method. Three listings, three answers, none inferable from another.
+
+So: when a row's position comes from a directory listing, **distinguish the orders before
+trusting either** — commit the filesystem's order as reference data and assert that the built
+order *differs* from it, with the reason in the assertion message, because the day they agree
+the test is asserting nothing. And when the built order cannot be explained by ij1's source,
+look for a patch before concluding the measurement is wrong.
+`net/imagej/patcher/LegacyExtensions.class` holds these rewrites as plain strings, and
+[`docs/wayfinder/jar-plugins.md`](docs/wayfinder/jar-plugins.md) has the recipe for reading the
+target off the bytecode rather than guessing it from constant-pool adjacency — which matters,
+because adjacency put the sort next to the right method name *and* next to two others.
 
 **One caution about the cautions above.** Both of the redundant lines #68 found, and this
 one, were found the same way and by nothing else: a mutant that survived. Reading did not

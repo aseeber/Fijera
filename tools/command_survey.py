@@ -132,7 +132,7 @@ SILENT_ROW_RATCHET = 1
 #: Two panes below count "registered but not built" and both used to spell it
 #: `f.__name__ != "NotBuilt"`, which would have counted every one of those 25 as a
 #: working command — a survey that reported 43 commands running where 18 do.
-REFUSALS = ("NotBuilt", "NeedsMechanism")
+REFUSALS = ("NotBuilt", "NeedsMechanism", "NotIj1")
 
 
 def is_built(factory):
