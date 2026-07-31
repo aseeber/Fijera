@@ -4,6 +4,7 @@
     python -m pyfiji --open FILE      plus that image, then Image > Type > 8-bit
     python -m pyfiji --demo           plus one window on a synthetic image
     python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
+    python -m pyfiji --ijpath DIR     say where the ImageJ directory is
 
 The default is deliberately faithful: ij1 opens with no image, and a project whose
 premise is that visible deviation from Fiji is a bug should not open one either.
@@ -20,6 +21,23 @@ it is no longer the only way to see the canvas.
 written; `--no-prefs` skips it, which is what a fidelity review on a machine whose
 Fiji is configured differently wants. On the team's own install it changes exactly
 one visible thing: `Plugins ▸ Shortcuts` gains four rows with accelerators.
+
+**`--ijpath` is ij1's own `-ijpath`** (`ImageJ.java:741-743`), and ADR 0017 makes it
+the way PyFiji is told where an install is — the tree is read out of that directory
+rather than out of bytes the repo ships. One flag moves four things at once: the
+plugins directory, the macros directory, the preferences search's middle rung, and
+`IJ.getDirectory("imagej")`. Absent, the answer is the working directory, exactly as
+ij1's `user.dir` rung leaves it, and a checkout with no `plugins/` beside it gets
+ij1's own short menu rather than an error. Try it with no Fiji at all:
+
+    python -m pyfiji --ijpath docs/wayfinder/ij-fixture
+
+**One dash, not two, in ij1.** The flag is spelled `--ijpath` here because every other
+option on this parser is, and a launcher that has to remember which of two conventions
+each flag follows is worse than a one-character divergence. `argparse` accepts an
+unambiguous `--ijpath=DIR` or `--ijpath DIR`; ij1 takes the value as the next argument
+and blanks it (`:745`) so its own macro-file scan does not then try to open the path
+as a macro, which is a problem `argparse` does not have.
 """
 import argparse
 import sys
@@ -35,6 +53,8 @@ def main(argv=None):
                     help="also open a synthetic 2048x2048 16-bit image")
     ap.add_argument("--no-prefs", action="store_true",
                     help="ignore IJ_Prefs.txt and run on ij1's own defaults")
+    ap.add_argument("--ijpath", metavar="DIR",
+                    help="the ImageJ directory to read plugins and macros from")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
 
     # FIRST, before importing anything that reads a preference at import time —
@@ -44,6 +64,16 @@ def main(argv=None):
     # (`:162`) and `Toolbar` (`:168`). Get it wrong and `prefs.load` raises
     # `PrefsLoadedTooLate` rather than quietly serving defaults. ADR 0011.
     from pyfiji.ij1 import prefs
+
+    # And `--ijpath` before `load`, which is where ij1 puts it: `-ijpath` is parsed in
+    # `ImageJ.main` (`ImageJ.java:741-743`) and `Prefs.load` does not run until the
+    # constructor (`:160`). It matters for a reason `prefs.set_home_dir` spells out —
+    # not because a later assignment would lose, but because `load` searches the ImageJ
+    # directory for `IJ_Prefs.txt` (`prefs.prefs_path`'s middle rung) and would search
+    # the wrong one. Applied whether or not `--no-prefs` was passed: the flag says
+    # where the install is, and skipping the preferences file does not change that.
+    if args.ijpath:
+        prefs.set_home_dir(args.ijpath)
     if not args.no_prefs:
         loaded = prefs.load()
         if loaded is not None:

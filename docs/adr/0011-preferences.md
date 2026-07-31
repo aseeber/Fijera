@@ -310,6 +310,13 @@ and a later ticket that gives PyFiji a real installation directory moves both at
 suite drives the rung the only way PyFiji can — by moving the shared function's answer —
 which is the same door `-ijpath` opens in ij1.
 
+> **That later ticket landed** ([#75](https://github.com/aseeber/PyFiji/issues/75), 2026-07-30):
+> PyFiji has `--ijpath`, so the last sentence above is no longer the only way. The rung
+> is now driven through the flag itself, and *both* notions did move at once, which is
+> what the paragraph predicted. `prefs.imagej_dir` also reaches **rung 1** now — the
+> claim two paragraphs up, that the rungs below 2 are unreachable, still holds for rungs
+> 3 and 4 and is what makes rungs 1 and 2 provably agree here.
+
 One non-reproduction stays named rather than closed: `getPrefsDir` memoises its own answer
 in `prefsDir` (`:413`) and `prefs_path` recomputes per call. Unobservable today, since the
 one caller is `load` and it is called once, and caching it would be a behaviour change to

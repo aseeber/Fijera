@@ -246,6 +246,17 @@ class MainWindow(QWidget):
         self.drop_filter = drag_and_drop_ui.install(self)
 
     def _build_menus(self):
+        # `Menus.java:109` — the opening statement of `addMenuBar`, before a single row
+        # is added, and here for the same reason: it is what turns *where am I
+        # installed* into a plugins directory and a macros directory, and every source
+        # of rows ADR 0017 reads live hangs off those two. Nothing below reads them
+        # yet — the jar, LUT and macro rows are later tickets on map #64 — so today its
+        # one visible effect is that `prefs.imagej_dir`'s rung 1 has state to read.
+        #
+        # Repeated on every rebuild in ij1, since `addMenuBar` runs again on
+        # `Help ▸ Refresh Menus`; `:1002` nulls all three first, so a second call is a
+        # recompute and not a patch.
+        menus.setup_plugins_and_macros_paths()
         for name, items in menus.MENUS:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
             # know its *bar*, because Windows hangs it off the bar item's 19 px band

@@ -107,8 +107,6 @@ def add_separator(path):
 #: opens a `DirectoryChooser`, so a title absent from this table is a *dialog*, not
 #: a typo, and it gets its own message.
 _UNBUILT_ARMS = {
-    "plugins": "Menus.getPlugInsPath — a plugin scan PyFiji does not run",
-    "macros": "Menus.getMacrosPath — the same scan",
     "luts": "Prefs.getImageJDir + 'luts' — one line away, deliberately not taken",
     "home": "the user.home system property",
     "downloads": "user.home plus ij1's own folder name (IJ.java:1881)",
@@ -125,7 +123,28 @@ _UNBUILT_ARMS = {
 
 
 def get_directory(title):
-    """IJ.getDirectory, IJ.java:1865-1913 — **the `"imagej"` arm only**.
+    """IJ.getDirectory, IJ.java:1865-1913 — the `"imagej"`, `"plugins"` and `"macros"`
+    arms.
+
+    **`"plugins"` and `"macros"` arrived with #75, and not as free wins.** Their entry
+    in `_UNBUILT_ARMS` used to read *"a plugin scan PyFiji does not run"*, and that
+    reason went false the moment `menus.setup_plugins_and_macros_paths` existed: the
+    two arms are `Menus.getPlugInsPath()` (`:1868-1869`) and `Menus.getMacrosPath()`
+    (`:1870-1871`), which are exactly the state that method produces. A refusal whose
+    stated reason is no longer true is worse than either building the arm or leaving
+    it, so they are built.
+
+    They are also the first arms here that can legitimately return **`None`** — ij1's
+    own `null`, for a plugins tree it did not find, run through `addSeparator`'s
+    `if (path==null) return null` (`:1918-1919`). That is the case the note below
+    reserves `None` for, and the reason the unbuilt arms raise instead.
+
+    `"luts"` stays refused and its reason stays **true**: it is
+    `Prefs.getImageJDir() + "luts" + File.separator` (`:1872-1877`), one line, still not
+    taken. The line now has a directory to point at, which is a change in how cheap it
+    is and not in whether it was transcribed — and #46's argument holds, that an arm
+    taken for free is how a scope grows a rung nobody measured. The LUT rows are their
+    own ticket.
 
     `:1884-1885` is `dir = Prefs.getImageJDir()` and `:1911` runs the result
     through `add_separator`, which returns it unchanged because
@@ -174,9 +193,13 @@ def get_directory(title):
     reusing it for *"PyFiji has not built this branch"* would make the two
     indistinguishable at the call site.
     """
-    from pyfiji.ij1 import prefs
+    from pyfiji.ij1 import menus, prefs
     from pyfiji.ij1.image_converter import NotTranscribed
     title2 = title.lower()                                          # IJ.java:1867
+    if title2 == "plugins":                                         # :1868-1869
+        return add_separator(menus.plugins_path())                  # :1911
+    if title2 == "macros":                                          # :1870-1871
+        return add_separator(menus.macros_path())                   # :1911
     if title2 == "imagej":                                          # :1884-1885
         return add_separator(prefs.imagej_dir())                    # :1911
     needs = _UNBUILT_ARMS.get(title2)

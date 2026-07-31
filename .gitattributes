@@ -1,0 +1,11 @@
+# The synthetic ImageJ install is compared **byte for byte** against what
+# `tools/ij_fixture.py` writes — that comparison is how "no third-party bytes" is
+# proved, not a staleness guard. So git must not touch it: this repo is developed with
+# `core.autocrlf=true`, which would rewrite the tree's text files (`README.md`, the
+# macro, the notes beside the LUTs) to CRLF on checkout, and `--check` would then fail
+# on every fresh clone while passing on the machine that built it.
+#
+# `-text` stores and checks the bytes out verbatim. Found before it could bite, and
+# `tests/test_ij_path.py` asserts this line exists so deleting it fails loudly rather
+# than on somebody else's clone.
+docs/wayfinder/ij-fixture/** -text
