@@ -101,13 +101,12 @@ def add_separator(path):
     return path
 
 
-#: Thirteen of the fourteen titles `IJ.getDirectory` answers by name, in ij1's own
-#: order (`IJ.java:1868-1903`), against what each would need before it could be
-#: transcribed. The fourteenth is `"imagej"`, below. The else branch (`:1904-1910`)
-#: opens a `DirectoryChooser`, so a title absent from this table is a *dialog*, not
-#: a typo, and it gets its own message.
+#: Ten of the fourteen titles `IJ.getDirectory` answers by name, in ij1's own order
+#: (`IJ.java:1868-1903`), against what each would need before it could be transcribed.
+#: The other four are built: `"plugins"` and `"macros"` (#75), `"imagej"` (#46) and
+#: `"luts"` (#70). The else branch (`:1904-1910`) opens a `DirectoryChooser`, so a title
+#: absent from this table is a *dialog*, not a typo, and it gets its own message.
 _UNBUILT_ARMS = {
-    "luts": "Prefs.getImageJDir + 'luts' — one line away, deliberately not taken",
     "home": "the user.home system property",
     "downloads": "user.home plus ij1's own folder name (IJ.java:1881)",
     "startup": "Prefs.getImageJDir — the same expression as 'imagej', see below",
@@ -123,8 +122,8 @@ _UNBUILT_ARMS = {
 
 
 def get_directory(title):
-    """IJ.getDirectory, IJ.java:1865-1913 — the `"imagej"`, `"plugins"` and `"macros"`
-    arms.
+    """IJ.getDirectory, IJ.java:1865-1913 — the `"imagej"`, `"plugins"`, `"macros"` and
+    `"luts"` arms.
 
     **`"plugins"` and `"macros"` arrived with #75, and not as free wins.** Their entry
     in `_UNBUILT_ARMS` used to read *"a plugin scan PyFiji does not run"*, and that
@@ -139,12 +138,21 @@ def get_directory(title):
     `if (path==null) return null` (`:1918-1919`). That is the case the note below
     reserves `None` for, and the reason the unbuilt arms raise instead.
 
-    `"luts"` stays refused and its reason stays **true**: it is
-    `Prefs.getImageJDir() + "luts" + File.separator` (`:1872-1877`), one line, still not
-    taken. The line now has a directory to point at, which is a change in how cheap it
-    is and not in whether it was transcribed — and #46's argument holds, that an arm
-    taken for free is how a scope grows a rung nobody measured. The LUT rows are their
-    own ticket.
+    **`"luts"` arrived with [#70](https://github.com/aseeber/PyFiji/issues/70), and the
+    two tickets that left it alone are the reason it can be taken now.** It is one line —
+    `Prefs.getImageJDir() + "luts" + File.separator` (`:1872-1877`) — and #46 and #75 both
+    declined it on the same rule: *an arm taken for free is how a scope grows a rung
+    nobody measured*. The rule is about who is accountable for the rung, not about how
+    many lines it is, so what changes here is not the cost but the **owner**:
+    `Menus.addLuts` is the only caller in ij1 (`:493`), it is #70's body, and 36
+    `Image ▸ Lookup Tables` rows come out of the directory this returns. A refusal whose
+    stated reason is *"deliberately not taken"* is only honest while nobody needs it.
+
+    Note that this arm's `None` is ij1's own, and it is a **third** shape of it: `ijdir`
+    is null when `Prefs.getImageJDir` found nothing (`:1874`, `:1876-1877`), where
+    `"plugins"` and `"macros"` return null for a plugins tree that was not found. All
+    three are *ij1 has no such directory* rather than *PyFiji has not built this*, which
+    is the distinction the note below reserves `None` for.
 
     `:1884-1885` is `dir = Prefs.getImageJDir()` and `:1911` runs the result
     through `add_separator`, which returns it unchanged because
@@ -200,6 +208,11 @@ def get_directory(title):
         return add_separator(menus.plugins_path())                  # :1911
     if title2 == "macros":                                          # :1870-1871
         return add_separator(menus.macros_path())                   # :1911
+    if title2 == "luts":                                            # :1872-1877
+        ijdir = prefs.imagej_dir()                                  # :1873
+        if ijdir is None:                                           # :1874, :1876-1877
+            return None
+        return add_separator(ijdir + "luts" + FILE_SEPARATOR)       # :1875, :1911
     if title2 == "imagej":                                          # :1884-1885
         return add_separator(prefs.imagej_dir())                    # :1911
     needs = _UNBUILT_ARMS.get(title2)
@@ -209,8 +222,8 @@ def get_directory(title):
             "titles, so ij1 opens a DirectoryChooser and returns what the user "
             "picks (IJ.java:1904-1910). PyFiji has no directory chooser.")
     raise NotTranscribed(
-        f"IJ.getDirectory({title!r}) needs {needs}. Only the 'imagej' arm is "
-        "transcribed (issue #46, for File > Open Samples' cache).")
+        f"IJ.getDirectory({title!r}) needs {needs}. Four of the fourteen arms are "
+        "transcribed: 'imagej' (issue #46), 'plugins' and 'macros' (#75), 'luts' (#70).")
 
 
 def d2s(n, decimal_places=2):

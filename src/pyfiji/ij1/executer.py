@@ -64,6 +64,7 @@ rather than restating the number.
 """
 from __future__ import annotations
 
+import os
 import threading
 import traceback
 
@@ -160,10 +161,13 @@ class Executer:
         the threaded path** (`if (thread!=null)`) — the synchronous caller set it and
         the synchronous caller restores it (`IJ.java:413-417`).
 
-        An **unknown label is silently ignored**, as ij1's is: `runPlugIn` with no
-        table entry returns null and nothing happens. That matters because
-        `ij1/menus.py` is a hand-written table with rows no command backs — clicking
-        one has to be a no-op rather than a traceback.
+        **A label with no table entry goes to `else_branch`, as of #70.** It used to
+        return `None` — a silent click — and the sentence here said that was ij1's
+        behaviour because *"`runPlugIn` with no table entry returns null"*. That was wrong
+        about ij1 and it is the premise #70 removed: `Executer.runCommand`'s `else`
+        (`Executer.java:154-176`) is a **ladder of five mechanisms** ending in ij1's own
+        `IJ.error("Unrecognized command: …")`, so a row outside the table is answered
+        rather than ignored. See `else_branch` below.
 
         `NotTranscribed` is deliberately **not** caught here. It is not a command
         failing, it is PyFiji not having built one, and the UI says so in words
@@ -174,7 +178,7 @@ class Executer:
 
         entry = COMMANDS.get(self.command)
         if entry is None:
-            return None
+            return else_branch(self.command)
         factory, arg = entry
         plugin = factory()
         try:
@@ -198,6 +202,190 @@ class Executer:
             if self.thread is not None:                     # :119-122
                 WindowManager.set_temp_current_image(None, self.thread)
         return plugin
+
+
+#: PyFiji's OWN JUDGEMENT, like `OPEN_SAMPLES_GAPS` below — which **mechanism** each rung
+#: of `Executer.runCommand`'s `else` branch is waiting on. Keyed by the rung, in ij1's own
+#: order, because the order is load-bearing: a label two rungs could claim goes to the
+#: earlier one, so `Save As JPEG... [j]` is a macro and not an example even though nothing
+#: about the label says so.
+LADDER_GAPS = {
+    #: `MacroInstaller.runMacroCommand` (`MacroInstaller.java:505-518`) — the installer
+    #: keeps `pgm` and `macroStarts` and hands them to a `MacroRunner`. PyFiji keeps the
+    #: names and not the program, which is the same gap under a different name.
+    "macro": "macro interpreter",
+    #: `Executer.loadLut` (`Executer.java:211-237`) — five spellings of the label tried
+    #: against `luts/`, then `IJ.open(path)`.
+    "lut": "LUT loader",
+    #: `Executer.openRecent` (`:242-253`) — the label *is* the path, and `IJ.open` is the
+    #: whole body. PyFiji opens named formats through `opener`; what is missing is ij1's
+    #: dispatch-on-anything entry point.
+    "recent": "IJ.open for an arbitrary path",
+    #: `Editor.openExample` (`Editor.java:1226-1262`) — it fetches the script from
+    #: `wsr.imagej.net` and opens an `Editor` on it, running it when
+    #: `Prefs.autoRunExamples`. Two gaps and the editor is the nearer one.
+    "example": "script editor",
+}
+
+
+def else_branch(cmd):
+    """`Executer.runCommand`'s `else`, `Executer.java:154-176` — **the five rungs a row
+    with no command-table entry falls through.**
+
+        if (MacroInstaller.runMacroCommand(cmd)) return;      // Plugins>Macros
+        if (loadLut(cmd)) return;                             // Image>Lookup Tables
+        if (openRecent(cmd)) return;                          // File>Open Recent
+        if (Editor.openExample(cmd)) return;                   // Help>Examples
+        ... "Auto Threshold" / "CLAHE " / "Table..." special cases
+        if (repeatingCommand) IJ.runMacro(previousCommand);
+        else if (!extraCommand(cmd)) IJ.error("Unrecognized command: \\"" + cmd + "\\"");
+
+    **This is why 137 rows are not holes.** Each of #70's four generators adds a
+    `MenuItem` and nothing else — no `pluginsTable.put` — so `Menus.getCommands()` does
+    not contain them and a table lookup is the wrong question to ask. ij1 asks *"is this
+    label a macro? a LUT? a recent path? an example filename?"* one rung at a time, and
+    only then gives up.
+
+    **The order is load-bearing**, which is the one thing a reader must not rearrange: the
+    rungs overlap. `Save As JPEG... [j]` is a macro name and would also be a plausible
+    anything-else; a `.lut` file named after a macro would be shadowed by it. So the rungs
+    are tried here in ij1's order and each is a separate function, and
+    `tests/test_menus.py` asserts a label two rungs could claim goes to the earlier.
+
+    PyFiji answers each rung with `NeedsMechanism` rather than doing the work —
+    [ADR 0018](../../../docs/adr/0018-refusal-classes.md), and `LADDER_GAPS` above is what
+    each names. That keeps the ratchet honest: `tools/command_survey.py --check` allows
+    **one** silent row, and every row these four generators add would otherwise be a
+    second, third and four-hundredth.
+
+    Rungs 5 and 6 are ij1's and are *not* PyFiji's to refuse:
+
+    * `"Auto Threshold"`, `"Enhance Local Contrast (CLAHE)"` and `"Table..."` are three
+      hard-coded aliases (`:169-176`) that redirect to another label, and each one's target
+      is a jar row — so they arrive with
+      [#69](https://github.com/aseeber/PyFiji/issues/69) and there is nothing to redirect
+      to yet.
+    * `repeatingCommand → IJ.runMacro(previousCommand)` (`:180-181`) is what answers
+      `Process ▸ Repeat Command`, the tree's **one** row ij1 adds with `addItem`. It is
+      still the survey's single allowed silent row, and it stays that way because a
+      repeat needs the interpreter too — naming that here would make it a fifth
+      `NeedsMechanism` and lower the ratchet for a reason that is about the *previous*
+      command rather than about this row.
+
+    Returns whatever the rung's plugin returned, so the caller cannot tell a table hit
+    from a ladder hit — which is `runCommand`'s own shape, since both arms just `return`.
+    """
+    from pyfiji.ij1 import macro_installer
+
+    if macro_installer.is_macro_command(cmd):                   # :156-157
+        return NeedsMechanism().run(LADDER_GAPS["macro"])
+    if lut_exists(cmd):                                         # :159-160
+        return NeedsMechanism().run(LADDER_GAPS["lut"])
+    if is_recent_path(cmd):                                     # :162-163
+        return NeedsMechanism().run(LADDER_GAPS["recent"])
+    if is_example(cmd):                                         # :165-168
+        return NeedsMechanism().run(LADDER_GAPS["example"])
+    # `:169-186` — the three aliases, `repeatingCommand`, `extraCommand`, and then
+    # `IJ.error("Unrecognized command: …")`. Nothing here reaches PyFiji yet; see above.
+    return None
+
+
+def answers(cmd):
+    """Does a click on `cmd` produce *anything* — a command, or a rung of the ladder?
+
+    **PyFiji's own, and the survey tool is why it exists.** `tools/command_survey.py`'s
+    silent-row ratchet used to ask `label in COMMANDS`, which was the right question while
+    every answerable row had a table entry. #70's four generators broke that: 137 rows are
+    answered by `else_branch` and are in no table, so the old question would have reported
+    137 silent rows and failed a ratchet set at 1 — for rows that answer perfectly well.
+
+    The four rungs are *predicates* rather than actions precisely so this can ask them
+    without running anything.
+    """
+    if cmd in COMMANDS:
+        return True
+    from pyfiji.ij1 import macro_installer
+    return (macro_installer.is_macro_command(cmd) or lut_exists(cmd)
+            or is_recent_path(cmd) or is_example(cmd))
+
+
+def lut_exists(name):
+    """`Executer.loadLut`'s **five spellings**, `Executer.java:211-226`, without the open.
+
+        path = luts + name.replace(" ","_") + ".lut";        if exists → open
+        path = luts + name + ".lut";                          if exists → open
+        path = luts + name.toLowerCase().replace(" ","_") + ".lut";
+        if lowercase first letter: luts + Capitalised + ".lut";
+        if name is "viridis": luts + "mpl-viridis.lut";      // Fiji version
+
+    **A LUT row's label is not its filename, and the spread is why.** `addLuts` turns
+    `16_colors.lut` into `16 colors` by replacing underscores — but only when the name has
+    no space — so the reverse map is ambiguous, and ij1 answers it by trying five
+    candidates in order rather than by remembering. The last is a hard-coded special case
+    for Fiji's `mpl-viridis.lut`, which is a Fiji filename inside ij1's own source and the
+    only one of the five with a comment.
+
+    Split out from the `IJ.open` this returns `True` before, so the ladder can ask *"is
+    this a LUT?"* without a LUT loader existing. The refusal `else_branch` raises is what
+    the missing half is.
+    """
+    from pyfiji.ij1 import ij
+    luts = ij.get_directory("luts")                             # :212
+    if luts is None:
+        return False
+    candidates = [name.replace(" ", "_") + ".lut",              # :212
+                  name + ".lut",                                # :215
+                  name.lower().replace(" ", "_") + ".lut"]      # :219
+    if name and name[0].islower():                              # :222
+        candidates.append(name[0].upper() + name[1:] + ".lut")  # :223-224
+    if name.lower() == "viridis":                               # :226
+        candidates.append("mpl-viridis.lut")                    # :227
+    return any(os.path.exists(luts + c) for c in candidates)
+
+
+def is_recent_path(cmd):
+    """`Executer.openRecent`, `Executer.java:242-253`, without the open.
+
+        Menu menu = Menus.getOpenRecentMenu();
+        if (menu==null) return false;
+        for (int i=0; i<menu.getItemCount(); i++)
+            if (menu.getItem(i).getLabel().equals(cmd)) { IJ.open(cmd); return true; }
+
+    **It asks the menu, not the preferences file** — so a row `addOpenRecentItem` inserted
+    since startup is found and a `recentNN` key that has since been overwritten is not.
+    The label *is* the path, which is the whole reason this rung needs no argument.
+    """
+    from pyfiji.ij1 import menus
+    menu = menus.open_recent_menu()                             # :243
+    if menu is None:
+        return False                                            # :244
+    return any(item.label == cmd for item in menu.items)        # :245-249
+
+
+def is_example(cmd):
+    """`Editor.openExample`'s own guard, `Editor.java:1226-1232`.
+
+        boolean isJava = name.endsWith(".java"); ... isMacro = name.endsWith(".ijm");
+        if (!(isMacro||isJava||isJavaScript||isBeanShell||isPython)) return false;
+
+    **The five extensions are the whole test**, and that is only sound because
+    `addExample` puts the *filename* in the item's action command (`Menus.java:409`) — so
+    what reaches `Executer` for one of these rows is `Sphere.js`, never `Sphere`. Any
+    other row whose command happened to end in one of the five would be claimed by this
+    rung too, which is the price ij1 pays for not keeping a list — and it is a price, not
+    a bug: `Editor.openExample` then fetches `wsr.imagej.net/download/Examples/<dir>/<name>`
+    and puts up ij1's own *"Open Example"* error when the URL 404s.
+
+    **This had a membership check against the tree and mutation testing took it out.**
+    The extra `cmd in menus.example_commands()` was PyFiji's invention, argued for on the
+    grounds that a jar row whose command ended in `.py` should not be told PyFiji has no
+    script editor. But ij1 *would* tell it exactly that, so the check bought a nicety at the
+    cost of the transcription — and it made the line above **dead**, since a command outside
+    the tree failed the membership test anyway. A guard that cannot change an answer is the
+    shape `CONTEXT.md`'s twelfth caution is about, and the mutant that deleted it survived,
+    which is how it was found.
+    """
+    return cmd.endswith((".ijm", ".java", ".js", ".bsh", ".py"))  # :1227-1232
 
 
 class NotBuilt:
@@ -258,6 +446,13 @@ class NeedsMechanism:
     was already right and only this docstring's premise had to move. Which is the
     `NeedsDecoder` conclusion below reapplied, in the other direction: there the word
     had stopped being true, here the sentence beside it had.
+
+    **Those rows arrived with #70, and they reach this class through `else_branch` rather
+    than through a registration.** That is the shape difference worth knowing before
+    reading `OPEN_SAMPLES_GAPS` below: the first kind is *registered* against a label at
+    import time, because the label is in `Menus.getCommands()`; the second kind cannot be,
+    because it is in no table at all, so `LADDER_GAPS` names the **rung** and the rung is
+    asked at click time. Same class, same sentence shape, two different ways in.
 
     `NotBuilt` above says *"ij1 answers this row with `<class>`"*, which is the right
     message while PyFiji has no transcription of that class. `File ▸ Open Samples`
@@ -607,11 +802,11 @@ def _register_builtins():
     # `Edit ▸ Undo` in and the reason the sweep test exists. That class of gap is now
     # closed by construction rather than one submenu at a time.
     #
-    # A row ij1 names no class for still gets nothing, and that is not the same failure:
-    # `Process ▸ Repeat Command` is added with `addItem` and answered by
-    # `Executer.runCommand`'s `repeatingCommand` rung, and the 36 LUT rows and 15
-    # `Open Recent` rows are answered by two more rungs of the same ladder. Those are
-    # #70's, and `ADR 0018`'s `NeedsMechanism` is the word for them.
+    # A row ij1 names no class for is **not** silent, and `else_branch` is why: the LUTs, the
+    # recent paths, the examples and the macro rows are answered by four rungs of
+    # `Executer.runCommand`'s own ladder, none of which needs a table entry. What is left is
+    # `Process ▸ Repeat Command`, added with `addItem` and answered by the `repeatingCommand`
+    # rung — the one row in the whole tree this loop and that ladder both decline.
     for label, ij1_class in menus.get_commands().items():
         if label not in COMMANDS:
             register(label, NotBuilt, ij1_class)

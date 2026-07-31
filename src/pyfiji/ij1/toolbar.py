@@ -9,6 +9,8 @@ module out of the bake-off prototype; two had drifted and are corrected
 (fill3DRect is 311-325, not 326-338; the geometry block is 60-65, not 57-65).
 """
 
+import os
+
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.imagej import BACKGROUND
 from pyfiji.ij1.roi import ROI_COLOR
@@ -581,3 +583,84 @@ def draw_icon_string(p: Painter, icon, x, y, fg=(255, 255, 255), has_menu=False)
     if has_menu:
         _triangle(p, x + 15, y + 16)
     return True
+
+
+# --------------------------------------------------------------------------
+# The startup macro set — Toolbar.java:1597-1620
+# --------------------------------------------------------------------------
+# TWO LADDERS FOR ONE FILE, AND ONLY THIS ONE FINDS FIJI'S.
+#
+# `Menus.installStartupMacroSet` (`Menus.java:1595-1621`) looks for
+# `StartupMacros.txt` then `StartupMacros.ijm` and gives up; its
+# `StartupMacros.fiji.ijm` test at `:1610` is unreachable, because the `File` it
+# asks is always the `.txt` one. This ladder has the same first two rungs and a
+# **third that works**, so it is what puts Fiji's five items in
+# `Plugins ▸ Macros` — see `menus.install_startup_macro_set` for the whole
+# argument and `docs/wayfinder/fiji-vs-imagej1.md` for the divergence.
+#
+# `Commands.openStartupMacros` (`Commands.java:149-166`) is a third copy of the
+# same three rungs, for `Plugins ▸ Macros ▸ Startup Macros...`. Three ladders,
+# two of them complete, and the incomplete one is the one that runs at startup.
+
+
+def startup_macros_path():
+    """The startup macro file, by `Toolbar.installStartupMacros`' three rungs
+    (`Toolbar.java:1608-1620`), or `None` with `IJ.error`'s condition met.
+
+        String path = IJ.getDir("macros")+"StartupMacros.txt";
+        File f = new File(path);
+        if (!f.exists()) { path = ...+"StartupMacros.ijm"; f = new File(path); }
+        if (!f.exists()) { path = ...+"StartupMacros.fiji.ijm"; f = new File(path); }
+        if (!f.exists()) { IJ.error("StartupMacros not found in\n \n"+...); return; }
+
+    **The rungs are sequential `if`s, not nested ones**, which is the difference
+    from `Menus`': each rung reassigns `f` before the next tests it, so the third
+    is reachable. Split out as a function because three ij1 methods spell the
+    same ladder and only the path differs between them.
+    """
+    from pyfiji.ij1 import ij
+    macros = ij.get_directory("macros")                     # :1608, IJ.getDir
+    if macros is None:
+        return None
+    for name in ("StartupMacros.txt",                       # :1608
+                 "StartupMacros.ijm",                       # :1611
+                 "StartupMacros.fiji.ijm"):                 # :1615
+        if os.path.exists(macros + name):
+            return macros + name
+    # `:1619` — `IJ.error("StartupMacros not found in\n \n"+IJ.getDir("macros"))`.
+    # Not raised here: a missing macro file is not a broken PyFiji, and ij1's own
+    # dialog is a startup-time complaint about the *install*. The caller treats
+    # `None` as "no rows", which is what ij1's `return` does.
+    return None
+
+
+def restore_tools():
+    """`Toolbar.restoreTools`, `Toolbar.java:1597-1604` — **ij1 code with no ij1
+    caller**, and the reason Fiji's macro rows exist.
+
+        Toolbar tb = Toolbar.getInstance();
+        if (tb!=null) {
+            if (tb.getToolId()>=UNUSED) tb.setTool(RECTANGLE);
+            tb.installStartupMacros();
+        }
+
+    Grepped over all of `ij/`: nothing calls it. It is public and static, Fiji's
+    legacy layer calls it during startup, and `installStartupMacros` is the only
+    ladder that finds `StartupMacros.fiji.ijm` — so the five items measured in
+    `Plugins ▸ Macros` are produced by **ij1's own code on Fiji's trigger**. That
+    makes them a read of the install (ADR 0017) rather than a measured table,
+    which is why they are generated here and not listed in `tests/fiji_rows.py`.
+
+    `resetTools` (`:1657-1665`) and `installStartupTools` are the toolbar's half:
+    the custom tool slots are not on map #64, and a tool declaration adds no menu
+    row, so nothing here touches them.
+    """
+    from pyfiji.ij1 import macro_installer, menus
+    path = startup_macros_path()                            # :1602 → :1608-1620
+    if path is None:
+        return []
+    with open(path, encoding="latin-1") as f:               # MacroInstaller:246
+        text = f.read()
+    rows, _ = macro_installer.install(text)                 # MacroInstaller:250
+    menus.bump_macro_count(len(menus.macro_names()))
+    return rows

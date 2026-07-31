@@ -115,3 +115,54 @@ def click_status():
     from pyfiji.ij1.ij import free_memory
 
     return f"{version()}{free_memory()}"
+
+
+#: `ImageJ.itemStateChanged`'s first arm, `ImageJ.java:346-347` — the one label in the whole
+#: tree whose click is **not a command**. A set rather than a literal because the branch is
+#: keyed on the label, and because `is_item_state_only` is what `tools/command_survey.py`
+#: asks so the row does not read as silent.
+ITEM_STATE_ONLY = frozenset({"Autorun Examples"})
+
+
+def is_item_state_only(label):
+    """Is a click on this row answered by `itemStateChanged`'s own first arm, rather than by
+    a command? True for `Help ▸ Examples ▸ Autorun Examples` and nothing else."""
+    return label in ITEM_STATE_ONLY
+
+
+def item_state_changed(label, checked):
+    """`ImageJ.itemStateChanged`, `ImageJ.java:343-352` — **the other event a menu row can
+    send**, and the reason a checkbox is not just an action with a tick.
+
+        MenuItem item = (MenuItem)e.getSource();
+        MenuComponent parent = (MenuComponent)item.getParent();
+        String cmd = e.getItem().toString();
+        if ("Autorun Examples".equals(cmd)) Prefs.autoRunExamples = e.getStateChange()==1;
+        else if ((Menu)parent==Menus.window) WindowManager.activateWindow(cmd, item);
+        else doCommand(cmd);
+
+    A `CheckboxMenuItem` fires `ItemEvent` and not `ActionEvent`, so all ten checkboxes in
+    the tree arrive here. Three arms, and only one of them runs a command:
+
+    * **`Autorun Examples` sets a preference and returns.** `Prefs.autoRunExamples` is
+      `options2` bit 6, and this is the only row on the menu bar whose click changes state
+      without going through `Executer` at all — which is why it is the one row #70 could not
+      answer with a refusal and why `executer.answers` does not know about it.
+    * **A row on the Window menu activates that window** (`:348-349`).
+      `Menus.window` is the identity test, so it is the *menu* and not the label that
+      decides. The Window menu's rows are `WindowManager`'s and not on map #64.
+    * **Everything else is `doCommand(cmd)`** (`:350-351`), which is how `Image ▸ Type`'s
+      nine reach `Converter`.
+
+    Returns True when this call handled the row itself, so a caller knows whether to fall
+    through to the command layer. The preference is set in memory only: ij1 writes it back
+    in `Prefs.savePreferences`, and PyFiji never writes `IJ_Prefs.txt` (ADR 0011).
+    """
+    from pyfiji.ij1 import prefs
+    if label in ITEM_STATE_ONLY:                        # :346
+        prefs.set_auto_run_examples(bool(checked))      # :347
+        return True
+    # `:348-349`'s Window arm and `:350-351`'s `doCommand` are the caller's: the first needs
+    # `WindowManager.activateWindow`, which is not on this map, and the second is the command
+    # layer the caller already has.
+    return False

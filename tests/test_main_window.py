@@ -67,3 +67,51 @@ def test_menu_bar_is_drawn_by_qt_not_native(app):
     win = MainWindow()
     assert win.menubar.height() > 0
     assert win.menubar.parent() is win
+
+
+def test_the_tenth_checkbox_is_not_swept_by_the_type_update(app):
+    """`Menus.updateMenus` (`Menus.java:1234-1290`) clears ij1's **nine named fields** —
+    `gray8Item` through `HSB32Item` — and sets one from the current image's type.
+    `Help ▸ Examples ▸ Autorun Examples` is the tenth `CheckboxMenuItem` in the tree and is
+    not among them, so a type change must not touch it.
+
+    **This is the bug #70 exposed by building the tenth.** `_fill` read `item.checkbox` to
+    decide both *"make this checkable"* and *"put it in the type map"*, and until there was a
+    checkbox outside `Image ▸ Type` the two questions had the same answer. Mutation testing
+    kept it honest: dropping the `menus.type_items()` test survived everything else.
+    """
+    from pyfiji.ij1 import imagej, menus, prefs
+    win = MainWindow()
+    assert set(win._type_actions) == set(menus.type_items())
+    assert len(win._type_actions) == 9
+    assert "Autorun Examples" not in win._type_actions
+
+    autorun = [a for a in _all_actions(win) if a.text() == "Autorun Examples"]
+    assert len(autorun) == 1
+    autorun = autorun[0]
+    assert autorun.isCheckable()
+    # Set it, then show a 16-bit image's type: ij1 would leave it alone.
+    imagej.item_state_changed("Autorun Examples", True)
+    autorun.setChecked(True)
+    win._check_type_row("16-bit")
+    assert autorun.isChecked() is True
+    assert win._type_actions["16-bit"].isChecked() is True
+    assert win._type_actions["8-bit"].isChecked() is False
+    prefs.reset()
+
+
+def _all_actions(win):
+    """Every leaf `QAction` on the bar, for a test that has to find one row by label."""
+    out = []
+
+    def walk(menu):
+        for act in menu.actions():
+            if act.isSeparator():
+                continue
+            sub = act.menu()
+            walk(sub) if sub is not None else out.append(act)
+
+    for act in win.menubar.actions():
+        if act.menu() is not None:
+            walk(act.menu())
+    return out

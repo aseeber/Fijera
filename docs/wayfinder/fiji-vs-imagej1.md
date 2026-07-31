@@ -674,6 +674,38 @@ item widths **item for item** — which needed the padding corrected to 7 px a s
 the same change, because the old 433-against-436 total was two errors cancelling.
 Recorded in [ADR 0003](../adr/0003-font-faces.md); swept by `tools/hinting_sweep.py`.
 
+## Fiji calls one ij1 method that ij1 never calls
+
+Found by [#70](https://github.com/aseeber/PyFiji/issues/70), and it is the reason
+`Plugins ▸ Macros` has five items on this desktop.
+
+**`Toolbar.restoreTools()` (`Toolbar.java:1597-1604`) is public, static, and has no caller
+anywhere in `ij/`.** Grepped over the whole tree. It calls `installStartupMacros`
+(`:1606-1620`), whose three rungs are `StartupMacros.txt`, `StartupMacros.ijm` and
+`StartupMacros.fiji.ijm` — sequential `if`s, each reassigning `f` before the next tests it, so
+the third is reachable.
+
+**`Menus.installStartupMacroSet` (`Menus.java:1595-1621`) is ij1's own startup path for the
+same file and it cannot find Fiji's.** Its first two rungs are the same two names; its
+`StartupMacros.fiji.ijm` test at `:1610` is **unreachable**, because the `File` it asks was
+built from the `.txt` path two lines earlier. Fiji's install holds only `.fiji.ijm`, so on
+every launch that ladder falls through to `installFromIJJar("/macros/StartupMacros.txt")` —
+ij1's own bundled copy, whose four macros are all `… Built-in Tool` and therefore tools by
+`MacroInstaller`'s `isTool` (the hyphen it wants is the one in `Built-in`). No menu row.
+
+So the five items measured in `Plugins ▸ Macros` — `Set Drawing Color...`, a separator from a
+macro literally named `-`, `About Startup Macros...`, `Save As JPEG... [j]` and
+`Save Inverted FITS` — are **produced by ij1's own code on Fiji's trigger**. That is the
+cleanest instance of this document's subject: not a class Fiji replaced, not a jar Fiji added,
+but a method ij1 ships and does not use, which Fiji calls to work around a name ij1's own
+ladder cannot reach.
+
+PyFiji calls both, each where its caller calls it: `menus.install_startup_macro_set` at
+`ImageJ.java:193`'s position and `toolbar.restore_tools` after it, the second declared as
+Fiji's. `Commands.openStartupMacros` (`Commands.java:149-166`) is a third copy of the same
+three rungs, for `Plugins ▸ Macros ▸ Startup Macros...` — so ij1 spells the ladder three
+times, two of them complete, and the incomplete one is the one that runs at startup.
+
 ## What could not be established
 
 - **No screenshot of the assembled window.** `java.awt.Robot` returns solid

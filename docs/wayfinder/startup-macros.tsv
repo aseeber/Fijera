@@ -1,0 +1,35 @@
+# docs/wayfinder/startup-macros.tsv — every `macro "..."` Fiji's own
+# macros/StartupMacros.fiji.ijm declares, in source order, with what MacroInstaller.install
+# does with each.
+#
+# `kind` is which arm of install()'s five the name takes (MacroInstaller.java:108-158):
+#   tool     isTool — a hyphen AND the word Tool; goes to a Toolbar slot, no menu row
+#   autorun  name starts with "AutoRun"; runs, and `count--` undoes its own count++
+#   popup    name == "Popup Menu"; installPopupMenu rebuilds the right-click surface (#72)
+#   row      everything else — one MenuItem in Plugins > Macros
+#
+# `counted` is whether the name reaches install()'s own `count` (:103-104, :124), which is
+# THREE different numbers on one file and none of them is the row count:
+#   14  macroNames.size(), which is what getMacroCount() returns and what
+#       Menus.installStartupMacroSet adds to Menus.nMacros (Menus.java:1620)
+#    6  install()'s `count` — the 5 rows plus Popup Menu, which is counted and drawn nowhere
+#    5  items in Plugins > Macros, one of them a separator
+# The one named `-` is a row: AWT's Menu.addSeparator() IS add(new MenuItem("-")), so a
+# macro with that name draws as a divider (StartupMacros.fiji.ijm:244 says so in a comment).
+#
+# Fiji's file, so the names are third-party data and nothing here is its code.
+name	kind	counted
+AutoRun	autorun	no
+Popup Menu	popup	yes
+Abort Macro or Plugin (or press Esc key) Action Tool - CbooP51b1f5fbbf5f1b15510T5c10X	tool	no
+Developer Menu Tool - C037T0b11DT7b09eTcb09v	tool	no
+Stacks Menu Tool - C037T0b11ST8b09tTcb09k	tool	no
+LUT Menu Tool - C037T0b11LT6b09UTcb09T	tool	no
+Pencil Tool - C037L494fL4990L90b0Lc1c3L82a4Lb58bL7c4fDb4L5a5dL6b6cD7b	tool	no
+Paintbrush Tool - C037La077Ld098L6859L4a2fL2f4fL3f99L5e9bL9b98L6888L5e8dL888c	tool	no
+Flood Fill Tool -C037B21P085373b75d0L4d1aL3135L4050L6166D57D77D68La5adLb6bcD09D94	tool	no
+Set Drawing Color...	row	yes
+-	row	yes
+About Startup Macros...	row	yes
+Save As JPEG... [j]	row	yes
+Save Inverted FITS	row	yes

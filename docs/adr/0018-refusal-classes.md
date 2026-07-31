@@ -178,8 +178,30 @@ rows are one gap wearing three generators.
 is almost exactly half a project PyFiji is porting and half projects it is not, which is
 worth knowing before reading the survey's numbers as progress.
 
-**What this does not decide.** Whether the 194 mechanism rows' *sentences* name one
-mechanism each or share one per source is left to the tickets that build them —
-[#70](https://github.com/aseeber/PyFiji/issues/70) for the LUTs, macros, recent rows and
-examples, and [#72](https://github.com/aseeber/PyFiji/issues/72) for the popup, which has
+> **The 194 mechanism rows have their sentences, as of
+> [#70](https://github.com/aseeber/PyFiji/issues/70)**, and the question this section left
+> open is answered: they name their **source** rather than sharing one sentence.
+> `Executer.runCommand`'s `else` branch is a ladder of four (`Executer.java:154-168`) and
+> each rung gets its own gap in `executer.LADDER_GAPS` — a LUT loader, a macro interpreter,
+> `IJ.open` for an arbitrary path, a script editor. Three of the four are *"an interpreter or
+> an editor"* underneath, so one sentence would have been defensible; what decided it is that
+> the rungs are tried **in order** and a reader who clicks a row wants to know which rung
+> claimed it.
+>
+> The rungs are written as **predicates** rather than actions, which is what lets
+> `tools/command_survey.py` ask `executer.answers` — the table *or* a rung — instead of
+> `label in COMMANDS`. Without that the 137 new rows would each have read as silent and the
+> ratchet would have failed at 98.
+>
+> One shape this ADR's three classes do **not** cover turned up:
+> `Help ▸ Examples ▸ Autorun Examples` is answered by neither a command nor a refusal, because
+> `ImageJ.itemStateChanged` (`ImageJ.java:346-347`) sets a preference and returns. It is not a
+> fourth refusal class — it is a row that is not a command at all, and the survey asks
+> `imagej.is_item_state_only` beside `answers` for exactly that one row.
+
+**What this did not decide, and #70 has.** Whether the 194 mechanism rows' *sentences*
+name one mechanism each or share one per source was left to the tickets that build them.
+[#70](https://github.com/aseeber/PyFiji/issues/70) chose **one per rung** — see the note
+above — and [#72](https://github.com/aseeber/PyFiji/issues/72) still owns the popup, which
+has
 no surface yet either way.
