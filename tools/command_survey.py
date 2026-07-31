@@ -571,13 +571,15 @@ def pyfiji_rows():
     prefs.load()            # before importing anything that reads a pref at import
     from PySide6.QtWidgets import QApplication
 
-    from pyfiji.ij1 import executer
+    from pyfiji.ij1 import executer, imagej
     from pyfiji.ui.main_window import MainWindow
 
     QApplication.instance() or QApplication(sys.argv[:1])
     win = MainWindow()
 
     out = []
+    #: The recent paths, kept only to number the redactions and deliberately never printed.
+    recent = []
 
     def walk(menu, prefix):
         for act in menu.actions():
@@ -594,11 +596,30 @@ def pyfiji_rows():
             if sub is not None:
                 walk(sub, f"{prefix} > {label}")
                 continue
+            # **`act.data()`, not the label** — `Help ▸ Examples`' 85 rows send a filename
+            # (`Menus.addExample`'s `setActionCommand`, `Menus.java:409`) and `ui/` stores it
+            # here. Asking the label would report all 85 as silent, because the label is not
+            # what `Executer` ever sees for them.
+            command = act.data() or label
+            if prefix == "File > Open Recent":
+                # **The one place this tool must not print what it sees.** Every row here is
+                # the absolute path of a file a teammate opened, and on this desktop those
+                # include a company drive with project and colleague names in it. The
+                # reference redacts them to `<recent N>` by index, so the comparison is
+                # against the *count and position*, which is all this pane can honestly
+                # claim about them — and no failure message can leak one.
+                label = f"<recent {len(recent) + 1}>"
+                recent.append(command)
             out.append({
                 "path": f"{prefix} > {label}",
                 "label": label,
                 "accel": act.shortcut().toString(),
-                "registered": label in executer.COMMANDS,
+                # A checkbox `ImageJ.itemStateChanged` answers itself (`ImageJ.java:346-347`)
+                # is not silent and has no command either — one row, `Autorun Examples`, and
+                # counting it as silent would ask the ratchet to allow a second row for a
+                # reason that has nothing to do with a missing mechanism.
+                "registered": (executer.answers(command)
+                               or imagej.is_item_state_only(command)),
             })
 
     # `.menubar`, not `menuBar()`: MainWindow is a QWidget with ij1's own layout,
@@ -674,10 +695,14 @@ def pane_pyfiji(report):
 
     # Not a failure -- this is the plan, and the number is the point.
     built = [l for l, (f, _a) in commands.items() if is_built(f)]
-    shown = {r["label"] for r in ours}
+    # **Paths, not labels** — corrected by #70, which is the first ticket where a label
+    # appears more than once in the tree: `Sphere` is five `Help ▸ Examples` rows and
+    # `Example Plot` three, so a set of labels undercounted the tree by 31. `paths_and_labels`
+    # in `tests/test_menus.py` has always keyed on the path for the same reason.
+    shown = {r["path"] for r in ours}
     silent = [r for r in ours if not r["registered"]]
     report.note()
-    report.note(f"of Fiji's {len(ref)} leaves, PyFiji puts {len(shown & ref_labels)} on screen,")
+    report.note(f"of Fiji's {len(ref)} leaves, PyFiji puts {len(shown & ref_paths)} on screen,")
     report.note(f"registers {len(commands)} of them, and runs {len(built)}.")
     report.note(f"{len(silent)} rows PyFiji shows answer a click with nothing at all.")
 
@@ -687,6 +712,13 @@ def pane_pyfiji(report):
     # after, because the refusal loop now walks the whole command table rather than four
     # named submenus: what is left is `Process ▸ Repeat Command`, the one row in the tree
     # ij1 adds with `addItem` and names no class for (`Menus.java:208`).
+    #
+    # **#70 added 137 rows with no command-table entry and the count did not move**, which is
+    # the strongest thing this ratchet has done: the question `registered` asks changed from
+    # *"is the label in `COMMANDS`?"* to `executer.answers`, i.e. the table **or** one of
+    # `Executer.runCommand`'s four `else` rungs. Asking the old question here would have
+    # reported 98 silent rows for rows that answer perfectly well — which is what it did, once,
+    # before the tool caught up with the ladder.
     #
     # A literal, deliberately. Reading it off `len()` would make the assertion a tautology,
     # and the whole point is that a ticket which adds a silent row has to come here and say

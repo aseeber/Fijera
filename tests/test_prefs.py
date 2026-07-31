@@ -682,22 +682,30 @@ def test_the_facade_really_delegates_rather_than_recomputing(monkeypatch):
 
 
 def test_every_other_arm_of_getDirectory_refuses_by_name():
-    """TIER 2. Eleven of ij1's fourteen named titles reach `OpenDialog` or a system
+    """TIER 2. Ten of ij1's fourteen named titles reach `OpenDialog` or a system
     property PyFiji has no equivalent of, and an unrecognised title reaches a
     `DirectoryChooser`. A `None` return would be ij1's own answer for a
     directory it cannot find, which is exactly why it must not be PyFiji's answer
     for a branch it has not built.
 
-    **Eleven and not thirteen since #75**: `"plugins"` and `"macros"` are built now,
-    because they read `Menus.getPlugInsPath` and `Menus.getMacrosPath` and that state
-    exists — so their stated reason, *"a plugin scan PyFiji does not run"*, went false.
-    Those two are the first arms here that legitimately answer `None`, and they are
-    asserted in `test_ij_path.py`. `"luts"` stays on this list and its reason stays
-    true: still one line, still not taken.
+    **Ten, and the list has now shed a title twice** — which is the point of writing the
+    reason down beside each arm rather than only the fact of the refusal:
+
+    * **#75 took `"plugins"` and `"macros"`.** They read `Menus.getPlugInsPath` and
+      `Menus.getMacrosPath`, and that state now exists — so their stated reason, *"a
+      plugin scan PyFiji does not run"*, went false. They are the first arms here that
+      legitimately answer `None`, and `test_ij_path.py` asserts them.
+    * **#70 took `"luts"`.** Its reason was *"one line away, deliberately not taken"*,
+      which #46 and #75 both honoured. It is still one line; what changed is that
+      `Menus.addLuts` is its only ij1 caller and #70 is the ticket that writes that body,
+      so the arm now has an owner instead of being a free win. `test_menus.py` asserts it.
+
+    An arm leaving this list is meant to cost an edit here. That is the whole reason the
+    reason is stated: a refusal nobody can date is one nobody can retire.
     """
     from pyfiji.ij1 import ij
     from pyfiji.ij1.image_converter import NotTranscribed
-    for title in ("luts", "home", "downloads", "current",
+    for title in ("home", "downloads", "current",
                   "default", "preferences", "temp", "image", "file", "cwd",
                   "Choose a folder"):
         with pytest.raises(NotTranscribed) as e:

@@ -26,14 +26,23 @@ of the launch, so a single count cannot carry the suite:
 
 WHAT IS NOT ASSERTED HERE, AND WHOSE TICKET IT IS
 =================================================
-The tree this ticket builds is **418 leaves of Fiji's 1065**, and the remainder is four
-named seams: the 383 jar rows ([#69](https://github.com/aseeber/PyFiji/issues/69)), the
-36 LUTs, 4 macros, 15 `Open Recent` and 85 `Help ▸ Examples` rows
-([#70](https://github.com/aseeber/PyFiji/issues/70)), the 103 SciJava rows
+The tree is **519 leaves of Fiji's 1065** with the team's preferences and no install, or
+555 with the install — #68 built 418 of them and
+[#70](https://github.com/aseeber/PyFiji/issues/70) added the rest: 85 `Help ▸ Examples`
+rows, `Autorun Examples`, 15 `Open Recent` paths and 36 LUTs. Section 5 of this file is
+#70's, and section 5b is the four gaps its mutation pass found.
+
+What is left is **three** seams: the 383 jar rows plus the `plugins/` macro scan
+([#69](https://github.com/aseeber/PyFiji/issues/69)), the 103 SciJava rows
 ([#71](https://github.com/aseeber/PyFiji/issues/71)) and the popup's 12
 ([#72](https://github.com/aseeber/PyFiji/issues/72)). `tests/fiji_rows.py` replays the
 first seam's measured rows for the tests that need a full submenu; nothing here pretends
 those rows are built.
+
+Two of #70's generators read a **directory**, so their rows are a property of the launch in a
+way no earlier ticket's were: `docs/wayfinder/luts-listing.tsv` and
+`docs/wayfinder/startup-macros.tsv` are the measured inputs, replayed into a temporary
+directory where the rule needs a filename Fiji's own install has not got.
 """
 from __future__ import annotations
 
@@ -58,12 +67,22 @@ PROPS_BYTES = 21847
 PROPS_ENTRIES = 378
 PROPS_SUBMENU_CALLS = 26
 
-#: Leaves the port puts on screen: **415** with no preferences file and **418** with the
-#: team's, the three being `plugin00`-`plugin02` of `IJ_Prefs.txt` landing in
-#: `Plugins ▸ Shortcuts`. `plugin03` names a Fiji class and needs the `plugins/` listing,
-#: so it is #69's — see `menus.install_plugins`.
-BARE_LEAVES = 415
-LEAVES_WITH_TEAM_PREFS = 418
+#: Leaves the port puts on screen with **no install**: 501 with no preferences file and 519
+#: with the team's. The 18 between them are `plugin00`-`plugin02` of `IJ_Prefs.txt` landing
+#: in `Plugins ▸ Shortcuts` (`plugin03` names a Fiji class and needs the `plugins/` listing,
+#: so it is #69's) plus `recent00`-`recent14`'s fifteen paths.
+#:
+#: **418 and 415 until #70**, which added 85 `Help ▸ Examples` rows, `Autorun Examples` and
+#: the 15 recent paths. LUTs and macros are not here because both need a directory to read;
+#: `test_this_desktops_own_install_*` and `test_the_synthetic_fixture_install_*` carry those.
+BARE_LEAVES = 501
+LEAVES_WITH_TEAM_PREFS = 519
+
+#: An install's own contribution to the tree, on top of `BARE_LEAVES`: `luts/*.lut` through
+#: `addLuts`, one row each. The team's Fiji has 36 and #75's committed fixture has 2 — the
+#: pair being the two sides of `addLuts`' `contains("_") && !contains(" ")`.
+FIJI_LUT_ROWS = 36
+FIXTURE_LUT_ROWS = 2
 
 
 def reference():
@@ -301,16 +320,26 @@ def test_nothing_on_screen_is_a_label_or_a_path_fiji_does_not_have():
     assert extra == set(), sorted(extra)
 
 
-def test_the_bare_tree_and_the_teams_own_are_415_and_418():
+def test_the_bare_tree_and_the_teams_own_are_501_and_519():
     """The floor, and what one preferences file adds to it.
 
-    ADR 0017 predicted **537** and the number needs a correction: that count was taken
-    over all 1065 rows including the right-click popup's, which `MacroInstaller` rebuilds
-    from a macro file so porting `Menus` does not supply it (7 props rows and 3
-    source rows sit there). Over the **menu bar** the props leaves are 339 rather than
-    346 and the source leaves 86 rather than 89, so the honest floor is
-    339 + 86 - 7 (really Fiji's) + 1 (`Repeat Command`) = **419** once #70 has added
-    `Open Recent`, `Help ▸ Examples` and `Autorun Examples`, and **520** with all three.
+    **ADR 0017's floor has now been corrected twice and this is the second time.** It
+    predicted 537; #68 made it 520 by noticing that 537 and the `+346` and `89` behind it
+    were counted over all 1065 rows *including the right-click popup's 12*, a surface
+    `MacroInstaller` rebuilds from a macro file. Over the menu bar the props leaves are 339
+    and the `Menus.java` residue 86, of which 7 are really Fiji's — and 339 + 86 - 7 is
+    **418**, which is exactly `LEAVES_WITH_TEAM_PREFS` as #68 measured it.
+
+    So #68's `+ 1 (Repeat Command)` was double-counting: `Process ▸ Repeat Command` is an
+    `addItem` row **in `Menus.java`**, so it is already one of the 86. The floor with all
+    of #70's generators is 418 + 85 examples + 1 `Autorun Examples` + 15 `Open Recent` =
+    **519**, not 520.
+
+    Two numbers rather than one, because they answer different questions: 501 is what
+    PyFiji shows with **no** preferences file, and the 18 between them are 3 `plugin<NN>`
+    rows plus the 15 recent paths — every row on this map that is a fact about one
+    teammate's machine. Neither includes a LUT, which needs an install; see the two
+    install tests at the end of this module.
     """
     prefs.reset()
     assert len(paths_and_labels()) == BARE_LEAVES
@@ -701,15 +730,26 @@ def test_open_recent_is_empty_and_attached_which_is_the_opposite_rule():
     assert empty == ["File > Open Recent"]
 
 
-def test_the_examples_menu_holds_only_the_row_add_menu_bar_puts_there():
-    """`getExamplesMenu` is #70's 85 rows; `Open as Panel` is `addMenuBar`'s own
-    (`Menus.java:250`), added to the menu before `help.add(examplesMenu)` at `:251`.
+def test_the_examples_menu_is_seven_submenus_a_checkbox_and_add_menu_bars_own_row():
+    """`getExamplesMenu`'s 85 rows in seven submenus (`Menus.java:288-396`), then a
+    separator and `Autorun Examples` (`:397-401`) — and `Open as Panel` last, which is
+    `addMenuBar`'s own (`:250`) and the only row here with a command-table entry.
 
-    So the *placement* is this ticket's and the contents are not, which is what a seam
-    looks like when it is left rather than stubbed.
+    **The per-submenu counts are the assertion**, because they are what refutes map #64's
+    *"86 calls against ~81 rows on screen"*: nothing in this method is conditional, so the
+    source's counts and the measurement's agree exactly, and the discrepancy was
+    `grep -c 'addExample('` counting the method's own declaration.
     """
     prefs.reset()
-    assert menus.menu_rows("Help > Examples") == ["Open as Panel"]
+    assert menus.menu_rows("Help > Examples") == [
+        "Plots", "Tools", "Macro", "JavaScript", "BeanShell", "Python", "Java",
+        "-", "Autorun Examples", "Open as Panel"]
+    counts = {name: len(menus.menu_rows(f"Help > Examples > {name}"))
+              for name in ("Plots", "Tools", "Macro", "JavaScript", "BeanShell",
+                           "Python", "Java")}
+    assert counts == {"Plots": 14, "Tools": 6, "Macro": 19, "JavaScript": 30,
+                      "BeanShell": 5, "Python": 4, "Java": 7}
+    assert sum(counts.values()) == 85
     help_rows = menus.menu_rows("Help")
     assert help_rows.index("Examples") == 4
     assert "Open as Panel" in menus.get_commands()
@@ -801,15 +841,20 @@ def test_the_cache_key_keeps_the_underscore_and_the_title_does_not():
 # 4. This desktop — skips and says why
 # ===========================================================================
 
-def test_this_desktops_own_install_moves_no_row_yet():
+def test_this_desktops_own_install_adds_its_36_luts_and_nothing_else():
     """`--ijpath C:\\Utility\\Fiji.app` against the tree, tier 3.
 
-    **The row count does not change**, and that is the assertion rather than a shortfall:
-    Fiji ships `IJ_Props.txt` inside `ij-1.54p.jar` and not loose beside it, so rung 1
-    finds nothing and the vendored copy answers — and everything an install *does* add is
-    a jar, a folder scan or the bridge, all of which are later tickets. So this test says
-    what pointing PyFiji at a real Fiji buys today: the same 415 rows, and
-    `IJ.getDirectory("imagej")` naming the install.
+    **This is the first ticket where the row count moves**, and by exactly the folder scan
+    `addLuts` runs — 36 `.lut` files, one row each, in `File.list()`'s order because
+    `Arrays.sort` is guarded by `IJ.isLinux() || IJ.isMacOSX()` (`Menus.java:500-501`).
+    Everything else an install carries is a jar, the plugins scan or the bridge — #69's and
+    #71's — and `IJ_Props.txt` still comes from the wheel, because Fiji keeps it inside
+    `ij-1.54p.jar` and not loose beside it, so rung 1 finds nothing.
+
+    Through #68 this test asserted the count did **not** change, which was the whole point
+    of it: saying out loud what pointing PyFiji at a real Fiji bought. It now says which 36
+    rows, and `test_the_measured_lut_listing_is_this_machines_directory_order` is where the
+    labels themselves are asserted against the reference.
 
     Skips and says why when the install is absent, which is `tools/fixture.py`'s rule.
     """
@@ -819,7 +864,7 @@ def test_this_desktops_own_install_moves_no_row_yet():
     prefs.reset()
     prefs.set_home_dir(str(FIJI_APP))
     assert prefs.properties_path() is None, "Fiji keeps IJ_Props.txt inside ij.jar"
-    assert len(paths_and_labels()) == BARE_LEAVES
+    assert len(paths_and_labels()) == BARE_LEAVES + FIJI_LUT_ROWS
     assert prefs.imagej_dir().startswith(str(FIJI_APP))
     prefs.reset()
 
@@ -832,8 +877,13 @@ def test_the_synthetic_fixture_install_moves_no_row_either():
     the first time. It has **no** loose `IJ_Props.txt`, so the vendored copy still answers
     and no row moves — everything the fixture holds is read by #69 and #70.
 
-    Worth asserting rather than assuming: the fixture exists so that *those* tickets have
-    bytes to read, and this says out loud that it changes nothing until they do.
+    **#70 is what makes the fixture earn its keep**, and the two `.lut` files are the whole
+    reason it holds a pair: `Fixture_Ramp.lut` becomes `Fixture Ramp` and
+    `fixture invert.lut` keeps its space, which are the two sides of `addLuts`'
+    `contains("_") && !contains(" ")` and cannot both be one filename. The `.txt` beside
+    them is skipped by the extension filter, so the count is 2 and not 3.
+
+    The `plugins/` half is still #69's, so the fixture adds only its LUTs today.
     """
     fixture = (pathlib.Path(__file__).resolve().parent.parent
                / "docs" / "wayfinder" / "ij-fixture")
@@ -841,8 +891,640 @@ def test_the_synthetic_fixture_install_moves_no_row_either():
     prefs.set_home_dir(str(fixture))
     # Building the bar is what runs `setupPluginsAndMacrosPaths` (`Menus.java:109`), so the
     # three paths do not exist until something asks for the tree.
-    assert len(paths_and_labels()) == BARE_LEAVES
+    assert len(paths_and_labels()) == BARE_LEAVES + FIXTURE_LUT_ROWS
+    assert menus.menu_rows("Image > Lookup Tables")[15:] == [
+        "-", "fixture invert", "Fixture Ramp"]
     assert menus.plugins_path() is not None
     assert menus.macros_path() is not None
     assert prefs.properties_path() is None
     prefs.reset()
+
+# ===========================================================================
+# 5. #70's four generators — a row whose existence is a fact about the machine
+# ===========================================================================
+
+def lut_listing():
+    """`docs/wayfinder/luts-listing.tsv` — the team's `luts/` directory as `File.list()`
+    returns it, with the label `addLuts` draws beside each filename."""
+    out = []
+    with open(WAYFINDER / "luts-listing.tsv", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#") or line.startswith("filename\t"):
+                continue
+            name, label = line.rstrip("\n").split("\t")
+            out.append((name, label))
+    return out
+
+
+def startup_macros():
+    """`docs/wayfinder/startup-macros.tsv` — Fiji's own 14 declarations and what each is."""
+    out = []
+    with open(WAYFINDER / "startup-macros.tsv", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#") or line.startswith("name\t"):
+                continue
+            name, kind, counted = line.rstrip("\n").split("\t")
+            out.append((name, kind, counted == "yes"))
+    return out
+
+
+def test_the_measured_lut_listing_is_this_machines_directory_order(tmp_path):
+    """TIER 2, driven off the measured listing rather than off the install — so the *rule*
+    is asserted on every checkout and the install only has to exist for the tier-3 count.
+
+    **The claim is that there is no sort.** `Menus.addLuts` guards `Arrays.sort(list)` with
+    `IJ.isLinux() || IJ.isMacOSX()` (`:500-501`), so on ADR 0001's branch the order is
+    `File.list()`'s. Replayed here into a real directory built in the listing's own order,
+    because that is the only way to tell "the code does not sort" from "this directory was
+    already sorted": the two agree on Fiji's `luts/`, which is case-insensitively collated
+    by NTFS, and disagree the moment a name breaks that collation.
+    """
+    listing = lut_listing()
+    assert len(listing) == FIJI_LUT_ROWS
+    luts = tmp_path / "luts"
+    luts.mkdir()
+    # `addLuts` reads 768 raw bytes per LUT only when a click loads one; the row is the
+    # filename, so an empty file is enough here and says so.
+    for name, _ in listing:
+        (luts / name).write_bytes(b"")
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    rows = menus.menu_rows("Image > Lookup Tables")
+    assert rows[15] == "-", "addLuts' unconditional separator, :502"
+    assert rows[16:] == [label for _, label in listing]
+    prefs.reset()
+
+
+def test_the_underscore_rule_only_fires_when_the_name_has_no_space():
+    """`:507-508`'s `contains("_") && !contains(" ")`, over the measured listing.
+
+    **Both sides are in the 36**, which is why the rule is worth a test of its own rather
+    than an assumption inside the order test: `blue_orange_icb.lut` becomes
+    `blue orange icb` and `Cyan Hot.lut` keeps its space untouched. A reading that replaced
+    unconditionally would agree on every name that has no space and differ on 11 of them.
+    """
+    for name, label in lut_listing():
+        stem = name[:-4]
+        if "_" in stem and " " not in stem:
+            assert label == stem.replace("_", " "), name
+        else:
+            assert label == stem, name
+
+
+def test_a_lut_directory_with_no_lut_files_still_gains_the_separator(tmp_path):
+    """`:502` is **outside the loop and after both early returns**, so an install with a
+    `luts/` directory holding nothing that ends in `.lut` shows a separator and no rows —
+    and one with no `luts/` at all shows neither.
+
+    `docs/wayfinder/command-inventory.tsv` counts separators as rows with an `idx`, which is
+    what makes the distinction measurable rather than a reading.
+    """
+    (tmp_path / "luts").mkdir()
+    (tmp_path / "luts" / "notes.txt").write_text("not a lut", encoding="utf-8")
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    assert menus.menu_rows("Image > Lookup Tables") == \
+        menus.menu_rows("Image > Lookup Tables")[:15] + ["-"]
+    prefs.reset()
+    # No `luts/` at all: the `path==null`/`!exists()` returns at `:494` and `:499` fire
+    # first, so there is no separator either.
+    prefs.set_home_dir(str(tmp_path / "nothing-here"))
+    assert menus.menu_rows("Image > Lookup Tables")[-1] != "-"
+    prefs.reset()
+
+
+def test_open_recent_reads_fifteen_two_digit_keys_and_stops_at_the_first_gap(tmp_path):
+    """`:415-421` — `recent00` through `recent14`, `break` on the first missing key.
+
+    The two-digit tail is `"recent" + (i/10)%10 + i%10`, so it is never `recent0`, and
+    `MAX_OPEN_RECENT_ITEMS` is a **cap**: the team's file happens to hold exactly 15, so the
+    count on screen is this machine having filled the list rather than a number the file
+    chose.
+
+    The gap matters because it is a `break` and not a `continue`: a file with `recent00` and
+    `recent02` shows **one** row.
+    """
+    prefs.reset()
+    prefs.load(WAYFINDER / "ij-prefs-fixture.txt")
+    assert len(menus.menu_rows("File > Open Recent")) == menus.MAX_OPEN_RECENT_ITEMS
+    prefs.reset()
+    gappy = tmp_path / "IJ_Prefs.txt"
+    gappy.write_text("recent00=C\\:\\\\a.tif\nrecent02=C\\:\\\\c.tif\n",
+                     encoding="latin-1")
+    prefs.load(gappy)
+    assert menus.menu_rows("File > Open Recent") == ["C:\\a.tif"]
+    prefs.reset()
+
+
+def test_no_recent_path_in_the_suite_is_a_real_one():
+    """**The redaction hazard on this map, asserted rather than remembered.**
+
+    Every `File ▸ Open Recent` row is the absolute path of a file a teammate opened, and on
+    this machine those include a company drive with project and colleague names in it.
+    PyFiji showing them at run time is correct — it is the same file ij1 reads. What must
+    never happen is one reaching a committed file, so the fixture's fifteen are synthetic
+    and this says so at the one place a reader would look for the promise.
+
+    `tools/redaction_sweep.py --check` is the general guard; this is the specific one, and
+    it is here because a row generated *from* a preferences file is the one place a test
+    could quietly print somebody's home directory into a failure message.
+    """
+    prefs.reset()
+    prefs.load(WAYFINDER / "ij-prefs-fixture.txt")
+    rows = menus.menu_rows("File > Open Recent")
+    assert rows == [f"C:\\fixture\\file{n}.tif" for n in range(179, 194)]
+    prefs.reset()
+
+
+def test_every_example_rows_action_is_a_filename_and_never_its_label():
+    """`addExample`'s `item.setActionCommand(command)` (`:409`) — the one place in the tree
+    where the label and the command differ, and the reason #65's inventory read these 85
+    source rows as file-driven.
+
+    Five extensions and no others, because `Editor.openExample` tests exactly those
+    (`Editor.java:1227-1232`) and returns false for anything else — so a row whose action
+    command had a sixth extension would be a silent row rather than an example.
+    """
+    prefs.reset()
+    menus.menu_bar()
+    commands = menus.example_commands()
+    # **All 85 are distinct, and the labels are not**: `Sphere` appears in five submenus and
+    # `Example Plot` in three, which is exactly what the action command disambiguates —
+    # `Sphere.ijm`, `Sphere.js`, `Sphere.bsh`, `Sphere.py`, `Sphere_.java`. A tree keyed by
+    # label could not tell those five apart, and ij1's command table is keyed by label,
+    # which is the other half of why these rows are outside it.
+    assert len(commands) == 85
+    labels = [i.label for p, i in menus.menu_bar().leaves()
+              if p.startswith("Help > Examples > ") and p.count(" > ") >= 3]
+    assert len(labels) == 85 and len(set(labels)) < 85
+    # Two rows sit directly under `Examples` and belong to neither generator:
+    # `Autorun Examples` is the checkbox and `Open as Panel` is `addMenuBar`'s. So the 85 are
+    # exactly the rows one level deeper, inside the seven submenus.
+    for path, item in menus.menu_bar().leaves():
+        if path.startswith("Help > Examples > ") and path.count(" > ") >= 3:
+            assert item.action_command is not None, item.label
+            assert item.action_command != item.label
+            assert item.action_command.endswith(
+                (".ijm", ".java", ".js", ".bsh", ".py")), item.action_command
+
+
+def test_autorun_examples_is_the_tenth_checkbox_and_the_only_one_a_pref_decides():
+    """`:398-401` — `item.setState(Prefs.autoRunExamples)`, `options2` bit 6.
+
+    **`Prefs.autoRunExamples`' declared default is `true` and its loaded default is
+    `false`**, and the loaded one wins: `Prefs.java:166` initialises the field to `true`,
+    then `loadOptions` overwrites it from `options2`, whose non-Mac default is
+    `USE_FILE_CHOOSER` alone (`:584`) — bit 1, not bit 6. The team's file has no `options2`
+    key at all, so the row measures `checkbox:off` and a reader who stopped at the
+    declaration would have drawn a check mark.
+
+    It is also the **tenth** checkbox, and the nine before it are `Image ▸ Type`'s. That
+    distinction is load-bearing in `ui/`: `updateMenus` (`:1234-1290`) clears ij1's nine
+    named fields and sets one from the current image's type, and this row is not among them.
+    """
+    prefs.reset()
+    boxes = [(p, i) for p, i in menus.menu_bar().leaves() if i.checkbox]
+    assert len(boxes) == 10
+    autorun = [i for p, i in boxes if i.label == "Autorun Examples"]
+    assert len(autorun) == 1
+    assert autorun[0].state is False
+    assert "Autorun Examples" not in menus.type_items()
+    assert len(menus.type_items()) == 9
+    # And it is a *preference*, not a constant: flipping the bit flips the row.
+    prefs.reset()
+    prefs.load_props()
+    assert prefs.bit(prefs.AUTO_RUN_EXAMPLES_BIT) is False
+    prefs.reset()
+
+
+def test_the_startup_macro_ladder_that_finds_fijis_file_is_toolbars_and_not_menus():
+    """TIER 3, and **the finding this ticket exists to record.**
+
+    `Menus.installStartupMacroSet` (`:1595-1621`) looks for `StartupMacros.txt`, then
+    `StartupMacros.ijm`, and gives up. Its `StartupMacros.fiji.ijm` test at `:1610` is
+    **unreachable**: the `File` it asks was built from the `.txt` path two lines earlier, so
+    `getName()` can never be the Fiji name. Fiji's install holds only `.fiji.ijm`, so on this
+    desktop ij1's own ladder finds nothing every launch.
+
+    What does find it is `Toolbar.installStartupMacros` (`Toolbar.java:1606-1620`), whose
+    three rungs are sequential `if`s rather than nested ones — and its caller
+    `Toolbar.restoreTools` (`:1597-1604`) is public, static and has **no caller anywhere in
+    `ij/`**. So the five items in `Plugins ▸ Macros` are produced by ij1's own code on
+    Fiji's trigger, which is why they are read from the install rather than listed in
+    `tests/fiji_rows.py`.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the ladder's third rung needs a real "
+                    f"macros/ directory holding StartupMacros.fiji.ijm")
+    from pyfiji.ij1 import toolbar
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.menu_bar()
+    props_rows = menus.menu_rows("Plugins > Macros")
+    assert menus.install_startup_macro_set() is None, "ij1's ladder cannot find .fiji.ijm"
+    assert menus.menu_rows("Plugins > Macros") == props_rows
+    toolbar.restore_tools()
+    assert menus.menu_rows("Plugins > Macros") == props_rows + [
+        "Set Drawing Color...", "-", "About Startup Macros...",
+        "Save As JPEG... [j]", "Save Inverted FITS"]
+    prefs.reset()
+
+
+def test_a_macro_named_dash_is_a_row_and_awt_draws_it_as_a_separator():
+    """`MacroInstaller.install`'s `isTool` wants a hyphen **and** the word Tool (`:102`), so
+    `"-"` is not a tool and takes the row branch at `:157`.
+
+    `java.awt.Menu.addSeparator()` is itself `add(new MenuItem("-"))`, which is why the row
+    draws as a divider and why `MenuItem.separator` in this module is `label == "-"`. Fiji's
+    file says so in a comment: `macro "-" {} //menu divider`.
+
+    The same predicate is what makes ij1's own bundled `macros/StartupMacros.txt` add no row
+    at all — its four macros are `… Built-in Tool`, and the hyphen `isTool` finds is the one
+    in **`Built-in`**.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    assert mi.is_tool("-") is False
+    assert mi.is_tool("Developer Menu Built-in Tool") is True
+    assert mi.is_tool("Pencil Tool - C037L494f") is True
+    assert mi.is_tool("Set Drawing Color...") is False
+    item = menus.MenuItem("-")
+    assert item.separator is True
+
+
+def test_the_measured_startup_macro_declarations_and_the_three_counts():
+    """`docs/wayfinder/startup-macros.tsv` — 14 declarations, and **three different
+    numbers, none of which is the row count.**
+
+    `getMacroCount()` is `macroNames.size()` = 14, and that is what `Menus.nMacros +=`
+    (`:1620`). `install()`'s own `count` is 6 — the five items plus `Popup Menu`, which is
+    counted at `:103` and then drawn nowhere because `installPopupMenu` takes it at `:126`.
+    Five items reach the submenu. `AutoRun` is the only name that undoes its own `count++`
+    (`:124`).
+
+    `docs/wayfinder/startup-line-reference.tsv` measures Fiji's `Menus.nMacros` as **17**, so
+    three more arrive from `install_macros`' plugins-folder scan — #69's, and the reason
+    that seam's docstring had to be corrected.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    declared = startup_macros()
+    assert len(declared) == 14
+    assert sum(1 for _, _, counted in declared if counted) == 6
+    assert sum(1 for _, kind, _ in declared if kind == "row") == 5
+    for name, kind, _ in declared:
+        if kind == "tool":
+            assert mi.is_tool(name), name
+        else:
+            assert not mi.is_tool(name), name
+
+
+def test_a_commented_out_declaration_is_not_a_macro():
+    """The one place a scan and a lexer disagree on Fiji's own file, and it was measurable.
+
+    `StartupMacros.fiji.ijm:30` is `// macro "AutoRunAndHide"`, a commented-out example. A
+    bare regex finds 15 declarations where the tokeniser finds 14, and the extra one starts
+    with `AutoRun` — so no row moved and `Menus.nMacros` came out **one high**, which is a
+    number on screen in the startup line. `macro_installer.strip_comments` is why it does
+    not, and the string tracking in it is why a `//` inside `"http://…"` starts nothing.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    assert mi.macro_names('// macro "Ignored"\nmacro "Real" {}') == ["Real"]
+    assert mi.macro_names('/* macro "Ignored" */ macro "Real" {}') == ["Real"]
+    assert mi.macro_names('x = "http://a//b"; macro "Real" {}') == ["Real"]
+    if FIJI_APP.is_dir():
+        text = (FIJI_APP / "macros" / "StartupMacros.fiji.ijm").read_text(
+            encoding="latin-1")
+        assert len(mi.macro_names(text)) == 14
+        assert "AutoRunAndHide" not in mi.macro_names(text)
+
+
+def test_the_shortcut_a_macro_declares_goes_in_a_second_table():
+    """`MacroInstaller.addShortcut`, `:355-401` — and **the bracket is not stripped.**
+
+    Every props row loses its `[j]` before the label is keyed (`Menus.java:529-537`); a
+    macro's does not, which is why `Save As JPEG... [j]` is the whole label in
+    `docs/wayfinder/command-inventory.tsv`. And a **one-character** shortcut goes into
+    `Menus.getMacroShortcuts()` rather than `getShortcuts()`, *"to avoid conflicts with
+    ImageJ menu shortcuts"* (`:369-370`) — so `[j]` here and `Ctrl+J` on
+    `Plugins ▸ Macros ▸ Interactive Interpreter...` coexist, and both are measured.
+
+    `docs/wayfinder/startup-line-reference.tsv` records ij1's own table as
+    `74 -> ^Save As JPEG... [j]`, `^` and bracket included.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the macro file is the input")
+    from pyfiji.ij1 import toolbar
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.menu_bar()
+    toolbar.restore_tools()
+    assert menus.macro_shortcuts() == {74: "^Save As JPEG... [j]"}
+    # 74 is `j`, and the props row that owns Ctrl+J is untouched by it.
+    assert menus.shortcuts()[74] == "Interactive Interpreter..."
+    prefs.reset()
+
+
+def test_a_multi_character_shortcut_lands_in_the_menu_table_instead():
+    """`:381-386` — one character or `N+`/`N-` goes to the macro table and **returns**;
+    anything else falls through to `Menus.getShortcuts()`.
+
+    Driven off #75's fixture, whose `Fixture Macro Two [F1]` is the `F1` case, because Fiji's
+    own file declares no multi-character macro shortcut — so this arm is unexercised by the
+    measurement and the fixture is the only honest way to reach it.
+    """
+    from pyfiji.ij1 import toolbar
+    fixture = (pathlib.Path(__file__).resolve().parent.parent
+               / "docs" / "wayfinder" / "ij-fixture")
+    prefs.reset()
+    prefs.set_home_dir(str(fixture))
+    menus.menu_bar()
+    toolbar.restore_tools()
+    assert menus.shortcuts()[112] == "^Fixture Macro Two [F1]"   # VK_F1
+    assert menus.macro_shortcuts() == {}
+    assert menus.menu_rows("Plugins > Macros")[7:] == [
+        "Fixture Macro One", "Fixture Macro Two [F1]"]
+    prefs.reset()
+
+
+def test_installing_a_second_macro_set_replaces_the_first_rows(tmp_path):
+    """`MacroInstaller.resetMenu`, `:210-224` — trim to `MACROS_MENU_COMMANDS` before the
+    first row, once.
+
+    **The base count is `IJ_Props.txt`'s `macros` family**, `macros01` through `macros07`,
+    and `MACROS_MENU_COMMANDS = 7` is a hard-coded copy of it — so growing that family in a
+    later props file would make ij1 delete real rows. Worth asserting because the constant
+    and the thing it counts live in different files.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    prefs.reset()
+    menus.menu_bar()
+    props_rows = menus.menu_rows("Plugins > Macros")
+    assert len(props_rows) == mi.MACROS_MENU_COMMANDS
+    mi.install('macro "First" {}')
+    assert menus.menu_rows("Plugins > Macros") == props_rows + ["First"]
+    mi.install('macro "Second" {}')
+    assert menus.menu_rows("Plugins > Macros") == props_rows + ["Second"]
+    prefs.reset()
+
+
+def test_the_ladder_answers_every_row_the_command_table_has_not(tmp_path):
+    """`Executer.runCommand`'s `else` branch (`Executer.java:154-176`) — **the reason 137
+    rows are not holes**, and the ratchet's whole defence.
+
+    None of #70's four generators writes to `pluginsTable`, so none of their rows is in
+    `Menus.getCommands()` and a table lookup is the wrong question. ij1 asks four
+    questions in order instead, and PyFiji answers each with `NeedsMechanism` naming what is
+    missing. Without this, every LUT, recent path, example and macro would be a *second*
+    silent row and `tools/command_survey.py --check` would fail — which is exactly what the
+    ratchet is for.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    from pyfiji.ij1.image_converter import NotTranscribed
+    luts = tmp_path / "luts"
+    luts.mkdir()
+    (luts / "Fixture_Ramp.lut").write_bytes(b"")
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    prefs.load(WAYFINDER / "ij-prefs-fixture.txt")
+    menus.menu_bar()
+    mi.install('macro "Fixture Macro" {}')
+
+    def gap(cmd):
+        with pytest.raises(NotTranscribed) as e:
+            executer.Executer(cmd).run()
+        return str(e.value)
+
+    assert executer.LADDER_GAPS["macro"] in gap("Fixture Macro")
+    assert executer.LADDER_GAPS["lut"] in gap("Fixture Ramp")
+    assert executer.LADDER_GAPS["recent"] in gap("C:\\fixture\\file179.tif")
+    assert executer.LADDER_GAPS["example"] in gap("Sphere.js")
+    # And a label no rung claims is still silent, which is ij1's `IJ.error` arm and not
+    # PyFiji's to raise: nothing on screen reaches it.
+    assert executer.Executer("zznosuchcommandzz").run() is None
+    prefs.reset()
+
+
+def test_the_ladders_order_is_load_bearing(tmp_path):
+    """A label two rungs could claim goes to the **earlier** one, which is the one property
+    of `Executer.runCommand`'s `else` a reader must not rearrange.
+
+    Constructed rather than found: nothing in Fiji's install collides, so the only honest
+    assertion is a synthetic one — a `.lut` file named after a macro. ij1 asks the macro
+    question first (`:156`), so the macro wins and the LUT is unreachable by click.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    from pyfiji.ij1.image_converter import NotTranscribed
+    luts = tmp_path / "luts"
+    luts.mkdir()
+    (luts / "Collide.lut").write_bytes(b"")
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    menus.menu_bar()
+    assert executer.lut_exists("Collide"), "the LUT half of the collision exists"
+    mi.install('macro "Collide" {}')
+    with pytest.raises(NotTranscribed) as e:
+        executer.Executer("Collide").run()
+    assert executer.LADDER_GAPS["macro"] in str(e.value)
+    assert executer.LADDER_GAPS["lut"] not in str(e.value)
+    prefs.reset()
+
+
+def test_loadLut_tries_five_spellings_of_one_label(tmp_path):
+    """`Executer.loadLut`, `:211-226` — five candidate filenames, in order.
+
+    **A LUT row's label is not its filename**, because `addLuts` replaces underscores only
+    when the name has no space, so the reverse map is ambiguous and ij1 answers it by trying
+    rather than remembering. The fifth candidate is a hard-coded `mpl-viridis.lut` — a
+    *Fiji* filename inside ij1's own source, and the only one of the five with a comment.
+    """
+    luts = tmp_path / "luts"
+    luts.mkdir()
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    cases = [("Cyan Hot", "Cyan_Hot.lut"),        # :212, space -> underscore
+             ("Cyan Hot", "Cyan Hot.lut"),        # :215, verbatim
+             ("Cyan Hot", "cyan_hot.lut"),        # :219, lowercased
+             ("hilo", "Hilo.lut"),                # :222-224, capitalised first letter
+             ("viridis", "mpl-viridis.lut")]      # :226-227, Fiji's own name
+    for label, filename in cases:
+        for old in luts.iterdir():
+            old.unlink()
+        (luts / filename).write_bytes(b"")
+        assert executer.lut_exists(label), (label, filename)
+    for old in luts.iterdir():
+        old.unlink()
+    assert not executer.lut_exists("Cyan Hot")
+    prefs.reset()
+
+def test_autorun_examples_click_is_an_item_state_change_and_not_a_command():
+    """`ImageJ.itemStateChanged`, `ImageJ.java:343-352` — **the other event a menu row can
+    send**, and `Autorun Examples` is the only row on the bar that takes its first arm.
+
+    A `CheckboxMenuItem` fires `ItemEvent`, not `ActionEvent`, so all ten checkboxes arrive
+    there and ij1 branches three ways: this label sets `Prefs.autoRunExamples` and returns,
+    a Window-menu row activates a window, and everything else is `doCommand`. So the nine
+    `Image ▸ Type` rows reach `Converter` and this one reaches no command at all — which is
+    why `executer.answers` cannot claim it and why the silent-row ratchet asks
+    `imagej.is_item_state_only` as well.
+    """
+    from pyfiji.ij1 import imagej
+    prefs.reset()
+    assert imagej.is_item_state_only("Autorun Examples")
+    for other in ("8-bit", "RGB Stack", "Fire"):
+        assert not imagej.is_item_state_only(other)
+    assert prefs.auto_run_examples() is False
+    assert imagej.item_state_changed("Autorun Examples", True) is True
+    assert prefs.auto_run_examples() is True
+    # The nine type rows fall through, because ij1's `else` is `doCommand(cmd)`.
+    assert imagej.item_state_changed("8-bit", True) is False
+    prefs.reset()
+    assert prefs.auto_run_examples() is False, "reset models a fresh launch"
+
+
+def test_the_checkbox_state_follows_the_preference_into_the_tree():
+    """`:401`'s `item.setState(Prefs.autoRunExamples)` reads the field, so a toggle before a
+    rebuild shows through — which is the difference between transcribing the read and
+    hard-coding the measured `false`."""
+    from pyfiji.ij1 import imagej
+    prefs.reset()
+    autorun = [i for p, i in menus.menu_bar().leaves() if i.label == "Autorun Examples"][0]
+    assert autorun.state is False
+    imagej.item_state_changed("Autorun Examples", True)
+    # `Help ▸ Refresh Menus` is a rebuild, not a patch (`reset_menu_bar` is
+    # `Menus.java:99-107`), and rebuilding is the only thing that re-reads the field.
+    menus.reset_menu_bar()
+    autorun = [i for p, i in menus.menu_bar().leaves() if i.label == "Autorun Examples"][0]
+    assert autorun.state is True
+    prefs.reset()
+
+
+def test_answers_asks_the_table_and_then_the_ladder(tmp_path):
+    """`executer.answers` — PyFiji's own, and the question `tools/command_survey.py`'s
+    silent-row ratchet has to ask now.
+
+    The ratchet used to ask `label in COMMANDS`, which was right while every answerable row
+    had a table entry. #70's four generators add 137 rows that have none, so the old question
+    would have reported them silent and failed a ratchet set at 1 — and did, once, before the
+    tool caught up. That is what the four rungs being *predicates* rather than actions buys.
+    """
+    luts = tmp_path / "luts"
+    luts.mkdir()
+    (luts / "Fixture_Ramp.lut").write_bytes(b"")
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    menus.menu_bar()
+    assert executer.answers("8-bit"), "a table row"
+    assert executer.answers("Fixture Ramp"), "a ladder row"
+    assert not executer.answers("zznosuchcommandzz")
+    prefs.reset()
+
+# ---------------------------------------------------------------------------
+# 5b. What mutation testing found missing
+# ---------------------------------------------------------------------------
+
+def test_the_underscore_rule_needs_a_filename_the_install_has_not_got(tmp_path):
+    """`:507-508`'s `contains("_") && !contains(" ")` — **unfalsifiable on Fiji's own
+    `luts/`, so a synthetic name is the only honest assertion.**
+
+    All 36 measured filenames have an underscore or a space and never both, so a reading that
+    replaced unconditionally agrees with the reference on every one of them. Mutation testing
+    said so: the `if True:` mutant survived a test that replayed all 36. `Two_Words And.lut`
+    is the case that separates them, and the answer is that the `&&` wins — the space is
+    already there, so the underscore stays.
+    """
+    luts = tmp_path / "luts"
+    luts.mkdir()
+    (luts / "Two_Words And.lut").write_bytes(b"")
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    assert menus.menu_rows("Image > Lookup Tables")[16:] == ["Two_Words And"]
+    prefs.reset()
+
+
+def test_is_tool_needs_both_halves_of_its_and(tmp_path):
+    """`MacroInstaller.java:102` — `contains("-") && (contains("Tool")||contains("tool"))`,
+    and **the hyphen half is what the measurement cannot reach.**
+
+    Every tool in Fiji's file has both, so dropping the hyphen test changes nothing there —
+    the mutant survived. A macro named `Circle Tool` with no icon string has `Tool` and no
+    hyphen, so ij1 gives it a **row** where the mutant gives it a toolbar slot and no row at
+    all. That is the difference `is_tool` decides, one row at a time.
+
+    `X Tool Selected` is the other side of the same line: not a tool either, so it is
+    *counted* (`:103-104`) and then dropped by the `endsWith("Tool Selected")` guard at
+    `:128` — one name that reaches `nMacros` and no menu.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    assert mi.is_tool("Circle Tool") is False
+    assert mi.is_tool("Pencil Tool Selected") is False
+    prefs.reset()
+    menus.menu_bar()
+    props_rows = menus.menu_rows("Plugins > Macros")
+    rows, count = mi.install('macro "Circle Tool" {}\nmacro "Pencil Tool Selected" {}')
+    assert menus.menu_rows("Plugins > Macros") == props_rows + ["Circle Tool"]
+    assert count == 2, "both are counted; only one is shown"
+    prefs.reset()
+
+
+def test_installs_count_is_ij1s_own_and_autorun_undoes_its_own_increment():
+    """`install()`'s `count`, `MacroInstaller.java:103-104` and `:124` — **the one name that
+    decrements**, asserted against `docs/wayfinder/startup-macros.tsv`'s `counted` column.
+
+    Mutation testing found this unasserted: `count` is the installer's `nMacros`, which gates
+    `instance` at `:184-187` and so gates `runMacroCommand`, but PyFiji answers that rung off
+    `menus.macro_names()` instead — so the number had no observer at all. It has one now, and
+    the reference is where the expected value lives rather than a literal here.
+
+    Three numbers on Fiji's file and none is the row count: 14 names, 6 counted, 5 items.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the macro file is the input")
+    declared = startup_macros()
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.menu_bar()
+    text = (FIJI_APP / "macros" / "StartupMacros.fiji.ijm").read_text(encoding="latin-1")
+    rows, count = mi.install(text)
+    assert count == sum(1 for _, _, counted in declared if counted)
+    assert len(rows) == sum(1 for _, kind, _ in declared if kind == "row")
+    assert len(menus.macro_names()) == len(declared)
+    # And the decrement is what makes those three numbers differ: without it `AutoRun` would
+    # be counted, and `Popup Menu` — which is counted and never shown — proves the increment
+    # is not simply "one per row".
+    assert count != len(rows)
+    prefs.reset()
+
+
+def test_openRecent_asks_the_menu_and_not_the_file_extension(tmp_path):
+    """`Executer.openRecent`, `:243-249` — the loop is over `getOpenRecentMenu()`'s items.
+
+    Mutation testing needed this: every path in the fixture ends `.tif`, so a reading that
+    tested the extension passed everything. A `.tif` path that is **not** on the submenu is
+    what separates them — and it matters, because `addOpenRecentItem` (`Menus.java:1444-1460`)
+    can insert a row after startup and drop the fifteenth, so the menu and the file disagree
+    by design.
+    """
+    prefs.reset()
+    prefs.load(WAYFINDER / "ij-prefs-fixture.txt")
+    menus.menu_bar()
+    on_the_menu = menus.menu_rows("File > Open Recent")[0]
+    assert executer.is_recent_path(on_the_menu)
+    assert not executer.is_recent_path("C:\\fixture\\never-opened.tif")
+    prefs.reset()
+
+
+def test_is_example_asks_the_five_extensions_and_nothing_else():
+    """`Editor.openExample`'s guard, `Editor.java:1227-1232`, and **all of it.**
+
+    A membership check against the tree stood here until mutation testing showed it made the
+    extension test dead — and it was a divergence besides, since ij1 claims any command
+    ending in one of the five and then errors on the fetch. So a hypothetical jar row called
+    `Something.py` *is* claimed by this rung, in PyFiji as in ij1.
+    """
+    prefs.reset()
+    for name in ("Sphere.js", "Sphere.ijm", "Sphere_.java", "Sphere.bsh", "Sphere.py"):
+        assert executer.is_example(name), name
+    for name in ("Sphere", "Sphere.rb", "Sphere.clj", "8-bit", ""):
+        assert not executer.is_example(name), name
+    # `.rb` is the sharp one: two `Help ▸ Examples` rows are `script:Examples/Plasma_Cloud.rb`
+    # in the command table, so Ruby is Fiji's bridge (#71) and never this rung.

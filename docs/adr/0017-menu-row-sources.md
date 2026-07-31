@@ -160,7 +160,7 @@ Over the **menu bar** alone, which is what `addMenuBar` builds:
 | --- | --- | --- |
 | props is worth **+346** | **+339** | 7 props rows are popup rows |
 | **89** `Menus.java` rows | **86** | 3 source rows are popup rows |
-| the floor is **537** | **520** | the two above, and 7 more below |
+| the floor is **537** | **519** | the two above, 7 more below, and one double-count |
 
 And a fourth correction the generator column cannot make on its own: **7 of those 86
 "`Menus.java`" rows are really Fiji's**, filed as source by a *rule* (no props key, class
@@ -168,17 +168,37 @@ name starts with `ij.`) rather than by an oracle — `File ▸ Import ▸ N5`,
 `File ▸ Open Samples ▸ Tracks for TrackMate (807K)`, `Plugins ▸ Install PlugIn...`, three
 under `Plugins ▸ Tracking` and `Plugins ▸ wrmtrck ▸ wrMTrck `. They need an install.
 
-So the honest floor is **520** once #70 has added `Help ▸ Examples`' 85, `Open Recent`'s 15
-and `Autorun Examples`, and **418** today. Neither number weakens §4: the point stands that
-a bare launch shows ij1's own short menu rather than an error, and `tests/test_menus.py`
-asserts both the count and every row of it.
+So the honest floor is **519**, which
+[#70](https://github.com/aseeber/PyFiji/issues/70) has now reached: 418 + 85
+`Help ▸ Examples` rows + `Autorun Examples` + `Open Recent`'s 15.
+
+**520 was one too many, and the arithmetic above is why.** #68 wrote
+`339 + 86 - 7 + 1 (Repeat Command)`, and `Process ▸ Repeat Command` is an `addItem` row *in
+`Menus.java`* — so it was already inside the 86. `339 + 86 - 7` is **418**, which is exactly
+what #68 measured with the team's preferences, so the `+ 1` had nothing left to add. This is
+the second correction to the number and both were arithmetic over the same three columns,
+which is the argument for reading it off `len()` in a test rather than out of a sentence:
+`tests/test_menus.py` asserts 501 with no preferences file, 519 with the team's, and
+519 + 36 with the team's install.
+
+Neither number weakens §4: the point stands that a bare launch shows ij1's own short menu
+rather than an error, and `tests/test_menus.py` asserts both the count and every row of it.
+
+**§2's read-the-install rung now has three readers, not one.** `luts/*.lut` through
+`addLuts`, `macros/StartupMacros.fiji.ijm` through `MacroInstaller`, and the `plugins/` tree
+still waiting for #69. The macro file is the one §4 predicted would need care and it needed a
+different kind: it is read by `Toolbar.installStartupMacros` rather than by `Menus`, because
+`Menus.installStartupMacroSet`'s ladder cannot find a name ending `.fiji.ijm` — see
+`docs/wayfinder/menus-generators.md`.
 
 **§6's three tiers are built and all three hold.** Tier 1 is most of `tests/test_menus.py`;
 tier 2 exercises rung 1 against a loose file the test writes and confirms #75's committed
 install moves no row; tier 3 points at `C:\Utility\Fiji.app` and **skips and says why** when
-it is absent — and its finding is that an install moves **no row yet**, because Fiji keeps
-`IJ_Props.txt` inside `ij-1.54p.jar` rather than loose beside it, so rung 2 answers either
-way and everything an install adds belongs to #69, #70 or #71.
+it is absent. Its finding through #68 was that an install moves **no row**; since
+[#70](https://github.com/aseeber/PyFiji/issues/70) it moves **36**, one per `.lut` file, and
+`IJ_Props.txt` still comes from the wheel because Fiji keeps it inside `ij-1.54p.jar` rather
+than loose beside it. What an install adds now is those 36 plus `macros/`'s five items; the
+rest belongs to #69 and #71.
 
 **One thing this ADR does not answer.** The SciJava rows come from neither side: the
 install's own annotation indexes carry `menuPath` on none of them (60 index files, 23

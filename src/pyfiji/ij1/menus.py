@@ -308,19 +308,27 @@ class MenuItem:
 
     `action_command` is `MenuItem.setActionCommand` — used by `addExample` alone
     (`:406-411`), which is why every `Help ▸ Examples` row's action is a *filename*
-    rather than its label. Left here rather than in #70 because it is what makes those
-    rows a different kind of row, and a reader meeting the empty `Examples` menu should
-    be able to see what will fill it.
+    rather than its label.
+
+    `state` is `CheckboxMenuItem.setState`, and it has **two writers in ij1 and only
+    one of them is a constant**: `addCheckboxItem` sets it false (`:463`) while
+    `getExamplesMenu` sets it from a preference (`:401`,
+    `Prefs.autoRunExamples`). So the field is not nine-false-and-one-more — it is what
+    `updateMenus` writes to keep the type check mark on the current image's row, and what
+    `options2`'s bit 6 decides for `Autorun Examples`. All ten measure **off** on this
+    install, which is why nothing before #70 needed to hold it.
     """
-    __slots__ = ("label", "shortcut", "shift", "checkbox", "action_command", "parent")
+    __slots__ = ("label", "shortcut", "shift", "checkbox", "action_command", "state",
+                 "parent")
 
     def __init__(self, label, shortcut=0, shift=False, checkbox=False,
-                 action_command=None):
+                 action_command=None, state=False):
         self.label = label
         self.shortcut = shortcut
         self.shift = shift
         self.checkbox = checkbox
         self.action_command = action_command
+        self.state = state
         #: `MenuComponent.parent`. Here for one reason and it is load-bearing — see
         #: `Menu.add`, which has to know whether this item already belongs somewhere.
         self.parent = None
@@ -376,6 +384,14 @@ class Menu(MenuItem):
     def add_separator(self):
         """`Menu.addSeparator()`."""
         return self.add(MenuItem("-"))
+
+    def remove(self, index):
+        """`java.awt.Menu.remove(int)`. Clears the item's `parent`, which matters for the
+        same reason `add`'s move does: a removed item re-added elsewhere must not still
+        claim membership here. `MacroInstaller.resetMenu` is the only caller."""
+        item = self.items.pop(index)
+        item.parent = None
+        return item
 
     @property
     def item_count(self) -> int:
@@ -440,6 +456,11 @@ class MenuBar:
 # `:99-107`. `reset_menu_bar` below is that block; nothing here is a Python convenience
 # and nothing is cached across a build.
 
+#: `Menus.MAX_OPEN_RECENT_ITEMS`, `:47`. A **cap**, not a count: the team's file happens
+#: to hold exactly 15 `recentNN` keys, so `File ▸ Open Recent`'s 15 rows are this machine
+#: having filled the list rather than the file having chosen the number.
+MAX_OPEN_RECENT_ITEMS = 15
+
 _mbar: MenuBar | None = None
 _menus: dict[str, Menu] = {}            # :104 — `menus = new Properties()`
 _plugins_table: dict[str, str] = {}     # :105 — the command table, keyed by label
@@ -458,6 +479,24 @@ _utilities_menu: Menu | None = None
 _macros_menu: Menu | None = None
 _window: Menu | None = None
 _open_recent_menu: Menu | None = None
+
+#: `gray8Item` … `HSB32Item`, `Menus.java:79-80` — the nine `Image ▸ Type` checkboxes ij1
+#: keeps a field each for, keyed by label rather than held as nine names because
+#: `updateMenus`' only use of them is *"clear all nine, set the one matching this type"*.
+#: Empty until `add_menu_bar` fills it.
+_type_items: dict[str, MenuItem] = {}
+
+#: `Menus.macroShortcuts`, `:67`. **`None` until something asks**, which is
+#: `getMacroShortcuts`' own laziness (`:1356-1359`) and not a convenience: no macro file
+#: is read during `addMenuBar`, so the difference between *"nothing has been installed"*
+#: and *"a file was installed and declared no one-character shortcut"* is a real one.
+_macro_shortcuts: dict[int, str] | None = None
+
+#: `MacroInstaller.macroNames`, `MacroInstaller.java:33`. Held on this module rather than
+#: on the installer because `Menus.nMacros` is `+= mi.getMacroCount()` (`:1620`), i.e.
+#: `macroNames.size()` — see `install_startup_macro_set` on why that is 17 against five
+#: new rows.
+_macro_names: list[str] = []
 
 
 def menu_bar() -> MenuBar:
@@ -557,8 +596,110 @@ def plugin_count() -> int:
 
 
 def macro_count() -> int:
-    """`Menus.getMacroCount()`, `:1355`. Zero until #70 installs the macro folder."""
+    """`Menus.getMacroCount()`, `:1224`. **Not a row count** — `install_startup_macro_set`
+    adds `macroNames.size()`, which counts tool and `AutoRun` declarations that never
+    become rows, so on the team's install it is 17 where `Plugins ▸ Macros` gains five
+    items. The startup line prints this number."""
     return _n_macros
+
+
+def bump_macro_count(n) -> None:
+    """`nMacros += n`, `Menus.java:1620`'s one statement, callable from outside.
+
+    Needed because the statement's two reachable callers live in different ij1 classes:
+    `installStartupMacroSet` here, and `Toolbar.restoreTools` through
+    `installStartupMacros` — which is the one that lands on Fiji's install, since this
+    module's ladder returns before reaching `:1620`. Exactly one of the two adds anything
+    per launch on ADR 0001's target; a stock ij1 install, where rung 1 exists *and* Fiji's
+    trigger fires, would count the same file twice. That is ij1's own arithmetic and not
+    worth diverging from for a platform this project does not target — recorded so nobody
+    reads the number as a row count on an install PyFiji has never been run against.
+    """
+    global _n_macros
+    _n_macros += n
+
+
+def macro_shortcuts() -> dict[int, str]:
+    """`Menus.getMacroShortcuts()`, `:1356-1359` — **a second shortcut table**, made on
+    first ask.
+
+        if (macroShortcuts==null) macroShortcuts = new Hashtable();
+        return macroShortcuts;
+
+    ij1 keeps macro accelerators apart from menu ones *"to avoid conflicts with ImageJ menu
+    shortcuts"* (`MacroInstaller.java:369-370`): a one-character shortcut declared by a
+    macro lands here and never in `shortcuts()`, so `[j]` on `Save As JPEG... [j]` and
+    `Ctrl+J` on `Plugins ▸ Macros ▸ Interactive Interpreter...` both work and neither
+    displaces the other. Every entry is `^` plus the macro's name, bracket included.
+    """
+    global _macro_shortcuts
+    if _macro_shortcuts is None:                                     # :1357
+        _macro_shortcuts = {}                                        # :1358
+    return _macro_shortcuts                                          # :1359
+
+
+def macro_names() -> list[str]:
+    """`MacroInstaller.macroNames`, reached through `getMacroCount()` — every name a macro
+    file declared, tools and `AutoRun` included. PyFiji's accessor, because the list
+    outlives the installer that filled it and `reset_menu_bar` has to clear it."""
+    return _macro_names
+
+
+def macros_menu() -> Menu | None:
+    """`Menus.getMacrosMenu()`, `:1361-1363` — `Plugins ▸ Macros`, or `None` before the
+    tree is built. `addPluginsMenu` assigns it (`:582-583`) when the `plug-in<NN>` family
+    names that submenu, so it exists only because `IJ_Props.txt` says
+    `plug-in06=">Macros[m]"`."""
+    return _macros_menu
+
+
+def open_recent_menu() -> Menu | None:
+    """`Menus.getOpenRecentMenu()`, `:1465-1467` — `File ▸ Open Recent`, or `None` before
+    the tree is built. `Executer.openRecent` asks *this* rather than the preferences file,
+    which is why a path `addOpenRecentItem` inserted since startup opens and a `recentNN`
+    key that has since been overwritten does not."""
+    return _open_recent_menu
+
+
+def example_commands() -> set[str]:
+    """The 85 `Help ▸ Examples` **action commands** — filenames, not labels.
+
+    PyFiji's own accessor, and **not** on the click path: `executer.is_example` asks the five
+    extensions and nothing else, because that is all `Editor.openExample` asks
+    (`Editor.java:1227-1232`). A membership check there looked like an improvement and made
+    the extension test dead; mutation testing found it and it is gone.
+
+    What is left is a *test* seam — the 85 filenames, read off the tree so they cannot drift
+    from `get_examples_menu`, for the assertion that every one of those rows carries a
+    filename its label is not."""
+    menu = find_menu("Help > Examples")
+    if menu is None:
+        return set()
+    out = set()
+    stack = [menu]
+    while stack:
+        current = stack.pop()
+        for item in current.items:
+            if isinstance(item, Menu):
+                stack.append(item)
+            elif item.action_command is not None:
+                out.add(item.action_command)
+    return out
+
+
+def type_items() -> dict[str, MenuItem]:
+    """The nine `Image ▸ Type` checkboxes, keyed by label — ij1's `gray8Item` through
+    `HSB32Item` (`:79-80`).
+
+    **The point of this accessor is what it leaves out.** `updateMenus` (`:1234-1290`)
+    clears these nine and sets the one matching the current image's type; the tenth
+    checkbox in the tree, `Help ▸ Examples ▸ Autorun Examples`, is not among them and must
+    not be swept by that update. Before #70 built the tenth, *"every checkbox"* and
+    *"the nine type rows"* named the same set, so `ui/` could read `item.checkbox` and be
+    accidentally right."""
+    if _mbar is None:
+        add_menu_bar()
+    return _type_items
 
 
 # ---------------------------------------------------------------------------
@@ -879,24 +1020,35 @@ def reset_menu_bar():
     rebuild rather than a patch — and what makes a *second* `add_menu_bar` in one
     process safe, which PyFiji needs and a JVM gets for free.
 
-    `installingJars`, `duplicateCommand`, `error`, `pluginsPrefs` and `macroShortcuts`
-    have no counterpart yet: the first four belong to `installJarPlugins`
-    ([#69](https://github.com/aseeber/PyFiji/issues/69)) and the last to the macro
-    installer ([#70](https://github.com/aseeber/PyFiji/issues/70)). Named rather than
-    stubbed, so a reader can see the block is complete for what exists.
+    `installingJars`, `duplicateCommand`, `error` and `pluginsPrefs` have no counterpart
+    yet — all four belong to `installJarPlugins`
+    ([#69](https://github.com/aseeber/PyFiji/issues/69)). Named rather than stubbed, so a
+    reader can see the block is complete for what exists.
+
+    **`macroShortcuts` is `_macro_shortcuts` as of #70** and it is `None` here rather than
+    empty, because `getMacroShortcuts` (`:1356-1359`) makes the table lazily and the
+    difference between *"no macro file has been read"* and *"one was read and declared no
+    shortcut"* is observable: `installStartupMacroSet` runs after `addMenuBar` returns.
+
+    `_type_items` and `_macro_menu_base` are PyFiji's own, and both are cleared here for
+    the same reason the rest of the block exists — a pytest process outlives a launch
+    where a JVM does not.
     """
     global _mbar, _add_sorted, _n_plugins, _n_macros, _user_plugins_index
     global _menu_separators, _plugins_menu, _shortcuts_menu, _utilities_menu
-    global _macros_menu, _window, _open_recent_menu
+    global _macros_menu, _window, _open_recent_menu, _macro_shortcuts
     _n_plugins = _n_macros = _user_plugins_index = 0                # :99
     _add_sorted = False                                             # :100
     _mbar = None                                                    # :102
     _menus.clear()                                                  # :104
     _plugins_table.clear()                                          # :105
     _shortcuts.clear()                                              # :106
+    _macro_shortcuts = None                                         # :108
     _menu_separators = None                                         # see :257
     _plugins_menu = _shortcuts_menu = _utilities_menu = None
     _macros_menu = _window = _open_recent_menu = None
+    _type_items.clear()
+    _macro_names.clear()
 
 
 def add_separator(menu):
@@ -1078,21 +1230,78 @@ def add_sub_menu(menu, name):
 
 
 def add_luts(submenu):
-    """`Menus.addLuts`, `Menus.java:491-514` — **the seam
-    [#70](https://github.com/aseeber/PyFiji/issues/70) fills.**
+    """`Menus.addLuts`, `Menus.java:492-515` — one row per `.lut` file in `luts/`,
+    **36 on the team's install**.
 
-    ij1 lists `IJ.getDirectory("luts")`, adds an **unconditional separator** (`:502`) and
-    then one row per `.lut` file, with `_` turned into a space only when the name has no
-    space of its own (`:505-506`). 36 rows on the team's install.
+        String path = IJ.getDirectory("luts");
+        if (path==null) return;
+        File f = new File(path);
+        String[] list = null;
+        if (applet==null && f.exists() && f.isDirectory()) list = f.list();
+        if (list==null) return;
+        if (IJ.isLinux() || IJ.isMacOSX()) Arrays.sort(list);
+        submenu.addSeparator();
+        for (int i=0; i<list.length; i++) {
+            String name = list[i];
+            if (name.endsWith(".lut")) {
+                name = name.substring(0,name.length()-4);
+                if (name.contains("_") && !name.contains(" "))
+                    name = name.replace("_", " ");
+                ... submenu.add(new MenuItem(name)); nPlugins++; } }
 
-    Called here rather than left out of `add_sub_menu`, because *where* it is called is
-    this ticket's business — the separator lands between `Image ▸ Lookup Tables`' fifteen
-    props rows and the folder's, and a later ticket adding the call itself would have to
-    re-derive that. `IJ.getDirectory("luts")` is still refused by name (`ij.get_directory`
-    keeps `"luts"` in `_UNBUILT_ARMS`), so this returns having done nothing and the
-    refusal's stated reason — one line, not taken — stays true.
+    FOUR THINGS THE ROWS TURN ON
+    ============================
+    **ij1 does not sort on Windows** (`:500-501`) — `Arrays.sort` is guarded by
+    `IJ.isLinux() || IJ.isMacOSX()`, so on ADR 0001's branch the order is whatever
+    `File.list()` returns, i.e. the filesystem's. `os.listdir` is the same call and on
+    NTFS both come back case-insensitively collated, which is why
+    `docs/wayfinder/luts-listing.tsv`'s order *looks* sorted while the code below has no
+    sort in it. Committing that listing is what makes the distinction assertable: a
+    reading that sorted would agree with the measurement on this directory and disagree
+    on the first one holding `a.lut` and `B.lut`.
+
+    **The separator at `:502` is unconditional and outside the loop**, so an install with
+    a `luts/` directory holding no `.lut` file still gains a separator row — and
+    `docs/wayfinder/command-inventory.tsv` counts separators as rows with an `idx`, so
+    that one is measured (`Image ▸ Lookup Tables` idx 15) rather than inferred. It is also
+    *after* the two early returns, so no directory means no separator either.
+
+    **`_` becomes a space only when the name has no space already** (`:507-508`), after
+    the `.lut` is stripped. One filename cannot be on both sides of that `&&`, which is
+    why the fixture holds a pair: `Fixture_Ramp.lut` becomes `Fixture Ramp` and
+    `fixture invert.lut` keeps its space. Both are `.replace` over the *whole* name, so a
+    name with two underscores loses both.
+
+    **`nPlugins++` at `:512` but no `pluginsTable.put`** — a LUT row is a menu item and
+    nothing else, which is the whole reason these rows need
+    [ADR 0018](../../../docs/adr/0018-refusal-classes.md)'s `NeedsMechanism`:
+    `Executer.runCommand`'s `loadLut` rung answers them off the label
+    (`Executer.java:211-237`, which spells the label back into a filename four different
+    ways before giving up).
+
+    Called from `add_sub_menu` rather than from `add_menu_bar`, because that is ij1's own
+    call site (`:486-487`) and *where* decides which side of the separator the props rows
+    land on.
     """
-    return None
+    from pyfiji.ij1 import ij
+
+    path = ij.get_directory("luts")                                  # :493
+    if path is None:
+        return                                                       # :494
+    if not (os.path.exists(path) and os.path.isdir(path)):           # :495, :497
+        return                                                       # :499, list stays None
+    listing = os.listdir(path)                                       # :498, File.list()
+    # `:500-501` — `Arrays.sort(list)` on Linux and macOS only. ADR 0001 pins Windows,
+    # so the sort is deliberately absent rather than forgotten; see the docstring.
+    submenu.add_separator()                                          # :502
+    for name in listing:                                             # :503-504
+        if name.endswith(".lut"):                                    # :505
+            name = name[:-4]                                         # :506
+            if "_" in name and " " not in name:                      # :507
+                name = name.replace("_", " ")                        # :508
+            submenu.add(MenuItem(name))                              # :509-510
+            global _n_plugins
+            _n_plugins += 1                                          # :512
 
 
 def add_open_recent_sub_menu(menu):
@@ -1123,30 +1332,213 @@ def add_open_recent_sub_menu(menu):
     `File ▸ Open Samples` derives, so `getMenu(path, True)` would read `open01`-`open30`
     into this submenu. The safety comes from the *caller* passing `false`, not from the key.
 
-    The loop reads 15 paths on the team's machine and is #70's, because a path is a row
-    whose label is a filename and #70 owns that class of row.
+    **The loop's key is `"recent" + (i/10)%10 + i%10`**, so it is `recent00`-`recent14`
+    with a two-digit tail and never `recent0`. `MAX_OPEN_RECENT_ITEMS` is 15 and the
+    team's file holds exactly 15 keys, so the count on screen is a **cap this machine
+    happens to have reached** rather than a number the file chose — `addOpenRecentItem`
+    (`:1444-1460`) is the other half, dropping index 14 to insert at 0.
+
+    **Every row's label is an absolute path, and that is this map's one redaction
+    hazard.** ij1 shows the last fifteen files a user opened; on this machine those
+    include a company drive with project and colleague names in it. PyFiji showing them at
+    run time is correct — it is the same file ij1 reads — but `docs/wayfinder`'s reference
+    writes them `<recent N>` and `docs/wayfinder/ij-prefs-fixture.txt` holds synthetic
+    `C:\\fixture\\fileNNN.tif` paths, so no test ever sees a real one.
+    `tools/redaction_sweep.py --check` is what keeps that true.
     """
+    from pyfiji.ij1 import prefs
+
     global _open_recent_menu
     _open_recent_menu = get_menu("File>Open Recent")                 # :414
+    for i in range(MAX_OPEN_RECENT_ITEMS):                           # :415
+        path = prefs.get_string(f"recent{(i // 10) % 10}{i % 10}")   # :416
+        if path is None:
+            break                                                    # :417
+        _open_recent_menu.add(MenuItem(path))                        # :418-419
     menu.add(_open_recent_menu)                                      # :422
     return _open_recent_menu
 
 
 def get_examples_menu():
-    """`Menus.getExamplesMenu`, `Menus.java:285-378` — **the third seam
-    [#70](https://github.com/aseeber/PyFiji/issues/70) fills.**
+    """`Menus.getExamplesMenu`, `Menus.java:286-404` — **85 rows written out longhand**,
+    in seven submenus, and the one generator on map #64 that reads nothing at all.
 
-    85 `addExample` calls across five submenus, then a separator and the
-    `Autorun Examples` checkbox. Every row's action is a **filename** rather than its
-    label (`addExample` does `item.setActionCommand(command)`, `:406-411`), which is why
-    the inventory reads them as file-driven when they are source: `MenuItem.action_command`
-    exists on this module's own item class so that distinction has somewhere to land.
+    THE ROWS ARE SOURCE, AND THE INVENTORY READ THEM AS FILES
+    =========================================================
+    `docs/wayfinder/command-inventory.tsv` files these 85 as file-driven, one per bundled
+    script, and they are not: every one is an `addExample` call in this method. What made
+    them look file-driven is `addExample` itself (`:406-411`):
 
-    Returns the empty `Examples` menu, because the *placement* is this ticket's:
-    `addMenuBar` adds `Open as Panel` to it (`:250`) and then `help.add(examplesMenu)`
-    (`:251`), so the one row here is `addMenuBar`'s and the eighty-five are #70's.
+        MenuItem item = new MenuItem(label);
+        menu.add(item);
+        item.setActionCommand(command);
+
+    — the item's **action command is a filename** where its label is a title, so a probe
+    reading action commands out of a running instance sees `Example_Plot_.ijm` and
+    concludes a folder was scanned. It is the only place in the tree where label and
+    action diverge, which is why `MenuItem.action_command` exists on this module's item
+    class. The consequence for PyFiji is that these rows survive with **no install**: they
+    are part of ADR 0017's install-independent floor, and the files they name are
+    `Editor.openExample`'s problem rather than this method's.
+
+    **Nothing here is conditional.** The measured per-submenu counts match the source
+    exactly — Plots 14, Tools 6, Macro 19, JavaScript 30, BeanShell 5, Python 4, Java 7 —
+    so the *85 against ~81 on screen* discrepancy map #64 was charted with was a miscount
+    and not a filter. `grep -c 'addExample('` counted the method's own declaration.
+
+    **Six of the 85 are not `Editor.openExample`'s, and the entry column says which.**
+    Four name an ij1 class — `Plugin`, `Plugin Filter`, `Plugin Frame` and `Plugin Tool`
+    are `ij.plugin.NewPlugin("plugin"/"filter"/"frame"/"plugin-tool")` — and two are
+    `script:Examples/Plasma_Cloud.rb`, a Ruby path belonging with
+    [#71](https://github.com/aseeber/PyFiji/issues/71)'s half. So `executer` branches on
+    the entry rather than treating the 85 as uniform, and 79 have no entry at all.
+
+    TWO ROWS THAT ARE NOT AMONG THE 85
+    ==================================
+    `Autorun Examples` is a `CheckboxMenuItem` (`:398-401`) whose state is
+    `Prefs.autoRunExamples` — `options2` bit 6, absent from the team's file and from the
+    fixture, so ij1's non-Mac default leaves it **off** and the measurement agrees. It is
+    the tenth checkbox in the tree.
+
+    `Open as Panel` is **not this method's**: `addMenuBar` adds it at `:250`, after this
+    returns and before `help.add(examplesMenu)` at `:251`, which is why it is the last row
+    of the submenu and the only one here with a command-table entry.
+
+    The 85 calls below are **generated from ij1's source rather than retyped**, for the
+    reason `tests/fiji_rows.py` gives about the measured TSVs. `submenu.addActionListener`
+    (`:303` and its six siblings) has no line here: ij1 binds the listener per submenu
+    because AWT dispatches to the *menu*, where `ui/main_window` makes one `QAction` per
+    item — a divergence in the toolkit's event model, not in the rows.
     """
-    return Menu("Examples")
+    from pyfiji.ij1 import prefs
+
+    menu = Menu("Examples")                                          # :287
+    submenu = Menu("Plots")                                     # :288
+    add_example(submenu, "Example Plot", "Example_Plot_.ijm")   # :289
+    add_example(submenu, "Semi-log Plot", "Semi-log_Plot_.ijm") # :290
+    add_example(submenu, "Arrow Plot", "Arrow_Plot_.ijm")       # :291
+    add_example(submenu, "Damped Wave Plot", "Damped_Wave_Plot_.ijm") # :292
+    add_example(submenu, "Dynamic Plot", "Dynamic_Plot_.ijm")   # :293
+    add_example(submenu, "Dynamic Plot 2D", "Dynamic_Plot_2D_.ijm") # :294
+    add_example(submenu, "Custom Plot Symbols", "Custom_Plot_Symbols_.ijm") # :295
+    add_example(submenu, "Histograms", "Histograms_.ijm")       # :296
+    add_example(submenu, "Bar Charts", "Bar_Charts_.ijm")       # :297
+    add_example(submenu, "Shapes", "Plot_Shapes_.ijm")          # :298
+    add_example(submenu, "Plot Styles", "Plot_Styles_.ijm")     # :299
+    add_example(submenu, "Random Data", "Random_Data_.ijm")     # :300
+    add_example(submenu, "Plot Results", "Plot_Results_.ijm")   # :301
+    add_example(submenu, "Plot With Spectrum", "Plot_With_Spectrum_.ijm") # :302
+    menu.add(submenu)                                           # :304
+    submenu = Menu("Tools")                                     # :306
+    add_example(submenu, "Annular Selection", "Annular_Selection_Tool.ijm") # :307
+    add_example(submenu, "Big Cursor", "Big_Cursor_Tool.ijm")   # :308
+    add_example(submenu, "Circle Tool", "Circle_Tool.ijm")      # :309
+    add_example(submenu, "Point Picker", "Point_Picker_Tool.ijm") # :310
+    add_example(submenu, "Star Tool", "Star_Tool.ijm")          # :311
+    add_example(submenu, "Animated Icon Tool", "Animated_Icon_Tool.ijm") # :312
+    menu.add(submenu)                                           # :314
+    submenu = Menu("Macro")                                     # :316
+    add_example(submenu, "Sphere", "Sphere.ijm")                # :317
+    add_example(submenu, "Dialog Box", "Dialog_Box.ijm")        # :318
+    add_example(submenu, "Process Folder", "Batch_Process_Folder.ijm") # :319
+    add_example(submenu, "OpenDialog Demo", "OpenDialog_Demo.ijm") # :320
+    add_example(submenu, "Save All Images", "Save_All_Images.ijm") # :321
+    add_example(submenu, "Sine/Cosine Table", "Sine_Cosine_Table.ijm") # :322
+    add_example(submenu, "Non-numeric Table", "Non-numeric_Table.ijm") # :323
+    add_example(submenu, "Overlay", "Overlay.ijm")              # :324
+    add_example(submenu, "Stack Overlay", "Stack_Overlay.ijm")  # :325
+    add_example(submenu, "Array Functions", "Array_Functions.ijm") # :326
+    add_example(submenu, "Dual Progress Bars", "Dual_Progress_Bars.ijm") # :327
+    add_example(submenu, "Grab Viridis Colormap", "Grab_Viridis_Colormap.ijm") # :328
+    add_example(submenu, "Custom Measurement", "Custom_Measurement.ijm") # :329
+    add_example(submenu, "Synthetic Images", "Synthetic_Images.ijm") # :330
+    add_example(submenu, "Spiral Rotation", "Spiral_Rotation.ijm") # :331
+    add_example(submenu, "Curve Fitting", "Curve_Fitting.ijm")  # :332
+    add_example(submenu, "Colors of 2021", "Colors_of_2021.ijm") # :333
+    add_example(submenu, "Turtle Graphics", "Turtle_Graphics.ijm") # :334
+    add_example(submenu, "Easter Eggs", "Easter_Eggs.ijm")      # :335
+    menu.add(submenu)                                           # :337
+    submenu = Menu("JavaScript")                                # :339
+    add_example(submenu, "Sphere", "Sphere.js")                 # :340
+    add_example(submenu, "Plasma Cloud", "Plasma_Cloud.js")     # :341
+    add_example(submenu, "Cloud Debugger", "Cloud_Debugger.js") # :342
+    add_example(submenu, "Synthetic Images", "Synthetic_Images.js") # :343
+    add_example(submenu, "Points", "Points.js")                 # :344
+    add_example(submenu, "Spiral Rotation", "Spiral_Rotation.js") # :345
+    add_example(submenu, "Example Plot", "Example_Plot.js")     # :346
+    add_example(submenu, "Semi-log Plot", "Semi-log_Plot.js")   # :347
+    add_example(submenu, "Arrow Plot", "Arrow_Plot.js")         # :348
+    add_example(submenu, "Dynamic Plot", "Dynamic_Plot.js")     # :349
+    add_example(submenu, "Plot Styles", "Plot_Styles.js")       # :350
+    add_example(submenu, "Plot Random Data", "Plot_Random_Data.js") # :351
+    add_example(submenu, "Histogram Plots", "Histogram_Plots.js") # :352
+    add_example(submenu, "JPEG Quality Plot", "JPEG_Quality_Plot.js") # :353
+    add_example(submenu, "Process Folder", "Batch_Process_Folder.js") # :354
+    add_example(submenu, "Sine/Cosine Table", "Sine_Cosine_Table.js") # :355
+    add_example(submenu, "Non-numeric Table", "Non-numeric_Table.js") # :356
+    add_example(submenu, "Overlay", "Overlay.js")               # :357
+    add_example(submenu, "Stack Overlay", "Stack_Overlay.js")   # :358
+    add_example(submenu, "Dual Progress Bars", "Dual_Progress_Bars.js") # :359
+    add_example(submenu, "Gamma Adjuster", "Gamma_Adjuster.js") # :360
+    add_example(submenu, "Custom Measurement", "Custom_Measurement.js") # :361
+    add_example(submenu, "Terabyte VirtualStack", "Terabyte_VirtualStack.js") # :362
+    add_example(submenu, "Event Listener", "Event_Listener.js") # :363
+    add_example(submenu, "FFT Filter", "FFT_Filter.js")         # :364
+    add_example(submenu, "Curve Fitting", "Curve_Fitting.js")   # :365
+    add_example(submenu, "Overlay Text", "Overlay_Text.js")     # :366
+    add_example(submenu, "Crop Multiple Rois", "Crop_Multiple_Rois.js") # :367
+    add_example(submenu, "Show all LUTs", "Show_all_LUTs.js")   # :368
+    add_example(submenu, "Dialog Demo", "Dialog_Demo.js")       # :369
+    menu.add(submenu)                                           # :371
+    submenu = Menu("BeanShell")                                 # :372
+    add_example(submenu, "Sphere", "Sphere.bsh")                # :373
+    add_example(submenu, "Example Plot", "Example_Plot.bsh")    # :374
+    add_example(submenu, "Semi-log Plot", "Semi-log_Plot.bsh")  # :375
+    add_example(submenu, "Arrow Plot", "Arrow_Plot.bsh")        # :376
+    add_example(submenu, "Sine/Cosine Table", "Sine_Cosine_Table.bsh") # :377
+    menu.add(submenu)                                           # :379
+    submenu = Menu("Python")                                    # :380
+    add_example(submenu, "Sphere", "Sphere.py")                 # :381
+    add_example(submenu, "Animated Gaussian Blur", "Animated_Gaussian_Blur.py") # :382
+    add_example(submenu, "Spiral Rotation", "Spiral_Rotation.py") # :383
+    add_example(submenu, "Overlay", "Overlay.py")               # :384
+    menu.add(submenu)                                           # :386
+    submenu = Menu("Java")                                      # :387
+    add_example(submenu, "Sphere", "Sphere_.java")              # :388
+    add_example(submenu, "Plasma Cloud", "Plasma_Cloud.java")   # :389
+    add_example(submenu, "Gamma Adjuster", "Gamma_Adjuster.java") # :390
+    add_example(submenu, "Plugin", "My_Plugin.java")            # :391
+    add_example(submenu, "Plugin Filter", "Filter_Plugin.java") # :392
+    add_example(submenu, "Plugin Frame", "Plugin_Frame.java")   # :393
+    add_example(submenu, "Plugin Tool", "Prototype_Tool.java")  # :394
+    menu.add(submenu)                                           # :396
+    menu.add_separator()                                        # :397
+    item = MenuItem("Autorun Examples", checkbox=True)               # :398
+    menu.add(item)                                                   # :399
+    item.state = prefs.auto_run_examples()                           # :401
+    return menu                                                      # :403
+
+
+def add_example(menu, label, command):
+    """`Menus.addExample`, `Menus.java:406-411` — the three lines that make a
+    `Help ▸ Examples` row a different kind of row.
+
+        MenuItem item = new MenuItem(label);
+        menu.add(item);
+        item.setActionCommand(command);
+
+    **No `pluginsTable.put` and no `nPlugins++`.** `addPlugInItem` does both and
+    `addExample` does neither, so these 85 rows are outside `Menus.getCommands()` entirely
+    — which is why `Executer.runCommand`'s `else` branch has an `Editor.openExample(cmd)`
+    rung (`Executer.java:163-166`) and why the label alone is not enough to answer one.
+
+    `command` is a **filename**, and the divergence from the label is the whole point: a
+    reader of the running instance's action commands sees `Sphere.js` and concludes a
+    folder was scanned. Six of the 85 do have a table entry, put there by Fiji's bridge
+    rather than by this method — see the caller.
+    """
+    item = MenuItem(label, action_command=command)                   # :407, :409
+    menu.add(item)                                                   # :408
 
 
 def get_menu(menu_name, read_from_props=False):
@@ -1378,17 +1770,118 @@ def install_jar_plugins():
 
 
 def install_macros():
-    """`Menus.installMacros`, `Menus.java:655-663` — **the seam
-    [#70](https://github.com/aseeber/PyFiji/issues/70) fills**, four rows on the team's
-    install, from the `.ijm`/`.js`/`.py`/`.bsh` files in `plugins/`.
+    """`Menus.installMacros`, `Menus.java:657-663` — **the seam
+    [#69](https://github.com/aseeber/PyFiji/issues/69) fills, not #70's.**
 
-    `installMacro` (`:667-694`) is the interesting half: it turns a file name into a
+    Its javadoc is the whole correction: *"Installs macros and scripts located in the
+    **plugins** folder."* `macroFiles` is filled by `getPlugins()` (`:1084`, `:1124`,
+    `:1146`), so this is the folder scan's other half and it is empty until that scan
+    exists — which makes it #69's by the same rule as `install_jar_plugins`.
+
+    **#68's seam table mapped #70's "4 macros" here and that was wrong.** Those four rows
+    are in `Plugins ▸ Macros`, and nothing in this method can put a row there: `installMacro`
+    (`:667-694`) sends every file to `pluginsMenu` or a `Plugins ▸ <dir>` submenu named after
+    the folder it sat in. The four come from `StartupMacros.fiji.ijm` by way of
+    `install_startup_macro_set` below — a different method, a different directory and a call
+    site outside `addMenuBar` altogether. Enumerating the team's `plugins/` tree the way
+    `getPlugins` does finds **32** files matching `validMacroName`, so the count was not
+    four either.
+
+    `installMacro` is the interesting half when #69 arrives: it turns a file name into a
     command by replacing `_` with a space, stripping the extension, and appending
     `" Macro"` when the label is already taken — then inserts it with `addOrdered`, which
-    is the alphabetical insert `addSorted` also uses. `macroFiles` is filled by
-    `getPlugins()`, so this is empty until #69's scan exists.
+    is the alphabetical insert `addSorted` also uses.
     """
     return None
+
+
+def install_startup_macro_set():
+    """`Menus.installStartupMacroSet`, `Menus.java:1595-1621` — the macro set, and **the
+    one generator on this map whose ij1 path cannot find the file Fiji ships**.
+
+        if (macrosPath==null) { MacroInstaller.installFromJar("/macros/StartupMacros.txt"); return; }
+        String path = macrosPath + "StartupMacros.txt";
+        File f = new File(path);
+        if (!f.exists()) {
+            path = macrosPath + "StartupMacros.ijm";
+            f = new File(path);
+            if (!f.exists()) { (new MacroInstaller()).installFromIJJar("/macros/StartupMacros.txt"); return; }
+        } else {
+            if ("StartupMacros.fiji.ijm".equals(f.getName())) path = f.getPath();
+        }
+        ... mi.installStartupMacros(path); nMacros += mi.getMacroCount();
+
+    **Called from `ImageJ.java:193`, not from `addMenuBar`** — *"add custom tools"*, after
+    `IJ.init` and before the frame is packed. That is why #68 could not place it and why
+    #70 gains a fifth seam: every other generator on this map runs inside the build.
+
+    `:1610` IS UNREACHABLE, AND IT IS THE LINE THAT LOOKS LIKE FIJI SUPPORT
+    ======================================================================
+    `f` on that branch was constructed from `macrosPath + "StartupMacros.txt"`, so
+    `f.getName()` is `StartupMacros.txt` and can never equal `StartupMacros.fiji.ijm`. The
+    test is dead, and it is dead in the one direction that matters: **Fiji's install holds
+    `macros/StartupMacros.fiji.ijm` and neither of the two names this method looks for**,
+    so on the team's machine both `exists()` calls fail and the fallback rung runs.
+
+    That fallback adds **no menu row**, which is why the dead line has stayed invisible:
+    `installFromIJJar` reads ij1's own bundled `macros/StartupMacros.txt`, whose four
+    macros are `Developer Menu Built-in Tool`, `Brush Built-in Tool`,
+    `Flood Filler Built-in Tool` and `Arrow Built-in Tool` — every one a *tool* by
+    `is_tool`, because the hyphen that predicate wants is the one in **`Built-in`**. So
+    stock ij1 code, given Fiji's install, puts nothing in `Plugins ▸ Macros`.
+
+    **What does put Fiji's five items there is `toolbar.restore_tools`**, which reaches
+    `Toolbar.installStartupMacros` (`Toolbar.java:1606-1620`) — a ladder with a *working*
+    third rung for `StartupMacros.fiji.ijm`. `restoreTools` (`:1597-1604`) is public,
+    static, and has **no caller anywhere in `ij/`**, so Fiji's legacy layer is what calls
+    it. See `docs/wayfinder/fiji-vs-imagej1.md`; the rows themselves are generated by ij1
+    code out of the install's own file, which is ADR 0017's read-the-install rung and not a
+    table.
+
+    WHY `nMacros` IS 17 AND THE SUBMENU GAINS FIVE ITEMS
+    ===================================================
+    `getMacroCount()` is `macroNames.size()` (`MacroInstaller.java:526-528`) — every
+    declaration, tools and `AutoRun` included — and it accumulates across
+    `installLibrary` and `installStartupMacros` on the **same** installer (`:1617-1619`).
+    Fiji's file declares 14. `docs/wayfinder/startup-line-reference.tsv` measures 17, so
+    three more arrive from `install_macros`' plugins-folder scan, which is #69's to
+    explain. Five of the 14 become items: four rows and one separator, the separator being
+    a macro literally named `-`.
+
+    `Library.txt` (`:1613-1615`) is absent from the team's install, so `installLibrary` does
+    not run; it adds no row in any case.
+    """
+    from pyfiji.ij1 import macro_installer
+
+    global _n_macros
+    macros = macros_path()
+    if macros is None:                                               # :1596
+        # `:1597` — `installFromJar("/macros/StartupMacros.txt")`, ij1's own bundled copy.
+        # Not shipped: its four macros are all tools by `is_tool`, so it adds no row on any
+        # path, and vendoring a macro file that produces nothing on screen would be a
+        # sixth source with no observable.
+        return None
+    path = macros + "StartupMacros.txt"                              # :1600
+    if not os.path.exists(path):                                     # :1602
+        path = macros + "StartupMacros.ijm"                          # :1603
+        if not os.path.exists(path):                                 # :1605
+            # `:1606` — `installFromIJJar`, the same bundled copy and the same nothing.
+            # **This is the rung Fiji's install takes**, every launch: see above.
+            return None
+    else:
+        # `:1609-1610` — `if ("StartupMacros.fiji.ijm".equals(f.getName())) path = f.getPath();`
+        # Transcribed as a comment and not as code, because `f` here is the `.txt` path and
+        # the test can never pass. Writing it out as an `if` would put a line in this
+        # module that a reader could believe was what finds Fiji's file, which is the
+        # mistake `CONTEXT.md`'s twelfth caution is about — and unlike the two redundant
+        # lines #68 found, this one is not merely inert: it is why `Toolbar.restoreTools`
+        # has to exist.
+        pass
+    with open(path, encoding="latin-1") as f:                        # MacroInstaller:246
+        text = f.read()
+    rows, _ = macro_installer.install(text)                          # :1618-1619
+    _n_macros += len(_macro_names)                                   # :1620
+    return rows
 
 
 def add_plugins_menu():
@@ -1560,16 +2053,23 @@ def add_menu_bar():
 
     image = get_menu("Image")                                        # :158
     image_type = get_menu("Image>Type")                              # :159
+    # `:160-164` and `:166-169` assign **nine named fields** — `gray8Item` through
+    # `HSB32Item` — and `updateMenus` (`:1234-1290`) is the only reader: it clears all
+    # nine and sets one from the current image's type. `_type_items` is those fields, and
+    # keeping them is what stops the *tenth* checkbox from being caught up in it. #70's
+    # `Autorun Examples` is that tenth, and until it existed "every checkbox in the tree"
+    # and "the nine type rows" were the same set — so `ui/` could read `item.checkbox`
+    # and be accidentally right.
     for label in ("8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color"):
-        add_checkbox_item(image_type, label,
-                          f'ij.plugin.Converter("{label}")')          # :160-164
+        _type_items[label] = add_checkbox_item(
+            image_type, label, f'ij.plugin.Converter("{label}")')      # :160-164
     # `:165` — `imageType.add(new MenuItem("-"))`, not `addSeparator()`. The tenth row
     # of `Image ▸ Type`, and #22's finding: the inventory counts nine checkboxes as ten
     # and so loses it, which made this submenu 240 px against Fiji's 269.
     image_type.add(MenuItem("-"))                                    # :165
     for label in ("RGB Stack", "HSB Stack", "HSB (32-bit)", "Lab Stack"):
-        add_checkbox_item(image_type, label,
-                          f'ij.plugin.Converter("{label}")')          # :166-169
+        _type_items[label] = add_checkbox_item(
+            image_type, label, f'ij.plugin.Converter("{label}")')      # :166-169
     image.add(image_type)                                            # :170
     image.add_separator()                                            # :172
     get_menu("Image>Adjust", True)                                    # :173

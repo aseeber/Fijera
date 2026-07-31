@@ -877,6 +877,32 @@ def bit(b: Bit) -> bool:
     return bool(get(word) & b.mask)
 
 
+#: `Prefs.autoRunExamples`'s in-memory override, set by `ImageJ.itemStateChanged`
+#: (`ImageJ.java:347`). `None` means *nobody has toggled it*, so `bit()`'s answer stands.
+#: A separate slot rather than editing the loaded word, because `options2` is a **read** of
+#: the file and this is a *field assignment* — ij1 sets the field and rewrites the word only
+#: in `savePreferences`, which PyFiji does not do (ADR 0011).
+_auto_run_examples: bool | None = None
+
+
+def set_auto_run_examples(value: bool) -> None:
+    """`Prefs.autoRunExamples = …`, the assignment at `ImageJ.java:347`.
+
+    In memory only. ij1 would carry it into `IJ_Prefs.txt` on quit; PyFiji never writes that
+    file, so a toggle survives the launch and not the process — which is the same shape every
+    other preference has here."""
+    global _auto_run_examples
+    _auto_run_examples = value
+
+
+def auto_run_examples() -> bool:
+    """`Prefs.autoRunExamples`, whichever of the two writers spoke last: the load
+    (`Prefs.java:592`) or the checkbox (`ImageJ.java:347`)."""
+    if _auto_run_examples is not None:
+        return _auto_run_examples
+    return bit(AUTO_RUN_EXAMPLES_BIT)
+
+
 def reset() -> None:
     """Back to defaults with no file — a fresh launch on a machine with no prefs.
     Tests rely on this, and on it clearing the read log so `load` can be called.
@@ -900,8 +926,12 @@ def reset() -> None:
     _file.clear()
     _read.clear()
     global _loaded_path, _imagej_dir, _props_loaded, _properties_path, _images_url
+    global _auto_run_examples
     _loaded_path = None
     _imagej_dir = None
+    # The checkbox's in-memory override, for the same reason as everything else here: a
+    # toggle in one test would otherwise decide how `Help ▸ Examples` renders in the next.
+    _auto_run_examples = None
     # **`IJ_Props.txt` goes too, and for the same reason the capture does**: which of
     # its two rungs answers depends on `--ijpath`, so a props table left behind by a
     # test that pointed at an install would be the *install's* menu rows in a test that
@@ -1329,6 +1359,26 @@ USE_FILE_CHOOSER_BIT = Bit(
          "#33's lesson, and this note is where a later reader meets it.",
 )
 
+AUTO_RUN_EXAMPLES_BIT = Bit(
+    "AUTO_RUN_EXAMPLES", 6, "Prefs.autoRunExamples", loaded=True, default=False,
+    note="Prefs.java:58 for the constant, `:592` for the load, in `options2`. **The "
+         "field's declared default and its loaded default disagree, and the loaded one "
+         "wins.** `Prefs.java:166` is `public static boolean autoRunExamples = true;`, so "
+         "a reader who stopped at the declaration would have `Help ▸ Examples ▸ Autorun "
+         "Examples` checked; `loadOptions` then overwrites it with "
+         "`(options2&AUTO_RUN_EXAMPLES)!=0`, and `defaultOptions` on a non-Mac platform is "
+         "`USE_FILE_CHOOSER` alone (`:584`) — bit 1, not bit 6. So a file with no "
+         "`options2` key leaves this **false**, which is what the team's file and "
+         "`docs/wayfinder/ij-fixture` both have and what "
+         "`docs/wayfinder/command-inventory.tsv` measures as `checkbox:off`.\n"
+         "\n"
+         "The one preference on this map that decides how a *row* renders rather than "
+         "what a command does: `Menus.getExamplesMenu` reads it at `:401` while building "
+         "the tree, so it is the only `CheckboxMenuItem` state in the whole menu bar that "
+         "is not `addCheckboxItem`'s hard-coded false. Read through "
+         "`bit(AUTO_RUN_EXAMPLES_BIT)` for #70.",
+)
+
 OPTIONS_BITS: tuple[Bit, ...] = (
     MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
     ANTIALIASED_TOOLS_BIT, ANTIALIASING_BIT, DOUBLE_BUFFER_BIT,
@@ -1339,7 +1389,7 @@ OPTIONS_BITS: tuple[Bit, ...] = (
 #: bit of `options2` that was not in this tuple would be masked against `options` —
 #: silently, and with an answer that is sometimes right. `USE_FILE_CHOOSER` at
 #: position 1 would have read `ANTIALIASING`'s bit out of the wrong word.
-OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT,)
+OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT, AUTO_RUN_EXAMPLES_BIT)
 
 #: The four bits of the team's `prefs.options` that differ from ij1's default,
 #: none of which is loaded. Their arithmetic is asserted in the test suite:

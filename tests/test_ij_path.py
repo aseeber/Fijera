@@ -392,19 +392,41 @@ def test_those_arms_return_none_for_ij1s_own_null(tmp_path):
     assert ij.get_directory("macros") is None
 
 
-def test_luts_still_refuses_and_its_reason_is_still_true(tmp_path):
-    """TIER 2. `:1872-1877` is one line — `Prefs.getImageJDir() + "luts" +
-    File.separator` — and it is still not transcribed, which is #46's rule about arms
-    taken for free. The refusal must **name** the mechanism, so a reader who meets it
-    knows what they are waiting for.
+def test_the_luts_arm_is_built_now_and_answers_off_the_shared_directory(tmp_path):
+    """TIER 2, and **the test that had to move when #70 took the arm.**
+
+    This asserted a refusal through #46 and #75, both of which declined `"luts"` on the
+    same rule — *an arm taken for free is how a scope grows a rung nobody measured*. #70
+    is the ticket that needs it: `Menus.addLuts` is its only ij1 caller (`:493`), and 36
+    `Image ▸ Lookup Tables` rows come out of the directory it returns. A refusal that says
+    *"deliberately not taken"* is honest only while nobody has taken it, so the test says
+    so out loud rather than being quietly deleted.
+
+    `:1872-1877` is `Prefs.getImageJDir() + "luts" + File.separator`, so this asserts the
+    two things that reading gives: it is built on the **shared** directory notion rather
+    than on its own, and its `None` is ij1's own for an ImageJ directory that was not
+    found.
     """
-    from pyfiji.ij1.image_converter import NotTranscribed
     _install(tmp_path)
     prefs.set_home_dir(str(tmp_path))
     menus.setup_plugins_and_macros_paths()
-    with pytest.raises(NotTranscribed) as e:
-        ij.get_directory("luts")
-    assert "luts" in str(e.value)
+    assert ij.get_directory("luts") == str(tmp_path) + ij.FILE_SEPARATOR + "luts" \
+        + ij.FILE_SEPARATOR
+    # Built on the shared notion, not on a second one: moving `prefs.imagej_dir` moves
+    # this. Equality against the literal above alone cannot tell those apart, which is
+    # the argument `test_the_facade_really_delegates_rather_than_recomputing` makes for
+    # the `"imagej"` arm.
+    assert ij.get_directory("luts").startswith(prefs.imagej_dir())
+
+
+def test_the_luts_arm_is_none_when_there_is_no_imagej_directory(monkeypatch):
+    """TIER 2. `:1874` and `:1876-1877` — `if (ijdir!=null) … else dir = null`.
+
+    **A third shape of `None` in this method**, beside `"plugins"` and `"macros"`, and all
+    three mean *ij1 has no such directory* rather than *PyFiji has not built this*. That
+    distinction is the whole reason the ten unbuilt arms raise instead."""
+    monkeypatch.setattr(prefs, "imagej_dir", lambda: None)
+    assert ij.get_directory("luts") is None
 
 
 # -- the fixture install, docs/wayfinder/ij-fixture/ ----------------------------------

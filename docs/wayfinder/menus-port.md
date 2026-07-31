@@ -126,12 +126,21 @@ not an omission:
 | seam | ij1 | rows | ticket |
 | --- | --- | --- | --- |
 | `install_jar_plugins` | `:652`, last | 383 | [#69](https://github.com/aseeber/PyFiji/issues/69) |
-| `install_macros` | `:653` | 4 | [#70](https://github.com/aseeber/PyFiji/issues/70) |
-| `add_luts` | inside `addSubMenu`, `:486` | 36 | #70 |
-| `add_open_recent_sub_menu`'s loop | `:415-421` | 15 | #70 |
-| `get_examples_menu`'s 85 | `:285-378` | 85 + `Autorun` | #70 |
+| ~~`install_macros`~~ | `:657-663`, the **plugins** folder | — | #69, not #70 |
+| ~~`add_luts`~~ | inside `addSubMenu`, `:486` | 36 | built by #70 |
+| ~~`add_open_recent_sub_menu`'s loop~~ | `:415-421` | 15 | built by #70 |
+| ~~`get_examples_menu`'s 85~~ | `:285-378` | 85 + `Autorun` | built by #70 |
 | the legacy bridge | not ij1 | 103 | [#71](https://github.com/aseeber/PyFiji/issues/71) |
 | the right-click popup | `MacroInstaller`, not `Menus` | 12 | [#72](https://github.com/aseeber/PyFiji/issues/72) |
+
+> **Three of #70's four rows in this table were right and the fourth was not**
+> ([#70](https://github.com/aseeber/PyFiji/issues/70)). `install_macros` is
+> `Menus.installMacros`, whose javadoc says *"macros and scripts located in the **plugins**
+> folder"* — the folder scan's other half, and #69's. The four `Plugins ▸ Macros` rows come
+> from `Menus.installStartupMacroSet` (`:1595-1621`), called from **`ImageJ.java:193`**,
+> outside `addMenuBar` altogether — which is why this table could not have held it. There are
+> five items, not four: one is a macro named `-`. See
+> `docs/wayfinder/menus-generators.md`.
 
 `add_luts` is called from inside `add_sub_menu` rather than left out, because **where** it
 is called is this ticket's business: the separator lands between `Image ▸ Lookup Tables`'

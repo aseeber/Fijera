@@ -1335,6 +1335,28 @@ the true claim be what fails.
 and the two together are why *"which line is load-bearing"* is a question to answer by
 experiment rather than by reading.
 
+**A guard PyFiji adds can kill a guard ij1 has.**
+[#70](https://github.com/aseeber/PyFiji/issues/70) wrote `Editor.openExample`'s test as
+*"the command ends in one of five extensions **and** it is a row in the Examples tree"*. The
+second half was PyFiji's own, argued for on the grounds that a plugin row whose command
+happened to end `.py` should not be told PyFiji has no script editor. ij1 would tell it
+exactly that — it claims the command and then errors on the fetch — so the addition was a
+divergence; and because a command outside the tree failed the membership test anyway, it also
+made the extension test **unable to change an answer**. Mutation testing found it: the mutant
+that deleted ij1's own guard survived.
+
+The general shape is that a well-meant extra condition is two faults at once, and the second
+is invisible on a read: it turns the transcribed line into a line credited with a mechanism
+it no longer implements (the twelfth caution) *while the docstring still cites it*. The rule
+is that **an `and` PyFiji introduces needs the same justification as a divergence**, because
+it is one — and if a mutant on the ij1 half survives, the PyFiji half is why.
+
+**One caution about the cautions above.** Both of the redundant lines #68 found, and this
+one, were found the same way and by nothing else: a mutant that survived. Reading did not
+find them and neither did any test that passed. That is the argument for running the mutation
+pass on *every* ticket that transcribes a branch, rather than on the ones whose arithmetic
+looks risky.
+
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**
 ([#2](https://github.com/aseeber/PyFiji/issues/2)): the goal is all of Fiji's

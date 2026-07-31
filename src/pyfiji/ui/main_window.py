@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_menubar
 from pyfiji.ij1 import executer, image_plus, imagej, menus
+from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import drag_and_drop as drag_and_drop_ui
@@ -276,6 +277,16 @@ class MainWindow(QWidget):
         # itself, which is the same division ij1 has: `Menus` owns the build and `ImageJ`
         # receives the result. Until #68 this loop read a hand-written table and called the
         # plugins scan by hand; `ui/` now holds no menu content at all.
+        #
+        # **The macro set goes here, between the build and the widgets** — `ImageJ.java:189`
+        # is `IJ.init(this, applet)`, which builds the bar, and `:193` is
+        # `m.installStartupMacroSet(); //add custom tools`, four statements later and still
+        # inside the constructor. This method *is* that constructor's menu half, so the two
+        # calls belong to it and not to the entry point. `restore_tools` is Fiji's trigger
+        # for the same file and the only ladder that finds `StartupMacros.fiji.ijm`; see
+        # `menus.install_startup_macro_set`.
+        menus.install_startup_macro_set()                        # ImageJ.java:193
+        ij1_toolbar.restore_tools()                              # Fiji's own call
         for menu in menus.menu_bar().menus:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
             # know its *bar*, because Windows hangs it off the bar item's 19 px band
@@ -318,18 +329,47 @@ class MainWindow(QWidget):
                 continue
             act = self._add_row(qmenu, item)
             # `Menus.addCheckboxItem` marks these, and there are exactly ten:
-            # `Image ▸ Type`'s nine plus `Help ▸ Examples ▸ Autorun Examples`
-            # (`Menus.java:1236`, and #70 builds the tenth). Read off the item rather
-            # than by testing the label against `TYPE_ITEMS`, which is what the table
-            # forced and which would have made the Examples one a type row.
+            # `Image ▸ Type`'s nine plus `Help ▸ Examples ▸ Autorun Examples`.
+            # **Checkable off `item.checkbox`, but the type map off `menus.type_items()`**
+            # — and the two are not the same set, which is what #70 exposed by building
+            # the tenth. `update_type_checks` below does `setChecked(name == label)` over
+            # `_type_actions`, so an `Autorun Examples` entry in that dict would be
+            # unchecked by the next image shown: `updateMenus` (`Menus.java:1234-1290`)
+            # touches ij1's nine named fields and nothing else. Until the tenth checkbox
+            # existed, "every checkbox" and "the nine type rows" named one set and reading
+            # `item.checkbox` for both was accidentally right.
             if item.checkbox:
                 act.setCheckable(True)
-                self._type_actions[item.label] = act
-            # **The label IS the command** — ij1 strips the accelerator bracket before
-            # keying its table (`Menus.java:526-536`, then `:553`), so by the time a
-            # row exists there is nothing left to strip. `menus.row_command` existed to
-            # undo this module's own `^X` notation and is gone with it.
-            self._connect_command(act, item.label)
+                act.setChecked(item.state)           # CheckboxMenuItem.setState
+                if item.label in menus.type_items():
+                    self._type_actions[item.label] = act
+                # **A `CheckboxMenuItem` sends an `ItemEvent`, not an `ActionEvent`**, so all
+                # ten arrive at `ImageJ.itemStateChanged` (`:343-352`) and only *some* of them
+                # reach `doCommand`. `Autorun Examples` sets a preference and returns, which
+                # is why it is the one row on the bar with no command at all — see
+                # `imagej.item_state_changed`.
+                if imagej.is_item_state_only(item.label):
+                    act.toggled.connect(
+                        lambda checked, name=item.label:
+                        imagej.item_state_changed(name, checked))
+                    continue
+            # **The label is the command for every row but 85** — ij1 strips the
+            # accelerator bracket before keying its table (`Menus.java:526-536`, then
+            # `:553`), so by the time a row exists there is nothing left to strip.
+            #
+            # The exception is `addExample`'s `item.setActionCommand(command)`
+            # (`Menus.java:409`): AWT's `ActionEvent.getActionCommand()` returns the action
+            # command when one is set and the label otherwise, and `ImageJ.actionPerformed`
+            # builds its `Executer` from *that*. So `Help ▸ Examples ▸ Sphere` sends
+            # `Sphere.js`, which is why `Editor.openExample` can test five file extensions
+            # and be sure of its answer — and why #65's inventory read those rows as
+            # file-driven when they are 85 hard-coded calls.
+            command = item.action_command or item.label
+            # `QAction.data()` is PyFiji's stand-in for `MenuItem.getActionCommand()`, so a
+            # reader of the built widgets — `tools/command_survey.py` is the one that
+            # matters — can ask what a row *sends* rather than what it says.
+            act.setData(command)
+            self._connect_command(act, command)
 
     def _add_row(self, qmenu, item):
         """One `QAction` from one `ij1.menus.MenuItem`.
