@@ -115,18 +115,29 @@ def test_the_hollow_placeholder_row_is_gone():
     assert SUBMENU in menus.CODE_SUBMENUS
 
 
-def test_the_forty_two_leaves_are_the_inventorys_own_order():
-    """The second reference, and an independent one.
+def test_the_forty_five_rows_are_the_inventorys_own_order():
+    """The second reference, and an independent one — now including separators.
 
-    `command-inventory.tsv` was written by #43 for a different question and holds
-    all 42 leaves of this submenu; it *cannot* hold a separator. So agreement here
-    checks the labels and their order against an asset that knows nothing about
-    this ticket, and the count is 42 rather than 45 for a reason that is now
-    understood rather than assumed.
+    `command-inventory.tsv` was written by #43 for a different question, and until
+    #65 it *could not* hold a separator: the walk did `if (label === "-") continue`.
+    That is the whole reason this test used to compare 42 rows while the submenu has
+    45, and why two documents once asserted from this file that `File ▸ Open Samples`
+    has no separators at all. The walk emits them now, so the cross-check is against
+    all 45 rows and the *shape* is corroborated by a second asset rather than only
+    the labels.
+
+    Kept as two assertions rather than one: the 45-row agreement is the new claim,
+    and the 42-leaf agreement is the one this test has always made. A regression in
+    either says something different.
     """
     prefix = "File > Open Samples > "
-    inventory = [r["label"] for r in rows("command-inventory.tsv")
-                 if r["path"].startswith(prefix)]
+    inv = [r for r in rows("command-inventory.tsv")
+           if r["path"].startswith(prefix)]
+    assert len(inv) == 45
+    assert [r["kind"] for r in inv] == [r["kind"] for r in measured()]
+    assert [int(r["idx"]) for r in inv] == [int(r["idx"]) for r in measured()]
+
+    inventory = [r["label"] for r in inv if r["kind"] != "separator"]
     assert len(inventory) == 42
     assert [r["label"] for r in measured_leaves()] == inventory
     # A shown row carries its accelerator in this module's own notation, so

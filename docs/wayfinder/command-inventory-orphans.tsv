@@ -1,3 +1,3 @@
-label	trailing	entry	klass	arg	origin	iface	super
-Bridge (174K)		ij.plugin.URLOpener("bridge.gif")	ij.plugin.URLOpener	bridge.gif	ij-1.54p.jar	PlugIn	java.lang.Object
-Lena (68K)		ij.plugin.URLOpener("lena-std.tif")	ij.plugin.URLOpener	lena-std.tif	ij-1.54p.jar	PlugIn	java.lang.Object
+label	trailing	generator	generator_by	jar	props_key	entry	klass	arg	origin	iface	super
+Bridge (174K)		ij1-source	rule			ij.plugin.URLOpener("bridge.gif")	ij.plugin.URLOpener	bridge.gif	ij-1.54p.jar	PlugIn	java.lang.Object
+Lena (68K)		ij1-source	rule			ij.plugin.URLOpener("lena-std.tif")	ij.plugin.URLOpener	lena-std.tif	ij-1.54p.jar	PlugIn	java.lang.Object

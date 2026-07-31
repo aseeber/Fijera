@@ -1,0 +1,379 @@
+key	value
+transform11	"Results to Image",ij.plugin.SimpleCommands("rtoi")
+noise07	"Remove NaNs...",ij.plugin.filter.RankFilters("nan")
+open09	"Confocal Series",ij.plugin.URLOpener("confocal-series.zip")
+transform10	"Image to Results",ij.plugin.SimpleCommands("itor")
+noise06	"Remove Outliers...",ij.plugin.filter.RankFilters("outliers")
+open08	"Clown",ij.plugin.URLOpener("clown.jpg")
+noise05	"Despeckle",ij.plugin.filter.RankFilters("despeckle")
+open07	"Cell Colony",ij.plugin.URLOpener("Cell_Colony.jpg")
+noise04	-
+open06	"Cardio (RGB DICOM)",ij.plugin.URLOpener("cardio.dcm.zip")
+noise03	"Salt and Pepper",ij.plugin.filter.SaltAndPepper
+open05	"Boats",ij.plugin.URLOpener("boats.gif")
+noise02	"Add Specified Noise...",ij.plugin.filter.Filters("noise")
+open04	"Blobs[B]",ij.plugin.URLOpener("blobs.gif")
+noise01	"Add Noise",ij.plugin.filter.Filters("add")
+open03	"Bat Cochlea Renderings",ij.plugin.URLOpener("bat-cochlea-renderings.zip")
+open02	"Bat Cochlea Volume",ij.plugin.URLOpener("bat-cochlea-volume.zip")
+open01	"AuPbSn 40",ij.plugin.URLOpener("AuPbSn40.jpg")
+transform09	-
+transform08	"Bin...",ij.plugin.Binner
+transform07	"Translate...",ij.plugin.filter.Translator
+transform06	"Rotate... ",ij.plugin.filter.Rotator
+transform05	"Rotate 90 Degrees Left",ij.plugin.filter.Transformer("left")
+transform04	"Rotate 90 Degrees Right",ij.plugin.filter.Transformer("right")
+transform03	"Flip Z",ij.plugin.StackReverser
+transform02	"Flip Vertically",ij.plugin.filter.Transformer("flipv")
+transform01	"Flip Horizontally",ij.plugin.filter.Transformer("fliph")
+shortcuts06	-
+shortcuts05	"List Commands",ij.plugin.Hotkeys("list")
+shortcuts04	"List Shortcuts",ij.plugin.CommandLister("shortcuts")
+shortcuts03	"Remove Shortcut...",ij.plugin.Hotkeys("remove")
+shortcuts02	"Add Shortcut by Name... ",ij.plugin.Hotkeys("install2")
+shortcuts01	"Add Shortcut... ",ij.plugin.Hotkeys("install")
+stacks17	"Statistics",ij.plugin.Stack_Statistics
+stacks16	"Label...",ij.plugin.filter.StackLabeler
+stacks15	"Measure Stack...",ij.plugin.SimpleCommands("measure")
+stacks14	"Plot Z-axis Profile",ij.plugin.ZAxisProfiler
+stacks13	"3D Project...",ij.plugin.Projector
+stacks12	"Z Project...",ij.plugin.ZProjector
+stacks11	"Orthogonal Views[H]",ij.plugin.Orthogonal_Views
+stacks10	"Reslice [/]...",ij.plugin.Slicer
+color12	"Color Picker...[K]",ij.plugin.frame.ColorPicker
+color11	"Edit LUT...",ij.plugin.LUT_Editor
+color10	"Display LUTs",ij.plugin.SimpleCommands("display")
+stacks09	"Make Montage...",ij.plugin.MontageMaker
+stacks08	"Stack to Images",ij.plugin.StackEditor("toimages")
+stacks07	"Images to Stack",ij.plugin.ImagesToStack
+stacks06	-
+stacks05	"Set Slice...",ij.plugin.Animator("set")
+stacks04	"Previous Slice [<]",ij.plugin.Animator("previous")
+stacks03	"Next Slice [>]",ij.plugin.Animator("next")
+stacks02	"Delete Slice",ij.plugin.StackEditor("delete")
+stacks01	"Add Slice",ij.plugin.StackEditor("add")
+color09	"Show LUT",ij.plugin.filter.LutViewer
+color08	"Make Composite",ij.plugin.CompositeConverter
+color07	"Stack to RGB",ij.plugin.RGBStackConverter
+color06	-
+color05	"Channels Tool...[Z]",ij.plugin.frame.Channels
+color04	"Invert LUTs",ij.plugin.SimpleCommands("invert")
+color03	"Arrange Channels...",ij.plugin.ChannelArranger
+color02	"Merge Channels...",ij.plugin.RGBStackMerge
+color01	"Split Channels",ij.plugin.ChannelSplitter
+overlay13	"Overlay Options...[Y]",ij.plugin.OverlayCommands("options")
+overlay12	"Measure Overlay",ij.plugin.OverlayCommands("measure")
+overlay11	"Labels...",ij.plugin.OverlayLabels
+overlay10	"Flatten[F]",ij.plugin.OverlayCommands("flatten")
+math19	"Macro...",ij.plugin.filter.ImageMath("macro")
+overlay09	"List Elements",ij.plugin.OverlayCommands("list")
+math18	"Abs",ij.plugin.filter.ImageMath("abs")
+overlay08	"Toggle Overlay",ij.plugin.OverlayCommands("toggle")
+math17	"NaN Background",ij.plugin.filter.ImageMath("nan")
+overlay07	"Remove Overlay",ij.plugin.OverlayCommands("remove")
+math16	"Reciprocal",ij.plugin.filter.ImageMath("reciprocal")
+overlay06	"To ROI Manager",ij.plugin.OverlayCommands("to")
+math15	"Square Root",ij.plugin.filter.ImageMath("sqrt")
+overlay05	"From ROI Manager",ij.plugin.OverlayCommands("from")
+plug-in06	"Install... [M]",ij.plugin.PluginInstaller
+math14	"Square",ij.plugin.filter.ImageMath("sqr")
+overlay04	"Show Overlay",ij.plugin.OverlayCommands("show")
+plug-in05	"Compile and Run...",ij.plugin.Compiler
+math13	"Exp",ij.plugin.filter.ImageMath("exp")
+overlay03	"Hide Overlay",ij.plugin.OverlayCommands("hide")
+plug-in04	>"New_"
+math12	"Log",ij.plugin.filter.ImageMath("log")
+overlay02	"Add Image...",ij.plugin.OverlayCommands("image")
+plug-in03	>"Utilities"
+math11	"Set...",ij.plugin.filter.ImageMath("set")
+overlay01	"Add Selection...[b]",ij.plugin.OverlayCommands("add")
+plug-in02	>"Shortcuts"
+math10	"Gamma...",ij.plugin.filter.ImageMath("gamma")
+plug-in01	>"Macros"
+math09	"Max...",ij.plugin.filter.ImageMath("max")
+math08	"Min...",ij.plugin.filter.ImageMath("min")
+math07	"XOR...",ij.plugin.filter.ImageMath("xor")
+math06	"OR...",ij.plugin.filter.ImageMath("or")
+math05	"AND...",ij.plugin.filter.ImageMath("and")
+math04	"Divide...",ij.plugin.filter.ImageMath("div")
+math03	"Multiply...",ij.plugin.filter.ImageMath("mul")
+math02	"Subtract...",ij.plugin.filter.ImageMath("sub")
+math01	"Add...",ij.plugin.filter.ImageMath("add")
+images.location	http://imagej.net/images/
+batch04	"Virtual Stack...",ij.plugin.BatchProcessor("stack")
+batch03	"Macro... ",ij.plugin.BatchProcessor
+batch02	"Convert...",ij.plugin.BatchConverter
+batch01	"Measure...",ij.plugin.BatchMeasure
+new05	"System Clipboard[V]",ij.plugin.Clipboard("showsys")
+new04	"Internal Clipboard",ij.plugin.Clipboard("show")
+new03	"Text Window[N]",ij.plugin.NewPlugin("text")
+new02	"Hyperstack...",ij.plugin.HyperStackMaker
+new01	"Image...[n]",ij.plugin.Commands("new")
+zoom08	"Maximize",ij.plugin.Zoom("max")
+lookup15	"Red/Green",ij.plugin.LutLoader("redgreen")
+zoom07	"Set... ",ij.plugin.Zoom("set")
+lookup14	"Yellow",ij.plugin.LutLoader("yellow")
+zoom06	"Scale to Fit",ij.plugin.Zoom("scale")
+lookup13	"Magenta",ij.plugin.LutLoader("magenta")
+zoom05	"To Selection",ij.plugin.Zoom("to")
+lookup12	"Cyan",ij.plugin.LutLoader("cyan")
+zoom04	"View 100%[5]",ij.plugin.Zoom("100%")
+lookup11	"Blue",ij.plugin.LutLoader("blue")
+zoom03	"Original Scale[4]",ij.plugin.Zoom("orig")
+lookup10	"Green",ij.plugin.LutLoader("green")
+zoom02	"Out [-]",ij.plugin.Zoom("out")
+zoom01	"In [+]",ij.plugin.Zoom("in")
+lookup09	"Red",ij.plugin.LutLoader("red")
+lookup08	"3-3-2 RGB",ij.plugin.LutLoader("3-3-2 RGB")
+lookup07	"Spectrum",ij.plugin.LutLoader("spectrum")
+lookup06	"Ice",ij.plugin.LutLoader("ice")
+lookup05	"Grays",ij.plugin.LutLoader("grays")
+lookup04	"Fire",ij.plugin.LutLoader("fire")
+lookup03	-
+lookup02	"Apply LUT",ij.plugin.filter.LutApplier
+lookup01	"Invert LUT",ij.plugin.LutLoader("invert")
+tools09	"Grid...",ij.plugin.Grid
+tools08	"Synchronize Windows",ij.plugin.frame.SyncWindows
+tools07	"Calibration Bar...",ij.plugin.CalibrationBar
+tools06	"Scale Bar...",ij.plugin.ScaleBar
+tools05	"ROI Manager...",ij.plugin.frame.RoiManager
+tools04	"Curve Fitting...",ij.plugin.frame.Fitter
+tools03	"Analyze Line Graph",ij.plugin.filter.LineGraphAnalyzer
+tools02	"Fractal Box Count...",ij.plugin.filter.FractalBoxCounter
+save17	"Text...",ij.plugin.TextWriter
+tools01	"Save XY Coordinates...",ij.plugin.XYCoordinates
+save16	"Results...",ij.plugin.MeasurementsWriter
+save15	"XY Coordinates...",ij.plugin.filter.XYWriter
+save14	"Selection...",ij.plugin.filter.RoiWriter
+save13	"LUT...",ij.plugin.filter.Writer("lut")
+save12	"FITS...",ij.plugin.filter.Writer("fits")
+save11	"PGM...",ij.plugin.filter.Writer("pgm")
+save10	"PNG...",ij.plugin.filter.Writer("png")
+utilities15	"Reset...",ij.plugin.SimpleCommands("reset")
+utilities14	"Benchmark",ij.plugin.Benchmark
+utilities13	"Threads",ij.plugin.ThreadLister
+filters18	"Show Circular Masks...",ij.plugin.filter.RankFilters("masks")
+utilities12	"ImageJ Properties",ij.plugin.JavaProperties
+filters17	-
+utilities11	-
+filters16	"Variance 3D...",ij.plugin.Filters3D("var")
+utilities10	"Capture Image",ij.plugin.ScreenGrabber("image")
+filters15	"Maximum 3D...",ij.plugin.Filters3D("max")
+filters14	"Minimum 3D...",ij.plugin.Filters3D("min")
+filters13	"Mean 3D...",ij.plugin.Filters3D("mean")
+filters12	"Median 3D...",ij.plugin.Filters3D("median")
+filters11	"Gaussian Blur 3D...",ij.plugin.GaussianBlur3D
+filters10	-
+save09	"BMP...",ij.plugin.filter.Writer("bmp")
+save08	"AVI... ",ij.plugin.filter.AVI_Writer
+save07	"Image Sequence... ",ij.plugin.StackWriter
+save06	"Raw Data...",ij.plugin.filter.Writer("raw")
+save05	"ZIP...",ij.plugin.filter.Writer("zip")
+save04	"Text Image...",ij.plugin.filter.Writer("text")
+save03	"Jpeg...",ij.plugin.filter.Writer("jpeg")
+save02	"Gif...",ij.plugin.filter.Writer("gif")
+save01	"Tiff...",ij.plugin.filter.Writer("tiff")
+utilities09	"Capture Delayed...",ij.plugin.ScreenGrabber("delay")
+utilities08	"Capture Screen[G]",ij.plugin.ScreenGrabber
+utilities07	-
+utilities06	"Monitor Memory...",ij.plugin.frame.MemoryMonitor
+utilities05	"Monitor Events...",ij.plugin.EventListener
+utilities04	"Search...",ij.plugin.SimpleCommands("search")
+filters09	"Top Hat...",ij.plugin.filter.RankFilters("tophat")
+utilities03	"Commands...[L]",ij.plugin.frame.Commands
+filters08	"Variance...",ij.plugin.filter.RankFilters("variance")
+utilities02	"Find Commands...[l]",ij.plugin.CommandFinder
+filters07	"Unsharp Mask...",ij.plugin.filter.UnsharpMask
+utilities01	"Control Panel...[U]",ij.plugin.ControlPanel
+filters06	"Maximum...",ij.plugin.filter.RankFilters("max")
+filters05	"Minimum...",ij.plugin.filter.RankFilters("min")
+filters04	"Mean...",ij.plugin.filter.RankFilters("mean")
+filters03	"Median...",ij.plugin.filter.RankFilters("median")
+filters02	"Gaussian Blur...",ij.plugin.filter.GaussianBlur
+filters01	"Convolve...",ij.plugin.filter.Convolver
+popup11	Capture Screen
+popup10	Find Commands...
+new_10	"Text Window...",ij.plugin.NewPlugin("text+dialog")
+popup09	Record...
+popup08	-
+popup07	Original Scale
+popup06	Duplicate Image...
+popup05	Histogram
+popup04	Measure
+popup03	Rename...
+popup02	Properties...
+popup01	Show Info...
+new_09	-
+new_08	"Plugin Tool",ij.plugin.NewPlugin("plugin-tool")
+new_07	"Plugin Frame",ij.plugin.NewPlugin("frame")
+tools_12	"Set Label...",ij.plugin.SimpleCommands("set")
+new_06	"Plugin Filter",ij.plugin.NewPlugin("filter")
+tools_11	"Reverse",ij.plugin.StackReverser
+new_05	"Plugin",ij.plugin.NewPlugin("plugin")
+tools_10	"Remove Slice Labels",ij.plugin.SimpleCommands("remove")
+new_04	-
+new_03	"JavaScript",ij.plugin.NewPlugin("javascript")
+new_02	"Macro Tool",ij.plugin.NewPlugin("macro-tool")
+new_01	"Macro",ij.plugin.NewPlugin("macro")
+tools_09	"Reduce...",ij.plugin.StackReducer
+tools_08	"Plot XY Profile",ij.plugin.StackPlotter
+tools_07	"Montage to Stack...",ij.plugin.StackMaker
+tools_06	"Make Substack...",ij.plugin.SubstackMaker
+tools_05	"Magic Montage Tools",ij.plugin.SimpleCommands("magic")
+tools_04	"Insert...",ij.plugin.StackInserter
+tools_03	"Grouped Z Project...",ij.plugin.GroupedZProjector
+tools_02	"Concatenate...",ij.plugin.Concatenator
+tools_01	"Combine...",ij.plugin.StackCombiner
+options21	"Reset... ",ij.plugin.Options("reset")
+options20	"Fresh Start",ij.plugin.Options("fresh-start")
+adjust09	"Coordinates...",ij.plugin.Coordinates
+adjust08	"Line Width... ",ij.plugin.frame.LineWidthAdjuster
+adjust07	"Canvas Size...",ij.plugin.CanvasResizer
+adjust06	"Size...",ij.plugin.Resizer
+adjust05	"Color Threshold...",ij.plugin.frame.ColorThresholder
+adjust04	"Threshold...[T]",ij.plugin.frame.ThresholdAdjuster
+adjust03	"Color Balance...",ij.plugin.frame.ContrastAdjuster("balance")
+adjust02	"Window/Level...",ij.plugin.frame.ContrastAdjuster("wl")
+adjust01	"Brightness/Contrast...[C]",ij.plugin.frame.ContrastAdjuster
+options19	-
+options18	"Wand Tool...",ij.plugin.WandToolOptions
+options17	"Startup...",ij.plugin.Startup
+options16	"Rounded Rect Tool...",ij.plugin.RectToolOptions
+images.location2	http://imagej.net/images/
+options15	"Roi Defaults...",ij.gui.RoiDefaultsDialog
+options14	"Proxy Settings...",ij.plugin.ProxySettings
+options13	"Point Tool...",ij.plugin.PointToolOptions
+options12	"Plots...",ij.plugin.Profiler("set")
+options11	"Misc...",ij.plugin.Options("misc")
+options10	"Memory & Threads...",ij.plugin.Memory
+options09	"Line Width...",ij.plugin.Options("line")
+options08	"Input/Output...",ij.plugin.Options("io")
+options07	"Fonts...",ij.plugin.SimpleCommands("fonts")
+options06	"DICOM...",ij.plugin.Options("dicom")
+options05	"Conversions...",ij.plugin.Options("conv")
+options04	"Compiler...",ij.plugin.Compiler("options")
+options03	"Colors...",ij.plugin.Colors
+options02	"Arrow Tool...",ij.plugin.ArrowToolOptions
+options01	"Appearance...",ij.plugin.AppearanceOptions
+about02	-
+about01	"About This Submenu...",ij.plugin.SimpleCommands("about")
+gels07	"Gel Analyzer Options...",ij.plugin.GelAnalyzer("options")
+gels06	"Label Peaks",ij.plugin.GelAnalyzer("label")
+gels05	"Reset",ij.plugin.GelAnalyzer("reset")
+gels04	"Re-plot Lanes",ij.plugin.GelAnalyzer("replot")
+gels03	"Plot Lanes[3]",ij.plugin.GelAnalyzer("plot")
+gels02	"Select Next Lane[2]",ij.plugin.GelAnalyzer("next")
+gels01	"Select First Lane[1]",ij.plugin.GelAnalyzer("first")
+fft10	"Make Circular Selection...",ij.plugin.CircularRoiMaker
+shadows10	"Shadows Demo",ij.plugin.filter.Shadows("demo")
+fft09	"Swap Quadrants",ij.plugin.FFT("swap")
+fft08	"FD Math...",ij.plugin.FFTMath
+fft07	"Custom Filter...",ij.plugin.filter.FFTCustomFilter
+fft06	"Bandpass Filter...",ij.plugin.filter.FFTFilter
+fft05	-
+fft04	"FFT Options...",ij.plugin.FFT("options")
+fft03	"Redisplay Power Spectrum",ij.plugin.FFT("redisplay")
+fft02	"Inverse FFT",ij.plugin.FFT("inverse")
+fft01	"FFT",ij.plugin.FFT("fft")
+macros07	-
+macros06	"Record...[u]",ij.plugin.frame.Recorder
+shadows09	-
+macros05	"Interactive Interpreter...[j]",ij.plugin.SimpleCommands("interactive")
+shadows08	"Northwest",ij.plugin.filter.Shadows("northwest")
+macros04	"Startup Macros...",ij.plugin.Commands("startup")
+shadows07	"West",ij.plugin.filter.Shadows("west")
+macros03	"Edit...",ij.plugin.Compiler("edit")
+shadows06	"Southwest",ij.plugin.filter.Shadows("southwest")
+macros02	"Run...",ij.plugin.Macro_Runner
+shadows05	"South",ij.plugin.filter.Shadows("south")
+macros01	"Install...",ij.plugin.MacroInstaller
+shadows04	"Southeast",ij.plugin.filter.Shadows("southeast")
+shadows03	"East",ij.plugin.filter.Shadows("east")
+shadows02	"Northeast",ij.plugin.filter.Shadows("northeast")
+shadows01	"North",ij.plugin.filter.Shadows("north")
+selection26	"Add to Manager[t]",ij.plugin.Selection("add")
+selection25	"Image to Selection...",ij.plugin.OverlayCommands("image-roi")
+selection24	"Area to Line",ij.plugin.Selection("toline")
+selection23	"Line to Area",ij.plugin.Selection("toarea")
+selection22	"To Bounding Box",ij.plugin.Selection("tobox")
+selection21	"Straighten...",ij.plugin.Straightener
+selection20	"Specify...",ij.plugin.SpecifyROI
+import12	"XY Coordinates... ",ij.plugin.XY_Reader
+import11	"AVI...",ij.plugin.AVI_Reader
+import10	"TIFF Virtual Stack...",ij.plugin.FileInfoVirtualStack
+hyperstacks05	"Make Subset...",ij.plugin.SubstackMaker
+hyperstacks04	"Reduce Dimensionality...",ij.plugin.HyperStackReducer
+hyperstacks03	"Hyperstack to Stack",ij.plugin.HyperStackConverter("hstostack")
+hyperstacks02	"Stack to Hyperstack...",ij.plugin.HyperStackConverter("stacktohs")
+hyperstacks01	"New Hyperstack...",ij.plugin.HyperStackMaker
+selection19	"Make Band...",ij.plugin.Selection("band")
+open30	"Tree Rings",ij.plugin.URLOpener("Tree_Rings.jpg")
+selection18	"Enlarge...",ij.plugin.RoiEnlarger
+selection17	"Translate... ",ij.plugin.Selection("translate")
+selection16	"Rotate...",ij.plugin.Selection("rotate")
+selection15	"Scale... ",ij.plugin.RoiScaler
+selection14	"Properties... [y]",ij.plugin.Selection("properties")
+selection13	-
+selection12	"Create Mask",ij.plugin.Selection("mask")
+selection11	"Create Selection",ij.plugin.Selection("from")
+import09	"Stack From List...",ij.plugin.ListVirtualStack
+selection10	"Make Inverse",ij.plugin.Selection("inverse")
+import08	"URL...",ij.plugin.URLOpener
+import07	"Table... ",ij.plugin.SimpleCommands("table")
+import06	"Results... ",ij.plugin.SimpleCommands("import")
+import05	"Text File... ",ij.plugin.TextFileReader
+import04	"Text Image... ",ij.plugin.TextReader
+import03	"LUT... ",ij.plugin.LutLoader
+import02	"Raw...",ij.plugin.Raw
+import01	"Image Sequence...",ij.plugin.FolderOpener
+animation_03	"Animation Options...",ij.plugin.Animator("options")
+animation_02	"Stop Animation",ij.plugin.Animator("stop")
+animation_01	"Start Animation [/]",ij.plugin.Animator("start")
+open29	"TEM Filter",ij.plugin.URLOpener("TEM_filter_sample.jpg")
+open28	"T1 Head Renderings",ij.plugin.URLOpener("t1-rendering.zip")
+open27	"T1 Head (16-bits)",ij.plugin.URLOpener("t1-head.zip")
+open26	"Particles",ij.plugin.URLOpener("particles.gif")
+open25	"Organ of Corti (4D stack)",ij.plugin.URLOpener("organ-of-corti.zip")
+open24	"Nile Bend",ij.plugin.URLOpener("NileBend.jpg")
+open23	"Neuron (5 channels)",ij.plugin.URLOpener("Rat_Hippocampal_Neuron.zip")
+open22	"M51 Galaxy (16-bits)",ij.plugin.URLOpener("m51.zip")
+open21	"MRI Stack",ij.plugin.URLOpener("mri-stack.zip")
+selection09	"Convex Hull",ij.plugin.Selection("hull")
+open20	"Mitosis (5D stack)",ij.plugin.URLOpener("Spindly-GFP.zip")
+selection08	"Interpolate",ij.plugin.Selection("interpolate")
+binary19	"Options...",ij.plugin.filter.Binary("options")
+selection07	"Fit Rectangle",ij.plugin.Selection("rect")
+binary18	-
+selection06	"Fit Ellipse",ij.plugin.Selection("ellipse")
+binary17	"Voronoi",ij.plugin.filter.EDM("voronoi")
+selection05	"Fit Circle",ij.plugin.Selection("circle")
+binary16	"Watershed",ij.plugin.filter.EDM("watershed")
+selection04	"Fit Spline",ij.plugin.Selection("spline")
+binary15	"Ultimate Points",ij.plugin.filter.EDM("points")
+selection03	"Restore Selection[E]",ij.plugin.Selection("restore")
+binary14	"Distance Map",ij.plugin.filter.EDM("edm")
+selection02	"Select None[A]",ij.plugin.Selection("none")
+binary13	-
+selection01	"Select All[a]",ij.plugin.Selection("all")
+binary12	"Skeletonize",ij.plugin.filter.Binary("skel")
+binary11	"Fill Holes",ij.plugin.filter.Binary("fill")
+binary10	"Outline",ij.plugin.filter.Binary("outline")
+open19	"Line Graph",ij.plugin.URLOpener("LineGraph.jpg")
+open18	"Leaf",ij.plugin.URLOpener("leaf.jpg")
+open17	"Image with Overlay",ij.plugin.URLOpener("ImageWithOverlay.zip")
+open16	"HeLa Cells (48-bit RGB)",ij.plugin.URLOpener("hela-cells.zip")
+open15	"Gel",ij.plugin.URLOpener("gel.gif")
+open14	"Fly Brain",ij.plugin.URLOpener("flybrain.zip")
+open13	"Fluorescent Cells",ij.plugin.URLOpener("FluorescentCells.zip")
+open12	"Embryos",ij.plugin.URLOpener("embryos.jpg")
+open11	"Dot Blot",ij.plugin.URLOpener("Dot_Blot.jpg")
+open10	"CT (16-bit DICOM)",ij.plugin.URLOpener("ct.dcm.zip")
+binary09	-
+binary08	"Median",ij.plugin.filter.Binary("median")
+binary07	"Close-",ij.plugin.filter.Binary("close")
+binary06	"Open",ij.plugin.filter.Binary("open")
+binary05	"Dilate",ij.plugin.filter.Binary("dilate")
+binary04	"Erode",ij.plugin.filter.Binary("erode")
+binary03	-
+binary02	"Convert to Mask",ij.plugin.Thresholder("mask")
+binary01	"Make Binary",ij.plugin.Thresholder
