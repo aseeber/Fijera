@@ -46,8 +46,10 @@ directory where the rule needs a filename Fiji's own install has not got.
 """
 from __future__ import annotations
 
+import collections
 import csv
 import hashlib
+import ntpath
 import pathlib
 
 import pytest
@@ -83,6 +85,25 @@ LEAVES_WITH_TEAM_PREFS = 519
 #: pair being the two sides of `addLuts`' `contains("_") && !contains(" ")`.
 FIJI_LUT_ROWS = 36
 FIXTURE_LUT_ROWS = 2
+
+#: What the **jar scan** adds on top, [#69](https://github.com/aseeber/PyFiji/issues/69):
+#: `Menus.installJarPlugins` over the install's own `plugins/`, plus the loose class files
+#: `installUserPlugin` picks up out of the same walk.
+#:
+#: **385 is 383 + 2 and the two halves are worth keeping apart.** 383 is
+#: `docs/wayfinder/jar-plugins.tsv`'s named config rows, which is
+#: `command-inventory.tsv`'s jar column to the row; the 2 are
+#: `plugins/wrmtrck/Stack_Deflicker.class` and `plugins/wrmtrck/wrMTrck_.class`, installed
+#: by `install_user_plugin` rather than by any config line. The 14 config lines that declare
+#: `"-"` are separators and `paths_and_labels` does not count them.
+FIJI_JAR_ROWS = 385
+FIJI_CONFIG_ROWS = 383
+FIJI_LOOSE_CLASS_ROWS = 2
+
+#: The fixture install's own six, from the two `plugins.config`s #75 shaped for this scan.
+#: `tools/ij_fixture.EXPECTED` counts **config lines**; this counts rows on screen, and the
+#: difference is the `"-"` line, which is a leaf `paths_and_labels` does not return.
+FIXTURE_JAR_ROWS = 6
 
 
 def reference():
@@ -844,12 +865,19 @@ def test_the_cache_key_keeps_the_underscore_and_the_title_does_not():
 def test_this_desktops_own_install_adds_its_36_luts_and_nothing_else():
     """`--ijpath C:\\Utility\\Fiji.app` against the tree, tier 3.
 
-    **This is the first ticket where the row count moves**, and by exactly the folder scan
-    `addLuts` runs — 36 `.lut` files, one row each, in `File.list()`'s order because
-    `Arrays.sort` is guarded by `IJ.isLinux() || IJ.isMacOSX()` (`Menus.java:500-501`).
-    Everything else an install carries is a jar, the plugins scan or the bridge — #69's and
-    #71's — and `IJ_Props.txt` still comes from the wheel, because Fiji keeps it inside
-    `ij-1.54p.jar` and not loose beside it, so rung 1 finds nothing.
+    **The install now moves the count twice**, and the two moves are different mechanisms
+    that this one test keeps together because they come out of one launch. `addLuts` adds
+    36 `.lut` files in `File.list()`'s order, because its `Arrays.sort` is guarded by
+    `IJ.isLinux() || IJ.isMacOSX()` (`Menus.java:500-501`) — #70's. `installJarPlugins` and
+    `installUserPlugin` add 385 more out of the same `plugins/` tree — #69's. `IJ_Props.txt`
+    still comes from the wheel, because Fiji keeps it inside `ij-1.54p.jar` and not loose
+    beside it, so rung 1 finds nothing.
+
+    **The two folder scans disagree about sorting and the test asserts both**, which is the
+    single most surprising thing #69 found: `addLuts` reads an unsorted listing and
+    `getPlugins` reads a sorted one, because `ij1-patcher` rewrites the `File.list()` call
+    inside the second and not the first. See
+    `test_the_jar_order_is_fijis_sort_and_not_the_filesystems`.
 
     Through #68 this test asserted the count did **not** change, which was the whole point
     of it: saying out loud what pointing PyFiji at a real Fiji bought. It now says which 36
@@ -864,7 +892,8 @@ def test_this_desktops_own_install_adds_its_36_luts_and_nothing_else():
     prefs.reset()
     prefs.set_home_dir(str(FIJI_APP))
     assert prefs.properties_path() is None, "Fiji keeps IJ_Props.txt inside ij.jar"
-    assert len(paths_and_labels()) == BARE_LEAVES + FIJI_LUT_ROWS
+    assert len(paths_and_labels()) == BARE_LEAVES + FIJI_LUT_ROWS + FIJI_JAR_ROWS
+    assert FIJI_JAR_ROWS == FIJI_CONFIG_ROWS + FIJI_LOOSE_CLASS_ROWS
     assert prefs.imagej_dir().startswith(str(FIJI_APP))
     prefs.reset()
 
@@ -883,7 +912,20 @@ def test_the_synthetic_fixture_install_moves_no_row_either():
     `contains("_") && !contains(" ")` and cannot both be one filename. The `.txt` beside
     them is skipped by the extension filter, so the count is 2 and not 3.
 
-    The `plugins/` half is still #69's, so the fixture adds only its LUTs today.
+    **The `plugins/` half is live as of #69**, so the fixture's three jars now earn the
+    description #75 wrote for them: two `plugins.config`s taking all three arms of
+    `installJarPlugin`, and `Fixture_Gamma-0.3.jar` reaching `installJarPlugins`'
+    `if (is==null) continue` — which needs *both* no config **and** no class that
+    `autoGenerateConfigFile` would accept, a second condition #75's table did not name
+    because it read `getConfigurationFile` as returning null rather than falling through.
+
+    **One of #75's claims does not survive the build**, and it is recorded here rather than
+    quietly fixed: the bare `"Label", class` line was described as landing *"in the jar's
+    own submenu"*, and it lands in `Plugins` itself. `getSubmenuName` needs the jar to be
+    one directory **below** `plugins/`, and all three fixture jars are in `plugins/` — so
+    the arm returns `None` and the row goes to the Plugins menu. That arm is still the only
+    one that sets `addSorted`, which makes it the more interesting half of the two and the
+    reason `add_item`'s `addItemSorted` branch has a caller at all.
     """
     fixture = (pathlib.Path(__file__).resolve().parent.parent
                / "docs" / "wayfinder" / "ij-fixture")
@@ -891,7 +933,8 @@ def test_the_synthetic_fixture_install_moves_no_row_either():
     prefs.set_home_dir(str(fixture))
     # Building the bar is what runs `setupPluginsAndMacrosPaths` (`Menus.java:109`), so the
     # three paths do not exist until something asks for the tree.
-    assert len(paths_and_labels()) == BARE_LEAVES + FIXTURE_LUT_ROWS
+    assert (len(paths_and_labels())
+            == BARE_LEAVES + FIXTURE_LUT_ROWS + FIXTURE_JAR_ROWS)
     assert menus.menu_rows("Image > Lookup Tables")[15:] == [
         "-", "fixture invert", "Fixture Ramp"]
     assert menus.plugins_path() is not None
@@ -1528,3 +1571,486 @@ def test_is_example_asks_the_five_extensions_and_nothing_else():
         assert not executer.is_example(name), name
     # `.rb` is the sharp one: two `Help ▸ Examples` rows are `script:Examples/Plasma_Cloud.rb`
     # in the command table, so Ruby is Fiji's bridge (#71) and never this rung.
+
+
+# -- 6. #69: the jar scan, the config grammar, and Fiji's sort -----------------------
+#
+# `docs/wayfinder/jar-plugins.tsv` is the committed input for everything in this section.
+# It is a *listing* rather than the jars: 60 MB of third-party bytes are not ours to
+# redistribute, ADR 0017 reads them live, and three rules cannot be asserted without some
+# committed evidence — the sort, the all-comment config, and the 397/383/14 reconciliation.
+
+
+def jar_listing():
+    """`docs/wayfinder/jar-plugins.tsv`, as rows of the three kinds it holds."""
+    path = (pathlib.Path(__file__).resolve().parent.parent
+            / "docs" / "wayfinder" / "jar-plugins.tsv")
+    rows = [line.rstrip("\n").split("\t")
+            for line in path.read_text(encoding="utf-8").splitlines()]
+    assert rows[0] == ["kind", "jar", "arm", "menu", "label", "class"]
+    return [dict(zip(rows[0], r)) for r in rows[1:]]
+
+
+def test_the_measured_jar_listing_reconciles_397_lines_to_383_rows():
+    """The four counts this ticket's row total rests on, read off the reference.
+
+    397 config lines survive `s.length()>=3 && !s.startsWith("#")`; 14 of them declare
+    `"-"`; 383 are named rows, which is `command-inventory.tsv`'s jar column **to the row**;
+    and 93 jars contribute at least one, against 94 that carry a config at all.
+
+    **The last pair is the finding.** `TrakEM2_Archipelago-2.0.4.jar` ships a
+    `plugins.config` that is a GPL header: every line begins with `#` bar the blank ones,
+    which are shorter than three characters. So `getConfigurationFile` returns a stream —
+    `installJarPlugins`' `if (is==null) continue` is **not** taken — and the filter drops
+    all of it. *"94 jars carry a config"* and *"94 jars contribute rows"* were never the
+    same claim and the oracle counted the second.
+    """
+    rows = jar_listing()
+    entries = [r for r in rows if r["kind"] == "entry"]
+    seps = [r for r in entries if r["label"] == "-"]
+    assert len([r for r in rows if r["kind"] == "listing"]) == 99
+    assert len([r for r in rows if r["kind"] == "no-config"]) == 5
+    assert len([r for r in rows if r["kind"] == "empty-config"]) == 1
+    assert len(entries) == 397
+    assert len(seps) == 14
+    assert len(entries) - len(seps) == FIJI_CONFIG_ROWS
+    assert len({r["jar"] for r in entries}) == 93
+
+
+def test_the_five_config_less_jars_synthesise_nothing():
+    """`getConfigurationFile` falls through to `autoGenerateConfigFile` — and it yields
+    nothing for all five, which is why `:742`'s `continue` is reachable at all.
+
+    **This is the ticket's "6 jars with no `plugins.config`" question, and the answer was in
+    ij1's source rather than in the install.** A jar without one does not contribute
+    nothing by default: ij1 *manufactures* a config from the jar's own `_`-bearing class
+    names. Four of the five are `-STUB` jars and the fifth is `bigdataviewer_fiji`, whose
+    classes all fail the underscore rule — so the `continue` is taken five times, and it is
+    taken for a reason two steps further down than the ticket assumed.
+
+    Asserted against the install rather than the listing, because the listing records
+    *that* they yielded nothing and only the jars can say why.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.reset_menu_bar()
+    menus.setup_plugins_and_macros_paths()
+    menus.get_plugins()
+    without = [j for j in menus._jar_files
+               if menus.get_configuration_file(j) is None]
+    assert len(without) == 5
+    for jar in without:
+        assert menus.auto_generate_config_file(jar) is None
+    prefs.reset()
+
+
+def test_the_jar_order_is_fijis_sort_and_not_the_filesystems():
+    """**The order question, and the answer is neither of the two the ticket offered.**
+
+    ij1 does not sort `plugins/` and the filesystem's own collation is not what Fiji shows.
+    `ij1-patcher` rewrites the call site:
+
+        net.imagej.patcher.LegacyExtensions.addExtraPlugins:
+          replaceCallInMethod(ij.Menus,
+            "public static synchronized java.lang.String[] getPlugins()",
+            java.io.File, "list",
+            "$_ = $proceed($$); if ($_ != null) java.util.Arrays.sort($_);")
+
+    read off the bytecode of `jars/ij1-patcher-1.2.6.jar`.
+
+    The two orders are distinguishable and this test is the distinguishing measurement.
+    `File.list()` on this NTFS volume is case-**insensitive**, so
+    `bigdataviewer_fiji-6.2.4.jar` comes back tenth; `String.compareTo` puts it after every
+    capitalised name. The reference commits the filesystem's order as its `listing` rows and
+    the build produces the sorted one, so a transcription that dropped the sort fails here
+    rather than in a pixel count somebody has to notice.
+
+    **And it is the opposite resolution to `addLuts`**, three hundred lines away in the same
+    file, where ij1's own `Arrays.sort` is guarded off on Windows and the filesystem's
+    collation only *looks* sorted. Two folder scans, two answers, neither inferable from the
+    other — `CONTEXT.md`'s sixteenth caution wants both written down.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.reset_menu_bar()
+    menus.setup_plugins_and_macros_paths()
+    menus.get_plugins()
+    built = [pathlib.PurePath(j).name for j in menus._jar_files]
+    filesystem = [r["jar"] for r in jar_listing() if r["kind"] == "listing"]
+    assert built == sorted(built), "the patched File.list() sorts by String.compareTo"
+    assert built != filesystem, (
+        "the filesystem's order and String.compareTo's differ on this install — if they "
+        "stop differing this test has stopped testing anything")
+    assert sorted(built) == sorted(filesystem), "same 99 jars, different order"
+    prefs.reset()
+
+
+def test_bio_formats_rows_are_last_in_import_because_of_that_sort():
+    """The one submenu where the sort is visible without counting, and Fiji's own
+    measurement agrees.
+
+    `bio-formats_plugins-7.0.0.jar` is tenth-ish in the filesystem's listing and 74th under
+    `String.compareTo`, so its three `File ▸ Import` rows come **first** unsorted and
+    **last** sorted. `command-inventory.tsv` puts them at idx 46-48, after `Vaa3d...` at 44
+    and after a separator at 45 — which is the sorted answer.
+
+    So this asserts the consequence rather than the mechanism, and it is the check that
+    would have caught the bug had the sort been left out: the count would have been right
+    and the order wrong.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.reset_menu_bar()
+    rows = [item.label for item in menus.find_menu("File > Import").items]
+    assert rows[-3:] == ["Bio-Formats", "Bio-Formats (Remote)", "Bio-Formats (Windowless)"]
+    assert rows.index("Movie (FFMPEG)...") < rows.index("Bio-Formats")
+    prefs.reset()
+
+
+def test_every_config_row_lands_where_fijis_own_measurement_puts_it():
+    """The whole point of the ticket, asserted per row rather than per count.
+
+    Every one of the 383 named config rows is on PyFiji's bar, at the path
+    `command-inventory.tsv` measured it at, in the same order within its submenu. That file
+    is the running Fiji's own answer, taken through `Menus.getJarFileForMenuEntry` — so this
+    is not *"the parse agrees with itself"* but *"the parse agrees with Fiji"*.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    measured = [row for row in reference()
+                if row["jar"] and row["menu"] != "<popup>"]
+    assert len(measured) == FIJI_CONFIG_ROWS
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.reset_menu_bar()
+    ours = {path for path, item in menus.menu_bar().leaves()
+            if not isinstance(item, menus.Menu)}
+    missing = [row["path"] for row in measured if row["path"] not in ours]
+    assert missing == []
+    prefs.reset()
+
+
+def test_the_jar_oracle_answers_for_384_entries_and_one_is_a_separator():
+    """`menuEntry2jarFile` holds 384 keys where the bar holds 383 jar rows, and the extra
+    key is `"-"`.
+
+    A separator's `menuEntry` is a `menuEntry` like any other, so all 14 `"-"` lines write
+    the same key and the last jar to declare one wins. That is why `getJarFileForMenuEntry`
+    can be asked about a separator and answer — and why *"the oracle names 383 rows"* and
+    *"the table has 384 keys"* are both true.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.reset_menu_bar()
+    menus.menu_bar()
+    assert len(menus._menu_entry_to_jar_file) == FIJI_CONFIG_ROWS + 1
+    assert menus.get_jar_file_for_menu_entry("-") is not None
+    assert menus.get_jar_file_for_menu_entry("Bio-Formats").endswith(
+        "bio-formats_plugins-7.0.0.jar")
+    prefs.reset()
+
+
+def test_the_three_config_arms_take_215_4_and_178_lines():
+    """The routing, counted off the reference — and the middle arm is the only sorted one.
+
+    215 lines name their submenu (`Plugins>Name, …`), 178 name a full menu path, and **4**
+    name nothing at all. Only that third group sets `addSorted`, so exactly four of the 383
+    rows are inserted alphabetically and 379 are appended. A transcription that hoisted the
+    flag out of `installJarPlugin` would sort rows after the first sorted line, which is 379
+    rows in the wrong order and no count moved.
+    """
+    entries = [r for r in jar_listing() if r["kind"] == "entry"]
+    arms = collections.Counter(r["arm"] for r in entries)
+    assert dict(arms) == {"1": 215, "3": 178, "2": 4}
+
+
+def test_a_pathless_config_line_lands_in_the_plugins_menu_sorted():
+    """`installJarPlugin`'s middle arm, end to end on the fixture.
+
+    `Fixture_Beta`'s bare `"Beta Loose", …` line has no menu path, so `getSubmenuName` is
+    asked and returns `None` — the jar is in `plugins/` itself, not one directory below it —
+    and the row goes to the Plugins menu through `addItemSorted` at `userPluginsIndex`.
+
+    **That makes it the row that proves `addSorted` works**, and the reason it is worth its
+    own test is that the sorted and appended answers differ: appended would put it last.
+    """
+    fixture = (pathlib.Path(__file__).resolve().parent.parent
+               / "docs" / "wayfinder" / "ij-fixture")
+    prefs.reset()
+    prefs.set_home_dir(str(fixture))
+    menus.reset_menu_bar()
+    plugins = [item.label for item in menus.find_menu("Plugins").items]
+    assert "Beta Loose" in plugins
+    assert plugins[-1] != "Beta Loose", (
+        "a sorted insert, not an append — `Fixture Alpha` sorts after it")
+    prefs.reset()
+
+
+def test_get_submenu_name_returns_none_for_a_jar_in_plugins_itself():
+    """`getSubmenuName`'s `length() - 1`, which keeps the leading separator.
+
+    A jar directly inside `plugins/` becomes `\\Foo_.jar`; the first `lastIndexOf` finds
+    that separator, `name` becomes `""`, the second is -1 and the method returns `None`.
+    Strip one character more and it would still return `None` on this input for a different
+    reason — so the coincidence is kept rather than tidied, and this test is what says the
+    two are not interchangeable: a jar one level down must get its directory's name.
+    """
+    prefs.reset()
+    prefs.set_home_dir("F:/PyFiji/docs/wayfinder/ij-fixture")
+    menus.setup_plugins_and_macros_paths()
+    plugins = menus.plugins_path()
+    assert menus.get_submenu_name(plugins + "Fixture_Alpha-0.1.jar") is None
+    assert menus.get_submenu_name(plugins + "sub" + ntpath.sep + "Fixture_Alpha-0.1.jar") == "sub"
+    prefs.reset()
+
+
+def test_the_config_grammar_needs_three_characters_and_no_leading_hash():
+    """`:749`'s filter, run rather than restated — on a jar written here.
+
+    `s.length()>=3 && !s.startsWith("#")` is **not** a blank-line test: it drops a bare `#`,
+    it drops any *two-character* line, and the shortest line that can mean anything is
+    `"-"`, which is exactly three.
+
+    **The `>= 3` half turns out to be unfalsifiable, and that is the finding.** Relaxing it
+    to `>= 1` changes no answer, on this jar or anywhere: a line that produces a row needs a
+    quote *and* a comma, and the shortest such line is `"",` at three characters. So a
+    one- or two-character line reaches `installJarPlugin`, fails `firstQuote==-1` or
+    `parse_plugin_item`'s `lastIndexOf(',')`, and adds nothing — the floor cannot decide it.
+    It joins `install_jar_plugin`'s third `addSorted = false` and
+    `auto_generate_config_file`'s `indexOf("_")>0` as a line ij1 spells and does not need
+    (`CONTEXT.md`'s thirty-ninth caution), and it is the same shape as `addLuts`'
+    `contains("_") && !contains(" ")` being unfalsifiable on Fiji's own 36 filenames.
+
+    So what this test asserts is the half that *is* falsifiable — `!startsWith("#")` — plus
+    the routing that decides where a kept line lands. It hands `install_jar_plugins` a jar
+    whose config has a real row, a separator, a two-character line and two comment lines,
+    and counts what arrives.
+    """
+    import zipfile
+    path = pathlib.Path(__file__).resolve().parent.parent / "build" / "t69grammar.jar"
+    path.parent.mkdir(exist_ok=True)
+    config = "\n".join([
+        'Plugins>Grammar, "Kept", pkg.Kept_',   # a real row
+        "ab",                                    # two characters — dropped by the floor
+        "#",                                     # one character and a comment
+        "# a comment line",                      # a comment
+        'Plugins>Grammar, "-", -',               # a separator, on the same submenu
+    ]) + "\n"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("plugins.config", config)
+    prefs.reset()
+    prefs.set_home_dir("F:/PyFiji/docs/wayfinder/ij-fixture")
+    menus.reset_menu_bar()
+    menus.menu_bar()
+    menus._jar_files = [str(path)]
+    before = len(menus.get_commands())
+    menus.install_jar_plugins()
+    assert len(menus.get_commands()) == before + 1, (
+        "one row, not four: `ab` is two characters and the two `#` lines are comments")
+    assert menus.get_commands()["Kept"] == "pkg.Kept_"
+    grammar = menus.find_menu("Plugins > Grammar")
+    assert [item.label for item in grammar.items] == ["Kept", "-"]
+    path.unlink()
+    prefs.reset()
+
+
+def test_auto_generate_config_file_writes_a_line_per_underscored_class():
+    """`autoGenerateConfigFile`'s synthesis, on a zip built here.
+
+    Nothing in the install exercises it — all five config-less jars yield `None` — so the
+    only way to assert the four underscore tests and the lowercase-package filter is to hand
+    it a zip with one class of each shape. That is the same argument #75 made for the
+    fixture install, one level smaller: a rule with no input on this machine still has to be
+    right on somebody else's.
+    """
+    import zipfile
+    path = pathlib.Path(__file__).resolve().parent.parent / "build" / "t69.jar"
+    path.parent.mkdir(exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("Top_Level.class", b"")            # taken
+        z.writestr("Pkg/Sub_Class.class", b"")        # taken, path becomes a submenu
+        z.writestr("NoUnderscore.class", b"")         # indexOf("_") > 0 fails
+        z.writestr("_Leading.class", b"")             # startsWith("_") fails
+        z.writestr("Pkg/_Leading.class", b"")         # indexOf("/_") fails
+        z.writestr("Inner_Class$1.class", b"")        # "$" fails
+        z.writestr("lower/Case_Thing.class", b"")     # isLowerCase(charAt(0)) + "/" skips
+        z.writestr("readme.txt", b"")                 # not a class
+    text = menus.auto_generate_config_file(str(path))
+    lines = text.rstrip("\n").split("\n")
+    assert lines == ['Plugins, "Top Level", Top_Level',
+                     'Plugins>Pkg, "Sub Class", Pkg.Sub_Class']
+    path.unlink()
+
+
+def test_install_macros_is_transcribed_and_not_called():
+    """**The 32-against-the-measurement question, asserted in all four directions.**
+
+    ij1's scan finds 32 files in the team's `plugins/` that pass `validMacroName`, and
+    `install_plugins` does not call `install_macros` on them. The four facts that decide it:
+
+      * `command-inventory.tsv` holds **no `ij.plugin.Macro_Runner` entry anywhere**, so not
+        one row on Fiji's bar was installed by `installMacro`;
+      * **22** of the 32 labels *are* on Fiji's bar, every one as a `script:` row from
+        Fiji's own bridge — same file, same label, different command. Those are #71's;
+      * the other **10** are on Fiji's bar nowhere at all — eight `.txt`, plus
+        `Examples/chess_.py` and `Examples/downsample_.js`;
+      * so calling it would put 22 rows on with the wrong command and 10 rows Fiji does not
+        have, which `command_survey --check` fails on by design.
+
+    **What suppresses those 29 in Fiji is not established**, and this test asserts the
+    evidence rather than a mechanism: `installMacros`, `macroFiles` and `Macro_Runner` are
+    strings in neither `ij1-patcher-1.2.6.jar` nor `imagej-legacy-1.2.0.jar`, so it is not
+    the call-site rewrite the sort turned out to be.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.reset_menu_bar()
+    menus.setup_plugins_and_macros_paths()
+    menus.get_plugins()
+    assert len(menus._macro_files) == 32
+    menus.reset_menu_bar()
+    table = menus.get_commands()
+    assert not [v for v in table.values() if "Macro_Runner(" in v], (
+        "installMacros is not called: Fiji's bar has no Macro_Runner entry either")
+    measured = {row["label"] for row in reference()}
+    labels = [_macro_label(name) for name in _macro_files_of(FIJI_APP)]
+    assert sum(1 for label in labels if label in measured) == 22
+    assert sum(1 for label in labels if label not in measured) == 10
+    prefs.reset()
+
+
+def _macro_files_of(app):
+    prefs.reset()
+    prefs.set_home_dir(str(app))
+    menus.reset_menu_bar()
+    menus.setup_plugins_and_macros_paths()
+    menus.get_plugins()
+    return list(menus._macro_files)
+
+
+def _macro_label(name):
+    """`installMacro`'s label rule, spelled here so the test can compare it to Fiji's."""
+    name = name.split("/")[-1].replace("_", " ")
+    name = name[:-3] if name.endswith((".js", ".py")) else name[:-4]
+    return name.strip()
+
+
+def test_install_macro_still_computes_the_label_71_has_to_differ_from():
+    """The label rule itself, since the method is transcribed but not called.
+
+    `_` to a space, then **three** characters off a `.js`/`.py` and **four** off anything
+    else — arithmetic on the length, not a split on the dot. 22 of the 32 files are on
+    Fiji's bar under exactly this label with a `script:` command, so #71 needs the rule
+    written down to compare against rather than to reimplement.
+    """
+    prefs.reset()
+    prefs.set_home_dir("F:/PyFiji/docs/wayfinder/ij-fixture")
+    menus.reset_menu_bar()
+    menus.menu_bar()
+    before = len(menus.get_commands())
+    item = menus.install_macro("Macros/Bulls_Eye.txt")
+    assert item.label == "Bulls Eye"
+    assert menus.get_commands()["Bulls Eye"] == (
+        'ij.plugin.Macro_Runner("Macros' + ntpath.sep + 'Bulls_Eye.txt")')
+    assert len(menus.get_commands()) == before + 1
+
+    # **The three-character strip needs a name without a trailing underscore to bite.**
+    # `chess_.py` becomes `chess .py`, and taking three or four characters off both leave
+    # `chess` after `.trim()` — so a mutant that swapped them survived on that file alone.
+    # `Delayed_Snapshot.py` tells them apart: `Delayed Snapshot` against `Delayed Snapsho`.
+    assert menus.install_macro("Examples/Delayed_Snapshot.py").label == "Delayed Snapshot"
+    assert menus.install_macro("Examples/chess_.py").label == "chess"
+
+    # `:691-692` — the second file with the same label gets `" Macro"` appended, and the
+    # test is here because `install_macros` is not called, so nothing else can reach it.
+    # It tests `pluginsTable` and not the menu, so a label a *props* row already took
+    # collides too.
+    again = menus.install_macro("Macros/Bulls_Eye.txt")
+    assert again.label == "Bulls Eye Macro"
+    assert menus.get_commands()["Bulls Eye Macro"].startswith("ij.plugin.Macro_Runner(")
+    prefs.reset()
+
+
+def test_a_jar_row_refuses_by_naming_its_class_and_its_jars_file_name():
+    """`NotIj1`, ADR 0018's third class, with the first rows that need it.
+
+    The sentence names the class **and the jar's base name, never the path** — a refusal
+    gets pasted into an issue and `--ijpath` can put the install under somebody's home
+    directory. Both halves come out of the same live scan, so the version in the message
+    cannot disagree with the install it was read from.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    from pyfiji.ij1 import executer
+    from pyfiji.ij1.image_converter import NotTranscribed
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.reset_menu_bar()
+    menus.menu_bar()
+    jar = menus.get_jar_file_for_menu_entry("TrakEM2 XML...")
+    assert jar is not None and ntpath.sep in jar
+    with pytest.raises(NotTranscribed) as caught:
+        executer.NotIj1().run(("ini.trakem2.Open_Project", "TrakEM2_-1.3.8.jar"))
+    assert str(caught.value) == (
+        "PyFiji does not build ini.trakem2.Open_Project, "
+        "which Fiji answers this row from TrakEM2_-1.3.8.jar")
+    assert ntpath.sep not in str(caught.value), "the file name, never the path"
+    prefs.reset()
+
+
+def test_six_jar_rows_name_an_ij_class_and_stay_not_built():
+    """The branch is on the entry's **namespace**, not on the fact that a jar produced the
+    row — and six rows are why.
+
+    Five `ij.plugin.URLOpener` out of `Samples_-2.0.3.jar` and one
+    `ij.plugin.BrowserLauncher`. PyFiji **runs** four of them, so a branch on *"a jar
+    installed this"* would tell a reader that four working rows are permanently out of
+    scope. ADR 0018's axis is the promise, and this is the measurement that keeps it.
+    """
+    rows = [r for r in jar_listing() if r["kind"] == "entry"]
+    ij_rows = [r for r in rows if r["class"].startswith("ij.")]
+    assert len(ij_rows) == 6
+    assert {r["class"].split("(")[0] for r in ij_rows} == {
+        "ij.plugin.URLOpener", "ij.plugin.BrowserLauncher"}
+
+
+def test_no_config_line_carries_a_bracket_accelerator():
+    """The ticket asked whether `installJarPlugin` supplies accelerators. **The mechanism
+    does and the install's data does not.**
+
+    `add_plugin_item` already parses a trailing `[x]` — it is the same
+    `parse_plugin_item` the props rows use — so a jar row *could* contribute to
+    `Menus.getShortcuts()`. Not one of the 397 lines does. That is a measurement rather
+    than a reading, and it is what lets the drop-down width work downstream treat the
+    shortcut table as closed: 54 entries plus the macro table's one, and no jar.
+    """
+    entries = [r for r in jar_listing() if r["kind"] == "entry"]
+    bracketed = [r for r in entries
+                 if r["label"].endswith("]") and "[" in r["label"]]
+    assert bracketed == []
+
+
+def test_the_config_paths_go_five_levels_deep():
+    """Nesting, measured — and it is deeper than the ticket's *"some paths are three deep"*.
+
+    `Plugins>Multiview Reconstruction>Batch Processing>Tools>Cluster` is five components,
+    and `get_menu`'s recursion creates every missing one. Worth asserting because the
+    deepest path is where `getMenu`'s parent-fetch uses the **one-argument** overload — a
+    parent created on the way to a child never reads the props file, so a five-deep jar path
+    builds four submenus none of which can pick up a props row by accident.
+    """
+    entries = [r for r in jar_listing() if r["kind"] == "entry" and r["arm"] != "2"]
+    depths = collections.Counter(r["menu"].count(">") for r in entries)
+    assert max(depths) == 4, "four '>' is five path components"
+    assert depths[4] == 2
+    prefs.reset()

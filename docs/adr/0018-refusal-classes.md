@@ -205,3 +205,28 @@ name one mechanism each or share one per source was left to the tickets that bui
 above — and [#72](https://github.com/aseeber/PyFiji/issues/72) still owns the popup, which
 has
 no surface yet either way.
+
+
+## Addendum, #69: `NotIj1` has rows
+
+[#69](https://github.com/aseeber/PyFiji/issues/69) landed the 383 plugin-jar rows and with
+them the third class this ADR named. Three things about it are now measured rather than
+predicted:
+
+- **The axis is the entry's namespace, not the generator.** Six of the 383 name an `ij.*`
+  class — five `ij.plugin.URLOpener` out of `Samples_-2.0.3.jar` and one
+  `ij.plugin.BrowserLauncher` — and PyFiji **runs** four of them. So `executer` branches on
+  `not ij1_class.startswith("ij.")` and not on *"a jar installed this row"*, which is §2's
+  rule holding under its first real load.
+- **The sentence names the class and the jar's file name, never the path.** Both come out of
+  the same live `plugins.config` scan through
+  `menus.get_jar_file_for_menu_entry` — `Menus.getJarFileForMenuEntry`, the same oracle
+  `command-inventory.tsv`'s `jar` column was measured through — so the version in a refusal
+  cannot disagree with the install it was read from. The path is excluded because a refusal
+  gets pasted into an issue and `--ijpath` can put the install under a home directory.
+- **`REFUSALS` gains its third entry now and not earlier**, for the reason §4 gave: while no
+  row reached the class, a third entry would have been inert, and inert coverage is ADR 0014's
+  fifteenth caution.
+
+§3's divergence stands as written and is now load-bearing for 50 rows: `IJ.runUserPlugIn`
+reports a missing class only `if (className.contains("_"))`, and 50 of the 383 have none.

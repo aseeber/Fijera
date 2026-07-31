@@ -114,7 +114,13 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: The *derived multiple* is what went stale in seven places before #58; it is not restated
 #: in prose anywhere any more, and `test_the_samples_dwarf_the_repository` divides rather
 #: than quoting a figure — which is why this update touches one constant and no documents.
-TRACKED_BYTES = 9_236_725
+#:
+#: **#69 moved it 5.4%**, which is over the tolerance below and so failed the suite exactly
+#: as designed. `docs/wayfinder/jar-plugins.tsv` is 400-odd lines of jar names and config
+#: entries — the committed *listing* that lets three rules about the plugin scan be asserted
+#: without the install's 60 MB of third-party jars. That trade is ADR 0017's, and the
+#: constant moving is the price being recorded rather than hidden.
+TRACKED_BYTES = 9_861_898
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

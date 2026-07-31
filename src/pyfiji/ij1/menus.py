@@ -94,6 +94,7 @@ one, and it no longer stands alone.
 """
 import math
 import os
+import zipfile
 
 # Menus.java:80 — `private static int defaultFontSize = IJ.isWindows()?15:0;`
 # 15 on Windows, and 0 (meaning "platform default") everywhere else. ADR 0001
@@ -497,6 +498,34 @@ _macro_shortcuts: dict[int, str] | None = None
 #: `macroNames.size()` — see `install_startup_macro_set` on why that is 17 against five
 #: new rows.
 _macro_names: list[str] = []
+
+#: `Menus.jarFiles` and `Menus.macroFiles`, `:69-70`. **`None` until `get_plugins` runs**,
+#: and that is load-bearing rather than tidy: `installJarPlugins` and `installMacros` both
+#: open with `if (x==null) return`, so *"the scan has not run"* and *"the scan found none"*
+#: are the same answer to those two and a different answer to a reader. `get_plugins`
+#: assigns `null` to both at `:1071-1072` before it fills them, so a second scan does not
+#: accumulate.
+_jar_files: list[str] | None = None
+_macro_files: list[str] | None = None
+
+#: `Menus.menuEntry2jarFile`, `:71` — filled by `installJarPlugin` at `:821` as each
+#: `plugins.config` line is installed, and read back by `getJarFileForMenuEntry`. This is
+#: the table `docs/wayfinder/command-inventory.tsv`'s `jar` column was measured *through*,
+#: which is why that column is `generator_by == oracle` for 383 rows: the running instance
+#: was asked this dictionary rather than having its answer inferred.
+#:
+#: **It holds 384 keys on the team's install and only 383 name a row**, because `"-"` is a
+#: `menuEntry` like any other and fourteen config lines declare one. See
+#: `install_jar_plugins`.
+_menu_entry_to_jar_file: dict[str, str] = {}
+
+#: `Menus.installingJars` (`:58`) and `Menus.duplicateCommand` (`:59`). Both are set by
+#: `installJarPlugin`/`addPluginItem` and read only to build `jarError`, which is a dialog
+#: ij1 puts up after the bar is built. PyFiji keeps the flags because the *duplicate* one
+#: decides whether `menuEntry2jarFile` is written (`:811-821`) and that changes the answer
+#: `getJarFileForMenuEntry` gives — the error text does not, and is not built.
+_installing_jars = False
+_duplicate_command = False
 
 
 def menu_bar() -> MenuBar:
@@ -1043,7 +1072,14 @@ def reset_menu_bar():
     _menus.clear()                                                  # :104
     _plugins_table.clear()                                          # :105
     _shortcuts.clear()                                              # :106
-    _macro_shortcuts = None                                         # :108
+    _macro_shortcuts = None
+    # #69's scan outputs. `get_plugins` nulls `jarFiles`/`macroFiles` itself at
+    # `:1071-1072`, so clearing them here is about a *reset with no scan following it* —
+    # a test that resets and then reads must not see the previous build's jars.
+    global _jar_files, _macro_files, _installing_jars, _duplicate_command
+    _jar_files = _macro_files = None
+    _installing_jars = _duplicate_command = False
+    _menu_entry_to_jar_file.clear()                                         # :108
     _menu_separators = None                                         # see :257
     _plugins_menu = _shortcuts_menu = _utilities_menu = None
     _macros_menu = _window = _open_recent_menu = None
@@ -1084,19 +1120,30 @@ def add_item(menu, label, shortcut=0, shift=False):
     *command* and draws no row, because `addPluginItem`'s `pluginsTable.put` is after the
     `addItem` call and does not depend on it.
 
-    `addSorted` is false for every call this ticket makes: it is set only by
-    `installUserPlugin` and `installJarPlugins` (#69), so both its arms are transcribed
-    as one comment rather than as a branch nothing can take.
+    **`addSorted` is live as of [#69](https://github.com/aseeber/PyFiji/issues/69)**, and
+    it is true for exactly one shape: `installJarPlugin`'s middle arm, a `plugins.config`
+    line with no menu path in it. Four of the install's 397 lines take it. The flag is set
+    immediately before `addPluginItem` and cleared immediately after (`:782`, `:800`), so
+    it is live for one `addItem` call and cannot leak into the next line's — see
+    `install_jar_plugin`.
+
+    The two arms are **not** interchangeable. `addItemSorted` into the Plugins menu starts
+    at `userPluginsIndex`, so a jar row sorts among the user's plugins rather than among
+    `Plugins`' own props rows; `addOrdered` asks `addPluginSeparatorIfNeeded` for its start
+    instead, which both adds the separator and reports where the sorted region begins.
     """
     if menu is None:                                                 # :416
         return None
     item = MenuItem(label, shortcut, shift)                          # :417-427
     if shortcut != 0:
         _shortcuts[shortcut + (200 if shift else 0)] = label         # :422, :425
-    # `:432-437` — `addSorted` sends the item through `addItemSorted` (into the Plugins
-    # menu, after the user-plugins index) or `addOrdered`. Both are #69's; nothing here
-    # sets the flag, so this is `:438`'s plain `menu.add(item)`.
-    menu.add(item)                                                   # :438
+    if _add_sorted:                                                  # :432
+        if menu is _plugins_menu:
+            add_item_sorted(menu, item, _user_plugins_index)         # :433-434
+        else:
+            add_ordered(menu, item)                                  # :436
+    else:
+        menu.add(item)                                               # :438
     return item
 
 
@@ -1588,9 +1635,12 @@ def get_menu(menu_name, read_from_props=False):
     every parent path is asked for explicitly first — but it means the order of the 26
     `getMenu(path, true)` calls decides the order of the *bar*, not just of the rows.
 
-    `addPluginSeparatorIfNeeded` is a no-op during this build: `menuSeparators` is null
-    until `installPlugins` (`:257`), and the method returns 0 without adding when it is
-    (`:698-700`). The `Plugins`-parent `addItemSorted` arm is #69's for the same reason.
+    `addPluginSeparatorIfNeeded` is a no-op *while the props tree is being built*:
+    `menuSeparators` is null until `installPlugins` (`:257`), and the method returns 0
+    without adding when it is (`:698-700`). **Both change during `installPlugins`**, which
+    is when the `addItemSorted` arm below and the trailing-`>` strip above finally have a
+    caller — `getPluginsSubmenu`, reached from `installJarPlugin` and `installMacro`. #68
+    exercised both directly and said so; #69 gave them the caller they were waiting for.
     """
     global _mbar, _window, _plugins_menu, _open_recent_menu
     if menu_name.endswith(">"):                                      # :851-852
@@ -1618,10 +1668,16 @@ def get_menu(menu_name, read_from_props=False):
             add_plugin_separator_if_needed(parent_menu)              # :873
             if read_from_props:
                 result = add_sub_menu(parent_menu, menu_item_name)   # :874-875
+            elif parent_name.startswith("Plugins") and _menu_separators is not None:
+                # `:876-877` — **live as of #69**, and `getPluginsSubmenu` is its only
+                # caller: both conditions need a `Plugins`-prefixed parent asked for
+                # while `menuSeparators` exists, which is during `installPlugins` only.
+                # The start index is `userPluginsIndex` for a direct child of `Plugins`
+                # and **0** for a deeper one — so `Plugins ▸ A ▸ B` sorts among all of
+                # `A`'s items where `Plugins ▸ A` sorts only below the user's plugins.
+                add_item_sorted(parent_menu, result,
+                                _user_plugins_index if parent_name == "Plugins" else 0)
             else:
-                # `:876-877`'s `addItemSorted` arm needs `menuSeparators` non-null,
-                # which only `installPlugins` makes it, and a `Plugins`-prefixed
-                # parent — both #69's. So this is `:879`.
                 parent_menu.add(result)                              # :879
             if menu_name == "File>Open Recent":
                 _open_recent_menu = result                           # :880-881
@@ -1717,6 +1773,9 @@ def install_plugins():
     """
     from pyfiji.ij1 import prefs
 
+    plugin_list = get_plugins()                                       # :597, the scan
+    plugins_list2 = None                                             # :600
+    skip_list = {}                                                   # :601
     for index in range(100):                                         # :602
         value = prefs.get_string(f"plugin{(index // 10) % 10}{index % 10}")   # :603
         if value is None:
@@ -1737,36 +1796,704 @@ def install_plugins():
         # does not. The difference decides `found` below, so it is transcribed as ij1
         # has it rather than routed through the parser.
         class_name = value[value.rfind(",") + 1:]                     # :620
-        # `:621-631` — true for an `ij.` class; otherwise ij1 looks the class up in the
-        # `plugins/` folder listing, which is #69's `getPlugins()`. With no listing that
-        # loop never runs and the row is dropped, so this **is** that branch under
-        # `pluginsPath == null` and not a simplification of it.
-        if not class_name.startswith("ij."):                          # :621
-            continue
+        found = class_name.startswith("ij.")                          # :620
+        if not found and plugin_list is not None:                      # :621
+            if plugins_list2 is None:
+                plugins_list2 = get_stripped_plugins(plugin_list)      # :622-623
+            for stripped in plugins_list2:                             # :624
+                if class_name.startswith(stripped):                    # :625
+                    found = True                                       # :626
+                    break                                              # :627
         # `:632` — **a row destined for the Plugins menu itself is not added here.** The
         # folder scan adds it, alphabetically, with the rest of the user's plugins.
-        if menu is _plugins_menu:
-            continue
-        add_plugin_item(menu, value)                                  # :633
-        # `:634-641` — `pluginsPrefs` and `skipList`, both #69's: the first is what
-        # `savePlugins` writes back and the second is how the folder scan avoids
-        # installing a class twice.
+        if found and menu is not _plugins_menu:                        # :631
+            add_plugin_item(menu, value)                               # :632
+            # `:633`'s `pluginsPrefs.addElement(prefsValue)` is what `Menus.savePlugins`
+            # writes back to `IJ_Prefs.txt`; PyFiji does not write preferences, so the
+            # list is named and not kept.
+            if class_name.endswith('")'):                              # :634
+                arg_start = class_name.rfind('("')                     # :635
+                if arg_start > 0:
+                    class_name = class_name[:arg_start]                # :636-637
+            skip_list[class_name] = ""                                 # :639
+    if plugin_list is not None:                                        # :642
+        for name in plugin_list:                                       # :643
+            if name not in skip_list:                                  # :644
+                install_user_plugin(name)                              # :645
+    # `:648-651` — the `/private` *"Why are Plugins Missing?"* arm, a macOS quarantine
+    # diagnostic: `IJ.getDir("imagej").startsWith("/private")` cannot be true on the
+    # platform ADR 0001 pins, so the row is named here and not built.
     install_jar_plugins()                                             # :652
-    install_macros()                                                  # :653
+    # `:653` — **`installMacros()` is transcribed below and deliberately NOT called**, and
+    # this is the one line of `addMenuBar` PyFiji declines to run. The measurement is what
+    # decides it, in both directions:
+    #
+    #   * ij1's scan finds **32** files in the team's `plugins/` that pass
+    #     `validMacroName`, so a faithful call adds 32 rows.
+    #   * `docs/wayfinder/command-inventory.tsv` has **no `ij.plugin.Macro_Runner` entry
+    #     anywhere** — so not one row on Fiji's bar was installed by `installMacro`.
+    #   * **22** of the 32 labels are on Fiji's bar at the path `installMacro` would use,
+    #     and every one of them is a `script:` row from Fiji's own bridge — the same file,
+    #     the same label, a different command. Those 22 are
+    #     [#71](https://github.com/aseeber/PyFiji/issues/71)'s.
+    #   * the other **10** are on Fiji's bar nowhere at all. Eight are `.txt`, which is a
+    #     macro extension to ij1 and not a scripting language to SciJava; the other two are
+    #     `Examples/chess_.py` and `Examples/downsample_.js`.
+    #
+    # So calling it would be wrong twice over: 22 rows with the wrong command, and 10 rows
+    # Fiji does not have — which `tools/command_survey.py --check` fails on by design, and
+    # rightly, because ADR 0017's fidelity target is the *running* Fiji.
+    #
+    # **What suppresses those 29 in Fiji is not established and this ticket says so rather
+    # than guessing.** `installMacros`, `macroFiles` and `Macro_Runner` appear as strings in
+    # neither `ij1-patcher-1.2.6.jar` nor `imagej-legacy-1.2.0.jar`, so it is not the kind
+    # of call-site rewrite that `_listing`'s sort turned out to be. The residue that looked
+    # like an answer does not survive either: `Menus.nMacros` is 17 and
+    # `installStartupMacroSet` contributes `mi.getMacroCount()`, and **whether that is the
+    # 14 #70 measured is unverified** — `MacroInstaller.getMacroCount` is not transcribed in
+    # `ij1/macro_installer.py` and its value was inferred rather than read. So `17 - 14 = 3`
+    # is a subtraction with an unchecked operand, and no count here rests on it.
+    #
+    # `test_menus.py` asserts all four measured facts above, so the day #71 lands and the
+    # 22 arrive as `script:` rows, this comment's premise is under test rather than in prose.
+
+
+def valid_macro_name(name, has_underscore):
+    """`Menus.validMacroName`, `Menus.java:1151-1154`.
+
+        return (hasUnderscore&&name.endsWith(".txt")) || name.endsWith(".ijm")
+            || name.endsWith(".js") || name.endsWith(".bsh") || name.endsWith(".py");
+
+    **The underscore is required for `.txt` and for nothing else.** A `.txt` in the
+    plugins folder is far more likely to be a readme than a macro, so ij1 asks for the
+    same marker it asks of a class file; the four script extensions are unambiguous and
+    are taken as they come. The team's install has **32** files that pass, and every one
+    of them is in a subdirectory rather than in `plugins/` itself.
+    """
+    return (has_underscore and name.endswith(".txt")) or name.endswith(".ijm") \
+        or name.endswith(".js") or name.endswith(".bsh") or name.endswith(".py")
+
+
+def _listing(path):
+    """`File.list()` — **and Fiji's sort, which ij1 does not have.**
+
+    This is the one line of this ticket that is not a transcription of ij1, and it is
+    not a PyFiji invention either: `ij1-patcher` rewrites the call site.
+
+        net.imagej.patcher.LegacyExtensions.addExtraPlugins:
+          replaceCallInMethod(ij.Menus,
+            "public static synchronized java.lang.String[] getPlugins()",
+            java.io.File, "list",
+            "$_ = $proceed($$); if ($_ != null) java.util.Arrays.sort($_);")
+
+    read off the bytecode of `jars/ij1-patcher-1.2.6.jar`. So under Fiji the array that
+    `get_plugins` walks is sorted by `String.compareTo` — case-sensitive, uppercase before
+    lowercase — and `jarFiles`, `macroFiles` and the class list are all filled from it in
+    that order.
+
+    **The ticket asked whether ij1 sorts or the filesystem does, and the answer is
+    neither.** `File.list()` on this NTFS volume returns case-*insensitive* collated order
+    (`bigdataviewer_fiji-6.2.4.jar` comes back tenth, between `BalloonSegmentation_` and
+    `bigwarp_fiji`), and unpatched ij1 appends in exactly that order. Under
+    `String.compareTo` the same jar comes 74th, after every capitalised name. The two
+    orders are distinguishable on the measurement and the sorted one is what Fiji shows:
+    **31 of the 32 menus that jar rows land in match `String.compareTo` order and 4 of
+    them are wrong under the filesystem's**, `File ▸ Import` most visibly — Bio-Formats'
+    three rows are last there, not first. `docs/wayfinder/jar-plugins.tsv` is the
+    measurement and `tests/test_menus.py` asserts both directions.
+
+    So this is a **Fiji divergence declared where it happens**, the second one this map
+    has found after `Toolbar.restoreTools` — see `docs/wayfinder/fiji-vs-imagej1.md`.
+    And it is the *opposite* resolution to `add_luts`, which reads the same kind of
+    listing three hundred lines above: there ij1's own `Arrays.sort` is guarded off on
+    Windows and the filesystem's collation only *looks* sorted. Two folder scans, one
+    sorted by a patch and one not sorted at all — which is why neither could be inferred
+    from the other, and why `CONTEXT.md`'s sixteenth caution wants both.
+    """
+    listing = os.listdir(path)                                       # :1067, File.list()
+    listing.sort()                                                    # the patched line
+    return listing
+
+
+def get_plugins():
+    """`Menus.getPlugins`, `Menus.java:1063-1095` — the `plugins/` scan, all three
+    outputs of it.
+
+        String[] list = f.list();
+        if (list==null) return null;
+        Vector v = new Vector();
+        jarFiles = null; macroFiles = null;
+        for (...) {
+            boolean isClassFile = name.endsWith(".class");
+            boolean hasUnderscore = name.indexOf('_')>=0;
+            if (hasUnderscore && isClassFile && name.indexOf('$')<0) { v.add(name-".class"); }
+            else if (hasUnderscore && (.jar || .zip)) jarFiles.add(pluginsPath+name);
+            else if (validMacroName(name,hasUnderscore)) macroFiles.add(name);
+            else if (!isClassFile) checkSubdirectory(pluginsPath, name, v);
+        }
+        StringSorter.sort(list); return list;
+
+    **One walk, three destinations, and the return value is only the first of them.**
+    `jarFiles` feeds `installJarPlugins`, `macroFiles` feeds `installMacros`, and the
+    returned array of class names feeds `installPlugins`' `found` test and
+    `installUserPlugin`. A reader who takes this for "list the plugins" — which is what
+    its javadoc says — will miss that the other two are side effects on statics.
+
+    **The `else if (!isClassFile)` at `:1087` is why a class file with no underscore is
+    silently dropped**: it fails the first arm on the underscore and is then excluded from
+    the recursion, so ij1 never looks at it again. That is the rule that makes `_` the
+    plugin marker.
+
+    **`StringSorter.sort(list)` at `:1093` is redundant under Fiji** and is transcribed as
+    that: `_listing` already returned the array sorted, `v` is filled from it in order, and
+    a sort of an already-sorted list cannot change an answer. It is spelled here because
+    `CONTEXT.md`'s thirty-ninth caution is exactly this shape — transcribe the redundant
+    line, name it redundant, and never assert it.
+
+    Returns the class-name list, or `None` when there is no `plugins/` directory — ij1's
+    own null, which `installPlugins` reads as *"do not check whether a preferences row's
+    class exists"* and both installers below read as *"install nothing"*.
+    """
+    global _jar_files, _macro_files
+    path = plugins_path()
+    if path is None or not os.path.isdir(path):                      # :1064-1066
+        return None
+    try:
+        listing = _listing(path)                                     # :1067
+    except OSError:
+        return None                                                  # :1068-1069
+    v = []                                                           # :1070
+    _jar_files = None                                                # :1071
+    _macro_files = None                                              # :1072
+    for name in listing:                                             # :1073-1074
+        is_class_file = name.endswith(".class")                      # :1075
+        has_underscore = "_" in name                                 # :1076
+        if has_underscore and is_class_file and "$" not in name:     # :1077
+            v.append(name[:-6])                                      # :1078-1079
+        elif has_underscore and (name.endswith(".jar") or name.endswith(".zip")):  # :1080
+            if _jar_files is None:
+                _jar_files = []                                      # :1081
+            _jar_files.append(path + name)                            # :1082
+        elif valid_macro_name(name, has_underscore):                 # :1083
+            if _macro_files is None:
+                _macro_files = []                                    # :1084
+            _macro_files.append(name)                                 # :1085
+        else:
+            if not is_class_file:                                    # :1087
+                check_subdirectory(path, name, v)                    # :1088
+    v.sort()                                                         # :1093, redundant
+    return v                                                        # :1094
+
+
+def get_stripped_plugins(plugins):
+    """`Menus.getStrippedPlugins`, `Menus.java:989-999` — *"a list of the plugins with
+    directory names removed"*.
+
+        slashPos = plugins2[i].lastIndexOf('/');
+        if (slashPos>=0) plugins2[i] = plugins[i].substring(slashPos+1, plugins2[i].length());
+
+    Built once, lazily, by `installPlugins` (`:622-623`) and used only for the `found`
+    test: a preferences row naming `Foo_` should match `Bar/Foo_` in the folder, because a
+    user who moved a plugin into a subdirectory did not mean to lose their hotkey.
+
+    **The test it feeds is `startsWith`, not equality** (`:625`), so `Foo` matches `Foo_`
+    and `FooBar_` alike. That is loose enough to be a bug and it is ij1's, and it can only
+    make `found` more often true, so it never drops a row a stricter test would keep.
+    """
+    out = []
+    for name in plugins:                                             # :992
+        slash_pos = name.rfind("/")                                  # :994
+        out.append(name[slash_pos + 1:] if slash_pos >= 0 else name)   # :995-996
+    return out                                                       # :998
+
+
+def check_subdirectory(path, dir_, v):
+    """`Menus.checkSubdirectory`, `Menus.java:1098-1134` — one level down.
+
+        if (dir.endsWith(".java")) return;
+        File f = new File(path, dir); if (!f.isDirectory()) return;
+        String[] list = f.list(); if (list==null) return;
+        dir += "/";
+        ... the same four arms, plus:
+        else { File f2 = new File(f, name); if (f2.isDirectory()) installSubdirectorMacros(f2, dir+name); }
+        if (Prefs.moveToMisc && classCount==1 && otherCount==0 && dir.indexOf("_")==-1)
+            v.setElementAt("Miscellaneous/" + className, v.size()-1);
+
+    **`f.list()` here is NOT the patched call.** `ij1-patcher` names the enclosing method
+    (`getPlugins`) and this is a different one, so a jar found in a *subdirectory* arrives
+    in the filesystem's order rather than sorted. That costs nothing on this install —
+    all 99 jars are in `plugins/` itself — and it is left as ij1 and Fiji have it rather
+    than made consistent, because making it consistent would be inventing a third
+    behaviour.
+
+    **`Prefs.moveToMisc` (`:1131-1133`) is not read and the arm is not built.** It
+    rewrites the *last element added*, which is only the right element when the single
+    class file was the last thing this directory yielded — ij1's own fragility. PyFiji
+    has no `moveToMisc` preference, and `Prefs.java` defaults it false, so the arm is
+    named here and left out rather than transcribed against a flag nothing sets.
+
+    `classCount`/`otherCount` exist only to gate that arm, so they are not counted.
+    """
+    from pyfiji.ij1 import ij
+
+    global _jar_files, _macro_files
+    if dir_.endswith(".java"):                                       # :1099-1100
+        return
+    f = os.path.join(path, dir_)
+    if not os.path.isdir(f):                                         # :1102-1103
+        return
+    try:
+        listing = os.listdir(f)                                      # :1104
+    except OSError:
+        return                                                       # :1105-1106
+    dir_ = dir_ + "/"                                                # :1107
+    for name in listing:                                             # :1110-1111
+        has_underscore = "_" in name                                 # :1112
+        if has_underscore and name.endswith(".class") and "$" not in name:   # :1113
+            v.append(dir_ + name[:-6])                                # :1114-1115
+        elif has_underscore and (name.endswith(".jar") or name.endswith(".zip")):  # :1118
+            if _jar_files is None:
+                _jar_files = []                                      # :1119
+            _jar_files.append(f + ij.FILE_SEPARATOR + name)           # :1120
+        elif valid_macro_name(name, has_underscore):                 # :1122
+            if _macro_files is None:
+                _macro_files = []                                    # :1123
+            _macro_files.append(dir_ + name)                          # :1124
+        else:
+            f2 = os.path.join(f, name)                               # :1127
+            if os.path.isdir(f2):
+                install_subdirector_macros(f2, dir_ + name)          # :1128
+
+
+def install_subdirector_macros(f2, dir_):
+    """`Menus.installSubdirectorMacros`, `Menus.java:1137-1149` — two levels down, and
+    macros only.
+
+        if (dir.endsWith("Launchers")) return;
+        ... if (validMacroName(name,hasUnderscore)) macroFiles.add(dir+"/"+name);
+
+    **The recursion stops here.** No jar and no class file is collected at this depth and
+    there is no third level, so a `plugins/A/B/C/x_.jar` is invisible to ij1. And the
+    method name really is `installSubdirectorMacros` — ij1's typo, kept, because a reader
+    grepping the source for the correct spelling would find nothing.
+
+    `endsWith("Launchers")` is ij1 excluding Fiji's own `plugins/Scripts/.../Launchers`
+    trees by name. The team's install has one such directory and skipping it is what keeps
+    its contents out of the 32.
+    """
+    global _macro_files
+    if dir_.endswith("Launchers"):                                   # :1138
+        return
+    try:
+        listing = os.listdir(f2)                                     # :1139
+    except OSError:
+        return                                                       # :1140
+    for name in listing:                                             # :1141-1142
+        has_underscore = "_" in name                                 # :1143
+        if valid_macro_name(name, has_underscore):                   # :1144
+            if _macro_files is None:
+                _macro_files = []                                    # :1145
+            _macro_files.append(dir_ + "/" + name)                    # :1146
+
+
+def get_configuration_file(jar):
+    """`Menus.getConfigurationFile`, `Menus.java:933-948` — the jar's own `plugins.config`,
+    or a synthesised one.
+
+        ZipFile jarFile = new ZipFile(jar);
+        ... if (entry.getName().endsWith("plugins.config")) return jarFile.getInputStream(entry);
+        catch (Throwable e) { IJ.log(jar+": "+e); }
+        return autoGenerateConfigFile(jar);
+
+    **The fall-through at `:947` is the answer to this ticket's "6 jars with no
+    `plugins.config`" question, and it was in ij1's source all along.** A jar without one
+    does not contribute nothing — ij1 *manufactures* a config from the jar's own class
+    names. On the team's install there are **5** such jars, not 6, and
+    `auto_generate_config_file` yields nothing for every one of them, so all five reach
+    `installJarPlugins`' `if (is==null) continue`. That is a measurement rather than a
+    reading: four are `-STUB` jars and the fifth is `bigdataviewer_fiji`, whose classes all
+    fail the underscore rule.
+
+    **`endsWith("plugins.config")` is not `equals`**, so an entry at any depth counts —
+    `foo/plugins.config` is found. First match wins, in zip-entry order.
+
+    Returns the config's text, or `None`.
+    """
+    try:
+        with zipfile.ZipFile(jar) as z:                              # :935
+            for name in z.namelist():                                # :936-938
+                if name.endswith("plugins.config"):                  # :939
+                    return z.read(name).decode("utf-8", "replace")   # :940
+    except Exception:                                                # :944-946
+        # `IJ.log(jar+": "+e)` — a broken jar is reported and skipped, not raised.
+        return None
+    return auto_generate_config_file(jar)                            # :947
+
+
+def auto_generate_config_file(jar):
+    """`Menus.autoGenerateConfigFile`, `Menus.java:951-986` — a config written from the
+    class names of a jar that ships none.
+
+        if (name.endsWith(".class") && name.indexOf("_")>0 && name.indexOf("$")==-1
+        && name.indexOf("/_")==-1 && !name.startsWith("_")) {
+            if (Character.isLowerCase(name.charAt(0))&&name.indexOf("/")!=-1) continue;
+            ... plugins += ">" + dir.replace('/','>').replace('_',' ');
+            sb.append(plugins + ", \\""+name+"\\", "+className+"\\n");
+        }
+        if (sb==null) return null; else return new ByteArrayInputStream(...);
+
+    **Four underscore tests, and two of them cannot be told apart.** `indexOf("_")>0` wants
+    an underscore but not in position 0; `indexOf("/_")==-1` rejects one at the start of any
+    path segment; `!startsWith("_")` rejects one in position 0 — which is the *same*
+    rejection the first test already makes, since a name starting with `_` has
+    `indexOf("_") == 0`. **A mutant that relaxes `>0` to `>=0` survives**, and it survives
+    because `!startsWith("_")` catches every input that would tell them apart. So this is
+    ij1's second redundant line in this ticket and it is named as one rather than asserted,
+    the same way `install_jar_plugin`'s third `addSorted = false` is. All four are
+    transcribed as ij1 spells them, because folding two of them would need the reader to
+    reconstruct this argument from the code.
+
+    **The lowercase test is a package-name filter**: `Character.isLowerCase(charAt(0))`
+    with a `/` in the name means a conventionally-packaged class, which ij1 declines to
+    guess a menu entry for. A lowercase class in the *default* package is still taken.
+
+    **Fiji patches this method too**, in the same `addExtraPlugins` that sorts the
+    listing: `ZipEntry.getName()` is rewritten so `IJ_Props.txt` in the jar aborts the
+    whole synthesis (`return null`). That keeps ij1's own jar from having a menu invented
+    for it. It cannot change an answer on this install — the five config-less jars yield
+    nothing either way — so it is named and not built, which is the honest position for a
+    patch with no observable effect here.
+
+    Returns the manufactured text, or `None` when no class qualified — and `None` is what
+    sends the jar to `installJarPlugins`' `continue`.
+    """
+    out = []
+    try:
+        with zipfile.ZipFile(jar) as z:                              # :954
+            for name in z.namelist():                                # :955-958
+                if not (name.endswith(".class") and name.find("_") > 0
+                        and "$" not in name and "/_" not in name
+                        and not name.startswith("_")):               # :959-960
+                    continue
+                if name[0].islower() and "/" in name:                # :961-962
+                    continue
+                class_name = name[:-6]                               # :964
+                slash_index = class_name.rfind("/")                  # :965
+                plugins = "Plugins"                                  # :966
+                if slash_index >= 0:                                 # :967
+                    plugins += ">" + class_name[:slash_index].replace("/", ">").replace("_", " ")
+                    name = class_name[slash_index + 1:]              # :969
+                else:
+                    name = class_name                                # :971
+                name = name.replace("_", " ")                        # :972
+                class_name = class_name.replace("/", ".")            # :973
+                out.append(f'{plugins}, "{name}", {class_name}')      # :974
+    except Exception:                                                # :979-981
+        return None
+    if not out:
+        return None                                                  # :982-983
+    return "\n".join(out) + "\n"                                     # :985
 
 
 def install_jar_plugins():
-    """`Menus.installJarPlugins`, `Menus.java:730-800` — **the seam
-    [#69](https://github.com/aseeber/PyFiji/issues/69) fills**, and the single biggest
-    one on map #64: **383 of the 1065 leaves**, from 94 of the install's 99 plugin jars,
-    each read out of that jar's own `plugins.config`.
+    """`Menus.installJarPlugins`, `Menus.java:734-761` — **the biggest single block of rows
+    on map #64, and none of them is Fiji's doing.**
 
-    Called here because that is where ij1 calls it — last, after every props row and
-    every preferences row, which is why Fiji's own rows sit at the *bottom* of the
-    submenus they land in. `docs/wayfinder/ij-fixture/` is the install #75 committed for
-    it to read.
+        if (jarFiles==null) return;
+        installingJars = true;
+        for each jar:
+            isJarErrorHeading = false;
+            InputStream is = getConfigurationFile(jar);
+            if (is==null) continue;
+            while ((s = lnr.readLine()) != null)
+                if (s.length()>=3 && !s.startsWith("#")) entries.add(s);
+            for each entry: installJarPlugin(jar, entry);
+
+    **383 rows, from 93 jars, out of 397 config lines.** Those three numbers reconcile
+    exactly and `docs/wayfinder/jar-plugins.tsv` is where they are measured:
+
+      * **99 jars** pass `getPlugins`' `_`-and-`.jar` test, matching `Menus.jarFiles`.
+      * **94** yield a `plugins.config`; the other 5 synthesise nothing and hit `:742`.
+      * **397 lines** survive `s.length()>=3 && !s.startsWith("#")`.
+      * **14 of those declare `"-"`**, a separator rather than a named row.
+      * so **383 named rows**, which is `command-inventory.tsv`'s jar-row count to the row,
+        and every one of its 383 labels is produced with nothing left over.
+
+    **And 94 configs give 93 jars, because a jar can carry a `plugins.config` and still
+    contribute nothing.** `TrakEM2_Archipelago-2.0.4.jar`'s is a GPL header: every line
+    starts with `#` bar the blank ones, which are shorter than three characters. So it
+    passes `:742` — the stream is not null — and the filter drops all of it. *"94 jars
+    carry a config"* and *"94 jars contribute rows"* were never the same claim, and the
+    oracle counted the second.
+
+    **The three-character floor at `:749` is not a blank-line test.** It drops `# `, and it
+    drops any real two-character line; the shortest line that could mean anything is
+    `"-"`, which is exactly three. Nothing on this install sits in the gap, so the rule is
+    transcribed and asserted against the fixture rather than against the install.
+
+    `installingJars`, `isJarErrorHeading` and the `jarError` dialog are set and not shown —
+    see the module state above for why the duplicate flag still matters.
     """
-    return None
+    global _installing_jars
+    if _jar_files is None:                                           # :735-736
+        return
+    _installing_jars = True                                          # :737
+    for jar in _jar_files:                                           # :738-740
+        text = get_configuration_file(jar)                           # :741
+        if text is None:
+            continue                                                 # :742
+        entries = []                                                 # :743
+        for s in text.split("\n"):                                   # :746-748
+            s = s.rstrip("\r")                                       # readLine drops \r\n
+            if len(s) >= 3 and not s.startswith("#"):                # :749
+                entries.append(s)                                    # :750
+        for s in entries:                                            # :758-759
+            install_jar_plugin(jar, s)
+
+
+def install_jar_plugin(jar, s):
+    """`Menus.installJarPlugin`, `Menus.java:764-823` — one `plugins.config` line.
+
+        addSorted = false; s = s.trim();
+        if (s.startsWith("Plugins>")) { ...getPluginsSubmenu(name)... }
+        else if (s.startsWith("\\"") || s.startsWith("Plugins")) { ...getSubmenuName(jar)...; addSorted = true; }
+        else { ...getMenu(name)... }
+        int firstQuote = s.indexOf('"');
+        if (firstQuote==-1) return;
+        s = s.substring(firstQuote);
+        if (menu!=null) { addPluginSeparatorIfNeeded(menu); addPluginItem(menu, s); addSorted = false; }
+        ... menuEntry ...
+        if (duplicateCommand) { jarError ... } else menuEntry2jarFile.put(menuEntry, jar);
+
+    THREE ARMS, AND ONLY THE MIDDLE ONE SORTS
+    =========================================
+    The routing is decided by the line's *first characters*, and the three arms take
+    215, 4 and 178 of the install's 397 lines:
+
+      * **`Plugins>Name, "Label", class` (`:768-775`)** — the submenu is named in the
+        line. `firstComma<=8` means the name is empty, and then `menu = null`: the row is
+        registered and drawn nowhere, which is the same shape `add_item`'s null guard
+        already documents. No line on this install takes it.
+      * **`"Label", class` or a bare `Plugins…` (`:776-782`)** — no path at all, so the
+        submenu is named after the **jar's own parent directory** (`getSubmenuName`), or
+        the Plugins menu itself. **This is the only arm that sets `addSorted`**, so these
+        four rows are the only jar rows inserted alphabetically rather than appended.
+      * **anything else (`:783-792`)** — the text before the first quote is a menu path,
+        `Help>About` is rewritten to `Help>About Plugins` for backward compatibility, and
+        `getMenu` creates whatever is missing. This is where `File ▸ Import`'s 35 Fiji rows
+        and `File ▸ Save As`' 22 come from.
+
+    **`addSorted = false` is assigned three times and the third one does nothing.** Set
+    false at `:765`, set true by the middle arm, set false again at `:800` after
+    `addPluginItem`. The flag is live for exactly one `addItem` call — but `:765` runs at the
+    top of *every* call, so `:800` cannot change an answer: nothing reads the flag between
+    the two. **A mutant that deletes `:800` survives the whole suite**, and that is the
+    finding rather than a gap: it joins `addSubMenu`'s `count==1` and
+    `addOpenRecentSubMenu`'s re-attach as a line ij1 spells and does not need
+    (`CONTEXT.md`'s thirty-ninth caution — transcribe it, name it redundant, never assert
+    it). It would start mattering the moment anything called `addPluginItem` twice per
+    line, which is why removing it would be a divergence rather than a simplification.
+
+    **The menu path is parsed twice, differently.** `:785-788` takes the text before the
+    first quote and then cuts at a comma; `:793-796` re-finds the first quote to strip the
+    menu off. And `menuEntry` at `:802-810` parses the *remainder* a third way — the quoted
+    label if it is quoted, the text before the first comma if not. Three parses of one
+    line, kept as three, because the second and third disagree for an unquoted label and
+    that difference is what `getJarFileForMenuEntry` is keyed on.
+
+    **`firstQuote==-1 → return` (`:794-795`) is before any row is added but after the menu
+    may have been created**, so a malformed line can leave an empty submenu on the bar.
+    No line on this install does; the fixture has none either, and the arm is transcribed
+    rather than asserted for that reason.
+    """
+    global _add_sorted, _duplicate_command
+    _add_sorted = False                                              # :765
+    s = s.strip()                                                    # :767
+    if s.startswith("Plugins>"):                                     # :768
+        first_comma = s.find(",")                                    # :769
+        if first_comma == -1 or first_comma <= 8:                    # :770
+            menu = None                                              # :771
+        else:
+            name = s[8:first_comma]                                  # :773
+            menu = get_plugins_submenu(name)                         # :774
+    elif s.startswith('"') or s.startswith("Plugins"):               # :776
+        name = get_submenu_name(jar)                                 # :777
+        if name is not None:
+            menu = get_plugins_submenu(name)                         # :778-779
+        else:
+            menu = _plugins_menu                                     # :781
+        _add_sorted = True                                           # :782
+    else:
+        first_quote = s.find('"')                                    # :784
+        name = s if first_quote < 0 else s[:first_quote].strip()     # :785
+        comma = name.find(",")                                       # :786
+        if comma >= 0:
+            name = name[:comma]                                      # :787-788
+        if name.startswith("Help>About"):                            # :789
+            name = "Help>About Plugins"                              # :790
+        menu = get_menu(name)                                        # :791
+    first_quote = s.find('"')                                        # :793
+    if first_quote == -1:
+        return                                                       # :794-795
+    s = s[first_quote:]                                              # :796, remove menu
+    if menu is not None:                                             # :797
+        add_plugin_separator_if_needed(menu)                         # :798
+        add_plugin_item(menu, s)                                     # :799
+        _add_sorted = False                                          # :800
+    menu_entry = s                                                   # :802
+    if s.startswith('"'):                                            # :803
+        quote = s.find('"', 1)                                       # :804
+        menu_entry = s[1:] if quote < 0 else s[1:quote]              # :805
+    else:
+        comma = s.find(",")                                          # :807
+        if comma > 0:
+            menu_entry = s[:comma]                                   # :808-809
+    if _duplicate_command:                                           # :811
+        # `:812-819` build `jarError`'s *"Duplicate command: … (already in …)"* text and
+        # deliberately do **not** write `menuEntry2jarFile`, so the first jar to claim an
+        # entry keeps it. The text is a dialog ij1 shows after the build; not building it
+        # loses no answer, but skipping the write would change one.
+        pass
+    else:
+        _menu_entry_to_jar_file[menu_entry] = jar                     # :821
+    _duplicate_command = False                                       # :822
+
+
+def get_plugins_submenu(submenu_name):
+    """`Menus.getPluginsSubmenu`, `Menus.java:891-893` — `getMenu("Plugins>" + name)`.
+
+    Three lines, and **it is the only caller that can reach two of `get_menu`'s**:
+    a config line `Plugins>, "x", y` would make this ask for `"Plugins>"`, which is the
+    trailing-`>` strip at `:851-852`; and any name here gives `get_menu` a parent whose
+    path starts with `Plugins`, which is the `addItemSorted` arm at `:876-877`. #68 built
+    both and said neither had a real caller. This is that caller.
+    """
+    return get_menu("Plugins>" + submenu_name)                       # :892
+
+
+def get_submenu_name(jar_path):
+    """`Menus.getSubmenuName`, `Menus.java:895-909` — the submenu a pathless config line
+    lands in, named after the jar's **grandparent-relative directory**.
+
+        if (pluginsPath == null) return null;
+        if (jarPath.startsWith(pluginsPath)) jarPath = jarPath.substring(pluginsPath.length() - 1);
+        int index = jarPath.lastIndexOf(File.separatorChar);
+        if (index<0) return null;
+        String name = jarPath.substring(0, index);
+        index = name.lastIndexOf(File.separatorChar);
+        if (index<0) return null;
+        name = name.substring(index+1);
+        if (name.equals("plugins")) return null;
+        return name;
+
+    **`length() - 1` keeps the leading separator**, which is what makes the two
+    `lastIndexOf` steps work on a jar directly inside `plugins/`: the path becomes
+    `\\Foo_.jar`, the first index finds that separator, `name` becomes `""`, the second
+    index is -1 and the method returns `None` — *"no submenu, use the Plugins menu"*. Strip
+    one character more and it would return `None` for a different reason on the same input,
+    which is the kind of coincidence a transcription has to keep rather than tidy.
+
+    The `equals("plugins")` guard is the same answer reached the other way, for a jar
+    whose path did not start with `pluginsPath`.
+
+    All four of the install's lines that ask arrive from jars in `plugins/` itself, so all
+    four get `None` and land in `Plugins` — which is why `_add_sorted`'s only live arm is
+    `addItemSorted` into the Plugins menu and not `addOrdered`.
+    """
+    from pyfiji.ij1 import ij
+
+    plugins = plugins_path()
+    if plugins is None:                                              # :897-898
+        return None
+    if jar_path.startswith(plugins):                                 # :899
+        jar_path = jar_path[len(plugins) - 1:]                       # :900
+    index = jar_path.rfind(ij.FILE_SEPARATOR)                        # :901
+    if index < 0:
+        return None                                                  # :902
+    name = jar_path[:index]                                          # :903
+    index = name.rfind(ij.FILE_SEPARATOR)                            # :904
+    if index < 0:
+        return None                                                  # :905
+    name = name[index + 1:]                                          # :906
+    if name == "plugins":
+        return None                                                  # :907
+    return name                                                      # :908
+
+
+def add_ordered(menu, item):
+    """`Menus.addOrdered`, `Menus.java:715-725` — *"Inserts 'item' into 'menu' in
+    alphanumeric order."*
+
+        String label = item.getLabel();
+        int start = addPluginSeparatorIfNeeded(menu);
+        for (int i=start; i<menu.getItemCount(); i++)
+            if (label.compareTo(menu.getItem(i).getLabel())<0) { menu.insert(item, i); return; }
+        menu.add(item);
+
+    **It starts at the separator's index, not at 0**, which is the whole reason
+    `addPluginSeparatorIfNeeded` returns a number at all: everything the props file put
+    in this menu is above that line and must not be sorted into. So the same call both
+    *adds* the separator the first time and *reports* where the sorted region begins on
+    every later one.
+
+    `compareTo` is `String`'s — case-sensitive, uppercase before lowercase — the same
+    comparison Fiji's patched listing sort uses, which is a coincidence of Java rather
+    than a shared rule.
+    """
+    label = item.label                                               # :716
+    start = add_plugin_separator_if_needed(menu)                     # :717
+    for i in range(start, menu.item_count):                          # :718
+        if label < menu.items[i].label:                              # :719
+            menu.insert(item, i)                                     # :720
+            return                                                   # :721
+    menu.add(item)                                                   # :724
+
+
+def add_item_sorted(menu, item, starting_index):
+    """`Menus.addItemSorted`, `Menus.java:911-926` — the same insert with the index
+    passed in.
+
+        for (int i=startingIndex; i<count; i++)
+            if (itemLabel.compareTo(menu.getItem(i).getLabel())<0) { menu.insert(item, i); inserted = true; break; }
+        if (!inserted) menu.add(item);
+
+    **Two methods for one job, and the difference is where the sorted region starts.**
+    `addOrdered` asks `addPluginSeparatorIfNeeded`; this one is told, so it can be used
+    before any separator exists — `get_menu` passes `userPluginsIndex` for a `Plugins`
+    child and 0 for a deeper one (`:877`), and `installUserPlugin`'s `force` arm passes 0.
+
+    `count` is read **once**, before the loop (`:913`), where `addOrdered` re-reads
+    `getItemCount()` each iteration. Neither menu changes size inside the loop, so the
+    difference is unobservable — a redundant divergence in ij1's own two copies of one
+    algorithm, transcribed as it stands.
+    """
+    item_label = item.label                                          # :912
+    count = menu.item_count                                          # :913
+    inserted = False                                                 # :914
+    for i in range(starting_index, count):                           # :915-917
+        if item_label < menu.items[i].label:                         # :919
+            menu.insert(item, i)                                     # :920
+            inserted = True                                          # :921
+            break                                                     # :922
+    if not inserted:
+        menu.add(item)                                               # :925
+
+
+def get_jar_file_for_menu_entry(menu_entry):
+    """`Menus.getJarFileForMenuEntry`, `Menus.java:727-731` — which jar installed a row.
+
+        if (instance == null) return null;
+        return (String)instance.menuEntry2jarFile.get(menuEntry);
+
+    **This is the oracle `docs/wayfinder/command-inventory.tsv` was measured through**, so
+    asking it here is asking the same question of PyFiji's own build. `executer` uses it to
+    decide a refusal's wording: a row a jar installed is refused by naming the class *and
+    that jar's file name*.
+
+    Returns the full path, as ij1 stores it. A refusal must name only the base name —
+    `--ijpath` can put the install anywhere and a refusal gets pasted into issues.
+    """
+    return _menu_entry_to_jar_file.get(menu_entry)                    # :730
 
 
 def install_macros():
@@ -1787,12 +2514,146 @@ def install_macros():
     `getPlugins` does finds **32** files matching `validMacroName`, so the count was not
     four either.
 
-    `installMacro` is the interesting half when #69 arrives: it turns a file name into a
-    command by replacing `_` with a space, stripping the extension, and appending
-    `" Macro"` when the label is already taken — then inserts it with `addOrdered`, which
-    is the alphabetical insert `addSorted` also uses.
+    **32 candidate files, and the measurement says none of them reaches Fiji's bar through
+    here.** `installMacro` puts `ij.plugin.Macro_Runner("<path>")` into `pluginsTable` for
+    every file it installs and `docs/wayfinder/command-inventory.tsv` holds no such entry
+    anywhere, so `install_plugins` does not call this — see the block at its `:653`, which
+    is where the four measured facts and the one open question live.
+
+    It is transcribed in full regardless, for two reasons. `install_macro` below is the
+    label rule [#71](https://github.com/aseeber/PyFiji/issues/71) has to *differ* from —
+    22 of these 32 files are on Fiji's bar under exactly the label this computes, with a
+    `script:` command instead — so having it written down is what lets that ticket compare
+    rather than guess. And an absence with a citation is this repo's shape for a line ij1
+    runs and PyFiji does not; an untranscribed method could not carry the argument.
     """
-    return None
+    if _macro_files is None:                                         # :658-659
+        return
+    for name in _macro_files:                                        # :660-661
+        install_macro(name)                                          # :662
+
+
+def install_macro(name):
+    """`Menus.installMacro`, `Menus.java:668-699` — one macro file becomes one row.
+
+        Menu menu = pluginsMenu; String dir = null;
+        int slashIndex = name.indexOf('/');
+        if (slashIndex>0) { dir = name.substring(0,slashIndex); name = name.substring(slashIndex+1);
+            menu = getPluginsSubmenu(dir);
+            slashIndex = name.indexOf('/');
+            if (slashIndex>0) { ... menu = getMenu("Plugins>"+dir+">"+dir2); dir += File.separator+dir2; } }
+        String command = name.replace('_',' ');
+        if (command.endsWith(".js")||command.endsWith(".py")) command = command.substring(0,len-3);
+        else command = command.substring(0,len-4);
+        command = command.trim();
+        if (pluginsTable.get(command)!=null) command = command + " Macro";
+        addOrdered(menu, new MenuItem(command));
+        pluginsTable.put(command, "ij.plugin.Macro_Runner(<path>)");
+        nMacros++;
+
+    **THE EXTENSION STRIP IS BY LENGTH, NOT BY DOT.** `.js` and `.py` are three characters
+    and everything else is assumed to be four — so a `.txt`, `.ijm` or `.bsh` loses four
+    and nothing checks that the four it loses are the extension. It is transcribed as
+    arithmetic on the length because that is what it is; a name short enough for it to bite
+    could not have reached here, since `valid_macro_name` already required an extension.
+
+    **Exactly two directory levels, and the third is not reachable.** One `/` names a
+    `Plugins ▸ <dir>` submenu; two name `Plugins ▸ <dir> ▸ <dir2>`; a third `/` is left
+    inside the *label*, because nothing looks for it. The scan can produce a two-slash name
+    — `install_subdirector_macros` appends `dir + "/" + name` to an already-slashed `dir` —
+    so this is the depth ij1 stops at rather than the depth it can be handed.
+
+    **`slashIndex>0`, not `>=0`** — a name beginning with `/` is treated as having no
+    directory at all. The scan cannot produce one, so the difference is unobservable here
+    and is kept as ij1 spells it.
+
+    `" Macro"` on a duplicate is the same rule `install_user_plugin` spells with
+    `" Plugin"`, and both test `pluginsTable` rather than the menu — so a label already
+    taken by a *props* row collides too.
+    """
+    from pyfiji.ij1 import ij
+
+    global _n_macros
+    menu = _plugins_menu                                             # :669
+    dir_ = None                                                      # :670
+    slash_index = name.find("/")                                     # :671
+    if slash_index > 0:                                              # :672
+        dir_ = name[:slash_index]                                    # :673
+        name = name[slash_index + 1:]                                # :674
+        menu = get_plugins_submenu(dir_)                             # :675
+        slash_index = name.find("/")                                 # :676
+        if slash_index > 0:                                          # :677
+            dir2 = name[:slash_index]                                # :678
+            name = name[slash_index + 1:]                            # :679
+            menu = get_menu("Plugins>" + dir_ + ">" + dir2)          # :680-681
+            dir_ += ij.FILE_SEPARATOR + dir2                          # :682
+    command = name.replace("_", " ")                                 # :685
+    if command.endswith(".js") or command.endswith(".py"):           # :686
+        command = command[:-3]                                       # :687
+    else:
+        command = command[:-4]                                       # :689
+    command = command.strip()                                        # :690
+    if _plugins_table.get(command) is not None:                      # :691
+        command = command + " Macro"                                 # :692
+    item = MenuItem(command)                                         # :693
+    add_ordered(menu, item)                                          # :694
+    path = (dir_ + ij.FILE_SEPARATOR if dir_ is not None else "") + name   # :696
+    _plugins_table[command] = 'ij.plugin.Macro_Runner("' + path + '")'     # :697
+    _n_macros += 1                                                   # :698
+    return item
+
+
+def install_user_plugin(class_name, force=False):
+    """`Menus.installUserPlugin`, `Menus.java:1158-1187` — a bare `.class` in `plugins/`.
+
+        String menuName = slashIndex<0 ? "Plugins" : "Plugins>"+className.substring(0,slashIndex).replace('/','>');
+        Menu menu = getMenu(menuName);
+        String command = slashIndex>0 ? className.substring(slashIndex+1) : className;
+        command = command.replace('_',' ');
+        boolean itemExists = (pluginsTable.get(command)!=null);
+        if (force && itemExists) return;
+        if (!force && itemExists) command = command + " Plugin";
+        if (force) addItemSorted(menu,item,0); else addOrdered(menu, item);
+        pluginsTable.put(command, className.replace('/','.'));
+        nPlugins++;
+
+    **`force` inverts the duplicate rule rather than tightening it**: without it a
+    duplicate gets `" Plugin"` appended and is added anyway; with it a duplicate is
+    *skipped*. So the flag means *"this is the canonical row, do not add a second"* — it is
+    the `public` overload, for a caller installing a plugin after startup, and nothing
+    inside `Menus` passes true.
+
+    **`className.substring(0, slashIndex).replace('/', '>')` builds a two-level path in one
+    step** where `install_macro` needed two nested tests for the same shape. ij1's two
+    folder-derived installers do not share their path construction, and neither is derived
+    from the other here.
+
+    **`.replace('/', '.')` at `:1185` is what makes the entry look like a props one.** The
+    command table holds a class name rather than a path, which is exactly what `executer`'s
+    whole-table refusal loop expects — so a row installed here refuses by name for free.
+    """
+    global _n_plugins
+    slash_index = class_name.find("/")                               # :1163
+    menu_name = "Plugins" if slash_index < 0 else (
+        "Plugins>" + class_name[:slash_index].replace("/", ">"))      # :1164-1165
+    menu = get_menu(menu_name)                                       # :1166
+    command = class_name                                             # :1167
+    if slash_index > 0:                                              # :1168
+        command = class_name[slash_index + 1:]                       # :1169
+    command = command.replace("_", " ")                              # :1171
+    item_exists = _plugins_table.get(command) is not None            # :1173
+    if force and item_exists:                                        # :1174
+        return None                                                  # :1175
+    if not force and item_exists:                                    # :1177
+        command = command + " Plugin"                                # :1178
+    item = MenuItem(command)                                         # :1179
+    if force:
+        add_item_sorted(menu, item, 0)                               # :1180-1181
+    else:
+        add_ordered(menu, item)                                      # :1183
+    _plugins_table[command] = class_name.replace("/", ".")           # :1185
+    _n_plugins += 1                                                  # :1186
+    return item
 
 
 def install_startup_macro_set():

@@ -1,0 +1,503 @@
+kind	jar	arm	menu	label	class
+listing	3D_Blob_Segmentation-3.0.2.jar				
+listing	3D_Objects_Counter-2.0.1.jar				
+listing	3D_Viewer-4.0.5.jar				
+listing	AnalyzeSkeleton_-3.4.2.jar				
+listing	Anisotropic_Diffusion_2D-2.0.1.jar				
+listing	Archipelago_Plugins-0.5.4.jar				
+listing	Arrow_-2.0.2.jar				
+listing	Auto_Local_Threshold-1.11.0.jar				
+listing	Auto_Threshold-1.18.0.jar				
+listing	BalloonSegmentation_-3.0.1.jar				
+listing	bigdataviewer_fiji-6.2.4.jar				
+listing	bigwarp_fiji-7.0.7.jar				
+listing	bio-formats_plugins-7.0.0.jar				
+listing	blockmatching_-2.1.4.jar				
+listing	Bug_Submitter-2.1.1.jar				
+listing	bUnwarpJ_-2.6.13.jar				
+listing	Calculator_Plus-2.0.1.jar				
+listing	Cell_Counter-3.0.0.jar				
+listing	Colocalisation_Analysis-3.0.6.jar				
+listing	Color_Histogram-2.0.7.jar				
+listing	Color_Inspector_3D-2.5.0.jar				
+listing	Colour_Deconvolution-3.0.3.jar				
+listing	Correct_3D_Drift-1.0.6.jar				
+listing	CorrectBleach_-2.1.0.jar				
+listing	CPU_Meter-2.0.2.jar				
+listing	Descriptor_based_registration-2.1.8.jar				
+listing	Dichromacy_-2.1.2.jar				
+listing	Directionality_-2.3.0.jar				
+listing	Feature_Detection-2.0.3.jar				
+listing	FFMPEG_IO.jar				
+listing	Fiji_Archipelago-2.0.1.jar				
+listing	Fiji_Developer-2.0.8.jar				
+listing	Fiji_Package_Maker-2.1.1.jar				
+listing	Fiji_Plugins-3.1.3.jar				
+listing	FlowJ_-2.0.1.jar				
+listing	FS_Align_TrakEM2-2.0.4.jar				
+listing	Graph_Cut-1.0.2.jar				
+listing	Gray_Morphology-2.3.5.jar				
+listing	H5J_Loader_Plugin-1.1.5.jar				
+listing	HDF5_Vibez-1.1.1.jar				
+listing	Helmholtz_Analysis-2.0.2.jar				
+listing	ij_ridge_detect-1.4.1.jar				
+listing	IJ_Robot-2.0.1.jar				
+listing	Image_5D-2.0.2.jar				
+listing	Image_Expression_Parser-3.0.1.jar				
+listing	Interactive_3D_Surface_Plot-3.0.1.jar				
+listing	IO_-4.2.1.jar				
+listing	IsoData_Classifier-2.0.1.jar				
+listing	Kuwahara_Filter-2.0.1.jar				
+listing	Lasso_and_Blow_Tool-2.0.2.jar				
+listing	level_sets-1.0.2.jar				
+listing	Linear_Kuwahara-2.0.1.jar				
+listing	LocalThickness_-4.0.3.jar				
+listing	LSM_Reader-4.1.2.jar				
+listing	LSM_Toolbox-4.1.2.jar				
+listing	M_I_P-2.0.1.jar				
+listing	Manual_Tracking-2.1.1.jar				
+listing	mpicbg_-1.5.0.jar				
+listing	MTrack2_-2.0.1.jar				
+listing	Multi_Kymograph-3.0.1.jar				
+listing	n5-viewer_fiji-5.3.0.jar				
+listing	panorama_-3.0.2.jar				
+listing	PIV_analyser-2.0.0.jar				
+listing	QuickPALM_-1.1.2.jar				
+listing	RATS_-2.0.2.jar				
+listing	Reconstruct_Reader-2.0.5.jar				
+listing	register_virtual_stack_slices-3.0.8.jar				
+listing	registration_3d-2.0.1.jar				
+listing	Samples_-2.0.3.jar				
+listing	Series_Labeler-2.0.1.jar				
+listing	Sholl_Analysis-0.0.0-STUB.jar				
+listing	Simple_Neurite_Tracer-0.0.0-STUB.jar				
+listing	Siox_Segmentation-1.0.5.jar				
+listing	Skeletonize3D_-2.1.1.jar				
+listing	SPIM_Opener-2.0.2.jar				
+listing	SPIM_Registration-5.0.25.jar				
+listing	SplineDeformationGenerator_-2.0.2.jar				
+listing	Stack_Manipulation-2.1.2.jar				
+listing	Statistical_Region_Merging-2.0.1.jar				
+listing	Stitching_-3.1.9.jar				
+listing	Sync_Win-1.7-fiji4.jar				
+listing	Thread_Killer-2.0.1.jar				
+listing	Time_Lapse-2.1.1.jar				
+listing	Time_Stamper-2.1.0.jar				
+listing	ToAST_-25.0.2.jar				
+listing	TopoJ_-2.0.1.jar				
+listing	TrackMate_-0.0.0-STUB.jar				
+listing	Trainable_Segmentation-3.3.4.jar				
+listing	TrakEM2_-1.3.8.jar				
+listing	TrakEM2_Archipelago-2.0.4.jar				
+listing	trakem2_tps-2.0.0.jar				
+listing	Vaa3d_Reader-2.0.3.jar				
+listing	Vaa3d_Writer-1.0.3.jar				
+listing	VIB_-3.0.4.jar				
+listing	Video_Editing-2.0.1.jar				
+listing	View5D_-2.5.0.jar				
+listing	Volume_Calculator-2.0.3.jar				
+listing	Volume_Viewer-2.01.4.jar				
+listing	z_spacing-1.1.2.jar				
+entry	3D_Blob_Segmentation-3.0.2.jar	1	Plugins>Segmentation	Segment blob in 3D Viewer	ij3d.segmentation.Blob_Segmentation_in_3D
+entry	3D_Objects_Counter-2.0.1.jar	3	Analyze	3D Objects Counter	_3D_objects_counter
+entry	3D_Objects_Counter-2.0.1.jar	3	Analyze	3D OC Options	_3D_OC_Options
+entry	3D_Viewer-4.0.5.jar	2	Plugins	3D Viewer	ij3d.ImageJ_3D_Viewer
+entry	3D_Viewer-4.0.5.jar	1	Plugins>Process	Show Color Surfaces	isosurface.Show_Colour_Surfaces
+entry	3D_Viewer-4.0.5.jar	1	Plugins>Process	Smooth (3D)	process3d.Smooth_
+entry	AnalyzeSkeleton_-3.4.2.jar	3	Analyze>Skeleton	Analyze Skeleton (2D/3D)	sc.fiji.analyzeSkeleton.AnalyzeSkeleton_
+entry	Anisotropic_Diffusion_2D-2.0.1.jar	1	Plugins>Process	Anisotropic Diffusion 2D	anisotropic_diffusion.Anisotropic_Diffusion_2D
+entry	Archipelago_Plugins-0.5.4.jar	1	Plugins>Cluster>Batch	Trainable Segmentation 2D	edu.utexas.archipelago.plugin.Batch_Weka_Segmentation
+entry	Arrow_-2.0.2.jar	3	Image>Annotate	Arrow 	fiji.util.ArrowTool
+entry	Auto_Local_Threshold-1.11.0.jar	3	Image>Adjust	Auto Local Threshold	fiji.threshold.Auto_Local_Threshold
+entry	Auto_Threshold-1.18.0.jar	3	Image>Adjust	Auto Threshold	fiji.threshold.Auto_Threshold
+entry	BalloonSegmentation_-3.0.1.jar	1	Plugins>Segmentation	Balloon	sc.fiji.balloonSegmentation.BalloonSegmentation_
+entry	Bug_Submitter-2.1.1.jar	3	Help	Report a Bug	Bug_Submitter.Bug_Submitter
+entry	CPU_Meter-2.0.2.jar	1	Plugins>Utilities	CPU Meter	CPU_Meter
+entry	Calculator_Plus-2.0.1.jar	3	Process	Calculator Plus	Calculator_Plus
+entry	Cell_Counter-3.0.0.jar	1	Plugins>Analyze>Cell Counter	Cell Counter	sc.fiji.cellCounter.Cell_Counter
+entry	Colocalisation_Analysis-3.0.6.jar	3	Analyze>Colocalization	Colocalization Threshold	sc.fiji.coloc.Colocalisation_Threshold
+entry	Colocalisation_Analysis-3.0.6.jar	3	Analyze>Colocalization	Colocalization Test	sc.fiji.coloc.Colocalisation_Test
+entry	Colocalisation_Analysis-3.0.6.jar	3	Analyze>Colocalization	Coloc 2	sc.fiji.coloc.Coloc_2
+entry	Color_Histogram-2.0.7.jar	3	Analyze	Color Histogram	ColorHistogram_
+entry	Color_Histogram-2.0.7.jar	3	Help>About Plugins	Color Histogram...	ColorHistogram_("about")
+entry	Color_Inspector_3D-2.5.0.jar	2	Plugins	Color Inspector 3D	Color_Inspector_3D
+entry	Colour_Deconvolution-3.0.3.jar	3	Image>Color	Colour Deconvolution	sc.fiji.colourDeconvolution.Colour_Deconvolution
+entry	CorrectBleach_-2.1.0.jar	3	Image>Adjust	Bleach Correction	emblcmci.BleachCorrection
+no-config	Correct_3D_Drift-1.0.6.jar				
+entry	Descriptor_based_registration-2.1.8.jar	1	Plugins>Registration	Descriptor-based registration (2d/3d)	plugin.Descriptor_based_registration
+entry	Descriptor_based_registration-2.1.8.jar	1	Plugins>Registration	Manual landmark selection (3d)	plugin.Manual_Landmark_Selection
+entry	Descriptor_based_registration-2.1.8.jar	1	Plugins>Registration	Descriptor-based series registration (2d/3d + t)	plugin.Descriptor_based_series_registration
+entry	Dichromacy_-2.1.2.jar	3	Image>Color	Dichromacy	Dichromacy_
+entry	Dichromacy_-2.1.2.jar	3	Image>Color	Simulate Color Blindness	Daltonize_
+entry	Directionality_-2.3.0.jar	3	Analyze	Directionality	fiji.analyze.directionality.Directionality_
+entry	FFMPEG_IO.jar	3	File>Import	Movie (FFMPEG)...	fiji.ffmpeg.Importer
+entry	FFMPEG_IO.jar	3	File>Save As	Movie (FFMPEG)... 	fiji.ffmpeg.Exporter
+entry	FS_Align_TrakEM2-2.0.4.jar	1	Plugins>Registration	TrakEM2 Folder Watcher	fsalign.FS_Align_TrakEM2
+entry	Feature_Detection-2.0.3.jar	1	Plugins>Process	Frangi Vesselness (imglib, experimental)	fiji.features.Frangi_("")
+entry	Fiji_Archipelago-2.0.1.jar	1	Plugins>Cluster	Start Cluster...	edu.utexas.clm.archipelago.Fiji_Archipelago("gui")
+entry	Fiji_Archipelago-2.0.1.jar	1	Plugins>Cluster	Attach to Cluster...	edu.utexas.clm.archipelago.Fiji_Archipelago("client")
+entry	Fiji_Archipelago-2.0.1.jar	1	Plugins>Cluster	Test Cluster	edu.utexas.clm.archipelago.example.Test_Cluster("")
+entry	Fiji_Archipelago-2.0.1.jar	1	Plugins>Cluster	Stress Test	edu.utexas.clm.archipelago.example.Stress_Test("")
+entry	Fiji_Developer-2.0.8.jar	1	Plugins>Utilities>Fiji	New Fiji News	fiji.Wiki_Editor("news")
+entry	Fiji_Developer-2.0.8.jar	1	Plugins>Utilities>Fiji	New Fiji Tutorial	fiji.Wiki_Editor("tutorial-maker")
+entry	Fiji_Developer-2.0.8.jar	1	Plugins>Utilities>Fiji	New Fiji Wiki Screenshot	fiji.Wiki_Editor("screenshot")
+entry	Fiji_Developer-2.0.8.jar	1	Plugins>Utilities>Fiji	Upload Image to Fiji Wiki	fiji.Upload_Image_To_Wiki
+entry	Fiji_Developer-2.0.8.jar	1	Plugins>Utilities>Fiji	Inspect Java Objects	fiji.debugging.Object_Inspector
+entry	Fiji_Package_Maker-2.1.1.jar	1	Plugins>Utilities	Make Fiji Package	fiji.packaging.Package_Maker
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Drawing	Radial Gradient	fiji.drawing.Radial_Gradient
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Drawing	Linear Gradient	fiji.drawing.Linear_Gradient
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Stacks	Radial Reslice	fiji.stacks.Radial_Reslice
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Stacks	Dynamic Reslice	fiji.stacks.Dynamic_Reslice
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Hyperstacks	Re-order Hyperstack ...	fiji.stacks.Hyperstack_rearranger
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Adjust	Auto Crop	fiji.selection.Select_Bounding_Box("autocrop")
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Adjust	Auto Crop (guess background color)	fiji.selection.Select_Bounding_Box("autoautocrop")
+entry	Fiji_Plugins-3.1.3.jar	3	Edit>Selection	Fit Circle to Image	fiji.util.Circle_Fitter
+entry	Fiji_Plugins-3.1.3.jar	3	Edit>Selection	Select Bounding Box	fiji.selection.Select_Bounding_Box
+entry	Fiji_Plugins-3.1.3.jar	3	Edit>Selection	Select Bounding Box (guess background color)	fiji.selection.Select_Bounding_Box("autoselect")
+entry	Fiji_Plugins-3.1.3.jar	3	Edit>Selection	Points from Mask	fiji.selection.Binary_to_Point_Selection
+entry	Fiji_Plugins-3.1.3.jar	3	Edit>Selection	Make rectangular selection rounded	fiji.selection.Rounded_Rectangle
+entry	Fiji_Plugins-3.1.3.jar	1	Plugins>Utilities	Repeat a Recent Command	fiji.util.Recent_Commands
+entry	Fiji_Plugins-3.1.3.jar	1	Plugins>Process	Exact Euclidean Distance Transform (3D)	fiji.process3d.EDT
+entry	Fiji_Plugins-3.1.3.jar	1	Plugins>Process	Exact Signed Euclidean Distance Transform (3D)	fiji.process3d.SEDT
+entry	Fiji_Plugins-3.1.3.jar	3	Process>Noise	ROF Denoise	fiji.denoise.ROF_Denoise
+entry	Fiji_Plugins-3.1.3.jar	3	Help	Help on Menu Item	fiji.help.Context_Help
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Color	Retinex	Retinex_
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Color	Replace Red with Magenta	fiji.color.Convert_Red_To_Magenta
+entry	Fiji_Plugins-3.1.3.jar	3	Image>Color	Replace Red with Magenta (system clipboard)	fiji.color.Convert_Red_To_Magenta_Clipboard
+entry	Fiji_Plugins-3.1.3.jar	3	Analyze	Shape Index Map	fiji.geom.Shape_Index_Map
+entry	FlowJ_-2.0.1.jar	1	Plugins>BIJ	FlowJ	FlowJ_
+entry	FlowJ_-2.0.1.jar	1	Plugins>BIJ	SurfaceJ	SurfaceJ_
+entry	FlowJ_-2.0.1.jar	1	Plugins>BIJ	Volume Reconstructor	Volume_Reconstructor_
+entry	FlowJ_-2.0.1.jar	1	Plugins>BIJ	VolumeJ	VolumeJ_
+entry	Graph_Cut-1.0.2.jar	1	Plugins>Segmentation	Graph Cut	graphcut.Graph_Cut
+entry	Gray_Morphology-2.3.5.jar	3	Process>Morphology	Gray Morphology	GrayMorphology_
+entry	Gray_Morphology-2.3.5.jar	3	Help>About Plugins	Gray Morphology...	GrayMorphology_("about")
+entry	H5J_Loader_Plugin-1.1.5.jar	3	File>Import	Janelia H265 Reader	org.janelia.it.fiji.plugins.h5j.H5j_Reader
+entry	HDF5_Vibez-1.1.1.jar	3	File>Import	HDF5...	sc.fiji.hdf5.HDF5_Reader_Vibez
+entry	HDF5_Vibez-1.1.1.jar	3	File>Save As	HDF5 (new or replace)...	sc.fiji.hdf5.HDF5_Writer_Vibez("replace")
+entry	HDF5_Vibez-1.1.1.jar	3	File>Save As	HDF5 (append)...	sc.fiji.hdf5.HDF5_Writer_Vibez("append")
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Load HDF5 File...	sc.fiji.hdf5.HDF5_Reader_Vibez
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Save to HDF5 File (new or replace)...	sc.fiji.hdf5.HDF5_Writer_Vibez("replace")
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Save to HDF5 File (append)...	sc.fiji.hdf5.HDF5_Writer_Vibez("append")
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Scriptable load HDF5...	sc.fiji.hdf5.HDF5_Simple_Reader
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Scriptable load HDF5 (custom layout)...	sc.fiji.hdf5.HDF5_Simple_Custom_Reader
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Scriptable save HDF5 (new or replace)...	sc.fiji.hdf5.HDF5_Simple_Writer("replace")
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Scriptable save HDF5 (append)...	sc.fiji.hdf5.HDF5_Simple_Writer("append")
+entry	HDF5_Vibez-1.1.1.jar	1	Plugins>HDF5	Vibez validate...	sc.fiji.hdf5.Vibez_Validate
+entry	Helmholtz_Analysis-2.0.2.jar	3	Analyze	Helmholtz Analysis	Helmholtz_Analysis
+entry	IJ_Robot-2.0.1.jar	1	Plugins>Utilities	IJ Robot	IJ_Robot
+entry	IO_-4.2.1.jar	3	File>Import	Analyze...	sc.fiji.io.Analyze_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	Analyze... 	sc.fiji.io.Analyze_Writer
+entry	IO_-4.2.1.jar	3	File>Save As	MHD/MHA ...	sc.fiji.io.MetaImage_Writer
+entry	IO_-4.2.1.jar	3	File>Save As	MHD/MHA compressed ...	sc.fiji.io.MetaImage_CWriter
+entry	IO_-4.2.1.jar	3	File>Import	MHD/MHA...	sc.fiji.io.MetaImage_Reader
+entry	IO_-4.2.1.jar	3	File>Import	Koala Binary...	sc.fiji.io.Koala_Bin_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	DF3 ...	sc.fiji.io.Save_DF3
+entry	IO_-4.2.1.jar	3	File>Import	DF3...	sc.fiji.io.Open_DF3
+entry	IO_-4.2.1.jar	3	File>Import	FIB-SEM ...	sc.fiji.io.FIBSEM_Reader
+entry	IO_-4.2.1.jar	3	File>Import	MRC Leginon ...	sc.fiji.io.Open_MRC_Leginon
+entry	IO_-4.2.1.jar	3	File>Import	PDF ...	sc.fiji.io.PDF_Viewer
+entry	IO_-4.2.1.jar	3	File>Import	Extract Images From PDF...	sc.fiji.io.Extract_Images_From_PDF
+entry	IO_-4.2.1.jar	3	File>Import	DAT EMMENU ...	sc.fiji.io.Open_DAT_EMMENU
+entry	IO_-4.2.1.jar	3	File>Import	DM3 Reader...	sc.fiji.io.DM3_Reader
+entry	IO_-4.2.1.jar	3	File>Import	TorstenRaw GZ Reader...	sc.fiji.io.TorstenRaw_GZ_Reader
+entry	IO_-4.2.1.jar	3	File>Import	Nrrd ...	sc.fiji.io.Nrrd_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	Nrrd ... 	sc.fiji.io.Nrrd_Writer
+entry	IO_-4.2.1.jar	3	File>Import	ICO...	sc.fiji.io.ICO_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	ICO ...	sc.fiji.io.ICO_Writer
+entry	IO_-4.2.1.jar	3	File>Import	Icns...	sc.fiji.io.Icns_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	Icns ...	sc.fiji.io.Icns_Writer
+entry	IO_-4.2.1.jar	3	File>Import	SVG...	sc.fiji.io.SVG_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	XPM ...	sc.fiji.io.XPM_Writer
+entry	IO_-4.2.1.jar	3	File>Import	LSS16...	sc.fiji.io.LSS16_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	LSS16 ...	sc.fiji.io.LSS16_Writer
+entry	IO_-4.2.1.jar	3	File>Import	IPLab Reader...	sc.fiji.io.IPLab_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	PDF ... 	sc.fiji.io.PDF_Writer
+entry	IO_-4.2.1.jar	3	File>Import	Animated Gif...	sc.fiji.io.Animated_Gif_Reader
+entry	IO_-4.2.1.jar	3	File>Save As	Animated Gif ... 	sc.fiji.io.Gif_Stack_Writer
+entry	IO_-4.2.1.jar	3	File>Save As	EPS ...	sc.fiji.io.Export_EPS
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	New Image5D	sc.fiji.i5d.plugin.New_Image5D("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Open Image5D	sc.fiji.i5d.plugin.Open_Image5D("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Save Image5D	sc.fiji.i5d.plugin.Save_Image5D("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Open Series As Image5D	sc.fiji.i5d.plugin.Open_Series_As_Image5D("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Virtual Image5D Opener	sc.fiji.i5d.plugin.Virtual_Image5D_Opener("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Hypervolume Opener	sc.fiji.i5d.plugin.Hypervolume_Opener("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	-	
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Stack to Image5D	sc.fiji.i5d.plugin.Stack_to_Image5D("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	RGB to Image5D	sc.fiji.i5d.plugin.RGB_to_Image5D("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Image5D to Stack	sc.fiji.i5d.plugin.Image5D_to_Stack("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	-	
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Duplicate	sc.fiji.i5d.plugin.Duplicate_Image5D("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Set Position	sc.fiji.i5d.plugin.Set_Position("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Set Channel Display	sc.fiji.i5d.plugin.Set_Channel_Display("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Set Channel Labels	sc.fiji.i5d.plugin.Set_Channel_Labels("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	-	
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Make Montage	sc.fiji.i5d.plugin.Make_Montage("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Z Project	sc.fiji.i5d.plugin.Z_Project("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Image5D Stack to RGB	sc.fiji.i5d.plugin.Image5D_Stack_to_RGB("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Transfer Channel Settings	sc.fiji.i5d.plugin.Transfer_Channel_Settings("")
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	-	
+entry	Image_5D-2.0.2.jar	1	Plugins>Image5D	Image5D Extensions	sc.fiji.i5d.plugin.Image5D_Extensions("")
+entry	Image_5D-2.0.2.jar	3	Help>About Plugins	Image5D...	sc.fiji.i5d.plugin.I5D_about("about")
+entry	Image_Expression_Parser-3.0.1.jar	3	Process	Image Expression Parser	fiji.process.Image_Expression_Parser
+entry	Image_Expression_Parser-3.0.1.jar	3	Process	Image Expression Parser (Macro)	fiji.process.Image_Expression_Parser("macro")
+entry	Interactive_3D_Surface_Plot-3.0.1.jar	3	Analyze	3D Surface Plot	Interactive_3D_Surface_Plot
+entry	IsoData_Classifier-2.0.1.jar	3	Analyze>Classification	IsoData Classifier	IsoData_Classifier
+entry	Kuwahara_Filter-2.0.1.jar	3	Process>Filters	Kuwahara Filter	Kuwahara_Filter
+entry	LSM_Reader-4.1.2.jar	3	File>Import	LSM...	LSM_Reader
+entry	LSM_Reader-4.1.2.jar	3	Help>About Plugins	LSMReader...	LSM_Reader("about")
+entry	LSM_Toolbox-4.1.2.jar	1	Plugins>LSM Toolbox	Show LSMToolbox	LSM_Toolbox("")
+entry	LSM_Toolbox-4.1.2.jar	1	Plugins>LSM Toolbox	About/Help LSMToolbox	LSM_Toolbox("about")
+entry	LSM_Toolbox-4.1.2.jar	3	Help>About Plugins	LSMToolbox...	LSM_Toolbox("about")
+entry	Lasso_and_Blow_Tool-2.0.2.jar	1	Plugins>Segmentation	Blow/Lasso Tool	plugin.Lasso_
+entry	Linear_Kuwahara-2.0.1.jar	3	Process>Filters	Linear Kuwahara	Kuwahara_LinearStructure_Filter_v3
+entry	LocalThickness_-4.0.3.jar	3	Analyze>Local Thickness	Local Thickness (complete process)	sc.fiji.localThickness.Local_Thickness_Driver
+entry	LocalThickness_-4.0.3.jar	3	Analyze>Local Thickness	Local Thickness (masked, calibrated, silent)	sc.fiji.localThickness.LocalThicknessWrapper
+entry	LocalThickness_-4.0.3.jar	3	Analyze>Local Thickness	Geometry to Distance Map	sc.fiji.localThickness.EDT_S1D
+entry	LocalThickness_-4.0.3.jar	3	Analyze>Local Thickness	Distance Map to Distance Ridge	sc.fiji.localThickness.Distance_Ridge
+entry	LocalThickness_-4.0.3.jar	3	Analyze>Local Thickness	Distance Ridge to Local Thickness	sc.fiji.localThickness.Local_Thickness_Parallel
+entry	LocalThickness_-4.0.3.jar	3	Analyze>Local Thickness	Local Thickness to Cleaned-Up Local Thickness	sc.fiji.localThickness.Clean_Up_Local_Thickness
+entry	MTrack2_-2.0.1.jar	1	Plugins>Tracking	MTrack2 	MTrack2_
+entry	M_I_P-2.0.1.jar	3	Process	Multiple Image Processor	MultipleImageProcessor
+entry	Manual_Tracking-2.1.1.jar	1	Plugins>Tracking	Manual Tracking	Manual_Tracking
+entry	Multi_Kymograph-3.0.1.jar	3	Analyze>Multi Kymograph	Multi Kymograph	sc.fiji.multiKymograph.MultipleKymograph_
+entry	Multi_Kymograph-3.0.1.jar	3	Analyze>Multi Kymograph	Multi Overlay	sc.fiji.multiKymograph.MultipleOverlay_
+entry	Multi_Kymograph-3.0.1.jar	3	Analyze>Multi Kymograph	Stack Difference	sc.fiji.multiKymograph.StackDifference_
+entry	Multi_Kymograph-3.0.1.jar	3	Analyze>Multi Kymograph	Walking Average	sc.fiji.multiKymograph.WalkingAverage_
+entry	PIV_analyser-2.0.0.jar	3	Analyze>Optic Flow	PIV analysis	fiji.plugin.pivanalyser.PIV_analyser
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Analyse Particles	QuickPALM.Analyse_Particles
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Stop Analyse Particles (kills the threads)	QuickPALM.Stop_processing
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Reconstruct Dataset	QuickPALM.Reconstruct_Dataset
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	-	
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Create 3D calibration (requires astigmatism)	QuickPALM.Create_3D_calibration
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	-	
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Correct Particles Drift (based on ROI)	QuickPALM.Correct_Drift2
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	-	
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Fast VirtualStack Opener	QuickPALM.Run_MyMacro("Fast_VirtualStack_Opener.txt")
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Load Particles (.tif file - fast)	QuickPALM.Load_particles_tableFromImg
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Save Particles (.tif file - fast)	QuickPALM.Save_particles_table2img
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Sort Particles by frame (in a .tif particle table file)	QuickPALM.Run_MyMacro("Sort_particles.txt")
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	-	
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	Update QuickPALM	QuickPALM.Run_MyMacro("Update_.txt")
+entry	QuickPALM_-1.1.2.jar	3	Analyze>QuickPALM	About...	QuickPALM.Run_MyMacro("About_.txt")
+entry	QuickPALM_-1.1.2.jar	3	File>Import>QuickPALM	 Open VirtualStack	QuickPALM.Run_MyMacro("Fast_VirtualStack_Opener.txt")
+entry	QuickPALM_-1.1.2.jar	3	File>Import>QuickPALM	 Load Particles (.tif file - fast)	QuickPALM.Load_particles_tableFromImg
+entry	QuickPALM_-1.1.2.jar	3	File>Import>QuickPALM	 Save Particles (.tif file - fast)	QuickPALM.Save_particles_table2img
+entry	RATS_-2.0.2.jar	1	Plugins>Segmentation	Robust Automatic Threshold Selection	RATS_
+entry	RATS_-2.0.2.jar	3	Help>About Plugins	Robust Automatic Threshold Selection 	About_RATS
+entry	Reconstruct_Reader-2.0.5.jar	3	File>Import	Read Reconstruct Project...	edu.utexas.clm.reconstructreader.reconstruct.Reconstruct_Reader
+entry	Reconstruct_Reader-2.0.5.jar	3	File>Export	Write Reconstruct Project...	edu.utexas.clm.reconstructreader.trakem2.Reconstruct_Writer
+entry	SPIM_Opener-2.0.2.jar	3	File>Import	SPIM	spimopener.SPIM_Opener
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>SPIM Registration	Bead-based registration	fiji.plugin.Bead_Registration
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>SPIM Registration	Multi-view fusion	fiji.plugin.Multi_View_Fusion
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>SPIM Registration	Multi-view deconvolution	fiji.plugin.Multi_View_Deconvolution
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>SPIM Registration>Utilities	Apply external transformation	fiji.plugin.Apply_External_Transformation
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction	MultiView Reconstruction Application	spim.fiji.plugin.Data_Explorer
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing	Define Multi-View Dataset	spim.fiji.plugin.Define_Multi_View_Dataset
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing	Detect Interest Points for Registration	spim.fiji.plugin.Interest_Point_Detection
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing	Register Dataset based on Interest Points	spim.fiji.plugin.Interest_Point_Registration
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing	Fuse/Deconvolve Dataset	spim.fiji.plugin.Image_Fusion
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Apply Transformations	spim.fiji.plugin.Apply_Transformation
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Define Bounding Box	spim.fiji.plugin.Define_Bounding_Box
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Duplicate Transformations	spim.fiji.plugin.Duplicate_Transformation
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Display View	spim.fiji.plugin.Display_View
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Specify Calibration	spim.fiji.plugin.Specify_Calibration
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Visualize Detections	spim.fiji.plugin.Visualize_Detections
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Remove Detections by Distance	spim.fiji.plugin.ThinOut_Detections
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools	Remove Detections Interactively	spim.fiji.plugin.Interactive_Remove_Detections
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Resave	As HDF5	spim.fiji.plugin.resave.Resave_HDF5
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Resave	As TIFF	spim.fiji.plugin.resave.Resave_TIFF
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools>Cluster	Toggle Cluster Processing	spim.fiji.plugin.Toggle_Cluster_Options
+entry	SPIM_Registration-5.0.25.jar	1	Plugins>Multiview Reconstruction>Batch Processing>Tools>Cluster	Merge Cluster Jobs	spim.fiji.plugin.Merge_Cluster_Jobs
+entry	Samples_-2.0.3.jar	3	File>Open Samples	Malaria Sporozoites (9.2MB)	ij.plugin.URLOpener("http://samples.fiji.sc/_malaria_parasites.tif")
+entry	Samples_-2.0.3.jar	3	File>Open Samples	First-instar brain (6.3MB)	ij.plugin.URLOpener("http://samples.fiji.sc/first-instar-brain.zip")
+entry	Samples_-2.0.3.jar	3	File>Open Samples	Centipede Drawing (45KB)	ij.plugin.URLOpener("http://imagej.net/media/centipede-drawing.jpg")
+entry	Samples_-2.0.3.jar	3	File>Open Samples	Centipede Mivart (43KB)	ij.plugin.URLOpener("http://imagej.net/media/centipede-mivart.png")
+entry	Series_Labeler-2.0.1.jar	3	Image>Stacks	Series Labeler	Series_Labeler
+no-config	Sholl_Analysis-0.0.0-STUB.jar				
+no-config	Simple_Neurite_Tracer-0.0.0-STUB.jar				
+entry	Siox_Segmentation-1.0.5.jar	1	Plugins>Segmentation	SIOX: Simple Interactive Object Extraction	siox.Siox_Segmentation
+entry	Siox_Segmentation-1.0.5.jar	1	Plugins>Segmentation	Apply saved SIOX segmentator	siox.Load_Segmentation
+entry	Skeletonize3D_-2.1.1.jar	1	Plugins>Skeleton	Skeletonize (2D/3D)	sc.fiji.skeletonize3D.Skeletonize3D_
+entry	SplineDeformationGenerator_-2.0.2.jar	1	Plugins>Transform	Spline Deformation Generator	SplineDeformationGenerator.SplineDeformationGenerator_
+entry	Stack_Manipulation-2.1.2.jar	3	Image>Stacks>Tools_	Slice Remover	Slice_Remover
+entry	Stack_Manipulation-2.1.2.jar	3	Image>Stacks>Tools_	Slice Keeper	Slice_Keeper
+entry	Stack_Manipulation-2.1.2.jar	3	Image>Stacks>Tools_	Stack Sorter	Stack_Sorter
+entry	Stack_Manipulation-2.1.2.jar	3	Image>Stacks>Tools_	Stack Splitter	Stack_Splitter
+entry	Stack_Manipulation-2.1.2.jar	3	Image>Stacks>Tools_	Interleave	Stack_Interleaver
+entry	Stack_Manipulation-2.1.2.jar	3	Image>Stacks>Tools_	Deinterleave	DeInterleave_
+entry	Stack_Manipulation-2.1.2.jar	3	Image>Stacks	Kalman Stack Filter	Kalman_Filter
+entry	Statistical_Region_Merging-2.0.1.jar	1	Plugins>Segmentation	Statistical Region Merging	SRM_
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching	Pairwise stitching	plugin.Stitching_Pairwise
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching	Grid/Collection stitching	plugin.Stitching_Grid
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching>deprecated	2D Stitching	Stitching_2D
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching>deprecated	3D Stitching	Stitching_3D
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching>deprecated	Stitch Grid of Images	Stitch_Image_Grid
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching>deprecated	Stitch Sequence of Grids of Images	Stitch_Image_Grid_Sequence
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching>deprecated	Stitch Collection of Images	Stitch_Image_Collection
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching>deprecated	Stitch Directory with Images (unknown configuration)	Stitch_Image_Directory
+entry	Stitching_-3.1.9.jar	1	Plugins>Stitching>deprecated	Stitch Multiple Series or Tile Scan File	Stitch_Multiple_Series_File
+entry	Sync_Win-1.7-fiji4.jar	3	Analyze>Tools	Sync Windows	Sync_Windows("")
+entry	Sync_Win-1.7-fiji4.jar	3	Analyze>Tools	Sync Measure 3D	Sync_Measure_3D("")
+entry	Sync_Win-1.7-fiji4.jar	3	Help>About Plugins	Sync Windows...	Sync_Windows("about")
+entry	Sync_Win-1.7-fiji4.jar	3	Help>About Plugins	Sync Measure 3D...	Sync_Measure_3D("about")
+entry	Thread_Killer-2.0.1.jar	1	Plugins>Utilities	Thread killer	Thread_Killer
+entry	Time_Lapse-2.1.1.jar	1	Plugins>Time Lapse	Circle Interpolator	sc.fiji.timelapse.Circle_Interpolator
+entry	Time_Lapse-2.1.1.jar	1	Plugins>Time Lapse	LOI Interpolator	sc.fiji.timelapse.LOI_Interpolator
+entry	Time_Lapse-2.1.1.jar	1	Plugins>Time Lapse	LOI Interpolator Tool	sc.fiji.timelapse.LOI_Interpolator_Tool
+entry	Time_Lapse-2.1.1.jar	1	Plugins>Time Lapse	Phase Map	sc.fiji.timelapse.Phase_Map
+entry	Time_Lapse-2.1.1.jar	1	Plugins>Time Lapse	Combine Profile Stacks	sc.fiji.timelapse.Combine_Profile_Stacks
+entry	Time_Lapse-2.1.1.jar	1	Plugins>Time Lapse	Gaussian-based stack focuser	sc.fiji.timelapse.Gaussian_Stack_Focuser
+entry	Time_Stamper-2.1.0.jar	3	Image>Stacks	Time Stamper	Time_Stamper
+entry	ToAST_-25.0.2.jar	1	Plugins>Tracking	ToAST	ToAST25_
+entry	TopoJ_-2.0.1.jar	3	Analyze>TopoJ	Compute Topography	Compute_Topography
+entry	TopoJ_-2.0.1.jar	3	Analyze>TopoJ	Remove Slope	Remove_Slope
+entry	TopoJ_-2.0.1.jar	3	File>Open Samples	Sintered Alumina (2.6MB)	ij.plugin.URLOpener("http://fiji.sc/samples/Sintered_Alumina.tif.zip")
+no-config	TrackMate_-0.0.0-STUB.jar				
+entry	Trainable_Segmentation-3.3.4.jar	1	Plugins>Segmentation	Trainable Weka Segmentation	trainableSegmentation.Weka_Segmentation
+entry	Trainable_Segmentation-3.3.4.jar	1	Plugins>Segmentation	Trainable Weka Segmentation 3D	trainableSegmentation.Weka_Segmentation("3D")
+entry	Trainable_Segmentation-3.3.4.jar	1	Plugins>Segmentation>deprecated	Trainable Segmentation	trainableSegmentation.Trainable_Segmentation
+entry	Trainable_Segmentation-3.3.4.jar	1	Plugins>Segmentation>deprecated	Advanced Weka Segmentation	trainableSegmentation.Weka_Segmentation
+entry	Trainable_Segmentation-3.3.4.jar	1	Plugins>Segmentation	Color Clustering	trainableSegmentation.unsupervised.Color_Clustering
+entry	TrakEM2_-1.3.8.jar	3	File>New	TrakEM2 (blank)	ini.trakem2.New_Project("blank")
+entry	TrakEM2_-1.3.8.jar	3	File>New	TrakEM2 (from template)	ini.trakem2.New_Project
+entry	TrakEM2_-1.3.8.jar	3	File>Import	TrakEM2 XML...	ini.trakem2.Open_Project
+entry	TrakEM2_-1.3.8.jar	3	File>Import	Amira as TrakEM2...	ini.trakem2.New_Project("amira")
+entry	TrakEM2_-1.3.8.jar	3	Help>About Plugins	About TrakEM2...	ini.trakem2.utils.Utils
+entry	TrakEM2_-1.3.8.jar	1	Plugins>Transform	Distortion Correction	lenscorrection.Distortion_Correction
+empty-config	TrakEM2_Archipelago-2.0.4.jar				
+entry	VIB_-3.0.4.jar	3	File>Import	Amira...	AmiraMeshReader_
+entry	VIB_-3.0.4.jar	3	File>Import	Biorad...	Biorad_Reader
+entry	VIB_-3.0.4.jar	3	File>Import	Leica SP...	leica.Leica_SP_Reader
+entry	VIB_-3.0.4.jar	3	File>Import	Show Amira Surface	isosurface.AmiraSurface
+entry	VIB_-3.0.4.jar	3	File>Save As	AmiraMesh ...	AmiraMeshWriter_
+entry	VIB_-3.0.4.jar	3	File>Save As	AmiraTable ...	AmiraTableWriter_
+entry	VIB_-3.0.4.jar	3	File>Save As	Biorad ...	Biorad_Writer
+entry	VIB_-3.0.4.jar	3	File>Save As	Wavefront .OBJ ...	marchingcubes.ExportMesh_
+entry	VIB_-3.0.4.jar	3	File>Save As	Leica SP ...	leica.Leica_SP_Writer
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	Find differences	FindIt_
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	Delaunay Voronoi	Delaunay_Voronoi
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	VIB Protocol	VIB_Protocol
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	2D Histogram	util.Histogram_2D
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	Visual grep	Visual_Grep
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	Compute Curvatures	Compute_Curvatures
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	Tubeness	features.Tubeness_
+entry	VIB_-3.0.4.jar	1	Plugins>Analyze	Surfaceness	features.Surfaceness_
+entry	VIB_-3.0.4.jar	1	Plugins>Utilities>Debugging	Test Marching Cubes	MC_Test
+entry	VIB_-3.0.4.jar	1	Plugins>Utilities>Debugging	Test Java3D	Test_Java3D
+entry	VIB_-3.0.4.jar	1	Plugins>Stacks	Crop (3D)	stacks.Three_Pane_Crop
+entry	VIB_-3.0.4.jar	1	Plugins>Stacks	Average Images	vib.Average_Images
+entry	VIB_-3.0.4.jar	3	Image>Color	Average Color	Average_Color
+entry	VIB_-3.0.4.jar	3	Image>Color	RGB to CIELAB	RGB_to_CIELAB
+entry	VIB_-3.0.4.jar	3	Image>Color	RGB to Luminance	util.RGB_to_Luminance
+entry	VIB_-3.0.4.jar	1	Plugins>Landmarks	Name Landmarks and Register	landmarks.Name_Points
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Bilateral Filter	Bilateral_Filter
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Implicit Interpolate Binary	Implicit_Interpolate_Binary
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Replace value	Replace_Value
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Distance Transform 3D	process3d.Distance_Transform_3D
+entry	VIB_-3.0.4.jar	3	Edit>Selection	Fill ROI holes	Fill_holes
+entry	VIB_-3.0.4.jar	3	Image>Stacks	Reslice Z	Reslice_Z
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Shape-based averaging	Rohlfing_SBA
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Seam remover	Seam_Remover
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Show label centers	Show_Label_Centers
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Triangle Algorithm	Triangle_Algorithm
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Mask Of Nearby Points	util.Mask_Of_Nearby_Points
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Find Connected Regions	util.Find_Connected_Regions
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Quantile Based Normalization	util.Quantile_Based_Normalization
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Resample	vib.Resample_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Dilate (3D)	process3d.Dilate_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Erode (3D)	process3d.Erode_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Flood Fill(3D)	process3d.Flood_Fill
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Gradient (3D)	process3d.Gradient_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	IFT (3D)	process3d.IFT_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Laplace (3D)	process3d.Laplace_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Maximum (3D)	process3d.Maximum_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Max (3D)	process3d.Maximum_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Median (3D)	process3d.Median_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Minimum (3D)	process3d.Minimum_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Particle Analyzer (3D)	process3d.Particle_Analyzer_3D
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Rebin (3D)	process3d.Rebin_
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Shape-Based Averaging (Experimental)	util.RohlfingSBA
+entry	VIB_-3.0.4.jar	1	Plugins>Process	Convolve (3D)	process3d.Convolve_3d
+entry	VIB_-3.0.4.jar	1	Plugins>Registration	Align Image by line ROI	Align_Image
+entry	VIB_-3.0.4.jar	1	Plugins>Registration	Rigid Registration	vib.RigidRegistration_
+entry	VIB_-3.0.4.jar	1	Plugins>Registration	Moving Least Squares	Moving_Least_Squares
+entry	VIB_-3.0.4.jar	1	Plugins>Segmentation	Segmentation Editor	Segmentation_Editor
+entry	VIB_-3.0.4.jar	1	Plugins>Utilities	Collect Garbage	CollectGarbage_
+entry	VIB_-3.0.4.jar	1	Plugins>Examples	Spheres and Tubes in 3D	customnode.Mesh_Maker
+entry	Vaa3d_Reader-2.0.3.jar	3	File>Import	Vaa3d...	org.janelia.vaa3d.reader.Vaa3d_Reader
+entry	Vaa3d_Writer-1.0.3.jar	3	File>Save As	V3Draw...	Vaa3d_Writer
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	New Video	video2.New_Video
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Open Video	video2.Open_Video
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Add Empty Frame	video2.Add_Empty_Frame
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Duplicate Frame	video2.Duplicate_Frame
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Insert Stack	video2.Insert_Stack
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Delete Frame	video2.Delete_Frame
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Make Transition	video2.Make_Transition
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Draw Roi	video2.Draw_Roi
+entry	Video_Editing-2.0.1.jar	3	Image>Video Editing	Move Roi	video2.Move_Roi
+entry	View5D_-2.5.0.jar	1	Plugins>Analyze	View5D 	view5d.View5D_
+entry	View5D_-2.5.0.jar	3	Image>Stacks>View5D	start viewer	view5d.View5D_("")
+entry	Volume_Calculator-2.0.3.jar	1	Plugins>Analyze	Volume Calculator	volumeCalculator.Volume_Calculator
+entry	Volume_Viewer-2.01.4.jar	2	Plugins	Volume Viewer	fiji.plugin.volumeviewer.Volume_Viewer
+entry	bUnwarpJ_-2.6.13.jar	1	Plugins>Registration	bUnwarpJ	bunwarpj.bUnwarpJ_
+entry	bUnwarpJ_-2.6.13.jar	3	Help>About Plugins	About bUnwarpJ...	bunwarpj.Credits
+no-config	bigdataviewer_fiji-6.2.4.jar				
+entry	bigwarp_fiji-7.0.7.jar	1	Plugins>BigDataViewer	Big Warp	bdv.ij.BigWarpImagePlusPlugIn
+entry	bigwarp_fiji-7.0.7.jar	1	Plugins>BigDataViewer	Big Warp Apply	bdv.ij.ApplyBigwarpPlugin
+entry	bigwarp_fiji-7.0.7.jar	1	Plugins>BigDataViewer	Big Warp to Displacement field	bdv.ij.BigWarpToDeformationFieldPlugIn
+entry	bio-formats_plugins-7.0.0.jar	3	File>Import	-	
+entry	bio-formats_plugins-7.0.0.jar	3	File>Import	Bio-Formats	loci.plugins.LociImporter("location=[Local machine] windowless=false ")
+entry	bio-formats_plugins-7.0.0.jar	3	File>Import	Bio-Formats (Remote)	loci.plugins.LociImporter("location=[Internet]")
+entry	bio-formats_plugins-7.0.0.jar	3	File>Import	Bio-Formats (Windowless)	loci.plugins.LociImporter("location=[Local machine] windowless=true ")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>LOCI	Please use the 'Bio-Formats' menu item instead	loci.plugins.About("")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Bio-Formats Importer	loci.plugins.LociImporter("location=[Local machine] windowless=false ")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Bio-Formats Exporter	loci.plugins.LociExporter("")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	-	
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Bio-Formats Remote Importer	loci.plugins.LociImporter("location=[Internet]")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Bio-Formats Windowless Importer	loci.plugins.LociImporter("location=[Local machine] windowless=true ")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Bio-Formats Macro Extensions	loci.plugins.macro.LociFunctions("")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	-	
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Stack Slicer	loci.plugins.Slicer("")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	-	
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Bio-Formats Plugins Configuration	loci.plugins.config.LociConfig("")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Bio-Formats Plugins Shortcut Window	loci.plugins.shortcut.ShortcutPanel("")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	-	
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Update Bio-Formats Plugins	loci.plugins.Updater("")
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	-	
+entry	bio-formats_plugins-7.0.0.jar	1	Plugins>Bio-Formats	Help	ij.plugin.BrowserLauncher("https://docs.openmicroscopy.org/latest/bio-formats/users/index.html")
+entry	bio-formats_plugins-7.0.0.jar	3	Help>About Plugins	Bio-Formats Plugins...	loci.plugins.About("")
+entry	bio-formats_plugins-7.0.0.jar	3	File>Save As	OME-TIFF...	loci.plugins.LociExporter("")
+entry	blockmatching_-2.1.4.jar	1	Plugins>Feature Extraction	Extract Block Matching Correspondences	mpicbg.ij.plugin.BlockMatching_ExtractPoinRoi
+entry	blockmatching_-2.1.4.jar	1	Plugins>Registration>Elastic	Test Block Matching Parameters	mpicbg.ij.plugin.BlockMatching_TestParameters
+entry	ij_ridge_detect-1.4.1.jar	2	Plugins	Ridge Detection	de.biomedical_imaging.ij.steger.Lines_
+entry	level_sets-1.0.2.jar	1	Plugins>Segmentation	Level Sets	levelsets.ij.LevelSet
+entry	mpicbg_-1.5.0.jar	1	Plugins>Feature Extraction	Extract SIFT Correspondences	SIFT_ExtractPointRoi
+entry	mpicbg_-1.5.0.jar	1	Plugins>Feature Extraction	Extract MOPS Correspondences	MOPS_ExtractPointRoi
+entry	mpicbg_-1.5.0.jar	1	Plugins>Transform	Interactive Rigid	Transform_Rigid
+entry	mpicbg_-1.5.0.jar	1	Plugins>Transform	Interactive Similarity	Transform_Similarity
+entry	mpicbg_-1.5.0.jar	1	Plugins>Transform	Interactive Affine	Transform_Affine
+entry	mpicbg_-1.5.0.jar	1	Plugins>Transform	Interactive Perspective	Transform_Perspective
+entry	mpicbg_-1.5.0.jar	1	Plugins>Transform	Interactive Moving Least Squares	Transform_MovingLeastSquaresMesh
+entry	mpicbg_-1.5.0.jar	1	Plugins>Transform	Interactive Stack Rotation	Stack_Rotate
+entry	mpicbg_-1.5.0.jar	1	Plugins>Transform	Landmark Correspondences	Transform_Roi
+entry	mpicbg_-1.5.0.jar	1	Plugins>Registration	Linear Stack Alignment with SIFT	SIFT_Align
+entry	mpicbg_-1.5.0.jar	1	Plugins>Registration	Linear Stack Alignment with SIFT MultiChannel	SIFT_MultiChannel_Align
+entry	mpicbg_-1.5.0.jar	3	Process	Enhance Local Contrast (CLAHE)	mpicbg.ij.clahe.PlugIn
+entry	mpicbg_-1.5.0.jar	1	Plugins>Registration>Elastic	Elastic Stack Alignment	mpicbg.ij.plugin.ElasticAlign
+entry	mpicbg_-1.5.0.jar	1	Plugins>Registration>Elastic	Elastic Montaging	mpicbg.ij.plugin.ElasticMontage
+entry	mpicbg_-1.5.0.jar	1	Plugins>Optic Flow	Gaussian Window MSE	mpicbg.ij.plugin.MSEGaussianFlow
+entry	mpicbg_-1.5.0.jar	1	Plugins>Optic Flow	Integral Block MSE	mpicbg.ij.plugin.MSEBlockFlow
+entry	mpicbg_-1.5.0.jar	1	Plugins>Optic Flow	Integral Block PMCC	mpicbg.ij.plugin.PMCCBlockFlow
+entry	mpicbg_-1.5.0.jar	1	Plugins>Integral Image Filters	Mean	mpicbg.ij.plugin.Mean
+entry	mpicbg_-1.5.0.jar	1	Plugins>Integral Image Filters	Sample Variance	mpicbg.ij.plugin.SampleVariance
+entry	mpicbg_-1.5.0.jar	1	Plugins>Integral Image Filters	Standard Deviation	mpicbg.ij.plugin.StandardDeviation
+entry	mpicbg_-1.5.0.jar	1	Plugins>Integral Image Filters	Remove Outliers	mpicbg.ij.plugin.RemoveOutliers
+entry	mpicbg_-1.5.0.jar	1	Plugins>Integral Image Filters	Normalize Local Contrast	mpicbg.ij.plugin.NormalizeLocalContrast
+entry	n5-viewer_fiji-5.3.0.jar	1	Plugins>BigDataViewer	N5 Viewer	org.janelia.saalfeldlab.n5.bdv.N5ViewerPlugin
+entry	panorama_-3.0.2.jar	1	Plugins>Transform	Panorama equirectangular view	mpicbg.panorama.Panorama_View
+entry	register_virtual_stack_slices-3.0.8.jar	1	Plugins>Registration	Register Virtual Stack Slices	register_virtual_stack.Register_Virtual_Stack_MT
+entry	register_virtual_stack_slices-3.0.8.jar	1	Plugins>Transform	Transform Virtual Stack Slices	register_virtual_stack.Transform_Virtual_Stack_MT
+entry	registration_3d-2.0.1.jar	1	Plugins>Process	Fast FFT (2D/3D)	registration3d.Fast_FourierTransform
+entry	trakem2_tps-2.0.0.jar	1	Plugins>Transform	Interactive Thin Plate Spline	Transform_ThinPlateSpline
+entry	z_spacing-1.1.2.jar	1	Plugins>Transform	Z-Spacing Correction	org.janelia.thickness.plugin.ZPositionCorrection

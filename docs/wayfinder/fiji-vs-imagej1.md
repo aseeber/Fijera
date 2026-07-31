@@ -726,3 +726,39 @@ times, two of them complete, and the incomplete one is the one that runs at star
 - **`net.imagej.legacy./Image/J2/Options`** exists in the registry with no
   readable values, so the ImageJ2 Options dialog has been visited but nothing
   about its settings can be asserted.
+
+
+## Fiji patches ij1's bytecode, and two of those patches change the menu
+
+[#69](https://github.com/aseeber/PyFiji/issues/69) found the mechanism the
+`Toolbar.restoreTools` section below was groping for: `jars/ij1-patcher-1.2.6.jar` rewrites
+`ij/Menus.class` and `ij/plugin/MacroInstaller.class` at load time, through Javassist
+`replaceCallInMethod` calls whose source snippets are string constants in
+`net/imagej/patcher/LegacyExtensions.class`. Two of them move rows:
+
+- **`LegacyExtensions.addExtraPlugins` sorts the plugins listing.** The `java.io.File.list()`
+  call *inside* `Menus.getPlugins()` becomes
+  `$_ = $proceed($$); if ($_ != null) java.util.Arrays.sort($_);`. So the jar iteration order
+  — and with it the position of 379 of the 383 jar rows — is `String.compareTo`'s and not the
+  filesystem's. `menus._listing` is where PyFiji spells it, and it is the one line of #69's
+  transcription that is not ij1's. `addLuts` reads a listing the same way three hundred lines
+  away and is **not** patched, which is why the two scans sort differently.
+- **`LegacyExtensions.overrideStartupMacrosForFiji` finds `StartupMacros.fiji.ijm`.** It
+  rewrites `new File(...)` inside `Menus.installStartupMacroSet` and `installFile(...)` inside
+  `MacroInstaller.installStartupMacros`, so a `StartupMacros.txt` path becomes
+  `StartupMacros.fiji.ijm` when that file exists.
+
+**That second one half-overturns [#70](https://github.com/aseeber/PyFiji/issues/70)'s
+finding**, and the correction belongs here rather than in a docstring nobody rereads. #70
+established that `Menus.installStartupMacroSet`'s own `.fiji.ijm` test at `Menus.java:1610` is
+unreachable — true, and still true — and concluded that `Toolbar.restoreTools` must therefore
+be what puts the macro rows on screen. Under Fiji **both** paths reach the file, because the
+patcher fixes `installStartupMacroSet` by rewriting a different line than the one ij1 wrote
+for the purpose. `Toolbar.restoreTools` still has no caller anywhere in `ij/`, so PyFiji's
+call site is not wrong; the *argument* for it was.
+
+The lesson for later tickets: **when the running Fiji and ij1's source disagree, the patcher
+is the first place to look**, and its patches are readable without a decompiler.
+`docs/wayfinder/jar-plugins.md` has the bytecode-reading recipe — locate the
+`replaceCallInMethod` invocations and read the four `ldc` operands that precede each, rather
+than inferring the target from which strings sit next to each other in the constant pool.

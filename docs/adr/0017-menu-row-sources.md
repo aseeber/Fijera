@@ -179,7 +179,21 @@ what #68 measured with the team's preferences, so the `+ 1` had nothing left to 
 the second correction to the number and both were arithmetic over the same three columns,
 which is the argument for reading it off `len()` in a test rather than out of a sentence:
 `tests/test_menus.py` asserts 501 with no preferences file, 519 with the team's, and
-519 + 36 with the team's install.
+**501 + 36 + 385 = 922** with the team's install — the LUT rows and, as of
+[#69](https://github.com/aseeber/PyFiji/issues/69), the plugin jars' 383 config rows plus the
+two loose class files `installUserPlugin` picks up from the same walk. The floor itself does
+not move, and that is the point of §6's tiers: with no `plugins/` directory those 385 rows are
+**absent**, which is ij1's own `pluginsPath == null` branch.
+
+**And the jar rows arrive in an order that is neither ij1's nor the filesystem's.**
+`ij1-patcher` rewrites the `File.list()` call inside `Menus.getPlugins` to sort — so a *read*
+of the install is not enough on its own to reproduce Fiji's tree, and reading it the way ij1
+reads it would put Bio-Formats' rows at the top of `File ▸ Import` instead of the bottom. That
+does not change this ADR's decision — the rows still come from the install rather than from
+bytes PyFiji ships — but it adds a rule to it: **what is read must be read the way the
+*running* Fiji reads it, patches included.**
+`docs/wayfinder/jar-plugins.md` has the evidence and `CONTEXT.md`'s forty-first caution the
+generalisation.
 
 Neither number weakens §4: the point stands that a bare launch shows ij1's own short menu
 rather than an error, and `tests/test_menus.py` asserts both the count and every row of it.
