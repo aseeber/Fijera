@@ -1,5 +1,11 @@
 """Where the team's private specimen folder is, on a machine that has it.
 
+NOT THE OTHER FIXTURE. `tools/ij_fixture.py` writes a small synthetic ImageJ install
+that **is** committed, and the two patterns are opposites: that one exists because this
+repo wrote the bytes and a digest proves it, this one because someone else did and the
+licence does not travel. Nothing reading that one may skip; everything reading this one
+must. `CONTEXT.md`'s **Fixture** entry is where the two senses are told apart.
+
     set PYFIJI_FIXTURE_DIR=D:\\wherever\\it\\lives        # per machine, or
     echo D:\\wherever\\it\\lives > fixture.local          # per checkout, gitignored
 

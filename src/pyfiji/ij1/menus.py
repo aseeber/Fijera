@@ -83,6 +83,7 @@ with a real accelerator column, and every accelerator's text against AWT's own �
 that this table is ij1's.
 """
 import math
+import os
 
 # Menus.java:80 — `private static int defaultFontSize = IJ.isWindows()?15:0;`
 # 15 on Windows, and 0 (meaning "platform default") everywhere else. ADR 0001
@@ -135,6 +136,146 @@ def menu_font_size(pref_size=None, scale=1.0, check_size=True):
     if check_size and size > 17:
         size = 17
     return size
+
+# -- Where the install is: Menus.java:58 and :1001-1060 -------------------------------
+#
+# A TRANSCRIPTION, unlike `MENUS` below. `Menus.java:58` is
+# `private static String ImageJPath, pluginsPath, macrosPath;` — three static fields at
+# their default `null` until `addMenuBar` runs, which is what the three module globals
+# here are. ij1 reaches them through the three static getters at `:1325-1341`, so the
+# read is a function call there and here too rather than a bare global.
+
+_imagej_path: str | None = None
+_plugins_path: str | None = None
+_macros_path: str | None = None
+
+
+def imagej_path() -> str | None:
+    """`Menus.getImageJPath`, `Menus.java:1325-1327`. **Ends in a separator** when set.
+
+    `prefs.imagej_dir`'s rung 1, and its javadoc is a pointer at that function:
+    *"Use Prefs.getImageJDir() to get the path to the ImageJ directory."* `None` is
+    ij1's own `null` — the plugins tree was not found — and not *"PyFiji has not built
+    this"*, which is the distinction `ij.get_directory` keeps `NotTranscribed` for.
+    """
+    return _imagej_path
+
+
+def plugins_path() -> str | None:
+    """`Menus.getPlugInsPath`, `Menus.java:1329-1333` — the `plugins/` directory,
+    ending in a separator, or `None` if it was not found. Note ij1's capital `I`:
+    `getPlugInsPath`, against `pluginsPath`'s lowercase field."""
+    return _plugins_path
+
+
+def macros_path() -> str | None:
+    """`Menus.getMacrosPath`, `Menus.java:1335-1339` — the `macros/` directory, ending
+    in a separator, or `None`. Independently `None`-able: the first arm of
+    `setup_plugins_and_macros_paths` sets a plugins path and leaves this one unset."""
+    return _macros_path
+
+
+def clear_paths() -> None:
+    """The three fields back to their static default — **PyFiji's own, not ij1's.**
+
+    ij1 needs no such method: the fields start `null` on a fresh JVM and
+    `addMenuBar` re-nulls them at `:1002` on every rebuild. What PyFiji has that a
+    JVM does not is a *process* that outlives a launch — the test suite — so
+    `prefs.reset`, which already models a fresh launch by clearing the `user.dir`
+    capture, has to clear these too or one test's `--ijpath` answers another test's
+    `imagej_dir()`. Separate from `setup_plugins_and_macros_paths` because that method
+    nulls and then **recomputes**; a caller that wanted the default state back would
+    get the current directory's instead.
+    """
+    global _imagej_path, _plugins_path, _macros_path
+    _imagej_path = _plugins_path = _macros_path = None
+
+
+def setup_plugins_and_macros_paths() -> None:
+    """`Menus.setupPluginsAndMacrosPaths`, `Menus.java:1001-1060` — turn *where am I
+    installed* into a plugins directory, a macros directory, and a non-`None`
+    `ImageJPath`.
+
+    Called from the top of `addMenuBar` (`:109`), before a single row is added, which
+    is why it lands at the head of PyFiji's menu-bar build too. **Nothing reads the two
+    directories for rows yet** — the jar rows, the LUT rows and the macro rows are
+    later tickets — so what this earns today is the third thing: `ImageJPath`, which is
+    `prefs.imagej_dir`'s rung 1 and was structurally unreachable until now.
+
+    THE ARMS, IN ij1's ORDER, AND WHICH OF THEM CAN FIRE HERE
+    =========================================================
+    `:1002` nulls all three first, so every arm below starts from nothing and a
+    second call is a full recompute rather than a patch.
+
+    1. **`currentDir.endsWith("plugins")`** (`:1006-1007`) — you launched from inside a
+       plugins directory, so that *is* the tree: `ImageJPath = pluginsPath =
+       currentDir + separator`, and **`macrosPath` is left `None`**. Reachable, and the
+       one arm where the three do not share a parent.
+    2. **the ordinary arm** (`:1008-1024`) — `<dir>/plugins/`, `<dir>/macros/`,
+       `<dir>/`. `ijDir` comes from `Prefs.getPluginsDirProperty()` when that is set
+       and from `currentDir` otherwise, and the `"user.home"` sub-arm (`:1015-1020`)
+       hangs off the same property. **Not reachable here**: it reads the `plugins.dir`
+       *system property*, which is a JVM concept with no Python equivalent — the same
+       reason `prefs.imagej_dir`'s rung 3 is a comment rather than a branch. Written
+       as `ij_dir = current_dir` with the property's absence named, not as a live
+       `if` over a function that can only return `None`, because a branch nothing can
+       take is a claim of reachability ij1 has and this does not.
+    3. **the plugins fallback** (`:1025-1045`) — if `pluginsPath` is not a directory,
+       retry under `currentDir`, and failing that under the `plugins.dir` property
+       (`:1032-1041`, unreachable for the same reason). Then `:1043`:
+       **`ImageJPath = pluginsPath = null`**, which is the branch a checkout with no
+       install takes and the reason a machine with no Fiji shows the short menu rather
+       than an error.
+    4. **the macros fallback** (`:1046-1052`) — the same shape one field over, ending
+       in `macrosPath = null`.
+
+    A CONSEQUENCE OF (2) BEING UNREACHABLE, worth saying out loud because it makes two
+    of ij1's four arms into re-checks: with no `plugins.dir` property, `ijDir` is
+    always `currentDir`, so the fallback at `:1027-1028` recomputes **the identical
+    strings** the ordinary arm just produced, and the macros fallback at `:1048` does
+    the same. They are transcribed anyway — they are the lines that decide `None`, and
+    a reader who saw only the first computation would think a missing `plugins/`
+    directory left a stale path behind.
+
+    `:1053-1058`'s debug block is `IJ.debugMode`-gated logging of the four values and
+    is not transcribed; `IJ.debugMode` is `-debug`'s flag (`ImageJ.java:739-740`) and
+    PyFiji has no `-debug`.
+    """
+    from pyfiji.ij1 import ij, prefs
+
+    global _imagej_path, _plugins_path, _macros_path
+    _imagej_path = _plugins_path = _macros_path = None             # :1002
+    sep = ij.FILE_SEPARATOR
+    current_dir = prefs.home_dir()                                 # :1003
+    # `:1004-1005`'s `if (currentDir==null) return;` is unreachable — `prefs.home_dir`
+    # captures on first ask rather than relying on `Prefs.load` having run, which is
+    # that function's declared divergence and the reason `--no-prefs` does not empty
+    # the menu.
+    if current_dir.endswith("plugins"):                            # :1006
+        _imagej_path = _plugins_path = current_dir + sep           # :1007
+    else:
+        # `:1009-1020` — `ijDir = Prefs.getPluginsDirProperty()`, then the `"user.home"`
+        # sub-arm. Both read the `plugins.dir` system property, which Python has no
+        # equivalent of, so `ijDir` is `currentDir` in every launch that can happen
+        # here. See the docstring: written as the assignment rather than as a branch.
+        ij_dir = current_dir                                       # :1011-1012
+        _plugins_path = ij_dir + sep + "plugins" + sep             # :1021
+        _macros_path = ij_dir + sep + "macros" + sep               # :1022
+        _imagej_path = ij_dir + sep                                # :1023
+    if _plugins_path is None or not os.path.isdir(_plugins_path):  # :1025-1026
+        _imagej_path = current_dir + sep                           # :1027
+        _plugins_path = _imagej_path + "plugins" + sep             # :1028
+        if not os.path.isdir(_plugins_path):                       # :1030
+            # `:1031-1041` — one more try under the `plugins.dir` property, and the
+            # only arm in this method that would give `ImageJPath` a value **not**
+            # derived from `getHomeDir()`: `:1037`'s `f.getParent()`. Unreachable, and
+            # `prefs.imagej_dir` leans on that to argue its rungs 1 and 2 agree.
+            _imagej_path = _plugins_path = None                    # :1043
+    if _macros_path is not None and not os.path.isdir(_macros_path):   # :1046-1047
+        _macros_path = current_dir + sep + "macros" + sep          # :1048
+        if not os.path.isdir(_macros_path):                        # :1049-1050
+            _macros_path = None                                    # :1051
+
 
 MENUS = [
     ("File", ["New>", "Open... ^O", "Open Next ^^O", "Open Samples>",

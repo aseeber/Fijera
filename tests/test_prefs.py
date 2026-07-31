@@ -639,14 +639,22 @@ def test_the_facade_really_delegates_rather_than_recomputing(monkeypatch):
 
 
 def test_every_other_arm_of_getDirectory_refuses_by_name():
-    """TIER 2. Thirteen of ij1's fourteen named titles reach `Menus`,
-    `OpenDialog` or a system property PyFiji has no equivalent of, and an
-    unrecognised title reaches a `DirectoryChooser`. A `None` return would be ij1's own answer for a
+    """TIER 2. Eleven of ij1's fourteen named titles reach `OpenDialog` or a system
+    property PyFiji has no equivalent of, and an unrecognised title reaches a
+    `DirectoryChooser`. A `None` return would be ij1's own answer for a
     directory it cannot find, which is exactly why it must not be PyFiji's answer
-    for a branch it has not built."""
+    for a branch it has not built.
+
+    **Eleven and not thirteen since #75**: `"plugins"` and `"macros"` are built now,
+    because they read `Menus.getPlugInsPath` and `Menus.getMacrosPath` and that state
+    exists — so their stated reason, *"a plugin scan PyFiji does not run"*, went false.
+    Those two are the first arms here that legitimately answer `None`, and they are
+    asserted in `test_ij_path.py`. `"luts"` stays on this list and its reason stays
+    true: still one line, still not taken.
+    """
     from pyfiji.ij1 import ij
     from pyfiji.ij1.image_converter import NotTranscribed
-    for title in ("plugins", "macros", "luts", "home", "downloads", "current",
+    for title in ("luts", "home", "downloads", "current",
                   "default", "preferences", "temp", "image", "file", "cwd",
                   "Choose a folder"):
         with pytest.raises(NotTranscribed) as e:
@@ -664,9 +672,15 @@ def test_the_preferences_reader_asks_the_shared_function(tmp_path, monkeypatch):
 
     `getPrefsDir`'s middle rung (`Prefs.java:420-429`) is reachable only when the
     ImageJ directory differs from `user.dir`, which in ij1 means `-ijpath` was
-    passed. PyFiji has no `-ijpath`, so the rung is driven the only other way it
-    can be — by moving the shared function's answer — and a reader who deleted
-    the rung again would fail here.
+    passed. Driven here by moving the shared function's answer, so that a reader who
+    deleted the rung again would fail here.
+
+    **PyFiji has `--ijpath` as of #75**, and the rung is now reachable the way ij1
+    reaches it too — `tests/test_ij_path.py`'s
+    `test_what_the_ordering_actually_buys_is_where_the_prefs_file_is_found` drives it
+    through the flag rather than through a stub, which is the stronger claim. This test
+    keeps the stub because its own subject is different: that `prefs_path` *asks*
+    `imagej_dir` rather than reaching for the working directory itself.
     """
     from pyfiji.ij1 import ij
     monkeypatch.chdir(tmp_path)                      # no IJ_Prefs.txt in the cwd

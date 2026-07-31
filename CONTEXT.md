@@ -206,6 +206,30 @@ sample is what *makes* the row's observable, and the specimens are what prove th
 observable does not depend on them. Written down because "the specimen is invariant
 across both specimens" is a sentence one can otherwise reach in three steps.
 
+**Fixture** — an input a test reads rather than computes, and the word does **two
+opposite jobs** in this repo. Both are legitimate and confusing them makes a test that
+quietly measures nothing, so which one is meant is always the one whose *provenance*
+fits:
+
+* **A pointer to bytes that cannot be committed.** `tools/fixture.py` names one folder
+  of microscope data — 1.6 GB of a **specimen** that is not ours to redistribute — by
+  `PYFIJI_FIXTURE_DIR` or a gitignored `fixture.local`. Per-machine, so a checkout
+  cannot carry it; every caller **skips and says why** when it is absent, because a
+  green tick that measured nothing is worse than a skip.
+* **Bytes this repo writes and commits.** `docs/wayfinder/ij-fixture/` is a whole
+  synthetic ImageJ install — jars the repo zips, `.lut` files, a `StartupMacros`-shaped
+  macro — built by `tools/ij_fixture.py`, whose `--check` rebuilds it and compares
+  digests. Small, ours, and committed precisely so it **cannot** go missing, so nothing
+  reading it may skip. `docs/wayfinder/ij-prefs-fixture.txt` is the same pattern for one
+  file, with the paths redacted.
+
+The test that tells them apart is not size but **who wrote the bytes**: the first
+pattern exists because someone else did and the licence does not travel, the second
+because we did and the digest proves it. The second is [ADR
+0017](docs/adr/0017-menu-row-sources.md)'s middle assertion tier — the vendored floor
+proves the tree, this proves the *reader*, and only the team's own install proves the
+1065.
+
 **Declared divergence** — a module marked **transcription** whose *internals* are
 deliberately not ij1's, with the departure named in its own docstring. Behaviour stays
 ij1's and stays cited; only the shape underneath differs, and only where ij1's shape

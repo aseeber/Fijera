@@ -1,0 +1,1 @@
+Not a .lut, so Menus.addLuts skips it. See tools/ij_fixture.py.
