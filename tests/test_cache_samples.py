@@ -43,10 +43,26 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import samples_survey as ss                                        # noqa: E402
 
+import fiji_rows                                                   # noqa: E402
 from pyfiji.ij1 import executer, menus, prefs, url_opener          # noqa: E402
 from pyfiji.ij1.image_converter import NotTranscribed              # noqa: E402
 
-SUBMENU = "Open Samples>"
+SUBMENU = "File > Open Samples"
+
+
+@pytest.fixture(autouse=True)
+def _fiji_rows():
+    """The rows an install adds to `File ▸ Open Samples`, replayed — `tests/fiji_rows.py`.
+
+    This file asserts all **36** sample rows, and six of them come from
+    `plugins/Samples_-2.0.3.jar` and `plugins/TopoJ_-2.0.1.jar` rather than from
+    `IJ_Props.txt`. #68 deleted the hand-written table that stood in for those jars, so a
+    bare tree has 30 — which is what ij1 shows with no `plugins/` too, and what
+    `cacheSampleImages` would cache there. The helper puts the measured thirteen back
+    where [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will produce them.
+    """
+    menus.add_menu_bar()
+    fiji_rows.install(SUBMENU)
 DIGESTS = ss.read_digests()
 
 
@@ -99,7 +115,7 @@ def test_the_walk_reduces_fortyfive_rows_to_thirtysix_names():
     credited Fiji with twelve rows by counting `Cache Sample Images `, which is
     ij1's own (`Menus.java:116`).
     """
-    rows = menus.submenu_items(SUBMENU)
+    rows = menus.menu_rows(SUBMENU)
     assert len(rows) == 45
     assert rows.count("-") == 3
     assert len(url_opener.sample_image_names()) == 36
@@ -147,7 +163,7 @@ def test_the_cache_row_is_dropped_by_substring_so_the_trailing_space_is_moot():
     both halves is what says so: the row is in the menu under its spaced name, and
     absent from the names under either spelling.
     """
-    assert "Cache Sample Images " in menus.submenu_items(SUBMENU)
+    assert "Cache Sample Images " in menus.menu_rows(SUBMENU)
     names = url_opener.sample_image_names()
     assert "cache" not in names
     assert not any("Cache" in name for name in names)
@@ -201,7 +217,7 @@ def test_the_images_location_is_read_and_not_written_down():
     is the value, and #47 measured the running Fiji holding exactly it.
     """
     assert prefs.get_images_url() == "http://imagej.net/images/"
-    assert menus.IJ_PROPS["images.location"] == prefs.get_images_url()
+    assert prefs.props()["images.location"] == prefs.get_images_url()
     assert ss.quirk("images.location") == prefs.get_images_url()
 
 
@@ -617,9 +633,8 @@ def test_the_registry_still_answers_every_image_row():
     off `executer.OPEN_SAMPLES_GAPS` rather than written here, which is the discipline that
     comment history is the argument for.
     """
-    rows = [r for r in menus.submenu_items(SUBMENU) if r != "-"]
-    registered = [menus.row_command(r) for r in rows
-                  if menus.row_command(r) in executer.COMMANDS]
+    rows = [r for r in menus.menu_rows(SUBMENU) if r != "-"]
+    registered = [r for r in rows if r in executer.COMMANDS]
     assert len(registered) == 37
     refusing = [label for label in registered
                 if executer.COMMANDS[label][0] in

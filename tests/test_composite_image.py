@@ -86,6 +86,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
+import fiji_rows                                                   # noqa: E402
 
 from pyfiji.ij1 import composite_image, executer, image_window      # noqa: E402
 from pyfiji.ij1 import opener, url_opener                           # noqa: E402
@@ -837,6 +838,10 @@ def test_the_five_composites_are_among_the_built_and_so_is_hela_now():
     renaming rather than deleting keeps the pair legible: this file built the half that was
     a `CompositeImage`, and a different ticket built the half that was a `TextRoi`.
     """
+    # Six of the 36 rows come from an install's jars, so the tree has 30 without one —
+    # ADR 0017 §4, and `tests/fiji_rows.py` replays the measured thirteen where
+    # #69's jar read will produce them.
+    fiji_rows.install("File > Open Samples")
     labels = {label for label, _name in url_opener.sample_image_rows()}
     assert len(labels) == 36
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)

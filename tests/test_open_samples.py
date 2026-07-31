@@ -36,12 +36,37 @@ import pathlib
 
 import pytest
 
+import fiji_rows
+
 from pyfiji.ij1 import executer, menus
 from pyfiji.ij1.image_converter import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 
-SUBMENU = "Open Samples>"
+SUBMENU = "File > Open Samples"
+
+
+@pytest.fixture(autouse=True)
+def _fiji_rows():
+    """Fiji's thirteen rows, replayed into the built tree — see `tests/fiji_rows.py`.
+
+    **This file asserts Fiji's 45 rows, so it needs an install.** Until #68 the thirteen
+    were a hand-written table inside `ij1/menus.py`; porting `Menus.addMenuBar` deleted it,
+    because every one comes from `plugins/Samples_-2.0.3.jar`, `plugins/TopoJ_-2.0.1.jar`
+    or a `.ijm` in the install, and ADR 0017 s4 makes the bare submenu ij1's own thirty-two
+    rather than a shortfall. The rows are still the measurement, and the helper replays
+    them where [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will run.
+
+    Autouse because all but three tests here want the full submenu; the ones that assert
+    the props loop alone read `menus.props_rows`, which does not go through the tree.
+    """
+    menus.add_menu_bar()
+    fiji_rows.install(SUBMENU)
+
+
+def shown():
+    """The labels of `File > Open Samples`, in order, separators as `"-"`."""
+    return menus.menu_rows(SUBMENU)
 
 
 def rows(name):
@@ -87,19 +112,17 @@ def refusal(label):
 def test_the_submenu_is_the_45_rows_fiji_shows():
     """`docs/wayfinder/open-samples-menu.tsv`, every row, in order, with its kind.
 
-    The thirty come from `IJ_PROPS` through `addSubMenu`'s own loop, reached by
-    `getMenu("File>Open Samples", true)` at `Menus.java:114` — the same route
-    `File ▸ Import` takes at `:118` and the reason both are in `CODE_SUBMENUS`
-    with a comment rather than an `addSubMenu` call anywhere near the File menu.
+    The thirty come from the vendored `IJ_Props.txt` through `addSubMenu`'s own loop,
+    reached by `getMenu("File>Open Samples", true)` at `Menus.java:114` — the same
+    route `File ▸ Import` takes at `:118`, and one of the 26 such calls the port makes.
     """
     want = []
     for row in measured():
         want.append("-" if row["kind"] == "separator" else row["label"])
-    # `row_command` strips this module's own `^^B` notation back off, which is what
-    # ij1 does before keying its command table (`Menus.java:526-536`) — so the
-    # comparison is against the label Fiji renders and the accelerator is asserted
-    # on its own below.
-    assert [menus.row_command(row) for row in menus.submenu_items(SUBMENU)] == want
+    # A row's label is only its label now: the accelerator is `MenuItem.shortcut`, so
+    # there is nothing to strip before comparing against what Fiji renders. `Blobs`'
+    # Ctrl+Shift+B is asserted on its own below.
+    assert shown() == want
     assert len(want) == 45
     assert int(quirk("Open Samples item count")) == 45
 
@@ -107,12 +130,14 @@ def test_the_submenu_is_the_45_rows_fiji_shows():
 def test_the_hollow_placeholder_row_is_gone():
     """Before this ticket the whole submenu was one `(contents)` row.
 
-    Asserted against the constant the survey tool uses to tell a placeholder from
-    an invented label, so this fails if the wiring is reverted or if the submenu
-    stops reaching `CODE_SUBMENUS` for any reason.
+    **And now there is no such row anywhere in the tree** (#68). The placeholder was
+    `submenu_items`' answer for a submenu no table described; `add_menu_bar` builds every
+    submenu it creates, so a menu with nothing in it is empty rather than hollow — which
+    `File ▸ Open Recent` is, exactly as ij1 leaves it on a fresh install.
     """
-    assert "(contents)" not in menus.submenu_items(SUBMENU)
-    assert SUBMENU in menus.CODE_SUBMENUS
+    assert "(contents)" not in shown()
+    assert not [item for _p, item in menus.menu_bar().leaves()
+                if item.label == "(contents)"]
 
 
 def test_the_forty_five_rows_are_the_inventorys_own_order():
@@ -140,12 +165,7 @@ def test_the_forty_five_rows_are_the_inventorys_own_order():
     inventory = [r["label"] for r in inv if r["kind"] != "separator"]
     assert len(inventory) == 42
     assert [r["label"] for r in measured_leaves()] == inventory
-    # A shown row carries its accelerator in this module's own notation, so
-    # `Blobs` reaches the screen as `Blobs ^^B`; `row_command` is the converse ij1
-    # applies before keying its command table.
-    shown = [menus.row_command(row) for row in menus.submenu_items(SUBMENU)
-             if row != "-"]
-    assert shown == inventory
+    assert [label for label in shown() if label != "-"] == inventory
 
 
 def test_the_three_separators_are_at_the_indices_fiji_draws_them():
@@ -154,46 +174,53 @@ def test_the_three_separators_are_at_the_indices_fiji_draws_them():
     The positions are the finding, not the count: index 30 is ij1's own
     `openSamples.addSeparator()` (`Menus.java:115`) closing the thirty props rows,
     and 32 and 39 open Fiji's two blocks — the six absolute-URL rows and the five
-    `.ijm` macros. So one separator is transcribable and two are measured, which is
-    exactly the split between `menus.CODE_ROWS` and `menus.FIJI_SUBMENU_ITEMS`.
+    `.ijm` macros. So one separator is transcribed — `Menus.java:115` — and two arrive
+    with an install's rows, which is a distinction only the source can make.
     """
     at = [int(r["idx"]) for r in measured() if r["kind"] == "separator"]
     assert at == [30, 32, 39]
     assert int(quirk("separators on screen")) == 3
     assert int(quirk("leaves on screen")) == 42
-    shown = menus.submenu_items(SUBMENU)
-    assert [i for i, row in enumerate(shown) if row == "-"] == at
+    assert [i for i, row in enumerate(shown()) if row == "-"] == at
 
 
-def test_ij1s_own_separator_and_cache_row_are_not_filed_under_fijis():
+def test_ij1s_own_separator_and_cache_row_come_from_the_source_not_the_install():
     """`Menus.java:115-116`, transcribed — so they are cited, not measured.
 
-    Both rows sit between the props loop and Fiji's blocks, which is where
-    `submenu_items` already inserts `CODE_ROWS`. Filing them under
-    `FIJI_SUBMENU_ITEMS` would have put two rows of stock ij1 in a table whose
-    docstring says every entry is Fiji's, and the measurement cannot tell them
-    apart — only the source can.
+    Both rows sit between the props loop and an install's, and `add_menu_bar` puts them
+    there because that is where ij1's two lines are. **The assertion is now on the build
+    rather than on two tables**: with no install the submenu is exactly 32 rows and its
+    last two are the separator and `Cache Sample Images `. A measurement cannot tell
+    ij1's separator from Fiji's two — only the source can, and this is what says so.
     """
-    assert menus.CODE_ROWS[SUBMENU] == ["-", "Cache Sample Images "]
-    assert "Cache Sample Images " not in menus.FIJI_SUBMENU_ITEMS[SUBMENU]
-    assert menus.FIJI_SUBMENU_ITEMS[SUBMENU][0] == "-"
-    assert len(menus.FIJI_SUBMENU_ITEMS[SUBMENU]) == 13
+    menus.reset_menu_bar()
+    bare = menus.menu_rows(SUBMENU)
+    assert len(bare) == 32
+    assert bare[30:] == ["-", "Cache Sample Images "]
+    # And the thirteen an install adds open with a separator of their own.
+    added = fiji_rows.measured(SUBMENU)[32:]
+    assert len(added) == 13
+    assert added[0][0] == "-"
 
 
 def test_every_row_with_a_class_is_a_row_that_is_on_screen():
-    """The guard on the one duplication this wiring has.
+    """The guard on the one duplication this wiring still has.
 
-    `FIJI_SUBMENU_COMMANDS` and `CODE_ROW_COMMANDS` key their class names by label, so
-    the seven labels appear twice — once in the table that puts a row on screen and once
-    in the table that says what would answer it. The alternative was widening every
-    entry of `FIJI_SUBMENU_ITEMS` for one submenu's sake, so the duplication is
-    deliberate and this is what stops the two halves drifting: a typo in either table
-    means a class nothing renders or a row nothing can refuse.
+    `executer.FIJI_SAMPLE_ROWS` keys six class names by label, and those six labels also
+    appear in the measurement the install replays — so a typo in either means a class
+    nothing renders or a row nothing can open. **The duplication survived #68 while the
+    row list did not**, and the asymmetry is the point: a menu row is something an install
+    supplies, and a command-table entry is something PyFiji must know because all six rows
+    are *built*.
     """
-    shown = {menus.row_command(row) for row in menus.submenu_items(SUBMENU)}
-    named = menus.extra_commands(SUBMENU)
-    assert len(named) == 7
-    assert set(named) <= shown
+    on_screen = set(shown())
+    named = dict(executer.FIJI_SAMPLE_ROWS)
+    assert len(named) == 6
+    assert set(named) <= on_screen
+    # `Cache Sample Images ` is the seventh label with a class and it is ij1's own, from
+    # `Menus.java:116` — so it comes off the built command table rather than that dict.
+    assert menus.get_commands()["Cache Sample Images "] == \
+        'ij.plugin.URLOpener("cache")'
     # And each is the class-and-argument the measurement read off the live menu.
     entries = {r["label"]: r["entry"] for r in measured_leaves()}
     for label, class_name in named.items():
@@ -228,10 +255,10 @@ def test_the_two_load_bearing_trailing_spaces_survive():
     ends_in_space = [r["label"] for r in measured() if r["trailing"] == "yes"]
     assert ends_in_space == ["Cache Sample Images ", "Spirals "]
     assert int(quirk("labels ending in whitespace")) == 2
-    shown = menus.submenu_items(SUBMENU)
+    on_screen = shown()
     for label in ends_in_space:
-        assert label in shown
-        assert label.rstrip() not in shown
+        assert label in on_screen
+        assert label.rstrip() not in on_screen
     # And the registered one is keyed by the untrimmed label, or the click that
     # reaches it cannot find it.
     assert "Cache Sample Images " in executer.COMMANDS
@@ -260,9 +287,12 @@ def test_blobs_answers_ctrl_shift_b_and_the_bracket_is_gone_from_the_label():
     assert (label, token, shift) == ("Blobs", "B", True)
     assert menus.shortcut_code("B") == 66 + 200
     assert class_name == 'ij.plugin.URLOpener("blobs.gif")'
-    # And it reaches the screen as this module's own `^^B`, which is what the UI
-    # turns into Ctrl+Shift+B.
-    assert "Blobs ^^B" in menus.submenu_items(SUBMENU)
+    # And it reaches the tree as the label plus a key code and a shift flag, which is
+    # `MenuShortcut(66, true)` and what the UI turns into Ctrl+Shift+B.
+    row = next(i for i in menus.find_menu(SUBMENU).items if i.label == "Blobs")
+    assert (row.shortcut, row.shift) == (66, True)
+    # `Menus.getShortcuts()` keys a shifted accelerator by code+200, `add_item`'s `:422`.
+    assert menus.shortcuts()[66 + 200] == "Blobs"
 
 
 def test_blobs_is_the_only_accelerator_this_submenu_declares():
@@ -500,8 +530,7 @@ def test_the_five_macro_rows_are_labelled_enabled_and_registered_against_nothing
         assert row["entry"].endswith(".ijm")
         assert row["label"] not in executer.COMMANDS
     # And they are on screen, which is the half that is not an absence.
-    shown = menus.submenu_items(SUBMENU)
-    assert shown[-5:] == MACRO_ROWS
+    assert shown()[-5:] == MACRO_ROWS
 
 
 def test_a_silent_row_is_a_click_that_does_nothing_rather_than_a_traceback():

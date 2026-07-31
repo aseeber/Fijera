@@ -55,6 +55,13 @@ special case — idle it is an empty progress bar, which is exactly what Fiji's 
 like almost all of the time, so chrome-only is pixel-honest there until something
 runs.
 
+> **Both are wired now, and the substrate exists.** #13 built the finder against
+> `executer.COMMANDS` and #33 the progress machinery; and
+> [#68](https://github.com/aseeber/PyFiji/issues/68) removed the sentence's premise
+> entirely — `ij1/menus.py` is a transcription of `Menus.addMenuBar`, so the command table
+> the finder searches is `Menus.getCommands()` and holds **422** labels rather than ten.
+
+
 **The six custom tool icons.** `Dev`, `Stk`, `LUT`, Pencil, Paintbrush, Flood Fill,
 in slots 13–18, slot 19 empty. Note this was **not** a choice between filling the
 slots and leaving them blank: seven blank slots is nobody's configuration. Stock

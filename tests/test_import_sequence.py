@@ -95,21 +95,26 @@ def _import(options):
 def test_the_import_submenu_is_the_53_rows_fiji_shows():
     """`docs/wayfinder/import-menu.tsv`, every row, in order, with its kind.
 
-    ij1's twelve come from `IJ_PROPS` through `addSubMenu`'s own loop — reached by
-    `getMenu("File>Import", true)` at `Menus.java:118` rather than by an `addSubMenu`
-    call, which is why `menus.CODE_SUBMENUS` needed a comment as well as an entry. The
-    other forty-one are Fiji's and are scaffolding: the measurement is their only
-    source, because no props value names their classes.
+    ij1's twelve come from the vendored `IJ_Props.txt` through `addSubMenu`'s own loop,
+    reached by `getMenu("File>Import", true)` at `Menus.java:118` — one of the 26 such
+    calls the port makes.
+
+    The other forty-one are **Fiji's**, from its own plugin jars, so with no install ij1
+    shows twelve too (ADR 0017 §4). `tests/fiji_rows.py` replays the measured rows into
+    the built tree where [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read
+    will produce them — the measurement is still their only source, and #68 moved it out
+    of `ij1/menus.py` and into the test that asserts it.
     """
-    want = []
-    for row in rows("import-menu.tsv"):
-        if row["kind"] == "separator":
-            want.append("-")
-        elif row["kind"] == "submenu":
-            want.append(row["label"] + ">")
-        else:
-            want.append(row["label"])
-    assert menus.submenu_items("Import>") == want
+    import fiji_rows
+    # A separator is `"-"` and everything else is its own label — including `QuickPALM`,
+    # which is one of Fiji's nested submenus. The `>` suffix this loop used to append was
+    # `menus.submenu_items`' notation for *"this row opens a submenu"*, and a `Menu` is a
+    # `Menu` in the tree now, so a label is only ever a label.
+    want = ["-" if row["kind"] == "separator" else row["label"]
+            for row in rows("import-menu.tsv")]
+    menus.add_menu_bar()
+    fiji_rows.install("File > Import")
+    assert menus.menu_rows("File > Import") == want
     assert len(want) == 53
 
 

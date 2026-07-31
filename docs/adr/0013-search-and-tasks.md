@@ -18,6 +18,13 @@ deferred making them work, because neither had a substrate: `ij1/menus.py` is
 scaffolding, so there was no command table worth searching, and *"PyFiji has no
 long-operation machinery: nothing reports progress, so there is nothing to monitor"*.
 
+> **`ij1/menus.py` is no longer scaffolding**, as of
+> [#68](https://github.com/aseeber/PyFiji/issues/68): the tree is built from
+> `IJ_Props.txt` and the imperative rows of `Menus.addMenuBar`, so the sentence above
+> describes the state this ADR was written in and not the current one. The reasoning it
+> supports is unchanged, and the conclusion it reached has come true from the other
+> direction — see the note under decision 2.
+
 The ticket named four unmeasured things, and measuring them first changed three of the
 four questions. `tools/searchbar.js`, `tools/taskmonitor.js` and `tools/startup_line.js`
 are the probes; [`search-and-tasks.md`](../wayfinder/search-and-tasks.md) is the whole
@@ -80,6 +87,15 @@ over — that table is scaffolding and its own docstring says not to cite it, an
 `runPlugIn` returning null), so 75 of its 85 leaf rows would answer Run by doing
 nothing and saying nothing. A finder listing ten commands is smaller than Fiji's; one
 listing 117 and running ten is wrong. The table grows when the command layer does.
+
+> **The table did grow, and by the mechanism rather than one submenu at a time.** #68
+> ported `Menus.addMenuBar`, so `executer.COMMANDS` is **422** labels — every row of the
+> tree that ij1 names a class for, refused by that name. The finder lists 422 and runs 57,
+> and the "listing 117 and running ten is wrong" argument is what kept it honest in
+> between: the count moved because the *refusals* did, not because rows were listed
+> without answers. One silent row is left in the whole menu bar, and
+> `tools/command_survey.py` ratchets it.
+
 
 The four columns, the widths `{170, 150, 170, 30}`, the 640×18 table, the `>`-joined
 menu path and the match rule are all transcribed. **The match rule is the part worth

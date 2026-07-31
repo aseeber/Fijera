@@ -9,3 +9,14 @@
 # `tests/test_ij_path.py` asserts this line exists so deleting it fails loudly rather
 # than on somebody else's clone.
 docs/wayfinder/ij-fixture/** -text
+
+# `src/pyfiji/ij1/IJ_Props.txt` is **another project's file, vendored whole** — ADR
+# 0017's second rung, with PyFiji's wheel playing `ij.jar`'s part. `tests/test_menus.py`
+# asserts its sha256 against the copy inside `C:\Utility\Fiji.app\jars\ij-1.54p.jar`,
+# so the same `core.autocrlf=true` that would have broken the fixture breaks this: the
+# file ships with LF and a CRLF checkout is 472 bytes longer and a different digest.
+#
+# Not the same argument as the fixture's, which is why it is a second rule rather than a
+# widened one. There the bytes are *ours* and the digest proves nobody else's got in;
+# here the bytes are *not ours* and the digest proves we changed nothing.
+src/pyfiji/ij1/IJ_Props.txt -text

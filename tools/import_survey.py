@@ -124,7 +124,7 @@ def pane_menu(report):
             want.append(row["label"] + ">")
         else:
             want.append(row["label"])
-    got = menus.submenu_items("Import>")
+    got = menus.menu_rows("File > Import")
     report.row("row count", len(got), len(want))
     for i, (g, w) in enumerate(zip(got, want), 1):
         if g != w:

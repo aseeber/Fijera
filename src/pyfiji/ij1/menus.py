@@ -1,86 +1,96 @@
-"""SCAFFOLDING — ij/Menus.java.
+"""TRANSCRIPTION — ij/Menus.java. **The scaffolding table is gone** (#68).
 
-The font size below is a genuine transcription. **The menu table is not.**
+For nine tickets this file opened with the word SCAFFOLDING and said of its own
+`MENUS` table *"do not cite this table as ij1 behaviour"* and *"porting the real
+mechanism is its own piece of work"*. That sentence was map #64's spine and this is
+the ticket it named: the menu bar is now **built**, by `add_menu_bar` below, out of
+`IJ_Props.txt` and the imperative rows of `Menus.addMenuBar` (`Menus.java:95-283`).
+Nothing here is a list of what somebody saw on screen.
 
-ij1 builds its menu bar imperatively in Menus.addMenuBar, with IJ_Props.txt
-supplying only submenu contents, labels acting as primary keys in one flat table
-(so trailing spaces are load-bearing disambiguators — "Install... " really does
-differ from "Install..."), and uppercase letters in the shortcut column meaning
-Ctrl+Shift via a keyCode+200 encoding. That is trap #11 in the UI inventory. The
-bracket grammar IS reproduced now, for the rows the preferences file supplies (see
-below); the *table* and its labels-as-keys mechanism are not.
+WHAT THE MECHANISM IS
+=====================
+ij1 builds the bar imperatively and reaches the preferences and properties files for
+most of it. Four ingredients, and they interleave:
 
-What is here is a hand-written table, transcribed from the inventory's submenu
-tables rather than from Menus.java, sufficient to put a plausible menu bar on
-screen and to measure the menu font. Porting the real mechanism is its own piece
-of work; until then, do not cite this table as ij1 behaviour.
+  * **`getMenu(path)`** (`:850-889`) creates a `Menu` per path segment, caches it in a
+    `Properties` keyed by the *full path*, and hangs it off its parent. The whole tree
+    is that one function plus a cache.
+  * **`getMenu(path, true)`** routes the new submenu through **`addSubMenu`**
+    (`:467-489`), which derives a props-file prefix **from the submenu's own name** and
+    reads `<prefix>01`, `<prefix>02`, … until one is missing. That is **26 call sites**
+    and **346 of the tree's 1065 leaves** — a third of the menu, from one loop.
+  * **`addPlugInItem`/`addItem`/`addCheckboxItem`** (`:415-461`) add the rows ij1 writes
+    out longhand: `File ▸ Open...`, the ten `Image ▸ Type` rows, `Show Folder`'s seven.
+  * **`installPlugins`** (`:594-652`) reads `plugin00`-`plugin99` out of the *user's*
+    `IJ_Prefs.txt` and routes each into one of **eight** menus by a leading character
+    code — the only ingredient that varies per teammate.
 
-Shortcut encoding used below: `^X` = Ctrl+X, `^^X` = Ctrl+Shift+X. That is this
-module's own notation, not ij1's — ij1 puts the key in a bracket at the end of the
-command string and encodes Ctrl+Shift by adding 200 to the key code
-(`Menus.java:1587`, unpacked at `Menus.java:542`).
+LABELS ARE PRIMARY KEYS, AND THAT IS NOW LOAD-BEARING
+=====================================================
+Every row registers itself in one flat `Hashtable` keyed by its exact menu text
+(`pluginsTable`, reached as `Menus.getCommands()`), which is why a **trailing space** is
+not cosmetic: **37 of the 1065 labels end in one and two end in two** —
+`File ▸ Export ▸ Image...  ` and `Table...  `, because `Image...` and `Image... ` are
+already taken by `File ▸ New` and `File ▸ Import`. Three *submenu titles* carry one as
+well, and all three arrive from the mechanism rather than from a typo: `addSubMenu` shows
+a submenu as `name.replace('_', ' ')` (`:470`), so `Animation_`, `Tools_` and `New_`
+become `Animation `, `Tools ` and `New `. A parser that trimmed would merge five distinct
+commands into two and rename three submenus. `parse_plugin_item` strips nothing.
 
-**That grammar is now transcribed, for one source of rows** (#30):
-`shortcut_code` is `Menus.convertShortcutToCode` verbatim and `parse_plugin_item`
-is `addPluginItem`, because `Plugins ▸ Shortcuts` gains four rows with real
-accelerators from the team's own `IJ_Prefs.txt` and a row rendered as literal
-`*Tile[J]` would measure the popup wrong. So the *table* below still does not use
-the grammar and its 25 shortcuts are still hand-written; what changed is that the
-bracket parser exists and is asserted against Fiji's own ten-row menu.
+THE SHORTCUT GRAMMAR
+====================
+ij1 puts the key in a bracket at the end of the command string and encodes Ctrl+Shift by
+adding **200** to the key code (`convertShortcutToCode`, `:1553-1594`, unpacked at
+`:542`). `shortcut_code` is that function verbatim and `parse_plugin_item` is
+`addPluginItem`'s split. Of `Image ▸ Stacks`' three bracketed rows only
+`Orthogonal Views[H]` loses its bracket and gains `Ctrl+Shift+H`, while `[>]` and `[/]`
+keep theirs and get nothing — the parser produces exactly that from the rule with no
+special case, and the measurement validated the parser rather than the other way round.
 
-**And `Image ▸ Stacks` is now built by the mechanism rather than listed** (#39).
-`IJ_PROPS` carries `IJ_Props.txt`'s `stacks01`-`stacks17` verbatim and
-`addSubMenu`'s prefix derivation, loop and per-row parse are all transcribed —
-`submenu_key`, `props_rows`, `parse_plugin_item` — so that submenu's rows are the
-file's and not this module's. That is the first place the *prefix* is derived
-instead of written down, and the measurement validates the parser rather than the
-other way round: of the three rows with bracket grammar, only `Orthogonal
-Views[H]` loses its bracket and gains `Ctrl+Shift+H` while `[>]` and `[/]` keep
-theirs and get nothing, and the parser produces exactly that from the rule
-(`:529-541`) with no special case. Fiji's own eight rows below the seventeen stay
-**scaffolding**, measured from the running window, because nothing in ij1 names
-the classes behind them.
+**The shortcut table is complete now**, which it was not while 25 accelerators were
+hand-written: `shortcuts()` is `Menus.getShortcuts()`, filled by `add_item` from every
+source at once. That is what makes a drop-down's width a measurement rather than an
+underestimate for the first time — a popup is as wide as its widest *item* and an
+accelerator sits inside that width (`fiji_menubar.popup_item_width`), so a missing
+shortcut drew a drop-down too narrow. Asserting the widths is
+[#73](https://github.com/aseeber/PyFiji/issues/73)'s.
 
-**And `File ▸ Open Samples` is the widest one built this way** (#47): thirty
-`open01`-`open30` rows through the same loop, ij1's own separator and
-`Cache Sample Images ` from `Menus.java:115-116`, then thirteen of Fiji's. It is
-also where the separator tables earned their keep — #47's ticket and #45's spec
-both say this submenu has **no** separators and it has **three**, because they were
-read off `docs/wayfinder/command-inventory.tsv` and `tools/command_inventory.js`
-counts separators and then skips them. `docs/wayfinder/open-samples-menu.tsv` is
-the measurement that settled it, and the one row of that submenu with bracket
-grammar — `open04="Blobs[B]"` — is what makes `Ctrl+Shift+B` a parse rather than a
-constant.
+WHAT IS DELIBERATELY NOT HERE, AND WHOSE TICKET IT IS
+=====================================================
+Each of these is a **named seam** with a call in ij1's own position, not an omission:
 
-So the honest reading of this file is now mixed rather than uniform: the `MENUS`
-table, `FIJI_SUBMENU_ITEMS` and `FIJI_SUBMENU_COMMANDS` are scaffolding, `IJ_PROPS`
-and everything that reads it is a transcription, `CODE_ROWS` and
-`CODE_ROW_COMMANDS` are transcriptions of the lines that add those rows, and the
-docstring line above about not citing the table means *the table*.
+  * the **99 plugin jars'** own `plugins.config` — `install_jar_plugins`, 383 rows,
+    [#69](https://github.com/aseeber/PyFiji/issues/69)
+  * the **`luts/` scan** (`addLuts`, `:491-514`), the **`macros/` scan**,
+    **`File ▸ Open Recent`** and **`Help ▸ Examples`**' 85 hard-coded rows —
+    [#70](https://github.com/aseeber/PyFiji/issues/70)
+  * the **103 SciJava rows** Fiji's legacy bridge injects, which no ij1 mechanism
+    generates — [#71](https://github.com/aseeber/PyFiji/issues/71)
+  * the **right-click popup**. `IJ_Props.txt`'s `popup01`-`popup11` are read by nothing:
+    `MacroInstaller` throws ij1's props-built popup away and rebuilds it from
+    `macros/StartupMacros.fiji.ijm`, so those eleven entries are **dead data** in the
+    file and porting `Menus` does not supply that surface —
+    [#72](https://github.com/aseeber/PyFiji/issues/72)
 
-**And the `Window` table's trailing separator is now a drawn row (#27).** It is ij1's own
-— `Menus.java:240` ends the menu with `addSeparator()` and the window list is inserted
-after it — and Qt used to swallow it, so PyFiji drew nothing there. It does now. That
-still leaves the menu 35 px shorter than Fiji's 180 px, because Fiji lists its `Console`
-window after a second separator and a window list is a runtime thing rather than a table
-row; Fiji's measured rows are pinned in the test suite as reference data instead of being
-copied in here, so nothing in this file pretends to be the real mechanism.
+**And Fiji's own measured rows are gone from this file rather than kept.** The old
+`FIJI_SUBMENU_ITEMS` listed 62 rows read off the running window — 41 in `File ▸ Import`,
+13 in `File ▸ Open Samples`, 8 in `Image ▸ Stacks`. Every one of them comes from a jar or
+a script in an install, so with no install ij1 does not show them either: ADR 0017 §4
+makes the bare menu **537 rows** and calls that ij1's behaviour rather than a shortfall.
+Keeping a hand-listed 62 inside a file whose new claim is *"the tree is generated"* would
+reintroduce exactly the lie this ticket closes. They live where the `Window` menu's
+`Console` row already lived — pinned in the test suite as reference data — which is the
+precedent this file set for itself at #27.
 
-**And `Image ▸ Type` has ten rows, not nine (#22).** The separator at `Menus.java:164` is
-transcribed from that line — the one row of this table that is — because the check-mark
-work rendered that submenu and it came out 240 px against Fiji's 269. It is not a
-correction to the inventory's *tables* but to its count: it calls `Type>` ten
-`CheckboxMenuItem`s where the source has nine and a separator. Nothing else here gained
-a row; do not read this as the table having been checked.
+The one thing that did **not** move out is the six `File ▸ Open Samples` rows PyFiji has
+*built*: their `ij.plugin.URLOpener("<absolute url>")` arguments are command-table
+entries rather than menu rows, so they sit in `executer` beside ij1's own two rowless
+registrations (`Menus.java:276-277`, transcribed in `add_menu_bar`).
 
-**The shortcuts here are incomplete, so no drop-down's width is a measurement.** There
-are 25 below; stock ij1 has roughly 50, because `IJ_Props.txt` supplies about half of
-them through the bracket grammar this module does not implement, and Fiji adds more
-again. Since a popup is as wide as its widest *item* and an accelerator sits inside
-that width (`fiji_menubar.popup_item_width`), a missing shortcut makes a drop-down too
-narrow. What #21 did assert is the *rule* — the width formula against a native popup
-with a real accelerator column, and every accelerator's text against AWT's own — not
-that this table is ij1's.
+THE FONT SIZE
+=============
+`menu_font_size` was the one genuine transcription in this file before #30. It still is
+one, and it no longer stands alone.
 """
 import math
 import os
@@ -277,63 +287,278 @@ def setup_plugins_and_macros_paths() -> None:
             _macros_path = None                                    # :1051
 
 
-MENUS = [
-    ("File", ["New>", "Open... ^O", "Open Next ^^O", "Open Samples>",
-              "Open Recent>", "Import>", "Show Folder>", "-", "Close ^W",
-              "Close All ^^W", "Save ^S", "Save As>", "Revert ^^R", "-",
-              "Page Setup...", "Print... ^P", "-", "Quit"]),
-    ("Edit", ["Undo ^Z", "-", "Cut ^X", "Copy ^C", "Copy to System", "Paste ^V",
-              "Paste Control...", "-", "Clear", "Clear Outside", "Fill ^F",
-              "Draw ^D", "Invert ^^I", "-", "Selection>", "Options>"]),
-    ("Image", ["Type>", "-", "Adjust>", "Show Info... ^I", "Properties... ^^P",
-               "Color>", "Stacks>", "Hyperstacks>", "-", "Crop ^^X",
-               "Duplicate... ^^D", "Rename...", "Scale... ^E", "Transform>",
-               "Zoom>", "Overlay>", "-", "Lookup Tables>"]),
-    ("Process", ["Smooth ^^S", "Sharpen", "Find Edges", "Find Maxima...",
-                 "Enhance Contrast...", "Noise>", "Shadows>", "Binary>", "Math>",
-                 "FFT>", "Filters>", "-", "Batch>", "Image Calculator...",
-                 "Subtract Background...", "Repeat Command ^R"]),
-    ("Analyze", ["Measure ^M", "Analyze Particles...", "Summarize",
-                 "Distribution...", "Label", "Clear Results",
-                 "Set Measurements...", "-", "Set Scale...", "Calibrate...",
-                 "Histogram ^H", "Plot Profile ^K", "Surface Plot...", "Gels>",
-                 "Tools>"]),
-    ("Plugins", ["Macros>", "Shortcuts>", "Utilities>", "New>",
-                 "Compile and Run...", "Install...  ^^M"]),
-    ("Window", ["Show All ^]", "Main Window [enter]", "Put Behind [tab]",
-                "Cascade", "Tile", "-"]),
-    ("Help", ["ImageJ Website...", "-", "Dev. Resources...", "Macro Functions...",
-              "Examples>", "-", "Update ImageJ...", "Release Notes...",
-              "Refresh Menus", "-", "About Plugins>", "About ImageJ..."]),
-]
+# -- the tree itself: java.awt.Menu / MenuItem / MenuBar, minus AWT ------------------
+#
+# ij1 builds `java.awt.MenuBar` directly, so the tree it produces IS the AWT object
+# graph and there is no intermediate model to transcribe. These three classes are the
+# smallest stand-in that lets `add_menu_bar` read like `addMenuBar`: `ui/main_window`
+# walks the result and makes one `QAction`/`QMenu` per node, which is where Qt enters.
+#
+# PyFiji's OWN, therefore — not a transcription of a class, but of the *shape* ij1's
+# calls assume. Each field is here because a line of `Menus.java` sets it, and nothing
+# is here for the UI's convenience.
 
-SUBMENU_ITEMS = {           # one level down, enough to judge native rendering
-    # The separator is `Menus.java:164` — `imageType.add(new MenuItem("-"))`, between
-    # the four grey types plus RGB Color and the four stack types. Transcribed from
-    # that line rather than from the inventory's table, which counts the nine
-    # `CheckboxMenuItem`s as ten and so loses it; #8's dump of the running Fiji reads
-    # ten rows with `SEP` in exactly this position. Missing it made this submenu 240 px
-    # against Fiji's 269 (#22).
-    #
-    # The nine items either side of it are the only `CheckboxMenuItem`s in ij1's menu
-    # bar apart from `Help ▸ Examples ▸ Autorun Examples` — 10 of Fiji's 1053 rows, and
-    # `Menus.updateMenus` checks exactly one of these nine from the current image's
-    # type, or none at all when no image is open. Which one is checked therefore waits
-    # on an image model; the *glyph* does not, and is pinned.
-    "Type>": ["8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color", "-",
-              "RGB Stack", "HSB Stack", "HSB (32-bit)", "Lab Stack"],
-    "Lookup Tables>": ["Fire", "Grays", "Ice", "Spectrum", "3-3-2 RGB", "Red",
-                       "Green", "Blue", "Cyan", "Magenta", "Yellow", "Red/Green"],
-    # `shortcuts01`-`shortcuts06` of IJ_Props.txt, which is the file ij1 ships
-    # inside ij.jar — so unlike the tables above these six rows are transcribed
-    # from a source rather than from the inventory. The trailing spaces on the
-    # first two are the file's, and they are load-bearing: `Menus.getMenu`
-    # matches a label exactly, which is why Fiji has two `Plugins ▸ Utilities`
-    # menus. `#30` needed this submenu because the team's own IJ_Prefs.txt
-    # appends four more rows to it — see `hotkey_rows`.
-    "Shortcuts>": ["Add Shortcut... ", "Add Shortcut by Name... ",
-                   "Remove Shortcut...", "List Shortcuts", "List Commands", "-"],
-}
+
+class MenuItem:
+    """One row. `label` is the primary key — see this module's docstring.
+
+    `shortcut` is a Java key code with **0 meaning none**, which is `addItem`'s own
+    sentinel (`Menus.java:417-419`), and `shift` is what `MenuShortcut(code, true)`
+    carries. `checkbox` marks a `CheckboxMenuItem`; there are exactly ten in the tree.
+
+    `action_command` is `MenuItem.setActionCommand` — used by `addExample` alone
+    (`:406-411`), which is why every `Help ▸ Examples` row's action is a *filename*
+    rather than its label. Left here rather than in #70 because it is what makes those
+    rows a different kind of row, and a reader meeting the empty `Examples` menu should
+    be able to see what will fill it.
+    """
+    __slots__ = ("label", "shortcut", "shift", "checkbox", "action_command", "parent")
+
+    def __init__(self, label, shortcut=0, shift=False, checkbox=False,
+                 action_command=None):
+        self.label = label
+        self.shortcut = shortcut
+        self.shift = shift
+        self.checkbox = checkbox
+        self.action_command = action_command
+        #: `MenuComponent.parent`. Here for one reason and it is load-bearing — see
+        #: `Menu.add`, which has to know whether this item already belongs somewhere.
+        self.parent = None
+
+    @property
+    def separator(self) -> bool:
+        """A separator row. **Two spellings reach here and both are ij1's**:
+        `Menu.addSeparator()`, and `new MenuItem("-")` at `Menus.java:164` — the one
+        line of `Image ▸ Type` that adds a row rather than a checkbox. AWT renders them
+        identically, so they are one thing here and `add_separator` makes the first."""
+        return self.label == "-"
+
+    def __repr__(self):
+        return f"MenuItem({self.label!r})"
+
+
+class Menu(MenuItem):
+    """A submenu, or a top-level drop-down. `items` is AWT's own ordering: whatever
+    order `add`, `insert` and `addSeparator` were called in."""
+    __slots__ = ("items",)
+
+    def __init__(self, label):
+        super().__init__(label)
+        self.items = []
+
+    def add(self, item):
+        """`java.awt.Menu.add(MenuItem)` — and it **moves** rather than copies.
+
+        AWT's javadoc: *"Adds the specified menu item to this menu. If the menu item has
+        been part of another menu, removes it from that menu."* Reproduced because
+        `addMenuBar` relies on it, once, and a reading that appended would put ten rows in
+        the tree twice: `getMenu("Image>Type")` (`:159`) already attaches the submenu to
+        `Image` at `:879`, and then `:170` says `image.add(imageType)` again.
+
+        In ij1 the second add is invisible — `Image` holds nothing else yet, so the
+        remove-and-append leaves `Type` at index 0, which is where
+        `docs/wayfinder/command-inventory.tsv` measures it. That it is invisible is
+        exactly why an appending version passes a casual read and then shows `Image ▸ Type`
+        twice.
+        """
+        if item.parent is not None:
+            item.parent.items.remove(item)
+        item.parent = self
+        self.items.append(item)
+        return item
+
+    def insert(self, item, index):
+        """`Menu.insert(item, index)` — what `addItemSorted` and `addOrdered` use."""
+        item.parent = self
+        self.items.insert(index, item)
+        return item
+
+    def add_separator(self):
+        """`Menu.addSeparator()`."""
+        return self.add(MenuItem("-"))
+
+    @property
+    def item_count(self) -> int:
+        """`Menu.getItemCount()`. **Counts separators**, which is what makes
+        `addPluginSeparatorIfNeeded`'s `getItemCount() > 0` test mean what it means."""
+        return len(self.items)
+
+    def __repr__(self):
+        return f"Menu({self.label!r}, {len(self.items)} items)"
+
+
+class MenuBar:
+    """`java.awt.MenuBar`. `menus` is bar order; `help_menu` is `setHelpMenu`'s.
+
+    **Help is both**, and that is AWT's doing rather than a convenience. `getMenu`
+    calls `mbar.setHelpMenu(result)` for `"Help"` and `mbar.add(result)` for every
+    other top-level name (`Menus.java:860-863`) — so on a platform that draws a help
+    menu specially it would not be in `menus` at all. On Windows AWT draws it last and
+    in place, which is what `docs/wayfinder/command-inventory.tsv` measures (File,
+    Edit, Image, Process, Analyze, Plugins, Window, Help), and ij1 asks for `"Help"`
+    last anyway (`:242`, after `Window` at `:233`). So appending it reproduces the
+    measured order, and keeping the separate reference is what says *why* it is last.
+    """
+    __slots__ = ("menus", "help_menu")
+
+    def __init__(self):
+        self.menus = []
+        self.help_menu = None
+
+    def add(self, menu):
+        self.menus.append(menu)
+        return menu
+
+    def set_help_menu(self, menu):
+        self.help_menu = menu
+        return self.menus.append(menu)
+
+    def leaves(self):
+        """Every row that is not a submenu title, depth-first, separators included.
+
+        PyFiji's own, for the survey and the tests: the reference this tree is asserted
+        against (`docs/wayfinder/command-inventory.tsv`) is one row per line in exactly
+        this order, so walking it here is what makes a per-row comparison possible.
+        Yields `(path, item)` with `path` the `A > B > C` spelling that file uses.
+        """
+        def walk(menu, prefix):
+            for item in menu.items:
+                path = f"{prefix} > {item.label}"
+                if isinstance(item, Menu):
+                    yield path, item
+                    yield from walk(item, path)
+                else:
+                    yield path, item
+        for menu in self.menus:
+            yield menu.label, menu
+            yield from walk(menu, menu.label)
+
+
+# -- Menus' static state: :58, :63-71, :104-107 ---------------------------------------
+#
+# ij1 keeps all of this on `Menus` as statics that `addMenuBar` re-initialises at
+# `:99-107`. `reset_menu_bar` below is that block; nothing here is a Python convenience
+# and nothing is cached across a build.
+
+_mbar: MenuBar | None = None
+_menus: dict[str, Menu] = {}            # :104 — `menus = new Properties()`
+_plugins_table: dict[str, str] = {}     # :105 — the command table, keyed by label
+_shortcuts: dict[int, str] = {}         # :106 — code -> label
+_menu_separators: dict | None = None    # :257 — non-null only during installPlugins
+_add_sorted = False                     # :100
+_n_plugins = 0
+_n_macros = 0
+_user_plugins_index = 0
+
+#: The named menus ij1 keeps a field for, because a later method needs to reach one
+#: without a path: `installPlugins`' eight-way switch (`:606-616`) uses four of them.
+_plugins_menu: Menu | None = None
+_shortcuts_menu: Menu | None = None
+_utilities_menu: Menu | None = None
+_macros_menu: Menu | None = None
+_window: Menu | None = None
+_open_recent_menu: Menu | None = None
+
+
+def menu_bar() -> MenuBar:
+    """The built bar, building it on first ask. `Menus.getMenuBar`, `:1301-1303`.
+
+    **The lazy build is ij1's own**, and `get_commands` below is where ij1 spells it out:
+    `if (pluginsTable==null && !isHeadless()) IJ.init()` (`:1342-1343`). ij1 needs it
+    because a macro can ask for the command table before the window exists; PyFiji needs
+    it because a test can, and because `ui/main_window` is not the only caller. So the
+    guard is on the same state ij1 guards on — an empty table means nothing has been
+    built — rather than on a flag of this module's own.
+    """
+    if _mbar is None:
+        add_menu_bar()
+    return _mbar
+
+
+def get_commands() -> dict[str, str]:
+    """`Menus.getCommands()`, `Menus.java:1341-1345` — *"the hashtable that associates
+    commands with plugins"*, keyed by the exact menu label.
+
+        if (pluginsTable==null && !GraphicsEnvironment.isHeadless()) IJ.init();
+        return pluginsTable;
+
+    This is the table `Executer` looks a clicked label up in, so it is the whole reason
+    labels are primary keys. PyFiji's `executer.COMMANDS` is the *other* table — what
+    PyFiji can actually run — and the two are deliberately separate: this one says what
+    ij1 would answer with, which is what a refusal names.
+
+    The headless test is not transcribed: it exists so a command-line ImageJ does not try
+    to construct a `MenuBar` with no display, and this module's `Menu` is plain Python
+    with no peer to fail on. Reproducing it would mean a *headless* PyFiji answered every
+    label with nothing, which is a failure ij1 does not have either — its own
+    `getCommands` returns null there and the caller crashes.
+    """
+    if _mbar is None:
+        add_menu_bar()                                               # :1342-1343
+    return _plugins_table
+
+
+def find_menu(path):
+    """The `Menu` at `path`, walking the built tree by the **titles on screen**.
+
+    PyFiji's own, and the distinction from `_menus` is the reason it exists rather than
+    being a lookup: ij1's cache is keyed by the path it was *asked* for, which keeps the
+    underscore — `Image>Stacks>Animation_` — while the submenu's title is
+    `name.replace('_',' ')`, so `Animation `. And four submenus are never in that cache at
+    all, because `addPluginsMenu` calls `addSubMenu` directly (`:577`) and
+    `addMenuBar` builds `Show Folder` and `Examples` with `new Menu`.
+
+    So this walks, spelling a path the way `docs/wayfinder/command-inventory.tsv` does:
+    `" > "` between segments, which is also what `MenuBar.leaves` yields. **Not ij1's
+    `">"`**, deliberately — three submenu titles end in a space and a bare `">"` join
+    would make `Plugins>New ` ambiguous with a label that happened to end in `>`.
+    """
+    node = None
+    for want in path.split(" > "):
+        items = menu_bar().menus if node is None else node.items
+        node = next((i for i in items
+                     if isinstance(i, Menu) and i.label == want), None)
+        if node is None:
+            return None
+    return node
+
+
+def menu_rows(path):
+    """Every row label of one menu, in order, separators as `"-"`. `None` if no such menu.
+
+    PyFiji's own, for the survey, the tests and the two tools that used to read
+    `SUBMENU_ITEMS`. A *label* list rather than the rows-with-accelerators strings that
+    table held: the accelerator is `MenuItem.shortcut` now, so a row's label is only ever
+    its label — which is what makes a comparison against a measured `label` column
+    direct rather than a parse.
+    """
+    menu = find_menu(path)
+    return None if menu is None else [item.label for item in menu.items]
+
+
+def shortcuts() -> dict[int, str]:
+    """`Menus.getShortcuts()`, `:1347-1349` — key code to label, with Ctrl+Shift
+    encoded as **code + 200** (`add_item`'s `:422`, and `Menus.java:1587`'s encoding
+    read back at `:542`). Fiji reports 57 entries against 54 from the vendored file alone;
+    hotkey *dispatch* is out of scope on map #64, so this is data a later ticket consumes
+    rather than something wired.
+
+    Builds on first ask, for the reason `get_commands` gives: an empty table means nothing
+    has been built, and ij1 guards on exactly that state."""
+    if _mbar is None:
+        add_menu_bar()
+    return _shortcuts
+
+
+def plugin_count() -> int:
+    """`Menus.getPluginCount()`, `:1351`. Counts every row that registered a class —
+    not rows on screen, which is why it disagrees with a leaf count."""
+    return _n_plugins
+
+
+def macro_count() -> int:
+    """`Menus.getMacroCount()`, `:1355`. Zero until #70 installs the macro folder."""
+    return _n_macros
 
 
 # ---------------------------------------------------------------------------
@@ -358,6 +583,21 @@ VK_0, VK_9 = 48, 57
 VK_F1, VK_F9, VK_F10, VK_F12 = 112, 120, 121, 123
 VK_NUMPAD0, VK_NUMPAD9 = 96, 105
 VK_MULTIPLY, VK_ADD, VK_SUBTRACT, VK_DECIMAL, VK_DIVIDE = 106, 107, 109, 110, 111
+
+#: The letters `addMenuBar` names by constant — `KeyEvent.VK_O` and the rest — which are
+#: the ASCII codes of their uppercase forms, the same coincidence `convertShortcutToCode`
+#: relies on. Spelled out one per name rather than derived with `ord`, because a citation
+#: reads `KeyEvent.VK_O` and a reader should be able to find that name here.
+VK_C, VK_D, VK_E, VK_F, VK_H, VK_I = 67, 68, 69, 70, 72, 73
+VK_K, VK_M, VK_O, VK_P, VK_R, VK_S = 75, 77, 79, 80, 82, 83
+VK_V, VK_W, VK_X = 86, 87, 88
+
+#: `KeyEvent.VK_CLOSE_BRACKET`, and **the one punctuation accelerator in the whole
+#: tree** — `Menus.java:236` gives it to `Window ▸ Show All`. `getKeyText` renders it
+#: *"Close Bracket"*, so Fiji draws `Ctrl+Close Bracket` at 124 px where Qt would draw
+#: `Ctrl+]` at 36; `fiji_menubar.ACCEL_KEY_TEXT` is where that is pinned. Nothing else
+#: can reach a punctuation key, because `convertShortcutToCode` returns 0 for one.
+VK_CLOSE_BRACKET = 93
 
 #: `Menus.java:542` — a code in this range is a letter that was written in
 #: UPPERCASE, meaning Shift. `convertShortcutToCode` adds 200 rather than
@@ -468,15 +708,31 @@ def parse_plugin_entry(value):
     return (menu_code,) + item
 
 
-def row_text(label, token, shift):
-    """One parsed row in this module's own `^X` / `^^X` notation.
+def shortcut_token(code):
+    """The text `MenuShortcut.toString()` names a key code by, as a token.
 
-    Shared by `hotkey_rows` and `props_rows_text` so the two sources of
-    transcribed rows render through one converter rather than two.
+    **PyFiji's own bridge, not a transcription** — and it exists because the two ends
+    were measured in different currencies. AWT's rule is
+    `KeyEvent.getKeyText(code)`, but `fiji_menubar.ACCEL_KEY_TEXT` is keyed by *ij1's
+    bracket token* (`]`, `N0`, …) because that is the form #21 measured against
+    `MenuShortcut.toString()` in Fiji's own JVM. `add_item` records the code, as ij1
+    does, so something has to turn one into the other.
+
+    Exhaustive over what can reach the column, which is the reason it is safe:
+    `convertShortcutToCode` accepts only letters, digits, `F1`-`F12` and the keypad, and
+    the F-keys are zeroed at `Menus.java:539-541` before a `MenuShortcut` exists. So the
+    reachable codes are letters and digits — where the code *is* the ASCII of the
+    uppercase form, which is what makes that function's arithmetic work — the eighteen
+    keypad codes, and `VK_CLOSE_BRACKET`, ij1's one punctuation accelerator
+    (`Menus.java:234`).
     """
-    if not token:
-        return label
-    return f"{label} {'^^' if shift else '^'}{token.upper()}"
+    if VK_NUMPAD0 <= code <= VK_NUMPAD9:
+        return f"N{code - VK_NUMPAD0}"
+    keypad = {VK_DIVIDE: "N/", VK_MULTIPLY: "N*", VK_SUBTRACT: "N-",
+              VK_ADD: "N+", VK_DECIMAL: "N."}
+    if code in keypad:
+        return keypad[code]
+    return chr(code)
 
 
 def hotkeys():
@@ -485,11 +741,18 @@ def hotkeys():
     `installPlugins` stops at the first missing index (`Menus.java:604-605`), so
     a gap truncates the list — reproduced, because a file with `plugin00` and
     `plugin02` really does lose the second row in Fiji.
+
+    **`prefs.get_string` and not `prefs.file_value`, as of #68.** ij1 reads these with
+    `Prefs.getString` (`:603`), which is the *chained* lookup: `IJ_Props.txt` first, the
+    user's file second. Neither file on this install holds a `plugin<NN>` key in the
+    other's namespace, so the answer does not move — but reading one file where ij1 reads
+    two was a divergence with no reason behind it, and `install_plugins` needs the same
+    lookup for the eight-way routing.
     """
     from pyfiji.ij1 import prefs
     out = []
     for index in range(100):
-        raw = prefs.file_value(f"plugin{index // 10 % 10}{index % 10}")
+        raw = prefs.get_string(f"plugin{index // 10 % 10}{index % 10}")
         if raw is None:
             break
         entry = parse_plugin_entry(raw)
@@ -498,331 +761,24 @@ def hotkeys():
     return out
 
 
-def hotkey_rows(menu_code="h"):
-    """The rows one menu gains from the preferences file, in this module's own
-    `^X` / `^^X` notation so the existing table machinery renders them.
-
-    `h` is `SHORTCUTS_MENU` (`Menus.java:32`). The other seven codes reach menus
-    PyFiji's table has, so they would work; nothing has produced one to test
-    against, which is why the argument exists rather than a hardcoded `h`.
-    """
-    return [row_text(label, token, shift)
-            for code, label, token, shift, _class_name in hotkeys()
-            if code == menu_code]
-
-
-def row_command(row):
-    """The command label of a table row: the row minus its accelerator suffix.
-
-    ij1 keys its command table by the label with the bracket already stripped
-    (`Menus.java:526-536`, then `:553`), so the row `*Tile ^^J` is the command
-    `*Tile`. Splitting this out of the UI keeps the two branches agreeing about
-    what a row's command is.
-    """
-    txt, _, _sc = row.rpartition(" ^")
-    return txt or row
-
-
 # ---------------------------------------------------------------------------
-# IJ_Props.txt itself — TRANSCRIPTION, unlike the tables above
+# IJ_Props.txt's rows — read from the file, through Prefs
 # ---------------------------------------------------------------------------
-# Almost all of it is submenu rows, and one key is not: `images.location`, which
-# `Prefs.load` reads on its way past (`Prefs.java:329`) and `prefs.get_images_url`
-# serves. It is here rather than in `prefs.py` because this table is PyFiji's stand-in
-# for `ij.jar`'s copy of the *file*, and a preference read out of that file belongs in
-# the file — #46's argument for one notion of a thing, applied to a second one.
+# **The table that used to be here is gone.** `IJ_PROPS` was 76 keys of the file
+# hand-copied into a Python literal, five families of it, and this module's docstring
+# called it a transcription while `prefs.get_images_url` reached *back* into it for a
+# preference — a read crossing the wrong way, which that function's docstring declared as
+# a divergence. ADR 0017 §2 settles both: the file is vendored whole as
+# `src/pyfiji/ij1/IJ_Props.txt`, `prefs.load_props` reads it through ij1's own two rungs,
+# and every row below arrives through `Prefs.getString`.
 #
-# `Menus.addSubMenu` (`:467-489`) reads a submenu's contents out of
-# `IJ_Props.txt` under a prefix it **derives from the submenu's own name**, then
-# hands each row to `addPluginItem` — the same parser the `plugin<NN>` rows go
-# through. #39 needed `Image ▸ Stacks` for `Z Project...`, so these rows are
-# transcribed from that file rather than hand-copied into `SUBMENU_ITEMS`, and
-# `docs/wayfinder/stacks-menu.tsv` is the measurement that says the result is
-# what Fiji puts on screen.
-#
-# `Shortcuts>` set the precedent in #30: rows from a *source* alongside a table
-# that is scaffolding. What is new here is that the **prefix** is derived rather
-# than written down, which is what makes it a mechanism.
-#
-# Values are verbatim, with Java `Properties` escapes already resolved — so
-# `animation_01`'s `[\\]` is one backslash here, and the label on screen is
-# `Start Animation [\]`. `prefs.parse_properties` does the same job for the
-# user's file; this table stands in for `ij.jar`'s copy of `IJ_Props.txt`, which
-# PyFiji does not ship.
-IJ_PROPS = {
-    # IJ_Props.txt:437-438 — the sample images' host, and the one key here that is not
-    # a menu row. Both spellings are transcribed although only the first is reachable:
-    # `Prefs.java:329` picks between them on `IJ.isJava18()`, which is
-    # `javaVersion >= 8` and therefore always true, and the two values are **identical
-    # in the file anyway**. So the branch is unobservable twice over, and seeing that
-    # requires seeing both lines. `prefs.get_images_url` is where it is read; #48's
-    # `Cache Sample Images ` is what reads it, 36 times.
-    "images.location": "http://imagej.net/images/",
-    "images.location2": "http://imagej.net/images/",
-    # `open01`-`open30`, IJ_Props.txt:442-471 — `File ▸ Open Samples`, the widest
-    # single-class surface in the tree: every one of the thirty is
-    # `ij.plugin.URLOpener` at a different argument. ij1 adds a thirty-first on the
-    # same class in code (`Menus.java:116`), and **Fiji adds eleven more rows, six of
-    # them on that class** (#47) — the ticket credits Fiji with twelve by counting
-    # `Cache Sample Images `, which is stock ij1's. Listed first because that is
-    # where the submenu sits on the File menu; the props file itself declares them
-    # after `import` and `stacks`, and `Prefs.getString` does not care.
-    #
-    # `open04` is the one row in this block with bracket grammar, and it is the
-    # reason the parser is load-bearing here: `"Blobs[B]"` is an **uppercase**
-    # letter, so `convertShortcutToCode` returns 66+200 and the row becomes the
-    # label `Blobs` with Ctrl+Shift+B. Fiji's own `MenuShortcut` reports exactly
-    # `getKey()==66, usesShiftModifier()==true`
-    # (`docs/wayfinder/open-samples-menu.tsv`), which is the measurement that
-    # validates the parser rather than the other way round.
-    "open01": '"AuPbSn 40",ij.plugin.URLOpener("AuPbSn40.jpg")',
-    "open02": '"Bat Cochlea Volume",ij.plugin.URLOpener("bat-cochlea-volume.zip")',
-    "open03": '"Bat Cochlea Renderings",ij.plugin.URLOpener("bat-cochlea-renderings.zip")',
-    "open04": '"Blobs[B]",ij.plugin.URLOpener("blobs.gif")',
-    "open05": '"Boats",ij.plugin.URLOpener("boats.gif")',
-    "open06": '"Cardio (RGB DICOM)",ij.plugin.URLOpener("cardio.dcm.zip")',
-    "open07": '"Cell Colony",ij.plugin.URLOpener("Cell_Colony.jpg")',
-    "open08": '"Clown",ij.plugin.URLOpener("clown.jpg")',
-    "open09": '"Confocal Series",ij.plugin.URLOpener("confocal-series.zip")',
-    "open10": '"CT (16-bit DICOM)",ij.plugin.URLOpener("ct.dcm.zip")',
-    "open11": '"Dot Blot",ij.plugin.URLOpener("Dot_Blot.jpg")',
-    "open12": '"Embryos",ij.plugin.URLOpener("embryos.jpg")',
-    "open13": '"Fluorescent Cells",ij.plugin.URLOpener("FluorescentCells.zip")',
-    "open14": '"Fly Brain",ij.plugin.URLOpener("flybrain.zip")',
-    "open15": '"Gel",ij.plugin.URLOpener("gel.gif")',
-    "open16": '"HeLa Cells (48-bit RGB)",ij.plugin.URLOpener("hela-cells.zip")',
-    "open17": '"Image with Overlay",ij.plugin.URLOpener("ImageWithOverlay.zip")',
-    "open18": '"Leaf",ij.plugin.URLOpener("leaf.jpg")',
-    "open19": '"Line Graph",ij.plugin.URLOpener("LineGraph.jpg")',
-    "open20": '"Mitosis (5D stack)",ij.plugin.URLOpener("Spindly-GFP.zip")',
-    "open21": '"MRI Stack",ij.plugin.URLOpener("mri-stack.zip")',
-    "open22": '"M51 Galaxy (16-bits)",ij.plugin.URLOpener("m51.zip")',
-    "open23": '"Neuron (5 channels)",ij.plugin.URLOpener("Rat_Hippocampal_Neuron.zip")',
-    "open24": '"Nile Bend",ij.plugin.URLOpener("NileBend.jpg")',
-    "open25": '"Organ of Corti (4D stack)",ij.plugin.URLOpener("organ-of-corti.zip")',
-    "open26": '"Particles",ij.plugin.URLOpener("particles.gif")',
-    "open27": '"T1 Head (16-bits)",ij.plugin.URLOpener("t1-head.zip")',
-    "open28": '"T1 Head Renderings",ij.plugin.URLOpener("t1-rendering.zip")',
-    "open29": '"TEM Filter",ij.plugin.URLOpener("TEM_filter_sample.jpg")',
-    "open30": '"Tree Rings",ij.plugin.URLOpener("Tree_Rings.jpg")',
-    # `import01`-`import12`, IJ_Props.txt:59-70. Five of the twelve labels end in a
-    # **trailing space** and it survives onto the screen — `LUT... `, `Text Image... `,
-    # `Text File... `, `Results... `, `Table... ` and `XY Coordinates... `, six in
-    # fact, measured in `docs/wayfinder/import-menu.tsv`. `addPluginItem` strips
-    # nothing (`Menus.java:509-530`), so a label is whatever the quotes hold.
-    "import01": '"Image Sequence...",ij.plugin.FolderOpener',
-    "import02": '"Raw...",ij.plugin.Raw',
-    "import03": '"LUT... ",ij.plugin.LutLoader',
-    "import04": '"Text Image... ",ij.plugin.TextReader',
-    "import05": '"Text File... ",ij.plugin.TextFileReader',
-    "import06": '"Results... ",ij.plugin.SimpleCommands("import")',
-    "import07": '"Table... ",ij.plugin.SimpleCommands("table")',
-    "import08": '"URL...",ij.plugin.URLOpener',
-    "import09": '"Stack From List...",ij.plugin.ListVirtualStack',
-    "import10": '"TIFF Virtual Stack...",ij.plugin.FileInfoVirtualStack',
-    "import11": '"AVI...",ij.plugin.AVI_Reader',
-    "import12": '"XY Coordinates... ",ij.plugin.XY_Reader',
-    # `stacks01`-`stacks17`, IJ_Props.txt:147-163
-    "stacks01": '"Add Slice",ij.plugin.StackEditor("add")',
-    "stacks02": '"Delete Slice",ij.plugin.StackEditor("delete")',
-    "stacks03": '"Next Slice [>]",ij.plugin.Animator("next")',
-    "stacks04": '"Previous Slice [<]",ij.plugin.Animator("previous")',
-    "stacks05": '"Set Slice...",ij.plugin.Animator("set")',
-    "stacks06": '-',
-    "stacks07": '"Images to Stack",ij.plugin.ImagesToStack',
-    "stacks08": '"Stack to Images",ij.plugin.StackEditor("toimages")',
-    "stacks09": '"Make Montage...",ij.plugin.MontageMaker',
-    "stacks10": '"Reslice [/]...",ij.plugin.Slicer',
-    "stacks11": '"Orthogonal Views[H]",ij.plugin.Orthogonal_Views',
-    "stacks12": '"Z Project...",ij.plugin.ZProjector',
-    "stacks13": '"3D Project...",ij.plugin.Projector',
-    "stacks14": '"Plot Z-axis Profile",ij.plugin.ZAxisProfiler',
-    "stacks15": '"Measure Stack...",ij.plugin.SimpleCommands("measure")',
-    "stacks16": '"Label...",ij.plugin.filter.StackLabeler',
-    "stacks17": '"Statistics",ij.plugin.Stack_Statistics',
-    # `animation_01`-`animation_03`, IJ_Props.txt:166-168
-    "animation_01": '"Start Animation [\\]",ij.plugin.Animator("start")',
-    "animation_02": '"Stop Animation",ij.plugin.Animator("stop")',
-    "animation_03": '"Animation Options...",ij.plugin.Animator("options")',
-    # `tools_01`-`tools_12`, IJ_Props.txt:171-182
-    "tools_01": '"Combine...",ij.plugin.StackCombiner',
-    "tools_02": '"Concatenate...",ij.plugin.Concatenator',
-    "tools_03": '"Grouped Z Project...",ij.plugin.GroupedZProjector',
-    "tools_04": '"Insert...",ij.plugin.StackInserter',
-    "tools_05": '"Magic Montage Tools",ij.plugin.SimpleCommands("magic")',
-    "tools_06": '"Make Substack...",ij.plugin.SubstackMaker',
-    "tools_07": '"Montage to Stack...",ij.plugin.StackMaker',
-    "tools_08": '"Plot XY Profile",ij.plugin.StackPlotter',
-    "tools_09": '"Reduce...",ij.plugin.StackReducer',
-    "tools_10": '"Remove Slice Labels",ij.plugin.SimpleCommands("remove")',
-    "tools_11": '"Reverse",ij.plugin.StackReverser',
-    "tools_12": '"Set Label...",ij.plugin.SimpleCommands("set")',
-}
-
-#: `Menus.java:176-178` — the three names `getMenu(path, true)` is given for the
-#: `Image ▸ Stacks` tree, keyed by the row this module's tables carry. **The
-#: trailing underscore is load-bearing and is the reason `submenu_key` does not
-#: strip it**: `Tools_` lowercases to `tools_` and reads `tools_01`-`tools_12`,
-#: while `Analyze ▸ Tools` is named `Tools` and reads `tools01`-`tools09`. Two
-#: different submenus off one apparent prefix, and stripping the underscore
-#: would put nine analysis rows inside `Image ▸ Stacks`.
-#:
-#: The displayed name is `name.replace('_', ' ')` (`:471`), so `Animation_`
-#: shows as `Animation ` **with a trailing space** — which is exactly the
-#: load-bearing trailing space this module's docstring warns about, arriving
-#: from the mechanism rather than from a typo.
-CODE_SUBMENUS = {
-    "Open Samples>": "Open Samples",  # :114 — see below
-    "Import>": "Import",          # :118 — see below
-    "Stacks>": "Stacks",          # :176
-    "Animation >": "Animation_",  # :177
-    "Tools >": "Tools_",          # :178
-}
-
-#: `File ▸ Open Samples` and `File ▸ Import` reach the same mechanism by a
-#: **different route**, which is why they are in the table above with a comment
-#: rather than beside the other three. `Menus.java:114` and `:118` are
-#: `getMenu("File>Open Samples", true)` and `getMenu("File>Import", true)`, and the
-#: `readFromProps` flag is what sends `getMenu` into `addSubMenu` (`:874-875`) — so
-#: the thirty `open01`-`open30` rows and the twelve `import01`-`import12` rows are
-#: read by exactly the loop `Stacks` uses, without `addSubMenu` being called by
-#: name anywhere near the File menu.
-#:
-#: **Twenty-one other submenus take this route, not three** (#51). `getMenu(path, true)`
-#: appears **26 times** in `Menus.java` (`:111`-`:255`) and this table holds five of them,
-#: so the props loop is how most of ij1's tree is built rather than a File-menu curiosity
-#: — the count here used to say *three*, which read it the other way and named only the
-#: File and Image rows nearest at hand. Twenty of the twenty-one are **not** here because
-#: nothing has measured them, `File>New`, `File>Save As` and `Image>Adjust` among them.
-#: The twenty-first is `Image ▸ Lookup Tables` (`:189`): its rows *are* on screen, from
-#: `SUBMENU_ITEMS`' measured list rather than from this loop — same submenu, different
-#: provenance, which is the distinction that table's own heading draws.
-#:
-#: `Open Samples` is also the one entry where the derived prefix **collides with a
-#: sibling's**: `submenu_key` truncates at the first space, so both `Open Samples`
-#: and `Open Recent` reduce to `open`. Harmless in ij1 and here, because
-#: `Menus.java:414` builds `File>Open Recent` with `getMenu(path)` — the one-argument
-#: overload, `readFromProps` false — so it never reaches the props loop. Worth
-#: naming: the safety comes from the *caller*, not from the key.
-
-#: Rows ij1 appends **in code**, after `addSubMenu`'s loop has already stopped —
-#: transcribed from the lines that add them, which is what distinguishes them from
-#: `FIJI_SUBMENU_ITEMS` below. Inserted between the props rows and Fiji's, because
-#: that is where ij1 adds them.
-#:
-#:   * `Image ▸ Stacks` gains two submenus after its seventeen table rows
-#:     (`Menus.java:177-178`); `IJ_Props.txt` has no `stacks18`.
-#:   * `File ▸ Open Samples` gains a **separator and `Cache Sample Images `**
-#:     (`Menus.java:115-116`), after `open30`. #47's ticket and #45's spec both say
-#:     this submenu has no separators; it has three, and this is the first of them.
-#:     The measurement cannot tell it from Fiji's other two — only the source can,
-#:     which is the whole reason these rows are not filed under Fiji's.
-CODE_ROWS = {
-    "Stacks>": ["Animation >", "Tools >"],
-    "Open Samples>": ["-", "Cache Sample Images "],
-}
-
-#: Rows **Fiji** installs — SCAFFOLDING, exactly like `MENUS` above. Measured
-#: from the running Fiji (`docs/wayfinder/stacks-menu.tsv`, rows 20-27), which is
-#: the only source for them: they are Fiji plugins and nothing in ij1 names their
-#: classes, so unlike the seventeen above they cannot be refused by name either.
-#: ADR 0005 makes Fiji's window the target, which is why 27 rows is the number.
-FIJI_SUBMENU_ITEMS = {
-    "Stacks>": ["-", "Radial Reslice", "Dynamic Reslice", "Series Labeler",
-                "Kalman Stack Filter", "Time Stamper", "Reslice Z", "View5D>"],
-    # `File ▸ Import`, rows 13-53 of `docs/wayfinder/import-menu.tsv` (#41). **Forty
-    # -one rows against ij1's twelve** — the largest thing Fiji adds to any ij1 menu,
-    # and the reason `File ▸ Import` is Fiji's longest at 53 rows (CONTEXT.md's
-    # overflow note measured it at 1384 px).
-    #
-    # Three separators, and they are the shape of the submenu: ij1's twelve, then
-    # every reader Fiji bundles, then the Bio-Formats block, then two rows that are
-    # neither. A row with no `importNN` value in the measurement is a row ij1 does
-    # not name, so all forty-one are unrefusable **by class** — the same absence
-    # `Image ▸ Stacks`'s last seven have, at six times the size.
-    #
-    # The trailing spaces are load-bearing and measured. Two shapes of them, and the
-    # first was transcribed wrong at the first attempt: `FIB-SEM ...`,
-    # `MRC Leginon ...`, `PDF ...`, `DAT EMMENU ...` and `Nrrd ...` put the space
-    # *before* the ellipsis, and `Image... ` puts it after — as `LUT... ` and five
-    # more of ij1's own twelve do. See this module's docstring on labels as keys.
-    "Import>": ["-", "Movie (FFMPEG)...", "Janelia H265 Reader", "HDF5...",
-                "Analyze...", "MHD/MHA...", "Koala Binary...", "DF3...",
-                "FIB-SEM ...", "MRC Leginon ...", "PDF ...",
-                "Extract Images From PDF...", "DAT EMMENU ...", "DM3 Reader...",
-                "TorstenRaw GZ Reader...", "Nrrd ...", "ICO...", "Icns...", "SVG...",
-                "LSS16...", "IPLab Reader...", "Animated Gif...", "LSM...",
-                "QuickPALM>", "Read Reconstruct Project...", "SPIM",
-                "TrakEM2 XML...", "Amira as TrakEM2...", "Amira...", "Biorad...",
-                "Leica SP...", "Show Amira Surface", "Vaa3d...",
-                "-", "Bio-Formats", "Bio-Formats (Remote)",
-                "Bio-Formats (Windowless)", "N5",
-                "-", "Image... ", "BigDataViewer..."],
-    # `File ▸ Open Samples`, rows 32-44 of `docs/wayfinder/open-samples-menu.tsv`
-    # (#47) — thirteen rows in two blocks, each opened by a separator.
-    #
-    # **Two separators, where the ticket said none.** The submenu is 45 items: ij1's
-    # thirty, ij1's own separator and `Cache Sample Images ` (both in `CODE_ROWS`),
-    # then these thirteen. #45's spec read `command-inventory.tsv`, and at the time
-    # `tools/command_inventory.js` counted separators and then `continue`d past them,
-    # so a submenu's shape was unmeasured there by construction. #65 made every
-    # separator a row with an `idx`, so both references now agree on the shape.
-    #
-    # The six URL rows are the only Fiji-added rows in this whole tree that ij1
-    # **can** name a class for: their command-table entry is
-    # `ij.plugin.URLOpener("<absolute url>")`, so unlike `Import`'s forty-one they
-    # are refusable — see `FIJI_SUBMENU_COMMANDS`. The five `.ijm` rows have an entry
-    # too and it is a **macro file**, `script:File/Open_Samples/Spirals_.ijm`, which
-    # is a different kind of absence: ij1 is not silent about them, it just does not
-    # name a class. #43's inventory recorded exactly that as `origin=NOT_LOADED`.
-    #
-    # `Spirals ` ends in a space, and it is the second of this submenu's two
-    # load-bearing ones.
-    "Open Samples>": ["-", "Malaria Sporozoites (9.2MB)",
-                      "First-instar brain (6.3MB)", "Centipede Drawing (45KB)",
-                      "Centipede Mivart (43KB)", "Sintered Alumina (2.6MB)",
-                      "Tracks for TrackMate (807K)",
-                      "-", "Adelsons Squares", "Comparing Lengths", "Spirals ",
-                      "Straight Lines", "Striped Circles"],
-}
-
-#: The ij1 class-and-argument for a **Fiji-added** row, where the measurement found
-#: one — SCAFFOLDING, like `FIJI_SUBMENU_ITEMS` beside it, and read out of the same
-#: file's `entry` column (`docs/wayfinder/open-samples-menu.tsv`).
-#:
-#: It exists for one submenu because `File ▸ Open Samples` is the one place Fiji adds
-#: rows backed by an **ij1** class rather than by a plugin of its own: six absolute
-#: URLs handed to `ij.plugin.URLOpener`. Everywhere else Fiji's rows name Fiji's
-#: classes, which no props value holds and this table could only invent.
-#:
-#: Keyed by label so `executer` can register a refusal against it. Labels are
-#: duplicated with `FIJI_SUBMENU_ITEMS` above, and
-#: `test_open_samples.py` asserts that every key here is a row that is on screen —
-#: the alternative was widening every entry of that table for one submenu's sake.
-FIJI_SUBMENU_COMMANDS = {
-    "Open Samples>": {
-        "Malaria Sporozoites (9.2MB)":
-            'ij.plugin.URLOpener("http://samples.fiji.sc/_malaria_parasites.tif")',
-        "First-instar brain (6.3MB)":
-            'ij.plugin.URLOpener("http://samples.fiji.sc/first-instar-brain.zip")',
-        "Centipede Drawing (45KB)":
-            'ij.plugin.URLOpener("http://imagej.net/media/centipede-drawing.jpg")',
-        "Centipede Mivart (43KB)":
-            'ij.plugin.URLOpener("http://imagej.net/media/centipede-mivart.png")',
-        "Sintered Alumina (2.6MB)":
-            'ij.plugin.URLOpener("http://fiji.sc/samples/Sintered_Alumina.tif.zip")',
-        "Tracks for TrackMate (807K)":
-            'ij.plugin.URLOpener("http://fiji.sc/samples/FakeTracks.tif")',
-    },
-}
-
-#: `Menus.java:116`, transcribed — the one `CODE_ROWS` row ij1 names a class for.
-#: Separate from `FIJI_SUBMENU_COMMANDS` because this one is ij1's own source and
-#: that one is a measurement of Fiji, which is the same split `CODE_ROWS` and
-#: `FIJI_SUBMENU_ITEMS` make one table up.
-CODE_ROW_COMMANDS = {
-    "Open Samples>": {"Cache Sample Images ": 'ij.plugin.URLOpener("cache")'},
-}
+# What the copy cost, concretely: `docs/wayfinder/command-inventory-props.tsv` is the
+# committed dump of all 378 entries and **one of its values is wrong**. `animation_01` is
+# `"Start Animation [\]"` in the file and reads `[/]` in the TSV, because
+# `command_inventory.js`' `path()` normalises backslashes for redaction and was applied to
+# the value column. The same file's `label` column has it right, so one row of one
+# reference contradicts itself — and the hand-copied literal happened to be right, which
+# is luck rather than method. Reading the file is what removes the question.
 
 
 def submenu_key(name):
@@ -832,8 +788,18 @@ def submenu_key(name):
         index = key.indexOf(' ');
         if (index>0) key = key.substring(0, index);
 
-    Lowercase, then truncate at the first **space** — and at nothing else. See
-    `CODE_SUBMENUS` on why the underscore surviving is the whole point.
+    Lowercase, then truncate at the first **space** — and at nothing else. **The
+    trailing underscore surviving is the whole point**: `Tools_` lowercases to `tools_`
+    and reads `tools_01`-`tools_12`, while `Analyze ▸ Tools` is named `Tools` and reads
+    `tools01`-`tools09`. Two different submenus off one apparent prefix, and stripping
+    the underscore would put nine analysis rows inside `Image ▸ Stacks`. `New_`/`New` is
+    the same pair — ten rows against five.
+
+    **And one derived prefix collides with a sibling's.** Both `Open Samples` and
+    `Open Recent` truncate to `open`. Harmless in ij1 and here, because
+    `addOpenRecentSubMenu` builds `File>Open Recent` with the one-argument `getMenu`
+    overload (`:414`) and so never reaches the props loop. Worth naming: the safety comes
+    from the *caller*, not from the key.
     """
     key = name.lower()
     index = key.find(" ")
@@ -854,11 +820,16 @@ def props_rows(name):
     Note the two separator spellings, both handled: a bare `-` is caught by
     `addSubMenu` itself (`:481-482`) and a quoted `"-"` by `addPluginItem`
     (`:518-522`). `stacks06` is the bare form.
+
+    A pure read, kept beside `add_sub_menu` rather than folded into it, because the
+    survey and the tests want a submenu's rows without building a tree.
     """
+    from pyfiji.ij1 import prefs
+
     key = submenu_key(name)
     out = []
     for count in range(1, 100):
-        value = IJ_PROPS.get(f"{key}{(count // 10) % 10}{count % 10}")
+        value = prefs.get_string(f"{key}{(count // 10) % 10}{count % 10}")
         if value is None:
             break                                       # :477-478
         if value == "-":                                # :481-482
@@ -877,60 +848,880 @@ def props_commands(name):
     props row's own — `ij.plugin.StackEditor("add")` — so a click on a row PyFiji
     has not built can say which ij1 class would have answered it, with no module
     per class and nothing hand-copied.
+
+    Kept although `get_commands()` now holds the same mapping for the whole tree: this
+    answers *one submenu*, which is what a per-submenu test asserts, and it answers
+    without a menu bar having been built.
     """
     return {label: class_name
             for label, _token, _shift, class_name in props_rows(name)
             if label != "-" and class_name}
 
 
-def extra_commands(label):
-    """label -> ij1 class-and-argument, for the rows a submenu gains *outside* the
-    props loop — ij1's own in-code appends, then Fiji's.
+# ---------------------------------------------------------------------------
+# addMenuBar and everything it calls — the port
+# ---------------------------------------------------------------------------
 
-    The counterpart to `props_commands` for the two tables `submenu_items` reads
-    after it, so `executer` has one call per source rather than reaching into three
-    dicts. Empty for every submenu but `File ▸ Open Samples`, which is the only one
-    where a row outside the props loop is backed by an ij1 class — see
-    `FIJI_SUBMENU_COMMANDS`.
 
-    Keyed by the row label as it reaches the screen, trailing space included,
-    because that is what `Menus.getCommands()` is keyed by.
+def reset_menu_bar():
+    """`addMenuBar`'s opening block, `Menus.java:99-107`.
+
+        nPlugins = nMacros = userPluginsIndex = 0;
+        addSorted = installingJars = duplicateCommand = false;
+        error = null;  mbar = null;
+        menus = new Properties();
+        pluginsTable = new Hashtable();
+        shortcuts = new Hashtable();
+        pluginsPrefs = new Vector();
+        macroShortcuts = null;
+
+    Every one of these is re-initialised, which is what makes `Help ▸ Refresh Menus` a
+    rebuild rather than a patch — and what makes a *second* `add_menu_bar` in one
+    process safe, which PyFiji needs and a JVM gets for free.
+
+    `installingJars`, `duplicateCommand`, `error`, `pluginsPrefs` and `macroShortcuts`
+    have no counterpart yet: the first four belong to `installJarPlugins`
+    ([#69](https://github.com/aseeber/PyFiji/issues/69)) and the last to the macro
+    installer ([#70](https://github.com/aseeber/PyFiji/issues/70)). Named rather than
+    stubbed, so a reader can see the block is complete for what exists.
     """
-    out = dict(CODE_ROW_COMMANDS.get(label, {}))
-    out.update(FIJI_SUBMENU_COMMANDS.get(label, {}))
-    return out
+    global _mbar, _add_sorted, _n_plugins, _n_macros, _user_plugins_index
+    global _menu_separators, _plugins_menu, _shortcuts_menu, _utilities_menu
+    global _macros_menu, _window, _open_recent_menu
+    _n_plugins = _n_macros = _user_plugins_index = 0                # :99
+    _add_sorted = False                                             # :100
+    _mbar = None                                                    # :102
+    _menus.clear()                                                  # :104
+    _plugins_table.clear()                                          # :105
+    _shortcuts.clear()                                              # :106
+    _menu_separators = None                                         # see :257
+    _plugins_menu = _shortcuts_menu = _utilities_menu = None
+    _macros_menu = _window = _open_recent_menu = None
 
 
-def submenu_items(label):
-    """A submenu's rows: `IJ_Props.txt`'s, then ij1's own code-added ones, then Fiji's.
+def add_separator(menu):
+    """`Menus.addSeparator`, `Menus.java:928-930` — `menu.addSeparator()` and nothing
+    else. A one-line wrapper in ij1 too; kept because `addPluginItem` calls *this* and
+    `addMenuBar` calls the method directly, and a reader following either citation
+    should land where ij1 lands."""
+    menu.add_separator()
 
-    One function rather than a dict lookup because two submenus have contents
-    that are not constants. `Plugins ▸ Shortcuts` was the first (#30): six rows
-    from `IJ_Props.txt` and the rest from the user's own file, which is the
-    two-file architecture showing up in one popup. `Image ▸ Stacks` is the second
-    (#39), and it is the first whose *prefix* is derived rather than written down
-    — see `submenu_key`.
 
-    The three sources are read in **ij1's own order**, which is what puts
-    `File ▸ Open Samples`' separators where Fiji draws them (#47): thirty props
-    rows, then ij1's separator and `Cache Sample Images ` from `CODE_ROWS`
-    (`Menus.java:115-116`), then Fiji's thirteen. Get the order wrong and the
-    submenu still has 45 rows.
+def add_item(menu, label, shortcut=0, shift=False):
+    """`Menus.addItem`, `Menus.java:415-441` — the one place a row is created.
 
-    `("(contents)",)` is the placeholder for an untabled submenu, which is what
-    `View5D>` gets: a Fiji plugin's own submenu, with no source that names its
-    rows.
+        if (shortcut==0) item = new MenuItem(label);
+        else {
+            if (shift) { item = new MenuItem(label, new MenuShortcut(shortcut, true));
+                         shortcuts.put(shortcut+200, label); }
+            else       { item = new MenuItem(label, new MenuShortcut(shortcut));
+                         shortcuts.put(shortcut, label); }
+        }
+        if (addSorted) { ... } else menu.add(item);
+
+    **`shortcut+200` is the encoding, not a second table**: `Menus.getShortcuts()` is
+    keyed by code for a plain accelerator and by code+200 for a shifted one, which is the
+    same +200 `convertShortcutToCode` produces at `:1587` and `addPluginItem` unpacks at
+    `:542`. So the offset survives the round trip and the table has one key space.
+
+    **`if (menu==null) return` (`:416`) is reachable and is transcribed.** It is not
+    defensive padding: `installPlugins` routes a `plugin<NN>` row by a character code
+    into `shortcutsMenu` or `utilitiesMenu`, and those fields are `null` unless the props
+    file declared the submenu — so a `plugin00=h,…` line against an `IJ_Props.txt` with
+    no `plug-in02` really does reach here with nothing to add to. ij1 then registers the
+    *command* and draws no row, because `addPluginItem`'s `pluginsTable.put` is after the
+    `addItem` call and does not depend on it.
+
+    `addSorted` is false for every call this ticket makes: it is set only by
+    `installUserPlugin` and `installJarPlugins` (#69), so both its arms are transcribed
+    as one comment rather than as a branch nothing can take.
     """
-    if label in CODE_SUBMENUS:
-        rows = [row_text(lab, token, shift)
-                for lab, token, shift, _cls in props_rows(CODE_SUBMENUS[label])]
-        rows += CODE_ROWS.get(label, [])
-        rows += FIJI_SUBMENU_ITEMS.get(label, [])
-        return rows
-    items = list(SUBMENU_ITEMS.get(label, ["(contents)"]))
-    if label == "Shortcuts>":
-        items += hotkey_rows()
-    return items
+    if menu is None:                                                 # :416
+        return None
+    item = MenuItem(label, shortcut, shift)                          # :417-427
+    if shortcut != 0:
+        _shortcuts[shortcut + (200 if shift else 0)] = label         # :422, :425
+    # `:432-437` — `addSorted` sends the item through `addItemSorted` (into the Plugins
+    # menu, after the user-plugins index) or `addOrdered`. Both are #69's; nothing here
+    # sets the flag, so this is `:438`'s plain `menu.add(item)`.
+    menu.add(item)                                                   # :438
+    return item
+
+
+def add_plug_in_item(menu, label, class_name, shortcut=0, shift=False):
+    """`Menus.addPlugInItem`, `Menus.java:443-447` — a row **and** its command.
+
+        pluginsTable.put(label, className);
+        nPlugins++;
+        addItem(menu, label, shortcut, shift);
+
+    **Note ij1's capitalisation**: this is `addPlugInItem` with a capital I, and
+    `add_plugin_item` below is `addPluginItem` without one. Two different methods whose
+    names differ by one letter — the same hazard `getPlugInsPath` against the
+    `pluginsPath` field already has a note about. This one takes a label and a class
+    name; that one takes a raw `IJ_Props.txt` line and parses it.
+    """
+    global _n_plugins
+    _plugins_table[label] = class_name                               # :444
+    _n_plugins += 1                                                  # :445
+    return add_item(menu, label, shortcut, shift)                     # :446
+
+
+def add_checkbox_item(menu, label, class_name):
+    """`Menus.addCheckboxItem`, `Menus.java:449-456` — the ten checkable rows.
+
+        pluginsTable.put(label, className); nPlugins++;
+        CheckboxMenuItem item = new CheckboxMenuItem(label);
+        menu.add(item); item.addItemListener(ij); item.setState(false);
+
+    **It does not go through `addItem`**, which is why a `CheckboxMenuItem` can never
+    carry an accelerator and why `addSorted` cannot reach it. `setState(false)` is the
+    initial glyph: `Menus.updateMenus` decides which one is ticked, and with no image
+    open the answer is none — see `checked_type_label`.
+    """
+    global _n_plugins
+    _plugins_table[label] = class_name                               # :450
+    _n_plugins += 1                                                  # :451
+    return menu.add(MenuItem(label, checkbox=True))                   # :452-455
+
+
+def decoded_code(token):
+    """The key code `addPluginItem` hands `addItem` at `:546`.
+
+    `parse_plugin_item` returns the *token* and the shift flag but not the code, because
+    the two callers that had it only ever wanted the character for the accelerator
+    column. `addPluginItem` keeps both: `convertShortcutToCode`'s answer with the +200
+    shift encoding taken back off (`:542-545`), which `add_item` then puts back on for
+    the shortcut table. So the offset survives one round trip and the table has one key
+    space — see `add_item`.
+
+    Empty token means the row has no accelerator, which includes every function key:
+    `parse_plugin_item` zeroes both at `:539-541` because `[F1]` stays in the label.
+    """
+    if not token:
+        return 0
+    code = shortcut_code(token)
+    return code - 200 if code in SHIFT_ENCODED else code
+
+
+def add_plugin_item(menu, s):
+    """`Menus.addPluginItem`, `Menus.java:517-555` — one raw line, parsed and added.
+
+    The other half of `parse_plugin_item`, which is the same lines read for their
+    *result*; this is the version that mutates the tree. Two callers in ij1 and both are
+    here: `addSubMenu` (a `<prefix><NN>` line of `IJ_Props.txt`) and `installPlugins` (a
+    `plugin<NN>` line of the user's `IJ_Prefs.txt`, with the menu code already stripped).
+
+    `installingJars` and `duplicateCommand` (`:550-551`) are #69's and are not read.
+    """
+    global _n_plugins
+    item = parse_plugin_item(s)
+    if item is None:                                                 # :524-525
+        return None
+    label, token, shift, class_name = item
+    if label == "-":                                                 # :518-522
+        add_separator(menu)
+        return None
+    added = add_item(menu, label, decoded_code(token), shift)          # :546
+    _plugins_table[label] = class_name                               # :553
+    _n_plugins += 1                                                  # :554
+    return added
+
+
+def add_sub_menu(menu, name):
+    """`Menus.addSubMenu`, `Menus.java:467-489` — a submenu filled from the props file.
+
+        Menu submenu = new Menu(name.replace('_', ' '));
+        ... key derivation ...
+        for (int count=1; count<100; count++) {
+            value = Prefs.getString(key + (count/10)%10 + count%10);
+            if (value==null) break;
+            if (count==1) menu.add(submenu);
+            if (value.equals("-")) submenu.addSeparator();
+            else addPluginItem(submenu, value);
+        }
+        if (name.equals("Lookup Tables") && applet==null) addLuts(submenu);
+
+    **A submenu whose first props key is missing is never attached to its parent**, so a
+    props file without a family leaves no empty row behind — which is what makes the
+    vendored file's coverage decide how many submenus the bare menu has, rather than the 26
+    call sites deciding it.
+
+    **The line that does that is the `break`, not `if (count==1)`.** Mutation testing said
+    so: removing the `count==1` guard changes nothing, because the `break` at `:476-477`
+    fires before it on the missing-first-key path, and on every other path `Menu.add`
+    *moves* rather than copies — so adding the submenu once per row leaves it exactly where
+    adding it once did. The guard is defensive in ij1 too. Worth writing down because the
+    obvious reading gets it the other way round, and a test that credited the guard would
+    have been asserting the break.
+
+    `name.replace('_', ' ')` is where three of the tree's trailing spaces come from; see
+    `submenu_key`.
+    """
+    submenu = Menu(name.replace("_", " "))                           # :470
+    key = submenu_key(name)                                          # :469-473
+    for count in range(1, 100):                                      # :474
+        from pyfiji.ij1 import prefs
+
+        value = prefs.get_string(f"{key}{(count // 10) % 10}{count % 10}")   # :475
+        if value is None:
+            break                                                    # :476-477
+        if count == 1:
+            menu.add(submenu)                                        # :478-479
+        if value == "-":
+            submenu.add_separator()                                  # :480-481
+        else:
+            add_plugin_item(submenu, value)                          # :483
+    if name == "Lookup Tables":                                      # :486
+        add_luts(submenu)
+    return submenu
+
+
+def add_luts(submenu):
+    """`Menus.addLuts`, `Menus.java:491-514` — **the seam
+    [#70](https://github.com/aseeber/PyFiji/issues/70) fills.**
+
+    ij1 lists `IJ.getDirectory("luts")`, adds an **unconditional separator** (`:502`) and
+    then one row per `.lut` file, with `_` turned into a space only when the name has no
+    space of its own (`:505-506`). 36 rows on the team's install.
+
+    Called here rather than left out of `add_sub_menu`, because *where* it is called is
+    this ticket's business — the separator lands between `Image ▸ Lookup Tables`' fifteen
+    props rows and the folder's, and a later ticket adding the call itself would have to
+    re-derive that. `IJ.getDirectory("luts")` is still refused by name (`ij.get_directory`
+    keeps `"luts"` in `_UNBUILT_ARMS`), so this returns having done nothing and the
+    refusal's stated reason — one line, not taken — stays true.
+    """
+    return None
+
+
+def add_open_recent_sub_menu(menu):
+    """`Menus.addOpenRecentSubMenu`, `Menus.java:413-423` — **the second seam
+    [#70](https://github.com/aseeber/PyFiji/issues/70) fills.**
+
+        openRecentMenu = getMenu("File>Open Recent");
+        for (int i=0; i<MAX_OPEN_RECENT_ITEMS; i++) {
+            String path = Prefs.getString("recent" + (i/10)%10 + i%10);
+            if (path==null) break;
+            ... openRecentMenu.add(new MenuItem(path)); }
+        menu.add(openRecentMenu);
+
+    **The submenu is created and attached whether or not it has rows**, which is the
+    opposite of `addSubMenu`'s behaviour — so `File ▸ Open Recent` is an *empty* submenu on
+    a fresh install and a row on the File menu regardless. That is why the row exists here
+    today with nothing under it rather than not existing at all.
+
+    **And `menu.add(openRecentMenu)` at `:422` is redundant**, which mutation testing found
+    and which is the same shape as `addSubMenu`'s `count==1`: `getMenu` has already attached
+    the new submenu to its parent at `:879`, and `Menu.add` moves rather than copies, so
+    deleting the line changes nothing. Transcribed because ij1 has it; named as redundant
+    because a reader who thought it was what put the row on the File menu would draw the
+    wrong conclusion about `getMenu`.
+
+    **The one-argument `getMenu` is what is load-bearing here**, and it is the line the
+    prefix collision turns on: `submenu_key("Open Recent")` is `open`, the same key
+    `File ▸ Open Samples` derives, so `getMenu(path, True)` would read `open01`-`open30`
+    into this submenu. The safety comes from the *caller* passing `false`, not from the key.
+
+    The loop reads 15 paths on the team's machine and is #70's, because a path is a row
+    whose label is a filename and #70 owns that class of row.
+    """
+    global _open_recent_menu
+    _open_recent_menu = get_menu("File>Open Recent")                 # :414
+    menu.add(_open_recent_menu)                                      # :422
+    return _open_recent_menu
+
+
+def get_examples_menu():
+    """`Menus.getExamplesMenu`, `Menus.java:285-378` — **the third seam
+    [#70](https://github.com/aseeber/PyFiji/issues/70) fills.**
+
+    85 `addExample` calls across five submenus, then a separator and the
+    `Autorun Examples` checkbox. Every row's action is a **filename** rather than its
+    label (`addExample` does `item.setActionCommand(command)`, `:406-411`), which is why
+    the inventory reads them as file-driven when they are source: `MenuItem.action_command`
+    exists on this module's own item class so that distinction has somewhere to land.
+
+    Returns the empty `Examples` menu, because the *placement* is this ticket's:
+    `addMenuBar` adds `Open as Panel` to it (`:250`) and then `help.add(examplesMenu)`
+    (`:251`), so the one row here is `addMenuBar`'s and the eighty-five are #70's.
+    """
+    return Menu("Examples")
+
+
+def get_menu(menu_name, read_from_props=False):
+    """`Menus.getMenu`, `Menus.java:850-889` — the whole tree, in one function.
+
+        if (menuName.endsWith(">")) menuName = menuName.substring(0, len-1);
+        Menu result = (Menu)menus.get(menuName);
+        if (result==null) {
+            int offset = menuName.lastIndexOf('>');
+            if (offset < 0) {
+                result = new Menu(menuName);
+                if (mbar == null) mbar = new MenuBar();
+                if (menuName.equals("Help")) mbar.setHelpMenu(result);
+                else mbar.add(result);
+                if (menuName.equals("Window")) window = result;
+                else if (menuName.equals("Plugins")) pluginsMenu = result;
+            } else {
+                String parentName = menuName.substring(0, offset);
+                String menuItemName = menuName.substring(offset + 1);
+                Menu parentMenu = getMenu(parentName);
+                result = new Menu(menuItemName);
+                addPluginSeparatorIfNeeded(parentMenu);
+                if (readFromProps) result = addSubMenu(parentMenu, menuItemName);
+                else if (parentName.startsWith("Plugins") && menuSeparators != null)
+                    addItemSorted(...);
+                else parentMenu.add(result);
+                if (menuName.equals("File>Open Recent")) openRecentMenu = result;
+            }
+            menus.put(menuName, result);
+        }
+
+    THREE THINGS WORTH READING TWICE
+    ================================
+    **The cache is keyed by the full path**, so `getMenu("Image>Stacks>Tools_")` and
+    `getMenu("Analyze>Tools")` are different entries — which is what lets two submenus
+    called `Tools` exist, and is the other half of `submenu_key`'s underscore.
+
+    **`result = new Menu(menuItemName)` happens before the `readFromProps` test and is
+    then thrown away** (`:869`, reassigned at `:872`). A faithful reading has to notice
+    that, because the object that lands in the cache is `addSubMenu`'s and not that one —
+    and `addSubMenu`'s is titled `name.replace('_',' ')` where this one is titled `name`.
+    So `menus` holds `Animation ` under the key `Image>Stacks>Animation_`: the key keeps
+    the underscore and the title does not.
+
+    **The parent is fetched with the ONE-argument overload** (`:868`), so a parent created
+    on the way to a child never reads the props file. Nothing in the tree relies on it —
+    every parent path is asked for explicitly first — but it means the order of the 26
+    `getMenu(path, true)` calls decides the order of the *bar*, not just of the rows.
+
+    `addPluginSeparatorIfNeeded` is a no-op during this build: `menuSeparators` is null
+    until `installPlugins` (`:257`), and the method returns 0 without adding when it is
+    (`:698-700`). The `Plugins`-parent `addItemSorted` arm is #69's for the same reason.
+    """
+    global _mbar, _window, _plugins_menu, _open_recent_menu
+    if menu_name.endswith(">"):                                      # :851-852
+        menu_name = menu_name[:-1]
+    result = _menus.get(menu_name)                                   # :853
+    if result is None:                                               # :854
+        offset = menu_name.rfind(">")                                # :855
+        if offset < 0:                                                # :856
+            result = Menu(menu_name)                                 # :857
+            if _mbar is None:
+                _mbar = MenuBar()                                    # :858-859
+            if menu_name == "Help":
+                _mbar.set_help_menu(result)                          # :860-861
+            else:
+                _mbar.add(result)                                    # :863
+            if menu_name == "Window":
+                _window = result                                     # :864-865
+            elif menu_name == "Plugins":
+                _plugins_menu = result                               # :866-867
+        else:
+            parent_name = menu_name[:offset]                         # :869
+            menu_item_name = menu_name[offset + 1:]                  # :870
+            parent_menu = get_menu(parent_name)                      # :871
+            result = Menu(menu_item_name)                            # :872
+            add_plugin_separator_if_needed(parent_menu)              # :873
+            if read_from_props:
+                result = add_sub_menu(parent_menu, menu_item_name)   # :874-875
+            else:
+                # `:876-877`'s `addItemSorted` arm needs `menuSeparators` non-null,
+                # which only `installPlugins` makes it, and a `Plugins`-prefixed
+                # parent — both #69's. So this is `:879`.
+                parent_menu.add(result)                              # :879
+            if menu_name == "File>Open Recent":
+                _open_recent_menu = result                           # :880-881
+        _menus[menu_name] = result                                    # :883
+    return result
+
+
+def add_plugin_separator_if_needed(menu):
+    """`Menus.addPluginSeparatorIfNeeded`, `Menus.java:697-708`.
+
+        if (menuSeparators == null) return 0;
+        Integer i = menuSeparators.get(menu);
+        if (i == null) {
+            if (menu.getItemCount() > 0) addSeparator(menu);
+            i = menu.getItemCount();
+            menuSeparators.put(menu, i);
+        }
+        return i;
+
+    **Inert throughout `addMenuBar`** — `menuSeparators` is created one line before
+    `installPlugins` (`:257`) and is null for every call above it — which is why the
+    props-built tree has no separator anybody would struggle to account for. It is
+    transcribed rather than skipped because `get_menu` calls it unconditionally and a
+    reader following that line needs to arrive somewhere true.
+
+    The `getItemCount() > 0` test is what stops a separator landing at the top of an
+    empty menu, and it counts separators as items — see `Menu.item_count`.
+    """
+    if _menu_separators is None:
+        return 0
+    key = id(menu)
+    if key not in _menu_separators:
+        if menu.item_count > 0:
+            add_separator(menu)
+        _menu_separators[key] = menu.item_count
+    return _menu_separators[key]
+
+
+#: `Menus.java:24-33` — the eight menu codes `installPlugins` routes a `plugin<NN>` row
+#: by, as its own switch spells them. The comment at `:32` really does say `'h'=hotkey`.
+PLUGINS_MENU = "p"
+IMPORT_MENU = "i"
+SAVE_AS_MENU = "s"
+SHORTCUTS_MENU = "h"
+ABOUT_MENU = "a"
+FILTERS_MENU = "f"
+TOOLS_MENU = "t"
+UTILITIES_MENU = "u"
+
+
+def install_plugins():
+    """`Menus.installPlugins`, `Menus.java:594-652` — the **user's** rows, plus two seams.
+
+    Its javadoc is *"Install plugins using `pluginxx=` keys in IJ_Prefs.txt. Plugins not
+    listed in IJ_Prefs are added to the end of the Plugins menu."* The first sentence is
+    this ticket's and the second is #69's.
+
+    THE EIGHT-WAY ROUTE, AND THE ONE GUARD THAT DECIDES ANYTHING HERE
+    ================================================================
+    `value.charAt(0)` picks a menu (`:606-616`). Then `:621`:
+
+        boolean found = className.startsWith("ij.");
+
+    and if that is false ij1 looks the class up in the `plugins/` folder listing
+    (`:622-631`) — which is #69's `getPlugins()`. So a row naming a **non-`ij.` class is
+    dropped here** with no install to confirm it, and that is ij1's own behaviour under
+    `pluginsPath == null` rather than a shortfall: `getPlugins()` returns null and the
+    loop that would have found it never runs.
+
+    **That guard costs a row that used to be on screen, and it should.** The team's
+    `plugin03` is `*recent commands[9]` on `fiji.util.Recent_Commands`, which is not an
+    `ij.` class — so `Plugins ▸ Shortcuts` has **nine** rows with no install where #30's
+    `hotkey_rows` drew ten by filtering on the menu code alone and believing every row.
+    ij1 launched from a directory with no `plugins/` shows nine too. The tenth comes back
+    with #69, from the folder listing, which is the whole point of the check.
+
+    Then `:632`:
+
+        if (found && menu!=pluginsMenu) addPluginItem(menu, value);
+
+    **A row destined for the Plugins menu itself is not added here at all** — the folder
+    scan adds it, so it lands in alphabetical order with the rest. The team's four rows
+    are code `h`, `SHORTCUTS_MENU`, and every one names `ij.plugin.Hotkeys`, so all four
+    are added and `Plugins ▸ Shortcuts` has ten rows on their machine against six on a
+    fresh one. That was #30's finding and it is now reached through ij1's own routing
+    rather than through a `menu_code == "h"` filter.
+
+    `skipList`, `installUserPlugin`, the `/private` "Why are Plugins Missing?" arm
+    (`:648-651`), `installJarPlugins` (`:652`) and `installMacros` (`:653`) are all
+    [#69](https://github.com/aseeber/PyFiji/issues/69)'s and
+    [#70](https://github.com/aseeber/PyFiji/issues/70)'s — named below where ij1 calls
+    them.
+    """
+    from pyfiji.ij1 import prefs
+
+    for index in range(100):                                         # :602
+        value = prefs.get_string(f"plugin{(index // 10) % 10}{index % 10}")   # :603
+        if value is None:
+            break                                                    # :604-605
+        menu_code = value[0]                                         # :606
+        menu = {                                                     # :607-617
+            IMPORT_MENU: lambda: get_menu("File>Import"),
+            SAVE_AS_MENU: lambda: get_menu("File>Save As"),
+            SHORTCUTS_MENU: lambda: _shortcuts_menu,
+            ABOUT_MENU: lambda: get_menu("Help>About Plugins"),
+            FILTERS_MENU: lambda: get_menu("Process>Filters"),
+            TOOLS_MENU: lambda: get_menu("Analyze>Tools"),
+            UTILITIES_MENU: lambda: _utilities_menu,
+        }.get(menu_code, lambda: _plugins_menu)()                     # `case PLUGINS_MENU: default:`
+        value = value[2:]                                            # :619, drop code+comma
+        # `:620` — `lastIndexOf(',')+1`, which is **not** `parse_plugin_item`'s split:
+        # that one strips leading spaces off the class name (`:547-549`) and this one
+        # does not. The difference decides `found` below, so it is transcribed as ij1
+        # has it rather than routed through the parser.
+        class_name = value[value.rfind(",") + 1:]                     # :620
+        # `:621-631` — true for an `ij.` class; otherwise ij1 looks the class up in the
+        # `plugins/` folder listing, which is #69's `getPlugins()`. With no listing that
+        # loop never runs and the row is dropped, so this **is** that branch under
+        # `pluginsPath == null` and not a simplification of it.
+        if not class_name.startswith("ij."):                          # :621
+            continue
+        # `:632` — **a row destined for the Plugins menu itself is not added here.** The
+        # folder scan adds it, alphabetically, with the rest of the user's plugins.
+        if menu is _plugins_menu:
+            continue
+        add_plugin_item(menu, value)                                  # :633
+        # `:634-641` — `pluginsPrefs` and `skipList`, both #69's: the first is what
+        # `savePlugins` writes back and the second is how the folder scan avoids
+        # installing a class twice.
+    install_jar_plugins()                                             # :652
+    install_macros()                                                  # :653
+
+
+def install_jar_plugins():
+    """`Menus.installJarPlugins`, `Menus.java:730-800` — **the seam
+    [#69](https://github.com/aseeber/PyFiji/issues/69) fills**, and the single biggest
+    one on map #64: **383 of the 1065 leaves**, from 94 of the install's 99 plugin jars,
+    each read out of that jar's own `plugins.config`.
+
+    Called here because that is where ij1 calls it — last, after every props row and
+    every preferences row, which is why Fiji's own rows sit at the *bottom* of the
+    submenus they land in. `docs/wayfinder/ij-fixture/` is the install #75 committed for
+    it to read.
+    """
+    return None
+
+
+def install_macros():
+    """`Menus.installMacros`, `Menus.java:655-663` — **the seam
+    [#70](https://github.com/aseeber/PyFiji/issues/70) fills**, four rows on the team's
+    install, from the `.ijm`/`.js`/`.py`/`.bsh` files in `plugins/`.
+
+    `installMacro` (`:667-694`) is the interesting half: it turns a file name into a
+    command by replacing `_` with a space, stripping the extension, and appending
+    `" Macro"` when the label is already taken — then inserts it with `addOrdered`, which
+    is the alphabetical insert `addSorted` also uses. `macroFiles` is filled by
+    `getPlugins()`, so this is empty until #69's scan exists.
+    """
+    return None
+
+
+def add_plugins_menu():
+    """`Menus.addPluginsMenu`, `Menus.java:563-590` — the `plug-in<NN>` family.
+
+        pluginsMenu = getMenu("Plugins");
+        for (int count=1; count<100; count++) {
+            value = Prefs.getString("plug-in" + (count/10)%10 + count%10);
+            if (value==null) break;
+            char firstChar = value.charAt(0);
+            if (firstChar=='-') pluginsMenu.addSeparator();
+            else if (firstChar=='>') {
+                String submenu = value.substring(2,value.length()-1);
+                Menu menu = addSubMenu(pluginsMenu, submenu);
+                if (submenu.equals("Shortcuts")) shortcutsMenu = menu;
+                else if (submenu.equals("Utilities")) utilitiesMenu = menu;
+                else if (submenu.equals("Macros")) macrosMenu = menu;
+            } else addPluginItem(pluginsMenu, value);
+        }
+        userPluginsIndex = pluginsMenu.getItemCount();
+
+    **The `>` form is a submenu declared in the props file rather than in source**, which
+    is why the Plugins menu is the one top-level menu whose *shape* is data:
+    `plug-in01`-`plug-in04` are `>"Macros"`, `>"Shortcuts"`, `>"Utilities"` and `>"New_"`,
+    and `plug-in05`-`plug-in06` are two ordinary rows. `substring(2, len-1)` strips the
+    `>` and the quotes.
+
+    Note it calls `addSubMenu` **directly**, not `getMenu(path, true)` — so these four
+    submenus never enter the `menus` cache, and `getPluginsSubmenu("Utilities")` (`:892`)
+    would miss them. That is why ij1 keeps a field for three of the four. `New ` gets no
+    field and nothing needs one.
+
+    `userPluginsIndex` is where #69's alphabetical insert starts, recorded here because
+    this is the line that fixes it.
+    """
+    global _plugins_menu, _shortcuts_menu, _utilities_menu, _macros_menu
+    global _user_plugins_index
+    from pyfiji.ij1 import prefs
+
+    _plugins_menu = get_menu("Plugins")                              # :566
+    for count in range(1, 100):                                      # :567
+        value = prefs.get_string(f"plug-in{(count // 10) % 10}{count % 10}")   # :568
+        if value is None:
+            break                                                    # :569-570
+        first_char = value[0]                                        # :571
+        if first_char == "-":
+            _plugins_menu.add_separator()                            # :572-573
+        elif first_char == ">":                                      # :574
+            submenu_name = value[2:-1]                               # :575
+            menu = add_sub_menu(_plugins_menu, submenu_name)         # :577
+            if submenu_name == "Shortcuts":
+                _shortcuts_menu = menu                               # :578-579
+            elif submenu_name == "Utilities":
+                _utilities_menu = menu                               # :580-581
+            elif submenu_name == "Macros":
+                _macros_menu = menu                                  # :582-583
+        else:
+            add_plugin_item(_plugins_menu, value)                     # :585
+    _user_plugins_index = _plugins_menu.item_count                    # :587-589
+
+
+def add_menu_bar():
+    """`Menus.addMenuBar`, `Menus.java:95-283` — every row, in ij1's own order.
+
+    Line for line, so the citations in the body are the whole documentation of *what* is
+    here. What the docstring is for is the four things a reader cannot see from the lines.
+
+    **The order is the point, and it is not the order of the screen.** `File`'s rows are
+    added at `:112`-`:137` and then `Quit` at `:266-267`, after every other menu and after
+    `installPlugins` — because the comment at `:265` says *"make sure Quit is the last
+    item in the File menu"* and the plugins pass can append to `File ▸ Import` and
+    `File ▸ Save As`. So a port that built the File menu in one block would put `Quit`
+    above rows Fiji puts below it.
+
+    **`Analyze ▸ Histogram` is the one platform branch in the whole method** (`:222-227`):
+    on macOS the row is added with no accelerator and `Ctrl+H` is registered in the
+    shortcut table by hand, everywhere else the row carries it. ADR 0001 pins the Windows
+    branch, so `else` is transcribed and the Mac arm is a comment — the same rule
+    `menu_font_size`'s Windows ceiling follows.
+
+    **`Window ▸ Main Window [enter]`'s label is computed** (`:235-236`):
+    `IJ.isWindows()?"enter":"return"`, and the bracket is part of the *label* rather than
+    a shortcut, because `convertShortcutToCode` returns 0 for a five-letter token and
+    `addPlugInItem` is given `0` anyway. So the row really is called
+    `Main Window [enter]`, brackets and all, and `Put Behind [tab]` likewise.
+
+    **Two commands are registered with no row at all** (`:275-277`): `Lena (68K)` and
+    `Bridge (174K)`, sample images ij1 removed from the menu and left in the table so a
+    macro that names them still works. Transcribed, because they are the precedent for
+    every label `executer` knows and the menu does not — and because a test that
+    compared `get_commands()` against the tree would otherwise call them a bug.
+
+    Returns the `MenuBar`. `mbar.setFont` (`:270`), `ij.setMenuBar` (`:271-273`) and the
+    `error`/`pluginError`/`jarError` accumulation (`:279-282`) are AWT and #69's; the font
+    is applied by `ui/main_window` from `menu_font_size`.
+    """
+    global _menu_separators
+    reset_menu_bar()                                                 # :99-107
+    setup_plugins_and_macros_paths()                                 # :109
+
+    file = get_menu("File")                                          # :110
+    get_menu("File>New", True)                                       # :111
+    add_plug_in_item(file, "Open...", 'ij.plugin.Commands("open")',
+                     VK_O, False)                                    # :112
+    add_plug_in_item(file, "Open Next", "ij.plugin.NextImageOpener",
+                     VK_O, True)                                     # :113
+    open_samples = get_menu("File>Open Samples", True)                # :114
+    open_samples.add_separator()                                     # :115
+    add_plug_in_item(open_samples, "Cache Sample Images ",
+                     'ij.plugin.URLOpener("cache")', 0, False)        # :116
+    add_open_recent_sub_menu(file)                                   # :117
+    get_menu("File>Import", True)                                    # :118
+    # `:119-122` — the one submenu `addMenuBar` builds with `new Menu` rather than
+    # through `getMenu`, so it is **not** in the `menus` cache and no props family
+    # backs it. Its seven rows are `SimpleCommands` at seven arguments.
+    show_folder_menu = Menu("Show Folder")                           # :119
+    file.add(show_folder_menu)                                       # :121
+    for label, arg in (("Image", "showdirImage"),                    # :123-129
+                       ("Plugins", "showdirPlugins"),
+                       ("Macros", "showdirMacros"),
+                       ("LUTs", "showdirLuts"),
+                       ("ImageJ", "showdirImageJ"),
+                       ("temp", "showdirTemp"),
+                       ("Home", "showdirHome")):
+        add_plug_in_item(show_folder_menu, label,
+                         f'ij.plugin.SimpleCommands("{arg}")', 0, False)
+    file.add_separator()                                             # :130
+    add_plug_in_item(file, "Close", 'ij.plugin.Commands("close")',
+                     VK_W, False)                                    # :131
+    add_plug_in_item(file, "Close All", 'ij.plugin.Commands("close-all")',
+                     VK_W, True)                                     # :132
+    add_plug_in_item(file, "Save", 'ij.plugin.Commands("save")',
+                     VK_S, False)                                    # :133
+    get_menu("File>Save As", True)                                   # :134
+    add_plug_in_item(file, "Revert", 'ij.plugin.Commands("revert")',
+                     VK_R, True)                                     # :135
+    file.add_separator()                                             # :136
+    add_plug_in_item(file, "Page Setup...",
+                     'ij.plugin.filter.Printer("setup")', 0, False)   # :137
+    add_plug_in_item(file, "Print...", 'ij.plugin.filter.Printer("print")',
+                     VK_P, False)                                    # :138
+
+    edit = get_menu("Edit")                                          # :140
+    add_plug_in_item(edit, "Undo", 'ij.plugin.Commands("undo")',
+                     VK_Z, False)                                    # :141
+    edit.add_separator()                                             # :142
+    add_plug_in_item(edit, "Cut", 'ij.plugin.Clipboard("cut")', VK_X, False)    # :143
+    add_plug_in_item(edit, "Copy", 'ij.plugin.Clipboard("copy")', VK_C, False)  # :144
+    add_plug_in_item(edit, "Copy to System", 'ij.plugin.Clipboard("scopy")',
+                     0, False)                                       # :145
+    add_plug_in_item(edit, "Paste", 'ij.plugin.Clipboard("paste")',
+                     VK_V, False)                                    # :146
+    add_plug_in_item(edit, "Paste Control...", "ij.plugin.frame.PasteController",
+                     0, False)                                       # :147
+    edit.add_separator()                                             # :148
+    add_plug_in_item(edit, "Clear", 'ij.plugin.filter.Filler("clear")',
+                     0, False)                                       # :149
+    add_plug_in_item(edit, "Clear Outside", 'ij.plugin.filter.Filler("outside")',
+                     0, False)                                       # :150
+    add_plug_in_item(edit, "Fill", 'ij.plugin.filter.Filler("fill")',
+                     VK_F, False)                                    # :151
+    add_plug_in_item(edit, "Draw", 'ij.plugin.filter.Filler("draw")',
+                     VK_D, False)                                    # :152
+    add_plug_in_item(edit, "Invert", 'ij.plugin.filter.Filters("invert")',
+                     VK_I, True)                                     # :153
+    edit.add_separator()                                             # :154
+    get_menu("Edit>Selection", True)                                 # :155
+    get_menu("Edit>Options", True)                                   # :156
+
+    image = get_menu("Image")                                        # :158
+    image_type = get_menu("Image>Type")                              # :159
+    for label in ("8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color"):
+        add_checkbox_item(image_type, label,
+                          f'ij.plugin.Converter("{label}")')          # :160-164
+    # `:165` — `imageType.add(new MenuItem("-"))`, not `addSeparator()`. The tenth row
+    # of `Image ▸ Type`, and #22's finding: the inventory counts nine checkboxes as ten
+    # and so loses it, which made this submenu 240 px against Fiji's 269.
+    image_type.add(MenuItem("-"))                                    # :165
+    for label in ("RGB Stack", "HSB Stack", "HSB (32-bit)", "Lab Stack"):
+        add_checkbox_item(image_type, label,
+                          f'ij.plugin.Converter("{label}")')          # :166-169
+    image.add(image_type)                                            # :170
+    image.add_separator()                                            # :172
+    get_menu("Image>Adjust", True)                                    # :173
+    add_plug_in_item(image, "Show Info...", "ij.plugin.ImageInfo", VK_I, False)  # :174
+    add_plug_in_item(image, "Properties...",
+                     "ij.plugin.filter.ImageProperties", VK_P, True)  # :175
+    get_menu("Image>Color", True)                                     # :176
+    get_menu("Image>Stacks", True)                                    # :177
+    get_menu("Image>Stacks>Animation_", True)                         # :178
+    get_menu("Image>Stacks>Tools_", True)                             # :179
+    get_menu("Image>Hyperstacks", True)                               # :180
+    image.add_separator()                                             # :181
+    add_plug_in_item(image, "Crop", 'ij.plugin.Resizer("crop")', VK_X, True)    # :182
+    add_plug_in_item(image, "Duplicate...", "ij.plugin.Duplicator", VK_D, True)  # :183
+    add_plug_in_item(image, "Rename...", 'ij.plugin.SimpleCommands("rename")',
+                     0, False)                                        # :184
+    add_plug_in_item(image, "Scale...", "ij.plugin.Scaler", VK_E, False)        # :185
+    get_menu("Image>Transform", True)                                 # :186
+    get_menu("Image>Zoom", True)                                      # :187
+    get_menu("Image>Overlay", True)                                   # :188
+    image.add_separator()                                             # :189
+    get_menu("Image>Lookup Tables", True)                             # :190
+
+    process = get_menu("Process")                                     # :192
+    add_plug_in_item(process, "Smooth", 'ij.plugin.filter.Filters("smooth")',
+                     VK_S, True)                                      # :193
+    add_plug_in_item(process, "Sharpen", 'ij.plugin.filter.Filters("sharpen")',
+                     0, False)                                        # :194
+    add_plug_in_item(process, "Find Edges", 'ij.plugin.filter.Filters("edge")',
+                     0, False)                                        # :195
+    add_plug_in_item(process, "Find Maxima...",
+                     "ij.plugin.filter.MaximumFinder", 0, False)      # :196
+    add_plug_in_item(process, "Enhance Contrast...",
+                     "ij.plugin.ContrastEnhancer", 0, False)          # :197
+    get_menu("Process>Noise", True)                                   # :198
+    get_menu("Process>Shadows", True)                                 # :199
+    get_menu("Process>Binary", True)                                  # :200
+    get_menu("Process>Math", True)                                    # :201
+    get_menu("Process>FFT", True)                                     # :202
+    get_menu("Process>Filters", True)                                 # :203
+    process.add_separator()                                           # :204
+    get_menu("Process>Batch", True)                                   # :205
+    add_plug_in_item(process, "Image Calculator...",
+                     "ij.plugin.ImageCalculator", 0, False)           # :206
+    add_plug_in_item(process, "Subtract Background...",
+                     "ij.plugin.filter.BackgroundSubtracter", 0, False)   # :207
+    # `:208` — `addItem`, not `addPlugInItem`: **the one row in the whole tree ij1 adds
+    # without registering a class for it.** `Executer.runCommand`'s `repeatingCommand`
+    # rung is what answers it, which is why the inventory has no command-table entry for
+    # this label and why that is not a hole.
+    add_item(process, "Repeat Command", VK_R, False)                  # :208
+
+    analyze_menu = get_menu("Analyze")                                # :210
+    add_plug_in_item(analyze_menu, "Measure", "ij.plugin.filter.Analyzer",
+                     VK_M, False)                                     # :211
+    add_plug_in_item(analyze_menu, "Analyze Particles...",
+                     "ij.plugin.filter.ParticleAnalyzer", 0, False)   # :212
+    add_plug_in_item(analyze_menu, "Summarize",
+                     'ij.plugin.filter.Analyzer("sum")', 0, False)    # :213
+    add_plug_in_item(analyze_menu, "Distribution...",
+                     "ij.plugin.Distribution", 0, False)              # :214
+    add_plug_in_item(analyze_menu, "Label",
+                     'ij.plugin.filter.Filler("label")', 0, False)    # :215
+    add_plug_in_item(analyze_menu, "Clear Results",
+                     'ij.plugin.filter.Analyzer("clear")', 0, False)  # :216
+    add_plug_in_item(analyze_menu, "Set Measurements...",
+                     'ij.plugin.filter.Analyzer("set")', 0, False)    # :217
+    analyze_menu.add_separator()                                      # :218
+    add_plug_in_item(analyze_menu, "Set Scale...",
+                     "ij.plugin.filter.ScaleDialog", 0, False)        # :219
+    add_plug_in_item(analyze_menu, "Calibrate...",
+                     "ij.plugin.filter.Calibrator", 0, False)         # :220
+    # `:221-226` — the macOS arm adds the row with no accelerator and puts `Ctrl+H` in
+    # the shortcut table by hand. ADR 0001 pins Windows, so this is `:226`'s else.
+    add_plug_in_item(analyze_menu, "Histogram", "ij.plugin.Histogram",
+                     VK_H, False)                                     # :226
+    add_plug_in_item(analyze_menu, "Plot Profile", 'ij.plugin.Profiler("plot")',
+                     VK_K, False)                                     # :227
+    add_plug_in_item(analyze_menu, "Surface Plot...",
+                     "ij.plugin.SurfacePlotter", 0, False)            # :228
+    get_menu("Analyze>Gels", True)                                    # :229
+    get_menu("Analyze>Tools", True)                                   # :230
+
+    # `:232-233` — ij1's own comment: *"the plugins will be added later, after a
+    # separator"*. So the Plugins menu exists and holds its props-declared shape before
+    # `installPlugins` runs, which is what `userPluginsIndex` records.
+    add_plugins_menu()                                                # :233
+
+    window = get_menu("Window")                                       # :235
+    add_plug_in_item(window, "Show All", 'ij.plugin.WindowOrganizer("show")',
+                     VK_CLOSE_BRACKET, False)                         # :236
+    # `:237-238` — the label is computed and the bracket is part of it; see the docstring.
+    key = "enter"                                                     # IJ.isWindows()
+    add_plug_in_item(window, f"Main Window [{key}]",
+                     'ij.plugin.WindowOrganizer("imagej")', 0, False)  # :238
+    add_plug_in_item(window, "Put Behind [tab]", 'ij.plugin.Commands("tab")',
+                     0, False)                                        # :239
+    add_plug_in_item(window, "Cascade", 'ij.plugin.WindowOrganizer("cascade")',
+                     0, False)                                        # :240
+    add_plug_in_item(window, "Tile", 'ij.plugin.WindowOrganizer("tile")',
+                     0, False)                                        # :241
+    # `:242` — the trailing separator, with the runtime window list inserted after it.
+    # #27 made it a drawn row; what PyFiji lists there is still open (map #64's fog).
+    window.add_separator()                                            # :242
+
+    help_menu = get_menu("Help")                                      # :244
+    add_plug_in_item(help_menu, "ImageJ Website...",
+                     "ij.plugin.BrowserLauncher", 0, False)           # :245
+    help_menu.add_separator()                                         # :246
+    # `IJ.URL2` is `https://wsr.imagej.net` (`IJ.java:99`), so the argument is the
+    # concatenation ij1 builds rather than a literal in the source line.
+    add_plug_in_item(help_menu, "Dev. Resources...",
+                     'ij.plugin.BrowserLauncher'
+                     '("https://wsr.imagej.net/developer/index.html")',
+                     0, False)                                        # :247
+    add_plug_in_item(help_menu, "Macro Functions...",
+                     'ij.plugin.BrowserLauncher'
+                     '("https://wsr.imagej.net/developer/macro/functions.html")',
+                     0, False)                                        # :248
+    examples_menu = get_examples_menu()                               # :249
+    add_plug_in_item(examples_menu, "Open as Panel",
+                     'ij.plugin.SimpleCommands("opencp")', 0, False)   # :250
+    help_menu.add(examples_menu)                                      # :251
+    help_menu.add_separator()                                         # :252
+    add_plug_in_item(help_menu, "Update ImageJ...", "ij.plugin.ImageJ_Updater",
+                     0, False)                                        # :253
+    add_plug_in_item(help_menu, "Release Notes...",
+                     'ij.plugin.BrowserLauncher("https://wsr.imagej.net/notes.html")',
+                     0, False)                                        # :254
+    add_plug_in_item(help_menu, "Refresh Menus",
+                     'ij.plugin.ImageJ_Updater("menus")', 0, False)   # :255
+    help_menu.add_separator()                                         # :256
+    get_menu("Help>About Plugins", True)                              # :257
+    add_plug_in_item(help_menu, "About ImageJ...", "ij.plugin.AboutBox",
+                     0, False)                                        # :258
+
+    # `:260-263` — `if (applet==null)`, and there is no applet. **`menuSeparators` is
+    # created here and nowhere else**, which is what turns `addPluginSeparatorIfNeeded`
+    # from inert to live for everything below this line.
+    _menu_separators = {}                                             # :261
+    install_plugins()                                                 # :262
+
+    # `:265-267` — ij1's own comment: *"make sure Quit is the last item in the File
+    # menu"*. See the docstring: this is why File is not built in one block.
+    file.add_separator()                                              # :266
+    add_plug_in_item(file, "Quit", 'ij.plugin.Commands("quit")', 0, False)      # :267
+
+    # `:275-277` — two commands, no rows. Deleted sample images, kept in the table.
+    _plugins_table["Lena (68K)"] = 'ij.plugin.URLOpener("lena-std.tif")'
+    _plugins_table["Bridge (174K)"] = 'ij.plugin.URLOpener("bridge.gif")'
+
+    return _mbar
 
 
 # ---------------------------------------------------------------------------

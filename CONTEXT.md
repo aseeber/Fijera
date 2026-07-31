@@ -42,6 +42,15 @@ upstream revision. Contrast **scaffolding**.
 something plausible and will be replaced once the corresponding ij1 class is
 transcribed.
 
+**The menu table was the largest piece of it and it is gone**
+([#68](https://github.com/aseeber/PyFiji/issues/68)). For nine tickets `ij1/menus.py` opened
+with the word and said of its own table *"do not cite this table as ij1 behaviour"*; the tree
+is now built by `Menus.addMenuBar` out of the vendored `IJ_Props.txt` and the imperative rows.
+So a document that calls that module scaffolding is describing the state it was written in —
+several ADRs do, each with a note. Nothing else in `src/pyfiji/ij1/` carries the label today;
+what remains are **seams**, which is a different thing: a named absence with a ticket, not a
+plausible stand-in.
+
 **Route** — which of the JDK's two front doors a file's bytes went through before ij1 saw
 them: `Toolkit.createImage`, reaching `sun.awt.image.*`, or `ImageIO.read`, reaching
 `com.sun.imageio.plugins.*`. **The route and not the format is what decides the
@@ -383,7 +392,9 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-eight standing cautions. A reference asset nobody diffs against is not evidence.
+Thirty-nine standing cautions. A line can be redundant in the original and still worth
+transcribing, and mutation testing is how you find out which. A reference asset nobody
+diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -1300,6 +1311,29 @@ matching, read them for the **knob** before you cost a reimplementation — the 
 kept the old behaviour reachable, because someone needed compatibility before you did. Then
 measure the knob's *blast radius*, not only its effect on the case that led you there. Then
 check each binding separately: sharing a C library is not sharing an API.
+
+**A line can be redundant in the original.** Porting `Menus.addMenuBar`
+([#68](https://github.com/aseeber/PyFiji/issues/68)) produced two mutants that survived
+because the lines they broke *do nothing* — in ij1 as well as here.
+`addSubMenu`'s `if (count==1) menu.add(submenu)` is unreachable on the path it appears to
+guard, because the `break` two lines above fires first; and `addOpenRecentSubMenu`'s
+`menu.add(openRecentMenu)` re-attaches a submenu `getMenu` has already attached. Both are
+inert only because `java.awt.Menu.add` **moves** rather than copies — which is itself a
+line worth transcribing, and the mutant that deletes *it* dies at once.
+
+Three lessons, and the third is the one that generalises. Transcribe the redundant line
+anyway: it is in the upstream and a reader following a citation must land somewhere true.
+**Say in the docstring that it is redundant**, because the obvious reading credits it with
+the behaviour and a later ticket would then build on a false model. And **do not write a
+test that asserts the redundant line** — the test would pass, name the wrong cause, and
+survive the mutation that matters. What the survivors are evidence of is a docstring that
+was wrong, not a test that was missing; the fix is to move the mutant to the line that
+does the work (`break` above the attach, `getMenu(path, true)` for the collision) and let
+the true claim be what fails.
+
+`CONTEXT.md`'s twelfth caution is the near-inverse — a line that looks dead and is not —
+and the two together are why *"which line is load-bearing"* is a question to answer by
+experiment rather than by reading.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

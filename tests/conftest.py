@@ -68,6 +68,24 @@ def _marshal_on_the_main_thread():
         "(dialog, show_image, file_dialog) will now hang rather than fail")
 
 
+@pytest.fixture(autouse=True)
+def _fresh_menu_bar():
+    """Drop the built menu bar after every test — PyFiji's own, and process-wide state.
+
+    `menus.menu_bar()` builds lazily and caches, which is `Menus.getCommands`' own
+    `if (pluginsTable==null) IJ.init()` (`Menus.java:1342-1343`). A JVM gets a fresh set of
+    statics per launch; a pytest process does not, so a test that appended an install's
+    rows through `tests/fiji_rows.install` — or one that pointed `--ijpath` somewhere —
+    would otherwise hand the next test a tree it never asked for. `prefs.reset` clears the
+    same state for the same reason and is not enough on its own: only two test modules
+    call it.
+
+    After rather than before, so a test that wants to inspect the tree it built still can.
+    """
+    yield
+    menus.reset_menu_bar()
+
+
 @contextlib.contextmanager
 def lock_held_elsewhere(imp):
     """Hold `imp`'s lock on another thread for the body of the `with`.

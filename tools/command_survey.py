@@ -82,11 +82,27 @@ WAYFINDER = ROOT / "docs" / "wayfinder"
 
 IJ1_JAR_PREFIX = "ij-"          # `ij-1.54p.jar`: the only source this project transcribes
 
-#: `ij1/menus.py:598` renders a submenu it has no table for as this single row. It is
-#: scaffolding on purpose, so it is not a transcription error — but it is a label no
-#: Fiji has, and counting them is the clearest measure of how much menu is still
-#: hollow. Named here so `--check` can tell a placeholder from an invented label.
+#: What `menus.submenu_items` rendered a submenu it had no table for as, up to #68 — one
+#: row reading `(contents)`, scaffolding on purpose rather than a transcription error, and
+#: the clearest measure of how much menu was still hollow. **28 of them before that ticket
+#: and none after**, because `Menus.addMenuBar` is ported and there is nothing left to
+#: stand in for. Kept as the name `--check` asserts *against*: a placeholder reappearing
+#: is a table coming back, which is a different failure from an invented label and worth
+#: saying differently.
 PLACEHOLDER = "(contents)"
+
+#: How many rows PyFiji may show that answer a click with **nothing at all** — the failure
+#: mode #15 called worse than a row that is not there, and #67 asked for as a ratchet.
+#:
+#: **155 before #68 and 1 after.** The one is `Process ▸ Repeat Command`, which ij1 adds
+#: with `addItem` rather than `addPlugInItem` (`Menus.java:208`) and names no class for; it
+#: is answered there by `Executer.runCommand`'s `repeatingCommand` rung, which is
+#: [#70](https://github.com/aseeber/PyFiji/issues/70)'s. So the floor is not zero and
+#: reaching zero means building that ladder rather than inventing a class.
+#:
+#: Checked in **both** directions on purpose. Exceeding it is a regression; falling below
+#: it without lowering the number is how a ratchet quietly stops being one.
+SILENT_ROW_RATCHET = 1
 
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
 #: rather than tested for one at a time. There are two here and **three in the
@@ -568,7 +584,13 @@ def pyfiji_rows():
             if act.isSeparator():
                 continue
             sub = act.menu()
-            label = act.text().split("\t")[0].replace("&", "")
+            # `&&` back to `&`, not `&` to nothing: `ui/main_window.qt_label` doubles the
+            # ampersand because Qt reads a single one as a mnemonic marker, so undoing that
+            # is what recovers ij1's label. Stripping instead — which this line did until
+            # #68 — turned `Memory & Threads...` into `Memory  Threads...` and reported it
+            # here as a label no Fiji menu has. The old spelling was harmless while no
+            # label had an ampersand and wrong the moment the tree came out of the file.
+            label = act.text().split("\t")[0].replace("&&", "&")
             if sub is not None:
                 walk(sub, f"{prefix} > {label}")
                 continue
@@ -585,7 +607,7 @@ def pyfiji_rows():
     for act in win.menubar.actions():
         sub = act.menu()
         if sub is not None:
-            walk(sub, act.text().replace("&", ""))
+            walk(sub, act.text().replace("&&", "&"))
     _PYFIJI = (out, executer.COMMANDS)
     return _PYFIJI
 
@@ -622,33 +644,62 @@ def pane_pyfiji(report):
     else:
         report.ok("every row PyFiji shows sits where Fiji shows it")
 
-    unknown = sorted(l for l in commands if l not in ref_labels)
+    # **Fiji's own command table holds two labels its menu does not**, and PyFiji
+    # transcribes both since #68: `Menus.java:275-277` puts `Lena (68K)` and
+    # `Bridge (174K)` in `pluginsTable` with no row — sample images ij1 removed from the
+    # menu and left callable from a macro. `command-inventory-orphans.tsv` is the
+    # measurement of exactly that, every label in `Menus.getCommands()` with no
+    # `MenuItem`, so the test is against menu labels **plus** orphans. Widening it is not
+    # a loosening: the orphan file is two rows and reading it is what says which two.
+    known = ref_labels | {r["label"] for r in read_tsv("command-inventory-orphans.tsv")}
+    unknown = sorted(l for l in commands if l not in known)
     if unknown:
         report.fail(f"{len(unknown)} registered command(s) with a label Fiji does not have")
         table([(l,) for l in unknown], [50])
     else:
         report.ok(f"all {len(commands)} registered commands name a label Fiji has")
 
+    # **A ratchet at zero, as of #68.** The placeholder was `menus.submenu_items`' answer
+    # for a submenu no table described, and there is no such answer any longer: every
+    # submenu `add_menu_bar` creates it also fills, and a submenu with no props family is
+    # never attached (`addSubMenu`'s `if (count==1) menu.add(submenu)`). So this stops being
+    # a count to watch shrink and becomes an assertion — a placeholder reappearing means
+    # something has gone back to standing in for rows instead of reading them.
+    if holes:
+        report.fail(f"{len(holes)} `{PLACEHOLDER}` row(s) — the tree is built, so a "
+                    f"placeholder means a table has come back")
+        table([(r["path"],) for r in holes], [60])
+    else:
+        report.ok(f"no `{PLACEHOLDER}` row anywhere: every submenu is built, not stood in for")
+
     # Not a failure -- this is the plan, and the number is the point.
     built = [l for l, (f, _a) in commands.items() if is_built(f)]
     shown = {r["label"] for r in ours}
+    silent = [r for r in ours if not r["registered"]]
     report.note()
-    # What the placeholders stand for: the rows Fiji actually has *under those
-    # parents*, not every deep row in the bar.
-    behind = 0
-    for hole in holes:
-        parent = hole["path"].rsplit(" > ", 1)[0] + " > "
-        behind += sum(1 for r in ref if r["path"].startswith(parent))
-    report.note(f"{len(holes)} submenus open onto a single `{PLACEHOLDER}` row and "
-                f"nothing else,")
-    # `len(holes)` and not a literal: the count was written down as 29 and #47 took it
-    # to 28, so the sentence would have contradicted the one above it.
-    report.note(f"standing in for the {behind} rows Fiji has behind those same "
-                f"{len(holes)} titles.")
     report.note(f"of Fiji's {len(ref)} leaves, PyFiji puts {len(shown & ref_labels)} on screen,")
     report.note(f"registers {len(commands)} of them, and runs {len(built)}.")
-    report.note(f"{len([r for r in ours if not r['registered']])} rows PyFiji shows "
-                f"answer a click with nothing at all.")
+    report.note(f"{len(silent)} rows PyFiji shows answer a click with nothing at all.")
+
+    # **The second ratchet, and the one #67 asked for.** A row that is labelled, enabled and
+    # silent is the failure mode #39 found `Edit ▸ Undo` in and #15 called worse than a row
+    # that is not there, so the count may fall and may not rise. 155 before #68 and **1**
+    # after, because the refusal loop now walks the whole command table rather than four
+    # named submenus: what is left is `Process ▸ Repeat Command`, the one row in the tree
+    # ij1 adds with `addItem` and names no class for (`Menus.java:208`).
+    #
+    # A literal, deliberately. Reading it off `len()` would make the assertion a tautology,
+    # and the whole point is that a ticket which adds a silent row has to come here and say
+    # so — which is also the moment to ask whether it should have refused by name instead.
+    if len(silent) > SILENT_ROW_RATCHET:
+        report.fail(f"{len(silent)} silent rows against a ratchet of "
+                    f"{SILENT_ROW_RATCHET} — a row that is labelled, enabled and silent "
+                    f"is worse than one that is not there")
+        table([(r["path"],) for r in silent], [60])
+    elif len(silent) < SILENT_ROW_RATCHET:
+        report.fail(f"{len(silent)} silent rows against a ratchet of "
+                    f"{SILENT_ROW_RATCHET} — good news, and the ratchet has to come down "
+                    f"with it or it stops being one")
 
     # `File ▸ Open Samples` counted on its own, because #45 is the one milestone whose
     # scope is a whole submenu and the global `runs 30` cannot show whether it is finished.
