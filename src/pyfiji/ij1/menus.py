@@ -622,9 +622,10 @@ FIJI_SUBMENU_ITEMS = {
     #
     # **Two separators, where the ticket said none.** The submenu is 45 items: ij1's
     # thirty, ij1's own separator and `Cache Sample Images ` (both in `CODE_ROWS`),
-    # then these thirteen. #45's spec read `command-inventory.tsv`, and
-    # `tools/command_inventory.js` counts separators and then `continue`s past them,
-    # so a submenu's shape is unmeasured there by construction.
+    # then these thirteen. #45's spec read `command-inventory.tsv`, and at the time
+    # `tools/command_inventory.js` counted separators and then `continue`d past them,
+    # so a submenu's shape was unmeasured there by construction. #65 made every
+    # separator a row with an `idx`, so both references now agree on the shape.
     #
     # The six URL rows are the only Fiji-added rows in this whole tree that ij1
     # **can** name a class for: their command-table entry is

@@ -32,19 +32,26 @@ pinned by SHA-256 (`tools/samples_survey.py`, one network run, no Fiji).
 #45's spec and #47's ticket both open with *"No separators anywhere in this submenu"*,
 stated as a measured fact. The submenu has **three**, at indices 30, 32 and 39 of 45.
 
-The premise came from [`command-inventory.tsv`](command-inventory.tsv), and **that file
-cannot hold a separator**. `tools/command_inventory.js` walks every menu leaf in Fiji and
-does
+The premise came from [`command-inventory.tsv`](command-inventory.tsv), and at the time
+**that file could not hold a separator**. `tools/command_inventory.js` walked every menu
+leaf in Fiji and did
 
 ```js
 if (label === "-") { separators++; continue; }
 ```
 
-so its 101 separators arrive as one number in the env table and none of them as a row.
-A submenu's shape is unmeasured there by construction, and a table with no separator rows
-looks exactly like a menu with no separators. This is now CONTEXT.md's **thirtieth**
-standing caution and a hazard in [`../agents/measuring.md`](../agents/measuring.md);
-`command-inventory.md` carries the limitation where the file is described.
+so its 101 separators arrived as one number in the env table and none of them as a row.
+A submenu's shape was unmeasured there by construction, and a table with no separator rows
+looks exactly like a menu with no separators. This is CONTEXT.md's **thirtieth** standing
+caution and a hazard in [`../agents/measuring.md`](../agents/measuring.md).
+
+> **The filter is gone** ([#65](https://github.com/aseeber/PyFiji/issues/65)). Every
+> structural item is a row, `kind` distinguishes `separator` from `item`, and `idx` is the
+> row's position inside its own menu — so the whole-tree reference and this submenu's own
+> walk now agree on the shape as well as the labels, and
+> `tests/test_open_samples.py::test_the_forty_five_rows_are_the_inventorys_own_order`
+> asserts all 45. The caution stands on its own merits: what made it worth writing down
+> was that the asset could not express the fact, not that this particular filter existed.
 
 Two readings contradicted the premise *before* anything was measured, and both were
 already in the repository:
