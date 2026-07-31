@@ -1,0 +1,185 @@
+---
+status: accepted
+date: 2026-07-30
+deciders: aseeber
+supersedes:
+superseded-by:
+---
+
+# 18. Three refusal classes, keyed off the row's target rather than off what generated it
+
+## Context
+
+[Decide what a click says on a row PyFiji will never
+build](https://github.com/aseeber/PyFiji/issues/67) asked how many honest answers a
+click has on a row PyFiji does not run, and drew five row kinds off
+[#65](https://github.com/aseeber/PyFiji/issues/65)'s `generator` column. Every build
+ticket on [map #64](https://github.com/aseeber/PyFiji/issues/64) emits these sentences,
+so deciding it after the first one would mean rewriting the rest.
+
+`executer` has two refusal classes today. `NotBuilt` names the ij1 class a row would
+have reached; `NeedsMechanism` names what **PyFiji** lacks once it has that class. Both
+raise `NotTranscribed`, which `Executer.run` re-raises by identity so PyFiji's own
+shortfall is never filed as an ij1 exception report.
+
+Three measured facts constrain the answer, and two of them contradict the ticket.
+
+**`generator` is the wrong axis, and the inventory says so in both directions.** It
+records where the row's *title* came from, not what its click would reach, and 15 leaves
+disagree:
+
+- **6 `jar` rows name `ij.*` classes** — five `ij.plugin.URLOpener` out of
+  `Samples_-2.0.3.jar` and one `ij.plugin.BrowserLauncher` — and PyFiji already *runs*
+  four of them.
+- **7 `ij1-source` rows name third-party classes**: `org.janelia…N5Importer`, three
+  TrackMate entry points, `wrmtrck.wrMTrck_`, `fiji.util.Recent_Commands`,
+  `sc.fiji.compat.PlugInInstaller`. `ij1-source` is the **residue** generator — what is
+  left when nothing else claims a row — so it is the weakest of the seven to key anything
+  off, which #65 said when it published the column.
+- **2 `props` rows name `sc.fiji.compat.*`** — `Memory & Threads...` and
+  `Compile and Run...`, where Fiji overrides ij1's own props value.
+
+Regrouped by the **target** — the command-table entry — the 1065 leaves are:
+
+| rows | target | naming data |
+| --- | --- | --- |
+| 436 | an `ij.*` class | class + argument |
+| 386 | a third-party class | class; a jar on 377, none on 9 |
+| 79 | a `Help ▸ Examples` filename, no table entry | the filename |
+| 56 | `script:File/…​.ijm` | a path inside the install |
+| 49 | `command:org.scijava…` | a name, no class at all |
+| 44 | no table entry — 36 LUTs, 4 macros, `Repeat Command`, a checkbox, 2 popup | nothing |
+| 15 | `File ▸ Open Recent` | nothing |
+
+**ij1 has two missing-target sentences, not one, and the second is reached by exactly
+PyFiji's situation.** #65 found `IJ.error("Unrecognized command: \"" + cmd + "\"")` at
+the end of `Executer.runCommand`'s ladder (`Executer.java:179-180`) — a row with *no*
+table entry that every rung declined. The other is for a row that has one and whose
+class will not load, which is what a missing jar looks like, and `IJ.runPlugIn` splits it
+on `className.startsWith("ij.")` (`IJ.java:209`):
+
+- an `ij.*` class → `IJ.log("Plugin or class not found: \"<class>\"\n(<exception>)")`
+  (`:219-221`) — the log, not a dialog
+- anything else → `runUserPlugIn`, which reports the same string through **`IJ.error`**
+  (`:248-252`) — a modal dialog — but only `if (className.contains("_"))`, and otherwise
+  **says nothing at all**
+
+Measured against the 386: **336 contain `_` and 50 do not** — all four Bio-Formats
+importers (`loci.plugins.LociImporter`), all five `mpicbg.ij.plugin.*`,
+`bdv.ij.BigWarpImagePlusPlugIn`, `fiji.ffmpeg.Importer`, `sc.fiji.compat.Memory`. So on
+50 rows ij1's own answer to a missing jar is silence.
+
+**A label-keyed refusal table is safe.** 1023 distinct labels across the 1065 leaves, 32
+duplicated over 42 rows, and **not one duplicate disagrees on its table entry** — so
+`COMMANDS`' existing label key cannot point two rows at different targets. Checked
+because the alternative would have forced a path key on the whole registry.
+
+## Decision
+
+**Three refusal classes, keyed off the command-table entry.** The axis is the *promise
+the sentence makes*, not the shape of the row:
+
+| class | rows | the promise |
+| --- | --- | --- |
+| `NotBuilt` | 436 | ij1 source exists; a later ticket transcribes it |
+| `NotIj1` | 435 | a real, named target this project does not build |
+| `NeedsMechanism` | 194 | no class to name; a mechanism is owed |
+
+436 + 435 + 194 = 1065, and the partition is the assertion — see 5 below.
+
+### 1. The target decides, not the generator
+
+A refusal reads the entry `Menus` put in the command table and branches on its shape: an
+`ij.*` class, any other class, a `command:`/`script:` name, or no entry at all. The
+`generator` column stays what #65 built it for — evidence about how the row got on
+screen — and is not consulted by a refusal, because on 15 rows it would name the wrong
+promise while naming the right class.
+
+### 2. `NotIj1`, and the name is a fact rather than a ruling
+
+The 386 third-party classes and the 49 `command:` names. It is called `NotIj1` because
+that is a property of the target PyFiji can check at run time — the namespace is not
+`ij.`, or there is no class at all — and [ADR 0008](0008-command-layer.md) makes the
+consequence follow without the class asserting it. *Out of scope* would have been the
+promise stated directly, but its owner is a map that will close, and the class outlives
+the map.
+
+### 3. It cites ij1's sentence and diverges from it deliberately
+
+`IJ.java:219-252` is cited beside PyFiji's own words, and the words are not reused. Two
+reasons:
+
+- **`Plugin or class not found` describes an accident.** In ij1 it means a jar is absent
+  from an install that should have it, and the reader is meant to go and fix that.
+  PyFiji's is a **ruling** — permanent, by this map's own decision — and a sentence that
+  sends a reader looking for a jar PyFiji will never load is a refusal naming the wrong
+  gap, which `CONTEXT.md` argues is worse than a vague one.
+- **The underscore gate would silence 50 rows**, and
+  [#15](https://github.com/aseeber/PyFiji/issues/15) and
+  [#39](https://github.com/aseeber/PyFiji/issues/39) both refused that shape — a row
+  enabled, clickable and completely silent is worse than a row that is not there.
+
+Taking ij1's words *without* the gate was the third option and is also a divergence,
+just an unlabelled one. This one is labelled.
+
+### 4. The sentence names the class and the jar's file name
+
+*"PyFiji does not build `ini.trakem2.New_Project`, which Fiji answers this row from
+`TrakEM2_-1.3.8.jar`"*. Both come out of the same live `plugins.config` scan
+[ADR 0017](0017-menu-row-sources.md) decided on, so the version cannot disagree with the
+install — which retires #67's own worry that the jar and version *"may go stale silently
+when the updater runs"*. That was true of a vendored snapshot and is not true of a live
+read.
+
+**The file name and not the path.** A refusal gets pasted into issues, and after
+`--ijpath` the install sits wherever the launch says. The 9 rows with no jar and the 49
+SciJava names name the target alone.
+
+### 5. What turns `--check` red: a ratchet, tree-wide
+
+`File ▸ Open Samples`' partition assertion generalises to all 1065 — every leaf is
+built, or refuses through one of the three classes, or is silent — and the **silent count
+becomes one number in `tools/command_survey.py` that `--check` fails on exceeding**. It
+is 155 today; each build ticket lowers it and the Destination is zero.
+
+Asserting zero now would leave `--check` red until every build ticket lands, which is
+[ADR 0014](0014-evidence-tiers.md)'s fifteenth caution — an assertion that is red for
+known reasons has stopped being a signal. An allow-list of silent labels would rot. A
+single falling ceiling makes a new silent row impossible to add without making the
+interim red.
+
+### 6. `NeedsMechanism` is unchanged; one premise in its docstring is corrected
+
+It absorbs 194 rows that have **no class at all** — the 36 LUTs, the 15 `Open Recent`
+rows, and the 139 whose target is a macro or script file. Its docstring says *"PyFiji is
+going to have it and still cannot open the row"*, which described the only rows using it
+when [#47](https://github.com/aseeber/PyFiji/issues/47) coined it rather than a condition
+the class enforces: what it does is name what **PyFiji** lacks, and `loadLut` and
+`openRecent` are mechanisms by ADR 0014's own definition — paid once, beneath a command,
+several rows waiting.
+
+This is the `NeedsDecoder` → `NeedsMechanism` conclusion reapplied. That rename happened
+because the word had stopped being true; here the word is true and the sentence beside it
+is not, so the sentence moves and no vocabulary is added.
+
+## Consequences
+
+**The three sentences are three different reader actions**, which is the test the class
+count was chosen against: wait for a ticket, stop waiting, or wait for a mechanism. Five
+classes — one per measured row shape — would have given the reader no fourth or fifth
+action, and two more tables to keep true.
+
+**The 139 script-backed rows all say the same thing**, and ADR 0017 already committed to
+it for four of them: they refuse by naming the missing macro interpreter. `Help ▸
+Examples`' filenames, the 56 `script:` paths and `StartupMacros.fiji.ijm`'s four popup
+rows are one gap wearing three generators.
+
+**`NotIj1` will answer more rows than `NotBuilt` does not.** 435 against 436 — the tree
+is almost exactly half a project PyFiji is porting and half projects it is not, which is
+worth knowing before reading the survey's numbers as progress.
+
+**What this does not decide.** Whether the 194 mechanism rows' *sentences* name one
+mechanism each or share one per source is left to the tickets that build them —
+[#70](https://github.com/aseeber/PyFiji/issues/70) for the LUTs, macros, recent rows and
+examples, and [#72](https://github.com/aseeber/PyFiji/issues/72) for the popup, which has
+no surface yet either way.

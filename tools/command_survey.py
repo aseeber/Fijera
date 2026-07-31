@@ -89,8 +89,14 @@ IJ1_JAR_PREFIX = "ij-"          # `ij-1.54p.jar`: the only source this project t
 PLACEHOLDER = "(contents)"
 
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
-#: rather than tested for one at a time. There are two now (#47): `NotBuilt` names the
-#: ij1 class a row would have reached, and `NeedsMechanism` names what *PyFiji* lacks —
+#: rather than tested for one at a time. There are two here and **three in the
+#: vocabulary** as of ADR 0018 — `NotIj1` joins them in #69, with the first rows read out
+#: of a plugin jar. Not added ahead of that, because `is_built` below tests
+#: `factory.__name__ not in REFUSALS`: a third name would be **inert** rather than wrong,
+#: and an inert entry that looks like coverage is ADR 0014's fifteenth caution. The tuple
+#: is the classes `executer` defines, not the classes it is going to.
+#: `NotBuilt` names the ij1 class a row would have reached, and
+#: `NeedsMechanism` names what *PyFiji* lacks —
 #: which is the only honest message for the `File ▸ Open Samples` rows whose ij1
 #: class is `ij.plugin.URLOpener` — a class #49 and #50 went on to build, which is why
 #: naming it would now be actively misleading for those rows: PyFiji *has* `URLOpener`

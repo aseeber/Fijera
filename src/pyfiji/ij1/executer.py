@@ -242,9 +242,22 @@ class NotBuilt:
 
 
 class NeedsMechanism:
-    """NOT a transcription — what a row answers when the ij1 class is the wrong
-    thing to name, because **PyFiji is going to have it** and still cannot open the
-    row.
+    """NOT a transcription — what a row answers when a **mechanism** is the honest
+    thing to name, because naming a class would not tell a reader what they are
+    waiting on.
+
+    **Two shapes reach here, and #47 only had the first**
+    ([ADR 0018](../../../docs/adr/0018-refusal-classes.md)). One is a row whose ij1
+    class PyFiji *has* and whose gap is further down — the case below, and the reason
+    the paragraphs after it are about `File ▸ Open Samples`. The other is a row with
+    **no class to name at all**: the 36 `Image ▸ Lookup Tables` rows ij1 answers
+    through `Executer`'s `loadLut`, the 15 `File ▸ Open Recent` rows it answers
+    through `openRecent`, and the 139 whose target is a macro or script file rather
+    than a class. `loadLut` and `openRecent` are mechanisms by ADR 0014's own
+    definition — paid once, beneath a command, several rows waiting — so the *word*
+    was already right and only this docstring's premise had to move. Which is the
+    `NeedsDecoder` conclusion below reapplied, in the other direction: there the word
+    had stopped being true, here the sentence beside it had.
 
     `NotBuilt` above says *"ij1 answers this row with `<class>`"*, which is the right
     message while PyFiji has no transcription of that class. `File ▸ Open Samples`

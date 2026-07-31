@@ -66,9 +66,10 @@ stack chrome, the reference apparatus.
 delivery tickets only five transcribed a *command* and the other eight built mechanisms,
 which is why the projection is ~200 tickets and not ~1,700 — and it is also the word a
 refusal uses. `executer.NeedsMechanism` names what **PyFiji** lacks for a row, as against
-`NotBuilt`, which names the ij1 class the row would have reached. Both are honest at
-different moments: `NotBuilt` while PyFiji has no transcription of the class, and
-`NeedsMechanism` once it *has* the class and the gap is further down — the
+`NotBuilt`, which names the ij1 class the row would have reached — see **Refusal** below
+for the third, and for the axis all three are chosen on. `NotBuilt` is honest while PyFiji
+has no transcription of the class; `NeedsMechanism` is honest whenever the gap is a
+mechanism, whether PyFiji has the class or there is **no class to name at all** — the
 `File ▸ Open Samples` rows whose ij1 class is `ij.plugin.URLOpener`, which PyFiji built
 and now opens **every one** of them with — `OPEN_SAMPLES_GAPS` is empty as of
 [#60](https://github.com/aseeber/PyFiji/issues/60), where 25 refused when
@@ -80,6 +81,37 @@ every remaining row whose gap really was a decoder, leaving two that waited on A
 metrics and are now built too. **An empty table is not a dead one** — it is the seam the next
 gap-naming ticket reuses, and the rule that no gap's reason may name a decoder is still
 armed. The thirty-second caution has what let the drift happen.
+
+**Refusal** — what a menu row answers a click with when PyFiji does not run it. There are
+**three**, and the axis is the *promise* the sentence makes rather than the shape of the
+row ([ADR 0018](docs/adr/0018-refusal-classes.md)): `NotBuilt` — wait for a ticket,
+`NotIj1` — stop waiting, `NeedsMechanism` — wait for a mechanism. All three raise
+`NotTranscribed`, which `Executer.run` re-raises by identity so PyFiji's own shortfall is
+never filed as an ij1 exception report.
+
+**Which one a row gets is decided by its target — the command-table entry — and never by
+what generated the row.** The two disagree on 15 of Fiji's leaves in both directions: six
+rows read out of a plugin jar name `ij.*` classes PyFiji already runs, and nine rows the
+inventory attributes to `IJ_Props.txt` or to `Menus.java` name third-party ones. So
+`generator` stays evidence about how a row got on screen, which is what
+[#65](https://github.com/aseeber/PyFiji/issues/65) built it for.
+
+**`NotIj1` is named for a fact, not for a ruling** — the target's namespace is not `ij.`,
+or there is no class at all — because [ADR 0008](docs/adr/0008-command-layer.md) makes the
+consequence follow, and because *out of scope* is a judgement whose owner is a map that
+will close. Its sentence names the class and the **jar's file name**, both from the same
+live `plugins.config` read ([ADR 0017](docs/adr/0017-menu-row-sources.md)), so the version
+cannot disagree with the install; never the path, since a refusal gets pasted into issues
+and `--ijpath` puts the install anywhere.
+
+ij1 has its own two sentences for a target it cannot reach —
+`Unrecognized command: "X"` (`Executer.java:179-180`) and
+`Plugin or class not found: "X"` (`IJ.java:219-252`) — and PyFiji **cites and diverges**
+from both. `not found` describes an accident a reader is meant to go and fix, where
+PyFiji's is permanent; and `runUserPlugIn` only reports when the class name contains an
+underscore, which on this install would leave **50 rows silent**, the shape
+[#15](https://github.com/aseeber/PyFiji/issues/15) and
+[#39](https://github.com/aseeber/PyFiji/issues/39) both refused.
 
 **Measured** — values read out of the **running** install rather than out of
 source: `pyfiji.fiji_toolset`, `pyfiji.fiji_status_bar` and `pyfiji.fiji_menubar`. A
