@@ -1,0 +1,156 @@
+---
+status: accepted
+date: 2026-07-30
+deciders: aseeber
+supersedes:
+superseded-by:
+---
+
+# 17. PyFiji reads the install for the tree, ships only `IJ_Props.txt`, and names the install with ij1's own `-ijpath`
+
+## Context
+
+[Decide where PyFiji's menu rows come from at run time - the install, or bytes it
+ships](https://github.com/aseeber/PyFiji/issues/66) asked whether the menu tree's
+inputs are read out of a Fiji install or vendored into PyFiji, and it named five data
+sources. [Measure the whole menu tree, separators and
+all](https://github.com/aseeber/PyFiji/issues/65) added a sixth and the per-row
+generator table the answer is drawn against.
+
+Four facts constrain it, and three were not in the ticket.
+
+**PyFiji cannot read an install today, and not because nobody wrote the reader.**
+`prefs.imagej_dir()` is `os.getcwd()` — the repo root, which has no `plugins/`. Fed to
+ij1's own `Menus.setupPluginsAndMacrosPaths` (`Menus.java:1000-1058`) that yields
+`ImageJPath = pluginsPath = null`, so no jar row, no LUT row and no macro row is built.
+That is not a shortfall in the read-live option: **ij1 locates an install by being
+launched from inside one and by nothing else**, except the documented `-ijpath` argument
+(`ImageJ.java:741-743` → `Prefs.setHomeDir`) and the `plugins.dir` system property.
+Every rung of `Prefs.getImageJDir`'s ladder resolves to `user.dir` or to one of those
+two overrides.
+
+**`IJ_Props.txt` already has a live-file rung, and its fallback is a copy inside the
+running artifact.** `Prefs.load` (`Prefs.java:307-315`) tries
+`<imagej dir>/IJ_Props.txt` first and only then
+`getResourceAsStream("/IJ_Props.txt")` — the copy shipped inside `ij.jar`. So ij1 itself
+answers the vendor-versus-install question for this one source, in that order, and
+"vendored" is its *second* rung rather than an alternative to reading the install.
+
+**Reading everything live costs 46 ms, warm cache**, against PyFiji's existing ~209 ms
+startup (`PySide6.QtWidgets` 159 ms, `QApplication()` 38 ms, `pyfiji` 12 ms):
+
+| source | cost | yield |
+| --- | --- | --- |
+| 100 jars in `plugins/` → `plugins.config` | 38.2 ms | 94 have one, 70 KB total |
+| `jars/ij-1.54p.jar` → `IJ_Props.txt` | 2.0 ms | 21.8 KB, 472 lines |
+| `plugins/` tree listing | 5.7 ms | 151 entries |
+| `luts/` · `macros/` listing | 0.2 ms | 36 · 5 |
+
+So affordability is not the axis the decision turns on, and there is nothing to cache.
+
+**Without `IJ_Props.txt` there is barely a menu.** Counting the inventory by
+`generator`, what survives with no install data at all is 174 source-authored rows (89
+`Menus.java` calls + 85 `Help ▸ Examples`), `Process ▸ Repeat Command`,
+`Autorun Examples`, and the 15 `Open Recent` rows out of the preferences file PyFiji
+already reads: **191 rows**. That one file is worth **+346**.
+
+## Decision
+
+**Read the install for the tree. Ship exactly one of its inputs — `IJ_Props.txt` — and
+ship it as ij1's own fallback rung, not as an alternative to reading.**
+
+### 1. `--ijpath`, transcribed from ij1's own argument
+
+PyFiji gains `--ijpath <path>`, setting the same `ImageJDir` slot rung 2 of
+`Prefs.getImageJDir` reads, exactly as `ImageJ.java:741-743` does through
+`Prefs.setHomeDir`. The default stays `user.dir`, so a launch that passes nothing
+behaves as it does today. #46 already made the preferences reader and
+`IJ.getDirectory("imagej")` one function, so the flag moves both notions at once — which
+is the whole reason that ticket was a prefactor.
+
+Rung 3, the `plugins.dir` system property, stays a comment for the reason `prefs.py`
+already gives: writing it as live code would claim a reachability Python has not got.
+
+### 2. `IJ_Props.txt` is vendored whole, with both of ij1's rungs
+
+All **378 entries**, parsed by the `prefs.parse_properties` reader that already exists,
+replacing `menus.IJ_PROPS`'s 76 hand-copied keys. An install's loose
+`<imagej dir>/IJ_Props.txt` still wins, because that is `Prefs.load`'s first rung.
+
+This is **not a divergence dressed up as one**. ij1's fallback reads the file out of the
+artifact it is running from; PyFiji's wheel *is* that artifact. The same rung, with the
+wheel playing ij.jar's part.
+
+Nothing new attaches licence-wise: the repo already commits all 378 entries as
+`docs/wayfinder/command-inventory-props.tsv` and 76 of them as live code, and neither
+`ij-1.54p.jar` nor the install's ~400-file `licenses/` directory carries an ImageJ 1.x
+licence document.
+
+### 3. Everything else is read live, and absent without an install
+
+The 94 `plugins.config` files, the 36 `.lut` files, the `macros/` listing, and
+`macros/StartupMacros.fiji.ijm`'s `newMenu` declarations. **No vendored snapshot of any
+of them.** Three reasons, in order of weight:
+
+- **The map already rules out copying a snapshot for the tree**, so doing it for the
+  tree's *input* would need a stated reason and there isn't one.
+- [ADR 0001](0001-fidelity-target.md) already makes the fidelity target a **running**
+  Fiji on this machine. Needing an install for the full tree is that target restated,
+  not a concession to it.
+- These are 93 third-party projects' data, one Fiji version deep, and every one of the
+  383 rows names a class the map rules out of scope to build. A snapshot would freeze
+  another project's bytes into the wheel to produce rows that refuse.
+
+**The macro file is the sharpest case and it decides the same way.** It is the one
+source a *user* edits rather than an install ships — ij1's own `Help...` row in that
+popup says so, answering with *"To customize this menu, edit the line that starts with
+`var pmCmds`"* — so vendoring it would freeze one person's customisation into PyFiji.
+Its rows are parsed from the teammate's own file, and each **refuses by naming the
+missing macro interpreter**, which is the Destination's "answer by refusing by name"
+applied to a source rather than to a class. Whether PyFiji builds a right-click popup at
+all is [The image right-click popup, a surface PyFiji has none
+of](https://github.com/aseeber/PyFiji/issues/72)'s question, not this one's.
+
+### 4. With no install, the menu is short — and that is ij1's behaviour, not a refusal
+
+191 rows plus the vendored file's 346 = **537**. PyFiji does not refuse at startup,
+because ij1 under `ImageJPath == null` does not: it shows the short menu. Inventing a
+failure ij1 has not got would be a divergence in the one direction
+[ADR 0005](0005-fiji-window-target.md) does not license.
+
+### 5. Nothing is cached
+
+46 ms against a 209 ms startup. A cache would need an invalidation rule, and an
+invalidation rule that is wrong is a menu that disagrees with the install it was read
+from — which is the exact failure vendoring was rejected for.
+
+### 6. Three tiers of assertion, because they are three different claims
+
+The row count is now a function of the machine, so one number cannot carry the suite:
+
+- **The vendored floor**, 537 rows, asserted unconditionally on every checkout.
+- **The reader**, against a *synthetic* fixture install the repo builds itself — a few
+  zips holding known `plugins.config` text, a couple of `.lut` files, a macro file. Exact
+  counts against bytes the repo owns, and **no third-party binary committed**.
+- **This desktop**, `--ijpath C:\Utility\Fiji.app` reproducing Fiji's own 1065, which
+  **skips and says why** when the install is absent — `tools/fixture.py`'s rule, whose
+  own argument is that a green tick which measured nothing is worse than a skip.
+
+## Consequences
+
+**PyFiji's menu length is now a property of the launch.** Stated out loud here for the
+same reason `prefs.imagej_dir`'s docstring states its consequence: the effect is
+invisible until a row someone expected is not there.
+
+**`menus.IJ_PROPS` stops being scaffolding and starts being data.** Its 76 keys carry
+per-key comments citing their line in the file — that reading is the value, and it moves
+into the vendored file's own documentation rather than being deleted with the table.
+
+**One thing this ADR does not answer.** The SciJava rows come from neither side: the
+install's own annotation indexes carry `menuPath` on none of them (60 index files, 23
+plugin entries, measured while charting the map), so they are not derivable live, and
+they are not ij1 data to vendor. [The 105 rows no ij1 mechanism
+generates](https://github.com/aseeber/PyFiji/issues/71) owns that, and this decision
+narrows it to "a table, because there is no mechanism" rather than leaving it open.
+**There are 103 of them, not 105** — the 105 was the charting estimate and #65's
+`generator` column is the measurement.

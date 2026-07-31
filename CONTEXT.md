@@ -142,6 +142,25 @@ row owes a purpose-built reference whose specimens separate candidate rules. The
 bars are deliberately not named — a named tier is a thing a ticket can claim, and this
 one is derived, for the same reason `prefs.Key.persisted` is computed rather than set.
 
+**ImageJ directory** — the one folder ij1 answers *where am I installed* with, ending in
+a separator. `Prefs.getImageJDir`'s ladder, which resolves to `user.dir` unless
+`--ijpath` named something else; `prefs.imagej_dir` is PyFiji's single notion of it, and
+`<imagej dir>` in this file and in the references means its value. **ij1 finds an install
+by being launched from inside one, and by nothing else** except that flag — so an
+"install PyFiji can read" is a launch property, not a machine property.
+
+**Read live / vendored** — where a menu row's *input data* comes from.
+**Read live** is out of the ImageJ directory at startup: the 94 `plugins.config` files,
+the 36 `.lut` files, the `macros/` listing, and `StartupMacros.fiji.ijm`. **Vendored** is
+shipped inside PyFiji's own wheel, and exactly one input is —
+`IJ_Props.txt`'s 378 entries ([ADR 0017](docs/adr/0017-menu-row-sources.md)).
+
+Vendored is **not** the opposite of read live, which is the whole point of the pair:
+`Prefs.load` (`Prefs.java:307-315`) reads `<imagej dir>/IJ_Props.txt` first and falls
+back to the copy inside `ij.jar`, so a vendored input is ij1's *second rung* for that
+source. A row whose input is read live is simply **absent** with no install, as ij1
+leaves it under `ImageJPath == null` — 537 rows rather than 1065, and not a refusal.
+
 **Sample** — one of the 36 image files `File ▸ Open Samples` fetches, cached under
 `<imagej dir>/samples`. ij1's own word, from `URLOpener.getSampleImageNames`.
 
