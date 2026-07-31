@@ -123,20 +123,31 @@ that pass `validMacroName`. Four measured facts decide that PyFiji must not run 
 2. **22** of the 32 labels *are* on Fiji's bar at the path `installMacro` would use, every
    one a `script:` row from Fiji's own bridge — same file, same label, different command.
    Those are [#71](https://github.com/aseeber/PyFiji/issues/71)'s.
-3. The other **10** are on Fiji's bar nowhere at all. Eight are `.txt`, which is a macro
-   extension to ij1 and not a scripting language to SciJava; the other two are
-   `Examples/chess_.py` and `Examples/downsample_.js`.
-4. So calling it would put 22 rows on with the wrong command and 10 rows Fiji does not have
+3. ~~The other **10** are on Fiji's bar nowhere at all.~~ **The other 8, and all eight are
+   `.txt`** — a macro extension to ij1 and not a scripting language to SciJava.
+   [#71](https://github.com/aseeber/PyFiji/issues/71) corrected this: `Examples/chess_.py`
+   and `Examples/downsample_.js` *are* on the bar, as `chess ` and `downsample `, and this
+   ticket could not see them because it compared against the label `installMacro` computes
+   and SciJava does **not** `.trim()`. So it is 24 present and 8 absent, and the difference
+   between 22 and 24 is exactly the two labels ending in a space.
+4. So calling it would put 22 rows on with the wrong command and 8 rows Fiji does not have
    — which `tools/command_survey.py --check` fails on by design.
 
-**What suppresses those 29 in Fiji is not established, and this ticket says so rather than
-guessing.** `installMacros`, `macroFiles` and `Macro_Runner` appear as strings in neither
-`ij1-patcher-1.2.6.jar` nor `imagej-legacy-1.2.0.jar`, so it is not the call-site rewrite the
-sort turned out to be. The residue that looked like an answer does not survive either:
-`Menus.nMacros` is 17 and `installStartupMacroSet` contributes `mi.getMacroCount()`, and
-**whether that is the 14 #70 measured is unverified** — `MacroInstaller.getMacroCount` is not
-transcribed and its value was inferred. `17 − 14 = 3` is a subtraction with an unchecked
-operand and no count here rests on it. The method and its label rule are transcribed in full
+**What suppresses those rows is `Menus.validMacroName`, and #71 found it.**
+~~Not established, and this ticket says so rather than guessing.~~
+`LegacyExtensions.suppressIJ1ScriptDiscovery` does `insertAtTopOfMethod(ij.Menus, "private
+static boolean validMacroName(java.lang.String name, boolean hasUnderscore)", "return
+false;")`, so under Fiji the gate this very method consults is unconditionally false and ij1's
+macro scan contributes **nothing**. The search that missed it is worth recording: this ticket
+looked for the strings `installMacros`, `macroFiles` and `Macro_Runner` and found none, which
+was true — **the patch names the gate, not the caller**, and a bytecode search for a patch has
+to include the predicates a method calls and not only the method itself.
+
+That also disposes of the residue rather than resolving it: with `installMacros` adding a
+transcribed **zero**, `Menus.nMacros = 17` is entirely `installStartupMacroSet`'s, so
+`17 − 14 = 3` has nothing to explain and its unchecked operand is not needed. Whether
+`MacroInstaller.macroNames` really holds 17 for a file `startup-macros.tsv` records 14
+`macro "..."` declarations in is a question about `MacroInstaller` and not about `Menus`. The method and its label rule are transcribed in full
 regardless, because #71 has to *differ* from that rule and cannot compare against an absence.
 
 ## `NotIj1` arrives, and the axis is the namespace

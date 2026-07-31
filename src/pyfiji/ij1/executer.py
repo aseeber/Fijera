@@ -475,6 +475,14 @@ class NotIj1:
         from pyfiji.ij1.image_converter import NotTranscribed
 
         class_name, jar = arg
+        # **`jar is None` names the target alone**, and it is 49 rows rather than an edge
+        # case (#71): the bridge's `command:org.scijava…` entries name a SciJava command
+        # that no `plugins.config` declared, so `Menus.getJarFileForMenuEntry` returns null
+        # for every one of them — measured, not assumed. ADR 0018 §4 anticipated this shape
+        # ("the 9 rows with no jar and the 49 SciJava names name the target alone") and this
+        # is where it arrives. Not `from None`, which would read as a bug in the message.
+        if jar is None:
+            raise NotTranscribed(f"PyFiji does not build {class_name}")
         raise NotTranscribed(
             f"PyFiji does not build {class_name}, "
             f"which Fiji answers this row from {jar}")
@@ -865,14 +873,85 @@ def _register_builtins():
     # `ij.*` gets `NotIj1` and the jar's base name. A row it names a jar for whose class
     # *is* `ij.*` stays `NotBuilt`, because six of the 383 are exactly that and four of
     # them already run. See `NotIj1` on why the branch is on the namespace.
-    for label, ij1_class in menus.get_commands().items():
+    register_menu_rows()
+
+
+def register_menu_rows():
+    """Refuse by name every row of the command table PyFiji has not built.
+
+    Split out of `_register_builtins` by [#71](https://github.com/aseeber/PyFiji/issues/71)
+    and **callable more than once**, which is the whole reason it is a function. Fiji's
+    legacy bridge adds its 103 rows *after* `Menus.addMenuBar` has finished — that is why
+    every one of them lands at the tail of its submenu — so `pyfiji.fiji_bridge.install`
+    runs after this module has been imported and its entries would otherwise never be
+    seen. Registering **only into gaps** is what makes a second call safe: every branch
+    below is guarded by `label in COMMANDS`.
+    """
+    from pyfiji.ij1 import menus
+    for label, entry in menus.get_commands().items():
         if label in COMMANDS:
             continue
+        # **The bridge's two entry shapes, and they take different classes** —
+        # ADR 0018's table assigns both, and #71 is where they get rows.
+        #
+        # `command:<a SciJava class>` is `NotIj1`: a real, named target this project does
+        # not build. The sentence names the class **alone**, because there is no jar to
+        # name — `Menus.getJarFileForMenuEntry` returns null for all 49, measured, since
+        # they never came through a `plugins.config`.
+        if entry.startswith("command:"):
+            register(label, NotIj1, (entry[len("command:"):], None))
+            continue
+        # `script:<a path inside the install>` is `NeedsMechanism`: there is no class at
+        # all, and what is owed is an interpreter. **The gap names the language**, taken
+        # from the file's own extension, rather than saying "a macro interpreter" for all
+        # 54: they are seven languages, and #70 established that a mechanism refusal names
+        # its source rather than sharing one sentence. The whole relative path goes in the
+        # message and that is safe where a jar's would not be — a `script:` entry is
+        # already relative to the install, so it carries no home directory into an issue.
+        if entry.startswith("script:"):
+            register(label, NeedsMechanism, script_gap(entry[len("script:"):]))
+            continue
         jar = menus.get_jar_file_for_menu_entry(label)
-        if jar is not None and not ij1_class.startswith("ij."):
-            register(label, NotIj1, (ij1_class, os.path.basename(jar)))
+        if jar is not None and not entry.startswith("ij."):
+            register(label, NotIj1, (entry, os.path.basename(jar)))
         else:
-            register(label, NotBuilt, ij1_class)
+            register(label, NotBuilt, entry)
+
+
+#: What a `script:` row is waiting for, by extension. The seven languages Fiji's script
+#: service turns into menu rows, measured across all 54 rows
+#: (`tools/bridge_rows.SCRIPT_EXTENSIONS`). `.ijm` is deliberately worded to match
+#: `LADDER_GAPS["macro"]`'s mechanism — one interpreter serves both — while the other six
+#: are gaps no rung of `Executer.runCommand` reaches.
+SCRIPT_LANGUAGES = {
+    ".ijm": "macro interpreter",
+    ".js": "JavaScript interpreter",
+    ".py": "Python (Jython) interpreter",
+    ".bsh": "BeanShell interpreter",
+    ".rb": "Ruby (JRuby) interpreter",
+    ".clj": "Clojure interpreter",
+    ".java": "Java compiler",
+}
+
+
+def script_gap(path):
+    """The gap for one `script:` row, phrased to fit `NeedsMechanism`'s own frame.
+
+    `NeedsMechanism.run` says *"PyFiji has no {arg} yet"*, so the value is a bare noun
+    phrase and the whole reads *"PyFiji has no Ruby (JRuby) interpreter for
+    Examples/Blobs_Demo_in_Ruby.rb yet"*. **The value is `LADDER_GAPS["macro"]`'s own word
+    for `.ijm`** — one interpreter serves both, and two spellings of one mechanism would
+    make the survey read as two gaps.
+
+    An unknown extension names the file and no language, which is the honest answer: a new
+    scripting language arriving on an update site should read as *"PyFiji has no
+    interpreter"* rather than as the wrong language confidently named.
+    """
+    ext = "." + path.rsplit(".", 1)[-1] if "." in path else ""
+    lang = SCRIPT_LANGUAGES.get(ext)
+    if lang is None:
+        return f"interpreter for {path}"
+    return f"{lang} for {path}"
 
 
 _register_builtins()

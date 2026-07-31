@@ -32,12 +32,14 @@ The tree is **519 leaves of Fiji's 1065** with the team's preferences and no ins
 rows, `Autorun Examples`, 15 `Open Recent` paths and 36 LUTs. Section 5 of this file is
 #70's, and section 5b is the four gaps its mutation pass found.
 
-What is left is **three** seams: the 383 jar rows plus the `plugins/` macro scan
-([#69](https://github.com/aseeber/PyFiji/issues/69)), the 103 SciJava rows
-([#71](https://github.com/aseeber/PyFiji/issues/71)) and the popup's 12
-([#72](https://github.com/aseeber/PyFiji/issues/72)). `tests/fiji_rows.py` replays the
-first seam's measured rows for the tests that need a full submenu; nothing here pretends
-those rows are built.
+What is left is **one** seam and a residue. [#69](https://github.com/aseeber/PyFiji/issues/69)
+built the 383 jar rows and [#71](https://github.com/aseeber/PyFiji/issues/71) the 103 bridge
+rows — see `tests/test_bridge_rows.py`, which owns those and the derivation that checks them —
+so what remains is the popup's 12 ([#72](https://github.com/aseeber/PyFiji/issues/72)) plus
+seven rows that turned out to be neither ij1's nor the bridge's: five from a `plugins.config`
+inside `jars/`, `Plugins ▸ Install PlugIn...`, and `IJ_Prefs.txt`'s `plugin03`.
+`tests/fiji_rows.py` replays measured rows for the tests that need a full submenu; nothing
+here pretends those rows are built.
 
 Two of #70's generators read a **directory**, so their rows are a property of the launch in a
 way no earlier ticket's were: `docs/wayfinder/luts-listing.tsv` and
@@ -1900,15 +1902,21 @@ def test_install_macros_is_transcribed_and_not_called():
         one row on Fiji's bar was installed by `installMacro`;
       * **22** of the 32 labels *are* on Fiji's bar, every one as a `script:` row from
         Fiji's own bridge — same file, same label, different command. Those are #71's;
-      * the other **10** are on Fiji's bar nowhere at all — eight `.txt`, plus
-        `Examples/chess_.py` and `Examples/downsample_.js`;
-      * so calling it would put 22 rows on with the wrong command and 10 rows Fiji does not
+      * the other **8** are on Fiji's bar nowhere at all, and all eight are `.txt`;
+      * so calling it would put 22 rows on with the wrong command and 8 rows Fiji does not
         have, which `command_survey --check` fails on by design.
 
-    **What suppresses those 29 in Fiji is not established**, and this test asserts the
-    evidence rather than a mechanism: `installMacros`, `macroFiles` and `Macro_Runner` are
-    strings in neither `ij1-patcher-1.2.6.jar` nor `imagej-legacy-1.2.0.jar`, so it is not
-    the call-site rewrite the sort turned out to be.
+    **Two of these numbers moved under
+    [#71](https://github.com/aseeber/PyFiji/issues/71).** They read 22 and 10 here, and the
+    10 was wrong: `Examples/chess_.py` and `Examples/downsample_.js` **are** on Fiji's bar,
+    as `chess ` and `downsample `, because SciJava does not `.trim()` where
+    `installMacro` does. Asserted both ways below — 22 under `installMacro`'s label and 24
+    under SciJava's — so the trim is the difference and not a mystery.
+
+    **And what suppresses them is now established**: `LegacyExtensions.suppressIJ1ScriptDiscovery`
+    patches `Menus.validMacroName` to `return false`, so ij1's macro scan contributes nothing
+    under Fiji. #69 searched for `installMacros`, `macroFiles` and `Macro_Runner` and found no
+    strings, which was true and the wrong search — the patch names the *gate*, not the caller.
     """
     if not FIJI_APP.is_dir():
         pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
@@ -1926,6 +1934,16 @@ def test_install_macros_is_transcribed_and_not_called():
     labels = [_macro_label(name) for name in _macro_files_of(FIJI_APP)]
     assert sum(1 for label in labels if label in measured) == 22
     assert sum(1 for label in labels if label not in measured) == 10
+    # **The same 32 files under SciJava's rule, which does not trim**: 24 present, 8
+    # absent, and every absent one a `.txt`. The pair of counts is the assertion — 22 and
+    # 24 differ by exactly the two files whose label ends in a space.
+    untrimmed = [_macro_label(name) + (" " if name.split("/")[-1].rsplit(".", 1)[0]
+                                       .endswith("_") else "")
+                 for name in _macro_files_of(FIJI_APP)]
+    assert sum(1 for label in untrimmed if label in measured) == 24
+    absent = [n for n, label in zip(_macro_files_of(FIJI_APP), untrimmed)
+              if label not in measured]
+    assert len(absent) == 8 and all(n.endswith(".txt") for n in absent), absent
     prefs.reset()
 
 

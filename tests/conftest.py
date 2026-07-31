@@ -24,7 +24,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtGui import QFontInfo                       # noqa: E402
 from PySide6.QtWidgets import QApplication                # noqa: E402
 
-from pyfiji.ij1 import fonts, menus                       # noqa: E402
+from pyfiji.ij1 import executer, fonts, menus, prefs      # noqa: E402
 from pyfiji.ui.fonts import ij_font                       # noqa: E402
 
 
@@ -68,6 +68,13 @@ def _marshal_on_the_main_thread():
         "(dialog, show_image, file_dialog) will now hang rather than fail")
 
 
+#: `executer.COMMANDS` as `_register_builtins` left it at import — the third piece of
+#: process-wide state `_fresh_menu_bar` restores, and the last to be noticed (#71). Taken
+#: at module scope rather than inside the fixture so it is the *pristine* registry and not
+#: whatever the previous test left behind.
+_PRISTINE_COMMANDS = dict(executer.COMMANDS)
+
+
 @pytest.fixture(autouse=True)
 def _fresh_menu_bar():
     """Drop the built menu bar after every test — PyFiji's own, and process-wide state.
@@ -80,10 +87,32 @@ def _fresh_menu_bar():
     same state for the same reason and is not enough on its own: only two test modules
     call it.
 
+    **And the ImageJ directory goes with it, as of
+    [#71](https://github.com/aseeber/PyFiji/issues/71)**, which is this docstring's own
+    *"not enough on its own"* becoming a failure rather than a caution. `MainWindow`'s menu
+    build now asks `menus.get_plugins()` whether there is an install, because Fiji's legacy
+    bridge ships inside one — so a module that left `prefs` pointing at an install handed
+    every later module's window 100-odd rows it never asked for. `test_ij_path.py` sets the
+    synthetic fixture install and does not reset; `test_open_samples.py` builds a window
+    five tests later and saw `Adelsons Squares` registered as a script row.
+
+    So the two resets belong together: what the tree is built *from* is as much
+    process-wide state as the tree itself, and leaving one of them to individual modules is
+    what made this reachable. Five tests in two files, found by the full suite after every
+    module passed alone.
+
     After rather than before, so a test that wants to inspect the tree it built still can.
     """
     yield
     menus.reset_menu_bar()
+    prefs.reset()
+    # **And the command registry**, which is the same argument a third time.
+    # `executer.register_menu_rows` is callable more than once and `MainWindow`'s menu
+    # build calls it, so a test that built a window against an install left 103 refusals
+    # in a dictionary the next test reads as PyFiji's own coverage — 42 `File ▸ Open
+    # Samples` rows where there are 37, and 477 registered commands where there are 422.
+    executer.COMMANDS.clear()
+    executer.COMMANDS.update(_PRISTINE_COMMANDS)
 
 
 @contextlib.contextmanager

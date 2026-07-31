@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
-from pyfiji import fiji_menubar
+from pyfiji import fiji_bridge, fiji_menubar
 from pyfiji.ij1 import executer, image_plus, imagej, menus
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
@@ -287,6 +287,26 @@ class MainWindow(QWidget):
         # `menus.install_startup_macro_set`.
         menus.install_startup_macro_set()                        # ImageJ.java:193
         ij1_toolbar.restore_tools()                              # Fiji's own call
+        # **Fiji's legacy bridge, last, and gated on there being an install** (#71).
+        # `imagej-legacy` registers its 103 rows after ij1 has finished building, which is
+        # why every one of them lands at the tail of its submenu; and it ships *in the
+        # install*, so with no install there is no bridge and the rows are absent — ADR
+        # 0017 §4's rule, the same one the LUT rows and the jar rows obey. `get_plugins()`
+        # is the install test the jar scan already uses: `None` means no `plugins/`.
+        #
+        # Called from here rather than from `menus.add_menu_bar` on purpose: `ij1/` is
+        # transcription and `fiji_bridge` is measured, so the dependency may only run this
+        # way round. `menu_bar()` first, because the bridge appends to what ij1 built.
+        menus.menu_bar()
+        if menus.get_plugins() is not None:
+            fiji_bridge.install(menus)
+            # **And register them, or all 102 are labelled, enabled and silent.**
+            # `executer._register_builtins` runs at *import*, when the command table is
+            # still empty, so rows added after it are invisible to the registry. This is
+            # the one line the ratchet exists to make impossible to forget — and it was
+            # forgotten: a `MainWindow` test walking the real `QMenu` tree is what caught
+            # it, after every direct-call test passed.
+            executer.register_menu_rows()
         for menu in menus.menu_bar().menus:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
             # know its *bar*, because Windows hangs it off the bar item's 19 px band
