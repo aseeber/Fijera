@@ -230,3 +230,37 @@ predicted:
 
 §3's divergence stands as written and is now load-bearing for 50 rows: `IJ.runUserPlugIn`
 reports a missing class only `if (className.contains("_"))`, and 50 of the 383 have none.
+
+## Addendum, #71: both classes now answer the rows this ADR predicted for them
+
+[#71](https://github.com/aseeber/PyFiji/issues/71) landed the 103 bridge rows, and §"Regrouped
+by the target" assigned both shapes before either had a row. Both assignments hold, and three
+details are now measured rather than anticipated.
+
+**`NotIj1` names the target alone on all 49, and §4 said it would.** *"the 9 rows with no jar
+and the 49 SciJava names name the target alone"* — the branch is live, and the premise under
+it is measured: `Menus.getJarFileForMenuEntry` returns null for every one of the 49, because
+none came through a `plugins.config`. A message ending *"which Fiji answers this row from
+None"* is what the mutation pass checked for.
+
+**`NeedsMechanism` names the language, which is #70's rule applied to seven gaps rather than
+four rungs.** The 54 `script:` rows span `.py`, `.bsh`, `.ijm`, `.clj`, `.js`, `.rb` and
+`.java`, so *"a macro interpreter"* — this ADR's own §Consequences phrasing, and the right
+answer when the shape was four popup rows — would name the wrong gap on 45 of them. `.ijm`
+deliberately reuses `LADDER_GAPS["macro"]`'s wording, because one interpreter serves both and
+two spellings of one mechanism read as two gaps. The whole relative path goes in the message,
+which §4 forbids for a **jar** and permits here for the reason §4 gives: a `script:` entry is
+already relative to the install, so it carries no home directory into an issue.
+
+**And §1's rule — the target decides, not the generator — gets its sharpest case.**
+`Plugins ▸ wrmtrck ▸ Stack Deflicker` is a row **ij1 generates** (`installUserPlugin`, out of
+a loose `.class` file) whose **target is the bridge's** (`script:wrmtrck/Stack_Deflicker.java`,
+the sibling source). Keyed off the generator it would be `NotIj1` naming a class; keyed off the
+target it is `NeedsMechanism` naming a Java compiler, which is what Fiji would actually do with
+it. One row, and it is the one the two axes disagree about most cleanly.
+
+**The ratchet did not move.** 103 rows added, 0 silent — but only after a mutant found that
+`ui/main_window`'s menu build installed the rows without registering them, which would have
+made all 102 labelled, enabled and silent. §5 argues the ratchet makes a new silent row
+impossible to add without noticing; that is true of the *count*, and what caught this was
+mutating the **call site**. See `CONTEXT.md`'s forty-second caution.

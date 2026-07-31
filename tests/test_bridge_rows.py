@@ -1,0 +1,591 @@
+"""The 103 rows Fiji's legacy bridge adds, and the derivation that keeps them honest.
+
+[The 103 rows no ij1 mechanism generates, as a measured table that says
+so](https://github.com/aseeber/PyFiji/issues/71).
+
+WHAT THESE TESTS CAN AND CANNOT PROVE, WHICH IS THE WHOLE POINT OF THE TICKET
+============================================================================
+`pyfiji/fiji_bridge_rows.tsv` is measured from **one install on one day** — see
+`pyfiji/fiji_bridge`'s docstring on why that is the weakest of the three measured things
+in this repo rather than the strongest. So a test that only compared the table against
+itself would pass forever and mean nothing, and the interesting failure #71 named is the
+one where the table and PyFiji agree while both disagree with the install.
+
+Three tiers, and only the third can see that failure:
+
+  * **against the committed measurement** (`docs/wayfinder/command-inventory.tsv`) — the
+    counts, the split, the order, the contiguity. Runs on every checkout.
+  * **against the tree PyFiji builds** — every row at the path Fiji has it, every row
+    answering a click, the ratchet unmoved. Needs the install; skips and says why.
+  * **against the install's own directories** — the derivation: 53 of the 54 script rows
+    name a file, and the file's location implies the row's menu path. This is the tier
+    that goes red when the updater runs, and the reason `tools/bridge_rows.py --check`
+    takes an `--ijpath`.
+"""
+from __future__ import annotations
+
+import collections
+import csv
+import io
+import pathlib
+import sys
+
+import pytest
+
+from pyfiji import fiji_bridge
+from pyfiji.ij1 import executer, menus, prefs
+from pyfiji.ij1.image_converter import NotTranscribed
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import bridge_rows                                                  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
+
+#: Leaves before and after the bridge, on the team's install. 922 is
+#: [#69](https://github.com/aseeber/PyFiji/issues/69)'s number — 501 bare + 36 LUTs + 385
+#: from the jar scan — and 102 is the 103 measured rows less the one ij1 already builds.
+LEAVES_WITH_INSTALL = 922
+BRIDGE_LEAVES = 102
+LEAVES_WITH_BRIDGE = LEAVES_WITH_INSTALL + BRIDGE_LEAVES
+
+
+#: **The registry, the menu tree and the ImageJ directory are all put back by
+#: `conftest._fresh_menu_bar`**, which this ticket extended from one to three. There is no
+#: fixture in this file: a module-local one was written first and then deleted, because the
+#: leak it papered over was not this module's — any test that builds a `MainWindow` against
+#: an install now registers the bridge's rows, so the reset belongs where the other two
+#: already were. 12 tests in four files, then 7 in two, before it was in one place.
+
+
+def reference():
+    with io.open(ROOT / "docs" / "wayfinder" / "command-inventory.tsv",
+                 encoding="utf-8", newline="") as f:
+        return [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+                if r["menu"] != "<popup>"]
+
+
+def with_install():
+    """Build the tree the way `ui/main_window._build_menus` does, bridge included."""
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    menus.menu_bar()
+    added = fiji_bridge.install(menus)
+    executer.register_menu_rows()
+    return added
+
+
+def needs_install():
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the bridge ships inside the install, "
+                    f"so with no install there are no bridge rows to check")
+
+
+# ===========================================================================
+# 1. The table, against the committed measurement
+# ===========================================================================
+
+def test_the_committed_table_is_the_measurements_own():
+    """139 lines, and every count `tools/bridge_rows.EXPECTED` names.
+
+    The tool's `--check` asserts this too; the test exists so a checkout with no install
+    still fails on a hand-edit, and so the numbers are readable from the suite.
+    """
+    table = bridge_rows.rows()
+    assert bridge_rows.counts(table) == bridge_rows.EXPECTED
+    assert bridge_rows.render(table) == io.open(
+        bridge_rows.TABLE, encoding="utf-8", newline="").read()
+
+
+def test_the_103_split_into_two_refusal_classes_by_the_entrys_shape():
+    """**49 `command:` and 54 `script:`**, which is
+    [ADR 0018](../docs/adr/0018-refusal-classes.md)'s partition arriving with rows.
+
+    The count that needs saying out loud is the one that looks like a discrepancy:
+    `command-inventory.tsv` holds **56** entries beginning `script:` over these 54 rows,
+    because `Help ▸ Examples ▸ JavaScript ▸ Plasma Cloud` and its `Java` sibling are two
+    of #70's `addExample` rows and `Menus.getCommands()` is keyed by **label**, which
+    `Plugins ▸ Examples ▸ Plasma Cloud` shares. So one entry serves three rows.
+    [#67](https://github.com/aseeber/PyFiji/issues/67) predicted exactly this.
+    """
+    table = [r for r in fiji_bridge.rows() if r["kind"] == "item"]
+    assert len(table) == 103
+    assert sum(1 for r in table if r["entry"].startswith("command:")) == 49
+    assert sum(1 for r in table if r["entry"].startswith("script:")) == 54
+
+    entries = [r["entry"] for r in reference() if r["entry"].startswith("script:")]
+    assert len(entries) == 56, "56 entries over 54 rows -- two labels are shared"
+    dupes = [e for e, n in collections.Counter(entries).items() if n > 1]
+    assert dupes == ["script:Examples/Plasma_Cloud.rb"]
+
+
+def test_every_bridge_block_is_a_contiguous_suffix_of_its_submenu():
+    """Why `fiji_bridge.install` may **append** rather than insert at an index.
+
+    The bridge runs after `Menus.addMenuBar` has finished, so its rows are always last.
+    Asserted per parent rather than assumed, because PyFiji's indices are *lower* than
+    Fiji's — six rows that sit before these blocks are still absent — and appending is
+    only faithful if nothing of Fiji's comes after them.
+    """
+    inv = reference()
+    kids = collections.defaultdict(list)
+    for r in inv:
+        kids[r["path"].rsplit(" > ", 1)[0]].append(r)
+    # **The bridge's own submenu titles count too**, and asking the `generator` column
+    # would miss them: `Plugins ▸ BigDataViewer ▸ Deprecated` is `generator=submenu` like
+    # every other submenu, and it sits at index 7 in the middle of that block. So the test
+    # asks the table, which is where the two kinds are already told apart.
+    #
+    # **And the one exception is the one row the bridge does not add**, which is what makes
+    # the property exact rather than nearly true. `Plugins ▸ wrmtrck ▸ Stack Deflicker` is
+    # at index **0** of a two-row submenu, a prefix and not a suffix — because ij1's own
+    # `installUserPlugin` put it there and the bridge only replaced its entry. So the rule
+    # is *"every row the bridge adds is in a suffix"*, and `ij1=yes` is excluded here for
+    # the same reason `install` skips it.
+    mine_paths = {r["parent"] + " > " + r["label"] for r in fiji_bridge.rows()
+                  if r["kind"] != "separator" and not r["ij1"]}
+    parents = {r["parent"] for r in fiji_bridge.rows() if not r["ij1"]}
+    assert len(parents) == 36, "37 parents, less the one whose only row is ij1's"
+    for parent in parents:
+        rows = sorted(kids[parent], key=lambda r: int(r["idx"]))
+        mine = [i for i, r in enumerate(rows) if r["path"] in mine_paths]
+        if not mine:
+            continue                     # a parent holding only bridge submenus
+        assert mine == list(range(mine[0], len(rows))), (
+            f"{parent}: the bridge's rows are not a suffix")
+
+
+def test_the_order_within_a_block_is_not_derivable_which_is_why_there_is_a_table():
+    """**16 of 20 blocks are in `String.compareTo` order and 4 are not.**
+
+    This is the measurement that decided the ticket. 54 of the 103 rows have their label
+    and path derivable from a file in the install (see section 3), so a generator was the
+    obvious answer — but four counterexamples kill the ordering rule, and a generator that
+    got 54 labels right and put them in the wrong places would be worse than a table,
+    because it would *look* generated.
+    """
+    inv = reference()
+    blocks = collections.defaultdict(list)
+    for r in inv:
+        if r["generator"] == "scijava":
+            blocks[r["path"].rsplit(" > ", 1)[0]].append(r["label"])
+    multi = {p: labs for p, labs in blocks.items() if len(labs) > 1}
+    unsorted_ = {p for p, labs in multi.items() if labs != sorted(labs)}
+    assert len(multi) == 20
+    assert len(unsorted_) == 4
+    assert unsorted_ == {"File > Import", "Edit > Options", "Plugins > Utilities",
+                         "Plugins > Sandbox"}
+
+
+def test_the_block_opening_separator_is_only_emitted_when_there_is_one():
+    """The one guard mutation testing could not kill from the real measurement.
+
+    All 24 blocks that have a preceding row have a **separator** before them, so no real
+    input distinguishes `if prev and prev[0]["kind"] == "separator"` from `if prev`. That
+    makes the line untested rather than unreachable — a different install could put a real
+    row there — so this feeds `rows()` a synthetic inventory with both shapes and checks
+    the separator appears in one and not the other.
+    """
+    def inv(prev_kind):
+        return [
+            {"path": "Edit > Thing", "idx": "0", "kind": prev_kind, "label": "Thing",
+             "entry": "ij.plugin.Thing", "generator": "props"},
+            {"path": "Edit > Bridged", "idx": "1", "kind": "item", "label": "Bridged",
+             "entry": "command:org.scijava.Bridged", "generator": "scijava"},
+        ]
+    with_sep = bridge_rows.rows(inv("separator"))
+    assert [r["kind"] for r in with_sep] == ["separator", "item"]
+    without = bridge_rows.rows(inv("item"))
+    assert [r["kind"] for r in without] == ["item"]
+
+
+def test_a_trailing_space_in_a_label_survives_the_read():
+    """Three labels end in a space, and stripping any of them invents a row.
+
+    `Spirals_.ijm` is `Spirals ` on Fiji's bar, `chess_.py` is `chess ` and
+    `downsample_.js` is `downsample `, because SciJava does **not** trim where
+    `Menus.installMacro` does. #69 reported the last two as *"on Fiji's bar nowhere"* for
+    exactly this reason — it was looking for the trimmed label.
+    """
+    labels = {r["label"] for r in fiji_bridge.rows()}
+    for lab in ("Spirals ", "chess ", "downsample "):
+        assert lab in labels
+        assert lab.strip() not in labels
+
+
+def test_the_gitattributes_rule_exists():
+    """The table's bytes are compared, so `core.autocrlf` must not touch it.
+
+    Same argument as `IJ_Props.txt`'s rule and one more of its own: the trailing spaces
+    above are content, not whitespace to tidy.
+    """
+    text = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+    assert "src/pyfiji/fiji_bridge_rows.tsv -text" in text
+
+
+# ===========================================================================
+# 2. The tree, against the reference — needs the install
+# ===========================================================================
+
+def test_the_bridge_adds_102_leaves_of_its_103_rows():
+    """922 leaves become 1024, and the missing one is the row ij1 already builds."""
+    needs_install()
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    before = {p for p, i in menus.menu_bar().leaves()
+              if not isinstance(i, menus.Menu) and not i.separator}
+    assert len(before) == LEAVES_WITH_INSTALL
+    added = fiji_bridge.install(menus)
+    after = {p for p, i in menus.menu_bar().leaves()
+             if not isinstance(i, menus.Menu) and not i.separator}
+    assert added == BRIDGE_LEAVES
+    assert len(after) == LEAVES_WITH_BRIDGE
+    prefs.reset()
+
+
+def test_the_one_row_ij1_also_generates_is_not_added_twice():
+    """`Plugins ▸ wrmtrck ▸ Stack Deflicker` — the ticket's title is false for this row.
+
+    `Menus.installUserPlugin` builds it out of `plugins/wrmtrck/Stack_Deflicker.class`,
+    one of #69's two loose-class rows, so it is on the bar **before** the bridge runs.
+    Fiji's bridge then overwrites its command-table entry with the sibling `.java` path,
+    and `install` reproduces that: the entry moves, the row does not double.
+    """
+    needs_install()
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    path = bridge_rows.ALSO_IJ1[0]
+    assert path == "Plugins > wrmtrck > Stack Deflicker"
+    before = [p for p, _i in menus.menu_bar().leaves() if p == path]
+    assert len(before) == 1, "ij1's own scan should already have built it"
+    assert menus.get_commands()["Stack Deflicker"] == "wrmtrck.Stack_Deflicker"
+    fiji_bridge.install(menus)
+    after = [p for p, _i in menus.menu_bar().leaves() if p == path]
+    assert len(after) == 1, "the bridge must not add a second one"
+    assert menus.get_commands()["Stack Deflicker"] == \
+        "script:wrmtrck/Stack_Deflicker.java", "but the entry is the bridge's"
+    prefs.reset()
+
+
+def test_every_bridge_row_lands_where_fiji_has_it_with_the_entry_fiji_has():
+    """All 103, per row, against `command-inventory.tsv` — path, label and entry."""
+    needs_install()
+    with_install()
+    shown = {p for p, _i in menus.menu_bar().leaves()}
+    ref = {r["path"]: r for r in reference()}
+    commands = menus.get_commands()
+    for r in fiji_bridge.rows():
+        if r["kind"] == "separator":
+            continue
+        path = r["parent"] + " > " + r["label"]
+        assert path in shown, f"{path} is not on the built tree"
+        assert path in ref, f"{path} is not a row Fiji has"
+        if r["kind"] == "submenu":
+            # A submenu title has no command-table entry, in Fiji either — 12 of the 139
+            # lines are the submenus the bridge creates, and `Image ▸ Axes` is one whole
+            # drop-down that exists for a single row.
+            assert r["entry"] == ref[path]["entry"] == ""
+            continue
+        assert commands[r["label"]] == r["entry"] == ref[path]["entry"]
+    prefs.reset()
+
+
+def test_the_bridge_invents_nothing_and_what_is_left_has_an_owner():
+    """No path PyFiji shows that Fiji does not — and the 7 still absent are named.
+
+    Five come from a `plugins.config` inside a jar in **`jars/`**, which
+    `Menus.getPlugins()` never lists (its underscore test excludes both jars anyway);
+    `Plugins ▸ Install PlugIn...` is declared in no config anywhere; and
+    `Plugins ▸ Shortcuts ▸ *recent commands` is `IJ_Prefs.txt`'s `plugin03`, which names a
+    class the preferences reader cannot resolve. See `docs/wayfinder/bridge-rows.md`.
+
+    Two families are excluded rather than listed, and neither is the bridge's:
+    `Plugins ▸ Macros`' four rows come from `installStartupMacroSet`, which
+    `ui/main_window` calls and this tier does not, and `Plugins ▸ Shortcuts`' three `*`
+    rows come from the **team's** `IJ_Prefs.txt`, which the suite deliberately does not
+    load (`BARE_LEAVES` 501 against `LEAVES_WITH_TEAM_PREFS` 519 in `test_menus.py`).
+    """
+    needs_install()
+    with_install()
+    shown = {p for p, i in menus.menu_bar().leaves() if not i.separator}
+    ref = {r["path"] for r in reference() if r["kind"] != "separator"}
+    invented = {p for p in shown if p not in ref and " > " in p
+                and not p.startswith("File > Open Recent")}
+    assert invented == set(), f"PyFiji shows rows Fiji does not: {sorted(invented)}"
+    missing = {p for p in ref if p not in shown
+               and not p.startswith("File > Open Recent")
+               and not p.startswith("Plugins > Macros > ")
+               and not p.startswith("Plugins > Shortcuts > *Z")
+               and not p.startswith("Plugins > Shortcuts > *T")
+               and not p.startswith("Plugins > Shortcuts > *P")}
+    assert missing == {
+        "File > Import > N5",
+        "File > Open Samples > Tracks for TrackMate (807K)",
+        "Plugins > Tracking > TrackMate",
+        "Plugins > Tracking > Load a TrackMate file",
+        "Plugins > Tracking > Manual tracking with TrackMate",
+        "Plugins > Install PlugIn...",
+        "Plugins > Shortcuts > *recent commands",
+    }
+    prefs.reset()
+
+
+def test_a_bridge_row_whose_submenu_the_install_lacks_is_simply_absent():
+    """ADR 0017's **middle** tier, and the branch that nearly got deleted.
+
+    #75's synthetic fixture install has a `plugins/` folder — so the bridge's gate opens —
+    but not the jars whose `plugins.config` creates `Plugins ▸ BigDataViewer`,
+    `Plugins ▸ Analyze` and the rest. Those rows have no parent to hang from, and skipping
+    them is what ADR 0017 §4 asks: a row an install does not supply is absent, not
+    invented.
+
+    This tier exists because a mutant that removed `install`'s `parent is None` branch
+    survived every test in this file and then failed the full suite in `test_ij_path.py`.
+    A surviving mutant can mean the tests are thin rather than the line dead.
+    """
+    fixture = ROOT / "docs" / "wayfinder" / "ij-fixture"
+    assert (fixture / "plugins").is_dir(), "the committed fixture is this tier's install"
+    prefs.reset()
+    prefs.set_home_dir(str(fixture))
+    menus.menu_bar()
+    assert menus.get_plugins() is not None, "the gate opens, so the bridge runs"
+    added = fiji_bridge.install(menus)
+    # Fewer than the 102 the team's install takes, and every one that landed is at a path
+    # the fixture really has — the assertion is that nothing was invented, not the count.
+    assert 0 < added < BRIDGE_LEAVES
+    shown = {p for p, _i in menus.menu_bar().leaves()}
+    for r in fiji_bridge.rows():
+        if r["kind"] != "item" or r["ij1"]:
+            continue
+        path = r["parent"] + " > " + r["label"]
+        if path in shown:
+            assert r["parent"] in shown or " > " not in r["parent"]
+    assert "Plugins > BigDataViewer > Open XML/HDF5" not in shown
+    assert "Edit > Options > ImageJ2..." in shown, "an ij1 submenu's rows still land"
+    prefs.reset()
+
+
+def test_no_install_means_no_bridge_rows(tmp_path):
+    """ADR 0017 §4: a row an install supplies is **absent** with no install.
+
+    The bridge is `imagej-legacy`, which ships inside the install, so
+    `ui/main_window._build_menus` gates the call on `menus.get_plugins()`. Without that
+    gate a bare checkout would show `Edit ▸ Options ▸ ImageJ2...` with no Fiji present —
+    a row PyFiji invents, which is the one thing `command_survey --check` exists to catch.
+    """
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    menus.menu_bar()
+    assert menus.get_plugins() is None, "no plugins/ means no scan and no bridge"
+    prefs.reset()
+
+
+# ===========================================================================
+# 3. The derivation — the tier that can see the install
+# ===========================================================================
+
+def test_53_of_the_54_script_rows_are_the_installs_own_files():
+    """**The check the ticket asked for**, and the only one that sees the third state.
+
+    A `script:` entry is a path, and the file's own location implies the row's menu path
+    from one of three roots. Run forward over the install it reproduces 53 of the 54 rows
+    exactly, invents nothing, and misses only the one row whose file is inside a jar in
+    `jars/` — excluded by a measured trade, 1323 ms against 13 ms for one row.
+    """
+    needs_install()
+    derived = bridge_rows.derive(str(FIJI_APP))
+    want = {r["parent"] + " > " + r["label"]: r["entry"]
+            for r in fiji_bridge.rows() if r["entry"].startswith("script:")}
+    assert len(want) == 54
+    assert set(derived) - set(want) == set(), "the derivation invents no row"
+    assert set(want) - set(derived) == {"Image > Adjust > Manual Threshold..."}
+    for path, entry in derived.items():
+        assert want[path] == entry
+
+
+def test_the_derivations_label_rule_is_not_installmacros():
+    """Two differences, both load-bearing, both measured on real rows.
+
+    `Menus.installMacro` (`:685-692`) takes **three** characters off a `.js`/`.py` and
+    four off anything else, then trims. SciJava strips the *real* extension and does not
+    trim. Either difference alone would put wrong labels on the bar.
+    """
+    assert bridge_rows.label_of("Blobs_Demo_in_Ruby.rb") == "Blobs Demo in Ruby"
+    assert bridge_rows.label_of("Stack_Deflicker.java") == "Stack Deflicker"
+    assert bridge_rows.label_of("Spirals_.ijm") == "Spirals "
+    assert bridge_rows.label_of("chess_.py") == "chess "
+    assert bridge_rows.label_of("downsample_.js") == "downsample "
+
+
+def test_the_49_command_rows_are_derivable_from_nothing_in_the_install():
+    """The route map #64 called *"measurably dead"*, on a sweep 100× larger.
+
+    The charting session found *"60 index files, 23 plugin entries, `menuPath` on none"*.
+    The whole install holds **131 annotation index files and 2418 entries**, and not one
+    of the 49 classes appears in any of them — so the table is the only source there is
+    for these rows, and that is now measured rather than sampled.
+    """
+    needs_install()
+    import re
+    import zipfile
+    want = {r["entry"][len("command:"):] for r in fiji_bridge.rows()
+            if r["entry"].startswith("command:")}
+    assert len(want) == 49
+    files = entries = 0
+    for jar in FIJI_APP.rglob("*.jar"):
+        try:
+            z = zipfile.ZipFile(jar)
+        except Exception:
+            continue
+        for n in z.namelist():
+            if not n.startswith("META-INF/json/"):
+                continue
+            files += 1
+            text = z.read(n).decode("utf-8", "replace")
+            for m in re.finditer(r"\{[^{}]*\}", text):
+                entries += 1
+                cm = re.search(r'"class"\s*:\s*"([^"]+)"', m.group(0))
+                assert cm is None or cm.group(1) not in want, (
+                    f"{cm.group(1)} is in an annotation index after all — {jar.name}")
+        z.close()
+    assert files > 100 and entries > 2000, (files, entries)
+
+
+def test_a_txt_file_in_plugins_is_never_a_bridge_row():
+    """`.txt` is a macro extension to ij1 and not a language to SciJava.
+
+    Nine `.txt` files sit under `plugins/` and none is a row; `plugins/JRuby/imagej.rb` is
+    the one non-`.txt` script file that is not one either, and it is the only script file
+    in the install whose basename has no `_`. Both exclusions are in the derivation, so a
+    change to either would start inventing rows.
+    """
+    needs_install()
+    derived = bridge_rows.derive(str(FIJI_APP))
+    assert not any(e.endswith(".txt") for e in derived.values())
+    assert not any(e.endswith("imagej.rb") for e in derived.values())
+    assert ".txt" not in bridge_rows.SCRIPT_EXTENSIONS
+    files = list((FIJI_APP / "plugins").rglob("*.txt"))
+    assert len(files) >= 9, "the exclusion is load-bearing for real files"
+
+
+# ===========================================================================
+# 4. What a click says
+# ===========================================================================
+
+def test_every_bridge_row_answers_a_click():
+    """103 rows, 49 `NotIj1` and 54 `NeedsMechanism`, and **none silent**.
+
+    The silent-row ratchet in `tools/command_survey.py` is checked in both directions, so
+    a bridge row that answered nothing would break it — which is why
+    `register_menu_rows` is callable a second time at all. The bridge installs *after*
+    `executer` is imported, so without that second call all 103 would be silent.
+    """
+    needs_install()
+    with_install()
+    kinds = collections.Counter()
+    for r in fiji_bridge.rows():
+        if r["kind"] != "item":
+            continue
+        assert executer.answers(r["label"]), f"{r['label']} answers nothing"
+        kinds[executer.COMMANDS[r["label"]][0].__name__] += 1
+    assert kinds == {"NotIj1": 49, "NeedsMechanism": 54}
+    prefs.reset()
+
+
+def test_a_command_row_names_the_scijava_class_and_no_jar():
+    """*"PyFiji does not build org.scijava…"* — the target alone.
+
+    ADR 0018 §4 anticipated this shape: `Menus.getJarFileForMenuEntry` returns null for
+    all 49, because none of them came through a `plugins.config`. A message ending
+    *"which Fiji answers this row from None"* is the bug this branch exists to prevent.
+    """
+    needs_install()
+    with_install()
+    with pytest.raises(NotTranscribed) as e:
+        executer.run("Look and Feel...")
+    assert str(e.value) == ("PyFiji does not build "
+                            "org.scijava.ui.swing.laf.OptionsLookAndFeel")
+    assert "None" not in str(e.value)
+    prefs.reset()
+
+
+def test_a_script_row_names_the_language_and_the_path():
+    """One gap per language, seven of them, and the `.ijm` wording is `LADDER_GAPS`'.
+
+    #70 established that a mechanism refusal names its **source** rather than sharing one
+    sentence. These are seven languages, so *"a macro interpreter"* for all 54 would name
+    the wrong gap on 45 of them. The path is safe to print where a jar's would not be: a
+    `script:` entry is already relative to the install, so it carries no home directory.
+    """
+    assert executer.SCRIPT_LANGUAGES[".ijm"] == executer.LADDER_GAPS["macro"]
+    assert len(executer.SCRIPT_LANGUAGES) == len(bridge_rows.SCRIPT_EXTENSIONS)
+    assert set(executer.SCRIPT_LANGUAGES) == set(bridge_rows.SCRIPT_EXTENSIONS)
+    assert (executer.script_gap("Examples/Blobs_Demo_in_Ruby.rb")
+            == "Ruby (JRuby) interpreter for Examples/Blobs_Demo_in_Ruby.rb")
+    # An extension nobody has taught it names no language rather than the wrong one.
+    assert executer.script_gap("A/b.groovy") == "interpreter for A/b.groovy"
+    assert executer.script_gap("A/b") == "interpreter for A/b"
+
+    needs_install()
+    with_install()
+    with pytest.raises(NotTranscribed) as e:
+        executer.run("Blobs Demo in Ruby")
+    assert str(e.value) == ("PyFiji has no Ruby (JRuby) interpreter for "
+                            "Examples/Blobs_Demo_in_Ruby.rb yet")
+    prefs.reset()
+
+
+def test_the_call_site_puts_the_rows_on_the_real_menu_bar(app):
+    """**The wiring, not the function** — and it was found by mutation, not by design.
+
+    Every other test here calls `fiji_bridge.install` directly, so turning
+    `ui/main_window._build_menus`' call into `if False:` left all of them green while 102
+    rows vanished from the application. This one builds a `MainWindow` against the install
+    and walks the `QMenu` tree, so the call site is asserted rather than the callee.
+
+    Nothing is shown; the window is constructed and dropped, which is this suite's rule.
+    """
+    needs_install()
+    from pyfiji.ui.main_window import MainWindow
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    win = MainWindow()
+    seen = set()
+
+    def walk(qmenu, prefix):
+        for act in qmenu.actions():
+            label = act.text().replace("&&", "&")
+            sub = act.menu()
+            if sub is not None:
+                walk(sub, f"{prefix} > {label}")
+            elif not act.isSeparator():
+                seen.add(f"{prefix} > {label}")
+
+    for act in win.menubar.actions():
+        if act.menu() is not None:
+            walk(act.menu(), act.text().replace("&&", "&"))
+
+    wanted = {r["parent"] + " > " + r["label"] for r in fiji_bridge.rows()
+              if r["kind"] == "item"}
+    assert wanted <= seen, f"missing from the window: {sorted(wanted - seen)[:5]}"
+    # And they answer through the same door a click uses, `QAction.data()`.
+    assert executer.answers("Look and Feel...")
+    prefs.reset()
+
+
+def test_registering_the_menu_rows_twice_changes_nothing():
+    """`register_menu_rows` is called once at import and once after the bridge installs.
+
+    Every branch in it is guarded by `label in COMMANDS`, so the second call may only
+    fill gaps. Asserted rather than reasoned, because the failure would be silent: a
+    second registration that *overwrote* would replace `URLOpener` on the four
+    `File ▸ Open Samples` rows PyFiji runs with a refusal naming their class.
+    """
+    needs_install()
+    with_install()
+    before = dict(executer.COMMANDS)
+    executer.register_menu_rows()
+    executer.register_menu_rows()
+    assert executer.COMMANDS == before
+    assert executer.COMMANDS["Blobs"][0].__name__ == "URLOpener"
+    prefs.reset()

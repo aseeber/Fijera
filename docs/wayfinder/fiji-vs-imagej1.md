@@ -734,7 +734,9 @@ times, two of them complete, and the incomplete one is the one that runs at star
 `Toolbar.restoreTools` section below was groping for: `jars/ij1-patcher-1.2.6.jar` rewrites
 `ij/Menus.class` and `ij/plugin/MacroInstaller.class` at load time, through Javassist
 `replaceCallInMethod` calls whose source snippets are string constants in
-`net/imagej/patcher/LegacyExtensions.class`. Two of them move rows:
+`net/imagej/patcher/LegacyExtensions.class`. **Four of them move rows** — two found by #69
+and two more by [#71](https://github.com/aseeber/PyFiji/issues/71), which is why this list is
+worth reading before concluding that a measurement disagrees with ij1's source:
 
 - **`LegacyExtensions.addExtraPlugins` sorts the plugins listing.** The `java.io.File.list()`
   call *inside* `Menus.getPlugins()` becomes
@@ -747,6 +749,28 @@ times, two of them complete, and the incomplete one is the one that runs at star
   rewrites `new File(...)` inside `Menus.installStartupMacroSet` and `installFile(...)` inside
   `MacroInstaller.installStartupMacros`, so a `StartupMacros.txt` path becomes
   `StartupMacros.fiji.ijm` when that file exists.
+- **`LegacyExtensions.suppressIJ1ScriptDiscovery` turns ij1's macro scan off entirely.**
+  `insertAtTopOfMethod(ij.Menus, "private static boolean validMacroName(java.lang.String
+  name, boolean hasUnderscore)", "return false;")` — so under Fiji `Menus.validMacroName` is
+  **unconditionally false**, and `installMacros`, `installSubdirectorMacros` and
+  `checkSubdirectory` between them contribute **no** macro rows. SciJava's script service
+  claims the same files instead and registers them as `script:` rows, which is #71's 54.
+  This is what closes #69's one open question: `menus.install_macros` being transcribed and
+  not called is not a divergence PyFiji justifies on four measurements, it is what the patch
+  does. And the `nMacros = 17` arithmetic #69 flagged as resting on an unchecked operand
+  needs no operand — `installMacros` adds a transcribed **zero**, so the whole 17 is
+  `installStartupMacroSet`'s.
+- **`LegacyExtensions.addExtraPlugins` also appends jars ij1 never lists.** Besides the sort,
+  it inserts at the bottom of `getPlugins()` a loop over
+  `ij.IJ._hooks.handleExtraPluginJars()` that does
+  `jarFiles.addElement(file.getAbsolutePath())` — so a jar outside `plugins/` joins the
+  Vector `installJarPlugins` walks, and its rows then come through **ij1's own**
+  `installJarPlugin`. On the team's install that is `jars/TrackMate-7.11.1.jar` and
+  `jars/n5-ij-3.2.3.jar`, 5 rows, both jars unreachable to `getPlugins()` twice over — wrong
+  directory, and no `_` in either file name. The same method strips `-sources.jar` from
+  `jarFiles`, teaches `getConfigurationFile` to accept a **directory** (reading
+  `<dir>/plugins.config`, else auto-generating), and makes `getSubmenuName` return null for
+  an extra jar.
 
 **That second one half-overturns [#70](https://github.com/aseeber/PyFiji/issues/70)'s
 finding**, and the correction belongs here rather than in a docstring nobody rereads. #70

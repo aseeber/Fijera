@@ -1,0 +1,148 @@
+# src/pyfiji/fiji_bridge_rows.tsv -- the 103 menu rows Fiji's legacy
+# bridge adds, which no ij1 mechanism generates. MEASURED, from one
+# install, at Fiji 2.14.0 / ij1 1.54p; see pyfiji/fiji_bridge.py on what
+# kind of measured that is. Regenerate with tools/bridge_rows.py.
+#
+# `ij1` marks the one row ij1's own mechanisms generate as well, which
+# install() therefore skips. Labels may end in a significant space --
+# `Spirals `, `chess `, `downsample ` -- so nothing here may be stripped.
+parent	kind	label	entry	ij1
+File > New	separator	-		
+File > New	item	Script...	command:org.scijava.ui.swing.script.ScriptEditor	
+File > Open Samples	separator	-		
+File > Open Samples	item	Adelsons Squares	script:File/Open_Samples/Adelsons_Squares.ijm	
+File > Open Samples	item	Comparing Lengths	script:File/Open_Samples/Comparing_Lengths.ijm	
+File > Open Samples	item	Spirals 	script:File/Open_Samples/Spirals_.ijm	
+File > Open Samples	item	Straight Lines	script:File/Open_Samples/Straight_Lines.ijm	
+File > Open Samples	item	Striped Circles	script:File/Open_Samples/Striped_Circles.ijm	
+File > Import	separator	-		
+File > Import	item	Image... 	command:io.scif.commands.OpenDataset	
+File > Import	item	BigDataViewer...	command:bdv.ij.ImportPlugIn	
+File > Save As	separator	-		
+File > Save As	item	Export N5	command:org.janelia.saalfeldlab.n5.ij.N5Exporter	
+File > Export	separator	-		
+File > Export	item	Image...  	command:io.scif.commands.SaveDataset	
+File > Export	item	Table...  	command:org.scijava.table.io.ExportTableCommand	
+File	separator	-		
+File	item	Fix Funny Filenames	script:File/Fix_Funny_Filenames.ijm	
+File	item	Make Screencast	script:File/Make_Screencast.bsh	
+Edit > Options	separator	-		
+Edit > Options	item	Look and Feel...	command:org.scijava.ui.swing.laf.OptionsLookAndFeel	
+Edit > Options	item	ImageJ2...	command:net.imagej.legacy.ImageJ2Options	
+Edit > Options	item	Search Bar...	command:net.imagej.legacy.search.SearchOptions	
+Edit > Options	item	Task Monitor Bar...	command:net.imagej.legacy.task.TaskMonitorOptions	
+Edit > Options	item	Configure TrackMate display settings...	command:fiji.plugin.trackmate.gui.displaysettings.ConfigTrackMateDisplaySettings	
+Image > Adjust	separator	-		
+Image > Adjust	item	Manual Threshold...	script:Image/Adjust/Manual_Threshold....js	
+Image > Adjust	item	Scale to DPI	script:Image/Adjust/Scale_to_DPI.js	
+Image > Color	separator	-		
+Image > Color	item	Set Color By Wavelength	script:Image/Color/Set_Color_By_Wavelength.ijm	
+Image > Hyperstacks	separator	-		
+Image > Hyperstacks	item	Temporal-Color Code	script:Image/Hyperstacks/Temporal-Color_Code.ijm	
+Image	separator	-		
+Image	submenu	Axes		
+Image > Axes	item	Set Active Axis...	command:net.imagej.plugins.commands.axispos.SetActiveAxis	
+Process > Filters	separator	-		
+Process > Filters	item	Frangi Vesselness	command:net.imagej.ops.commands.filter.FrangiVesselness	
+Process > Batch	separator	-		
+Process > Batch	item	Run Script from File	command:org.scijava.batch.FileScriptBatchProcessor	
+Process > Batch	item	Run Script from Menu	command:org.scijava.batch.MenuScriptBatchProcessor	
+Analyze > Colocalization	separator	-		
+Analyze > Colocalization	item	Colocalize...	command:net.imagej.ops.commands.coloc.Colocalize	
+Plugins > Utilities	separator	-		
+Plugins > Utilities	item	Find Ops...	command:net.imagej.ui.swing.ops.FindOps	
+Plugins > Utilities	item	Create Desktop Icon	script:Plugins/Utilities/Create_Desktop_Icon.bsh	
+Plugins > Utilities	item	Find Jar For Class	script:Plugins/Utilities/Find_Jar_For_Class.bsh	
+Plugins > Utilities	item	Focus Search Bar	command:net.imagej.legacy.search.FocusSearchBar	
+Plugins > Utilities	item	Record Desktop	script:Plugins/Utilities/Record_Desktop.py	
+Plugins > Utilities	item	Record Window	script:Plugins/Utilities/Record_Window.py	
+Plugins > Utilities	item	Visualize OME Metadata	command:sc.fiji.omevisual.OMEVisual	
+Plugins > Analyze	separator	-		
+Plugins > Analyze	item	Dynamic ROI Profiler	script:Analyze/Dynamic_ROI_Profiler.clj	
+Plugins > Analyze	item	Kappa - Curvature Analysis	command:sc.fiji.kappa.KappaPlugin	
+Plugins > BigDataViewer	separator	-		
+Plugins > BigDataViewer	item	Big Warp XML/HDF5	command:bdv.ij.BigWarpBdvCommand	
+Plugins > BigDataViewer	item	Browse BigDataServer	command:bdv.ij.BigDataBrowserPlugIn	
+Plugins > BigDataViewer	submenu	Deprecated		
+Plugins > BigDataViewer > Deprecated	item	Export CellVoyager dataset as XML/HDF5	command:bdv.ij.ExportCellVoyagerPlugIn	
+Plugins > BigDataViewer > Deprecated	item	Export Fused Sequence as XML/HDF5	command:bdv.ij.ExportSpimFusionPlugIn	
+Plugins > BigDataViewer > Deprecated	item	Export Spim Sequence as XML/HDF5	command:bdv.ij.ExportSpimSequencePlugIn	
+Plugins > BigDataViewer	item	Export Current Image as XML/HDF5	command:bdv.ij.ExportImagePlusPlugIn	
+Plugins > BigDataViewer	item	Export Current Image as XML/N5	command:bdv.ij.ExportImagePlusAsN5PlugIn	
+Plugins > BigDataViewer	item	Open Current Image	command:bdv.ij.OpenImagePlusPlugIn	
+Plugins > BigDataViewer	item	Open Imaris (experimental)	command:bdv.ij.OpenImarisPlugIn	
+Plugins > BigDataViewer	item	Open XML/HDF5	command:bdv.ij.BigDataViewerPlugIn	
+Plugins > Examples	separator	-		
+Plugins > Examples	item	Add Popup Split Channels	script:Examples/Add_Popup_Split_Channels.bsh	
+Plugins > Examples	item	Anaglyph for Red Cyan glasses	script:Examples/Anaglyph_for_Red_Cyan_glasses.rb	
+Plugins > Examples	item	Blobs Demo in Ruby	script:Examples/Blobs_Demo_in_Ruby.rb	
+Plugins > Examples	submenu	Command Launchers		
+Plugins > Examples > Command Launchers	item	Command Launcher BeanShell	script:Examples/Command_Launchers/Command_Launcher_BeanShell.bsh	
+Plugins > Examples > Command Launchers	item	Command Launcher Clojure	script:Examples/Command_Launchers/Command_Launcher_Clojure.clj	
+Plugins > Examples > Command Launchers	item	Command Launcher Javascript	script:Examples/Command_Launchers/Command_Launcher_Javascript.js	
+Plugins > Examples > Command Launchers	item	Command Launcher Python	script:Examples/Command_Launchers/Command_Launcher_Python.py	
+Plugins > Examples > Command Launchers	item	Command Launcher Ruby	script:Examples/Command_Launchers/Command_Launcher_Ruby.rb	
+Plugins > Examples	submenu	CoverMaker		
+Plugins > Examples > CoverMaker	item	Cover Maker	script:Examples/CoverMaker/Cover_Maker.py	
+Plugins > Examples > CoverMaker	item	Prepare Cover Maker Database	script:Examples/CoverMaker/Prepare_Cover_Maker_Database.py	
+Plugins > Examples	item	Delayed Snapshot	script:Examples/Delayed_Snapshot.py	
+Plugins > Examples	item	Delayed Snapshot Window	script:Examples/Delayed_Snapshot_Window.bsh	
+Plugins > Examples	item	Edit LUT As Text	script:Examples/Edit_LUT_As_Text.py	
+Plugins > Examples	item	Extended Profile Plot	script:Examples/Extended_Profile_Plot.bsh	
+Plugins > Examples	item	Fiji Cube	script:Examples/Fiji_Cube.ijm	
+Plugins > Examples	item	Fiji Logo 3D	script:Examples/Fiji_Logo_3D.js	
+Plugins > Examples	item	Find Dimension of Raw Image	script:Examples/Find_Dimension_of_Raw_Image.py	
+Plugins > Examples	item	Image To Tool Icon	script:Examples/Image_To_Tool_Icon.bsh	
+Plugins > Examples	item	Multithreaded Image Processing	script:Examples/Multithreaded_Image_Processing.clj	
+Plugins > Examples	item	Multithreaded Image Processing in Javascript	script:Examples/Multithreaded_Image_Processing_in_Javascript.js	
+Plugins > Examples	item	Plasma Cloud	script:Examples/Plasma_Cloud.rb	
+Plugins > Examples	item	Same Slice in Multiple Images	script:Examples/Same_Slice_in_Multiple_Images.rb	
+Plugins > Examples	item	The Hue Game	script:Examples/The_Hue_Game.bsh	
+Plugins > Examples	submenu	TrakEM2 Example Scripts		
+Plugins > Examples > TrakEM2 Example Scripts	item	Homogenize Ball Radius	script:Examples/TrakEM2_Example_Scripts/Homogenize_Ball_Radius.py	
+Plugins > Examples > TrakEM2 Example Scripts	item	Measure AreaLists	script:Examples/TrakEM2_Example_Scripts/Measure_AreaLists.py	
+Plugins > Examples > TrakEM2 Example Scripts	item	T2 Select All	script:Examples/TrakEM2_Example_Scripts/T2_Select_All.py	
+Plugins > Examples > TrakEM2 Example Scripts	item	T2 set all transforms to identity	script:Examples/TrakEM2_Example_Scripts/T2_set_all_transforms_to_identity.py	
+Plugins > Examples > TrakEM2 Example Scripts	item	extract stack under arealist	script:Examples/TrakEM2_Example_Scripts/extract_stack_under_arealist.py	
+Plugins > Examples	item	blend two images	script:Examples/blend_two_images.clj	
+Plugins > Examples	item	celsius to fahrenheit	script:Examples/celsius_to_fahrenheit.clj	
+Plugins > Examples	item	chess 	script:Examples/chess_.py	
+Plugins > Examples	item	compose rgb-stacks	script:Examples/compose_rgb-stacks.bsh	
+Plugins > Examples	item	downsample 	script:Examples/downsample_.js	
+Plugins > Examples	item	list all threads	script:Examples/list_all_threads.py	
+Plugins > Examples	item	random noise example	script:Examples/random_noise_example.clj	
+Plugins > Registration	separator	-		
+Plugins > Registration	item	Correct 3D drift	script:Plugins/Registration/Correct_3D_drift.py	
+Plugins > Segmentation	separator	-		
+Plugins > Segmentation	item	Measure Connected Components	command:sc.fiji.labkit.ui.plugin.MeasureConnectedComponents	
+Plugins > Tracking	separator	-		
+Plugins > Tracking	item	FilamentDetector	command:sc.fiji.filamentdetector.FilamentDetectorPlugin	
+Plugins > wrmtrck	item	Stack Deflicker	script:wrmtrck/Stack_Deflicker.java	yes
+Plugins	separator	-		
+Plugins	submenu	Debug		
+Plugins > Debug	item	Dump Stack	command:org.scijava.plugins.commands.debug.DumpStack	
+Plugins > Debug	item	Inspect Objects	command:org.scijava.ui.swing.commands.InspectObjects	
+Plugins > Debug	item	System Information	command:org.scijava.plugins.commands.debug.SystemInformation	
+Plugins > Debug	item	Watch Events	command:org.scijava.ui.swing.commands.WatchEvents	
+Plugins	submenu	Sandbox		
+Plugins > Sandbox	item	Mandelbrot Set	command:net.imagej.plugins.commands.debug.MandelbrotSetImage	
+Plugins > Sandbox	item	Dialog Prompt Demo	command:org.scijava.ui.swing.commands.DialogPromptDemo	
+Plugins	submenu	AutoRun		
+Plugins > AutoRun	item	Check Required Update Sites	script:Plugins/AutoRun/Check_Required_Update_Sites.js	
+Plugins	submenu	Kymograph		
+Plugins > Kymograph	item	KymographBuilder	command:sc.fiji.kymographBuilder.KymographBuilder	
+Plugins	submenu	Labkit		
+Plugins > Labkit	submenu	Macro Recordable		
+Plugins > Labkit > Macro Recordable	item	Calculate Probability Map With Labkit	command:sc.fiji.labkit.ui.plugin.CalculateProbabilityMapWithLabkitPlugin	
+Plugins > Labkit > Macro Recordable	item	Calculate Probability Map for Images in Directory with Labkit	command:sc.fiji.labkit.ui.plugin.LabkitProbabilityMapForImagesInDirectoryPlugin	
+Plugins > Labkit > Macro Recordable	item	Segment Image With Labkit	command:sc.fiji.labkit.ui.plugin.SegmentImageWithLabkitPlugin	
+Plugins > Labkit > Macro Recordable	item	Segment Images in Directory with Labkit	command:sc.fiji.labkit.ui.plugin.LabkitSegmentImagesInDirectoryPlugin	
+Plugins > Labkit	item	Open Current Image With Labkit	command:sc.fiji.labkit.ui.plugin.LabkitPlugin	
+Plugins > Labkit	item	Open Image File With Labkit	command:sc.fiji.labkit.ui.plugin.LabkitImportPlugin	
+Plugins	submenu	Scripting		
+Plugins > Scripting	item	Script Interpreter	command:org.scijava.ui.swing.script.ScriptInterpreterPlugin	
+Window	separator	-		
+Window	item	Console	command:org.scijava.ui.swing.console.ShowConsole	
+Help	separator	-		
+Help	item	Update...	command:net.imagej.ui.swing.updater.ImageJUpdater	
+Help	item	Upload Sample Image...	command:net.imagej.plugins.commands.upload.SampleImageUploader	

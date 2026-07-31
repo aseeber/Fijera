@@ -130,6 +130,19 @@ some of what a teammate sees has no ij1 source to cite — Fiji injects it at ru
 — and because measuring caught two errors reading could not: a base-24 digit table
 mistaken for hexadecimal, and a triangle transcribed one pixel low.
 
+**A rule and an inventory are both measured, and they are not equally strong**
+([#71](https://github.com/aseeber/PyFiji/issues/71)). The three modules above measure a
+**rule** — the popup's insets, the check glyph, the accelerator column — and a rule is a
+property of AWT-on-Windows at `gui.scale` 1.0, so re-measuring tomorrow returns the same
+number and the sentence above holds. `pyfiji.fiji_bridge_rows.tsv` measures an
+**inventory**: which menu rows one install had on one day, with the update sites this team
+happens to have enabled. `Help ▸ Update...` can change it without anything in the repo
+being wrong, so it is the **weakest** of the measured things here rather than the
+strongest, and it outranks no document. It is not scaffolding either — scaffolding waits
+for an ij1 class to be transcribed and there is no class here to wait for. Every module
+already says which of the three provenances it is; a module carrying an inventory has to
+say which *kind* of measured as well, and `pyfiji/fiji_bridge.py` does.
+
 Not everything measured is measured *from Java*. `pyfiji.fiji_menubar` is read from
 **Win32**, because ij1's menu bar is a native `java.awt.MenuBar`: Windows lays it
 out, `MenuBar` reports no geometry, and a native menu bar is drawn in the window's
@@ -1398,6 +1411,30 @@ one, were found the same way and by nothing else: a mutant that survived. Readin
 find them and neither did any test that passed. That is the argument for running the mutation
 pass on *every* ticket that transcribes a branch, rather than on the ones whose arithmetic
 looks risky.
+
+**Forty-second: a surviving mutant may mean the tests are thin, not the line dead — so
+delete only after asking which tier never ran.**
+[#71](https://github.com/aseeber/PyFiji/issues/71) had three survivors and they wanted three
+different answers, which is the whole lesson. One was genuinely redundant and was deleted
+(a guard whose own next line already produced the same outcome). One was **unfalsifiable on
+this install but not dead** — a data variation a different install could bring — and was
+kept, with a synthetic input written so a test could reach it at last. And one was **live
+code that no test had exercised**: removing it passed every test in the ticket's own file
+and then failed the full suite, because the branch is reached only on ADR 0017's *middle*
+tier — the synthetic fixture install, which has a `plugins/` folder but not the jars whose
+submenus those rows hang from.
+
+The fortieth caution says a check PyFiji invented that makes another line dead should go.
+This is its inverse and the two are told apart by one question: **is there a tier the
+mutation run never covered?** #71's three tiers are the vendored floor, the committed
+fixture and this desktop's install, and the ticket's own test file ran two of them. A
+survivor found on a subset of the tiers is evidence about the subset.
+
+The same ticket found the mirror of this on the *call site* rather than the line: every
+direct-call test passed while `if False:` around the whole feature survived, because nothing
+walked the real `QMenu` tree. Two mutants on one wiring — the gate and the registration —
+and the second turned out to be a real bug: 102 rows on screen answering nothing. **Mutate
+the call site, not only the callee.**
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

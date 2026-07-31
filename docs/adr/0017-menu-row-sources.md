@@ -222,3 +222,39 @@ generates](https://github.com/aseeber/PyFiji/issues/71) owns that, and this deci
 narrows it to "a table, because there is no mechanism" rather than leaving it open.
 **There are 103 of them, not 105** — the 105 was the charting estimate and #65's
 `generator` column is the measurement.
+
+## Addendum, #71: read the install harder, and the SciJava rows still need a table
+
+[#71](https://github.com/aseeber/PyFiji/issues/71) resolved the section above, and it
+resolved it **against** the sentence *"a table, because there is no mechanism"* for half the
+rows and **for** it on the whole — which is worth spelling out, because the reason changed.
+
+**54 of the 103 are derivable from the install after all**, and the sweep that says the other
+49 are not is bigger than the one this ADR cites. The `script:` rows' entries are *paths*, and
+every one resolves to a real file under `plugins/`, `plugins/Scripts/` or a jar's own
+`scripts/` — so `tools/bridge_rows.py --check --ijpath` regenerates 53 of them from the
+directories alone. The `command:` rows are the ones with nothing: **131 annotation index files
+and 2418 entries across the whole install, and not one of the 49 classes in any of them**,
+against this ADR's *"60 index files, 23 plugin entries"*. The route is deader than measured.
+
+**But the rows still come from a committed table, and the reason is order rather than
+derivability.** Of the 20 bridge blocks holding two or more rows, 16 are in `String.compareTo`
+order and 4 are not. A live read would get 54 labels right and put them in wrong places, which
+is worse than a table because it would look generated. So the derivation became the
+**instrument** instead of the source — and that is the better outcome for §"one thing this
+does not answer", because it is the only check that can see the state where the table and
+PyFiji agree while both disagree with the install.
+
+**A fourth source arrives, and it is a directory ij1 never lists.** `ij1-patcher`'s
+`addExtraPlugins` appends `IJ._hooks.handleExtraPluginJars()` to `Menus.jarFiles`, so a
+`plugins.config` inside `jars/` reaches ij1's own `installJarPlugin`. Five rows on the team's
+install. This ADR's rule from #69 — *"what is read must be read the way the running Fiji reads
+it, patches included"* — now covers **which directories** and not only which order, and the
+five rows are their own ticket rather than absorbed here.
+
+**Tier 3's contribution grows again**: 36 LUT rows and five macro items through #70, 385 jar
+rows through #69, and 102 bridge rows through #71 — **1024 leaves** on the team's install
+against the vendored floor's 501. Tier 2, the committed synthetic install, is where the bridge
+first shows a row it must *not* invent: it has a `plugins/` folder, so the gate opens, but not
+the jars whose submenus 20-odd of these rows hang from, and §4's rule makes those simply
+absent.

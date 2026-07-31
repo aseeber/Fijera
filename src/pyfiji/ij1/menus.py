@@ -1836,18 +1836,30 @@ def install_plugins():
     #     and every one of them is a `script:` row from Fiji's own bridge — the same file,
     #     the same label, a different command. Those 22 are
     #     [#71](https://github.com/aseeber/PyFiji/issues/71)'s.
-    #   * the other **10** are on Fiji's bar nowhere at all. Eight are `.txt`, which is a
-    #     macro extension to ij1 and not a scripting language to SciJava; the other two are
-    #     `Examples/chess_.py` and `Examples/downsample_.js`.
+    #   * the other **8** are on Fiji's bar nowhere at all, and all eight are `.txt` — a
+    #     macro extension to ij1 and not a scripting language to SciJava.
+    #     **This read 10 until [#71](https://github.com/aseeber/PyFiji/issues/71) and the
+    #     two it wrongly excluded are `Examples/chess_.py` and `Examples/downsample_.js`**:
+    #     both *are* on the bar, as `chess ` and `downsample `, and #69 could not see them
+    #     because it looked for the label `installMacro` computes and SciJava does not
+    #     `.trim()`. So the count is 24 present and 8 absent.
     #
     # So calling it would be wrong twice over: 22 rows with the wrong command, and 10 rows
     # Fiji does not have — which `tools/command_survey.py --check` fails on by design, and
     # rightly, because ADR 0017's fidelity target is the *running* Fiji.
     #
-    # **What suppresses those 29 in Fiji is not established and this ticket says so rather
-    # than guessing.** `installMacros`, `macroFiles` and `Macro_Runner` appear as strings in
-    # neither `ij1-patcher-1.2.6.jar` nor `imagej-legacy-1.2.0.jar`, so it is not the kind
-    # of call-site rewrite that `_listing`'s sort turned out to be. The residue that looked
+    # **What suppresses them is `Menus.validMacroName`, patched to `return false`** — #69
+    # left this open and [#71](https://github.com/aseeber/PyFiji/issues/71) closed it by the
+    # technique #69 established. `LegacyExtensions.suppressIJ1ScriptDiscovery` does
+    # `insertAtTopOfMethod(ij.Menus, "private static boolean validMacroName(...)",
+    # "return false;")`, so under Fiji this method's own gate is unconditionally false and
+    # ij1's macro scan contributes **nothing**. Not being called is therefore not a
+    # divergence PyFiji justifies on the four facts above — it is what the patch does, and
+    # the four facts are how it was found before the patch was.
+    #
+    # #69 looked for the strings `installMacros`, `macroFiles` and `Macro_Runner` and found
+    # none, which was true and the wrong search: the patch names `validMacroName`. The
+    # residue that looked
     # like an answer does not survive either: `Menus.nMacros` is 17 and
     # `installStartupMacroSet` contributes `mi.getMacroCount()`, and **whether that is the
     # 14 #70 measured is unverified** — `MacroInstaller.getMacroCount` is not transcribed in
