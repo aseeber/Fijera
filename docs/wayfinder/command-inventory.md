@@ -1,7 +1,7 @@
 # Every button and menu the team's Fiji has, and what backs each one
 
 Regenerate with `tools/command_inventory.js` inside Fiji, read back with
-`tools/command_survey.py`. The four TSVs beside this file are the measurement;
+`tools/command_survey.py`. The five TSVs beside this file are the measurement;
 everything below is read off them.
 
 Until now the only figure any document here carried was an aggregate:
@@ -12,21 +12,36 @@ screen, then asks each backing class which jar it is in and what it implements.
 
 ## What is actually there
 
-**1065 leaves**, 107 submenus and 101 separators, plus the 13-item image right-click
-popup. Not 913: the command table is keyed by label and 138 rows have no entry in it
-at all.
+**1065 leaves**, 107 submenus and 101 separators. Not 913: the command table is keyed by
+label and 138 rows have no entry in it at all.
 
-> **`command-inventory.tsv` holds no separator rows, and that is a limit on what it can
-> be asked** ([#47](https://github.com/aseeber/PyFiji/issues/47)). The walk does
-> `if (label === "-") { separators++; continue; }`, so all 101 land in the env table as a
-> single total and none of them as a row. **A submenu's shape is therefore unmeasured
-> here**, and a table with no separator rows in it looks exactly like a menu with no
-> separators — which is how #45's spec and #47's ticket both came to assert that
-> `File ▸ Open Samples` has none, when it has three. When the question is *where* a
-> submenu's separators fall, walk it with a tool that emits them:
-> [`open-samples.md`](open-samples.md) explains the cost of finding that out late, and
-> `open-samples-menu.tsv`, `import-menu.tsv` and `stacks-menu.tsv` are the three
-> submenus so measured.
+**The image right-click popup is *inside* that 1065, not additional to it.** The menu
+bar holds **1053** leaves and the popup's 13 items are 12 leaves and a separator; the
+walk has always covered both, and every "1065 menu leaves" in this repo has silently
+included the popup. Worth stating because the two surfaces are built by different code
+and reached by different gestures — a claim about "the menu bar" is a claim about 1053
+rows.
+
+**All 101 separators are rows now**
+([#65](https://github.com/aseeber/PyFiji/issues/65)). They were not, and the shape of
+that mistake is worth keeping: the walk did
+`if (label === "-") { separators++; continue; }`, so every separator landed in the env
+table as one total and none of them as a row — and a table with no separator rows in it
+looks exactly like a menu with no separators. That is how #45's spec and #47's ticket
+both came to assert `File ▸ Open Samples` has none when it has three
+([`open-samples.md`](open-samples.md)). A filter in the walk became a silence in the
+output, and the counter-evidence was already committed and agreeing:
+`fiji-vs-imagej1.md` had that submenu at 32 items against 42 measured leaves.
+
+Every structural item is a row, `kind` is one of `item`, `checkbox:on`, `checkbox:off`,
+`separator` or `submenu`, and **`idx` is the row's 0-based position inside its own
+menu** — which is what makes a separator's *position* a measurement rather than an
+absence. Nesting is recoverable without open/close markers: `path` names the containing
+menu, `depth` how deep it sits, `idx` where in its parent, and `n_items` on a `submenu`
+row how many items it holds. `open-samples-menu.tsv`, `import-menu.tsv` and
+`stacks-menu.tsv` remain as three independent per-submenu walks, and
+`tests/test_open_samples.py` now cross-checks all **45** rows of that submenu against
+both — kinds and indices, not only labels.
 
 | what backs the row | rows |
 | --- | --- |
@@ -36,6 +51,29 @@ at all.
 | a SciJava command or a script, registered under a `command:`/`script:` name | 105 |
 | nothing in `Menus.getCommands()` | 138 |
 | **total** | **1065** |
+
+### Which mechanism *made* each row
+
+A different question from what backs it, and the one a port of `Menus` turns on. Asked
+per row and recorded in `generator`, with `generator_by` saying **oracle** (the running
+instance was asked) or **rule** (derived from the command-table value):
+
+| rows | generator | by | how it was established |
+| --- | --- | --- | --- |
+| 383 | `jar` | oracle | `Menus.getJarFileForMenuEntry` (`Menus.java:727`) names the jar whose `plugins.config` installed it |
+| 346 | `props` | oracle | the label is a `Prefs.props` value, so an `IJ_Props.txt` line made it — `props_key` names which |
+| 103 | `scijava` | rule | the command-table value is a `command:`/`script:` name, not a class |
+| 89 | `ij1-source` | rule | nothing else claims it, which leaves an `addPlugInItem`/`addSubMenu` call in `Menus.java` |
+| 85 | `examples` | oracle | `getActionCommand()` differs from the label, which only `addExample` does (`:406-411`) |
+| 44 | `none` | rule | no command-table entry and no other signal — see the ladder below |
+| 15 | `recent` | rule | the `File ▸ Open Recent` path, **redacted** |
+
+**346 rows come from `IJ_Props.txt`** — a third of the whole tree, and the single
+largest thing porting `Menus` buys. `command-inventory-props.tsv` is that file as the
+running instance holds it: **378 entries**, read out of `Prefs.props` by reflection.
+Read them with `keys()` and not `propertyNames()`: `Prefs.props` is
+`new Properties(ijPrefs)` (`Prefs.java:208`), so the enumerator that walks defaults
+walks the user's preferences too, and this file is committed.
 
 **436 rows are backed by an `ij.*` class.** That is the number the goal turns on,
 because transcribing ij1 source is the only method this project has
@@ -55,17 +93,43 @@ command or a script under a `command:` or `script:` prefix, so the value in
 `Menus.getCommands()` is a *name*, not a class name. The first run reported these as
 `NOT_LOADED`, which reads as a measurement failure when it is the answer.
 
-### The 138 rows with no command-table entry
-
-Almost all of them are **file**-driven, and so uniform:
+### The 138 rows with no command-table entry, and the ladder that answers them
 
 | where | rows | what they are |
 | --- | --- | --- |
-| `Help ▸ Examples` and below | 80 | one per bundled script, in seven languages |
+| `Help ▸ Examples` and below | 85 | one per `addExample` call in `Menus.java:288-392` |
 | `Image ▸ Lookup Tables` | 36 | one per `.lut` file in `<fiji>/luts/` |
 | `File ▸ Open Recent` | 15 | **redacted** — see below |
-| `Plugins ▸ Macros` | 4 | |
-| `<popup>` (2) and `Process` (1) | 3 | |
+| `Plugins ▸ Macros` | 4 | macros from `StartupMacros.fiji.ijm` |
+| `<popup>` (2), `Process` (1) and `Help ▸ Examples`'s checkbox (1) | 4 | |
+
+**They are not a hole: `Executer.runCommand`'s `else` branch is a five-rung ladder**
+(`Executer.java:154-170`), tried in this order when the label is not in the table —
+`MacroInstaller.runMacroCommand`, then `loadLut`, then `openRecent`, then
+`Editor.openExample`, then the `Auto Threshold`/`CLAHE `/`Table...` special cases, then
+`repeatingCommand` → `IJ.runMacro(previousCommand)` (which is `Process ▸ Repeat
+Command`), then `extraCommand` (`Duplicate Image...`), and last
+**`IJ.error("Unrecognized command: \"" + cmd + "\"")`**. That final sentence is ij1's
+own refusal for a row it cannot place, which is a fact
+[#67](https://github.com/aseeber/PyFiji/issues/67) should weigh before inventing one.
+
+**`Help ▸ Examples` is 85 rows, not ~81, and it is source rather than a folder scan.**
+`getExamplesMenu` (`Menus.java:286`) makes them with **85 `addExample` calls** across
+seven submenus — Plots 14, Tools 6, Macro 19, JavaScript 30, BeanShell 5, Python 4,
+Java 7 — and each sets the action command to a *filename*, which is why none of them
+has a command-table entry. The figure of 86 that circulated was
+`grep -c 'addExample('` counting the method's own declaration. Two further rows sit
+directly under `Examples` and are neither: `Open as Panel`, added by `addPlugInItem` at
+`:248` immediately after `getExamplesMenu` returns and therefore the one row there that
+*does* have a table entry, and the `Autorun Examples` `CheckboxMenuItem` at `:399-403`,
+whose state comes from `Prefs.autoRunExamples`. 87 leaves, 7 submenus, 1 separator.
+
+**`Image ▸ Lookup Tables` is 52 items and only 15 of them are props rows.** `addLuts`
+(`:492-515`) scans `<fiji>/luts/`, adds its own `addSeparator()` and then one row per
+`.lut`, replacing `_` with a space *only if the name has no space already*. It
+**sorts only on Linux and macOS** — on Windows the order is `File.list()`'s, i.e. the
+filesystem's, which is the concrete answer to the "does ij1 sort or does the
+filesystem" question [#69](https://github.com/aseeber/PyFiji/issues/69) raises.
 
 `File ▸ Open Recent`'s rows are the absolute paths of the last fifteen files this
 person opened, and on this machine they included a company drive with project and
@@ -112,6 +176,30 @@ per-slice loop — and 105 rows across 33 files wait behind it. `ij.plugin.filte
 alone is 11 rows and every one of them is a save, which is why two of the team's four
 hand-bound hotkeys point at nothing.
 
+## The right-click popup is declared in a macro file, not in `IJ_Props.txt`
+
+`IJ_Props.txt` has a `popup` family of 11 lines and `Menus.installPopupMenu`
+(`:1188-1207`) builds the popup from them — and **in this install that output is thrown
+away before anyone sees it.** `macros/StartupMacros.fiji.ijm:63-66` declares
+`var pmCmds = newMenu("Popup Menu", newArray(...))` with thirteen labels, and
+`MacroInstaller.installPopupMenu` (`:306-320`) does `popup.removeAll()` and rebuilds it.
+The evidence is in the listeners: **every one of the 13 items has
+`ij.plugin.MacroInstaller` as its `ActionListener`**, where a props-built item would
+have `ij.ImageJ`. A click runs the file's `macro "Popup Menu"` block, which does
+`run(cmd)` — except for `Help...`, which the macro answers with a `showMessage` of its
+own.
+
+| | |
+| --- | --- |
+| props' `popup01`-`popup11` | `Show Info...`, `Properties...`, `Rename...`, `Measure`, `Histogram`, `Duplicate Image...`, `Original Scale`, `-`, `Record...`, `Find Commands...`, `Capture Screen` |
+| what is on screen | `Help...`, `Rename...`, `Duplicate...`, `Original Scale`, `Paste Control...`, `-`, `Record...`, `Capture Screen `, `Monitor Memory...`, `Find Commands...`, `Control Panel...`, `Startup Macros...`, `Search...` |
+
+Neither list contains the other. Note `Capture Screen ` — the macro file's own trailing
+space, which makes it a **different label** from `Plugins ▸ Utilities ▸ Capture Screen`
+and gives it no command-table entry at all; `run(cmd)` re-enters the ladder above with
+the space still on it. So a port of `Menus` alone does *not* supply this menu's rows,
+and the eleven props lines are dead data on this machine.
+
 ## Two fidelity traps, now measured rather than noted
 
 **15 labels appear at more than one path**, and the command table is keyed by label,
@@ -134,14 +222,21 @@ the same way the JS walks Fiji's:
 
 | | |
 | --- | --- |
-| leaves on screen | 205, of which 29 are a `(contents)` placeholder |
-| …so real rows | **176** of Fiji's 1065 |
-| Fiji rows behind those 29 placeholder titles | 491 |
-| commands registered | 53 |
-| commands that run | **18** |
-| rows that answer a click with nothing at all | 152 |
-| accelerators bound | 31 — **1** runs (`Ctrl+Z`), 1 refuses by name, 29 reach nothing |
+| leaves on screen | 246, of which 28 are a `(contents)` placeholder |
+| …so real rows | **218** of Fiji's 1065 |
+| Fiji rows behind those 28 placeholder titles | 449 |
+| commands registered | 91 |
+| commands that run | **57** |
+| rows that answer a click with nothing at all | 155 |
+| accelerators bound | 32 — **3** run, 1 refuses by name, 28 reach nothing |
 | Fiji's `Menus.getShortcuts()` | 57, every one naming a row on the menu bar |
+
+`command-inventory-keys.tsv` is that shortcut table in full, and `menus.py` has **25**
+hand-written against those 57 — which is why no drop-down's width in PyFiji is a
+measurement yet ([#73](https://github.com/aseeber/PyFiji/issues/73)): a popup is as wide
+as its widest item and an accelerator sits inside that width.
+`Menus.getMacroShortcuts()` holds exactly **one** entry, `74 -> ^Save As JPEG... [j]`,
+installed by the same macro file as the popup.
 
 **The check is asymmetric on purpose.** A row Fiji has and PyFiji lacks is the plan,
 not a defect, so `--check` does not fail on it. A row PyFiji shows that Fiji does not
@@ -178,3 +273,17 @@ the first time it has been checked.
 - **98 plugin jars are named but not judged.** Whether any of the 629 non-ij1 rows
   belongs in PyFiji at all is a scope decision, and this file deliberately does not
   make it. What it does is stop the question being about 913 undifferentiated rows.
+- **Three of the seven `generator` values are a rule, not an oracle**, and
+  `generator_by` says which. `scijava`, `luts` and `macros` are read off the
+  command-table value; `ij1-source` is what is left when nothing else claims the row,
+  so it is the weakest of the seven by construction — a row misfiled there would look
+  like a `Menus.java` call that does not exist. The two oracles are worth more than
+  their count suggests: `getJarFileForMenuEntry` answered for 383 rows and
+  `Prefs.props` for 346, which is 68% of the tree established by asking rather than by
+  inferring.
+- **`generator` says which mechanism *made* the row, never what a click does.** The
+  popup above is the case in point: props claims eleven labels the popup does not have,
+  and the ladder in `Executer` answers rows no generator column can explain.
+- **Drop-down and submenu geometry is not here.** `enabled`, `accel` and `n_items` are
+  AWT's; a menu's *pixels* on this desktop are Win32's, read with `GetMenuItemRect`
+  (`tools/native_menubar.py`, `docs/agents/measuring.md` technique 4).

@@ -181,8 +181,17 @@ def pane_counts(report):
         report.note(f"{row['what']:<40} {row['value']}")
 
 
+# The two structural kinds, and they are not leaves. `separator` arrived with #65,
+# which stopped the walk throwing separators away and made each one a row with an
+# `idx` -- so this filter is what keeps 101 separators out of the 1065-leaf count.
+# Enumerate what a leaf is *not* rather than what it is: a new `kind` should show up
+# here as a miscount to be looked at, not be silently swallowed by an allow-list.
+STRUCTURAL = ("submenu", "separator")
+
+
 def leaves():
-    return [r for r in read_tsv("command-inventory.tsv") if r["kind"] != "submenu"]
+    return [r for r in read_tsv("command-inventory.tsv")
+            if r["kind"] not in STRUCTURAL]
 
 
 def kind_of(row):
