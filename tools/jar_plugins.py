@@ -7,7 +7,7 @@ staleness guard: the committed TSV is a listing of somebody else's install, and 
 `--check` establishes is that the numbers this repo asserts came out of that install
 rather than out of a docstring.
 
-**Why a listing and not the jars.** The install's 99 plugin jars are 60 MB of
+**Why a listing and not the jars.** The install's 100 plugin jars are 60 MB of
 third-party bytes, not ours to redistribute, and ADR 0017 reads them live rather than
 vendoring them. But three rules cannot be asserted without *some* committed input:
 
@@ -15,11 +15,18 @@ vendoring them. But three rules cannot be asserted without *some* committed inpu
     the `File.list()` call inside `Menus.getPlugins`, and telling that apart from the
     filesystem's own collation needs the order both ways;
   * **a jar can carry a `plugins.config` and contribute no row** — one does;
-  * **the 397 config lines reconcile to 383 rows and 14 separators**, which is the count
+  * **the 398 config lines reconcile to 384 rows and 14 separators**, which is the count
     `command-inventory.tsv`'s jar column was measured against.
 
 So this file commits the jar names in both orders and one line per config entry, with no
 class bodies and no jar bytes.
+
+**These numbers are a property of somebody's `plugins/` folder, so they move.** They moved
+once already — `TurboReg_-2.0.1.jar` arrived after the walk and took every count here one
+out ([#105](https://github.com/aseeber/PyFiji/issues/105)) — and `--check` said only
+*"the committed listing is not this install's"*, which is true of a plugin gained and of a
+plugin lost and of a transcription bug. `tools/install_drift.py` is the check that names
+which, per row; run it first when this one fails.
 """
 import argparse
 import io
@@ -34,13 +41,13 @@ HEADER = "kind\tjar\tarm\tmenu\tlabel\tclass\n"
 #: What the team's install yields, so a reader meets the numbers before the 400 rows.
 #: Asserted by `tests/test_menus.py` off the committed file, never off this dict.
 EXPECTED = {
-    "jars": 99,             # Menus.jarFiles
-    "with_config": 94,      # getConfigurationFile returned a stream
+    "jars": 100,            # Menus.jarFiles
+    "with_config": 95,      # getConfigurationFile returned a stream
     "no_config": 5,         # ... and autoGenerateConfigFile yielded nothing for all five
-    "entries": 397,         # lines passing len>=3 && !startsWith("#")
+    "entries": 398,         # lines passing len>=3 && !startsWith("#")
     "separators": 14,       # of those, `"-"`
-    "rows": 383,            # named rows — command-inventory.tsv's jar count
-    "contributing_jars": 93,  # 94 configs, one of them all comment
+    "rows": 384,            # named rows — command-inventory.tsv's jar count
+    "contributing_jars": 94,  # 95 configs, one of them all comment
 }
 
 
@@ -123,6 +130,12 @@ def main(argv=None):
                 print(f"  first difference at line {i + 1}:\n"
                       f"    committed {a!r}\n    rebuilt   {b!r}", file=sys.stderr)
                 break
+        # A first difference is a line number, and a line number cannot say whether the
+        # install gained a plugin or this parse broke. #105 went five tests deep on exactly
+        # that ambiguity, so point at the check that answers it rather than leaving the
+        # reader to diff 500 lines.
+        print(f"\n  which direction, per row:\n"
+              f"    python tools/install_drift.py --ijpath {args.ijpath}", file=sys.stderr)
         return 1
     if not args.ijpath:
         ap.error("--ijpath is required")

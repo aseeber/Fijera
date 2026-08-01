@@ -405,7 +405,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Forty-four standing cautions. A line can be redundant in the original and still worth
+Forty-five standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
@@ -1499,6 +1499,34 @@ Adjacent to the sixteenth caution, and a sharper form of it: there the risk is a
 few cases being extrapolated, here the extrapolation is used as the instrument. Also adjacent to
 the thirty-seventh — recording two witnesses is what made a contradiction visible — because this
 had two available all along and used the weaker one.
+
+**Forty-fifth: a measurement of a moving target needs a manifest, or its staleness arrives as
+the subject's fault.** [#105](https://github.com/aseeber/PyFiji/issues/105).
+`docs/wayfinder/command-inventory.tsv` is a walk of the team's Fiji, and `plugins/` is not this
+repo's folder. Somebody dropped `TurboReg_-2.0.1.jar` into it after the walk, and **five tests
+failed accusing PyFiji of inventing a row** — `923 == 922`, *"1 row PyFiji shows with a label no
+Fiji menu has"* — when Fiji's bar had a row the reference had not. The exact opposite fault, in
+the words of checks written to catch the other one, and every field in the output was populated.
+
+The mechanism is worth separating from the incident. Those checks are **asymmetric on purpose**:
+a row PyFiji shows that Fiji does not is a bug and a row Fiji shows that PyFiji does not is a
+backlog item, so only the first sets an exit status. An asymmetric check has a *direction*, and
+a reference with **one** source cannot say which way a disagreement points — so the direction is
+supplied by whichever side happens to be the reference, and it will be wrong exactly when the
+reference is the thing that moved.
+
+The repair is a second source that is not the subject: `tools/install_drift.py` compares the
+measurement's own `jar` column and `luts-listing.tsv` against the install's `plugins.config`
+lines and `luts/`, so a row PyFiji invents appears in neither and still fails. Three properties
+make that a classifier rather than a licence — **both sides count contributing jars**, since six
+of the install's jars carry no row and a raw listing would grant six phantom rows of allowance
+forever; **the allowance is per row and named**, never a slackened count; and **one test's whole
+job is to say the measurement has expired**, so an allowance is never spent in silence. Generally:
+before pinning a number measured off somebody's machine, ask what would make it move, and commit
+the manifest that would tell you it had. Adjacent to the checksum-table rule in
+[`docs/agents/measuring.md`](docs/agents/measuring.md) — a table written from the bytes it
+certifies has agreed with nothing — and to the forty-fourth above, since the splice that held
+`menu-geometry.tsv` together in the meantime read the missing row out of the subject's own tree.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

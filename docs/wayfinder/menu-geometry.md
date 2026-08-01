@@ -124,10 +124,10 @@ not decoration. Every round in the committed reference records `how=shape`, and 
 `nearest-edge` remain available and remain labelled, because three strengths of claim should
 not be reported as one.
 
-## 4. Three trees, and no two of them share an index path
+## 4. Three trees, and no two of them shared an index path
 
 An index path (`5.36.1`) is positional, so a tree one row out is renamed from that row onward.
-All three trees here are one row out from each other, in different places:
+All three trees here were one row out from each other, in different places:
 
 | tree | rows in `Plugins` | why |
 | --- | --- | --- |
@@ -149,6 +149,18 @@ Two repairs, both reported rather than applied quietly:
   **50 of the 115 popups sit at a different index in the two trees**, so an index-keyed
   comparison holds fifty popups against their neighbour and reports confident nonsense about
   widths that are in fact right.
+
+**[#105](https://github.com/aseeber/PyFiji/issues/105) removed the middle row of that table,
+and this is the correction to read into the rest of the section.** The splice was careful and
+was still a reference leaning on the subject under test: the row came out of *PyFiji's* tree,
+and Windows' row count and separator positions were what made that acceptable. Re-measuring
+`command-inventory.tsv` against the same install — same `IJ_Prefs.txt`, byte-identical props,
+orphan and shortcut dumps, **eight numbers moved and every one of them by one** — makes the
+inventory the `HMENU`'s shape outright, `Plugins` at 47 rows with separators at 7 and 40 with
+nothing spliced. The alignment still runs and now inserts nothing;
+`python tools/install_drift.py --ijpath C:/Utility/Fiji.app` is the launch-free check for
+whether that is still so. Nothing else in this document moves, and that is the useful part:
+the splice had put the row in the right place.
 
 ## 5. What PyFiji is still short of: seven rows, and three were unknown
 

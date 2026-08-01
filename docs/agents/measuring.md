@@ -312,6 +312,25 @@ jar — so a difference is Fiji's doing and nothing else's.
   corroboration — `open-samples-digests-env.tsv` carries a row called
   `WHAT AGREED WITH THIS TABLE` for exactly that, because prose in a findings document
   travels away from the numbers it is about.
+- **What you measured will change without you, and the failure will name the wrong culprit.**
+  `command-inventory.tsv` is a walk of the team's Fiji and `plugins/` is not this repo's
+  folder. One jar dropped in after the walk took **five tests** red, every one of them
+  phrased as PyFiji inventing a row (`923 == 922`, *"a label no Fiji menu has"*) when Fiji's
+  bar had a row the reference had not. The checks that fired are asymmetric on purpose — a
+  row we show and Fiji does not is a bug, the reverse is a backlog item — and an asymmetric
+  check has a **direction** a single reference cannot supply: it borrows the direction from
+  whichever side is the reference, and gets it backwards precisely when the reference is what
+  moved. So before pinning a number read off somebody's machine, ask what would make it move
+  and **commit the manifest that would say it had**: here the measurement's own `jar` column
+  and `luts-listing.tsv` against the install's `plugins.config` lines and `luts/`
+  (`tools/install_drift.py`), two sources with the subject in neither. Count *contributing*
+  items on both sides — six of this install's jars carry no row, and a raw folder listing
+  would hand out six rows of allowance forever — keep the allowance **per row and named**,
+  and give one test the single job of saying the measurement has expired, so it is never
+  spent in silence. Re-measuring is also cheap and worth doing first: one launch here moved
+  eight numbers, all of them by one, and left `-props.tsv`, `-orphans.tsv`, `-keys.tsv` and
+  `IJ_Prefs.txt` byte-identical — which is what proved it the same install rather than a new
+  reference.
 - **`IJ.doCommand(label)` IS the click path, not a stand-in for it.** It is one line —
   `new Executer(command, null)` (`IJ.java:287-289`) — and `ImageJ.actionPerformed` ends in
   `new Executer(cmd, imp)` (`:383`). The same constructor, the same thread, the same
@@ -534,7 +553,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the thirty-seven standing cautions that
+files without Fiji or Python being the judge). And the forty-five standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

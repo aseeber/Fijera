@@ -5,21 +5,21 @@ Regenerate with `tools/command_inventory.js` inside Fiji, read back with
 everything below is read off them.
 
 Until now the only figure any document here carried was an aggregate:
-`Menus.getCommands().size()` is **913**, against stock ij1's 416
+`Menus.getCommands().size()` is **914**, against stock ij1's 416
 ([`fiji-vs-imagej1.md`](fiji-vs-imagej1.md)). A count cannot order work. This walks
 the *real* `java.awt.MenuBar`, so a row exists in the reference because it is on
 screen, then asks each backing class which jar it is in and what it implements.
 
 ## What is actually there
 
-**1065 leaves**, 107 submenus and 101 separators. Not 913: the command table is keyed by
+**1066 leaves**, 107 submenus and 101 separators. Not 914: the command table is keyed by
 label and 138 rows have no entry in it at all.
 
-**The image right-click popup is *inside* that 1065, not additional to it.** The menu
-bar holds **1053** leaves and the popup's 13 items are 12 leaves and a separator; the
-walk has always covered both, and every "1065 menu leaves" in this repo has silently
+**The image right-click popup is *inside* that 1066, not additional to it.** The menu
+bar holds **1054** leaves and the popup's 13 items are 12 leaves and a separator; the
+walk has always covered both, and every "1066 menu leaves" in this repo has silently
 included the popup. Worth stating because the two surfaces are built by different code
-and reached by different gestures — a claim about "the menu bar" is a claim about 1053
+and reached by different gestures — a claim about "the menu bar" is a claim about 1054
 rows.
 
 **All 101 separators are rows now**
@@ -47,10 +47,10 @@ both — kinds and indices, not only labels.
 | --- | --- |
 | an `ij.*` class in `ij-1.54p.jar` | 405 |
 | an `ij.*` class Fiji reloaded, so its `CodeSource` location is null | 31 |
-| a class in one of 98 Fiji plugin jars | 386 |
+| a class in one of 99 Fiji plugin jars | 387 |
 | a SciJava command or a script, registered under a `command:`/`script:` name | 105 |
 | nothing in `Menus.getCommands()` | 138 |
-| **total** | **1065** |
+| **total** | **1066** |
 
 ### Which mechanism *made* each row
 
@@ -60,7 +60,7 @@ instance was asked) or **rule** (derived from the command-table value):
 
 | rows | generator | by | how it was established |
 | --- | --- | --- | --- |
-| 383 | `jar` | oracle | `Menus.getJarFileForMenuEntry` (`Menus.java:727`) names the jar whose `plugins.config` installed it |
+| 384 | `jar` | oracle | `Menus.getJarFileForMenuEntry` (`Menus.java:727`) names the jar whose `plugins.config` installed it |
 | 346 | `props` | oracle | the label is a `Prefs.props` value, so an `IJ_Props.txt` line made it — `props_key` names which |
 | 103 | `scijava` | rule | the command-table value is a `command:`/`script:` name, not a class |
 | 89 | `ij1-source` | rule | nothing else claims it, which leaves an `addPlugInItem`/`addSubMenu` call in `Menus.java` |
@@ -215,6 +215,68 @@ space is already taken: `Image...` is `File ▸ New`'s and `Image... ` is
 in the reference is stripped and `trailing` is a column, so the space survives any
 parser — but a reader who trims will silently merge five distinct commands into two.
 
+## This measurement expires, and the first time it did it blamed PyFiji
+
+`plugins/` is not this repo's folder. Somebody dropped `TurboReg_-2.0.1.jar` into the team's
+install after the walk above, and **five tests went red saying PyFiji had invented a row**
+([#105](https://github.com/aseeber/PyFiji/issues/105)):
+
+```
+923 == 922
+1 row(s) PyFiji shows with a label no Fiji menu has
+      Plugins > TurboReg
+1 registered command(s) with a label Fiji does not have
+      TurboReg
+```
+
+Every one of those exists to catch PyFiji adding a row Fiji has not got. The truth was the
+exact reverse — **Fiji's bar had a row the measurement had not** — and nothing in the output
+could tell the two apart, because the stale measurement was the only reference any of the
+checks had. A reference with one source cannot report on its own staleness.
+
+**The repair was to re-measure, and what the re-measurement proves is the cheap part.** One
+launch of `tools/command_inventory.js`, and the fresh TSVs are byte-identical to the committed
+ones bar the one row: `command-inventory-props.tsv`, `-orphans.tsv` and `-keys.tsv` unchanged
+entirely, `IJ_Prefs.txt` unchanged (`7156fe2837fcb0b651db96e59072aa59`, 6751 bytes), and in
+`-env.tsv` **eight numbers moved, all of them by one**:
+
+| | was | now |
+| --- | --- | --- |
+| `Menus.getCommands().size()` | 913 | 914 |
+| `Plugins` items | 46 | 47 |
+| menu leaves | 1065 | 1066 |
+| classes resolved | 820 | 821 |
+| `getJarFileForMenuEntry` non-null | 383 | 384 |
+| `generator jar` | 383 | 384 |
+| `Menus.nPlugins` | 843 | 844 |
+| `Menus.jarFiles` | 99 | 100 |
+
+That is what makes it a re-measurement of the *same* install rather than a new reference: one
+plugin, one row, eight consequences, nothing else touched.
+
+**And the second source is now committed**, so the next jar reads correctly without a launch:
+
+```bash
+python tools/install_drift.py --ijpath C:/Utility/Fiji.app
+```
+
+It compares the **measurement's own `jar` column** and `luts-listing.tsv` against the
+install's `plugins.config` lines and `luts/` — two sources, neither of them PyFiji's tree, so
+a row PyFiji invents still fails every check. It names each drifted row, which direction it
+went, and the file that carries it. `tests/test_menus.py`'s tier-3 counts carry that as a
+named per-row allowance; `test_the_committed_measurement_is_this_installs` is the single test
+whose job is to say the measurement has expired, so the allowance is never spent in silence.
+
+Two limits, stated because an unstated one becomes a silence:
+
+- **Only mechanisms with a committed manifest of names.** A loose `plugins/**/*.class` through
+  `installUserPlugin` is recorded with an **empty** `jar` column, indistinguishable from ij1's
+  own rows, so there is nothing to diff; `macros/` likewise.
+- **`startup-line-reference.tsv` still says 843 commands and 913 in the table**, measured in
+  the same era and never re-run. Its test compares that asset against itself, so it is green
+  and self-consistent — the checksum-table shape `measuring.md` warns about. Named here rather
+  than fixed, because it belongs to whichever ticket next re-measures the startup line.
+
 ## Where PyFiji stands
 
 `tools/command_survey.py` walks PyFiji's own `QMenuBar` — constructed, never shown —
@@ -223,7 +285,7 @@ the same way the JS walks Fiji's:
 | | |
 | --- | --- |
 | leaves on screen | 246, of which 28 are a `(contents)` placeholder |
-| …so real rows | **218** of Fiji's 1065 |
+| …so real rows | **218** of Fiji's 1066 |
 | Fiji rows behind those 28 placeholder titles | 449 |
 | commands registered | 91 |
 | commands that run | **57** |
@@ -270,15 +332,15 @@ the first time it has been checked.
 - **`enabled` is a snapshot with no image open.** `Menus.updateMenus` enables and
   disables rows from the current image, so every `enabled` value in the reference is
   the no-image state. A row that is disabled here is not necessarily ever disabled.
-- **98 plugin jars are named but not judged.** Whether any of the 629 non-ij1 rows
+- **99 plugin jars are named but not judged.** Whether any of the 630 non-ij1 rows
   belongs in PyFiji at all is a scope decision, and this file deliberately does not
-  make it. What it does is stop the question being about 913 undifferentiated rows.
+  make it. What it does is stop the question being about 914 undifferentiated rows.
 - **Three of the seven `generator` values are a rule, not an oracle**, and
   `generator_by` says which. `scijava`, `luts` and `macros` are read off the
   command-table value; `ij1-source` is what is left when nothing else claims the row,
   so it is the weakest of the seven by construction — a row misfiled there would look
   like a `Menus.java` call that does not exist. The two oracles are worth more than
-  their count suggests: `getJarFileForMenuEntry` answered for 383 rows and
+  their count suggests: `getJarFileForMenuEntry` answered for 384 rows and
   `Prefs.props` for 346, which is 68% of the tree established by asking rather than by
   inferring.
 - **`generator` says which mechanism *made* the row, never what a click does.** The

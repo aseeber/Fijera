@@ -5,7 +5,7 @@ deleted](https://github.com/aseeber/PyFiji/issues/68). For nine tickets `ij1/men
 opened with the word SCAFFOLDING and said *"do not cite this table as ij1 behaviour"*;
 this file is what replaces the citation. Every assertion here is against one of two
 committed measurements of the **running** Fiji —
-`docs/wayfinder/command-inventory.tsv`, one row per `getItemCount()` index for all 1273
+`docs/wayfinder/command-inventory.tsv`, one row per `getItemCount()` index for all 1261
 rows of the menu bar, and `docs/wayfinder/command-inventory-props.tsv`, all 378 entries of
 `Prefs.props` — or against the vendored file's own bytes.
 
@@ -20,20 +20,26 @@ of the launch, so a single count cannot carry the suite:
   * **The reader, against bytes this repo owns.** `docs/wayfinder/ij-fixture/` is #75's
     synthetic install; here it exercises `load_props`' *first* rung, the loose
     `<imagej dir>/IJ_Props.txt` an install may carry.
-  * **This desktop.** `--ijpath C:\\Utility\\Fiji.app` against Fiji's own 1065, which
+  * **This desktop.** `--ijpath C:\\Utility\\Fiji.app` against Fiji's own 1066, which
     **skips and says why** when the install is absent — `tools/fixture.py`'s rule, whose
     argument is that a green tick which measured nothing is worse than a skip.
 
+    And a **third** state, which cost five tests before it was named
+    ([#105](https://github.com/aseeber/PyFiji/issues/105)): an install that is *here* and
+    has *moved* since the walk. Section 4b is that state, `tools/install_drift.py` is how it
+    is read, and the tier-3 counts below carry it as a named per-row allowance rather than
+    as a number somebody has to notice is one out.
+
 WHAT IS NOT ASSERTED HERE, AND WHOSE TICKET IT IS
 =================================================
-The tree is **519 leaves of Fiji's 1065** with the team's preferences and no install, or
+The tree is **519 leaves of Fiji's 1066** with the team's preferences and no install, or
 555 with the install — #68 built 418 of them and
 [#70](https://github.com/aseeber/PyFiji/issues/70) added the rest: 85 `Help ▸ Examples`
 rows, `Autorun Examples`, 15 `Open Recent` paths and 36 LUTs. Section 5 of this file is
 #70's, and section 5b is the four gaps its mutation pass found.
 
 What is left is **one** seam and a residue. [#69](https://github.com/aseeber/PyFiji/issues/69)
-built the 383 jar rows and [#71](https://github.com/aseeber/PyFiji/issues/71) the 103 bridge
+built the 384 jar rows and [#71](https://github.com/aseeber/PyFiji/issues/71) the 103 bridge
 rows — see `tests/test_bridge_rows.py`, which owns those and the derivation that checks them —
 so what remains is the popup's 12 ([#72](https://github.com/aseeber/PyFiji/issues/72)) plus
 seven rows that turned out to be neither ij1's nor the bridge's: five from a `plugins.config`
@@ -53,6 +59,7 @@ import csv
 import hashlib
 import ntpath
 import pathlib
+import sys
 
 import pytest
 
@@ -92,14 +99,21 @@ FIXTURE_LUT_ROWS = 2
 #: `Menus.installJarPlugins` over the install's own `plugins/`, plus the loose class files
 #: `installUserPlugin` picks up out of the same walk.
 #:
-#: **385 is 383 + 2 and the two halves are worth keeping apart.** 383 is
+#: **386 is 384 + 2 and the two halves are worth keeping apart.** 384 is
 #: `docs/wayfinder/jar-plugins.tsv`'s named config rows, which is
 #: `command-inventory.tsv`'s jar column to the row; the 2 are
 #: `plugins/wrmtrck/Stack_Deflicker.class` and `plugins/wrmtrck/wrMTrck_.class`, installed
 #: by `install_user_plugin` rather than by any config line. The 14 config lines that declare
 #: `"-"` are separators and `paths_and_labels` does not count them.
-FIJI_JAR_ROWS = 385
-FIJI_CONFIG_ROWS = 383
+#:
+#: **383 + 2 until #105**, and the reason it moved is the reason `drifted_rows` exists:
+#: `TurboReg_-2.0.1.jar` was dropped into `plugins/` after the walk that measured these,
+#: so every count here was one behind an install nobody had changed on purpose. Section 4b
+#: has the mechanism; the short version is that a constant measured off somebody's
+#: `plugins/` folder is a constant with an expiry date, and the tests below say so out loud
+#: rather than reading PyFiji's own tree for the answer.
+FIJI_JAR_ROWS = 386
+FIJI_CONFIG_ROWS = 384
 FIJI_LOOSE_CLASS_ROWS = 2
 
 #: The fixture install's own six, from the two `plugins.config`s #75 shaped for this scan.
@@ -109,7 +123,7 @@ FIXTURE_JAR_ROWS = 6
 
 
 def reference():
-    """`command-inventory.tsv`, the menu bar only — 1273 rows including separators.
+    """`command-inventory.tsv`, the menu bar only — 1261 rows including separators.
 
     `QUOTE_NONE`, and it is not a detail: Python's csv reader strips a leading `"` by
     default, so the `props_value` column of every row would come back without the quote
@@ -348,7 +362,7 @@ def test_the_bare_tree_and_the_teams_own_are_501_and_519():
 
     **ADR 0017's floor has now been corrected twice and this is the second time.** It
     predicted 537; #68 made it 520 by noticing that 537 and the `+346` and `89` behind it
-    were counted over all 1065 rows *including the right-click popup's 12*, a surface
+    were counted over all 1066 rows *including the right-click popup's 12*, a surface
     `MacroInstaller` rebuilds from a macro file. Over the menu bar the props leaves are 339
     and the `Menus.java` residue 86, of which 7 are really Fiji's — and 339 + 86 - 7 is
     **418**, which is exactly `LEAVES_WITH_TEAM_PREFS` as #68 measured it.
@@ -439,20 +453,26 @@ def test_the_props_families_are_the_submenus_and_the_popups_eleven_are_dead():
 # 3. The load-bearing details, one test each
 # ===========================================================================
 
-def test_the_37_trailing_spaces_survive_and_two_labels_carry_two():
+def test_the_38_trailing_spaces_survive_and_two_labels_carry_two():
     """Labels are primary keys, so a trimmed label is a command nothing can look up.
 
     Two end in **two** spaces — `File ▸ Export ▸ Image...  ` and `Table...  `, because
     `Image...` and `Image... ` are already taken by `File ▸ New` and `File ▸ Import`. Both
     are in a jar-added submenu, so they are #69's; the assertion here is that the
     reference has them and that nothing PyFiji builds has been trimmed.
+
+    **36 became 37 in #105, and the arrival is the argument.** `TurboReg_-2.0.1.jar`'s config
+    line spells its label `"TurboReg "` — a trailing space in a third party's file, on a row
+    nobody here chose to add. So the count this test pins is not a property of ij1 or of
+    Fiji's release; it is a property of whatever is in `plugins/` today, and the thing worth
+    asserting is that the space **survives** each new one rather than that there are 37.
     """
     prefs.reset()
-    # **36 over the menu bar and 37 over the whole tree** — the thirty-seventh is
+    # **37 over the menu bar and 38 over the whole tree** — the thirty-eighth is
     # `Spirals `, which the right-click popup repeats and `reference()` drops with it.
     measured = [r["label"] for r in reference()
                 if r["kind"] not in ("submenu", "separator") and r["label"].endswith(" ")]
-    assert len(measured) == 36
+    assert len(measured) == 37
     assert sorted(l for l in measured if l.endswith("  ")) == ["Image...  ", "Table...  "]
     on_screen = {label for _p, label in paths_and_labels()}
     ours = sorted(l for l in measured if l in on_screen)
@@ -590,7 +610,7 @@ def test_two_commands_are_registered_with_no_row_at_all():
 
 
 def test_an_ampersand_is_doubled_for_qt_and_only_for_qt(app):
-    """**Qt reads `&` as a mnemonic marker and AWT does not**, and one row of 1065 has one.
+    """**Qt reads `&` as a mnemonic marker and AWT does not**, and one row of 1066 has one.
 
     `options13` is `"Memory & Threads..."`, so a `QAction` given the label verbatim renders
     `Memory  Threads...` with the T underlined. `ui/main_window.qt_label` doubles it at the
@@ -864,6 +884,32 @@ def test_the_cache_key_keeps_the_underscore_and_the_title_does_not():
 # 4. This desktop — skips and says why
 # ===========================================================================
 
+def drifted_rows():
+    """Rows the install has that `command-inventory.tsv` was measured before ([#105]).
+
+    [#105]: https://github.com/aseeber/PyFiji/issues/105
+
+    **Every constant in this section is a property of somebody's `plugins/` folder**, and
+    that folder is not under this repo's control. `TurboReg_-2.0.1.jar` arrived after the
+    walk, and the five tests that read these counts went red saying `923 == 922` and
+    *"1 row PyFiji shows with a label no Fiji menu has"* — which names PyFiji for a row
+    **Fiji's bar has and the measurement has not**. The exact opposite fault, and nothing in
+    the output could tell them apart.
+
+    So the counts below carry the drift as an allowance, and it is a narrow one:
+    `tools/install_drift.py` reads the install's own `plugins.config` lines and `luts/`
+    against the *measurement's* own `jar` column, so **neither side is PyFiji's tree**. A row
+    PyFiji invents appears in neither and still fails; a row PyFiji fails to build makes the
+    count short and still fails. What it absorbs is one thing only — a plugin arriving after
+    the walk — and `test_the_committed_measurement_is_this_installs`, one test below, is
+    where that fact is stated instead of silently spent.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import install_drift
+
+    return install_drift.drift(str(FIJI_APP))
+
+
 def test_this_desktops_own_install_adds_its_36_luts_and_nothing_else():
     """`--ijpath C:\\Utility\\Fiji.app` against the tree, tier 3.
 
@@ -871,7 +917,7 @@ def test_this_desktops_own_install_adds_its_36_luts_and_nothing_else():
     that this one test keeps together because they come out of one launch. `addLuts` adds
     36 `.lut` files in `File.list()`'s order, because its `Arrays.sort` is guarded by
     `IJ.isLinux() || IJ.isMacOSX()` (`Menus.java:500-501`) — #70's. `installJarPlugins` and
-    `installUserPlugin` add 385 more out of the same `plugins/` tree — #69's. `IJ_Props.txt`
+    `installUserPlugin` add 386 more out of the same `plugins/` tree — #69's. `IJ_Props.txt`
     still comes from the wheel, because Fiji keeps it inside `ij-1.54p.jar` and not loose
     beside it, so rung 1 finds nothing.
 
@@ -886,15 +932,21 @@ def test_this_desktops_own_install_adds_its_36_luts_and_nothing_else():
     rows, and `test_the_measured_lut_listing_is_this_machines_directory_order` is where the
     labels themselves are asserted against the reference.
 
-    Skips and says why when the install is absent, which is `tools/fixture.py`'s rule.
+    Skips and says why when the install is absent, which is `tools/fixture.py`'s rule — and
+    carries `drifted_rows()` for the third state, an install that is here and has moved. The
+    arithmetic identity beside it is over **constants only**, so no allowance can reach it.
     """
     if not FIJI_APP.is_dir():
         pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6 needs the "
                     f"running Fiji this project is measured against")
     prefs.reset()
     prefs.set_home_dir(str(FIJI_APP))
+    gained = drifted_rows().gained
     assert prefs.properties_path() is None, "Fiji keeps IJ_Props.txt inside ij.jar"
-    assert len(paths_and_labels()) == BARE_LEAVES + FIJI_LUT_ROWS + FIJI_JAR_ROWS
+    assert (len(paths_and_labels())
+            == BARE_LEAVES + FIJI_LUT_ROWS + FIJI_JAR_ROWS + len(gained)), (
+        f"{len(gained)} row(s) arrived after the walk that measured these counts: "
+        f"{[r.label for r in gained]}")
     assert FIJI_JAR_ROWS == FIJI_CONFIG_ROWS + FIJI_LOOSE_CLASS_ROWS
     assert prefs.imagej_dir().startswith(str(FIJI_APP))
     prefs.reset()
@@ -943,6 +995,120 @@ def test_the_synthetic_fixture_install_moves_no_row_either():
     assert menus.macros_path() is not None
     assert prefs.properties_path() is None
     prefs.reset()
+
+# ===========================================================================
+# 4b. The third state: an install that is here and has moved (#105)
+# ===========================================================================
+
+def test_the_committed_measurement_is_this_installs():
+    """The one test whose job is to *say* the measurement has gone stale, and name the rows.
+
+    **This is #105's fix, and the shape of it is the finding.** Five tests failed because a
+    plugin arrived after the walk, and every one of them phrased it as PyFiji's fault —
+    `923 == 922`, *"a label no Fiji menu has"* — because the stale measurement was the only
+    reference any of them had. The counts above now carry the drift as a named allowance, so
+    they stay green through an install nobody meant to change; this test is what stops that
+    from being a silence. One failure, in the one place that can ask for the one action.
+
+    So the message matters more than the assertion: it names every drifted row, which
+    direction it drifted, the jar or `.lut` that carries it, and the command to re-measure.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — there is nothing to compare the "
+                    f"committed measurement against")
+    drift = drifted_rows()
+    assert not drift, (
+        "the committed measurement is no longer this install's:\n"
+        + "\n".join(drift.report())
+        + f"\n\nNothing here is PyFiji's doing — see `python tools/install_drift.py "
+          f"--ijpath {FIJI_APP}`, which prints the re-measurement recipe.")
+
+
+def test_the_drift_check_reads_two_sources_and_neither_is_pyfijis_tree(tmp_path):
+    """A **planted** drift, because a check that is green because it never fires is no check.
+
+    `docs/agents/measuring.md`'s rule for the redaction sweep, applied one tool over: the
+    live run above passes by finding nothing, which is indistinguishable from a derivation
+    that cannot find anything. So this plants the drift #105 actually had — the committed
+    `command-inventory.tsv` with `TurboReg_-2.0.1.jar`'s row struck out of it — and requires
+    that exact row back, with its **trailing space**, since ij1 disambiguates on nothing else.
+
+    The reverse direction is planted too. A caller that only ever checked `gained` would read
+    a *removed* plugin as agreement, and a removal is the one drift no re-measurement recipe
+    fixes by itself.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — a planted drift still needs a real "
+                    f"install on the other side of the comparison")
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import install_drift
+
+    committed = (WAYFINDER / "command-inventory.tsv").read_text(encoding="utf-8")
+    struck = "".join(line for line in committed.splitlines(True)
+                     if "TurboReg_-2.0.1.jar" not in line)
+    assert len(struck.splitlines()) == len(committed.splitlines()) - 1
+    planted = tmp_path / "command-inventory.tsv"
+    planted.write_text(struck, encoding="utf-8")
+
+    gained = install_drift.drift(str(FIJI_APP), inventory=str(planted)).gained
+    assert [(r.where, r.source, r.label) for r in gained] == [
+        ("jar", "TurboReg_-2.0.1.jar", "TurboReg ")]
+
+    # The other direction, from the same file: a LUT the measurement recorded and `luts/`
+    # no longer has. Its label is the manifest's own, because the manifest measured it.
+    listing = tmp_path / "luts-listing.tsv"
+    listing.write_text((WAYFINDER / "luts-listing.tsv").read_text(encoding="utf-8")
+                       + "Departed_Ramp.lut\tDeparted Ramp\n", encoding="utf-8")
+    lost = install_drift.drift(str(FIJI_APP), listing=str(listing)).lost
+    assert [(r.where, r.source, r.label) for r in lost] == [
+        ("lut", "Departed_Ramp.lut", "Departed Ramp")]
+
+
+def test_the_drift_checks_own_lut_rule_is_the_measured_one():
+    """`install_drift.lut_label` against all 36 measured labels, both sides of the guard.
+
+    A *gained* `.lut` has no measured label, so the drift check has to draw one — and it
+    transcribes `Menus.java:505-508` itself rather than importing `pyfiji.ij1.menus`, so that
+    no half of the comparison is the subject under test. A private transcription is a
+    transcription that can rot, and `luts-listing.tsv` is 36 rows of exactly the evidence
+    that would catch it: the `contains("_") && !contains(" ")` guard has real specimens on
+    both arms in this directory.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import install_drift
+
+    listing = lut_listing()
+    assert [install_drift.lut_label(name) for name, _ in listing] == [
+        label for _, label in listing]
+    assert any("_" in name and " " not in name[:-4] for name, _ in listing), (
+        "no specimen takes the replace arm, so the assertion above is not testing the guard")
+    assert any(" " in name for name, _ in listing), "no specimen takes the other arm"
+
+
+def test_the_drift_check_ignores_the_six_jars_that_contribute_no_row():
+    """Both sides count **contributing** jars, and that is not a detail.
+
+    Five of the install's jars carry no `plugins.config` and
+    `TrakEM2_Archipelago-2.0.4.jar` carries one that is entirely comment, so all six are in
+    `plugins/` and put no row on the bar. A derivation that compared the raw `plugins/`
+    listing against the measurement's `jar` column would report those six as gained on every
+    single run — six phantom rows of allowance, permanently, which is exactly the loophole
+    an allowance must not have.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import install_drift
+
+    live = install_drift.live_jar_rows(str(FIJI_APP))
+    on_disk = {r["jar"] for r in jar_listing() if r["kind"] == "listing"}
+    assert len(on_disk) - len(live) == 6
+    assert set(live) < on_disk
+    # And no separator reaches it, for the same reason in the other column: a `"-"` line is a
+    # row on the bar that the measurement writes with an **empty** `jar`, so counting the
+    # fourteen of them here would be fourteen more phantom gains.
+    assert all(label != "-" for labels in live.values() for label in labels)
+
 
 # ===========================================================================
 # 5. #70's four generators — a row whose existence is a fact about the machine
@@ -1593,12 +1759,17 @@ def jar_listing():
     return [dict(zip(rows[0], r)) for r in rows[1:]]
 
 
-def test_the_measured_jar_listing_reconciles_397_lines_to_383_rows():
+def test_the_measured_jar_listing_reconciles_398_lines_to_384_rows():
     """The four counts this ticket's row total rests on, read off the reference.
 
-    397 config lines survive `s.length()>=3 && !s.startsWith("#")`; 14 of them declare
-    `"-"`; 383 are named rows, which is `command-inventory.tsv`'s jar column **to the row**;
-    and 93 jars contribute at least one, against 94 that carry a config at all.
+    398 config lines survive `s.length()>=3 && !s.startsWith("#")`; 14 of them declare
+    `"-"`; 384 are named rows, which is `command-inventory.tsv`'s jar column **to the row**;
+    and 94 jars contribute at least one, against 95 that carry a config at all.
+
+    **397 → 398 and 383 → 384 in #105**, when `TurboReg_-2.0.1.jar` arrived. Every number in
+    this docstring is a fact about a folder this repo does not own, which is why
+    `docs/wayfinder/jar-plugins.tsv` is regenerated beside the walk and
+    `test_the_committed_measurement_is_this_installs` watches the pair.
 
     **The last pair is the finding.** `TrakEM2_Archipelago-2.0.4.jar` ships a
     `plugins.config` that is a GPL header: every line begins with `#` bar the blank ones,
@@ -1610,13 +1781,13 @@ def test_the_measured_jar_listing_reconciles_397_lines_to_383_rows():
     rows = jar_listing()
     entries = [r for r in rows if r["kind"] == "entry"]
     seps = [r for r in entries if r["label"] == "-"]
-    assert len([r for r in rows if r["kind"] == "listing"]) == 99
+    assert len([r for r in rows if r["kind"] == "listing"]) == 100
     assert len([r for r in rows if r["kind"] == "no-config"]) == 5
     assert len([r for r in rows if r["kind"] == "empty-config"]) == 1
-    assert len(entries) == 397
+    assert len(entries) == 398
     assert len(seps) == 14
     assert len(entries) - len(seps) == FIJI_CONFIG_ROWS
-    assert len({r["jar"] for r in entries}) == 93
+    assert len({r["jar"] for r in entries}) == 94
 
 
 def test_the_five_config_less_jars_synthesise_nothing():
@@ -1673,6 +1844,11 @@ def test_the_jar_order_is_fijis_sort_and_not_the_filesystems():
     file, where ij1's own `Arrays.sort` is guarded off on Windows and the filesystem's
     collation only *looks* sorted. Two folder scans, two answers, neither inferable from the
     other — `CONTEXT.md`'s sixteenth caution wants both written down.
+
+    **The sort is asserted over the whole live listing and the set equality is not**, which
+    is the #105 split: `built` is this install right now and `filesystem` is the committed
+    manifest, so a jar that arrived after the manifest belongs in the first claim and not in
+    the second. It is subtracted by name, so a jar going *missing* still fails.
     """
     if not FIJI_APP.is_dir():
         pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
@@ -1683,11 +1859,14 @@ def test_the_jar_order_is_fijis_sort_and_not_the_filesystems():
     menus.get_plugins()
     built = [pathlib.PurePath(j).name for j in menus._jar_files]
     filesystem = [r["jar"] for r in jar_listing() if r["kind"] == "listing"]
+    gained = {r.source for r in drifted_rows().gained if r.where == "jar"}
     assert built == sorted(built), "the patched File.list() sorts by String.compareTo"
     assert built != filesystem, (
         "the filesystem's order and String.compareTo's differ on this install — if they "
         "stop differing this test has stopped testing anything")
-    assert sorted(built) == sorted(filesystem), "same 99 jars, different order"
+    assert sorted(j for j in built if j not in gained) == sorted(filesystem), (
+        f"same {len(filesystem)} jars, different order — with {sorted(gained)} arrived "
+        f"after the manifest")
     prefs.reset()
 
 
@@ -1738,14 +1917,19 @@ def test_every_config_row_lands_where_fijis_own_measurement_puts_it():
     prefs.reset()
 
 
-def test_the_jar_oracle_answers_for_384_entries_and_one_is_a_separator():
-    """`menuEntry2jarFile` holds 384 keys where the bar holds 383 jar rows, and the extra
+def test_the_jar_oracle_answers_for_385_entries_and_one_is_a_separator():
+    """`menuEntry2jarFile` holds 385 keys where the bar holds 384 jar rows, and the extra
     key is `"-"`.
 
     A separator's `menuEntry` is a `menuEntry` like any other, so all 14 `"-"` lines write
     the same key and the last jar to declare one wins. That is why `getJarFileForMenuEntry`
-    can be asked about a separator and answer — and why *"the oracle names 383 rows"* and
-    *"the table has 384 keys"* are both true.
+    can be asked about a separator and answer — and why *"the oracle names 384 rows"* and
+    *"the table has 385 keys"* are both true.
+
+    The drift allowance counts **distinct** gained labels, because the table is keyed by
+    label. A gained label that collided with a key already in it would leave this one short
+    and fail — correctly: a jar overwriting another jar's row is a fact about the install's
+    contents, not a measurement going stale.
     """
     if not FIJI_APP.is_dir():
         pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
@@ -1753,25 +1937,35 @@ def test_the_jar_oracle_answers_for_384_entries_and_one_is_a_separator():
     prefs.set_home_dir(str(FIJI_APP))
     menus.reset_menu_bar()
     menus.menu_bar()
-    assert len(menus._menu_entry_to_jar_file) == FIJI_CONFIG_ROWS + 1
+    gained = {r.label for r in drifted_rows().gained if r.where == "jar"}
+    assert len(menus._menu_entry_to_jar_file) == FIJI_CONFIG_ROWS + 1 + len(gained)
     assert menus.get_jar_file_for_menu_entry("-") is not None
     assert menus.get_jar_file_for_menu_entry("Bio-Formats").endswith(
         "bio-formats_plugins-7.0.0.jar")
     prefs.reset()
 
 
-def test_the_three_config_arms_take_215_4_and_178_lines():
+def test_the_three_config_arms_take_215_5_and_178_lines():
     """The routing, counted off the reference — and the middle arm is the only sorted one.
 
-    215 lines name their submenu (`Plugins>Name, …`), 178 name a full menu path, and **4**
-    name nothing at all. Only that third group sets `addSorted`, so exactly four of the 383
+    215 lines name their submenu (`Plugins>Name, …`), 178 name a full menu path, and **5**
+    name nothing at all. Only that third group sets `addSorted`, so exactly five of the 384
     rows are inserted alphabetically and 379 are appended. A transcription that hoisted the
     flag out of `installJarPlugin` would sort rows after the first sorted line, which is 379
     rows in the wrong order and no count moved.
+
+    **The fifth is `TurboReg `, and which arm it took is the whole reason #105 was cheap.**
+    `Plugins, "TurboReg ", TurboReg_` names no path, so it is inserted *alphabetically* into
+    `Plugins` — landing between `Transform` and `Utilities`, exactly where the live `HMENU`
+    reports it. Had it been appended, the row would have been at the end of `Plugins` and the
+    45 index paths in `docs/wayfinder/menu-geometry.tsv` past `Transform` would all have been
+    measured under their neighbour's name.
     """
     entries = [r for r in jar_listing() if r["kind"] == "entry"]
     arms = collections.Counter(r["arm"] for r in entries)
-    assert dict(arms) == {"1": 215, "3": 178, "2": 4}
+    assert dict(arms) == {"1": 215, "3": 178, "2": 5}
+    sorted_arm = [r["label"] for r in entries if r["arm"] == "2"]
+    assert "TurboReg " in sorted_arm, "the trailing space is ij1's disambiguator, not a typo"
 
 
 def test_a_pathless_config_line_lands_in_the_plugins_menu_sorted():
@@ -2082,7 +2276,7 @@ def popup_reference():
     """The popup's own 13 rows out of `command-inventory.tsv`, in Fiji's order.
 
     `reference()` above drops them, because every count in this file is over the **menu
-    bar** and the popup is a surface of its own — 1065 is 1053 + 12, and #65 established
+    bar** and the popup is a surface of its own — 1066 is 1054 + 12, and #65 established
     that split. So this is the same file read for the rows that one excludes, and the
     labels keep the macro file's trailing space on `Capture Screen `.
     """
@@ -2159,7 +2353,7 @@ def test_one_props_popup_row_names_a_command_fiji_has_nowhere():
 
 
 def test_the_popup_is_not_a_leaf_of_the_menu_bar():
-    """The 1053 + 12 split, asserted where it could be broken.
+    """The 1054 + 12 split, asserted where it could be broken.
 
     `Menus.popup` hangs off no `MenuBar`, so every count in this repo — the 519 floor
     included — must be unmoved by installing one. A `PopupMenu` that ended up in
@@ -2178,7 +2372,7 @@ def test_the_macro_files_declaration_replaces_every_props_row():
 
     Both builders run, in `ImageJ`'s own order, and what is left is the macro file's 13
     rows with not one props row surviving. The labels are the measurement's, trailing space
-    included, and the 12 named ones are the popup's half of the Destination's 1065.
+    included, and the 12 named ones are the popup's half of the Destination's 1066.
     """
     from pyfiji.ij1 import macro_installer as mi
     menus.install_popup_menu()                                     # ImageJ.java:164
