@@ -70,6 +70,52 @@ MORE_TOOLS_FONT_SIZE = 19              # what 1,8 decodes to: 1*10+8+1
 TOOL_NAMES = ["Rectangle", "Oval", "Polygon", "Freehand", "Line", "Angle",
               "Point", "Wand", "Text", "Magnifier", "Hand", "Dropper"]
 
+# --------------------------------------------------------------------------
+# Tool ids — `Toolbar.java:24-45`, and they are NOT the strip's indices
+# --------------------------------------------------------------------------
+# Everything in this module has spoken *index* space until now: `tool_at`,
+# `TOOL_ICONS`, `TOOL_STATUS`, `draw_toolbar(current_tool=…)`. That was enough while
+# the toolbar only had to be drawn and hovered, and it stops being enough the moment
+# something outside the strip asks *which tool is selected* — `Toolbar.getToolId()`
+# answers in **id** space, and the two differ for three of the twelve built-ins.
+#
+# The one that matters first is the magnifier: index 9, id 11. #72 needs it because
+# `ImageCanvas.mousePressed` (`:1128`) suppresses the right-click popup for
+# `Toolbar.MAGNIFIER` alone.
+RECTANGLE, OVAL, POLYGON, FREEROI = 0, 1, 2, 3                  # :24-27
+LINE, POLYLINE, FREELINE = 4, 5, 6                              # :28-30
+POINT = CROSSHAIR = 7                                           # :31
+WAND, TEXT, UNUSED, MAGNIFIER = 8, 9, 10, 11                    # :32-35
+HAND, DROPPER, ANGLE, CUSTOM1 = 12, 13, 14, 15                  # :36-39
+
+#: `Toolbar.toolID(int x)`'s switch, `Toolbar.java:1110-1123`, as a table: strip index
+#: to tool id. ij1 spells it as a `switch` over `x/buttonWidth` and the inverse,
+#: `toolIndex(int tool)` (`:1084-1103`), as a second switch — so the mapping exists twice
+#: in ij1 and once here, with `tool_id` and the list's own index serving both directions.
+#:
+#: **`case 4: return lineType`** is the one arm this table cannot hold: the line slot
+#: answers `LINE`, `POLYLINE` or `FREELINE` depending on a mode the slot's own alt-click
+#: cycles, and PyFiji has no line mode. `LINE` is the initial value of `Toolbar.lineType`
+#: (`:70`) and therefore the honest entry; the other two are named here so a reader knows
+#: what is missing rather than finding a wrong id later. Same for `ANGLE` at index 5,
+#: which is a plain constant and needs no note, and for `default: return index + 3`
+#: (`:1122`) — the custom slots, which `fiji_toolset` fills and nothing yet asks the id of.
+_TOOL_IDS = [RECTANGLE, OVAL, POLYGON, FREEROI, LINE, ANGLE,
+             POINT, WAND, TEXT, MAGNIFIER, HAND, DROPPER]
+
+
+def tool_id(index):
+    """`Toolbar.toolID`'s answer for a strip index — `Toolbar.java:1106-1124`.
+
+    Takes an index (what `tool_at` returns) and gives ij1's tool id (what
+    `Toolbar.getToolId()` returns). Past the twelve built-ins it is ij1's
+    `default: return index + 3`, which lands `CUSTOM1 = 15` on index 12 — the first slot
+    after the 9 px gap.
+    """
+    if 0 <= index < len(_TOOL_IDS):
+        return _TOOL_IDS[index]
+    return index + 3                                            # :1122
+
 # Toolbar.showMessage, Toolbar.java:614-697 — verbatim, including the "alt or
 # long click" hints that no longer match any Alt check in 1.54u.
 TOOL_STATUS = [

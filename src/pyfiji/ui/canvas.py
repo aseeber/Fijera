@@ -39,6 +39,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1 import image_canvas, image_plus, roi
+from pyfiji.ij1 import toolbar as image_canvas_toolbar
 from pyfiji.ui.painter import QtPainter
 
 #: Which Qt buffer format each of ij1's two drawn colour models is.
@@ -167,6 +168,21 @@ class Canvas(QWidget):
             self.pan(0, rot * max(self.ih // 200, 1))
 
     def mousePressEvent(self, e):
+        # `ImageCanvas.mousePressed`'s first branch, `:1127-1131`, and it **returns** — a
+        # right click that raises the popup starts no ROI, which is why this is here rather
+        # than after the drag anchor. `raises_popup_menu` is the rule; the tool comes from
+        # the toolbar widget, which holds the strip *index* where ij1's `getToolId()` speaks
+        # ids (`toolbar.tool_id`).
+        tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
+        if image_canvas.raises_popup_menu(tool, e.button() == Qt.RightButton):
+            point = e.globalPosition().toPoint()
+            self.win.app.show_image_popup(self, point.x(), point.y())
+            return
+        # `:1305`'s `if (disablePopupMenu) return;` has no counterpart and is named rather
+        # than added: the flag's **only writer in all of ij1** is
+        # `Functions.java:4717`, the `setOption("DisablePopupMenu", …)` macro function. A
+        # field PyFiji could never set would be a guard that cannot change an answer, which
+        # is `CONTEXT.md`'s twelfth caution and the shape mutation testing kills.
         self._drag_from = (
             image_canvas.off_screen_x2(self.src[0], e.position().x(), self.mag),
             image_canvas.off_screen_x2(self.src[1], e.position().y(), self.mag))

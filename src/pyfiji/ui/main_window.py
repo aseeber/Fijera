@@ -14,9 +14,10 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_menubar
-from pyfiji.ij1 import executer, image_plus, imagej, menus
+from pyfiji.ij1 import executer, image_plus, imagej, macro_installer, menus
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
@@ -191,6 +192,16 @@ class MainWindow(QWidget):
         self.menu_style = Ij1MenuStyle()
         #: label -> QAction, for the nine checkable `Image ▸ Type` rows.
         self._type_actions = {}
+        #: The image canvas's right-click popup, built on first ask (#72), and the canvas
+        #: that last raised it. The pair is `Component.add(PopupMenu)` plus
+        #: `PopupMenu.getParent()`: ij1 re-parents its one popup to whichever canvas is
+        #: showing it (`ImageCanvas.java:1331`) and **both** listeners read the image back
+        #: off that parent — `ImageJ.actionPerformed` (`:369-373`) for a props-built row and
+        #: `MacroRunner.run` (`:149-158`) for a macro-built one. So a popup command acts on
+        #: the image it was raised over rather than on whatever window is current, and this
+        #: is where that is held.
+        self._popup = None
+        self._popup_parent = None
         self._build_menus()
         v.addWidget(self.menubar)
 
@@ -285,6 +296,16 @@ class MainWindow(QWidget):
         # calls belong to it and not to the entry point. `restore_tools` is Fiji's trigger
         # for the same file and the only ladder that finds `StartupMacros.fiji.ijm`; see
         # `menus.install_startup_macro_set`.
+        # **The popup goes between them, because `ImageJ` puts it there** (#72).
+        # `ImageJ.java:162-164` is `addMenuBar()` and then `installPopupMenu(this)`, two
+        # statements apart, and `installStartupMacroSet()` at `:193` is what replaces the
+        # rows it just built — `MacroInstaller.installPopupMenu` opens with
+        # `popup.removeAll()`. Calling this *after* the macro set would silently invert
+        # that: the props rows would win and PyFiji would show a popup Fiji has not shown
+        # since a `StartupMacros` first declared a `Popup Menu`. So the order is the
+        # transcription, and `menu_bar()` above it is `addMenuBar` having returned.
+        menus.menu_bar()                                         # ImageJ.java:162
+        menus.install_popup_menu()                               # ImageJ.java:164
         menus.install_startup_macro_set()                        # ImageJ.java:193
         ij1_toolbar.restore_tools()                              # Fiji's own call
         # **Fiji's legacy bridge, last, and gated on there being an install** (#71).
@@ -296,8 +317,8 @@ class MainWindow(QWidget):
         #
         # Called from here rather than from `menus.add_menu_bar` on purpose: `ij1/` is
         # transcription and `fiji_bridge` is measured, so the dependency may only run this
-        # way round. `menu_bar()` first, because the bridge appends to what ij1 built.
-        menus.menu_bar()
+        # way round. The bridge appends to what ij1 built, which the `menu_bar()` above has
+        # already forced.
         if menus.get_plugins() is not None:
             fiji_bridge.install(menus)
             # **And register them, or all 102 are labelled, enabled and silent.**
@@ -390,6 +411,99 @@ class MainWindow(QWidget):
             # matters — can ask what a row *sends* rather than what it says.
             act.setData(command)
             self._connect_command(act, command)
+
+    # -- the image canvas's right-click popup (#72) ------------------------
+    def image_popup(self):
+        """The popup as a `QMenu`, built on first ask, or `None` if none is installed.
+
+        **Built once and kept**, because ij1 keeps one: `Menus.popup` is a single static
+        `PopupMenu` (`Menus.java:53`) that every canvas shows in turn. So this is not a
+        cache — two popups would be two objects where ij1 has one, and
+        `MacroInstaller.installPopupMenu`'s `removeAll()` would then edit only one of them.
+        Lazily rather than in `_build_menus` for the same reason AWT creates a peer on the
+        first `show()`: the rows are final only after `install_startup_macro_set` has run,
+        and a widget nobody has right-clicked has cost nothing.
+
+        No submenu arm, deliberately. `java.awt.PopupMenu` can hold a `Menu` — the probe in
+        `tools/menupopup_fiji.js` gives it one — but neither builder ij1 has adds one, so
+        recursing here would be `ui/` describing a shape no measurement and no source
+        produces. `_fill` is the method that walks a tree; this one walks a list.
+        """
+        if self._popup is not None:
+            return self._popup
+        popup = menus.popup_menu()
+        if popup is None:
+            return None
+        self._popup = Ij1Menu("", self)
+        self._popup.setFont(self.menu_font)
+        self._popup.setStyle(self.menu_style)
+        for item in popup.items:
+            if item.separator:
+                self._popup.addSeparator()
+                continue
+            act = QAction(qt_label(item.label), self)
+            self._popup.addAction(act)
+            # `QAction.data()` is `MenuItem.getActionCommand()`, as on the bar — the survey
+            # reads it to ask what a row *sends*. No popup row has an action command of its
+            # own (that is `addExample`'s alone), so it is the label.
+            act.setData(item.label)
+            act.triggered.connect(
+                lambda _checked=False, i=item: self._run_popup_row(i))
+        return self._popup
+
+    def show_image_popup(self, canvas, x, y):
+        """`ImageCanvas.handlePopupMenu`'s tail, `ImageCanvas.java:1329-1334`.
+
+            PopupMenu popup = Menus.getPopupMenu();
+            if (popup!=null) { add(popup); ... popup.show(this, sx, sy); }
+
+        `x, y` are screen coordinates. `add(popup)` is the re-parent that tells both
+        listeners which image to act on, and `_popup_parent` is it — see `__init__`.
+
+        `if (IJ.isMacOSX()) IJ.wait(10)` (`:1332`) is not transcribed: it is a platform
+        workaround for a toolkit this project does not target.
+
+        **The ROI popup ahead of it is not built** (`:1320-1327`): when a selection exists
+        and the click is inside it, ij1 shows a *different* popup of eight hard-coded rows
+        (`addRoiPopupMenu`, `:1801-1816`), three of which carry an action command their
+        label is not. Those eight are in no inventory this repo has and are
+        [#104](https://github.com/aseeber/PyFiji/issues/104); until then a right-click
+        inside a selection gets this popup, which is what ij1 does when the click misses
+        the ROI. The `Roi.COMPOSITE` brush arm and the `CONSTRUCTING` polygon arm
+        (`:1312-1319`) belong to the same absence — both return without any popup, and both
+        read ROI state PyFiji has not got.
+        """
+        popup = self.image_popup()
+        if popup is None:
+            return None
+        self._popup_parent = canvas                              # :1331, `add(popup)`
+        popup.popup_at(x, y)                                     # :1333
+        return popup
+
+    def _run_popup_row(self, item):
+        """Send one popup row where **its own listener** sends it.
+
+        The bar can dispatch on the label alone because every row on it has the same
+        listener; the popup cannot, because its two builders attach different ones. See
+        `menus.MenuItem.listener` — this method is the reason that field exists.
+        """
+        imp = self._popup_parent.imp if self._popup_parent is not None else None
+        if item.listener == macro_installer.LISTENER:
+            # `MacroInstaller.actionPerformed` (`:549-563`) → a `MacroRunner` on the file's
+            # own `macro "Popup Menu"` block. It refuses, naming the interpreter, and the
+            # refusal is reported here rather than on a thread: ij1's runner is a `Thread`
+            # because a macro can take seconds, and PyFiji's answer is immediate, so a
+            # thread would exist only to carry one sentence. Same argument as `install`'s
+            # `AutoRun` arm, which also declines to start what it cannot run.
+            try:
+                return macro_installer.popup_action_performed(item.label)
+            except NotTranscribed as e:
+                return executer.report_shortfall(item.label, e)
+        # `ImageJ.actionPerformed`'s popup arm (`:369-373`): the image comes off the
+        # popup's parent canvas and goes to `new Executer(cmd, imp)`, which is
+        # `do_command`'s `imp` argument — the only caller in the whole program that passes
+        # one, and the reason that parameter has always been there.
+        return executer.do_command(item.label, imp)
 
     def _add_row(self, qmenu, item):
         """One `QAction` from one `ij1.menus.MenuItem`.

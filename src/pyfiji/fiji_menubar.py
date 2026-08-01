@@ -813,3 +813,66 @@ def dropdown_origin(item, size, screen):
     else:
         y = screen[3] - height
     return x, y
+
+
+def cursor_popup_origin(point, size, screen):
+    """Where Windows puts a popup raised **at a point**, in screen coordinates (#72).
+
+    The third placement rule, and the image canvas's:
+    `ImageCanvas.handlePopupMenu` ends in `popup.show(this, sx, sy)`
+    (`ImageCanvas.java:1333`) with the point in the canvas's own coordinates, which AWT
+    turns into a screen point. `point` is that screen point, `size` is the popup window's
+    `(width, height)`, `screen` is the monitor it lands on as
+    `(left, top, right, bottom)` with right and bottom **exclusive**. Returns the popup
+    window's `(left, top)`.
+
+    In one sentence, stated in **window** coordinates like `dropdown_origin` and unlike
+    `submenu_origin`: *the popup's window top-left is the point.* The two axes then run
+    out differently, which is the finding rather than a detail:
+
+    ==========================  ====================================================
+    won't fit to the right      x **clamped** into the monitor: ``right = screen right``
+    won't fit below the point   y **flipped**: ``bottom = the point`` — not the monitor's
+    ==========================  ====================================================
+
+    So the horizontal overrun is absorbed by sliding the popup and the vertical one by
+    mirroring it about the point, where `dropdown_origin` mirrors about the *item* and
+    falls back to the monitor's bottom. Getting these the same way round is the easy
+    mistake: a clamp and a flip are indistinguishable until the popup is bigger than the
+    gap, and only the corner case separates them.
+
+    MEASURED on **Fiji's own popup**, four launches, `tools/menupopup.py --origin`
+    against `tools/menupopup_fiji.js`; the rows are `docs/wayfinder/menupopup-origin.tsv`
+    and the popup is 153x223 on a 2560x1440 monitor throughout:
+
+    ==========  =================  =================  ==========================
+    case        asked for          window landed at   what it pins
+    ==========  =================  =================  ==========================
+    interior    ``1752,150``       ``1752,150``       delta 0,0
+    interior    ``821,470``        ``821,470``        again, other quadrant, ``at`` negative
+    ``edge``    ``2540,1420``      ``2407,1197``      x clamp (2560-153), y flip (1420-223)
+    ``corner``  ``-8,8``           ``0,8``            x clamp at the other edge; y untouched
+    ==========  =================  =================  ==========================
+
+    **The second interior point is what makes the first a rule.** One delta of 0,0 could
+    be a coincidence of that point; two, in different quadrants, with the *second* asking
+    through a **negative** component-relative x (`at = -731,470` on a frame at x=1552),
+    also settles that AWT's conversion is a plain addition rather than anything clamped to
+    the origin component's own bounds. That matters here because the canvas is small and
+    ij1 hands `handlePopupMenu` a point inside it either way.
+
+    **What is deliberately not claimed.** The y flip is one witness, not a boundary — no
+    launch pinned whether the test is `<=` or `<` at the exact monitor edge, so the
+    comparison below is written with the same exclusive convention as the other two rules
+    rather than measured. And *neither* fits — a popup with no room below the point and
+    none above it — is **unreachable on this desktop**: it needs `point - height` above
+    the monitor top *and* `point + height` below its bottom, i.e. a popup taller than the
+    monitor, which `scrolled_popup_height` has already clamped away by the time this runs.
+    Left as the computed value rather than given an invented fallback.
+    """
+    width, height = size
+    x, y = point
+    x = max(min(x, screen[2] - width), screen[0])
+    if y + height > screen[3]:
+        y = y - height
+    return x, y

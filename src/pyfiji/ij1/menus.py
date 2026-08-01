@@ -318,18 +318,33 @@ class MenuItem:
     `updateMenus` writes to keep the type check mark on the current image's row, and what
     `options2`'s bit 6 decides for `Autorun Examples`. All ten measure **off** on this
     install, which is why nothing before #70 needed to hold it.
+
+    `listener` is `MenuItem.addActionListener`, and it was omissible until #72. Every
+    row on the bar gets `item.addActionListener(ij)` — `addPlugInItem`'s `:1184`, and
+    eight other sites — so one listener served the whole tree and the label alone said
+    where a click went. **The popup has two.** `Menus.installPopupMenu` gives its
+    props-built rows `ij`, whose `actionPerformed` builds an `Executer`;
+    `MacroInstaller.installPopupMenu` gives its macro-built rows the *installer*, whose
+    `actionPerformed` starts a `MacroRunner` instead (`MacroInstaller.java:549-563`). Two
+    listeners, two click paths, one label — so the field is what decides, exactly as it
+    does in ij1. It is also the **witness the measurement used**: every one of the 13 rows
+    on screen reported `ij.plugin.MacroInstaller`, which is how #65 established that the
+    props family is dead data (`docs/wayfinder/command-inventory.md`).
+
+    `None` means the bar's, i.e. `ij` — not recorded there because nothing reads it.
     """
     __slots__ = ("label", "shortcut", "shift", "checkbox", "action_command", "state",
-                 "parent")
+                 "parent", "listener")
 
     def __init__(self, label, shortcut=0, shift=False, checkbox=False,
-                 action_command=None, state=False):
+                 action_command=None, state=False, listener=None):
         self.label = label
         self.shortcut = shortcut
         self.shift = shift
         self.checkbox = checkbox
         self.action_command = action_command
         self.state = state
+        self.listener = listener
         #: `MenuComponent.parent`. Here for one reason and it is load-bearing — see
         #: `Menu.add`, which has to know whether this item already belongs somewhere.
         self.parent = None
@@ -402,6 +417,36 @@ class Menu(MenuItem):
 
     def __repr__(self):
         return f"Menu({self.label!r}, {len(self.items)} items)"
+
+
+class PopupMenu(Menu):
+    """`java.awt.PopupMenu` — the image canvas's right-click menu, and **not a fifth
+    drop-down** (#72).
+
+    A `PopupMenu` *is* a `Menu` in AWT (it extends it), which is why this subclasses
+    rather than copies: `installPopupMenu` calls `add` and `addSeparator` on it exactly as
+    `addSubMenu` does on a submenu, and `Ij1MenuStyle` measured it as the same renderer
+    (`fiji_menubar`'s whole `POPUP_*` block came off a real `java.awt.PopupMenu`). What
+    makes it a different class here is that it hangs off **nothing**: it is not in
+    `MenuBar.menus`, so it is not in `leaves()`, which is what keeps every count in this
+    repo — the 519 floor, the 1053 menu-bar leaves — measuring what it has always
+    measured. `Menus.getPopupMenu()` is how the two callers reach it instead.
+
+    `remove_all` is `java.awt.Menu.removeAll()`, and it exists for one caller:
+    `MacroInstaller.installPopupMenu` (`:312`) throws ij1's props-built rows away and
+    rebuilds the popup from the macro file. That call is why `IJ_Props.txt`'s `popup`
+    family is dead data on any install shipping a `StartupMacros` that declares a
+    `Popup Menu` — Fiji's does.
+    """
+    __slots__ = ()
+
+    def remove_all(self):
+        """`java.awt.Menu.removeAll()`. Clears each item's `parent` for the reason
+        `remove` does: AWT's `add` *moves*, so an item that still claimed membership here
+        would be removed from this popup when it was added elsewhere."""
+        for item in self.items:
+            item.parent = None
+        self.items.clear()
 
 
 class MenuBar:
@@ -518,6 +563,19 @@ _macro_files: list[str] | None = None
 #: `menuEntry` like any other and fourteen config lines declare one. See
 #: `install_jar_plugins`.
 _menu_entry_to_jar_file: dict[str, str] = {}
+
+#: `Menus.popup`, `:53` — `private static PopupMenu popup`. **`None` until
+#: `install_popup_menu` runs**, which is `ImageJ.java:164` and not `addMenuBar`: ij1 builds
+#: the bar, *then* the popup, as two statements of the same constructor. So a build with no
+#: popup is a real state (every test that only calls `add_menu_bar` is in it), and
+#: `MacroInstaller.installPopupMenu`'s own `if (popup==null) return` (`:311-312`) is what
+#: makes it harmless.
+_popup: PopupMenu | None = None
+
+#: The listener `Menus` attaches to a props-built popup row: `mi.addActionListener(ij)`
+#: (`Menus.java:1204`), the same one every menu-bar row gets. Spelled as the ij1 class name
+#: because that is what the measurement reported per row — see `MenuItem.listener`.
+LISTENER_IMAGEJ = "ij.ImageJ"
 
 #: `Menus.installingJars` (`:58`) and `Menus.duplicateCommand` (`:59`). Both are set by
 #: `installJarPlugin`/`addPluginItem` and read only to build `jarError`, which is a dialog
@@ -680,6 +738,86 @@ def macros_menu() -> Menu | None:
     names that submenu, so it exists only because `IJ_Props.txt` says
     `plug-in06=">Macros[m]"`."""
     return _macros_menu
+
+
+def install_popup_menu() -> PopupMenu:
+    """`Menus.installPopupMenu(ImageJ)`, `Menus.java:1189-1208` — the image canvas's
+    popup, built from `IJ_Props.txt`'s `popup` family.
+
+        popup = new PopupMenu("");
+        if (fontSize!=0 || scale>1.0) popup.setFont(getCachedFont());
+        while (true) {
+            count++;
+            s = Prefs.getString("popup" + (count/10)%10 + count%10);
+            if (s==null) break;
+            if (s.equals("-")) popup.addSeparator();
+            else if (!s.equals("")) { mi = new MenuItem(s); mi.addActionListener(ij); popup.add(mi); }
+        }
+
+    **This family is read by a method of its own, and that changes what #68 established.**
+    `props_rows` is `addSubMenu`'s grammar — `"Label[k]", ij.plugin.Class("arg")` — and
+    under it ten of the eleven `popup` entries are unparseable, which is what
+    `test_the_props_families_are_the_submenus_and_the_popups_eleven_are_dead` asserts and
+    what the map records. That assertion is right about `props_rows` and **must not be read
+    as a statement about ij1's popup**: the loop above never reaches `addPluginItem`. It
+    takes `Prefs.getString`'s value as the label *whole*, so `popup01=Show Info...` is a row
+    called `Show Info...`, and all eleven entries produce rows — ten items and one
+    separator. The popup families' shape is right for its own reader. Generalised as
+    `CONTEXT.md`'s forty-first caution, because the same trap is available to any family a
+    second method reads.
+
+    So this is the one arm of the popup PyFiji can build **whole**, listener and all: a
+    props row's `ij` listener means `ImageJ.actionPerformed` and therefore an ordinary
+    `Executer` (`ImageJ.java:369-373`, with the image taken off the canvas the popup hangs
+    on). It is also the arm nobody on ADR 0001's target ever sees, because
+    `install_startup_macro_set` reaches `MacroInstaller.installPopupMenu` four statements
+    later and that method calls `removeAll()`. Both facts are worth having in code rather
+    than in prose: with no install (ADR 0017's floor) these eleven rows *are* PyFiji's
+    popup, and with the team's install they are the eleven the macro file replaces.
+
+    **One of the eleven names a command Fiji does not have.** `popup06=Duplicate Image...`
+    — the label ij1 renamed to `Duplicate...` at some point without editing the props
+    file, so `command-inventory.tsv` has no such row anywhere in the tree. It is a dead row
+    inside dead data, it answers with ij1's own *"Unrecognized command"* rung, and it is
+    left exactly as the file spells it: correcting it here would be PyFiji inventing a
+    menu Fiji has not got.
+
+    `fontSize`/`scale` are `Menus.getFontSize()` and `Prefs.getGuiScale()`, both at their
+    defaults on this install (`menu_font_size` is where that is measured), so
+    `setFont(getCachedFont())` is not reached and no font is set here.
+    """
+    from pyfiji.ij1 import prefs
+
+    global _popup
+    _popup = PopupMenu("")                                           # :1192
+    count = 0
+    while True:                                                      # :1195
+        count += 1                                                   # :1196
+        # `"popup" + (count/10)%10 + count%10` — integer division, so `popup01` … `popup11`
+        # and then `popup12`, which the team's file does not have.
+        s = prefs.get_string(f"popup{(count // 10) % 10}{count % 10}")   # :1197
+        if s is None:
+            break                                                    # :1198-1199
+        if s == "-":
+            _popup.add_separator()                                   # :1200-1201
+        elif s != "":
+            _popup.add(MenuItem(s, listener=LISTENER_IMAGEJ))        # :1202-1206
+    return _popup
+
+
+def popup_menu() -> PopupMenu | None:
+    """`Menus.getPopupMenu()`, `:1462-1464` — the popup, or `None` before
+    `install_popup_menu` has run.
+
+    **Not built on first ask**, unlike `menu_bar` and `get_commands`. Those two are lazy
+    because ij1's own `getCommands` is (`:1342-1343`'s `if (pluginsTable==null) IJ.init()`);
+    `getPopupMenu` is a bare field read, and its two callers both test for null and do
+    nothing — `MacroInstaller.installPopupMenu` (`:311-312`) and
+    `ImageCanvas.handlePopupMenu` (`:1330`). Reproducing the laziness would give a
+    right-click a popup in a PyFiji that had never installed one, which is a surface ij1
+    does not have.
+    """
+    return _popup
 
 
 def open_recent_menu() -> Menu | None:
@@ -1085,6 +1223,15 @@ def reset_menu_bar():
     _macros_menu = _window = _open_recent_menu = None
     _type_items.clear()
     _macro_names.clear()
+    # **`popup` is not in ij1's block** (`:99-107` does not mention it) and is cleared here
+    # anyway, for the reason the two lines above are: `ImageJ.java:164` installs the popup
+    # *after* `addMenuBar` returns, so a rebuild leaves a JVM with a popup whose rows came
+    # from the previous tree. In ij1 that cannot be observed — `addMenuBar` is called again
+    # only by `Help ▸ Refresh Menus`, which is `ImageJ_Updater` and then does install the
+    # popup again — and in a pytest process it can. So this restores the state ij1 is in
+    # *between* those two statements rather than inventing one.
+    global _popup
+    _popup = None
 
 
 def add_separator(menu):

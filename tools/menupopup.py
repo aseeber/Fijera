@@ -3,6 +3,7 @@
     python tools/menupopup.py                  # PyFiji against the pinned numbers
     python tools/menupopup.py --reference      # also against the committed capture
     python tools/menupopup.py --capture        # measure a popup Fiji has open now
+    python tools/menupopup.py --origin         # where Fiji's popup lands at a point (#72)
     python tools/menupopup.py --accel          # owner-draw probe with an accelerator
     python tools/menupopup.py --submenu        # open and measure Fiji's own submenu
     python tools/menupopup.py --submenu-probe  # the same rule, three cases, no Fiji
@@ -173,6 +174,7 @@ tall for the screen**, where Windows clamps it and draws scroll arrows — also 
 ticket, and the boundary both placement rules stop at. And nothing about Windows' menu
 fade.
 """
+import csv
 import ctypes as C
 import ctypes.wintypes as W
 import os
@@ -506,6 +508,117 @@ def capture(timeout=60.0, out=sys.stdout):
         print("  the marker is there but no popup window is visible", file=out)
         return None
     return measure_open_popup(*found[0])
+
+
+def marker_values(path=MARKER):
+    """The `key value…` lines `menupopup_fiji.js` writes beside its first line.
+
+    A dict of tuples of ints, except `case`, which stays a string. The first line is
+    prose and has no key, so it drops out on the length test — which is also what keeps
+    an older marker (one line, no values) readable rather than a crash.
+    """
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            if parts[0] == "case":
+                out["case"] = parts[1]
+                continue
+            try:
+                out[parts[0]] = tuple(int(p) for p in parts[1:])
+            except ValueError:
+                continue
+    return out
+
+
+def capture_origin(timeout=180.0, out=sys.stdout):
+    """Where AWT and Windows put a popup raised at a point (#72).
+
+    The third placement rule, beside `dropdown_origin` (#25) and `submenu_origin` (#23),
+    and the one the image canvas needs: `ImageCanvas.handlePopupMenu` ends in
+    `popup.show(this, sx, sy)` (`ImageCanvas.java:1333`) with the point in the canvas's
+    own coordinates. Nothing here has ever measured what becomes of that point.
+
+    Measured on Fiji rather than on a probe of our own because **the question has an AWT
+    half**: `WPopupMenuPeer` converts the component-relative point to screen coordinates
+    and chooses the `TrackPopupMenu` alignment flags, and only the real thing can be
+    asked which. The origin component is Fiji's frame rather than a canvas, which costs
+    nothing — `PopupMenu.show` takes any showing component and the conversion is the
+    same — and saves opening an image inside a measurement.
+
+    Returns `(measured, values)`, where `values` is the marker's own record of what was
+    asked for. Closes the popup afterwards, so `popup.show()` returns and the script
+    reaches its `halt(0)`.
+    """
+    measured = capture(timeout=timeout, out=out)
+    if measured is None:
+        return None
+    values = marker_values()
+    if "requested" not in values:
+        print("  the marker carries no `requested` line — is the JS up to date?", file=out)
+        return None
+    u32.SendMessageTimeoutW(measured["hwnd"], MN_CANCELMENUS, 0, 0, SMTO_ABORTIFHUNG,
+                            2000, C.byref(C.c_ulonglong()))
+    return measured, values
+
+
+#: One row per case, keyed by the case name so a re-run replaces its own row rather than
+#: appending a second. Three cases: two interior points, which is what separates an offset
+#: from a coincidence, and one close enough to the monitor's corner that Windows cannot
+#: honour it.
+ORIGIN_TSV = "docs/wayfinder/menupopup-origin.tsv"
+ORIGIN_COLUMNS = ("case", "component_x", "component_y", "at_x", "at_y",
+                  "requested_x", "requested_y", "window_l", "window_t",
+                  "window_r", "window_b", "delta_x", "delta_y",
+                  "client_inset_x", "client_inset_y",
+                  "monitor_l", "monitor_t", "monitor_r", "monitor_b", "items")
+
+
+def report_origin(pair, out=sys.stdout, path=ORIGIN_TSV):
+    """Print the delta and keep the row. `delta` is the whole measurement."""
+    measured, values = pair
+    left, top, right, bottom = measured["rect"]
+    rx, ry = values["requested"]
+    row = {
+        "case": values.get("case", "?"),
+        "component_x": values["component"][0], "component_y": values["component"][1],
+        "at_x": values["at"][0], "at_y": values["at"][1],
+        "requested_x": rx, "requested_y": ry,
+        "window_l": left, "window_t": top, "window_r": right, "window_b": bottom,
+        "delta_x": left - rx, "delta_y": top - ry,
+        "client_inset_x": measured["client_inset"][0],
+        "client_inset_y": measured["client_inset"][1],
+        "monitor_l": measured["monitor"][0], "monitor_t": measured["monitor"][1],
+        "monitor_r": measured["monitor"][2], "monitor_b": measured["monitor"][3],
+        "items": len(measured["items"]),
+    }
+    print(f"\n== popup origin: {row['case']} ==", file=out)
+    print(f"  asked for {rx},{ry}  (component at {row['component_x']},"
+          f"{row['component_y']} plus {row['at_x']},{row['at_y']})", file=out)
+    print(f"  window at {left},{top} .. {right},{bottom}  "
+          f"({right - left}x{bottom - top})", file=out)
+    print(f"  delta {row['delta_x']},{row['delta_y']}   client inset "
+          f"{row['client_inset_x']},{row['client_inset_y']}", file=out)
+    print(f"  monitor {row['monitor_l']},{row['monitor_t']} .. "
+          f"{row['monitor_r']},{row['monitor_b']}", file=out)
+
+    rows = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            reader = csv.DictReader(f, delimiter="\t")
+            for old in reader:
+                rows[old["case"]] = old
+    rows[row["case"]] = {k: str(v) for k, v in row.items()}
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        writer = csv.DictWriter(f, ORIGIN_COLUMNS, delimiter="\t",
+                               lineterminator="\n")
+        writer.writeheader()
+        for value in rows.values():
+            writer.writerow(value)
+    print(f"wrote {path}", file=out)
+    return row
 
 
 def submenu_parent_index(hmenu):
@@ -2359,6 +2472,10 @@ if __name__ == "__main__":
         measured = capture()
         if measured:
             report_native(measured)
+    if "--origin" in sys.argv:
+        pair = capture_origin()
+        if pair:
+            report_origin(pair)
     if "--submenu-probe" in sys.argv:
         report_submenu_probe()
     if "--separator-probe" in sys.argv:

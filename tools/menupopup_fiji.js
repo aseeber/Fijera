@@ -80,15 +80,44 @@ popup.add(sub);
 popup.setFont(Menus.getFont());                     // ij1's 15 px Arial
 ij.add(popup);
 
+// Where it opens matters for two measurements now. The submenu's mirrored placement only
+// happens when there is no room *below* the parent item, so that case needs the popup low
+// on the screen. And #72 needs the popup's own origin against the point it was asked for,
+// which is what `--origin` reads back out of the marker below. The popup's size is
+// unaffected by either, which is what the committed reference asset depends on.
+//
+// `edge` is #72's third case: a point close enough to the monitor's bottom-right corner
+// that Windows cannot honour it, computed here because only this side knows where the
+// frame is. `getGraphicsConfiguration().getBounds()` is the frame's own monitor and not
+// the desktop, which matters on a two-monitor desktop.
+var loc = ij.getLocationOnScreen();
+var want = java.lang.System.getenv("PYFIJI_POPUP_AT") || "4,4";
+var at;
+if (want == "edge") {
+    var b = ij.getGraphicsConfiguration().getBounds();
+    at = [b.x + b.width - 20 - loc.x, b.y + b.height - 20 - loc.y];
+} else if (want == "corner") {
+    // Off the monitor's LEFT edge, which is the other side of the horizontal rule: the
+    // `edge` case above only shows what Windows does when the popup overruns on the
+    // right. `y` is left with plenty of room below, so this case moves one axis.
+    var b2 = ij.getGraphicsConfiguration().getBounds();
+    at = [b2.x - 8 - loc.x, b2.y + 8 - loc.y];
+} else {
+    var parts = want.split(",");
+    at = [parseInt(parts[0], 10), parseInt(parts[1], 10)];
+}
+
+// The marker carries the numbers the driver cannot obtain from outside: where the origin
+// *component* is on screen, and what point this side asked for. Written BEFORE the show
+// for the reason at the top of this file, so every line has to be here already.
 var writer = new java.io.PrintWriter(MARKER);
 writer.println("popup about to show");
+writer.println("case " + want);
+writer.println("component " + loc.x + " " + loc.y);
+writer.println("at " + at[0] + " " + at[1]);
+writer.println("requested " + (loc.x + at[0]) + " " + (loc.y + at[1]));
 writer.close();
 java.lang.Thread.sleep(400);
 
-// Where it opens matters for one measurement and nothing else: the submenu's mirrored
-// placement only happens when there is no room *below* the parent item, so that case
-// needs the popup low on the screen. The popup's size is unaffected, which is what the
-// committed reference asset depends on.
-var at = (java.lang.System.getenv("PYFIJI_POPUP_AT") || "4,4").split(",");
-popup.show(ij, parseInt(at[0], 10), parseInt(at[1], 10));   // modal: nothing runs yet
+popup.show(ij, at[0], at[1]);                               // modal: nothing runs yet
 java.lang.Runtime.getRuntime().halt(0);

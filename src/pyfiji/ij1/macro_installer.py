@@ -53,6 +53,25 @@ COMMAND_PREFIX = "^"
 #: does too.
 _MACRO_DECL = re.compile(r'(?:^|[;{}\s])macro\s+"([^"]*)"', re.MULTILINE)
 
+#: The listener this class attaches to every popup row it builds: `mi.addActionListener(this)`
+#: (`MacroInstaller.java:317`), where a props-built row gets `ij` instead
+#: (`menus.LISTENER_IMAGEJ`). **The two are what `#65` measured per row**, and the reason
+#: all 13 of Fiji's popup rows reported this one is that this class's `installPopupMenu`
+#: had thrown the props rows away. See `menus.MenuItem.listener`.
+LISTENER = "ij.plugin.MacroInstaller"
+
+#: `newMenu(name, array)` as it appears in a macro file. **A scan where ij1 has an
+#: interpreter** — see `menu_declarations` for why that is a wider divergence than
+#: `macro_names`' and what bounds it.
+_NEW_MENU_DECL = re.compile(
+    r'newMenu\s*\(\s*"([^"]*)"\s*,\s*newArray\s*\((.*?)\)\s*\)', re.DOTALL)
+
+#: One string literal inside a `newArray(...)`. Anything that is not a literal — a
+#: variable, a concatenation, a call — is **not** matched, and `menu_declarations` refuses
+#: the whole declaration rather than dropping the element: a popup silently one row short
+#: is the failure mode `measuring.md` calls a filter becoming a silence.
+_ARRAY_ELEMENT = re.compile(r'\s*"([^"]*)"\s*')
+
 
 def strip_comments(text):
     """`//` to end of line and `/* … */`, outside string literals — the one piece of
@@ -112,6 +131,163 @@ def macro_names(text):
     for the one difference between them that was measurable.
     """
     return _MACRO_DECL.findall(strip_comments(text))
+
+
+def menu_declarations(text):
+    """Every `newMenu("name", newArray("a", "b", …))` this file declares — PyFiji's
+    stand-in for `Program.getMenus()`, the `Hashtable` `installPopupMenu` reads.
+
+    Returns `{name: [command, …]}`, in source order, and **skips any declaration whose
+    array is not all string literals** (see below).
+
+    **This is a wider divergence than `macro_names`', and worth being exact about why.**
+    That one substitutes a regex for ij1's *lexer*: ij1 walks a token array and PyFiji
+    scans text, and the gap is confined to which `macro "…"` strings are seen.
+    This one substitutes a regex for ij1's **interpreter**. `newMenu` is a macro
+    *function* (`Functions.java:4837-4849`), and the `Hashtable` it fills is filled by
+    running the program's global variable block:
+
+        if (pgm.hasVars() && pgm.macroCount()>0 && pgm.getGlobals()==null)
+            new Interpreter().saveGlobals(pgm);          // MacroInstaller.java:90-91
+
+    So in ij1 `var pmCmds = newMenu(...)` is *evaluated*, and its arguments could be
+    anything an expression can be — a variable, a concatenation, a `getDirectory` call.
+    A scan can only read the literal case.
+
+    What bounds it is that the literal case is the one that exists, and the refusal is
+    visible rather than silent:
+
+    * **Fiji's own file is literal**, all thirteen elements
+      (`macros/StartupMacros.fiji.ijm:63-66`), and `docs/wayfinder/startup-macros.tsv`
+      records the file this is read from.
+    * **ij1's own bundled `StartupMacros.txt` declares no `newMenu` at all**, so the
+      props-built popup is what a stock install shows — which is `menus.install_popup_menu`,
+      already built.
+    * **A declaration this cannot read is dropped whole, not partly.** An element that is
+      not a literal makes the whole name absent from the dictionary, so
+      `install_popup_menu` below takes its `commands==null` branch and **leaves ij1's
+      props-built rows standing** — the same thing ij1 does when the tokeniser finds no
+      such menu. A popup missing one row would look like a measurement; a popup that is
+      still the props one is a state ij1 has.
+
+    The interpreter is the same ticket that would make these rows *run*, so both halves
+    of the gap close together.
+    """
+    out = {}
+    for name, body in _NEW_MENU_DECL.findall(strip_comments(text)):
+        elements = body.split(",")
+        matched = [_ARRAY_ELEMENT.fullmatch(e) for e in elements]
+        if not all(matched):
+            continue
+        out[name] = [m.group(1) for m in matched]
+    return out
+
+
+def install_popup_menu(name, declarations):
+    """`MacroInstaller.installPopupMenu(String, Program)`, `MacroInstaller.java:306-323`.
+
+        Hashtable h = pgm.getMenus();          if (h==null) return;
+        String[] commands = (String[])h.get(name);   if (commands==null) return;
+        PopupMenu popup = Menus.getPopupMenu();      if (popup==null) return;
+        popup.removeAll();
+        for (int i=0; i<commands.length; i++) {
+            if (commands[i].equals("-")) popup.addSeparator();
+            else { MenuItem mi = new MenuItem(commands[i]); mi.addActionListener(this); popup.add(mi); }
+        }
+
+    **`removeAll()` is the whole finding about `IJ_Props.txt`'s `popup` family.** ij1
+    builds that popup from the props file at `ImageJ.java:164` and this method throws it
+    away at `:193`, four statements later — so the eleven props entries are live code
+    reaching a live method, and dead only because Fiji ships a `StartupMacros` that
+    declares a `Popup Menu`. Three guards precede it and each names a real state: no
+    `newMenu` anywhere in the file, no `newMenu` by *this* name, and no popup installed
+    yet. In all three the props rows stand.
+
+    Returns the rows added, or `[]` when a guard fired — which the caller ignores, exactly
+    as ij1's `void` does. What it must **not** do is add a row to `Plugins ▸ Macros`: the
+    `Popup Menu` declaration is counted in `nMacros` and shows nowhere, which is the
+    asymmetry `install`'s docstring is about.
+
+    Every row's listener is **this class** rather than `ij`, and that is not decoration:
+    it sends a click to `MacroInstaller.actionPerformed` (`:549-563`), which starts a
+    `MacroRunner` on the file's own `macro "Popup Menu"` block with the label as its
+    argument — not to `Executer`. `popup_action_performed` below is that path.
+    """
+    from pyfiji.ij1 import menus
+
+    commands = declarations.get(name)                                # :308-310
+    if commands is None:
+        return []
+    popup = menus.popup_menu()                                       # :311
+    if popup is None:
+        return []                                                    # :312
+    popup.remove_all()                                               # :313
+    rows = []
+    for command in commands:                                         # :314
+        if command == "-":
+            rows.append(popup.add_separator())                       # :315-316
+        else:
+            # `:318-320` — `new MenuItem(cmd)`, `addActionListener(this)`, `popup.add(mi)`.
+            rows.append(popup.add(menus.MenuItem(command, listener=LISTENER)))
+    return rows
+
+
+def popup_action_performed(cmd):
+    """`MacroInstaller.actionPerformed`'s popup arm, `MacroInstaller.java:549-563`.
+
+        String cmd = evt.getActionCommand();
+        ImageJ.setCommandName(cmd);
+        MenuItem item = (MenuItem)evt.getSource();
+        if (item.getParent() instanceof PopupMenu) {
+            for (...) if (macroNames.get(i).equals("Popup Menu")) {
+                new MacroRunner(pgm, macroStarts.get(i), "Popup Menu", cmd);
+                return; }
+        }
+        instance.runMacro(cmd);
+
+    **Every row of the popup this class built comes here, and none of them reaches
+    `Executer` directly.** The `MacroRunner` runs the file's own `macro "Popup Menu"`
+    block with the clicked label as `getArgument()`, and Fiji's block is four lines: a
+    `showMessage` for `Help...` and `run(cmd)` for everything else. So the label is
+    dispatched by a macro, which is why **all** of these rows wait on the interpreter and
+    not only the two with no command-table entry.
+
+    **Shortcutting it to `do_command(label)` would be wrong on a row ij1 was careful
+    about.** The macro's `run(cmd)` is `IJ.run`, and `IJ.run` opens with
+    `command = convert(command)` (`IJ.java:322`, `:343-375`) — a 30-entry rename table
+    holding, among others, `"Capture Screen " → "Capture Screen"`. That entry exists
+    *for this popup*: the macro file's own label carries a trailing space
+    (`docs/wayfinder/command-inventory.tsv`, `<popup>` idx 7) and the bar's does not, so
+    the row works only because the path it takes repairs it. A click on the bar takes
+    `Executer(cmd, imp)` (`ImageJ.java:383`), which never calls `convert`. Two paths, and
+    the difference is measurable on that one row — which is the argument for naming the
+    mechanism instead of borrowing the other path. `IJ.convert`'s table is a further named
+    absence; it arrives with `IJ.run`, not here.
+
+    `MacroRunner`'s own first act for this name is to pin the image the popup was raised
+    over (`MacroRunner.java:149-158`, `setTempCurrentImage`), the same thing
+    `ImageJ.actionPerformed` does for a props-built row by passing `imp` to `Executer` —
+    so both arms agree that a popup command acts on *that* canvas's image rather than on
+    whatever window is current.
+    """
+    from pyfiji.ij1 import menus
+    from pyfiji.ij1.executer import LADDER_GAPS, NeedsMechanism
+
+    # `:551` — `ImageJ.setCommandName(cmd)`, not transcribed and named rather than stubbed.
+    # `ImageJ.commandName` has exactly one reader in the whole tree,
+    # `Functions.java:1647`'s `getInfo("command.name")` macro function, so the only thing
+    # it can change is what a *macro* sees — the interpreter again, and the same ticket.
+    if "Popup Menu" in menus.macro_names():                          # :554-561
+        # `new MacroRunner(pgm, macroStarts.get(i), "Popup Menu", cmd)`. PyFiji keeps the
+        # names and not the program — `macro_names` is the whole of what survives the
+        # scan — so this is the gap, named. Same sentence as `else_branch`'s first rung,
+        # deliberately: one interpreter serves both, and two spellings would read as two
+        # gaps in the survey.
+        return NeedsMechanism().run(LADDER_GAPS["macro"])
+    # `:562` — `instance.runMacro(cmd)`, which is the same interpreter by another door.
+    # Reachable only for a popup this class built whose `Popup Menu` declaration has since
+    # gone from `macroNames`, i.e. after a second file was installed over the first.
+    return NeedsMechanism().run(LADDER_GAPS["macro"])
 
 
 def is_macro_command(cmd):
@@ -197,6 +373,12 @@ def install(text, macros_menu=None):
     rows = []
     count = 0
     menu_reset = False
+    # `:90-91` — `if (pgm.hasVars() && pgm.macroCount()>0 && pgm.getGlobals()==null)
+    # new Interpreter().saveGlobals(pgm)`, which is what fills `Program.menus` by
+    # *evaluating* the file's `newMenu(...)` calls. PyFiji scans for them instead; the
+    # divergence is `menu_declarations`', and it is read once here rather than per name so
+    # the guard order below stays ij1's.
+    declarations = menu_declarations(text)
     for name in macro_names(text):                                   # :94-100
         if not is_tool(name) and "Tool Options" not in name:
             count += 1                                               # :103-104
@@ -212,9 +394,10 @@ def install(text, macros_menu=None):
             count -= 1                                               # :124
             continue
         if name == "Popup Menu":                                     # :126
-            # `installPopupMenu` (`:305-330`), and the right-click surface it builds is
-            # [#72](https://github.com/aseeber/PyFiji/issues/72)'s. Counted above and
-            # never a row, which is ij1's behaviour and not an omission here.
+            # `:127` — `installPopupMenu(name, pgm)`. Counted above and never a row in
+            # `Plugins ▸ Macros`, which is ij1's behaviour and not an omission here: the
+            # rows it adds go to `Menus.getPopupMenu()` instead.
+            install_popup_menu(name, declarations)                   # :127
             continue
         if name.endswith("Tool Selected"):                           # :128
             continue

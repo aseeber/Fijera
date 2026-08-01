@@ -551,6 +551,20 @@ def on_path():
 
 _PYFIJI = None
 
+#: Which of ij1's two popup builders won, set by `pyfiji_rows` and noted by `pane_pyfiji`.
+#: `"macro"`, `"props"` or `None` — see `_popup_rows`.
+_POPUP_KIND = None
+
+#: The install `--ijpath` named, or `None` for the bare tree this tool has always measured.
+#: Read from `sys.argv` at import so `pyfiji_rows` can apply it before `prefs.load()`, which
+#: is the one ordering that matters (`prefs.load` may run once per process).
+_IJPATH = None
+for _i, _arg in enumerate(sys.argv):
+    if _arg == "--ijpath" and _i + 1 < len(sys.argv):
+        _IJPATH = sys.argv[_i + 1]
+    elif _arg.startswith("--ijpath="):
+        _IJPATH = _arg.split("=", 1)[1]
+
 
 def pyfiji_rows():
     """Walk PyFiji's QMenuBar the way the JS walks Fiji's MenuBar.
@@ -568,6 +582,16 @@ def pyfiji_rows():
         return _PYFIJI
     on_path()
     from pyfiji.ij1 import prefs
+    # **`--ijpath`, which this tool did not have until #72.** Every PyFiji number this pane
+    # prints has been the *bare* tree — ADR 0017's vendored floor — because nothing here
+    # ever said where an install is, and for the menu bar that is a fair comparison: the
+    # rows an install adds are simply absent. The popup is the one surface where the floor
+    # shows something **different** rather than less, so grading it at all needs a run that
+    # can see the install's `StartupMacros`. Same flag and same spelling as
+    # `tools/bridge_rows.py --check --ijpath`, and applied where `python -m pyfiji` applies
+    # it: before `load`, which is where ij1 parses `-ijpath` (`ImageJ.java:741-743`).
+    if _IJPATH:
+        prefs.set_home_dir(_IJPATH)
     prefs.load()            # before importing anything that reads a pref at import
     from PySide6.QtWidgets import QApplication
 
@@ -629,8 +653,87 @@ def pyfiji_rows():
         sub = act.menu()
         if sub is not None:
             walk(sub, act.text().replace("&&", "&"))
+
+    # **The second surface** (#72). The image canvas's right-click popup is a
+    # `java.awt.PopupMenu` hanging off no menu bar, so it is not in
+    # `menus.menu_bar().leaves()` and this walk cannot reach it — but the inventory *does*
+    # hold its 12 named rows, under the path `<popup>`, and the Destination's 1065 is 1053
+    # menu-bar leaves **plus** these. Left out, twelve of the rows this pane grades PyFiji
+    # against would be unreachable to it: no label check, no position check, and a silent
+    # popup row could never fail the ratchet.
+    #
+    # Appended to the same list rather than given a pane of its own, so every assertion
+    # below covers it by construction. `menu_bar().leaves()` is untouched, which is what
+    # keeps `tests/test_menus.py`'s 519 floor and the 1053 + 12 split meaning what they
+    # have always meant.
+    #
+    # **And it is graded only when it is Fiji's own popup**, which is the one asymmetry on
+    # this surface and not a loophole. ij1 builds the popup twice: from `IJ_Props.txt` at
+    # `ImageJ.java:164` and again from a `StartupMacros` `newMenu` declaration at `:193`,
+    # the second replacing the first. Fiji ships such a declaration, so the inventory's 12
+    # rows are the *macro* ones — and with no install PyFiji shows ij1's **props** popup,
+    # whose ten labels Fiji does not draw anywhere (five of them exist at another path and
+    # `Duplicate Image...` at none: ij1 renamed that command and never edited the props
+    # file). Grading those against Fiji's would report ij1's own fallback as five misplaced
+    # rows and one invention, which is the opposite of true. This is the **only** surface
+    # where the bare floor is not a subset of Fiji's tree — the menu bar has no fallback
+    # anywhere, so an absent install there only ever means absent rows.
+    global _POPUP_KIND
+    popup_rows, _POPUP_KIND = _popup_rows(win)
+    for act in popup_rows:
+        command = act.data() or act.text().replace("&&", "&")
+        out.append({
+            "path": f"<popup> > {command}",
+            "label": command,
+            "accel": act.shortcut().toString(),
+            # **Not `executer.answers`.** A popup row does not go through the command
+            # table: its listener decides, and a macro-built row reaches
+            # `MacroInstaller.actionPerformed` and refuses by naming the interpreter, which
+            # is an answer whatever the table says. `menus.MenuItem.listener` is the field,
+            # and asking it here is what stops the two paths being conflated — the popup's
+            # `Capture Screen ` has no table entry and answers perfectly well, while its
+            # `Rename...` has one it never reaches.
+            "registered": popup_row_answers(command),
+        })
     _PYFIJI = (out, executer.COMMANDS)
     return _PYFIJI
+
+
+def _popup_rows(win):
+    """`(actions, kind)` for the image popup — `kind` being which of ij1's two built it.
+
+    `"macro"` is Fiji's, and the only one the inventory can grade; `"props"` is ij1's
+    fallback from `IJ_Props.txt`, which is what a checkout with no install shows; `None` is
+    no popup at all, which no `MainWindow` should be in since it installs one. The actions
+    come back empty for anything but `"macro"` — see the caller for why.
+    """
+    from pyfiji.ij1 import macro_installer, menus
+
+    popup = menus.popup_menu()
+    if popup is None or win.image_popup() is None:
+        return [], None
+    kind = ("macro" if any(i.listener == macro_installer.LISTENER for i in popup.items)
+            else "props")
+    if kind != "macro":
+        return [], kind
+    return [act for act in win.image_popup().actions() if not act.isSeparator()], kind
+
+
+def popup_row_answers(label):
+    """Does a click on this popup row produce anything? (#72)
+
+    Two arms, because the popup has two builders. A row `MacroInstaller` built answers with
+    a `NeedsMechanism` naming the macro interpreter — always, so its table entry is
+    irrelevant. A row `Menus.installPopupMenu` built goes to `Executer` through
+    `ImageJ.actionPerformed`, so it is `answers()`' ordinary question.
+    """
+    from pyfiji.ij1 import executer, macro_installer, menus
+
+    popup = menus.popup_menu()
+    item = next((i for i in popup.items if i.label == label), None) if popup else None
+    if item is not None and item.listener == macro_installer.LISTENER:
+        return True
+    return executer.answers(label)
 
 
 def pane_pyfiji(report):
@@ -705,6 +808,21 @@ def pane_pyfiji(report):
     report.note(f"of Fiji's {len(ref)} leaves, PyFiji puts {len(shown & ref_paths)} on screen,")
     report.note(f"registers {len(commands)} of them, and runs {len(built)}.")
     report.note(f"{len(silent)} rows PyFiji shows answer a click with nothing at all.")
+    # **Which popup was graded, always said out loud** (#72). The inventory's 12 `<popup>`
+    # rows are Fiji's macro-built ones, and a checkout with no install shows ij1's
+    # props-built fallback instead — see `pyfiji_rows`. A pane that silently graded one and
+    # not the other would read as *"the popup agrees"* on a run where it was never looked
+    # at, which is `measuring.md`'s filter-becoming-a-silence in the shape of a report.
+    popup_shown = len([r for r in ours if r["path"].startswith("<popup> > ")])
+    if _POPUP_KIND == "macro":
+        report.note(f"the image popup is the macro file's and is graded above: "
+                    f"{popup_shown} rows.")
+    elif _POPUP_KIND == "props":
+        report.note("the image popup is ij1's props-built fallback (no install supplied a "
+                    "`newMenu` declaration), so Fiji's 12 `<popup>` rows are absent and "
+                    "NOT graded.")
+    else:
+        report.note("no image popup is installed at all — `install_popup_menu` never ran.")
 
     # **The second ratchet, and the one #67 asked for.** A row that is labelled, enabled and
     # silent is the failure mode #39 found `Edit ▸ Undo` in and #15 called worse than a row
@@ -1603,6 +1721,11 @@ def main(argv=None):
                     help="set the exit status from the two asymmetric assertions")
     ap.add_argument("--pane", choices=ORDER, action="append",
                     help="run only these panes (repeatable)")
+    # Declared so `--help` lists it and a typo is an error; the value is read off `sys.argv`
+    # at import instead, because `pyfiji_rows` has to apply it before `prefs.load()` and
+    # `prefs.load` may run once per process. See `_IJPATH`.
+    ap.add_argument("--ijpath", metavar="DIR",
+                    help="build PyFiji's side against this install, as ij1's -ijpath does")
     args = ap.parse_args(argv)
 
     report = Report()
