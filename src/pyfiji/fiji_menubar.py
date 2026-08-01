@@ -801,8 +801,35 @@ def dropdown_origin(item, size, screen):
     Confirmed against the probe at 60 and 200 items, both clamped to 1418 px and both
     placed at the bar item's left edge and the monitor's bottom whatever the bar's own
     y was. What a scrolling drop-down changes is the `size` it is handed — see
-    `scrolled_popup_height`. Fiji's tallest is `Plugins` at 46 rows and 1168 px, which
-    fits a 1440-tall screen whole and scrolls on a 1080-tall one.
+    `scrolled_popup_height`.
+
+    **AND FIJI DISAGREES ABOUT THAT THIRD ROW'S `x`**, which is
+    [#73](https://github.com/aseeber/PyFiji/issues/73)'s residue and is left standing here
+    rather than patched. The sentence that used to end this docstring — *"Fiji's tallest is
+    `Plugins` at 46 rows and 1168 px, which fits a 1440-tall screen whole"* — stopped being
+    true when the install added a 47th row: at 1194 px it fits neither the 1168 px above the
+    band nor the 253 px below, so it is the **only** drop-down in this tree that reaches the
+    third branch, and it reaches it 62 px to the right of where this function puts it:
+
+    ============  ===========================  ===========================  ============
+    clicked       bar item                     drop-down window             branch
+    ============  ===========================  ===========================  ============
+    ``Window``    ``(1886,1168)-(1953,1187)``  ``(1886,1187)-(2134,1367)``   below
+    ``Plugins``   ``(1824,1168)-(1886,1187)``  ``(1886,246)-(2102,1440)``    **neither**
+    ============  ===========================  ===========================  ============
+
+    1886 is exactly the `Plugins` item's **right** edge, and 62 is exactly its width;
+    the `y` of 246 is this function's `screen[3] - height` and is right. Measured on three
+    separate passes at the same pixel. **The rule is not wrong about Windows** — the
+    owner-draw probe, driven at Fiji's own parked `y` and swept across the 44→45 row boundary
+    where the branch flips, lands at the item's left edge in all seven cases, so changing
+    this line would fix one AWT reading and break seven that pass. What separates AWT's
+    drop-down from a `MF_POPUP`-then-owner-draw one is the next measurement, not a
+    conclusion; `docs/wayfinder/menu-geometry.md` §2 has the numbers and
+    `tests/test_menu_geometry.py` pins them.
+
+    The other seven drop-downs are exact, measured on Fiji's own bar over all 1053 menu-bar
+    leaves rather than the four this rule was fitted to.
     """
     width, height = size
     x = max(min(item[0], screen[2] - width), screen[0])
