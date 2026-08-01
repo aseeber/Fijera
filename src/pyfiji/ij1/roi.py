@@ -110,6 +110,31 @@ class Roi:
         return ((self.channel in (0, c)) and (self.slice in (0, z))
                 and (self.frame in (0, t)))
 
+    def contains(self, x, y):
+        """`Roi.contains(int,int)`, Roi.java:1525-1532 — the **bounding box**.
+
+        ij1's body is `new Rectangle(x, y, width, height).contains(x, y)`, so for
+        every type but a rounded rectangle this is a box test and *not* a test
+        against the shape: a `PolygonRoi` inherits it and answers for its bounds.
+        The subclasses that mean something narrower override it.
+
+        `java.awt.Rectangle.contains` is false whenever the width or height is
+        `<= 0`, which is not what the four comparisons alone would give — a
+        zero-width box would otherwise contain nothing anyway, but a *negative*
+        one would contain a range.
+
+        NOT TRANSCRIBED: `cornerDiameter`'s `RoundRectangle2D` refinement
+        (`:1528-1531`), tested at `x+0.4999, y+0.4999`. PyFiji has no rounded
+        rectangle and no field to set, so the branch has no way to be reached.
+
+        First needed by `maximum_finder`, which filters its coordinate list on
+        `roi.contains(x, y)` (`MaximumFinder.java:764`).
+        """
+        if self.width <= 0 or self.height <= 0:
+            return False
+        return (self.x <= x < self.x + self.width
+                and self.y <= y < self.y + self.height)
+
 # Roi.java:1444-1486 (drawHandle) — a black square with a white square inside.
 HANDLE_OUTER = (0, 0, 0)             # Roi.java:1473 — g.setColor(Color.black)
 HANDLE_INNER = (255, 255, 255)       # Roi.java:105 — handleColor = Color.white

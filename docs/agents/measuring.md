@@ -392,6 +392,34 @@ glyph rasterises. `tools/java_text_ref.js` is the worked example. It replaces
 neither of the others — it knows nothing about ij1's configuration, and it cannot
 tell you what ij1 *asks for*.
 
+**And put `ij-1.54p.jar` on its classpath, because the sentence above is narrower than
+the tool** ([#85](https://github.com/aseeber/PyFiji/issues/85)):
+
+```
+"$JRE/bin/jjs.exe" -cp C:/Utility/Fiji.app/jars/ij-1.54p.jar tools/whatever_reference.js
+```
+
+`ij.io.Opener` reads a TIFF, `ij.plugin.filter.MaximumFinder` runs every one of its output
+types including the watershed, and `tools/find_maxima_reference.js` records 1472 rows in
+**five seconds** with no Fiji anywhere. So `jjs` serves not only Java2D but **any question
+about ij1 code that does not touch ij1's *session***, which is a large fraction of
+`ij/process` and `ij/plugin/filter`.
+
+The test is mechanical rather than a judgement: grep the method's transitive calls for
+`Prefs`, `WindowManager` and `ImageJ`, and if none appear, **no launch is owed**.
+`MaximumFinder.findMaxima` passes — its only outside calls are `IJ.showStatus`,
+`IJ.showProgress` and `Thread.isInterrupted`, all inert with no `ImageJ` instance, and the
+one preference it might have read (`Prefs.blackBackground`) is one level up in `run()`.
+
+What that is worth is the whole of §1's discipline, unpaid: **`IJ_Prefs.txt` is not backed
+up, it is unreachable** — no JVM here can write it; no window, so no always-on-top hazard,
+no `pack()` trap and no capture timing; and **no watchdog to lose a run to**, because there
+is no session to wedge. #85 re-ran its reference four times while sharpening its specimens.
+Against a live Fiji that is four launches, and each one is a chance to lose the prefs file.
+
+Back up `IJ_Prefs.txt` and verify it anyway. It costs nothing and the day the classpath
+gains a jar that *does* reach `Prefs` is the day the habit earns its keep.
+
 **It reaches the AWT *peers* too, which is more than Java2D.** `tools/awt_dialog_peers.js`
 builds real `Label`, `Button`, `TextField`, `Choice` and `Checkbox` components in a
 `Frame`, `pack()`s it and reads `getPreferredSize()` — so the numbers are **Windows'**
