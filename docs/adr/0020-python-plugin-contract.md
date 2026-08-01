@@ -226,3 +226,64 @@ stated reason to want it.
 **Re-measure `command-inventory.tsv` with the plugin installed.** Rejected in §7 as
 unreconcilable rather than costly — one row per declared command against one row per
 discovered script.
+
+## Addendum, #82: the plugin builds its own dialog, and `pyfiji.config` carries no parameters
+
+#82 asked who builds a plugin's dialog: the host harvesting one from declarations, the way
+SciJava's `@Parameter` annotations are harvested without running the command, or the plugin
+building a `GenericDialog` the way ij1 plugins do. **A prototype built smFRET Spot Finder's
+13 parameters both ways against the real transcribed module** and the two arms produced
+identical 27-cell trees and the identical `782x449` frame — so the decision was never about
+the dialog. `docs/wayfinder/plugin-dialog.md` holds it.
+
+- **The plugin builds its own `GenericDialog`.** It is what every ij1 plugin does, what all
+  three built PyFiji commands do (`folder_opener.py:479`, `url_opener.py:569`,
+  `z_projector.py:533`) and what every Jython example in the install does. So
+  `pyfiji.config` stays a **menu-row declaration only** and §3's promise — the format is
+  `plugins.config`'s — survives without a typed parameter grammar bolted beside it. The
+  harvesting arm would have had to be readable as bytes under §4, which means PyFiji
+  inventing a parameter framework to serve one plugin, against the Notes' rule that smFRET
+  is the example and not the goal.
+- **`add_file_field` gets built, as an ordinary ij1 transcription** —
+  [#103](https://github.com/aseeber/PyFiji/issues/103), on the same footing as the eleven
+  rows #78 filed, and not #99's to build. Four of the 18
+  parameters are `File` with `style = "open"` and the method is one of
+  `generic_dialog.py:109`'s named absences. It is the cheapest of the three gaps: the
+  chooser already exists — [#61](https://github.com/aseeber/PyFiji/issues/61) measured that
+  Fiji takes `OpenDialog`'s AWT arm and `ui/open_dialog.py` shows it — `BROWSE_LABEL` is
+  already shared with `addDirectoryField`, and `Cell.browse` is already a `(label, mode)`
+  tuple whose Qt half reads `"a Folder" if mode == "dir" else "a File"`
+  (`ui/generic_dialog.py:313`). The mode was foreseen; only `getExistingDirectory` was
+  wired. It also lands on **better** fidelity than the directory field, whose Qt-against-
+  Swing difference is a declared divergence: a file chooser is the shell's own `#32770` from
+  either toolkit.
+- **`min` is dropped at the dialog and checked by the plugin.** Eleven of Spot Finder's 13
+  carry one, SciJava enforces them and `GenericDialog` validates nothing beyond
+  parseability. Growing validation here would be PyFiji doing what Fiji does not, which
+  [ADR 0005](0005-fiji-window-target.md) does not license, on the one class whose value is
+  that it is asserted against measured AWT metrics. The constraint is real, so it lives in
+  the port's own `run()` — and it is a declared divergence from SciJava rather than a loss.
+  `invalid_number` gains no readers.
+- **The macro-key discipline is documented, not enforced.** Because the plugin writes its
+  own labels it also owns its macro keys, and the prototype shows what a naive author
+  ships: `macro.trim_key` cuts at the first space, so `Spot threshold:`,
+  `Spot tolerance:`, `Spot prominence:`, `Spot sigma:`, `Spot spacing:` and `Spot margin:`
+  all key on `spot` and `_save_label` uniquifies them **positionally** — `spot`, `spot_0`
+  … `spot_4`. ij1's own escape hatch fixes it for free: write `Spot_threshold:` and the key
+  is `spot_threshold` with the displayed label byte-identical, because `add_numeric_field`
+  replaces `_` with a space for display only. The contract states the rule with this
+  six-way collision as the worked example. Enforcing it would mean a check PyFiji invented
+  firing inside a transcribed class — and §4 puts it out of discovery's reach anyway, since
+  the labels do not exist until the plugin has built its dialog.
+- **The mechanism holds no state between a plugin's commands, because ij1 holds none.**
+  Two of the four `File` parameters are an earlier stage's outputs, so the three commands
+  chain through the filesystem. The one thing the host supplies is already transcribed:
+  `OpenDialog`'s `defaultDirectory` and `lastDir` are **module-level, one slot per
+  application**, so stage 2's chooser opens where stage 1's landed. That is ij1's whole
+  answer to chaining; the plugin's own is the `"root name"` it reads back out of its
+  spot-finder JSON.
+
+**What this addendum opens.** A plugin that builds its own dialog **imports
+`pyfiji.ij1.generic_dialog`**, and today every module under `pyfiji.ij1` is internal and
+free to move. That is the map's API-promise fog, and this decision is what made it sharp:
+it is now [#102](https://github.com/aseeber/PyFiji/issues/102) rather than a patch.
