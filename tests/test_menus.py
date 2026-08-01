@@ -38,14 +38,20 @@ The tree is **519 leaves of Fiji's 1066** with the team's preferences and no ins
 rows, `Autorun Examples`, 15 `Open Recent` paths and 36 LUTs. Section 5 of this file is
 #70's, and section 5b is the four gaps its mutation pass found.
 
-What is left is **one** seam and a residue. [#69](https://github.com/aseeber/PyFiji/issues/69)
-built the 384 jar rows and [#71](https://github.com/aseeber/PyFiji/issues/71) the 103 bridge
-rows — see `tests/test_bridge_rows.py`, which owns those and the derivation that checks them —
-so what remains is the popup's 12 ([#72](https://github.com/aseeber/PyFiji/issues/72)) plus
-seven rows that turned out to be neither ij1's nor the bridge's: five from a `plugins.config`
-inside `jars/`, `Plugins ▸ Install PlugIn...`, and `IJ_Prefs.txt`'s `plugin03`.
-`tests/fiji_rows.py` replays measured rows for the tests that need a full submenu; nothing
-here pretends those rows are built.
+What is left is a **residue of seven rows**, and section 8 is where that stopped being a
+sentence in this docstring and became a ratchet. [#69](https://github.com/aseeber/PyFiji/issues/69)
+built the 384 jar rows, [#71](https://github.com/aseeber/PyFiji/issues/71) the 103 bridge rows
+— see `tests/test_bridge_rows.py`, which owns those and the derivation that checks them — and
+[#72](https://github.com/aseeber/PyFiji/issues/72) the popup's 12. So what remains is seven rows
+that turned out to be neither ij1's nor the bridge's: five from a `plugins.config` inside
+`jars/`, `Plugins ▸ Install PlugIn...`, and `IJ_Prefs.txt`'s `plugin03`
+([#76](https://github.com/aseeber/PyFiji/issues/76)). `tests/fiji_rows.py` replays measured rows
+for the tests that need a full submenu; nothing here pretends those rows are built.
+
+**Section 8 asserts the converse of everything above** — every row Fiji shows, in Fiji's order,
+with Fiji's separators, accelerators and checkbox states
+([#74](https://github.com/aseeber/PyFiji/issues/74)). Until it existed, a PyFiji missing 800
+rows passed every assertion in this file.
 
 Two of #70's generators read a **directory**, so their rows are a property of the launch in a
 way no earlier ticket's were: `docs/wayfinder/luts-listing.tsv` and
@@ -116,6 +122,11 @@ FIJI_JAR_ROWS = 386
 FIJI_CONFIG_ROWS = 384
 FIJI_LOOSE_CLASS_ROWS = 2
 
+#: The `plugins.config` lines that declare `"-"` rather than a named row, so 398 lines
+#: reconcile to 384 rows. Named because two tests count them — the tool's measurement in
+#: section 5, and `menus.py`'s own line filter in section 8b.
+FIJI_CONFIG_SEPARATORS = 14
+
 #: The fixture install's own six, from the two `plugins.config`s #75 shaped for this scan.
 #: `tools/ij_fixture.EXPECTED` counts **config lines**; this counts rows on screen, and the
 #: difference is the `"-"` line, which is a leaf `paths_and_labels` does not return.
@@ -141,6 +152,19 @@ def props_reference():
               newline="") as f:
         return {r["key"]: r["value"]
                 for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)}
+
+
+def shortcut_reference():
+    """`Menus.getShortcuts()` as the inventory measured it — 57 entries, shifted at +200.
+
+    The other table in that file is `getMacroShortcuts()`, which is one entry and a
+    different key space, so the filter is what makes this the shortcut table rather than
+    both. Two sections read it: the vendored floor's 54 in section 3, and #74's per-row
+    accelerator comparison in section 8.
+    """
+    with open(WAYFINDER / "command-inventory-keys.tsv", encoding="utf-8", newline="") as f:
+        return [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+                if r["table"] == "shortcuts"]
 
 
 def paths_and_labels():
@@ -819,11 +843,7 @@ def test_the_shortcut_table_is_complete_and_keys_shift_as_code_plus_200():
     assert table[menus.VK_O + 200] == "Open Next"           # Ctrl+Shift+O
     assert table[menus.VK_CLOSE_BRACKET] == "Show All"      # the one punctuation key
     # Fiji's own table is 57 and its extra rows come from its install.
-    with open(WAYFINDER / "command-inventory-keys.tsv", encoding="utf-8",
-              newline="") as f:
-        fijis = [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
-                 if r["table"] == "shortcuts"]
-    assert len(fijis) == 57
+    assert len(shortcut_reference()) == 57
 
 
 def test_repeat_command_is_the_one_row_ij1_names_no_class_for():
@@ -1785,7 +1805,7 @@ def test_the_measured_jar_listing_reconciles_398_lines_to_384_rows():
     assert len([r for r in rows if r["kind"] == "no-config"]) == 5
     assert len([r for r in rows if r["kind"] == "empty-config"]) == 1
     assert len(entries) == 398
-    assert len(seps) == 14
+    assert len(seps) == FIJI_CONFIG_SEPARATORS
     assert len(entries) - len(seps) == FIJI_CONFIG_ROWS
     assert len({r["jar"] for r in entries}) == 94
 
@@ -2531,3 +2551,433 @@ def test_fijis_own_macro_file_declares_the_measured_popup():
     from pyfiji.ij1 import macro_installer as mi
     text = (FIJI_APP / "macros" / "StartupMacros.fiji.ijm").read_text(encoding="latin-1")
     assert mi.menu_declarations(text)["Popup Menu"] == measured_popup()
+
+
+# ===========================================================================
+# 8. Both directions — the closing assertion (#74)
+# ===========================================================================
+# Everything above asks *"is what PyFiji shows Fiji's?"*. This section asks the converse,
+# which is what [#74](https://github.com/aseeber/PyFiji/issues/74) exists for: a PyFiji
+# missing 800 rows passed every assertion in this file until now, and that asymmetry was
+# right while PyFiji was a subset. `tools/command_survey.py` holds the same claims for
+# `--check`; here they are tiered, because *"every row Fiji shows"* is a claim about the
+# machine and *"in Fiji's order"* is not.
+#
+# **One walk, not two.** `command_survey.tree_rows` is what the tool uses and what these
+# tests call, on a window they build themselves. A second transcription of the ampersand
+# rule and the `File ▸ Open Recent` redaction would be a second thing to keep true, and the
+# redaction is the half where getting it wrong publishes a teammate's drive.
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey                                            # noqa: E402
+
+#: The measurement's **menu-bar** rows, structure included: 1261 = 1054 leaves + 107 submenu
+#: titles + 100 separators, the popup's 13 excluded. Every other constant in this file is over
+#: the leaves; this is the one the converse assertion is over at tier 1, where the popup is
+#: ij1's props-built fallback and not comparable.
+MEASURED_BAR_ROWS = 1261
+
+#: Rows of the measurement carrying a `MenuShortcut`. Coincidentally also 57, and **not**
+#: `Menus.getShortcuts()`' 57: that table keys shifted entries at code + 200, and the two sets
+#: differ on the row this ticket's accelerator comparison is about — Fiji's table maps 76 to
+#: `Focus Search Bar`, whose own row draws no accelerator at all.
+#:
+#: PyFiji shows 56 of these 57. The odd one is `Plugins ▸ Shortcuts ▸ *recent commands`
+#: (`Ctrl+9`, `IJ_Prefs.txt`'s `plugin03`), which is one of #76's seven — so the accelerator
+#: residue and the row residue are the same residue, counted twice.
+MEASURED_ACCELERATORS = 57
+
+#: What PyFiji draws at ADR 0017's tiers 1 and 3, structure included. 600 is
+#: `LEAVES_WITH_TEAM_PREFS` plus 41 submenu titles and 40 separators — the bare tree reaches
+#: 41 of Fiji's 107 submenus because the other 66 are an install's. 1267 is 1059 leaves plus
+#: all 107 and all 101, the popup's separator among them.
+BARE_ROWS_WITH_TEAM_PREFS = 600
+ROWS_WITH_INSTALL = 1267
+
+
+def built_window(home=None, prefs_file=None):
+    """A real `MainWindow`, and `tree_rows`' answer for it.
+
+    **A window rather than `menus.menu_bar()`**, which is #71's lesson holding for #74's
+    assertion: `if False:` around `ui/main_window._build_menus`' bridge call left every test
+    that called the installer directly green while 102 rows vanished from the application.
+    The claim here is about what a user sees, so the subject has to be the widget tree.
+
+    `prefs_file` is **`docs/wayfinder/ij-prefs-fixture.txt` and never the real one**. The
+    fixture carries every real key and value with the fifteen `recent*` paths replaced by
+    synthetic ones, so it produces the team's tree — `plugin00`-`plugin03` and fifteen
+    `File ▸ Open Recent` rows — out of bytes this repo owns. Reading the teammate's own
+    `IJ_Prefs.txt` would give the same counts and put fifteen absolute paths on a company
+    drive one failed assertion away from a log.
+    """
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ui.main_window import MainWindow
+    prefs.reset()
+    if home is not None:
+        prefs.set_home_dir(str(home))
+    prefs.load(prefs_file)
+    QApplication.instance() or QApplication([])
+    return command_survey.tree_rows(MainWindow())
+
+
+def partition_of(rows):
+    """`Counter` of `command_survey.PARTITION` over the leaves of `rows`.
+
+    Both tiers ask this and each asserts different numbers of it, which is why the count is
+    shared and the assertions are not: tier 1's interesting figures are the ladder's 100 and
+    the popup's 0, and tier 3's is that `silent` has not moved while 540 rows arrived.
+    """
+    leaves = [r for r in rows if r["kind"] not in command_survey.STRUCTURAL]
+    counted = collections.Counter(
+        command_survey.classify_row(r, executer.COMMANDS) for r in leaves)
+    assert set(counted) <= set(command_survey.PARTITION), sorted(counted)
+    assert sum(counted.values()) == len(leaves), "a row reached no branch"
+    return counted
+
+
+def test_pyfijis_rows_are_fijis_rows_in_fijis_order_separators_included(app):
+    """**Tier 1, and the strong half.** No install, so PyFiji shows 600 of the 1274 rows —
+    and they are 600 rows *in Fiji's order, with Fiji's separators between them*.
+
+    A subsequence, which is a much stronger claim than the label and path checks above and
+    needs no Fiji to make: zero insertions says PyFiji invents no row, and zero
+    replacements-or-insertions together say no row is out of place, because `difflib` cannot
+    align a reordered row without inventing one. What it cannot say is that nothing is
+    *missing*, which is the next test and needs the install.
+
+    The popup is excluded and the exclusion is asserted, not assumed: with no install ij1
+    builds the props popup, whose ten labels Fiji draws nowhere, so it is the one surface
+    where the floor is not a subset of Fiji's tree.
+    """
+    rows, popup_kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    assert popup_kind == "props", "no install supplied a `newMenu` declaration"
+    assert len(rows) == BARE_ROWS_WITH_TEAM_PREFS
+    assert (len([r for r in rows if r["kind"] not in command_survey.STRUCTURAL])
+            == LEAVES_WITH_TEAM_PREFS)
+
+    d = command_survey.compare_trees(command_survey.reference_rows(popup=False), rows)
+    assert d.invented == [], f"rows PyFiji shows that Fiji does not: {d.invented}"
+    assert d.unalignable == [], f"rows the order cannot be paired: {d.unalignable}"
+    assert d.mismatched == [], d.mismatched
+    # The rest of Fiji's tree is exactly what an install contributes, so the count is
+    # derivable from the two above and asserted as their difference rather than as a fourth
+    # constant somebody has to keep true.
+    assert len(d.missing) == MEASURED_BAR_ROWS - BARE_ROWS_WITH_TEAM_PREFS
+
+
+def test_every_row_fijis_bar_has_pyfiji_builds_bar_the_seven(app):
+    """**Tier 3, and the ratchet this ticket owns.** The converse, on the team's install.
+
+    Seven rows, in five popups, and every one is
+    [#76](https://github.com/aseeber/PyFiji/issues/76)'s — five from a `plugins.config`
+    inside a jar in `jars/` that `Menus.getPlugins()` lists nowhere,
+    `Plugins ▸ Install PlugIn...` declared in no config among the install's 576 jars, and
+    `IJ_Prefs.txt`'s `plugin03` naming a Fiji class the preferences reader cannot resolve.
+
+    **Named rather than counted**, which is the difference between a ratchet and a budget: a
+    build ticket that lands one row and breaks another would keep the count at seven. And
+    `MISSING_ROW_RATCHET` in the tool is the same seven, checked in both directions there —
+    one of the two has to be the literal a lowering ticket edits, and it is the tool's,
+    because `--check` is what a reader runs.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the converse assertion is a claim about "
+                    f"the machine, and ADR 0017 §6 keeps those at tier 3")
+    rows, popup_kind = built_window(FIJI_APP, WAYFINDER / "ij-prefs-fixture.txt")
+    assert popup_kind == "macro", "the install's StartupMacros declares the popup"
+    gained = drifted_rows().gained
+    assert len(rows) == ROWS_WITH_INSTALL + len(gained), (
+        f"{len(gained)} row(s) arrived after the walk: {[r.label for r in gained]}")
+
+    d = command_survey.compare_trees(command_survey.reference_rows(),
+                                     rows, drifted={r.label for r in gained})
+    assert d.invented == [] and d.unalignable == [] and d.mismatched == []
+    assert [r["path"] for r in d.missing] == [
+        "File > Open Samples > Tracks for TrackMate (807K)",
+        "File > Import > N5",
+        "Plugins > Shortcuts > *recent commands",
+        "Plugins > Install PlugIn...",
+        "Plugins > Tracking > TrackMate",
+        "Plugins > Tracking > Load a TrackMate file",
+        "Plugins > Tracking > Manual tracking with TrackMate",
+    ]
+    assert len(d.missing) == command_survey.MISSING_ROW_RATCHET
+
+    # **And that every row still answers**, which is the half a row-for-row comparison cannot
+    # see and #74's mutation pass is why it is here: stripping a jar row's label before keying
+    # the command table takes `TurboReg ` from the table and leaves the row on screen, so the
+    # tree above is byte-identical and one row has gone silent. 31 of the table's keys carry a
+    # trailing space and the jar rows exist only at this tier, so this is the only place the
+    # mutant is visible.
+    counted = partition_of(rows)
+    assert counted["silent"] == command_survey.SILENT_ROW_RATCHET, (
+        [r["path"] for r in rows
+         if command_survey.classify_row(r, executer.COMMANDS) == "silent"])
+    assert counted["the popup installer's"] == 12, "the macro file's popup, graded"
+
+
+def test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap(app):
+    """**The check that the check fires**, on a tree with a fault planted in it.
+
+    Three planted faults and a fourth, because a comparison whose green tick has never been
+    earned is `measuring.md`'s filter-that-became-a-silence: this file has 2200 passing
+    assertions and the one that matters here is the one nobody has seen go red.
+
+    A **swap** is worth its own case. It surfaces as an insertion *and* a deletion rather
+    than as a `moved` run — `difflib` prefers delete-plus-insert to a replacement — so the
+    property that catches a reordered row is *"zero insertions"*, not the `moved` field.
+    Asserted because `compare_trees`' docstring claims exactly that, and a claim about a
+    third-party algorithm's choices is not something to reason about.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    ref = command_survey.reference_rows(popup=False)
+    at = next(i for i, r in enumerate(rows) if r["path"] == "Image > Crop")
+    base = command_survey.compare_trees(ref, rows)
+
+    dropped = command_survey.compare_trees(ref, rows[:at] + rows[at + 1:])
+    assert len(dropped.missing) == len(base.missing) + 1
+    assert [r["path"] for r in dropped.missing if r["path"] == "Image > Crop"]
+
+    extra = dict(rows[at], path="Image > Cropp", label="Cropp")
+    invented = command_survey.compare_trees(ref, rows[:at] + [extra] + rows[at:])
+    assert [r["path"] for r in invented.invented] == ["Image > Cropp"]
+
+    swapped = list(rows)
+    swapped[at], swapped[at + 1] = swapped[at + 1], swapped[at]
+    assert command_survey.compare_trees(ref, swapped).invented, (
+        "a reordered row has to show up as an insertion — that is what makes "
+        "`in Fiji's order` assertable without an index path")
+
+    # And the fourth: a separator PyFiji stops drawing is a missing **row**, which is the
+    # half of *"with the same separators"* that no leaf count could ever see.
+    sep = next(i for i, r in enumerate(rows) if r["kind"] == "separator")
+    gone = command_survey.compare_trees(ref, rows[:sep] + rows[sep + 1:])
+    assert gone.missing[0]["kind"] == "separator"
+
+
+def test_the_one_accelerator_fiji_takes_away_from_ij1(app):
+    """`Find Commands...` is the one row where reproducing ij1 disagrees with Fiji.
+
+    `IJ_Props.txt`'s `utilities02="Find Commands...[l]"` gives ij1 a plain `Ctrl+L` and
+    `Menus.addItem` sets the `MenuShortcut` unconditionally (`:417-427`), so PyFiji binds it.
+    The running Fiji draws **none** on that row, and keycode 76 in `Menus.getShortcuts()`
+    belongs to `Plugins ▸ Utilities ▸ Focus Search Bar` — a bridge row which itself draws no
+    accelerator. Measured in [#15](https://github.com/aseeber/PyFiji/issues/15) and recorded
+    in `docs/wayfinder/fiji-vs-imagej1.md` §6 as one of the eight things Fiji overrides.
+
+    **The allowance records both sides**, so it covers one known divergence and not the row:
+    PyFiji binding some *other* key there still fails. Asserted here because an allowance
+    nobody exercises is indistinguishable from a hole.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    ref = command_survey.reference_rows(popup=False)
+    path = "Plugins > Utilities > Find Commands..."
+    assert command_survey.ACCEL_DIVERGENCES == {path: ("", "Ctrl+L")}
+    assert next(r["accel"] for r in rows if r["path"] == path) == "Ctrl+L"
+    assert next(r["accel"] for r in ref if r["path"] == path) == ""
+    assert command_survey.compare_trees(ref, rows).mismatched == []
+
+    moved = [dict(r, accel="Ctrl+K") if r["path"] == path else r for r in rows]
+    assert command_survey.compare_trees(ref, moved).mismatched == [
+        (path, "accelerator", "", "Ctrl+K")]
+
+    # The same divergence in the shortcut *table*, which is a second observable and the one
+    # that says who took the key. Fiji's 57 against PyFiji's 56: the entry PyFiji has not got
+    # is `*recent commands`, which is one of the seven above.
+    assert menus.shortcuts()[76] == "Find Commands..."
+    keys = {int(r["code"]): r["label"] for r in shortcut_reference()}
+    assert keys[76] == "Focus Search Bar"
+    assert set(keys) - set(menus.shortcuts()) == {57}, "plugin03's key, and #76's row"
+
+
+def test_the_accelerator_comparison_rebuilds_fijis_own_key_code(app):
+    """Both sides through `QKeySequence`, which is what makes the comparison possible.
+
+    The measurement records AWT's key code and a shift flag; its `accel_text` column is
+    *Java's* rendering, and Java writes `Ctrl+Close Bracket` where Qt writes `Ctrl+]`. So a
+    string comparison against that column would need a spelling table, and the one row it
+    would be wrong about is the one nobody thought of. `accel_text()` rebuilds the sequence
+    from the code instead, leaving one renderer on both sides.
+
+    Asserted over all 56 measured accelerators, and named on the two that make the point:
+    the bracket, and a shifted key where the flag is a column of its own rather than ij1's
+    `+200` offset.
+    """
+    ref = [r for r in command_survey.reference_rows() if r["accel"]]
+    assert len(ref) == MEASURED_ACCELERATORS
+    by_path = {r["path"]: r for r in ref}
+    assert by_path["Window > Show All"]["accel_text"] == "Ctrl+Close Bracket"
+    assert command_survey.accel_text(by_path["Window > Show All"]) == "Ctrl+]"
+    assert by_path["File > New > Text Window"]["accel_shift"] == "yes"
+    assert command_survey.accel_text(by_path["File > New > Text Window"]) == "Ctrl+Shift+N"
+    # Every one of the 56 renders to something, and to Qt's spelling of the same modifiers.
+    for row in ref:
+        got = command_survey.accel_text(row)
+        assert got.startswith("Ctrl+"), (row["path"], got)
+        assert got.count("Shift+") == (1 if row["accel_shift"] == "yes" else 0), row["path"]
+
+
+def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
+    """ADR 0018 §5's ratchet, tree-wide — `File ▸ Open Samples`' partition generalised.
+
+    The ADR asked for three outcomes: built, refused through one of the three classes, or
+    silent. The tree has **eight**, and the five extra are three later tickets rather than
+    scope creep — #70's ladder answers 100 rows with no command-table entry at all and would
+    otherwise read as silent, #70's `Autorun Examples` is answered by
+    `ImageJ.itemStateChanged` and is neither a command nor a refusal, and #72's popup rows
+    answer through `MacroInstaller` whatever the table says.
+
+    Tier 1, so the numbers are the vendored floor's. What makes the sum an assertion rather
+    than a tautology is that `classify_row` returns exactly one bucket per row and `silent`
+    is the fallthrough: the total being right says every row reached a branch.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    counted = partition_of(rows)
+    assert sum(counted.values()) == LEAVES_WITH_TEAM_PREFS
+    assert counted["silent"] == command_survey.SILENT_ROW_RATCHET
+    assert counted["item-state-only"] == 1, "`Autorun Examples`, and it is the only one"
+    assert counted["the ladder"] == 100, "15 recent paths and 85 examples; no LUTs, no macros"
+    assert counted["the popup installer's"] == 0, "the props popup is not the installer's"
+
+
+# ---------------------------------------------------------------------------
+# 8b. What #74's mutation pass found missing
+# ---------------------------------------------------------------------------
+# ADR 0014 keeps the mutation pass **per batch** over the shared plumbing rather than per
+# row, and #74 is the batch it named: a props parser, a `plugins.config` parser, an
+# insertion-order rule, and a label-keyed table whose keys carry load-bearing trailing spaces.
+# **21 mutants, 14 killed by the suite as it stood, 6 survivors, all now dead.** The props
+# parser killed all eight of its own, which is what a parser tested against 378 measured
+# entries should do; every survivor was in the other three.
+#
+# **Five of the six could not change an answer on this install**, which is the finding #68 and
+# #69 each made and is worth stating rather than papering over:
+#
+#   * `addOrdered`'s `start = addPluginSeparatorIfNeeded(menu)`, and the remembered index that
+#     method returns. `addOrdered` has exactly **two** live callers here, both inserting into
+#     `Plugins ▸ wrmtrck` — created empty by the loose-class scan, so `start` is 0 and the
+#     mutant *is* the transcription. Two mutants, one cause.
+#   * `<` rather than `<=` in the same loop, which needs two equal labels in one sorted region
+#     and this install has none.
+#   * `if (s.length()>=3)` in `installJarPlugins`' line filter. Reachable — the blank lines in
+#     `TrakEM2_Archipelago`'s GPL header take it — and unable to change a row, because
+#     `installJarPlugin` returns on a line with no quote in it.
+#   * `addPluginItem`'s `if (lastComma<=0) return`, where `<= 0` and `< 0` agree on all 398 of
+#     the install's lines.
+#
+# So three of the four tests below build the case ij1 has and somebody's `plugins/` folder does
+# not, and the fourth counts what reaches the filter rather than asserting the line that cannot
+# matter — `CONTEXT.md`'s thirty-ninth caution is to *name* a redundant line, not assert it.
+#
+# **The sixth was a real gap, and it is closed in
+# `test_every_row_fijis_bar_has_pyfiji_builds_bar_the_seven` rather than here.** Stripping a jar
+# row's label before keying the command table takes `TurboReg ` out of the table and leaves the
+# row on screen: the tree is byte-identical, 31 trailing-space keys become 30, and the row goes
+# silent. Every test stayed green because the jar rows exist only at tier 3 and no tier-3 test
+# asked whether a row still *answered* — which is precisely the hole #74's tree-wide partition
+# exists to close, so the fix belongs beside the partition and not in this section.
+
+
+def test_add_ordered_starts_at_the_separator_and_insists_on_less_than(monkeypatch):
+    """`Menus.addOrdered`, `:715-725`, against a menu built to exercise it.
+
+    **This install cannot.** Both live calls insert into an empty submenu, so
+    `addPluginSeparatorIfNeeded` returns 0, and a mutant that started at 0 unconditionally
+    produced a byte-identical tree and a byte-identical command table. The rule is a
+    transcription with a citation, so the honest answer is to build the case ij1 has and
+    somebody's `plugins/` folder does not.
+
+    Two claims, and they are the two mutants that survived:
+
+      * **the sorted region starts at the separator.** `Zebra` sorts before `apple` in
+        `String.compareTo` (upper case is 0x5A, lower 0x61), so a version starting at 0 would
+        insert it at index 0 — *above* the props rows the separator exists to protect.
+      * **`<` and not `<=`.** With a label equal to one already there, ij1 walks past and
+        appends, so the newcomer lands **after** its twin rather than before it.
+    """
+    prefs.reset()
+    menu = menus.Menu("Demo")
+    for label in ("props one", "props two"):
+        menu.add(menus.MenuItem(label))
+    # `menuSeparators` is created one line before `installPlugins` and nulled after
+    # (`:257`, `:261`), which is what makes the separator index exist at all — outside that
+    # window `addPluginSeparatorIfNeeded` returns 0 and this rule has nothing to protect. Set
+    # here the way `add_menu_bar` sets it, because there is no other way in and the state is
+    # exactly what is under test.
+    monkeypatch.setattr(menus, "_menu_separators", {})
+    first = menus.MenuItem("Zebra")
+    menus.add_ordered(menu, first)
+    assert [i.label for i in menu.items] == [
+        "props one", "props two", "-", "Zebra"], "the separator went in first"
+    menus.add_ordered(menu, menus.MenuItem("apple"))
+    # `Zebra` < `apple` in `String.compareTo`, so `apple` appends rather than displacing it.
+    assert [i.label for i in menu.items][-2:] == ["Zebra", "apple"]
+
+    # **The equal case, asserted on identity and not on the labels.** Two rows called `Zebra`
+    # read the same either way round, which is why the `<=` mutant survived a version of this
+    # test that compared label lists: what distinguishes them is *which object* moved. `<`
+    # declines the equal row, so the walk continues to `apple` and the newcomer lands after
+    # its twin; `<=` would put it in front.
+    twin = menus.MenuItem("Zebra")
+    menus.add_ordered(menu, twin)
+    assert [i.label for i in menu.items] == [
+        "props one", "props two", "-", "Zebra", "Zebra", "apple"]
+    assert menu.items[3] is first and menu.items[4] is twin
+    prefs.reset()
+
+
+def test_the_config_line_filter_is_menus_own_and_drops_398_lines_to_384_rows(monkeypatch):
+    """`installJarPlugins`' `s.length()>=3 && !s.startsWith("#")` (`:749`), counted here.
+
+    `tools/jar_plugins.py --check` asserts these numbers too and asserts them about **its
+    own** reader; this asserts them about `ij1/menus.py`, which is the code that draws the
+    rows. The two agreeing is the point of having both.
+
+    The `>= 3` half cannot change a row — a blank line reaching `installJarPlugin` returns
+    at `s.indexOf('"') == -1` — so what is asserted is the count of lines that get that far,
+    which is a number this repo already reconciles: **398 lines, 14 of them `"-"`, 384 named
+    rows**.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the config lines are the install's")
+    lines = []
+    real = menus.install_jar_plugin
+
+    def spy(jar, s):
+        lines.append(s)
+        return real(jar, s)
+
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    monkeypatch.setattr(menus, "install_jar_plugin", spy)
+    menus.menu_bar()
+    gained = drifted_rows().gained
+    assert len(lines) == FIJI_CONFIG_ROWS + FIJI_CONFIG_SEPARATORS + len(gained), (
+        f"{len(gained)} row(s) arrived after the walk: {[r.label for r in gained]}")
+    assert all(len(s) >= 3 and not s.startswith("#") for s in lines)
+    # A separator line is `Plugins>Image5D, "-"` and not a bare `"-"`: `installJarPlugin`
+    # slices from the **first quote** (`:793-795`) and hands that to `addPluginItem`, whose
+    # `startswith('"-"')` is what recognises it. So the count is over the sliced text, which
+    # is the only form either method ever sees.
+    quoted = [s[s.find('"'):] for s in lines if '"' in s]
+    assert len([s for s in quoted
+                if s.startswith('"-"')]) == FIJI_CONFIG_SEPARATORS
+    prefs.reset()
+
+
+def test_a_config_line_whose_only_comma_is_first_adds_nothing():
+    """`addPluginItem`'s `if (lastComma<=0) return` (`:523-525`) — the `0` half.
+
+    `<= 0` and `< 0` agree on all 398 of the install's lines, so the mutant survived
+    everything. What separates them is a line whose only comma is at index 0: ij1 declines
+    it, where `< 0` would take `label = s[1:-1]` off a one-character slice and register a
+    row named after nothing.
+
+    Three shapes, so the guard is asserted rather than the one case that reaches it.
+    """
+    assert menus.parse_plugin_item(",ij.plugin.Foo") is None
+    assert menus.parse_plugin_item("no comma at all") is None
+    # And the shape that *does* parse, so the test says what the guard is protecting.
+    assert menus.parse_plugin_item('"Label",ij.plugin.Foo') == ("Label", "", False,
+                                                                "ij.plugin.Foo")

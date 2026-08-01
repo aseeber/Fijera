@@ -270,18 +270,30 @@ def test_every_registered_command_is_reachable_from_the_menu_that_lists_it(app):
     asserting each one arrives. It is deliberately a sweep rather than a case for
     `Undo`: the failure was structural — one branch of one loop — and a sweep is what
     notices the next branch someone adds.
+
+    **The three-row registry is installed *after* the window is built, as of
+    [#74](https://github.com/aseeber/PyFiji/issues/74)** — it used to go in before, so that
+    only those three rows were ever connected. `_build_menus` now calls
+    `executer.register_menu_rows()` unconditionally (it was inside the install gate, which
+    left three of ij1's own rows silent on a bare tree), so a registry shrunk beforehand is
+    refilled before `_fill` reaches the first row.
+
+    The claim is unchanged and the coverage with it: every row is wired from the real
+    registry, and the loop below still triggers exactly the three labels, so a `_fill` branch
+    that forgot to connect one is still what turns this red. `Undo` is the case that matters
+    and the reason it is: it is the one of the three sitting *directly* under a top-level
+    menu rather than in a submenu.
     """
     from pyfiji.ij1 import menus
 
     win = MainWindow()
     ran = []
+    monkey = win._run
+    win._run = ran.append
     executer.COMMANDS.clear()
     executer.COMMANDS.update({"Undo": (object, ""), "8-bit": (object, "8-bit"),
                               "Z Project...": (object, "")})
-    win2 = MainWindow()                 # rebuilt, so the new registry is what is wired
-    monkey = win2._run
-    win2._run = ran.append
-    for act in _rows(win2.menubar):
+    for act in _rows(win.menubar):
         # The label *is* the command since #68 — ij1 strips the accelerator bracket
         # before keying its table, so a row carries no suffix to undo. The tab split is
         # still needed because `ui/main_window._add_row` puts AWT's accelerator text
@@ -289,9 +301,9 @@ def test_every_registered_command_is_reachable_from_the_menu_that_lists_it(app):
         label = act.text().split("\t")[0]
         if label in executer.COMMANDS:
             act.trigger()
-    win2._run = monkey
+    win._run = monkey
     assert set(ran) == {"Undo", "8-bit", "Z Project..."}, ran
-    assert win is not None
+    assert menus.menu_bar() is not None
 
 
 def _rows(menu):

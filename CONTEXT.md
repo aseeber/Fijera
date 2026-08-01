@@ -405,7 +405,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Forty-five standing cautions. A line can be redundant in the original and still worth
+Forty-eight standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
@@ -1527,6 +1527,53 @@ the manifest that would tell you it had. Adjacent to the checksum-table rule in
 [`docs/agents/measuring.md`](docs/agents/measuring.md) — a table written from the bytes it
 certifies has agreed with nothing — and to the forty-fourth above, since the splice that held
 `menu-geometry.tsv` together in the meantime read the missing row out of the subject's own tree.
+
+**Forty-sixth: an asymmetric check needs the other direction ratcheted, or the subset case
+never fails.** [#74](https://github.com/aseeber/PyFiji/issues/74). Three assertions guarded
+PyFiji's menu tree for nine tickets — every label it shows is Fiji's, every row sits where
+Fiji's does, every registered command names a label Fiji has — and **a PyFiji missing 800 rows
+passed all three**. That was correct while PyFiji was a subset and it is the asymmetry the
+forty-fifth caution describes from the other side: the direction that does not set the exit
+status is not merely unenforced, it is *unmeasured*, so nobody can tell a tree that is 40%
+built from one that has stopped building.
+
+The repair is cheap and worth reaching for early: give the unenforced direction a **falling
+ceiling** rather than a note. `MISSING_ROW_RATCHET` is seven, named row by row, checked in both
+directions so a build ticket that lands a row must lower it — the same shape ADR 0018 §5 chose
+for silent rows, applied to the direction that had only ever been printed. Two properties made
+it affordable: the strong half (*"PyFiji's rows are Fiji's rows in Fiji's order"* — zero
+insertions, zero reorderings) is assertable with **no install at all**, and only the
+completeness half needs the machine, so the two live at different ADR 0017 tiers instead of
+both waiting for the harder one. Generally: when you write *"a disagreement this way is a plan,
+not a defect"*, write down how big the plan is.
+
+**Forty-seventh: when the rule under test reorders equal keys, a comparison of the keys cannot
+see it.** #74's mutation pass, and it survived two rounds. `Menus.addOrdered` inserts before the
+first row whose label is *greater*, so a newcomer with a label already present lands **after**
+its twin; the `<=` mutant puts it before. A test comparing the resulting label list passes
+either way, because two rows called `Zebra` read the same in both orders — and it passed, which
+is why the mutant survived the first version of the test written specifically to kill it. What
+separates them is *which object* moved, so the assertion is `menu.items[3] is first`. Generally:
+a stability property is invisible to any comparison that is a function of the values, and
+identity or an injected tag is the only witness. Adjacent to the sixteenth — every specimen
+anybody would choose agreeing with the wrong rule — with the sharper edge that here no specimen
+can distinguish them, however chosen.
+
+**Forty-eighth: a call added to fix one caller's bug belongs wherever its *reason* holds, not
+beside that caller.** #74's tree-wide partition found this and nothing else could have.
+[#71](https://github.com/aseeber/PyFiji/issues/71) discovered that `ui/main_window._build_menus`
+installed the bridge's 102 rows without registering them, and put
+`executer.register_menu_rows()` in — **inside the `if menus.get_plugins() is not None:` that
+gates the bridge**. But the reason that call is needed is *"`_register_builtins` runs at import,
+when the command table is still empty"*, which has nothing to do with there being an install:
+three `Plugins ▸ Shortcuts` rows ij1's own `installPlugins` reads out of `IJ_Prefs.txt` were
+labelled, enabled and **silent** on every checkout without one. What hid it is worse than a
+missing test — `python -m pyfiji` is *correct*, because `__main__` loads the preferences before
+importing anything that reads one (ij1's ordering, `ImageJ.java:160`), so `_register_builtins`
+happens to walk a tree that already holds those rows. A registry whose completeness rests on
+import order is one refactor away from three silent rows, and `PrefsLoadedTooLate` polices that
+ordering for preferences and for nothing else. Generally: when a fix lands inside a conditional,
+check whether the condition is the fix's reason or the reporter's circumstance.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**
