@@ -1,7 +1,16 @@
-"""The three Fiji-side mechanisms that put rows on the bar after `Menus` has finished.
+"""The four Fiji-side mechanisms that edit the bar after `Menus` has finished.
 
 [The seven rows that are neither ij1's nor the bridge's, five of them from a plugins.config
-in jars/](https://github.com/aseeber/PyFiji/issues/76).
+in jars/](https://github.com/aseeber/PyFiji/issues/76), and
+[Find Commands... keeps ij1's Ctrl+L where Fiji
+drops it](https://github.com/aseeber/PyFiji/issues/109).
+
+**Three of the four add rows and the fourth takes an accelerator away**, which is why the
+summary line says *edits* rather than *puts rows on*. The fourth is
+`add_search_bar` / `null_shortcut`, `net.imagej.legacy.search.SearchBarHacker` — see
+`docs/wayfinder/fiji-vs-imagej1.md` §6a, and note that it was a measured *observation* from
+#15 for four tickets before anybody read the code: a row with no accelerator looks the same
+whether nobody bound it or something unbound it (`CONTEXT.md`'s fifty-second caution).
 
 WHAT THE SEVEN ROWS TURNED OUT TO BE, AND WHAT THEY ARE NOT
 ===========================================================
@@ -134,12 +143,27 @@ OVERRIDES = (
 RECENT_COMMANDS = "fiji.util.Recent_Commands"
 RECENT_COMMANDS_ROW = ("*recent commands", "9")
 
+#: `SearchBarHacker.addSearchBar`'s three arguments to `nullShortcut`, in the order the
+#: bytecode pushes them: a top-level menu, a submenu, a row. Spelled as one tuple because
+#: they are one argument list and the only call site passes all three
+#: ([#109](https://github.com/aseeber/PyFiji/issues/109)).
+NULLED_SHORTCUT = ("Plugins", "Utilities", "Find Commands...")
+
+#: The key `addSearchBar` writes into `Menus.getShortcuts()`, and the label it writes there.
+#: **`bipush 76` is a literal in the method** — not read from the row, not derived from
+#: `Focus Search Bar`'s own accelerator, which is none. So the two halves of the mechanism
+#: agree about key 76 by coincidence of authorship, and the table is right because the value
+#: was overwritten rather than because anything maintains it.
+SEARCH_BAR_SHORTCUT = 76
+SEARCH_BAR_LABEL = "Focus Search Bar"
+
 #: The class each mechanism's gate asks for. `runPlugInGently` is a `loadClass` and a
 #: `newInstance`, so *"is this class on the class path"* really is Fiji's own test, and an
 #: install missing the jar that carries it loses the rows without anything being wrong.
 MENU_REFRESHER_CLASS = "sc/fiji/compat/MenuRefresher.class"
 LEGACY_HOOKS_CLASS = "net/imagej/legacy/DefaultLegacyHooks.class"
 RECENT_COMMANDS_CLASS = "fiji/util/Recent_Commands.class"
+SEARCH_BAR_HACKER_CLASS = "net/imagej/legacy/search/SearchBarHacker.class"
 
 
 class ClassPath:
@@ -227,7 +251,8 @@ def _entry_names(cd):
 
 
 #: Every class this module gates a mechanism on, so one pass answers all three.
-WANTED_CLASSES = (MENU_REFRESHER_CLASS, LEGACY_HOOKS_CLASS, RECENT_COMMANDS_CLASS)
+WANTED_CLASSES = (MENU_REFRESHER_CLASS, LEGACY_HOOKS_CLASS, RECENT_COMMANDS_CLASS,
+                  SEARCH_BAR_HACKER_CLASS)
 
 
 def class_path(home) -> ClassPath:
@@ -469,3 +494,100 @@ def run(menus, found) -> None:
         return
     override_commands(menus)
     install_recent_commands(menus, found)
+
+
+def null_shortcut(menus, menu_label, sub_label, item_label) -> None:
+    """`net.imagej.legacy.search.SearchBarHacker.nullShortcut`, read off
+    `jars/imagej-legacy-1.2.0.jar`.
+
+        MenuBar bar = ij1Helper.getMenuBar();
+        for (int i = 0; i < bar.getMenuCount(); i++) {
+            Menu menu = bar.getMenu(i);
+            if (!menuLabel.equals(menu.getLabel())) continue;
+            for (int j = 0; j < menu.getItemCount(); j++) {
+                MenuItem item = menu.getItem(j);
+                if (!(item instanceof Menu)) continue;
+                Menu sub = (Menu) item;
+                if (!subLabel.equals(sub.getLabel())) continue;
+                for (int k = 0; k < sub.getItemCount(); k++) {
+                    MenuItem row = sub.getItem(k);
+                    if (!itemLabel.equals(row.getLabel())) continue;
+                    sub.remove(k);
+                    row.deleteShortcut();
+                    sub.insert(row, k);
+                }
+            }
+        }
+
+    **The remove/insert pair is not a reorder.** Both use the same `k`, so the row goes back
+    exactly where it was — which is why the measurement finds `Find Commands...` still
+    between `Control Panel...` and `Commands...`. AWT needs it because
+    `MenuItem.deleteShortcut` writes the field and does not tell the peer, so a live row
+    keeps drawing the accelerator until it is re-created. PyFiji has no peer and would be
+    correct without the dance; it is transcribed because leaving it out would make the file
+    a summary of the mechanism rather than the mechanism.
+
+    **It does not touch `Menus.getShortcuts()`** — see `add_search_bar`, which does, in a
+    separate statement that happens to name the same key.
+
+    **No `break` at any of the three levels.** Unobservable on any real install, where the
+    path is unique; transcribed because a `break` would be a claim about the install.
+
+    The `instanceof Menu` guard is what lets the middle loop walk past a leaf, so asking for
+    a submenu that is really a row does nothing rather than raising.
+    """
+    for menu in menus.menu_bar().menus:
+        if menu_label != menu.label:
+            continue
+        for item in menu.items:
+            if not isinstance(item, menus.Menu):
+                continue
+            if sub_label != item.label:
+                continue
+            # The live list, by index, because that is what `getItemCount()` and
+            # `getItem(k)` read and this is the loop that mutates. The remove/insert pair
+            # is index-neutral so a snapshot would agree — but only by arithmetic that
+            # holds for these three statements and not for the loop's shape.
+            for at in range(item.item_count):
+                row = item.items[at]
+                if item_label != row.label:
+                    continue
+                item.remove(at)
+                row.delete_shortcut()
+                item.insert(row, at)
+
+
+def add_search_bar(menus, found) -> None:
+    """The two statements of `SearchBarHacker.addSearchBar` that move a row's accelerator.
+
+        if (overrideShortcut) {
+            nullShortcut(ij1Helper, "Plugins", "Utilities", "Find Commands...");
+            ij1Helper.getShortcuts().put(Integer.valueOf(76), "Focus Search Bar");
+        }
+
+    `IJ1Helper.initialize()` runs `new SearchBarHacker(getContext()).addSearchBar
+    (IJ.getInstance(), this)` inside a try/catch that only logs, so the whole mechanism is
+    best-effort in Fiji too. The rest of that method is the search field itself — a
+    `MigLayout` over the ImageJ window and two buttons — which is ADR 0013's subject and
+    already built; what lands here is only the part that edits ij1's tree.
+
+    **`overrideShortcut` is a preference and its default is `true`.**
+    `PrefService.getBoolean(SearchOptions.class, "overrideShortcut", true)`, the `iconst_1`
+    the local is initialised with. The team's install has a
+    `net/imagej/legacy/search//Search/Options` registry node with **no values in it**, so
+    every `SearchOptions` preference here is at its default and the drop is stock
+    imagej-legacy rather than a local setting. Not transcribed as a parameter: ADR 0001's
+    target is the window a teammate sees, and reading a Java `Preferences` node to decide a
+    menu row would be a second preferences reader for one boolean nobody has set.
+
+    The same method returns early — before this, so with ij1's `Ctrl+L` intact — when
+    `style` is `"None"`, i.e. when the search bar is switched off. Named for the same reason.
+
+    Gated on `SearchBarHacker` itself, which ships in `jars/imagej-legacy-1.2.0.jar`: an
+    install without the legacy bridge keeps ij1's accelerator, and PyFiji's `Ctrl+L` on the
+    search field then has nobody to disagree with.
+    """
+    if not found.has(SEARCH_BAR_HACKER_CLASS):
+        return
+    null_shortcut(menus, *NULLED_SHORTCUT)
+    menus.shortcuts()[SEARCH_BAR_SHORTCUT] = SEARCH_BAR_LABEL

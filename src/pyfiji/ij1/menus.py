@@ -357,6 +357,26 @@ class MenuItem:
         identically, so they are one thing here and `add_separator` makes the first."""
         return self.label == "-"
 
+    def delete_shortcut(self):
+        """`java.awt.MenuItem.deleteShortcut()` — drop the whole `MenuShortcut`.
+
+        The **whole** shortcut, which is why both fields are written: AWT's field is one
+        `MenuShortcut` object holding a key code and a `usesShiftModifier` flag, and setting
+        it to null takes the flag with it. `shortcut = 0` alone would be
+        `setShortcut(new MenuShortcut(0, shift))`, which is not a method AWT has.
+
+        **It does not touch `Menus.getShortcuts()`**, ij1's own code-to-label table — that
+        is not AWT's business, and the one caller here relies on the separation. In AWT this
+        also does not repaint a realised row, which is why
+        `fiji_hooks.null_shortcut` removes the item and re-inserts it around the call.
+
+        No ij1 path calls this: it exists because Fiji's does
+        ([#109](https://github.com/aseeber/PyFiji/issues/109)), and it lives here rather
+        than in the caller because every other `java.awt.Menu`/`MenuItem` method does.
+        """
+        self.shortcut = 0
+        self.shift = False
+
     def __repr__(self):
         return f"MenuItem({self.label!r})"
 

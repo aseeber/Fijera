@@ -552,3 +552,157 @@ def test_valid_shortcut_wants_an_f_and_one_or_two_digits(shortcut, valid):
     past `F12`. ij1 validates the name and the code separately, and both are transcribed.
     """
     assert menus.valid_shortcut(shortcut) is valid
+
+
+# ----------------------------------------------- 7. `SearchBarHacker`, and the key it takes
+#
+# [#109](https://github.com/aseeber/PyFiji/issues/109). The fourth Fiji-side mechanism, and
+# the only one that *removes* something ij1 drew. Read off
+# `jars/imagej-legacy-1.2.0.jar!net/imagej/legacy/search/SearchBarHacker.class` the same way
+# #76 read the other three; `docs/wayfinder/fiji-vs-imagej1.md` §6 has the disassembly.
+#
+# Its two statements are **independent**, which is the finding these tests exist to pin:
+# `nullShortcut` clears the row's `MenuShortcut` and never touches `Menus.getShortcuts()`,
+# and the raw `getShortcuts().put(76, "Focus Search Bar")` overwrites ij1's entry without
+# consulting the row. The table comes out right because both name key 76, not because
+# anything maintains it.
+
+
+def test_null_shortcut_clears_the_accelerator_and_keeps_the_row_where_it_was(tree):
+    """`nullShortcut`'s three statements: `remove(i)`, `deleteShortcut()`, `insert(item, i)`.
+
+    The remove/insert pair is AWT's requirement, not a reorder — the index is the same `i`
+    both times, so the row's **place** is the thing being preserved. Asserted as the whole
+    row list rather than an index, because that is what a reader of the ticket wants to see.
+    """
+    before = tree.menu_rows("Plugins > Utilities")
+    row = next(i for i in tree.find_menu("Plugins > Utilities").items
+               if i.label == "Find Commands...")
+    assert row.shortcut == menus.shortcut_code("l"), "ij1 gave it a plain Ctrl+L"
+
+    fiji_hooks.null_shortcut(tree, *fiji_hooks.NULLED_SHORTCUT)
+
+    assert tree.menu_rows("Plugins > Utilities") == before
+    assert row.shortcut == 0 and row.shift is False
+    assert tree.find_menu("Plugins > Utilities").items[before.index(row.label)] is row
+
+
+def test_the_table_entry_is_overwritten_and_not_maintained(tree):
+    """The two statements are independent, and this is the observable that says so.
+
+    `deleteShortcut()` leaves `getShortcuts()` still naming `Find Commands...` for key 76;
+    only the explicit `put` changes it. So Fiji's table is 57 entries because one value was
+    **replaced**, not because a row was added — and had Fiji nulled some *other* row's
+    accelerator, its table would carry a stale label for a row that draws nothing.
+    """
+    fiji_hooks.null_shortcut(tree, *fiji_hooks.NULLED_SHORTCUT)
+    assert tree.shortcuts()[76] == "Find Commands...", "nullShortcut does not touch it"
+
+    fiji_hooks.add_search_bar(tree, _found(fiji_hooks.SEARCH_BAR_HACKER_CLASS))
+    assert tree.shortcuts()[76] == fiji_hooks.SEARCH_BAR_LABEL
+    assert 76 in tree.shortcuts(), "overwritten in place, so the count does not move"
+
+
+def test_add_search_bar_does_both_and_the_gate_is_the_hackers_own_class(tree):
+    """`IJ1Helper.initialize` builds a `SearchBarHacker` from the class path, so an install
+    without `imagej-legacy` keeps ij1's `Ctrl+L` — the same per-mechanism gate the other
+    three take (ADR 0017 §4)."""
+    row = next(i for i in tree.find_menu("Plugins > Utilities").items
+               if i.label == "Find Commands...")
+
+    fiji_hooks.add_search_bar(tree, _found())
+    assert row.shortcut != 0 and tree.shortcuts()[76] == "Find Commands..."
+
+    fiji_hooks.add_search_bar(tree, _found(fiji_hooks.SEARCH_BAR_HACKER_CLASS))
+    assert row.shortcut == 0 and tree.shortcuts()[76] == fiji_hooks.SEARCH_BAR_LABEL
+
+
+@pytest.mark.parametrize("path", [
+    ("Plugins", "Utilities", "Find Commands"),      # the item label, one character short
+    ("Plugins", "Utilties", "Find Commands..."),    # the submenu
+    ("Plugin", "Utilities", "Find Commands..."),    # the top-level menu
+])
+def test_null_shortcut_needs_all_three_labels_to_match(tree, path):
+    """Three nested `String.equals` calls, and every one of them is load-bearing.
+
+    `String.equals`, not a prefix or a contains — so a row that merely starts with the
+    argument keeps its accelerator, which is what makes `Find Commands...`'s trailing
+    ellipsis part of the mechanism rather than decoration.
+    """
+    before = dict(tree.shortcuts())
+    fiji_hooks.null_shortcut(tree, *path)
+    row = next(i for i in tree.find_menu("Plugins > Utilities").items
+               if i.label == "Find Commands...")
+    assert row.shortcut == menus.shortcut_code("l")
+    assert tree.shortcuts() == before
+
+
+def test_null_shortcut_skips_a_leaf_where_it_wanted_a_submenu(tree):
+    """`if (item instanceof Menu)` — the guard before the cast, and the reason a top-level
+    menu holding a *leaf* of the wanted label is walked past rather than crashed on.
+
+    `File ▸ Quit` is a leaf, so asking for `File ▸ Quit ▸ anything` reaches the cast site
+    with a `MenuItem` and must come back having done nothing.
+    """
+    before = dict(tree.shortcuts())
+    fiji_hooks.null_shortcut(tree, "File", "Quit", "Quit")
+    assert tree.shortcuts() == before
+
+
+def test_null_shortcut_sweeps_rather_than_stopping_at_the_first_match(tree):
+    """No `break` at any of the three levels — the loops run to the end.
+
+    Unobservable on any real install, where the path is unique, and the reason to transcribe
+    it anyway is that the alternative is a claim about the install rather than about Fiji.
+    """
+    utilities = tree.find_menu("Plugins > Utilities")
+    twin = tree.MenuItem("Find Commands...", menus.shortcut_code("k"))
+    utilities.add(twin)
+
+    fiji_hooks.null_shortcut(tree, *fiji_hooks.NULLED_SHORTCUT)
+
+    assert [i.shortcut for i in utilities.items if i.label == "Find Commands..."] == [0, 0]
+
+
+# ------------------------------- 8. What #109's mutation pass found missing
+
+
+def test_the_gate_is_the_hackers_class_and_not_just_its_jars(tree):
+    """MUTANT: `SEARCH_BAR_HACKER_CLASS` → `LEGACY_HOOKS_CLASS`. Survived.
+
+    Both classes ship in `jars/imagej-legacy-1.2.0.jar`, so on the team's install the gate
+    opens either way and no tier-3 assertion can tell them apart — which is precisely why the
+    gate has to be checked against a synthetic class path that carries one and not the other.
+
+    The distinction is not academic: `DefaultLegacyHooks` gates the **five config rows** and
+    `SearchBarHacker` gates this accelerator, so a build with one and not the other is a
+    perfectly ordinary state for an install part-way through an update.
+    """
+    row = next(i for i in tree.find_menu("Plugins > Utilities").items
+               if i.label == "Find Commands...")
+    fiji_hooks.add_search_bar(tree, _found(fiji_hooks.LEGACY_HOOKS_CLASS,
+                                          fiji_hooks.MENU_REFRESHER_CLASS,
+                                          fiji_hooks.RECENT_COMMANDS_CLASS))
+    assert row.shortcut != 0, "no other mechanism's class opens this gate"
+    assert tree.shortcuts()[76] == "Find Commands..."
+
+
+def test_delete_shortcut_clears_the_shift_flag_as_well_as_the_code(tree):
+    """MUTANT: `row.shortcut, row.shift = 0, False` → `row.shortcut = 0`. Survived.
+
+    `Find Commands...` carries a *plain* `Ctrl+L` — `IJ_Props.txt` says `[l]`, lower case —
+    so its `shift` is already false and dropping half the assignment changes nothing about
+    it. `MenuItem.deleteShortcut()` clears the whole `MenuShortcut`, and a row whose
+    accelerator was `Ctrl+Shift+`something is what separates the two.
+
+    Driven through a synthetic row rather than a real one because no shifted row in the tree
+    is a `nullShortcut` target: the mechanism names one row and that row is unshifted. The
+    transcription still has to be the method's, not the row's.
+    """
+    utilities = tree.find_menu("Plugins > Utilities")
+    shifted = tree.MenuItem("Shifted Row", menus.shortcut_code("l"), shift=True)
+    utilities.add(shifted)
+
+    fiji_hooks.null_shortcut(tree, "Plugins", "Utilities", "Shifted Row")
+
+    assert (shifted.shortcut, shifted.shift) == (0, False)

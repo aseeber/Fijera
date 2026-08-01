@@ -125,6 +125,22 @@ Fiji's live menu bar, measured:
 So Fiji does not take `Find Commands…`'s shortcut so much as **add a row that owns it**
 and leave the old row unbound.
 
+> **Corrected by [#109](https://github.com/aseeber/PyFiji/issues/109): it takes it, and
+> it does so on purpose.** That reading was the only one the measurement supported — a
+> row with no accelerator and a table entry naming a different row is equally consistent
+> with *"nobody rebound it"*. The bytecode is explicit:
+> `SearchBarHacker.addSearchBar` calls `nullShortcut(helper, "Plugins", "Utilities",
+> "Find Commands...")`, which finds that row by label and calls `deleteShortcut()` on it,
+> and then writes `"Focus Search Bar"` at key 76 in a **separate** statement. Two
+> deliberate acts behind one `overrideShortcut` flag, not one act with a side effect —
+> and the table entry is an *overwrite* of ij1's, which is why the table stays 57.
+> `fiji-vs-imagej1.md` §6a has the disassembly and
+> `pyfiji.fiji_hooks.add_search_bar` the port.
+>
+> This is `CONTEXT.md`'s forty-ninth caution from the other side: there, a patch that
+> *would* explain a row turned out not to have; here, a mechanism nobody had looked for
+> turned out to be doing exactly what the rows looked like.
+
 ## 5. The startup status line, called rather than reconstructed
 
 `fiji-vs-imagej1.md` recorded this as *"not captured"*, because `--run` replaces the

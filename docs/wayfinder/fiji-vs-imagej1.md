@@ -523,11 +523,83 @@ The full list, measured:
 | **`IJ.getVersion()`** | `1.54p` → `2.14.0/1.54p`; visible wherever the version is shown, including the startup status line |
 | **The window title** | `ImageJ` → `(Fiji Is Just) ImageJ` |
 | **2 commands re-targeted** | `Compile and Run…` → `sc.fiji.compat.Compile_and_Run`; `Memory & Threads…` → `sc.fiji.compat.Memory` |
-| **1 shortcut dropped, 1 added** | `Plugins ▸ Utilities ▸ Find Commands…` loses ij1's `L` and gets **none**; Fiji does not reassign it to the search bar but **adds a row that owns it** — `Plugins ▸ Utilities ▸ Focus Search Bar` holds keycode 76, while `Commands…` keeps 276 (Ctrl+Shift+L). Measured in [#15](https://github.com/aseeber/PyFiji/issues/15) |
+| **1 shortcut dropped, 1 added** | `Plugins ▸ Utilities ▸ Find Commands…` loses ij1's `L` and gets **none**; Fiji does not reassign it to the search bar but **adds a row that owns it** — `Plugins ▸ Utilities ▸ Focus Search Bar` holds keycode 76, while `Commands…` keeps 276 (Ctrl+Shift+L). Measured in [#15](https://github.com/aseeber/PyFiji/issues/15); the mechanism is §6a, read in [#109](https://github.com/aseeber/PyFiji/issues/109) |
 | **1 script overridden at startup** | logged every launch: `Overriding Stack Deflicker; identifier: script:wrmtrck/Stack_Deflicker.java` |
 
 That is the whole set. **416 of 416 ij1 commands survive**, and no menu item is
 removed.
+
+### 6a. The one mechanism that takes something away
+
+The row above was a measured *observation* from #15 until #109 read the code, and
+the code is in the same class the status-bar row already names:
+`net.imagej.legacy.search.SearchBarHacker`, in `jars/imagej-legacy-1.2.0.jar`.
+Read with #76's recipe — parse the constant pool for the string literals, then the
+method table for which method loads them, no decompiler and no launch. The search
+that found it swept **every entry of all 546 jars** for four needles at once
+(`MenuShortcut`, `deleteShortcut`, `setShortcut`, `getShortcuts`, plus the two
+labels); 41 classes hit and exactly one holds all four.
+
+`addSearchBar(Object ij, IJ1Helper helper)` builds the search field — the
+`MigLayout` over the ImageJ window, the `…` and `✕` buttons — and then ends with
+two statements behind one flag:
+
+```java
+if (overrideShortcut) {
+    nullShortcut(ij1Helper, "Plugins", "Utilities", "Find Commands...");
+    ij1Helper.getShortcuts().put(Integer.valueOf(76), "Focus Search Bar");
+}
+```
+
+```java
+// nullShortcut(IJ1Helper, String menuLabel, String subLabel, String itemLabel):
+//   three nested loops over getMenuBar(), matching each level by label, then
+sub.remove(k);
+row.deleteShortcut();
+sub.insert(row, k);
+```
+
+Five things in that are load-bearing, and four of them were not guessable from the
+measurement:
+
+- **The remove/insert pair is not a reorder.** Both use the same `k`, so the row
+  goes back exactly where it was — which is why the measurement finds
+  `Find Commands…` still between its two neighbours. AWT needs the dance because
+  `MenuItem.deleteShortcut` writes the field without telling the peer.
+- **The two statements are independent, and neither maintains the table.**
+  `nullShortcut` never touches `Menus.getShortcuts()`; the `put` never consults the
+  row. Fiji's table is right because both happen to name key **76** — `bipush 76`
+  is a literal in the method, not read from anywhere. Had Fiji nulled some *other*
+  row's accelerator, its table would carry a stale label for a row that draws
+  nothing.
+- **76 is the only one of the 57 entries with no row drawing it**, and that is
+  counted rather than argued: building the whole tree and collecting every drawn
+  `MenuShortcut` gives 56 codes, and the table's 57th key is 76. Two ij1 methods
+  write the table — `Menus.addItem` (`:422`, `:425`) and `Menus.installPlugin`
+  (`:1508`, `:1511`), so it is *not* true that every entry goes through `addItem` —
+  but both write it beside a row carrying the same accelerator, and every other
+  entry's label is a label some row draws. This one is a raw `put` with nothing
+  behind it.
+- **`overrideShortcut` is a preference whose default is `true`** —
+  `PrefService.getBoolean(SearchOptions.class, "overrideShortcut", true)`, the
+  `iconst_1` the local is initialised with. The team's registry has a
+  `HKCU\…\JavaSoft\Prefs\net\imagej\legacy\search\/Search/Options` node with **no
+  values in it**, so every `SearchOptions` preference here is at its default: the
+  drop is stock imagej-legacy, not a local setting. (Read-only; the node was
+  enumerated, not written.)
+- **The same method returns early when `style` is `"None"`** — before either
+  statement, so switching the search bar off leaves ij1's `Ctrl+L` intact.
+
+There is no `break` at any of the three levels, and there is an
+`if (item instanceof Menu)` guard before the cast, so a top-level menu holding a
+*leaf* of the wanted label is walked past rather than crashed on. Both are
+transcribed in `pyfiji.fiji_hooks.null_shortcut`; neither is observable on this
+install, where the path is unique, and the reason to carry them is that the
+alternative is a claim about the install rather than about Fiji.
+
+`IJ1Helper.initialize()` is the call site, inside a `try`/`catch` that only logs —
+so the whole mechanism is best-effort in Fiji too — and it also builds
+`TaskMonitorButtonHacker`, which is the other injected widget in §2.
 
 ## 7. Which inventory claims Fiji supersedes
 

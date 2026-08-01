@@ -2579,15 +2579,17 @@ MEASURED_BAR_ROWS = 1261
 
 #: Rows of the measurement carrying a `MenuShortcut`. Coincidentally also 57, and **not**
 #: `Menus.getShortcuts()`' 57: that table keys shifted entries at code + 200, and the two sets
-#: differ on the row this ticket's accelerator comparison is about — Fiji's table maps 76 to
-#: `Focus Search Bar`, whose own row draws no accelerator at all.
+#: differ on exactly one row — Fiji's table maps 76 to `Focus Search Bar`, whose own row draws
+#: no accelerator at all, while the row that *would* draw 76 draws nothing either.
 #:
-#: **PyFiji draws all 57 as of [#76](https://github.com/aseeber/PyFiji/issues/76).** The one
-#: it lacked was `Plugins ▸ Shortcuts ▸ *recent commands` (`Ctrl+9`), so the accelerator
-#: residue and the row residue were the same residue counted twice — and the mechanism that
-#: closed both is ij1's own `Menus.installPlugin`, called by a Fiji plugin. The `plugin03`
-#: line in the team's `IJ_Prefs.txt` is that call's *receipt* rather than its cause; see
-#: `menus.install_plugin`.
+#: **PyFiji draws these 57 and only these 57**, which took two tickets and they moved the
+#: number in opposite directions. [#76](https://github.com/aseeber/PyFiji/issues/76) added the
+#: one it lacked, `Plugins ▸ Shortcuts ▸ *recent commands` (`Ctrl+9`), through ij1's own
+#: `Menus.installPlugin` called by a Fiji plugin — the `plugin03` line in the team's
+#: `IJ_Prefs.txt` being that call's *receipt* rather than its cause; see
+#: `menus.install_plugin`. [#109](https://github.com/aseeber/PyFiji/issues/109) then removed a
+#: 58th PyFiji drew and Fiji does not, `Plugins ▸ Utilities ▸ Find Commands...`' `Ctrl+L`,
+#: through `net.imagej.legacy.search.SearchBarHacker`; see `fiji_hooks.add_search_bar`.
 MEASURED_ACCELERATORS = 57
 
 #: What PyFiji draws at ADR 0017's tiers 1 and 3, structure included. 600 is
@@ -2663,7 +2665,14 @@ def test_pyfijis_rows_are_fijis_rows_in_fijis_order_separators_included(app):
     d = command_survey.compare_trees(command_survey.reference_rows(popup=False), rows)
     assert d.invented == [], f"rows PyFiji shows that Fiji does not: {d.invented}"
     assert d.unalignable == [], f"rows the order cannot be paired: {d.unalignable}"
-    assert d.mismatched == [], d.mismatched
+    # **One paired row is drawn differently, and it is a gate rather than a divergence.**
+    # `SearchBarHacker` — the class that takes `Find Commands...`'s `Ctrl+L` away — ships in
+    # `jars/imagej-legacy-1.2.0.jar`, so with no install PyFiji keeps ij1's accelerator,
+    # which is what an ImageJ1 without the legacy bridge draws (ADR 0017 §4). Tier 3 asserts
+    # the agreement; this asserts the gate, and spells the pair so that binding some *other*
+    # key here still fails.
+    assert d.mismatched == [
+        ("Plugins > Utilities > Find Commands...", "accelerator", "", "Ctrl+L")], d.mismatched
     # The rest of Fiji's tree is exactly what an install contributes, so the count is
     # derivable from the two above and asserted as their difference rather than as a fourth
     # constant somebody has to keep true.
@@ -2756,39 +2765,38 @@ def test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap(app):
     assert gone.missing[0]["kind"] == "separator"
 
 
-def test_the_one_accelerator_fiji_takes_away_from_ij1(app):
-    """`Find Commands...` is the one row where reproducing ij1 disagrees with Fiji.
+def test_without_the_bridge_ij1_keeps_the_accelerator_fiji_takes_away(app):
+    """**TIER 1.** The gate on the accelerator `Find Commands...` loses, and the *table*.
 
     `IJ_Props.txt`'s `utilities02="Find Commands...[l]"` gives ij1 a plain `Ctrl+L` and
-    `Menus.addItem` sets the `MenuShortcut` unconditionally (`:417-427`), so PyFiji binds it.
-    The running Fiji draws **none** on that row, and keycode 76 in `Menus.getShortcuts()`
-    belongs to `Plugins ▸ Utilities ▸ Focus Search Bar` — a bridge row which itself draws no
-    accelerator. Measured in [#15](https://github.com/aseeber/PyFiji/issues/15) and recorded
-    in `docs/wayfinder/fiji-vs-imagej1.md` §6 as one of the eight things Fiji overrides.
+    `Menus.addItem` sets the `MenuShortcut` unconditionally (`:417-427`), so PyFiji binds it
+    — and with no install nothing takes it away, because the class that does
+    (`net.imagej.legacy.search.SearchBarHacker`) lives in the install's `jars/`. So this is
+    ij1's tree being ij1's tree, and the row measured in
+    [#15](https://github.com/aseeber/PyFiji/issues/15) is what tier 3 asserts.
 
-    **The allowance records both sides**, so it covers one known divergence and not the row:
-    PyFiji binding some *other* key there still fails. Asserted here because an allowance
-    nobody exercises is indistinguishable from a hole.
+    **Both observables, because they are separate statements in the mechanism.** The row's
+    accelerator and `Menus.getShortcuts()[76]` are written by two different lines of
+    `addSearchBar`, and here neither has run — so the table still names the row that ij1's
+    `add_item` put there, which is the state the overwrite starts from.
+
+    `keys[76]` is Fiji's own measured table, and the one key missing from PyFiji's here is
+    **57**, `*recent commands` — install-gated in exactly the same way, on
+    `plugins/Fiji_Plugins-3.1.3.jar` this time
+    ([#76](https://github.com/aseeber/PyFiji/issues/76)). Two mechanisms, two gates, and at
+    tier 1 both are shut: the table is 56 because there is no install, not because a row is
+    unbuilt. Tier 3 asserts 57 against 57.
     """
     rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
     ref = command_survey.reference_rows(popup=False)
     path = "Plugins > Utilities > Find Commands..."
-    assert command_survey.ACCEL_DIVERGENCES == {path: ("", "Ctrl+L")}
     assert next(r["accel"] for r in rows if r["path"] == path) == "Ctrl+L"
     assert next(r["accel"] for r in ref if r["path"] == path) == ""
-    assert command_survey.compare_trees(ref, rows).mismatched == []
 
-    moved = [dict(r, accel="Ctrl+K") if r["path"] == path else r for r in rows]
-    assert command_survey.compare_trees(ref, moved).mismatched == [
-        (path, "accelerator", "", "Ctrl+K")]
-
-    # The same divergence in the shortcut *table*, which is a second observable and the one
-    # that says who took the key. Fiji's 57 against PyFiji's 56: the entry PyFiji has not got
-    # is `*recent commands`, which is one of the seven above.
     assert menus.shortcuts()[76] == "Find Commands..."
     keys = {int(r["code"]): r["label"] for r in shortcut_reference()}
     assert keys[76] == "Focus Search Bar"
-    assert set(keys) - set(menus.shortcuts()) == {57}, "plugin03's key, and #76's row"
+    assert set(keys) - set(menus.shortcuts()) == {57}, "the other gate, and only that"
 
 
 def test_the_accelerator_comparison_rebuilds_fijis_own_key_code(app):
@@ -3122,3 +3130,132 @@ def test_the_extra_jar_loop_three_tickets_credited_is_inert_on_this_install(app)
     assert len(menus._jar_files) == int(env["Menus.jarFiles size"]) == 100
     assert all(jar.startswith(menus.plugins_path()) for jar in menus._jar_files)
     prefs.reset()
+
+
+# ------------------------- 10. `SearchBarHacker`, on the install that carries it (#109)
+
+
+def test_the_accelerator_fiji_takes_away_is_taken_away_here_too(app):
+    """TIER 3. The row Fiji leaves unbound, and **its place**, which is the harder half.
+
+    `SearchBarHacker.nullShortcut` removes the item, calls `deleteShortcut()` and inserts it
+    back at the same index — so the claim is not just that the accelerator is gone but that
+    the row did not move. Asserted by neighbours, for
+    [#76](https://github.com/aseeber/PyFiji/issues/76)'s reason: an index would break the day
+    an update site adds a row to `Plugins ▸ Utilities`.
+
+    With this the accelerator comparison has nothing allowed for in either direction —
+    `command_survey` carries no divergence list at all, so a row that disagreed would fail.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — ADR 0017 §6 keeps this at tier 3")
+    rows, _ = built_window(FIJI_APP, WAYFINDER / "ij-prefs-fixture.txt")
+    ref = command_survey.reference_rows(popup=False)
+    path = "Plugins > Utilities > Find Commands..."
+
+    assert next(r["accel"] for r in rows if r["path"] == path) == ""
+    assert next(r["accel"] for r in ref if r["path"] == path) == ""
+    assert command_survey.compare_trees(ref, rows).mismatched == []
+    # And PyFiji draws exactly the measurement's accelerator rows — no more, which is the
+    # count that moved: it was 58 until this ticket, the 58th being this row.
+    assert len([r for r in rows if r["accel"]]) == MEASURED_ACCELERATORS == 57
+
+    def neighbours(source):
+        labels = [r["label"] for r in source
+                  if r["path"].rpartition(" > ")[0] == "Plugins > Utilities"]
+        at = labels.index("Find Commands...")
+        return labels[at - 1:at + 2]
+
+    assert neighbours(rows) == neighbours(ref), "removed and re-inserted at the same index"
+
+
+def test_the_shortcut_table_is_fijis_entry_for_entry_including_the_overwritten_one(app):
+    """TIER 3. `Menus.getShortcuts()`, 57 against 57, with **key 76 naming Fiji's row**.
+
+    The second observable, and the one that says who took the key: `addSearchBar` puts
+    `"Focus Search Bar"` at 76 with a raw `Hashtable.put`, over the value ij1's `add_item`
+    wrote for `Find Commands...`. No ij1 path does that — every other entry in this table
+    arrived through `addItem` beside a row that draws it — which is why 76's row draws
+    nothing and 76's *label* belongs to a bridge row that draws nothing either.
+
+    So the table is 57 because a value was replaced, not because a row was added; #76's
+    `*recent commands` is the entry that made it 57 in the first place.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — ADR 0017 §6 keeps this at tier 3")
+    built_window(FIJI_APP, WAYFINDER / "ij-prefs-fixture.txt")
+    keys = {int(r["code"]): r["label"] for r in shortcut_reference()}
+
+    # Not `MEASURED_ACCELERATORS`, which is coincidentally also 57 and is the count of
+    # *rows* carrying a `MenuShortcut` — a different set, differing on exactly this row.
+    assert menus.shortcuts() == keys
+    assert len(menus.shortcuts()) == len(keys) == 57
+    assert menus.shortcuts()[76] == "Focus Search Bar"
+    # And the row that label names draws no accelerator of its own, so the table's one
+    # entry with no row behind it is Fiji's doing and is reproduced as such.
+    assert next(i for i in menus.find_menu("Plugins > Utilities").items
+                if i.label == "Focus Search Bar").shortcut == 0
+
+    # **76 is the *only* one of the 57 with nothing drawing it**, counted rather than
+    # argued. Two ij1 methods write this table — `add_item` and `install_plugin`, so
+    # `addItem` is not the only door — but both write it beside a row carrying the same
+    # accelerator. A raw `put` with no row behind it is Fiji's alone.
+    drawn = collections.defaultdict(list)
+
+    def collect(menu):
+        for item in menu.items:
+            if isinstance(item, menus.Menu):
+                collect(item)
+            elif item.shortcut:
+                # `+200` for shift is `add_item`'s own encoding of this table's key space.
+                drawn[item.shortcut + (200 if item.shift else 0)].append(item.label)
+
+    for top in menus.menu_bar().menus:
+        collect(top)
+    assert set(menus.shortcuts()) - set(drawn) == {76}
+    assert all(menus.shortcuts()[code] in labels
+               for code, labels in drawn.items()), "every other entry names a drawn row"
+    prefs.reset()
+
+
+def test_the_surveys_gated_allowance_is_spent_bare_and_never_with_an_install(app, capsys):
+    """Three mutants at once, and the hole they found was **older than this ticket**.
+
+    Nothing in the suite drove `command_survey.report_converse` — every test called
+    `compare_trees` and read the `Divergence`, so the reporting on top of it was untested and
+    three separate mutations to it survived: spending the gated allowance under `--ijpath`
+    too, letting it swallow *every* mismatch, and never reporting a hard mismatch at all. The
+    third of those is a pre-existing shape (`if d.mismatched: report.fail(...)`) that this
+    ticket only renamed, so the coverage gap predates it.
+
+    Four cases, which is the whole truth table: the gated pair and an ungated one, each with
+    and without an install.
+
+    **The assertion is the "drawn differently" line, not `report.failures`.** A bare tree
+    under `--ijpath` also fails the missing-row ratchet, so a count of failures is 1 there
+    whatever this branch does — and a mutant that never reports a hard mismatch passes a
+    `>= 1` check by riding on the ratchet's failure. Naming the line is what makes the four
+    cases discriminate.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    path = "Plugins > Utilities > Find Commands..."
+    ungated = [dict(r, accel="Ctrl+K") if r["path"] == path else r for r in rows]
+    assert command_survey.GATED_WITHOUT_AN_INSTALL == (
+        (path, "accelerator", "", "Ctrl+L"),)
+
+    saved = command_survey._IJPATH
+    try:
+        for ijpath, ours, reported in ((None, rows, False), (None, ungated, True),
+                                       ("C:/Utility/Fiji.app", rows, True),
+                                       ("C:/Utility/Fiji.app", ungated, True)):
+            command_survey._IJPATH = ijpath
+            report = command_survey.Report()
+            command_survey.report_converse(report, ours, [])
+            out = capsys.readouterr().out
+            assert ("row(s) drawn differently from Fiji's" in out) is reported, (
+                ijpath, reported, out[-400:])
+            if not reported:
+                assert report.failures == 0, "a shut gate is not a failure"
+                assert "NOT asserted without --ijpath" in out, "and it is said out loud"
+    finally:
+        command_survey._IJPATH = saved

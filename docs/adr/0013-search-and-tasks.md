@@ -79,6 +79,17 @@ Search, and here it opens a finder.** `tests/test_search_and_tasks.py` pins it a
 size — the window is `TABLE_WIDTH` wide and not 816×339 — so reproducing Quick Search
 later fails a test that says the boundary moved.
 
+> **The other half of `Ctrl+L` landed in
+> [#109](https://github.com/aseeber/PyFiji/issues/109), and until it did this decision
+> contradicted the menu bar.** `Ctrl+L` focusing the field is only half of what Fiji
+> does with keycode 76; the other half is taking it *off*
+> `Plugins ▸ Utilities ▸ Find Commands...`, which `SearchBarHacker.nullShortcut` does
+> explicitly. PyFiji bound the `QShortcut` here and went on drawing `Ctrl+L` on that
+> row, so the row advertised an accelerator that reached this field instead — a label
+> that was wrong about PyFiji's own behaviour, not just about Fiji's. Both halves now
+> come from the same measured mechanism, `pyfiji.fiji_hooks.add_search_bar`, and it is
+> gated on `imagej-legacy` being in the install exactly as the field's own provenance is.
+
 **2. The finder's rows are `executer.COMMANDS`, which is ten.** Every row reaches a
 command: two complete (`8-bit`, `Undo`) and eight raise `NotTranscribed` naming the ij1
 method they would need. The alternative was `ij1/menus.py`'s 117 labels, rejected twice

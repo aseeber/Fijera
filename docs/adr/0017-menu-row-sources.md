@@ -312,3 +312,36 @@ turned out to be is the hand-picked list #76 was asked to avoid.
 
 **Tier 3's contribution is complete**: 1066 leaves and all 1274 rows of
 `command-inventory.tsv` on the team's install, against the vendored floor's 501.
+
+## Addendum, #109: a fourth mechanism, and it removes rather than adds
+
+[Find Commands... keeps ij1's Ctrl+L where Fiji drops
+it](https://github.com/aseeber/PyFiji/issues/109) adds
+`net.imagej.legacy.search.SearchBarHacker` to `pyfiji.fiji_hooks`. It is the first of the four
+that **takes something away** — `Plugins ▸ Utilities ▸ Find Commands...`' `Ctrl+L`, plus an
+overwrite of key 76 in `Menus.getShortcuts()`. `docs/wayfinder/fiji-vs-imagej1.md` §6a has the
+disassembly.
+
+**Three things for this ADR, and none of them is a cost.**
+
+**1. §4's per-mechanism gate now has a fourth entry, and gating is what keeps tier 1 honest.**
+The class ships in `jars/imagej-legacy-1.2.0.jar`, so a bare checkout keeps ij1's accelerator
+and a 56-entry shortcut table — correctly, because that is what an ImageJ1 without the legacy
+bridge draws. The two tables PyFiji is asserted against therefore differ *by tier*, and
+`tools/command_survey.py` says so in the report rather than asserting it: see
+`GATED_WITHOUT_AN_INSTALL`, which exists because this is the one gated mechanism that edits a
+row instead of adding one, so a shut gate shows up as a **mismatch** rather than as a missing
+row.
+
+**2. The 123 ms above does not move.** The gate is a fourth entry in `WANTED_CLASSES`, checked
+in the same single pass over the same 546 jars, and `null_shortcut` is a label search over one
+submenu. Measured warm, best of three: the class-path scan is unchanged at **90 ms** and
+`add_menu_bar()` at **47 ms**, and `add_search_bar` itself is **0.006 ms** — four orders of
+magnitude under the tree it edits, because it walks nine top-level menus and one submenu's
+items and stops. So the fourth source is free, which is worth recording because §5's budget
+argument was the reason #76 needed an addendum at all.
+
+**3. §2's rule takes one more clause: *"read the way Fiji reads it"* includes reading what Fiji
+**un**-writes.** An absent attribute measures as absent whichever way it got there, so a tier-3
+comparison cannot distinguish *"never set"* from *"set and then cleared"* — and the two need
+different ports. `CONTEXT.md`'s fifty-second caution is the general form.
