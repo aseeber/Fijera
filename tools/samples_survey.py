@@ -120,7 +120,19 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: entries — the committed *listing* that lets three rules about the plugin scan be asserted
 #: without the install's 60 MB of third-party jars. That trade is ADR 0017's, and the
 #: constant moving is the price being recorded rather than hidden.
-TRACKED_BYTES = 9_861_898
+#:
+#: **#85 and #86 moved it 9.3% between them**, to 10.28 MiB, and it is two reference tables
+#: for the same reason as #69's: `find-maxima-reference.tsv` is 1472 rows of ij1's own maxima
+#: (307 KB) and `image-calculator-reference.tsv` is 910 rows of its own arithmetic (216 KB).
+#: Both buy the same thing — every cell of a command's observable asserted with no Fiji and
+#: no third-party bytes in the checkout.
+#:
+#: Worth recording because of *when* it fired: #85's commit alone was inside the tolerance and
+#: the suite was green, and #86's second table crossed it. So this assertion is **cumulative**
+#: across tickets and the ticket that trips it is not necessarily the one that should be asked
+#: to justify itself. The note above about staging applies again and is now twice-proven: both
+#: tickets ran a full green suite before `git add`, because `tracked_bytes` reads the index.
+TRACKED_BYTES = 10_781_542
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
