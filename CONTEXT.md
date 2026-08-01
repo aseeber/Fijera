@@ -405,7 +405,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Fifty-one standing cautions. A line can be redundant in the original and still worth
+Fifty-two standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
@@ -1619,7 +1619,35 @@ process is killed inside it, which is how `menus.py` ended up committing-ready w
 (an expectation that moves with its subject) with the sharper edge that here the *harness*
 moved with its subject. And the corollary for mutants that hang: verify one by hand and record
 it, rather than letting it take the run down — non-termination is a kill, but not one an
-automated pass can collect.
+automated pass can collect. **And the harness owns the *test* files too
+([#109](https://github.com/aseeber/PyFiji/issues/109)):** editing a target test mid-run taints
+every verdict after that point in the same look-like-success way, because a new assertion that
+happens to be wrong turns the baseline red and reads as `killed` from there on. Kill and re-run
+rather than trust it — and killing is exactly when the `finally` cannot run, so audit the
+sources first. The audit that decides it is *"is every original present exactly once"*; the
+converse check, *"is any mutant's replacement on disk"*, false-positives on every **subtractive**
+mutation, whose replacement is a substring of the correct code.
+
+**Fifty-second: an absence measures as an absence whichever way it got there, and the two ways
+port differently.** [#109](https://github.com/aseeber/PyFiji/issues/109).
+`Plugins ▸ Utilities ▸ Find Commands...` draws no accelerator in Fiji and `Menus.getShortcuts()`
+gives keycode 76 to a different row, which #15 measured and read — reasonably — as Fiji *adding*
+a row that owns the key and leaving the old one unbound. The code does something else: it finds
+that row by label and calls `deleteShortcut()` on it, then writes the new label at 76 in a
+**separate** statement. The measurement could not tell those apart, because a row with nothing
+on it looks identical whether nobody set it or something removed it — and the difference decides
+the port, since *"the key moved"* needs no code at all while *"the key was taken"* needs a
+mechanism, a gate and a place in the build order. Generally: when a measurement records that
+something is **not** there, it has told you the state and nothing about the transition, so treat
+*"X is absent"* as a question — was it never written, or was it unwritten? — and answer it by
+reading the code rather than by measuring harder. The sibling reading is the forty-ninth from
+the other side: there a patch that would have explained a row turned out not to have run, and
+here a mechanism nobody had looked for turned out to be doing exactly what the rows looked like.
+A second habit from the same ticket: two statements can agree about a value **by authorship
+rather than by construction** — `nullShortcut` never touches the shortcut table and the `put`
+never consults the row, and Fiji's table comes out right only because both name a hard-coded
+76. Nothing maintains that agreement, so it is a fact about this version of the class and not an
+invariant to lean on.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

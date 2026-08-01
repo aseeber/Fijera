@@ -352,6 +352,25 @@ class MainWindow(QWidget):
         # sits above everything an install adds. So the two orders are indistinguishable —
         # spelled Fiji's way anyway, because the next mechanism to arrive here may not be.
         fiji_hooks.run(menus, class_path)
+        # **`IJ1Helper.initialize`'s search-bar hack, which is the one mechanism that takes
+        # something away** ([#109](https://github.com/aseeber/PyFiji/issues/109)).
+        # `SearchBarHacker.addSearchBar` nulls `Plugins ▸ Utilities ▸ Find Commands...`'s
+        # `Ctrl+L` and gives keycode 76 to `Focus Search Bar` — one of the bridge rows above,
+        # which draws no accelerator of its own.
+        #
+        # **Its position relative to the bridge cannot change an answer, and that is measured
+        # rather than assumed.** A mutant that moved this line above `fiji_bridge.install`
+        # survived the whole suite and both `--check` runs, which is the honest result: the row
+        # it edits is ij1's and predates the bridge, and the table entry it overwrites is
+        # ij1's too, so the bridge has nothing to say about either. What the position *does*
+        # need is to be after `menu_bar()`, and mutants 11-14 cover that. Spelled Fiji's own
+        # order anyway — `IJ1Helper.initialize()` runs after the service list exists — for the
+        # reason `run`'s comment gives: the next mechanism to arrive here may not commute.
+        #
+        # PyFiji's own `Ctrl+L` — the `QShortcut` in `__init__` that focuses the search field,
+        # ADR 0013 — is the *other* half of the same measurement, and until this line the two
+        # contradicted each other: the row drew an accelerator that reached the field instead.
+        fiji_hooks.add_search_bar(menus, class_path)
         # **Register whatever the tree now holds, or the rows are labelled, enabled and
         # silent.** `executer._register_builtins` runs at *import*, when the command table is
         # still empty, so every row added after it is invisible to the registry. #71 put this

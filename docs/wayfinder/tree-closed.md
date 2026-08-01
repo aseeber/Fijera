@@ -86,7 +86,7 @@ and a table like that is wrong in the case nobody thought of. Rebuilding the seq
 `convertShortcutToCode`, which emits ASCII (`VK_CLOSE_BRACKET` and `Qt::Key_BracketRight` are
 both 93).
 
-Over all 57 measured accelerators there is **one** disagreement, and it is not PyFiji's:
+Over all 57 measured accelerators there was **one** disagreement, and it is closed:
 
 > `Plugins ▸ Utilities ▸ Find Commands...` — `IJ_Props.txt`'s
 > `utilities02="Find Commands...[l]"` gives ij1 a plain `Ctrl+L`, and `Menus.addItem` sets the
@@ -96,16 +96,25 @@ Over all 57 measured accelerators there is **one** disagreement, and it is not P
 
 Measured in [#15](https://github.com/aseeber/PyFiji/issues/15) and recorded in
 [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §6 as one of the eight things Fiji overrides rather
-than adds. So PyFiji is faithful to ij1 and diverges from the fidelity target, and reproducing
-Fiji's drop means reading `imagej-legacy` rather than ij1 — [#109](https://github.com/aseeber/PyFiji/issues/109).
-`ACCEL_DIVERGENCES` records **both sides**, so it covers one known divergence and not the row:
-PyFiji binding some other key there still fails.
+than adds. **[#109](https://github.com/aseeber/PyFiji/issues/109) read the mechanism and
+reproduced it**: `net.imagej.legacy.search.SearchBarHacker.nullShortcut` removes the item, calls
+`deleteShortcut()` and inserts it back at the same index, and `addSearchBar` then puts
+`"Focus Search Bar"` at key 76 over ij1's entry. §6a has the disassembly. So the allowance list
+this section described is **gone rather than shortened** — the accelerator comparison has
+nothing allowed for, and a row drawn differently from Fiji's fails.
 
-The same divergence has a second observable, and it is the one that says who took the key:
-Fiji's shortcut table is 57 entries against PyFiji's 56, mapping 76 to `Focus Search Bar` where
-PyFiji maps it to `Find Commands...`. The one entry PyFiji has not got is keycode 57,
-`*recent commands` — which is one of the seven rows above, so **the accelerator residue and the
-row residue are the same residue counted twice**.
+The second observable is the one that says who took the key, and it needed both tickets to
+close: Fiji's shortcut table is 57 entries and PyFiji's was 56, mapping 76 to
+`Find Commands...` where Fiji maps it to `Focus Search Bar`. The missing entry was keycode 57,
+`*recent commands` — one of the seven rows above, so **the accelerator residue and the row
+residue were the same residue counted twice**, and they were closed by two different mechanisms:
+[#76](https://github.com/aseeber/PyFiji/issues/76) added the entry, #109 corrected the label at
+76. Both tables are 57 now, entry for entry.
+
+Both mechanisms are **install-gated**, on `plugins/Fiji_Plugins-3.1.3.jar` and
+`jars/imagej-legacy-1.2.0.jar` respectively, so a bare checkout still shows ij1's `Ctrl+L` and a
+56-entry table. That is ADR 0017 §4 rather than a divergence, and `--check` says so in those
+words without asserting it — see `command_survey.GATED_WITHOUT_AN_INSTALL`.
 
 ## 4. The partition: ADR 0018 asked for three outcomes and the tree has eight
 

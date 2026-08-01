@@ -144,23 +144,27 @@ SILENT_ROW_RATCHET = 1
 #: and the point is that a ticket which stops building a row has to come here and say so.
 MISSING_ROW_RATCHET = 0
 
-#: The rows where Fiji's accelerator is **not** ij1's, so PyFiji reproducing ij1 disagrees
-#: with the fidelity target. One row, and it is measured rather than reasoned:
-#: `docs/wayfinder/fiji-vs-imagej1.md` §6 records *"1 shortcut dropped, 1 added"* from
-#: [#15](https://github.com/aseeber/PyFiji/issues/15) — `IJ_Props.txt`'s
-#: `utilities02="Find Commands...[l]"` gives ij1 a plain `Ctrl+L`, and the running Fiji draws
-#: **no** accelerator on that row while `Plugins ▸ Utilities ▸ Focus Search Bar` (a bridge
-#: row, itself drawing none) owns keycode 76 in `Menus.getShortcuts()`.
-#:
-#: **Both sides are recorded, not just the path.** An allowance that named only the row would
-#: keep passing if PyFiji's accelerator changed to something else again; the pair is what
-#: makes it an allowance for one known divergence rather than a hole. `Menus.addItem` sets
-#: the `MenuShortcut` unconditionally (`:417-427`), so whatever removes it is Fiji's and
-#: reproducing it means reading a third-party jar — which is why this is a named residue with
-#: a ticket rather than a fix.
-ACCEL_DIVERGENCES = {
-    "Plugins > Utilities > Find Commands...": ("", "Ctrl+L"),
-}
+# **The accelerator comparison has no allowance list, as of
+# [#109](https://github.com/aseeber/PyFiji/issues/109).** There was one — `ACCEL_DIVERGENCES`,
+# a path to a `(Fiji, PyFiji)` pair — and it held exactly one entry for the length of #74's
+# residue: `Plugins ▸ Utilities ▸ Find Commands...`, where `IJ_Props.txt`'s
+# `utilities02="Find Commands...[l]"` gives ij1 a plain `Ctrl+L` and the running Fiji draws
+# none. #109 found the mechanism that removes it — `SearchBarHacker.nullShortcut`, in
+# `jars/imagej-legacy-1.2.0.jar` — so the row agrees now and the dict and its guard are gone
+# rather than left empty, which would be a branch no input can take.
+#
+# A divergence that turns up here later gets a **ticket**, not an entry: the whole lesson of
+# that one is that an accelerator ij1 sets and Fiji does not means Fiji runs code, and the
+# code is readable. See `docs/wayfinder/fiji-vs-imagej1.md` §6.
+
+#: What a **shut gate** looks like in the per-row comparison, as `(path, what, Fiji, ours)`.
+#: Not an allowance: every one of these is asserted to be *absent* under `--ijpath`, and is
+#: expected without it, because the mechanism that produces Fiji's value ships in the install.
+#: `d.missing` covers a gated mechanism that *adds* a row; this covers the one that **edits**
+#: one, `SearchBarHacker` on `Find Commands...`, which is why it needs naming at all.
+GATED_WITHOUT_AN_INSTALL = (
+    ("Plugins > Utilities > Find Commands...", "accelerator", "", "Ctrl+L"),
+)
 
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
 #: rather than tested for one at a time. There are two here and **three in the
@@ -1021,9 +1025,6 @@ def compare_trees(ref, ours, drifted=()):
                         ("enabled", want["enabled"], got["enabled"])):
                     if theirs == mine:
                         continue
-                    if (what == "accelerator"
-                            and ACCEL_DIVERGENCES.get(want["path"]) == (theirs, mine)):
-                        continue
                     mismatched.append((want["path"], what, theirs, mine))
     return Divergence(missing, [r for r in invented if r["label"] not in drifted],
                       unalignable, mismatched)
@@ -1063,16 +1064,26 @@ def report_converse(report, ours, drifted):
     else:
         report.ok("PyFiji's rows are Fiji's rows in Fiji's order, separators included")
 
-    if d.mismatched:
-        report.fail(f"{len(d.mismatched)} row(s) drawn differently from Fiji's")
+    # **A shut gate is not a divergence, and without an install every gate is shut.** The
+    # Fiji-side mechanisms in `pyfiji.fiji_hooks` each run only if their own class is in the
+    # install, so on a bare checkout PyFiji is ij1 — including where ij1 and Fiji disagree.
+    # One of them *edits* a row rather than adding one (`SearchBarHacker` takes
+    # `Find Commands...`' `Ctrl+L`), so bare it shows up here rather than among the missing
+    # rows. Reported and not asserted, for the reason the ratchet below is `--ijpath`'s: with
+    # the install there is nothing to allow for and any mismatch at all fails.
+    allowed = () if _IJPATH else GATED_WITHOUT_AN_INSTALL
+    gated = [m for m in d.mismatched if m in allowed]
+    hard = [m for m in d.mismatched if m not in allowed]
+    if hard:
+        report.fail(f"{len(hard)} row(s) drawn differently from Fiji's")
         table([(p, what, f"Fiji: {theirs!r}", f"ours: {mine!r}")
-               for p, what, theirs, mine in d.mismatched], [44, 12, 22, 22])
+               for p, what, theirs, mine in hard], [44, 12, 22, 22])
     else:
-        report.ok(f"every paired row's accelerator, checkbox state and enabled state is "
-                  f"Fiji's, bar {len(ACCEL_DIVERGENCES)} Fiji itself takes from ij1")
-        for path, (theirs, mine) in sorted(ACCEL_DIVERGENCES.items()):
-            report.note(f"{path}: Fiji {theirs!r}, ij1 and so PyFiji {mine!r} "
-                        f"— fiji-vs-imagej1.md §6")
+        report.ok("every paired row's accelerator, checkbox state and enabled state is "
+                  "Fiji's" + (", with nothing allowed for" if _IJPATH else ""))
+    for path, what, theirs, mine in gated:
+        report.note(f"{path}: Fiji {theirs!r}, ij1 and so a bare PyFiji {mine!r} "
+                    f"— the mechanism is in the install; NOT asserted without --ijpath")
 
     # **The ratchet, and it is `--ijpath`'s to assert.** Without an install the missing rows
     # are the install's whole contribution, so there is nothing to ratchet — and saying that
