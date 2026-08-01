@@ -464,6 +464,14 @@ class NotIj1:
     out of scope, which is the exact failure ADR 0018 was written to prevent: the promise,
     not the generator.
 
+    **And until [#76](https://github.com/aseeber/PyFiji/issues/76) the code said the jar
+    anyway.** `register_menu_rows` tested `jar is not None and not entry.startswith("ij.")`,
+    which agreed with this paragraph only while a `plugins.config` was the sole route for a
+    non-`ij.` class. Three of #76's mechanisms take other routes — `IJ1Helper.addCommand`
+    writes no `menuEntry2jarFile` entry, and `MenuRefresher` puts two Fiji classes in by hand
+    — and one row had been mis-filed since #69: `Plugins ▸ wrmtrck ▸ wrMTrck `, out of a
+    loose `.class` file, was refusing as `NotBuilt`.
+
     **The sentence names the class and the jar's file name, never the path.** *"PyFiji does
     not build `ini.trakem2.New_Project`, which Fiji answers this row from
     `TrakEM2_-1.3.8.jar`"* — both read out of the same live `plugins.config` scan, so the
@@ -958,9 +966,24 @@ def register_menu_rows():
         if label in MECHANISM_GAPS:
             register(label, NeedsMechanism, MECHANISM_GAPS[label])
             continue
+        # **The axis is the namespace, and the jar is only how the sentence names a
+        # place.** #69 wrote this as `jar is not None and not entry.startswith("ij.")`
+        # while saying in `docs/wayfinder/jar-plugins.md` that *"the branch is on the
+        # entry's namespace, not on the fact that a jar produced the row"* — true then,
+        # because a `plugins.config` was the only way a non-`ij.` class reached the table.
+        #
+        # [#76](https://github.com/aseeber/PyFiji/issues/76) made it false three times
+        # over: `IJ1Helper.addCommand` installs five rows without writing
+        # `menuEntry2jarFile`, `MenuRefresher` puts two Fiji classes in by hand, and
+        # `Menus.installUserPlugin` had one all along — `wrMTrck ` out of a loose
+        # `plugins/wrmtrck/wrMTrck_.class`, which was refusing as `NotBuilt` and promising
+        # a ticket that will never come. ADR 0018 §2's own words decide it: `NotBuilt` is
+        # *"wait for a ticket"* and `NotIj1` is *"stop waiting"*, and nothing in this
+        # project is going to transcribe `fiji.plugin.trackmate.TrackMateRunner`.
         jar = menus.get_jar_file_for_menu_entry(label)
-        if jar is not None and not entry.startswith("ij."):
-            register(label, NotIj1, (entry, os.path.basename(jar)))
+        if not entry.startswith("ij."):
+            register(label, NotIj1,
+                     (entry, None if jar is None else os.path.basename(jar)))
         else:
             register(label, NotBuilt, entry)
 

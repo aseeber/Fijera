@@ -212,3 +212,12 @@ makes `[:-3]` and `[:-4]` agree.
   `ij/`.
 - **[#68](https://github.com/aseeber/PyFiji/issues/68)'s two callerless lines** now have one,
   as that ticket predicted.
+- **[#76](https://github.com/aseeber/PyFiji/issues/76) made two of this ticket's sentences
+  literal.** *"The branch is on the entry's namespace, not on the fact that a jar produced the
+  row"* was true of the prose and not of the code, which read
+  `jar is not None and not entry.startswith("ij.")`; the conjunct is gone, and it had been
+  mis-filing `Plugins ▸ wrmtrck ▸ wrMTrck ` as `NotBuilt` since this ticket landed. And
+  *"no config line carries a bracket accelerator"* turned out to be load-bearing rather than
+  incidental: Fiji's bridge re-reads every one of these 96 configs with **its own** regex, in
+  which a `[shortcut]` bracket is part of the label, so a bracket anywhere in the install would
+  put a second row on the bar. `docs/wayfinder/seven-rows.md`.

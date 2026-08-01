@@ -211,3 +211,24 @@ partition asserted at tier 3 rather than a fifth test here.
   frontier as its own ticket. Deciding it rather than inheriting it was the ticket's ask; the
   decision is that closing over a surface nobody has measured is a build ticket, not a closing
   assertion.
+
+## Correction from #76: the seven are built, and one of this doc's sentences was too kind
+
+[#76](https://github.com/aseeber/PyFiji/issues/76) closed the residue this document ends on.
+`MISSING_ROW_RATCHET` is **0**, `ROWS_WITH_INSTALL` is **1274**, and the accelerator allowance
+count went 56 → 57 because `*recent commands` was the missing key and the missing row at once.
+`tools/menutree.py --check --ijpath` exits 0 for the first time: its five named popups were
+these five, and three of them disagreed on a measured **width** as well as a row count, which
+is the sharper check a row landing in the wrong menu would have failed.
+
+§4's partition moves with it — `1066` rows, `57 runs / 366 NotBuilt / 54 NeedsMechanism / 435
+NotIj1 / 140 ladder / 1 item-state-only / 12 popup / 1 silent` — and the `NotBuilt`/`NotIj1`
+line moved for a reason this document did not anticipate: #69's branch tested the *jar* where
+ADR 0018 says the axis is the namespace. See that ADR's #76 addendum.
+
+**And §7's scope note about #104 stands unchanged.** What does not stand is the confidence with
+which this document repeated the account of the five `jars/` rows. It called them *"five from a
+`plugins.config` inside `jars/`"*, which is where they are, and inherited *"they arrive through
+`addExtraPlugins`"*, which is not how. The number that disproved it — `Menus.jarFiles size` =
+100 — was in `command-inventory-env.tsv` while this was being written. `CONTEXT.md`'s
+forty-ninth caution.
