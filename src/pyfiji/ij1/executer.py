@@ -631,6 +631,32 @@ class NeedsMechanism:
 #: `CONTEXT.md`'s thirty-second caution again, on a pointer rather than a count.
 OPEN_SAMPLES_GAPS: dict[str, str] = {}
 
+#: PyFiji's OWN JUDGEMENT, the same kind of table as `OPEN_SAMPLES_GAPS` above and for the
+#: same reason — a row whose ij1 class PyFiji **has** must not answer with `NotBuilt`.
+#:
+#: `NotBuilt` says *"ij1 answers this row with `<class>`"*, which is true and useless once
+#: the class is transcribed: a user told *"ij1 answers this row with
+#: ij.plugin.filter.MaximumFinder"* would go looking for a transcription that already
+#: exists. `NeedsMechanism`'s docstring names this exact case as its first shape — "a row
+#: whose ij1 class PyFiji *has* and whose gap is further down".
+#:
+#: **One entry, and it is not the 105 rows the mechanism serves.**
+#: [ADR 0014](../../../docs/adr/0014-evidence-tiers.md) measures `PlugInFilterRunner` as
+#: the largest unbuilt mechanism at 105 rows across 33 classes, and it would be easy to
+#: name all 105 here. That would be a claim about 32 classes nothing has read: the runner
+#: is what *drives* a filter, so a row only waits on it once its own class exists, and
+#: `Printer.setup` returning `DONE` is ADR 0014's own record of the interface floor being
+#: wrong about three of the 105. So a label lands here when its class is transcribed and
+#: not before — the same discipline `OPEN_SAMPLES_GAPS` was held to, where an inert entry
+#: that looks like coverage is `CONTEXT.md`'s fifteenth caution.
+#:
+#: `Find Maxima...` (#85) is the first: `ij1/maximum_finder.py` transcribes the maxima half
+#: and 1144 reference cells assert it, while `PlugInFilter.run(ImageProcessor)`, the dialog
+#: and its preview have no runner to reach them.
+MECHANISM_GAPS: dict[str, str] = {
+    "Find Maxima...": "PlugInFilterRunner",
+}
+
 #: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
 #: landed by #49 (the first), #50 (the next ten) and #52 (the five composites). Every one
 #: is `ij.plugin.URLOpener` at a sample name or an absolute URL, and every one's full
@@ -926,6 +952,11 @@ def register_menu_rows():
         # already relative to the install, so it carries no home directory into an issue.
         if entry.startswith("script:"):
             register(label, NeedsMechanism, script_gap(entry[len("script:"):]))
+            continue
+        # A row whose ij1 class PyFiji **has** answers with the mechanism it is waiting
+        # on, not with the class name. See `MECHANISM_GAPS`.
+        if label in MECHANISM_GAPS:
+            register(label, NeedsMechanism, MECHANISM_GAPS[label])
             continue
         jar = menus.get_jar_file_for_menu_entry(label)
         if jar is not None and not entry.startswith("ij."):

@@ -404,10 +404,20 @@ def test_no_row_of_45s_scope_is_out_of_it_any_more():
 
     Equality between two empty sets is worth little on its own, so the registration count
     is asserted beside it: that is what would catch a row losing its *registration* rather
-    than losing its refusal, which is the failure an all-empty comparison cannot see."""
+    than losing its refusal, which is the failure an all-empty comparison cannot see.
+
+    **Scoped to this submenu's rows, which it was not until
+    [#85](https://github.com/aseeber/PyFiji/issues/85).** The comparison used to run over
+    the whole of `executer.COMMANDS`, and that was equal to #45's set only by
+    coincidence — `NeedsMechanism` answered no row anywhere else. `Find Maxima...` is now
+    registered to it (`executer.MECHANISM_GAPS`, waiting on `PlugInFilterRunner`), so the
+    unscoped version failed on a row in another menu entirely, which is not what this
+    test is about. Narrowing it to `measured_leaves()` makes the assertion say what its
+    own docstring says."""
     refusing = {l for ls in DECODERS.values() for l in ls}
+    here = {r["label"] for r in measured_leaves()}
     named = {label for label, (factory, _arg) in executer.COMMANDS.items()
-             if factory is executer.NeedsMechanism}
+             if factory is executer.NeedsMechanism and label in here}
     assert named == refusing == set()
     assert len({r["label"] for r in measured_leaves()} & set(executer.COMMANDS)) == 37
 

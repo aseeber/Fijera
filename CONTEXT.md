@@ -1016,6 +1016,33 @@ the sixteenth caution's, applied to the mutation rather than to the rule: name t
 that makes the two versions disagree *before* running it, and if none exists the mutation
 is not testing what its label says.
 
+**And the check that would have caught that is not the one you reach for
+([#85](https://github.com/aseeber/PyFiji/issues/85)): a factor-sensitivity check is not a
+discrimination check.** `Find Maxima`'s reference sweeps seven inputs across seven specimens,
+and a test asserts that **every** one of them moves ij1's recorded answer somewhere in the
+sweep. It passed, for all seven — while **23 of 42 mutations of the transcription survived**,
+and after four specimen defects were found and fixed, **22 still did**.
+The two questions look alike and are barely related: *"varying this input changes the
+output"* says only that the sweep is not constant, where *"this line is load-bearing on
+these pixels"* is what a reference has to buy. All four causes were in the **specimens**
+rather than the code, and none was visible from the factor check: `sortingError`'s retry loop
+was never entered once in 1024 rows, because reaching it needs two separate maxima tying in
+one sort bucket with the lower one at the higher pixel offset *and* a saddle inside the
+tolerance; the threshold never landed on a value the image actually held, so `<` and `<=`
+were indistinguishable; a float EDM quantised to a lattice left `trueEdmHeight` with nothing
+to interpolate; and no specimen's range came near a swept tolerance, so a `<=` bound had
+nothing to sit on. So the order is: build the reference, assert it, **then mutate — and read
+a surviving mutant as a claim about the specimens first and about the code second.**
+
+Its own postscript, and it is the part that generalises: **fixing the four defects killed one
+more mutant, not fourteen.** Three of the survivors turned out to be lines that cannot change
+an observable at all (a performance guard, a mask spelling reachable only where it is ignored,
+a clip on a region the scan never enters), two more become observable only when an absence is
+built, and **seventeen are specimen gaps still open** — each named, with the input it wants,
+in `docs/wayfinder/find-maxima.md`. A mutation pass is not a gate that goes green; on a
+method this size it is a *list of what the reference does not yet discriminate*, and writing
+that list down beats reporting a number.
+
 **One survivor was left alive on purpose, because the line is genuinely dead.**
 `FolderOpener` sets `nFiles = list.length` twice — at `:197-198` under `nFiles==0` and
 again at `:227-228` under `nFiles<1` — with nothing between them reading it. Breaking the
