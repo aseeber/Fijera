@@ -38,14 +38,22 @@ from pyfiji.ij1.image_converter import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import bridge_rows                                                  # noqa: E402
+# For `drifted_rows` — #105's install-vs-measurement allowance, which belongs beside the
+# tier-3 constants it guards rather than being written out a second time here.
+import test_menus                                                   # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
 
-#: Leaves before and after the bridge, on the team's install. 922 is
-#: [#69](https://github.com/aseeber/PyFiji/issues/69)'s number — 501 bare + 36 LUTs + 385
+#: Leaves before and after the bridge, on the team's install. 923 is
+#: [#69](https://github.com/aseeber/PyFiji/issues/69)'s number — 501 bare + 36 LUTs + 386
 #: from the jar scan — and 102 is the 103 measured rows less the one ij1 already builds.
-LEAVES_WITH_INSTALL = 922
+#:
+#: **922 until [#105](https://github.com/aseeber/PyFiji/issues/105)**, which is the ticket
+#: for what these two numbers are: the first is a fact about somebody's `plugins/` folder and
+#: the second is a fact about the bridge's own committed TSV. Only one of them can go stale
+#: when a plugin is installed, and `drifted_rows` in `tests/test_menus.py` is which.
+LEAVES_WITH_INSTALL = 923
 BRIDGE_LEAVES = 102
 LEAVES_WITH_BRIDGE = LEAVES_WITH_INSTALL + BRIDGE_LEAVES
 
@@ -228,18 +236,25 @@ def test_the_gitattributes_rule_exists():
 # ===========================================================================
 
 def test_the_bridge_adds_102_leaves_of_its_103_rows():
-    """922 leaves become 1024, and the missing one is the row ij1 already builds."""
+    """923 leaves become 1025, and the missing one is the row ij1 already builds.
+
+    The **added** count is the assertion; the floor it starts from is a fact about this
+    desktop's `plugins/` folder, so it carries #105's per-row allowance. That split is the
+    point: a bridge that added 101 rows fails here whatever anybody installs.
+    """
     needs_install()
     prefs.reset()
     prefs.set_home_dir(str(FIJI_APP))
     before = {p for p, i in menus.menu_bar().leaves()
               if not isinstance(i, menus.Menu) and not i.separator}
-    assert len(before) == LEAVES_WITH_INSTALL
+    gained = test_menus.drifted_rows().gained
+    assert len(before) == LEAVES_WITH_INSTALL + len(gained), (
+        f"{len(gained)} row(s) arrived after the walk: {[r.label for r in gained]}")
     added = fiji_bridge.install(menus)
     after = {p for p, i in menus.menu_bar().leaves()
              if not isinstance(i, menus.Menu) and not i.separator}
     assert added == BRIDGE_LEAVES
-    assert len(after) == LEAVES_WITH_BRIDGE
+    assert len(after) == LEAVES_WITH_BRIDGE + len(gained)
     prefs.reset()
 
 
@@ -309,8 +324,13 @@ def test_the_bridge_invents_nothing_and_what_is_left_has_an_owner():
     with_install()
     shown = {p for p, i in menus.menu_bar().leaves() if not i.separator}
     ref = {r["path"] for r in reference() if r["kind"] != "separator"}
+    # **A row the install gained after the walk is the reference being stale, not PyFiji
+    # inventing anything** (#105). Subtracted by its own label, so a row PyFiji makes up out
+    # of nothing — which appears in neither the measurement nor the install — still fails.
+    drifted = {r.label for r in test_menus.drifted_rows().gained}
     invented = {p for p in shown if p not in ref and " > " in p
-                and not p.startswith("File > Open Recent")}
+                and not p.startswith("File > Open Recent")
+                and p.rsplit(" > ", 1)[-1] not in drifted}
     assert invented == set(), f"PyFiji shows rows Fiji does not: {sorted(invented)}"
     missing = {p for p in ref if p not in shown
                and not p.startswith("File > Open Recent")

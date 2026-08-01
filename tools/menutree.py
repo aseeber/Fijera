@@ -45,22 +45,30 @@ them are GDI's, and #17's finding that Java2D's are identical is what makes one 
 serve both applications; `--check` re-asserts that over all 1158 distinct strings rather
 than the eight bar labels it was measured on.
 
-THREE TREES, AND NO TWO OF THEM SHARE AN INDEX PATH
----------------------------------------------------
+TWO TREES, AND THEY DO NOT SHARE AN INDEX PATH
+----------------------------------------------
 An index path is positional, so any tree that is one row out is renamed from that row
-onward. All three trees here are one row out from each other, in different places, and
-both of the repairs below are *reported* rather than applied quietly.
+onward.
 
     Fiji's live bar        47 rows in `Plugins`. The thing being measured.
-    command-inventory.tsv  46 -- no `TurboReg `, installed after the measurement (#105).
+    command-inventory.tsv  47 -- the same rows, re-measured in #105.
     PyFiji's own tree      46 -- has `TurboReg `, lacks `Install PlugIn...` (#74).
 
-So `reconcile_with_install` splices the install's extra row into the inventory before the
-prediction, which is what makes the prediction's keys the `HMENU`'s keys, and
-`join_verdict` has Windows re-check every splice. And `--check` pairs the reference with
-PyFiji by **label path**, not index path: **50 of the 115 popups** sit at a different index
-in the two trees, so an index-keyed comparison would hold fifty popups against their
-neighbour and report confident nonsense about widths that are in fact right.
+`--check` therefore pairs the reference with PyFiji by **label path**, not index path:
+**50 of the 115 popups** sit at a different index in the two trees, so an index-keyed
+comparison would hold fifty popups against their neighbour and report confident nonsense
+about widths that are in fact right.
+
+**It was three trees, and that is the more instructive state.** `command-inventory.tsv` was
+measured before `TurboReg_-2.0.1.jar` was installed, so it held 46 rows for a *second*
+reason and every index path past `Plugins ▸ Transform` named its neighbour. What stood in
+was `reconcile_with_install`, splicing the install's extra row in from PyFiji's own tree
+before the prediction, with `join_verdict` making Windows re-check every splice — a
+reference leaning, however carefully, on the subject under test. Re-measuring
+([#105](https://github.com/aseeber/PyFiji/issues/105)) removed the lean. The alignment stays
+because the next third-party jar recreates the state; today it inserts nothing, and
+`tools/install_drift.py --ijpath <install>` is the cheap check for whether that is still
+true.
 """
 import csv
 import ctypes as C
@@ -195,14 +203,15 @@ def generated_tree():
 def reconcile_with_install(roots, mine, drift, label_path=""):
     """Splice into the inventory any row the **install** has and the measurement has not.
 
-    `command-inventory.tsv` was measured before `TurboReg_-2.0.1.jar` was installed
-    ([#105](https://github.com/aseeber/PyFiji/issues/105)), so Fiji's `Plugins` has 47 rows
-    where the inventory has 46. An index path is positional, so that one row renames
-    **every** popup from `Plugins ▸ Utilities` onward — ~10 submenus and their descendants
-    measured under their neighbour's name, with every width still looking plausible. This
-    is the alignment that stops it, and it is a *reported* splice rather than a silent one:
-    `--predict` and `--measure` both print what was inserted and the reference records the
-    verdict per popup.
+    **It inserts nothing today, and it is kept for the state it was written for.**
+    `command-inventory.tsv` was measured before `TurboReg_-2.0.1.jar` was installed, so
+    Fiji's `Plugins` had 47 rows where the inventory had 46. An index path is positional, so
+    that one row renamed **every** popup from `Plugins ▸ Utilities` onward — ~10 submenus and
+    their descendants measured under their neighbour's name, with every width still looking
+    plausible. #105 re-measured, which is the better repair; this is what holds the reference
+    together in between, for the next jar somebody drops into `plugins/`. It was always a
+    *reported* splice rather than a silent one: `--predict` and `--measure` both print what
+    was inserted and the reference records the verdict per popup.
 
     Three things bound how much this is trusted to do.
 
@@ -621,11 +630,13 @@ def join_verdict(rows, inventory_rows):
 
     The `HMENU` holds no labels — `MF_OWNERDRAW`, peer pointer as `lpNewItem` — so the
     `path` column is a **join**, not a reading, and a join on an index needs checking. It
-    can go stale in a way nothing else here would notice: `TurboReg_-2.0.1.jar` was
-    installed after `command-inventory.tsv` was measured
+    can go stale in a way nothing else here would notice, and it has: `TurboReg_-2.0.1.jar`
+    was installed after `command-inventory.tsv` was measured
     ([#105](https://github.com/aseeber/PyFiji/issues/105)), and one extra row inside
     `Plugins` shifts every index after it, so ~35 submenus would be measured under their
-    neighbour's name and every number would look plausible.
+    neighbour's name and every number would look plausible. The inventory has been
+    re-measured, which is why the splice is now empty — this verdict is what would catch the
+    next one.
 
     Checked on the two things Windows *does* report — the row count and which rows are
     separators. `ok`, or the way it disagrees.
@@ -954,14 +965,17 @@ def tree_for(ijpath=None, out=sys.stdout):
     if ijpath is None:
         print("no --ijpath: predicting against the committed inventory as measured.\n"
               "  If the install has gained a plugin since, every index path after it "
-              "names its neighbour (#105).", file=out)
+              "names its neighbour (#105) — `python tools/install_drift.py --ijpath "
+              "<install>` is the check.", file=out)
         return flatten(roots)
     drift = reconcile_with_install(
         {"kind": "submenu", "label": "", "accel": "", "items": roots},
         {"kind": "submenu", "label": "", "accel": "", "items": generated_tree()}, [])
     if drift:
         print(f"install ahead of the inventory by {len(drift)} row(s) (#105): "
-              f"spliced in, and `join` re-checks each against the HMENU", file=out)
+              f"spliced in, and `join` re-checks each against the HMENU.\n"
+              f"  The measurement is stale — `python tools/install_drift.py --ijpath "
+              f"{ijpath}` prints the re-measurement recipe.", file=out)
         for where, label in drift:
             print(f"  + {where} > {label!r}", file=out)
     else:

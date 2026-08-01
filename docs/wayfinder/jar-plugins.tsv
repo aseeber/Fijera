@@ -90,6 +90,7 @@ listing	Trainable_Segmentation-3.3.4.jar
 listing	TrakEM2_-1.3.8.jar				
 listing	TrakEM2_Archipelago-2.0.4.jar				
 listing	trakem2_tps-2.0.0.jar				
+listing	TurboReg_-2.0.1.jar				
 listing	Vaa3d_Reader-2.0.3.jar				
 listing	Vaa3d_Writer-1.0.3.jar				
 listing	VIB_-3.0.4.jar				
@@ -366,6 +367,7 @@ entry	TrakEM2_-1.3.8.jar	3	File>Import	Amira as TrakEM2...	ini.trakem2.New_Proje
 entry	TrakEM2_-1.3.8.jar	3	Help>About Plugins	About TrakEM2...	ini.trakem2.utils.Utils
 entry	TrakEM2_-1.3.8.jar	1	Plugins>Transform	Distortion Correction	lenscorrection.Distortion_Correction
 empty-config	TrakEM2_Archipelago-2.0.4.jar				
+entry	TurboReg_-2.0.1.jar	2	Plugins	TurboReg 	TurboReg_
 entry	VIB_-3.0.4.jar	3	File>Import	Amira...	AmiraMeshReader_
 entry	VIB_-3.0.4.jar	3	File>Import	Biorad...	Biorad_Reader
 entry	VIB_-3.0.4.jar	3	File>Import	Leica SP...	leica.Leica_SP_Reader

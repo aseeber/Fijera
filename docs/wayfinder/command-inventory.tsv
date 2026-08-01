@@ -1081,7 +1081,8 @@ Plugins	Plugins > Transform > Panorama equirectangular view	9	2	Panorama equirec
 Plugins	Plugins > Transform > Transform Virtual Stack Slices	10	2	Transform Virtual Stack Slices		item		yes					jar	oracle	<fiji>/plugins/register_virtual_stack_slices-3.0.8.jar			register_virtual_stack.Transform_Virtual_Stack_MT	register_virtual_stack.Transform_Virtual_Stack_MT		register_virtual_stack_slices-3.0.8.jar	PlugIn	java.lang.Object
 Plugins	Plugins > Transform > Interactive Thin Plate Spline	11	2	Interactive Thin Plate Spline		item		yes					jar	oracle	<fiji>/plugins/trakem2_tps-2.0.0.jar			Transform_ThinPlateSpline	Transform_ThinPlateSpline		trakem2_tps-2.0.0.jar	PlugIn	mpicbg.ij.InteractiveMapping
 Plugins	Plugins > Transform > Z-Spacing Correction	12	2	Z-Spacing Correction		item		yes					jar	oracle	<fiji>/plugins/z_spacing-1.1.2.jar			org.janelia.thickness.plugin.ZPositionCorrection	org.janelia.thickness.plugin.ZPositionCorrection		z_spacing-1.1.2.jar	PlugIn	java.lang.Object
-Plugins	Plugins > Utilities	36	1	Utilities		submenu	8	yes					submenu										
+Plugins	Plugins > TurboReg 	36	1	TurboReg 	yes	item		yes					jar	oracle	<fiji>/plugins/TurboReg_-2.0.1.jar			TurboReg_	TurboReg_		TurboReg_-2.0.1.jar	PlugIn	java.lang.Object
+Plugins	Plugins > Utilities	37	1	Utilities		submenu	8	yes					submenu										
 Plugins	Plugins > Utilities > CPU Meter	0	2	CPU Meter		item		yes					jar	oracle	<fiji>/plugins/CPU_Meter-2.0.2.jar			CPU_Meter	CPU_Meter		CPU_Meter-2.0.2.jar	PlugIn	java.lang.Object
 Plugins	Plugins > Utilities > Debugging	1	2	Debugging		submenu	2	yes					submenu										
 Plugins	Plugins > Utilities > Debugging > Test Marching Cubes	0	3	Test Marching Cubes		item		yes					jar	oracle	<fiji>/plugins/VIB_-3.0.4.jar			MC_Test	MC_Test		VIB_-3.0.4.jar	PlugIn	java.lang.Object
@@ -1097,24 +1098,24 @@ Plugins	Plugins > Utilities > Repeat a Recent Command	4	2	Repeat a Recent Comman
 Plugins	Plugins > Utilities > IJ Robot	5	2	IJ Robot		item		yes					jar	oracle	<fiji>/plugins/IJ_Robot-2.0.1.jar			IJ_Robot	IJ_Robot		IJ_Robot-2.0.1.jar	PlugIn	java.lang.Object
 Plugins	Plugins > Utilities > Thread killer	6	2	Thread killer		item		yes					jar	oracle	<fiji>/plugins/Thread_Killer-2.0.1.jar			Thread_Killer	Thread_Killer		Thread_Killer-2.0.1.jar	PlugIn	java.lang.Object
 Plugins	Plugins > Utilities > Collect Garbage	7	2	Collect Garbage		item		yes					jar	oracle	<fiji>/plugins/VIB_-3.0.4.jar			CollectGarbage_	CollectGarbage_		VIB_-3.0.4.jar	PlugIn	java.lang.Object
-Plugins	Plugins > Volume Viewer	37	1	Volume Viewer		item		yes					jar	oracle	<fiji>/plugins/Volume_Viewer-2.01.4.jar			fiji.plugin.volumeviewer.Volume_Viewer	fiji.plugin.volumeviewer.Volume_Viewer		Volume_Viewer-2.01.4.jar	PlugIn	java.lang.Object
-Plugins	Plugins > wrmtrck	38	1	wrmtrck		submenu	2	yes					submenu										
+Plugins	Plugins > Volume Viewer	38	1	Volume Viewer		item		yes					jar	oracle	<fiji>/plugins/Volume_Viewer-2.01.4.jar			fiji.plugin.volumeviewer.Volume_Viewer	fiji.plugin.volumeviewer.Volume_Viewer		Volume_Viewer-2.01.4.jar	PlugIn	java.lang.Object
+Plugins	Plugins > wrmtrck	39	1	wrmtrck		submenu	2	yes					submenu										
 Plugins	Plugins > wrmtrck > Stack Deflicker	0	2	Stack Deflicker		item		yes					scijava	rule				script:wrmtrck/Stack_Deflicker.java	script:wrmtrck/Stack_Deflicker.java		NO_CLASS	NO_CLASS	
 Plugins	Plugins > wrmtrck > wrMTrck 	1	2	wrMTrck 	yes	item		yes					ij1-source	rule				wrmtrck.wrMTrck_	wrmtrck.wrMTrck_		NOT_LOADED	NOT_LOADED	
-Plugins	Plugins > -	39	1	-		separator		yes					separator										
-Plugins	Plugins > Debug	40	1	Debug		submenu	4	yes					submenu										
+Plugins	Plugins > -	40	1	-		separator		yes					separator										
+Plugins	Plugins > Debug	41	1	Debug		submenu	4	yes					submenu										
 Plugins	Plugins > Debug > Dump Stack	0	2	Dump Stack		item		yes					scijava	rule				command:org.scijava.plugins.commands.debug.DumpStack	command:org.scijava.plugins.commands.debug.DumpStack		NO_CLASS	NO_CLASS	
 Plugins	Plugins > Debug > Inspect Objects	1	2	Inspect Objects		item		yes					scijava	rule				command:org.scijava.ui.swing.commands.InspectObjects	command:org.scijava.ui.swing.commands.InspectObjects		NO_CLASS	NO_CLASS	
 Plugins	Plugins > Debug > System Information	2	2	System Information		item		yes					scijava	rule				command:org.scijava.plugins.commands.debug.SystemInformation	command:org.scijava.plugins.commands.debug.SystemInformation		NO_CLASS	NO_CLASS	
 Plugins	Plugins > Debug > Watch Events	3	2	Watch Events		item		yes					scijava	rule				command:org.scijava.ui.swing.commands.WatchEvents	command:org.scijava.ui.swing.commands.WatchEvents		NO_CLASS	NO_CLASS	
-Plugins	Plugins > Sandbox	41	1	Sandbox		submenu	2	yes					submenu										
+Plugins	Plugins > Sandbox	42	1	Sandbox		submenu	2	yes					submenu										
 Plugins	Plugins > Sandbox > Mandelbrot Set	0	2	Mandelbrot Set		item		yes					scijava	rule				command:net.imagej.plugins.commands.debug.MandelbrotSetImage	command:net.imagej.plugins.commands.debug.MandelbrotSetImage		NO_CLASS	NO_CLASS	
 Plugins	Plugins > Sandbox > Dialog Prompt Demo	1	2	Dialog Prompt Demo		item		yes					scijava	rule				command:org.scijava.ui.swing.commands.DialogPromptDemo	command:org.scijava.ui.swing.commands.DialogPromptDemo		NO_CLASS	NO_CLASS	
-Plugins	Plugins > AutoRun	42	1	AutoRun		submenu	1	yes					submenu										
+Plugins	Plugins > AutoRun	43	1	AutoRun		submenu	1	yes					submenu										
 Plugins	Plugins > AutoRun > Check Required Update Sites	0	2	Check Required Update Sites		item		yes					scijava	rule				script:Plugins/AutoRun/Check_Required_Update_Sites.js	script:Plugins/AutoRun/Check_Required_Update_Sites.js		NO_CLASS	NO_CLASS	
-Plugins	Plugins > Kymograph	43	1	Kymograph		submenu	1	yes					submenu										
+Plugins	Plugins > Kymograph	44	1	Kymograph		submenu	1	yes					submenu										
 Plugins	Plugins > Kymograph > KymographBuilder	0	2	KymographBuilder		item		yes					scijava	rule				command:sc.fiji.kymographBuilder.KymographBuilder	command:sc.fiji.kymographBuilder.KymographBuilder		NO_CLASS	NO_CLASS	
-Plugins	Plugins > Labkit	44	1	Labkit		submenu	3	yes					submenu										
+Plugins	Plugins > Labkit	45	1	Labkit		submenu	3	yes					submenu										
 Plugins	Plugins > Labkit > Macro Recordable	0	2	Macro Recordable		submenu	4	yes					submenu										
 Plugins	Plugins > Labkit > Macro Recordable > Calculate Probability Map With Labkit	0	3	Calculate Probability Map With Labkit		item		yes					scijava	rule				command:sc.fiji.labkit.ui.plugin.CalculateProbabilityMapWithLabkitPlugin	command:sc.fiji.labkit.ui.plugin.CalculateProbabilityMapWithLabkitPlugin		NO_CLASS	NO_CLASS	
 Plugins	Plugins > Labkit > Macro Recordable > Calculate Probability Map for Images in Directory with Labkit	1	3	Calculate Probability Map for Images in Directory with Labkit		item		yes					scijava	rule				command:sc.fiji.labkit.ui.plugin.LabkitProbabilityMapForImagesInDirectoryPlugin	command:sc.fiji.labkit.ui.plugin.LabkitProbabilityMapForImagesInDirectoryPlugin		NO_CLASS	NO_CLASS	
@@ -1122,7 +1123,7 @@ Plugins	Plugins > Labkit > Macro Recordable > Segment Image With Labkit	2	3	Segm
 Plugins	Plugins > Labkit > Macro Recordable > Segment Images in Directory with Labkit	3	3	Segment Images in Directory with Labkit		item		yes					scijava	rule				command:sc.fiji.labkit.ui.plugin.LabkitSegmentImagesInDirectoryPlugin	command:sc.fiji.labkit.ui.plugin.LabkitSegmentImagesInDirectoryPlugin		NO_CLASS	NO_CLASS	
 Plugins	Plugins > Labkit > Open Current Image With Labkit	1	2	Open Current Image With Labkit		item		yes					scijava	rule				command:sc.fiji.labkit.ui.plugin.LabkitPlugin	command:sc.fiji.labkit.ui.plugin.LabkitPlugin		NO_CLASS	NO_CLASS	
 Plugins	Plugins > Labkit > Open Image File With Labkit	2	2	Open Image File With Labkit		item		yes					scijava	rule				command:sc.fiji.labkit.ui.plugin.LabkitImportPlugin	command:sc.fiji.labkit.ui.plugin.LabkitImportPlugin		NO_CLASS	NO_CLASS	
-Plugins	Plugins > Scripting	45	1	Scripting		submenu	1	yes					submenu										
+Plugins	Plugins > Scripting	46	1	Scripting		submenu	1	yes					submenu										
 Plugins	Plugins > Scripting > Script Interpreter	0	2	Script Interpreter		item		yes					scijava	rule				command:org.scijava.ui.swing.script.ScriptInterpreterPlugin	command:org.scijava.ui.swing.script.ScriptInterpreterPlugin		NO_CLASS	NO_CLASS	
 Window	Window > Show All	0	1	Show All		item		yes	93		Ctrl+Close Bracket		ij1-source	rule				ij.plugin.WindowOrganizer("show")	ij.plugin.WindowOrganizer	show	ij-1.54p.jar	PlugIn	java.lang.Object
 Window	Window > Main Window [enter]	1	1	Main Window [enter]		item		yes					ij1-source	rule				ij.plugin.WindowOrganizer("imagej")	ij.plugin.WindowOrganizer	imagej	ij-1.54p.jar	PlugIn	java.lang.Object

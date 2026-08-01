@@ -19,15 +19,21 @@ was fitted to, which is the sixteenth caution's shape.
 The answer is that the size rules hold everywhere and one placement rule does not: see
 `test_the_eighth_dropdown_sits_62_px_right_of_the_rule_and_here_is_that_number`.
 
-THREE TREES, NO TWO SHARING AN INDEX PATH
-=========================================
+TWO TREES, NOT SHARING AN INDEX PATH
+====================================
 An index path (`5.36.1`) is positional, so a tree one row out is renamed from that row on.
-Fiji's bar has 47 rows in `Plugins`; `command-inventory.tsv` has 46 because it was measured
-before `TurboReg_-2.0.1.jar` was installed ([#105]); PyFiji has 46 for a *different* reason,
-having `TurboReg ` and lacking `Install PlugIn...` ([#74]). So the width tests reconcile the
-inventory against the install before predicting anything, and the PyFiji comparison pairs by
+Fiji's bar has 47 rows in `Plugins` and so does `command-inventory.tsv`; PyFiji has 46,
+having `TurboReg ` and lacking `Install PlugIn...` ([#74]). So the PyFiji comparison pairs by
 **label path** — 50 of the 115 popups sit at a different index in the two trees, and an
 index-keyed comparison holds fifty popups against their neighbour.
+
+**This was three trees when #73 wrote it**, because `command-inventory.tsv` had been measured
+before `TurboReg_-2.0.1.jar` was installed and held 46 rows for a *second* reason
+([#105]) — so the width tests spliced the row in from PyFiji's own tree before predicting
+anything, with Windows' row count and separator positions as the check on the splice.
+Re-measuring in #105 removed the third tree and, with it, one place where a reference leaned
+on the subject under test. `reconcile_with_install` still runs and now inserts nothing; see
+`test_the_inventory_is_now_windows_own_shape_and_the_splice_inserts_nothing`.
 
 [#105]: https://github.com/aseeber/PyFiji/issues/105
 [#74]: https://github.com/aseeber/PyFiji/issues/74
@@ -105,9 +111,10 @@ def _bar():
 
 def _tree_with_install():
     if not FIJI_APP.is_dir():
-        pytest.skip(f"no install at {FIJI_APP} — the inventory is one row behind it "
-                    f"(#105), so an index path past Plugins ▸ Transform names its "
-                    f"neighbour and no width here would mean anything")
+        pytest.skip(f"no install at {FIJI_APP} — `File ▸ Open Recent`'s fifteen widths are "
+                    f"read from it at run time (their labels cannot be committed), and "
+                    f"`reconcile_with_install` needs it to say the inventory is still "
+                    f"current (#105)")
     from pyfiji.ij1 import prefs
     prefs.reset()
     prefs.set_home_dir(str(FIJI_APP))
@@ -283,14 +290,21 @@ def test_windows_agreed_with_the_inventorys_shape_on_every_popup_it_opened():
     assert all(p["path"] != "?" for p in popups.values()), "no unexplained popup"
 
 
-def test_the_turboreg_splice_is_what_windows_own_row_count_says():
-    """The install is one row ahead of the inventory, and Windows confirms where it goes.
+def test_the_inventory_is_now_windows_own_shape_and_the_splice_inserts_nothing():
+    """`Plugins` is 47 rows with separators at 7 and 40 in the committed file, unspliced.
 
-    `TurboReg ` is spliced into `Plugins` from the install before anything is predicted,
-    because otherwise ten submenus would be measured under their neighbour's name. The splice
-    is not taken on trust: Fiji's `Plugins` reports **47 rows with separators at 7 and 40**,
-    against the unspliced inventory's 46 with separators at 7 and **39**. So the row that was
-    added and the position it was added at are both the `HMENU`'s answer.
+    **This test used to assert the opposite half of the same fact, and #105 is what moved
+    it.** While `command-inventory.tsv` was measured before `TurboReg_-2.0.1.jar` was
+    installed, the inventory held 46 rows with separators at 7 and **39**, and
+    `reconcile_with_install` had to splice the row in from PyFiji's own tree before an index
+    path past `Plugins ▸ Transform` named the right popup. Windows re-checking the splice —
+    47 rows, separator moved 39 → 40 — is what made that trustworthy, and it was still one
+    reference leaning on the subject under test.
+
+    Re-measuring removed the lean. The claim now is stronger and shorter: the committed file
+    **is** the `HMENU`'s shape with nothing spliced, and `reconcile_with_install` inserts
+    **zero** rows. The alignment stays because the next third-party jar will need it; what it
+    no longer is is load-bearing for this reference.
     """
     tree, _paths = _tree_with_install()
     popups, rows, _ = _reference(tree)
@@ -301,7 +315,14 @@ def test_the_turboreg_splice_is_what_windows_own_row_count_says():
     assert measured == (47, (7, 40))
 
     bare, _bare_paths = mt.flatten(mt.nested_inventory(REPO / mt.INVENTORY))
-    assert mt.bar_shape(bare["5"]) == (46, (7, 39)), "what the committed inventory holds"
+    assert mt.bar_shape(bare["5"]) == (47, (7, 40)), "the committed inventory, unspliced"
+    # `installJarPlugin`'s sorted arm is what puts it here, between `Transform` and
+    # `Utilities` — which is precisely what the separator moving 39 → 40 witnessed.
+    assert [(kind, label) for _i, kind, label, _a in bare["5"][35:38]] == [
+        ("submenu", "Transform"), ("item", "TurboReg "), ("submenu", "Utilities")]
+    drift = mt.reconcile_with_install(mt.nested_inventory(REPO / mt.INVENTORY)[5],
+                                     mt.generated_tree()[5], [])
+    assert drift == [], f"the install is no longer ahead of the measurement: {drift}"
 
 
 # ===========================================================================

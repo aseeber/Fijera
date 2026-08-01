@@ -4,7 +4,7 @@ fiji.version	2.14.0/1.54p
 java.version	1.8.0_322
 macros.path	<fiji>/macros/
 plugins.path	<fiji>/plugins/
-Menus.getCommands().size()	913
+Menus.getCommands().size()	914
 Prefs.props entries (IJ_Props.txt)	378
 Prefs.props labels indexed	373
 getJarFileForMenuEntry probe (Bio-Formats Importer)	<fiji>/plugins/bio-formats_plugins-7.0.0.jar
@@ -14,21 +14,21 @@ top menu 1 Edit	16 items
 top menu 2 Image	24 items
 top menu 3 Process	23 items
 top menu 4 Analyze	31 items
-top menu 5 Plugins	46 items
+top menu 5 Plugins	47 items
 top menu 6 Window	8 items
 top menu 7 Help	18 items
 mbar.getHelpMenu()	Help
 Menus.getPopupMenu()	13 items
-menu leaves	1065
+menu leaves	1066
 recent-file leaves redacted	15
 separator rows	101
 submenus	107
 leaves with no command-table entry	123
-classes resolved	820
+classes resolved	821
 classes not loadable	2
-getJarFileForMenuEntry non-null	383
+getJarFileForMenuEntry non-null	384
 generator props	346
-generator jar	383
+generator jar	384
 generator scijava	103
 generator ij1-source	89
 generator recent	15
@@ -38,11 +38,11 @@ Help > Examples leaves	87
 Help > Examples submenus	8
 Help > Examples separators	1
 Help > Examples rows with an addExample filename	85
-Menus.nPlugins	843
+Menus.nPlugins	844
 Menus.nMacros	17
 Menus.userPluginsIndex	6
 Menus.setMenuBarCount	1
-Menus.jarFiles size	99
+Menus.jarFiles size	100
 Menus.macroFiles size	UNREADABLE
 Menus.pluginsPrefs size	4
 Menus.menuSeparators size	74

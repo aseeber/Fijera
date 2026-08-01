@@ -205,7 +205,7 @@ def pane_counts(report):
 
 # The two structural kinds, and they are not leaves. `separator` arrived with #65,
 # which stopped the walk throwing separators away and made each one a row with an
-# `idx` -- so this filter is what keeps 101 separators out of the 1065-leaf count.
+# `idx` -- so this filter is what keeps 101 separators out of the 1066-leaf count.
 # Enumerate what a leaf is *not* rather than what it is: a new `kind` should show up
 # here as a miscount to be looked at, not be silently swallowed by an allow-list.
 STRUCTURAL = ("submenu", "separator")
@@ -565,6 +565,37 @@ for _i, _arg in enumerate(sys.argv):
     elif _arg.startswith("--ijpath="):
         _IJPATH = _arg.split("=", 1)[1]
 
+_DRIFT = None
+
+
+def newer_than_the_measurement():
+    """`{label: Row}` for rows the install has that `command-inventory.tsv` never saw.
+
+    **This pane's two sharpest checks used to have one reference and needed two.** Both
+    *"a label no Fiji menu has"* and *"a registered command with a label Fiji does not
+    have"* exist to catch **PyFiji** inventing a row, and they read the committed
+    measurement to decide. That measurement is a walk of an install that keeps moving: when
+    `TurboReg_-2.0.1.jar` arrived after the walk, both fired on `TurboReg `, naming PyFiji
+    for a row Fiji's bar has and the file has not
+    ([#105](https://github.com/aseeber/PyFiji/issues/105)). The asymmetric half that sets
+    the exit status was blaming the subject for the reference moving.
+
+    `tools/install_drift.py` is the second reference — the install's own jars and `luts/`,
+    against the measurement's own `jar` column — and it needs `--ijpath`. **Without one this
+    returns nothing and every label stays a failure**, which is the right default: a bare
+    run has nothing to appeal to, and a check that softened on a missing flag would soften
+    on every CI run.
+    """
+    global _DRIFT
+    if _DRIFT is None:
+        if not _IJPATH or not (WAYFINDER / "command-inventory.tsv").exists():
+            _DRIFT = {}
+        else:
+            sys.path.insert(0, str(ROOT / "tools"))
+            import install_drift
+            _DRIFT = install_drift.drift(_IJPATH).labels()
+    return _DRIFT
+
 
 def pyfiji_rows():
     """Walk PyFiji's QMenuBar the way the JS walks Fiji's MenuBar.
@@ -657,14 +688,14 @@ def pyfiji_rows():
     # **The second surface** (#72). The image canvas's right-click popup is a
     # `java.awt.PopupMenu` hanging off no menu bar, so it is not in
     # `menus.menu_bar().leaves()` and this walk cannot reach it — but the inventory *does*
-    # hold its 12 named rows, under the path `<popup>`, and the Destination's 1065 is 1053
+    # hold its 12 named rows, under the path `<popup>`, and the Destination's 1066 is 1054
     # menu-bar leaves **plus** these. Left out, twelve of the rows this pane grades PyFiji
     # against would be unreachable to it: no label check, no position check, and a silent
     # popup row could never fail the ratchet.
     #
     # Appended to the same list rather than given a pane of its own, so every assertion
     # below covers it by construction. `menu_bar().leaves()` is untouched, which is what
-    # keeps `tests/test_menus.py`'s 519 floor and the 1053 + 12 split meaning what they
+    # keeps `tests/test_menus.py`'s 519 floor and the 1054 + 12 split meaning what they
     # have always meant.
     #
     # **And it is graded only when it is Fiji's own popup**, which is the one asymmetry on
@@ -755,11 +786,27 @@ def pane_pyfiji(report):
     invented = [r for r in bad_path if r["label"] not in ref_labels]
     misplaced = [r for r in bad_path if r["label"] in ref_labels]
 
+    # A label the *install* adds and the measurement never saw is the reference being stale,
+    # not PyFiji inventing anything — the opposite fault, and #105 is the ticket where it
+    # arrived here wearing this check's words. Split before either verdict is printed, and
+    # print the stale rows anyway: an unreported allowance is how a check stops being one.
+    drifted = newer_than_the_measurement()
+    newer = [r for r in invented if r["label"] in drifted]
+    invented = [r for r in invented if r["label"] not in drifted]
+
     if invented:
         report.fail(f"{len(invented)} row(s) PyFiji shows with a label no Fiji menu has")
         table([(r["path"],) for r in invented], [60])
     else:
         report.ok("every label PyFiji shows exists in Fiji's menu bar")
+
+    if newer:
+        report.note()
+        report.note(f"{len(newer)} of those are rows the install has and the committed "
+                    f"measurement has not —")
+        report.note(f"not PyFiji's doing. `python tools/install_drift.py --ijpath "
+                    f"{_IJPATH}` names them:")
+        table([(r["path"], drifted[r["label"]].source) for r in newer], [44, 40])
 
     if misplaced:
         report.fail(f"{len(misplaced)} row(s) whose label Fiji has at a different path")
@@ -777,11 +824,18 @@ def pane_pyfiji(report):
     # a loosening: the orphan file is two rows and reading it is what says which two.
     known = ref_labels | {r["label"] for r in read_tsv("command-inventory-orphans.tsv")}
     unknown = sorted(l for l in commands if l not in known)
+    stale = [l for l in unknown if l in drifted]
+    unknown = [l for l in unknown if l not in drifted]
     if unknown:
         report.fail(f"{len(unknown)} registered command(s) with a label Fiji does not have")
         table([(l,) for l in unknown], [50])
     else:
         report.ok(f"all {len(commands)} registered commands name a label Fiji has")
+    if stale:
+        report.note()
+        report.note(f"{len(stale)} of PyFiji's registrations name a row the install has "
+                    f"and the measurement has not:")
+        table([(l, drifted[l].source) for l in stale], [44, 40])
 
     # **A ratchet at zero, as of #68.** The placeholder was `menus.submenu_items`' answer
     # for a submenu no table described, and there is no such answer any longer: every

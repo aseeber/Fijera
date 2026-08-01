@@ -13,7 +13,7 @@ WHY THIS EXISTS
 [ADR 0017](../docs/adr/0017-menu-row-sources.md) reads PyFiji's menu rows out of the
 ImageJ directory rather than out of bytes the repo ships, and split the assertions it
 would need into three tiers. The **vendored floor** (`IJ_Props.txt`) proves the tree
-exists with no install at all; **this desktop's Fiji** proves the 1065; and the middle
+exists with no install at all; **this desktop's Fiji** proves the 1066; and the middle
 tier — this — proves the **reader**. A test can point `--ijpath` here and assert an
 exact row count on a machine that has never seen Fiji, which neither of the other two
 tiers can do: the floor has no jars, and the desktop's install is 99 jars nobody may
