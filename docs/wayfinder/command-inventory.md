@@ -10,6 +10,15 @@ Until now the only figure any document here carried was an aggregate:
 the *real* `java.awt.MenuBar`, so a row exists in the reference because it is on
 screen, then asks each backing class which jar it is in and what it implements.
 
+**The whole file is now compared row for row, structure included**
+([#74](https://github.com/aseeber/PyFiji/issues/74)): `command_survey.compare_trees` diffs all
+**1274** rows of it — the 1066 leaves plus 107 submenu titles and 101 separators — against
+PyFiji's own walk, in document order. So the columns this document explains are load-bearing in
+a way they were not: `kind` decides a row's identity in that comparison, `accel` and
+`accel_shift` are rebuilt through `QKeySequence` and compared per row, and the **order of the
+lines in the TSV** is itself the assertion about order. See
+[`tree-closed.md`](tree-closed.md).
+
 ## What is actually there
 
 **1066 leaves**, 107 submenus and 101 separators. Not 914: the command table is keyed by

@@ -1,0 +1,213 @@
+# Both directions: what closing the tree found
+
+[Close the tree: assert all 1065 rows, in both
+directions](https://github.com/aseeber/PyFiji/issues/74), the closing ticket of
+[map #64](https://github.com/aseeber/PyFiji/issues/64).
+
+Ten build tickets put Fiji's menu tree on screen. This one asked whether it is *the same*
+tree, which turns out to be a different question from the one the survey had been asking for
+nine tickets — and asking it found four things, one of them a bug in the application.
+
+## 1. The assertion that was missing, and how big the hole was
+
+`tools/command_survey.py` asserted three things and all three ran **one way**: every label
+PyFiji shows exists on Fiji's bar, every row sits where Fiji shows it, every registered
+command names a label Fiji has. That asymmetry was chosen and is right — a row PyFiji shows
+that Fiji does not is a transcription error, and a row Fiji shows that PyFiji does not was
+the backlog — but it means **a PyFiji missing 800 rows passed all three**. The direction
+that does not set the exit status was not merely unenforced; nothing measured it, so no
+failure could distinguish a tree 40% built from a tree that had stopped building.
+
+What replaced it is one comparison, and it covers four of the ticket's five clauses at once:
+a **sequence diff** of the measurement's 1274 rows against PyFiji's, in document order, with
+submenu titles and separators in the sequence rather than filtered out of it.
+
+| clause | what the diff says |
+| --- | --- |
+| every row Fiji shows, PyFiji shows | the deletions, ratcheted at **7** |
+| nothing PyFiji invents | the insertions, **0** and always red |
+| in the same order | a reordered row cannot be aligned without an insertion, so also 0 |
+| with the same separators | a separator is a row in the sequence, so a dropped one is a deletion |
+
+The fifth clause — *the same accelerator, the same checkbox state* — is per row and is asked
+only of rows the diff **paired**, because asking it of a missing row would report two faults
+for one.
+
+**The two halves need different things and so live at different ADR 0017 tiers.** Zero
+insertions and zero reorderings is a claim about PyFiji: with no install it shows 600 of the
+1274 rows and they are 600 rows *in Fiji's order with Fiji's separators between them*, which
+is assertable on any checkout. The 7-row ratchet is a claim about the machine and needs
+`--ijpath`; without one the pane prints the shortfall and says it asserted nothing, which is
+the rule against a filter that becomes a silence. Splitting them is what stopped the strong
+half waiting for the hard half.
+
+### The result, on the team's install
+
+**1267 of Fiji's 1274 rows**, 0 invented, 0 out of order, 0 drawn differently. The seven are
+[#76](https://github.com/aseeber/PyFiji/issues/76)'s, by name:
+
+    File > Open Samples > Tracks for TrackMate (807K)
+    File > Import > N5
+    Plugins > Shortcuts > *recent commands
+    Plugins > Install PlugIn...
+    Plugins > Tracking > TrackMate
+    Plugins > Tracking > Load a TrackMate file
+    Plugins > Tracking > Manual tracking with TrackMate
+
+Named rather than counted, which is the difference between a ratchet and a budget: a build
+ticket that lands one row and breaks another would keep the count at seven.
+
+## 2. `difflib` is the whole mechanism, and two of its details are load-bearing
+
+`SequenceMatcher` over `(path, kind)` keys, with:
+
+- **`autojunk=False`.** The heuristic treats any element appearing in more than 1% of a
+  sequence longer than 200 as junk to be ignored, and at 1274 rows the threshold is 13 — low
+  enough to drop a repeated separator path from the alignment *silently*. A comparison that
+  stops comparing is the failure mode the whole ticket is about.
+- **`checkbox:off` collapsed to `item` in the key**, and the full kind compared separately.
+  Both belong in the assertion, but in different halves: a checkbox drawn unchecked where
+  Fiji draws it checked is a *state* disagreement about a row both trees have, and folding it
+  into the sequence key reports it as one row deleted and a different row inserted — which is
+  the one distinction the comparison exists to make.
+
+**A reorder shows up as an insertion, not as a replacement.** `difflib` prefers
+delete-plus-insert to a `replace` opcode, so the property that catches a row in the wrong
+place is *"zero insertions"* rather than the replacement field. This is asserted, because it
+is a claim about a third-party algorithm's choices and not something to reason about.
+
+## 3. The accelerator comparison found the one divergence, and it was already measured
+
+Both sides go through `QKeySequence`. The measurement records AWT's key code and a shift flag
+and its `accel_text` column is *Java's* rendering — `Ctrl+Close Bracket` where Qt writes
+`Ctrl+]` — so a string comparison against that column needs a hand-maintained spelling table,
+and a table like that is wrong in the case nobody thought of. Rebuilding the sequence from the
+**code** leaves one renderer on both sides; the codes coincide because ij1's come from
+`convertShortcutToCode`, which emits ASCII (`VK_CLOSE_BRACKET` and `Qt::Key_BracketRight` are
+both 93).
+
+Over all 57 measured accelerators there is **one** disagreement, and it is not PyFiji's:
+
+> `Plugins ▸ Utilities ▸ Find Commands...` — `IJ_Props.txt`'s
+> `utilities02="Find Commands...[l]"` gives ij1 a plain `Ctrl+L`, and `Menus.addItem` sets the
+> `MenuShortcut` unconditionally (`:417-427`). The running Fiji draws **none** on that row,
+> and keycode 76 in `Menus.getShortcuts()` belongs to `Plugins ▸ Utilities ▸ Focus Search Bar`
+> — a bridge row which itself draws no accelerator at all.
+
+Measured in [#15](https://github.com/aseeber/PyFiji/issues/15) and recorded in
+[`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) §6 as one of the eight things Fiji overrides rather
+than adds. So PyFiji is faithful to ij1 and diverges from the fidelity target, and reproducing
+Fiji's drop means reading `imagej-legacy` rather than ij1 — [#109](https://github.com/aseeber/PyFiji/issues/109).
+`ACCEL_DIVERGENCES` records **both sides**, so it covers one known divergence and not the row:
+PyFiji binding some other key there still fails.
+
+The same divergence has a second observable, and it is the one that says who took the key:
+Fiji's shortcut table is 57 entries against PyFiji's 56, mapping 76 to `Focus Search Bar` where
+PyFiji maps it to `Find Commands...`. The one entry PyFiji has not got is keycode 57,
+`*recent commands` — which is one of the seven rows above, so **the accelerator residue and the
+row residue are the same residue counted twice**.
+
+## 4. The partition: ADR 0018 asked for three outcomes and the tree has eight
+
+[ADR 0018](../adr/0018-refusal-classes.md) §5 said `File ▸ Open Samples`' partition assertion
+generalises to the whole tree — every leaf is built, or refuses through one of three classes,
+or is silent. Landing it, the buckets are eight, and the five extra are three later tickets
+rather than scope creep:
+
+| rows | outcome | whose |
+| --- | --- | --- |
+| 56 | runs | |
+| 368 | refuses — `NotBuilt` | ADR 0018 |
+| 54 | refuses — `NeedsMechanism` | ADR 0018 |
+| 427 | refuses — `NotIj1` | ADR 0018, rows since [#69](https://github.com/aseeber/PyFiji/issues/69) |
+| 140 | a rung of `Executer.runCommand`'s ladder, no table entry at all | [#70](https://github.com/aseeber/PyFiji/issues/70) |
+| 12 | the popup's, answered by `MacroInstaller` whatever the table says | [#72](https://github.com/aseeber/PyFiji/issues/72) |
+| 1 | `ImageJ.itemStateChanged` answers it and it is not a command | #70 |
+| 1 | **silent** — `Process ▸ Repeat Command` | the standing ratchet |
+| **1059** | | |
+
+519 at the vendored floor, with the same eight buckets and `NotIj1` and the popup's empty.
+The sum is an assertion rather than a tautology because `classify_row` returns exactly one
+bucket per row and `silent` is the fallthrough: the total being right says every row reached a
+branch, and `SILENT_ROW_RATCHET` says how many reached the last one.
+
+## 5. The bug: a registry call inside the wrong conditional
+
+**Three rows were labelled, enabled and silent on every checkout without an install**, and
+this is the finding the tree-wide partition existed to make.
+
+[#71](https://github.com/aseeber/PyFiji/issues/71) found that
+`ui/main_window._build_menus` installed the bridge's 102 rows without registering them, and
+added `executer.register_menu_rows()` — inside the `if menus.get_plugins() is not None:` that
+gates the bridge. But the reason that call is needed is *"`executer._register_builtins` runs at
+import, when the command table is still empty, so every row added after it is invisible to the
+registry"*, and that has nothing to do with there being an install. `Menus.installPlugins`
+reads `plugin00`-`plugin02` out of `IJ_Prefs.txt` and puts three rows in
+`Plugins ▸ Shortcuts` — added after import, never registered, and silent.
+
+**What hid it is worse than a missing test: `python -m pyfiji` is correct.** `__main__` loads
+the preferences before importing anything that reads one — ij1's own ordering,
+`ImageJ.java:160` — so `_register_builtins` happens to walk a tree that already holds those
+three rows. The application is right by import order, the survey's own bare run is right for
+the same reason, and a test module that imports `executer` at the top (all of them do) is not.
+A registry whose completeness rests on import order is one refactor from three silent rows, and
+`prefs.PrefsLoadedTooLate` polices that ordering for preferences and for nothing else.
+
+The call is unconditional now. It is safe to call whatever ran before it — every branch is
+guarded by `label in COMMANDS`, so it may only fill gaps, which
+`test_registering_the_menu_rows_twice_changes_nothing` asserts because a version that
+overwrote would replace `URLOpener` on the four `File ▸ Open Samples` rows PyFiji runs.
+
+## 6. The mutation pass, which ADR 0014 keeps per batch
+
+21 mutants over the four pieces of shared plumbing the ticket named — a props parser, a
+`plugins.config` parser, an insertion-order rule, and a label-keyed table whose keys carry
+load-bearing trailing spaces. **14 killed by the suite as it stood, 6 survivors, all now
+dead**, one mutant not applicable.
+
+The props parser killed all eight of its own, which is what a parser tested against 378
+measured entries should do. Every survivor was in the other three, and **five of the six could
+not change an answer on this install**:
+
+- `addOrdered`'s `start = addPluginSeparatorIfNeeded(menu)` and the remembered index that
+  method returns — two mutants, one cause. `addOrdered` has exactly **two** live callers here,
+  both inserting into `Plugins ▸ wrmtrck`, which the loose-class scan creates empty: `start`
+  is 0, so the mutant *is* the transcription.
+- `<` rather than `<=` in the same loop, which needs two equal labels in one sorted region.
+- `if (s.length()>=3)` in `installJarPlugins`' line filter — reachable (the blank lines in
+  `TrakEM2_Archipelago`'s GPL header take it) and unable to change a row, because
+  `installJarPlugin` returns on a line with no quote in it.
+- `addPluginItem`'s `if (lastComma<=0) return`, where `<= 0` and `< 0` agree on all 398 of the
+  install's config lines.
+
+So three new tests build the case ij1 has and somebody's `plugins/` folder does not, and a
+fourth counts what reaches the filter rather than asserting the line that cannot matter —
+naming a redundant line rather than asserting it is `CONTEXT.md`'s thirty-ninth caution.
+
+**One of those needed two attempts, and that is the method finding.** The `<=` mutant survived
+the first test written specifically to kill it, because the test compared the resulting label
+list and two rows called `Zebra` read the same in either order. A stability property is
+invisible to any comparison that is a function of the values; what separates them is *which
+object* moved, so the assertion is `menu.items[3] is first`. `CONTEXT.md`'s forty-seventh.
+
+**The sixth survivor was a real gap.** Stripping a jar row's label before keying the command
+table takes `TurboReg ` out of the table and leaves the row on screen: the tree stays
+byte-identical, 31 trailing-space keys become 30, and one row goes silent. Every test stayed
+green because the jar rows exist only at tier 3 and no tier-3 test asked whether a row still
+*answered* — which is exactly the hole the tree-wide partition closes, so the fix is the
+partition asserted at tier 3 rather than a fifth test here.
+
+## 7. What this ticket did not close
+
+- **The seven rows.** #76's, unchanged by this work and now named by a ratchet instead of by a
+  comment.
+- **`Find Commands...`' accelerator.** [#109](https://github.com/aseeber/PyFiji/issues/109);
+  the mechanism is `imagej-legacy`'s and reading it is a third-party source read.
+- **The ROI popup.** [#104](https://github.com/aseeber/PyFiji/issues/104)'s eight hard-coded
+  `ImageCanvas.addRoiPopupMenu` rows are a **third surface** and are in no inventory here, so
+  they are not in the 1274 and this ticket's completeness claim does not reach them. The claim
+  is stated in terms of the two surfaces `command_inventory.js` walks — the menu bar and the
+  one popup `Menus` holds — rather than in terms of *"every menu"*, and #104 stays on the
+  frontier as its own ticket. Deciding it rather than inheriting it was the ticket's ask; the
+  decision is that closing over a surface nobody has measured is a build ticket, not a closing
+  assertion.

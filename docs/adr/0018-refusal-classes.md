@@ -293,3 +293,35 @@ and it costs this ADR less than #81 predicted.
   `NotBuilt` and say *"ij1 answers this row with …"* — naming ij1 for a row ij1 has never
   heard of. The rows this ADR's three classes answer are unchanged; what ADR 0020 §5 does
   is keep that path unreachable.
+
+## Addendum, #74: §5 is landed, and the partition has eight buckets rather than three
+
+[Close the tree: assert all 1065 rows, in both
+directions](https://github.com/aseeber/PyFiji/issues/74) implements §5. Both halves stand and
+one number in it does not.
+
+- **The silent ratchet is unchanged and is now one of two.** `SILENT_ROW_RATCHET` is still 1
+  and still checked in both directions; `MISSING_ROW_RATCHET` joins it at 7, for the direction
+  §5 did not name — *"every row Fiji shows, PyFiji shows"*. The argument for a falling ceiling
+  over an assertion of zero applies unchanged to it, and for the same reason: the residue is a
+  build ticket's, so zero would be red for known reasons until that ticket lands.
+- **The three outcomes are eight**, and the five extra are three later tickets rather than a
+  loosening. §5 said *"every leaf is built, or refuses through one of the three classes, or is
+  silent"* while the only rows in the tree were props rows and imperative ones. Since then
+  [#70](https://github.com/aseeber/PyFiji/issues/70) built `Executer.runCommand`'s ladder, so
+  **140 rows answer with no command-table entry at all** and would read as silent against the
+  three; the same ticket built the one checkbox `ImageJ.itemStateChanged` answers by itself,
+  which is neither a command nor a refusal; and [#72](https://github.com/aseeber/PyFiji/issues/72)
+  built the popup, whose 12 rows answer through `MacroInstaller` whatever the table says. The
+  ADR's shape holds — *what a click reaches, partitioned* — and what moved is how many ways
+  there are for a click to be answered without being a command.
+- **The partition is what makes the refusal classes load-bearing rather than descriptive.** It
+  is `command_survey.PARTITION` and `classify_row`, and it is an assertion at both tiers: 1059
+  rows on the team's install and 519 at the vendored floor, each summing exactly, with `silent`
+  as the fallthrough so the total being right says every row reached a branch.
+- **And it earned its keep on the first run.** The tier-3 form of it is what a mutation of the
+  command table's keying could not survive: stripping a jar row's label before keying takes
+  `TurboReg ` out of `pluginsTable`, leaves the row on screen and makes it silent — invisible to
+  every row-for-row comparison, because the tree is byte-identical. §5's *"each build ticket
+  lowers it"* was written about the count; what the count does in practice is notice a row that
+  stopped answering. `docs/wayfinder/tree-closed.md` §6.

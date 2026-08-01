@@ -321,13 +321,30 @@ class MainWindow(QWidget):
         # already forced.
         if menus.get_plugins() is not None:
             fiji_bridge.install(menus)
-            # **And register them, or all 102 are labelled, enabled and silent.**
-            # `executer._register_builtins` runs at *import*, when the command table is
-            # still empty, so rows added after it are invisible to the registry. This is
-            # the one line the ratchet exists to make impossible to forget — and it was
-            # forgotten: a `MainWindow` test walking the real `QMenu` tree is what caught
-            # it, after every direct-call test passed.
-            executer.register_menu_rows()
+        # **Register whatever the tree now holds, or the rows are labelled, enabled and
+        # silent.** `executer._register_builtins` runs at *import*, when the command table is
+        # still empty, so every row added after it is invisible to the registry. #71 put this
+        # line here for the bridge's 102 after a `MainWindow` test walking the real `QMenu`
+        # tree caught them silent; it was **inside the `if`**, which tied the registry's
+        # completeness to there being an install.
+        #
+        # **Unconditional as of [#74](https://github.com/aseeber/PyFiji/issues/74)**, whose
+        # tree-wide partition is what found the rest of it. The reason the call is needed is
+        # not the bridge's — it is *"the table was empty at import"* — and that is equally
+        # true of the three `Plugins ▸ Shortcuts` rows ij1's own `installPlugins` reads out of
+        # `IJ_Prefs.txt`. With no install those three were silent, and nothing said so:
+        # `python -m pyfiji` escapes it only because `__main__` loads the preferences *before*
+        # importing anything that reads one (ij1's ordering, `ImageJ.java:160`), so
+        # `_register_builtins` happens to walk a tree that already has them. A registry whose
+        # completeness rests on import order is one refactor from three silent rows, and
+        # `prefs.PrefsLoadedTooLate` polices that ordering for preferences and for nothing
+        # else.
+        #
+        # Safe to call whatever ran before it: every branch is guarded by `label in COMMANDS`,
+        # so it may only fill gaps — `test_registering_the_menu_rows_twice_changes_nothing`
+        # asserts exactly that, because a version which overwrote would replace `URLOpener`
+        # on the four `File ▸ Open Samples` rows PyFiji runs.
+        executer.register_menu_rows()
         for menu in menus.menu_bar().menus:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
             # know its *bar*, because Windows hangs it off the bar item's 19 px band

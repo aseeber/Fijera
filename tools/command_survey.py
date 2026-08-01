@@ -14,14 +14,29 @@ a user would click.
 Needs Fiji *once*. After that the TSVs are committed under `docs/wayfinder/` and
 everything here runs anywhere.
 
-WHY THE COMPARISON IS ASYMMETRIC
-================================
-PyFiji is deliberately incomplete, so a row Fiji has and PyFiji lacks is a *plan*,
-not a defect, and `--check` does not fail on it. A row **PyFiji has and Fiji does
+WHY THE COMPARISON WAS ASYMMETRIC, AND WHAT #74 DID ABOUT IT
+============================================================
+PyFiji was deliberately incomplete, so a row Fiji has and PyFiji lacks was a *plan*,
+not a defect, and `--check` did not fail on it. A row **PyFiji has and Fiji does
 not** is a different thing: `ij1/menus.py` is hand-written from a source read, and a
 label that no running Fiji shows is a transcription error that no test could have
 caught until now. Same for a registered command whose label Fiji has never heard of.
-Those two are what set the exit status.
+
+**Those two set the exit status and they were not enough**
+([#74](https://github.com/aseeber/PyFiji/issues/74)): a PyFiji missing 800 rows passed both,
+so the unenforced direction was not merely unenforced but *unmeasured*. The pane now asserts
+it too, at two strengths, because they need different things:
+
+  the subsequence   *every row PyFiji shows is Fiji's, in Fiji's order, separators
+                    included* — zero insertions and zero reorderings against the whole
+                    1274-row walk. Needs no install, so it holds on every checkout.
+  the ratchet       *every row Fiji shows, PyFiji shows*, bar `MISSING_ROW_RATCHET`
+                    named rows. A claim about the machine, so it needs `--ijpath` and
+                    says so out loud when it has not got one.
+
+Plus the two per-row attributes a comparison of paths cannot see — the accelerator and the
+checkbox state — and `PARTITION`, which is ADR 0018 §5's *"every leaf is built, refuses by
+name, or is silent"* over the whole tree rather than over one submenu.
 
 The `tier` pane adds a third kind of assertion, and it is aimed at the *reference*
 rather than at PyFiji: an effect reference that gets the split wrong is worse than no
@@ -69,6 +84,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import difflib
 import hashlib
 import os
 import pathlib
@@ -103,6 +119,45 @@ PLACEHOLDER = "(contents)"
 #: Checked in **both** directions on purpose. Exceeding it is a regression; falling below
 #: it without lowering the number is how a ratchet quietly stops being one.
 SILENT_ROW_RATCHET = 1
+
+#: How many rows **Fiji** has that PyFiji does not — the converse ratchet, and the direction
+#: this tool did not have until [#74](https://github.com/aseeber/PyFiji/issues/74).
+#:
+#: Seven, in five popups, and every one of them is
+#: [#76](https://github.com/aseeber/PyFiji/issues/76)'s: `File ▸ Import ▸ N5`,
+#: `File ▸ Open Samples ▸ Tracks for TrackMate (807K)`, `Plugins ▸ Install PlugIn...`,
+#: `Plugins ▸ Shortcuts ▸ *recent commands`, and `Plugins ▸ Tracking`'s `TrackMate`,
+#: `Load a TrackMate file` and `Manual tracking with TrackMate`. Five come from a
+#: `plugins.config` inside a jar in `jars/`, which `Menus.getPlugins()` cannot reach; one is
+#: declared in no config in the install's 576 jars; one names a Fiji class the preferences
+#: reader cannot resolve.
+#:
+#: **Only asserted with `--ijpath`.** Without an install the shortfall is the whole of what
+#: an install contributes — 674 of the 1274 rows — so a bare run prints the number and says
+#: it asserted nothing, which is `measuring.md`'s rule against a filter that becomes a
+#: silence. `tests/test_menus.py` carries the bare number as ADR 0017's tier 1.
+#:
+#: A literal for `SILENT_ROW_RATCHET`'s reason: read off `len()` it would be a tautology,
+#: and the point is that a ticket which stops building a row has to come here and say so.
+MISSING_ROW_RATCHET = 7
+
+#: The rows where Fiji's accelerator is **not** ij1's, so PyFiji reproducing ij1 disagrees
+#: with the fidelity target. One row, and it is measured rather than reasoned:
+#: `docs/wayfinder/fiji-vs-imagej1.md` §6 records *"1 shortcut dropped, 1 added"* from
+#: [#15](https://github.com/aseeber/PyFiji/issues/15) — `IJ_Props.txt`'s
+#: `utilities02="Find Commands...[l]"` gives ij1 a plain `Ctrl+L`, and the running Fiji draws
+#: **no** accelerator on that row while `Plugins ▸ Utilities ▸ Focus Search Bar` (a bridge
+#: row, itself drawing none) owns keycode 76 in `Menus.getShortcuts()`.
+#:
+#: **Both sides are recorded, not just the path.** An allowance that named only the row would
+#: keep passing if PyFiji's accelerator changed to something else again; the pair is what
+#: makes it an allowance for one known divergence rather than a hole. `Menus.addItem` sets
+#: the `MenuShortcut` unconditionally (`:417-427`), so whatever removes it is Fiji's and
+#: reproducing it means reading a third-party jar — which is why this is a named residue with
+#: a ticket rather than a fix.
+ACCEL_DIVERGENCES = {
+    "Plugins > Utilities > Find Commands...": ("", "Ctrl+L"),
+}
 
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
 #: rather than tested for one at a time. There are two here and **three in the
@@ -209,6 +264,25 @@ def pane_counts(report):
 # Enumerate what a leaf is *not* rather than what it is: a new `kind` should show up
 # here as a miscount to be looked at, not be silently swallowed by an allow-list.
 STRUCTURAL = ("submenu", "separator")
+
+
+def reference_rows(popup=True):
+    """**Every** row of the measurement in document order — structure included (#74).
+
+    `leaves()` below is this with the 107 submenu titles and 101 separators dropped, which
+    is what every count in this repo is over. The converse assertion wants them back: *"the
+    same separators"* and *"in the same order"* are claims about the rows between the leaves,
+    and a comparison that dropped them could not see a separator that moved.
+
+    Document order is the JS walk's — a submenu title immediately followed by its own rows —
+    which is also the order `tree_rows` walks PyFiji's `QMenu`s in. That the two agree is not
+    an assumption: it is what the sequence comparison tests.
+
+    `popup=False` drops the 13 `<popup>` rows, for the one run where they are not comparable —
+    see `pyfiji_rows` on ij1's two popup builders.
+    """
+    return [r for r in read_tsv("command-inventory.tsv")
+            if popup or r["menu"] != "<popup>"]
 
 
 def leaves():
@@ -598,6 +672,17 @@ def newer_than_the_measurement():
 
 
 def pyfiji_rows():
+    """`(leaves, commands)` — the rows every pane but the converse one is over.
+
+    `STRUCTURAL` is the same filter `leaves()` applies to the measurement, so the two sides
+    of every count in this file are decided by one tuple. 1059 leaves out of 1267 rows on
+    the team's install; 519 out of 600 with no install at all.
+    """
+    rows, commands = pyfiji_tree()
+    return [r for r in rows if r["kind"] not in STRUCTURAL], commands
+
+
+def pyfiji_tree():
     """Walk PyFiji's QMenuBar the way the JS walks Fiji's MenuBar.
 
     Constructed, never shown -- measuring.md's rule, since the offscreen QPA has no
@@ -605,7 +690,7 @@ def pyfiji_rows():
 
     Memoised, and that is not an optimisation: `prefs.load()` raises
     `PrefsLoadedTooLate` the second time, because by then the modules that read a
-    preference at import have been imported. Two panes want these rows, and calling
+    preference at import have been imported. Three panes want these rows, and calling
     twice is exactly the ordering ij1 guarantees at `ImageJ.java:160`.
     """
     global _PYFIJI
@@ -632,14 +717,69 @@ def pyfiji_rows():
     QApplication.instance() or QApplication(sys.argv[:1])
     win = MainWindow()
 
+    global _POPUP_KIND
+    rows, _POPUP_KIND = tree_rows(win)
+    _PYFIJI = (rows, executer.COMMANDS)
+    return _PYFIJI
+
+
+def tree_rows(win):
+    """`(rows, popup_kind)` — every row `win` draws, in document order.
+
+    Structure included, which is #74's whole change here: a submenu title is a row with
+    `kind` `submenu` and a separator is one with `kind` `separator`, exactly as
+    `command-inventory.tsv` records them since #65. `pyfiji_rows` filters them back out for
+    the leaf counts every other pane is over, and `report_converse` is what wanted them —
+    *"the same separators, in the same order"* is a claim about the rows between the leaves.
+
+    **A free function taking the window, rather than part of `pyfiji_rows`' memoised boot.**
+    `pyfiji_rows` may run once per process because `prefs.load()` may, so a test that wants
+    this walk against a *different* tier — the bare tree, the synthetic fixture — cannot go
+    through it. `tests/test_menus.py` builds its own window and calls this, which is what
+    keeps one walk rather than two: a second transcription of the ampersand rule and the
+    recent-path redaction is a second thing to get wrong.
+    """
+    from pyfiji.ij1 import executer, imagej
+
     out = []
     #: The recent paths, kept only to number the redactions and deliberately never printed.
     recent = []
 
+    def row(path, label, kind, act, registered=None, command=None):
+        out.append({
+            "path": path,
+            "label": label,
+            "kind": kind,
+            # `MenuItem.getActionCommand()`, i.e. what a click *sends* — `None` on a submenu
+            # title or a separator, so `classify_row` can key on it without a lookup that
+            # only happens to be total.
+            "command": command,
+            "accel": act.shortcut().toString(),
+            # `enabled` is `yes` on all 1274 measured rows, so this is a cheap guard rather
+            # than a live comparison — but a greyed-out row is a row a user cannot click,
+            # and nothing else here would notice one.
+            "enabled": "yes" if act.isEnabled() else "no",
+            "registered": registered,
+        })
+
+    def kind_of(act):
+        """The measurement's own `kind` vocabulary, read off the widget.
+
+        `checkbox:off` is what the JS writes for a `CheckboxMenuItem` whose `getState()` is
+        false, and all ten in the tree measure off. Spelling the state into the kind is
+        deliberate: it puts *"with the same checkbox state"* inside the per-row comparison
+        instead of needing a check of its own.
+        """
+        if act.isSeparator():
+            return "separator"
+        if act.menu() is not None:
+            return "submenu"
+        if act.isCheckable():
+            return "checkbox:on" if act.isChecked() else "checkbox:off"
+        return "item"
+
     def walk(menu, prefix):
         for act in menu.actions():
-            if act.isSeparator():
-                continue
             sub = act.menu()
             # `&&` back to `&`, not `&` to nothing: `ui/main_window.qt_label` doubles the
             # ampersand because Qt reads a single one as a mnemonic marker, so undoing that
@@ -647,9 +787,19 @@ def pyfiji_rows():
             # #68 — turned `Memory & Threads...` into `Memory  Threads...` and reported it
             # here as a label no Fiji menu has. The old spelling was harmless while no
             # label had an ampersand and wrong the moment the tree came out of the file.
-            label = act.text().split("\t")[0].replace("&&", "&")
+            #
+            # A separator's label is `-`, which is what the measurement writes and what ij1
+            # itself uses: `Menus.addItem` reads `"-"` as `addSeparator()` (`:415`), so the
+            # two spellings really are one row kind.
+            label = "-" if act.isSeparator() else act.text().split("\t")[0].replace("&&", "&")
             if sub is not None:
+                # The title first, then its own rows — the JS walk's order, and the one
+                # thing `report_converse` cannot recover if it is wrong.
+                row(f"{prefix} > {label}", label, "submenu", act)
                 walk(sub, f"{prefix} > {label}")
+                continue
+            if act.isSeparator():
+                row(f"{prefix} > -", "-", "separator", act)
                 continue
             # **`act.data()`, not the label** — `Help ▸ Examples`' 85 rows send a filename
             # (`Menus.addExample`'s `setActionCommand`, `Menus.java:409`) and `ui/` stores it
@@ -665,17 +815,13 @@ def pyfiji_rows():
                 # claim about them — and no failure message can leak one.
                 label = f"<recent {len(recent) + 1}>"
                 recent.append(command)
-            out.append({
-                "path": f"{prefix} > {label}",
-                "label": label,
-                "accel": act.shortcut().toString(),
+            row(f"{prefix} > {label}", label, kind_of(act), act, command=command,
                 # A checkbox `ImageJ.itemStateChanged` answers itself (`ImageJ.java:346-347`)
                 # is not silent and has no command either — one row, `Autorun Examples`, and
                 # counting it as silent would ask the ratchet to allow a second row for a
                 # reason that has nothing to do with a missing mechanism.
-                "registered": (executer.answers(command)
-                               or imagej.is_item_state_only(command)),
-            })
+                registered=(executer.answers(command)
+                            or imagej.is_item_state_only(command)))
 
     # `.menubar`, not `menuBar()`: MainWindow is a QWidget with ij1's own layout,
     # not a QMainWindow, because ij1's main window is a toolbar and a status line
@@ -709,14 +855,18 @@ def pyfiji_rows():
     # rows and one invention, which is the opposite of true. This is the **only** surface
     # where the bare floor is not a subset of Fiji's tree — the menu bar has no fallback
     # anywhere, so an absent install there only ever means absent rows.
-    global _POPUP_KIND
-    popup_rows, _POPUP_KIND = _popup_rows(win)
+    #
+    # **#74 is where that stopped being only a count and became the sequence comparison's
+    # problem.** Graded, the props popup contributes three `replace` opcodes and reads as
+    # PyFiji putting rows in the wrong order; ungraded it contributes nothing at all. So the
+    # kind is returned beside the rows rather than left as a note, and every caller says
+    # which popup it compared.
+    popup_rows, popup_kind = _popup_rows(win)
     for act in popup_rows:
         command = act.data() or act.text().replace("&&", "&")
-        out.append({
-            "path": f"<popup> > {command}",
-            "label": command,
-            "accel": act.shortcut().toString(),
+        label = "-" if act.isSeparator() else command
+        row(f"<popup> > {label}", label,
+            "separator" if act.isSeparator() else kind_of(act), act,
             # **Not `executer.answers`.** A popup row does not go through the command
             # table: its listener decides, and a macro-built row reaches
             # `MacroInstaller.actionPerformed` and refuses by naming the interpreter, which
@@ -724,10 +874,9 @@ def pyfiji_rows():
             # and asking it here is what stops the two paths being conflated — the popup's
             # `Capture Screen ` has no table entry and answers perfectly well, while its
             # `Rename...` has one it never reaches.
-            "registered": popup_row_answers(command),
-        })
-    _PYFIJI = (out, executer.COMMANDS)
-    return _PYFIJI
+            command=None if act.isSeparator() else command,
+            registered=None if act.isSeparator() else popup_row_answers(command))
+    return out, popup_kind
 
 
 def _popup_rows(win):
@@ -737,6 +886,12 @@ def _popup_rows(win):
     fallback from `IJ_Props.txt`, which is what a checkout with no install shows; `None` is
     no popup at all, which no `MainWindow` should be in since it installs one. The actions
     come back empty for anything but `"macro"` — see the caller for why.
+
+    **Separators are kept as of #74**, where they were dropped before. The 13 `<popup>` rows
+    of `command-inventory.tsv` are 12 items and the separator at index 5, so a walk that
+    filtered it out could not compare the popup's shape — only the set of labels in it. The
+    leaf counts are unaffected: `pyfiji_rows` filters on `kind`, so a separator was never a
+    leaf on either side.
     """
     from pyfiji.ij1 import macro_installer, menus
 
@@ -747,7 +902,7 @@ def _popup_rows(win):
             else "props")
     if kind != "macro":
         return [], kind
-    return [act for act in win.image_popup().actions() if not act.isSeparator()], kind
+    return list(win.image_popup().actions()), kind
 
 
 def popup_row_answers(label):
@@ -765,6 +920,258 @@ def popup_row_answers(label):
     if item is not None and item.listener == macro_installer.LISTENER:
         return True
     return executer.answers(label)
+
+
+# ------------------------------------------------- the converse, and the partition
+#: A row's identity for the sequence comparison: where it is and what shape it is.
+#:
+#: **`checkbox:off` collapses to `item` here and is compared separately.** Both belong in
+#: the assertion — ADR 0017's *"the same checkbox state"* is one of #74's five clauses — but
+#: they belong in different halves of it: a checkbox drawn unchecked where Fiji draws it
+#: checked is a *state* disagreement about a row both trees have, and folding it into the
+#: sequence key would report it as a row deleted and a different row inserted, which is the
+#: one thing this comparison exists to distinguish.
+def row_key(row):
+    kind = row["kind"]
+    return row["path"], "item" if kind.startswith("checkbox") else kind
+
+
+#: `Divergence` is the whole answer, and the four fields are four different faults.
+#:
+#:   `missing`    a row Fiji has that PyFiji does not build — the plan, ratcheted
+#:   `invented`   a row PyFiji has that Fiji does not — a transcription error, always red
+#:   `unalignable` a `(fiji rows, our rows)` pair the diff could pair no other way — a
+#:                `replace` opcode, so the two runs sit at the same place and differ
+#:   `mismatched` a row both trees have, drawn with a different accelerator, checkbox
+#:                state or enabled state
+Divergence = collections.namedtuple(
+    "Divergence", "missing invented unalignable mismatched")
+
+
+def accel_text(row):
+    """Fiji's `MenuShortcut` for this measured row, in Qt's own spelling.
+
+    **Both sides go through `QKeySequence`, which is the point.** The measurement records
+    the AWT key code and a shift flag, and its `accel_text` column is Java's rendering —
+    `Ctrl+Close Bracket` where Qt writes `Ctrl+]`. Comparing the two strings would need a
+    hand-maintained spelling table, and a table like that is wrong in exactly the cases
+    nobody thought of. Rebuilding the sequence from the *code* leaves one renderer on both
+    sides, and the codes coincide because ij1's come from `convertShortcutToCode`, which
+    emits ASCII: `VK_CLOSE_BRACKET` and `Qt::Key_BracketRight` are both 93.
+
+    The `+200` shift encoding is **not** here: `command-inventory.tsv` splits the flag into
+    its own `accel_shift` column, and only `Menus.getShortcuts()`' keys carry the offset.
+    """
+    if not row["accel"]:
+        return ""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeySequence
+
+    mods = Qt.KeyboardModifier.ControlModifier
+    if row["accel_shift"] == "yes":
+        mods |= Qt.KeyboardModifier.ShiftModifier
+    return QKeySequence(mods | Qt.Key(int(row["accel"]))).toString()
+
+
+def compare_trees(ref, ours, drifted=()):
+    """`Divergence` — Fiji's row sequence against PyFiji's, row for row and in order.
+
+    **One comparison covers four of #74's five clauses**, which is why it is a sequence diff
+    rather than four set comparisons. *"Every row Fiji shows, PyFiji shows"* is the deletions;
+    *"in the same order"* and *"with the same separators"* are the absence of insertions and
+    replacements, because a reordered row cannot be aligned by `difflib` without one of each;
+    and *"nothing PyFiji invents"* is the insertions. The fifth — the accelerator and the
+    checkbox state — is per row, and is asked only of rows the diff **paired**, since asking
+    it of a row that is missing would report two faults for one.
+
+    **The subsequence property is the strong half and it holds on every checkout.** With no
+    install PyFiji shows 600 of the measurement's 1274 rows, and they are 600 rows *in Fiji's
+    order with Fiji's separators between them* — 674 deletions, zero insertions, zero
+    replacements. That is assertable without a Fiji, which the 7-row ratchet is not.
+
+    `autojunk=False` is load-bearing. `SequenceMatcher`'s heuristic treats any element
+    appearing in more than 1% of a sequence longer than 200 as junk to be ignored, and at
+    1274 rows the threshold is 13 — low enough for a repeated separator path to be dropped
+    from the alignment silently, which would be a comparison that stopped comparing.
+
+    `drifted` is #105's allowance, spelled the same way `pane_pyfiji` spells it: a row the
+    **install** gained after the walk arrives here as an insertion, and blaming PyFiji for it
+    is the exact fault that ticket was about.
+    """
+    a, b = [row_key(r) for r in ref], [row_key(r) for r in ours]
+    missing, invented, unalignable, mismatched = [], [], [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
+            None, a, b, autojunk=False).get_opcodes():
+        if tag == "delete":
+            missing += ref[i1:i2]
+        elif tag == "insert":
+            invented += ours[j1:j2]
+        elif tag == "replace":
+            unalignable.append((ref[i1:i2], ours[j1:j2]))
+        else:
+            for want, got in zip(ref[i1:i2], ours[j1:j2]):
+                for what, theirs, mine in (
+                        ("accelerator", accel_text(want), got["accel"]),
+                        ("kind", want["kind"], got["kind"]),
+                        ("enabled", want["enabled"], got["enabled"])):
+                    if theirs == mine:
+                        continue
+                    if (what == "accelerator"
+                            and ACCEL_DIVERGENCES.get(want["path"]) == (theirs, mine)):
+                        continue
+                    mismatched.append((want["path"], what, theirs, mine))
+    return Divergence(missing, [r for r in invented if r["label"] not in drifted],
+                      unalignable, mismatched)
+
+
+def report_converse(report, ours, drifted):
+    """#74's own assertions: the other direction, the order, and the per-row attributes.
+
+    Everything above this in `pane_pyfiji` asks *"is what PyFiji shows Fiji's?"*. This asks
+    *"is what Fiji shows PyFiji's?"* — which was a note reading *"PyFiji puts 1059 on
+    screen"* and is now a ratchet, because the Destination is a claim about **every** row and
+    a note cannot go red. See `MISSING_ROW_RATCHET`.
+    """
+    print()
+    print("== converse: every row Fiji shows, in Fiji's order ==")
+    graded_popup = _POPUP_KIND == "macro"
+    ref = reference_rows(popup=graded_popup)
+    d = compare_trees(ref, ours, drifted)
+
+    print(f"  {len(ref)} rows measured against PyFiji's {len(ours)}, "
+          f"submenu titles and separators included"
+          + ("" if graded_popup else "; the image popup is not comparable and is excluded"))
+
+    # **The subsequence property**, and it is the one assertion here that needs no install.
+    # A `replace` is reported beside an insertion rather than folded into it, because the two
+    # read differently to whoever gets the failure: an insertion is a row PyFiji invented, and
+    # a replacement is a row in the wrong place.
+    if d.invented or d.unalignable:
+        report.fail(f"{len(d.invented)} row(s) PyFiji shows that Fiji does not, and "
+                    f"{len(d.unalignable)} run(s) of rows the order cannot be "
+                    f"reconciled on")
+        table([(r["path"], r["kind"]) for r in d.invented], [60, 12])
+        for theirs, mine in d.unalignable:
+            report.note(f"Fiji: {[r['path'] for r in theirs]}")
+            report.note(f"ours: {[r['path'] for r in mine]}")
+    else:
+        report.ok("PyFiji's rows are Fiji's rows in Fiji's order, separators included")
+
+    if d.mismatched:
+        report.fail(f"{len(d.mismatched)} row(s) drawn differently from Fiji's")
+        table([(p, what, f"Fiji: {theirs!r}", f"ours: {mine!r}")
+               for p, what, theirs, mine in d.mismatched], [44, 12, 22, 22])
+    else:
+        report.ok(f"every paired row's accelerator, checkbox state and enabled state is "
+                  f"Fiji's, bar {len(ACCEL_DIVERGENCES)} Fiji itself takes from ij1")
+        for path, (theirs, mine) in sorted(ACCEL_DIVERGENCES.items()):
+            report.note(f"{path}: Fiji {theirs!r}, ij1 and so PyFiji {mine!r} "
+                        f"— fiji-vs-imagej1.md §6")
+
+    # **The ratchet, and it is `--ijpath`'s to assert.** Without an install the missing rows
+    # are the install's whole contribution, so there is nothing to ratchet — and saying that
+    # out loud is the point: a check that silently softened when the flag was absent would be
+    # soft on every CI run, which is the fault `newer_than_the_measurement` documents one
+    # direction over.
+    if not _IJPATH:
+        report.note()
+        report.note(f"{len(d.missing)} of Fiji's rows are absent, which is what an install "
+                    f"contributes; NOT asserted without --ijpath")
+        return
+
+    # **The install can be ahead of the measurement, and this comparison cannot see it** — a
+    # row newer than the walk is in neither sequence, so it is neither a deletion nor an
+    # insertion. #105's second source is what knows, and the drift it names is spent as an
+    # allowance above; said out loud here, because an allowance nobody reports is how a check
+    # stops being one. Not the exit status: `tools/install_drift.py --check` is where drift is
+    # red, and conflating *"somebody installed a plugin"* with *"PyFiji is wrong"* is the
+    # exact fault #105 removed from this pane.
+    if drifted:
+        report.note()
+        report.note(f"and the measurement has expired: the install has {len(drifted)} row(s) "
+                    f"the walk that produced this reference never saw, so they are outside "
+                    f"the {len(ref)} above entirely. Re-measure, or read them with:")
+        report.note(f"    python tools/install_drift.py --ijpath {_IJPATH}")
+        table([(row.label, row.source) for row in sorted(drifted.values(),
+                                                         key=lambda r: r.label)], [44, 40])
+    if len(d.missing) > MISSING_ROW_RATCHET:
+        report.fail(f"{len(d.missing)} rows of Fiji's tree are missing against a ratchet of "
+                    f"{MISSING_ROW_RATCHET}")
+        table([(r["path"],) for r in d.missing], [60])
+    elif len(d.missing) < MISSING_ROW_RATCHET:
+        report.fail(f"{len(d.missing)} rows missing against a ratchet of "
+                    f"{MISSING_ROW_RATCHET} — good news, and the ratchet has to come down "
+                    f"with it or it stops being one")
+        table([(r["path"],) for r in d.missing], [60])
+    else:
+        report.ok(f"{len(ref) - len(d.missing)} of Fiji's {len(ref)} rows are on screen; "
+                  f"the {len(d.missing)} that are not are #76's, by name")
+        table([(r["path"],) for r in d.missing], [60])
+
+
+#: What a click on a row PyFiji shows reaches, as the six answers that are not a command.
+#: The order is the order `classify_row` asks in, and it is `Executer.runCommand`'s: the
+#: table first, then the ladder.
+#:
+#: **ADR 0018 §5 asked for three buckets and the tree has seven**, which is not scope creep
+#: but three later tickets. #70 built the ladder, so 140 rows answer with no table entry at
+#: all and would otherwise read as silent; the same ticket built the one checkbox
+#: `ImageJ.itemStateChanged` answers by itself; #72 built the popup, whose rows answer
+#: through `MacroInstaller` rather than through the table. The ADR's sentence — *"every leaf
+#: is built, or refuses through one of the three classes, or is silent"* — is still the
+#: shape; what moved is how many ways there are to not be a command.
+PARTITION = ("runs", "NotBuilt", "NeedsMechanism", "NotIj1",
+             "the ladder", "item-state-only", "the popup installer's", "silent")
+
+
+def classify_row(row, commands):
+    """Which of `PARTITION` answers a click on this row. One row, exactly one bucket.
+
+    Asked of the row rather than of the label, because a label is not a key: `Sphere` is five
+    rows and `Image...` four, and #70's correction was that the survey's own count was wrong
+    by 31 for keying on the label. What is asked *of* the row is `command` — `QAction.data()`,
+    i.e. `MenuItem.getActionCommand()` — for the same reason `tree_rows` records it.
+    """
+    from pyfiji.ij1 import imagej
+
+    if row["path"].startswith("<popup> > "):
+        # The popup's rows answer through their listener and not the table, so asking the
+        # table would file all 12 under whatever entry happens to share the label — and two
+        # of them have one they never reach.
+        return "the popup installer's"
+    command = row["command"]
+    entry = commands.get(command)
+    if entry is not None:
+        return "runs" if is_built(entry[0]) else entry[0].__name__
+    if imagej.is_item_state_only(command):
+        return "item-state-only"
+    return "the ladder" if row["registered"] else "silent"
+
+
+def report_partition(report, ours, commands):
+    """ADR 0018 §5's ratchet, tree-wide — `File ▸ Open Samples`' partition generalised.
+
+    The submenu's version has been an assertion since #47 and this is the same claim over
+    every leaf: the buckets must **partition** the rows, so a row that stopped being either
+    built or refused fails `--check` here rather than becoming a silent menu entry. The
+    property the two dictionaries in `ij1/executer.py` exist to hold, asserted at the size
+    the Destination is about.
+
+    A partition is not a tautology only because `classify_row` returns exactly one bucket per
+    row and `silent` is the fallthrough: the sum being right says every row reached a branch,
+    and `SILENT_ROW_RATCHET` above says how many reached the last one.
+    """
+    print()
+    print("== partition: what a click reaches, over every row PyFiji shows ==")
+    counted = collections.Counter(classify_row(r, commands) for r in ours)
+    table([(n, counted.get(n, 0)) for n in PARTITION], [24, 6])
+    if sum(counted.values()) == len(ours) and set(counted) <= set(PARTITION):
+        report.ok(f"the {len(PARTITION)} outcomes partition all {len(ours)} rows: every one "
+                  f"runs, refuses by name, takes a rung of Executer's ladder, or is counted "
+                  f"silent above")
+    else:
+        report.fail(f"{sorted(set(counted) - set(PARTITION))} is outside the partition, or "
+                    f"{sum(counted.values())} classifications for {len(ours)} rows")
 
 
 def pane_pyfiji(report):
@@ -904,6 +1311,14 @@ def pane_pyfiji(report):
         report.fail(f"{len(silent)} silent rows against a ratchet of "
                     f"{SILENT_ROW_RATCHET} — good news, and the ratchet has to come down "
                     f"with it or it stops being one")
+
+    # **The other direction and the partition** — #74's two, and both are over the *whole*
+    # walk rather than over the leaves, which is why they take `pyfiji_tree()` and not `ours`.
+    # Separate functions rather than more of this one: a pane that both compares two trees and
+    # tallies six answers to a click is a pane whose failure does not say which it was.
+    all_rows, _commands = pyfiji_tree()
+    report_converse(report, all_rows, drifted)
+    report_partition(report, ours, commands)
 
     # `File ▸ Open Samples` counted on its own, because #45 is the one milestone whose
     # scope is a whole submenu and the global `runs 30` cannot show whether it is finished.
