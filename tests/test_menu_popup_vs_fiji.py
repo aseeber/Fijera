@@ -1271,21 +1271,32 @@ FIJI_DROPDOWN = {
     "below": ((1886, 1168, 1953, 1187), (1886, 1187, 2134, 1367), "Window", 8, 2),
     # `Plugins` at 1168 px cannot, and flips above it by exactly its own height.
     "above": ((1824, 1168, 1886, 1187), (1824, 0, 2040, 1168), "Plugins", 46, 2),
+    # The SAME menu, one row taller, in the branch that fits neither way — and it slides
+    # clear of its own bar item rather than covering it. #108, measured three times on
+    # three separate passes at (1886, 246). Note the input no longer exists: `Plugins` was
+    # 46 rows when the row above was measured and 47 once `TurboReg_-2.0.1.jar` was
+    # installed (#105), which is the only reason this branch is reachable in this tree.
+    "fits neither": ((1824, 1168, 1886, 1187), (1886, 246, 2102, 1440), "Plugins", 47, 2),
 }
 
-#: The remaining three branches, from `tools/menupopup.py --dropdown-probe` rather than
-#: from Fiji: reaching a clamp needs the menu bar within a drop-down's width of a monitor
-#: edge, which is not a place anybody's Fiji window is. Rung 2 — Windows lays out and
-#: places, and only the request is AWT's, reproduced with `MF_OWNERDRAW` item widths.
+#: The two clamps, from `tools/menupopup.py --dropdown-probe` rather than from Fiji:
+#: reaching one needs the menu bar within a drop-down's width of a monitor edge, which is
+#: not a place anybody's Fiji window is. Rung 2 — Windows lays out and places, and only
+#: the request is AWT's, reproduced with `MF_OWNERDRAW` item widths.
 PROBE_DROPDOWN = {
     # A 100 px drop-down whose item ends 36 px short of the monitor's right edge.
     "clamped right": ((2481, 71, 2524, 90), (2460, 90, 2560, 200)),
     # The frame dragged off the left, so the item's own left is negative.
     "clamped left": ((-92, 71, -55, 90), (0, 90, 100, 200)),
-    # 1306 px against 890 below the item and 531 above it: neither, so it pins to the
-    # monitor's bottom and keeps the item's left edge.
-    "fits neither": ((124, 531, 178, 550), (124, 134, 224, 1440)),
 }
+
+#: The one place a menu bar of our own and AWT's disagree, and it is a **measurement**
+#: rather than a residue (#108). In the fits-neither branch the probe's drop-down keeps
+#: the bar item's left edge and covers it; Fiji's slides clear to the item's right edge.
+#: `dropdown_origin` follows Fiji, so this case is the rule's own known divergence and is
+#: asserted as one — never fed to the tests that say the rule reproduces a reading.
+#: `tools/menupopup.py --dropdown-sweep` is the thirteen cases that bound it.
+PROBE_COVERS_ITS_ITEM = ((124, 531, 178, 550), (124, 134, 224, 1440))
 
 
 def _dropdown_case(table, name):
@@ -1347,21 +1358,62 @@ def test_a_drop_down_that_will_not_fit_below_flips_to_the_items_top():
     assert popup[3] != FIJI_MONITOR[3]                  # and it is not the screen edge
 
 
-def test_a_drop_down_that_fits_neither_way_keeps_the_bar_items_left_edge():
-    """The branch Qt gets wrong, and it gets the *x* wrong rather than the y.
+def test_a_drop_down_that_fits_neither_way_slides_clear_of_its_own_bar_item():
+    """The third branch, on Fiji, and the *x* is the finding rather than the y (#108).
 
-    With no room below or above, Windows pins the drop-down to the monitor's bottom and
-    leaves x alone. Qt agrees on the y (`qmenu.cpp:2494-2498`) and then shifts x sideways
-    by the bar item's width (`qmenubar.cpp:309-325`), which for this case is 54 px.
+    With no room below or above, Windows pins the drop-down to the monitor's bottom — and
+    moves it sideways so it does not cover the bar item that opened it. The window's left
+    takes the item's **right**, so the shift is exactly the item's own width, 62 px here.
+
+    **This test used to assert the opposite, and it was wrong in a way worth recording.**
+    It read `popup[0] == item[0]` off the probe, called this *"the branch Qt gets wrong"*,
+    and pinned 54 px as what `qmenubar.cpp:309-325` *would have* added. Qt shifts by the
+    bar item's width in this branch, which is the same direction and the same magnitude as
+    what Windows is now measured doing — so on this one branch Qt was right and the
+    override was the defect. The rule is what changed, not the reading; see
+    `test_where_a_menu_bar_of_our_own_and_awts_disagree`.
     """
-    item, popup, size = _dropdown_case(PROBE_DROPDOWN, "fits neither")
-    assert popup[0] == item[0]
+    item, popup, size = _dropdown_case(FIJI_DROPDOWN, "fits neither")
+    assert popup[0] == item[2], "the item's right edge"
+    assert popup[0] - item[0] == item[2] - item[0] == 62, "shifted by the item's width"
     assert popup[3] == FIJI_MONITOR[3]
     assert item[3] + size[1] > FIJI_MONITOR[3]         # no room below
     assert item[1] - size[1] < FIJI_MONITOR[1]         # nor above
-    qts_shift = item[2] - item[0]                      # what popupAction would have added
-    assert qts_shift == 54
-    assert popup[0] + qts_shift != popup[0]
+    # It clears the item outright rather than merely moving: nothing overlaps.
+    assert popup[0] >= item[2] and popup[2] > item[2]
+
+
+def test_where_a_menu_bar_of_our_own_and_awts_disagree():
+    """The one divergence in this whole rule, and it is measured rather than left over.
+
+    A `MF_POPUP`-then-owner-draw menu bar of our own, driven at Fiji's own parked `y` with
+    Fiji's own item rect and Fiji's own 1194 px drop-down, keeps the item's **left** edge
+    and covers the item. Fiji's slides clear. Ten menu-bar cases of `tools/menupopup.py
+    --dropdown-sweep` rule out the `HMENU`'s shape, both ways of creating the item, the
+    height the bar item requests and the gesture; three more drive Windows' positioner.
+
+    What names the *move* is Windows' own positioner: `TrackPopupMenuEx` handed the bar item
+    as `TPMPARAMS.rcExclude` puts the popup at 1886 — Fiji's pixel, from Fiji's item rect —
+    and the same call with **no** exclude rect puts it at 1824. So the exclusion is what
+    slides it, with a control saying so, and AWT's drop-down is excluded from its item where
+    ours is not. It does not name *when*: that call slides right even when the popup fits
+    above, where Fiji keeps the left edge, and its `y` is the work area's rather than the
+    monitor's. One branch of two, one coordinate of two.
+
+    `dropdown_origin` follows Fiji, because Fiji is the fidelity target (ADR 0001) and the
+    probe is an instrument. That makes this case a *deliberate* disagreement, so it is
+    asserted here as one and kept out of the parametrized "the rule reproduces this" tests
+    — where it would otherwise read as the rule being broken.
+    """
+    item, popup = PROBE_COVERS_ITS_ITEM
+    size = (popup[2] - popup[0], popup[3] - popup[1])
+    assert item[3] + size[1] > FIJI_MONITOR[3]         # the same branch
+    assert item[1] - size[1] < FIJI_MONITOR[1]
+    assert popup[0] == item[0], "the probe keeps the item's left edge"
+    assert popup[3] == FIJI_MONITOR[3], "and agrees with Fiji about the y"
+    rule = fiji_menubar.dropdown_origin(item, size, FIJI_MONITOR)
+    assert rule == (item[2], popup[1]), "the rule follows Fiji, so it disagrees here"
+    assert rule[0] - popup[0] == item[2] - item[0] == 54, "by the item's width, again"
 
 
 @pytest.mark.parametrize("case", ["clamped right", "clamped left"])
@@ -1797,12 +1849,18 @@ def test_pyfijis_drop_down_flips_above_when_it_will_not_fit_below(bar_win):
     assert origin[0] == band[0]
 
 
-def test_pyfijis_drop_down_that_fits_neither_way_is_not_shifted_sideways(bar_win):
-    """The branch the fix exists for, and it is asserted against Qt's answer.
+def test_pyfijis_drop_down_that_fits_neither_way_slides_clear_of_its_item(bar_win):
+    """The same branch on PyFiji's own widget, at whatever the live screen's size is.
 
     A drop-down taller than the room above *and* below the bar goes to the monitor's
-    bottom with its x untouched. Qt would have added the bar item's width, so this checks
-    the two answers are different and that ours is the measured one.
+    bottom and to the bar item's right edge — so the shift is the item's own width, read
+    off the live action rect rather than pinned, since this runs on whatever monitor the
+    suite finds.
+
+    **The assertion is the reverse of what it was**: this test used to be called
+    `..._is_not_shifted_sideways` and pinned Qt's sideways shift as *refused*. #108
+    measured Fiji doing the shift, so what is checked now is that PyFiji does it too, by
+    exactly the item's width.
     """
     screen = _screen_for_cases()
     height = (screen[3] - screen[1]) - 200
@@ -1812,8 +1870,8 @@ def test_pyfijis_drop_down_that_fits_neither_way_is_not_shifted_sideways(bar_win
     assert origin is not None
     assert band[3] + menu.height() > screen[3]              # no room below
     assert band[1] - menu.height() < screen[1]             # nor above
-    assert origin == (band[0], screen[3] - menu.height())
-    assert origin[0] != band[0] + rect.width()             # Qt's sideways shift, refused
+    assert origin == (band[2], screen[3] - menu.height())
+    assert origin[0] - band[0] == rect.width(), "by the bar item's width"
 
 
 def test_pyfijis_drop_down_is_clamped_into_the_monitor(bar_win):

@@ -498,6 +498,26 @@ the recipe.
   *descendants* under their old keys, so a round that walked the wrong subtree could not be
   corrected by re-clicking. Any harness offering "do that one again" must delete the whole
   old subtree first.
+- **A synthetic click DOES work — on a window you own — and refusing to click is the part
+  that matters.** `SC_KEYMENU` is the only *message* that opens a menu-bar drop-down, and
+  that made "the gesture" look unreachable for four tickets, so every probe case was
+  keyboard-opened while every Fiji reading was somebody's finger. `SendInput` with
+  `MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK` closes that gap in twenty lines (normalise
+  against `SM_CXVIRTUALSCREEN`, not the primary's width — this desktop is 5120 wide), and the
+  answer was that the gesture changes nothing. The discipline is the guard, not the click:
+  `WindowFromPoint` first and **refuse unless the point is your own window**, because the
+  always-on-top browser owns that pixel and the alternative is delivering a real click into
+  somebody's real application. It fired on the first attempt. Name the window you found in the
+  refusal, or "refused" reads as a bug in the probe rather than as the hazard doing its job.
+- **Technique 5 reaches a *placement* rule too, and `TPMPARAMS.rcExclude` is the door.**
+  `TrackPopupMenuEx` will position a real popup against a rectangle you nominate, with no menu
+  bar and no gesture — which is how #108 reproduced Fiji's drop-down `x` exactly and then
+  showed, with the same call and **no** exclude rect, that the exclusion was the cause. Two
+  cautions, both of which a careless reading takes: it clamps `y` to the **work area** where a
+  menu-bar drop-down clamps to the **monitor** (48 px apart here), and it excludes *always*
+  where menu-bar tracking excludes only when out of room. So it is evidence about *what* the
+  move is and not *when* Windows makes it — split the claim, as §5 says, or the half it cannot
+  reach gets quoted as measured.
 - **Print the shortfall as a number, not as arithmetic the reader has to do.** A round that
   reported `Help 3 popups` where the tree has ten said nothing else, and the seven missing
   popups had to be worked out afterwards from the inventory. `3 popups of 10` plus a named
@@ -553,7 +573,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fifty-two standing cautions that
+files without Fiji or Python being the judge). And the fifty-three standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

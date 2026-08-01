@@ -1,4 +1,4 @@
-# The size rules hold on 111 popups; one placement rule does not
+# The size rules hold on 111 popups, and so does the placement rule now
 
 Findings from [The drop-down widths that were never a
 measurement](https://github.com/aseeber/PyFiji/issues/73). Fiji's own drop-down and submenu
@@ -11,6 +11,12 @@ had already removed by the time this ran. The measurement is what closes it, and
 short: **every popup Windows opened is the size the rules predict, and 105 of the 111 are the
 size PyFiji lays out — the other six differ because PyFiji is missing a row, never because it
 laid the same rows out differently.**
+
+**#73 left one placement rule wrong by 62 px and
+[#108](https://github.com/aseeber/PyFiji/issues/108) closed it**, so all eight drop-downs now
+land where `dropdown_origin` says. §2 is the corrected finding, §2a the eleven cases and the
+control that settled which of two instruments to believe, §2b what is still open. The rest of
+this document is #73's and stands.
 
 ## What was actually under test, which is not what it looks like
 
@@ -57,47 +63,108 @@ what lets one advance table serve both applications.
 a silence — on a 1080-tall screen a third of this tree would scroll and none of these numbers
 would hold.
 
-## 2. The one disagreement: `Plugins`' drop-down is 62 px right of the rule
+## 2. `Plugins`' drop-down slides 62 px clear of its own bar item
 
-`dropdown_origin` is exact on **seven of the eight** drop-downs. Parking the frame low at
-`1552,1137` is what makes eight clicks measure two branches: `Window` at 180 px still fits
-below its item, and six others flip above it. All seven land on the predicted pixel.
+**This section recorded a residue and now records a correction:
+[#108](https://github.com/aseeber/PyFiji/issues/108) is what moved it, and
+`dropdown_origin` is exact on all eight drop-downs.** What follows is the finding; §2a is the
+measurement that settled it and §2b is what is still open.
 
-The eighth does not:
+Parking the frame low at `1552,1137` is what makes eight clicks measure three branches:
+`Window` at 180 px still fits below its item, `Plugins` at 1194 px fits neither way, and six
+others flip above it.
 
 ```
 Plugins  item (1824,1168)-(1886,1187)   drop-down 216x1194
-         rule says   (1824, 246)
          Windows did (1886, 246)        +62 == the item's own width == its right edge
 ```
 
-The `y` is right — `1440 − 1194`, the monitor's bottom. Only the `x` is in question, and 1886
-is exactly the item's **right** edge.
+The `y` is `1440 − 1194`, the monitor's bottom. The `x` is exactly the item's **right** edge:
+with nowhere above or below to hang the drop-down, Windows stops trying to keep it under its
+item and slides it clear sideways instead. So the third branch is the only one that moves
+*both* coordinates, and the shift is a whole bar item because that is what clearing one costs.
 
-Four things bound this, and the third is why it is a residue rather than a one-line fix:
+Three things bound the reading:
 
 - **`Plugins` is the only drop-down that can reach this branch.** At 47 rows and 1194 px it
   fits neither the 1168 px above the band nor the 253 px below it. It reached that branch only
-  because the install added a 47th row; at 46 rows it fitted above, and `dropdown_origin`'s
-  docstring still says *"Fiji's tallest is `Plugins` at 46 rows and 1168 px, which fits a
-  1440-tall screen whole."*
+  because the install added a 47th row ([#105](https://github.com/aseeber/PyFiji/issues/105));
+  at 46 rows it fitted above, and the sentence *"Fiji's tallest is `Plugins` at 46 rows and
+  1168 px, which fits a 1440-tall screen whole"* is why the branch went four tickets with no
+  specimen at all.
 - **Measured three times**, on three separate passes, at the same pixel each time. A stray
   mouse drift would not reproduce.
-- **The rule is not wrong about Windows.** `tools/menupopup.py`'s owner-draw probe, driven at
-  Fiji's own parked `y` and swept across the 44→45 row boundary where the branch flips, lands
-  at the item's **left** edge in all seven cases:
+- **It is what invalidated the first two passes**, and that is the methodological finding —
+  see §3. Note the correction has *not* made identifying a menu by the rule safe: the rule now
+  answers with the *neighbour's* left edge in this branch, so it would be wrong in the same
+  direction that cost two passes.
 
-  ```
-  count 44   popup (1636,   18)-(1736, 1168)   1150 tall   rule (1636,  18)   OK   above
-  count 45   popup (1636,  264)-(1736, 1440)   1176 tall   rule (1636, 264)   OK   neither
-  count 56   popup (1636,   22)-(1736, 1440)   1418 tall   rule (1636,  22)   OK   neither
-  ```
+## 2a. Why the rule follows Fiji and not the probe, which took eleven cases and a control
 
-  So the probe and Fiji disagree about the same branch. Changing `dropdown_origin` to the
-  item's right edge would fix one Fiji reading and break seven probe cases that pass today.
-  What separates AWT's drop-down from a `MF_POPUP`-then-owner-draw one we build ourselves is
-  **not settled here**, and it is the next measurement rather than a conclusion.
-- **It is what invalidated the first two passes**, and that is the methodological finding.
+The reason this was a residue rather than a one-line fix is that
+`tools/menupopup.py --dropdown-probe`, on a menu bar of our own, lands at the item's **left**
+edge in the same branch. So one of the two instruments had to be wrong about the other's
+subject, and until #108 nobody knew which.
+
+`tools/menupopup.py --dropdown-sweep` is thirteen cases against that, committed as
+[`menupopup-dropdown-sweep.tsv`](menupopup-dropdown-sweep.tsv). The first is Fiji's `Plugins`
+replicated as closely as a probe can be built — the item rect **identical** at
+`(1824,1168)-(1886,1187)`, 47 rows with separators at 7 and 40, a 1194 px popup, the same
+monitor, the same branch — and it takes the left edge. Nine more change one thing each:
+
+| what changed | edge taken |
+| --- | --- |
+| nothing — Fiji's `Plugins` replicated | left |
+| no separators; narrow rows; bar item 2 rather than 5 | left |
+| `AwtMenu::AddItem`'s one-step `MF_OWNERDRAW \| MF_POPUP` | left |
+| 45 rows, 44 rows (both fit above) | left |
+| a real `SendInput` **click** rather than `SC_KEYMENU` | left |
+| the bar item asking for the band's 19 px rather than a row's 26 | left |
+
+So it is not the `HMENU`'s shape, not how the item is created, not the height the bar item
+requests, and not the gesture. (Nor the process's DPI awareness — Python here is
+`DPI_AWARENESS_UNAWARE`, as a Java 8 JVM is — nor `SM_MENUDROPALIGNMENT`, which is 0.) **The
+ticket's own first suggestion was the creation style, and it is measured not to be it.**
+
+What *does* reproduce Fiji's pixel is Windows' positioner driven with no menu bar at all:
+
+```
+TrackPopupMenuEx, rcExclude = the bar item   1824,1168,1886,1187   222x1194   at (1886, 198)
+CONTROL: no rcExclude                        1824,1168,1886,1187   222x1194   at (1824, 198)
+```
+
+**The control is what makes that a measurement**: same call, same point, same popup, and the
+only difference is the exclude rectangle. So Fiji's 1886 is Windows' ordinary "keep clear of
+the excluded rectangle", and AWT's bar item is excluded from its drop-down where ours is not.
+
+Two things that call is **not** evidence for, both of which a careless reading would take:
+
+- **Its `y` is the work area's**, 1392 here, where a menu-bar drop-down clamps to the
+  **monitor**. 198 against 246 — reading both coordinates would put a drop-down 48 px high.
+- **It excludes always.** Handed the 44-row popup that *fits above*, it still slides right,
+  where Fiji's menu bar keeps the left edge. It agrees with Fiji on one branch of two.
+
+So the sweep names *what* the sideways move is and not *when* Windows chooses to make it. The
+rule follows Fiji because Fiji is the fidelity target (ADR 0001) and the probe is an
+instrument; the probe's fits-neither case is now a **deliberate** disagreement, printed as
+`DIVERGES-AS-MEASURED` and asserted as one in
+`test_where_a_menu_bar_of_our_own_and_awts_disagree`.
+
+## 2b. What #108 leaves open
+
+- **Why AWT's bar item is excluded and ours is not.** Eleven cases say what it is not. The
+  next thing to try is a second Fiji specimen: `PYFIJI_FIJI_AT` takes an arbitrary point, so
+  parking the frame elsewhere puts *other* menus in the third branch and would say whether
+  this is the branch or that menu.
+- **Both horizontal clamps, from Fiji.** Still the probe's, and the third branch's clamp is
+  measured by nobody — what Windows does when sliding clear would overrun the monitor's right
+  edge is unknown, and the rule borrows the other branches' answer for it.
+- **The below branch's `<=`.** Its counterpart on the above branch *is* measured — Fiji's
+  46-row `Plugins` had `item[1] − height` come to exactly 0 and flipped above rather than
+  falling through — but no drop-down here lands its bottom exactly on the monitor's bottom
+  while hanging below its item. It is the one surviving mutant against this function, it
+  predates #108, and settling it needs a particular height at a particular parked `y`.
+- **The four `NOT REACHED` popups** of §6, which one click on `Plugins` would close.
 
 ## 3. Never identify a subject with the rule under test
 
@@ -218,11 +285,13 @@ compare 111 popups and report on 115.
 
 ## What this does not say
 
-- The `Plugins` placement divergence is **one subject in one branch**, and what separates AWT's
-  drop-down from our own probe's is unmeasured. `dropdown_origin` is unchanged.
+- The third branch has **one Fiji specimen**, `Plugins`, and the rule now follows it. What
+  separates AWT's drop-down from our own probe's is still unmeasured — §2a says what it is not
+  and §2b what would settle it.
 - **One parked position.** All eight drop-downs were measured with the frame at `1552,1137`, so
-  the below-branch has one specimen (`Window`) and the two horizontal clamps have none from
-  Fiji — they remain the probe's, as `dropdown_origin`'s docstring says.
+  the below-branch has one specimen (`Window`), the fits-neither branch has one (`Plugins`) and
+  the two horizontal clamps have none from Fiji — they remain the probe's, as
+  `dropdown_origin`'s docstring says.
 - **One monitor, 2560×1440 at 100%.** Nothing here exercises the scroll clamp, and the second
   screen at 150% is untouched.
 - **`File ▸ Open Recent`'s width is still not assertable from anything committed.** Its fifteen

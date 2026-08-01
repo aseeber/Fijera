@@ -57,6 +57,7 @@ import pytest
 from pyfiji import fiji_menubar as fm
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import menupopup as mp                                            # noqa: E402
 import menutree as mt                                              # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -88,12 +89,16 @@ MISSING_ROWS = {}
 #: and miss the width. Both agree now, over all 111 popups and all 1235 rows.
 NARROWED_BY_A_MISSING_ROW = set()
 
-#: `Plugins`' drop-down, the one placement disagreement in the whole tree. The rule says the
-#: item's left edge; Windows put it at the item's **right** edge, which is 62 px along and is
-#: exactly the width of the `Plugins` bar item. Reproduced on three separate passes.
+#: `Plugins`' drop-down: the only one in the tree that fits neither below its bar item nor
+#: above it, so the only one that reaches `dropdown_origin`'s third branch. Windows put it at
+#: the item's **right** edge, 62 px along and exactly the width of the `Plugins` bar item,
+#: on three separate passes. This was the one placement disagreement in the whole tree until
+#: [#108](https://github.com/aseeber/PyFiji/issues/108) corrected the rule to it.
 PLUGINS_ITEM = (1824, 1168, 1886, 1187)
 PLUGINS_DROPDOWN_AT = (1886, 246)
 PLUGINS_DROPDOWN_SIZE = (216, 1194)
+#: How far right of the item's left edge it landed. Still named, because the rule's other two
+#: branches use the left edge and this is the difference between them.
 PLUGINS_RULE_OFFSET = 62
 
 
@@ -112,6 +117,117 @@ def _bar():
                    at=tuple(int(r[k]) for k in ("left", "top", "right", "bottom")))
               for r in rows if r["kind"] == "round"]
     return ambient, items, rounds
+
+
+def _sweep():
+    """`docs/wayfinder/menupopup-dropdown-sweep.tsv`, one dict per case (#108)."""
+    rows = list(csv.DictReader(io.open(REPO / mp.DROPDOWN_SWEEP_TSV, encoding="utf-8"),
+                               delimiter="\t"))
+    tuples = ("item", "size", "at", "rule", "monitor")
+    return [{**r, **{k: tuple(int(v) for v in r[k].split(",")) for k in tuples}}
+            for r in rows]
+
+
+def test_no_menu_bar_of_our_own_slides_clear_of_its_item_whatever_is_varied():
+    """The ten menu-bar cases of #108's sweep, and they are a **negative** result.
+
+    `dropdown_origin`'s third branch is Fiji's, and Fiji's is the item's right edge. A
+    menu bar we build ourselves takes the *left* edge in every one of ten cases — one of
+    which carries Fiji's own item rect, Fiji's own 1194 px popup height and Fiji's own
+    47 rows with separators at 7 and 40. So the divergence is not the `HMENU`'s shape, not
+    which bar item, not how the item is created, not the height the bar item asks for and
+    not the gesture.
+
+    Asserted rather than left in a console log, because the value here is the *absence* of
+    a difference: ten cases that all agree say nothing at all if nobody can re-check that
+    they were ten different cases, on the inputs they claim.
+
+    **The replication is named rather than searched for.** The first cut asked whether *some*
+    row carried Fiji's item rect and popup height, and a mutant that changed the replicated
+    row's height survived — because `narrow rows` carries the same item and the same height
+    too, so the search found a different row and passed. A row identified by the properties
+    under test is the same circularity `which_bar_item` was fixed for, one file over.
+    """
+    rows = {r["case"]: r for r in _sweep()}
+    bar = [r for r in rows.values() if r["how"] == "menu-bar"]
+    assert len(bar) == 10
+    assert {r["edge"] for r in bar} == {"left"}
+    assert all(r["at"][0] == r["item"][0] for r in bar), "every one at the item's left"
+    # Ten distinct cases, and every row in the file accounted for by its instrument.
+    assert len(rows) == 13
+    assert sorted(r["how"] for r in rows.values()) == (
+        ["control"] + ["menu-bar"] * 10 + ["positioner"] * 2)
+    # And the case that claims to be Fiji's really is, on all four of its inputs.
+    fiji = rows["Fiji's Plugins replicated"]
+    assert fiji["item"] == PLUGINS_ITEM
+    assert fiji["size"][1] == PLUGINS_DROPDOWN_SIZE[1] == 1194
+    assert fiji["monitor"] == (0, 0, 2560, 1440)
+    assert fiji["rule"] == PLUGINS_DROPDOWN_AT, "so the rule wanted Fiji's answer"
+    assert fiji["at"] == (PLUGINS_ITEM[0], PLUGINS_DROPDOWN_AT[1]), "and Windows did not"
+
+
+def test_the_probes_divergence_allowance_is_spent_on_one_branch_and_no_other():
+    """`--dropdown-probe`'s one allowance, driven as a function rather than through a menu.
+
+    The rule is Fiji's, so the probe's fits-neither case is *expected* to disagree with it
+    and prints `DIVERGES-AS-MEASURED` instead of `WRONG`. An allowance like that is only
+    safe if it is narrow, and this is the truth table that says it is: granted to the one
+    named branch, and only for the one wrong answer that branch is known to give.
+
+    **Why this is a test at all.** The decision used to be a branch inside a loop that only
+    runs with a real desktop under it, so no test could reach it — the position #109 found
+    three surviving mutants in, in `command_survey`'s reporting. Two mutants survived here
+    for the same reason before `dropdown_probe_verdict` was lifted out.
+    """
+    item, at = PLUGINS_ITEM, PLUGINS_DROPDOWN_AT
+    left, right = (item[0], at[1]), (item[2], at[1])
+    verdict = mp.dropdown_probe_verdict
+    assert "fits neither" in mp.PROBE_DIVERGES
+    # The one case it is granted for, and the one answer it is granted for.
+    assert verdict("fits neither", item, left, right) == "DIVERGES-AS-MEASURED"
+    assert verdict("fits neither", item, left, left) == "OK   ", "agreement is not spent"
+    assert verdict("fits neither", item, left, (item[2] + 1, at[1])) == "WRONG"
+    assert verdict("fits neither", item, left, (item[2], at[1] + 1)) == "WRONG", "the y"
+    # And not for any other branch, whose names are the probe's own case list.
+    for other in [name for name, *_ in mp.DROPDOWN_CASES if name not in mp.PROBE_DIVERGES]:
+        assert verdict(other, item, left, right) == "WRONG", other
+        assert verdict(other, item, left, left) == "OK   ", other
+    assert len(mp.PROBE_DIVERGES) == 1, "one branch, so a second needs its own reason"
+
+
+def test_the_exclude_rect_is_what_slides_a_popup_clear_and_the_control_says_so():
+    """The positive half: Windows' positioner, and the row that isolates the cause (#108).
+
+    `TrackPopupMenuEx` handed the bar item as `TPMPARAMS.rcExclude` puts Fiji's own popup
+    on Fiji's own x. The **control** — the same call at the same point with no `TPMPARAMS`
+    at all — puts it on the item's left edge, so the exclusion is the cause rather than the
+    call.
+
+    And two things the call is *not* evidence for, both asserted so they cannot be quoted
+    away. Its `y` is the **work area's** where a drop-down's is the monitor's. And it
+    excludes *always*: the `44 rows` case fits above and it still slides right, where
+    Fiji's menu bar keeps the left edge. One branch of two, one coordinate of two — which
+    is exactly why the rule's third branch is Fiji's reading and not this call's.
+    """
+    rows = {r["case"]: r for r in _sweep()}
+    excluded = rows["TrackPopupMenuEx, rcExclude"]
+    control = rows["CONTROL: no rcExclude"]
+    assert excluded["item"] == control["item"] == PLUGINS_ITEM
+    assert excluded["size"] == control["size"], "the same popup, so only the rect differs"
+    assert excluded["at"][0] == PLUGINS_ITEM[2] == PLUGINS_DROPDOWN_AT[0], "Fiji's x"
+    assert control["at"][0] == PLUGINS_ITEM[0], "and without the rect, the left edge"
+    assert excluded["at"][0] - control["at"][0] == PLUGINS_RULE_OFFSET
+
+    # Not the y: both TrackPopupMenuEx rows stop short of the monitor's bottom.
+    assert excluded["at"][1] == control["at"][1]
+    assert excluded["at"][1] + excluded["size"][1] < excluded["monitor"][3]
+    assert PLUGINS_DROPDOWN_AT[1] - excluded["at"][1] == 48
+
+    # Nor the branch: this one fits above and is still slid sideways.
+    fits_above = rows["...and 44 rows, which FIT above"]
+    assert fits_above["item"][1] - fits_above["size"][1] >= fits_above["monitor"][1]
+    assert fits_above["at"][0] == fits_above["item"][2], "slid anyway"
+    assert fits_above["rule"][0] == fits_above["item"][0], "where the rule keeps the left"
 
 
 def _tree_with_install():
@@ -211,54 +327,71 @@ def test_fijis_menu_bar_is_still_the_eight_rects_the_port_carries():
     assert ambient["monitor"] == (0, 0, 2560, 1440)
 
 
-def test_seven_of_the_eight_dropdowns_are_exactly_where_dropdown_origin_says():
-    """`dropdown_origin`'s two main branches, on Fiji's own bar, at one parked position.
+def test_all_eight_dropdowns_are_exactly_where_dropdown_origin_says():
+    """All three of `dropdown_origin`'s branches, on Fiji's own bar, at one parked position.
 
-    Parking the frame low is what makes eight clicks measure two branches: `Window` at 180 px
-    still fits below its item, and the other seven have to flip above it. Both are exact.
+    Parking the frame low is what makes eight clicks measure three branches: `Window` at
+    180 px still fits below its item, `Plugins` at 1194 px fits neither way, and the other
+    six flip above it. All eight are exact.
 
-    `Plugins` is excluded and has its own test — it is the only drop-down that fits **neither**
-    way, and it is the only one that disagrees.
+    **This used to exclude `Plugins` and be called `test_seven_of_the_eight_...`** — it was
+    the one drop-down whose placement the rule got wrong, and #108 corrected the rule to it.
+    Keeping every menu in one loop is the point: the excluded case is where a rule quietly
+    stops being checked, so the third branch is now asserted by the same line as the others
+    and `Plugins` is named below only to prove it was really in the loop.
     """
     ambient, items, rounds = _bar()
     popups, _rows, _ = _reference()
     by_name = {p["path"]: p for p in popups.values() if "." not in p["index_path"]}
     checked = []
     for r in rounds:
-        if r["which"] == "Plugins":
-            continue
         row = by_name[r["which"]]
         size = (int(row["win_w"]), int(row["win_h"]))
         item = items[mt.BAR_LABELS.index(r["which"])]
         assert fm.dropdown_origin(item, size, ambient["monitor"]) == r["at"][:2], r["which"]
         checked.append(r["which"])
-    assert sorted(checked) == ["Analyze", "Edit", "File", "Help", "Image", "Process",
-                              "Window"]
+    assert sorted(checked) == ["Analyze", "Edit", "File", "Help", "Image", "Plugins",
+                               "Process", "Window"]
+    # And that the loop really covered all three branches rather than one of them eight
+    # times: a green run over eight `above` cases would say nothing about the other two.
+    assert [r["which"] for r in rounds
+            if r["at"][:2] == PLUGINS_DROPDOWN_AT] == ["Plugins"], "the third branch"
+    assert [r["which"] for r in rounds
+            if r["at"][1] == items[mt.BAR_LABELS.index(r["which"])][3]] == ["Window"]
 
 
-def test_the_eighth_dropdown_sits_62_px_right_of_the_rule_and_here_is_that_number():
-    """`Plugins` is 62 px right of where `dropdown_origin` puts it, and 62 is the item's width.
+def test_the_eighth_dropdown_slides_62_px_clear_of_its_item_and_the_rule_now_says_so():
+    """`Plugins` lands 62 px right of its item's left edge, and 62 is the item's own width.
 
-    The one placement disagreement in 115 popups, and the residue this ticket leaves rather
-    than papers over. What is and is not established:
+    **This test used to record a residue and now records a correction** — the rule's third
+    branch is the item's *right* edge, so all eight of Fiji's drop-downs agree with
+    `dropdown_origin` and #73's one placement disagreement is closed.
+    [#108](https://github.com/aseeber/PyFiji/issues/108) is what moved it. What is
+    established:
 
     * **Measured, three times.** Three separate passes each put the drop-down at
-      `(1886, 246)` where the rule says `(1824, 246)`. The `y` is right — `1440 - 1194`, the
-      monitor's bottom — so only the `x` is in question, and 1886 is exactly the item's
-      **right** edge.
+      `(1886, 246)`. The `y` is `1440 - 1194`, the monitor's bottom; 1886 is exactly the
+      item's **right** edge, so the drop-down clears the item it hangs off rather than
+      covering it.
     * **`Plugins` is the only drop-down that can reach this branch**, at 47 rows and 1194 px
       against the 1168 px above the band and the 253 px below it. It reached it only because
       the install added a 47th row; at 46 it fitted above and this was invisible.
-    * **The rule is not wrong about Windows.** `tools/menupopup.py`'s owner-draw probe, driven
-      at Fiji's own parked `y` and swept across the 44→45 row boundary where the branch
-      flips, lands at the item's **left** edge in all seven cases. So the probe and Fiji
-      disagree, and this is not a one-line fix to `dropdown_origin` — changing it would break
-      the seven probe cases that currently pass.
+    * **The mechanism is Windows' exclude rectangle, with a control.** `TrackPopupMenuEx`
+      handed this same item rect as `TPMPARAMS.rcExclude` puts this same 1194 px popup at
+      **1886**; the same call with no exclude rect puts it at **1824**. So what moves it is
+      the exclusion, and the reading is Windows' own arithmetic rather than a coincidence.
+    * **A menu bar of our own is not excluded from its item, and that is now a measurement.**
+      Ten menu-bar cases (`tools/menupopup.py --dropdown-sweep`) keep the item's left edge,
+      including one carrying *this* item rect and *this* popup height. The rule follows Fiji
+      because Fiji is the fidelity target; see
+      `test_where_a_menu_bar_of_our_own_and_awts_disagree`.
     * **It is why the first two passes were thrown away.** Menu-bar items abut, so the
       `Plugins` item's right edge *is* the `Window` item's left edge — and identifying the
       clicked menu with `dropdown_origin` therefore matched 55 of `Plugins`' popups to
       `Window`, twice, reporting a match "by the rule" both times. `which_bar_item` now keys
-      on the popup's shape instead. **Never identify a subject with the rule under test.**
+      on the popup's shape instead. **Never identify a subject with the rule under test** —
+      and note the correction has not made that safe: the rule now returns the *neighbour's*
+      left edge in this branch, so identifying by it would be wrong in the same direction.
     """
     ambient, items, rounds = _bar()
     popups, _rows, _ = _reference()
@@ -268,10 +401,13 @@ def test_the_eighth_dropdown_sits_62_px_right_of_the_rule_and_here_is_that_numbe
     assert (int(plugins["at_x"]), int(plugins["at_y"])) == PLUGINS_DROPDOWN_AT
 
     rule = fm.dropdown_origin(PLUGINS_ITEM, PLUGINS_DROPDOWN_SIZE, ambient["monitor"])
-    assert rule == (PLUGINS_ITEM[0], PLUGINS_DROPDOWN_AT[1]), "y agrees, x does not"
-    assert PLUGINS_DROPDOWN_AT[0] - rule[0] == PLUGINS_RULE_OFFSET
+    assert rule == PLUGINS_DROPDOWN_AT, "the rule is Fiji's, x and y"
+    assert PLUGINS_DROPDOWN_AT[0] - PLUGINS_ITEM[0] == PLUGINS_RULE_OFFSET
     assert PLUGINS_RULE_OFFSET == PLUGINS_ITEM[2] - PLUGINS_ITEM[0], "the item's own width"
     assert PLUGINS_DROPDOWN_AT[0] == PLUGINS_ITEM[2], "the item's right edge"
+    # The other two branches keep the item's left edge, so the third is the odd one and the
+    # difference between them is not a rounding: it is a whole bar item.
+    assert PLUGINS_RULE_OFFSET > 0
 
     # It fits neither below nor above, which is what makes it the only one here.
     assert PLUGINS_ITEM[3] + PLUGINS_DROPDOWN_SIZE[1] > ambient["monitor"][3]
