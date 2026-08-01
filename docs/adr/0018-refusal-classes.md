@@ -325,3 +325,33 @@ one number in it does not.
   every row-for-row comparison, because the tree is byte-identical. §5's *"each build ticket
   lowers it"* was written about the count; what the count does in practice is notice a row that
   stopped answering. `docs/wayfinder/tree-closed.md` §6.
+
+## Addendum, #76: the axis was the namespace and the code said the jar
+
+[The seven rows that are neither ij1's nor the bridge's](https://github.com/aseeber/PyFiji/issues/76)
+found `executer.register_menu_rows` branching on
+
+    jar = menus.get_jar_file_for_menu_entry(label)
+    if jar is not None and not entry.startswith("ij."):
+
+where §3 and `docs/wayfinder/jar-plugins.md` both say the branch is on the **entry's
+namespace** and that the jar is only how the sentence names a place. The conjunct was
+harmless when #69 wrote it, because a `plugins.config` was then the only way a non-`ij.` class
+reached the command table. #76 made it wrong three times over — `IJ1Helper.addCommand`
+installs five rows without writing `menuEntry2jarFile`, `MenuRefresher` puts two Fiji classes
+in by hand, and one row had been wrong all along: **`Plugins ▸ wrmtrck ▸ wrMTrck `**, out of a
+loose `plugins/wrmtrck/wrMTrck_.class`, was refusing as `NotBuilt` and so promising a ticket
+that will never come.
+
+The conjunct is gone and the sentence names the jar only when there is one. §2's own words are
+what decide it: `NotBuilt` is *"wait for a ticket"* and `NotIj1` is *"stop waiting"*, and
+nothing here is going to transcribe `fiji.plugin.trackmate.TrackMateRunner`.
+
+**The partition is 1066 rows and eight buckets on the team's install**, where #74 measured
+1059: `57 runs / 366 NotBuilt / 54 NeedsMechanism / 435 NotIj1 / 140 ladder / 1
+item-state-only / 12 popup / 1 silent`. Two of the seven new rows changed a *class* rather
+than adding one, because `MenuRefresher.overrideCommands` retargets `Compile and Run...` and
+`Memory & Threads...` at `sc.fiji.compat` — measured in `command-inventory.tsv` since #65 and
+unconnected to a mechanism until now. And **one of the seven runs**:
+`Tracks for TrackMate (807K)` is `ij.plugin.URLOpener("…")`, so the run count went 56 → 57 for
+a row nobody had to build.

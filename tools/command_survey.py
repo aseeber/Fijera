@@ -123,14 +123,17 @@ SILENT_ROW_RATCHET = 1
 #: How many rows **Fiji** has that PyFiji does not — the converse ratchet, and the direction
 #: this tool did not have until [#74](https://github.com/aseeber/PyFiji/issues/74).
 #:
-#: Seven, in five popups, and every one of them is
-#: [#76](https://github.com/aseeber/PyFiji/issues/76)'s: `File ▸ Import ▸ N5`,
+#: **Zero as of [#76](https://github.com/aseeber/PyFiji/issues/76)**, which built the seven
+#: rows this literal used to name — and so this is the first ticket where the two ratchets
+#: cannot both be lowered any further by building anything: `SILENT_ROW_RATCHET` needs a
+#: mechanism and this one needs nothing.
+#:
+#: The seven were `File ▸ Import ▸ N5`,
 #: `File ▸ Open Samples ▸ Tracks for TrackMate (807K)`, `Plugins ▸ Install PlugIn...`,
 #: `Plugins ▸ Shortcuts ▸ *recent commands`, and `Plugins ▸ Tracking`'s `TrackMate`,
-#: `Load a TrackMate file` and `Manual tracking with TrackMate`. Five come from a
-#: `plugins.config` inside a jar in `jars/`, which `Menus.getPlugins()` cannot reach; one is
-#: declared in no config in the install's 576 jars; one names a Fiji class the preferences
-#: reader cannot resolve.
+#: `Load a TrackMate file` and `Manual tracking with TrackMate`. They came from **three**
+#: Fiji-side mechanisms and not from the patcher's extra-jar loop three tickets had credited
+#: — `pyfiji.fiji_hooks` has the reading and `docs/wayfinder/seven-rows.md` the argument.
 #:
 #: **Only asserted with `--ijpath`.** Without an install the shortfall is the whole of what
 #: an install contributes — 674 of the 1274 rows — so a bare run prints the number and says
@@ -139,7 +142,7 @@ SILENT_ROW_RATCHET = 1
 #:
 #: A literal for `SILENT_ROW_RATCHET`'s reason: read off `len()` it would be a tautology,
 #: and the point is that a ticket which stops building a row has to come here and say so.
-MISSING_ROW_RATCHET = 7
+MISSING_ROW_RATCHET = 0
 
 #: The rows where Fiji's accelerator is **not** ij1's, so PyFiji reproducing ij1 disagrees
 #: with the fidelity target. One row, and it is measured rather than reasoned:
@@ -675,8 +678,10 @@ def pyfiji_rows():
     """`(leaves, commands)` — the rows every pane but the converse one is over.
 
     `STRUCTURAL` is the same filter `leaves()` applies to the measurement, so the two sides
-    of every count in this file are decided by one tuple. 1059 leaves out of 1267 rows on
-    the team's install; 519 out of 600 with no install at all.
+    of every count in this file are decided by one tuple. 1066 leaves out of 1274 rows on
+    the team's install — the whole of the measurement as of
+    [#76](https://github.com/aseeber/PyFiji/issues/76) — and 519 out of 600 with no install
+    at all.
     """
     rows, commands = pyfiji_tree()
     return [r for r in rows if r["kind"] not in STRUCTURAL], commands
@@ -1030,7 +1035,8 @@ def report_converse(report, ours, drifted):
     Everything above this in `pane_pyfiji` asks *"is what PyFiji shows Fiji's?"*. This asks
     *"is what Fiji shows PyFiji's?"* — which was a note reading *"PyFiji puts 1059 on
     screen"* and is now a ratchet, because the Destination is a claim about **every** row and
-    a note cannot go red. See `MISSING_ROW_RATCHET`.
+    a note cannot go red. **The ratchet is 0 as of #76**, so the two directions are the same
+    assertion from here. See `MISSING_ROW_RATCHET`.
     """
     print()
     print("== converse: every row Fiji shows, in Fiji's order ==")

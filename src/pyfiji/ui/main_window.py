@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
-from pyfiji import fiji_bridge, fiji_menubar
+from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar
 from pyfiji.ij1 import executer, image_plus, imagej, macro_installer, menus
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
@@ -305,6 +305,23 @@ class MainWindow(QWidget):
         # since a `StartupMacros` first declared a `Popup Menu`. So the order is the
         # transcription, and `menu_bar()` above it is `addMenuBar` having returned.
         menus.menu_bar()                                         # ImageJ.java:162
+        # **Fiji's class-path `plugins.config` sweep, the moment ij1's tree is
+        # finished** ([#76](https://github.com/aseeber/PyFiji/issues/76)).
+        # `net.imagej.legacy.DefaultLegacyHooks.addMenuItem` is told about every row ij1
+        # adds and takes `File>Quit` — ij1's deliberate *last* row, `Menus.java:265-267` —
+        # as the signal to read `ClassLoader.getResources("plugins.config")` and hand each
+        # line to `IJ1Helper.addCommand`. That is the five rows out of `jars/`, and firing
+        # it here rather than inside `add_menu_bar` is observably the same: nothing between
+        # `menu_bar()` returning and this line touches `File ▸ Import`,
+        # `File ▸ Open Samples` or `Plugins ▸ Tracking`. The dependency decides where the
+        # call lives — `ij1/` is transcription and may not import a reading of somebody
+        # else's bytecode — which is `fiji_bridge`'s rule from this same method.
+        #
+        # **One class path, scanned once.** All three of #76's mechanisms ask the same
+        # question of the same 546 jars, and Fiji asks it of one class loader; scanning per
+        # mechanism would pay `fiji_hooks.class_path`'s cost three times for one answer.
+        class_path = fiji_hooks.class_path(menus.imagej_path())
+        fiji_hooks.add_menu_items(menus, class_path)
         menus.install_popup_menu()                               # ImageJ.java:164
         menus.install_startup_macro_set()                        # ImageJ.java:193
         ij1_toolbar.restore_tools()                              # Fiji's own call
@@ -321,6 +338,20 @@ class MainWindow(QWidget):
         # already forced.
         if menus.get_plugins() is not None:
             fiji_bridge.install(menus)
+        # **`runAfterRefreshMenus`, and with it the other two of #76's mechanisms.**
+        # `sc.fiji.compat.MenuRefresher` is a `LegacyPostRefreshMenus` service, so
+        # `DefaultLegacyHooks.runAfterRefreshMenus()` runs it once the bridge's own service
+        # list exists — hence after `fiji_bridge` here. It inserts
+        # `Plugins ▸ Install PlugIn...` in front of the `Plugins` menu's first separator,
+        # retargets two commands `IJ_Props.txt` gave ij1 classes, and calls
+        # `fiji.Main.installRecentCommands` for `Plugins ▸ Shortcuts ▸ *recent commands`.
+        #
+        # **Its position cannot change a row here and that is measured, not assumed.** The
+        # `*recent commands` row appends to `Plugins ▸ Shortcuts`, where the bridge has no
+        # rows at all, and the `Plugins` insert is a *search* for the first separator, which
+        # sits above everything an install adds. So the two orders are indistinguishable —
+        # spelled Fiji's way anyway, because the next mechanism to arrive here may not be.
+        fiji_hooks.run(menus, class_path)
         # **Register whatever the tree now holds, or the rows are labelled, enabled and
         # silent.** `executer._register_builtins` runs at *import*, when the command table is
         # still empty, so every row added after it is invisible to the registry. #71 put this

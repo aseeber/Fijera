@@ -113,21 +113,29 @@ The other six:
 
 **Five come from a `plugins.config` inside a jar in `jars/`** — `TrackMate-7.11.1.jar`
 (4 rows) and `n5-ij-3.2.3.jar` (1). `Menus.getPlugins()` lists `plugins/` and nothing else,
-and both jars would fail its `hasUnderscore` test anyway. They arrive through a **fourth**
+and both jars would fail its `hasUnderscore` test anyway. ~~They arrive through a **fourth**
 patcher rewrite, `LegacyExtensions.addExtraPlugins`, which appends
-`IJ._hooks.handleExtraPluginJars()` to `Menus.jarFiles` at the bottom of `getPlugins()` —
-so they then go through ij1's own `installJarPlugin`, and the same method also teaches
-`getConfigurationFile` to accept a **directory** and `getSubmenuName` to return null for an
-extra jar.
+`IJ._hooks.handleExtraPluginJars()` to `Menus.jarFiles` at the bottom of `getPlugins()`.~~
+**[#76](https://github.com/aseeber/PyFiji/issues/76) corrected that**: the loop exists and
+returns an **empty list** here, and the rows come from `imagej-legacy`'s own re-reading of
+every `plugins.config` on the class path — `DefaultLegacyHooks.addMenuItem` firing on
+`File>Quit`, then `IJ1Helper.addCommand`. The tell was already in this repo:
+`Menus.menuEntry2jarFile` names no jar for any of the five, which is a fact about
+`installJarPlugin` never having seen them. See `docs/wayfinder/seven-rows.md`.
 
 **One is declared nowhere at all**: `Plugins ▸ Install PlugIn...`, class
 `sc.fiji.compat.PlugInInstaller`, which sits at index 6 immediately after ij1's own
 `Install...` (`IJ_Props.txt`'s `plug-in06`, `ij.plugin.PluginInstaller`) and before the
-separator. Two rows, two classes, two mechanisms.
+separator. Two rows, two classes, two mechanisms. **#76 found the declaration**: it is in
+Java, not in a config — `sc.fiji.compat.MenuRefresher.overrideCommands` inserts it in front
+of the `Plugins` menu's first separator. *"Declared nowhere"* was a conclusion from searching
+one kind of place, and the search that finds it is the same one widened from `plugins.config`
+entries to every entry in every jar.
 
-None of the six is this ticket's, and all six have the same shape — a jar scan of a
-directory ij1 never lists — so they leave together as one ticket rather than being absorbed
-here.
+None of the six is this ticket's, and ~~all six have the same shape — a jar scan of a
+directory ij1 never lists~~ **they turned out to be three mechanisms rather than one** — so
+they left together as one ticket, which is still the right unit even though the reason given
+for it was wrong.
 
 ## The underscore rule, and a jar the committed listing does not have
 

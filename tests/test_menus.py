@@ -2582,17 +2582,21 @@ MEASURED_BAR_ROWS = 1261
 #: differ on the row this ticket's accelerator comparison is about — Fiji's table maps 76 to
 #: `Focus Search Bar`, whose own row draws no accelerator at all.
 #:
-#: PyFiji shows 56 of these 57. The odd one is `Plugins ▸ Shortcuts ▸ *recent commands`
-#: (`Ctrl+9`, `IJ_Prefs.txt`'s `plugin03`), which is one of #76's seven — so the accelerator
-#: residue and the row residue are the same residue, counted twice.
+#: **PyFiji draws all 57 as of [#76](https://github.com/aseeber/PyFiji/issues/76).** The one
+#: it lacked was `Plugins ▸ Shortcuts ▸ *recent commands` (`Ctrl+9`), so the accelerator
+#: residue and the row residue were the same residue counted twice — and the mechanism that
+#: closed both is ij1's own `Menus.installPlugin`, called by a Fiji plugin. The `plugin03`
+#: line in the team's `IJ_Prefs.txt` is that call's *receipt* rather than its cause; see
+#: `menus.install_plugin`.
 MEASURED_ACCELERATORS = 57
 
 #: What PyFiji draws at ADR 0017's tiers 1 and 3, structure included. 600 is
 #: `LEAVES_WITH_TEAM_PREFS` plus 41 submenu titles and 40 separators — the bare tree reaches
-#: 41 of Fiji's 107 submenus because the other 66 are an install's. 1267 is 1059 leaves plus
-#: all 107 and all 101, the popup's separator among them.
+#: 41 of Fiji's 107 submenus because the other 66 are an install's. **1274 as of #76** — 1066
+#: leaves plus all 107 and all 101, the popup's separator among them, which is the whole of
+#: `command-inventory.tsv` and so the same number as the reference.
 BARE_ROWS_WITH_TEAM_PREFS = 600
-ROWS_WITH_INSTALL = 1267
+ROWS_WITH_INSTALL = 1274
 
 
 def built_window(home=None, prefs_file=None):
@@ -2666,20 +2670,24 @@ def test_pyfijis_rows_are_fijis_rows_in_fijis_order_separators_included(app):
     assert len(d.missing) == MEASURED_BAR_ROWS - BARE_ROWS_WITH_TEAM_PREFS
 
 
-def test_every_row_fijis_bar_has_pyfiji_builds_bar_the_seven(app):
-    """**Tier 3, and the ratchet this ticket owns.** The converse, on the team's install.
+def test_every_row_fijis_bar_has_pyfiji_builds_bar_all_of_them(app):
+    """**Tier 3, and the ratchet is at zero.** The converse, on the team's install.
 
-    Seven rows, in five popups, and every one is
-    [#76](https://github.com/aseeber/PyFiji/issues/76)'s — five from a `plugins.config`
-    inside a jar in `jars/` that `Menus.getPlugins()` lists nowhere,
-    `Plugins ▸ Install PlugIn...` declared in no config among the install's 576 jars, and
-    `IJ_Prefs.txt`'s `plugin03` naming a Fiji class the preferences reader cannot resolve.
+    #74 left seven rows here and named them; [#76](https://github.com/aseeber/PyFiji/issues/76)
+    built all seven, so `d.missing` is empty and the list this test used to hold is gone
+    rather than shortened. What replaced it is **the whole reference**: every one of
+    `command-inventory.tsv`'s 1274 rows is on screen, in Fiji's order, with Fiji's
+    separators, and nothing is invented.
 
-    **Named rather than counted**, which is the difference between a ratchet and a budget: a
-    build ticket that lands one row and breaks another would keep the count at seven. And
-    `MISSING_ROW_RATCHET` in the tool is the same seven, checked in both directions there —
+    The seven were three mechanisms, none of them the extra-jar loop three tickets had
+    credited — see `pyfiji.fiji_hooks` and `docs/wayfinder/seven-rows.md`. Two of the three
+    can only be checked here, because both are gated on a class being *in the install*.
+
+    `MISSING_ROW_RATCHET` in the tool is the same zero, checked in both directions there —
     one of the two has to be the literal a lowering ticket edits, and it is the tool's,
-    because `--check` is what a reader runs.
+    because `--check` is what a reader runs. **At zero the two directions stop being
+    different assertions**, and that is the point: from here a dropped row and an invented
+    one both fail, and neither can hide inside an allowance.
     """
     if not FIJI_APP.is_dir():
         pytest.skip(f"no install at {FIJI_APP} — the converse assertion is a claim about "
@@ -2693,16 +2701,8 @@ def test_every_row_fijis_bar_has_pyfiji_builds_bar_the_seven(app):
     d = command_survey.compare_trees(command_survey.reference_rows(),
                                      rows, drifted={r.label for r in gained})
     assert d.invented == [] and d.unalignable == [] and d.mismatched == []
-    assert [r["path"] for r in d.missing] == [
-        "File > Open Samples > Tracks for TrackMate (807K)",
-        "File > Import > N5",
-        "Plugins > Shortcuts > *recent commands",
-        "Plugins > Install PlugIn...",
-        "Plugins > Tracking > TrackMate",
-        "Plugins > Tracking > Load a TrackMate file",
-        "Plugins > Tracking > Manual tracking with TrackMate",
-    ]
-    assert len(d.missing) == command_survey.MISSING_ROW_RATCHET
+    assert [r["path"] for r in d.missing] == []
+    assert len(d.missing) == command_survey.MISSING_ROW_RATCHET == 0
 
     # **And that every row still answers**, which is the half a row-for-row comparison cannot
     # see and #74's mutation pass is why it is here: stripping a jar row's label before keying
@@ -2800,7 +2800,7 @@ def test_the_accelerator_comparison_rebuilds_fijis_own_key_code(app):
     would be wrong about is the one nobody thought of. `accel_text()` rebuilds the sequence
     from the code instead, leaving one renderer on both sides.
 
-    Asserted over all 56 measured accelerators, and named on the two that make the point:
+    Asserted over all 57 measured accelerators, and named on the two that make the point:
     the bracket, and a shifted key where the flag is a column of its own rather than ij1's
     `+200` offset.
     """
@@ -2811,7 +2811,7 @@ def test_the_accelerator_comparison_rebuilds_fijis_own_key_code(app):
     assert command_survey.accel_text(by_path["Window > Show All"]) == "Ctrl+]"
     assert by_path["File > New > Text Window"]["accel_shift"] == "yes"
     assert command_survey.accel_text(by_path["File > New > Text Window"]) == "Ctrl+Shift+N"
-    # Every one of the 56 renders to something, and to Qt's spelling of the same modifiers.
+    # Every one of the 57 renders to something, and to Qt's spelling of the same modifiers.
     for row in ref:
         got = command_survey.accel_text(row)
         assert got.startswith("Ctrl+"), (row["path"], got)
@@ -2839,6 +2839,14 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     assert counted["item-state-only"] == 1, "`Autorun Examples`, and it is the only one"
     assert counted["the ladder"] == 100, "15 recent paths and 85 examples; no LUTs, no macros"
     assert counted["the popup installer's"] == 0, "the props popup is not the installer's"
+    # **And the refusal *split*, not only the total** — #76's mutation pass found that
+    # `if not entry.startswith("ij.")` could be replaced by `if True:` and nothing went red.
+    # The sum cannot see it, because turning every `NotBuilt` row into a `NotIj1` one keeps
+    # each row in exactly one bucket; ADR 0018's whole point is that those two make different
+    # *promises*, so the boundary between them has to be an assertion of its own. At this tier
+    # nothing an install supplies is here, so every non-`ij.` entry is the bridge's or Fiji's.
+    assert counted["NotBuilt"] == 365
+    assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
 
 
 # ---------------------------------------------------------------------------
@@ -2981,3 +2989,136 @@ def test_a_config_line_whose_only_comma_is_first_adds_nothing():
     # And the shape that *does* parse, so the test says what the guard is protecting.
     assert menus.parse_plugin_item('"Label",ij.plugin.Foo') == ("Label", "", False,
                                                                 "ij.plugin.Foo")
+
+
+# ===========================================================================
+# 9. The seven rows Fiji adds after ij1 has finished (#76)
+# ===========================================================================
+#
+# The mechanisms themselves are exercised in `tests/test_fiji_hooks.py`, at ADR 0017's
+# first and second tiers, against jars those tests write. What lives here is the one thing
+# only the install can say: **which rows come out, and where they sit.** Section 8's
+# converse assertion already proves the tree is Fiji's row for row, so these are the
+# positive statements a reader of
+# [#76](https://github.com/aseeber/PyFiji/issues/76) will come looking for, named rather
+# than implied by a diff being empty.
+
+
+def test_the_five_rows_from_a_jars_config_land_after_ij1s_own(app):
+    """TIER 3. The sweep's five rows, and each one's **neighbours** rather than its index.
+
+    Position is the claim worth making: every one of the five sits immediately after the
+    last row ij1's `installJarPlugins` put in that submenu and before the separator Fiji's
+    bridge adds in front of its own block. That is what
+    `DefaultLegacyHooks.addMenuItem` firing on `File ▸ Quit` — ij1's deliberate last row —
+    buys, and a sweep that ran *earlier* would put these rows first instead.
+
+    An index would be the same assertion in a form that breaks when an update site adds a
+    plugin; `command-inventory.tsv` holds the indices and section 8 compares against them.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — ADR 0017 §6 keeps this at tier 3")
+    rows, _ = built_window(FIJI_APP, WAYFINDER / "ij-prefs-fixture.txt")
+    by_menu = collections.defaultdict(list)
+    for row in rows:
+        parent, _, _ = row["path"].rpartition(" > ")
+        by_menu[parent].append(row["label"])
+
+    def around(menu, label, before=1, after=2):
+        """`label`'s neighbours in `menu` — the assertion, with no index in it."""
+        rows = by_menu[menu]
+        at = rows.index(label)
+        return rows[at - before:at + after]
+
+    assert around("Plugins > Tracking", "TrackMate") == [
+        "ToAST", "TrackMate", "Load a TrackMate file"]
+    assert around("Plugins > Tracking", "Manual tracking with TrackMate") == [
+        "Load a TrackMate file", "Manual tracking with TrackMate", "-"]
+    assert around("File > Import", "N5") == [
+        "Bio-Formats (Windowless)", "N5", "-"]
+    assert around("File > Open Samples", "Tracks for TrackMate (807K)") == [
+        "Sintered Alumina (2.6MB)", "Tracks for TrackMate (807K)", "-"]
+
+
+def test_the_five_answer_a_click_and_one_of_them_actually_runs(app):
+    """TIER 3, and the split is ADR 0018's: four `NotIj1`, one that **runs**.
+
+    `Tracks for TrackMate (807K)` is `ij.plugin.URLOpener("http://fiji.sc/samples/
+    FakeTracks.tif")` — an `ij.` class PyFiji has, reached through the same `(\"arg\")`
+    parse the other 30 `File ▸ Open Samples` rows take. So the sweep did not only add rows,
+    it added a **working** one, and `--check`'s run count went 56 → 57.
+
+    The other four name a class in a jar this project will not transcribe, which is
+    `NotIj1` and not `NotBuilt`: nothing is waiting on a ticket.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — ADR 0017 §6 keeps this at tier 3")
+    built_window(FIJI_APP, WAYFINDER / "ij-prefs-fixture.txt")
+    assert executer.COMMANDS["Tracks for TrackMate (807K)"][0] is not None
+    assert executer.answers("Tracks for TrackMate (807K)")
+    for label in ("TrackMate", "Load a TrackMate file", "Manual tracking with TrackMate",
+                  "N5"):
+        kind, _payload = executer.COMMANDS[label]
+        assert kind is executer.NotIj1, (label, kind)
+
+
+def test_menu_refreshers_two_rows_and_its_two_overrides(app):
+    """TIER 3. `Install PlugIn...` in front of `Plugins`' first separator,
+    `*recent commands` with `Ctrl+9` at the end of `Plugins ▸ Shortcuts`, and the two
+    command-table overrides that share the method with them.
+
+    The overrides are the half nobody had connected to a mechanism: `IJ_Props.txt` gives
+    `Compile and Run...` and `Memory & Threads...` ij1 classes, and the running instance's
+    table holds `sc.fiji.compat.*` for both. That has been in `command-inventory.tsv` since
+    #65 — asserted against the measurement here rather than against the code, so the claim
+    is about Fiji and not about the port.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — ADR 0017 §6 keeps this at tier 3")
+    rows, _ = built_window(FIJI_APP, WAYFINDER / "ij-prefs-fixture.txt")
+    plugins = [r["label"] for r in rows if r["path"].startswith("Plugins > ")
+               and r["path"].count(">") == 1]
+    assert plugins[5:8] == ["Install... ", "Install PlugIn...", "-"]
+
+    shortcuts = [r for r in rows if r["path"].startswith("Plugins > Shortcuts > ")]
+    assert shortcuts[-1]["label"] == "*recent commands"
+    assert shortcuts[-1]["accel"] == "Ctrl+9"
+
+    reference = {r["path"]: r for r in command_survey.reference_rows()}
+    for path, want in (("Plugins > Compile and Run...", "sc.fiji.compat.Compile_and_Run"),
+                       ("Edit > Options > Memory & Threads...", "sc.fiji.compat.Memory")):
+        assert reference[path]["entry"] == want, "the running instance's own table"
+        assert reference[path]["props_value"].endswith(
+            {"sc.fiji.compat.Compile_and_Run": "ij.plugin.Compiler",
+             "sc.fiji.compat.Memory": "ij.plugin.Memory"}[want]), "and what props declared"
+        assert menus.get_commands()[reference[path]["label"]] == want
+
+
+def test_the_extra_jar_loop_three_tickets_credited_is_inert_on_this_install(app):
+    """TIER 3, and **the correction this ticket turns on**, asserted rather than argued.
+
+    #68, #71 and #76's own body all recorded the five `jars/` rows as arriving through
+    `ij1-patcher`'s `LegacyExtensions.addExtraPlugins`, whose injected loop appends
+    `ij.IJ._hooks.handleExtraPluginJars()` to the Vector `installJarPlugins` walks. The
+    loop is real; it returns **nothing** here, because the base `LegacyHooks`
+    implementation reads `ij1.plugin.dirs` and otherwise `$HOME/.plugins`, no class in the
+    install overrides it, and that directory does not exist.
+
+    Two readings say so and neither needs a launch: `Menus.jarFiles` measured **100**, and
+    `get_plugins()` fills `_jar_files` with 100 out of `plugins/` alone. If they ever
+    disagree, an extra jar has arrived and this ticket's account of the five rows is the
+    thing to re-read.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — ADR 0017 §6 keeps this at tier 3")
+    env = {r["what"]: r["value"]
+           for r in command_survey.read_tsv("command-inventory-env.tsv")}
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    prefs.load(WAYFINDER / "ij-prefs-fixture.txt")
+    menus.reset_menu_bar()
+    menus.setup_plugins_and_macros_paths()
+    menus.get_plugins()
+    assert len(menus._jar_files) == int(env["Menus.jarFiles size"]) == 100
+    assert all(jar.startswith(menus.plugins_path()) for jar in menus._jar_files)
+    prefs.reset()

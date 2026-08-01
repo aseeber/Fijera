@@ -258,3 +258,57 @@ against the vendored floor's 501. Tier 2, the committed synthetic install, is wh
 first shows a row it must *not* invent: it has a `plugins/` folder, so the gate opens, but not
 the jars whose submenus 20-odd of these rows hang from, and §4's rule makes those simply
 absent.
+
+## Addendum, #76: the fourth source was not a directory, and reading the class path costs 123 ms
+
+[The seven rows that are neither ij1's nor the bridge's](https://github.com/aseeber/PyFiji/issues/76)
+**overturns the paragraph above.** `addExtraPlugins`' loop is real and it is **inert on the
+team's install**: `command-inventory-env.tsv` records `Menus.jarFiles size` as **100**, which
+is exactly what `plugins/` yields on its own, the base `LegacyHooks` reads `ij1.plugin.dirs`
+and otherwise `$HOME/.plugins`, nothing overrides it, and that directory does not exist. So
+there is no fourth *directory* and the rule this ADR gained from #69 was not the one under
+test.
+
+**The fourth source is the class path, and its reader is `imagej-legacy`.**
+`net.imagej.legacy.DefaultLegacyHooks.addMenuItem` waits until ij1 reports `File>Quit` — ij1's
+deliberate last row — and then reads `ClassLoader.getResources("plugins.config")`, handing each
+line to `IJ1Helper.addCommand`. Two more mechanisms follow from
+`sc.fiji.compat.MenuRefresher`, which `runAfterRefreshMenus` calls. All three are read off
+bytecode in `docs/wayfinder/seven-rows.md`; `pyfiji.fiji_hooks` carries them.
+
+**Two consequences for this ADR.**
+
+**1. §2's rule widens again, and this time to a *question* rather than a directory.** *"What
+is read must be read the way the running Fiji reads it"* now includes **who reads it**: the
+same 96 `plugins.config` files are parsed by ij1's `parse_plugin_item` and by the bridge's own
+regex, which disagree about a `[shortcut]` bracket and about whether a nested entry counts.
+Both readings are Fiji's, so PyFiji runs both — including where they produce a duplicate row,
+which they do on #75's fixture and on no jar in the install.
+
+**2. The 46 ms budget in §5 stands, and the class path is not inside it.** Measured warm,
+best of three, on the team's install:
+
+| | jars | scan | configs read | total |
+| --- | --- | --- | --- | --- |
+| `menus.add_menu_bar()`, the whole tree | — | — | — | **46 ms** |
+| `jars/` | 445 | 69 ms | 3 ms (2 configs) | 72 ms |
+| `plugins/` | 101 | 17 ms | 34 ms (94 configs) | 51 ms |
+| the class path, both roots | 546 | 85 ms | 38 ms (96 configs) | **123 ms** |
+
+So reading the class path costs **2.7× the whole rest of the tree**, and it is accepted rather
+than optimised away, for three reasons. **Fiji pays nothing for it** — its class loader already
+holds every jar open — so this is a cost of not being a JVM and not a cost of fidelity.
+**Nothing is cached**, which §5 already decided: a cache would have to be invalidated by
+`Help ▸ Update...` and nothing can watch that. And **the alternative is seven missing rows**,
+which the Destination does not allow.
+
+Two shapes were rejected on measurement. Opening every jar with `zipfile` is **800 ms** for
+`jars/` alone, because it builds an object per entry; walking the central directory's records
+in Python is **178 ms**; a `bytes.find` pre-test before walking any record is **85 ms**, on the
+identical answer. And **sweeping only `jars/` would save 51 of the 123 ms and cost the check**:
+the `plugins/` half contributes no row here, and it is the only thing that verifies the two
+readers agree about every label the install declares. A sweep restricted to where the rows
+turned out to be is the hand-picked list #76 was asked to avoid.
+
+**Tier 3's contribution is complete**: 1066 leaves and all 1274 rows of
+`command-inventory.tsv` on the team's install, against the vendored floor's 501.

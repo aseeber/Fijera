@@ -19,6 +19,15 @@ a way they were not: `kind` decides a row's identity in that comparison, `accel`
 lines in the TSV** is itself the assertion about order. See
 [`tree-closed.md`](tree-closed.md).
 
+**And PyFiji now shows all 1274 of them** ([#76](https://github.com/aseeber/PyFiji/issues/76)),
+so the diff's ratchet is **0** in both directions and every column above is under test on every
+row rather than on all but seven. Two columns did more work than anybody had asked of them
+while that ticket ran: the **empty `jar`** on five rows is what proved
+`Menus.installJarPlugin` never installed them, and the `entry`-versus-`props_value`
+disagreement on `Compile and Run...` and `Memory & Threads...` is a Fiji mechanism nobody had
+connected to a name. Both had been committed since #65. See
+[`seven-rows.md`](seven-rows.md).
+
 ## What is actually there
 
 **1066 leaves**, 107 submenus and 101 separators. Not 914: the command table is keyed by

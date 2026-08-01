@@ -760,17 +760,25 @@ worth reading before concluding that a measurement disagrees with ij1's source:
   does. And the `nMacros = 17` arithmetic #69 flagged as resting on an unchecked operand
   needs no operand — `installMacros` adds a transcribed **zero**, so the whole 17 is
   `installStartupMacroSet`'s.
-- **`LegacyExtensions.addExtraPlugins` also appends jars ij1 never lists.** Besides the sort,
-  it inserts at the bottom of `getPlugins()` a loop over
-  `ij.IJ._hooks.handleExtraPluginJars()` that does
-  `jarFiles.addElement(file.getAbsolutePath())` — so a jar outside `plugins/` joins the
-  Vector `installJarPlugins` walks, and its rows then come through **ij1's own**
-  `installJarPlugin`. On the team's install that is `jars/TrackMate-7.11.1.jar` and
-  `jars/n5-ij-3.2.3.jar`, 5 rows, both jars unreachable to `getPlugins()` twice over — wrong
-  directory, and no `_` in either file name. The same method strips `-sources.jar` from
-  `jarFiles`, teaches `getConfigurationFile` to accept a **directory** (reading
-  `<dir>/plugins.config`, else auto-generating), and makes `getSubmenuName` return null for
-  an extra jar.
+- **`LegacyExtensions.addExtraPlugins` also appends jars ij1 never lists — and that loop
+  does nothing here.** Besides the sort, it inserts at the bottom of `getPlugins()` a loop
+  over `ij.IJ._hooks.handleExtraPluginJars()` that does
+  `jarFiles.addElement(file.getAbsolutePath())`, so a jar outside `plugins/` would join the
+  Vector `installJarPlugins` walks and its rows would come through **ij1's own**
+  `installJarPlugin`. The same method strips `-sources.jar` from `jarFiles`, teaches
+  `getConfigurationFile` to accept a **directory** (reading `<dir>/plugins.config`, else
+  auto-generating), and makes `getSubmenuName` return null for an extra jar.
+
+  **[#76](https://github.com/aseeber/PyFiji/issues/76) corrected the rest of this entry.**
+  #69 and #71 attributed `jars/TrackMate-7.11.1.jar`'s four rows and `jars/n5-ij-3.2.3.jar`'s
+  one to this loop. It returns an **empty list** on the team's install: the base
+  `LegacyHooks.handleExtraPluginJars` reads the `ij1.plugin.dirs` system property and
+  otherwise `$HOME/.plugins`, no class in the install's 546 jars overrides the method, and
+  that directory does not exist. `Menus.jarFiles` measures **100**, which is exactly what
+  `plugins/` yields alone — and `Menus.menuEntry2jarFile` names no jar for any of the five
+  rows, which is the observable that says `installJarPlugin` never saw them. What does build
+  them is `imagej-legacy`'s own reader; see the section below and
+  `docs/wayfinder/seven-rows.md`.
 
 **That second one half-overturns [#70](https://github.com/aseeber/PyFiji/issues/70)'s
 finding**, and the correction belongs here rather than in a docstring nobody rereads. #70
@@ -786,3 +794,40 @@ is the first place to look**, and its patches are readable without a decompiler.
 `docs/wayfinder/jar-plugins.md` has the bytecode-reading recipe — locate the
 `replaceCallInMethod` invocations and read the four `ldc` operands that precede each, rather
 than inferring the target from which strings sit next to each other in the constant pool.
+
+
+## Fiji reads every `plugins.config` on the class path a second time, with its own grammar
+
+Three more Fiji-side mechanisms, all found by
+[#76](https://github.com/aseeber/PyFiji/issues/76) and all running **after**
+`Menus.addMenuBar` has returned. They are read off `jars/imagej-legacy-1.2.0.jar`,
+`jars/fiji-2.14.0.jar` and `plugins/Fiji_Plugins-3.1.3.jar`; the argument and the numbers are
+in `docs/wayfinder/seven-rows.md`, and PyFiji spells them in `pyfiji/fiji_hooks.py`.
+
+- **`net.imagej.legacy.DefaultLegacyHooks.addMenuItem`** is told about every row ij1 adds and
+  takes **`File>Quit`** — ij1's deliberate last row, `Menus.java:265-267` — as the signal that
+  the tree is finished. It then reads `ClassLoader.getResources("plugins.config")` and hands
+  each matching line to `IJ1Helper.addCommand`, which appends the row with **no accelerator**
+  and skips any label already in the command table. Five rows on the team's install, out of
+  the two configs in `jars/`.
+
+  **Its regex is not `Menus.parse_plugin_item`**, and the two disagree in two ways that can
+  put a row on the bar twice: a `[shortcut]` bracket is part of the label to the bridge and
+  not to ij1, and `getResources` answers only for an entry at a jar's **root** where
+  `Menus.getConfigurationFile` takes one at any depth. No line in the install's 96 configs
+  carries a bracket, so the collision is latent here; #75's synthetic fixture has one.
+- **`sc.fiji.compat.MenuRefresher.overrideCommands`** inserts `Plugins ▸ Install PlugIn...`
+  in front of the `Plugins` menu's **first separator** — a search, not an index — and
+  retargets two commands `IJ_Props.txt` gave ij1 classes: `Compile and Run...` at
+  `sc.fiji.compat.Compile_and_Run` and `Memory & Threads...` at `sc.fiji.compat.Memory`. Both
+  overrides have been visible in `command-inventory.tsv`'s `entry` column since #65.
+- **`fiji.Main.installRecentCommands`** runs `fiji.util.Recent_Commands` with `"install"`,
+  which calls **ij1's own** `Menus.installPlugin` for `Plugins ▸ Shortcuts ▸ *recent commands`
+  and its `Ctrl+9`. `installPlugin`'s last statement writes the row into `pluginsPrefs`, which
+  `savePlugins` puts in `IJ_Prefs.txt` — so that file's `plugin03` line is this call's
+  **receipt** and not the row's source, which is how three tickets came to read it backwards.
+
+`MenuRefresher` reaches the bar through `DefaultLegacyPostRefreshMenus`, a
+`LegacyPostRefreshMenus` service that `DefaultLegacyHooks.runAfterRefreshMenus()` iterates —
+so both of the last two run again on `Plugins ▸ Utilities ▸ Refresh Menus`, and both are
+idempotent for that reason.

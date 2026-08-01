@@ -405,7 +405,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Forty-eight standing cautions. A line can be redundant in the original and still worth
+Fifty-one standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
@@ -1574,6 +1574,52 @@ happens to walk a tree that already holds those rows. A registry whose completen
 import order is one refactor away from three silent rows, and `PrefsLoadedTooLate` polices that
 ordering for preferences and for nothing else. Generally: when a fix lands inside a conditional,
 check whether the condition is the fix's reason or the reporter's circumstance.
+
+**Forty-ninth: a patch that would explain a row is not evidence that it did.**
+[#76](https://github.com/aseeber/PyFiji/issues/76), and it cost three tickets. `ij1-patcher`'s
+`LegacyExtensions.addExtraPlugins` really does inject a loop over
+`ij.IJ._hooks.handleExtraPluginJars()` into `Menus.getPlugins`, and #68, #71 and #76's own body
+each recorded that as the source of five rows out of `jars/`. The loop returns an **empty
+list** on the team's install: the base hook reads a system property and otherwise
+`$HOME/.plugins`, nothing overrides it, and that directory does not exist. The reading of the
+code was right and the claim about the machine was wrong, and **the number that says so was
+already committed** — `command-inventory-env.tsv`'s `Menus.jarFiles size` is 100, which is what
+`plugins/` yields on its own. So was a second one: `Menus.menuEntry2jarFile` names no jar for
+any of the five rows, which is a fact about `installJarPlugin` never having seen them.
+Generally: a mechanism found by reading is a **candidate**, and the measurement that promotes
+it is one of its own side effects — a count it would move, a table it would fill. Adjacent to
+the twenty-second (an oracle beats a rule) with the edge that here the oracle's answer was an
+*absence*, and an empty column reads as missing data rather than as a finding.
+
+**Fiftieth: a value the subject writes back is evidence of what already happened, not of what
+makes it happen.** #76 again. `IJ_Prefs.txt`'s `plugin03` reads
+`h,"*recent commands[9]",fiji.util.Recent_Commands`, and three tickets read it as the reason
+that row is on Fiji's bar. It is `Menus.installPlugin`'s own last statement — `:1524` appends
+the line to `pluginsPrefs`, which `savePlugins` writes at shutdown — so the row was installed
+by a Fiji plugin calling that method, and the preferences line is the **receipt** of an earlier
+launch. The decisive check is cheap and was never run: `installPlugins`' `:621` `found` test
+fails for that class on the *full* install as well as on an empty one, so the reader that owns
+the line cannot produce the row. Generally: for any persisted value, ask **who writes it** before
+concluding what reads it does. The thirteenth caution is this trap one level down — a value can
+be an artifact of ij1's own save rather than a setting anyone chose — and here the artifact was
+promoted to a mechanism.
+
+**Fifty-first: a mutation run that can be started twice will be, and its verdicts are then
+worthless in a way that looks like success.** #76's pass, and it cost two runs and left a
+mutant on disk. Three copies of the script were alive at once — a background launcher plus a
+venv shim that re-execs — and they interleaved their mutate/restore pairs, so pytest failed at
+**collection** on half-written files. A collection error exits non-zero, which the harness read
+as `killed`, in one second; one mutant "timed out" after 1366 s because
+`subprocess.run(timeout=)` on Windows kills the shell and not the orphaned grandchild, so
+`communicate()` blocks forever. And the `finally` that restores the source cannot run when the
+process is killed inside it, which is how `menus.py` ended up committing-ready with
+`key_code -= 100`. Generally, a mutation harness needs four things a first draft never has: a
+**lock**, a **restore check** after each mutant, a **bounded** run, and a verdict for
+*"collection error — not a verdict"* distinct from `killed`. Adjacent to the twenty-ninth
+(an expectation that moves with its subject) with the sharper edge that here the *harness*
+moved with its subject. And the corollary for mutants that hang: verify one by hand and record
+it, rather than letting it take the run down — non-termination is a kill, but not one an
+automated pass can collect.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

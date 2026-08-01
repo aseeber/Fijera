@@ -22,10 +22,17 @@ The answer is that the size rules hold everywhere and one placement rule does no
 TWO TREES, NOT SHARING AN INDEX PATH
 ====================================
 An index path (`5.36.1`) is positional, so a tree one row out is renamed from that row on.
-Fiji's bar has 47 rows in `Plugins` and so does `command-inventory.tsv`; PyFiji has 46,
-having `TurboReg ` and lacking `Install PlugIn...` ([#74]). So the PyFiji comparison pairs by
-**label path** — 50 of the 115 popups sit at a different index in the two trees, and an
-index-keyed comparison holds fifty popups against their neighbour.
+When #73 wrote this, Fiji's bar had 47 rows in `Plugins` and PyFiji 46 — having `TurboReg `
+and lacking `Install PlugIn...` ([#74]) — so the PyFiji comparison pairs by **label path**,
+and 50 of the 115 popups sat at a different index in the two trees.
+
+**The two trees agree row for row as of [#76].** Pairing by label path stays: it is what
+found three of that ticket's seven rows in the first place, and the day another row goes
+missing the cascade comes back. What has changed is that a green run here now means the
+labels *and* the indices match, so the comparison has stopped being load-bearing and become
+a safety net.
+
+[#76]: https://github.com/aseeber/PyFiji/issues/76
 
 **This was three trees when #73 wrote it**, because `command-inventory.tsv` had been measured
 before `TurboReg_-2.0.1.jar` was installed and held 46 rows for a *second* reason
@@ -65,23 +72,21 @@ POPUPS_UNREACHED = 4
 UNREACHED_ROOT = "Plugins > Multiview Reconstruction > Batch Processing"
 
 #: The **rows Fiji's bar has and PyFiji does not build** — [#74]'s residue, measured from
-#: this reference rather than estimated. Seven rows in five popups, and the last three were
-#: invisible until the comparison stopped keying on index paths: the `Plugins` cascade had
-#: `Tracking` lined up against its neighbour, so its shortfall read as somebody else's.
-MISSING_ROWS = {
-    "File > Open Samples": ("Tracks for TrackMate (807K)",),
-    "File > Import": ("N5",),
-    "Plugins": ("Install PlugIn...",),
-    "Plugins > Shortcuts": ("*recent commands",),
-    "Plugins > Tracking": ("TrackMate", "Load a TrackMate file",
-                           "Manual tracking with TrackMate"),
-}
+#: this reference rather than estimated. **Empty as of
+#: [#76](https://github.com/aseeber/PyFiji/issues/76)**, which built all seven.
+#:
+#: It stays as a dictionary rather than becoming `assert not found`, because the shape is what
+#: a *future* shortfall gets reported in and the seven were only found at all once the
+#: comparison stopped keying on index paths: the `Plugins` cascade had `Tracking` lined up
+#: against its neighbour, so its shortfall read as somebody else's.
+MISSING_ROWS = {}
 
-#: Of the 111 popups compared, the ones whose **width** moves because a row is missing. The
-#: other two of the five lose a row narrower than the widest, so their width survives it —
-#: which is why a row count and a width are two assertions and not one.
-NARROWED_BY_A_MISSING_ROW = {"File > Open Samples", "Plugins > Shortcuts",
-                             "Plugins > Tracking"}
+#: Of the 111 popups compared, the ones whose **width** moves because a row is missing — so
+#: also empty as of #76, and this is the sharper half of that ticket's confirmation. Three of
+#: the five popups were *narrower* than Fiji's because the missing row was the widest one in
+#: them; a row built into the wrong menu, or built with the wrong label, would land the count
+#: and miss the width. Both agree now, over all 111 popups and all 1235 rows.
+NARROWED_BY_A_MISSING_ROW = set()
 
 #: `Plugins`' drop-down, the one placement disagreement in the whole tree. The rule says the
 #: item's left edge; Windows put it at the item's **right** edge, which is 62 px along and is
@@ -329,13 +334,14 @@ def test_the_inventory_is_now_windows_own_shape_and_the_splice_inserts_nothing()
 # 2. PyFiji against Fiji — and what it is still short of
 # ===========================================================================
 
-def test_pyfiji_reproduces_every_popup_fiji_granted_except_where_a_row_is_missing():
-    """105 of the 111, row rect for row rect. The six that differ differ by a *row*.
+def test_pyfiji_reproduces_every_popup_fiji_granted_row_rect_for_row_rect():
+    """**All 111, row rect for row rect** — 105 of them when #73 measured this, and the six
+    that differed differed by a *row* rather than by a layout.
 
-    Keeping the row-count report apart from the rect report is the whole value: a popup that
-    disagrees because PyFiji has not built one of its rows is [#74]'s, and one whose rows are
-    the same and laid out differently would be this ticket's. **There are none of the second
-    kind**, which is the strongest statement this reference supports.
+    Keeping the row-count report apart from the rect report is what made that statement
+    possible, and #76 is why both are now empty: it built [#74]'s seven rows and every one of
+    the six popups closed. So the reference now says the strongest thing it can — same rows,
+    same widths, same heights, every popup Fiji granted.
     """
     tree, paths = _tree_with_install()
     popups, rows, _ = _reference(tree)
@@ -359,17 +365,19 @@ def test_pyfiji_reproduces_every_popup_fiji_granted_except_where_a_row_is_missin
             assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
     assert row_bad == set(MISSING_ROWS)
     assert width_bad == NARROWED_BY_A_MISSING_ROW
-    assert len(popups) - len(row_bad) == POPUPS_MEASURED - len(MISSING_ROWS) == 106
+    assert len(popups) - len(row_bad) == POPUPS_MEASURED - len(MISSING_ROWS) == 111
 
 
-def test_the_seven_rows_pyfiji_does_not_build_are_named_and_counted():
-    """[#74]'s residue, measured to the row — and three of the seven were not known.
+def test_no_row_of_fijis_popups_is_missing_from_pyfijis():
+    """[#74]'s residue, measured to the row — **and it is empty as of #76**.
 
-    `Plugins ▸ Tracking`'s three `TrackMate` rows were hidden by the index-path cascade: with
-    `Install PlugIn...` missing, every `Plugins` submenu from index 6 on lined up against its
-    neighbour, so `Tracking`'s shortfall was read as somebody else's disagreement. Pairing by
-    label path is what surfaced them, which is a finding about the *comparison* and not only
-    about the tree.
+    Kept as a comparison rather than deleted, because this is the one place a shortfall is
+    reported *per popup with the labels*, and the seven were only found at all once it
+    stopped keying on index paths: with `Install PlugIn...` missing, every `Plugins` submenu
+    from index 6 on lined up against its neighbour, so `Tracking`'s shortfall was read as
+    somebody else's disagreement. Pairing by label path is what surfaced them, which is a
+    finding about the *comparison* and not only about the tree — and a comparison that only
+    ever ran while it had something to find is one nobody has seen return nothing.
     """
     import difflib
 
@@ -389,7 +397,7 @@ def test_the_seven_rows_pyfiji_does_not_build_are_named_and_counted():
         if gone:
             found[ref["path"]] = gone
     assert found == MISSING_ROWS
-    assert sum(len(v) for v in found.values()) == 7
+    assert sum(len(v) for v in found.values()) == 0
 
 
 # ===========================================================================

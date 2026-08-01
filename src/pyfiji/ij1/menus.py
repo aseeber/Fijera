@@ -1874,6 +1874,147 @@ FILTERS_MENU = "f"
 TOOLS_MENU = "t"
 UTILITIES_MENU = "u"
 
+#: `Menus.java:40-45` — `installPlugin`'s return codes. Only the first four are reachable
+#: from it; `NOT_INSTALLED` and `COMMAND_NOT_FOUND` are `uninstallPlugin`'s and
+#: `Executer`'s, spelled here because ij1 declares the set together.
+NORMAL_RETURN = 0
+COMMAND_IN_USE = -1
+INVALID_SHORTCUT = -2
+SHORTCUT_IN_USE = -3
+NOT_INSTALLED = -4
+COMMAND_NOT_FOUND = -5
+
+
+def command_in_use(command) -> bool:
+    """`Menus.commandInUse`, `Menus.java:1543-1548` — `pluginsTable.get(command)!=null`.
+
+    **`pluginsTable` is `get_commands()`** here: ij1 has one label-keyed table and this
+    module's docstring says why PyFiji keeps that shape rather than splitting it.
+    """
+    return command in _plugins_table                                  # :1544
+
+
+def valid_shortcut(shortcut) -> bool:
+    """`Menus.validShortcut`, `Menus.java:1550-1560` — the *name*, checked before the code.
+
+        if (shortcut.equals("")) return true;
+        else if (len==1) return true;
+        else if (shortcut.startsWith("F") && (len==2 || len==3)) return true;
+
+    So `""`, any single character, and `F1`-`F99` are valid and nothing else is — which
+    means `"zz"` is rejected here and never reaches `convertShortcutToCode`. `F99` passes
+    the *name* test and then `convertShortcutToCode` returns 0 for it, so it installs with
+    no accelerator: ij1 validates the spelling and not the key.
+    """
+    if shortcut == "":                                                # :1552-1553
+        return True
+    if len(shortcut) == 1:                                            # :1554-1555
+        return True
+    return shortcut.startswith("F") and len(shortcut) in (2, 3)       # :1556-1557
+
+
+def shortcut_in_use(shortcut) -> bool:
+    """`Menus.shortcutInUse`, `Menus.java:1562-1568` — is the *code* already a key?
+
+    Reads the same `shortcuts` table `add_item` writes, so a `+200` shifted key collides
+    with a shifted request and not with the plain one.
+    """
+    return shortcut_code(shortcut) in _shortcuts                      # :1563-1564
+
+
+def bump_plugin_count(n) -> None:
+    """`nPlugins += n`, callable from outside — the same shape `bump_macro_count` has.
+
+    Needed because Fiji's bridge does this statement by reflection from another class:
+    `net.imagej.legacy.IJ1Helper.addCommand` takes `Menus.nPlugins`, adds one and sets it
+    back, immediately before calling `Menus.addItem`. `add_plug_in_item` does its own
+    increment inline because ij1 spells it there; this is the out-of-class writer, and
+    `pyfiji.fiji_hooks` is the only caller.
+    """
+    global _n_plugins
+    _n_plugins += n
+
+
+def install_plugin(plugin, menu_code, command, shortcut, ij=None) -> int:
+    """`Menus.installPlugin`, `Menus.java:1479-1526` — *"adds a plugin based command to the
+    end of a specified menu"*, ij1's own public API for a row added after the build.
+
+        if (command.equals("")) return NORMAL_RETURN;          // uninstall
+        if (commandInUse(command)) return COMMAND_IN_USE;
+        if (!validShortcut(shortcut)) return INVALID_SHORTCUT;
+        if (shortcutInUse(shortcut)) return SHORTCUT_IN_USE;
+        switch (menuCode) { ... default: return 0; }
+        int code = convertShortcutToCode(shortcut);
+        ... functionKey ? command += " [F"+n+"]" : shortcuts.put(code, command) ...
+        menu.add(item); item.addActionListener(ij);
+        pluginsTable.put(command, plugin);
+        pluginsPrefs.addElement(menuCode+",\\""+command+shortcut+"\\","+plugin);
+
+    **Transcribed for #76, and its one caller on this install is Fiji's.**
+    `Plugins ▸ Shortcuts ▸ *recent commands` is here — `fiji.util.Recent_Commands.run
+    ("install")` calls this with `('fiji.util.Recent_Commands', 'h', '*recent commands',
+    '9', IJ.getInstance())`, read off `plugins/Fiji_Plugins-3.1.3.jar`'s bytecode. ij1's
+    own callers are `Plugins ▸ Shortcuts ▸ Add Shortcut...` and the macro function
+    `Menus.installPlugin`, neither of which runs at startup.
+
+    **`pluginsPrefs.addElement` at `:1524` is the line that explains the team's
+    `IJ_Prefs.txt`.** Its `plugin03` reads `h,"*recent commands[9]",fiji.util.Recent_Commands`
+    — which is *this* statement's output, saved by `Menus.savePlugins` at shutdown. So the
+    preferences row is the **record of a previous launch's install**, not the reason the row
+    exists: `installPlugins` reading it back cannot produce the row, because `:621`'s
+    `found` test fails for a non-`ij.` class that lives in a jar rather than as a loose
+    `.class` file. Three tickets read the prefs line as the row's source; it is its receipt.
+    PyFiji does not write preferences, so the element is named here and not kept — the same
+    position `install_plugins` takes at `:633`.
+
+    `item.addActionListener(ij)` is the bar's listener, so `ij` is accepted and unused for
+    the reason `MenuItem.listener` gives: `None` means the bar's.
+    """
+    if command == "":                                                 # :1480-1481
+        return NORMAL_RETURN
+    if command_in_use(command):                                       # :1482-1483
+        return COMMAND_IN_USE
+    if not valid_shortcut(shortcut):                                  # :1484-1485
+        return INVALID_SHORTCUT
+    if shortcut_in_use(shortcut):                                     # :1486-1487
+        return SHORTCUT_IN_USE
+    menu = {                                                          # :1490-1500
+        PLUGINS_MENU: lambda: _plugins_menu,
+        IMPORT_MENU: lambda: get_menu("File>Import"),
+        SAVE_AS_MENU: lambda: get_menu("File>Save As"),
+        SHORTCUTS_MENU: lambda: _shortcuts_menu,
+        ABOUT_MENU: lambda: get_menu("Help>About Plugins"),
+        FILTERS_MENU: lambda: get_menu("Process>Filters"),
+        TOOLS_MENU: lambda: get_menu("Analyze>Tools"),
+        UTILITIES_MENU: lambda: _utilities_menu,
+    }.get(menu_code)
+    if menu is None:
+        return 0                                                      # :1499, `default:`
+    menu = menu()
+    code = shortcut_code(shortcut)                                    # :1501
+    # `:1503` — `VK_F1` is 112 and `VK_F12` is 123. A function key spells itself into the
+    # label and takes **no** `MenuShortcut`, which is why the row draws no accelerator
+    # column and reads `Zebra [F5]` instead.
+    function_key = 112 <= code <= 123                                 # :1503
+    shift = False
+    if code == 0:                                                     # :1504-1505
+        item = MenuItem(command)
+    elif function_key:                                                # :1506-1509
+        command += f" [F{code - 112 + 1}]"                            # :1507
+        _shortcuts[code] = command                                    # :1508
+        item = MenuItem(command)                                      # :1509
+    else:
+        _shortcuts[code] = command                                    # :1511
+        key_code = code                                               # :1512
+        if 265 <= key_code <= 290:                                    # :1514
+            key_code -= 200                                          # :1515
+            shift = True                                             # :1516
+        item = MenuItem(command, key_code, shift)                     # :1518
+    menu.add(item)                                                    # :1520
+    _plugins_table[command] = plugin                                  # :1522, pluginsTable
+    # `:1523-1524` — `pluginsPrefs` is what `savePlugins` writes back; see the docstring.
+    return NORMAL_RETURN                                              # :1525
+
 
 def install_plugins():
     """`Menus.installPlugins`, `Menus.java:594-652` — the **user's** rows, plus two seams.
