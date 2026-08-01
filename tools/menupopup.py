@@ -258,6 +258,20 @@ for _f, _rt, _at in (
     (u32.SetMenuItemInfoW, W.BOOL, [W.HMENU, W.UINT, W.BOOL, C.c_void_p]),
     (u32.TrackPopupMenu, W.BOOL, [W.HMENU, W.UINT, C.c_int, C.c_int, C.c_int,
                                   W.HWND, C.c_void_p]),
+    # #108's three extra routes into a menu bar. `WindowFromPoint` takes the POINT by
+    # value, and `SendInput`'s third argument is the size of one INPUT rather than of the
+    # array -- both silently wrong if left at the default int.
+    (u32.TrackPopupMenuEx, W.BOOL, [W.HMENU, W.UINT, C.c_int, C.c_int, W.HWND,
+                                    C.c_void_p]),
+    (u32.GetSubMenu, W.HMENU, [W.HMENU, C.c_int]),
+    (u32.PostMessageW, W.BOOL, [W.HWND, W.UINT, C.c_ulonglong, C.c_longlong]),
+    (u32.DispatchMessageW, C.c_longlong, [C.c_void_p]),
+    (u32.SendInput, W.UINT, [W.UINT, C.c_void_p, C.c_int]),
+    (u32.WindowFromPoint, W.HWND, [W.POINT]),
+    (u32.GetCursorPos, W.BOOL, [C.c_void_p]),
+    (u32.SetCursorPos, W.BOOL, [C.c_int, C.c_int]),
+    (u32.SetWindowPos, W.BOOL, [W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int,
+                                W.UINT]),
     (u32.DestroyMenu, W.BOOL, [W.HMENU]),
     (u32.DestroyWindow, W.BOOL, [W.HWND]),
     (u32.SetForegroundWindow, W.BOOL, [W.HWND]),
@@ -1323,6 +1337,16 @@ def report_reference(out=sys.stdout):
 WM_NCLBUTTONDOWN, HTMENU = 0x00A1, 5
 WM_SYSCOMMAND, SC_KEYMENU, SC_MOUSEMENU = 0x0112, 0xF100, 0xF090
 MIIM_FTYPE, MFT_OWNERDRAW = 0x0100, 0x0100
+WM_KEYDOWN, VK_RIGHT, VK_DOWN = 0x0100, 0x27, 0x28
+HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE = W.HWND(-1), 0x0001, 0x0002
+INPUT_MOUSE = 0
+MOUSEEVENTF_MOVE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_VIRTUALDESK = 0x0001, 0x8000, 0x4000
+MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP = 0x0002, 0x0004
+SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN = 76, 77
+SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 78, 79
+#: `TPM_LEFTALIGN` and `TPM_TOPALIGN` are both 0 -- named because the call reads as a
+#: choice and it is one, just the default one.
+TPM_LEFTALIGN, TPM_TOPALIGN = 0x0000, 0x0000
 # COLOR_MENUBAR rather than COLOR_MENU for the band: separate system colours that merely
 # happen to be equal here. Same distinction `tools/menuband.py` draws.
 COLOR_MENUBAR, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT = 30, 13, 14
@@ -1354,11 +1378,135 @@ def dropdown_items(count):
     return tuple(base[i] if i < len(base) else f"{base[0]} {i}" for i in range(count))
 
 
-def capture_dropdown_probe(index=2, at=(40, 40), items=None):
+class MOUSEINPUT(C.Structure):
+    _fields_ = [("dx", C.c_long), ("dy", C.c_long), ("mouseData", W.DWORD),
+                ("dwFlags", W.DWORD), ("time", W.DWORD),
+                ("dwExtraInfo", C.POINTER(C.c_ulonglong))]
+
+
+class INPUT(C.Structure):
+    class _U(C.Union):
+        _fields_ = [("mi", MOUSEINPUT), ("pad", C.c_byte * 32)]
+    _anonymous_ = ("u",)
+    _fields_ = [("type", W.DWORD), ("u", _U)]
+
+
+class TPMPARAMS(C.Structure):
+    _fields_ = [("cbSize", W.UINT), ("rcExclude", W.RECT)]
+
+
+def click_bar_item(item, hwnd):
+    """Left-click the centre of `item`, refusing unless that point belongs to `hwnd`.
+
+    A real click is the one input a menu bar cannot be talked into by message, and it is
+    the variable #108 had to isolate: every earlier probe case opened its drop-down with
+    `SC_KEYMENU`, which is a *keyboard* route, where all eight of Fiji's readings were
+    somebody's finger.
+
+    **The refusal is the point of the function.** `SendInput` moves the real cursor on a
+    real desktop, so a point that is not our own window would deliver a real click to
+    whatever is there -- and on this desktop something usually is. The check names the
+    window it found, because "refused" without a culprit reads as a bug in the probe.
+    """
+    x, y = (item[0] + item[2]) // 2, (item[1] + item[3]) // 2
+    at_point = u32.WindowFromPoint(W.POINT(x, y))
+    if at_point != hwnd:
+        name, title = C.create_unicode_buffer(256), C.create_unicode_buffer(256)
+        u32.GetClassNameW(at_point, name, 256)
+        u32.GetWindowTextW(at_point, title, 256)
+        raise RuntimeError(f"({x},{y}) belongs to {name.value!r} {title.value!r} rather "
+                           f"than to the probe window -- refusing to click")
+    origin = (u32.GetSystemMetrics(SM_XVIRTUALSCREEN),
+              u32.GetSystemMetrics(SM_YVIRTUALSCREEN))
+    span = (u32.GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            u32.GetSystemMetrics(SM_CYVIRTUALSCREEN))
+    # Absolute coordinates are 0..65535 over the *virtual desktop* with VIRTUALDESK, which
+    # this machine needs: two monitors, so the primary's own span is not the desktop's.
+    base = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK
+    flags = (MOUSEEVENTF_MOVE | base, MOUSEEVENTF_LEFTDOWN | base,
+             MOUSEEVENTF_LEFTUP | base)
+    buf = (INPUT * len(flags))()
+    for slot, flag in zip(buf, flags):
+        slot.type = INPUT_MOUSE
+        slot.mi = MOUSEINPUT(int((x - origin[0]) * 65535 / (span[0] - 1)),
+                             int((y - origin[1]) * 65535 / (span[1] - 1)), 0, flag, 0, None)
+    keep = W.POINT()
+    u32.GetCursorPos(C.byref(keep))
+    try:
+        sent = u32.SendInput(len(flags), C.byref(buf), C.sizeof(INPUT))
+        if sent != len(flags):
+            raise RuntimeError(f"SendInput sent {sent} of {len(flags)}")
+    finally:
+        u32.SetCursorPos(keep.x, keep.y)
+
+
+def _pump_until(result, key, tries=4000):
+    """Drain messages until `key` appears in `result`, or `tries` runs out.
+
+    `SendInput` does not block the way `SendMessageW(SC_KEYMENU)` does, so the timer that
+    measures the popup from inside the menu's own modal loop needs somebody to dispatch it.
+    """
+    msg = C.create_string_buffer(64)
+    for _ in range(tries):
+        if key in result:
+            return True
+        while u32.PeekMessageW(msg, None, 0, 0, 1):
+            u32.DispatchMessageW(msg)
+        time.sleep(0.001)
+    return key in result
+
+
+def _track_beside_item(hmenu, index, item, hwnd, exclude):
+    """Windows' positioner alone, with the bar item as `TPMPARAMS.rcExclude` (#108).
+
+    `exclude` False passes no `TPMPARAMS` at all, which is the **control**: the same call
+    at the same point, so whatever the exclude rect does is the exclude rect's doing and
+    not `TrackPopupMenuEx`'s. It lands on the item's left edge; with the rect, the right.
+
+    This is technique 5 -- drive the rule when the gesture cannot be caused -- and be exact
+    about how much of the rule it reaches, because it is less than it first looks:
+
+    * **The `x` in the neither-fits branch, exactly.** Given Fiji's own item rect and its
+      1194 px popup it answers 1886, Fiji's pixel. That is what names the sideways move as
+      Windows' ordinary "keep clear of the excluded rectangle" rather than an oddity.
+    * **Not the branch structure.** Handed a popup that *does* fit above (44 rows, 1116 px)
+      it still slides right, where Fiji's menu bar keeps the item's left edge. So this call
+      excludes always and menu-bar tracking excludes only when it has run out of room; the
+      two agree on one branch of two.
+    * **Not the `y` at all.** It clamps to the **work area** (1392 here) where a menu-bar
+      drop-down clamps to the **monitor** (1440). Reading its `y` would put a drop-down
+      48 px too high.
+
+    So it is evidence about *what* the move is and not about *when* Windows makes it, which
+    is the half this cannot reach and the half #108 leaves open.
+    """
+    tpm = TPMPARAMS()
+    tpm.cbSize = C.sizeof(tpm)
+    tpm.rcExclude = W.RECT(*item)
+    u32.TrackPopupMenuEx(u32.GetSubMenu(hmenu, index), TPM_LEFTALIGN | TPM_TOPALIGN,
+                         item[0], item[3], hwnd, C.byref(tpm) if exclude else None)
+
+
+def capture_dropdown_probe(index=2, at=(40, 40), items=None, bar=None, rows=None,
+                           one_step=False, gesture="mnemonic", bar_item_height=None,
+                           exclude_rect=None):
     """Open one bar item's drop-down on a probe window we own, and measure both rects.
 
     Returns a dict with the frame's `window`/`client`, every bar `item` rect, and the
     drop-down's `popup_window`/`popup_client`/`monitor` -- or None if nothing opened.
+
+    Every argument past `items` exists for #108's sweep, and each one is a variable Fiji's
+    own drop-down differs from this probe on somewhere. The defaults are #25's four cases,
+    unchanged.
+
+    * `bar` -- (label, laid-out width) per bar item, so the sweep can reproduce Fiji's own
+      item rects while giving each item a *unique* mnemonic. `Process` and `Plugins` share
+      `p`, and `SC_KEYMENU` with a duplicate cycles the bar's selection instead of dropping
+      a menu, so Fiji's own labels cannot open Fiji's own sixth item.
+    * `rows` -- one entry per drop-down row, None for a separator and an int for an item's
+      requested width. Overrides `items` for sizing, which is the only way to ask for a
+      popup of a given width *and* a given separator layout; `items` still supplies labels.
+    * `one_step`, `gesture`, `bar_item_height`, `exclude_rect` -- see `DROPDOWN_SWEEP_CASES`.
 
     Two things here are load-bearing and neither is obvious.
 
@@ -1368,16 +1516,24 @@ def capture_dropdown_probe(index=2, at=(40, 40), items=None):
     label for Windows to find a mnemonic in, and `SC_KEYMENU` can never open it. Doing it
     in two steps keeps AWT's widths (they come from WM_MEASUREITEM either way) while
     leaving a real string behind for the mnemonic. The `&` never appears on screen.
+    `one_step=True` builds it AWT's way instead and opens it by arrow key, which is what
+    proved the creation style is not what moves the drop-down.
 
     **`SC_KEYMENU` is the only message that works.** `WM_NCLBUTTONDOWN` with `HTMENU`
     and `WM_SYSCOMMAND`/`SC_MOUSEMENU` both return instantly even on our own foreground
     window: menu-bar tracking wants real input state, where the `MN_*` family #23 used
     talks to an *already open* popup window. That asymmetry is why Fiji's own drop-down
-    needs a human -- see `watch_fiji_dropdown`.
+    needs a human -- see `watch_fiji_dropdown`. `gesture="click"` is the exception that
+    proves the rule rather than breaking it: real input *does* work, through `SendInput`,
+    and it places the drop-down exactly where the message does.
 
     Like the accelerator probe, the measurement runs from a `WM_TIMER` dispatched inside
     the menu's own modal loop, and calls `EndMenu` when it is done.
     """
+    # (label, the width AWT's `MeasureSelf` asks for) -- the *request*, not the laid-out
+    # width, so the default path stays literally #25's and the sweep's Fiji-shaped bar
+    # subtracts `ITEM_PADDING_X` itself rather than this instrument re-deriving it.
+    bar = bar or tuple((label, fiji_menubar.LABEL_WIDTHS[label]) for label in BAR_LABELS)
     from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
                           _arial_hfont)
     k32 = C.WinDLL("kernel32", use_last_error=True)
@@ -1402,22 +1558,31 @@ def capture_dropdown_probe(index=2, at=(40, 40), items=None):
             mi = MEASUREITEMSTRUCT.from_address(lp)
             if mi.CtlType == ODT_MENU:
                 if mi.itemData >= 100:               # a drop-down item
-                    hdc = u32.GetDC(hwnd)
-                    old = gdi.SelectObject(hdc, hfont)
-                    mi.itemWidth = fiji_menubar.popup_item_width(
-                        advance(hdc, items[mi.itemData - 100]).cx)
-                    gdi.SelectObject(hdc, old)
-                    u32.ReleaseDC(hwnd, hdc)
+                    if rows is not None:
+                        mi.itemWidth = rows[mi.itemData - 100]
+                    else:
+                        hdc = u32.GetDC(hwnd)
+                        old = gdi.SelectObject(hdc, hfont)
+                        mi.itemWidth = fiji_menubar.popup_item_width(
+                            advance(hdc, items[mi.itemData - 100]).cx)
+                        gdi.SelectObject(hdc, old)
+                        u32.ReleaseDC(hwnd, hdc)
+                    mi.itemHeight = 20 + 20 // 3
                 else:                                # a bar item; AWT's own request
-                    mi.itemWidth = fiji_menubar.LABEL_WIDTHS[BAR_LABELS[mi.itemData]]
-                mi.itemHeight = 20 + 20 // 3
+                    mi.itemWidth = bar[mi.itemData][1]
+                    # AWT's `MeasureSelf` gives a top-level item the band's height where
+                    # this probe has always asked for a popup row's 26. Windows draws the
+                    # band 19 either way, so the request is a difference between the two
+                    # applications that no measured rect reveals -- and #108 swept it.
+                    mi.itemHeight = bar_item_height or 20 + 20 // 3
                 return 1
         if msg == WM_DRAWITEM:
             di = DRAWITEMSTRUCT.from_address(lp)
             if di.CtlType == ODT_MENU:
                 top = di.itemData < 100
-                label = (BAR_LABELS[di.itemData] if top
-                         else items[di.itemData - 100])
+                at = di.itemData - 100
+                label = (bar[di.itemData][0] if top else
+                         items[at] if at < len(items) else str(at))
                 selected = bool(di.itemState & 0x0001)          # ODS_SELECTED
                 back = COLOR_HIGHLIGHT if selected else (
                     COLOR_MENUBAR if top else COLOR_MENU)
@@ -1458,13 +1623,28 @@ def capture_dropdown_probe(index=2, at=(40, 40), items=None):
     if not u32.RegisterClassW(C.byref(wc)):
         raise RuntimeError(f"RegisterClass failed: {C.get_last_error()}")
     hmenu = u32.CreateMenu()
-    for i, label in enumerate(BAR_LABELS):
+    for i, (label, _request) in enumerate(bar):
         sub = u32.CreatePopupMenu()
-        for j, item in enumerate(items):
-            u32.AppendMenuW(sub, MF_OWNERDRAW, 1000 + j, item)
+        for j in range(len(rows) if rows is not None else len(items)):
+            if rows is not None and rows[j] is None:
+                # Not owner-draw: a separator Windows measures itself is what earns the
+                # popup its second width pad (#26), so the sweep has to build real ones.
+                u32.AppendMenuW(sub, MF_SEPARATOR, 0, None)
+                continue
+            u32.AppendMenuW(sub, MF_OWNERDRAW, 1000 + j,
+                            items[j] if j < len(items) else str(j))
             mii = MENUITEMINFOW()
             mii.cbSize, mii.fMask, mii.dwItemData = C.sizeof(mii), MIIM_DATA, 100 + j
             u32.SetMenuItemInfoW(sub, j, True, C.byref(mii))
+        if one_step:
+            # `AwtMenu::AddItem`'s own call: `MF_OWNERDRAW | MF_POPUP` in one step with the
+            # peer pointer as `lpNewItem`. No string, so no mnemonic -- which is why this
+            # arm has to be opened by arrow key.
+            u32.AppendMenuW(hmenu, MF_OWNERDRAW | MF_POPUP, sub, C.c_wchar_p(None))
+            mii = MENUITEMINFOW()
+            mii.cbSize, mii.fMask, mii.dwItemData = C.sizeof(mii), MIIM_DATA, i
+            u32.SetMenuItemInfoW(hmenu, i, True, C.byref(mii))
+            continue
         u32.AppendMenuW(hmenu, MF_POPUP, sub, "&" + label)
         mii = MENUITEMINFOW()
         mii.cbSize = C.sizeof(mii)
@@ -1483,21 +1663,67 @@ def capture_dropdown_probe(index=2, at=(40, 40), items=None):
         for _ in range(50):                          # drain, so WM_MEASUREITEM has run
             while u32.PeekMessageW(msgbuf, hwnd, 0, 0, 1):
                 pass
+        if gesture == "click":
+            # The documented hazard: a browser sits permanently on top of this desktop, so
+            # `WindowFromPoint` over the bar answers with its window and `click_bar_item`
+            # refuses. `tools/capture.py` solves the same problem the same way.
+            u32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
         u32.SetForegroundWindow(hwnd)
         result["window"] = window_rect(hwnd)
         result["client"] = client_rect(hwnd)
         result["items"] = [rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, i)
-                           for i in range(len(BAR_LABELS))]
+                           for i in range(len(bar))]
         result["item"] = result["items"][index]
         u32.SetTimer(hwnd, 1, 250, None)
-        u32.SendMessageW(hwnd, WM_SYSCOMMAND, SC_KEYMENU,
-                         ord(BAR_LABELS[index][0].lower()))
+        if exclude_rect is not None:
+            _track_beside_item(hmenu, index, result["item"], hwnd, exclude_rect)
+        elif gesture == "click":
+            click_bar_item(result["item"], hwnd)
+            _pump_until(result, "popup_window")
+        elif one_step:
+            # No mnemonic to match, so walk the bar's own tracking mode instead. The keys
+            # are POSTED first: `SC_KEYMENU` enters the modal loop and does not come back
+            # until `EndMenu`, so anything sent after it would arrive too late.
+            for _ in range(index):
+                u32.PostMessageW(hwnd, WM_KEYDOWN, VK_RIGHT, 0)
+            u32.PostMessageW(hwnd, WM_KEYDOWN, VK_DOWN, 0)
+            u32.SendMessageW(hwnd, WM_SYSCOMMAND, SC_KEYMENU, 0)
+        else:
+            u32.SendMessageW(hwnd, WM_SYSCOMMAND, SC_KEYMENU,
+                             ord(bar[index][0][0].lower()))
         return result if "popup_window" in result else None
     finally:
         u32.DestroyMenu(hmenu)
         u32.DestroyWindow(hwnd)
         u32.UnregisterClassW(cls, wc.hInstance)
         gdi.DeleteObject(hfont)
+
+
+#: The one case where a menu bar of our own and AWT's are *measured* to differ, so a
+#: disagreement here is the finding and not a failure (#108). Reported, never asserted --
+#: the same shape as `command_survey.GATED_WITHOUT_AN_INSTALL`, and for the same reason: a
+#: known divergence printed as `WRONG` is a line every future reader has to re-litigate.
+PROBE_DIVERGES = ("fits neither",)
+
+
+def dropdown_probe_verdict(name, item, at, rule):
+    """`OK`, the named divergence, or `WRONG` -- for one probe case (#108).
+
+    Its own function because the decision was a branch buried in a loop that only runs with
+    a desktop under it, so nothing in the suite could reach it. #109 found three mutants
+    surviving in exactly that position in `command_survey`'s reporting; this is the same
+    shape, lifted out before it could become the same hole.
+
+    The allowance is **narrow on purpose**: it is spent only on `PROBE_DIVERGES`, and only
+    when the rule's answer is the item's right edge with the probe's own `y`. A case that
+    disagrees for any other reason is still `WRONG`, which is what stops the allowance
+    swallowing a real regression in the branch it was granted for.
+    """
+    if rule == at:
+        return "OK   "
+    if name in PROBE_DIVERGES and rule == (item[2], at[1]):
+        return "DIVERGES-AS-MEASURED"
+    return "WRONG"
 
 
 def report_dropdown_probe(out=sys.stdout):
@@ -1511,11 +1737,127 @@ def report_dropdown_probe(out=sys.stdout):
         item, pw, mon = got["item"], got["popup_window"], got["monitor"]
         size = (pw[2] - pw[0], pw[3] - pw[1])
         want = fiji_menubar.dropdown_origin(item, size, mon)
-        ok = "OK  " if want == (pw[0], pw[1]) else "WRONG"
+        verdict = dropdown_probe_verdict(name, item, pw[:2], want)
         print(f"  {name:14} item {str(item):26} popup {str(pw):26} "
-              f"{size[0]}x{size[1]}  rule {str(want):14} {ok}", file=out)
+              f"{size[0]}x{size[1]}  rule {str(want):14} {verdict}", file=out)
     print("\n  (the bar item rect Windows reports is the 19 px band, which is what\n"
           "   `dropdown_origin` takes -- not the 20 px footprint Qt measures)", file=out)
+    print("  (`fits neither` is EXPECTED to diverge: the rule is Fiji's, whose drop-down\n"
+          "   slides clear of its bar item where this probe's covers it. --dropdown-sweep)",
+          file=out)
+
+
+# --------------------------------------------------------------------------
+# What the probe's third branch does NOT depend on: thirteen cases (#108)
+# --------------------------------------------------------------------------
+#: Fiji parked at 1552,1137 puts its band at y 1168..1187 and its `Plugins` item at
+#: (1824,1168)-(1886,1187). `FIJI_SHAPED_BAR` reproduces those eight rects while giving each
+#: item a *unique* mnemonic: `Process` and `Plugins` both start with `p`, and `SC_KEYMENU`
+#: with a duplicate cycles the bar's selection instead of dropping a menu, so Fiji's own
+#: labels cannot open Fiji's own sixth item. A bar item's width comes from
+#: `WM_MEASUREITEM`, not from the string, so relabelling costs the measurement nothing.
+FIJI_SHAPED_BAR = tuple(zip("ABCDEFGH",
+                            (w - fiji_menubar.ITEM_PADDING_X
+                             for w in fiji_menubar.ITEM_WIDTHS)))
+FIJI_PARKED_AT = (1552, 1137)
+#: `Plugins`: bar index 5, 47 rows with separators at 7 and 40, and a 180 px widest request,
+#: which is what makes the popup 216 px wide and 1194 px tall -- Fiji's own numbers.
+FIJI_PLUGINS = (5, 47, (7, 40), 180)
+
+
+def fiji_shaped_rows(count=FIJI_PLUGINS[1], separators=FIJI_PLUGINS[2],
+                     request=FIJI_PLUGINS[3]):
+    """`count` drop-down rows, a separator at each index in `separators`."""
+    return tuple(None if i in separators else request for i in range(count))
+
+
+#: One variable changed per case, and the first is as close to Fiji's `Plugins` as a probe
+#: of ours can be built. Every one of the nine menu-bar cases lands on the item's **left**
+#: edge; the two `TrackPopupMenuEx` cases with an exclude rect land on its **right**, which
+#: is Fiji's pixel, and the twelfth is the control that says the exclude rect is why.
+#: `how` is which instrument opened the drop-down, and it is a **column** rather than
+#: something a reader infers from the case's prose: the first cut filtered these rows by
+#: whether `"TrackPopupMenuEx"` appeared in the name, which silently counted
+#: `...and 44 rows` among the menu-bar cases. Same lesson as `which_bar_item`'s own `how`.
+DROPDOWN_SWEEP_CASES = (
+    ("Fiji's Plugins replicated", "menu-bar", {}),
+    ("no separators", "menu-bar", dict(rows=fiji_shaped_rows(separators=()))),
+    ("narrow rows", "menu-bar", dict(rows=fiji_shaped_rows(request=64))),
+    ("bar item 2, not 5", "menu-bar", dict(index=2)),
+    ("one-step MF_OWNERDRAW|MF_POPUP", "menu-bar", dict(one_step=True)),
+    ("45 rows: fits above", "menu-bar", dict(rows=fiji_shaped_rows(count=45))),
+    ("44 rows: fits above", "menu-bar", dict(rows=fiji_shaped_rows(count=44))),
+    ("CLICKED, not keyed", "menu-bar", dict(gesture="click")),
+    ("clicked, 44 rows", "menu-bar",
+     dict(gesture="click", rows=fiji_shaped_rows(count=44))),
+    ("bar item asks for 19", "menu-bar",
+     dict(bar_item_height=fiji_menubar.BAND_HEIGHT)),
+    ("TrackPopupMenuEx, rcExclude", "positioner", dict(exclude_rect=True)),
+    ("...and 44 rows, which FIT above", "positioner",
+     dict(exclude_rect=True, rows=fiji_shaped_rows(count=44))),
+    ("CONTROL: no rcExclude", "control", dict(exclude_rect=False)),
+)
+
+DROPDOWN_SWEEP_TSV = "docs/wayfinder/menupopup-dropdown-sweep.tsv"
+
+
+def _tsv(value):
+    """A tuple as `a,b,c` so one case stays one cell; anything else unchanged."""
+    return ",".join(str(v) for v in value) if isinstance(value, tuple) else value
+
+
+def sweep_dropdown(case, out=sys.stdout):
+    """One sweep case, as a row: which edge its drop-down took, and what the rule says."""
+    name, how, kw = case
+    # The case's own keys win, so a case names only what it changes.
+    got = capture_dropdown_probe(**{"index": FIJI_PLUGINS[0], "at": FIJI_PARKED_AT,
+                                    "bar": FIJI_SHAPED_BAR, "rows": fiji_shaped_rows(),
+                                    **kw})
+    if not got:
+        print(f"  {name:32} nothing opened", file=out)
+        return {"case": name, "how": how, "edge": "NOTHING OPENED"}
+    item, pw, mon = got["item"], got["popup_window"], got["monitor"]
+    size = (pw[2] - pw[0], pw[3] - pw[1])
+    edge = ("left" if pw[0] == item[0] else "right" if pw[0] == item[2] else str(pw[0]))
+    row = {"case": name, "how": how, "item": item, "size": size, "at": pw[:2],
+           "edge": edge, "rule": fiji_menubar.dropdown_origin(item, size, mon),
+           "monitor": mon}
+    print(f"  {name:33}{how:11} item {str(item):26} {size[0]}x{size[1]:<5} "
+          f"at {str(pw[:2]):13} {edge:5} edge   rule {row['rule']}", file=out)
+    return row
+
+
+def report_dropdown_sweep(out=sys.stdout, path=DROPDOWN_SWEEP_TSV):
+    """Thirteen cases bounding the one divergence between AWT's menu bar and ours (#108).
+
+    Ten `menu-bar`, two `positioner`, one `control`. Prints and commits one row per case.
+    The value is mostly **negative** -- the ten show what the divergence does not depend on
+    -- so the file matters more than the console: an absence nobody wrote down reads to the
+    next session as a question nobody asked.
+    """
+    print("\nDROP-DOWN PLACEMENT SWEEP -- one variable at a time (#108)", file=out)
+    print(f"  Fiji put its 216x1194 `Plugins` drop-down at (1886, 246) off the item\n"
+          f"  (1824,1168)-(1886,1187): the item's RIGHT edge, and the monitor's bottom.",
+          file=out)
+    rows = [sweep_dropdown(case, out) for case in DROPDOWN_SWEEP_CASES]
+    columns = ("case", "how", "item", "size", "at", "edge", "rule", "monitor")
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        writer.writerow(columns)
+        for row in rows:
+            writer.writerow([_tsv(row.get(k)) for k in columns])
+    print(f"\nwrote {path}", file=out)
+    bar_rows = [r for r in rows if r["how"] == "menu-bar"]
+    print(f"  {len(bar_rows)} menu-bar cases, edges taken: "
+          f"{sorted({r['edge'] for r in bar_rows})} -- so none of what they vary is what\n"
+          f"  moves Fiji's. Only the positioner driven with an exclude rect takes the right\n"
+          f"  edge, and the CONTROL row (same call, no rect) takes the left.", file=out)
+    print("  TWO THINGS THAT CALL IS NOT EVIDENCE FOR. Its y is the WORK AREA's where a\n"
+          "  menu-bar drop-down clamps to the MONITOR -- 48 px apart here. And it slides\n"
+          "  right even in the `44 rows` case that FITS ABOVE, where Fiji keeps the left\n"
+          "  edge: it excludes always, menu-bar tracking only when out of room.", file=out)
+    return rows
+
 
 
 def watch_fiji_dropdown(timeout=900.0, grace=10.0, out=sys.stdout):
@@ -2486,6 +2828,8 @@ if __name__ == "__main__":
             extra.extend(check_pair(read_reference()[0], checked))
     if "--dropdown-probe" in sys.argv:
         report_dropdown_probe()
+    if "--dropdown-sweep" in sys.argv:
+        report_dropdown_sweep()
     if "--dropdown" in sys.argv:
         measured = watch_fiji_dropdown()
         if measured:

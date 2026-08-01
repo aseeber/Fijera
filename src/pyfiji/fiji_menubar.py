@@ -756,13 +756,20 @@ def dropdown_origin(item, size, screen):
     drop-down window's `(left, top)`.
 
     In one sentence, and stated in **window** coordinates: *the drop-down's window
-    top-left is the bar item's bottom-left.* The fallbacks take the axis that ran out:
+    top-left is the bar item's bottom-left.* The fallbacks take the axis that ran out —
+    except the last, which gives up on the axis it cannot have and moves on the other:
 
     ============================  ==================================================
     won't fit on the monitor      x clamped into it, at either edge
     won't fit below the item      window bottom = the item's **top**
-    won't fit above it either     window bottom = the monitor's bottom
+    won't fit above it either     window bottom = the monitor's bottom, **and**
+                                  window left = the item's **right**
     ============================  ==================================================
+
+    That third row is [#108](https://github.com/aseeber/PyFiji/issues/108)'s and it is the
+    only one that moves *both* coordinates: with nowhere above or below to hang the
+    drop-down, Windows stops trying to keep it under its item and instead slides it clear
+    of the item sideways, so the shift is exactly the bar item's own width.
 
     **This is not `submenu_origin` rotated, and the difference is the frame of
     reference.** A submenu is stated in *client* coordinates because its client abuts
@@ -782,19 +789,41 @@ def dropdown_origin(item, size, screen):
     (awt_Menu.cpp:233-242) passes `(LPCTSTR) this` — the peer pointer — as `lpNewItem`
     under `MF_OWNERDRAW`, so no Fiji menu item carries a string in the `HMENU` and there
     is no mnemonic for `SC_KEYMENU` to match. With Fiji parked low on the screen, one
-    click gave both branches at once, and each drop-down's height was predicted exactly
-    from its item count alone:
+    click gave two branches at once, and each drop-down's height was predicted exactly
+    from its item count alone. All eight of Fiji's drop-downs land on this rule; the three
+    that name a distinct branch are:
 
-    ============  ===========================  =========================  ============
-    clicked       bar item                     drop-down window           branch
-    ============  ===========================  =========================  ============
-    ``Window``    ``(1886,1168)-(1953,1187)``  ``(1886,1187)-(2134,1367)``  below
-    ``Plugins``   ``(1824,1168)-(1886,1187)``  ``(1824,0)-(2040,1168)``     above
-    ============  ===========================  =========================  ============
+    ============  ===========================  ===========================  ============
+    clicked       bar item                     drop-down window             branch
+    ============  ===========================  ===========================  ============
+    ``Window``    ``(1886,1168)-(1953,1187)``  ``(1886,1187)-(2134,1367)``   below
+    ``Plugins``   ``(1824,1168)-(1886,1187)``  ``(1824,0)-(2040,1168)``      above
+    ``Plugins``   ``(1824,1168)-(1886,1187)``  ``(1886,246)-(2102,1440)``    **neither**
+    ============  ===========================  ===========================  ============
+
+    The same menu twice, one row apart: at 46 rows and 1168 px it fitted above (#25), and
+    the 47th row the install added (#105) took it to 1194 px, which fits neither the
+    1168 px above the band nor the 253 px below. It is the **only** drop-down in this tree
+    that reaches the third branch, and the sentence that used to end this docstring —
+    *"Fiji's tallest is `Plugins` at 46 rows and 1168 px, which fits a 1440-tall screen
+    whole"* — is why the branch went four tickets without a specimen.
 
     The two clamps are `tools/menupopup.py --dropdown-probe` rather than Fiji, since
     reaching them needs the bar within a drop-down's width of a monitor edge. Note they
-    are against the **monitor** and not the desktop, as `submenu_origin`'s are.
+    are against the **monitor** and not the desktop, as `submenu_origin`'s are. The
+    third branch's clamp is measured by neither and is one of two residues this function
+    still carries: what Windows does when sliding clear of the item would overrun the
+    monitor's right edge is unknown, and the `min`/`max` above is the other branches'
+    answer borrowed, not a reading.
+
+    **The other residue is one boundary, and only one of the two is measured.** The above
+    branch's `>=` *is*: Fiji's 46-row `Plugins` had `item[1] - height` come to exactly 0 on
+    a monitor whose top is 0, and it flipped above rather than falling through, which is
+    the row `(1824,0)-(2040,1168)`. The below branch's `<=` has no such specimen — no
+    drop-down here lands its bottom exactly on the monitor's bottom while hanging below its
+    item — so it rests on symmetry with the branch that does, and a mutation pass finds it
+    the one surviving change to this function. It predates #108 and needs a drop-down of a
+    particular height at a particular parked `y` to settle.
 
     **The rule holds at any height, including a clamped one**, and needed no change for
     it: the third row above is already where a drop-down too tall for the monitor goes.
@@ -803,43 +832,48 @@ def dropdown_origin(item, size, screen):
     y was. What a scrolling drop-down changes is the `size` it is handed — see
     `scrolled_popup_height`.
 
-    **AND FIJI DISAGREES ABOUT THAT THIRD ROW'S `x`**, which is
-    [#73](https://github.com/aseeber/PyFiji/issues/73)'s residue and is left standing here
-    rather than patched. The sentence that used to end this docstring — *"Fiji's tallest is
-    `Plugins` at 46 rows and 1168 px, which fits a 1440-tall screen whole"* — stopped being
-    true when the install added a 47th row: at 1194 px it fits neither the 1168 px above the
-    band nor the 253 px below, so it is the **only** drop-down in this tree that reaches the
-    third branch, and it reaches it 62 px to the right of where this function puts it:
+    **A MENU BAR OF OUR OWN IS PLACED DIFFERENTLY IN THAT THIRD BRANCH, AND THAT IS A
+    MEASUREMENT RATHER THAN A DOUBT** (#108). `tools/menupopup.py --dropdown-sweep` builds
+    an owner-draw bar carrying *this* item rect and *this* 1194 px drop-down, and its
+    drop-down keeps the item's **left** edge and covers the item. Ten menu-bar cases say
+    what that does not depend on: not the `HMENU`'s shape (row count, separator positions,
+    item widths, which bar item), not how the item is created (`MF_POPUP`-then-owner-draw *and*
+    `AwtMenu::AddItem`'s one-step `MF_OWNERDRAW | MF_POPUP`), not the height the bar item
+    asks for, and not the gesture — a real `SendInput` click lands where `SC_KEYMENU` does.
+    The process's DPI awareness matches Fiji's (both unaware) and `SM_MENUDROPALIGNMENT`
+    is 0.
 
-    ============  ===========================  ===========================  ============
-    clicked       bar item                     drop-down window             branch
-    ============  ===========================  ===========================  ============
-    ``Window``    ``(1886,1168)-(1953,1187)``  ``(1886,1187)-(2134,1367)``   below
-    ``Plugins``   ``(1824,1168)-(1886,1187)``  ``(1886,246)-(2102,1440)``    **neither**
-    ============  ===========================  ===========================  ============
+    What *does* name the move is Windows' own positioner, driven with no menu bar at all:
+    `TrackPopupMenuEx` handed the bar item as `TPMPARAMS.rcExclude` puts the same popup at
+    **1886**, and the same call with no exclude rect puts it at **1824**. So the exclusion
+    is what slides it, with a control to say so, and Fiji's 1886 is Windows' ordinary "keep
+    clear of the excluded rectangle" rather than an oddity.
 
-    1886 is exactly the `Plugins` item's **right** edge, and 62 is exactly its width;
-    the `y` of 246 is this function's `screen[3] - height` and is right. Measured on three
-    separate passes at the same pixel. **The rule is not wrong about Windows** — the
-    owner-draw probe, driven at Fiji's own parked `y` and swept across the 44→45 row boundary
-    where the branch flips, lands at the item's left edge in all seven cases, so changing
-    this line would fix one AWT reading and break seven that pass. What separates AWT's
-    drop-down from a `MF_POPUP`-then-owner-draw one is the next measurement, not a
-    conclusion; `docs/wayfinder/menu-geometry.md` §2 has the numbers and
-    `tests/test_menu_geometry.py` pins them.
+    Be exact about how far that carries, because it is less than it looks. That call
+    excludes *always*: handed a popup that fits above it slides right anyway, where Fiji's
+    menu bar keeps the item's left edge — so the two agree on one branch of two. And its
+    `y` is the **work area's** where a drop-down's is the **monitor's**, 48 px apart here.
+    It says what the sideways move is, not when Windows chooses to make it.
 
-    The other seven drop-downs are exact, measured on Fiji's own bar over all 1053 menu-bar
-    leaves rather than the four this rule was fitted to.
+    So the rule is Fiji's, and the probe is the thing that now disagrees with it — a
+    deliberate, asserted disagreement (`test_where_a_menu_bar_of_our_own_and_awts_disagree`)
+    rather than a rule that fails on an instrument. **Why** AWT's bar item is excluded and
+    ours is not is what #108 leaves open, along with a second Fiji specimen and both clamps;
+    `docs/wayfinder/menu-geometry.md` §2b is the list and §2a the numbers.
+
+    The other seven drop-downs are exact too, measured on Fiji's own bar over all 1053
+    menu-bar leaves rather than the four this rule was fitted to.
     """
     width, height = size
-    x = max(min(item[0], screen[2] - width), screen[0])
     if item[3] + height <= screen[3]:
-        y = item[3]
+        x, y = item[0], item[3]
     elif item[1] - height >= screen[1]:
-        y = item[1] - height
+        x, y = item[0], item[1] - height
     else:
-        y = screen[3] - height
-    return x, y
+        # Nowhere to hang it, so Windows moves it clear of the item sideways instead of
+        # covering it: the drop-down's window left takes the item's *right*.
+        x, y = item[2], screen[3] - height
+    return max(min(x, screen[2] - width), screen[0]), y
 
 
 def cursor_popup_origin(point, size, screen):

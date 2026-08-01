@@ -405,7 +405,23 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Fifty-two standing cautions. A line can be redundant in the original and still worth
+**And when two instruments disagree, the one that is not the subject is the one that can be
+wrong (#108).** A drop-down of Fiji's landed 62 px from where the rule said, and the rule was
+kept for four tickets because an owner-draw probe of ours agreed with it in seven cases. That
+reasoning has the ladder upside down: the probe is rung 2 and Fiji is rung 1, so seven probe
+readings are not a majority over one reading of the real application — they are evidence about
+a different subject. What settled it was building the probe case to carry the *subject's* own
+inputs (the same bar item rect, the same popup height, the same branch) so the two could only
+differ for a reason outside the menu, and then driving Windows' positioner directly with a
+**control**: with the bar item as `TPMPARAMS.rcExclude` it reproduces Fiji's pixel, without one
+it reproduces the probe's. Two corollaries. **An instrument that reaches only part of a rule
+must say which part**, or its other coordinate gets quoted too — the same call clamps `y` to
+the work area where the subject clamps to the monitor, 48 px apart, and it slides sideways in a
+branch where the subject does not. And a *deliberate* disagreement has to be labelled where it
+prints and asserted where it is checked, or the next session reads `WRONG` and re-opens a
+settled question.
+
+Fifty-three standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
