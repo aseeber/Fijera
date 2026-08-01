@@ -141,9 +141,7 @@ class Executer:
         try:
             return self.run()
         except NotTranscribed as e:
-            IJ.show_status(f"Not built yet: {self.command}")
-            IJ.log(f"<<PyFiji: {self.command} is not transcribed — {e}>>")
-            return None
+            return report_shortfall(self.command, e)
 
     def run(self):
         """Executer.run, Executer.java:54-123 — the lookup, the call, the recovery.
@@ -202,6 +200,24 @@ class Executer:
             if self.thread is not None:                     # :119-122
                 WindowManager.set_temp_current_image(None, self.thread)
         return plugin
+
+
+def report_shortfall(command, exc):
+    """Say, in PyFiji's own two sentences, that a row is not built.
+
+    NOT ij1's — ij1 has no `NotTranscribed`. Split out of `Executer._run_reporting` by
+    [#72](https://github.com/aseeber/PyFiji/issues/72) because a **second** click path
+    reaches a refusal with no `Executer` in it: an image-popup row goes to
+    `MacroInstaller.actionPerformed`, which in ij1 starts a `MacroRunner` and in PyFiji
+    names the interpreter. Two callers, one wording — the alternative was `ui/` growing its
+    own sentence, and then a teammate reading two different phrasings for one gap.
+
+    Returns `None`, which is what `_run_reporting` returned here and what a caller with
+    nothing to hand back should give.
+    """
+    IJ.show_status(f"Not built yet: {command}")
+    IJ.log(f"<<PyFiji: {command} is not transcribed — {exc}>>")
+    return None
 
 
 #: PyFiji's OWN JUDGEMENT, like `OPEN_SAMPLES_GAPS` below — which **mechanism** each rung

@@ -2072,3 +2072,268 @@ def test_the_config_paths_go_five_levels_deep():
     assert max(depths) == 4, "four '>' is five path components"
     assert depths[4] == 2
     prefs.reset()
+
+
+# ===========================================================================
+# 7. The image canvas's popup, both of ij1's builders (#72)
+# ===========================================================================
+
+def popup_reference():
+    """The popup's own 13 rows out of `command-inventory.tsv`, in Fiji's order.
+
+    `reference()` above drops them, because every count in this file is over the **menu
+    bar** and the popup is a surface of its own — 1065 is 1053 + 12, and #65 established
+    that split. So this is the same file read for the rows that one excludes, and the
+    labels keep the macro file's trailing space on `Capture Screen `.
+    """
+    with open(WAYFINDER / "command-inventory.tsv", encoding="utf-8", newline="") as f:
+        return [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+                if r["menu"] == "<popup>"]
+
+
+def measured_popup():
+    return [r["label"] for r in popup_reference()]
+
+
+def popup_macro_text(labels=None, name="Popup Menu"):
+    """A macro file declaring the popup the way Fiji's own does.
+
+    Built from the **measured** labels, so a test that asserts the built rows against the
+    measurement is not comparing a list with itself: what is under test is
+    `menu_declarations` reading a multi-line `newMenu(…, newArray(…))` and
+    `install_popup_menu` turning it into rows — the whole path between the file and the
+    screen. Fiji's call spans four lines (`StartupMacros.fiji.ijm:63-66`) and so does this.
+    """
+    labels = measured_popup() if labels is None else labels
+    items = ",\n    ".join('"%s"' % label for label in labels)
+    return ('var pmCmds = newMenu("%s",\n    newArray(%s));\n\n'
+            'macro "%s" {\n    cmd = getArgument();\n    run(cmd);\n}\n'
+            % (name, items, name))
+
+
+def test_the_props_popup_family_is_read_by_a_method_of_its_own():
+    """**#68's *"ten of the eleven are dead"* is true of `props_rows` and not of ij1.**
+
+    `Menus.installPopupMenu` (`:1195-1207`) reads `popup01`-`popup11` through
+    `Prefs.getString` and takes each value **whole** as the label — no `addPluginItem`, no
+    `lastIndexOf(',')`, no grammar at all. So all eleven entries produce rows where
+    `props_rows` parses one, and both answers are right about different readers. Asserted
+    side by side, because the earlier one is the sentence most likely to be misread as a
+    statement about ij1's popup.
+    """
+    assert menus.props_rows("popup") == [("-", "", False, "")]      # addSubMenu's grammar
+    popup = menus.install_popup_menu()
+    assert [i.label for i in popup.items] == [
+        "Show Info...", "Properties...", "Rename...", "Measure", "Histogram",
+        "Duplicate Image...", "Original Scale", "-", "Record...", "Find Commands...",
+        "Capture Screen"]
+    assert popup.item_count == 11
+
+
+def test_the_props_popup_is_reached_through_imagejs_own_listener():
+    """`mi.addActionListener(ij)` (`:1204`), so a props row is an ordinary `Executer`.
+
+    The listener is the field that decides where a click goes and this is one of the two
+    values it takes. The separator has none: `Menu.addSeparator()` makes a bare
+    `MenuItem("-")` and ij1 attaches no listener to it.
+    """
+    popup = menus.install_popup_menu()
+    named = [i for i in popup.items if not i.separator]
+    assert {i.listener for i in named} == {menus.LISTENER_IMAGEJ} == {"ij.ImageJ"}
+    assert [i.listener for i in popup.items if i.separator] == [None]
+
+
+def test_one_props_popup_row_names_a_command_fiji_has_nowhere():
+    """`popup06=Duplicate Image...` — a dead row inside dead data.
+
+    ij1 renamed the command to `Duplicate...` and never edited the props file, so this
+    label is in no menu Fiji draws and in no command table: `Executer` would fall to the
+    ladder's last rung and ij1's own *"Unrecognized command"*. Left exactly as the file
+    spells it, because correcting it would be PyFiji inventing a row Fiji has not got.
+    """
+    labels = {r["label"] for r in reference()}
+    assert "Duplicate Image..." not in labels
+    assert "Duplicate..." in labels
+    assert "Duplicate Image..." in [i.label for i in menus.install_popup_menu().items]
+    assert not executer.answers("Duplicate Image...")
+
+
+def test_the_popup_is_not_a_leaf_of_the_menu_bar():
+    """The 1053 + 12 split, asserted where it could be broken.
+
+    `Menus.popup` hangs off no `MenuBar`, so every count in this repo — the 519 floor
+    included — must be unmoved by installing one. A `PopupMenu` that ended up in
+    `menu_bar().menus` would inflate all of them at once, and each would still look
+    plausible.
+    """
+    before = [p for p, _ in menus.menu_bar().leaves()]
+    popup = menus.install_popup_menu()
+    assert [p for p, _ in menus.menu_bar().leaves()] == before
+    assert popup not in menus.menu_bar().menus
+    assert menus.find_menu("<popup>") is None
+
+
+def test_the_macro_files_declaration_replaces_every_props_row():
+    """`popup.removeAll()` (`MacroInstaller.java:313`) — the whole *"dead data"* finding.
+
+    Both builders run, in `ImageJ`'s own order, and what is left is the macro file's 13
+    rows with not one props row surviving. The labels are the measurement's, trailing space
+    included, and the 12 named ones are the popup's half of the Destination's 1065.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    menus.install_popup_menu()                                     # ImageJ.java:164
+    assert menus.popup_menu().item_count == 11
+    mi.install(popup_macro_text(), macros_menu=None)               # ImageJ.java:193
+    popup = menus.popup_menu()
+    assert [i.label for i in popup.items] == measured_popup()
+    assert popup.item_count == 13
+    assert len([i for i in popup.items if not i.separator]) == 12
+    assert "Capture Screen " in [i.label for i in popup.items]
+
+
+def test_a_macro_built_popup_row_carries_the_installers_own_listener():
+    """`mi.addActionListener(this)` (`:317`) — the other value the field takes, and the
+    **witness #65 measured**: all 13 rows on the running Fiji reported
+    `ij.plugin.MacroInstaller`, which is how the props family was shown to be dead."""
+    from pyfiji.ij1 import macro_installer as mi
+    menus.install_popup_menu()
+    mi.install(popup_macro_text(), macros_menu=None)
+    named = [i for i in menus.popup_menu().items if not i.separator]
+    assert {i.listener for i in named} == {mi.LISTENER} == {"ij.plugin.MacroInstaller"}
+
+
+def test_the_popup_declaration_adds_no_row_to_plugins_macros():
+    """`install`'s asymmetry: `Popup Menu` is **counted** and drawn nowhere.
+
+    `count++` happens before the branch (`:103-104`) and only `AutoRun` undoes it (`:124`),
+    so the declaration reaches `nMacros` while `installPopupMenu` takes it at `:126` and
+    adds no `MenuItem` to the submenu. Three numbers on one file — see
+    `test_the_measured_startup_macro_declarations_and_the_three_counts`.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    menus.install_popup_menu()
+    text = popup_macro_text() + '\nmacro "Fixture Row" {}\n'
+    rows, count = mi.install(text, macros_menu=None)
+    assert [r.label for r in rows] == []          # macros_menu None: no row on the bar
+    assert count == 2, "the popup declaration is counted, like the row beside it"
+    assert menus.macro_names() == ["Popup Menu", "Fixture Row"]
+    assert menus.popup_menu().item_count == 13
+
+
+def test_the_newMenu_scan_reads_a_declaration_split_over_four_lines():
+    """`menu_declarations` — PyFiji's stand-in for `Program.getMenus()`.
+
+    ij1 sees the call through a tokeniser *and* an interpreter; a scan has to cope with the
+    newlines and the whitespace Fiji's own four-line call has. Asserted on the measured
+    labels, so what is checked is the reading rather than the fixture.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    assert mi.menu_declarations(popup_macro_text()) == {"Popup Menu": measured_popup()}
+
+
+def test_a_commented_out_newMenu_declares_nothing():
+    """The scan reuses `strip_comments`, which is the one lexer behaviour that changed an
+    answer for `macro_names` (`:30`'s commented-out `AutoRunAndHide`). Same file, same
+    hazard, same fix — a `newMenu` inside a comment must not build a popup."""
+    from pyfiji.ij1 import macro_installer as mi
+    assert mi.menu_declarations(
+        '// var pmCmds = newMenu("Popup Menu", newArray("Nope"));\n') == {}
+
+
+def test_an_array_the_scan_cannot_read_leaves_the_props_rows_standing():
+    """**The divergence, and why it fails safe.**
+
+    ij1 *evaluates* `newMenu`'s arguments, so they may be variables or expressions; a scan
+    reads only literals. An element it cannot read drops the **whole** declaration, so
+    `install_popup_menu` takes its `commands==null` branch (`:309-310`) and the popup is
+    still ij1's props-built one — a state ij1 has. A popup silently one row short would be
+    a measurement nobody could tell from a fact.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    text = ('var cmd = "Measure";\n'
+            'var pmCmds = newMenu("Popup Menu", newArray("Rename...", cmd));\n'
+            'macro "Popup Menu" { run(getArgument()); }\n')
+    assert mi.menu_declarations(text) == {}
+    menus.install_popup_menu()
+    mi.install(text, macros_menu=None)
+    assert [i.label for i in menus.popup_menu().items][:3] == [
+        "Show Info...", "Properties...", "Rename..."]
+    assert menus.popup_menu().item_count == 11
+
+
+def test_installPopupMenu_does_nothing_when_no_popup_has_been_installed():
+    """`if (popup==null) return` (`:311-312`), and it is a state ij1 really has:
+    `ImageJ.java:164` installs the popup where `addMenuBar` does not, so anything building
+    a tree without going through `ImageJ`'s constructor has no popup at all."""
+    from pyfiji.ij1 import macro_installer as mi
+    menus.menu_bar()
+    assert menus.popup_menu() is None
+    assert mi.install_popup_menu("Popup Menu", {"Popup Menu": ["Rename..."]}) == []
+    assert menus.popup_menu() is None
+
+
+def test_a_newMenu_by_another_name_leaves_the_popup_alone():
+    """`h.get(name)` returning null (`:309-310`). A macro file may declare a menu for a
+    *toolbar* slot's drop-down — Fiji's own declares three — and those are not the
+    popup's."""
+    from pyfiji.ij1 import macro_installer as mi
+    menus.install_popup_menu()
+    text = ('var stacks = newMenu("Stacks Menu Tool", newArray("Add Slice"));\n'
+            'macro "Stacks Menu Tool - C037" {}\n')
+    assert list(mi.menu_declarations(text)) == ["Stacks Menu Tool"]
+    mi.install(text, macros_menu=None)
+    assert menus.popup_menu().item_count == 11
+
+
+def test_every_popup_row_answers_by_naming_the_macro_interpreter():
+    """The decision: ij1 sends **all** of them to a `MacroRunner`, so PyFiji names the gap.
+
+    Not only the two rows with no command-table entry. `Rename...` has an entry and never
+    reaches it, because the popup's listener is the installer and the installer runs the
+    file's own `macro "Popup Menu"` block with the label as its argument.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    from pyfiji.ij1.image_converter import NotTranscribed
+    menus.install_popup_menu()
+    mi.install(popup_macro_text(), macros_menu=None)
+    named = [i for i in menus.popup_menu().items if not i.separator]
+    assert len(named) == 12
+    for item in named:
+        with pytest.raises(NotTranscribed) as raised:
+            mi.popup_action_performed(item.label)
+        assert "macro interpreter" in str(raised.value), item.label
+    assert executer.answers("Rename..."), "and the bar's own row still answers"
+
+
+def test_the_popups_trailing_space_row_is_repaired_by_a_path_only_ij_run_takes():
+    """**Why the interpreter cannot be shortcut**, in one row.
+
+    `Capture Screen ` carries the macro file's own trailing space, so it is a different
+    label from `Plugins ▸ Utilities ▸ Capture Screen` and has no command-table entry. ij1
+    repairs it in `IJ.run`'s rename table (`IJ.java:361`), which the macro's `run(cmd)`
+    reaches and a menu click — `Executer(cmd, imp)` — does not. A popup row dispatched
+    straight to `do_command` would therefore break this one silently, which is the argument
+    for naming the mechanism rather than borrowing the other path.
+
+    `IJ.convert`'s table is a **named absence**, asserted rather than assumed, so the day it
+    arrives this test says where to look.
+    """
+    from pyfiji.ij1 import ij
+    bar = {r["label"] for r in reference()}
+    assert "Capture Screen " in measured_popup()
+    assert "Capture Screen" in bar and "Capture Screen " not in bar
+    assert not executer.answers("Capture Screen ")
+    assert not hasattr(ij, "convert"), "IJ.run's rename table is not transcribed yet"
+
+
+@pytest.mark.skipif(not FIJI_APP.is_dir(), reason="needs the team's Fiji install")
+def test_fijis_own_macro_file_declares_the_measured_popup():
+    """The provenance half. The rows above are built from the labels the inventory
+    measured; these come from the **file the install ships**. Two routes, one answer.
+
+    Skipped without the install, like every other test here that reads one: what runs
+    everywhere is the assertion above, and this is what ties it to the bytes.
+    """
+    from pyfiji.ij1 import macro_installer as mi
+    text = (FIJI_APP / "macros" / "StartupMacros.fiji.ijm").read_text(encoding="latin-1")
+    assert mi.menu_declarations(text)["Popup Menu"] == measured_popup()

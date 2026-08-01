@@ -405,7 +405,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Thirty-nine standing cautions. A line can be redundant in the original and still worth
+Forty-three standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
@@ -1435,6 +1435,19 @@ direct-call test passed while `if False:` around the whole feature survived, bec
 walked the real `QMenu` tree. Two mutants on one wiring — the gate and the registration —
 and the second turned out to be a real bug: 102 rows on screen answering nothing. **Mutate
 the call site, not only the callee.**
+
+**Forty-third: a data file's grammar belongs to its *reader*, and a family may have two.**
+[#68](https://github.com/aseeber/PyFiji/issues/68) established that `IJ_Props.txt`'s eleven
+`popup` entries do not parse — `popup01=Show Info...` is a bare command name, so
+`addPluginItem`'s `lastIndexOf(',')` is -1 and it returns without adding a row — and wrote
+that ten of the eleven therefore produce nothing. True of that method and **false of ij1**:
+`Menus.installPopupMenu` (`:1189-1208`) reads the same family with `Prefs.getString` and
+takes each value *whole* as a label, so all eleven produce rows
+([#72](https://github.com/aseeber/PyFiji/issues/72)). Nobody misread anything; the claim was
+about a grammar and got quoted as a claim about the file. So when a reading says *"this data
+does not parse"*, the sentence needs the reader in it — and before generalising, grep for a
+second one. Both assertions now live in one test, because the safest place for a correction
+is beside the thing it corrects.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

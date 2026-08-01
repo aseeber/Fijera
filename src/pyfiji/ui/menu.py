@@ -1,11 +1,12 @@
 """Where a menu goes, and how tall it is allowed to be: a drop-down against its bar item
-(#25), a submenu against its parent item (#23), and either of them clamped to the monitor
-with scroll arrows (#24). Qt gets all three nearly right and none of them exactly.
+(#25), a submenu against its parent item (#23), a popup at the cursor (#72), and any of
+them clamped to the monitor with scroll arrows (#24). Qt gets all four nearly right and
+none of them exactly.
 
 SCAFFOLDING in structure, MEASURED in content: the rules themselves are
-`pyfiji.fiji_menubar.dropdown_origin`, `submenu_origin` and `scrolled_popup_height`,
-measured from Fiji's own menu bar and its own popups; this module is only the hook that
-applies them, plus the two arrow bands Qt will not draw on its own.
+`pyfiji.fiji_menubar.dropdown_origin`, `submenu_origin`, `cursor_popup_origin` and
+`scrolled_popup_height`, measured from Fiji's own menu bar and its own popups; this module
+is only the hook that applies them, plus the two arrow bands Qt will not draw on its own.
 
 **One class, two rules, chosen by which parent it was given.** A menu is a drop-down if
 it was told its menu *bar* and a submenu if it was told its parent *menu*; told neither,
@@ -75,7 +76,7 @@ because testing it needs synthetic mouse movement. Windows has the same geometry
 own hit-testing copes, so the worst case is a submenu that closes a little eagerly when
 the pointer cuts a corner — a behaviour, not an appearance.
 """
-from PySide6.QtCore import QEvent, QRect
+from PySide6.QtCore import QEvent, QPoint, QRect
 from PySide6.QtGui import QGuiApplication, QPainter
 from PySide6.QtWidgets import QApplication, QMenu, QStyle, QStyleOptionMenuItem
 
@@ -86,17 +87,25 @@ class Ij1Menu(QMenu):
     """A menu that puts itself where Windows would, given what it hangs off.
 
     Pass `parent_bar` when this menu is a top-level drop-down — the `QMenuBar` it sits
-    in — and `parent_menu` when it is a submenu — the menu it hangs off. A menu told
-    neither is left entirely to Qt, which keeps this class usable as a plain `QMenu` and
-    makes the two rules opt-in rather than guessed at. The height clamp below is tied to
-    the same condition on purpose: shortening a popup without also placing it would put
-    it somewhere neither toolkit chose.
+    in — and `parent_menu` when it is a submenu — the menu it hangs off. **A third case
+    arrived with #72**: a menu raised through `popup_at` at a screen point, which is the
+    image canvas's right-click popup and the one placement that hangs off no widget at
+    all. A menu told none of the three is left entirely to Qt, which keeps this class
+    usable as a plain `QMenu` and makes the rules opt-in rather than guessed at. The
+    height clamp below is tied to the same condition on purpose: shortening a popup
+    without also placing it would put it somewhere neither toolkit chose.
     """
 
     #: Set on the way through `showEvent` when this popup will not fit the monitor, and
     #: read by `Ij1MenuStyle` through four pixel metrics. A class attribute so a menu
     #: that never overflows never grows an instance one.
     scrolling = False
+
+    #: The screen point this menu was raised **at**, set by `popup_at` and read by the
+    #: third placement rule (#72). A class attribute at `None` for the same reason
+    #: `scrolling` is one: a drop-down never has a point, and the third rule must not be
+    #: reachable by a menu that was given a parent instead.
+    point = None
 
     def __init__(self, title="", parent=None, parent_menu=None, parent_bar=None):
         super().__init__(title, parent)
@@ -126,6 +135,23 @@ class Ij1Menu(QMenu):
         origin = self._windows_origin()
         if origin is not None:
             self.move(*origin)
+
+    def popup_at(self, x, y):
+        """Raise this menu at a screen point — `PopupMenu.show(component, sx, sy)`.
+
+        The image canvas's door (#72), and the third of the three placements this class
+        knows. `x, y` are **screen** coordinates where ij1's are the origin component's;
+        AWT does that conversion inside `WPopupMenuPeer` and the measurement showed it is a
+        plain addition, so the caller does it and this method takes the result. See
+        `fiji_menubar.cursor_popup_origin` for the four rows that settle the rest.
+
+        `QMenu.popup` rather than `exec`: ij1's `PopupMenu.show` returns to
+        `handlePopupMenu` — on Windows the *toolkit* thread blocks inside
+        `TrackPopupMenu`, not the caller — and `exec` would block PyFiji's Qt thread inside
+        a mouse handler, which is a different program.
+        """
+        self.point = (x, y)
+        self.popup(QPoint(x, y))
 
     # ---- taller than the monitor (#24) -----------------------------------
     def _clamp_to_monitor(self, screen):
@@ -243,6 +269,8 @@ class Ij1Menu(QMenu):
             return self._clamped(self._dropdown_origin())
         if self.parent_menu is not None:
             return self._clamped(self._submenu_origin())
+        if self.point is not None:
+            return self._clamped(self._cursor_origin())
         return None
 
     def _clamped(self, origin):
@@ -271,6 +299,12 @@ class Ij1Menu(QMenu):
         if self.parent_menu is not None:
             return self._screen(self.parent_menu.geometry().topLeft(),
                                 self.parent_menu)
+        if self.point is not None:
+            # The monitor the *point* is on, which is what `TrackPopupMenu` chooses and
+            # what both clamps in `cursor_popup_origin` are measured against. The `corner`
+            # case pins that: a point 8 px off the monitor's left edge still landed on that
+            # monitor's own left edge rather than on a neighbour.
+            return self._screen(QPoint(*self.point), self)
         return None
 
     def _dropdown_origin(self):
@@ -307,6 +341,14 @@ class Ij1Menu(QMenu):
         return fiji_menubar.submenu_origin(
             (pg.left(), pg.top(), pg.left() + pg.width(), pg.top() + pg.height()),
             item, (self.width(), self.height()), screen), screen
+
+    def _cursor_origin(self):
+        """#72's rule, at the point `popup_at` was given."""
+        screen = self._target_screen()
+        if screen is None:
+            return None
+        return fiji_menubar.cursor_popup_origin(
+            self.point, (self.width(), self.height()), screen), screen
 
     @staticmethod
     def _screen(point, widget):

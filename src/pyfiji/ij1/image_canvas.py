@@ -10,6 +10,8 @@ with no display involved.
 
 import numpy as np
 
+from pyfiji.ij1 import toolbar
+
 # ImageCanvas.java:811-814 — the ladder, exactly 23 entries. Not a formula: a
 # literal array. Zooming only ever lands on one of these values.
 ZOOM_LEVELS = [1 / 72, 1 / 48, 1 / 32, 1 / 24, 1 / 16, 1 / 12, 1 / 8, 1 / 6,
@@ -91,6 +93,49 @@ def adjust_source_rect(new_mag, cx, cy, dst_w, dst_h, img_w, img_h):
     x = max(0, min(x, img_w - w))
     y = max(0, min(y, img_h - h))
     return x, y, w, h
+
+
+# --------------------------------------------------------------------------
+# The right-click popup's trigger — ImageCanvas.java:1127-1131 (#72)
+# --------------------------------------------------------------------------
+
+
+def raises_popup_menu(tool_id, button3, popup_trigger=False, macintosh=False):
+    """`mousePressed`'s popup test, `ImageCanvas.java:1128`, as a predicate.
+
+        if (toolID!=Toolbar.MAGNIFIER && (e.isPopupTrigger()
+                ||(!IJ.isMacintosh()&&(flags&Event.META_MASK)!=0))) {
+            handlePopupMenu(e);
+            return;
+        }
+
+    **On Windows it is the second clause that fires, and that is why the argument is
+    spelled `button3` rather than `popup_trigger`.** `Event.META_MASK` is `4`, and so is
+    `InputEvent.BUTTON3_MASK`: the two names are the same bit, which is how a *right
+    button* satisfies a test that reads as a modifier key. `isPopupTrigger()` is the
+    portable spelling and the JDK sets it on Windows for the **release** event only
+    (`awt_Component.cpp` fires `WM_RBUTTONUP` with it), so a handler in `mousePressed`
+    would never see it — the popup a teammate gets comes from the mask. Both arms are kept
+    because ij1 keeps both, and `popup_trigger` defaults false because nothing on this
+    platform sets it here.
+
+    **The magnifier is excluded and nothing else is.** With the magnifier selected a right
+    click zooms *out* instead (`:1145`'s `zoomOut` arm), so the tool that has its own use
+    for button 3 is the one tool with no popup. `tool_id` is `Toolbar.getToolId()`'s
+    answer, which is not the strip index — see `toolbar.tool_id`.
+
+    `macintosh` is `IJ.isMacintosh()`, false on ADR 0001's target; there the mask arm is
+    suppressed because a Mac right-click sets `META_MASK` for the Command key too.
+
+    **What this predicate is not:** the *third* door into `handlePopupMenu`. `mouseReleased`
+    (`:1231-1270`) starts a `java.util.Timer` on press and raises the same popup after
+    `longClickDelay` (1000 ms) when the ROI came back unchanged and the cursor never
+    moved — a left-button long press. That needs a timer, a before/after ROI comparison
+    and `getCursorLoc`, none of which exists here, so it is named rather than half-built.
+    """
+    if tool_id == toolbar.MAGNIFIER:
+        return False
+    return popup_trigger or (not macintosh and button3)
 
 
 # ImageCanvas.java:249-259 — the rendering hints, and note there are three

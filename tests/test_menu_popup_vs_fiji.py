@@ -2543,3 +2543,141 @@ def test_image_type_has_the_ten_rows_fijis_dump_recorded(real_fonts):
     menu = _menu_of(tuple(rows))
     assert len([a for a in menu.actions() if menu.actionGeometry(a).height()]) == 10
     assert menu.sizeHint().height() == 249
+
+
+# --------------------------------------------------------------------------
+# Where a popup raised AT A POINT goes (#72)
+# --------------------------------------------------------------------------
+#: `docs/wayfinder/menupopup-origin.tsv`, read rather than pinned — four launches of
+#: `tools/menupopup.py --origin` against `tools/menupopup_fiji.js`, each showing Fiji's own
+#: `java.awt.PopupMenu` at a chosen point and reading the `#32768` window's rect back from
+#: outside. The popup is 153x223 on a 2560x1440 monitor in every row.
+#:
+#: Read from the file for the reason `FIJI_SUBMENU` above is pinned and this is not: those
+#: three rows came out of a driver that no longer runs unattended (a human's click), while
+#: these are re-measurable in one command, so the file is the source and a copy here would
+#: be a second one to drift.
+def origin_reference():
+    import csv
+    import pathlib
+    path = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
+            / "menupopup-origin.tsv")
+    with open(path, encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    return {r["case"]: {k: int(v) for k, v in r.items() if k != "case"} for r in rows}
+
+
+def _origin_case(name):
+    r = origin_reference()[name]
+    point = (r["requested_x"], r["requested_y"])
+    size = (r["window_r"] - r["window_l"], r["window_b"] - r["window_t"])
+    monitor = (r["monitor_l"], r["monitor_t"], r["monitor_r"], r["monitor_b"])
+    return point, size, monitor, (r["window_l"], r["window_t"])
+
+
+def test_the_measurement_has_all_four_cases_it_needs():
+    """Two interior points and two edges, which is what makes it a rule rather than a
+    sample: one delta of zero could be a coincidence of that point, and one overrun could
+    be either a clamp or a flip."""
+    assert set(origin_reference()) == {"200,150", "-731,470", "edge", "corner"}
+
+
+@pytest.mark.parametrize("case", ["200,150", "-731,470", "edge", "corner"])
+def test_cursor_popup_origin_reproduces_where_windows_put_fijis(case):
+    """One rule, four cases, Fiji's own numbers on the other side of it."""
+    point, size, monitor, landed = _origin_case(case)
+    assert fiji_menubar.cursor_popup_origin(point, size, monitor) == landed
+
+
+@pytest.mark.parametrize("case", ["200,150", "-731,470"])
+def test_an_interior_point_is_the_popups_window_top_left_exactly(case):
+    """The rule in one sentence, stated in **window** coordinates like `dropdown_origin`
+    and unlike `submenu_origin`: the popup's window top-left *is* the point.
+
+    The second case asked through a **negative** component-relative x — `at = -731,470` on
+    a frame at x=1552 — which is what also settles that AWT's component-to-screen
+    conversion is a plain addition rather than anything clamped to the component's own
+    bounds. That matters because ij1 hands `handlePopupMenu` a point inside a canvas that
+    may be a few pixels wide.
+    """
+    point, _size, _monitor, landed = _origin_case(case)
+    assert landed == point
+    row = origin_reference()[case]
+    assert (row["delta_x"], row["delta_y"]) == (0, 0)
+    assert row["requested_x"] == row["component_x"] + row["at_x"]
+
+
+def test_the_two_axes_run_out_differently_and_that_is_the_finding():
+    """x **clamps** into the monitor, y **flips** about the point.
+
+    Asserted as the two geometric invariants rather than as `cursor_popup_origin`'s return
+    value, which would only restate the function: at the corner the popup's *right* edge is
+    the monitor's right edge, while its *bottom* is the point that was asked for — not the
+    monitor's bottom, which is where `dropdown_origin`'s third fallback goes. A clamp and a
+    flip are indistinguishable until the popup is bigger than the gap, so this is the case
+    that separates them.
+    """
+    point, size, monitor, landed = _origin_case("edge")
+    width, height = size
+    assert point[0] + width > monitor[2] and point[1] + height > monitor[3]  # neither fits
+    assert landed[0] + width == monitor[2], "x slid to the monitor's edge"
+    assert landed[1] + height == point[1], "y mirrored about the point"
+    assert landed[1] != monitor[3] - height, "and not to the monitor's bottom"
+
+
+def test_the_horizontal_clamp_has_both_sides():
+    """`corner` is the other side of the same `min`/`max`: a point 8 px off the monitor's
+    left edge puts the popup at that edge, with y left alone because there was room below.
+    One axis moved per case, which is how each is attributable."""
+    point, _size, monitor, landed = _origin_case("corner")
+    assert point[0] < monitor[0]
+    assert landed == (monitor[0], point[1])
+
+
+def test_pyfijis_popup_lands_where_windows_would_put_it(popups):
+    """PyFiji's own widget through the hook `showEvent` runs, at an interior point.
+
+    Driven by setting `point` rather than by opening a popup for real: showing a QMenu
+    installs a popup grab, and a suite that steals the pointer is worse than one that
+    asserts the arithmetic the hook actually runs. `_windows_origin` *is* what `showEvent`
+    moves to, so nothing here is stubbed.
+    """
+    screen = _screen_for_cases()
+    menu = Ij1Menu("")
+    menu.addAction("Rename...")
+    menu.resize(menu.sizeHint())
+    at = (screen[0] + 300, screen[1] + 200)
+    menu.point = at
+    assert menu._windows_origin() == at
+
+
+def test_pyfijis_popup_flips_and_clamps_at_the_monitors_corner(popups):
+    """The same widget in the branch Fiji's `edge` row measured."""
+    screen = _screen_for_cases()
+    menu = Ij1Menu("")
+    for label in ("Rename...", "Duplicate...", "Original Scale"):
+        menu.addAction(label)
+    menu.resize(menu.sizeHint())
+    at = (screen[2] - 20, screen[3] - 20)
+    menu.point = at
+    x, y = menu._windows_origin()
+    assert x + menu.width() == screen[2]
+    assert y + menu.height() == at[1]
+
+
+def test_a_menu_given_a_point_takes_the_third_rule_and_a_parent_still_wins(popups):
+    """The three placements are opt-ins and they do not blur into each other.
+
+    A menu told a *parent* keeps the rule it was told even if something set a point on it,
+    because `_windows_origin` tests the parents first — which is what stops the cursor rule
+    reaching a submenu whose parent happens to be off-screen.
+    """
+    menu, sub = _sub_and_parent(popups)
+    menu.resize(menu.sizeHint())
+    menu.move(240, 240)
+    sub.resize(sub.sizeHint())
+    sub.point = (10, 10)
+    assert sub._windows_origin() != (10, 10)
+    orphan = Ij1Menu("")
+    assert orphan.point is None
+    assert orphan._windows_origin() is None

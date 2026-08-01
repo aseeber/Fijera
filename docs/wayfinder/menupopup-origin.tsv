@@ -1,0 +1,5 @@
+case	component_x	component_y	at_x	at_y	requested_x	requested_y	window_l	window_t	window_r	window_b	delta_x	delta_y	client_inset_x	client_inset_y	monitor_l	monitor_t	monitor_r	monitor_b	items
+200,150	1552	0	200	150	1752	150	1752	150	1905	373	0	0	3	3	0	0	2560	1440	9
+-731,470	1552	0	-731	470	821	470	821	470	974	693	0	0	3	3	0	0	2560	1440	9
+edge	1552	0	988	1420	2540	1420	2407	1197	2560	1420	-133	-223	3	3	0	0	2560	1440	9
+corner	1552	0	-1560	8	-8	8	0	8	153	231	8	0	3	3	0	0	2560	1440	9
