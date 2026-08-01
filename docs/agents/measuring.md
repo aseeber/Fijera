@@ -455,6 +455,36 @@ a font with **no Fiji and no Java at all**.
 it found, and [`fiji-vs-imagej1.md`](../wayfinder/fiji-vs-imagej1.md) §3 carries
 the recipe.
 
+- **One ctypes binding per DLL per module, never crossed.** `WinDLL` returns a fresh
+  object per call, so `argtypes` are **per instance**: `menupopup` declares `GetDC` as
+  returning an `HDC` where `native_menubar` leaves it at the default `int`, and handing a
+  typed handle to an untyped `SelectObject` raises
+  `OverflowError: int too long to convert` for any handle above 2^31. It fails only on the
+  machines whose handles happen to be large, which is the worst kind of intermittent.
+- **A HITL launch's own timeout is the budget, not the operator's patience.**
+  `tools/menubar_fiji.js` holds Fiji for `1800 × 500 ms` and then `halt(0)`s regardless,
+  **deleting its own ready marker on the way out**. #73's driver had no liveness check, so
+  after that it polled a dead desktop for popups until its own timeout, printing nothing —
+  which is indistinguishable from an operator who has not clicked yet. A whole pass went
+  that way, and two more went to fixes made *inside* the same fifteen minutes. Check the
+  marker still exists on every iteration, and do the tool's fixing before the launch.
+- **A window can vanish between being found and being read, and that is a row not a
+  crash.** `MonitorFromWindow` returns NULL for a handle Windows has already destroyed and
+  `GetMonitorInfo` then fails with **1461**, `ERROR_INVALID_MONITOR_HANDLE`. Letting the
+  exception out of a 115-popup walk lost fifteen already-measured popups and four of
+  somebody's clicks. Transient windows — menus, tooltips, popups — need every read guarded
+  and the failure recorded per subject.
+- **`update()` is not "replace", and a re-runnable round has to evict.** #73 promised that
+  clicking a menu again would replace its rows; `dict.update` left the previous round's
+  *descendants* under their old keys, so a round that walked the wrong subtree could not be
+  corrected by re-clicking. Any harness offering "do that one again" must delete the whole
+  old subtree first.
+- **Print the shortfall as a number, not as arithmetic the reader has to do.** A round that
+  reported `Help 3 popups` where the tree has ten said nothing else, and the seven missing
+  popups had to be worked out afterwards from the inventory. `3 popups of 10` plus a named
+  reason per unreached subject is the same information at the moment it can still be acted
+  on. Same rule as the separator filter below: a walk that drops something should say what.
+
 The finding that justified the whole detour: **GDI's grid-fitted advances for
 Arial are byte-for-byte Java2D's**, so "what ij1 draws" and "what Windows lays
 out" are one target. Watch `lfHeight` — negative is the em size, positive is the

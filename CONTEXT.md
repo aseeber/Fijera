@@ -405,7 +405,7 @@ building a reference, **ask whether the subject already ships one**: instrument 
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
 
-Forty-three standing cautions. A line can be redundant in the original and still worth
+Forty-four standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
@@ -1475,6 +1475,30 @@ about a grammar and got quoted as a claim about the file. So when a reading says
 does not parse"*, the sentence needs the reader in it — and before generalising, grep for a
 second one. Both assertions now live in one test, because the safest place for a correction
 is beside the thing it corrects.
+
+**Forty-fourth: never identify a subject with the rule under test.**
+[#73](https://github.com/aseeber/PyFiji/issues/73) measured all 115 of Fiji's menu popups, and
+the driver worked out *which* menu the operator had clicked by asking `dropdown_origin` where
+each bar item's drop-down would go and taking the item that matched. That is circular, and the
+circularity did not merely fail — it produced a confident wrong answer: **55 of `Plugins`'
+popups were filed under `Window`'s keys, on two separate passes, reporting a match "by the
+rule" both times.** The arithmetic is instructive. `dropdown_origin`'s `y` depends only on the
+popup's height and the menu band, which every item shares, so `x` was the only discriminator —
+and menu-bar items **abut**, so the `Plugins` item's right edge *is* the `Window` item's left
+edge. The one place the rule is wrong is the one place it silently renames the subject.
+
+The repair is to key on something the ticket is not testing. A `MF_OWNERDRAW` `HMENU` answers
+two questions about its items — how many, and which are separators — and across the eight
+drop-downs that pair is unique (`File` and `Process` are both 23 rows, so the count alone is
+not enough and the separators are not decoration). Generalised: **when a harness has to decide
+*which* specimen it is looking at, that decision must not consume the thing being measured** —
+and where more than one method is available, record which one answered, because `shape`,
+`rule` and `nearest-edge` are three different strengths of claim.
+
+Adjacent to the sixteenth caution, and a sharper form of it: there the risk is a rule fitted to
+few cases being extrapolated, here the extrapolation is used as the instrument. Also adjacent to
+the thirty-seventh — recording two witnesses is what made a contradiction visible — because this
+had two available all along and used the weaker one.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

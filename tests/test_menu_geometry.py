@@ -1,0 +1,419 @@
+"""Fiji's own drop-down and submenu geometry, and PyFiji held to it ([#73]).
+
+[#73]: https://github.com/aseeber/PyFiji/issues/73
+
+`menus.py` used to say *"the shortcuts here are incomplete, so no drop-down's width is a
+measurement"*. The shortcut table is complete now, so these are the assertions that remove
+the excuse: `docs/wayfinder/menu-geometry.tsv` is what **Windows granted** for 111 of Fiji's
+115 popups, read off the live `HMENU` through `GetMenuItemRect`, and the rules in
+`pyfiji.fiji_menubar` are held to it popup by popup and row by row.
+
+WHAT THE LAUNCH ACTUALLY TESTED, WHICH IS NOT WHAT IT LOOKS LIKE
+===============================================================
+Before the launch, all 115 widths and heights were already **predicted** from
+`popup_item_width`, `popup_width`, `popup_height` and the inventory's own labels — and
+PyFiji's Qt layout already reproduced every one of them. So the measurement is not PyFiji
+against the rule. It is **the rule against Windows**, on 115 popups instead of the four it
+was fitted to, which is the sixteenth caution's shape.
+
+The answer is that the size rules hold everywhere and one placement rule does not: see
+`test_the_eighth_dropdown_sits_62_px_right_of_the_rule_and_here_is_that_number`.
+
+THREE TREES, NO TWO SHARING AN INDEX PATH
+=========================================
+An index path (`5.36.1`) is positional, so a tree one row out is renamed from that row on.
+Fiji's bar has 47 rows in `Plugins`; `command-inventory.tsv` has 46 because it was measured
+before `TurboReg_-2.0.1.jar` was installed ([#105]); PyFiji has 46 for a *different* reason,
+having `TurboReg ` and lacking `Install PlugIn...` ([#74]). So the width tests reconcile the
+inventory against the install before predicting anything, and the PyFiji comparison pairs by
+**label path** — 50 of the 115 popups sit at a different index in the two trees, and an
+index-keyed comparison holds fifty popups against their neighbour.
+
+[#105]: https://github.com/aseeber/PyFiji/issues/105
+[#74]: https://github.com/aseeber/PyFiji/issues/74
+"""
+from __future__ import annotations
+
+import csv
+import io
+import pathlib
+import sys
+
+import pytest
+
+from pyfiji import fiji_menubar as fm
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import menutree as mt                                              # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
+
+#: What one pass of eight clicks reached, and what it did not. 111 + 4 = 115, and the four
+#: are `Plugins ▸ Multiview Reconstruction ▸ Batch Processing` plus its three descendants —
+#: one popup closed between being found and being read, and its children were therefore
+#: never attempted. Recorded rather than absent, which is the point of the number being here.
+POPUPS_EXPECTED = 115
+POPUPS_MEASURED = 111
+POPUPS_UNREACHED = 4
+UNREACHED_ROOT = "Plugins > Multiview Reconstruction > Batch Processing"
+
+#: The **rows Fiji's bar has and PyFiji does not build** — [#74]'s residue, measured from
+#: this reference rather than estimated. Seven rows in five popups, and the last three were
+#: invisible until the comparison stopped keying on index paths: the `Plugins` cascade had
+#: `Tracking` lined up against its neighbour, so its shortfall read as somebody else's.
+MISSING_ROWS = {
+    "File > Open Samples": ("Tracks for TrackMate (807K)",),
+    "File > Import": ("N5",),
+    "Plugins": ("Install PlugIn...",),
+    "Plugins > Shortcuts": ("*recent commands",),
+    "Plugins > Tracking": ("TrackMate", "Load a TrackMate file",
+                           "Manual tracking with TrackMate"),
+}
+
+#: Of the 111 popups compared, the ones whose **width** moves because a row is missing. The
+#: other two of the five lose a row narrower than the widest, so their width survives it —
+#: which is why a row count and a width are two assertions and not one.
+NARROWED_BY_A_MISSING_ROW = {"File > Open Samples", "Plugins > Shortcuts",
+                             "Plugins > Tracking"}
+
+#: `Plugins`' drop-down, the one placement disagreement in the whole tree. The rule says the
+#: item's left edge; Windows put it at the item's **right** edge, which is 62 px along and is
+#: exactly the width of the `Plugins` bar item. Reproduced on three separate passes.
+PLUGINS_ITEM = (1824, 1168, 1886, 1187)
+PLUGINS_DROPDOWN_AT = (1886, 246)
+PLUGINS_DROPDOWN_SIZE = (216, 1194)
+PLUGINS_RULE_OFFSET = 62
+
+
+def _reference(tree=None):
+    return mt.read_reference(REPO / mt.GEOMETRY, REPO / mt.ROWS, tree=tree)
+
+
+def _bar():
+    """`docs/wayfinder/menu-geometry-bar.tsv`, split into its two kinds of row."""
+    rows = list(csv.DictReader(io.open(REPO / mt.BAR, encoding="utf-8"), delimiter="\t"))
+    ambient = {r["kind"]: tuple(int(r[k]) for k in ("left", "top", "right", "bottom"))
+               for r in rows if r["kind"] in ("frame", "client", "monitor")}
+    items = [tuple(int(r[k]) for k in ("left", "top", "right", "bottom"))
+             for r in rows if r["kind"] == "bar"]
+    rounds = [dict(which=r["which"], how=r["how"],
+                   at=tuple(int(r[k]) for k in ("left", "top", "right", "bottom")))
+              for r in rows if r["kind"] == "round"]
+    return ambient, items, rounds
+
+
+def _tree_with_install():
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the inventory is one row behind it "
+                    f"(#105), so an index path past Plugins ▸ Transform names its "
+                    f"neighbour and no width here would mean anything")
+    from pyfiji.ij1 import prefs
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    prefs.load()
+    return mt.tree_for(str(FIJI_APP), out=io.StringIO())
+
+
+# ===========================================================================
+# 1. The rule against Windows — the thing the launch bought
+# ===========================================================================
+
+def test_every_popup_windows_opened_is_the_size_the_rule_predicted():
+    """All 111 measured popups, client width and window height, against the rules alone.
+
+    This is the ticket's question and its answer. The prediction is made from
+    `popup_item_width` over the inventory's own labels and accelerator strings, `popup_width`
+    with its two pads, and `popup_height` — no measurement anywhere in it — so agreement here
+    is the rules being right and not a reading being copied.
+
+    **Both numbers, because the two functions are asymmetric on purpose**: `popup_width`
+    returns a *client* width where `popup_height` returns a *window* height, insets included.
+    A reader who assumes symmetry is 6 px out on every row, so the reference records both and
+    so does this.
+    """
+    tree, paths = _tree_with_install()
+    predicted = mt.predict(tree, screen_height=1440)
+    popups, _rows, _unreached = _reference(tree)
+    checked = 0
+    for index_path, row in popups.items():
+        assert index_path in predicted, f"{row['path']} was measured and not predicted"
+        client_w, win_h, _n, _scrolled = predicted[index_path]
+        assert (int(row["client_w"]), int(row["win_h"])) == (client_w, win_h), row["path"]
+        checked += 1
+    assert checked == POPUPS_MEASURED
+
+
+def test_every_row_is_26_or_9_px_tall_and_spans_the_whole_client():
+    """Every row rect, not just each popup's total — a right total of wrong rows.
+
+    `POPUP_ITEM_H` and `POPUP_SEPARATOR_H` were fitted to a handful of popups; this is the
+    same two numbers over **1235 rows**. And each row spanning the full client width is the
+    claim that makes a popup's width a property of the popup rather than of its widest item:
+    Windows stretches every row, including the separators.
+    """
+    popups, rows, _ = _reference()
+    seen = 0
+    for index_path, row in popups.items():
+        client_w = int(row["client_w"])
+        for r in rows[index_path]:
+            want = fm.POPUP_SEPARATOR_H if r["kind"] == "separator" else fm.POPUP_ITEM_H
+            assert int(r["h"]) == want, f"{row['path']} row {r['idx']} is {r['h']} px"
+            assert int(r["w"]) == client_w, f"{row['path']} row {r['idx']} is {r['w']} wide"
+            assert int(r["x"]) == 0, f"{row['path']} row {r['idx']} starts at {r['x']}"
+            seen += 1
+    assert seen == sum(int(p["rows"]) for p in popups.values())
+    assert seen > 1200, "the whole tree's rows, not one menu's"
+
+
+def test_nothing_on_this_monitor_scrolled_and_the_tallest_popup_is_named():
+    """#24's clamp and its scroll arrows are **not exercised by this tree**, on this screen.
+
+    Worth an assertion rather than a shrug, because the clamp is real code with real
+    constants and this says plainly that none of it is under test here: the tallest popup
+    Fiji opens is `File ▸ Import` at 1333 px against a 1440-tall monitor. On a 1080-tall
+    screen a third of this tree would scroll and none of these numbers would hold — which is
+    the residue, stated where the numbers are rather than in prose somewhere else.
+    """
+    _ambient, _items, _rounds = _bar()
+    popups, _rows, _ = _reference()
+    assert {p["scrolled"] for p in popups.values()} == {"no"}
+    tallest = max(popups.values(), key=lambda p: int(p["win_h"]))
+    assert (tallest["path"], int(tallest["win_h"])) == ("File > Import", 1333)
+    assert all(int(p["win_h"]) <= int(p["mon_b"]) - int(p["mon_t"])
+               for p in popups.values())
+
+
+def test_fijis_menu_bar_is_still_the_eight_rects_the_port_carries():
+    """Re-measured on the way past, rather than inherited from #17.
+
+    Costs nothing once a launch is happening and it is the one thing here that could
+    invalidate every other number in the file: every drop-down origin below is stated
+    relative to these rects.
+    """
+    ambient, items, _rounds = _bar()
+    assert tuple(r[2] - r[0] for r in items) == fm.ITEM_WIDTHS
+    assert {r[3] - r[1] for r in items} == {fm.BAND_HEIGHT}
+    assert items[0][0] == ambient["frame"][0] + 8, "first item at the client's left"
+    assert all(a[2] == b[0] for a, b in zip(items, items[1:])), "the items abut"
+    assert ambient["monitor"] == (0, 0, 2560, 1440)
+
+
+def test_seven_of_the_eight_dropdowns_are_exactly_where_dropdown_origin_says():
+    """`dropdown_origin`'s two main branches, on Fiji's own bar, at one parked position.
+
+    Parking the frame low is what makes eight clicks measure two branches: `Window` at 180 px
+    still fits below its item, and the other seven have to flip above it. Both are exact.
+
+    `Plugins` is excluded and has its own test — it is the only drop-down that fits **neither**
+    way, and it is the only one that disagrees.
+    """
+    ambient, items, rounds = _bar()
+    popups, _rows, _ = _reference()
+    by_name = {p["path"]: p for p in popups.values() if "." not in p["index_path"]}
+    checked = []
+    for r in rounds:
+        if r["which"] == "Plugins":
+            continue
+        row = by_name[r["which"]]
+        size = (int(row["win_w"]), int(row["win_h"]))
+        item = items[mt.BAR_LABELS.index(r["which"])]
+        assert fm.dropdown_origin(item, size, ambient["monitor"]) == r["at"][:2], r["which"]
+        checked.append(r["which"])
+    assert sorted(checked) == ["Analyze", "Edit", "File", "Help", "Image", "Process",
+                              "Window"]
+
+
+def test_the_eighth_dropdown_sits_62_px_right_of_the_rule_and_here_is_that_number():
+    """`Plugins` is 62 px right of where `dropdown_origin` puts it, and 62 is the item's width.
+
+    The one placement disagreement in 115 popups, and the residue this ticket leaves rather
+    than papers over. What is and is not established:
+
+    * **Measured, three times.** Three separate passes each put the drop-down at
+      `(1886, 246)` where the rule says `(1824, 246)`. The `y` is right — `1440 - 1194`, the
+      monitor's bottom — so only the `x` is in question, and 1886 is exactly the item's
+      **right** edge.
+    * **`Plugins` is the only drop-down that can reach this branch**, at 47 rows and 1194 px
+      against the 1168 px above the band and the 253 px below it. It reached it only because
+      the install added a 47th row; at 46 it fitted above and this was invisible.
+    * **The rule is not wrong about Windows.** `tools/menupopup.py`'s owner-draw probe, driven
+      at Fiji's own parked `y` and swept across the 44→45 row boundary where the branch
+      flips, lands at the item's **left** edge in all seven cases. So the probe and Fiji
+      disagree, and this is not a one-line fix to `dropdown_origin` — changing it would break
+      the seven probe cases that currently pass.
+    * **It is why the first two passes were thrown away.** Menu-bar items abut, so the
+      `Plugins` item's right edge *is* the `Window` item's left edge — and identifying the
+      clicked menu with `dropdown_origin` therefore matched 55 of `Plugins`' popups to
+      `Window`, twice, reporting a match "by the rule" both times. `which_bar_item` now keys
+      on the popup's shape instead. **Never identify a subject with the rule under test.**
+    """
+    ambient, items, rounds = _bar()
+    popups, _rows, _ = _reference()
+    plugins = popups["5"]
+    assert items[mt.BAR_LABELS.index("Plugins")] == PLUGINS_ITEM
+    assert (int(plugins["win_w"]), int(plugins["win_h"])) == PLUGINS_DROPDOWN_SIZE
+    assert (int(plugins["at_x"]), int(plugins["at_y"])) == PLUGINS_DROPDOWN_AT
+
+    rule = fm.dropdown_origin(PLUGINS_ITEM, PLUGINS_DROPDOWN_SIZE, ambient["monitor"])
+    assert rule == (PLUGINS_ITEM[0], PLUGINS_DROPDOWN_AT[1]), "y agrees, x does not"
+    assert PLUGINS_DROPDOWN_AT[0] - rule[0] == PLUGINS_RULE_OFFSET
+    assert PLUGINS_RULE_OFFSET == PLUGINS_ITEM[2] - PLUGINS_ITEM[0], "the item's own width"
+    assert PLUGINS_DROPDOWN_AT[0] == PLUGINS_ITEM[2], "the item's right edge"
+
+    # It fits neither below nor above, which is what makes it the only one here.
+    assert PLUGINS_ITEM[3] + PLUGINS_DROPDOWN_SIZE[1] > ambient["monitor"][3]
+    assert PLUGINS_ITEM[1] - PLUGINS_DROPDOWN_SIZE[1] < ambient["monitor"][1]
+    assert [r["which"] for r in rounds if r["at"][:2] == PLUGINS_DROPDOWN_AT] == ["Plugins"]
+    assert all(r["how"] == "shape" for r in rounds), "not by the rule under test"
+
+
+def test_windows_agreed_with_the_inventorys_shape_on_every_popup_it_opened():
+    """The `join` column: the label path in this reference is a **join**, and joins go stale.
+
+    Nothing in a `MF_OWNERDRAW` `HMENU` is a label, so every `path` here comes from
+    `command-inventory.tsv` matched on an index path — and one row installed after that
+    measurement renumbers everything after it. `join_verdict` checks the two things Windows
+    *does* report, the row count and which rows are separators, so a wrong join is caught
+    rather than published.
+    """
+    tree, _paths = _tree_with_install()
+    popups, _rows, _ = _reference(tree)
+    assert {p["join"] for p in popups.values()} == {"ok"}
+    assert all(p["path"] != "?" for p in popups.values()), "no unexplained popup"
+
+
+def test_the_turboreg_splice_is_what_windows_own_row_count_says():
+    """The install is one row ahead of the inventory, and Windows confirms where it goes.
+
+    `TurboReg ` is spliced into `Plugins` from the install before anything is predicted,
+    because otherwise ten submenus would be measured under their neighbour's name. The splice
+    is not taken on trust: Fiji's `Plugins` reports **47 rows with separators at 7 and 40**,
+    against the unspliced inventory's 46 with separators at 7 and **39**. So the row that was
+    added and the position it was added at are both the `HMENU`'s answer.
+    """
+    tree, _paths = _tree_with_install()
+    popups, rows, _ = _reference(tree)
+    assert mt.bar_shape(tree["5"]) == (47, (7, 40))
+    assert int(popups["5"]["rows"]) == 47
+    measured = (len(rows["5"]),
+                tuple(int(r["idx"]) for r in rows["5"] if r["kind"] == "separator"))
+    assert measured == (47, (7, 40))
+
+    bare, _bare_paths = mt.flatten(mt.nested_inventory(REPO / mt.INVENTORY))
+    assert mt.bar_shape(bare["5"]) == (46, (7, 39)), "what the committed inventory holds"
+
+
+# ===========================================================================
+# 2. PyFiji against Fiji — and what it is still short of
+# ===========================================================================
+
+def test_pyfiji_reproduces_every_popup_fiji_granted_except_where_a_row_is_missing():
+    """105 of the 111, row rect for row rect. The six that differ differ by a *row*.
+
+    Keeping the row-count report apart from the rect report is the whole value: a popup that
+    disagrees because PyFiji has not built one of its rows is [#74]'s, and one whose rows are
+    the same and laid out differently would be this ticket's. **There are none of the second
+    kind**, which is the strongest statement this reference supports.
+    """
+    tree, paths = _tree_with_install()
+    popups, rows, _ = _reference(tree)
+    _win, mine, mine_paths = mt.pyfiji_popups()
+    ref_paths = {k: popups[k]["path"] for k in popups}
+    matched, unmatched = mt.match_popups(ref_paths, mine_paths)
+    assert unmatched == [], "every measured popup exists in PyFiji's tree"
+
+    width_bad, row_bad = set(), set()
+    for index_path, ref in popups.items():
+        menu = mine[matched[index_path]]
+        ours = [r for r in (menu.actionGeometry(a) for a in menu.actions())
+                if not r.isEmpty()]
+        if {r.width() for r in ours} != {int(ref["client_w"])}:
+            width_bad.add(ref["path"])
+        theirs = rows[index_path]
+        if len(theirs) != len(ours):
+            row_bad.add(ref["path"])
+            continue
+        for r, q in zip(theirs, ours):
+            assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
+    assert row_bad == set(MISSING_ROWS)
+    assert width_bad == NARROWED_BY_A_MISSING_ROW
+    assert len(popups) - len(row_bad) == POPUPS_MEASURED - len(MISSING_ROWS) == 106
+
+
+def test_the_seven_rows_pyfiji_does_not_build_are_named_and_counted():
+    """[#74]'s residue, measured to the row — and three of the seven were not known.
+
+    `Plugins ▸ Tracking`'s three `TrackMate` rows were hidden by the index-path cascade: with
+    `Install PlugIn...` missing, every `Plugins` submenu from index 6 on lined up against its
+    neighbour, so `Tracking`'s shortfall was read as somebody else's disagreement. Pairing by
+    label path is what surfaced them, which is a finding about the *comparison* and not only
+    about the tree.
+    """
+    import difflib
+
+    tree, paths = _tree_with_install()
+    popups, _rows, _ = _reference(tree)
+    _win, mine, mine_paths = mt.pyfiji_popups()
+    matched, _unmatched = mt.match_popups({k: popups[k]["path"] for k in popups},
+                                          mine_paths)
+    found = {}
+    for index_path, ref in popups.items():
+        theirs = [label for _i, _k, label, _a in tree[index_path]]
+        ours = [mt.qt_label(a) for a in mine[matched[index_path]].actions()]
+        gone = tuple(label for tag, i1, i2, _j1, _j2
+                     in difflib.SequenceMatcher(a=theirs, b=ours,
+                                                autojunk=False).get_opcodes()
+                     if tag == "delete" for label in theirs[i1:i2])
+        if gone:
+            found[ref["path"]] = gone
+    assert found == MISSING_ROWS
+    assert sum(len(v) for v in found.values()) == 7
+
+
+# ===========================================================================
+# 3. The named absences
+# ===========================================================================
+
+def test_the_four_popups_the_walk_missed_are_recorded_rather_than_absent():
+    """A popup that was not reached is a **row**, not a silence.
+
+    measuring.md's rule about `command_inventory.js`'s separator filter, in a second place:
+    an unmeasured popup that is merely missing from the file reads to the next session as a
+    popup that does not exist, and there are 115 of these — nobody notices a hole by counting.
+
+    One closed between being found and being read (`MonitorFromWindow` returns NULL for a
+    dead handle, and `GetMonitorInfo` then fails with 1461); its three descendants were never
+    attempted, because their parent was never opened.
+    """
+    tree, paths = _tree_with_install()
+    popups, _rows, unreached = _reference(tree)
+    assert len(popups) == POPUPS_MEASURED
+    assert len(unreached) == POPUPS_UNREACHED
+    assert len(popups) + len(unreached) == POPUPS_EXPECTED == len(tree)
+    named = {paths[k] for k in unreached}
+    assert named == {UNREACHED_ROOT} | {f"{UNREACHED_ROOT} > Resave",
+                                        f"{UNREACHED_ROOT} > Tools",
+                                        f"{UNREACHED_ROOT} > Tools > Cluster"}
+    assert all(v["join"].startswith("NOT REACHED") for v in unreached.values())
+
+
+def test_the_reference_carries_the_ambient_state_every_row_was_measured_against():
+    """The frame, the monitor and the bar rects — without which no origin re-derives.
+
+    measuring.md's rule that ambient state belongs to the asset and not to a header. Every
+    drop-down origin in this reference is a claim *relative to* the bar's position, and #36's
+    dialog rows are the cautionary case: they recorded neither the frame nor its monitor, so
+    they could not be re-derived from anything on disk.
+
+    Each round also records **how** the clicked menu was identified, because `shape`, `rule`
+    and `nearest-edge` are three different strengths of claim and the middle one is circular.
+    """
+    ambient, items, rounds = _bar()
+    assert set(ambient) == {"frame", "client", "monitor"}
+    assert len(items) == len(mt.BAR_LABELS) == 8
+    assert len(rounds) == 8
+    assert sorted(r["which"] for r in rounds) == sorted(mt.BAR_LABELS)
+    assert {r["how"] for r in rounds} == {"shape"}
+    assert all(ambient["monitor"][0] <= r["at"][0] < ambient["monitor"][2]
+               for r in rounds)
