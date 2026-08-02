@@ -19,8 +19,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 
 import tiff_writer_survey as survey                                # noqa: E402
 
-from pyfiji.ij1 import (executer, file_info as fi_mod, image_writer, prefs,
-                        tiff_encoder, writer)
+from pyfiji.ij1 import (executer, file_info as fi_mod, image_writer,
+                        plugin_filter, prefs, tiff_encoder, writer)
 from pyfiji.ij1.calibration import Calibration, sanitize_unit
 from pyfiji.ij1.file_saver import (FileSaver, _hashtable_order, _java_string_hash,
                                    _int_or_double, int2hex)
@@ -623,7 +623,12 @@ def test_the_row_refuses_at_plug_in_filter_runner_and_the_class_is_transcribed()
     """
     assert executer.MECHANISM_GAPS["Tiff..."] == "PlugInFilterRunner"
     w = writer.Writer()
-    assert w.setup("tiff", None) == 0x3F, "DOES_ALL + NO_CHANGES, Writer.java:17"
+    # **159, and this line asserted 63 until #87.** `NO_CHANGES` is 128
+    # (`PlugInFilter.java:57`) and #89 transcribed the bit's position in the list. The
+    # twenty bits now live in `ij1/plugin_filter.py`, spelled out one citation each, so
+    # the sum is derived from the table rather than written out twice.
+    assert w.setup("tiff", None) == 159, "DOES_ALL + NO_CHANGES, Writer.java:17"
+    assert w.setup("tiff", None) == plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
     assert w.arg == "tiff"
     assert len(writer.ARGUMENTS) == 11, "eleven arms, one built"
 

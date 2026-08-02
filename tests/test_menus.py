@@ -2898,7 +2898,10 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # `NotBuilt` to `NeedsMechanism` rather than to `runs`. Two subtractions, two
     # destinations, and the three assertions below are what tell them apart — the sum
     # cannot, because every one of these buckets is on the same side of it.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 2
+    # **`- 3` as of #87**, `Process ▸ Filters ▸ Gaussian Blur...`, which moved the same way
+    # `Tiff...` did: `ij.plugin.filter.GaussianBlur` is transcribed and the row waits on
+    # the runner.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 3
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
@@ -2907,12 +2910,17 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no
-    # number of its own can absorb a row from either neighbour silently. Both entries are
-    # `executer.MECHANISM_GAPS`', and that table's own docstring is the discipline —
+    # number of its own can absorb a row from either neighbour silently. All three entries
+    # are `executer.MECHANISM_GAPS`', and that table's own docstring is the discipline —
     # a label lands there when its ij1 class is transcribed and not before.
-    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 2, (
-        "Find Maxima... (#85) and Save As ▸ Tiff... (#89), both waiting on "
-        "PlugInFilterRunner with their own classes already built")
+    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 3, (
+        "Find Maxima... (#85), Save As ▸ Tiff... (#89) and Gaussian Blur... (#87), all "
+        "three waiting on PlugInFilterRunner with their own classes already built")
+    # And **all three name the same mechanism**, which is the measured floor under ADR
+    # 0014's claim that `PlugInFilterRunner` is the largest unbuilt one. A fourth entry
+    # naming something else would be a finding, not a regression — this asserts the shape
+    # of today's table rather than forbidding tomorrow's.
+    assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
 
 
 # ---------------------------------------------------------------------------

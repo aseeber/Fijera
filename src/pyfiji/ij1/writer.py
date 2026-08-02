@@ -29,16 +29,19 @@ own `run` does for an unrecognised argument, silently and with no file written.
 """
 from __future__ import annotations
 
+from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.file_saver import FileSaver
 
-#: `Writer.setup`'s return value, `PlugInFilter.DOES_ALL+NO_CHANGES`
-#: (`Writer.java:17`) — `DOES_ALL` is `DOES_8G|DOES_8C|DOES_16|DOES_32|DOES_RGB` = 0x1f
-#: and `NO_CHANGES` is 0x20 (`PlugInFilter.java:34-58`). Carried as the number because
-#: `PlugInFilterRunner` is what reads it and that is the mechanism this row waits on: a
-#: runner will need to know this filter changes nothing and accepts every type.
-DOES_ALL = 0x1F
-NO_CHANGES = 0x20
-SETUP_FLAGS = DOES_ALL + NO_CHANGES
+#: `Writer.setup`'s return value, `PlugInFilter.DOES_ALL+NO_CHANGES` (`Writer.java:17`)
+#: — **159**, and it read 63 until #87.
+#:
+#: This line said `NO_CHANGES = 0x20` and its test asserted the sum as `0x3F`. The value
+#: is 128 (`PlugInFilter.java:57`); #89 transcribed the bit's *position in the list*
+#: rather than its value. Nothing read it, because `PlugInFilterRunner` is the only
+#: consumer of a setup flag and this row is waiting on exactly that mechanism — so the
+#: error was invisible until #87 needed the same table for `GaussianBlur`.
+#: `plugin_filter` is now the one place the twenty bits are written down.
+SETUP_FLAGS = plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
 
 #: `Writer.run`'s chain, `:21-42`, in ij1's order — argument to `FileSaver` method. The
 #: order is not alphabetical and not `IJ_Props.txt`'s; it is the source's, kept so a

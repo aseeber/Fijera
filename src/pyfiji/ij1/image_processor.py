@@ -265,3 +265,256 @@ def insert(dst: Plane, src: Plane, xloc: int, yloc: int) -> Plane:
     """
     from pyfiji.ij1 import blitter
     return copy_bits(dst, src, xloc, yloc, blitter.COPY)
+
+
+# ---------------------------------------------------------------------------
+# The float round trip — `toFloat`/`setPixels(int, FloatProcessor)`, four
+# overrides each. #87 is what needed them: `GaussianBlur` filters a
+# `FloatProcessor` and nothing else, so every pixel type reaches the blur
+# through these two methods and comes back through them.
+#
+# The pair is not symmetric, and the asymmetry is observable. See `set_pixels`.
+# ---------------------------------------------------------------------------
+
+def get_n_channels(plane: Plane) -> int:
+    """`getNChannels`, ImageProcessor.java:2510 (1) and ColorProcessor.java:1419 (3).
+
+    The number of times `GaussianBlur.blurGaussian` runs its whole two-direction filter:
+    once for a grey image, **three** times for RGB — and `setNPasses` multiplies by it
+    too, so an RGB slice reports six passes.
+    """
+    return 3 if plane.image_type == COLOR_RGB else 1
+
+
+def _reuse(fp: "Plane | None", pixels: np.ndarray) -> np.ndarray:
+    """ij1's `fp` reuse, in the one place all four `toFloat` arms need it.
+
+    *"Here a FloatProcessor can be supplied, or null. The FloatProcessor is overwritten by
+    this method (re-using its pixels array improves performance)"* — and only when the
+    dimensions match, which is the `fp.getWidth()!=width` test every arm repeats. It
+    changes no value; without it the RGB path would allocate three arrays where ij1
+    allocates one, and the docstring's claim about the caller passing one object would be
+    true of the signature and false of the body.
+    """
+    if fp is not None and fp.pixels.shape == pixels.shape:
+        fp.pixels[:] = pixels
+        return fp.pixels
+    return pixels
+
+
+def to_float(plane: Plane, channel: int = 0, fp: "Plane | None" = None) -> Plane:
+    """`toFloat(int channelNumber, FloatProcessor fp)`, one override per subclass.
+
+        ByteProcessor.java:1249-1261    pixels[i]&0xff,   setMinAndMax(min, max)
+        ShortProcessor.java:1222-1234   pixels[i]&0xffff, setMinAndMax(getMin(), getMax())
+        FloatProcessor.java:1120-1122   **return this**
+        ColorProcessor.java:1431-1447   one channel,      setMinAndMax(0, 255)
+
+    **The float arm returns the processor itself**, and that is the line the whole
+    display-range asymmetry hangs off: a 32-bit blur happens *in* the image, so when
+    `set_pixels` asks the FloatProcessor for its range it is asking the blurred pixels;
+    an 8- or 16-bit blur happens in a copy whose range was fixed *before* the filter ran.
+
+    `fp` is ij1's reuse argument — *"re-using its pixels array improves performance"* —
+    and it is reused only when the dimensions match. Accepted here because the RGB path
+    calls this three times with the same object and ij1's own comment is that the array
+    survives between them. It changes no value.
+
+    The two integer arms mask rather than convert: `&0xff` and `&0xffff` are ij1 saying
+    its `byte[]`/`short[]` are unsigned, which `Plane`'s `uint8`/`uint16` already are.
+
+    **`setMinAndMax` on the new FloatProcessor, not an assignment** — which matters when
+    the source's range is (0, 0), because `FloatProcessor.setMinAndMax(0,0)` is a
+    `resetMinAndMax()` (`:120-123`) and rescans the *converted* pixels.
+    """
+    from pyfiji.ij1 import float_processor
+
+    if plane.image_type == GRAY32:                      # FloatProcessor.java:1121
+        return plane
+    if plane.image_type == COLOR_RGB:                   # ColorProcessor.java:1437-1443
+        shift = 16 - 8 * channel
+        pixels = _reuse(fp, ((plane.pixels >> shift) & 255).astype(np.float32))
+        return set_min_and_max(Plane(pixels, GRAY32), 0, 255)
+    pixels = _reuse(fp, float_processor.java_float(plane.pixels))
+    lo, hi = plane.range()                              # :1257 / :1230
+    return set_min_and_max(Plane(pixels, GRAY32), lo, hi)
+
+
+def set_pixels(plane: Plane, channel: int, fp: Plane) -> Plane:
+    """`setPixels(int channelNumber, FloatProcessor fp)`, one override per subclass.
+
+        ByteProcessor.java:1268-1280    +0.5f, clamp 0..255,   setMinAndMax(fp's)
+        ShortProcessor.java:1241-1253   +0.5f, clamp 0..65535, setMinAndMax(fp's)
+        FloatProcessor.java:1129-1133   the array if it differs, then likewise
+        ColorProcessor.java:1450-1464   one channel through a resetMask, **no range**
+
+    **Three of the four set the display range from the FloatProcessor and RGB does not.**
+    So an RGB blur leaves `min`/`max` at `ColorProcessor`'s `int min=0, max=255` field
+    initialisers, and the reference records 0/255 for every `rgb` row whatever the pixels
+    did.
+
+    And the range those three take is the FloatProcessor's *current* one, which is where
+    the asymmetry lands:
+
+        8-bit   `toFloat` fixed the fp at the ByteProcessor's own 0..255 — nothing moves
+        16-bit  `toFloat` fixed the fp at the **pre-blur** scan of the source
+        32-bit  `toFloat` returned the source, whose range was never fixed, so `getMin()`
+                scans **after** the blur
+
+    Two spellings of the same two lines, and they give a 16-bit image its old range and a
+    32-bit image its new one. Measured across the `sweep` and `range` groups rather than
+    deduced: `f32` comes back at 20902..969887 where its input ran -1000..1e6.
+
+    **`ColorProcessor`'s resetMask preserves the alpha byte** (`:1459-1460`), so a pixel
+    with alpha 0 keeps it — `rgb`'s specimen carries one for exactly that.
+
+    Mutates `plane.pixels` in place, as ij1 does; the return value carries the range,
+    which is the same split `copy_bits` above has and for the same reason.
+    """
+    from pyfiji.ij1 import byte_processor, float_processor, short_processor
+
+    if plane.image_type in (GRAY8, COLOR_256):
+        plane.pixels[:] = byte_processor.set_pixels_from_float(fp.pixels)
+    elif plane.image_type == GRAY16:
+        plane.pixels[:] = short_processor.set_pixels_from_float(fp.pixels)
+    elif plane.image_type == GRAY32:
+        # `if (fp.getPixels() != getPixels()) setPixels(fp.getPixels());` — ij1 replaces
+        # the *reference*. A `Plane` shares the array with `to_float`'s `return this`, so
+        # this is the branch ij1 also skips; written out for a caller that hands in a
+        # different float plane.
+        if fp.pixels is not plane.pixels:
+            plane.pixels[:] = float_processor.java_float(fp.pixels)
+    else:                                               # ColorProcessor.java:1450-1464
+        shift = 16 - 8 * channel
+        reset_mask = 0xFFFFFFFF ^ (255 << shift)
+        value = float_processor.java_float(fp.pixels) + np.float32(0.5)      # :1457
+        value = np.where(value < np.float32(0), np.float32(0), value)        # :1458
+        value = np.where(value > np.float32(255), np.float32(255), value)    # :1459
+        byte = (float_processor.java_int(value) & 0xFF).astype(np.uint32)
+        plane.pixels[:] = (plane.pixels & reset_mask) | (byte << shift)      # :1460
+        return plane                                    # and no setMinAndMax at all
+    return set_min_and_max(plane, *fp.range())
+
+
+def set_min_and_max(plane: Plane, minimum: float, maximum: float) -> Plane:
+    """`setMinAndMax`, four overrides — and no two of them agree.
+
+        ByteProcessor.java:433-437   `if (max<min) return;` then (int)Math.round both
+        ShortProcessor.java:267-277  `if (0,0) resetMinAndMax();` then (int)Math.round
+        FloatProcessor.java:119-131  `if (0,0) resetMinAndMax();` then (float) both
+        ColorProcessor.java:160-181  a different method entirely — see `color_processor`
+
+    Two asymmetries, both load-bearing on this path:
+
+      * **Only `ByteProcessor` has the `max<min` guard**, and it has no zero case.
+      * **Only `ShortProcessor` and `FloatProcessor` treat (0, 0) as a request to
+        rescan**, which is not a range at all. `zero32` is the specimen: an all-zero
+        float image blurs to all zeros, `getMin()`/`getMax()` are both 0, and
+        `setMinAndMax(0,0)` therefore takes the reset arm — the same two numbers arrived
+        at by a different route, with `fixedScale` left **false**.
+
+    `image_plus.INTEGER_RANGE_TYPES`/`FLOAT32_RANGE_TYPES` describe the same quantisation
+    from `ImagePlus`'s side; this is the processor's, and `java_round_to_int` is shared
+    because #86 made an infinite range reachable.
+    """
+    from pyfiji.ij1 import image_plus
+
+    if plane.image_type in (GRAY8, COLOR_256):
+        if maximum < minimum:                           # ByteProcessor.java:434-435
+            return plane
+        return plane.like(plane.pixels,
+                          dmin=float(image_plus.java_round_to_int(minimum)),
+                          dmax=float(image_plus.java_round_to_int(maximum)))
+    if minimum == 0.0 and maximum == 0.0:               # :268-270 / :120-123
+        return reset_min_and_max(plane)
+    if plane.image_type == GRAY16:
+        return plane.like(plane.pixels,
+                          dmin=float(image_plus.java_round_to_int(minimum)),
+                          dmax=float(image_plus.java_round_to_int(maximum)))
+    if plane.image_type == GRAY32:
+        from pyfiji.ij1 import float_processor
+        lo, hi = (float(v) for v in float_processor.java_float([minimum, maximum]))
+        return plane.like(plane.pixels, dmin=lo, dmax=hi)
+    from pyfiji.ij1 import color_processor, gaussian_blur
+    raise gaussian_blur.NotTranscribed(
+        "ColorProcessor.setMinAndMax rescales the pixels themselves — "
+        f"color_processor.{color_processor.set_min_and_max.__name__} is that method, "
+        "and it takes an ImagePlus")
+
+
+def reset_min_and_max(plane: Plane) -> Plane:
+    """`resetMinAndMax`, and `image_plus.ImagePlus.reset_min_and_max` is its sibling.
+
+        ByteProcessor.java:476-478    setMinAndMax(0, 255) — **no scan**
+        ShortProcessor.java:282-286   findMinAndMax()
+        FloatProcessor.java:138-142   findMinAndMax(), skipping NaN
+        ColorProcessor                inherits the base, a no-op
+
+    The `ImagePlus`-level twin already says of itself that it is *"not
+    `resetDisplayRange`"*; this is the processor-level one, reachable here only through
+    `set_min_and_max`'s (0, 0) arm.
+    """
+    from pyfiji.ij1 import float_processor
+
+    if plane.image_type in (GRAY8, COLOR_256):
+        return plane.like(plane.pixels, dmin=0.0, dmax=255.0)
+    if plane.image_type == GRAY16:
+        return plane.like(plane.pixels, dmin=float(plane.pixels.min()),
+                          dmax=float(plane.pixels.max()))
+    if plane.image_type == GRAY32:
+        lo, hi = float_processor.find_min_and_max(plane.pixels)
+        return plane.like(plane.pixels, dmin=lo, dmax=hi)
+    return plane
+
+
+def snapshot(plane: Plane) -> tuple[Plane, np.ndarray]:
+    """`snapshot()`, four overrides — and **two of them are not read-only**.
+
+        ByteProcessor.java:166-173   copy the pixels
+        ColorProcessor.java:188-195  copy the pixels, clear `caSnapshot`
+        ShortProcessor.java:190-198  `snapshotMin=(int)getMin(); snapshotMax=(int)getMax();`
+        FloatProcessor.java:243-251  `snapshotMin=(float)getMin(); ...`
+
+    Those two `getMin()` calls are the whole finding. On `ShortProcessor` and
+    `FloatProcessor` `getMin()` is *"scan if `minMaxSet` is false, and set it"*, so
+    **taking a snapshot fixes the display range** — and it fixes it at the values the
+    pixels have *now*. Byte and Colour have nothing to fix: their `min`/`max` are plain
+    field initialisers.
+
+    Reached here because `GaussianBlur.blurGaussian` snapshots whenever there is a roi
+    (`:177-178`), so *whether a blur reports its pre-blur or its post-blur range depends
+    on whether there was a selection*. Five rows of the reference's `roi` group are that,
+    and they are what found it: `f32` blurred with a roi comes back reporting
+    -1000..1000000 where the same blur without one reports 20975..969814.
+
+    `snapshotMin`/`snapshotMax` themselves are only read by `reset()`, which is undo and
+    is not on this path — so the returned pixels are the snapshot and the returned
+    `Plane` carries the side effect, which is the part that reaches an observable.
+    """
+    if plane.image_type in (GRAY16, GRAY32):
+        plane = plane.like(plane.pixels, dmin=plane.range()[0],
+                           dmax=plane.range()[1])
+    return plane, np.array(plane.pixels, copy=True)
+
+
+def blur_gaussian(plane: Plane, sigma: float) -> Plane:
+    """`blurGaussian(double)`, ImageProcessor.java:2882-2888 — four lines.
+
+        resetRoi();
+        GaussianBlur gb = new GaussianBlur();
+        gb.showProgress(false);
+        gb.blurGaussian(this, sigma);
+
+    **This is the method smFRETanalyzer calls seven times** (#78), and all four lines are
+    visible from outside: the `resetRoi()` means a plugin's blur never has a roi however
+    the user left the selection, `showProgress(false)` means it reports nothing, and the
+    two-argument `blurGaussian` is what computes the accuracy from the processor's class.
+
+    So a caller who wants a roi'd blur has to go through `GaussianBlur` directly — this
+    door cannot express one, which is why `roi` is not a parameter here.
+    """
+    from pyfiji.ij1 import gaussian_blur
+
+    gb = gaussian_blur.GaussianBlur()
+    gb.show_progress(False)                             # :2885
+    return gb.blur_gaussian(plane, sigma)               # :2886
