@@ -200,7 +200,7 @@ waits on them or does not, which is
 
 | row | sites | issue |
 | --- | --- | --- |
-| `File ▸ Save As ▸ Tiff...` | 12 | [#89](https://github.com/aseeber/PyFiji/issues/89) |
+| `File ▸ Save As ▸ Tiff...` | 12 | [#89](https://github.com/aseeber/PyFiji/issues/89) **— built** |
 | `Image ▸ Duplicate...` | 13 | [#94](https://github.com/aseeber/PyFiji/issues/94) |
 | `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) |
 | `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) **— built** |
@@ -221,6 +221,18 @@ waits on them or does not, which is
 > and the in-place arm the `"add"` call in the per-spot loop needs. Findings in
 > `docs/wayfinder/image-calculator.md`. The port's decision is still
 > [#83](https://github.com/aseeber/PyFiji/issues/83)'s.
+
+**Three of the eleven, and the third is the largest.**
+[#89](https://github.com/aseeber/PyFiji/issues/89) built `FileSaver.saveAsTiff(path)` and
+`saveAsTiffStack(path)` — **both** arms this page said the row's build must cover — against
+80 reference rows carrying every byte of every file. So the twelve call sites that write 12
+of the 15 files a full run produces have their method, and **PyFiji can write a file**,
+which it could not before. The *row* still refuses: `Writer` is a `PlugInFilter`, so a click
+waits on `PlugInFilterRunner` and, behind it, on `ij.io.SaveDialog` — which is this page's
+own reading, *"the port needs the path arm without the dialog"*, landing exactly as
+predicted. Findings in `docs/wayfinder/tiff-writer.md`; the biggest of them is that the
+byte order is a **preference** whose loaded default is big-endian, so a port that assumed
+little-endian would have written 12 files nothing agreed with.
 
 And one new map ticket, because the mechanism column above is a hole in the map's rule
 rather than an answer to it:

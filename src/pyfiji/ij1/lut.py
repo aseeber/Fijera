@@ -81,6 +81,65 @@ class Lut:
         sums = self.palette.astype(np.int32).sum(axis=1)
         return not bool(np.any(sums[1:255] > sums[0:254]))
 
+    def is_grayscale(self) -> bool:
+        """LookUpTable.isGrayscale, LookUpTable.java:67-75.
+
+            boolean isGray = true;
+            if (mapSize < 256) return false;
+            for (int i=0; i<mapSize; i++)
+                if ((rLUT[i] != gLUT[i]) || (gLUT[i] != bLUT[i])) isGray = false;
+            return isGray;
+
+        Note it does **not** break out of the loop, which changes nothing, and that
+        `mapSize < 256` returns false — so a two-entry palette is "not grayscale" even
+        if both entries are grey. `centipede-mivart.png` is such a palette (#57), which
+        is why the size test is transcribed rather than assumed unreachable.
+
+        Distinct from `is_default` below on exactly the inverting ramp: white-to-black
+        is grey at every entry and is not the identity, and `ImagePlus.get_file_info`
+        joins the two with `or` for that reason.
+        """
+        if len(self.palette) < SIZE:
+            return False
+        p = self.palette
+        return bool(np.all(p[:, 0] == p[:, 1]) and np.all(p[:, 1] == p[:, 2]))
+
+    def is_default(self) -> bool:
+        """ImageProcessor.isDefaultLut, ImageProcessor.java:387-410.
+
+        The identity ramp: 256 entries with `reds[i]==greens[i]==blues[i]==i`. ij1
+        returns false for any other map size — `mapSize!=256`, not `<256`, so a
+        hypothetical larger palette fails too.
+
+        **`cm==null` is not a `false` case.** ij1 calls `makeDefaultColorModel()` first
+        (`:388-389`), so an image whose processor has no colour model yet answers
+        *true* — which is what makes a freshly built `ByteProcessor` a GRAY8 file and
+        not a COLOR8 one. PyFiji has no null palette to reach that branch through:
+        `ImagePlus.__init__` seeds `_color_model` from `luts[0]`, whose default is the
+        grayscale ramp, so the branch is taken care of by construction rather than
+        transcribed.
+        """
+        if len(self.palette) != SIZE:
+            return False
+        ramp = np.arange(SIZE, dtype=np.uint8)
+        p = self.palette
+        return bool(np.array_equal(p[:, 0], ramp) and np.array_equal(p[:, 1], ramp)
+                    and np.array_equal(p[:, 2], ramp))
+
+    def get_bytes(self):
+        """LUT.getBytes, LUT.java:53-61 — 768 bytes, planar R then G then B.
+
+        `None` for any palette that is not exactly 256 entries, and that null is
+        load-bearing: `FileSaver.saveDisplayRangesAndLuts` abandons the **whole**
+        `channelLuts` array on the first channel that returns it
+        (`FileSaver.java:277-278`'s `{fi.channelLuts=null; break;}`), so one odd-sized
+        channel palette means no LUTs are saved for any channel.
+        """
+        if len(self.palette) != SIZE:
+            return None
+        p = self.palette
+        return np.concatenate([p[:, 0], p[:, 1], p[:, 2]])
+
     def copy(self) -> "Lut":
         return Lut(self.palette.copy(), self.min, self.max)
 

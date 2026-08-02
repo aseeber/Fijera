@@ -948,7 +948,15 @@ def open_header(header: DicomHeader, raw: bytes) -> ImagePlus:
     # `img.fi` loses the archive name and reads `-|<url>`. The directory stays `None`
     # because `getFileInfo` fills it only when there is no input stream (`:532-535`), and a
     # zipped DICOM always has one — `openZip` then overwrites both fields anyway.
+    # `directory` and `url` are passed as **null explicitly**, which is a divergence
+    # from `new FileInfo()` and the measured cell is why. ij1's constructor leaves both
+    # `""` and `DicomDecoder` then fills the directory; PyFiji's DICOM path has no
+    # directory to fill, and #55's `img.fi` reading for `Cardio (RGB DICOM)` is what the
+    # four-way branch in `command_survey.fi_string` was asserted against. Since #89 gave
+    # `FileInfo` ij1's own defaults for the writer's sake, saying so here is what keeps
+    # that reading true. See `ij1/file_info.py` on why `None` and `""` differ.
     imp.file_info = opener.FileInfo(file_name=header.file_name,
+                                    directory=None, url=None,
                                     file_format=opener.FORMAT_DICOM,   # :541
                                     file_type=header.file_type)
     return imp

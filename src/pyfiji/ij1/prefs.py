@@ -1314,6 +1314,38 @@ USE_INVERTING_LUT_BIT = Bit(
     note="Prefs.java:567. See the USE_INVERTING_LUT key for what it changes.",
 )
 
+INTEL_BYTE_ORDER_BIT = Bit(
+    "INTEL_BYTE_ORDER", 13, "Prefs.intelByteOrder", loaded=True, default=False,
+    note="Prefs.java:568, `Edit ▸ Options ▸ Input/Output...`'s *\"Save TIFF and raw in "
+         "Intel byte order\"* checkbox (`Options.java:125`, `:158`). **The first "
+         "preference here that decides the BYTES OF A FILE PyFiji writes** — "
+         "`TiffEncoder`'s `littleEndian` field is initialised from it per instance "
+         "(`TiffEncoder.java:27`) and picks `II` or `MM` plus the order of every 16-bit "
+         "and 32-bit sample; `ImageWriter` reads `fi.intelByteOrder` for the same. Only "
+         "`div-by-zero` (#86) reaches pixel data at all, and that one changes a value "
+         "where this one changes the layout of every value.\n"
+         "\n"
+         "**Its declared default and its loaded default disagree, and the loaded one "
+         "wins** — the second bit here of which that is true, after "
+         "`AUTO_RUN_EXAMPLES`, and the first where the difference is observable in a "
+         "file. `Prefs.java:94` is `public static boolean intelByteOrder = true;` and "
+         "`loadOptions` overwrites it from bit 13, which is **not** in ij1's own "
+         "`defaultOptions` (`:552-553`) and is **clear** in the team's word. So a "
+         "running Fiji — theirs or a fresh one — writes **big-endian** TIFFs, and the "
+         "little-endian arm needs the checkbox ticked. `default=False` here is the "
+         "loaded value for that reason.\n"
+         "\n"
+         "**And the declaration is reachable, which is what makes this a hazard rather "
+         "than trivia.** `loadOptions` runs only inside `Prefs.load`, so any JVM that "
+         "never loads the preferences file keeps `true`. #89's reference generator hit "
+         "exactly that: under `jjs`, resolving `Java.type(\"ij.io.Opener\")` is what "
+         "loads them — its static initialiser calls `Menus.getCommands()`, which calls "
+         "`IJ.init()` at `Menus.java:1343-1344` — so the byte order a measuring script "
+         "sees depends on whether it has touched `Opener` yet. Both values are "
+         "recorded in `docs/wayfinder/tiff-writer-env.tsv` and the sweep sets the field "
+         "explicitly per row. See `docs/agents/measuring.md` §3.",
+)
+
 ANTIALIASED_TOOLS_BIT = Bit(
     "ANTIALIASED_TOOLS", 12, "Prefs.antialiasedTools", loaded=False, default=True,
     note="THE TRAP. In ij1's defaultOptions (Prefs.java:552) but saveOptions has "
@@ -1417,6 +1449,7 @@ AUTO_RUN_EXAMPLES_BIT = Bit(
 
 OPTIONS_BITS: tuple[Bit, ...] = (
     MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
+    INTEL_BYTE_ORDER_BIT,
     ANTIALIASED_TOOLS_BIT, ANTIALIASING_BIT, DOUBLE_BUFFER_BIT,
     SHOW_ALL_SLICE_ONLY_BIT, JFILE_CHOOSER_BIT,
 )

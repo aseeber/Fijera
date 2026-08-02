@@ -453,7 +453,22 @@ change"*, which is true of the processor's **own** pixels and false of a *source
 8-bit Image Calculator result is a function of where someone left Brightness/Contrast on the
 other image, and no argument of the command mentions it.
 
-Fifty-five standing cautions. A line can be redundant in the original and still worth
+**And a class's *static initialiser* is part of what naming it costs (#89).** The
+mechanical test for whether a measurement needs a running Fiji is *"grep the method's
+transitive calls for `Prefs`, `WindowManager` and `ImageJ`"*, and it is about the method.
+Resolving `ij.io.Opener` under `jjs` loads this machine's `IJ_Prefs.txt` before any method
+runs: its `static {}` calls `Menus.getCommands()`, which calls `IJ.init()`, which is
+`Prefs.load`. That flipped `Prefs.intelByteOrder` from its field initialiser's `true` to the
+loaded `false` — big-endian instead of little — and so decided **every byte** of the files a
+writer reference was measuring, invisibly, according to the order of the script's
+`Java.type` calls. Three habits. **Read any ambient value you depend on at the top of the
+script**, because that reading cannot be taken twice in one JVM. **Then set it explicitly
+per row and record what you set**, which turns a sample of one configuration into a sweep.
+And **extend the grep to the static initialiser of every class the script names**, not only
+to the method under test. The general form: a field initialiser and a loaded default can
+disagree, and which one is in force is a property of the *session*, not of the code.
+
+Fifty-six standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are

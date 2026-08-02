@@ -109,6 +109,27 @@ exactly one module here:
                                             `IJ.setupDialog` raise by name; the Recorder
                                             block and the batch-mode window selection are
                                             named absences — #86)
+    file_info.py         ij/io/FileInfo.java  (the transport, **both ends** as of #89 —
+                                            it lived in `opener.py` with six fields while
+                                            tifffile was the only decoder, and
+                                            `File ▸ Save As ▸ Tiff...` supplied the other
+                                            end. `getType`'s GRAY16_UNSIGNED fall-through
+                                            is transcribed as the bug it is)
+    image_writer.py      ij/io/ImageWriter.java  (five pixel formats, the chunk loop for
+                                            the progress rather than the bytes, and the
+                                            four virtual-stack arms refused by name — #89)
+    tiff_encoder.py      ij/io/TiffEncoder.java  (header, IFD, description, scale, colour
+                                            map, the eight metadata types and the stack's
+                                            IFD chain. Its constructor computes everything
+                                            and **edits its caller's FileInfo** — #89)
+    file_saver.py        ij/io/FileSaver.java  (**PyFiji's first writer.** The two TIFF
+                                            path arms and `getDescriptionString`; the
+                                            no-argument arm refuses at `ij.io.SaveDialog`,
+                                            an ROI or overlay at `ij.io.RoiEncoder`, and
+                                            the other ten formats by name — #89)
+    writer.py            ij/plugin/filter/Writer.java  (eleven `File ▸ Save As` rows in one
+                                            `arg.equals` chain, one arm built. The row
+                                            still waits on `PlugInFilterRunner` — #89)
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
     prefs.py             ij/Prefs.java  (reads IJ_Prefs.txt; ADR 0011)

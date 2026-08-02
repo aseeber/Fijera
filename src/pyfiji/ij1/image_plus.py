@@ -32,6 +32,7 @@ always taken a plain array.
 from __future__ import annotations
 
 import collections
+import decimal
 import math
 import threading
 
@@ -187,6 +188,72 @@ def java_round_to_int(x) -> int:
         rounded = min(max(rounded, LONG_MIN), LONG_MAX)   # Math.round saturates too
     # `(int)` of a `long` keeps the low 32 bits, two's complement.
     return ((rounded + 2 ** 31) % _INT32) - 2 ** 31
+
+
+def java_double_string(x) -> str:
+    """`java.lang.Double.toString`, which is not Python's `repr`.
+
+    Here because `FileSaver.getDescriptionString` builds an ImageJ TIFF header by string
+    concatenation — `sb.append("min="+min+"\\n")` and eight more like it — so **every
+    number in that header is this function's output** and a difference of one character
+    is a different file. It sits beside `java_round` for the same reason those do: a
+    `java.lang` primitive the port needs, kept where its siblings are.
+
+    Three rules, and only the third is hard:
+
+    * `NaN`, `Infinity`, `-Infinity` are spelled out (and `-0.0` keeps its sign).
+    * `1e-3 <= |x| < 1e7` prints as a decimal with **at least one digit after the
+      point**, so `38294.0` and not `38294`. Python agrees on the digits here and
+      disagrees on the boundary: `repr` switches to exponent form below `1e-4`, where
+      Java switches below `1e-3`, so `5e-4` is `0.0005` to Python and `5.0E-4` to Java.
+    * Outside that range, `d.dddEexp` — mantissa always with a point, exponent with no
+      `+` and no zero padding: `1.0E-4`, `6.499999744E9`, `1.7976931348623157E308`.
+      Python's `repr` gives `0.0005`, `6499999744.0` and `1.7976931348623157e+308`, so
+      the digits are reused and the shape is rebuilt.
+
+    **THE DIGITS CAN DISAGREE, AND ONE CASE IS MEASURED.** Both languages aim for the
+    shortest decimal that round-trips and Java 8's `FloatingDecimal` does not always
+    achieve it (JDK-4511638, fixed only in JDK 19). The smallest double subnormal is the
+    demonstration: `Double.toString(Double.MIN_VALUE)` is **`4.9E-324`** in this JVM
+    — measured, not read — where `repr` gives `5e-324` and this function therefore
+    returns `5.0E-324`. So the transcription is exact over every value in evidence and
+    known-wrong at the bottom of the subnormal range.
+
+    Two E-notation values are asserted against ij1 in
+    `docs/wayfinder/tiff-writer-reference.tsv` — `g32small`'s `6.499999926745659E-6` and
+    `g32huge`'s `6.499999744E9` — plus every decimal-range number in the other 74 rows.
+    Reaching the divergence needs a 32-bit image whose display range is a subnormal, and
+    `docs/wayfinder/tiff-writer.md` §7 records it as the residue rather than clamping the
+    function into a refusal that no real image would fire.
+
+    **`dicom._java_number` is a different function on purpose**, not a duplicate to be
+    merged: it serves `Float.toString` as well, and there the gap is not exotic —
+    `Float.toString(Float.MIN_VALUE)` is `1.4E-45` where shortest-float32 is `1e-45`, and
+    `ct.dcm.tif` really carries that string. So it refuses E notation where this returns
+    it, which is the right answer for each caller's evidence.
+    """
+    x = float(x)
+    if math.isnan(x):
+        return "NaN"
+    if x == math.inf:
+        return "Infinity"
+    if x == -math.inf:
+        return "-Infinity"
+    if x == 0.0 or 1e-3 <= abs(x) < 1e7:
+        s = repr(x)
+        return s if "." in s or "e" in s else s + ".0"
+    # The E-notation form, rebuilt from `repr`'s digits. `Decimal(repr(x))` is exact and
+    # carries the digit tuple and a base-10 exponent; the printed exponent is that plus
+    # the number of digits left of the mantissa's point.
+    #
+    # `.normalize()` is not cosmetic: `repr(1e7)` is `10000000.0`, whose digit tuple ends
+    # in the zero the `.0` contributed, and without it the mantissa comes out
+    # `1.00000000` where Java writes `1.0`. Java's form is the shortest that round-trips,
+    # so trailing zeros never survive there.
+    d = decimal.Decimal(repr(x)).normalize()
+    sign, digits, exponent = d.as_tuple()
+    mantissa = str(digits[0]) + "." + ("".join(str(v) for v in digits[1:]) or "0")
+    return f"{'-' if sign else ''}{mantissa}E{len(digits) - 1 + exponent}"
 
 
 def type_for_dtype(dtype) -> int:
@@ -419,6 +486,19 @@ class ImagePlus:
         #: *"not a composite"* rather than *"a composite with no mode"*. #52 added it,
         #: and `composite_image.wrap` is the only writer.
         self.display_mode = None
+        #: `CompositeImage.java:37`'s `boolean customLuts`, and it decides whether a
+        #: saved TIFF carries per-channel LUTs at all: `FileSaver.saveAsTiffStack` calls
+        #: `saveDisplayRangesAndLuts`, whose second half is gated on
+        #: `hasCustomLuts()` — `customLuts && mode!=GRAYSCALE` (`:728-730`).
+        #:
+        #: **It means "somebody chose these", not "these are per-channel".** ij1 sets it
+        #: in exactly three places: `setChannelLut` in both arities (`:658`, `:675`), the
+        #: copy constructor (`:620`), and `setupLuts` **only** for a channel whose LUT
+        #: came out of a file's private tag 50839 (`:160`). A composite whose channel
+        #: LUTs are the default red/green/blue that `setupLuts` invents leaves it false —
+        #: which is why the reference's `hyper` specimen writes a `luts` metadata block
+        #: and `rgb48`, built the same way but never assigned a LUT, does not.
+        self.custom_luts = False
         #: `ImagePlus.java:91` — `private boolean openAsHyperStack`. Set by the `hyperstack=`
         #: header line (`FileOpener.java:479-481`) and by `CompositeImage.java:95-96`'s
         #: `channels!=stackSize`, and read by `StackWindow.addScrollbars` (`:56`), which
@@ -443,18 +523,32 @@ class ImagePlus:
         #: property map; this is the one entry anything reads, and a TIFF's
         #: `fi.info` lands here (`FileOpener.java:290-291`).
         self.info = None
-        #: `setProp("Slice_Label", …)` — the **second** entry of ij1's property map
-        #: to arrive, after `Info`, and the first one a command writes.
-        #: `FolderOpener` sets it when an import came out one slice long
-        #: (`FolderOpener.java:425-431`), so the single file behind a one-slice
-        #: stack is named where a longer one names nothing. Distinct from
-        #: `slice_labels`: ij1 reads this only in `ImagePlus.getStack()`, to label
-        #: the stack it builds for an image that has none (`ImagePlus.java:1776-1781`
-        #: — **`:1487` until #55, which was wrong and is the rule `slice_label`
-        #: transcribes**), so on a stack that already exists it is inert and
-        #: merely recorded.
-        #: Measured null for the milestone's 17-slice import (`import-quirks.tsv`).
-        self.slice_label_prop = None
+        #: `ImagePlus.java:104`'s `private Properties imageProperties` — the map `setProp`
+        #: writes and `getProp` reads, **not** the one `setProperty`/`getProperty` use
+        #: (`:82`). ij1 really has two, and they are not interchangeable: `Info` lives in
+        #: the *other* one (which `info` above stands in for), and `getPropertiesAsArray`
+        #: — the thing an ImageJ TIFF's `prop` metadata block is built from
+        #: (`FileSaver.java:119`) — flattens **this** one. So a saved file carries these
+        #: and not `Info`, and `Image ▸ Show Info...` prints both.
+        #:
+        #: A dict rather than a `Properties`, so the order is insertion order where ij1's
+        #: is a `Hashtable`'s bucket order — see `file_saver._properties_as_array`, which
+        #: is where that divergence becomes bytes.
+        self.props: dict[str, str] = {}
+        #: `ImagePlus.java:3509-3511`'s `hasImageStack()`, which is `stack!=null` — a
+        #: **question about the session, not about the image**. `getStack()` creates that
+        #: field lazily and caches it (`:1769-1786`), so an image acquires a stack the
+        #: first time anybody asks for one.
+        #:
+        #: It is here because `FileSaver.saveAsTiff(path)` gates on it (`:104-108`): the
+        #: slice label it copies into the saved file is one `getStack()` **derived** from
+        #: the title and the `Info` property, so whether a single-image TIFF carries a
+        #: `labl` metadata block depends on what touched the image earlier. ADR 0007 has
+        #: no separate stack object to be null, so the flag is transcribed directly, seeded
+        #: from `stack_size() > 1` (ij1's `ImagePlus(String, ImageStack)` constructor) and
+        #: set by `materialise_stack()`. `docs/wayfinder/tiff-writer-reference.tsv` has both
+        #: states — `singlemeta` and `derivedlbl` — and they differ by 56 bytes.
+        self.has_stack = self.stack_size() > 1
         self.changes = False        # ImagePlus.java:50 — closing prompts to save
         # ImagePlus.java:62-64 — see the lock section on why this is three fields.
         self._locked = False
@@ -733,6 +827,81 @@ class ImagePlus:
     def stack_size(self):
         """ImagePlus.getStackSize — nC * nZ * nT."""
         return self.n_channels * self.n_slices * self.n_frames
+
+    # -- the property map --------------------------------------------------
+    def set_prop(self, key, value) -> None:
+        """ImagePlus.setProp, ImagePlus.java:1525-1537.
+
+            if (key==null) return;
+            if (value==null || value.length()==0) imageProperties.remove(key);
+            else { imageProperties.setProperty(key, value); ... }
+
+        **An empty string deletes**, which is not the same as storing one — and it is
+        observable in a saved TIFF, where a stored empty value would be a `prop` entry
+        with a zero byte count and a deleted one is no entry at all. A null key is a
+        silent no-op rather than an error.
+
+        The `CompositeProjection` special case (`:1534-1535`) calls
+        `Channels.updateChannels()`, a dialog refresh with no PyFiji counterpart and no
+        effect on the stored value.
+        """
+        if key is None:                                            # :1526-1527
+            return
+        if value is None or value == "":                           # :1530-1531
+            self.props.pop(key, None)
+        else:                                                      # :1532-1533
+            self.props[key] = value
+
+    def get_prop(self, key):
+        """ImagePlus.getProp, ImagePlus.java:1512-1518 — `imageProperties`, not `properties`."""
+        return self.props.get(key)
+
+    @property
+    def slice_label_prop(self):
+        """`getProp("Slice_Label")` — the entry `getStack()` reads before `Info`.
+
+        A view of `props` rather than a field of its own, because ij1 has one map and two
+        spellings of the same state would be two things to keep in step. `FolderOpener`
+        sets it when an import came out one slice long (`FolderOpener.java:425-431`), so
+        the single file behind a one-slice stack is named where a longer one names
+        nothing; `opener` sets it from a length-one `sliceLabels` in a TIFF's private tag
+        (`FileOpener.java:162-163`).
+
+        Distinct from `slice_labels`: ij1 reads this only in `ImagePlus.getStack()`, to
+        label the stack it builds for an image that has none (`:1776-1781` — **`:1487`
+        until #55, which was wrong and is the rule `slice_label` transcribes**), so on a
+        stack that already exists it is inert and merely recorded. Measured null for the
+        milestone's 17-slice import (`import-quirks.tsv`).
+        """
+        return self.props.get("Slice_Label")
+
+    @slice_label_prop.setter
+    def slice_label_prop(self, value):
+        self.set_prop("Slice_Label", value)
+
+    # -- the lazily built stack --------------------------------------------
+    def has_image_stack(self) -> bool:
+        """ImagePlus.hasImageStack, ImagePlus.java:3509-3511 — `return stack!=null`.
+
+        See `has_stack` in `__init__` for why this is state rather than a derivation, and
+        `file_saver.save_as_tiff` for the one thing that reads it.
+        """
+        return self.has_stack
+
+    def materialise_stack(self) -> None:
+        """`ImagePlus.getStack()`'s side effect, ImagePlus.java:1769-1786.
+
+        ij1's getter *builds* the stack, caches it and sets `oneSliceStack`; every caller
+        that wanted only to read a slice has also changed the image. ADR 0007 leaves
+        nothing to build — `PlaneSource` already is the stack — so what is left of that
+        method is the flag, and this is the one line of it that outlives the call.
+
+        Named as a mutation on purpose. `slice_label(1)` derives the same label this
+        method's ij1 counterpart would have stored, so nothing here needs to call it to
+        *read* a label; what needs it is a caller reproducing a session in which something
+        already had. `tools/tiff_writer_survey.py`'s `derivedlbl` specimen is that caller.
+        """
+        self.has_stack = True
 
     def slice_label(self, n):
         """`ImageStack.getSliceLabel(n)`, **including where a one-slice label comes from**.
@@ -1615,6 +1784,131 @@ class ImagePlus:
         self.title = title
         self.repaint_window()
 
+    # -- where the bytes are going ------------------------------------------
+    def get_file_info(self):
+        """ImagePlus.getFileInfo, ImagePlus.java:2380-2447 — what a writer is handed.
+
+        The one method that turns an image into the `FileInfo` `TiffEncoder` and
+        `ImageWriter` read, and the *only* place the file type is decided. Named
+        `get_file_info` rather than `file_info` because that attribute already exists and
+        holds a different thing — `setFileInfo`'s stored original, read back through
+        `original_file_info` below. ij1 has the same two and tells them apart the same
+        way.
+
+        THE PALETTE DECIDES THE FILE TYPE, AND IT ASKS TWO QUESTIONS
+        ===========================================================
+        An 8-bit image is `COLOR8` rather than `GRAY8` when::
+
+            boolean customLut = !lut.isGrayscale() || (ip!=null&&!ip.isDefaultLut());
+
+        — two tests joined by `or`, and **neither implies the other**. A colour palette
+        fails the first; the *inverting* ramp passes the first and fails the second,
+        because white-to-black is grey at every entry and is not the identity. So an
+        inverted 8-bit image is written as a 768-entry colour map plus
+        `PhotometricInterpretation = 0`, and the reference's `g8lut` and `g8inv` rows
+        differ in exactly that byte at the same file size.
+
+        The 16- and 32-bit arms use the same expression and do **less** with it: they
+        call `addLut` only when it is true, where the 8-bit arm calls `addLut`
+        unconditionally and uses the expression only to pick the type. That is why a
+        plain `g8` row carries `lutSize=256` with no ColorMap tag in the file, and it is
+        the asymmetry a shared helper would have flattened.
+
+        `COLOR_RGB` consults nothing — `fileType = RGB` and no palette. Reachable in
+        ij1 through a `DirectColorModel`, which has no map at all; PyFiji's
+        `color_model` for an RGB image is the grayscale ramp `__init__` seeded it with,
+        and the arm never asks.
+
+        RGB48 IS THREE GRAY16 SLICES WITH A LABEL, AND THAT IS THE WHOLE TEST
+        ====================================================================
+        `:2420-2424` is `compositeImage && fi.nImages==3 && "Red".equals(getSliceLabel(1))`.
+        Nothing about bit depth beyond GRAY16, nothing about the other two labels, and a
+        composite whose first slice is called anything else is plain 16-bit. The
+        reference's `rgb48` specimen is that shape and its `fi_type` is 12; relabel slice
+        1 and it would be 2.
+
+        `intelByteOrder` IS SET FALSE HERE AND OVERWRITTEN IMMEDIATELY
+        =============================================================
+        `:2388` hard-codes it, and `TiffEncoder`'s constructor assigns
+        `Prefs.intelByteOrder` over the top (`TiffEncoder.java:34`). Transcribed rather
+        than dropped so that a reader who greps for the field finds both writers, and
+        because `ImageWriter` really does read `fi.intelByteOrder` — for a caller that
+        builds a `FileInfo` by hand and never goes through `TiffEncoder`, this false is
+        the value in force.
+
+        `pixelDepth` IS COPIED ONLY FOR A STACK
+        =======================================
+        `:2399-2400`, and it is not a shortcut: a single-image `FileInfo` keeps
+        `pixelDepth = 1.0` whatever the calibration says, which is what stops
+        `getDescriptionString` writing a `spacing=` line for one plane. `pixelWidth` and
+        `pixelHeight` come from the separate `cal.scaled()` gate above it, so an image
+        can carry a depth in its calibration, no width in its `FileInfo`, and no unit.
+
+        NOT TRANSCRIBED: the `FHT` and `Plot` properties, which are `FileSaver`'s
+        business rather than this method's, and `getImageStackSize()`. ij1 uses the
+        second for a composite (`:2385-2386`) because `stack.getSize()` can exceed
+        `nChannels*nSlices*nFrames`; ADR 0007 made the plane source *be* the dimensions,
+        so `stack_size()` is the only answer PyFiji has and the two lines collapse.
+        """
+        from pyfiji.ij1 import file_info
+        from pyfiji.ij1.calibration import DEFAULT_VALUE_UNIT
+
+        fi = file_info.FileInfo()
+        fi.width = self.width                                      # :2382
+        fi.height = self.height                                    # :2383
+        fi.n_images = self.stack_size()                            # :2384-2386
+        fi.white_is_zero = self.color_model.is_inverted()          # :2387
+        fi.intel_byte_order = False                                # :2388
+        if fi.n_images == 1:                                       # :2389-2392
+            fi.pixels = self.plane()
+        else:
+            fi.pixels = [self.plane(*self.position_from_index(i))
+                         for i in range(1, fi.n_images + 1)]
+        cal = self.calibration
+        if cal.scaled():                                           # :2394-2398
+            fi.pixel_width = cal.pixel_width
+            fi.pixel_height = cal.pixel_height
+            fi.unit = cal.unit
+        if fi.n_images > 1:                                        # :2399-2400
+            fi.pixel_depth = cal.pixel_depth
+        fi.frame_interval = cal.frame_interval                     # :2401
+        if cal.calibrated():                                       # :2402-2405
+            fi.calibration_function = cal.function
+            fi.coefficients = tuple(cal.coefficients or ())
+            fi.value_unit = cal.value_unit
+        elif cal.value_unit != DEFAULT_VALUE_UNIT:                 # :2406-2407
+            fi.value_unit = cal.value_unit
+
+        # `createLut()` (`:2411`) is `new LookUpTable(getProcessor().getColorModel())`,
+        # which is `color_model` here and not `luts[c]` — see that property on why the
+        # two are different stores. ij1's second test is guarded by `ip!=null`; PyFiji
+        # has no null processor to reach, so the guard is the `and` that never fails.
+        lut = self.color_model
+        custom_lut = not lut.is_grayscale() or not lut.is_default()
+        if self.image_type in (GRAY8, COLOR_256):                  # :2410-2418
+            fi.file_type = (file_info.COLOR8
+                            if self.image_type == COLOR_256 or custom_lut
+                            else file_info.GRAY8)
+            _add_lut(lut, fi)                                      # :2417, unconditional
+        elif self.image_type == GRAY16:                            # :2419-2432
+            if (self.composite and fi.n_images == 3
+                    and self.slice_label(1) == "Red"):             # :2420-2422
+                fi.file_type = file_info.RGB48
+            else:
+                fi.file_type = file_info.GRAY16_UNSIGNED
+            if not self.composite and custom_lut:                  # :2427-2431
+                _add_lut(lut, fi)
+        elif self.image_type == GRAY32:                            # :2433-2439
+            fi.file_type = file_info.GRAY32_FLOAT
+            if not self.composite and custom_lut:
+                _add_lut(lut, fi)
+        elif self.image_type == COLOR_RGB:                         # :2441-2443
+            fi.file_type = file_info.RGB
+        # `default:` at `:2444` — no assignment, so `fi.fileType` keeps the
+        # constructor's GRAY8. Unreachable: `DTYPE` is the closed set of five types and
+        # all five are above. See `display_image` for what would open it.
+        return fi
+
     # -- where the bytes came from -----------------------------------------
     def original_file_info(self):
         """ImagePlus.getOriginalFileInfo, ImagePlus.java:2461-2469.
@@ -1658,6 +1952,21 @@ class ImagePlus:
         w, h, nC, nZ, nT = self.dimensions()
         return (f"<ImagePlus {self.title!r} {w}x{h} "
                 f"c={nC} z={nZ} t={nT} {self.bit_depth()}-bit>")
+
+
+def _add_lut(lut, fi):
+    """ImagePlus.addLut, ImagePlus.java:2449-2454.
+
+        fi.lutSize = lut.getMapSize();
+        fi.reds = lut.getReds(); ... getGreens(); ... getBlues();
+
+    Four fields in ij1 because `IndexColorModel` hands out three separate arrays; one
+    `(lut_size, 3)` array plus the size here, because `TiffEncoder.writeColorMap` reads
+    all three by the same index (`TiffEncoder.java:359-363`). `lut_size` is still its
+    own field: `TiffEncoder` asks `fi.lutSize>0` of images whose palette is absent.
+    """
+    fi.lut_size = len(lut.palette)
+    fi.palette = lut.palette
 
 
 def title_bar(name, mag):

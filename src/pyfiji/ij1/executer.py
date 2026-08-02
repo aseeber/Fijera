@@ -661,8 +661,17 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: `Find Maxima...` (#85) is the first: `ij1/maximum_finder.py` transcribes the maxima half
 #: and 1144 reference cells assert it, while `PlugInFilter.run(ImageProcessor)`, the dialog
 #: and its preview have no runner to reach them.
+#: `Tiff...` (#89) is the second, and the first whose gap is **two mechanisms deep**.
+#: `ij1/writer.py` transcribes `ij.plugin.filter.Writer`'s eleven-arm chain and
+#: `ij1/file_saver.py` builds the TIFF arm whole — 80 reference rows, every byte of every
+#: file — but the row is a `PlugInFilter`, so a click needs the runner, and behind the
+#: runner the *no-argument* `saveAsTiff()` needs `ij.io.SaveDialog`. Only the outer gap is
+#: named here, because that is the one a click hits first; `FileSaver.get_path` names the
+#: other. The twelve smFRETanalyzer call sites reach neither, passing a path to the arm
+#: that is built.
 MECHANISM_GAPS: dict[str, str] = {
     "Find Maxima...": "PlugInFilterRunner",
+    "Tiff...": "PlugInFilterRunner",
 }
 
 #: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
