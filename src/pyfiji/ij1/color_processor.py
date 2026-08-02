@@ -69,6 +69,62 @@ def pack_rgb(arr):
     return np.uint32(0xFF000000) | r | g | b
 
 
+def get_rgb(plane) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """getRGB, ColorProcessor.java:527-538 — the three colour bytes, and only three.
+
+        for (int i=0; i < width*height; i++) {
+            c = pixels[i];
+            R[i] = (byte)((c&0xff0000)>>16);          // :531
+            G[i] = (byte)((c&0xff00)>>8);             // :532
+            B[i] = (byte)(c&0xff);                    // :533
+        }
+
+    **The alpha byte is not among them, and this is where it is lost.** `getChannel(4)`
+    exists (`:547-557`) and nothing that splits a colour image calls it, so every round
+    trip through `getRGB`/`setRGB` comes back opaque — `Filters3D`'s RGB filter, ij1's
+    `Split Channels`, `CompositeConverter`'s stack arm and `RGBStackMerge`'s
+    `getPixels` RGB arm all share the loss.
+    """
+    packed = np.asarray(plane.pixels, dtype=np.uint32)
+    return ((packed >> 16 & 0xFF).astype(np.uint8),          # :531
+            (packed >> 8 & 0xFF).astype(np.uint8),           # :532
+            (packed & 0xFF).astype(np.uint8))                # :533
+
+
+def get_channel(plane, channel: int) -> np.ndarray:
+    """getChannel, ColorProcessor.java:547-557 — one of **four**, one-based.
+
+        int shift = 16 - 8*(channel-1);
+        if (channel==4) shift = 24;
+
+    So 1, 2, 3 are red, green, blue and **4 is the alpha byte** — the one `getRGB` cannot
+    reach. `RGBStackMerge.getPixels` calls it with `color+1` for `color` in 0..2
+    (`RGBStackMerge.java:438`), so the merge never asks for 4 either; it is here because
+    naming the reachable-but-unused arm is cheaper than a paragraph saying it exists.
+    """
+    if channel < 1 or channel > 4:
+        raise ValueError(f"channel must be 1..4, got {channel}")
+    shift = 24 if channel == 4 else 16 - 8 * (channel - 1)
+    packed = np.asarray(plane.pixels, dtype=np.uint32)
+    return (packed >> shift & 0xFF).astype(np.uint8)
+
+
+def set_rgb(red, green, blue) -> np.ndarray:
+    """setRGB, ColorProcessor.java:575-579 — and the alpha is a literal.
+
+        pixels[i] = 0xff000000 | ((R[i]&0xff)<<16) | ((G[i]&0xff)<<8) | B[i]&0xff;
+
+    Every voxel written through here is **opaque**, whatever the source was. `Gaussian
+    Blur...` keeps the alpha because `ColorProcessor.setPixels` writes one channel at a
+    time through `resetMask` — two RGB filters in one menu, two answers about the same
+    byte (#87, #88).
+    """
+    return (np.uint32(0xFF000000)
+            | (red.astype(np.uint32) << 16)
+            | (green.astype(np.uint32) << 8)
+            | blue.astype(np.uint32))
+
+
 def ramp(minimum: float, maximum: float) -> np.ndarray:
     """`ColorProcessor.setMinAndMax`'s table, `ColorProcessor.java:168-179`, verbatim::
 

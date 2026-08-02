@@ -505,7 +505,7 @@ orders of magnitude. So **read the type of every subexpression, not just the acc
 `double x += a*b` over floats is a float multiply — and where a formula is numerically
 unstable, transcribe the instability rather than improving it.
 
-**And a public static can consume the object you handed it (#88).**
+**And a public static can consume the object you handed it (#88, #90).**
 `Filters3D.filter(stack, ...)` on an RGB stack reaches `ChannelSplitter.splitRGB(stack,
 false)`, whose `inc = keepSource?1:0` keeps the read index at 1 and calls `deleteSlice(1)`
 once per slice — so a call that looks like a pure function returns a new stack and leaves the
@@ -513,6 +513,18 @@ argument **empty**. One character decides it. Two habits: before calling a libra
 ask what it does to its arguments and not only what it returns; and give a reference a column
 for the **input's state after the call**, on every row rather than only on the rows where it
 is expected to move, so the difference is a measurement instead of an expectation.
+
+**The second instance is sharper, because the object then lies about it (#90).**
+`RGBStackMerge.mergeChannels(images, false)` — smFRETanalyzer's own call — deletes slice 1
+of every source's stack once per plane, and `ImagePlus.getStackSize()` answers **1** rather
+than 0 afterwards, because `if (slices<=0) slices = 1` (`ImagePlus.java:1243`). Measured: a
+three-slice source comes back reporting a stack size of 1 and only `getStack().size()` says
+0. So the column has to be the **reading that can see the damage**, not the one the class
+offers: a survey that recorded `getStackSize()` would have shown 1 before and 1 after and
+concluded nothing had happened. And `CompositeConverter.makeComposite` is the same rule with
+**two arms and two answers** — a one-plane RGB image survives it and a stack does not — so
+"does this static consume its argument" can be a property of the *input* rather than of the
+method.
 
 **And the second instance of #28's maintenance-comment rule is a `FIXME` (#88).**
 `Filters3D`'s own `FIXME` asks two questions — whether the x/y radius should be 0.5, and how
@@ -522,7 +534,18 @@ and so is 0.9), and edge voxels get a **smaller divisor** rather than padded sam
 source's own FIXME is a list of the questions its author could not settle, which makes it the
 cheapest place to point an instrument.
 
-Sixty-one standing cautions. A line can be redundant in the original and still worth
+**And two tests of one palette are not two spellings of one test (#90).**
+`ImageProcessor.isColorLut` (`:328-347`) and `isInvertedLut` (`:299-319`) read the same 256
+entries and answer different questions, and `RGBStackMerge.mergeHyperstacks` asks only the
+first. So an **inverting** grey ramp is "not a colour LUT", the merge recolours that channel
+red, and the inversion is destroyed — while a cyan ramp is kept, *and* keeping it stops every
+other channel from being coloured, because `allGrayLuts` is one scan over all the channels
+gating each of them (`:321-332`). Two habits: where a class has more than one predicate over
+the same data, find out which one the call site asks before assuming they agree; and where a
+per-item decision reads a whole-collection scan, the specimen that changes the answer is a
+*different* item from the one whose answer changed.
+
+Sixty-three standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are

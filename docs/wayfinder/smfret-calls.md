@@ -208,7 +208,7 @@ waits on them or does not, which is
 | `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) |
 | `Process ▸ Find Maxima...` | 1 | [#85](https://github.com/aseeber/PyFiji/issues/85) |
 | `Process ▸ Filters ▸ Mean 3D...` | 1 | [#88](https://github.com/aseeber/PyFiji/issues/88) **— built** |
-| `Image ▸ Color ▸ Merge Channels...` | 1 | [#90](https://github.com/aseeber/PyFiji/issues/90) |
+| `Image ▸ Color ▸ Merge Channels...` | 1 | [#90](https://github.com/aseeber/PyFiji/issues/90) **— built** |
 | `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | 1 | [#91](https://github.com/aseeber/PyFiji/issues/91) |
 | `Process ▸ Math ▸ Multiply...` | 1 | [#95](https://github.com/aseeber/PyFiji/issues/95) |
 
@@ -266,6 +266,30 @@ variance of three 1e7-scale voxels whose true variance is 1/3 comes back as -104
 negative, six orders out, and straight into a 32-bit pixel that has no clamp. The FIXME's
 second question is answered too: ij1 does not pad edge slices, it **shrinks the divisor**,
 which is why no `scipy.ndimage` mode is a substitute for this one call.
+
+**Six of the eleven, and the sixth is the one whose argument has a hole in it.**
+[#90](https://github.com/aseeber/PyFiji/issues/90) built `RGBStackMerge` whole — the static
+this page pairs (`mergeChannels(imps, false)`) and the seven-Choice dialog behind
+`Image ▸ Color ▸ Merge Channels...` — against 109 reference rows and 2053 agreeing cells.
+Another plain `PlugIn`, so another row a click reaches, and the first of `Image ▸ Color`.
+
+The **null green channel** this page flagged as *"the part to get right"* turned out to be
+exactly that, and for a reason a reading misses: `mergeHyperstacks` compacts the array while
+reading `defaultColors` at the **original** index, so `[target, null, source]` is red and
+**blue** rather than red and green. `[target, source]` has identical pixels and a different
+channel-2 palette, and the reference has both rows.
+
+Two things the port needs to know about its own call. **It empties the stacks of all three
+images it was given**, because `keep` is false — and `getStackSize()` then answers 1 rather
+than 0, so nothing the class offers can see the damage. And a merge of two images of
+different bit depths **rescales the second into the first's depth** silently, through
+`ImageStack.addSlice`'s `convertType`; the *row* refuses such a pair and the static does
+not. Both channels here are `convertToGray8`'d first, so this call is clear of the second —
+which is a property of the caller and not of the method.
+
+Findings in `docs/wayfinder/rgb-stack-merge.md`. It also closed half of #88's remaining
+refusal: `Filters3D.filterHyperstack`'s multi-channel arm now waits on
+`ChannelSplitter.split` alone.
 
 And one new map ticket, because the mechanism column above is a hole in the map's rule
 rather than an answer to it:

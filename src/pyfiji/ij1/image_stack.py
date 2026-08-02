@@ -26,31 +26,49 @@ WHAT IS HERE
                         two clamps, a `+0.5` in **double**, a truncating narrowing cast,
                         and a 32-bit arm with no clamp at all.
     get_pixels          `:214-218`, one-based.
-    get_processor       `:281-...`, as a `Plane` — what `RGBStackMerge` reads.
-    add_slice           `:130-...`
+    get_processor       `:307-335`, as a `Plane` — what `RGBStackMerge` reads, and it
+                        carries the palette and the display range (see there).
+    add_slice           `:143-...`, the `(String, Object)` overload — raw pixels, no
+                        conversion. `ChannelSplitter.splitRGB` uses this one.
+    add_slice_processor `:104-120`, the `(String, ImageProcessor)` overload — and it is
+                        **not** the same method. It runs `convertType` first, so a slice
+                        of another bit depth is silently rescaled into the stack's (see
+                        `add_slice_processor`). Both of `RGBStackMerge`'s stack builders
+                        use this one.
     delete_slice        `:169-...`
     bit_depth           `:635-639`, **derived from slice 1's dtype when unset**, which is
                         how `splitRGB`'s three byte stacks come back as 8-bit without
                         anyone saying so.
+    stack_of/set_stack  `ImagePlus.getStack`/`setStack` across ADR 0007's boundary, and
+                        `stack_of` **caches on the image** because `:1783` does.
 
 `min`/`max` (`:20-21`) are the two private doubles `ImagePlus.getStack` fills from the
 processor (`:204-211`) and `create` then overwrites for 16- and 32-bit. They are carried
-because `create`'s asymmetry is a reference row, and read by nothing else here.
+because `create`'s asymmetry is a reference row, and because `addSlice`'s processor
+overload copies them off the **first** slice (`:115-119`).
 
 WHAT IS NOT HERE
 
-No labels, no `ColorModel`, no `cTable`, no roi, no `viewers`, no virtual-stack door, no
-`getVoxels`/`setVoxels` bulk pair. The bulk pair is worth naming rather than merely
+No labels, no `cTable`, no roi, no `viewers`, no virtual-stack door, no
+`getVoxels`/`setVoxels` bulk pair. (`cm` **was** on that list until #90, which needed it:
+see `palette` and `get_processor`.) The bulk pair is worth naming rather than merely
 omitting: it exists (`:459-581`), `filter3D` does not use it, and **its rounding rule is
 different** — `(byte)(value+0.5f)` against a `float` clamp where `setVoxel` uses `+0.5`
 against a `double` one. Two spellings of one coercion in one file, and only one of them
 is on this path.
+
+The labels are worth one more line now that `RGBStackMerge` is here, because it is the
+first caller that *reads* one: `mergeHyperstacks` copies `stacks[c].getSliceLabel(...)`
+onto every slice of the merged stack (`RGBStackMerge.java:302-305`). ADR 0007 keeps a
+label on the `ImagePlus` (`ImagePlus.slice_label`) and not per stack slice, so the copy
+has nowhere to land; nothing in #90's reference reads one back, and `rgb_stack_merge`
+names the absence at the loop.
 """
 from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import image_plus
+from pyfiji.ij1 import image_plus, image_processor
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.image_processor import Plane
 
@@ -65,8 +83,15 @@ DTYPE = {8: np.uint8, 16: np.uint16, 32: np.float32, 24: np.uint32}
 IMAGE_TYPE = {8: GRAY8, 16: GRAY16, 32: GRAY32, 24: COLOR_RGB}
 
 
-def _bit_depth(image_type: int) -> int:
-    """`getBitDepth` for a `Plane`'s image type — `COLOR_256` is an 8-bit stack."""
+def _bit_depth(image_type: int | None) -> int:
+    """`getBitDepth` for a `Plane`'s image type — `COLOR_256` is an 8-bit stack.
+
+    `None` is ij1's `bitDepth == 0`: a `new ImageStack(w, h)` that has had no slice added
+    yet, whose depth the **first** `addSlice(String, ImageProcessor)` decides
+    (`ImageStack.java:130-132`). `RGBStackMerge` builds both of its stacks that way.
+    """
+    if image_type is None:
+        return 0
     if image_type == COLOR_256:
         return 8
     return image_plus.BIT_DEPTH[image_type]
@@ -123,16 +148,30 @@ def _to_int(values: np.ndarray) -> np.ndarray:
 
 
 class Stack:
-    """An `ImageStack`: a list of 2-D slices, a pixel type, and two display numbers."""
+    """An `ImageStack`: a list of 2-D slices, a pixel type, and two display numbers.
 
-    def __init__(self, width: int, height: int, image_type: int,
-                 slices=None, dmin: float = DOUBLE_MAX, dmax: float = 0.0):
+    `image_type=None` is ij1's `bitDepth == 0` — see `_bit_depth`. Every method that needs
+    a dtype raises rather than guessing, and `add_slice_processor` is what fills it.
+    """
+
+    def __init__(self, width: int, height: int, image_type: int | None,
+                 slices=None, dmin: float = DOUBLE_MAX, dmax: float = 0.0,
+                 palette=None):
         self.width = int(width)
         self.height = int(height)
-        self.image_type = int(image_type)
+        self.image_type = None if image_type is None else int(image_type)
         self.slices: list[np.ndarray] = [] if slices is None else list(slices)
         self.dmin = dmin
         self.dmax = dmax
+        #: `ImageStack.java:22`'s `ColorModel cm`, which `getProcessor` installs on every
+        #: processor it builds (`:316-325`) and which the **first** `addSlice(String,
+        #: ImageProcessor)` copies off its argument (`:116`). `None` is the default grey
+        #: ramp, the same convention `Plane.palette` uses.
+        #:
+        #: It exists because `RGBStackMerge.mergeStacks` asks each source stack's slice 1
+        #: `isInvertedLut()` (`:374-376`) — the one caller in the tree that reads a stack's
+        #: palette, and the reason #88's `get_processor` could leave it out.
+        self.palette = palette
 
     # ---------------------------------------------------------------- construction
 
@@ -154,7 +193,7 @@ class Stack:
         """A copy nobody shares a slice with. Not ij1's `duplicate()`, which is `crop`."""
         return Stack(self.width, self.height, self.image_type,
                      [np.array(s, copy=True) for s in self.slices],
-                     self.dmin, self.dmax)
+                     self.dmin, self.dmax, self.palette)
 
     # ---------------------------------------------------------------- queries
 
@@ -181,7 +220,11 @@ class Stack:
         that means to write goes through `set_voxel` or `set_slice`.
         """
         if not self.slices:
-            return np.zeros((0, self.height, self.width), dtype=DTYPE[self.bit_depth])
+            # An untyped empty stack (`bitDepth == 0`) has no dtype to report, so the
+            # empty volume takes `uint8` — the shape is what a caller can use and the
+            # dtype is what it cannot.
+            dtype = DTYPE.get(self.bit_depth, np.uint8)
+            return np.zeros((0, self.height, self.width), dtype=dtype)
         return np.stack(self.slices)
 
     def get_pixels(self, n: int) -> np.ndarray:
@@ -191,16 +234,37 @@ class Stack:
         return self.slices[n - 1]
 
     def get_processor(self, n: int) -> Plane:
-        """`getProcessor(n)` as a `Plane`.
+        """getProcessor, ImageStack.java:307-335 — as a `Plane`, and it carries two fields.
 
-        ij1 builds a real processor and hands it the slice's own array, so a write
-        through the processor lands in the stack; `Plane` holds the same array for the
-        same reason. The colour model and the calibration table `getProcessor` also
-        transfers are absent here — nothing on this path reads them, and
-        `RGBStackMerge`'s `isInvertedLut()` check is the one caller that would (see
-        `filters3d.merge_stacks`).
+        ij1 builds a real processor and hands it the slice's own array, so a write through
+        the processor lands in the stack; `Plane` holds the same array for the same reason.
+        Two of the four things `getProcessor` then transfers are here:
+
+            ip = new ByteProcessor(width, height, null, cm);          // :316-325
+            ...
+            if (min!=Double.MAX_VALUE && !(ip instanceof ColorProcessor))
+                ip.setMinAndMax(min, max);                            // :329-330
+
+        * **`cm`** — #88 left it out on the grounds that nothing on that path read it;
+          `RGBStackMerge.mergeStacks` reads it, through `isInvertedLut()` on slice 1
+          (`:374-376`), so it is here now. A `ColorProcessor` is given `null` rather than
+          `cm` (`:323`), which is why the RGB case passes no palette.
+        * **the display range**, guarded on `min != Double.MAX_VALUE` — so a stack from
+          `create` at 16 or 32 bits passes nothing and the processor scans, while an 8-bit
+          one passes the 0/255 `update` copied off a field initialiser. And a
+          `ColorProcessor` is excluded again, for the reason `color_processor`'s docstring
+          gives: an RGB range is not a window.
+
+        `cTable` (`:331-332`) and `setSliceNumber` (`:333`) are the other two, and nothing
+        here reads either.
         """
-        return Plane(self.get_pixels(n), self.image_type)
+        pixels = self.get_pixels(n)
+        is_color = self.image_type == COLOR_RGB
+        palette = None if is_color else self.palette                  # :316-325
+        if self.dmin != DOUBLE_MAX and not is_color:                  # :329-330
+            return Plane(pixels, self.image_type, dmin=self.dmin, dmax=self.dmax,
+                         palette=palette)
+        return Plane(pixels, self.image_type, palette=palette)
 
     def get_voxel(self, x: int, y: int, z: int) -> float:
         """getVoxel, ImageStack.java:406-425 — a `double`, and it raises out of bounds.
@@ -237,19 +301,102 @@ class Stack:
         self.slices[z][y0:y1, :] = coerce(values, self.bit_depth)
 
     def add_slice(self, pixels: np.ndarray) -> None:
-        """`addSlice(String, Object)`, ImageStack.java:130-... — the two-argument form.
+        """`addSlice(String, Object)`, ImageStack.java:143-... — the **pixels** overload.
+
+        No conversion: the array goes in as it is. `ChannelSplitter.splitRGB` uses this
+        one (`addSlice(null, r)` with a `byte[]`), and so does the processor overload
+        below, on its last line.
 
         The label is absent (see the module docstring). The dtype check is PyFiji's, not
         ij1's: ij1 would take the array and let `getBitDepth` disagree with the caller
         later, which is a class of bug a port can simply not have.
         """
         pixels = np.asarray(pixels)
+        if self.image_type is None:
+            raise ValueError("addSlice(Object) on a stack with no bit depth — ij1 stores "
+                             "the array and derives getBitDepth() from it, which this "
+                             "does not; use add_slice_processor")
         want = DTYPE[self.bit_depth]
         if pixels.dtype != want or pixels.shape != (self.height, self.width):
             raise ValueError(
                 f"slice must be {self.height}x{self.width} {np.dtype(want).name}, "
                 f"got {pixels.shape} {pixels.dtype}")
         self.slices.append(pixels)
+
+    def add_slice_processor(self, plane: Plane) -> None:
+        """`addSlice(String, ImageProcessor)`, ImageStack.java:104-120 — a different rule.
+
+        Three things happen before the pixels land, and the first is the one a reading
+        misses:
+
+            public void addSlice(String sliceLabel, ImageProcessor ip) {
+                ip = convertType(ip);                                    // :105
+                if (ip.getWidth()!=this.width || ...) { ... }            // :106-113
+                if (nSlices==0) { cm = ...; min = ip.getMin(); max = ip.getMax(); }
+                addSlice(sliceLabel, ip.getPixels());                    // :120
+            }
+
+        **`convertType` rescales a slice of the wrong bit depth into the stack's**
+        (`:129-141`), and it scales — `convertToByte(true)`, `convertToShort(true)`. So
+        the **first** slice added decides the stack's type and every later slice is
+        converted to it, silently. That is what makes `RGBStackMerge.mergeChannels` of an
+        8-bit and a 16-bit image produce an **8-bit** two-channel stack whose second
+        channel has been squeezed through its own display range: measured, a 16-bit 1000
+        against a 0..65535 range arrives as **4**. Swapping the two arguments swaps which
+        channel is destroyed, and the row's own dialog refuses the pair outright
+        (`RGBStackMerge.java:153-156`) while the static accepts it.
+
+        **`min`/`max` come off the first slice only** (`:115-119`), and #90's mutation pass
+        is what settled where that reaches: **nowhere it drives**. A mutant letting every
+        slice overwrite the pair left all 109 reference rows agreeing, because a merged
+        image's display range is read off its **channel-1 LUT** (`set_channel_lut` at
+        `RGBStackMerge.java:338`, then `ImagePlus.display_range`) and not off the stack.
+        Transcribed as the line ij1 has, with the reach named rather than asserted —
+        `CONTEXT.md`'s thirty-ninth caution.
+
+        The `cm` copy on that same line does have a reader (`get_processor`), and the
+        width/height mismatch arm at `:106-113` is transcribed because `mergeStacks`'
+        `w`/`h` come from red alone and nothing checks the others.
+        """
+        plane = self._convert_type(plane)                       # :105
+        if plane.width != self.width or plane.height != self.height:    # :106-113
+            if self.width == 0 and self.height == 0:            # :107-108, `init`
+                self.width, self.height = plane.width, plane.height
+            else:
+                # `ip.createProcessor(w,h)` then `insert(ip, 0, 0)` — a zero-filled plane
+                # of the stack's size with the slice pasted at the origin, so a smaller
+                # slice is padded and a larger one is cropped.
+                plane = image_processor.insert(
+                    plane.create_processor(self.width, self.height), plane, 0, 0)
+        if not self.slices:                                     # :115-119
+            self.palette = plane.palette                        # :116, `cm`
+            self.dmin, self.dmax = plane.range()
+        self.add_slice(plane.pixels)                            # :120
+
+    def _convert_type(self, plane: Plane) -> Plane:
+        """convertType, ImageStack.java:129-141 — the private the overload above opens with.
+
+            int newBitDepth = ip.getBitDepth();
+            if (this.bitDepth==0) this.bitDepth = newBitDepth;
+            if (this.bitDepth!=newBitDepth) switch (this.bitDepth) { ... }
+
+        The `bitDepth==0` assignment is why an `ImageStack(w, h)` has no type until its
+        first slice, and the `switch` has no `default:` — but its four cases are the only
+        four `getBitDepth()` can return, so the silence is unreachable rather than a gap.
+        """
+        new_depth = plane.bit_depth
+        if self.image_type is None:                             # :131-132
+            self.image_type = plane.image_type
+            return plane
+        if self.bit_depth == new_depth:                         # :133
+            return plane
+        if self.bit_depth == 8:                                 # :135
+            return image_processor.convert_to_byte(plane, True)
+        if self.bit_depth == 16:                                # :136
+            return image_processor.convert_to_short(plane, True)
+        if self.bit_depth == 24:                                # :137
+            return image_processor.convert_to_rgb(plane)
+        return image_processor.convert_to_float(plane)           # :138
 
     def delete_slice(self, n: int) -> None:
         """`deleteSlice(n)`, ImageStack.java:169-... — **one-based**, and it raises.
@@ -309,3 +456,81 @@ def create(width: int, height: int, depth: int, bit_depth: int) -> Stack:
     if bit_depth in (16, 32):
         stack.dmin, stack.dmax = DOUBLE_MAX, 0.0            # :656-657
     return stack
+
+
+# ---------------------------------------------------------------------------
+# ADR 0007's boundary. ij1's `ImagePlus` **holds** an `ImageStack`; PyFiji's holds a
+# `PlaneSource`, so these two are the adapter. They live here rather than on `ImagePlus`
+# because the thing they adapt to is `Stack`, and because `image_plus` cannot import this
+# module — this one imports it.
+# ---------------------------------------------------------------------------
+
+def stack_of(imp) -> Stack:
+    """`imp.getStack()`, ImagePlus.java:1769-1803 — **and it caches, which is the point**.
+
+        if (stack==null) {
+            s = createEmptyStack();
+            ...
+            s.addSlice(label, ip2);
+            s.update(ip2);
+            this.stack = s;                                      // :1783
+            ip = ip2;
+            oneSliceStack = true;                                // :1785
+        } else
+            s = stack;
+
+    A first draft rebuilt the `Stack` on every call, which is the obvious thing for an
+    adapter to do and is wrong here — because **`RGBStackMerge.mergeChannels(images,
+    false)` deletes slice 1 of each source's stack once per plane**, and with a fresh
+    `Stack` each time that destruction would land on a throwaway and be invisible. ij1
+    caches, so the damage sticks to the image; measured, in the reference's `srcsizes`
+    column: after a two-channel merge with `keep=false` both sources report
+    `getStack().size() == 0`.
+
+    Two of ij1's own consequences follow, and both are transcribed rather than tidied:
+
+    * **The size getters then lie.** `getStackSize()` returns 1 when `oneSliceStack` or
+      when `stack.size()<=0` (`:1238-1246`), and `getImageStackSize()` the same at
+      `size()==0` (`:1249-1257`). So a three-slice source whose slices a merge has just
+      eaten reports a stack size of **1** — measured, `stk8` goes 3 -> 1, and
+      `ImagePlus.stack_size` is where that clamp lives.
+    * **The pixels are shared, not copied.** The slices are views into the plane source,
+      so a write through the `Stack` reaches the image — which is what ij1's
+      `s.addSlice(label, ip2)` does with the processor's own array.
+
+    The order is `getStackIndex`'s — channel fastest, then z, then t — which is what
+    `ImagePlus.position_from_index` inverts.
+    """
+    cached = getattr(imp, "_stack", None)
+    if cached is not None:
+        return cached
+    # `imp.n_channels * n_slices * n_frames`, not `stack_size()`: the two agree here
+    # because the cache is absent, and the shape is what is meant.
+    count = imp.n_channels * imp.n_slices * imp.n_frames
+    planes = [imp.plane(*imp.position_from_index(n)) for n in range(1, count + 1)]
+    # `s.addSlice(label, ip2)` (`:1781`) copies the processor's colour model onto the
+    # stack and `s.update(ip2)` (`:1782`) its display range, so both ride across — which
+    # is what makes `mergeStacks`' `isInvertedLut()` test see the image's own palette.
+    lo, hi = imp.display_range()
+    stack = Stack(imp.width, imp.height, imp.image_type, planes, lo, hi,
+                  imp.color_model.palette)
+    imp._stack = stack                                          # :1783
+    return stack
+
+
+def set_stack(imp, stack: Stack) -> None:
+    """`imp.setStack(stack)` with a `Stack` on the other side of the adapter.
+
+    The dimensions are the image's own, reshaped from the flat slice list — so a filtered
+    hyperstack keeps its channel/slice/frame split, which is what `setStack` does by
+    keeping `nChannels` and friends.
+
+    **The cache is cleared by `ImagePlus.set_stack`**, not here, because that is where ij1
+    assigns the field (`ImagePlus.java:838`). A first draft cleared it in both places and
+    #90's mutation pass found the redundancy: a mutant removing the line here changed
+    nothing, which is exactly what a second copy of one rule looks like.
+    """
+    volume = stack.volume()
+    nC, nZ, nT = imp.n_channels, imp.n_slices, imp.n_frames
+    imp.set_stack(None, volume.reshape(nT, nZ, nC, stack.height, stack.width),
+                  stack.image_type)

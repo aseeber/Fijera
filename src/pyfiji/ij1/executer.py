@@ -827,6 +827,7 @@ def _register_builtins():
     from pyfiji.ij1.filters3d import Filters3D
     from pyfiji.ij1.folder_opener import FolderOpener
     from pyfiji.ij1.image_calculator import ImageCalculator
+    from pyfiji.ij1.rgb_stack_merge import RGBStackMerge
     from pyfiji.ij1.url_opener import URLOpener
     from pyfiji.ij1.z_projector import ZProjector
 
@@ -908,11 +909,25 @@ def _register_builtins():
     # is not the live path here — `run("mean")` is.
     #
     # A click on a **hyperstack with more than one channel** raises by name:
-    # `filterHyperstack` needs `RGBStackMerge.mergeHyperstacks`, which is #90's class.
-    # Every other click, and every `Filters3D.filter(stack, ...)` call, is asserted
-    # against 732 measured rows.
+    # `filterHyperstack` needs `ChannelSplitter.split`, whose non-RGB branch runs a
+    # `HyperStackReducer`. #88 named `RGBStackMerge.mergeHyperstacks` as the other half of
+    # that refusal; #90 built it, and the row below is the same class. Every other click,
+    # and every `Filters3D.filter(stack, ...)` call, is asserted against 732 measured
+    # rows.
     for label, argument in FILTERS_3D.items():
         register(label, Filters3D, argument)            # filters12-filters16
+    # `IJ_Props.txt`'s `color02`, and **the first row of `Image ▸ Color`** (#90). A `PlugIn`
+    # with a bare class name and no argument, so `run("")` is the live path — and unlike the
+    # five rows above it takes ADR 0008's protocol with nothing in parentheses at all.
+    #
+    # Three clicks raise by name rather than merging, each at a class this ticket did not
+    # build: an RGB source with a channel past C3 wants `ZProjector.doRGBProjection`, four
+    # or more channels on a single plane want `ImagePlus.flatten`, and the same `ImagePlus`
+    # chosen twice wants `ij.plugin.Duplicator` (#94). A **macro** click raises too, because
+    # `mergeStacks`' macro arm rewrites its own option keys. Every other click, and every
+    # `RGBStackMerge.mergeChannels(images, keep)` call — which is the one smFRETanalyzer
+    # makes — is asserted against 102 measured rows.
+    register("Merge Channels...", RGBStackMerge)             # color02
 
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a

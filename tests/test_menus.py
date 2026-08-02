@@ -2906,13 +2906,17 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # siblings need no `PlugInFilterRunner` and a click reaches the pixels. One ticket,
     # five rows, one class — which is why this term is `- 5` in one go where the three
     # before it were `- 1` each.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 3 - len(filters3d.ROWS)
+    # **`- 9` as of #90**, `Image ▸ Color ▸ Merge Channels...`, which went to `runs` the way
+    # #88's five did and for the same reason: `RGBStackMerge` is a plain `PlugIn`. It is the
+    # first row of `Image ▸ Color`, so the subtraction is one row and a whole submenu's
+    # first.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 4 - len(filters3d.ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 1 + len(filters3d.ROWS), (
-        "Image Calculator... is built as of #86 and the five 3D filters as of #88; every "
-        "other running row predates them")
+    assert counted["runs"] == RUNNING_ROWS + 2 + len(filters3d.ROWS), (
+        "Image Calculator... is built as of #86, the five 3D filters as of #88 and "
+        "Merge Channels... as of #90; every other running row predates them")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no

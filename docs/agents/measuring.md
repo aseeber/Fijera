@@ -504,6 +504,17 @@ that bypassed the writer would have produced a reference that agreed with a Pyth
 the same mistake, or disagreed for a reason no column named. (`| 0` is JS's ToInt32 and the
 signed pattern a Java caller would have written.)
 
+**And a reflected method whose one parameter is an array needs its varargs box built by
+hand** ([#90](https://github.com/aseeber/PyFiji/issues/90)). `Method.invoke` takes
+`Object...`, and Nashorn **spreads** a Java array across it: `m.invoke(obj, titles)` with a
+`String[4]` arrives as four arguments and Java answers
+`IllegalArgumentException: wrong number of arguments`. Seventeen rows of #90's reference came
+back that way on its first run, every one of them looking like a bug in the subject rather
+than in the instrument — and the one-element case answers `argument type mismatch` instead,
+which looks like a third thing. Allocate a real `Object[1]`, put the array in it, and pass
+that. #88 never met this because both of its reflected methods take scalars, which is exactly
+why a script that reaches a new *shape* of method should be suspicious of its first red row.
+
 **And extend the static-initialiser check to the classes your *specimens* travel through, not
 only the ones the measurement names.** #88's subject reads one preference,
 `Prefs.getThreads()`, and — unlike #87's, where it only chose how many threads did identical
@@ -666,7 +677,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the sixty-one standing cautions that
+files without Fiji or Python being the judge). And the sixty-three standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for
