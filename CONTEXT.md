@@ -421,7 +421,20 @@ branch where the subject does not. And a *deliberate* disagreement has to be lab
 prints and asserted where it is checked, or the next session reads `WRONG` and re-opens a
 settled question.
 
-Fifty-three standing cautions. A line can be redundant in the original and still worth
+**And "PyFiji cannot reach this arm" is two different claims that want two different
+answers (#104).** `CONTEXT.md`'s twelfth caution is about a guard nothing can ever write —
+`ImageCanvas.disablePopupMenu`, whose only writer in all of ij1 is a macro function — and a
+guard like that is named rather than built, because it cannot change an answer. It reads as
+covering a second case that it does not: an arm whose *inputs* are perfectly expressible and
+whose only obstacle is that no tool yet produces them. `handlePopupMenu`'s brush and
+half-drawn-polygon arms are that: the rule takes the ROI's type and state as parameters, so
+every arm is asserted and every one is killed by a mutant, and what is missing is a brush
+option and a polygon tool. Transcribe the whole rule, and say which half is which — calling
+both "not built" hides that one is a rule with no doorway and the other is a doorway that
+leads nowhere. The test is mechanical: can the arm be reached through the function's own
+arguments? If yes, build and assert it; if no, name it.
+
+Fifty-four standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are

@@ -530,6 +530,25 @@ out" are one target. Watch `lfHeight` — negative is the em size, positive is t
 cell height, and `+15` returns Java2D's *12 px* advances, which is an easy way to
 measure the wrong thing convincingly.
 
+- **A launch that needs an image is not a launch that needs a person.** The ROI popup
+  (#104) hangs off an `ImageCanvas`, which is why `command_inventory.js` — whose header
+  promises it *"touches no image"* — cannot reach it. It still measured AFK in one launch:
+  `new ImageCanvas(imp)` reads only the image's dimensions, so a canvas needs no window, and
+  the method that builds the popup is package-private with a private field behind it, both
+  reachable by reflection. Show **one** image only where the measurement needs a front
+  window to differ from the canvas's, and **close nothing** — `ImageWindow.close()` writes
+  `image.loc` back to the preferences file, which is a different exit from the one `halt(0)`
+  governs.
+- **A `CommandListener` is a probe inside `Executer`, and returning null makes it a
+  non-destructive one.** Registered through `Executer.addCommandListener`, it runs at the top
+  of `Executer.run` on the Executer's own thread — the one `new Executer(cmd, imp)` put `imp`
+  on via `setTempCurrentImage(thread, imp)` — so `WindowManager.getCurrentImage()` read from
+  inside it is exactly the image the command was about to use. Return `null` and the command
+  never runs: no dialog, no pixels touched, no preference written. That is how *"which image
+  does a click on this row act on"* became a measurement with a control instead of a source
+  deduction, and the control is the part that matters — dispatch the same canvas's *other*
+  popup and check it answers differently.
+
 ### 5. Drive the listener, when the input cannot be faked
 
 Some behaviour only fires on an event you cannot cause: a **drag** needs a real mouse
@@ -573,7 +592,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fifty-three standing cautions that
+files without Fiji or Python being the judge). And the fifty-four standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

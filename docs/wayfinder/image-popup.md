@@ -129,14 +129,25 @@ Not claimed: whether the y test is `<=` or `<` at the exact edge (one witness, n
 boundary), and the *neither fits* branch, which needs a popup taller than the monitor and is
 therefore unreachable once `scrolled_popup_height` has clamped it.
 
-## The second popup, and the third door
+## The second popup, and the third door — both built, in #104
 
 `handlePopupMenu` prefers a **ROI popup** whenever a selection exists and the click is
 inside it: eight hard-coded rows from `addRoiPopupMenu` (`:1801-1816`), three carrying an
-action command their label is not, and **none of them in any inventory this repo has** —
-`command_inventory.js` walks the menu bar and the one popup `Menus` holds. They are
-[#104](https://github.com/aseeber/PyFiji/issues/104), with the 1000 ms **long click**
-(`:1231-1270`) that is a fourth way into the same method.
+action command their label is not. When this section was written they were *"in no inventory
+this repo has"*; they have one now — `roi-popup.tsv`, and
+[`roi-popup.md`](roi-popup.md) is the findings.
+
+Three sentences of the above are corrected there and are worth carrying back:
+
+- **The long click is scheduled in `mousePressed`** (`:1243-1269`), not in `mouseReleased`
+  — which is where it is *cancelled* (`:1600-1602`), and that cancel is what makes it long.
+  The line range above was `:1231-1270` and the method name was wrong in the same breath as
+  *"on press"*.
+- **The eight rows act on the front image and not on the canvas that was clicked**, because
+  `item.getParent()==Menus.getPopupMenu()` is false for a popup that is a different object.
+  Measured with a control rather than deduced.
+- **They add eight leaves and no commands**: every one of the eight is a second door onto a
+  bar row this repo already builds.
 
 ## What the survey now grades, and the one asymmetry on this surface
 
@@ -144,7 +155,13 @@ action command their label is not, and **none of them in any inventory this repo
 ratchets — no label Fiji lacks, no silent row — while `menus.menu_bar().leaves()` is
 untouched and the 519 floor and the 1053 + 12 split mean what they always did.
 
-**But it grades the popup only when the popup is Fiji's.** This is the one surface where the
+**And it grades a third surface since #104**, on which there is no such asymmetry: the ROI
+popup is hard-coded ij1 source with no props line and no fallback, so its eight rows are the
+same at every tier and graded on every run. `reference_leaves()` is the union of all three
+and `leaves()` is still the two whose walk carries provenance; see
+[`roi-popup.md`](roi-popup.md) §5 for why those stay apart.
+
+**But it grades the *image* popup only when the popup is Fiji's.** This is the one surface where the
 bare floor is not a *subset* of Fiji's tree: with no install PyFiji shows ij1's props popup,
 whose ten labels Fiji draws nowhere — five exist at another path and `Duplicate Image...` at
 none. Grading those against Fiji's would report ij1's own fallback as five misplaced rows

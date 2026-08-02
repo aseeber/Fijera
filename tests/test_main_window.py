@@ -207,6 +207,10 @@ def test_a_left_button_press_still_anchors_a_selection(app, monkeypatch):
     canvas.mousePressEvent(_press(canvas, Qt.LeftButton))
     assert asked == []
     assert canvas._drag_from is not None
+    # A press that is never released leaves the long-click timer armed (#104), and a live
+    # timer outliving its test raised a real popup on somebody's desktop 1000 ms later —
+    # `Windows fatal exception: code 0x8001010d`. Release, as a real mouse does.
+    canvas.mouseReleaseEvent(_press(canvas, Qt.LeftButton))
 
 
 def test_the_magnifier_is_the_one_tool_with_no_popup(app, monkeypatch):
@@ -231,6 +235,12 @@ def test_the_magnifier_is_the_one_tool_with_no_popup(app, monkeypatch):
     win.toolbar.current = 0
     canvas.mousePressEvent(_press(canvas, Qt.RightButton))
     assert len(asked) == 1
+    # **The magnifier's press falls through to the long click**, which is ij1's own
+    # behaviour and not an oversight: `:1243`'s timer is scheduled after the tool switch,
+    # and the only tool the timer excludes at fire time is the **hand** (`:1266`). So a
+    # magnifier long-press does raise a popup in ij1. Released here for the reason the
+    # left-press test above is — see `test_no_test_leaves_the_long_click_armed`.
+    canvas.mouseReleaseEvent(_press(canvas, Qt.RightButton))
 
 
 def test_showing_the_popup_records_the_canvas_that_raised_it(app, monkeypatch):
@@ -291,3 +301,260 @@ def test_a_macro_popup_row_reports_the_missing_interpreter_and_does_not_raise(ap
     assert win._run_popup_row(item) is None                    # returns, does not raise
     assert any("Capture Screen " in s for s in status), status
     assert any("macro interpreter" in s for s in logged), logged
+
+
+# --------------------------------------------------------------------------
+# The ROI popup, and the long press — the second and fourth doors (#104)
+# --------------------------------------------------------------------------
+
+def _roi_canvas(win, box=(2, 2, 4, 4)):
+    """A canvas with a selection, so the ROI arm is reachable."""
+    canvas = _canvas(win)
+    canvas.roi = box
+    return canvas
+
+
+def test_the_roi_popup_is_eight_rows_and_three_send_something_else(app):
+    """The widget's own rows, so what the survey walks is what is asserted. `data()` is
+    `getActionCommand()` and it is what a click sends."""
+    win = MainWindow()
+    canvas = _roi_canvas(win)
+    popup = win.roi_popup(canvas)
+    acts = popup.actions()
+    assert len(acts) == 8
+    assert not any(a.isSeparator() for a in acts)
+    assert [a.text() for a in acts] == [
+        "ROI Properties... ", "Roi Defaults...", "Add to Overlay",
+        "Add to ROI Manager", "Duplicate...", "Fit Spline", "Create Mask", "Measure"]
+    assert [(a.text(), a.data()) for a in acts if a.data() != a.text()] == [
+        ("ROI Properties... ", "Properties... "),
+        ("Add to Overlay", "Add Selection..."),
+        ("Add to ROI Manager", "Add to Manager")]
+
+
+def test_the_roi_popup_is_one_per_canvas_where_the_image_popup_is_one_per_program(app):
+    """`Menus.popup` is a static and `roiPopupMenu` is an instance field
+    (`ImageCanvas.java:53` against `:90`), so two canvases share one of the first and
+    have one each of the second."""
+    win = MainWindow()
+    a, b = _roi_canvas(win), _roi_canvas(win)
+    assert a is not b
+    assert win.roi_popup(a) is win.roi_popup(a)
+    assert win.roi_popup(a) is not win.roi_popup(b)
+    assert win.image_popup() is win.image_popup()
+
+
+def test_a_right_click_inside_the_selection_gets_the_roi_popup(app, monkeypatch):
+    """Through the canvas's own handler, so `popup_for`'s gate, `offScreenX` and the
+    screen point are all in the path."""
+    from PySide6.QtCore import QPoint, Qt
+    win = MainWindow()
+    canvas = _roi_canvas(win, (0, 0, 8, 8))
+    asked = []
+    monkeypatch.setattr(win, "show_roi_popup", lambda c, x, y: asked.append(("roi", x, y)))
+    monkeypatch.setattr(win, "show_image_popup",
+                        lambda c, x, y: asked.append(("image", x, y)))
+    canvas.mousePressEvent(_press(canvas, Qt.RightButton))
+    at = canvas.mapToGlobal(QPoint(4, 5))
+    assert asked == [("roi", at.x(), at.y())]
+
+
+def test_a_right_click_outside_the_selection_gets_the_image_popup(app, monkeypatch):
+    from PySide6.QtCore import Qt
+    win = MainWindow()
+    canvas = _roi_canvas(win, (6, 6, 2, 2))       # the press at (4, 5) misses it
+    asked = []
+    monkeypatch.setattr(win, "show_roi_popup", lambda c, x, y: asked.append("roi"))
+    monkeypatch.setattr(win, "show_image_popup", lambda c, x, y: asked.append("image"))
+    canvas.mousePressEvent(_press(canvas, Qt.RightButton))
+    assert asked == ["image"]
+
+
+def test_alt_inside_the_selection_reaches_the_image_popup_instead(app, monkeypatch):
+    """`!(e.isAltDown()||e.isShiftDown())` (`:1320`), through a real modifier on a real
+    event rather than through the rule's own argument."""
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    win = MainWindow()
+    canvas = _roi_canvas(win, (0, 0, 8, 8))
+    asked = []
+    monkeypatch.setattr(win, "show_roi_popup", lambda c, x, y: asked.append("roi"))
+    monkeypatch.setattr(win, "show_image_popup", lambda c, x, y: asked.append("image"))
+    at = canvas.mapToGlobal(QPoint(4, 5))
+    canvas.mousePressEvent(QMouseEvent(
+        QEvent.Type.MouseButtonPress, QPointF(4, 5), QPointF(at),
+        Qt.RightButton, Qt.RightButton, Qt.KeyboardModifier.AltModifier))
+    assert asked == ["image"]
+
+
+def test_a_roi_popup_row_acts_on_the_front_image_and_not_the_canvas_that_was_clicked(
+        app, monkeypatch):
+    """#104's measured divergence, reproduced through ij1's own test rather than as a
+    special case: `item.getParent()==Menus.getPopupMenu()` is false for these rows, so
+    `imp` is null and `Executer` falls back to the current image.
+
+    The **control** is in the same test, because the claim is a difference: a row of the
+    *image* popup, dispatched with the same canvas, does get the canvas's image.
+    """
+    from pyfiji.ij1 import image_canvas, menus
+    win = MainWindow()
+    canvas = _roi_canvas(win)
+    sent = []
+    monkeypatch.setattr("pyfiji.ij1.executer.do_command",
+                        lambda cmd, imp=None: sent.append((cmd, imp)))
+    win._run_popup_row(image_canvas.roi_popup_menu().items[7], canvas)
+    assert sent == [("Measure", None)]
+    sent.clear()
+    image_row = next(i for i in menus.popup_menu().items if not i.separator)
+    win._run_popup_row(image_row, canvas)
+    assert sent == [(image_row.label, canvas.imp)]
+
+
+def test_a_roi_popup_row_sends_its_action_command_and_not_its_label(app, monkeypatch):
+    """`String cmd = e.getActionCommand()` (`ImageJ.java:358`). `Add to Overlay` is not a
+    command anywhere; `Add Selection...` is."""
+    from pyfiji.ij1 import executer, image_canvas
+    win = MainWindow()
+    canvas = _roi_canvas(win)
+    sent = []
+    monkeypatch.setattr("pyfiji.ij1.executer.do_command",
+                        lambda cmd, imp=None: sent.append(cmd))
+    win._run_popup_row(image_canvas.roi_popup_menu().items[2], canvas)
+    assert sent == ["Add Selection..."]
+    assert "Add to Overlay" not in executer.COMMANDS
+    assert "Add Selection..." in executer.COMMANDS
+
+
+def test_all_eight_roi_popup_rows_answer_and_none_of_them_is_a_dead_row(app):
+    """Two different questions, and this surface passes both — which is what makes it the
+    cheapest of the three to finish.
+
+    *In the table* is `Menus.getCommands()`, i.e. is there a command by that name at all.
+    The image popup has a row that fails this: `Duplicate Image...`, which ij1 renamed and
+    never edited out of `IJ_Props.txt`, so ij1 itself answers *"Unrecognized command"*.
+
+    *Answers* is `executer.answers`, i.e. does PyFiji have a mechanism behind it. Eight of
+    eight, because every one of these commands is a second door onto a bar row this repo
+    already built — so the surface adds eight leaves and no silent rows. Asserted as
+    eight rather than as "all", so a row that stopped answering names itself.
+    """
+    from pyfiji.ij1 import executer, image_canvas, menus
+    MainWindow()
+    commands = [image_canvas.popup_item_command(i)
+                for i in image_canvas.roi_popup_menu().items]
+    assert [c for c in commands if c not in menus.get_commands()] == []
+    assert sum(1 for c in commands if executer.answers(c)) == 8
+    # The contrast, in the same test, because "none is dead" is only a claim if a dead one
+    # is reachable to compare against.
+    assert "Duplicate Image..." not in menus.get_commands()
+
+
+# ---- the fourth door ----
+
+def test_a_left_press_schedules_the_long_click_and_a_release_cancels_it(app):
+    """`mousePressed`'s tail (`:1243-1269`) against `mouseReleased`'s first statement
+    (`:1600-1602`). Without the cancel every press would raise a popup a second later,
+    which is the difference between a long click and a click."""
+    from PySide6.QtCore import Qt
+    from pyfiji.ij1 import image_canvas
+    win = MainWindow()
+    canvas = _canvas(win)
+    canvas.mousePressEvent(_press(canvas, Qt.LeftButton))
+    assert canvas._press_timer.isActive()
+    assert canvas._press_timer.interval() == image_canvas.LONG_CLICK_DELAY_MS == 1000
+    canvas.mouseReleaseEvent(_press(canvas, Qt.LeftButton))
+    assert not canvas._press_timer.isActive()
+
+
+def test_a_right_press_schedules_nothing_because_it_returned_first(app, monkeypatch):
+    """The popup branch returns at `:1131`, before the timer is scheduled."""
+    from PySide6.QtCore import Qt
+    win = MainWindow()
+    canvas = _canvas(win)
+    monkeypatch.setattr(win, "show_image_popup", lambda c, x, y: None)
+    canvas.mousePressEvent(_press(canvas, Qt.RightButton))
+    assert canvas._press_timer is None
+
+
+def test_the_long_click_fires_on_an_unchanged_selection_and_keeps_it(app, monkeypatch):
+    """Driven by calling the timer's body, not by waiting a second: what is under test is
+    the wiring between the snapshot and the rule."""
+    from PySide6.QtCore import Qt
+    win = MainWindow()
+    canvas = _roi_canvas(win, (0, 0, 8, 8))
+    asked = []
+    monkeypatch.setattr(win, "show_roi_popup", lambda c, x, y: asked.append("roi"))
+    monkeypatch.setattr(win, "show_image_popup", lambda c, x, y: asked.append("image"))
+    canvas.mousePressEvent(_press(canvas, Qt.LeftButton))
+    canvas._long_click()
+    assert asked == ["roi"], "the press was inside the selection"
+    assert canvas.roi == (0, 0, 8, 8), "an existing selection is not deleted"
+
+
+def test_the_long_click_deletes_a_selection_the_press_itself_made(app, monkeypatch):
+    """`if (roi1==null) imp.deleteRoi()` (`:1265`) — the snapshot was empty and what the
+    drag left is degenerate, so it is tidied away *and* the popup is raised."""
+    from PySide6.QtCore import Qt
+    win = MainWindow()
+    canvas = _canvas(win)
+    asked = []
+    monkeypatch.setattr(win, "show_image_popup", lambda c, x, y: asked.append("image"))
+    canvas.mousePressEvent(_press(canvas, Qt.LeftButton))
+    canvas.roi = (4, 5, 0, 0)                   # a press that moved nowhere
+    canvas._long_click()
+    assert canvas.roi is None
+    assert asked == ["image"]
+
+
+def test_a_cursor_that_moved_between_press_and_fire_raises_nothing(app, monkeypatch):
+    """`getCursorLoc` is in **image** coordinates, so this is the canvas's `_cursor` and
+    not a screen point."""
+    from PySide6.QtCore import Qt
+    win = MainWindow()
+    canvas = _roi_canvas(win, (0, 0, 8, 8))
+    asked = []
+    monkeypatch.setattr(win, "show_roi_popup", lambda c, x, y: asked.append("roi"))
+    canvas.mousePressEvent(_press(canvas, Qt.LeftButton))
+    canvas._cursor = (canvas._cursor[0] + 1, canvas._cursor[1])
+    canvas._long_click()
+    assert asked == []
+
+
+def test_the_long_click_reads_the_press_point_and_not_a_live_qt_event(app, monkeypatch):
+    """A `QMouseEvent` is Qt's for the duration of the handler only, and this fires a
+    second later — so the press is captured as six numbers. Asserted by driving the timer
+    after the event object is long gone and checking the popup still lands on the point."""
+    from PySide6.QtCore import QPoint, Qt
+    win = MainWindow()
+    canvas = _roi_canvas(win, (0, 0, 8, 8))
+    asked = []
+    monkeypatch.setattr(win, "show_roi_popup", lambda c, x, y: asked.append((x, y)))
+    canvas.mousePressEvent(_press(canvas, Qt.LeftButton))
+    assert canvas._press_click[:2] == (4, 5)
+    canvas._long_click()
+    at = canvas.mapToGlobal(QPoint(4, 5))
+    assert asked == [(at.x(), at.y())]
+
+
+def test_no_test_leaves_the_long_click_armed(app):
+    """A guard on the **suite**, not on the code, and it earned its place by firing.
+
+    `_start_long_click` schedules a real `QTimer`, so a test that presses and never releases
+    leaves one armed. The canvases outlive their tests — `WindowManager` holds them — so the
+    timer eventually fires inside some *other* file's `processEvents`, by which time
+    `monkeypatch` has put the real `show_image_popup` back: a popup menu appears on
+    somebody's desktop and the run prints `Windows fatal exception: code 0x8001010d`, COM
+    refusing a call-out during an input-synchronous call. The suite stays green throughout,
+    which is what makes it worth an assertion rather than a habit.
+
+    Two presses were leaking when this was written, and the second is the interesting one:
+    the **magnifier** raises no popup and therefore falls through to the timer, exactly as
+    ij1 does. Defined last in the file because it is a statement about everything above it.
+    """
+    import gc
+
+    from pyfiji.ui.canvas import Canvas
+    armed = [c for c in gc.get_objects()
+             if isinstance(c, Canvas) and getattr(c, "_press_timer", None) is not None
+             and c._press_timer.isActive()]
+    assert armed == [], f"{len(armed)} canvas(es) left with the long click armed"
