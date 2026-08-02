@@ -13,10 +13,19 @@ calibration's fourteen function forms (`Calibration.java:8-10`) are not: nothing
 in either milestone calibrates pixel values, and `isSigned16Bit` — which *is*
 needed, because it gates a branch of `reset_display_range` — asks about the
 coefficients rather than about the functions.
+
+**One of the fourteen arrived with #86**, and only for 16-bit.
+`Process ▸ Image Calculator...` on a signed 16-bit image converts through
+`TypeConverter.convertShortToFloat`, which reads the *table* rather than the
+coefficients — so `c_table` below builds it, for `STRAIGHT_LINE` alone. See its
+docstring for the three arms of `makeCTable` that are still absent and why the one
+here is the whole of what a signed 16-bit image needs.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+import numpy as np
 
 # Calibration.java:8-10 — the function IDs. Only the two that isSigned16Bit's
 # range test needs are named here; the rest exist as the bounds of that test.
@@ -97,3 +106,69 @@ class Calibration:
         self.function = STRAIGHT_LINE
         self.coefficients = (-32768.0, 1.0)
         self.bit_depth = 16
+
+    def calibrated(self) -> bool:
+        """Calibration.calibrated, Calibration.java:326-328 — `return function!=NONE`.
+
+        The gate `ImagePlus.getProcessor` uses to decide whether a processor gets a
+        calibration table at all (`ImagePlus.java:982-985`), which is what makes an
+        uncalibrated image's `convertToFloat` return its raw values. Two lines apart from
+        `scaled()` above and asking a different question: `scaled` is about *pixel
+        sizes* and this is about the *density function*.
+        """
+        return self.function != NONE
+
+    def c_table(self):
+        """Calibration.getCTable/make16BitCTable, Calibration.java:334-337, :387-394.
+
+            void make16BitCTable() {
+                if (function>=STRAIGHT_LINE && function<=EXP_RECOVERY && coefficients!=null) {
+                    cTable = new float[65536];
+                    for (int i=0; i<65536; i++)
+                        cTable[i] = (float)CurveFitter.f(function, coefficients, i);
+                } else
+                    cTable = null;
+            }
+
+        and `CurveFitter.f`'s `STRAIGHT_LINE` arm is `p[0] + x*p[1]`
+        (`CurveFitter.java:474-475`). So a signed 16-bit image's table is `i - 32768`
+        narrowed to `float`, and `cTable[0]` is `-32768.0` — which is where the
+        reference's `signed16 / b16` rows begin.
+
+        **65,536 entries and not a formula**, because that is what
+        `TypeConverter.convertShortToFloat` indexes and what its `length==65536` test
+        checks (`TypeConverter.java:235`). A transcription that applied the polynomial
+        per pixel would agree here and diverge on any function whose table ij1 quantises
+        to `float` on the way in.
+
+        Returns `None` for an uncalibrated image, exactly as `makeCTable` leaves the
+        field null — and `getCTable`'s memoisation (`:335-336`) is not reproduced: ij1
+        caches because it walks 65,536 doubles, and this is one numpy expression.
+
+        THREE ARMS ABSENT, and each needs a caller PyFiji has not got:
+
+        * **The 8-bit table** (`:369-383`), 256 entries with a `zeroClip` clamp of its
+          own. `bitDepth==16` is tested *first* (`:363-364`) and returns, so a 16-bit
+          image never reaches it; an 8-bit calibrated image would, and nothing opens one.
+        * **`UNCALIBRATED_OD`** (`:369-372`), whose `od()` is a logarithm and 8-bit only.
+        * **The other thirteen `CurveFitter` functions.** `STRAIGHT_LINE` is the only one
+          `set_signed_16bit` writes and the only one any PyFiji reader produces, so the
+          rest would be arithmetic no evidence covers. `function` outside
+          `STRAIGHT_LINE..EXP_RECOVERY` returns `None` here as ij1's `else` does; a
+          function *inside* that range but not `STRAIGHT_LINE` raises rather than
+          silently taking the straight line, because those two answers differ.
+        """
+        if not (STRAIGHT_LINE <= self.function <= EXP_RECOVERY
+                and self.coefficients is not None):          # :388
+            return None                                      # :392-393
+        if self.function != STRAIGHT_LINE:
+            from pyfiji.ij1.image_converter import NotTranscribed
+            raise NotTranscribed(
+                f"Calibration.make16BitCTable for function {self.function} "
+                "(Calibration.java:387-394 via CurveFitter.f, CurveFitter.java:471-...): "
+                "only STRAIGHT_LINE is transcribed, which is the one "
+                "setSigned16BitCalibration writes and the only one any PyFiji reader "
+                "produces")
+        c = self.coefficients
+        i = np.arange(65536, dtype=np.float64)               # :389-391
+        return np.asarray(c[0] + i * c[1], dtype=np.float32)

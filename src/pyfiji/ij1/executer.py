@@ -803,6 +803,7 @@ def _register_builtins():
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
     from pyfiji.ij1.folder_opener import FolderOpener
+    from pyfiji.ij1.image_calculator import ImageCalculator
     from pyfiji.ij1.url_opener import URLOpener
     from pyfiji.ij1.z_projector import ZProjector
 
@@ -859,6 +860,17 @@ def _register_builtins():
     # (`docs/wayfinder/open-dialog-env.tsv`), so the row needs no Fiji special case the
     # way `File ▸ Import`'s forty-one do.
     register("Open...", Commands, "open")                  # Menus.java:112
+    # `Menus.java:206`, and the **first row that computes new pixels from two images**
+    # (#86). A `PlugIn` with `run(String arg)`, so ADR 0008's protocol fits and no
+    # `PlugInFilterRunner` is needed — unlike `Find Maxima...`, whose arithmetic is built
+    # and whose row still refuses for want of one (#85, #106). The props value is a bare
+    # class name with no argument, so `run("")` is the live path.
+    #
+    # A click with a **stack** in front raises by name: `calculate`'s menu arm asks
+    # `IJ.setupDialog` for the *Process all N slices?* box, which belongs to
+    # `PlugInFilter`. Every other click, and every `ImageCalculator.run(a, b, options)`
+    # call, is asserted against 1040 measured rows.
+    register("Image Calculator...", ImageCalculator)        # Menus.java:206
 
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a

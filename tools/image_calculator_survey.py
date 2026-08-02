@@ -48,10 +48,21 @@ types disagree in ways no single pair can show:
                   `floatResult` at `:146-147` before anything else is decided, so the
                   option string is not the only thing that chooses the output type.
 
+    a16 / a32     and
+    a16 / rgb     appended by the transcription pass (#86), because the fourteen pairs
+                  above have no 16-bit **destination** against a source of another type
+                  — so `TypeConverter.convertFloatToShort`, `convertToShort`'s RGB arm
+                  and `ShortProcessor.copyBits`' `temporaryFloat` branch had no row
+                  between them. Appended and not inserted: the first 910 rows have to
+                  come back byte-identical or the re-run was a re-baselining.
+
 Written with `tifffile` and no ImageJ header, for the reason `convert_survey.py` gives.
-`signed16`'s calibration cannot travel in a plain TIFF, so the reference applies it
-in Java — and `--compare` skips those rows by name rather than pretending to build one,
-since PyFiji's `Calibration` carries the coefficients and never builds a table.
+`signed16`'s calibration cannot travel in a plain TIFF, so the reference applies it in
+Java and `specimen()` applies `Calibration.set_signed_16bit` here. **Those 65 rows are
+compared like every other**, which they could not be until #86 transcribed
+`Calibration.make16BitCTable`: `convertShortToFloat` indexes a 65,536-entry table rather
+than evaluating the coefficients, so without the table every one of the 65 would come back
+at 0 — wrong in the same direction, which is the kind of agreement that reads as correct.
 
 **Every pixel is explicit arithmetic — no RNG**, and each specimen's digest is a column
 of the reference, so a generator edited between the two runs turns the suite red rather
@@ -63,10 +74,17 @@ import argparse
 import collections
 import csv
 import hashlib
+import math
 import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from pyfiji.ij1 import (color_processor, image_calculator,   # noqa: E402
+                        image_plus, prefs)
+from pyfiji.ij1.image_plus import ImagePlus                  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 SYNTH = REPO / "build" / "image-calculator-synth"
@@ -202,6 +220,242 @@ def read_reference():
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
+# ---------------------------------------------------------------------------
+# The comparison. `tests/test_image_calculator.py` imports `compare` and asserts
+# it finds nothing; `--compare` prints what it finds.
+# ---------------------------------------------------------------------------
+
+#: `image_calculator_reference.js`'s `PROBES` (`:144`), in its order. Four coordinates
+#: readable by hand so a failure can be diagnosed without re-running anything, and
+#: `(6,0)` is where `a16` and `b16` are **both** 65535 — so `ShortBlitter`'s int32
+#: MULTIPLY overflow is visible in a column rather than only inside a digest.
+PROBES = ((0, 0), (1, 0), (3, 0), (6, 0), (0, 1))
+
+#: The columns the reference records about a *result*, and therefore the columns a
+#: transcription has to agree on. `dbz` and the two input digests are checked separately
+#: (see `compare`), and `note` is only ever `-` on an `OK` row.
+RESULT_COLUMNS = ("outcome", "returned", "title", "bits", "w", "h", "slices",
+                  "out_md5", "after1_md5", "probes")
+
+
+def specimen(name):
+    """One specimen as an `ImagePlus`, in the state `Opener().openImage` leaves it.
+
+    Built from `BUILDERS` rather than read back from the TIFF, on purpose: the generator
+    is what both sides agree on, and the reference records each specimen's digest in
+    `in1_md5`/`in2_md5` — so `compare` checks the build against ij1's own read of the
+    file, and an edited generator turns red instead of silently re-baselining.
+
+    Two things are applied here that the file cannot carry:
+
+    * **RGB is packed.** ij1's `ColorProcessor` is an `int[]` of `0xFFrrggbb`
+      (`color_processor.pack_rgb`), where `tifffile` wrote three planar samples.
+    * **`signed16`'s calibration**, which a plain TIFF has no tag for — the reference
+      applies `setSigned16BitCalibration` in Java and this applies
+      `Calibration.set_signed_16bit`. It is what makes `convertShortToFloat` read a table
+      and the 65 `signed16 / b16` rows start at -32768.
+
+    The title is the file name, because that is what `Opener` sets and what the reference's
+    `title` column reads back as `Result of a8.tif`.
+    """
+    a = BUILDERS[name]()
+    if name == "rgb":
+        imp = ImagePlus.from_array(f"{name}.tif", color_processor.pack_rgb(a),
+                                   image_type=image_plus.COLOR_RGB)
+    else:
+        imp = ImagePlus.from_array(f"{name}.tif", a)
+    if name == "signed16":
+        imp.calibration.set_signed_16bit()
+    return imp
+
+
+def _plane_bytes(imp, c, z, t):
+    """One plane as `image_calculator_reference.js`'s `planeDigest` sees it (`:110-128`).
+
+    Little-endian, C order, and **RGB digested as packed int32** — which is what
+    `ColorProcessor.getPixels()` is. An `(h, w, 3)` byte digest would differ and the
+    mismatch would look like an arithmetic error rather than a packing one; the reference's
+    own comment says so at `:106-109`.
+    """
+    p = np.ascontiguousarray(imp.plane(c, z, t))
+    dtype = {image_plus.COLOR_RGB: "<u4", image_plus.GRAY16: "<u2",
+             image_plus.GRAY32: "<f4"}.get(imp.image_type, "<u1")
+    return p.astype(dtype).tobytes()
+
+
+def _stack_digest(imp):
+    """`stackDigest` (`:131-137`) — every slice, so a stack cannot pass on slice 1 alone.
+
+    The two arms are not one: a single-plane image digests its pixels, and a stack digests
+    the **UTF-8 concatenation of its slices' hex digests**. Reproducing the second wrongly
+    (say by concatenating the pixel bytes) would agree on nothing and look like an
+    arithmetic failure on every stack row.
+    """
+    n = imp.stack_size()
+    if n == 1:
+        return hashlib.md5(_plane_bytes(imp, *imp.position)).hexdigest()
+    parts = ""
+    for i in range(1, n + 1):
+        c, z, t = imp.position_from_index(i)
+        parts += hashlib.md5(_plane_bytes(imp, c, z, t)).hexdigest()
+    return hashlib.md5(parts.encode("utf-8")).hexdigest()
+
+
+def _probes(imp):
+    """`probesOf` (`:146-160`) — five fixed coordinates of the **current slice**.
+
+    Returned as a tuple of numbers (or `None` for out of range) rather than as the
+    reference's string, because the string is Nashorn's: `String(ip.getPixelValue(x,y))`
+    widens a `float` to a JS double and prints its shortest round-trip decimal, which is
+    neither Java's `Float.toString` nor Python's `repr`. Reproducing that formatter would
+    be testing a printer; `compare` parses the reference's numbers instead and compares
+    exactly, and the *bits* are already pinned by `out_md5`.
+    """
+    out = []
+    for x, y in PROBES:
+        if x >= imp.width or y >= imp.height:
+            out.append(None)                                  # the reference's `-`
+            continue
+        v = imp.plane()[y, x]
+        if imp.image_type == image_plus.COLOR_RGB:
+            out.append(int(v) & 0xFFFFFF)                     # `ip.get(x,y)&0xffffff`
+        elif imp.image_type == image_plus.GRAY32:
+            out.append(float(v))                              # `ip.getPixelValue(x,y)`
+        else:
+            out.append(int(v))                                # `ip.get(x,y)`
+    return tuple(out)
+
+
+def _parse_probes(cell):
+    """The reference's `probes` cell back into the tuple `_probes` returns.
+
+    `x,y:value` per probe, space separated, `-` for out of range. `Infinity`,
+    `-Infinity` and `NaN` are Nashorn's spellings and Python's `float()` accepts all
+    three, which is the only reason this is three lines.
+    """
+    out = []
+    for token in cell.split(" "):
+        if token == "-":
+            out.append(None)
+            continue
+        value = token.split(":", 1)[1]
+        out.append(float(value) if ("." in value or "e" in value or "E" in value
+                                    or value in ("Infinity", "-Infinity", "NaN"))
+                   else int(value))
+    return tuple(out)
+
+
+def _same_probe(ours, theirs):
+    """Exact equality, with `NaN == NaN` — which IEEE says is false and a digest says is
+    true. The reference has real NaNs in it (`a32 / b32` DIVIDE at `(3,0)`), so a plain
+    `==` would report every one of them as a divergence."""
+    if ours is None or theirs is None:
+        return ours is theirs
+    if isinstance(ours, float) and isinstance(theirs, float):
+        if math.isnan(ours) and math.isnan(theirs):
+            return True
+    return float(ours) == float(theirs)
+
+
+def _result_cells(res, img1):
+    """The reference's result columns, computed from what PyFiji handed back.
+
+    `returned` is the column that separates *operated in place* from *did nothing*:
+    `doOperation` returns null on the in-place path and `calculate:157-158` then hands back
+    `img1` itself, so the object identity is the evidence and `after1_md5` is the pixels.
+    """
+    cells = {"outcome": "OK"}
+    if res is None:
+        cells["returned"] = "null"
+    elif res is img1:
+        cells["returned"] = "same-as-img1"
+    else:
+        cells["returned"] = "new"
+    if res is None:
+        for column in ("title", "bits", "w", "h", "slices", "out_md5", "probes"):
+            cells[column] = "-"
+    else:
+        cells["title"] = res.title
+        cells["bits"] = str(res.bit_depth())
+        cells["w"] = str(res.width)
+        cells["h"] = str(res.height)
+        cells["slices"] = str(res.stack_size())
+        cells["out_md5"] = _stack_digest(res)
+        cells["probes"] = _probes(res)
+    cells["after1_md5"] = _stack_digest(img1)
+    return cells
+
+
+def compare(rows=None):
+    """Every reference row against PyFiji, cell for cell. Returns a list of findings.
+
+    A finding is `(row_index, img1, img2, options, column, theirs, ours)`. An empty list is
+    the assertion `tests/test_image_calculator.py` makes.
+
+    **The input digests are checked too**, and first. `in1_md5`/`in2_md5` are ij1's own
+    read of the specimen files, so agreeing on them is what makes the rest a comparison of
+    *arithmetic* rather than of two different images — and it is what turns an edited
+    generator red instead of quietly re-baselining every row beneath it.
+
+    `prefs.reset()` before the sweep, because the `jjs` run loaded no preferences file at
+    all: `FloatBlitter.divideByZeroValue` held its `POSITIVE_INFINITY` default there, and a
+    session that had read the team's `IJ_Prefs.txt` would agree only by coincidence — see
+    `prefs.DIV_BY_ZERO_VALUE`.
+    """
+    prefs.reset()
+    if rows is None:
+        rows = read_reference()
+    findings = []
+    digests = {}
+    for i, row in enumerate(rows):
+        for which, name in (("in1_md5", row["img1"]), ("in2_md5", row["img2"])):
+            if name not in digests:
+                digests[name] = _stack_digest(specimen(name))
+            if digests[name] != row[which]:
+                findings.append((i, row["img1"], row["img2"], row["options"],
+                                 which, row[which], digests[name]))
+        img1, img2 = specimen(row["img1"]), specimen(row["img2"])
+        try:
+            res = image_calculator.run(img1, img2, row["options"])
+            cells = _result_cells(res, img1)
+        except Exception as exc:                                # noqa: BLE001
+            cells = {"outcome": "THREW", "note": f"{type(exc).__name__}: {exc}"}
+        for column in RESULT_COLUMNS:
+            theirs = row[column]
+            ours = cells.get(column, "-")
+            if column == "probes" and theirs != "-" and ours != "-":
+                pairs = zip(_parse_probes(theirs), ours)
+                if all(_same_probe(o, t) for t, o in pairs):
+                    continue
+                ours = " ".join(
+                    "-" if v is None else f"{x},{y}:{v}"
+                    for (x, y), v in zip(PROBES, ours))
+            elif theirs == ours:
+                continue
+            findings.append((i, row["img1"], row["img2"], row["options"], column,
+                             theirs, ours))
+    return findings
+
+
+def report(findings, total):
+    """Print what `compare` found, grouped so a systematic failure reads as one thing."""
+    if not findings:
+        print(f"{total} rows, every cell agrees with ij1 1.54p")
+        return 0
+    by_column = collections.Counter(f[4] for f in findings)
+    print(f"{len(findings)} divergence(s) over {total} rows\n")
+    for column, n in by_column.most_common():
+        print(f"  {column:12s} {n}")
+    print()
+    for i, img1, img2, options, column, theirs, ours in findings[:40]:
+        print(f"row {i + 1:4d}  {img1} / {img2}  {options!r}  {column}")
+        print(f"           ij1:    {theirs}")
+        print(f"           PyFiji: {ours}")
+    if len(findings) > 40:
+        print(f"\n... {len(findings) - 40} more")
+    return 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--write-synth", action="store_true",
@@ -212,11 +466,8 @@ def main(argv=None):
     if args.write_synth:
         return write_synth()
     if args.compare:
-        raise SystemExit(
-            "nothing to compare against yet: `ij1/image_calculator.py` and the four "
-            "blitters are not built (#86). The reference is complete and committed — "
-            "see docs/wayfinder/image-calculator.md for what it already settled and "
-            "what a transcription owes.")
+        rows = read_reference()
+        return report(compare(rows), len(rows))
     ap.print_help()
 
 

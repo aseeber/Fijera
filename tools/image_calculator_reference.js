@@ -81,7 +81,30 @@ var PAIRS = [
     ["small8", "a8"],       // img1 smaller
     ["stack8", "a8"],       // a stack against a single image
     ["stack8", "stack8"],   // two stacks of equal depth
-    ["signed16", "b16"]     // a signed calibration forces floatResult at :146-147
+    ["signed16", "b16"],    // a signed calibration forces floatResult at :146-147
+    // Appended by the transcription pass, and **appended rather than inserted** so the
+    // 910 rows above come back byte-identical: a reference whose existing rows move is
+    // a reference that has been re-baselined. Both are a 16-bit *destination*, which
+    // the first fourteen pairs never had against a source of another type -- so
+    // `TypeConverter.convertFloatToShort` (:168-189) and `convertToShort`'s RGB arm
+    // (:151-152) had no row, and neither did `ShortProcessor.copyBits`'s
+    // `temporaryFloat` branch (`ShortProcessor.java:452-457`).
+    ["a16", "a32"],         // 32-bit source into 16-bit: convertToShort(false) TRUNCATES
+    ["a16", "rgb"],         // and an RGB source goes via the weighted 8-bit mean first
+    // Appended by the mutation pass, which is the only thing that could have asked for
+    // them -- each closes an arm 16 pairs of digests could not see.
+    //
+    // `rgb / rgb` is the ONLY pair with a **non-grey RGB source**. `ColorProcessor.copyBits`
+    // converts its source with `convertToRGB`, and for any non-RGB source that ends in
+    // `new ColorProcessor(byteImage)` through the grey ramp -- so r==g==b, and swapping the
+    // red and blue extractions in `ColorBlitter`'s per-sample loop changes nothing. With
+    // both sides RGB the three samples are genuinely independent.
+    ["rgb", "rgb"],
+    // `a8 / stack8` is a **single image against a stack**, which the `stack` modifier reads
+    // through `(size1>1||size2>1)` (`:153`) -- the second disjunct, and `stack8 / a8` and
+    // `stack8 / stack8` both satisfy the first. So `doStackOperation` with `size1==1` had
+    // no row: one destination slice, `StackProcessor` looping once, img2's slice 1.
+    ["a8", "stack8"]
 ];
 
 var COLUMNS = ["img1", "img2", "in1_md5", "in2_md5", "operator", "options", "dbz",

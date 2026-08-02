@@ -224,3 +224,33 @@ def to_display(plane, dmin, dmax):
         ivalue = java_int(value * scale + 0.5)           # :203
     ivalue = np.where(ivalue > MAX_VALUE, MAX_VALUE, ivalue)   # :204 — no lower bound
     return (ivalue & 0xFF).astype(np.uint8)              # :205 — `(byte)`, so it wraps
+
+
+def copy_bits(dst, src, xloc, yloc, mode):
+    """`FloatProcessor.copyBits`, FloatProcessor.java:437-442 — **two lines and no branch**.
+
+        ip = ip.convertToFloat();
+        new FloatBlitter(this).copyBits(ip, xloc, yloc, mode);
+
+    No `temporaryFloat`: the destination is already float, so MULTIPLY and DIVIDE take the
+    same route as the other thirteen modes. The two integer processors need that branch
+    precisely because they do not.
+
+    **`convertToFloat()` is the unscaled conversion** (`ImageProcessor.java:2494-2497`
+    passes `doScaling=false`) *and* the calibrated one — it is the only `convertTo*` that
+    takes the calibration table. So a 32-bit destination reads its source's raw values,
+    and a signed-16-bit source arrives shifted by -32768.
+
+    The imports are inside the call because ij1's classes reference each other in a cycle
+    Python's module graph cannot: `blitter` needs this module's `java_int` and
+    `java_float`, and `type_converter` — which `image_processor` reaches — needs its
+    `to_display`. The same shape `image_plus.display_range` uses for this module.
+    """
+    from pyfiji.ij1 import blitter, image_processor
+
+    # `image_processor.convert_to_float` and not `type_converter`'s: `convertToFloat()`
+    # is `ImageProcessor`'s method (`ImageProcessor.java:2491-2497`) and it is what fixes
+    # both the `doScaling=false` and the `cTable` this conversion is given.
+    converted = image_processor.convert_to_float(src)                        # :440
+    blitter.float_blit(dst.pixels, converted.pixels, xloc, yloc, mode)       # :441
+    return dst

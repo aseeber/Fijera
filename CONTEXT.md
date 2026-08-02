@@ -434,7 +434,26 @@ both "not built" hides that one is a rule with no doorway and the other is a doo
 leads nowhere. The test is mechanical: can the arm be reached through the function's own
 arguments? If yes, build and assert it; if no, name it.
 
-Fifty-four standing cautions. A line can be redundant in the original and still worth
+**And the command's own file may contain none of the arithmetic that decides its answer
+(#86).** `ImageCalculator.java` is 349 lines of option-string parsing, a create-or-in-place
+decision and a type promotion; its last act is `ip1.copyBits(ip2, 0, 0, mode)`, which is
+**one call and four implementations**, each of which converts its source *differently*
+before any arithmetic happens. Transcribing the class top to bottom and treating `copyBits`
+as one operation gives answers that are wrong on every RGB source, on 32-bit sources under
+two of fifteen modes, and on every 8-bit destination whose source carries a display range
+other than its data's — and right on the other thirteen modes, which is the kind of wrong
+that passes a spot check. Three habits. **Follow the command's last line into the class it
+calls and ask whether that method is polymorphic**, because a virtual call reads like a
+function call and is a fork. **Put the transcription in the modules the implementations
+belong to**, so a divergence between two of them is structural rather than a comment —
+`byte_processor.copy_bits` and `short_processor.copy_bits` differ by one word and that word
+is the finding. And **a display range is an input to arithmetic and not only to drawing**:
+`byte_processor` and `short_processor` both say a range is *"a LUT rewrite and never a pixel
+change"*, which is true of the processor's **own** pixels and false of a *source's* — an
+8-bit Image Calculator result is a function of where someone left Brightness/Contrast on the
+other image, and no argument of the command mentions it.
+
+Fifty-five standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are

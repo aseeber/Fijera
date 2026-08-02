@@ -179,3 +179,31 @@ def is_grayscale(packed) -> bool:
     g = (a >> 8) & 0xFF
     b = a & 0xFF
     return bool(np.all(r == g) and np.all(r == b))
+
+
+def copy_bits(dst, src, xloc, yloc, mode):
+    """`ColorProcessor.copyBits`, ColorProcessor.java:620-625 — the fourth coercion.
+
+        ip = ip.convertToRGB();
+        new ColorBlitter(this).copyBits(ip, xloc, yloc, mode);
+
+    **`convertToRGB()` hard-codes `doScaling=true`** (`ImageProcessor.java:2499-2502`),
+    so an RGB destination scales its source by the source's display range exactly as an
+    8-bit one does — and then draws the scaled bytes through the source's *colour model*
+    (`TypeConverter.java:252-253`). Two steps, and the second is the one a reader misses:
+    an inverting LUT would make `rgb / a8` come out inverted.
+
+    No `temporaryFloat` arm and no float route at all. `ImageCalculator.doOperation`
+    compensates for that at `:266-267` — `if (floatResult && rgb) ip1 = ip1.convertToFloat()`
+    converts the **result** rather than an input, which is why `a8 / rgb` with `32-bit`
+    gives a 32-bit answer and `rgb / a8` with `32-bit` gives a 24-bit one.
+
+    The import is inside the call because `type_converter` — which `image_processor`
+    reaches — imports this module for `pack_rgb`, the packing
+    `new ColorProcessor(Image)` performs.
+    """
+    from pyfiji.ij1 import blitter, image_processor
+
+    converted = image_processor.convert_to_rgb(src)                           # :623
+    blitter.color_blit(dst.pixels, converted.pixels, xloc, yloc, mode)       # :624
+    return dst
