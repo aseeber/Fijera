@@ -430,14 +430,40 @@ The test is mechanical rather than a judgement: grep the method's transitive cal
 `IJ.showProgress` and `Thread.isInterrupted`, all inert with no `ImageJ` instance, and the
 one preference it might have read (`Prefs.blackBackground`) is one level up in `run()`.
 
-What that is worth is the whole of §1's discipline, unpaid: **`IJ_Prefs.txt` is not backed
-up, it is unreachable** — no JVM here can write it; no window, so no always-on-top hazard,
-no `pack()` trap and no capture timing; and **no watchdog to lose a run to**, because there
-is no session to wedge. #85 re-ran its reference four times while sharpening its specimens.
-Against a live Fiji that is four launches, and each one is a chance to lose the prefs file.
+What that is worth is the whole of §1's discipline, unpaid: no window, so no always-on-top
+hazard, no `pack()` trap and no capture timing; and **no watchdog to lose a run to**,
+because there is no session to wedge. #85 re-ran its reference four times while sharpening
+its specimens. Against a live Fiji that is four launches, and each one is a chance to lose
+the prefs file.
 
-Back up `IJ_Prefs.txt` and verify it anyway. It costs nothing and the day the classpath
-gains a jar that *does* reach `Prefs` is the day the habit earns its keep.
+Back up `IJ_Prefs.txt` and verify it anyway — **and this is not merely hygiene, which #89
+found out the hard way.**
+
+> **CORRECTION (#89): `jjs` DOES read `IJ_Prefs.txt`, for some classes, and one of them is
+> `ij.io.Opener`.** This section used to say *"`IJ_Prefs.txt` is not backed up, it is
+> unreachable — no JVM here can write it"*. The second half is still true (`savePreferences`
+> has two unreachable call sites, §1). The first half is false: `Opener`'s static initialiser
+> calls `Menus.getCommands()` (`Opener.java:48-51`), which at `Menus.java:1343-1344` calls
+> `IJ.init()` when `pluginsTable==null` and the JVM is not headless — and `IJ.init()` is
+> `Prefs.load(m, null)` (`IJ.java:424`), which runs `loadOptions()`. So merely resolving
+> `Java.type("ij.io.Opener")` loads this machine's preferences. Bisected over six class
+> names one at a time; `IJ`, `ImagePlus`, `ByteProcessor`, `FileSaver` and `FileInfo` do not.
+>
+> **The reason it matters is not the read, it is what the read changes.**
+> `Prefs.intelByteOrder`'s field initialiser is `true` (`Prefs.java:94`) and `loadOptions`
+> assigns it from bit 13 (`:568`), which is clear in ij1's own defaults and clear in the
+> team's file — so **a running Fiji writes big-endian TIFFs** and a JVM that never loaded the
+> preferences writes little-endian. #89's writer reference would have measured one or the
+> other depending on the order of its `Java.type` calls, and said neither.
+>
+> Three rules follow. **Read any ambient value you depend on at the very top of the script**,
+> before resolving anything that might load the preferences — that reading cannot be taken
+> twice in one JVM. **Set what you depend on explicitly, per row, and record what you set**,
+> which is what makes the sweep a measurement instead of a sample of one configuration. And
+> **the mechanical test in this section is about `Prefs`, `WindowManager` and `ImageJ` in the
+> *method's* transitive calls — extend it to the static initialiser of every class the
+> script names**, which is where this one hides. `docs/wayfinder/tiff-writer-env.tsv` carries
+> both values as a measured pair.
 
 **And when the instrument is this cheap, widen the reference rather than name the gap**
 ([#86](https://github.com/aseeber/PyFiji/issues/86)). Its reference swept 14 image pairs and
@@ -609,7 +635,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fifty-five standing cautions that
+files without Fiji or Python being the judge). And the fifty-six standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

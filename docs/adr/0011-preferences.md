@@ -355,3 +355,42 @@ The **other arm is unmeasured**: no `IJ_Prefs.txt` in this repo carries a finite
 the branch that writes a sentinel pixel is asserted from unit tests and not from ij1's own
 bytes. `docs/wayfinder/image-calculator.md` names it as a specimen gap rather than leaving
 it to be discovered.
+
+## Amendment (#89, 2026-08-02): the first key that reaches a *file*, and the first whose declared default is a trap
+
+`prefs.options` bit 13, `INTEL_BYTE_ORDER`, joined the registry with
+[#89](https://github.com/aseeber/PyFiji/issues/89)'s `File ▸ Save As ▸ Tiff...`. It sits one
+step further out than the amendment above: `div-by-zero` changes a pixel's *value* on 32-bit
+divisions, and this changes the **layout of every value** in every TIFF and raw file PyFiji
+writes — `II` or `MM` in the header, and the order of each 16- and 32-bit sample.
+`TiffEncoder` reads it once per instance (`TiffEncoder.java:27`) and `ImageWriter` reads
+`fi.intelByteOrder` for the same purpose.
+
+Three things it adds to this decision rather than merely illustrating it.
+
+**A field initialiser is not a default.** `Prefs.java:94` is
+`public static boolean intelByteOrder = true;` and `loadOptions` overwrites it from the bit
+(`:568`), which is absent from ij1's own `defaultOptions` and clear in the team's word. So
+the value in force in **any** running Fiji is `false` and the declaration says the opposite.
+The registry's `default` for a `Bit` has always meant *"the value ij1 uses when `loaded` is
+false"*; this is the second entry where that is not the declaration either — `AUTO_RUN_EXAMPLES`
+was the first — and the first where the difference is visible in a file. A `Bit` entry's
+`default` is therefore the **loaded** default, always, and a reader who wants the declaration
+has to go to `Prefs.java`.
+
+**And the declaration is reachable, which makes it a measuring hazard and not only trivia.**
+`loadOptions` runs inside `Prefs.load` alone, so any JVM that never loads the preferences
+keeps `true`. Under `jjs` the thing that loads them is resolving `ij.io.Opener` — see
+[`measuring.md`](../agents/measuring.md) §3's correction. So *which* default is in force is a
+property of the session, and a reference that does not record it describes one of two
+configurations without saying which. `docs/wayfinder/tiff-writer-env.tsv` carries both
+readings from one JVM.
+
+**Session-scoped `set` is the right divergence here too, and for a different reason from
+`div-by-zero`'s.** That key is read once per JVM in a `static {}` block, so ij1 itself
+ignores a mid-session change. This one is read per `TiffEncoder`, so ij1 *does* honour a
+mid-session change — and PyFiji's session-scoped `set` reproduces that exactly. What it
+still does not do is persist, which is this ADR's rule: a teammate who ticks the box in
+`Edit ▸ Options ▸ Input/Output...` in PyFiji finds their `prefs.options` unchanged next
+launch, and `tools/tiff_writer_survey.py` writes the bit through that same door rather than
+around it.

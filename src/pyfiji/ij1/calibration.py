@@ -37,7 +37,41 @@ EXP_RECOVERY = 13            # Calibration.java:9, the high bound
 #: separate `||` arm rather than by widening the range. Named by #55, which built that block.
 UNCALIBRATED_OD = 21
 
+#: `Calibration.java:11` — `NONE=20, UNCALIBRATED_OD=21, CUSTOM=22`. `CUSTOM` is what
+#: `setCTable` installs (`:356`), a table with no function behind it, and the one place it
+#: is *read* is `FileSaver.getDescriptionString`'s gate at `:738`: a custom table's
+#: coefficients cannot be written, so an image carrying one saves no `cf=` line at all —
+#: unless it is 32-bit, where the same gate lets it through to write `vunit=` alone.
+CUSTOM = 22
+
 DEFAULT_VALUE_UNIT = "Gray Value"    # Calibration.java:12
+
+
+#: `IJ.angstromSymbol` (`IJ.java:58`) — `'Å'`, the Latin-1 letter and **not**
+#: U+212B ANGSTROM SIGN. Only `sanitize_unit` reads it.
+ANGSTROM_SYMBOL = "Å"
+
+
+def sanitize_unit(unit):
+    """Calibration.sanitizeUnit, Calibration.java:128-137 — three rewrites, one of them
+    empty-to-`"pixel"`.
+
+        if (unit==null || unit.equals("")) return "pixel";
+        else if (unit.equals("um")) unit = "\\u00B5m";
+        else if (unit.equals("A")) unit = ""+IJ.angstromSymbol;
+        return unit;
+
+    Exact-match only, so `"um2"` and `" um"` pass through untouched, and the rewrite is
+    what a saved TIFF's `unit=` line carries — see `set_unit`. Private in ij1 and
+    module-level here because all three setters call it.
+    """
+    if unit is None or unit == "":
+        return "pixel"
+    if unit == "um":
+        return "µm"
+    if unit == "A":
+        return ANGSTROM_SYMBOL
+    return unit
 
 
 @dataclass
@@ -72,6 +106,44 @@ class Calibration:
     coefficients: tuple[float, ...] | None = None
     bit_depth: int = 0                     # Calibration.java:73, 0 = UNKNOWN
     info: str | None = None
+    #: `Calibration.java:74`'s `private boolean zeroClip`, set only by the four-argument
+    #: `setFunction` (`:275`) and read by `zeroClip()` (`:503-505`), by the three
+    #: `getCValue` arms that clamp a negative calibrated value to zero (`:378`, `:412`,
+    #: `:432`) and by `FileSaver.getDescriptionString`, which writes `zeroclip=true` for a
+    #: calibrated image below 32 bits (`:747-748`). #89 needs the last of those.
+    zero_clip: bool = False
+    #: `Calibration.java:75`'s `private boolean invertY`. Written by `setInvertY` and read
+    #: by the two coordinate converters (`:218`, `:250`), which also consult a global
+    #: `Analyzer` measurement flag PyFiji has no `Analyzer` for — so the field is carried
+    #: and the *coordinate* rule is not. `FileSaver` writes `inverty=true` from it
+    #: (`:797-798`), which is the whole of what reads it here.
+    invert_y: bool = False
+
+    def set_unit(self, unit) -> None:
+        """Calibration.setUnit, Calibration.java:106-111 — through `sanitizeUnit`.
+
+        Assigning `cal.unit` directly bypasses the rewrite below, which is why these
+        three setters exist rather than being left to the fields: `"um"` becomes `"µm"`
+        and that lands in a saved TIFF's `unit=` line as `\\u00B5m`, five bytes longer
+        than the string the caller passed. #89 found it that way round — the reference's
+        `origins` row was five bytes bigger than PyFiji's file.
+        """
+        self.unit = sanitize_unit(unit)
+
+    def set_y_unit(self, unit) -> None:
+        """Calibration.setYUnit, Calibration.java:114-119.
+
+            if (unit==null || unit.equals("")) yunit = null; else yunit = sanitizeUnit(unit);
+
+        **Empty clears to null**, where `setUnit` sends the empty string through
+        `sanitizeUnit` and gets `"pixel"`. So the X unit can never be null and the Y and Z
+        units can, which is what `getYUnit`'s fallback to `unit` exists for.
+        """
+        self.y_unit = None if unit is None or unit == "" else sanitize_unit(unit)
+
+    def set_z_unit(self, unit) -> None:
+        """Calibration.setZUnit, Calibration.java:120-126 — `setYUnit`'s twin."""
+        self.z_unit = None if unit is None or unit == "" else sanitize_unit(unit)
 
     def scaled(self) -> bool:
         """Calibration.scaled — whether a spatial calibration is in force."""
@@ -101,10 +173,62 @@ class Calibration:
                 and self.coefficients[0] == -32768.0
                 and self.coefficients[1] == 1.0)
 
+    def set_function(self, function, coefficients, unit, zero_clip=False) -> None:
+        """Calibration.setFunction, Calibration.java:267-278.
+
+            if (function==NONE) {disableDensityCalibration(); return;}
+            if (coefficients==null && function>=STRAIGHT_LINE && function<=EXP_RECOVERY)
+                return;
+            this.function = function; this.coefficients = coefficients;
+            this.zeroClip = zeroClip;
+            if (unit!=null) valueUnit = unit;
+            cTable = null;
+
+        Two early returns and each is a silent no-op rather than an error: `NONE` clears
+        the calibration outright, and a fitted function with no coefficients **leaves
+        everything as it was**, so a caller that forgot them gets the previous
+        calibration back rather than a broken one. `unit==null` also leaves `valueUnit`
+        alone, which is why `set_signed_16bit` below has to pass one.
+
+        `cTable = null` is ij1 dropping its memoised table; `c_table()` here computes on
+        demand and caches nothing, so there is nothing to invalidate.
+        """
+        if function == NONE:                                       # :268-269
+            self.disable_density_calibration()
+            return
+        if coefficients is None and STRAIGHT_LINE <= function <= EXP_RECOVERY:  # :270-271
+            return
+        self.function = function                                   # :272
+        self.coefficients = tuple(coefficients) if coefficients is not None else None
+        self.zero_clip = zero_clip                                 # :275
+        if unit is not None:                                       # :276-277
+            self.value_unit = unit
+
+    def disable_density_calibration(self) -> None:
+        """Calibration.disableDensityCalibration, Calibration.java:298-302.
+
+        `function = NONE; coefficients = null; cTable = null;` — and it does **not**
+        reset `valueUnit` or `zeroClip`, which `setImage` works around by saving and
+        restoring the unit for a 32-bit image (`:288-291`). So a disabled calibration can
+        still make `getFileInfo` copy a non-default `valueUnit` through its `elif` arm.
+        """
+        self.function = NONE
+        self.coefficients = None
+
     def set_signed_16bit(self) -> None:
-        """Calibration.setSigned16BitCalibration, Calibration.java:495-500."""
-        self.function = STRAIGHT_LINE
-        self.coefficients = (-32768.0, 1.0)
+        """Calibration.setSigned16BitCalibration, Calibration.java:495-500.
+
+        `setFunction(STRAIGHT_LINE, {-32768, 1}, "Gray Value")` — the three-argument
+        overload, so `zeroClip` stays false. It passes `DEFAULT_VALUE_UNIT` explicitly,
+        which matters: `getFileInfo`'s `elif` arm only copies a `valueUnit` that *differs*
+        from the default, so a signed 16-bit image's unit reaches the file through the
+        `calibrated()` arm above it and not through that one.
+
+        `bit_depth = 16` is not `setFunction`'s doing — ij1 sets it in `setImage`
+        (`:503`), which runs when the calibration is attached to an image. Set here
+        because `is_signed_16bit()` reads it and PyFiji has no `setImage` hook.
+        """
+        self.set_function(STRAIGHT_LINE, (-32768.0, 1.0), DEFAULT_VALUE_UNIT)
         self.bit_depth = 16
 
     def calibrated(self) -> bool:

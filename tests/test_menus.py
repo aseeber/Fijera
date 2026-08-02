@@ -2893,12 +2893,26 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # sum above is unmoved. Spelled as a subtraction rather than folded into the 365,
     # because 365 is what the bar refused before any of this and a row built tomorrow
     # should read as another `- 1` and not as a new literal nobody can date.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 1
+    # **`- 2` as of #89**, whose `File ▸ Save As ▸ Tiff...` came off this number in the
+    # *other* direction: `ij.plugin.filter.Writer` is transcribed, so the row moved from
+    # `NotBuilt` to `NeedsMechanism` rather than to `runs`. Two subtractions, two
+    # destinations, and the three assertions below are what tell them apart — the sum
+    # cannot, because every one of these buckets is on the same side of it.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 2
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
     assert counted["runs"] == RUNNING_ROWS + 1, (
         "Image Calculator... is built as of #86; every other running row predates it")
+    # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
+    # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
+    # borrows its direction from whichever side is the reference, and a bucket with no
+    # number of its own can absorb a row from either neighbour silently. Both entries are
+    # `executer.MECHANISM_GAPS`', and that table's own docstring is the discipline —
+    # a label lands there when its ij1 class is transcribed and not before.
+    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 2, (
+        "Find Maxima... (#85) and Save As ▸ Tiff... (#89), both waiting on "
+        "PlugInFilterRunner with their own classes already built")
 
 
 # ---------------------------------------------------------------------------

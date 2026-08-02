@@ -136,6 +136,7 @@ from pyfiji.ij1.calibration import (Calibration, EXP_RECOVERY,
 from pyfiji.ij1.ij import IJ, get_directory
 from pyfiji.ij1.image_plus import (BIT_DEPTH, GRAY8, GRAY16, GRAY32, COLOR_RGB,
                                    ArrayPlanes, ImagePlus)
+from pyfiji.ij1.file_info import FileInfo
 from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut, inverting
 
 # Opener.java:30-34, all twenty. Until #41 only the four PyFiji can *act* on were
@@ -405,78 +406,23 @@ TYPE_RGB48 = 12                 # :50
 TYPE_GRAY10_UNSIGNED = 20       # :74
 
 
-@dataclass
-class FileInfo:
-    """TRANSCRIPTION — ij/io/FileInfo.java, reduced to what names a source file.
-
-    **`TiffHeader` above says "this is not `FileInfo`", and that is still true.**
-    The two answer different questions and #49 is what made the second one real.
-    `TiffHeader` is the *transport* ij1's `FileInfo` also serves — 40-odd fields
-    carrying a decoder's findings to `FileOpener` — and tifffile is the decoder here,
-    so that half has only one end and stays absent. What `FileInfo` does that nothing
-    else can is **survive onto the `ImagePlus` and say where the image came from**:
-    `getOriginalFileInfo()` is what `File ▸ Revert` re-reads, what `File ▸ Save`
-    overwrites, and what #43's effect reference records as `img.fi`.
-
-    That cell is why this exists and why it has **six** fields where ij1 has forty.
-    Three of them are the ones the reference prints — `directory + fileName`, then
-    `url` (`tools/command_effects.js`'s `snapshot`) — so a row whose whole observable
-    includes `img.fi=<fiji>/samples/bat-cochlea-volume.zip|http://…` cannot be asserted
-    without them. `file_format` is the fourth, because `openZip` sets it
-    (`Opener.java:1071`) and it is the only field that distinguishes the zip path's
-    result from a plain TIFF's. Nothing reads `width`/`height`, which is why the stub
-    `PGM_Reader` builds cannot usefully be reproduced — see `pgm_reader.run`.
-
-    **`description` and `file_type` are #50's two, and both exist for one branch.**
-    `URLOpener.java:42-50` decides whether a sample becomes a `CompositeImage` by asking
-    the `FileInfo` — the pixel type on one arm, the *raw* ImageJ description on the other
-    — so a caller that has only the `ImagePlus` cannot answer it. They are on this class
-    rather than on `TiffHeader` for the reason the class exists: they have to outlive the
-    read, and `TiffHeader` does not. `description` is the whole tag-270 string, not
-    `TiffHeader.props`: ij1 tests it with `indexOf("mode=")` (`:44`) against the text, and
-    the parsed map would answer a subtly different question — `mode=` appears in a
-    description whose `mode` line ij1's own `Properties` parse would keep, but the
-    substring test also matches `mode=` inside another value, which is the behaviour and
-    not the intent.
-
-    **`None` and `""` are different, in all three.** `snapshot` tests each for null
-    and then separately for empty, and `openZip`'s own `if (parent!=null)` guard
-    (`:1073`) means a file at a filesystem root leaves `directory` null where a
-    normal one gets a string. So these are `str | None`, not `str` — see
-    `command_survey.fi_string` for the four-way branch that reads them.
-    """
-    #: `FileInfo.directory` — ends in a separator when set, because every writer
-    #: puts one there (`TiffDecoder` through `IJ.addSeparator`, `openZip` by
-    #: appending `File.separator`).
-    directory: str | None = None
-    #: **`"Untitled"`, which is ij1's own constructor default** (`FileInfo.java:160`) and
-    #: not an empty string. Every reader here overwrites it, so it was invisible until #56
-    #: reached the one `FileInfo` nobody fills: `ImagePlus.getOriginalFileInfo`'s lazy
-    #: branch (`ImagePlus.java:2461-2469`) sets `url` and `directory` and leaves the name
-    #: alone, which is why `File ▸ Import ▸ URL...` records `img.fi=Untitled|<url>` where a
-    #: reader's `FileInfo` would name a file. `None` is still reachable and still means
-    #: *"ij1 nulled it"*, which `command_survey.fi_string`'s four-way branch reads
-    #: separately — see `folder_opener._finish` for the one place ij1 blanks a name on
-    #: purpose.
-    file_name: str | None = "Untitled"
-    #: The URL an image was fetched from, filled by `URLOpener` at `:53-56` and left
-    #: empty by every file-based path — which is why `img.fi` for a local TIFF ends
-    #: in `|-`.
-    url: str | None = None
-    file_format: int = FORMAT_UNKNOWN
-    #: `FileInfo.description` — `TiffDecoder.saveImageDescription` puts tag 270 here
-    #: verbatim (`TiffDecoder.java:207`). `None` for a file that has none *and* for one
-    #: whose description is under seven characters, which `:206` returns before the
-    #: assignment — a state ij1 tests for on both arms of the gate.
-    description: str | None = None
-    file_type: int = TYPE_GRAY8
-    #: `FileInfo.java:145-146` — the saved per-channel display ranges and LUTs, out of
-    #: private tag 50839. **Read by `CompositeImage` and nothing else** in the whole of
-    #: ij1 (`CompositeImage.java:79-80`, plus `FileOpener.java:143`'s guard), which is
-    #: what #52 moved them here for: applying them during the read reached a
-    #: single-channel image, and ij1's single-channel image is never a `CompositeImage`.
-    display_ranges: tuple[float, ...] = ()
-    channel_luts: tuple[np.ndarray, ...] = ()
+# --------------------------------------------------------------------------
+# `FileInfo` MOVED TO `ij1/file_info.py` IN #89, AND IS RE-EXPORTED HERE
+# --------------------------------------------------------------------------
+# It lived here with six fields and a docstring arguing that ij1's 40-field transport
+# had no second end to serve, because tifffile is the decoder (ADR 0012) and what a
+# reader's `FileInfo` has to do is **survive onto the `ImagePlus` and say where the
+# image came from** — `getOriginalFileInfo()` is what `File ▸ Revert` re-reads and what
+# #43's effect reference records as `img.fi`.
+#
+# `File ▸ Save As ▸ Tiff...` ([#89](https://github.com/aseeber/PyFiji/issues/89)) is the
+# second end. `TiffEncoder` and `ImageWriter` read nothing but a `FileInfo`, so the full
+# transport now has both ends and there is one class, in `ij1/file_info.py`, with the
+# reader's fields unchanged. The name stays importable from here because every reader
+# below and `ij1/dicom.py` cite `opener.FileInfo`.
+#
+# `TiffHeader` below is unaffected and still says "this is not `FileInfo`", which is
+# still true: that is what a *decoder* hands `FileOpener`, and it has only one end.
 
 
 # --------------------------------------------------------------------------

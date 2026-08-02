@@ -191,6 +191,13 @@ def setup_luts(imp, channels, channel_luts=(), display_ranges=()):
     for c in range(channels):
         if c < len(channel_luts):                                   # :158-160
             lut = lut_from_bytes(channel_luts[c])
+            # `:160`. The flag says *somebody chose these*, and it is what decides
+            # whether a re-saved TIFF carries its channel LUTs back out —
+            # `FileSaver.saveDisplayRangesAndLuts` is gated on `hasCustomLuts()`. The
+            # default red/green/blue two lines below do **not** set it, so the round
+            # trip preserves a file's own LUTs and does not invent them for a composite
+            # that never had any. See `ImagePlus.custom_luts`.
+            imp.custom_luts = True
         elif c < MAX_CHANNELS:                                      # :161-162
             lut = lut_from_color(COLORS[c])
         else:                                                       # :163-164
@@ -325,3 +332,70 @@ def rgb48_mode_for(description):
     if "mode=gray" in description:                                  # :139-140
         return GRAYSCALE
     return COMPOSITE
+
+
+def mode_as_string(imp):
+    """CompositeImage.getModeAsString, `:550-557` — `composite`, `color`, `grayscale`.
+
+        switch (mode) {
+            case COMPOSITE: return "composite";
+            case COLOR: return "color";
+            case GRAYSCALE: return "grayscale";
+        }
+        return "";
+
+    The `""` fallback is reachable only through a `mode` outside 1..3, which `set_mode`
+    rejects (`:45-46`) — so it is transcribed as the answer for an image `wrap` never
+    touched, which is what `display_mode is None` means here.
+
+    Read by `FileSaver.getDescriptionString` (`:731-734`) and by the Channels tool, and
+    it is the whole of the `mode=` line an ImageJ TIFF carries. Its *readers* are
+    `mode_for` and `rgb48_mode_for` above, which is why the three spellings have to
+    agree exactly: `grayscale` is written in full and matched by the substring
+    `mode=gray`.
+    """
+    return {COMPOSITE: "composite", COLOR: "color",
+            GRAYSCALE: "grayscale"}.get(imp.display_mode, "")
+
+
+def has_custom_luts(imp):
+    """CompositeImage.hasCustomLuts, `:728-730` — `customLuts && mode!=GRAYSCALE`.
+
+    Two conditions, and the second is easy to miss: a composite whose channel LUTs came
+    out of a file still saves **no** `luts` metadata while it is displayed in grayscale
+    mode, because `FileSaver.saveDisplayRangesAndLuts` asks this and not the flag. So
+    switching `Image ▸ Color ▸ Channels Tool...` to Grayscale and re-saving loses the
+    per-channel palettes — ij1's behaviour, and the reason this is a function here rather
+    than a bare read of `imp.custom_luts`.
+    """
+    return imp.custom_luts and imp.display_mode != GRAYSCALE
+
+
+def set_channel_lut(imp, lut, channel):
+    """CompositeImage.setChannelLut(LUT, int), `:663-676`.
+
+        lut[channel-1] = (LUT)table.clone();
+        if (getWindow()!=null && channel==getChannel())
+            getProcessor().setLut(lut[channel-1]);
+        ...
+        customLuts = true;
+
+    **A clone, so the caller's LUT and the channel's are separate objects** — ij1 says so
+    in its own comment and it matters: the Channels tool hands the same `LUT` to several
+    channels in a loop.
+
+    The `getWindow()!=null` guard on the front processor is transcribed as written. It is
+    why a headless composite keeps whatever `color_model` it had while its channel LUT
+    changes, which is the two-palette split `ImagePlus.color_model` documents — and it
+    means this method's effect on a saved file is confined to `custom_luts` and
+    `luts[c]`. `cip[]`, ij1's cache of per-channel processors, has no PyFiji counterpart:
+    ADR 0007's plane source is the cache.
+
+    Raises where ij1 raises (`:666-667`), with the same one-based bound.
+    """
+    if channel < 1 or channel > len(imp.luts):                      # :666-667
+        raise ValueError("Channel out of range")
+    imp.luts[channel - 1] = lut.copy()                              # :668
+    if imp.win is not None and channel == imp.position[0]:          # :669-670
+        imp.color_model = imp.luts[channel - 1]
+    imp.custom_luts = True                                          # :675
