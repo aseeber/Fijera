@@ -28,11 +28,14 @@ arithmetic is also transcribed and whose rows all still refuse: `Find Maxima...`
 not. The contrast is about an interface and not about the pixels, and
 `executer.MECHANISM_GAPS` stays at three entries.
 
-A click on a **multi-channel hyperstack** still refuses, by name: `filterHyperstack`'s
-multi-channel arm needs `ChannelSplitter.split` and `RGBStackMerge.mergeHyperstacks`, which
-builds a `CompositeImage` — [#90](https://github.com/aseeber/PyFiji/issues/90)'s class. The
-two decisions that arm *can* make are transcribed: five dimensions is an error, and a
-single-channel hyperstack is `filter` on the whole stack.
+A click on a **multi-channel hyperstack** still refuses, by name — but for **one** class
+rather than two. This page used to say `filterHyperstack`'s multi-channel arm needs
+`ChannelSplitter.split` *and* `RGBStackMerge.mergeHyperstacks`;
+[#90](https://github.com/aseeber/PyFiji/issues/90) built the second, so what is left is the
+splitter, whose non-RGB branch runs a `HyperStackReducer` per channel. See
+[`rgb-stack-merge.md`](rgb-stack-merge.md) §1. The two decisions that arm *can* make are
+transcribed: five dimensions is an error, and a single-channel hyperstack is `filter` on the
+whole stack.
 
 ## 2. One radius, two decisions — the plugin's own FIXME answered
 
@@ -133,6 +136,14 @@ Nothing in ij1 observes that, because `filter3D` calls one statistic per voxel a
 and every NaN last whatever its sign or payload. The `zeros` row is a median of
 `[-0.0, 0.0, -0.0]` that comes back **-0.0**, and it is the only thing that separates the
 two orderings.
+
+> **#90 moved two of this arm's collaborators to their own classes.**
+> `ColorProcessor.getRGB`/`setRGB` are now in `color_processor` and
+> `RGBStackMerge.mergeStacks`/`getPixels` in `rgb_stack_merge`, which is where ij1 has them
+> — they lived in `filters3d` because #88 needed all four and neither owning class was built.
+> Nothing about the arithmetic changed, and both references re-run agreeing cell for cell is
+> what says so. `ChannelSplitter.splitRGB` stays, because it is the only piece of that class
+> anything uses.
 
 ## 5. The RGB arm empties its argument, and loses the alpha byte the blur keeps
 

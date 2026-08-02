@@ -63,12 +63,18 @@ THREE OUTPUT-TYPE DECISIONS, ONE OF WHICH IS NOT THE INPUT'S
 WHAT IS NOT HERE
 ================
 
-`filterHyperstack` (`:119-138`) refuses by name. It needs `ChannelSplitter.split` and
-`RGBStackMerge.mergeHyperstacks`, which builds a `CompositeImage` — that is
-[#90](https://github.com/aseeber/PyFiji/issues/90)'s class, not this ticket's, and a
-multi-channel stack is a different question from a movie. Its `getNDimensions()>4`
-refusal and its single-channel shortcut are transcribed, because both are decisions this
-file can make.
+`filterHyperstack` (`:119-138`) refuses by name, and after
+[#90](https://github.com/aseeber/PyFiji/issues/90) it refuses for **one** reason rather
+than two: `RGBStackMerge.mergeChannels` is built (`rgb_stack_merge`), and what is left is
+`ChannelSplitter.split`, whose non-RGB branch runs a `HyperStackReducer` per channel. Its
+`getNDimensions()>4` refusal and its single-channel shortcut are transcribed, because both
+are decisions this file can make.
+
+`filterRGB`'s two collaborators moved out from under it in the same ticket:
+`ColorProcessor.getRGB`/`setRGB` are now in `color_processor` and
+`RGBStackMerge.mergeStacks`/`getPixels` in `rgb_stack_merge`, which is where ij1 has them.
+`ChannelSplitter.splitRGB` stays here, because it is the only piece of that class anything
+uses and #90 does not need it.
 """
 from __future__ import annotations
 
@@ -77,10 +83,10 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import generic_dialog, image_processor, image_stack
-from pyfiji.ij1 import prefs, stack_processor
+from pyfiji.ij1 import color_processor, generic_dialog, image_stack
+from pyfiji.ij1 import prefs, rgb_stack_merge, stack_processor
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `Filters3D.java:16` — `public final static int MEAN=10, MEDIAN=11, MIN=12, MAX=13,
@@ -203,7 +209,7 @@ def filter_rgb(stack: image_stack.Stack, which: int, vx, vy, vz,
     red = filter(channels[0], which, vx, vy, vz, threads)    # :142
     green = filter(channels[1], which, vx, vy, vz, threads)  # :143
     blue = filter(channels[2], which, vx, vy, vz, threads)   # :144
-    return merge_stacks(red, green, blue, False)             # :145
+    return rgb_stack_merge.merge_stacks(red, green, blue, False)   # :145
 
 
 def split_rgb(rgb: image_stack.Stack, keep_source: bool) -> list[image_stack.Stack]:
@@ -224,7 +230,8 @@ def split_rgb(rgb: image_stack.Stack, keep_source: bool) -> list[image_stack.Sta
     n = rgb.size()                                           # :132
     for i in range(1, n + 1):                                # :133
         IJ.show_status(f"{i}/{n}")                           # :134
-        r, g, b = get_rgb(rgb.get_processor(slice_index))     # :138-140
+        r, g, b = color_processor.get_rgb(                    # :138-140
+            rgb.get_processor(slice_index))
         slice_index += inc                                   # :139
         if not keep_source:                                  # :141-142
             rgb.delete_slice(1)
@@ -235,87 +242,14 @@ def split_rgb(rgb: image_stack.Stack, keep_source: bool) -> list[image_stack.Sta
     return out
 
 
-def get_rgb(plane) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """ColorProcessor.getRGB, ColorProcessor.java:527-538 — the three colour bytes.
-
-    The alpha byte is not among them, which is where it is lost: `getChannel(4)` exists
-    (`:547-557`) and nothing on this path calls it.
-    """
-    packed = np.asarray(plane.pixels, dtype=np.uint32)
-    return ((packed >> 16 & 0xFF).astype(np.uint8),          # :531
-            (packed >> 8 & 0xFF).astype(np.uint8),           # :532
-            (packed & 0xFF).astype(np.uint8))                # :533
-
-
-def set_rgb(red, green, blue) -> np.ndarray:
-    """ColorProcessor.setRGB, ColorProcessor.java:575-579 — and the alpha is a literal.
-
-    `0xff000000 | ((R[i]&0xff)<<16) | ((G[i]&0xff)<<8) | B[i]&0xff`. Every merged voxel is
-    opaque, whatever the source was.
-    """
-    return (np.uint32(0xFF000000)
-            | (red.astype(np.uint32) << 16)
-            | (green.astype(np.uint32) << 8)
-            | blue.astype(np.uint32))
-
-
-def merge_stacks(red: image_stack.Stack, green: image_stack.Stack,
-                 blue: image_stack.Stack, keep: bool) -> image_stack.Stack:
-    """RGBStackMerge.mergeStacks, RGBStackMerge.java:361-403 — the four-argument static
-    and the seven-argument instance method it delegates to in one line.
-
-    `w`, `h` and `d` come from **red** alone (`:363`), so a green stack of another size
-    would be read out of bounds rather than rejected. `Filters3D` never makes one.
-
-    The three `isInvertedLut()` tests (`:374-376`) are evaluated on slice 1 **before** the
-    loop and are false on this path: `splitRGB`'s stacks carry the default grey ramp. The
-    `invert` they guard (`:442-448`) is worth reading anyway, because it looks wrong and
-    is not — `(byte)(255-pixels2[i]&255)` is `(255 - signed) & 255`, and `511 - v` is
-    congruent to `255 - v` modulo 256, so the signed byte cancels out.
-    """
-    width, height, depth = red.width, red.height, red.size()          # :363
-    out = image_stack.Stack(width, height, COLOR_RGB)                 # :367
-    inc = max(depth // 10, 1)                                         # :368-369
-    slice_index = 1                                                   # :371
-    for i in range(1, depth + 1):                                     # :378
-        r = _merge_pixels(red, slice_index)                           # :380
-        g = _merge_pixels(green, slice_index)                         # :381
-        b = _merge_pixels(blue, slice_index)                          # :382
-        out.add_slice(set_rgb(r, g, b))                               # :386, :394
-        if keep:                                                      # :387-388
-            slice_index += 1
-        else:                                                         # :389-392
-            red.delete_slice(1)
-            if green is not red:
-                green.delete_slice(1)
-            if blue is not red and blue is not green:
-                blue.delete_slice(1)
-        if i % inc == 0:                                              # :395
-            IJ.show_progress(i / depth)
-    IJ.show_progress(1.0)                                             # :396
-    return out                                                        # :402
-
-
-def _merge_pixels(stack: image_stack.Stack, n: int) -> np.ndarray:
-    """RGBStackMerge.getPixels, RGBStackMerge.java:424-440 — the type dispatch.
-
-    Three arms, and **which one a `Filters3D` merge takes depends on the filter**: four of
-    the five hand back 8-bit stacks and take the `byte[]` arm at `:429-430`, while `VAR`
-    hands back 32-bit ones and takes `:432-434` — `convertToByte(scaleWhenConverting)`,
-    where `scaleWhenConverting` is the field initialiser **true** (`RGBStackMerge.java:19`).
-    So an RGB variance is rescaled per channel and per slice to that slice's own range.
-
-    The `null` arm (`:425-426`) returns the shared `blank` array and cannot be reached from
-    `filterRGB`, which always passes three stacks.
-    """
-    plane = stack.get_processor(n)
-    if stack.bit_depth == 8:                                          # :429-430
-        return np.asarray(plane.pixels, dtype=np.uint8)
-    if stack.bit_depth == 24:                                         # :436-439
-        return get_rgb(plane)[0]
-    # :432-434 — and the scaling is per processor, so per slice.
-    return np.asarray(image_processor.convert_to_byte(plane, True).pixels,
-                      dtype=np.uint8)
+# ---------------------------------------------------------------------------
+# `ColorProcessor.getRGB`/`setRGB` and `RGBStackMerge.mergeStacks`/`getPixels` used to
+# live here, because #88 needed all four and neither of their own classes was built. They
+# are now in `color_processor` and `rgb_stack_merge`, which is where ij1 has them — #90
+# built the second of those and two modules needing one rule is when the borrowed home
+# stops being the cheaper option. Nothing about the arithmetic changed; `--compare` over
+# both references is what says so.
+# ---------------------------------------------------------------------------
 
 
 def filter_hyperstack(imp: ImagePlus, which: int, vx, vy, vz) -> None:
@@ -323,46 +257,30 @@ def filter_hyperstack(imp: ImagePlus, which: int, vx, vy, vz) -> None:
 
     The two decisions this file can make are transcribed: more than four dimensions is an
     error (`:120-123`), and a single-channel hyperstack is just `filter` on the whole stack
-    (`:124-128`). The multi-channel arm needs `ChannelSplitter.split` and
-    `RGBStackMerge.mergeHyperstacks`, which builds a `CompositeImage` — #90's class.
+    (`:124-128`).
+
+    **The multi-channel arm needed two classes and now needs one.** #88 refused it naming
+    both `ChannelSplitter.split` and `RGBStackMerge.mergeHyperstacks`; #90 built the second
+    — `rgb_stack_merge.merge_channels` is exactly the `mergeChannels(channels, false)` this
+    arm calls at `:135`, and it is asserted against 102 measured rows. What is left is
+    `ChannelSplitter.split` (`ChannelSplitter.java:61-96`), whose non-RGB branch runs one
+    `HyperStackReducer` per channel — a class nothing has read. `imp.setImage(imp2)` at
+    `:136` is a second absence and a smaller one: it copies a whole `ImagePlus` into
+    another in place (`ImagePlus.java:137-158`), which is the identity divergence
+    `composite_image`'s docstring already owns.
     """
     if imp.n_dimensions() > 4:                                        # :120-123
         IJ.error("5D hyperstacks are currently not supported")
         return
     if imp.n_channels == 1:                                           # :124-128
-        stack = filter(stack_of(imp), which, vx, vy, vz)
-        set_stack(imp, stack)
+        stack = filter(image_stack.stack_of(imp), which, vx, vy, vz)
+        image_stack.set_stack(imp, stack)
         return
     raise NotTranscribed(
         "Filters3D.filterHyperstack's multi-channel arm (Filters3D.java:129-137) needs "
-        "ChannelSplitter.split and RGBStackMerge.mergeHyperstacks, which builds a "
-        "CompositeImage — see issue #90")
-
-
-def stack_of(imp: ImagePlus) -> image_stack.Stack:
-    """`imp.getStack()` as a `Stack`, in the stack's own slice order.
-
-    Not an ij1 method: ij1's `ImagePlus` *holds* an `ImageStack` and PyFiji's holds a
-    `PlaneSource` (ADR 0007), so this is the adapter between them. The order is
-    `getStackIndex`'s — channel fastest, then z, then t — which is what
-    `ImagePlus.position_from_index` inverts.
-    """
-    planes = [imp.plane(*imp.position_from_index(n))
-              for n in range(1, imp.stack_size() + 1)]
-    return image_stack.Stack(imp.width, imp.height, imp.image_type, planes)
-
-
-def set_stack(imp: ImagePlus, stack: image_stack.Stack) -> None:
-    """`imp.setStack(res)` (`:72`) with a `Stack` on the other side of the adapter.
-
-    The dimensions are the image's own, reshaped from the flat slice list — so a filtered
-    hyperstack keeps its channel/slice/frame split, which is what `setStack` does by
-    keeping `nChannels` and friends.
-    """
-    volume = stack.volume()
-    nC, nZ, nT = imp.n_channels, imp.n_slices, imp.n_frames
-    imp.set_stack(None, volume.reshape(nT, nZ, nC, stack.height, stack.width),
-                  stack.image_type)
+        "ChannelSplitter.split (ChannelSplitter.java:61-96), which runs a "
+        "HyperStackReducer per channel; RGBStackMerge.mergeChannels, the other half #88 "
+        "named, is built (#90)")
 
 
 class Filters3D:
@@ -441,9 +359,9 @@ class Filters3D:
         if imp.is_hyperstack():                                       # :67-70
             filter_hyperstack(imp, which, radx, rady, radz)
             return
-        result = filter(stack_of(imp), which, radx, rady, radz)        # :71
+        result = filter(image_stack.stack_of(imp), which, radx, rady, radz)        # :71
         if result is None:
             # Unreachable through `run`, whose five arguments all name a filter in
             # `FILTERS`. ij1 would throw a `NullPointerException` inside `setStack`.
             return
-        set_stack(imp, result)                                        # :72
+        image_stack.set_stack(imp, result)                            # :72

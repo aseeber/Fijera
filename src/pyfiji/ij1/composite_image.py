@@ -225,12 +225,13 @@ def wrap(imp, mode=COLOR, channels=None,
 
     WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS UNREACHABLE FROM THE THREE CALL SITES
     ---------------------------------------------------------------------------------
-    * **`:53-58`, the 24-bit arm.** `boolean isRGB = imp.getBitDepth()==24` sends the image
-      through `getRGBStack`, splitting one packed `ColorProcessor` into three byte channels
-      — and throwing `"RGB stacks not supported"` for a stack of them. An RGB `ImagePlus`
-      has `getNChannels()==1`, so `URLOpener.java:44`'s count term excludes it, `FileOpener`
-      reaches this only from the RGB48 arm (16-bit, not 24), and `Opener.makeComposite`
-      tests `getNChannels()>1` too. Nothing that can arrive here is 24-bit.
+    * ~~**`:53-58`, the 24-bit arm.**~~ **BUILT BY #90**, which is what made it reachable:
+      `RGBStackMerge.mergeStacks()`' third dispatch arm and `CompositeConverter`'s
+      single-plane arm both hand a 24-bit image here. `boolean isRGB = imp.getBitDepth()==24`
+      sends it through `getRGBStack` — `rgb_stack_of` below — and throws
+      `"RGB stacks not supported"` for a stack of them, which a two-channel merge of an RGB
+      source reaches: measured, one reference row. It stayed absent for three tickets
+      because #43's three call sites all exclude 24-bit by channel count.
     * **`:62-63`, `channels = stackSize` for a single-channel stack.** Guarded on
       `!imp.dimensionsSet`, a field PyFiji does not have because ADR 0007's shape cannot
       contradict its data. All three call sites require more than one channel, so the arm
@@ -249,6 +250,12 @@ def wrap(imp, mode=COLOR, channels=None,
         mode = COLOR
     if channels is None:
         channels = imp.n_channels                       # :48
+    if imp.bit_depth() == 24:                           # :52-57
+        if imp.stack_size() > 1:                        # :54-55
+            raise ValueError("RGB stacks not supported")
+        imp = rgb_stack_of(imp)                         # :56
+        if channels == 1:                               # :60-61
+            channels = 3
     stack_size = imp.stack_size()                       # :59
     if channels < 1 or stack_size % channels:           # :64-65
         raise ValueError(f"stacksize not multiple of channels: {stack_size} % "
@@ -279,6 +286,41 @@ def wrap(imp, mode=COLOR, channels=None,
     if channels != stack_size:                          # :95-96
         imp.open_as_hyperstack = True
     return imp
+
+
+def rgb_stack_of(imp):
+    """getRGBStack, CompositeImage.java:455-470 — one packed plane into three byte channels.
+
+        ((ColorProcessor)ip).getRGB(r, g, b);
+        ImageStack stack = new ImageStack(w, h);
+        stack.addSlice("Red", r);
+        stack.addSlice("Green", g);
+        stack.addSlice("Blue", b);
+        stack.setColorModel(ip.getDefaultColorModel());
+
+    Called from the constructor's 24-bit arm alone, and `wrap` is that constructor. The
+    **default** colour model is installed rather than the source's, which for a
+    `ColorProcessor` is the only choice — an RGB processor has a `DirectColorModel` and no
+    palette to carry, which is the same `icm==null` that makes
+    `rgb_stack_merge._is_color_lut` false for RGB.
+
+    Returns a fresh `ImagePlus` rather than a stack, because ADR 0007 has no
+    `CompositeImage` object for `setStack` to be called on: the caller is `wrap`, which
+    mutates the image it was handed, so the split has to arrive as an image. The three
+    slices are **channels**, which is what `:60-61`'s `channels = 3` then says.
+
+    `CompositeConverter`'s stack arm is the same de-interleave written out longhand
+    (`CompositeConverter.java:102-112`), and the two differ only in whether the source is
+    consumed — see there.
+    """
+    from pyfiji.ij1 import color_processor, image_stack
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+    plane = image_stack.stack_of(imp).get_processor(1)
+    r, g, b = color_processor.get_rgb(plane)
+    volume = np.stack([r, g, b])
+    out = ImagePlus(imp.title, volume.reshape(1, 1, 3, imp.height, imp.width), GRAY8)
+    out.calibration = imp.calibration
+    return out
 
 
 def mode_for(description):

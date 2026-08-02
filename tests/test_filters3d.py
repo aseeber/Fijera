@@ -653,7 +653,7 @@ def test_a_composite_with_slices_as_well_as_channels_is_not_refused():
         filters3d._radius[:] = original
         WindowManager.set_current_image(None)
         WindowManager.remove_image(imp)
-    assert "mergeHyperstacks" in str(excinfo.value)
+    assert "ChannelSplitter.split" in str(excinfo.value)
     assert not any("Composite color images not supported" in line
                    for line in IJ.logs[before:]), (
         "the refusal at :40-43 is the exact test, not isComposite() alone")
@@ -752,11 +752,18 @@ def test_the_row_band_split_cannot_move_a_voxel():
 def test_the_hyperstack_arm_refuses_by_name_and_names_one_class():
     """ADR 0008: a transcription that guesses is worse than one that stops.
 
-    The multi-channel arm needs `RGBStackMerge.mergeHyperstacks`, which builds a
-    `CompositeImage` — #90's class. The two decisions this file *can* make are made: five
-    dimensions is an error, and a single-channel hyperstack is `filter` on the whole
-    stack.
+    **The refusal named two classes and now names one.** #88 wrote it as
+    `ChannelSplitter.split` *and* `RGBStackMerge.mergeHyperstacks`; #90 built the second, so
+    the message has to have stopped naming it — a refusal that goes on citing a class the
+    repo has is the shape `executer.MECHANISM_GAPS`' docstring calls out, and it sends a
+    reader looking for a transcription that already exists. So this asserts the *narrowing*
+    and not merely that a refusal happened: `merge_channels` is importable and callable, and
+    what is left is the splitter.
+
+    The two decisions this file *can* make are still made: five dimensions is an error, and
+    a single-channel hyperstack is `filter` on the whole stack.
     """
+    from pyfiji.ij1 import rgb_stack_merge
     # Four dimensions, not five: `filter_hyperstack`'s own first test is
     # `getNDimensions()>4`, so a c/z/t stack with all three above 1 takes *that* branch and
     # never reaches the merge.
@@ -767,8 +774,14 @@ def test_the_hyperstack_arm_refuses_by_name_and_names_one_class():
     with pytest.raises(filters3d.NotTranscribed) as excinfo:
         filters3d.filter_hyperstack(imp, filters3d.MEAN, 1, 1, 1)
     message = str(excinfo.value)
-    assert "mergeHyperstacks" in message and "#90" in message
+    assert "ChannelSplitter.split" in message and "HyperStackReducer" in message
     assert "Filters3D.java:129-137" in message
+    # The half that is no longer missing, checked by *calling* it rather than by reading the
+    # message: `mergeChannels(channels, false)` at `Filters3D.java:135` is exactly this.
+    two = [image_plus.ImagePlus.from_array(
+        f"c{i}", np.full((1, 1, 1, 4, 5), i, dtype=np.uint8)) for i in (1, 2)]
+    merged = rgb_stack_merge.merge_channels(two, False)
+    assert merged is not None and merged.n_channels == 2
 
     # And the five-dimensional arm, which is the decision this file *can* make.
     five = image_plus.ImagePlus.from_array(

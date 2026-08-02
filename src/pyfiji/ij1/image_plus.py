@@ -453,6 +453,16 @@ class ImagePlus:
             planes = ArrayPlanes(planes)
         self.planes = planes
         self.title = title
+        #: ImagePlus.java:52's `protected ImageStack stack`, and it is a **cache** rather
+        #: than the truth: ADR 0007 makes `planes` the store, and `getStack()` builds a
+        #: `Stack` view over it once and keeps it (`:1783`). `image_stack.stack_of` is
+        #: that method; nothing else here reads this field, and both `set_processor` and
+        #: `set_stack` clear it because ij1's assign it. It exists because
+        #: `RGBStackMerge.mergeChannels(images, false)` **deletes slices from the stack it
+        #: was handed**, and with a fresh view per call that damage would land on a
+        #: throwaway — see `image_stack.stack_of`.
+        self._stack = None
+        # **First**, because `stack_size()` reads it and `__init__` calls that.
         #: ImagePlus.java:78, assigned by every constructor through `setID()`.
         #: Identity, not a handle: `Undo` compares it to know whether the image in
         #: front is the one its buffer belongs to (`Undo.java:56, 124`).
@@ -811,8 +821,14 @@ class ImagePlus:
         order is ij1's own `(nChannels, nSlices, nFrames)`, which is the reverse of
         the canonical axis order; keeping ij1's order here and the array's order
         there is deliberate, because both appear in citations.
+
+        **The count is the plane source's and not `stack_size()`'s**, which is a distinction
+        that only exists as of #90: `getStackSize()` answers 1 for an image whose stack a
+        destructive merge has emptied, and this guard is PyFiji's own invariant about the
+        *data* rather than a transcription of anything ij1 reads. Calling the getter here
+        would make `set_dimensions` refuse a legitimate reshape of a merged source's image.
         """
-        n = self.stack_size()
+        n = self.n_channels * self.n_slices * self.n_frames
         if nC * nZ * nT != n:
             raise ValueError(
                 f"{nC}x{nZ}x{nT} is {nC * nZ * nT} planes, but the stack has {n}")
@@ -825,8 +841,29 @@ class ImagePlus:
         self._position = [1, 1, 1]
 
     def stack_size(self):
-        """ImagePlus.getStackSize — nC * nZ * nT."""
-        return self.n_channels * self.n_slices * self.n_frames
+        """ImagePlus.getStackSize, ImagePlus.java:1238-1246 — and it can **lie**.
+
+            if (stack==null || oneSliceStack)
+                return 1;
+            else {
+                int slices = stack.size();
+                if (slices<=0) slices = 1;
+                return slices;
+            }
+
+        `nC * nZ * nT` is the answer whenever the stack agrees with the shape, which is
+        every case until something deletes slices out from under it — and
+        `RGBStackMerge.mergeChannels(images, false)` does exactly that
+        (`RGBStackMerge.java:308-309`). Then `stack.size()` is 0 and the `slices<=0` clamp
+        turns it into **1**, so a three-slice image whose slices a merge has just eaten
+        reports a stack size of 1 rather than 0 or 3. Measured, #90's `srcstacksizes`
+        column: `3 -> 1` on every `keep=false` row with a stack in it.
+        """
+        # `stack==null` is the no-cache case, and `nC*nZ*nT` is ADR 0007's shape — which
+        # is what `oneSliceStack`'s `return 1` amounts to for a single-plane image.
+        if self._stack is None:
+            return self.n_channels * self.n_slices * self.n_frames
+        return max(self._stack.size(), 1)                       # :1242-1244
 
     # -- the property map --------------------------------------------------
     def set_prop(self, key, value) -> None:
@@ -1516,6 +1553,7 @@ class ImagePlus:
         if image_type is None:
             image_type = type_for_dtype(arr.dtype)
         self.planes = ArrayPlanes(arr)
+        self._stack = None                  # :52's field, assigned by :765
         self._set_type(image_type)
         if dimensions_changed:
             self.roi = None
@@ -1539,6 +1577,7 @@ class ImagePlus:
             image_type = type_for_dtype(planes.dtype)
         c, z, t = self.position
         self.planes = planes
+        self._stack = None                  # :52's field, assigned by :838
         self._set_type(image_type)
         self.set_position(c, z, t)          # clamps, so an overrun lands on the last
 
