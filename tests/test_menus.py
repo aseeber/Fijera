@@ -69,7 +69,7 @@ import sys
 
 import pytest
 
-from pyfiji.ij1 import executer, menus, prefs
+from pyfiji.ij1 import executer, filters3d, menus, prefs
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2901,12 +2901,18 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # **`- 3` as of #87**, `Process ▸ Filters ▸ Gaussian Blur...`, which moved the same way
     # `Tiff...` did: `ij.plugin.filter.GaussianBlur` is transcribed and the row waits on
     # the runner.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 3
+    # **`- 8` as of #88**, and the five it adds all went to `runs` rather than to the
+    # mechanism bucket: `Filters3D` is a plain `PlugIn`, so `Mean 3D...` and its four
+    # siblings need no `PlugInFilterRunner` and a click reaches the pixels. One ticket,
+    # five rows, one class — which is why this term is `- 5` in one go where the three
+    # before it were `- 1` each.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 3 - len(filters3d.ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 1, (
-        "Image Calculator... is built as of #86; every other running row predates it")
+    assert counted["runs"] == RUNNING_ROWS + 1 + len(filters3d.ROWS), (
+        "Image Calculator... is built as of #86 and the five 3D filters as of #88; every "
+        "other running row predates them")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no

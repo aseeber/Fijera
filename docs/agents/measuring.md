@@ -493,6 +493,26 @@ insertions is the check. And **the reference's own shape is part of its evidence
 the pair/operator/modifier counts in the suite, because a reference that has quietly lost a
 column still reports *"every cell agrees"*.
 
+**And build the specimen through the class's own writer, so `in_md5` measures the instrument
+too** ([#88](https://github.com/aseeber/PyFiji/issues/88)). Its reference fills each volume
+with `ImageStack.setVoxel` — the same coercion the filter's *output* comes out through —
+rather than handing arrays to `addSlice`. That is what caught its own first bug: `setVoxel`'s
+24-bit arm is a bare `(int)value` and a Java narrowing cast **saturates**, so an unsigned
+`0xFF0A14C8` handed in as a Nashorn number (4279240904.0) came out `Integer.MAX_VALUE` and
+every RGB voxel was identical. `--compare` was red at the join on the first run; a builder
+that bypassed the writer would have produced a reference that agreed with a Python side making
+the same mistake, or disagreed for a reason no column named. (`| 0` is JS's ToInt32 and the
+signed pattern a Java caller would have written.)
+
+**And extend the static-initialiser check to the classes your *specimens* travel through, not
+only the ones the measurement names.** #88's subject reads one preference,
+`Prefs.getThreads()`, and — unlike #87's, where it only chose how many threads did identical
+work — that value is the **divisor** of the chunk boundaries. Its specimens go through
+`ImageStack.create`, which routes to `NewImage.createImage`, and `NewImage` has five static
+field initialisers that are `Prefs.getInt` calls. None of them loads the file (measured:
+`ijPrefs` stays at size 0 for all eight classes that reference names), but the reach is one
+hop further out than #89's rule as written, and *checking* was three lines.
+
 **It reaches the AWT *peers* too, which is more than Java2D.** `tools/awt_dialog_peers.js`
 builds real `Label`, `Button`, `TextField`, `Choice` and `Checkbox` components in a
 `Frame`, `pack()`s it and reads `getPreferredSize()` — so the numbers are **Windows'**
@@ -646,7 +666,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fifty-eight standing cautions that
+files without Fiji or Python being the judge). And the sixty-one standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

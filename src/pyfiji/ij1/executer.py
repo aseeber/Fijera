@@ -823,6 +823,8 @@ def _register_builtins():
     from pyfiji.ij1.animator import Animator
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.converter import LABELS, Converter
+    from pyfiji.ij1.filters3d import ROWS as FILTERS_3D
+    from pyfiji.ij1.filters3d import Filters3D
     from pyfiji.ij1.folder_opener import FolderOpener
     from pyfiji.ij1.image_calculator import ImageCalculator
     from pyfiji.ij1.url_opener import URLOpener
@@ -892,6 +894,25 @@ def _register_builtins():
     # `PlugInFilter`. Every other click, and every `ImageCalculator.run(a, b, options)`
     # call, is asserted against 1040 measured rows.
     register("Image Calculator...", ImageCalculator)        # Menus.java:206
+    # `IJ_Props.txt`'s `filters12` to `filters16`, and **the first rows of
+    # `Process ▸ Filters` that a click reaches end to end** (#88). One class at five
+    # arguments, and the label-to-argument table lives in `filters3d.ROWS` rather than
+    # here: written twice, a typo in the second copy would run the *wrong statistic* under
+    # the right label, which no test of the registration itself could see. Same discipline
+    # as `File ▸ Open Samples`, whose argument comes out of the command table.
+    #
+    # `Filters3D implements PlugIn`, so ADR 0008's protocol fits and no
+    # `PlugInFilterRunner` is owed: unlike `Find Maxima...`, `Tiff...` and
+    # `Gaussian Blur...`, whose arithmetic is also built and whose rows all still refuse
+    # (`MECHANISM_GAPS`). The props values carry an argument in parentheses, so `run("")`
+    # is not the live path here — `run("mean")` is.
+    #
+    # A click on a **hyperstack with more than one channel** raises by name:
+    # `filterHyperstack` needs `RGBStackMerge.mergeHyperstacks`, which is #90's class.
+    # Every other click, and every `Filters3D.filter(stack, ...)` call, is asserted
+    # against 732 measured rows.
+    for label, argument in FILTERS_3D.items():
+        register(label, Filters3D, argument)            # filters12-filters16
 
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a

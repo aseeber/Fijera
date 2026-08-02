@@ -207,7 +207,7 @@ waits on them or does not, which is
 | `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) |
 | `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) |
 | `Process ▸ Find Maxima...` | 1 | [#85](https://github.com/aseeber/PyFiji/issues/85) |
-| `Process ▸ Filters ▸ Mean 3D...` | 1 | [#88](https://github.com/aseeber/PyFiji/issues/88) |
+| `Process ▸ Filters ▸ Mean 3D...` | 1 | [#88](https://github.com/aseeber/PyFiji/issues/88) **— built** |
 | `Image ▸ Color ▸ Merge Channels...` | 1 | [#90](https://github.com/aseeber/PyFiji/issues/90) |
 | `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | 1 | [#91](https://github.com/aseeber/PyFiji/issues/91) |
 | `Process ▸ Math ▸ Multiply...` | 1 | [#95](https://github.com/aseeber/PyFiji/issues/95) |
@@ -246,6 +246,26 @@ that the port *"should not reach for `scipy.ndimage.gaussian_filter` here"* is n
 filters wait on. Findings in `docs/wayfinder/gaussian-blur.md`; the largest of them is that
 `snapshot()` is not read-only, so whether a blurred 32-bit image reports its pre- or
 post-blur display range depends on whether the user had a selection.
+
+**Five of the eleven, and the fifth is the only row of the five a click can run.**
+[#88](https://github.com/aseeber/PyFiji/issues/88) built `Filters3D` whole — the static
+this page pairs and the five menu rows that share it — against 734 reference rows and
+13946 agreeing cells. `Filters3D implements PlugIn`, so unlike the three filters before it
+the row needs no `PlugInFilterRunner` and `Process ▸ Filters ▸ Mean 3D...` is the first
+row of that submenu a user can click.
+
+Two of this page's own words needed correcting. It calls the call *"a z-only mean with x/y
+radius 1"*; at n=30 the ellipsoid is the 61-voxel z line **plus** four in-plane arms at the
+centre slice, 65 cells, and a z-only mean is `(0, 0, 30)` — a different filter, and both
+are reference rows. And the plugin's `FIXME` about the x/y radius has an answer: a radius
+of 0.5 builds a 27-cell box with **one** cell in it, so it is the identity, and 0.9 is too.
+
+Findings in `docs/wayfinder/filters3d.md`; the largest of them is that
+`ArrayUtil.getVariance` squares in **float32** before accumulating in float64, so the
+variance of three 1e7-scale voxels whose true variance is 1/3 comes back as -1046224 —
+negative, six orders out, and straight into a 32-bit pixel that has no clamp. The FIXME's
+second question is answered too: ij1 does not pad edge slices, it **shrinks the divisor**,
+which is why no `scipy.ndimage` mode is a substitute for this one call.
 
 And one new map ticket, because the mechanism column above is a hole in the map's rule
 rather than an answer to it:
