@@ -2597,8 +2597,24 @@ MEASURED_ACCELERATORS = 57
 #: 41 of Fiji's 107 submenus because the other 66 are an install's. **1274 as of #76** — 1066
 #: leaves plus all 107 and all 101, the popup's separator among them, which is the whole of
 #: `command-inventory.tsv` and so the same number as the reference.
-BARE_ROWS_WITH_TEAM_PREFS = 600
-ROWS_WITH_INSTALL = 1274
+#: **The third surface's eight rows** (#104) — `ImageCanvas.addRoiPopupMenu`'s literal
+#: `addPopupItem` calls, which `tree_rows` walks off a throwaway image window.
+#:
+#: A separate term rather than eight folded into the two numbers below, because they are
+#: different claims. `LEAVES_WITH_TEAM_PREFS` and `MEASURED_BAR_ROWS` are what the **menu
+#: bar** holds, which is what `menus.menu_bar().leaves()` and `command-inventory.tsv`
+#: measure and what the 519 floor has always meant; this surface is in neither and has its
+#: own reference file. Keeping it visible is what lets one number move without the other
+#: silently following.
+#:
+#: Install-independent, and unlike the image popup that is not a coincidence: hard-coded ij1
+#: source with no props line, no `newMenu` declaration and so no fallback to be a
+#: non-subset of Fiji's tree. The same eight at every ADR 0017 tier, which is why it is one
+#: constant and not two.
+ROI_POPUP_LEAVES = 8
+
+BARE_ROWS_WITH_TEAM_PREFS = 600 + ROI_POPUP_LEAVES
+ROWS_WITH_INSTALL = 1274 + ROI_POPUP_LEAVES
 
 
 def built_window(home=None, prefs_file=None):
@@ -2660,7 +2676,7 @@ def test_pyfijis_rows_are_fijis_rows_in_fijis_order_separators_included(app):
     assert popup_kind == "props", "no install supplied a `newMenu` declaration"
     assert len(rows) == BARE_ROWS_WITH_TEAM_PREFS
     assert (len([r for r in rows if r["kind"] not in command_survey.STRUCTURAL])
-            == LEAVES_WITH_TEAM_PREFS)
+            == LEAVES_WITH_TEAM_PREFS + ROI_POPUP_LEAVES)
 
     d = command_survey.compare_trees(command_survey.reference_rows(popup=False), rows)
     assert d.invented == [], f"rows PyFiji shows that Fiji does not: {d.invented}"
@@ -2676,7 +2692,14 @@ def test_pyfijis_rows_are_fijis_rows_in_fijis_order_separators_included(app):
     # The rest of Fiji's tree is exactly what an install contributes, so the count is
     # derivable from the two above and asserted as their difference rather than as a fourth
     # constant somebody has to keep true.
-    assert len(d.missing) == MEASURED_BAR_ROWS - BARE_ROWS_WITH_TEAM_PREFS
+    #
+    # **`+ ROI_POPUP_LEAVES` on the reference side** (#104): `MEASURED_BAR_ROWS` is the
+    # menu bar's rows and the subject here is `reference_rows(popup=False)`, which is those
+    # plus the ROI popup's eight. Both sides gained the same eight, so the difference is
+    # unchanged — and writing it out is the point, because an install contributes none of
+    # them and a term that quietly cancelled would hide that.
+    assert len(d.missing) == (MEASURED_BAR_ROWS + ROI_POPUP_LEAVES
+                              - BARE_ROWS_WITH_TEAM_PREFS)
 
 
 def test_every_row_fijis_bar_has_pyfiji_builds_bar_all_of_them(app):
@@ -2842,7 +2865,7 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     """
     rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
     counted = partition_of(rows)
-    assert sum(counted.values()) == LEAVES_WITH_TEAM_PREFS
+    assert sum(counted.values()) == LEAVES_WITH_TEAM_PREFS + ROI_POPUP_LEAVES
     assert counted["silent"] == command_survey.SILENT_ROW_RATCHET
     assert counted["item-state-only"] == 1, "`Autorun Examples`, and it is the only one"
     assert counted["the ladder"] == 100, "15 recent paths and 85 examples; no LUTs, no macros"
@@ -2853,7 +2876,12 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # each row in exactly one bucket; ADR 0018's whole point is that those two make different
     # *promises*, so the boundary between them has to be an assertion of its own. At this tier
     # nothing an install supplies is here, so every non-`ij.` entry is the bridge's or Fiji's.
-    assert counted["NotBuilt"] == 365
+    # **`+ ROI_POPUP_LEAVES`, and they land in one bucket** (#104): all eight ROI-popup
+    # commands are registered and all eight are registered as refusals, so the third surface
+    # moves this number and no other. It counts them a second time on purpose — the
+    # partition is over *rows PyFiji shows* and `Measure` is now two rows, at
+    # `Analyze > Measure` and at `<roipopup> > Measure`.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
 
 

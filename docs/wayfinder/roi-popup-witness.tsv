@@ -1,0 +1,3 @@
+case	popup	row	sends	acted on	expected
+subject	roiPopupMenu	Measure	Measure	roi-popup-B	roi-popup-B (the front image)
+control	Menus.getPopupMenu()	Rename...	Rename...	roi-popup-A	roi-popup-A (the canvas's image)

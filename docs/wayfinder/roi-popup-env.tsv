@@ -1,0 +1,40 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+ImageJ window listener swapped	1 of 1
+front image	roi-popup-B
+canvas image	roi-popup-A
+roiPopupMenu.getItemCount()	8
+roiPopupMenu.getParent() is the canvas	yes
+roiPopupMenu.getParent() class	ij.gui.ImageCanvas
+Menus.getPopupMenu() is the same object	no
+Menus.getFontSize()	15
+Prefs.getGuiScale()	1
+roiPopupMenu.getFont()	java.awt.Font[family=Dialog,name=SanSerif,style=plain,size=15]
+menu-bar commands indexed	1055
+Toolbar.getToolId()	0
+Toolbar.OVAL	1
+Toolbar.HAND	12
+Toolbar.MAGNIFIER	11
+Toolbar.getBrushSize()	0
+Roi.CONSTRUCTING	0
+Roi.NORMAL	3
+Roi.MOVING_HANDLE	4
+Roi.COMPOSITE	9
+Roi.POLYGON/POLYLINE/ANGLE	2/6/8
+new Roi(8,8,20,16).getState()	3
+new Roi(8,8,20,16).size()	4
+new Roi(8,8,imp).getState()	0
+new Roi(8,8,imp).size()	4
+roi.contains(8,8)	yes
+roi.contains(27,23)	yes
+roi.contains(28,8)	no
+roi.contains(8,24)	no
+roi.contains(7,8)	no
+roi.contains(8,7)	no
+roi.contains(27,24)	no
+roi.contains(28,23)	no
+ImageCanvas.longClickDelay	1000
+canvas.getCursorLoc()	0,0
+canvas.disablePopupMenu	false
+images open at exit	1

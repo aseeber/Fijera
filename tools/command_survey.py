@@ -287,14 +287,51 @@ def reference_rows(popup=True):
 
     `popup=False` drops the 13 `<popup>` rows, for the one run where they are not comparable —
     see `pyfiji_rows` on ij1's two popup builders.
+
+    **The eight `<roipopup>` rows come from a second file and are never dropped** (#104).
+    They are `ImageCanvas.addRoiPopupMenu`'s literal eight `addPopupItem` calls, so unlike
+    the image popup they are the same on every install and comparable at every tier —
+    there is no props/macro fallback to make the bare floor stop being a subset of Fiji's
+    tree. A second file rather than eight more rows in `command-inventory.tsv` because that
+    walk reaches the menu bar and `Menus.getPopupMenu()` and says of itself that it touches
+    no image, and this surface cannot be reached without one; see
+    `tools/roi_popup_reference.js`.
     """
-    return [r for r in read_tsv("command-inventory.tsv")
-            if popup or r["menu"] != "<popup>"]
+    return ([r for r in read_tsv("command-inventory.tsv")
+             if popup or r["menu"] != "<popup>"]
+            + read_tsv("roi-popup.tsv"))
 
 
 def leaves():
+    """Fiji's leaves **on the two walked surfaces**, which is what every provenance count
+    in this file is over.
+
+    Deliberately not `reference_rows`' union: the mechanism, dead-row and tier panes below
+    read `generator`, `entry`, `klass`, `iface` and `origin`, and `roi-popup.tsv` carries
+    none of them — because there is nothing to carry. Those eight rows are eight literal
+    `addPopupItem` calls, so `generator` would be `ij1-source` on all eight and a column of
+    blanks for the rest would read as *"asked and got nothing"* rather than as *"no such
+    question"*. The comparison and ratchet panes are the ones the third surface belongs in,
+    and they go through `reference_rows`.
+    """
     return [r for r in read_tsv("command-inventory.tsv")
             if r["kind"] not in STRUCTURAL]
+
+
+def reference_leaves():
+    """Every leaf Fiji draws, on **all three** surfaces — `reference_rows` without the
+    structure.
+
+    The pair with `leaves()` above, and the difference is what each is a fit subject for.
+    `leaves()` answers *"what made this row and what is behind it"*, so it is over the two
+    surfaces whose walk carries provenance. This one answers *"does Fiji have this row, and
+    where"*, which needs nothing but a path — so it is the reference for the comparison
+    panes, and leaving the ROI popup out of it is what made those panes report PyFiji's
+    eight new rows as three inventions and five misplacements while the sequence comparison
+    two panes down agreed with them. Two references and one subject is how a check borrows
+    its direction from the wrong side (`docs/agents/measuring.md`).
+    """
+    return [r for r in reference_rows() if r["kind"] not in STRUCTURAL]
 
 
 def kind_of(row):
@@ -885,7 +922,47 @@ def tree_rows(win):
             # `Rename...` has one it never reaches.
             command=None if act.isSeparator() else command,
             registered=None if act.isSeparator() else popup_row_answers(command))
+
+    # **The third surface** (#104). `ImageCanvas.addRoiPopupMenu`'s eight rows, shown
+    # instead of the popup above whenever a selection exists and the right click lands
+    # inside it. Appended here for the reason the popup's twelve are: left out, eight of
+    # the rows this pane grades PyFiji against would be unreachable to it.
+    #
+    # **No `kind` arm and no allowance.** Unlike the image popup this surface has one
+    # builder and no fallback, so it is identical at every ADR 0017 tier and graded
+    # always — which is why there is no `roipopup_kind` beside `popup_kind`.
+    #
+    # **It needs an image, and that is a fact about the surface rather than a cost.**
+    # `roiPopupMenu` is an *instance* field on the canvas (`ImageCanvas.java:90`) where
+    # `Menus.popup` is a static, so there is no ROI popup in a program with no image
+    # window — the walk opens one, unshown, exactly as `tests/test_main_window._canvas`
+    # does.
+    for act in _roi_popup_rows(win):
+        # `act.data()` and not the text: three of the eight send a command their label is
+        # not, and this is the only surface in the program where that is true of anything
+        # but a `Help ▸ Examples` row. Asking the label would report `Add to Overlay` as a
+        # row with no command.
+        label = act.text().replace("&&", "&")
+        row(f"<roipopup> > {label}", label, kind_of(act), act, command=act.data(),
+            # `executer.answers`, plainly: every row here carries `ij` as its listener
+            # (`:1822`), so it goes to `Executer` and the command table is what decides —
+            # unlike the macro-built popup rows, which answer whatever the table says.
+            registered=executer.answers(act.data()))
     return out, popup_kind
+
+
+def _roi_popup_rows(win):
+    """The ROI popup's eight `QAction`s, over a throwaway image window.
+
+    The image is `np.zeros((8, 8))` and never shown; `open_image(..., show=False)` is the
+    same door `tests/test_main_window` uses. Its window stays on `win.image_windows`, which
+    costs nothing here — this walk is the last thing any caller does with the window.
+    """
+    import numpy as np
+
+    from pyfiji.ij1.image_plus import ImagePlus
+    win.open_image(ImagePlus("<roipopup>.tif", np.zeros((8, 8), np.uint8)), show=False)
+    return list(win.roi_popup(win.image_windows[-1].canvas).actions())
 
 
 def _popup_rows(win):
@@ -1194,7 +1271,10 @@ def report_partition(report, ours, commands):
 def pane_pyfiji(report):
     print("\n== pyfiji: our menu bar against Fiji's ==")
     ours, commands = pyfiji_rows()
-    ref = leaves()
+    # **`reference_leaves`, not `leaves`** — all three surfaces, because `ours` is all three
+    # and a comparison whose two sides cover different surfaces reports the difference as
+    # PyFiji's fault. See `reference_leaves`.
+    ref = reference_leaves()
     ref_paths = {r["path"] for r in ref}
     ref_labels = {r["label"] for r in ref}
     by_label = {r["label"]: r for r in ref}

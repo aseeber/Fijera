@@ -14,7 +14,8 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar
-from pyfiji.ij1 import executer, image_plus, imagej, macro_installer, menus
+from pyfiji.ij1 import (executer, image_canvas, image_plus, imagej,
+                        macro_installer, menus)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import NotTranscribed
@@ -518,6 +519,58 @@ class MainWindow(QWidget):
                 lambda _checked=False, i=item: self._run_popup_row(i))
         return self._popup
 
+    def roi_popup(self, canvas):
+        """The **second** popup as a `QMenu` — `ImageCanvas.addRoiPopupMenu`'s eight rows.
+
+        **One per canvas, cached on the canvas**, which is where ij1 keeps it: `Menus.popup`
+        is a single static every canvas shows in turn (#72) while `roiPopupMenu` is an
+        instance field built behind `if (roiPopupMenu==null)` at the call site
+        (`ImageCanvas.java:1322-1323`). Three image windows, three of these. The cache is
+        the canvas's because that is ij1's field; the *builder* is here because the font and
+        the style are, and a `ui/canvas.py` that reached for `Ij1MenuStyle` would be the
+        second place in this package that knows how a menu is dressed.
+
+        No submenu arm and no separator arm, and unlike `image_popup` that is not a
+        deliberate omission with a shape behind it — `ROI_POPUP_ROWS` is a literal eight
+        items and neither is expressible.
+        """
+        cached = getattr(canvas, "_roi_popup", None)
+        if cached is not None:
+            return cached
+        popup = Ij1Menu("", self)
+        popup.setFont(self.menu_font)
+        popup.setStyle(self.menu_style)
+        # One font for both popups by two different routes: `GUI.scalePopupMenu` here
+        # against `Menus.getCachedFont()` for the image popup (`Menus.java:1195`), and both
+        # land on `Menus.getFont(false)` — measured `Dialog 15` on this install
+        # (`docs/wayfinder/roi-popup-env.tsv`).
+        for item in image_canvas.roi_popup_menu().items:
+            act = QAction(qt_label(item.label), self)
+            popup.addAction(act)
+            # **`getActionCommand()`, and here it differs from the label on three rows** —
+            # the only surface in the program where that is true of anything but a
+            # `Help ▸ Examples` row. `act.data()` is what the survey reads to ask what a
+            # row sends, so the difference has to be *in* the widget and not applied on
+            # the way out.
+            act.setData(image_canvas.popup_item_command(item))
+            act.triggered.connect(
+                lambda _checked=False, i=item: self._run_popup_row(i, canvas))
+        canvas._roi_popup = popup
+        return popup
+
+    def show_roi_popup(self, canvas, x, y):
+        """`handlePopupMenu`'s ROI arm, `ImageCanvas.java:1321-1327`.
+
+        **`_popup_parent` is deliberately not written here**, and the absence is the
+        transcription. `add(roiPopupMenu)` happened at build time (`:1815`), so there is no
+        re-parent on this path — which is exactly why `_popup_imp` answers `None` for these
+        rows. Each row's own handler already closes over the canvas it was built for, so
+        recording it a second time would be a fact with two homes and no reader.
+        """
+        popup = self.roi_popup(canvas)
+        popup.popup_at(x, y)                                     # :1325
+        return popup
+
     def show_image_popup(self, canvas, x, y):
         """`ImageCanvas.handlePopupMenu`'s tail, `ImageCanvas.java:1329-1334`.
 
@@ -530,15 +583,10 @@ class MainWindow(QWidget):
         `if (IJ.isMacOSX()) IJ.wait(10)` (`:1332`) is not transcribed: it is a platform
         workaround for a toolkit this project does not target.
 
-        **The ROI popup ahead of it is not built** (`:1320-1327`): when a selection exists
-        and the click is inside it, ij1 shows a *different* popup of eight hard-coded rows
-        (`addRoiPopupMenu`, `:1801-1816`), three of which carry an action command their
-        label is not. Those eight are in no inventory this repo has and are
-        [#104](https://github.com/aseeber/PyFiji/issues/104); until then a right-click
-        inside a selection gets this popup, which is what ij1 does when the click misses
-        the ROI. The `Roi.COMPOSITE` brush arm and the `CONSTRUCTING` polygon arm
-        (`:1312-1319`) belong to the same absence — both return without any popup, and both
-        read ROI state PyFiji has not got.
+        **Which popup a right click gets is `image_canvas.popup_for`'s** since #104, and
+        `ui/canvas.handle_popup_menu` is the caller that asks. This method is one arm of
+        four, and reaching it with the cursor inside a selection now takes an Alt or a
+        Shift, exactly as it does in ij1.
         """
         popup = self.image_popup()
         if popup is None:
@@ -547,14 +595,58 @@ class MainWindow(QWidget):
         popup.popup_at(x, y)                                     # :1333
         return popup
 
-    def _run_popup_row(self, item):
+    def _popup_imp(self, item, canvas):
+        """`ImageJ.actionPerformed`'s `imp`, `ImageJ.java:365-373`.
+
+            ImagePlus imp = null;
+            ...
+            } else if (item.getParent()==Menus.getPopupMenu()) {
+                Object parent = Menus.getPopupMenu().getParent();
+                if (parent instanceof ImageCanvas)
+                    imp = ((ImageCanvas)parent).getImage();
+            }
+
+        **The test is which popup the row hangs off, not which popup was clicked**, and
+        that is the whole of #104's finding: the ROI popup is a *different* `PopupMenu`
+        object, so this is false for its eight rows and they act on the **front** image
+        rather than on the canvas that was right-clicked. Measured with a control rather
+        than deduced — `docs/wayfinder/roi-popup-witness.tsv`, and see
+        `image_canvas.roi_popup_menu` for how.
+
+        So this reproduces ij1's *test* rather than its outcome. Special-casing the ROI
+        popup would give the same answer today and would stop giving it the day
+        `addRoiPopupMenu` is changed to re-parent — and it would hide the fact that ij1's
+        behaviour here looks like an oversight, which is a thing a reader of this method
+        should meet.
+
+        `Menus.getOpenRecentMenu()`'s arm (`:366-368`) is not here: those rows are on the
+        bar, `RecentOpener` is a thread PyFiji has no reader for, and `ui/` reaching them
+        is `File ▸ Open Recent`'s own work.
+        """
+        if item.parent is not menus.popup_menu():                  # :369
+            return None
+        return canvas.imp if canvas is not None else None          # :370-372
+
+    def _run_popup_row(self, item, canvas=None):
         """Send one popup row where **its own listener** sends it.
 
         The bar can dispatch on the label alone because every row on it has the same
         listener; the popup cannot, because its two builders attach different ones. See
         `menus.MenuItem.listener` — this method is the reason that field exists.
+
+        **Three builders now**, and the third agrees with the first: `addRoiPopupMenu`
+        also attaches `ij`, so its rows take the `Executer` path — with a null `imp`, which
+        `_popup_imp` decides rather than this method.
         """
-        imp = self._popup_parent.imp if self._popup_parent is not None else None
+        if canvas is None:
+            canvas = self._popup_parent
+        imp = self._popup_imp(item, canvas)
+        # **`String cmd = e.getActionCommand()`** (`ImageJ.java:358`), which is not the
+        # label on three of the ROI popup's eight rows. This line read `item.label` until
+        # #104 and was right only because no popup row had ever had an action command of
+        # its own — `Add to Overlay` would have gone to `Executer` under its own name and
+        # been answered *"Unrecognized command"*, since the command is `Add Selection...`.
+        cmd = image_canvas.popup_item_command(item)
         if item.listener == macro_installer.LISTENER:
             # `MacroInstaller.actionPerformed` (`:549-563`) → a `MacroRunner` on the file's
             # own `macro "Popup Menu"` block. It refuses, naming the interpreter, and the
@@ -563,14 +655,14 @@ class MainWindow(QWidget):
             # thread would exist only to carry one sentence. Same argument as `install`'s
             # `AutoRun` arm, which also declines to start what it cannot run.
             try:
-                return macro_installer.popup_action_performed(item.label)
+                return macro_installer.popup_action_performed(cmd)
             except NotTranscribed as e:
-                return executer.report_shortfall(item.label, e)
+                return executer.report_shortfall(cmd, e)
         # `ImageJ.actionPerformed`'s popup arm (`:369-373`): the image comes off the
         # popup's parent canvas and goes to `new Executer(cmd, imp)`, which is
         # `do_command`'s `imp` argument — the only caller in the whole program that passes
         # one, and the reason that parameter has always been there.
-        return executer.do_command(item.label, imp)
+        return executer.do_command(cmd, imp)
 
     def _add_row(self, qmenu, item):
         """One `QAction` from one `ij1.menus.MenuItem`.

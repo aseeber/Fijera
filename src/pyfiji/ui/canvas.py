@@ -34,7 +34,7 @@ WHAT THAT LEAVES OPEN, deliberately and by name:
   different transcription — `getValueAsString` carries the calibration function with it.
 """
 import numpy as np
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -71,6 +71,19 @@ class Canvas(QWidget):
         self.roi = None                       # image coords (x, y, w, h)
         self._drag_from = None
         self._qimg = None
+        #: `ImageCanvas.pressTimer` (`:89`) and the two values its `TimerTask` closes over
+        #: at the press — `roi1` and `cursorLoc` (`:1240-1246`). A `QTimer` rather than
+        #: `singleShot` for the one reason ij1 keeps a field: `mouseReleased` has to be able
+        #: to cancel it (`:1600-1602`), and a fired-and-forgotten single shot is a long
+        #: click that always happens.
+        self._press_timer = None
+        self._press_roi = None
+        self._press_cursor = None
+        self._press_click = None
+        #: `ImageCanvas.xMouse`/`yMouse`, which `getCursorLoc` returns (`:595-597`) — the
+        #: last position in **image** coordinates, so a wander inside one pixel is not a
+        #: move. Written by `mouseMoveEvent`, read by the long click's own test.
+        self._cursor = (0, 0)
         self._rebuild()
         self.setMouseTracking(True)
 
@@ -167,6 +180,68 @@ class Canvas(QWidget):
         else:
             self.pan(0, rot * max(self.ih // 200, 1))
 
+    def selection(self):
+        """`ImagePlus.getRoi()` — the selection as ij1's value object, or `None`.
+
+        This canvas holds a box, because a rectangle drag is the one selection it can make.
+        The `Roi` it hands out is therefore always `RECTANGLE` and always `NORMAL`, which is
+        why two of `image_canvas.popup_for`'s four arms and two clauses of
+        `long_click_outcome`'s `unchanged` are reachable through those functions' parameters
+        and not from anything a user can do here. Named rather than left implicit: the rules
+        are complete and the *tools* that would reach the rest are what is missing.
+        """
+        if self.roi is None:
+            return None
+        x, y, w, h = self.roi
+        return roi.Roi(x=x, y=y, width=w, height=h)
+
+    @staticmethod
+    def _click(e):
+        """The four numbers and two flags `handlePopupMenu` reads off a `MouseEvent`.
+
+        **Values rather than the event**, and that is not tidiness. ij1 closes over
+        `final MouseEvent e` and hands it to `handlePopupMenu` a second later from the
+        long-click timer; a `QMouseEvent` is owned by Qt for the duration of the handler
+        and reading one after that is undefined. A first draft did exactly that and the
+        suite grew a `Windows fatal exception: code 0x8001010d` — COM refusing a call-out
+        during an input-synchronous call, which is what a popup raised off a dead event
+        looks like from the outside.
+        """
+        at = e.globalPosition().toPoint()
+        mods = e.modifiers()
+        return (e.position().x(), e.position().y(), at.x(), at.y(),
+                bool(mods & Qt.AltModifier), bool(mods & Qt.ShiftModifier))
+
+    def handle_popup_menu(self, click):
+        """`ImageCanvas.handlePopupMenu`, `:1304-1334` — which popup, or neither.
+
+        Two coordinate spaces, as ij1 has: the gate is tested in **image** coordinates
+        (`offScreenX/Y` of the click, `:1307-1308`) and the popup is raised at the
+        **screen** point. `image_canvas.popup_for` is the rule; this is the wiring, and what
+        it can supply is a rectangle, a tool id and the two modifiers.
+
+        The two arms it can reach have no work to do here beyond returning: PyFiji has no
+        brush tool, so `BRUSH_TOOL` cannot arrive, and no polygon tool, so
+        `FINALISE_POLYGON`'s two `handleMouseUp` calls have nothing to finalise. Both are
+        left as a bare return **with the verdict named**, so the day either tool lands the
+        line that has to change is this one rather than a rule buried in `ij1/`.
+        """
+        sx, sy, gx, gy, alt, shift = click
+        tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
+        ox = image_canvas.off_screen_x(self.src[0], sx, self.mag)
+        oy = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+        verdict = image_canvas.popup_for(
+            self.selection(), ox, oy, tool,
+            # `Toolbar.getBrushSize()`, which is 0 unless the oval tool's own brush option
+            # is on (measured; `docs/wayfinder/roi-popup-env.tsv`). PyFiji has no such
+            # option, so this is the one input here that is a constant rather than a read.
+            brush_size=0, alt=alt, shift=shift)
+        if verdict == image_canvas.ROI_POPUP:
+            return self.win.app.show_roi_popup(self, gx, gy)
+        if verdict == image_canvas.IMAGE_POPUP:
+            return self.win.app.show_image_popup(self, gx, gy)
+        return None                       # BRUSH_TOOL, FINALISE_POLYGON — see above
+
     def mousePressEvent(self, e):
         # `ImageCanvas.mousePressed`'s first branch, `:1127-1131`, and it **returns** — a
         # right click that raises the popup starts no ROI, which is why this is here rather
@@ -175,8 +250,7 @@ class Canvas(QWidget):
         # ids (`toolbar.tool_id`).
         tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
         if image_canvas.raises_popup_menu(tool, e.button() == Qt.RightButton):
-            point = e.globalPosition().toPoint()
-            self.win.app.show_image_popup(self, point.x(), point.y())
+            self.handle_popup_menu(self._click(e))
             return
         # `:1305`'s `if (disablePopupMenu) return;` has no counterpart and is named rather
         # than added: the flag's **only writer in all of ij1** is
@@ -186,10 +260,53 @@ class Canvas(QWidget):
         self._drag_from = (
             image_canvas.off_screen_x2(self.src[0], e.position().x(), self.mag),
             image_canvas.off_screen_x2(self.src[1], e.position().y(), self.mag))
+        self._start_long_click(e)
+
+    def _start_long_click(self, e):
+        """`mousePressed`'s own tail, `:1243-1269` — schedule the fourth door.
+
+        The two values captured here are the ones ij1 makes `final` at the press: the
+        selection as it is now and the cursor location. ij1 needs `r1`/`size1` as copies
+        because its `Roi` mutates in place; `selection()` returns a value object, so the
+        snapshot is the value (ADR 0007).
+
+        **After the drag anchor, not before**, which is where ij1 has it — a press that
+        raises a popup has already returned by `:1131` and never reaches this.
+        """
+        self._press_roi = self.selection()
+        self._press_cursor = self._cursor
+        self._press_click = self._click(e)
+        if self._press_timer is None:
+            self._press_timer = QTimer(self)
+            self._press_timer.setSingleShot(True)
+            self._press_timer.timeout.connect(self._long_click)
+        self._press_timer.start(image_canvas.LONG_CLICK_DELAY_MS)
+
+    def _long_click(self):
+        """The `TimerTask`'s body, `:1248-1268`. `long_click_outcome` is the rule."""
+        # `:1249-1252` — the task's own first act is to cancel and null the timer. ij1's is a
+        # `java.util.Timer`, which owns a thread and must not be leaked; a `QTimer` is not,
+        # so this stops it and keeps the object. **Not redundant with `setSingleShot`**: it
+        # is what makes a direct call idempotent, and a test that drove the body by hand left
+        # the timer armed to fire on a desktop 1000 ms later.
+        if self._press_timer is not None:
+            self._press_timer.stop()
+        tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
+        delete, raise_popup = image_canvas.long_click_outcome(
+            self._press_roi, self.selection(),
+            self._cursor != self._press_cursor, tool)
+        if delete:                                    # :1265, `imp.deleteRoi()`
+            self.roi = None
+            self.update()
+        if raise_popup:                               # :1267
+            self.handle_popup_menu(self._press_click)
 
     def mouseMoveEvent(self, e):
         ox = image_canvas.off_screen_x(self.src[0], e.position().x(), self.mag)
         oy = image_canvas.off_screen_x(self.src[1], e.position().y(), self.mag)
+        # `ImageCanvas.setCursorLoc`'s job: written on every move whether or not the
+        # pointer is over the image, because `getCursorLoc` has no in-bounds test either.
+        self._cursor = (ox, oy)
         if 0 <= ox < self.iw and 0 <= oy < self.ih:
             self.win.app.set_status(
                 f"x={ox}, y={oy}, value={self.imp.plane()[oy, ox]}")
@@ -201,4 +318,8 @@ class Canvas(QWidget):
             self.update()
 
     def mouseReleaseEvent(self, _):
+        # `mouseReleased`'s first statement, `:1600-1602`, and it is what makes the timer a
+        # *long* click: without the cancel every press would raise a popup a second later.
+        if self._press_timer is not None:
+            self._press_timer.stop()
         self._drag_from = None

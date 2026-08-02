@@ -38,6 +38,25 @@ ANGLE = 8
 COMPOSITE = 9
 POINT = 10
 
+# Roi.java:50 — `public static final int CONSTRUCTING=0, MOVING=1, RESIZING=2,
+#                    NORMAL=3, MOVING_HANDLE=4; // States`
+#
+# A *different* five-value space from the eleven types above, and the two are easy to
+# confuse because both are small ints on a Roi: `CONSTRUCTING` is 0 and so is
+# `RECTANGLE`. Measured off the running instance rather than read
+# (`docs/wayfinder/roi-popup-env.tsv`), because a transcription that swapped two of these
+# would silently change which arm of `image_canvas.popup_for` a click takes.
+#
+# The state a Roi is *born* in depends on which constructor made it, which is the whole
+# reason `image_canvas.popup_for` can distinguish a finished polygon from one still being
+# clicked out: `Roi(x,y,w,h)` sets NORMAL (`:163`) and `Roi(sx,sy,imp)` — the one a drag
+# uses — sets CONSTRUCTING (`:215`). Both measured, 3 and 0.
+CONSTRUCTING = 0
+MOVING = 1
+RESIZING = 2
+NORMAL = 3
+MOVING_HANDLE = 4
+
 # Roi.java:72 — `protected static Color ROIColor =
 #                    Prefs.getColor(Prefs.ROICOLOR, Color.yellow);`
 # A *preference* with yellow as its default, and one that genuinely persists:
@@ -99,6 +118,18 @@ class Roi:
     fill_color: tuple[int, int, int] | None = None
     xs: tuple[int, ...] = ()
     ys: tuple[int, ...] = ()
+    #: `Roi.state` (`Roi.java:50`), one of the five constants above. **Not a type** — see
+    #: the comment on them.
+    #:
+    #: Here because two of `handlePopupMenu`'s four arms read it (#104), and it is the
+    #: field that says whether a selection is *finished*. What PyFiji's canvas can put in
+    #: it is `NORMAL` and nothing else: `ui/canvas.py` builds its selection from a
+    #: finished drag, so `CONSTRUCTING` and `MOVING_HANDLE` are reachable through
+    #: `image_canvas.popup_for`'s and `long_click_outcome`'s own parameters and not from a
+    #: gesture. That is a narrower claim than *"the arm is dead"* — the rule is asserted
+    #: over every state, the wiring can only supply one — and saying which half is which
+    #: is the point (`CONTEXT.md`'s twelfth caution).
+    state: int = NORMAL
 
     def color(self):
         """Roi.getStrokeColor falling back to Roi.getColor — the per-Roi colour
@@ -128,12 +159,41 @@ class Roi:
         rectangle and no field to set, so the branch has no way to be reached.
 
         First needed by `maximum_finder`, which filters its coordinate list on
-        `roi.contains(x, y)` (`MaximumFinder.java:764`).
+        `roi.contains(x, y)` (`MaximumFinder.java:764`); it is also the gate on
+        `handlePopupMenu`'s ROI-popup arm (#104), where the half-open box means a right
+        click on the outline's *right or bottom* edge gets the image popup and one on the
+        left or top edge gets the ROI popup. Measured at all eight neighbours of a
+        `Roi(8,8,20,16)` in `docs/wayfinder/roi-popup-env.tsv`.
         """
         if self.width <= 0 or self.height <= 0:
             return False
         return (self.x <= x < self.x + self.width
                 and self.y <= y < self.y + self.height)
+
+    def size(self):
+        """`Roi.size()`, Roi.java:2697-2699 — `getFloatPolygon().npoints`.
+
+        The **vertex** count, not an area and not a byte size. Its one caller here is the
+        long click's `unchanged` test (`ImageCanvas.java:1260-1262`), which uses it to
+        tell a polygon that gained a point in place from one that did not move at all.
+
+        Three answers, because `getFloatPolygon` is overridden per family and PyFiji's one
+        class carries a `type` where ij1 has subclasses:
+
+          * the polygon family returns its own `nPoints`, which is `xs` here;
+          * `Line.getFloatPolygon` returns the **two** endpoints;
+          * the base `Roi` — rectangle, oval — returns the box's four corners, which is
+            the `4` measured for `new Roi(8,8,20,16)`.
+
+        A `POINT` roi is in the polygon family (`PointRoi extends PolygonRoi`), so a
+        one-point selection answers 1 through the first arm — which is what makes
+        `size2<=1` at `:1264` mean *"a click, not a drag"*.
+        """
+        if self.xs:
+            return len(self.xs)
+        if self.type == LINE:
+            return 2
+        return 4
 
 # Roi.java:1444-1486 (drawHandle) — a black square with a white square inside.
 HANDLE_OUTER = (0, 0, 0)             # Roi.java:1473 — g.setColor(Color.black)
