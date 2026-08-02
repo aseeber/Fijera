@@ -468,7 +468,33 @@ And **extend the grep to the static initialiser of every class the script names*
 to the method under test. The general form: a field initialiser and a loaded default can
 disagree, and which one is in force is a property of the *session*, not of the code.
 
-Fifty-six standing cautions. A line can be redundant in the original and still worth
+**And a constant no code reads is a constant no test defends (#87).** #89 transcribed
+`PlugInFilter.NO_CHANGES` as `0x20` — the bit's *position in the list* rather than its
+value, which is 128 — and wrote a test asserting the wrong sum. Nothing failed, because the
+only consumer of a setup flag is `PlugInFilterRunner` and that row is waiting on exactly
+that mechanism; the error surfaced only when a **second** filter needed the same table.
+Two habits. **When a transcribed value has no reader yet, give it one home rather than a
+better test** — twenty bits with a citation each, in `ij1/plugin_filter.py`, because the
+third filter was one ticket away from producing a fourth answer. And **treat "no caller
+reaches this yet" as a reason to be more careful with the value, not less**: a constant is
+the one kind of transcription a reference cannot check, since nothing observable depends on
+it until the mechanism that reads it exists.
+
+**And a NaN's payload can be the compiler's choice, not the platform's (#87).** #89 found
+that `0.0/0.0` gives x86's sign-set `0xffc00000` rather than a specified pattern, so a
+reference row depending on it measures the CPU. One level down: *which* of two NaNs survives
+`a + b` is the JLS's one open question about float arithmetic, and on x86 the answer is
+whichever operand the register allocator put in the destination — so **ij1 gives both
+answers for one line of source**, `0x7fc0dead` at one output index and `0xffc00000` at
+another, in a single method in a single run. Two habits. **Before reproducing a bit pattern,
+check whether the original reproduces itself** — two indices of one call disagreeing is
+cheaper evidence than any amount of operand-order archaeology, and two attempted fixes were
+spent before that check was made. And **excuse an unspecifiable column by a rule over the
+row's own data, never by a list of row numbers**: *"the output carries more than one NaN
+payload"* covers a specimen added next year, keeps the other columns at full strength, and
+prints its own count.
+
+Fifty-eight standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are

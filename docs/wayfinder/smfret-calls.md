@@ -202,7 +202,7 @@ waits on them or does not, which is
 | --- | --- | --- |
 | `File ▸ Save As ▸ Tiff...` | 12 | [#89](https://github.com/aseeber/PyFiji/issues/89) **— built** |
 | `Image ▸ Duplicate...` | 13 | [#94](https://github.com/aseeber/PyFiji/issues/94) |
-| `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) |
+| `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) **— built** |
 | `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) **— built** |
 | `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) |
 | `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) |
@@ -233,6 +233,19 @@ own reading, *"the port needs the path arm without the dialog"*, landing exactly
 predicted. Findings in `docs/wayfinder/tiff-writer.md`; the biggest of them is that the
 byte order is a **preference** whose loaded default is big-endian, so a port that assumed
 little-endian would have written 12 files nothing agreed with.
+
+**Four of the eleven, and the fourth is the tightest pair on the page.**
+[#87](https://github.com/aseeber/PyFiji/issues/87) built `GaussianBlur`, and the `door`
+group of its 546-row reference turns *"yes, exactly"* above from a source read into an
+assertion: `ip.blurGaussian(sigma)`, the two- and four-argument `blurGaussian` and the menu
+row's own `run(ip)` return the same digest on the same pixels at every sigma and every
+pixel type. So the seven blur calls **have their implementation**, and this page's claim
+that the port *"should not reach for `scipy.ndimage.gaussian_filter` here"* is now backed by
+6504 agreeing cells rather than by a reading of two expressions. The row refuses at
+`PlugInFilterRunner` for the third time, which is the same mechanism all three built
+filters wait on. Findings in `docs/wayfinder/gaussian-blur.md`; the largest of them is that
+`snapshot()` is not read-only, so whether a blurred 32-bit image reports its pre- or
+post-blur display range depends on whether the user had a selection.
 
 And one new map ticket, because the mechanism column above is a hole in the map's rule
 rather than an answer to it:

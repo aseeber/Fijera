@@ -669,9 +669,21 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: named here, because that is the one a click hits first; `FileSaver.get_path` names the
 #: other. The twelve smFRETanalyzer call sites reach neither, passing a path to the arm
 #: that is built.
+#: `Gaussian Blur...` (#87) is the third, and the first `ExtendedPlugInFilter`: on top of
+#: the runner its `showDialog` wants a *non-blocking* `GenericDialog` with a preview
+#: checkbox wired back to the runner, so the two mechanisms are the same one twice over
+#: rather than two in series. `ij1/gaussian_blur.py` is the class, 544 reference rows
+#: assert it, and the seven `ImageProcessor.blurGaussian(double)` calls smFRETanalyzer
+#: makes go through `image_processor.blur_gaussian` and touch no dialog at all.
+#:
+#: **All three are the same mechanism**, which is what ADR 0014 predicted when it named
+#: `PlugInFilterRunner` the single largest unbuilt one at 105 rows across 33 classes. This
+#: table is now the measured lower bound on that claim: three classes transcribed, three
+#: rows still refusing, one mechanism between them.
 MECHANISM_GAPS: dict[str, str] = {
     "Find Maxima...": "PlugInFilterRunner",
     "Tiff...": "PlugInFilterRunner",
+    "Gaussian Blur...": "PlugInFilterRunner",
 }
 
 #: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,

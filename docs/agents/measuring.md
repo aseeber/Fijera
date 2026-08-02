@@ -476,6 +476,17 @@ rows to 1040 and put all three under assertion; the alternative was three paragr
 findings doc saying *"unmeasured"*. Against a live Fiji that trade is a launch and a chance
 to lose the prefs file, and the gap usually wins. Here it costs less than writing the excuse.
 
+**And where the *input* is part of what is under test, build it in both languages rather
+than opening a file** ([#87](https://github.com/aseeber/PyFiji/issues/87)). `GaussianBlur`
+reads one preference, `Prefs.getThreads()`, so a reference that resolved `ij.io.Opener` to
+read a TIFF would have loaded the team's file and measured their thread count silently —
+and a TIFF also arrives carrying a *display range*, which is one of the things that
+reference is about. Both sides therefore build the specimens from the same list of
+`(y0, y1, x0, x1, value)` fills, `in_md5` joins them, and the env table records `ijPrefs` as
+empty **before and after** the whole sweep. That is stronger than #89's measured pair: the
+run does not acquire the ambient value at all, and proves it. Its cost is a recipe written
+twice, which is why it is worth it only where a file would launder the thing being measured.
+
 Two rules go with it. **Append, never insert** — the existing rows have to come back
 byte-identical or the re-run was a re-baselining, and `git diff --stat` showing only
 insertions is the check. And **the reference's own shape is part of its evidence**: assert
@@ -635,7 +646,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fifty-six standing cautions that
+files without Fiji or Python being the judge). And the fifty-eight standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for
