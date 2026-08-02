@@ -494,7 +494,35 @@ row's own data, never by a list of row numbers**: *"the output carries more than
 payload"* covers a specimen added next year, keeps the other columns at full strength, and
 prints its own count.
 
-Fifty-eight standing cautions. A line can be redundant in the original and still worth
+**And the precision regime can change between two lines of one loop body (#88).**
+`ArrayUtil.getVariance` accumulates `total += values[i]` and `total2 += values[i]*values[i]`
+into two `double`s in the same loop — but `values` is a `float[]`, so the first is a widening
+and the second is a **float32 multiply** that only then widens. At 1e7 that makes each
+squared term wrong by about 1e7 while `total*total/size` stays exact, and the difference of
+the two is the answer: the variance of three voxels whose true variance is 1/3 comes back
+**-1046224**. A transcription that squared in float64 would be more accurate and wrong by six
+orders of magnitude. So **read the type of every subexpression, not just the accumulator's** —
+`double x += a*b` over floats is a float multiply — and where a formula is numerically
+unstable, transcribe the instability rather than improving it.
+
+**And a public static can consume the object you handed it (#88).**
+`Filters3D.filter(stack, ...)` on an RGB stack reaches `ChannelSplitter.splitRGB(stack,
+false)`, whose `inc = keepSource?1:0` keeps the read index at 1 and calls `deleteSlice(1)`
+once per slice — so a call that looks like a pure function returns a new stack and leaves the
+argument **empty**. One character decides it. Two habits: before calling a library static,
+ask what it does to its arguments and not only what it returns; and give a reference a column
+for the **input's state after the call**, on every row rather than only on the rows where it
+is expected to move, so the difference is a measurement instead of an expectation.
+
+**And the second instance of #28's maintenance-comment rule is a `FIXME` (#88).**
+`Filters3D`'s own `FIXME` asks two questions — whether the x/y radius should be 0.5, and how
+edge slices are handled — and both were answerable by measuring the class rather than by
+reasoning about it: 0.5 builds a 27-cell kernel with **one** cell set (so it is the identity,
+and so is 0.9), and edge voxels get a **smaller divisor** rather than padded samples. A
+source's own FIXME is a list of the questions its author could not settle, which makes it the
+cheapest place to point an instrument.
+
+Sixty-one standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are

@@ -148,7 +148,21 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: transcription and prose for `Process ▸ Image Calculator...` — four blitters, eight
 #: conversions, the coercion layer and 59 tests. Neither is specimen bytes; both are text that
 #: makes a command's whole observable diffable with no Fiji in the checkout.
-TRACKED_BYTES = 11_603_142
+#:
+#: **#87 and #88 moved it 9.9% between them**, to 12.17 MiB — and *the staging habit went
+#: unfollowed a third time*, which is the part worth recording. #87's commit alone was a 6.6%
+#: move and left this assertion **red at `HEAD`**; #88's suite run found it there, three
+#: paragraphs of prediction and one worked example later. So the habit is not landing as a
+#: note, and the honest reading is that it needs to be mechanical: either a hook, or the
+#: figure re-measured as part of the commit rather than before it. Until then, **run the suite
+#: once more after `git add`** is the fourth time of asking.
+#:
+#: What the 9.9% bought, in two parts, and neither is specimen bytes. #87: 546 reference rows
+#: of ij1's own Gaussian blur (135 KB) plus about 3,200 lines of transcription, prose and
+#: tests. #88: 734 rows of its own three-dimensional filters (178 KB) plus about 3,000 more
+#: for `Filters3D`, `StackProcessor`, `ArrayUtil` and `ImageStack` — which between them are
+#: the five `Process ▸ Filters` rows a click can now run.
+TRACKED_BYTES = 12_757_234
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

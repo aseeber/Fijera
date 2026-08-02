@@ -903,6 +903,34 @@ def auto_run_examples() -> bool:
     return bit(AUTO_RUN_EXAMPLES_BIT)
 
 
+def get_threads() -> int:
+    """Prefs.getThreads, Prefs.java:690-699 — and the answer is a machine property.
+
+        if (threads==0) {
+            threads = getInt(THREADS, 0);
+            int processors = Runtime.getRuntime().availableProcessors();
+            if (threads<1 || threads>processors)
+                threads = processors;
+        }
+        return threads;
+
+    So a stored 0, a stored 99 on an 8-core box and no stored key at all all give the
+    core count, and only a value in `1..processors` survives. The caching into the static
+    is ij1's and is why `measuring.md` §3 says an ambient value cannot be read twice in
+    one JVM; PyFiji has no such static, because `set` already gives a session override and
+    `os.cpu_count()` cannot change under a running process.
+
+    `os.cpu_count()` is `Runtime.availableProcessors()`'s counterpart and `or 1` covers
+    its documented `None`, which Java's cannot return.
+    """
+    import os
+    processors = os.cpu_count() or 1
+    threads = int(get(THREADS))
+    if threads < 1 or threads > processors:
+        threads = processors
+    return threads
+
+
 def reset() -> None:
     """Back to defaults with no file — a fresh launch on a machine with no prefs.
     Tests rely on this, and on it clearing the read log so `load` can be called.
@@ -1151,6 +1179,41 @@ DIV_BY_ZERO_VALUE = Key(
          "initialiser, the first of those here: the value is fixed for the life of the "
          "JVM, so a teammate who changes it in `Misc...` does not change a running "
          "session's division.",
+)
+
+THREADS = Key(
+    "threads", 0,
+    load="Prefs.java:691-699, Prefs.getThreads() — lazily, into a static",
+    save="Prefs.java:507, and only `if (threads>1)`",
+    timing=CALL_SITE,
+    parse=parse_int,
+    note="How many threads a `PlugInFilter` or a 3D filter splits a stack across, and "
+         "**the first key here whose default is not a value but a machine property** "
+         "(#88). `getThreads()` reads `getInt(THREADS, 0)` and then\n"
+         "`if (threads<1 || threads>processors) threads = processors`, so 0 — the "
+         "state of every install that has never opened `Edit ▸ Options ▸ Memory & "
+         "Threads...` — means `Runtime.availableProcessors()`, which is **24** on this "
+         "desktop and something else on the next one. `get_threads` below is that "
+         "function rather than this key's value, and nothing should read the key "
+         "directly.\n"
+         "\n"
+         "Absent from the team's file, and the absence is structural rather than "
+         "incidental: `savePreferences` writes it only `if (threads>1)`, and `threads` "
+         "stays at its field initialiser 0 until something calls `getThreads()`. So a "
+         "Fiji that has never run a threaded filter never writes the key, and a Fiji "
+         "that has writes whatever its own core count was.\n"
+         "\n"
+         "**It reaches no pixel, and that is measured rather than assumed.** "
+         "`Filters3D.filter` uses it as the divisor of `dec = ceil(depth/n_cpus)` "
+         "(`Filters3D.java:99-102`), so it decides which slices each thread takes — and "
+         "`docs/wayfinder/filters3d-reference.tsv`'s `threads` group runs the same "
+         "filter at 1, 2, 3, 5, 9 and 24 and gets byte-identical stacks, on three "
+         "specimens and three statistics. What it *does* reach is the progress bar: "
+         "`filter3D` reports progress only from the chunk starting at 0 and against "
+         "that chunk's own end (`StackProcessor.java:289`), so more threads make the "
+         "bar finish sooner and stop. `GaussianBlur.java:277` is the other reader; #87 "
+         "left it unread because its transcription is single-threaded, and this key is "
+         "where that gap closes.",
 )
 
 # ---------------------------------------------------------------------------
