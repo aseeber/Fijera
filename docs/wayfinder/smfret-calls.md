@@ -203,7 +203,7 @@ waits on them or does not, which is
 | `File ▸ Save As ▸ Tiff...` | 12 | [#89](https://github.com/aseeber/PyFiji/issues/89) |
 | `Image ▸ Duplicate...` | 13 | [#94](https://github.com/aseeber/PyFiji/issues/94) |
 | `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) |
-| `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) |
+| `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) **— built** |
 | `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) |
 | `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) |
 | `Process ▸ Find Maxima...` | 1 | [#85](https://github.com/aseeber/PyFiji/issues/85) |
@@ -211,6 +211,16 @@ waits on them or does not, which is
 | `Image ▸ Color ▸ Merge Channels...` | 1 | [#90](https://github.com/aseeber/PyFiji/issues/90) |
 | `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | 1 | [#91](https://github.com/aseeber/PyFiji/issues/91) |
 | `Process ▸ Math ▸ Multiply...` | 1 | [#95](https://github.com/aseeber/PyFiji/issues/95) |
+
+> **Two of the eleven have landed.**
+> [#85](https://github.com/aseeber/PyFiji/issues/85) built `MaximumFinder`'s maxima half —
+> the plugin's own overload, which is what the pair check above rests on — and left the
+> row refusing for want of a `PlugInFilterRunner`.
+> [#86](https://github.com/aseeber/PyFiji/issues/86) built `Process ▸ Image Calculator...`
+> whole, row and static both: 1040 measured cells, all five option strings the plugin uses,
+> and the in-place arm the `"add"` call in the per-spot loop needs. Findings in
+> `docs/wayfinder/image-calculator.md`. The port's decision is still
+> [#83](https://github.com/aseeber/PyFiji/issues/83)'s.
 
 And one new map ticket, because the mechanism column above is a hole in the map's rule
 rather than an answer to it:

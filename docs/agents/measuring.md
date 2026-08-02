@@ -439,6 +439,23 @@ Against a live Fiji that is four launches, and each one is a chance to lose the 
 Back up `IJ_Prefs.txt` and verify it anyway. It costs nothing and the day the classpath
 gains a jar that *does* reach `Prefs` is the day the habit earns its keep.
 
+**And when the instrument is this cheap, widen the reference rather than name the gap**
+([#86](https://github.com/aseeber/PyFiji/issues/86)). Its reference swept 14 image pairs and
+was complete against everything the ticket's research pass could think to ask. The
+*transcription* pass then found three arms no pair reached — `TypeConverter.convertFloatToShort`,
+`convertToShort`'s RGB branch and `ShortProcessor.copyBits`' `temporaryFloat` — all three
+being a 16-bit **destination** against a source of another type, which none of the fourteen
+was. Two pairs appended to `PAIRS` and one four-second re-run took the reference from 910
+rows to 1040 and put all three under assertion; the alternative was three paragraphs in a
+findings doc saying *"unmeasured"*. Against a live Fiji that trade is a launch and a chance
+to lose the prefs file, and the gap usually wins. Here it costs less than writing the excuse.
+
+Two rules go with it. **Append, never insert** — the existing rows have to come back
+byte-identical or the re-run was a re-baselining, and `git diff --stat` showing only
+insertions is the check. And **the reference's own shape is part of its evidence**: assert
+the pair/operator/modifier counts in the suite, because a reference that has quietly lost a
+column still reports *"every cell agrees"*.
+
 **It reaches the AWT *peers* too, which is more than Java2D.** `tools/awt_dialog_peers.js`
 builds real `Label`, `Button`, `TextField`, `Choice` and `Checkbox` components in a
 `Frame`, `pack()`s it and reads `getPreferredSize()` — so the numbers are **Windows'**
@@ -592,7 +609,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the fifty-four standing cautions that
+files without Fiji or Python being the judge). And the fifty-five standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

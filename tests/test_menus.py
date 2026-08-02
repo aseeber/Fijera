@@ -2616,6 +2616,13 @@ ROI_POPUP_LEAVES = 8
 BARE_ROWS_WITH_TEAM_PREFS = 600 + ROI_POPUP_LEAVES
 ROWS_WITH_INSTALL = 1274 + ROI_POPUP_LEAVES
 
+#: How many rows a click **runs** — `command_survey.PARTITION`'s `"runs"` bucket — on the
+#: vendored floor with the team's preferences, before #86. A term of its own rather than a
+#: literal inside the partition assertion, because it is the number a built row moves and
+#: `NotBuilt` is the number it moves *off*: the two have to be asserted together or a row
+#: that was registered and left refusing keeps the sum right and both halves wrong.
+RUNNING_ROWS = 51
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -2881,8 +2888,17 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # moves this number and no other. It counts them a second time on purpose — the
     # partition is over *rows PyFiji shows* and `Measure` is now two rows, at
     # `Analyze > Measure` and at `<roipopup> > Measure`.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES
+    # **And `- 1` for `Process ▸ Image Calculator...`** (#86), which is the first term to
+    # come *off* this number: the row is built, so it leaves `NotBuilt` for `built` and the
+    # sum above is unmoved. Spelled as a subtraction rather than folded into the 365,
+    # because 365 is what the bar refused before any of this and a row built tomorrow
+    # should read as another `- 1` and not as a new literal nobody can date.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 1
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
+    # The other side of that subtraction, asserted rather than inferred from the sum: a
+    # mutation that registered the row and left it refusing would keep the total right.
+    assert counted["runs"] == RUNNING_ROWS + 1, (
+        "Image Calculator... is built as of #86; every other running row predates it")
 
 
 # ---------------------------------------------------------------------------

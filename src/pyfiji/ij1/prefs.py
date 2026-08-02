@@ -1117,6 +1117,42 @@ IMPORT_SEQUENCE_DIR = Key(
          "and why that reading is an assertion rather than a precaution.",
 )
 
+DIV_BY_ZERO_VALUE = Key(
+    "div-by-zero", float("inf"),
+    load="FloatBlitter.java:14-18, a static initialiser BLOCK",
+    save="Prefs.java:505, from FloatBlitter.divideByZeroValue",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="What `Process ▸ Image Calculator...`'s Divide writes where the divisor is "
+         "zero, on 32-bit pixels only — and **the first key here that reaches a pixel "
+         "value** rather than a size, a colour or a dialog default (#86).  Settable from "
+         "`Edit ▸ Options ▸ Misc...`.\n"
+         "\n"
+         "**The default disables the feature it names.** The static block reads it with "
+         "`Float.POSITIVE_INFINITY` as the fallback and `DIVIDE` branches on "
+         "`!Float.isInfinite(divideByZeroValue)` (`FloatBlitter.java:51`) — so at the "
+         "default the special case is *off* and float division runs IEEE-style, giving "
+         "`-Infinity`, `Infinity` and `NaN`, all three measured at `(0,0)`, `(6,0)` and "
+         "`(3,0)` of the reference's `a32 / b32` rows. Any *finite* value turns the arm "
+         "on. The team's file says `div-by-zero=Infinity`, which is ij1's own default, so "
+         "nothing moves on their install — and `docs/wayfinder/image-calculator.md` names "
+         "the other arm as the reference's one unmeasured branch.\n"
+         "\n"
+         "**And one specific stored value is silently rewritten into the sentinel.** "
+         "`:16-17` is `if (divideByZeroValue==Float.MAX_VALUE) divideByZeroValue = "
+         "Float.POSITIVE_INFINITY`, so a file holding `3.4028235E38` behaves exactly like "
+         "one holding `Infinity`. `blitter.divide_by_zero` carries that line, and it is "
+         "why the two spellings cannot be told apart from the pixels.\n"
+         "\n"
+         "Undotted, so `Prefs.getDouble` reads it straight rather than through the dotted "
+         "`ijPrefs` chain. `parse_double` is `Tools.parseDouble`, which accepts "
+         "`Infinity` and `NaN` — this key is why that acceptance matters rather than "
+         "being trivia. And the load site is a `static {}` **block** rather than a field "
+         "initialiser, the first of those here: the value is fixed for the life of the "
+         "JVM, so a teammate who changes it in `Misc...` does not change a running "
+         "session's division.",
+)
+
 # ---------------------------------------------------------------------------
 # In the registry for the evidence, not read: no `parse`.
 # ---------------------------------------------------------------------------

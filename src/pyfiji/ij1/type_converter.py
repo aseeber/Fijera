@@ -1,10 +1,26 @@
 """TRANSCRIPTION — ij/process/TypeConverter.java, one pixel type to another.
 
-Only the 16-bit-to-8-bit path is here, which is the one milestone 1 needs
-(`docs/wayfinder/first-milestones.md`). `TypeConverter` also converts float and
-RGB to byte, byte and float to short, and anything to float and RGB; each is a
-separate method and none is reachable from `Image ▸ Type ▸ 8-bit` on a 16-bit
-image.
+**All eight per-pair conversions and all four public dispatchers**, as of
+[#86](https://github.com/aseeber/PyFiji/issues/86). Until then only the 16-bit-to-8-bit
+path was here, which is the one milestone 1 needed
+(`docs/wayfinder/first-milestones.md`) — and it stayed the only one because
+`Image ▸ Type ▸ 8-bit` on a 16-bit image reaches no other. `Process ▸ Image Calculator...`
+reaches **all eight**, because every `copyBits` coerces its source first and the four
+processors coerce differently; `docs/wayfinder/image-calculator.md` §1 is the finding and
+this module is where it lands.
+
+The four public methods take and return an `image_processor.Plane`, because ij1's take
+and return an `ImageProcessor` and the fields they read off it — display range, colour
+model, calibration table — are exactly what a bare array cannot carry. The two functions
+that predate #86 keep their array signatures: `image_converter` calls them and their
+arguments are already the fields ij1 reads.
+
+**Two of the eight needed the reference widened to reach them**, and that is the whole
+argument for a `jjs` instrument over a Fiji launch: `convertFloatToShort` and
+`convertToShort`'s RGB arm are both a 16-bit *destination* with a source of another type,
+and the 14 pairs #86 first measured had no such pair. Adding `a16 / a32` and `a16 / rgb`
+cost one four-second re-run with no window and no `IJ_Prefs.txt` in reach, so the two
+arms are asserted rather than named as gaps.
 
 THE SAME ARITHMETIC APPEARS TWICE IN ij1, AND THAT IS LOAD-BEARING
 ==================================================================
@@ -32,6 +48,10 @@ carries the branch and this does not.
 from __future__ import annotations
 
 import numpy as np
+
+from pyfiji.ij1 import float_processor, lut
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.image_processor import Plane
 
 
 def convert_short_to_byte(pixels16, dmin, dmax, do_scaling=True):
@@ -150,3 +170,267 @@ def convert_rgb_to_byte(packed):
     # bits. Nothing here exceeds 255.5, so the mask cannot fire and `astype(np.uint8)`
     # after a truncation is the same operation.
     return (r * rw + g * gw + b * bw + 0.5).astype(np.int64).astype(np.uint8)
+
+
+def convert_float_to_byte(plane, do_scaling=True):
+    """TypeConverter.convertFloatToByte, TypeConverter.java:76-89 — **two arms**.
+
+        if (doScaling) {
+            byte[] pixels8 = ip.create8BitImage();
+            ByteProcessor bp = new ByteProcessor(ip.getWidth(), ip.getHeight(), pixels8);
+            bp.setColorModel(ip.getColorModel());
+            return bp;
+        } else {
+            ByteProcessor bp = new ByteProcessor(width, height);
+            bp.setPixels(0, (FloatProcessor)ip);
+            bp.setColorModel(ip.getColorModel());
+            bp.resetMinAndMax();        //don't take min&max from ip
+            return bp;
+        }
+
+    **The scaling arm is `create8BitImage()`, which is already transcribed** — as
+    `float_processor.to_display`, the method the canvas reaches. `float_processor`'s own
+    docstring used to call the no-argument `create8BitImage()` override at `:211-212` a
+    named absence *"reached by `Image ▸ Type ▸ 8-bit` and not by the canvas"*; #86 is the
+    caller that makes it live, and it turns out to be the same three lines under a
+    different name. So the display range of a 32-bit **source** decides an 8-bit
+    Image Calculator's answer, and nothing in the option string mentions it.
+
+    The non-scaling arm is `ByteProcessor.setPixels(int, FloatProcessor)` and it is
+    `byte_processor.set_pixels_from_float` — a different rounding rule (`+0.5f` in
+    **float32**, then two clamps) and no range at all. `convertToRGB` is the only caller
+    that could reach it and it hard-codes `doScaling=true` (`ImageProcessor.java:2500`),
+    so on every path Image Calculator takes this argument is true. Transcribed because
+    `ImageConverter.setDoScaling(false)` is public API, exactly as
+    `convert_short_to_byte`'s own `do_scaling=False` arm is.
+    """
+    from pyfiji.ij1 import byte_processor
+
+    if do_scaling:                                          # :77-81
+        lo, hi = plane.range()
+        pixels8 = float_processor.to_display(plane.pixels, lo, hi)
+        return Plane(pixels8, GRAY8, palette=plane.palette)
+    # :83-87. `resetMinAndMax` on a ByteProcessor is `setMinAndMax(0,255)`
+    # (`ByteProcessor.java:476-478`), which is `Plane`'s unset answer for the type — so
+    # it is spelled as leaving the range unset rather than as storing 0..255, and the
+    # comment ij1 puts on that line is *"don't take min&max from ip"*.
+    pixels8 = byte_processor.set_pixels_from_float(plane.pixels)
+    return Plane(pixels8, GRAY8, palette=plane.palette)
+
+
+def convert_rgb_to_float(packed):
+    """TypeConverter.convertRGBToFloat, TypeConverter.java:123-139.
+
+        pixels32[i] = (float)(r*rw + g*gw + b*bw);
+
+    `convert_rgb_to_byte` above is the same weighted sum **plus `0.5` and a truncating
+    `(byte)` cast**; this one has neither, so it is not that function widened. Measured
+    at `(1,0)` of the `a8 / rgb` rows with `32-bit`: `17.33333396911621`, which is
+    `52/3` narrowed to float32 — the byte path gives 17 there and the difference is the
+    missing half.
+    """
+    a = np.asarray(packed)
+    rw, gw, bw = RGB_WEIGHTS
+    r = ((a >> 16) & 0xFF).astype(np.float64)
+    g = ((a >> 8) & 0xFF).astype(np.float64)
+    b = (a & 0xFF).astype(np.float64)
+    return float_processor.java_float(r * rw + g * gw + b * bw)
+
+
+def convert_byte_to_short(pixels8):
+    """TypeConverter.convertByteToShort, TypeConverter.java:159-165.
+
+        pixels16[i] = (short)(pixels8[i]&0xff);
+
+    No scaling, no range, no clamp — an 8-bit source into a 16-bit destination keeps its
+    own numbers. Which is the asymmetry `docs/wayfinder/image-calculator.md` §1 names:
+    the *other* direction, a 16-bit source into an 8-bit destination, is scaled by the
+    source's display range.
+    """
+    return np.asarray(pixels8).astype(np.uint16)
+
+
+def convert_float_to_short(plane, do_scaling=True):
+    """TypeConverter.convertFloatToShort, TypeConverter.java:168-189.
+
+        double min = ip.getMin(), max = ip.getMax();
+        if ((max-min)==0.0) scale = 1.0; else scale = 65535.0/(max-min);
+        for (...) {
+            if (doScaling) value = (pixels32[i]-min)*scale; else value = pixels32[i];
+            if (value<0.0) value = 0.0;
+            if (value>65535.0) value = 65535.0;
+            pixels16[i] = (short)(value+0.5);
+        }
+
+    Four things this does not share with any sibling:
+
+    * **`scale` is computed whether or not it is used** and the `(max-min)==0` guard
+      returns `1.0` rather than an infinity — so unlike `float_processor.to_display`,
+      which divides by zero and lets IEEE answer, a collapsed range here is a no-op.
+    * **`65535.0/(max-min)`**, with no `+1` in the divisor and no `256`. A fifth
+      display-range formula, and none of the four in `float_processor`'s docstring.
+    * **Both clamps are on the same side of the multiply** — after it, unlike
+      `convert_short_to_byte`, whose lower clamp is before.
+    * **`(short)(value+0.5)` is round-half-up then a truncating narrowing cast**, so
+      65535.0 stays 65535 only because the clamp got there first.
+
+    `ShortProcessor.copyBits` passes `doScaling=false` (`ShortProcessor.java:458`), so
+    Image Calculator takes the second arm and `scale` is dead on this path — which is
+    also why a 32-bit source into a 16-bit destination **truncates** rather than
+    rescaling. The `a16 / a32` pair of the reference is what asserts it.
+    """
+    a = float_processor.java_float(plane.pixels).astype(np.float64)
+    lo, hi = plane.range()
+    scale = 1.0 if (hi - lo) == 0.0 else 65535.0 / (hi - lo)    # :174-177
+    value = (a - lo) * scale if do_scaling else a               # :180-183
+    # `if (value<0.0)` and `if (value>65535.0)` are both false for NaN, which then
+    # reaches `(short)(NaN+0.5)` — Java's narrowing cast of a NaN is 0.
+    value = np.where(value < 0.0, 0.0, value)                   # :184
+    value = np.where(value > 65535.0, 65535.0, value)           # :185
+    return (float_processor.java_int(value + 0.5) & 0xFFFF).astype(np.uint16)   # :186
+
+
+def convert_byte_to_float(pixels8, c_table=None):
+    """TypeConverter.convertByteToFloat, TypeConverter.java:211-225.
+
+        if (cTable!=null && cTable.length==256)
+            pixels32[i] = cTable[pixels8[i]&255];
+        else
+            pixels32[i] = pixels8[i]&255;
+
+    **The length test is a second condition and not a sanity check**: a calibration
+    table built for a 16-bit image is 65536 long (`Calibration.java:389`), so handing one
+    to an 8-bit plane silently takes the uncalibrated arm rather than raising or
+    truncating.
+    """
+    a = np.asarray(pixels8)
+    if c_table is not None and len(c_table) == 256:              # :216
+        return float_processor.java_float(np.asarray(c_table)[a])
+    return float_processor.java_float(a.astype(np.float64))      # :221
+
+
+def convert_short_to_float(pixels16, c_table=None):
+    """TypeConverter.convertShortToFloat, TypeConverter.java:231-245 — the same shape
+    at 65536, and **the one conversion a signed-16-bit image depends on**.
+
+    `ImagePlus.getProcessor` installs the table whenever `cal.calibrated()`
+    (`ImagePlus.java:982-985`), and a signed 16-bit calibration is `STRAIGHT_LINE` with
+    coefficients `(-32768.0, 1.0)` — so `cTable[0]` is `-32768f` and the reference's
+    `signed16 / b16` rows start there. Without the table those rows would come back at 0
+    and every one of the 65 would be wrong in the same direction, which is the kind of
+    agreement that reads as correct.
+    """
+    a = np.asarray(pixels16)
+    if c_table is not None and len(c_table) == 65536:            # :235
+        return float_processor.java_float(np.asarray(c_table)[a])
+    return float_processor.java_float(a.astype(np.float64))      # :240
+
+
+# ---------------------------------------------------------------------------
+# TypeConverter.java:33-46, :142-156, :192-205 and :248-255 — the four public
+# methods, each a `switch` over the constructor's type dispatch (`:20-27`).
+# ---------------------------------------------------------------------------
+
+def convert_to_byte(plane, do_scaling):
+    """TypeConverter.convertToByte, TypeConverter.java:33-46.
+
+    `case BYTE: return ip` — **the same object, not a copy** (`:35-36`), which no other
+    arm is. `ByteProcessor.copyBits` relies on it: an 8-bit source into an 8-bit
+    destination costs no array.
+    """
+    if plane.image_type in (GRAY8, COLOR_256):                  # :35-36
+        return plane
+    if plane.image_type == GRAY16:                              # :37-38
+        lo, hi = plane.range()
+        pixels8 = convert_short_to_byte(plane.pixels, lo, hi, do_scaling)
+        # `:63` passes `getCurrentColorModel()` and `:71` passes `getColorModel()`;
+        # the two differ only when a threshold has installed a display LUT, which
+        # PyFiji has no thresholds to install.
+        return Plane(pixels8, GRAY8, palette=plane.palette)
+    if plane.image_type == GRAY32:                              # :39-40
+        return convert_float_to_byte(plane, do_scaling)
+    # :41-42 — `convertRGBToByte` ignores `doScaling` for a ColorProcessor, because its
+    # first branch tests `getNChannels()==1` and that is hard-coded 3
+    # (`ColorProcessor.java:1418-1421`). And `:116` passes the colour model as **null**,
+    # so the result carries the default grey ramp; see `convert_rgb_to_byte`.
+    return Plane(convert_rgb_to_byte(plane.pixels), GRAY8, palette=None)
+
+
+def convert_to_short(plane, do_scaling):
+    """TypeConverter.convertToShort, TypeConverter.java:142-156.
+
+    **The RGB arm is two conversions and it reassigns the instance field** (`:151-152`):
+
+        case RGB:
+            ip = convertRGBToByte();
+            return convertByteToShort();
+
+    So an RGB source into a 16-bit destination goes through the *weighted 8-bit mean*
+    first and arrives capped at 255 — it is not an RGB-to-16-bit conversion at all. The
+    reassignment is what makes the second call see the byte pixels, and a transcription
+    that called `convertByteToShort` on the original would read three samples as one
+    packed int.
+    """
+    if plane.image_type in (GRAY8, COLOR_256):                  # :144-145
+        return Plane(convert_byte_to_short(plane.pixels), GRAY16,
+                     palette=plane.palette)
+    if plane.image_type == GRAY16:                              # :146-147
+        return plane
+    if plane.image_type == GRAY32:                              # :148-149
+        return Plane(convert_float_to_short(plane, do_scaling), GRAY16,
+                     palette=plane.palette)
+    grey = convert_rgb_to_byte(plane.pixels)                    # :151
+    return Plane(convert_byte_to_short(grey), GRAY16, palette=None)      # :152
+
+
+def convert_to_float(plane, c_table=None):
+    """TypeConverter.convertToFloat, TypeConverter.java:192-205.
+
+    `case FLOAT: return ip` (`:198-199`) — the same object again, and it is why
+    `convertToFloatProcessor` needs its `duplicate()`
+    (`image_processor.convert_to_float_processor`).
+
+    `case RGB: return convertRGBToFloat()` (`:200-201`) — **no calibration table**, and
+    none is possible: an RGB plane has no index to look up.
+    """
+    if plane.image_type in (GRAY8, COLOR_256):                  # :194-195
+        return Plane(convert_byte_to_float(plane.pixels, c_table), GRAY32,
+                     palette=plane.palette)
+    if plane.image_type == GRAY16:                              # :196-197
+        return Plane(convert_short_to_float(plane.pixels, c_table), GRAY32,
+                     palette=plane.palette)
+    if plane.image_type == GRAY32:                              # :198-199
+        return plane
+    return Plane(convert_rgb_to_float(plane.pixels), GRAY32,    # :200-201
+                 palette=plane.palette)
+
+
+def convert_to_rgb(plane):
+    """TypeConverter.convertToRGB, TypeConverter.java:248-255.
+
+        if (type==RGB) return ip;
+        else {
+            ImageProcessor ip2 = ip.convertToByte(doScaling);
+            return new ColorProcessor(ip2.createImage());
+        }
+
+    **Two conversions, and the second goes through the colour model.**
+    `ip2.createImage()` draws the 8-bit plane through its `IndexColorModel`, and
+    `new ColorProcessor(Image)` grabs the result back as packed `0xFFrrggbb` — so the
+    palette decides the answer. On the grey ramp every entry is `r=g=b=i` and the round
+    trip is the identity, which is why `rgb / a8` records the same pixels a plain
+    grey-to-grey copy would; on an inverting LUT it would not.
+
+    `doScaling` is **true** for every caller (`ImageProcessor.java:2500`), so the 8-bit
+    step is scaled by the source's display range.
+    """
+    from pyfiji.ij1 import color_processor
+
+    if plane.image_type == COLOR_RGB:                           # :249-250
+        return plane
+    ip2 = convert_to_byte(plane, True)                          # :252
+    palette = lut.grayscale().palette if ip2.palette is None else ip2.palette
+    # `createImage()` then `new ColorProcessor(Image)`: index -> palette entry ->
+    # packed int. `pack_rgb` writes the `0xff` alpha the `PixelGrabber` reads back.
+    return Plane(color_processor.pack_rgb(np.asarray(palette)[ip2.pixels]),
+                 COLOR_RGB)

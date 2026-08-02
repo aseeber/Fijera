@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from pyfiji.ij1 import float_processor, image_plus
+
 
 def ramp(dmin, dmax):
     """ByteProcessor.setMinAndMax's index map, ByteProcessor.java:449-470.
@@ -84,3 +86,96 @@ def to_display(img8, dmin=0.0, dmax=255.0):
     grayscale base LUT the index *is* the grey.
     """
     return ramp(dmin, dmax)[np.asarray(img8)]
+
+
+def set_pixels_from_float(pixels32):
+    """`ByteProcessor.setPixels(int channelNumber, FloatProcessor fp)`,
+    ByteProcessor.java:1263-1280.
+
+        value = fPixels[i] + 0.5f;
+        if (value<0f) value = 0f;
+        if (value>255f) value = 255f;
+        pixels[i] = (byte)value;
+
+    **`+ 0.5f` in float32, not float64**, and the clamps are on the *rounded* value
+    rather than on the raw one — so a pixel at 255.4 clamps to 255 by the second test and
+    not by the cast. `channelNumber` is ignored, as ij1's own javadoc says: it exists so
+    the signature matches `ColorProcessor.toFloat`.
+
+    Two callers, and #86 is what made either reachable:
+
+    * `ByteProcessor.copyBits`'s `temporaryFloat` arm (`:493-496`) — MULTIPLY or DIVIDE
+      with a 32-bit source, computed in float and narrowed back here. That is the arm the
+      reference's `a8 / a32` rows assert.
+    * `TypeConverter.convertFloatToByte`'s non-scaling branch
+      (`TypeConverter.java:83-87`), which nothing on this path reaches — see there.
+
+    **The absence of a range is what separates it from a conversion.** `create8BitImage`
+    scales by the display window; this does not scale at all, so a float value of 300
+    becomes 255 where the conversion would have mapped the window's top to 255. Two ways
+    for a float to become a byte, in the same class, four hundred lines apart.
+    """
+    value = float_processor.java_float(np.asarray(pixels32)) + np.float32(0.5)   # :1274
+    value = np.where(value < np.float32(0), np.float32(0), value)                # :1275
+    value = np.where(value > np.float32(255), np.float32(255), value)            # :1276
+    # `(byte)` of a float is `(int)` then the low eight bits; every value is now in
+    # 0..255, so `java_int` and a mask agree — and `java_int` is what says NaN is 0.
+    return (float_processor.java_int(value) & 0xFF).astype(np.uint8)             # :1277
+
+
+def copy_bits(dst, src, xloc, yloc, mode):
+    """`ByteProcessor.copyBits`, ByteProcessor.java:488-500 — **the coercion, in full**.
+
+        boolean temporaryFloat = ip.getBitDepth()==32 && (mode==Blitter.MULTIPLY || mode==Blitter.DIVIDE);
+        if (temporaryFloat) {
+            FloatProcessor ipFloat = this.convertToFloatProcessor();
+            new FloatBlitter(ipFloat).copyBits(ip, xloc, yloc, mode);
+            setPixels(1, ipFloat);
+        } else {
+            ip = ip.convertToByte(true);
+            new ByteBlitter(this).copyBits(ip, xloc, yloc, mode);
+        }
+
+    Twelve lines, and `docs/wayfinder/image-calculator.md` §1 and §2 are both about them.
+
+    **`convertToByte(true)` — scaled.** So an 8-bit destination's answer depends on the
+    **display range of the source**, which is not an argument to Image Calculator and
+    appears nowhere in `ImageCalculator.java`. `ShortProcessor.copyBits` passes `false` on
+    the corresponding line. One word, two files, no comment on either.
+
+    **`temporaryFloat` is two of the fifteen modes on a condition about the *source*.**
+    So multiplying an 8-bit image by a 32-bit one is computed in float and narrowed back,
+    while *adding* them scales the source to 0..255 first — a different route through the
+    whole method for MULTIPLY and DIVIDE and the same route for the other thirteen. A
+    transcription with one coercion per destination type is right thirteen times out of
+    fifteen, which is the kind of wrong that passes a spot check.
+
+    **The blitter is constructed directly, so `FloatBlitter`'s own conversion is skipped
+    twice over.** `new FloatBlitter(ipFloat).copyBits(ip, ...)` bypasses
+    `FloatProcessor.copyBits`, and `ip` is a `FloatProcessor` already — `temporaryFloat`
+    said so — so `FloatBlitter.java:38-39` is dead on this path as well as on the other.
+
+    Returns the destination plane. `dst.pixels` is mutated in place either way, because
+    both `ByteBlitter`'s array and `setPixels`' are the processor's own; the return value
+    carries the display range `setPixels` stores and the argument cannot.
+    """
+    from pyfiji.ij1 import blitter, image_processor
+
+    temporary_float = (src.bit_depth == 32
+                       and mode in (blitter.MULTIPLY, blitter.DIVIDE))       # :491
+    if temporary_float:
+        ip_float = image_processor.convert_to_float_processor(dst)           # :493
+        blitter.float_blit(ip_float.pixels, src.pixels, xloc, yloc, mode)    # :494
+        dst.pixels[...] = set_pixels_from_float(ip_float.pixels)             # :495
+        # `setPixels`' last line is `setMinAndMax(fp.getMin(), fp.getMax())`
+        # (`:1279`), and `ByteProcessor.setMinAndMax` rounds
+        # (`ByteProcessor.java:436-437`) after returning early when `max<min`
+        # (`:434-435`).
+        lo, hi = ip_float.range()
+        if hi < lo:                                                         # :434-435
+            return dst
+        return dst.like(dst.pixels, dmin=float(image_plus.java_round_to_int(lo)),
+                        dmax=float(image_plus.java_round_to_int(hi)))
+    converted = image_processor.convert_to_byte(src, True)                   # :497
+    blitter.byte_blit(dst.pixels, converted.pixels, xloc, yloc, mode)        # :498
+    return dst

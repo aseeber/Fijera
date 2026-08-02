@@ -132,7 +132,23 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: across tickets and the ticket that trips it is not necessarily the one that should be asked
 #: to justify itself. The note above about staging applies again and is now twice-proven: both
 #: tickets ran a full green suite before `git add`, because `tracked_bytes` reads the index.
-TRACKED_BYTES = 10_781_542
+#:
+#: **#104 and #86 moved it 7.6% more**, to 11.07 MiB, and the staging
+#: habit above went unfollowed in between — so the figure is worth reading for that rather
+#: than for the bytes. #104 committed 2051 insertions including four reference assets, ran a
+#: green suite *before* `git add`, and left this assertion **red at `HEAD`** for the whole of
+#: the next ticket; #86's transcription pass found it there and fixed it on the way past. The
+#: docstring three paragraphs up predicted exactly this failure mode and predicting it was
+#: not enough, which is the argument for the habit being a step in the checklist rather than a
+#: note here: **run the suite once more after `git add`.**
+#:
+#: What the 7.6% bought, in two parts. #104: `roi-popup.tsv` plus its witness and env panes,
+#: the eight rows of the third menu surface and the measurement that settles which image they
+#: act on. #86: 260 more reference rows (four image pairs, +62 KB) and about 3,500 lines of
+#: transcription and prose for `Process ▸ Image Calculator...` — four blitters, eight
+#: conversions, the coercion layer and 59 tests. Neither is specimen bytes; both are text that
+#: makes a command's whole observable diffable with no Fiji in the checkout.
+TRACKED_BYTES = 11_603_142
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

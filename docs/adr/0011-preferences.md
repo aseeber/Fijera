@@ -322,3 +322,36 @@ in `prefsDir` (`:413`) and `prefs_path` recomputes per call. Unobservable today,
 one caller is `load` and it is called once, and caching it would be a behaviour change to
 an existing function that #46 did not ask for. `imagej_dir`'s capture is transcribed
 because *there* the divergence was reachable; this one is not.
+
+## Amendment (#86, 2026-08-01): the first key that reaches a pixel
+
+`div-by-zero` is in the registry as of
+[#86](https://github.com/aseeber/PyFiji/issues/86), and it is the first entry here whose
+value changes **pixel data** rather than a size, a colour, a dialog default or a folder.
+`Process ▸ Image Calculator...`'s Divide writes it where the divisor is zero on 32-bit
+pixels; the load site is `FloatBlitter.java:14-18`, a `static {}` **block** rather than a
+field initialiser, which is also the first of those.
+
+Decision 2's list of *read* keys grows to eight, and three things about this one are worth
+recording in the ADR rather than only in the registry note:
+
+* **The default disables the feature the key names.** `FloatBlitter` reads it with
+  `Float.POSITIVE_INFINITY` as the fallback and `DIVIDE` branches on
+  `!Float.isInfinite(divideByZeroValue)`, so at the default the special case is *off* and
+  float division runs IEEE-style. The team's own file records that default, so their
+  install and a bare one behave identically — which is why the 1040-row reference,
+  measured under `jjs` with **no preferences file loaded at all**, describes both.
+* **One specific stored value is silently rewritten into the sentinel.**
+  `if (divideByZeroValue==Float.MAX_VALUE) divideByZeroValue = Float.POSITIVE_INFINITY`
+  (`:16-17`), so `3.4028235E38` and `Infinity` cannot be told apart from the pixels.
+  `blitter.divide_by_zero` carries the line.
+* **Decision 1's no-write rule is inert here and the timing matters instead.** ij1 reads
+  this key once, in a static initialiser, and never re-reads it — so a teammate who changes
+  it in `Edit ▸ Options ▸ Misc...` does not change a *running* session's division either.
+  PyFiji's session-scoped `set` is therefore not a divergence on this key at all, which is
+  the first time that has been true of an entry here.
+
+The **other arm is unmeasured**: no `IJ_Prefs.txt` in this repo carries a finite value, so
+the branch that writes a sentinel pixel is asserted from unit tests and not from ij1's own
+bytes. `docs/wayfinder/image-calculator.md` names it as a specimen gap rather than leaving
+it to be discovered.

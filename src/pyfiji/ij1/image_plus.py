@@ -144,6 +144,51 @@ def java_round(x) -> int:
     return int(math.floor(float(x) + 0.5))
 
 
+#: `java.lang.Long`'s and `Integer`'s ranges, which `java_round_to_int` needs both of.
+LONG_MIN, LONG_MAX = -(2 ** 63), 2 ** 63 - 1
+_INT32 = 2 ** 32
+
+
+def java_round_to_int(x) -> int:
+    """`(int)Math.round(double)` — **two** narrowings, and both bite on an infinity.
+
+    `ByteProcessor.setMinAndMax:436-437` and `ShortProcessor.setMinAndMax:272-273` are both
+    this expression, and #86 is what made a non-finite argument reachable: a float
+    Image Calculator DIVIDE writes `±Infinity` where the divisor is zero, and
+    `byte_processor.copy_bits`' `temporaryFloat` arm then hands the resulting plane's range
+    to `setMinAndMax`. `java_round` alone raises `OverflowError` on it, which is Python's
+    answer and not ij1's.
+
+    Java's, per JLS §15.14 and `Math.round`'s contract:
+
+        Math.round(+Infinity)  ->  Long.MAX_VALUE   then (int) ->  -1
+        Math.round(-Infinity)  ->  Long.MIN_VALUE   then (int) ->   0
+        Math.round(NaN)        ->  0                then (int) ->   0
+
+    So a byte destination whose float intermediate ran from `-Infinity` to `+Infinity`
+    stores the display range **(0, -1)** — an inverted range ij1 arrives at by two
+    truncations rather than by any decision. Note the order: `if (max<min) return` runs
+    *before* the rounding (`ByteProcessor.java:434-435`), and `+Infinity < -Infinity` is
+    false, so the guard does not catch it.
+
+    Unobservable in the 1040-row reference, which records no display range — and
+    transcribed rather than clamped because the alternative is a crash on
+    `a8 / a32` Divide, which is a row the reference *does* have.
+    """
+    x = float(x)
+    if math.isnan(x):
+        rounded = 0
+    elif x == math.inf:
+        rounded = LONG_MAX
+    elif x == -math.inf:
+        rounded = LONG_MIN
+    else:
+        rounded = int(math.floor(x + 0.5))
+        rounded = min(max(rounded, LONG_MIN), LONG_MAX)   # Math.round saturates too
+    # `(int)` of a `long` keeps the low 32 bits, two's complement.
+    return ((rounded + 2 ** 31) % _INT32) - 2 ** 31
+
+
 def type_for_dtype(dtype) -> int:
     """The image type a dtype implies, where it implies one at all.
 
@@ -865,6 +910,45 @@ class ImagePlus:
         t = min(max(t, 1), self.n_frames)
         return self.planes.plane(t - 1, z - 1, c - 1)
 
+    def processor(self, c=None, z=None, t=None):
+        """`ImagePlus.getProcessor`, ImagePlus.java:960-990 — the four fields, gathered.
+
+        Returns an `image_processor.Plane`: the same 2-D view `plane()` gives, plus the
+        display range, the colour model and the **calibration table** — which is the one
+        line of ij1's method that changes numbers:
+
+            Calibration cal = getCalibration();
+            if (cal.calibrated())
+                ip.setCalibrationTable(cal.getCTable());
+            else
+                ip.setCalibrationTable(null);
+
+        `:982-985`, and it is why a signed 16-bit image's `Image Calculator` result starts
+        at -32768 rather than at 0. Nothing before #86 needed it, because nothing before
+        #86 converted a *source* image on its way into an operation.
+
+        **The range is passed as `None` when unset, not as the derived answer.** ij1's
+        `minMaxSet` is a flag on the processor and `getMin()` scans when it is false, so a
+        `Plane` that carried the scan's answer would look like a range somebody had set —
+        and `create_processor`'s byte arm branches on exactly that distinction
+        (`ByteProcessor.java:139-140`'s `baseCM!=null`).
+
+        NOT TRANSCRIBED, and none of the four decides a pixel here:
+        `ip.setRoi(roi.getBounds())`/`resetRoi` (`:975-979`) — PyFiji has no
+        processor-level ROI and Image Calculator operates on whole planes;
+        `setLineWidth` (`:980-981`), which is drawing; `setProgressBar` (`:982-983`); and
+        the `Recorder.imageUpdated` call (`:986-989`), which needs a macro recorder.
+        """
+        from pyfiji.ij1 import image_processor
+
+        lut = self.lut
+        dmin, dmax = (lut.min, lut.max) if lut.is_set else (None, None)
+        cal = self.calibration
+        return image_processor.Plane(
+            self.plane(c, z, t), self.image_type, dmin, dmax,
+            palette=self.color_model.palette,
+            c_table=cal.c_table() if cal.calibrated() else None)      # :982-985
+
     def bit_depth(self):
         """ImagePlus.getBitDepth, ImagePlus.java:1376-1396. 24 for RGB, not 32."""
         return BIT_DEPTH[self.image_type]
@@ -1176,6 +1260,40 @@ class ImagePlus:
             return
         p = self.plane()
         self._store_range(float(p.min()), float(p.max()))
+
+    def reset_min_and_max(self):
+        """`ImageProcessor.resetMinAndMax`, which is **not** `resetDisplayRange` above.
+
+        Four overrides:
+
+            ByteProcessor.java:476-478      setMinAndMax(0, 255) — no scan
+            ShortProcessor.java:282-286     findMinAndMax()
+            FloatProcessor.java:138-142     findMinAndMax(), skipping NaN
+            ColorProcessor                  inherits the base, which is a no-op
+
+        `ImageCalculator.doOperation:268-269` calls this one and not the `ImagePlus`
+        method, so the default-16-bit-range branch and the `defaultMin`/`defaultMax` pair
+        that `reset_display_range` carries do **not** apply — a 16-bit calculator result
+        gets the data range even on an install whose `Appearance` says 0..4095.
+
+        **Three of the four are one line here, and the fourth is not.** `display_range`
+        derives 0..255 for byte and scans for 16- and 32-bit, so clearing the stored range
+        produces exactly what `ByteProcessor`, `ShortProcessor` and `FloatProcessor` store.
+        `ColorProcessor` is the exception and it took a mutation to find: **it does not
+        override the method at all**, and the base is an empty body — so an RGB processor's
+        range is *left alone*, where clearing it would answer 0..255. Reachable and
+        observable: `Cardio (RGB DICOM)` opens at 0..254 because `DICOM.run` applies its
+        window tags (`color_processor.set_min_and_max`), and an in-place Image Calculator on
+        it must not quietly widen that to 255. The docstring above listed the empty body
+        correctly and the code cleared anyway, which is precisely the drift a second
+        spelling invites; `test_reset_min_and_max_is_the_processors_method_and_not_resetDisplayRange`
+        now pins all four arms.
+        """
+        if self.image_type == COLOR_RGB:
+            return                        # ImageProcessor.java:500 — `{}`, and no override
+        for lut in self.luts:
+            lut.min = None
+            lut.max = None
 
     # -- ROI and threshold, as `Converter` uses them -----------------------
     def delete_roi(self):

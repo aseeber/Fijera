@@ -81,7 +81,34 @@ exactly one module here:
     converter.py         ij/plugin/Converter.java
     image_converter.py   ij/process/ImageConverter.java
     stack_converter.py   ij/process/StackConverter.java
-    type_converter.py    ij/process/TypeConverter.java
+    type_converter.py    ij/process/TypeConverter.java  (all eight per-pair conversions
+                                            and all four public dispatchers as of #86 —
+                                            it was the 16-bit-to-8-bit path alone until
+                                            `Image Calculator` reached the other seven)
+    image_processor.py   ij/process/ImageProcessor.java  (the `Plane` value object standing
+                                            in for the part of a processor a `copyBits`
+                                            reads — pixels, display range, colour model and
+                                            calibration table — plus the four `convertTo*`
+                                            doors at `:2480-2552` and the `copyBits`
+                                            dispatch, which is abstract there. **Not the
+                                            class ADR 0007 declined**: no ROI, no mask, no
+                                            snapshot, no threshold, no drawing. See its
+                                            docstring for why a parameter object was the
+                                            alternative to a six-argument clump — #86)
+    blitter.py           ij/process/Blitter.java  (also ij/process/ByteBlitter.java,
+                                            ShortBlitter.java, FloatBlitter.java and
+                                            ColorBlitter.java — an interface of 15 constants
+                                            and one method, four times over, and the four
+                                            disagree in ways `docs/wayfinder/
+                                            image-calculator.md` measured before any of it
+                                            was written. Two modes and three type branches
+                                            are named absences: see the docstring — #86)
+    image_calculator.py  ij/plugin/ImageCalculator.java  (`Process ▸ Image Calculator...`,
+                                            the first row that computes pixels from **two**
+                                            images. `duplicateStack` and the menu arm's
+                                            `IJ.setupDialog` raise by name; the Recorder
+                                            block and the batch-mode window selection are
+                                            named absences — #86)
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
     prefs.py             ij/Prefs.java  (reads IJ_Prefs.txt; ADR 0011)
@@ -147,8 +174,17 @@ exactly one module here:
                                             box `getBounds` reports, `:290-295`. The
                                             drawing, the double-headed flip and the
                                             outline width are named absences — #60)
-    byte_processor.py    ij/process/ByteProcessor.java
-    short_processor.py   ij/process/ShortProcessor.java
+    byte_processor.py    ij/process/ByteProcessor.java  (the LUT ramp, plus `copyBits` and
+                                            `setPixels(int,FloatProcessor)` — the twelve
+                                            lines where `Image Calculator`'s type coercion
+                                            actually lives, and the `temporaryFloat` arm
+                                            that routes two of fifteen modes through float
+                                            on a condition about the *source* — #86)
+    short_processor.py   ij/process/ShortProcessor.java  (the same three methods, and the
+                                            **one word** that differs: `convertToShort(false)`
+                                            where `ByteProcessor` passes `true`, so a 16-bit
+                                            destination does not scale its source and an
+                                            8-bit one does — #86)
     float_processor.py   ij/process/FloatProcessor.java  (create8BitImage's *fourth*
                                             display-range rule — `255.0/(max-min)`
                                             where 16-bit uses `256.0/(max-min+1)` —
