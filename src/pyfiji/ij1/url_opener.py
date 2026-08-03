@@ -677,7 +677,10 @@ class URLOpener:
 
         gd = enter_a_url_dialog(_url)                   # :64-67
         gd.show_dialog()                                # :68
-        if gd.was_canceled:                             # :69 — a field, as ij1's is
+        # `:69` is `gd.wasCanceled()`, the **method** — which aborts the macro as it reads
+        # (`GenericDialog.java:1175-1180`). Every ij1 caller uses it; a first draft's comment
+        # here said "a field, as ij1's is" and #94's `abort` column is what disproved it.
+        if gd.was_canceled:                             # :69
             return                                      # :70
         # **The static is written before the trim**, so a session remembers exactly what
         # was typed — spaces and all — and the trimmed copy is local. Transcribed in ij1's

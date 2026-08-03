@@ -672,7 +672,7 @@ class GenericDialog:
         #: documented way of getting one.
         self.help_url = None
         self.error_message = None
-        self.was_canceled = False       # :55
+        self._was_canceled = False      # :55
         self.was_oked = False
         self.show_dialog_called = False
         self.first_numeric_field = True  # :58
@@ -695,6 +695,44 @@ class GenericDialog:
         #: PyFiji has no window at this layer, so the request is held here and
         #: `ui/generic_dialog.py` applies it.
         self.location = None
+
+    # -- the one getter with a side effect ---------------------------------
+    @property
+    def was_canceled(self):
+        """wasCanceled(), GenericDialog.java:1175-1180 — **reading it aborts the macro.**
+
+            public boolean wasCanceled() {
+                if (wasCanceled && !Thread.currentThread().getName()
+                                          .endsWith("Script_Macro$"))
+                    Macro.abort();
+                return wasCanceled;
+            }
+
+        ij1 has a `public boolean wasCanceled` field (`:55`) *and* a same-named method, and
+        only the method aborts. Every one of its callers in ij1 goes through the method —
+        `Duplicator:503`/`:628`, `Concatenator:383`, `Filters3D:57`, `FolderOpener:607`,
+        `ImageCalculator:64`, `RGBStackMerge:76`, `URLOpener:69`, `ZProjector:160` — so one
+        Python name can be the method, with the field private beside it. ADR 0007 §2's shape
+        arrived at from the other direction: two ij1 members, one PyFiji name, and here the
+        collapse is safe because nothing reads the field.
+
+        The thread test is `macro.abort`'s own, and it is always true here for the reason that
+        function documents: PyFiji has no interpreter thread, so there is no name ending
+        `Script_Macro$` and the abort always fires.
+
+        **Measured, not assumed.** `docs/wayfinder/duplicator-reference.tsv`'s `abort` column
+        is `true` on exactly three rows and all three are Cancel — the flag was reachable and
+        uncompared until #94's shape test asked why the column was there.
+        """
+        if self._was_canceled:                                       # :1176
+            macro.abort()                                            # :1178
+        return self._was_canceled                                    # :1179
+
+    @was_canceled.setter
+    def was_canceled(self, value):
+        """The field at `:55`, which is what `ui/`'s Cancel button and the dialog's own
+        `windowClosing` write. A store and nothing more — only the read aborts."""
+        self._was_canceled = value
 
     # -- adding ------------------------------------------------------------
     def set_insets(self, top, left, bottom):

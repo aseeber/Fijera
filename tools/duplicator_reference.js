@@ -1172,8 +1172,14 @@ for (var j = 0; j < ROI_ORDER.length; j++) {
         var out = callCropRoi(null, new Roi(-3, -2, 6, 5));
         answer = out === null ? "null" : roiCell(out);
     } catch (e) { answer = "THREW"; }
+    // The ambient three, as the loop above reads them (`:1164`). A first draft omitted them
+    // on this one arm — so the row recorded `-` where its nine siblings recorded `false`, and
+    // the survey could not tell "the instrument did not look" from "nothing happened". Three
+    // columns on one row, and it is the only row of the whole table where the two tables'
+    // shapes disagreed.
     row({group: "croproi", door: "Duplicator.cropRoi", specimen: "-", roi: "rpart",
-         arg: "imp=null", outcome: "OK", answer: answer});
+         arg: "imp=null", outcome: "OK", answer: answer,
+         log: readLog(), error: readError(), abort: readAbort()});
 })();
 
 // ------------------------------------------------------------------ group: ovl
