@@ -1,0 +1,15 @@
+key	value
+jar	ij-1.54p.jar
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+prefs.ijPrefsSizeBefore	0
+prefs.ijPrefsSizeResolved	0
+prefs.ijPrefsSizeAfter	0
+prefs.propsSizeBefore	0
+prefs.propsSizeAfter	0
+prefs.loaded	false
+prefs.calibrateConversions	false
+prefs.useInvertingLut	false
+imageconverter.doScaling	true
+ij.instance	null
+specimens	26
+rows	174

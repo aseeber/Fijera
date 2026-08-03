@@ -46,6 +46,13 @@ CUSTOM = 22
 
 DEFAULT_VALUE_UNIT = "Gray Value"    # Calibration.java:12
 
+#: `Calibration.java:13` — `private static final int UNKNOWN = 0`, the `bitDepth` field's
+#: initialiser (`:73`). Private in ij1 and module-level here because two transcribed methods
+#: test it and one **assigns past it**: `setImage`'s disable arm is skipped while it holds
+#: (`:290`) and `makeCTable` replaces it with 8 (`:365-366`). So it is not "no answer yet" —
+#: it is a state with its own behaviour.
+UNKNOWN = 0
+
 
 #: `IJ.angstromSymbol` (`IJ.java:58`) — `'Å'`, the Latin-1 letter and **not**
 #: U+212B ANGSTROM SIGN. Only `sanitize_unit` reads it.
@@ -205,15 +212,28 @@ class Calibration:
             self.value_unit = unit
 
     def disable_density_calibration(self) -> None:
-        """Calibration.disableDensityCalibration, Calibration.java:298-302.
+        """Calibration.disableDensityCalibration, Calibration.java:298-303.
 
-        `function = NONE; coefficients = null; cTable = null;` — and it does **not**
-        reset `valueUnit` or `zeroClip`, which `setImage` works around by saving and
-        restoring the unit for a 32-bit image (`:288-291`). So a disabled calibration can
-        still make `getFileInfo` copy a non-default `valueUnit` through its `elif` arm.
+            function = NONE;
+            coefficients = null;
+            cTable = null;
+            valueUnit = DEFAULT_VALUE_UNIT;
+
+        > **#92 corrected this: it DOES reset `valueUnit`.** The docstring here used to say
+        > it did not — and the code agreed with the docstring, which is precisely the drift a
+        > second spelling invites. The reset is what makes `setImage`'s save-and-restore
+        > (`:291-293`) mean anything: a **32-bit** image keeps its unit because `setImage`
+        > puts it back, and an **RGB** one loses it because nothing does. Measured as a pair
+        > in `docs/wayfinder/convert32-reference.tsv`'s `setimg` group — an affine
+        > calibration attached to a 32-bit image comes back `u=OD` and to an RGB image
+        > `u=Gray Value`.
+
+        It does **not** reset `zeroClip`, so a disabled calibration still carries the flag —
+        and `FileSaver.getDescriptionString` reads it (`:747-748`).
         """
-        self.function = NONE
-        self.coefficients = None
+        self.function = NONE                                    # :299
+        self.coefficients = None                                # :300
+        self.value_unit = DEFAULT_VALUE_UNIT                    # :302
 
     def set_signed_16bit(self) -> None:
         """Calibration.setSigned16BitCalibration, Calibration.java:495-500.
@@ -224,9 +244,16 @@ class Calibration:
         from the default, so a signed 16-bit image's unit reaches the file through the
         `calibrated()` arm above it and not through that one.
 
-        `bit_depth = 16` is not `setFunction`'s doing — ij1 sets it in `setImage`
-        (`:503`), which runs when the calibration is attached to an image. Set here
-        because `is_signed_16bit()` reads it and PyFiji has no `setImage` hook.
+        `bit_depth = 16` is not `setFunction`'s doing — ij1 sets it in `setImage` (`:295`),
+        which runs when the calibration is attached to an image.
+
+        > **#92 built `set_image`, and this line is still here.** Every caller of this method
+        > mutates `imp.calibration` in place rather than going through
+        > `ImagePlus.set_calibration`, so none of them reaches the hook — the workaround's
+        > reason has narrowed rather than gone. It is a **divergence from ij1's method body**
+        > either way, which is why `tools/convert32_survey.py`'s `setimg` rows call
+        > `set_function` directly: the reference measures `new Calibration()` with `bitDepth`
+        > at UNKNOWN, and that is a different input.
         """
         self.set_function(STRAIGHT_LINE, (-32768.0, 1.0), DEFAULT_VALUE_UNIT)
         self.bit_depth = 16
@@ -242,8 +269,215 @@ class Calibration:
         """
         return self.function != NONE
 
+    def set_image(self, imp) -> None:
+        """Calibration.setImage, Calibration.java:282-296 — **and this is the method that
+        makes `Image ▸ Type ▸ 32-bit` work.**
+
+            int type = imp.getType();
+            int newBitDepth = imp.getBitDepth();
+            if (newBitDepth==16 && imp.getLocalCalibration().isSigned16Bit()) {
+                double[] coeff = {-32768.0, 1.0};
+                setFunction(STRAIGHT_LINE, coeff, DEFAULT_VALUE_UNIT);
+            } else if ((newBitDepth!=bitDepth&&bitDepth!=UNKNOWN) || type==GRAY32
+                       || type==COLOR_RGB) {
+                String saveUnit = valueUnit;
+                disableDensityCalibration();
+                if (type==GRAY32) valueUnit = saveUnit;
+            }
+            bitDepth = newBitDepth;
+
+        `ImageConverter.convertToGray32` reads the display range through `getCValue`
+        *before* the conversion and writes it back through `IJ.setMinAndMax` — which starts
+        with `getRawValue` — *after* it (`ImageConverter.java:177-178`, `:188`). Read as a
+        pair those two would cancel, and a signed 16-bit image's pixels would come out at
+        -32768..32767 while its display range went back to 0..65535. They do not cancel
+        because **this method has disabled the calibration in between**: `ImagePlus.setType`
+        calls it whenever the type actually changed (`ImagePlus.java:1414-1418`), so
+        `getRawValue` is asked of a `function == NONE` calibration and is the identity.
+
+        Three details, each of which changes an answer:
+
+        * **`bitDepth == UNKNOWN` disables nothing.** The second arm's first test is
+          `newBitDepth!=bitDepth && bitDepth!=UNKNOWN`, so attaching a fresh calibration —
+          whose `bitDepth` is 0 — to an 8- or 16-bit image leaves the function alone. That
+          is how `setCalibration` can install a calibration at all.
+        * **GRAY32 keeps its `valueUnit` and COLOR_RGB does not.**
+          `disableDensityCalibration` resets the unit to `"Gray Value"` (`:302`) and only
+          the 32-bit arm puts it back (`:293`). Measured both ways in
+          `docs/wayfinder/convert32-reference.tsv`'s `setimg` group: an affine calibration
+          attached to a 32-bit image comes back `f=20 u=OD`, and to an RGB image
+          `f=20 u=Gray Value`.
+        * **The signed-16-bit arm reads `getLocalCalibration()`, not `this`.** So it
+          re-installs the signed function on a calibration that does not carry it, if the
+          *image's* one does — which is what keeps a signed 16-bit image signed across a
+          `setCalibration` that would otherwise clear it.
+
+        `bitDepth` is assigned last and unconditionally, so it moves even when neither arm
+        ran — and it is the field `c_table` branches on.
+        """
+        from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32
+
+        if imp is None:                                            # :283-284
+            return
+        image_type = imp.image_type
+        new_bit_depth = imp.bit_depth()
+        if new_bit_depth == 16 and imp.calibration.is_signed_16bit():   # :287-289
+            self.set_function(STRAIGHT_LINE, (-32768.0, 1.0), DEFAULT_VALUE_UNIT)
+        elif ((new_bit_depth != self.bit_depth and self.bit_depth != UNKNOWN)
+                or image_type == GRAY32 or image_type == COLOR_RGB):    # :290
+            save_unit = self.value_unit                             # :291
+            self.disable_density_calibration()                      # :292
+            if image_type == GRAY32:                                # :293
+                self.value_unit = save_unit
+        self.bit_depth = new_bit_depth                              # :295
+
+    def copy(self) -> "Calibration":
+        """Calibration.copy, Calibration.java:465-467 — `(Calibration)clone()`.
+
+        A **shallow** clone, which matters for exactly one field: `coefficients` is a
+        `double[]` and `clone()` copies the reference, so ij1's copy and its original share
+        the array. Here it is a tuple and so immutable, which is the same observable
+        behaviour arrived at differently — nothing can mutate one copy's coefficients
+        through another's.
+
+        `cTable` is shared too in ij1, and `set_function` is what clears it there; `c_table`
+        computes on demand here and caches nothing, so there is nothing to share.
+        """
+        from dataclasses import replace
+
+        return replace(self)
+
+    def get_c_value(self, value):
+        """Calibration.getCValue, Calibration.java:426-439 — **the `double` overload**.
+
+            if (function==NONE) return value;
+            else {
+                if (function>=STRAIGHT_LINE && function<=EXP_RECOVERY && coefficients!=null) {
+                    double v = CurveFitter.f(function, coefficients, value);
+                    if (zeroClip && v<0.0) return 0.0; else return v;
+                } else
+                    return getCValue((int)value);
+            }
+
+        **The two overloads are different methods and they disagree.** For a
+        coefficient-backed function this one evaluates `CurveFitter.f` at the *exact*
+        argument, where `get_c_value_int` looks the value up in a `float32` table — so
+        `getCValue(12.7)` on `{100, 0.5}` is `106.35` and `getCValue(12)` is `106.0`. Not a
+        rounding difference: one is arithmetic and the other is a quantised lookup.
+        Measured across seven calibrations and eleven values in the reference's `cal` group.
+
+        For a function *without* coefficients — `UNCALIBRATED_OD`, or a `CUSTOM` table —
+        this method falls through to the `int` overload through a **cast**, so `12.7` and
+        `12` do agree there. Which arm a calibration takes is therefore what decides whether
+        a fractional display range survives the conversion.
+        """
+        from pyfiji.ij1 import curve_fitter
+
+        if self.function == NONE:                                   # :427-428
+            return value
+        if (STRAIGHT_LINE <= self.function <= EXP_RECOVERY
+                and self.coefficients is not None):                 # :430
+            v = curve_fitter.f(self.function, self.coefficients, value)   # :431
+            if self.zero_clip and v < 0.0:                          # :432-433
+                return 0.0
+            return v
+        return self.get_c_value_int(int(value))                     # :437
+
+    def get_c_value_int(self, value: int):
+        """Calibration.getCValue, Calibration.java:407-423 — **the `int` overload**.
+
+            if (function==NONE) return value;
+            if (function>=STRAIGHT_LINE && function<=EXP_RECOVERY && coefficients!=null) {
+                double v = CurveFitter.f(function, coefficients, value);
+                if (zeroClip && v<0.0) return 0.0; else return v;
+            }
+            if (cTable==null) makeCTable();
+            if (cTable!=null && value>=0 && value<cTable.length) return cTable[value];
+            else return value;
+
+        **The out-of-range answer is the index itself, not a clamp and not an error**
+        (`:421-422`). So an 8-bit `UNCALIBRATED_OD` calibration asked about 256 answers
+        **256** — a raw value passed straight through a calibration that would have mapped
+        anything inside its table. That is the arm a 16-bit image with an OD calibration
+        reaches for every value above 255, and `make16BitCTable` has no OD branch, so its
+        table is `None` and *every* value passes through. Both measured.
+
+        Named `get_c_value_int` rather than overloaded, because Python has no overload
+        resolution and the two answers differ — a single method taking a number would pick
+        one silently.
+        """
+        from pyfiji.ij1 import curve_fitter
+
+        if self.function == NONE:                                   # :408-409
+            return value
+        if (STRAIGHT_LINE <= self.function <= EXP_RECOVERY
+                and self.coefficients is not None):                 # :410
+            v = curve_fitter.f(self.function, self.coefficients, value)
+            if self.zero_clip and v < 0.0:                          # :412-413
+                return 0.0
+            return v
+        table = self.c_table()                                      # :417-418
+        if table is not None and 0 <= value < len(table):           # :419
+            return float(table[value])                              # :420
+        return value                                                # :422
+
+    def get_raw_value(self, value):
+        """Calibration.getRawValue, Calibration.java:442-462 — **not `get_c_value`'s inverse**.
+
+            if (function==NONE) return value;
+            if (function==STRAIGHT_LINE && coefficients!=null && coefficients.length==2
+                    && coefficients[1]!=0.0)
+                return (value-coefficients[0])/coefficients[1];
+            if (cTable==null) makeCTable();
+            float fvalue = (float)value;
+            float smallestDiff = Float.MAX_VALUE;
+            ...
+            for (int i=0; i<cTable.length; i++) { ... }
+            return index;
+
+        Three arms and only the first two are an inverse:
+
+        * `NONE` is the identity, and it is the arm `IJ.setMinAndMax` lands on after a
+          32-bit conversion — because `set_image` has just cleared the function. **That is
+          why the conversion's `getCValue`/`getRawValue` pair does not cancel.**
+        * `STRAIGHT_LINE` with a two-element, non-zero-slope coefficient array is
+          closed-form and **unbounded** — no clamp to the table, so a signed 16-bit
+          calibration asked about 65535 answers 98303.
+        * Everything else is a **nearest-neighbour scan of the whole table returning an
+          index**, in `float32`. So it answers an integer in `0..len-1` whatever it was
+          asked, ties go to the lowest index (`diff<smallestDiff`, strictly), and a table of
+          constants answers **0** for every input. A zero slope is enough to reach it: the
+          `coefficients[1]!=0.0` guard would otherwise divide by zero.
+
+        A `None` table reaches the loop with nothing to scan; ij1 would throw a
+        `NullPointerException` at `:453`, so that is what happens here rather than a
+        graceful 0 — the reference's `od`/16-bit combination is the one that gets there, and
+        no caller in PyFiji sends it.
+        """
+        from pyfiji.ij1 import float_processor
+
+        if self.function == NONE:                                   # :443-444
+            return value
+        if (self.function == STRAIGHT_LINE and self.coefficients is not None
+                and len(self.coefficients) == 2
+                and self.coefficients[1] != 0.0):                   # :445
+            return (value - self.coefficients[0]) / self.coefficients[1]   # :446
+        table = self.c_table()                                      # :447-448
+        if table is None:
+            raise TypeError(
+                "Calibration.getRawValue's table scan (Calibration.java:453) with a null "
+                "cTable — ij1 throws NullPointerException here, and only an out-of-range "
+                "function or a bit depth makeCTable has no arm for can produce it")
+        # `float fvalue = (float)value` (`:449`) — the comparison is in **float32**, so two
+        # doubles that differ below float precision pick the same index.
+        fvalue = float(float_processor.java_float(value))
+        diff = np.abs(fvalue - np.asarray(table, dtype=np.float32))
+        # `if (diff<smallestDiff)` is strict, so the **first** minimum wins — which is
+        # `argmin`'s tie-break too.
+        return int(np.argmin(diff))                                 # :461
+
     def c_table(self):
-        """Calibration.getCTable/make16BitCTable, Calibration.java:334-337, :387-394.
+        """Calibration.getCTable/makeCTable/make16BitCTable, Calibration.java:334-337, :362-394.
 
             void make16BitCTable() {
                 if (function>=STRAIGHT_LINE && function<=EXP_RECOVERY && coefficients!=null) {
@@ -259,40 +493,87 @@ class Calibration:
         narrowed to `float`, and `cTable[0]` is `-32768.0` — which is where the
         reference's `signed16 / b16` rows begin.
 
-        **65,536 entries and not a formula**, because that is what
-        `TypeConverter.convertShortToFloat` indexes and what its `length==65536` test
-        checks (`TypeConverter.java:235`). A transcription that applied the polynomial
-        per pixel would agree here and diverge on any function whose table ij1 quantises
-        to `float` on the way in.
+        **The length is the whole point of the method**, because `makeCTable` dispatches on
+        `bitDepth` before it looks at the function at all (`:363-368`):
 
-        Returns `None` for an uncalibrated image, exactly as `makeCTable` leaves the
-        field null — and `getCTable`'s memoisation (`:335-336`) is not reproduced: ij1
-        caches because it walks 65,536 doubles, and this is one numpy expression.
+            if (bitDepth==16) {make16BitCTable(); return;}
+            if (bitDepth==UNKNOWN) bitDepth = 8;
+            if (bitDepth!=8) return;
 
-        THREE ARMS ABSENT, and each needs a caller PyFiji has not got:
+        so a 16-bit calibration's table is **65,536** entries, an 8-bit one's is **256**,
+        and a 24- or 32-bit one's is **null** — and `bitDepth==UNKNOWN` is *assigned* 8 on
+        the way past, which is a mutation inside a getter. `convertByteToFloat` and
+        `convertShortToFloat` then test the length rather than trusting the caller
+        (`TypeConverter.java:216`, `:235`), so a table of the wrong length is not an error
+        but a **silent fall through to the uncalibrated arm**.
 
-        * **The 8-bit table** (`:369-383`), 256 entries with a `zeroClip` clamp of its
-          own. `bitDepth==16` is tested *first* (`:363-364`) and returns, so a 16-bit
-          image never reaches it; an 8-bit calibrated image would, and nothing opens one.
-        * **`UNCALIBRATED_OD`** (`:369-372`), whose `od()` is a logarithm and 8-bit only.
-        * **The other thirteen `CurveFitter` functions.** `STRAIGHT_LINE` is the only one
-          `set_signed_16bit` writes and the only one any PyFiji reader produces, so the
-          rest would be arithmetic no evidence covers. `function` outside
-          `STRAIGHT_LINE..EXP_RECOVERY` returns `None` here as ij1's `else` does; a
-          function *inside* that range but not `STRAIGHT_LINE` raises rather than
-          silently taking the straight line, because those two answers differ.
+        > **#86 built this method for 16-bit only, and #92 is where that cost something.**
+        > It returned 65,536 entries whatever the bit depth, so a calibrated **8-bit** image
+        > converted to 32-bit would have handed `convertByteToFloat` a 65,536-entry table,
+        > failed its `length==256` test, and come out carrying **raw** values where Fiji has
+        > calibrated ones. Nothing before this ticket converted a calibrated 8-bit image, so
+        > nothing had asked. `docs/wayfinder/convert32-reference.tsv`'s `inctab` column is
+        > the measurement, at 256 for `a8cal` and 65536 for `cal16`.
+
+        **The tables are `float32` and not a formula**, because that is what ij1 indexes —
+        a transcription that applied the polynomial per pixel would agree on a straight line
+        and diverge on any function whose table ij1 quantises on the way in.
+
+        Returns `None` for an uncalibrated image, exactly as `makeCTable` leaves the field
+        null — and `getCTable`'s memoisation (`:335-336`) is not reproduced: ij1 caches
+        because it walks 65,536 doubles, and this is one numpy expression.
+
+        TWO ARMS OF `makeCTable` REMAIN ABSENT, and both are 8-bit-only:
+
+        * **`zeroClip` on the 8-bit table** is transcribed (`:377-380`) — it is the one
+          `docs/wayfinder/convert32-reference.tsv`'s `a8clip` specimen reaches. What is
+          *not* here is the same clamp on the 16-bit table, because `make16BitCTable` has
+          none: `:389-391` writes `CurveFitter.f` straight through. Two arms of one concept
+          with different behaviour, so they are two blocks below rather than one.
+        * **The `invertedLut` half of `UNCALIBRATED_OD`** (`curve_fitter.od`'s other
+          branch). `makeCTable` reads `Calibration.invertedLut`, a field only
+          `Analyzer.setOption` and the OD calibration dialog write, and neither exists here.
+          The flag is not carried, so the non-inverted branch is the only reachable one and
+          the argument is passed explicitly rather than defaulted silently.
         """
+        from pyfiji.ij1 import curve_fitter
+
+        # :363-364 — the 16-bit test comes first and returns, so a 16-bit calibration never
+        # reaches the 8-bit arm however its function is spelled.
+        if self.bit_depth == 16:
+            return self._make_16bit_c_table()
+        # :365-368 — `if (bitDepth==UNKNOWN) bitDepth = 8;` is an **assignment**, so asking
+        # a fresh calibration for its table is what fixes it at 8 bits.
+        if self.bit_depth == UNKNOWN:
+            self.bit_depth = 8
+        if self.bit_depth != 8:
+            return None                                      # :367-368
+        if self.function == UNCALIBRATED_OD:                  # :369-372
+            i = np.arange(256, dtype=np.float64)
+            return np.asarray(curve_fitter.od(i), dtype=np.float32)
+        if not (STRAIGHT_LINE <= self.function <= EXP_RECOVERY
+                and self.coefficients is not None):           # :373
+            return None                                       # :382-383
+        i = np.arange(256, dtype=np.float64)                  # :374-381
+        v = curve_fitter.f(self.function, self.coefficients, i)
+        if self.zero_clip:                                    # :377-378
+            v = np.where(v < 0.0, 0.0, v)
+        return np.asarray(v, dtype=np.float32)
+
+    def _make_16bit_c_table(self):
+        """Calibration.make16BitCTable, Calibration.java:387-394.
+
+        **No `zeroClip` clamp**, unlike the 8-bit arm three lines above it — so the same
+        calibration attached to an 8-bit and a 16-bit image gives tables that differ in more
+        than length. And **no `UNCALIBRATED_OD` arm**, so a 16-bit image carrying that
+        function gets `None` and every value falls through `getCValue`'s range test to
+        answer itself.
+        """
+        from pyfiji.ij1 import curve_fitter
+
         if not (STRAIGHT_LINE <= self.function <= EXP_RECOVERY
                 and self.coefficients is not None):          # :388
             return None                                      # :392-393
-        if self.function != STRAIGHT_LINE:
-            from pyfiji.ij1.image_converter import NotTranscribed
-            raise NotTranscribed(
-                f"Calibration.make16BitCTable for function {self.function} "
-                "(Calibration.java:387-394 via CurveFitter.f, CurveFitter.java:471-...): "
-                "only STRAIGHT_LINE is transcribed, which is the one "
-                "setSigned16BitCalibration writes and the only one any PyFiji reader "
-                "produces")
-        c = self.coefficients
         i = np.arange(65536, dtype=np.float64)               # :389-391
-        return np.asarray(c[0] + i * c[1], dtype=np.float32)
+        return np.asarray(curve_fitter.f(self.function, self.coefficients, i),
+                          dtype=np.float32)

@@ -455,6 +455,140 @@ def set_channel_lut(imp, lut, channel):
     imp.custom_luts = True                                          # :675
 
 
+def set_luts(imp, luts):
+    """CompositeImage.setLuts(LUT[]), `:590-597`.
+
+        int channels = getNChannels();
+        if (lut==null) setupLuts(channels);
+        if (luts==null || luts.length<channels)
+            throw new IllegalArgumentException("Lut array is null or too small");
+        for (int i=0; i<channels; i++)
+            setChannelLut(luts[i], i+1);
+
+    **`luts.length<channels` and not `!=`**, so a longer array is accepted and its tail
+    ignored. And because it goes through `setChannelLut`, every LUT is **cloned** and
+    `custom_luts` ends up true — even when the array handed in is the one `getLuts()` just
+    produced, which is exactly what `StackConverter.convertToGray32:219` does.
+
+    That call is the whole reason this exists: it puts a composite's *pre-conversion* channel
+    LUTs back over the ones `setStack`'s `resetDisplayRanges` has just derived from the new
+    float pixels, so the display range a composite comes out of a 32-bit conversion with is
+    the one it went in with. `docs/wayfinder/convert32-reference.tsv`'s `cmp8` row is the
+    measurement: channel 1 comes back at 0..0 — an unranged colour LUT's answer — and not at
+    the 150..150 its float pixels would give.
+    """
+    channels = imp.n_channels                                       # :591
+    if luts is None or len(luts) < channels:                        # :593-594
+        raise ValueError("Lut array is null or too small")
+    for i in range(channels):                                       # :595-596
+        set_channel_lut(imp, luts[i], i + 1)
+
+
+def complete_reset(imp):
+    """CompositeImage.completeReset, `:637-640` — `cip = null; lut = null;`.
+
+    Two lines, and only the second is observable here. `cip` is ij1's cache of per-channel
+    processors and ADR 0007's plane source is PyFiji's; `lut = null` is different, because
+    every reader of the channel LUTs starts `if (lut==null) setupLuts(getNChannels())` —
+    `getLuts` (`:577-578`), `getChannelLut` (`:625-626`), `setChannelLut` (`:665`),
+    `resetDisplayRanges` (`:179-180`). **So nulling it does not clear the LUTs, it replaces
+    them with the defaults** on the next read.
+
+    That is visible and it took a reference row to notice: `cmp8cal`'s channel 1 comes back
+    **red** rather than the cyan it was given, because `luts` was dropped at
+    `StackConverter:197` (the image is calibrated) so `:219` never puts the clones back, and
+    the rebuild is what is left. `cmp8` — the same specimen uncalibrated — comes back cyan.
+    One line of ij1's, two rows apart, and neither the palette digest nor the range column
+    could see it alone.
+
+    The rebuild is **eager** here where ij1's is lazy. Equivalent as written, because the one
+    caller (`ImagePlus.set_stack`) follows it immediately with `reset_display_ranges`, which
+    is where ij1's own rebuild happens; a second caller would have to check that nothing
+    reads the LUTs in between.
+    """
+    setup_luts(imp, imp.n_channels)
+
+
+def reset_display_ranges(imp):
+    """CompositeImage.resetDisplayRanges, `:177-190`.
+
+        int channels = getNChannels();
+        if (lut==null) setupLuts(channels);
+        ImageStack stack2 = getImageStack();
+        if (lut==null || channels!=lut.length || channels>stack2.getSize()
+                || channels>MAX_CHANNELS)
+            return;
+        for (int i=0; i<channels; ++i) {
+            ImageProcessor ip2 = stack2.getProcessor(i+1);
+            ip2.resetMinAndMax();
+            lut[i].min = ip2.getMin();
+            lut[i].max = ip2.getMax();
+        }
+
+    **Channel `i`'s range comes from stack slice `i+1`**, which is only the same thing as
+    "channel i's data" when the channels are the fastest axis and there is one z and one
+    frame — and ij1 makes no such check. So for a 2-channel, 2-slice stack it reads slices 1
+    and 2, which are (c1,z1) and (c2,z1): the first z only. Transcribed as the slice walk it
+    is rather than as the per-channel statistic it looks like, because those differ for every
+    hyperstack with more than one z.
+
+    `resetMinAndMax` is the **processor's** and so per pixel type — 0..255 for 8-bit with no
+    scan at all, `findMinAndMax` for 16- and 32-bit, nothing for RGB
+    (`ImagePlus.reset_min_and_max` has the four arms).
+
+    `ImagePlus.setStack` calls this when the bit depth changed (`ImagePlus.java:863-869`),
+    which is every 32-bit conversion of a composite — and then
+    `StackConverter.convertToGray32` may put the old LUTs straight back over it (`:219`). The
+    two orders are measured as the `cmp8`/`cmp8cal` pair: with the LUTs restored the answer is
+    the old range, without them it is what this method derived.
+    """
+    channels = imp.n_channels                                       # :178
+    if channels != len(imp.luts) or channels > imp.stack_size() or channels > MAX_CHANNELS:
+        return                                                      # :182-183
+    for i in range(channels):                                       # :184-189
+        # `stack2.getProcessor(i+1)` — the (i+1)th **slice**, which
+        # `position_from_index` turns into a (c, z, t) triple.
+        c, z, t = imp.position_from_index(i + 1)
+        plane = imp.plane(c, z, t)
+        imp.luts[i].min, imp.luts[i].max = _reset_range_for(imp, plane)
+
+
+def _reset_range_for(imp, plane):
+    """`ip2.resetMinAndMax()` then `getMin()/getMax()`, for one plane.
+
+    **The four arms are `ImagePlus.reset_min_and_max`'s and this is a second spelling of
+    them**, which the review flagged and which is kept deliberately — so the reason is here
+    rather than left to be rediscovered as an accident.
+
+    They cannot share one implementation as written, because they are two different
+    operations over the same rule. `ImagePlus.reset_min_and_max` **clears** the stored range
+    and lets `display_range()`'s per-type fallback answer later (ADR 0007, one store);
+    `resetDisplayRanges` resets a processor it then throws away and keeps only the two
+    numbers, for a slice that is *not* the image's current one. Collapsing them would mean
+    either a clear that takes a plane argument or a getter with a side effect.
+
+    What is shared is therefore the **rule**, and the rule is four lines. If a third caller
+    appears, extract it then: the third instance is when a shape is known and two is when it
+    is guessed. The risk this note exists to bound is drift — so
+    `test_reset_min_and_max_is_the_processors_method_and_not_resetDisplayRange` and
+    `test_resetDisplayRanges_reads_slice_i_plus_one_and_not_channel_i` pin the same four arms
+    from both sides, and a change to one that is not made to the other fails.
+    """
+    from pyfiji.ij1 import float_processor
+    from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32
+
+    if imp.image_type in (GRAY8, COLOR_256):
+        return 0.0, 255.0                    # ByteProcessor.java:476-478 — no scan
+    if imp.image_type == COLOR_RGB:
+        # `ColorProcessor` does not override `resetMinAndMax` and the base is empty
+        # (`ImageProcessor.java:500`), so the range is **left alone** — which for a LUT
+        # being overwritten means whatever it already held.
+        return imp.luts[0].min, imp.luts[0].max
+    if imp.image_type == GRAY32:
+        return float_processor.find_min_and_max(plane)
+    return float(plane.min()), float(plane.max())
+
+
 def copy_luts(imp, source):
     """CompositeImage.copyLuts(ImagePlus), `:602-621` — **and it usually does nothing**.
 

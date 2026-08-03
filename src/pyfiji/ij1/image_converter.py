@@ -1,8 +1,17 @@
 """TRANSCRIPTION — ij/process/ImageConverter.java, one image's type change.
 
-Only `convertToGray8` is here — milestone 1's conversion
-(`docs/wayfinder/first-milestones.md`). The other eight `convertTo*` methods are
-added when a menu row needs them.
+`convertToGray8` (milestone 1's conversion, `docs/wayfinder/first-milestones.md`) and
+`convertToGray32` (#92's). The other seven `convertTo*` methods are added when a menu row
+needs them.
+
+**The two are not two instances of one shape**, which is worth knowing before reading
+either. `convertToGray8` reads two preferences and records a macro option; `convertToGray32`
+reads none and records nothing. `convertToGray8`'s stack check is the *first* thing it does;
+`convertToGray32`'s comes after the type guard and after the display range has been read, so
+a stack of the wrong type refuses here rather than inside `StackConverter`. And
+`convertToGray8` is reached only for one image — `Converter.convert` sends a stack straight
+to `StackConverter` — where **`convertToGray32` is reached for both**, which makes it the
+only row in `Image ▸ Type` whose stack path goes through this class.
 
 TWO THINGS THIS FILE IS THE AUTHORITY ON
 ========================================
@@ -151,6 +160,102 @@ class ImageConverter:
             raise NotTranscribed(
                 "ImageConverter.convertToGray8's inverting-LUT postlude (:51-54) "
                 "— inverts both the LUT and the pixels; no LUT command exists yet")
+
+    def convert_to_gray32(self):
+        """ImageConverter.convertToGray32, ImageConverter.java:170-189.
+
+            if (type==ImagePlus.GRAY32) return;
+            if (!(type==GRAY8||type==GRAY16||type==COLOR_RGB))
+                throw new IllegalArgumentException("Unsupported conversion");
+            Calibration cal = imp.getCalibration();
+            double min = cal.getCValue(imp.getDisplayRangeMin());
+            double max = cal.getCValue(imp.getDisplayRangeMax());
+            if (imp.getStackSize()>1) {
+                new StackConverter(imp).convertToGray32();
+                IJ.setMinAndMax(imp, min, max);
+                return;
+            }
+            ImageProcessor ip = imp.getProcessor();
+            imp.trimProcessor();
+            imp.setProcessor(null, ip.convertToFloat());
+            imp.setCalibration(cal);
+            IJ.setMinAndMax(imp, min, max);
+
+        **This is the method `Converter` reaches for a stack as well as for one image**, and it
+        is the only type in the submenu that works that way: `8-bit`, `16-bit`, `RGB Color`,
+        `RGB Stack`, `HSB Stack`, `HSB (32-bit)`, `Lab Stack` and `8-bit Color` all call
+        `StackConverter` directly from `Converter.convert`'s stack branch (`:72-91`), and
+        `32-bit` calls this (`:76-77`). Two things come with the detour and both are observable:
+        the type guard below, and the `IJ.setMinAndMax` at `:181` — measured as the difference
+        between the reference's `ic` and `sc` rows for `sts16` (7232 against 40000).
+
+        **COLOR_256 is not in the allowed set**, so `Image ▸ Type ▸ 32-bit` on an 8-bit colour
+        image raises — and the *Supported Conversions* list agrees, offering
+        `8-bit Color -> 8-bit (grayscale)` and `-> RGB Color` and nothing else.
+
+        THE `getCValue`/`getRawValue` PAIR DOES NOT CANCEL, AND THAT IS THE WHOLE METHOD
+        ==============================================================================
+
+        `min` is read through the calibration *before* the conversion and written back through
+        `IJ.setMinAndMax` — whose first two lines are `cal.getRawValue(...)` — *after* it. The
+        two are inverses for a straight line, so read as a pair they do nothing.
+
+        They do not cancel because the calibration is **gone** by then, twice over:
+
+          1. `setProcessor` -> `setType` calls `getLocalCalibration().setImage(this)` whenever
+         the type changed, and `Calibration.setImage` disables the density calibration for a
+         32-bit image (`Calibration.java:290-294`). `cal` here is the **live object**, so
+         this clears the very thing the local points at.
+          2. `imp.setCalibration(cal)` at `:187` then installs a *copy* of that cleared object
+         and `setImage`s it again.
+
+        So `getRawValue` is asked of a `function == NONE` calibration and is the identity, and
+        the stored range is the **calibrated** one — which is what the calibrated pixels need.
+        A signed 16-bit image comes out at -32768..32767 with a matching range; keeping the
+        calibration would have put the range back at 0..65535 over those pixels.
+
+        `imp.setCalibration(cal)` is `:187`'s comment *"update calibration"* and it is not a
+        no-op even though the object is already the image's: `setCalibration` **copies**, so the
+        image stops sharing with whatever else held a reference — and the copy's `setImage` is
+        what fixes `bitDepth` at 32 while keeping `valueUnit`.
+
+        NOT HERE, AND NAMED: `record()` (`ImageConverter.java:152-168`) is called by
+        `convertToGray8`, `convertToGray16`, `convertStack` and
+        `StackConverter.convertToGray8` — and by **neither** 32-bit method. So the 32-bit arm
+        writes no macro option and reads no preference, which is why
+        `docs/wayfinder/convert32-env.tsv` records `calibrateConversions` and `useInvertingLut`
+        as measurements rather than as inputs.
+        """
+        from pyfiji.ij1 import type_converter
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.stack_converter import StackConverter
+
+        imp = self.imp
+        if self.type == GRAY32:                                      # :172-173
+            return
+        if self.type not in (GRAY8, GRAY16, COLOR_RGB):              # :174-175
+            raise UnsupportedConversion("Unsupported conversion")
+        cal = imp.calibration                                        # :176
+        lo, hi = imp.display_range()
+        lo = cal.get_c_value(lo)                                     # :177
+        hi = cal.get_c_value(hi)                                     # :178
+        if imp.stack_size() > 1:                                     # :179-183
+            StackConverter(imp).convert_to_gray32()                  # :180
+            IJ.set_min_and_max(imp, lo, hi)                          # :181
+            return
+        ip = imp.processor()                                         # :184
+        imp.trim_processor()                                         # :185
+        # :186. **The palette survives and nothing here has to carry it**:
+        # `convertByteToFloat` and `convertShortToFloat` both hand `ip.getColorModel()` to
+        # the new `FloatProcessor` (`TypeConverter.java:223`, `:243`), and PyFiji's
+        # `set_processor` does not touch `_color_model` — so an inverting LUT is still
+        # inverting afterwards for the same reason it is in ij1, one store left alone rather
+        # than two kept in step. `docs/wayfinder/convert32-reference.tsv`'s `inv8` row is
+        # the only one whose `palette` cell is not the grey ramp, and it is what says so.
+        out = type_converter.convert_to_float(ip, ip.c_table)
+        imp.set_processor(None, out.pixels, GRAY32)
+        imp.set_calibration(cal)                                     # :187
+        IJ.set_min_and_max(imp, lo, hi)                              # :188
 
 
 def _reset_byte_range(imp):

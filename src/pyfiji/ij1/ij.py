@@ -427,6 +427,10 @@ class Ij:
         # IJ.java:69 — `private static boolean macroRunning`. See `macro_running` for
         # why the name is misleading and which fork reads it.
         self._macro_running = False
+        #: `IJ.lastErrorMessage` (`IJ.java:76`). **A one-slot mailbox that `getErrorMessage`
+        #: drains** (`:868-872`), which is why it is a field beside `logs` rather than
+        #: something derived from them: the Log accumulates and this does not.
+        self.last_error_message = None
 
     # -- IJ.showStatus, IJ.java:519 ---------------------------------------
     def show_status(self, s):
@@ -635,18 +639,111 @@ class Ij:
         if self.log_listener is not None:
             self.log_listener(s)
 
-    # -- IJ.error, IJ.java:610 --------------------------------------------
+    # -- IJ.error, IJ.java:834-854 ----------------------------------------
     def error(self, title, msg=None):
         """ij1 shows a modal dialog. PyFiji records it and logs it: a dialog
-        PyFiji cannot yet draw must not become a silently swallowed error."""
+        PyFiji cannot yet draw must not become a silently swallowed error.
+
+        **Two of ij1's own lines are transcribed, and #92 is why.**
+
+        * `lastErrorMessage = msg` (`:844`) — the message is *stored*, and
+          `IJ.getErrorMessage()` **clears it as it reads** (`:868-872`). That is the channel
+          `docs/wayfinder/convert32-reference.tsv`'s `error` column reads, so the store has
+          to exist here for the comparison to be possible at all.
+        * `if (abortMacro) Macro.abort()` where `abortMacro = title!=null` (`:843`, `:852`).
+          So **whether an error aborts is decided by whether it was given a title**, which
+          is not a distinction the call sites advertise: `Converter.convert`'s refusal passes
+          `"Converter"` and aborts, and so does `IJ.noImage`, because that one passes
+          `"No Image"` (`:742-748`) rather than the null title the one-argument overload
+          would give it.
+
+        `redirectErrorMessages` (`:845-851`) is not transcribed — it needs a Log window that
+        commands can point errors at, and no PyFiji command sets it.
+        """
+        from pyfiji.ij1 import macro
+
         text = f"{title}: {msg}" if msg is not None else title
+        if msg is not None and str(msg).endswith(macro.MACRO_CANCELED):
+            # :840-841 — an error whose text is the cancel sentinel is **not shown**, and
+            # not aborted either: the return is before both.
+            return
+        self.last_error_message = msg if msg is not None else title   # :844
         self.logs.append(f"<<error>> {text}")
         if self.log_listener is not None:
             self.log_listener(f"<<error>> {text}")
+        if title is not None:                              # :843, :852-853
+            macro.abort()
 
-    # -- IJ.noImage, IJ.java:600 ------------------------------------------
+    def get_error_message(self):
+        """IJ.getErrorMessage, IJ.java:868-872 — **it clears as it reads**.
+
+            String msg = lastErrorMessage;
+            lastErrorMessage = null;
+            return msg;
+
+        So it answers once per error, and a caller that reads it twice gets `None` the second
+        time. Reproduced because it is a *drain* and not a getter, and a transcription that
+        left it a plain read would make every reference row after the first look like it had
+        errored.
+        """
+        msg = self.last_error_message
+        self.last_error_message = None
+        return msg
+
+    # -- IJ.noImage, IJ.java:742-749 --------------------------------------
     def no_image(self):
-        self.error("There are no images open.")
+        """IJ.noImage, IJ.java:742-748 — `error("No Image", msg)`, with a **title**.
+
+        The title is what makes this abort the macro (`error`'s `abortMacro = title!=null`),
+        which the obvious reading misses: "there are no images open" sounds like a notice.
+        Measured — `docs/wayfinder/convert32-reference.tsv`'s no-current-image row records
+        `abort=true`.
+
+        The message carries **no full stop**; this used to add one, which made the reference
+        cell disagree by a byte.
+        """
+        self.error("No Image", "There are no images open")
+
+    # -- IJ.setMinAndMax, IJ.java:1395-1414 -------------------------------
+    def set_min_and_max(self, imp, lo, hi, channels=7):
+        """IJ.setMinAndMax, the private four-argument form at IJ.java:1405-1414.
+
+            Calibration cal = img.getCalibration();
+            min = cal.getRawValue(min);
+            max = cal.getRawValue(max);
+            if (channels==7) img.setDisplayRange(min, max);
+            else img.setDisplayRange(min, max, channels);
+            img.updateAndDraw();
+
+        **The two `getRawValue` calls are the reason this is not `imp.set_display_range`**,
+        and `ImageConverter.convertToGray32` is the caller that makes them matter: it takes
+        the display range through `getCValue` before the conversion (`:177-178`) and hands it
+        back here after (`:188`). Those cancel only if the calibration survived — and it does
+        not, because `setProcessor`'s `setType` disabled it (`Calibration.setImage:290-294`).
+        So this call is where the *calibrated* range becomes the *stored* range, and a
+        transcription that reached for `set_display_range` directly would agree on every
+        uncalibrated image and put a signed 16-bit one back at 0..65535.
+
+        `channels != 7` is the per-RGB-channel overload (`ImagePlus.setDisplayRange(min, max,
+        int)`), reached only by `IJ.setMinAndMax(min, max, channels)` from a macro; nothing
+        transcribed passes anything but the default, so it raises rather than silently
+        collapsing onto the three-channel path — those write different pixels.
+
+        `updateAndDraw()` is the repaint, and with no window it is `img = null` and nothing
+        else; `repaint_window` is PyFiji's equivalent and the conversion calls it itself
+        (`Converter.java:144`).
+        """
+        if channels != 7:                                  # :1411-1412
+            from pyfiji.ij1.image_converter import NotTranscribed
+            raise NotTranscribed(
+                f"IJ.setMinAndMax's per-channel arm (IJ.java:1412) with channels={channels} "
+                "— ImagePlus.setDisplayRange(min, max, int) rewrites an RGB image's pixels "
+                "one channel at a time (ImagePlus.java:3146-3156) and no transcribed "
+                "command reaches it")
+        cal = imp.calibration
+        lo = cal.get_raw_value(lo)                         # :1407
+        hi = cal.get_raw_value(hi)                         # :1408
+        imp.set_display_range(lo, hi)                      # :1410
 
     # -- IJ.showTime, IJ.java:963-984 -------------------------------------
     def show_time(self, imp, seconds, prefix="", n_slices=1):

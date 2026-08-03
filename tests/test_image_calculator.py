@@ -277,18 +277,31 @@ def test_the_calibration_table_is_what_makes_a_signed_image_start_at_minus_32768
     assert res.plane()[0, 0] == -32768.0
 
 
-def test_the_16_bit_table_is_the_only_curve_fitter_arm_transcribed():
-    """`Calibration.make16BitCTable` (`:387-394`) for `STRAIGHT_LINE` and nothing else.
+def test_the_16_bit_table_takes_every_curve_fitter_arm_inside_the_gate():
+    """`Calibration.make16BitCTable` (`:387-394`), and #92 is what made it general.
 
-    A function inside `STRAIGHT_LINE..EXP_RECOVERY` but not `STRAIGHT_LINE` raises rather
-    than silently taking the straight line, because those two answers differ; a function
-    *outside* the range returns `None`, as ij1's own `else` does.
+    This test used to assert the opposite — that `STRAIGHT_LINE` was the only arm and
+    anything else inside `STRAIGHT_LINE..EXP_RECOVERY` raised. That was the right trade for
+    #86, whose only calibrated specimen was signed 16-bit; #92 puts *any* calibration through
+    the table (`Image ▸ Type ▸ 32-bit` installs `getCTable()` on every slice), so the gate ij1
+    wrote is now the gate PyFiji has.
+
+    A function **outside** the range still returns `None`, as ij1's own `else` does.
     """
     cal = calibration.Calibration(bit_depth=16, function=calibration.NONE)
     assert cal.c_table() is None and not cal.calibrated()
-    cal = calibration.Calibration(bit_depth=16, function=2, coefficients=(1.0, 2.0, 3.0))
-    with pytest.raises(NotTranscribed, match="make16BitCTable"):
-        cal.c_table()
+    # POLY3 — `p[0] + x*(p[1] + x*p[2])`'s three-coefficient sibling, inside the gate.
+    cal = calibration.Calibration(bit_depth=16, function=2, coefficients=(1.0, 2.0, 3.0, 4.0))
+    table = cal.c_table()
+    assert table is not None and len(table) == 65536 and table.dtype == np.float32
+    assert table[0] == np.float32(1.0)
+    assert table[1] == np.float32(1.0 + 1 * (2.0 + 1 * (3.0 + 1 * 4.0)))
+    # Above the gate: `UNCALIBRATED_OD` is 21 and `make16BitCTable` has no arm for it, so a
+    # 16-bit image carrying one gets **no table at all** — where an 8-bit one gets 256 entries.
+    od16 = calibration.Calibration(bit_depth=16, function=calibration.UNCALIBRATED_OD)
+    assert od16.c_table() is None
+    od8 = calibration.Calibration(bit_depth=8, function=calibration.UNCALIBRATED_OD)
+    assert len(od8.c_table()) == 256
 
 
 def test_stack_on_single_plane_images_is_inert_and_stays_in_place():
@@ -784,7 +797,9 @@ def test_no_images_open_says_so_rather_than_raising():
     WindowManager.reset()
     IJ.logs.clear()
     assert image_calculator.ImageCalculator().run("") is None
-    assert IJ.logs == ["<<error>> There are no images open."]
+    # **`IJ.noImage` passes a title**, `"No Image"` (`IJ.java:742-748`) — #92 corrected it
+    # from a one-argument call, and the title is what makes the notice abort the macro.
+    assert IJ.logs == ["<<error>> No Image: There are no images open"]
 
 
 def test_reset_min_and_max_is_the_processors_method_and_not_resetDisplayRange():

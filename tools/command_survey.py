@@ -203,6 +203,21 @@ def is_built(factory):
     A refusal is registered exactly like a command and differs only in what it does
     when clicked, which is the point of ADR 0008's registry — so the distinction has
     to be drawn on the class, and it is drawn in one place.
+
+    **AND IT OVERSTATES, FOR ONE CLASS, BY SEVEN ROWS.** `ij.plugin.Converter` is registered
+    under all nine `Image ▸ Type` labels and dispatches on the argument
+    (`Converter.java:38-41`), so `runs` counts nine where a click reaches the pixels on
+    **two** — `8-bit` (#59) and `32-bit` (#92) — and the other seven raise `NotTranscribed`
+    from inside `Converter.convert`. A class-level test cannot see that, and widening it to
+    ask about the argument would mean every registration declaring which arguments it
+    honours.
+
+    The overstatement is therefore *counted elsewhere* rather than left implicit:
+    `converter.BUILT_LABELS` names the two, and
+    `tests/test_convert.py::test_every_type_row_is_registered_even_where_it_is_not_transcribed`
+    asserts that every other label raises. That is `measuring.md`'s rule about a walk that
+    drops something — say what was dropped where the output is *consumed*, and give any claim
+    that is an **absence** an asset that could have shown the presence.
     """
     return factory.__name__ not in REFUSALS
 

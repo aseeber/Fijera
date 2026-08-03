@@ -531,6 +531,24 @@ a running Fiji. `IJ.getErrorMessage()` is the same shape for the other channel �
 `lastErrorMessage` as it reads (`:868-872`), so it is read once per row and drained before each
 one.
 
+**And sample the ambient value a third time — after every `Java.type` and before the sweep**
+([#92](https://github.com/aseeber/PyFiji/issues/92)). #89's rule says to read what you depend
+on at the very top, because resolving `ij.io.Opener` loads this machine's preferences. Two
+samples — before and after — say whether the file was loaded, and **not by what**: a reference
+whose `ijPrefs` moved cannot tell a class resolution from a measurement, and those need
+different fixes (drop the class name, or drop the case). #92's script names `ij.WindowManager`
+and `ij.plugin.Converter`, which no earlier reference resolved, so it takes the reading in
+three places: before any `Java.type`, immediately after all of them, and after the sweep. The
+middle one costs one line and is the only one that can attribute a change.
+
+**And a reference's *input* columns are not automatically part of its evidence.** #92 recorded
+the source type, display range and calibration-table length per row and put all three on the
+input side of the join, where `--compare` never looked — so a mutation that made a calibrated
+16-bit specimen's table the wrong length passed while the tool reported every cell agreeing.
+The line to draw is not input against output but **recipe against reading**: a value the
+harness *constructs* needs no checking, and a value it *asks the subject for* is an answer
+wherever it sits in the row. Ask of every column: could this disagree? If it could, diff it.
+
 **And extend the static-initialiser check to the classes your *specimens* travel through, not
 only the ones the measurement names.** #88's subject reads one preference,
 `Prefs.getThreads()`, and — unlike #87's, where it only chose how many threads did identical
@@ -693,7 +711,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the sixty-six standing cautions that
+files without Fiji or Python being the judge). And the sixty-nine standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for
