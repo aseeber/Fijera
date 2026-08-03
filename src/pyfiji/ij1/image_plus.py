@@ -537,7 +537,13 @@ class ImagePlus:
         # ij1's Overlay (ij/gui/Overlay.java) adds label, font and background
         # properties this does not have; a list of Roi is what both milestones
         # need, and inventing half an Overlay would be worse than saying so.
+        # `ij1/overlay.py` holds the three `crop` overloads, which is all of the
+        # class `Duplicator` reaches (#94).
         self.overlay = None
+        #: `ImagePlus.java:96`'s `private boolean hideOverlay`, written by
+        #: `Image ▸ Overlay ▸ Hide Overlay` and read by `get_hide_overlay` below.
+        #: Here because `Duplicator` guards all four of its overlay copies on it (#94).
+        self.hide_overlay = False
         #: One label per plane in canonical order, or None. ij1 keeps these on the
         #: `ImageStack` (`ImageStack.setSliceLabel`) and this module stands in for
         #: it (ADR 0007); they are user-visible in the image window's subtitle and
@@ -998,6 +1004,62 @@ class ImagePlus:
     @info.setter
     def info(self, value):
         self.set_property("Info", value)
+
+    # -- flattening and refilling `props` ----------------------------------
+    def properties_as_array(self):
+        """getPropertiesAsArray, ImagePlus.java:1580-1592 — `(k, v, k, v, ...)`.
+
+            if (imageProperties==null || imageProperties.size()==0) return null;
+            for (Enumeration en=imageProperties.keys(); ...) { props[i++]=key; props[i++]=value; }
+
+        A flat tuple of alternating keys and values, in the `Properties` object's own
+        enumeration order — **which is a `Hashtable`'s, and it reaches the file.** The `prop`
+        entries of an ImageJ TIFF's private tag 50839 come out in exactly this order, so
+        "unspecified" is not a licence to use insertion order: `tiff-writer-reference.tsv`'s
+        `stack8lbl` specimen sets `alpha` then `beta` and ij1 writes `beta|two|alpha|one`.
+
+        So `hashtable_order` reproduces it, and PyFiji's dict is the *insertion* record the
+        enumeration is computed from. See that function for the three things it depends on.
+
+        **It lived in `file_saver` until #94**, which needed it for `createImagePlus` — one
+        of `Duplicator`'s four doors flattens the map and refills it on the output
+        (`Duplicator.java:267`, `:310`, `:380`), and a copy whose *insertion* order differs
+        from the original's would write a differently ordered `prop` block after one round
+        trip. It is a method of `ImagePlus` in ij1 and now here too; `file_saver` calls it.
+        """
+        if not self.props:                                         # :1581-1582
+            return ()
+        out = []
+        for key in hashtable_order(list(self.props)):              # :1585-1590
+            out.append(key)
+            out.append(self.props[key])
+        return tuple(out)
+
+    def set_properties(self, props):
+        """setProperties, ImagePlus.java:1617-1628 — **and the first line is the finding.**
+
+            imageProperties = null;
+            if (props==null) return;
+            for (int i=0; i<props.length; i+=2) setProp(props[i], props[i+1]);
+
+        **The map is cleared before the null test**, so `setProperties(null)` is not "leave
+        it alone" — it is *"remove every property"*. `Duplicator` passes
+        `imp.getPropertiesAsArray()` (`:267`, `:310`, `:380`) and that method returns
+        **null** for an image with no properties (`:1581-1582`), so the two compose into a
+        no-op for the common case and into a wipe for a target that had properties of its
+        own. Nothing in `Duplicator` reaches the second, because its targets are one line old
+        — but `createImagePlus` calls it too, and there the order matters: `Info` goes into
+        the *other* map (`:2653-2655`) and survives this, which is why the two copies are not
+        interchangeable.
+
+        The loop steps by two with no length check, so an odd-length array raises in ij1 as
+        well; the exception class is what differs, and no caller in the tree passes one.
+        """
+        self.props = {}                                            # :1618
+        if props is None:                                          # :1619-1620
+            return
+        for i in range(0, len(props), 2):                          # :1622-1627
+            self.set_prop(props[i], props[i + 1])
 
     # -- the lazily built stack --------------------------------------------
     def has_image_stack(self) -> bool:
@@ -1615,6 +1677,37 @@ class ImagePlus:
         """
         self.roi = None
 
+    def set_overlay(self, overlay):
+        """setOverlay(Overlay), ImagePlus.java:3315-3325, minus the canvas.
+
+            this.overlay = overlay;
+            overlay = null;                      // (the parameter, not the field)
+            if (getCanvas()!=null) getCanvas().setOverlay(overlay);
+
+        ij1 also **clears `hideOverlay`** here? It does not — and that absence is worth
+        recording, because it means `setOverlay` on an image whose overlay is hidden installs
+        an overlay nothing will draw. `Duplicator` never sets the flag, so its outputs are
+        always visible; what it *reads* is the source's (`:280`, `:333`, `:390`, `:459`).
+
+        A list of `Roi`, per ADR 0007 §6, so there is no `Overlay` object to null out.
+        """
+        self.overlay = overlay
+
+    def get_hide_overlay(self) -> bool:
+        """getHideOverlay, ImagePlus.java:3357-3359 — `return hideOverlay`.
+
+        **`Duplicator` reads it on all four doors and never writes it**, and it is the one
+        input that decides whether the overlay travels at all: every copy is guarded by
+        `overlay!=null && !imp.getHideOverlay()`. So an image with a hidden overlay duplicates
+        to an image with **no** overlay — the hiding is not copied, the overlay is dropped.
+        Two rows of the reference differ in nothing else.
+
+        The writer is `Image ▸ Overlay ▸ Hide Overlay` (`setHideOverlay`), which PyFiji has
+        no row for; the field is here because reading it is transcription and inventing
+        `False` at each of the four call sites would not be.
+        """
+        return self.hide_overlay
+
     def is_threshold(self):
         """ImagePlus.isThreshold, ImagePlus.java:3060-3062.
 
@@ -1659,6 +1752,118 @@ class ImagePlus:
             return
         self.calibration = cal.copy()                         # :2747
         self.calibration.set_image(self)                      # :2748
+
+    # -- Duplicate..., and the two wrappers the plugin calls (#94) -----------
+    def duplicate(self):
+        """ImagePlus.duplicate, ImagePlus.java:2521-2527 — **and the bracket is the point.**
+
+            Roi roi = getRoi();
+            deleteRoi();
+            ImagePlus imp2 = (new Duplicator()).run(this);
+            setRoi(roi);
+            return imp2;
+
+        **Eleven of smFRETanalyzer's thirteen `Duplicator` call sites are this method**, and
+        what it adds over `Duplicator.run(imp)` is three lines that make the selection
+        invisible to the duplication and then put it back. So `imp.duplicate()` is *always*
+        the whole plane, whatever is selected, where `Duplicator().run(imp)` crops — the
+        opposite of what the names suggest.
+
+        `deleteRoi()` and `setRoi(roi)` both touch the **source**, so a caller watching the
+        source sees the selection blink. The reference's `srcroi` column is what says it came
+        back; on the `crop()` path below it never left.
+        """
+        from pyfiji.ij1.duplicator import Duplicator
+
+        roi = self.roi                                        # :2522
+        self.delete_roi()                                     # :2523
+        imp2 = Duplicator().run(self)                         # :2524
+        self.roi = roi                                        # :2525, setRoi(roi)
+        return imp2
+
+    def crop(self):
+        """ImagePlus.crop, ImagePlus.java:2549-2551 — one line, and **not `Image ▸ Crop`**.
+
+            return (new Duplicator()).crop(this);
+
+        `Image ▸ Crop`'s command class is `ij.plugin.Resizer` at the argument `crop`, and
+        `Resizer` never calls this method: it reads the ROI bounds itself, sets
+        `interpolationMethod = ImageProcessor.NONE` and resizes in place
+        (`Resizer.java:70-74`). So the two things called "crop" are different code with
+        different outcomes — this one **returns a new image** and leaves the source alone,
+        `Resizer` **replaces** the source's pixels.
+
+        smFRETanalyzer calls this twice per frame, to split one frame into two channels with
+        `setRoi` + `crop()`. That is why `Image ▸ Duplicate...` carries thirteen call sites
+        and `Image ▸ Crop` carries none — the finding `docs/wayfinder/smfret-calls.md` §"the
+        row is `Duplicate...`, not `Crop`" is about.
+
+        **No ROI bracket**, unlike `duplicate()` above: the selection is left in place and
+        `Duplicator.crop` reads it, so this one crops.
+        """
+        from pyfiji.ij1.duplicator import Duplicator
+
+        return Duplicator().crop(self)                        # :2550
+
+    def crop_options(self, options):
+        """ImagePlus.crop(String), ImagePlus.java:2560-2586 — **a five-way parse.**
+
+            if (options==null || options.contains("stack"))  return new Duplicator().run(this);
+            else if (options.contains("whole")) { save roi; roi=null; crop(); restore; }
+            else if (options.contains("slice") || stackSize==1)  return crop();
+            else { split on " -"; if (length!=2) return crop();
+                   parse both; if either NaN return crop();
+                   clamp; if (s1>s2) {s1=1; s2=stackSize;}
+                   return new Duplicator().run(this, (int)s1, (int)s2); }
+
+        Python cannot overload on the argument list, so the string form gets its own name.
+        Four things about it, and three are easy to read past:
+
+        * **`null` and `"stack"` both mean `run(imp)`** — the *whole* stack. So the default
+          for a method called `crop` is not to crop the slice at all.
+        * **`"whole-slice"` writes the private `roi` field directly** (`:2566-2572`) rather
+          than calling `deleteRoi()`, and puts it back the same way. That is the only route
+          to *"this slice, uncropped"* and it bypasses whatever `deleteRoi` would have done.
+        * **`"slice"` is also what a single-image call takes**, because the condition is
+          `options.contains("slice") || stackSize==1` — so on a one-slice image every option
+          but `stack`/`whole` lands here, including a range and a typo.
+        * **A bad range falls back to `crop()`**, three separate ways: not two tokens, either
+          token not a number, or — after clamping — `s1>s2`, which resets to the whole stack
+          rather than falling back. Four inputs, three of them silent.
+
+        `Tools.split(options, " -")` splits on **either** a space or a dash, so `"2 3"` and
+        `"2-3"` are the same request and `"-2-3"` is three tokens and a fallback.
+        """
+        from pyfiji.ij1 import prefs
+        from pyfiji.ij1.duplicator import Duplicator, split
+
+        stack_size = self.stack_size()                         # :2561
+        if options is None or "stack" in options:               # :2562-2563
+            return Duplicator().run(self)
+        if "whole" in options:                                  # :2564-2572
+            save_roi = self.roi
+            if save_roi is not None:
+                self.roi = None                                # :2567, the field
+            imp2 = self.crop()                                 # :2569
+            if save_roi is not None:
+                self.roi = save_roi                            # :2571
+            return imp2
+        if "slice" in options or stack_size == 1:               # :2573-2574
+            return self.crop()
+        rng = split(options, " -")                              # :2576
+        if len(rng) != 2:                                       # :2577-2578
+            return self.crop()
+        s1 = prefs.parse_double(rng[0])                         # :2579
+        s2 = prefs.parse_double(rng[1])                         # :2580
+        if math.isnan(s1) or math.isnan(s2):                    # :2581-2582
+            return self.crop()
+        if s1 < 1:                                              # :2583
+            s1 = 1.0
+        if s2 > stack_size:                                     # :2584
+            s2 = float(stack_size)
+        if s1 > s2:                                             # :2585
+            s1, s2 = 1.0, float(stack_size)
+        return Duplicator().run(self, int(s1), int(s2))         # :2586
 
     def trim_processor(self):
         """ImagePlus.trimProcessor, ImagePlus.java:995-1004 — **and it is a named absence.**
@@ -2286,6 +2491,63 @@ class ImagePlus:
         w, h, nC, nZ, nT = self.dimensions()
         return (f"<ImagePlus {self.title!r} {w}x{h} "
                 f"c={nC} z={nZ} t={nT} {self.bit_depth()}-bit>")
+
+
+#: `Hashtable`'s no-argument capacity, which is what `new Properties()` builds
+#: (`Properties extends Hashtable` and its constructor is `super()`), and the load factor
+#: that decides when it grows. A property map has to exceed 8 entries before the capacity
+#: moves, which no PyFiji image comes near.
+_HASHTABLE_CAPACITY = 11
+_HASHTABLE_LOAD_FACTOR = 0.75
+
+
+def _java_string_hash(s: str) -> int:
+    """`java.lang.String.hashCode` — `s[0]*31^(n-1) + s[1]*31^(n-2) + ... + s[n-1]`.
+
+    Over UTF-16 code **units** and wrapping at 32 bits, signed. Specified in the Javadoc
+    rather than merely implemented, so it is stable across JVMs — which is what makes the
+    enumeration order below reproducible at all.
+
+    `s.encode("utf-16-be")` is what makes "code units" exact for a character above the
+    BMP, where Python's iteration gives one code point and Java's gives two surrogates.
+    """
+    h = 0
+    raw = s.encode("utf-16-be")
+    for i in range(0, len(raw), 2):
+        h = (h * 31 + (raw[i] << 8) + raw[i + 1]) & 0xFFFFFFFF
+    return h - (1 << 32) if h >= (1 << 31) else h
+
+
+def hashtable_order(keys):
+    """The order `Hashtable.keys()` enumerates in, for a table built by insertion.
+
+    Three things decide it and all three are specified, not incidental:
+
+    * **the bucket**, `(hash & 0x7FFFFFFF) % capacity` (`Hashtable.put`);
+    * **the direction**, which is buckets from the **top of the table downward** —
+      `Hashtable.Enumerator` starts at `index = table.length` and decrements;
+    * **within a bucket, newest first**, because `put` prepends to the chain.
+
+    Capacity starts at 11 and doubles-plus-one when `count > capacity*0.75`, rehashing
+    every entry — so the order changes shape at nine properties. Reproduced rather than
+    approximated because it is what an ImageJ TIFF's `prop` block is ordered by; see
+    `ImagePlus.properties_as_array`.
+
+    This is a *derivation from insertion order*, so it needs `keys` in the order they were
+    put. A dict gives that; ij1's own `Hashtable` does not, which is the one direction
+    this cannot be checked in.
+    """
+    capacity = _HASHTABLE_CAPACITY
+    while len(keys) > capacity * _HASHTABLE_LOAD_FACTOR:
+        capacity = capacity * 2 + 1
+    buckets: dict[int, list[str]] = {}
+    for key in keys:
+        index = (_java_string_hash(key) & 0x7FFFFFFF) % capacity
+        buckets.setdefault(index, []).insert(0, key)               # prepend
+    out = []
+    for index in range(capacity - 1, -1, -1):                      # top downward
+        out.extend(buckets.get(index, ()))
+    return out
 
 
 def _add_lut(lut, fi):

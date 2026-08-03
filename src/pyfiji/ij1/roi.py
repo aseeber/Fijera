@@ -10,7 +10,7 @@ Roi, the canvas turns image coordinates into screen ones, and `draw_roi` is
 handed the result. That keeps the ~40 Roi subclasses transcribable as pure
 geometry and keeps the cycle out of the object graph.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pyfiji.ij1 import prefs
 from pyfiji.painter import Painter
@@ -130,6 +130,26 @@ class Roi:
     #: over every state, the wiring can only supply one — and saying which half is which
     #: is the point (`CONTEXT.md`'s twelfth caution).
     state: int = NORMAL
+    #: `Roi.java:116`'s `private int position` — a **flat stack index**, and it is a
+    #: *fourth* position field beside `channel`/`slice`/`frame` above.
+    #:
+    #: **ADR 0007 §6's account of this is incomplete and #94 is where it showed.** It says
+    #: an overlay Roi "carries its own one-based `channel`/`slice`/`frame`, zero meaning
+    #: every plane", which is three of the four. `Overlay.crop(int,int)` reads **only**
+    #: `getPosition()` and `Overlay.crop(c,z,t)` reads **only** the triple
+    #: (`Overlay.java:246-289`), so an overlay whose ROIs use different kinds is the one
+    #: input that tells the two overloads apart — and with three fields the flat overload
+    #: had nothing to read.
+    #:
+    #: **The two kinds are mutually exclusive**, enforced by the setters rather than by the
+    #: type: `setPosition(n)` zeroes the triple (`:2200-2205`) and `setPosition(c,z,t)`
+    #: zeroes this (`:2221-2230`). `set_position` below is both.
+    position: int = 0
+    #: `Roi.java:118`'s `protected boolean hyperstackPosition`, set by `setPosition(c,z,t)`
+    #: and cleared by `setPosition(n)`. It is not decoration: `z_position()` reads
+    #: `position` **only** when `slice == 0` **and** this is false, so a ROI given
+    #: `setPosition(0,0,0)` reports Z as 0 where an untouched one reports its flat index.
+    hyperstack_position: bool = False
 
     def color(self):
         """Roi.getStrokeColor falling back to Roi.getColor — the per-Roi colour
@@ -194,6 +214,124 @@ class Roi:
         if self.type == LINE:
             return 2
         return 4
+
+    # -- geometry and position, as Duplicator uses them (#94) ---------------
+    def is_area(self):
+        """`Roi.isArea`, Roi.java:2306-2308.
+
+            return (type>=RECTANGLE && type<=TRACED_ROI) || type==COMPOSITE;
+
+        A **range plus one**, not a set, so the five area types are the first five constants
+        and `COMPOSITE` is bolted on at 9 because `ShapeRoi` arrived later. Everything
+        between — `LINE`, `POLYLINE`, `FREELINE`, `ANGLE` — is not an area, and neither is
+        `POINT` at 10.
+
+        `Duplicator` asks it three times and each time to decide whether a **crop rectangle**
+        exists at all (`:236`, `:353`, `:405`): a line selection duplicates the whole plane.
+        `run(String)` asks a fourth time for a different purpose (`:103`) — whether to put
+        the shape on the *output* — and there the answer is combined with
+        `getType()!=RECTANGLE`, so only the three non-rectangular area types reach it.
+        """
+        return (RECTANGLE <= self.type <= TRACED_ROI) or self.type == COMPOSITE
+
+    def bounds_rect(self):
+        """`Roi.getBounds()` as `(x, y, width, height)` — the tuple `image_processor.set_roi`
+        and `overlay` take.
+
+        A method rather than four attribute reads because ij1's is a method whose subclasses
+        override it, and because the polygon family's box is **derived** from `xs`/`ys`
+        rather than stored beside them (see the class docstring). Nothing here derives it
+        yet: `roi_decoder` writes both, so the two agree by construction, and a `bounds_rect`
+        that recomputed would be a second spelling of one rule."""
+        return self.x, self.y, self.width, self.height
+
+    def set_location(self, x, y):
+        """`Roi.setLocation(int,int)`, Roi.java:1017-1035 — the part that moves the box.
+
+        `Duplicator` calls it once, at `:108` and `:580`, to put a cropped non-rectangular
+        selection on the output **at the origin** — because the output's pixels start where
+        the selection's bounds did, so the shape has to move by the same amount.
+
+        NOT TRANSCRIBED: the `bounds` translate for a subpixel ROI (`:1024-1029`), the
+        `cachedMask` invalidation, and the `notifyListeners(RoiListener.MOVED)` — PyFiji has
+        no mask cache and no Roi listeners. The `xs`/`ys` vertices **are** moved, because
+        they are the truth for the polygon family and leaving them behind would put the box
+        in one place and the outline in another.
+        """
+        dx, dy = x - self.x, y - self.y
+        self.x, self.y = x, y
+        if self.xs:
+            self.xs = tuple(v + dx for v in self.xs)
+            self.ys = tuple(v + dy for v in self.ys)
+
+    def set_position(self, *args):
+        """`Roi.setPosition(int)` (`:2200-2205`) and `setPosition(int,int,int)`
+        (`:2221-2230`) — **two methods, and each one erases what the other set.**
+
+            setPosition(int n)                setPosition(int c, int z, int t)
+              if (n<0) n=0;                     if (channel<0) channel=0;   (× 3)
+              position = n;                     this.channel = channel;     (× 3)
+              channel = slice = frame = 0;       position = 0;
+              hyperstackPosition = false;       hyperstackPosition = true;
+
+        One Python method, because ij1's two differ only in arity and a caller that had to
+        pick `set_position_n` or `set_position_czt` would be choosing on ij1's behalf.
+
+        Both clamp negatives to zero and neither has an upper bound, so a position past the
+        end of the stack is legal — which is what `Overlay.crop(int,int)` removes rather than
+        rejects."""
+        if len(args) == 1:
+            n = args[0]
+            self.position = max(int(n), 0)                    # :2201-2202
+            self.channel = self.slice = self.frame = 0        # :2203
+            self.hyperstack_position = False                  # :2204
+        elif len(args) == 3:
+            c, z, t = args
+            self.channel = max(int(c), 0)                     # :2222-2223
+            self.slice = max(int(z), 0)                       # :2224-2225
+            self.frame = max(int(t), 0)                       # :2226-2227
+            self.position = 0                                 # :2228
+            self.hyperstack_position = True                   # :2229
+        else:
+            raise TypeError("Roi.setPosition takes 1 or 3 arguments, "
+                            f"not {len(args)} (Roi.java:2200, :2221)")
+
+    def c_position(self):
+        """`Roi.getCPosition`, Roi.java:2253-2255 — the field, plainly."""
+        return self.channel
+
+    def z_position(self):
+        """`Roi.getZPosition`, Roi.java:2259-2261 — **and it is not the field.**
+
+            return slice==0 && !hyperstackPosition ? position : slice;
+
+        The flat stack index doubles as the Z position for a ROI that was never given a
+        (c,z,t) triple, which is how a plain stack's overlay works at all — and it means a
+        ROI put at `setPosition(0,0,0)` answers **0** where an untouched one at
+        `setPosition(4)` answers **4**. `Overlay.crop(c,z,t)` reads this getter and then
+        writes back through `setPosition(c,z,t)`, so one pass through it converts a flat
+        position into a triple; a second pass sees the triple. Measured both ways in the
+        `ovl` group.
+        """
+        return self.position if (self.slice == 0
+                                 and not self.hyperstack_position) else self.slice
+
+    def t_position(self):
+        """`Roi.getTPosition`, Roi.java:2265-2267 — the field, plainly."""
+        return self.frame
+
+    def clone(self):
+        """`(Roi)roi.clone()` — a shallow field copy, which is what `Object.clone` gives.
+
+        `Roi.clone()` (`:2549-2560`) also nulls the cached mask, the clipboard and the
+        listener list on the copy; PyFiji's Roi has none of those, so `replace` with no
+        changes is the whole of it. The tuples in `xs`/`ys` are immutable, so the copy shares
+        them safely where ij1's would share the arrays unsafely.
+
+        `Duplicator` clones in three places (`:94`, `:107`, `:579`) and `Overlay.crop`
+        (`:233`) in a fourth, every one of them so that moving the copy to the origin does
+        not move the selection the user can still see."""
+        return replace(self)
 
 # Roi.java:1444-1486 (drawHandle) — a black square with a white square inside.
 HANDLE_OUTER = (0, 0, 0)             # Roi.java:1473 — g.setColor(Color.black)

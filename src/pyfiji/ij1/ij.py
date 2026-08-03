@@ -704,6 +704,68 @@ class Ij:
         """
         self.error("No Image", "There are no images open")
 
+    def get_image(self):
+        """IJ.getImage, IJ.java:1806-1816 — **and one arm of it ends the process.**
+
+            ImagePlus img = WindowManager.getCurrentImage();
+            if (img==null) {
+                IJ.noImage();
+                if (ij==null)
+                    System.exit(0);
+                else
+                    abort();
+            }
+            return img;
+
+        **A DECLARED DIVERGENCE, and the only one in this method.** With no ImageJ instance
+        ij1 calls `System.exit(0)` — not an exception, not a return: the JVM stops, with
+        status **zero**, after `noImage()` has printed one line. Measured in its own launch
+        (`build/probe94.js`), because it cannot be measured in a shared one: it ate a
+        543-row reference sweep three times, and each time the shell saw exit 0 and a log
+        that looked like a run which had simply stopped early. `measuring.md` §1 carries the
+        rule.
+
+        PyFiji **returns `None`** instead, and every caller tests for it. Three reasons, and
+        the first is the only one that would matter on its own:
+
+        * a library that can terminate its host process is not a library, and PyFiji is
+          imported by a test suite;
+        * `ij==null` is *ij1's* test for "am I a headless helper", and PyFiji's equivalent
+          state — no `ui/` installed — is the state the whole suite runs in, so the arm that
+          is exceptional in ij1 would be the normal one here;
+        * the observable a caller can act on is identical either way: `noImage()` has already
+          shown the dialog and set `Macro.abort`, so a `None` return carries the same
+          information the exit would have.
+
+        The `else` arm — `abort()`, which throws `RuntimeException(Macro.MACRO_CANCELED)` when
+        an instance exists or a batch macro is running (`:1794-1797`) — is **not** transcribed
+        either, for the reason above: PyFiji has one arm where ij1 has two, and it is the arm
+        that returns. `docs/wayfinder/duplicate.md` §"The row that ended the JVM" has the
+        measurement and `tools/duplicator_survey.py`'s `KNOWN_DIVERGENCES` has the cell.
+        """
+        from pyfiji.ij1.window_manager import WindowManager
+
+        img = WindowManager.current_image                    # :1807
+        if img is None:                                      # :1808
+            self.no_image()                                  # :1809
+            # :1810-1813 — `System.exit(0)` or `abort()`. See the docstring.
+        return img                                           # :1815
+
+    def alt_key_down(self):
+        """IJ.altKeyDown, IJ.java:1078-1080 — `return altDown`.
+
+        A plain static ij1 sets from a real modifier key, through
+        `ImageJ.keyPressed`/`actionPerformed` and `setKeyDown`. **Nothing in PyFiji presses
+        it**: `executer` builds no modifier state, so this is false for every command and the
+        arms that read it are unreachable from a PyFiji gesture.
+
+        Transcribed rather than inlined as `False` at the one call site that has it
+        (`Duplicator.java:62`, where alt-clicking the row skips the dialog for a single image)
+        so that the day `ui/` starts reporting modifiers there is one place to fill in —
+        `CONTEXT.md`'s twelfth caution, the same shape as `Roi.state`'s.
+        """
+        return False
+
     # -- IJ.setMinAndMax, IJ.java:1395-1414 -------------------------------
     def set_min_and_max(self, imp, lo, hi, channels=7):
         """IJ.setMinAndMax, the private four-argument form at IJ.java:1405-1414.

@@ -171,7 +171,7 @@ class FileSaver:
             fi.slice_labels = (label,)
         fi.description = self.get_description_string()             # :109
         self._refuse_roi_and_overlay()                             # :117-118
-        fi.properties = _properties_as_array(imp)                  # :119
+        fi.properties = imp.properties_as_array()                  # :119
         try:                                                       # :121-132
             self._encode_to(path, fi)
         except OSError as e:
@@ -214,7 +214,7 @@ class FileSaver:
         fi.slice_labels = tuple(imp.slice_label(n)                 # :209
                                 for n in range(1, fi.n_images + 1))
         self._refuse_roi_and_overlay()                             # :210-211
-        fi.properties = _properties_as_array(imp)                  # :212
+        fi.properties = imp.properties_as_array()                  # :212
         if imp.composite:                                          # :213
             self.save_display_ranges_and_luts(imp, fi)
         try:                                                       # :215-226
@@ -665,84 +665,3 @@ def _int_or_double(value: float) -> str:
     if float(truncated) == v:
         return str(truncated)
     return java_double_string(v)
-
-
-def _properties_as_array(imp):
-    """ImagePlus.getPropertiesAsArray, ImagePlus.java:1580-1592 — `{k, v, k, v, ...}`.
-
-        if (imageProperties==null || imageProperties.size()==0) return null;
-        for (Enumeration en=imageProperties.keys(); ...) { props[i++]=key; props[i++]=value; }
-
-    A flat array of alternating keys and values, in the `Properties` object's own
-    enumeration order — **which is a `Hashtable`'s, and it reaches the file.** The `prop`
-    entries of an ImageJ TIFF's private tag 50839 come out in exactly this order, so
-    "unspecified" is not a licence to use insertion order: the reference's `stack8lbl`
-    specimen sets `alpha` then `beta` and ij1 writes `beta|two|alpha|one`.
-
-    So `_hashtable_order` reproduces it, and PyFiji's dict is the *insertion* record the
-    enumeration is computed from. See that function for the three things it depends on.
-    """
-    if not imp.props:                                              # :1581-1582
-        return ()
-    out = []
-    for key in _hashtable_order(list(imp.props)):                  # :1585-1590
-        out.append(key)
-        out.append(imp.props[key])
-    return tuple(out)
-
-
-#: `Hashtable`'s no-argument capacity, which is what `new Properties()` builds
-#: (`Properties extends Hashtable` and its constructor is `super()`), and the load factor
-#: that decides when it grows. A property map has to exceed 8 entries before the capacity
-#: moves, which no PyFiji image comes near.
-_HASHTABLE_CAPACITY = 11
-_HASHTABLE_LOAD_FACTOR = 0.75
-
-
-def _java_string_hash(s: str) -> int:
-    """`java.lang.String.hashCode` — `s[0]*31^(n-1) + s[1]*31^(n-2) + ... + s[n-1]`.
-
-    Over UTF-16 code **units** and wrapping at 32 bits, signed. Specified in the Javadoc
-    rather than merely implemented, so it is stable across JVMs — which is what makes the
-    enumeration order below reproducible at all.
-
-    `s.encode("utf-16-be")` is what makes "code units" exact for a character above the
-    BMP, where Python's iteration gives one code point and Java's gives two surrogates.
-    """
-    h = 0
-    raw = s.encode("utf-16-be")
-    for i in range(0, len(raw), 2):
-        h = (h * 31 + (raw[i] << 8) + raw[i + 1]) & 0xFFFFFFFF
-    return h - (1 << 32) if h >= (1 << 31) else h
-
-
-def _hashtable_order(keys):
-    """The order `Hashtable.keys()` enumerates in, for a table built by insertion.
-
-    Three things decide it and all three are specified, not incidental:
-
-    * **the bucket**, `(hash & 0x7FFFFFFF) % capacity` (`Hashtable.put`);
-    * **the direction**, which is buckets from the **top of the table downward** —
-      `Hashtable.Enumerator` starts at `index = table.length` and decrements;
-    * **within a bucket, newest first**, because `put` prepends to the chain.
-
-    Capacity starts at 11 and doubles-plus-one when `count > capacity*0.75`, rehashing
-    every entry — so the order changes shape at nine properties. Reproduced rather than
-    approximated because it is what an ImageJ TIFF's `prop` block is ordered by; see
-    `_properties_as_array`.
-
-    This is a *derivation from insertion order*, so it needs `keys` in the order they were
-    put. A dict gives that; ij1's own `Hashtable` does not, which is the one direction
-    this cannot be checked in.
-    """
-    capacity = _HASHTABLE_CAPACITY
-    while len(keys) > capacity * _HASHTABLE_LOAD_FACTOR:
-        capacity = capacity * 2 + 1
-    buckets: dict[int, list[str]] = {}
-    for key in keys:
-        index = (_java_string_hash(key) & 0x7FFFFFFF) % capacity
-        buckets.setdefault(index, []).insert(0, key)               # prepend
-    out = []
-    for index in range(capacity - 1, -1, -1):                      # top downward
-        out.extend(buckets.get(index, ()))
-    return out

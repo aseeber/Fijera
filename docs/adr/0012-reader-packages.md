@@ -384,7 +384,7 @@ something that renders more than one channel.
 > `File ▸ Open Samples` and the same bytes refuse through an import. That is ij1's
 > asymmetry reproduced, not a gap in the set — and `Blobs`' own `img.lut=256:6791bece` is the
 > inverting LUT the comment names, so the four GIF rows are their own evidence for taking
-> the branch. **And the packaging question gained a term**: 12.2 MiB of unreachable Pillow
+> the branch. **And the packaging question gained a term**: 13.4 MiB of unreachable Pillow
 > extension modules, above.
 
 > **One of the 17 is decided by [#55](https://github.com/aseeber/PyFiji/issues/55): DICOM.**

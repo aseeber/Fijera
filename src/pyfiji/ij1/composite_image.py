@@ -425,6 +425,47 @@ def has_custom_luts(imp):
     return imp.custom_luts and imp.display_mode != GRAYSCALE
 
 
+def get_channel_lut(imp, channel=None):
+    """CompositeImage.getChannelLut(), `:641-644`, and getChannelLut(int), `:648-654`.
+
+        public LUT getChannelLut() {
+            int c = getChannelIndex();
+            return lut[c];
+        }
+        public LUT getChannelLut(int channel) {
+            if (lut==null) setupLuts(getNChannels());
+            if (channel<1 || channel>lut.length)
+                throw new IllegalArgumentException("Channel out of range");
+            return lut[channel-1];
+        }
+
+    **The no-argument form is not `getChannelLut(getChannel())`**, and the difference is
+    `getChannelIndex()` (`:632-637`), which **clamps** where the one-argument form **raises**:
+
+        int c = getChannel() - 1;
+        if (c<0) c = 0;
+        if (c>=lut.length) c = lut.length-1;
+
+    So `crop`'s `:321` — the no-argument call — can never fail on a composite whose position
+    has drifted past its channel count, and `run(imp,c..t)`'s `:432`/`:444` can. Both are
+    reached by this command with the same image; only the door differs.
+
+    Neither clones (`set_channel_lut` above does), so the caller holds the channel's own
+    object. `run(imp,c..t)` relies on that — it reads a LUT here and hands it to
+    `set_channel_lut`, which clones on the way in.
+    """
+    if channel is None:                                             # :641-644
+        c = imp.position[0] - 1                                     # :633
+        if c < 0:                                                   # :634
+            c = 0
+        if c >= len(imp.luts):                                      # :635-636
+            c = len(imp.luts) - 1
+        return imp.luts[c]
+    if channel < 1 or channel > len(imp.luts):                      # :651-652
+        raise ValueError("Channel out of range")
+    return imp.luts[channel - 1]                                    # :653
+
+
 def set_channel_lut(imp, lut, channel):
     """CompositeImage.setChannelLut(LUT, int), `:663-676`.
 

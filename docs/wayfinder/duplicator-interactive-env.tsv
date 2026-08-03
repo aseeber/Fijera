@@ -1,0 +1,17 @@
+key	value
+jar	ij-1.54p.jar
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+prefs.ijPrefsSizeBefore	0
+prefs.ijPrefsSizeResolved	0
+prefs.ijPrefsSizeAfter	0
+prefs.propsSizeBefore	0
+prefs.propsSizeAfter	0
+prefs.loaded	false
+prefs.useInvertingLut	false
+prefs.blackCanvas	false
+ij.instance	null
+ij.recording	false
+interpreter.batchMode	false
+specimens	18
+rois	10
+rows	20

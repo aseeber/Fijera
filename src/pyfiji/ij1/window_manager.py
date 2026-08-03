@@ -152,9 +152,22 @@ class WindowManagerState:
             return False
         return any(imp.title == name for imp in self._images)
 
-    def get_unique_name(self, name):
+    def get_unique_name(self, imp_or_name, name=None):
         """getUniqueName, WindowManager.java:357-382 — `-1`, `-2`, … before any
         extension.
+
+        **Both arities**, `getUniqueName(name)` (`:357-359`) and
+        `getUniqueName(imp, name)` (`:361-382`). The one-argument form passes `null` for the
+        image, so it always strips a trailing `-N`; the two-argument form strips it **only if
+        the image already claims a unique name**, which is the `UniqueName` property
+        `Duplicator.run` sets on every output it makes (`:102`).
+
+        The consequence is a chain: duplicate `stack` and you get `stack-1` with the property
+        set; duplicate *that* and the `-1` is stripped and replaced rather than appended to,
+        so you get `stack-1` again if the first is gone and `stack-2` if it is not. An image
+        with no property duplicates to `stack-1-1`. Measured over fourteen titles in the
+        reference's `title` group — #94 added the `imp` parameter, and until then every caller
+        took the always-strip path.
 
         Three subtleties, all of them ij1's:
 
@@ -166,20 +179,25 @@ class WindowManagerState:
             when `N` does not start with `0` and the dash is within three
             characters of the end (`:374-375`). So `AVG_x-1` retries as `AVG_x-1`,
             `AVG_x-2`, … rather than growing `AVG_x-1-1`.
-          * That replacement is gated on `imp.getProp("UniqueName")` for the
-            two-argument form (`:372-373`). PyFiji has the one-argument form,
-            which passes `null` and therefore always strips — `ZProjector` reaches
-            it through `makeUniqueName`, which is the `null` path.
+          * That replacement is gated on `imp.getProp("UniqueName")` (`:372-373`),
+            which is the `imp` parameter above. `ZProjector` reaches this through
+            `makeUniqueName`, which is the `null` path and therefore always strips.
 
         The loop gives up at 99 and returns the original name (`:381`), which
         would then be a duplicate. ij1's, left in.
         """
+        if name is None:                                  # :357-359, the one-arg form
+            imp, name = None, imp_or_name
+        else:
+            imp = imp_or_name
         name2, extension = name, ""
         last_dot = name2.rfind(".")
         if last_dot != -1 and len(name2) - last_dot < 6 and last_dot != len(name2) - 1:
             extension = name2[last_dot:]                  # :367-368
             name2 = name2[:last_dot]
         last_dash = name2.rfind("-")                      # :370
+        if imp is not None and imp.get_prop("UniqueName") is None:   # :372-373
+            last_dash = -1
         if (last_dash != -1 and len(name2) - last_dash < 4
                 and last_dash < len(name2) - 1
                 and name2[last_dash + 1].isdigit()
