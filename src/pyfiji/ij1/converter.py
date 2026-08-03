@@ -74,7 +74,7 @@ from __future__ import annotations
 
 import time
 
-from pyfiji.ij1 import menus
+from pyfiji.ij1 import macro, menus
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import (ImageConverter, NotTranscribed,
                                         UnsupportedConversion)
@@ -88,8 +88,18 @@ from pyfiji.ij1.window_manager import WindowManager
 LABELS = ("8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color", "RGB Stack",
           "HSB Stack", "Lab Stack", "HSB (32-bit)")
 
-SUPPORTED_CONVERSIONS = """Supported Conversions:
+#: The labels a click can actually run, as of #92 — two of the nine. Named rather than left
+#: implicit because `tests/test_menus.py`'s ratchets count them and `LABELS` above counts the
+#: rows the class is *registered* for; the difference is what `NotBuilt` measures.
+BUILT_LABELS = ("8-bit", "32-bit")
 
+#: `Converter.unsupportedConversion`'s dialog text, `Converter.java:149-172` —
+#: **byte for byte, including the two `" \\n"` separator lines**, which are a space and a
+#: newline rather than an empty line. #92 found the difference: `IJ.error` stores the message
+#: in `lastErrorMessage` and the reference reads it back, so the blank line PyFiji had was a
+#: one-character disagreement in the `error` column of every refusal row.
+SUPPORTED_CONVERSIONS = """Supported Conversions:
+ 
 8-bit -> 16-bit*
 8-bit -> 32-bit*
 8-bit -> RGB Color*
@@ -108,7 +118,7 @@ RGB -> HSB Stack*
 RGB -> Lab Stack
 RGB Stack -> RGB Color
 HSB Stack -> RGB Color
-
+ 
 * works with stacks
 """
 
@@ -164,6 +174,13 @@ class Converter:
             if is_stack:
                 if item == "8-bit":
                     StackConverter(imp).convert_to_gray8()       # :72-73
+                elif item == "32-bit":
+                    # **:76-77, and it is the one row that does not call `StackConverter`.**
+                    # Every other type in the stack branch goes straight there; `32-bit`
+                    # goes through `ImageConverter`, which adds its own type guard and the
+                    # `IJ.setMinAndMax` that restores the calibrated display range. See
+                    # `ImageConverter.convert_to_gray32`.
+                    ImageConverter(imp).convert_to_gray32()      # :76-77
                 else:
                     raise NotTranscribed(
                         f"Converter.convert's stack {item!r} branch "
@@ -172,6 +189,8 @@ class Converter:
                 Undo.setup(TYPE_CONVERSION, imp)                  # :96
                 if item == "8-bit":
                     ImageConverter(imp).convert_to_gray8()       # :98-99
+                elif item == "32-bit":
+                    ImageConverter(imp).convert_to_gray32()      # :102-103
                 elif item in LABELS:
                     raise NotTranscribed(
                         f"Converter.convert's single-image {item!r} branch "
@@ -193,6 +212,15 @@ class Converter:
             Undo.reset()                                          # :135
             imp.changes = save_changes
             menus.update_menus()
+            # **:138, and it was absent until #92.** `IJ.error` has *already* aborted —
+            # `abortMacro = title!=null` and the title here is `"Converter"`
+            # (`IJ.java:843`, `:852-853`) — so this is the second write to one flag, and
+            # dropping it looked free for exactly that reason. It is not: the two writers
+            # are independent, and a future `IJ.redirectErrorMessages(true)` takes the
+            # `IJ.error` arm that does *not* abort for a title containing "Open" or
+            # "Reader" (`:847-848`). The reference's `abort` column is what says ij1 ends
+            # up with the flag set on every refusal row.
+            macro.abort()                                         # :138
             return
 
         if roi is not None:                      # :141-142

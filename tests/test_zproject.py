@@ -564,7 +564,9 @@ def test_no_image_at_all_calls_no_image_rather_than_failing():
     """`:133-135`. `WindowManager.current_image` is None between windows."""
     IJ.logs.clear()
     zp.ZProjector().run("")
-    assert IJ.logs == ["<<error>> There are no images open."]
+    # **`IJ.noImage` passes a title**, `"No Image"` (`IJ.java:742-748`) — #92 corrected it
+    # from a one-argument call, and the title is what makes the notice abort the macro.
+    assert IJ.logs == ["<<error>> No Image: There are no images open"]
 
 
 def test_a_command_built_dialog_finds_a_measurer_without_being_given_one():

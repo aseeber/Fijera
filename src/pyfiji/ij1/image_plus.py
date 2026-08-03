@@ -104,6 +104,21 @@ TRUNCATED_RANGE_TYPES = frozenset({COLOR_RGB})
 #: and `16777217` as `16777216`. See `float_processor` for what then reads it.
 FLOAT32_RANGE_TYPES = frozenset({GRAY32})
 
+#: And a fifth rule that is not about quantisation at all: **which processors treat
+#: `setMinAndMax(0, 0)` as "reset" rather than as a range.** `ShortProcessor.java:268-271`
+#: and `FloatProcessor`'s equivalent intercept the pair and call `resetMinAndMax()`;
+#: `ByteProcessor` and `ColorProcessor` store it. Measured per processor in
+#: `docs/wayfinder/convert32-reference.tsv`'s `sentinel` group, because the obvious reading
+#: is that the sentinel belongs to `ImagePlus.setDisplayRange` — which is one line with no
+#: test in it (`ImagePlus.java:3117-3120`).
+#:
+#: **`CompositeImage` bypasses it entirely.** Its `setDisplayRange` override writes
+#: `lut[c].min = min; lut[c].max = max` unconditionally after calling the processor
+#: (`CompositeImage.java:683-690`), so a composite's stored range is 0/0 even where the
+#: processor reset — and ADR 0007 keeps PyFiji's range on the LUT, so the sentinel has to be
+#: skipped for a composite rather than applied to it.
+RESET_SENTINEL_TYPES = frozenset({GRAY16, GRAY32})
+
 # ---------------------------------------------------------------------------
 # The two colour models a drawn image can carry, `ImagePlus.getImage`'s real product.
 # ---------------------------------------------------------------------------
@@ -1436,10 +1451,23 @@ class ImagePlus:
     def set_display_range(self, lo, hi):
         """ImagePlus.setDisplayRange, ImagePlus.java:3117-3120.
 
-        **`(0, 0)` means reset**, not an empty range — `ShortProcessor`
-        intercepts it before storing (`:268-271`). That sentinel is behaviour, so
-        it is reproduced even though `Lut.min is None` would express "unset"
-        directly.
+        **`(0, 0)` means reset on two of the four processors, not on the method.**
+        `ShortProcessor` intercepts it before storing (`:268-271`) and so does
+        `FloatProcessor`; `ByteProcessor` and `ColorProcessor` **store** it. That
+        sentinel is behaviour, so it is reproduced even though `Lut.min is None`
+        would express "unset" directly.
+
+        > **#92 corrected this from "the method" to "two processors".** The reset
+        > used to run for every type, which silently made a deliberate 0..0 range
+        > on an 8-bit or RGB image mean "the data range" — and on RGB that is not
+        > even a range question, because `ColorProcessor.setMinAndMax` bakes a
+        > 256-entry table into the pixels (`:181-185`, #91's finding). Measured
+        > per processor in `docs/wayfinder/convert32-reference.tsv`'s `sentinel`
+        > group: byte answers `0/0`, short and float answer their data range, and
+        > colour answers `0/0` **with its front pixel rewritten to `0xffffffff`**.
+        > `StackConverter.convertToGray32:221` reaches `setDisplayRange(0, 0)` for
+        > a calibrated composite whose channel-1 LUT is unranged, so which arm
+        > runs is load-bearing rather than a curiosity.
 
         The **broadcast** is the ADR 0007 decision made visible: ij1 stores one
         range on one processor and swaps pixel arrays through it, so for a
@@ -1455,8 +1483,14 @@ class ImagePlus:
         different bytes for every pixel. Measured against Fiji at rung 1:
         `docs/wayfinder/eight-bit-conversion.md`'s `*_set_frac` rows.
         """
-        if lo == 0 and hi == 0:
-            self.reset_display_range()
+        if (lo == 0 and hi == 0 and not self.composite
+                and self.image_type in RESET_SENTINEL_TYPES):
+            # **`resetMinAndMax`, not `resetDisplayRange`** — the sentinel is inside
+            # `ShortProcessor.setMinAndMax` (`:268-271`) and `FloatProcessor`'s, so it
+            # reaches the *processor's* reset and not `ImagePlus`'s three-way one. Those
+            # differ: `ImagePlus.resetDisplayRange` consults `defaultMin`/`defaultMax` and
+            # the 16-bit-range preference first.
+            self.reset_min_and_max()
             return
         self._store_range(lo, hi)
 
@@ -1597,6 +1631,64 @@ class ImagePlus:
         self.min_threshold = NO_THRESHOLD
         self.max_threshold = NO_THRESHOLD
 
+    # -- calibration -------------------------------------------------------
+    def set_calibration(self, cal):
+        """ImagePlus.setCalibration, ImagePlus.java:2743-2750.
+
+            if (cal==null) calibration = null;
+            else {
+                calibration = cal.copy();
+                calibration.setImage(this);
+            }
+
+        **It installs a copy, so the caller's object and the image's part company here.**
+        `ImageConverter.convertToGray32` relies on that in a way that is easy to read past:
+        it passes the very calibration it took off the image at the start (`:176`, `:187`),
+        which by then has already been disabled in place by `setProcessor`'s `setType` — so
+        the copy is of a cleared calibration, and `setImage` clears it again. Two routes to
+        the same state, and the reference's `live` group measures both.
+
+        `cal=None` sets the field to `None`, which is ij1's own behaviour and not a
+        defensive branch — `getCalibration` rebuilds a default one on the next read
+        (`:2736-2737`). PyFiji's callers all read `self.calibration` as an attribute, so a
+        `None` here would be visible; nothing transcribed passes one, and the branch is
+        reproduced rather than dropped because `setCalibration(null)` is public API.
+        """
+        if cal is None:                                       # :2744-2745
+            self.calibration = None
+            return
+        self.calibration = cal.copy()                         # :2747
+        self.calibration.set_image(self)                      # :2748
+
+    def trim_processor(self):
+        """ImagePlus.trimProcessor, ImagePlus.java:995-1004 — **and it is a named absence.**
+
+            ImageProcessor ip2 = ip;
+            if (!locked && ip2!=null) {
+                if (IJ.debugMode) IJ.log(title + ": trimProcessor");
+                Roi roi2 = getRoi();
+                if (roi2!=null && roi2.getPasteMode()!=Roi.NOT_PASTING)
+                    roi2.endPaste();
+                ip2.setSnapshotPixels(null);
+            }
+
+        Its whole job is to drop the processor's **snapshot** — the undo buffer
+        `ImageProcessor.snapshot()` fills — before a conversion throws the processor away.
+        PyFiji has no processor-level snapshot: `ij1/undo.py` keeps its copy on `Undo`
+        itself, which is `Undo.TYPE_CONVERSION`'s mechanism and the one this command uses.
+
+        So there is nothing to trim, and the method exists to say so at the two lines that
+        call it (`ImageConverter.java:70`, `:185`) rather than leaving them looking skipped.
+        The `endPaste` half is a paste-in-progress ROI, and `Roi.getPasteMode` needs the
+        clipboard PyFiji has no `Edit ▸ Paste` for.
+
+        **`locked` gates the whole body**, which is worth recording: `Converter.run` locks
+        the image before calling `convert` (`Converter.java:28`), so on the menu path
+        `trimProcessor` does *nothing at all* — the snapshot survives a conversion driven by
+        a click and is dropped by one driven by a script. Nothing observable rests on it
+        here, and it is the sort of asymmetry a later ticket about Undo will want.
+        """
+
     # -- replacing the pixels ----------------------------------------------
     def set_processor(self, title, arr, image_type=None):
         """ImagePlus.setProcessor, ImagePlus.java:754-771 + setProcessor2 :773-815.
@@ -1634,6 +1726,25 @@ class ImagePlus:
         **preserved** unless it would fall off the end of the new stack
         (`:843-845`), which is how a conversion leaves the user looking at the
         slice they were on.
+
+        **And a composite whose bit depth changed has its channel ranges rebuilt**
+        (`:861-869`):
+
+            if (bitDepth1!=0 && bitDepth1!=getBitDepth()) compositeChanges = true;
+            if (compositeChanges && (this instanceof CompositeImage)) {
+                this.compositeImage = getStackSize()!=getNSlices();
+                ((CompositeImage)this).completeReset();
+                if (bitDepth1!=0 && bitDepth1!=getBitDepth())
+                    ((CompositeImage)this).resetDisplayRanges();
+            }
+
+        which is every 32-bit conversion of a composite. `completeReset` clears ij1's
+        per-channel processor cache and its LUT array — PyFiji has neither, ADR 0007's plane
+        source being the cache — so what is left is `resetDisplayRanges`, and that one is
+        observable: `StackConverter.convertToGray32:219` may put the *old* LUTs straight back
+        over it, so a composite's post-conversion range depends on which of the two ran last.
+        `docs/wayfinder/convert32-reference.tsv`'s `cmp8` and `cmp8cal` rows are the pair that
+        separates them.
         """
         if not isinstance(planes, PlaneSource):
             planes = ArrayPlanes(planes)
@@ -1643,14 +1754,49 @@ class ImagePlus:
             self.title = title
         if image_type is None:
             image_type = type_for_dtype(planes.dtype)
+        bit_depth1 = self.bit_depth()       # :825
         c, z, t = self.position
         self.planes = planes
         self._stack = None                  # :52's field, assigned by :838
         self._set_type(image_type)
         self.set_position(c, z, t)          # clamps, so an overrun lands on the last
+        if self.composite and bit_depth1 != 0 and bit_depth1 != self.bit_depth():
+            # :864-868 — and **both** calls are observable. `completeReset` nulls the LUT
+            # array, which the next read rebuilds from the *default* channel colours, so a
+            # composite that is not handed its old LUTs back comes out red/green whatever it
+            # went in as. See `composite_image.complete_reset`.
+            from pyfiji.ij1 import composite_image
+            composite_image.complete_reset(self)
+            composite_image.reset_display_ranges(self)
 
     def _set_type(self, image_type):
-        """ImagePlus.setType, ImagePlus.java:1409-1430 — the type and the LUT count.
+        """ImagePlus.setType, ImagePlus.java:1409-1420 — the type, the calibration, the LUTs.
+
+            int previousType = imageType;
+            imageType = type;
+            if (imageType!=previousType) {
+                if (win!=null) Menus.updateMenus();
+                getLocalCalibration().setImage(this);
+            }
+            typeSet = true;
+
+        **The `setImage` call is conditional and #92 is what made that matter.**
+        `Calibration.setImage` disables the density calibration for a 32-bit or RGB image
+        (`Calibration.java:290-294`), and it runs **only when the type actually changed** —
+        so replacing a 16-bit image's pixels with another `ShortProcessor` leaves a
+        calibration alone where converting it to 32-bit clears it. Both measured, in
+        `docs/wayfinder/convert32-reference.tsv`'s `live` group.
+
+        The consequence reaches further than the field: `ImageConverter.convertToGray32`
+        holds the calibration in a local taken *before* the conversion, and
+        `imp.getCalibration()` returns the **live object** rather than a copy — so that
+        local's `calibrated()` answers true before `setProcessor` and false after, with no
+        assignment anywhere. `StackConverter.convertToGray32` reads it on both sides of the
+        line and gets both answers (`:197` and `:220`), and `IJ.setMinAndMax`'s
+        `getRawValue` at the end of the conversion is the identity because of it.
+
+        This used to assign `calibration.bit_depth` directly, which got the field right and
+        the function wrong.
 
         A type change can change the channel count (a conversion never does, but
         `RGB Stack` does), so the LUT list is resized to match rather than assumed
@@ -1661,8 +1807,14 @@ class ImagePlus:
             raise ValueError(
                 f"image type {image_type} is {np.dtype(DTYPE[image_type])}, "
                 f"but the planes are {np.dtype(self.planes.dtype)}")
-        self.image_type = image_type
-        self.calibration.bit_depth = BIT_DEPTH[image_type]
+        previous_type = self.image_type                      # :1412
+        self.image_type = image_type                         # :1413
+        if image_type != previous_type:                      # :1414
+            # :1417 — `getLocalCalibration()`, so the *image's own* calibration and never
+            # the global one. `Menus.updateMenus()` at `:1416` is guarded by `win!=null` and
+            # is what moves the check mark in `Image ▸ Type`; `Converter.convert` calls it
+            # again unconditionally at `:145`, so nothing here is owed it.
+            self.calibration.set_image(self)
         nC = self.planes.shape[2]
         while len(self.luts) < nC:
             self.luts.append(grayscale())

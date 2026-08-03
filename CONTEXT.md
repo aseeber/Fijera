@@ -582,8 +582,10 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Sixty-six standing cautions. A line can be redundant in the original and still worth
-transcribing, and mutation testing is how you find out which. A reference asset nobody
+Sixty-nine standing cautions. A line can be redundant in the original and still worth
+transcribing, and mutation testing is how you find out which — and #92 adds the sharper
+form: a line can be redundant because the **host language** already does it, which makes
+the survivor evidence about numpy rather than about the transcription. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
@@ -1825,6 +1827,53 @@ rather than by construction** — `nullShortcut` never touches the shortcut tabl
 never consults the row, and Fiji's table comes out right only because both name a hard-coded
 76. Nothing maintains that agreement, so it is a fact about this version of the class and not an
 invariant to lean on.
+
+**Fifty-third: two mappings that read as inverses need not cancel, because something between
+them may have destroyed what one of them reads.**
+[#92](https://github.com/aseeber/PyFiji/issues/92). `ImageConverter.convertToGray32` takes the
+display range through `Calibration.getCValue` before the conversion and hands it back through
+`IJ.setMinAndMax` — whose first act is `getRawValue` — after it. Those are inverses for a
+straight line, so the pair reads as a no-op and either line looks droppable. It is not: the
+conversion reaches `ImagePlus.setType`, which calls `Calibration.setImage`, which **disables the
+density calibration for a 32-bit image** — so `getRawValue` is asked of a cleared calibration
+and is the identity, and the stored range is the *calibrated* one, matching the calibrated
+pixels. Keeping the calibration would have put a signed 16-bit image's range back at 0..65535
+over pixels at -32768..32767, and every one of them would have been wrong in the same
+direction. Generally: before concluding that a round trip is inert, ask what runs **between**
+its halves, and look for a mutation of the state the second half reads rather than of the
+values it is passed. The same ticket shows the sharper form — the **same expression**, asked
+twenty-three lines apart in `StackConverter.convertToGray32`, answers `true` at `:197` and
+`false` at `:220` with no assignment anywhere, because the local is the image's live object and
+the line between them mutates it.
+
+**Fifty-fourth: a reference column that is written and never diffed certifies nothing, and the
+input side of a join is where that hides.** [#92](https://github.com/aseeber/PyFiji/issues/92).
+Its reference records three pre-conversion readings per row — the source type, its display
+range and the length of its calibration table — and they sat in `INPUT_COLUMNS`, described as
+the recipe half of the join and therefore compared by nobody. A mutation that skipped
+`setImage` inside `ImagePlus.set_calibration` left the calibration's bit depth at UNKNOWN, so a
+calibrated 16-bit specimen's table came out 256 entries long instead of 65,536 — which
+`TypeConverter` answers by **silently taking the uncalibrated arm** — and the pass reported the
+mutant as surviving while `--compare` said every cell agreed. The distinction that matters is
+not input against output but *recipe* against *reading*: a value the harness constructs is a
+recipe, and a value it asks the subject for is an answer, wherever in the row it sits. Same
+shape as the twenty-eighth caution's filter-becomes-a-silence, one layer up: there a walk
+dropped a category, here a comparison dropped a column.
+
+**Fifty-fifth: numpy may already be applying the cast you transcribed, which makes the line
+inert *and* worth keeping.** [#92](https://github.com/aseeber/PyFiji/issues/92).
+`Calibration.getRawValue` narrows its argument to `float` before scanning the table
+(`:449`), and a mutant that dropped the narrowing survived — because numpy's value-based
+casting keeps a Python `float` scalar against a `float32` array in float32 and does the
+narrowing itself. So the transcription and the mutant agree, for a reason that belongs to
+numpy's promotion rules rather than to either of them. Two consequences. The mutant that tests
+the *claim* has to defeat the host language too (`np.float64`, which promotes the array), so a
+survivor is not automatically evidence that a line is dead. And the line stays, because the
+agreement is not maintained by anything: NEP 50 has already changed scalar promotion once, and
+a transcription that leaned on it would break for a reason with no connection to ij1. The
+general habit: when reproducing a narrowing, a rounding or an overflow, check whether the host
+language is doing it anyway — and if it is, say so at the line, because the next reader will
+otherwise take the redundancy for a mistake.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

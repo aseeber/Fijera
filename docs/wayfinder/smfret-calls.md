@@ -38,7 +38,7 @@ same thing; on nine of the eleven they meet, and on two they do not.
 | `FileSaver.saveAsTiff(path)` | 12 | `File ▸ Save As ▸ Tiff...` | `ij.plugin.filter.Writer` arg `tiff` | yes, through a dialog — see below |
 | `RGBStackMerge.mergeChannels(imps, false)` | 1 | `Image ▸ Color ▸ Merge Channels...` | `ij.plugin.RGBStackMerge` | yes — the static at `:28` |
 | `new Concatenator().concatenate(a, b, false)` | 1 | `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | `ij.plugin.Concatenator` | yes — the two-image overload at `:136` |
-| `new ImageConverter(imp).convertToGray32()` | 4 | `Image ▸ Type ▸ 32-bit` | `ij.plugin.Converter` arg `32-bit` | yes — the 8-bit sibling is already built |
+| `new ImageConverter(imp).convertToGray32()` | 4 | `Image ▸ Type ▸ 32-bit` | `ij.plugin.Converter` arg `32-bit` | **built** ([#92](https://github.com/aseeber/PyFiji/issues/92)) — and it was not the cheap row this column called it |
 | `IJ.createImage(t, "16-bit black", w, h, 1)` | 3 | `File ▸ New ▸ Image...` | `ij.plugin.Commands` arg `new` | **no** — see below |
 | `imp.duplicate()` | 11 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | yes — `ImagePlus.java:2521` is `(new Duplicator()).run(this)` |
 | `imp.crop()` | 2 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | **not the obvious row** — see below |
@@ -204,7 +204,7 @@ waits on them or does not, which is
 | `Image ▸ Duplicate...` | 13 | [#94](https://github.com/aseeber/PyFiji/issues/94) |
 | `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) **— built** |
 | `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) **— built** |
-| `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) |
+| `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) **— built** |
 | `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) |
 | `Process ▸ Find Maxima...` | 1 | [#85](https://github.com/aseeber/PyFiji/issues/85) |
 | `Process ▸ Filters ▸ Mean 3D...` | 1 | [#88](https://github.com/aseeber/PyFiji/issues/88) **— built** |
@@ -306,6 +306,34 @@ reading does not. Whether `loadMasks` relies on one or the other is
 [#83](https://github.com/aseeber/PyFiji/issues/83)'s decision, and the fact is on the record
 either way — a port that answered `1/2/1` would look right on the pixels and write a
 different TIFF header.
+
+**Eight of the eleven, and this page called it *"the cheapest row on the list"*.**
+[#92](https://github.com/aseeber/PyFiji/issues/92) built `Image ▸ Type ▸ 32-bit` against
+**174 reference rows** and 5576 cells. The prediction it rests on was right — `ij1/converter.py`,
+`ij1/image_converter.py`, `ij1/type_converter.py` and Undo's `TYPE_CONVERSION` slot were all in
+place, and the pixel arithmetic needed nothing new. It is the **display range** that made the
+ticket: `convertToGray32` reads it through `Calibration.getCValue` before converting and writes
+it back through `IJ.setMinAndMax`, whose first act is `getRawValue`, and those cancel only if
+the calibration survives — which it does not, because `setType` disables it for a 32-bit image.
+Six modules of the shared layer moved, `ij1/curve_fitter.py` is new, and two latent divergences
+came out: `Calibration.c_table` answered 65,536 entries whatever the bit depth (so a calibrated
+**8-bit** image would have converted to raw values), and `disable_density_calibration` did not
+reset `valueUnit`.
+
+The check this page asked for — *"the plugin converts a single-slice `ImagePlus` built from a
+stack processor, which is `ImageConverter`'s path and not `StackConverter`'s"* — turned out to
+be the wrong distinction for this row, and usefully so. **`32-bit` is the one label in
+`Image ▸ Type` whose *stack* path also goes through `ImageConverter`** (`Converter.java:76-77`);
+every other type calls `StackConverter` directly. So both of the plugin's shapes reach the same
+method, and the two doors differ by `ImageConverter`'s own type guard and the `IJ.setMinAndMax`
+that corrects the range. Findings in `docs/wayfinder/thirty-two-bit-conversion.md`.
+
+**Six of the eleven rows are built** and four are open tickets —
+[#94](https://github.com/aseeber/PyFiji/issues/94) `Image ▸ Duplicate...` (13 sites, the
+largest left), [#93](https://github.com/aseeber/PyFiji/issues/93) `File ▸ New ▸ Image...`,
+[#95](https://github.com/aseeber/PyFiji/issues/95) `Process ▸ Math ▸ Multiply...` — plus
+[#85](https://github.com/aseeber/PyFiji/issues/85)'s `Process ▸ Find Maxima...`, whose class is
+transcribed and whose row still waits on a `PlugInFilterRunner`.
 
 Two more the port needs. **The call empties both masks' stacks**, third instance of the
 caution #88 raised and #90 sharpened — and `getStackSize()` again answers 1 rather than 0.

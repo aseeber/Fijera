@@ -48,6 +48,63 @@ import threading
 #: thread -> options string. `Macro.table`, a `Hashtable` (`Macro.java:21`).
 _table: dict[threading.Thread, str] = {}
 
+#: `Macro.MACRO_CANCELED` (`Macro.java:18`) — the message `abort` throws with, and the string
+#: `IJ.error` tests for before showing anything (`IJ.java:840-841`). Named because the *test*
+#: is transcribed: an error whose text ends with it is swallowed rather than reported.
+MACRO_CANCELED = "Macro canceled"
+
+#: `Macro.abort` (`:16`), a plain `public static boolean`. **A flag and not an exception**,
+#: on every thread but the interpreter's — see `abort()`.
+_abort = False
+
+
+def abort() -> None:
+    """Macro.abort, Macro.java:71-78.
+
+        abort = true;
+        if (Thread.currentThread().getName().endsWith("Macro$")) {
+            table.remove(Thread.currentThread());
+            throw new RuntimeException(MACRO_CANCELED);
+        }
+
+    **Two behaviours in one method, chosen by the thread's name.** On the macro
+    interpreter's thread it unwinds; on any other it sets a flag nobody unwinds for. So
+    `Converter.convert`'s failure path (`Converter.java:138`) *returns normally* on a menu
+    click and throws under a macro — and `IJ.error` has already called this once by then
+    (`IJ.java:852-853`), so two writers reach one flag.
+
+    PyFiji names a command thread after its command (`executer.start`), so no thread here
+    can end `Macro$` — the same argument `get_options`' missing name gate rests on, and the
+    same conclusion: transcribing the test would make the throw dead code with a comment
+    claiming otherwise (`CONTEXT.md`'s twelfth caution). The flag is the whole of what is
+    reachable, and `docs/wayfinder/convert32-reference.tsv`'s `abort` column is what says
+    ij1 agrees on the rows PyFiji can reach.
+    """
+    global _abort
+
+    _abort = True
+
+
+def aborted() -> bool:
+    """Read the flag. ij1 reads the field directly (`IJ.java:329`'s `testAbort`), which a
+    module-level name would allow here too — but a function is what makes the reset below
+    the only writer, so a test cannot leave it set for the next one."""
+    return _abort
+
+
+def reset_abort() -> None:
+    """Clear the flag.
+
+    **ij1 has no such method**, and that is the divergence rather than an omission: its
+    writers are `Macro.abort()` and `Interpreter`'s own reset, and PyFiji has no
+    interpreter. Without a reset the flag would be set once and stay set for the process,
+    which makes it unobservable — so `executer` clears it before each command, exactly where
+    `Interpreter.run` would have.
+    """
+    global _abort
+
+    _abort = False
+
 
 def set_options(options, thread=None):
     """Macro.setOptions, Macro.java:97-104.
