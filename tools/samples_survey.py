@@ -162,7 +162,15 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: tests. #88: 734 rows of its own three-dimensional filters (178 KB) plus about 3,000 more
 #: for `Filters3D`, `StackProcessor`, `ArrayUtil` and `ImageStack` — which between them are
 #: the five `Process ▸ Filters` rows a click can now run.
-TRACKED_BYTES = 12_757_234
+#: **#94 moved it 9.8% on its own**, to 13.36 MiB, and this time the habit *was* followed —
+#: the figure below was re-measured **after** `git add`, which is the fifth time of asking and
+#: the first time it was not the next ticket's suite that found it. What the 9.8% bought is
+#: two reference tables rather than one: 525 rows of `Image ▸ Duplicate...`'s four windowless
+#: doors (169 KB) and 20 of its **modal** door in a second table, because a JVM that has
+#: already disposed an AWT dialog is not a clean host for a modal one — plus about 3,000 lines
+#: of transcription for `Duplicator`, `Overlay`, `ImageProcessor.crop` and the `Roi` position
+#: fields ADR 0007 §6's account was missing.
+TRACKED_BYTES = 14_010_332
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

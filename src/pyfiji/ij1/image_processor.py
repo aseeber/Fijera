@@ -160,6 +160,77 @@ class Plane:
 
 
 # ---------------------------------------------------------------------------
+# ImageProcessor.java:844-882 and the four `crop()` overrides — the rectangle
+# `Duplicator` cuts every one of its outputs out of ([#94]).
+# ---------------------------------------------------------------------------
+
+def set_roi(plane: Plane, rect) -> tuple[int, int, int, int]:
+    """`setRoi(Rectangle)` and `setRoi(int,int,int,int)`, ImageProcessor.java:844-882.
+
+    Returns the rectangle the processor would then report, as `(x, y, w, h)`. PyFiji's
+    `Plane` is frozen and has no ROI field (its docstring says so), so the ROI is a
+    *parameter* here where ij1 stores it — which is the same arrangement `blitter` already
+    has for the modes.
+
+    **It intersects rather than refusing, and that is the whole finding.**
+
+        if (x<0 || y<0 || x+rwidth>width || y+rheight>height) {
+            Rectangle r2 = new Rectangle(x,y,rwidth,rheight)
+                               .intersection(new Rectangle(0,0,width,height));
+            if (r2.width<=0 || r2.height<=0) { roiX=0; roiY=0; roiWidth=0; roiHeight=0; ...
+                return; }
+
+    So a rectangle hanging off the edge is silently clipped and one **wholly** outside
+    becomes `0,0,0,0` — a crop of nothing, which `Duplicator.run(imp,first,last)` turns into
+    a **0×0 image** where the two doors that go through `cropRoi` throw
+    `IllegalArgumentException("Selection is outside the image")` instead. Same input, two
+    answers, decided by which door was used (`docs/wayfinder/duplicate.md` §3).
+
+    `rect=None` is `resetRoi()` (`:846`), which is the whole plane.
+    """
+    if rect is None:                                        # :845-846
+        return 0, 0, plane.width, plane.height
+    x, y, w, h = (int(v) for v in rect)
+    if x < 0 or y < 0 or x + w > plane.width or y + h > plane.height:   # :856
+        # `java.awt.Rectangle.intersection` — max of the origins, min of the corners.
+        x2, y2 = max(x, 0), max(y, 0)                        # :858-859
+        w2 = min(x + w, plane.width) - x2
+        h2 = min(y + h, plane.height) - y2
+        if w2 <= 0 or h2 <= 0:                              # :860-865
+            return 0, 0, 0, 0
+        return x2, y2, w2, h2
+    return x, y, w, h
+
+
+def crop(plane: Plane, rect=None) -> Plane:
+    """`crop()`, one override per subclass — **and the metadata is `createProcessor`'s.**
+
+        ByteProcessor.java:145-155    ip2 = createProcessor(roiWidth, roiHeight); copy rows
+        ShortProcessor.java:966-976   the same, word for word
+        FloatProcessor.java:758-768   the same again
+        ColorProcessor.java:898-908   `new ColorProcessor(w,h,pixels2)` — **not**
+                                      `createProcessor`, so no colour model and no range
+
+    Three identical bodies and one that is spelled differently for the same effect, which
+    is why this is one function over `Plane.create_processor` rather than four.
+
+    **What travels is decided next door.** `create_processor` carries the display range
+    unconditionally for 16- and 32-bit, **only when a colour model has been installed** for
+    8-bit (`ByteProcessor.java:139-140`'s `baseCM!=null`, which `setMinAndMax` itself sets
+    at `:441`), and never for RGB. So a cropped 8-bit image's display range depends on
+    whether anything ever called `setMinAndMax` or `setColorModel` on the source — a
+    dependency nothing in `Duplicator` mentions and which the `procrop` group of
+    `docs/wayfinder/duplicator-reference.tsv` measures on both sides of.
+
+    A `0×0` rectangle gives a `0×0` plane rather than an error, because that is what the
+    loop over `roiY..roiY+roiHeight` does when the height is zero.
+    """
+    x, y, w, h = set_roi(plane, rect)
+    out = plane.create_processor(w, h)
+    return replace(out, pixels=plane.pixels[y:y + h, x:x + w].copy())
+
+
+# ---------------------------------------------------------------------------
 # ImageProcessor.java:2478-2552 — the conversion doors. Each is one line into
 # `TypeConverter`, and the `doScaling` each one passes is not the same.
 # ---------------------------------------------------------------------------

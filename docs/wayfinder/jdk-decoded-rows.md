@@ -236,7 +236,7 @@ Both now have a direct test on a synthetic input, which is the caution's own rem
   this unblocks: `URLOpener`'s empty-argument arm is a dialog and five extension arms, two of
   which launch a browser.
 - **Whether the packaged artifact prunes Pillow's unreachable extension modules**, which is
-  the packaging question's, now carrying a 12.2 MiB term it did not have.
+  the packaging question's, now carrying a 13.4 MiB term it did not have.
 - **`imagecodecs`.** Still unmeasured — but *measurable* now that `uv` is known to be here,
   which is a different statement from #53's *"no `pip`"* and the one to correct if #59 wants
   it.

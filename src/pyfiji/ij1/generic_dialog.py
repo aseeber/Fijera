@@ -1125,6 +1125,24 @@ class GenericDialog:
         self.location = (x, y)
         self.center_dialog = False                                   # :1691
 
+    def set_default_string(self, index, string):
+        """setDefaultString, GenericDialog.java:1631-1634.
+
+            if (defaultStrings!=null && index>=0 && index<defaultStrings.size())
+                defaultStrings.set(index, str);
+
+        **Silently does nothing for an out-of-range index** — three guards and no throw,
+        which is what lets `Duplicator.itemStateChanged` call it unconditionally (`:713`).
+
+        Its effect is on the **Recorder**, not on the screen: with `smartRecording` on,
+        `getNextString` records a field only when its text differs from the entry here
+        (`:1189-1194`), so rewriting the default is how a dialog that changed its own field
+        keeps the change out of the macro. PyFiji has no Recorder, so the store is here and
+        the reader is the named absence — #94, whose `item_state_changed` is the one caller.
+        """
+        if 0 <= index < len(self.default_strings):                   # :1632-1633
+            self.default_strings[index] = string
+
     def reset_counters(self):
         """resetCounters, GenericDialog.java:1598-1606."""
         self.nf_index = 0

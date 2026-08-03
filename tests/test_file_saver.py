@@ -22,8 +22,11 @@ import tiff_writer_survey as survey                                # noqa: E402
 from pyfiji.ij1 import (executer, file_info as fi_mod, image_writer,
                         plugin_filter, prefs, tiff_encoder, writer)
 from pyfiji.ij1.calibration import Calibration, sanitize_unit
-from pyfiji.ij1.file_saver import (FileSaver, _hashtable_order, _java_string_hash,
-                                   _int_or_double, int2hex)
+from pyfiji.ij1.file_saver import FileSaver, _int_or_double, int2hex
+# `_hashtable_order` and `_java_string_hash` moved to `image_plus` with #94, which needed
+# `getPropertiesAsArray` for `createImagePlus` — the method is `ImagePlus`'s in ij1 and now
+# here too. `file_saver` calls `imp.properties_as_array()`.
+from pyfiji.ij1.image_plus import _java_string_hash, hashtable_order as _hashtable_order
 from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus, java_double_string
 from pyfiji.ij1.lut import Lut, grayscale, inverting
@@ -338,8 +341,7 @@ def test_the_property_order_in_the_file_is_a_java_hashtable_enumeration():
     imp = _image(props=["alpha", "one", "beta", "two"])
     imp.set_prop("alpha", "one")
     imp.set_prop("beta", "two")
-    from pyfiji.ij1.file_saver import _properties_as_array
-    assert _properties_as_array(imp) == ("beta", "two", "alpha", "one")
+    assert imp.properties_as_array() == ("beta", "two", "alpha", "one")
 
 
 def test_set_prop_deletes_on_an_empty_value():
