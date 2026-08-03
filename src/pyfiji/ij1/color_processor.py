@@ -192,6 +192,15 @@ def set_min_and_max(imp, minimum: float, maximum: float) -> None:
     rounding — which is what makes `Brightness/Contrast` on an RGB image right for free — and
     `ramp` re-derives it for the numerator, exactly as `:173` reads `this.min` back.
 
+    **The alpha byte is forced opaque**, because `applyTable` writes
+    `0xff000000 + (r<<16) + (g<<8) + b` (`:638`) — and at the default range that is the
+    *whole* of the effect, because the table is the identity there: `(int)(256.0*i/255)` is
+    `i` for every `i < 255` (the quotient is `i + i/255`, still short of `i+1`) and 256 for
+    255, which the clamp brings back. So a caller that arrives at 0..255 — which is what a
+    `ColorProcessor` reports, and so what `Concatenator.createHypervol` always passes —
+    changes nothing but the transparency. #91 found that from the other end: it is the one
+    row of `concatenator-reference.tsv` where PyFiji and ij1 first disagreed.
+
     **`if (max<min) return`** (`:166`) is the only guard here. Note what is *absent*:
     `ShortProcessor.java:268-271`'s `(0,0)` reset sentinel, which PyFiji's
     `ImagePlus.set_display_range` applies to every type. That divergence predates this module
@@ -207,7 +216,15 @@ def set_min_and_max(imp, minimum: float, maximum: float) -> None:
     imp.set_display_range(minimum, maximum)                 # :168-169, truncating
     table = ramp(minimum, maximum)                          # :168-179
     # `reset()` at `:181` — a no-op with no snapshot, see the module docstring.
-    imp.planes.array[...] = apply_table(imp.planes.array, table)   # :183 applyTable(lut)
+    #
+    # **The front plane only, and #91 is why.** ij1 reaches this through
+    # `imp.getProcessor()`, which is the *current slice's* processor — so on a stack the edit
+    # lands on one plane and the rest keep their pixels. This wrote the whole volume until
+    # #91, which was the same thing for its one caller (a single-plane DICOM) and wrong for
+    # `Concatenator.createHypervol`'s `:199`: measured, a two-slice RGB concatenation comes
+    # back with slice 1's alpha forced and slice 2's intact.
+    front = imp.plane()
+    front[...] = apply_table(front, table)                  # :183 applyTable(lut)
 
 
 def is_grayscale(packed) -> bool:
@@ -263,3 +280,4 @@ def copy_bits(dst, src, xloc, yloc, mode):
     converted = image_processor.convert_to_rgb(src)                           # :623
     blitter.color_blit(dst.pixels, converted.pixels, xloc, yloc, mode)       # :624
     return dst
+

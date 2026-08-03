@@ -545,7 +545,44 @@ the same data, find out which one the call site asks before assuming they agree;
 per-item decision reads a whole-collection scan, the specimen that changes the answer is a
 *different* item from the one whose answer changed.
 
-Sixty-three standing cautions. A line can be redundant in the original and still worth
+**The third instance answers a second question: which *way* does it consume (#91).**
+`Concatenator` has two concatenation paths and they get rid of their sources differently.
+`createHypervol` empties every source's stack (`:218`) and calls `hide()` (`:187`);
+`concatenateHyperstacks` deletes nothing at all — `keep` decides only whether each processor
+is *copied* — and then calls `close()` (`:310`). So the concatenated stack shares its
+sources' arrays on one path and owns them on the other, and `hide` versus `close` is
+observable too: `hide` reads the overlay, closes the window and puts it back
+(`ImagePlus.java:463-467`) where `close` does not. One class, two paths, and which one a
+caller gets is decided by `images[0]` alone (`:120`). So the question is not only *whether* a
+static consumes its argument but **how**, and a reference column that recorded "still 3
+slices" would have called the second path harmless while it was handing out aliases.
+
+**And a line that reads as bookkeeping can be a pixel edit (#91).**
+`Concatenator.createHypervol`'s `:199` is `imp.getProcessor().setMinAndMax(min, max)`. On
+three of ij1's four processors that stores a display window. On a `ColorProcessor` it builds a
+256-entry table and applies it in place, and `applyTable` writes
+`0xff000000 + (r<<16) + (g<<8) + b` — so **slice 1's alpha bytes are forced opaque** and every
+later slice keeps its own. #55 had already transcribed that method, from the *other* end
+(`Cardio (RGB DICOM)`'s `img.dmax=254` is its truncation's witness), and had it writing the
+**whole volume** because its one caller was a single plane and the two were indistinguishable
+there. #91's two-slice concatenation is what separated them. Two habits: when a method name
+promises metadata, check what it does on every pixel type before believing it; and when a
+transcription's one caller cannot distinguish two implementations, say so at the line, because
+the second caller arrives without warning.
+
+**And check what a refusal actually protects before writing it (#91).**
+`Concatenator` registers itself as an `ItemListener` on its dialog's Choices (`:372-380`) and
+`itemStateChanged` disables and rewrites them; PyFiji's `GenericDialog` exposes no widget
+objects, so a first draft refused the arm by name. Reading the loop that *consumes* those
+selections settled it instead: with All-open ticked the loop ignores the Choices and uses `i`
+(`:398-399`), and without it the loop breaks at the first `-- None --` (`:405`) — so both of
+the states the listener maintains are ones nothing reads. The wiring is cosmetic **by
+construction**, and omitting it with the argument written down is more honest than a refusal
+that would have cost the whole click path. #90's lesson was that a refusal can cost the
+coverage of everything behind it; this is the same rule from the other side — the arm you
+cannot build may not be load-bearing, and the way to find out is to read its readers.
+
+Sixty-six standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which. A reference asset nobody
 diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are

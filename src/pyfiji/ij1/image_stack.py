@@ -49,20 +49,32 @@ overload copies them off the **first** slice (`:115-119`).
 
 WHAT IS NOT HERE
 
-No labels, no `cTable`, no roi, no `viewers`, no virtual-stack door, no
-`getVoxels`/`setVoxels` bulk pair. (`cm` **was** on that list until #90, which needed it:
-see `palette` and `get_processor`.) The bulk pair is worth naming rather than merely
-omitting: it exists (`:459-581`), `filter3D` does not use it, and **its rounding rule is
-different** — `(byte)(value+0.5f)` against a `float` clamp where `setVoxel` uses `+0.5`
-against a `double` one. Two spellings of one coercion in one file, and only one of them
-is on this path.
+No `cTable`, no roi, no `viewers`, no virtual-stack door, no `getVoxels`/`setVoxels` bulk
+pair. (`cm` **was** on that list until #90, which needed it — see `palette` and
+`get_processor` — and **labels until #91**, see below.) The bulk pair is worth naming
+rather than merely omitting: it exists (`:459-581`), `filter3D` does not use it, and **its
+rounding rule is different** — `(byte)(value+0.5f)` against a `float` clamp where
+`setVoxel` uses `+0.5` against a `double` one. Two spellings of one coercion in one file,
+and only one of them is on this path.
 
-The labels are worth one more line now that `RGBStackMerge` is here, because it is the
-first caller that *reads* one: `mergeHyperstacks` copies `stacks[c].getSliceLabel(...)`
-onto every slice of the merged stack (`RGBStackMerge.java:302-305`). ADR 0007 keeps a
-label on the `ImagePlus` (`ImagePlus.slice_label`) and not per stack slice, so the copy
-has nowhere to land; nothing in #90's reference reads one back, and `rgb_stack_merge`
-names the absence at the loop.
+THE LABELS ARE HERE, AND #90 IS WHY THEY WERE NOT
+=================================================
+
+`RGBStackMerge.mergeHyperstacks` copies `stacks[c].getSliceLabel(...)` onto every slice of
+the merged stack (`RGBStackMerge.java:302-305`) — the first caller in the tree that reads
+one — and #90 named the absence at that loop rather than building a store, because nothing
+in its reference read a label back and the labels it would have copied were all null.
+
+#91's does. `Concatenator.concat` reads a label off the source stack and writes it onto the
+concatenated one (`Concatenator.java:213`, `:224`), `concatenateHyperstacks` does the same
+(`:283`, `:289`), and `concatenator-reference.tsv`'s `labels` column carries the answers —
+`one|two|three|alpha|beta|gamma` for a pair of labelled stacks. So the store is here now
+(`labels`, `get_slice_label`, `set_slice_label`), parallel to `slices` and kept in step by
+every mutator.
+
+**ADR 0007 still keeps the canonical labels on the `ImagePlus`** (`slice_labels`), because
+that is where the TIFF writer and the window subtitle read them; `stack_of` and `set_stack`
+are the bridge, so a label survives a round trip through either direction.
 """
 from __future__ import annotations
 
@@ -172,6 +184,20 @@ class Stack:
         #: `isInvertedLut()` (`:374-376`) — the one caller in the tree that reads a stack's
         #: palette, and the reason #88's `get_processor` could leave it out.
         self.palette = palette
+        #: `ImageStack.java:19`'s `private String[] label`, one entry per slice — **added by
+        #: #91**, and the module docstring below used to say it was absent.
+        #:
+        #: `Concatenator.concat` is the first caller in the tree that both reads and writes
+        #: one: it takes `stack1.getSliceLabel(slice)` and hands it to
+        #: `stack3.addSlice(label, ip2)` (`Concatenator.java:213`, `:224`), and it reads the
+        #: label **before** it swaps a smaller processor for a padded one — so a padded
+        #: slice keeps the label of what went into it. #90 named the absence at
+        #: `mergeHyperstacks`' loop because nothing there read one back; here two reference
+        #: columns do.
+        #:
+        #: Kept the same length as `slices` by every mutator, so a label can only ever be
+        #: missing as an explicit `None` — which is what an unlabelled ij1 slice is.
+        self.labels: list[str | None] = [None] * len(self.slices)
 
     # ---------------------------------------------------------------- construction
 
@@ -191,9 +217,11 @@ class Stack:
 
     def duplicate(self) -> "Stack":
         """A copy nobody shares a slice with. Not ij1's `duplicate()`, which is `crop`."""
-        return Stack(self.width, self.height, self.image_type,
-                     [np.array(s, copy=True) for s in self.slices],
-                     self.dmin, self.dmax, self.palette)
+        out = Stack(self.width, self.height, self.image_type,
+                    [np.array(s, copy=True) for s in self.slices],
+                    self.dmin, self.dmax, self.palette)
+        out.labels = list(self.labels)
+        return out
 
     # ---------------------------------------------------------------- queries
 
@@ -300,16 +328,42 @@ class Stack:
         """
         self.slices[z][y0:y1, :] = coerce(values, self.bit_depth)
 
-    def add_slice(self, pixels: np.ndarray) -> None:
+    def get_slice_label(self, n: int) -> str | None:
+        """`getSliceLabel(n)`, ImageStack.java:263-268 — one-based, and it raises.
+
+            if (n<1 || n>nSlices) throw new IllegalArgumentException("...");
+            return label[n-1];
+
+        ij1's array is allocated at the stack's `INITIAL_SIZE` and grown, so an unlabelled
+        slice reads back `null` rather than being out of range. `Concatenator.concat` is the
+        one caller here (`:213`).
+        """
+        if n < 1 or n > self.size():
+            raise IndexError(f"Stack argument out of range: {n}")
+        return self.labels[n - 1]
+
+    def set_slice_label(self, label: str | None, n: int) -> None:
+        """`setSliceLabel(String, int)`, ImageStack.java:253-256 — and it is **silent**.
+
+            if (n>=1 && n<=nSlices) label[n-1] = sliceLabel;
+
+        A guard, not a raise, unlike `getSliceLabel`'s. Two spellings of one bounds check in
+        one file, and the pair is worth keeping straight because a caller that writes past
+        the end gets no complaint and a caller that reads past it gets an exception.
+        """
+        if 1 <= n <= self.size():                               # :254
+            self.labels[n - 1] = label
+
+    def add_slice(self, pixels: np.ndarray, label: str | None = None) -> None:
         """`addSlice(String, Object)`, ImageStack.java:143-... — the **pixels** overload.
 
         No conversion: the array goes in as it is. `ChannelSplitter.splitRGB` uses this
         one (`addSlice(null, r)` with a `byte[]`), and so does the processor overload
         below, on its last line.
 
-        The label is absent (see the module docstring). The dtype check is PyFiji's, not
-        ij1's: ij1 would take the array and let `getBitDepth` disagree with the caller
-        later, which is a class of bug a port can simply not have.
+        The dtype check is PyFiji's, not ij1's: ij1 would take the array and let
+        `getBitDepth` disagree with the caller later, which is a class of bug a port can
+        simply not have.
         """
         pixels = np.asarray(pixels)
         if self.image_type is None:
@@ -322,8 +376,9 @@ class Stack:
                 f"slice must be {self.height}x{self.width} {np.dtype(want).name}, "
                 f"got {pixels.shape} {pixels.dtype}")
         self.slices.append(pixels)
+        self.labels.append(label)
 
-    def add_slice_processor(self, plane: Plane) -> None:
+    def add_slice_processor(self, plane: Plane, label: str | None = None) -> None:
         """`addSlice(String, ImageProcessor)`, ImageStack.java:104-120 — a different rule.
 
         Three things happen before the pixels land, and the first is the one a reading
@@ -371,7 +426,7 @@ class Stack:
         if not self.slices:                                     # :115-119
             self.palette = plane.palette                        # :116, `cm`
             self.dmin, self.dmax = plane.range()
-        self.add_slice(plane.pixels)                            # :120
+        self.add_slice(plane.pixels, label)                     # :120
 
     def _convert_type(self, plane: Plane) -> Plane:
         """convertType, ImageStack.java:129-141 — the private the overload above opens with.
@@ -408,6 +463,7 @@ class Stack:
         if n < 1 or n > self.size():
             raise IndexError(f"Stack argument out of range: {n}")
         del self.slices[n - 1]
+        del self.labels[n - 1]
 
     def update(self, plane: Plane) -> None:
         """update, ImageStack.java:204-211 — `min`/`max` copied off a processor.
@@ -514,8 +570,52 @@ def stack_of(imp) -> Stack:
     lo, hi = imp.display_range()
     stack = Stack(imp.width, imp.height, imp.image_type, planes, lo, hi,
                   imp.color_model.palette)
+    # `s.addSlice(label, ip2)` (`:1781`) — the label rides across too, and ADR 0007 keeps
+    # the canonical copy on the image (`slice_labels`). One entry per plane so the two
+    # stores cannot disagree on length; #91 is where a caller first reads one back.
+    if imp.slice_labels:
+        for i, label in enumerate(imp.slice_labels[:len(planes)]):
+            stack.labels[i] = label
     imp._stack = stack                                          # :1783
     return stack
+
+
+def image_of(title: str, stack: Stack):
+    """`new ImagePlus(String, ImageStack)`, ImagePlus.java:126-136 — a `Stack` to an image.
+
+    The volume is a z-stack of `stack.size()` planes, which is what that constructor
+    produces: `nChannels = nFrames = 1` until a `setDimensions` re-cuts it. The stack's
+    `min`/`max` ride across, because the constructor takes them off the stack (`:129-135`,
+    into `setStack`) — and for a stack built by `addSlice(String, ImageProcessor)` those are
+    the **first slice's**, copied by `add_slice_processor`.
+
+    It lived in `rgb_stack_merge` as a private until #91, when `Concatenator` needed the
+    same three lines: two modules needing one rule is when the borrowed home stops being
+    cheaper. Here is where it belongs anyway — the other direction of `stack_of`.
+    """
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    volume = stack.volume()
+    imp = ImagePlus(title, volume.reshape(1, stack.size(), 1, stack.height, stack.width),
+                    stack.image_type)
+    if stack.dmin != DOUBLE_MAX or stack.dmax != 0.0:
+        imp.set_display_range(stack.dmin, stack.dmax)
+    # **And the stack's `cm`**, because the constructor's `ip = stack.getProcessor(1)` carries
+    # it (`ImageStack.java:316-325`) and `getProcessor().getColorModel()` is the readable end.
+    # `Concatenator.createHypervol` is what made this observable: it builds its stack with
+    # `new ImageStack(w, h, cm)` off the **first** image's processor (`:165`), so a
+    # concatenation of inverting-LUT planes keeps the inversion — measured, and the only
+    # column an `inv8` source moves. A `ColorProcessor` is given `null` regardless (`:323`),
+    # which `Stack.palette` already reflects.
+    if stack.palette is not None:
+        from pyfiji.ij1.lut import Lut
+        imp.color_model = Lut(stack.palette)
+    # The stack's labels ride across, because ij1's `ImagePlus` *is* holding that stack and
+    # `getStack().getSliceLabel(n)` reads them straight back. ADR 0007 keeps the canonical
+    # copy on the image, so this is where the two stores meet (#91).
+    if any(label is not None for label in stack.labels):
+        imp.slice_labels = list(stack.labels)
+    return imp
 
 
 def set_stack(imp, stack: Stack) -> None:
@@ -534,3 +634,9 @@ def set_stack(imp, stack: Stack) -> None:
     nC, nZ, nT = imp.n_channels, imp.n_slices, imp.n_frames
     imp.set_stack(None, volume.reshape(nT, nZ, nC, stack.height, stack.width),
                   stack.image_type)
+    # The other half of `stack_of`'s bridge (#91). All-null labels are left as **absent**
+    # rather than stored as a list of `None`, because `ImagePlus.slice_labels` being None is
+    # what `slice_label` and `short_slice_label` read as "this image has no labels" — a
+    # list of nulls would be the same answer spelled a second way.
+    imp.slice_labels = (list(stack.labels)
+                        if any(label is not None for label in stack.labels) else None)

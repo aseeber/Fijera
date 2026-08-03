@@ -851,19 +851,31 @@ def test_the_progress_divisor_decides_how_often_the_bar_moves():
         IJ.show_progress = original
 
 
-def test_the_slice_labels_the_merge_copies_have_nowhere_to_land():
-    """The residue, named rather than claimed: `:302` reads a label and `:305` writes it.
+def test_the_slice_labels_the_merge_copies_now_land_and_the_reference_cannot_see_it():
+    """`:302` reads a label and `:305` writes it — the residue #90 named and #91 closed.
 
-    ADR 0007 keeps one label per `ImagePlus` (`slice_label`), not one per stack slice, so
-    the copy is dropped. This asserts that **no reference row reads a label back**, which
-    is what turns the absence from unmeasured into a question a later specimen would raise —
-    the same shape as #88's `test_what_the_sorts_nan_ties_cannot_say`.
+    This test used to assert the **absence**: ADR 0007 kept one label per `ImagePlus` and
+    none per stack slice, so the copy was dropped and no reference row read one back. #91
+    built the store, because `Concatenator` reads *and* writes labels on both of its
+    concatenation paths and its reference has a `labels` column with real answers in it.
+
+    Both halves are asserted, and the second is the one worth keeping: the copy lands, and
+    **#90's reference still cannot see it** — every specimen there is built by
+    `ImageStack.create` and carries no label — so the change is provably inert for all 109
+    of its rows. A test that only checked the copy would not have said that.
     """
+    a, b = _image("a", 10), _image("b", 20)
+    a.slice_labels = ["left"]
+    b.slice_labels = ["right"]
+    out = rgbm.merge_channels([a, None, b], False)
+    # `t`, `z`, `c` — one (t, z) and two channels, so the merged order is the array's.
+    assert image_stack.stack_of(out).labels == ["left", "right"]
+    assert out.slice_labels == ["left", "right"]
+
     assert "label" not in rsm.RESULT_COLUMNS
     assert not any("label" in column for column in rsm.INPUT_COLUMNS)
-    # And the `Stack` has no label store at all, which is where the claim bottoms out.
-    stack = image_stack.stack_of(_image("a", 10))
-    assert not hasattr(stack, "labels")
+    plain = image_stack.stack_of(_image("a", 10))
+    assert plain.labels == [None], "nothing #90 measures carries one"
 
 
 def test_an_rgb_source_in_a_two_channel_merge_is_the_one_row_ij1_throws_on():

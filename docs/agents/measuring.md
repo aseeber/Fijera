@@ -515,6 +515,22 @@ which looks like a third thing. Allocate a real `Object[1]`, put the array in it
 that. #88 never met this because both of its reflected methods take scalars, which is exactly
 why a script that reaches a new *shape* of method should be suspicious of its first red row.
 
+**And a subject that reports something only in passing may have nowhere to report it under
+`jjs`** ([#91](https://github.com/aseeber/PyFiji/issues/91)). §1's rule — *the Log is a column
+of the reference, not a diagnostic* — is what `Concatenator.createHypervol` needs: it reports
+an image it **omitted** with `IJ.log` and nothing else (`:176-177`), so two concatenations can
+agree on every dimension, digest and property and differ only in whether a line was logged.
+The catch is that `IJ.log` writes **nowhere at all** when `logPanel==null && ij==null`
+(`IJ.java:554-561`), and `IJ.getLog()` additionally requires `ij!=null` (`:620`) — so under
+`jjs` the column would have been empty on every row and the omit rows would have looked
+identical to the rows that concatenated everything. Give the private static `IJ.logPanel` a
+bare `ij.text.TextPanel` by reflection (it needs no peer) and read `getText()` back directly.
+Generalise it: after asking what the subject reports only in passing, ask **where that report
+lands in the instrument you are using**, because the answer under `jjs` is not the answer under
+a running Fiji. `IJ.getErrorMessage()` is the same shape for the other channel — it *clears*
+`lastErrorMessage` as it reads (`:868-872`), so it is read once per row and drained before each
+one.
+
 **And extend the static-initialiser check to the classes your *specimens* travel through, not
 only the ones the measurement names.** #88's subject reads one preference,
 `Prefs.getThreads()`, and — unlike #87's, where it only chose how many threads did identical
@@ -677,7 +693,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the sixty-three standing cautions that
+files without Fiji or Python being the judge). And the sixty-six standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for
