@@ -403,7 +403,7 @@ croproi	Duplicator.cropRoi	g8	line	-	-	-	-	-	t5 1,1 8x6	-	OK	-	-	-	-	-	-	-	-	-	-
 croproi	Duplicator.cropRoi	g8	zero	-	-	-	-	-	t0 5,5 1x1	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	false	-	-	t0 5,5 1x1 areaT	-
 croproi	Duplicator.cropRoi	g8	hline	-	-	-	-	-	t5 1,1 8x1	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	false	-	-	t5 1,1 8x1 areaF	-
 croproi	Duplicator.cropRoi	g8	flatpoly	-	-	-	-	-	t2 1,3 7x0	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	false	-	-	null	-
-croproi	Duplicator.cropRoi	-	rpart	imp=null	-	-	-	-	-	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	t0 -3,-2 6x5	-
+croproi	Duplicator.cropRoi	-	rpart	imp=null	-	-	-	-	-	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	false	-	-	t0 -3,-2 6x5	-
 ovl	crop(Rectangle)	-	-	null	-	-	-	-	-	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	t0 1,1 4x3 p0 czt0,0,0 / t0 6,4 5x4 p2 czt0,2,0 / t0 -2,3 5x5 p0 czt1,2,1 / t0 9,7 6x6 p4 czt0,4,0	-	-	-	-	-	-	n4	t0 1,1 4x3 p0 czt0,0,0 / t0 6,4 5x4 p2 czt0,2,0 / t0 -2,3 5x5 p0 czt1,2,1 / t0 9,7 6x6 p4 czt0,4,0
 ovl	crop(Rectangle)	-	-	0,0,12,9	-	-	-	-	-	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	t0 1,1 4x3 p0 czt0,0,0 / t0 6,4 5x4 p2 czt0,2,0 / t0 -2,3 5x5 p0 czt1,2,1 / t0 9,7 6x6 p4 czt0,4,0	-	-	-	-	-	-	n4	t0 1,1 4x3 p0 czt0,0,0 / t0 6,4 5x4 p2 czt0,2,0 / t0 -2,3 5x5 p0 czt1,2,1 / t0 9,7 6x6 p4 czt0,4,0
 ovl	crop(Rectangle)	-	-	2,1,6x5	-	-	-	-	-	-	OK	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	t0 -1,0 4x3 p0 czt0,0,0 / t0 4,3 5x4 p2 czt0,2,0 / t0 -4,2 5x5 p0 czt1,2,1	-	-	-	-	-	-	n3	t0 1,1 4x3 p0 czt0,0,0 / t0 6,4 5x4 p2 czt0,2,0 / t0 -2,3 5x5 p0 czt1,2,1 / t0 9,7 6x6 p4 czt0,4,0

@@ -35,6 +35,7 @@ import collections
 import csv
 import hashlib
 import os
+import re
 import sys
 
 import numpy as np
@@ -55,6 +56,14 @@ from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REFERENCE = os.path.join(REPO, "docs", "wayfinder", "duplicator-reference.tsv")
 INTERACTIVE = os.path.join(REPO, "docs", "wayfinder", "duplicator-interactive.tsv")
+#: What the reference run's environment *was*, one table per launch. Not compared — nothing on
+#: this side has an environment to compare it against — but asserted by
+#: `tests/test_duplicator.py`, because `ij.recording false` and `prefs.loaded false` are the
+#: claims that make four of `duplicator.py`'s named absences unreachable rather than merely
+#: unwritten. #89's rule: a run that never acquired an ambient value has to *say* so.
+ENV = os.path.join(REPO, "docs", "wayfinder", "duplicator-env.tsv")
+INTERACTIVE_ENV = os.path.join(REPO, "docs", "wayfinder",
+                               "duplicator-interactive-env.tsv")
 
 #: The join keys — what the harness *builds*. Everything else in a row is an answer.
 INPUT_COLUMNS = ("group", "door", "specimen", "roi", "arg", "in_md5", "intype", "indims")
@@ -64,14 +73,28 @@ INPUT_COLUMNS = ("group", "door", "specimen", "roi", "arg", "in_md5", "intype", 
 #: localised #94's composite disagreement to `ImagePlus.color_model`'s COLOR arm rather than to
 #: anything `Duplicator` does.
 PRE_COLUMNS = ("inrange", "inroi", "inpal")
+#: Every cell diffed on an image-door row. **`abort`, `log` and `error` are in the list**, and
+#: they were not until `tests/test_duplicator.py`'s shape test asked why the reference carried
+#: three columns nothing compared — 1635 cells, three of them non-default. All three are
+#: ambient state rather than properties of the output, which is exactly why they were easy to
+#: measure and forget to read:
+#:
+#: * `abort` is `Macro.abort`, and it is `true` on the three Cancel rows because
+#:   `GenericDialog.wasCanceled()` is a getter with a side effect (`:1175-1180`);
+#: * `log` is `-` on all 545 rows, which is #91's rule holding rather than an absence: `IJ.log`
+#:   writes **nowhere** when `logPanel==null && ij==null` (`IJ.java:554-561`), and the JS reads
+#:   the other end of a peerless `TextPanel` to prove it;
+#: * `error` is `-` on all 545, because `duplicateHyperstack`'s `IJ.error` at `:575` needs a
+#:   zero-size output from a selection `:64-65` has already deleted.
 RESULT_COLUMNS = ("outcome", "title", "type", "bits", "size", "dims", "stacksize",
                   "hyper", "openhyper", "composite", "mode", "luts", "range", "palette",
                   "calfunc", "calcoeff", "calunit", "calorigin",
                   "out_md5", "slices", "labels", "props", "info",
                   "outroi", "srcroi", "overlay", "position", "changes",
-                  "statics", "answer")
-#: A row that threw carries nothing else worth diffing but the exception.
-THREW_COLUMNS = ("outcome", "answer")
+                  "statics", "abort", "log", "error", "answer")
+#: A row that threw carries nothing else worth diffing but the exception — and the ambient
+#: three, because a throw is exactly where a stray abort would hide.
+THREW_COLUMNS = ("outcome", "abort", "log", "error", "answer")
 
 #: Every cell PyFiji answers differently **by a decision**, keyed by
 #: `(group, door, specimen, column)` and printed by `--compare`. Asserted by key, by size and
@@ -479,6 +502,28 @@ def image_cells(imp):
     return o
 
 
+def _ambient():
+    """`abort`, `log` and `error` — the three cells that are not properties of the output.
+
+    Read **after** the row and in the JS's order (`readAbort`, `readLog`, `readError`), because
+    the third one drains: `IJ.getErrorMessage()` clears `lastErrorMessage` as it reads
+    (`IJ.java:868-872`), so reading it twice loses the message. `_reset_world` is the other half
+    and clears all three before the row.
+
+    The escaping is the JS's own — trailing newlines stripped, then every internal run
+    collapsed to a literal `\\n` — so a multi-line log stays one TSV cell.
+    """
+    text = "\n".join(IJ.logs)
+    error = IJ.get_error_message()
+    return {"abort": "true" if macro.aborted() else "false",
+            "log": "-" if not text else _one_line(text),
+            "error": "-" if error is None else _one_line(error)}
+
+
+def _one_line(s):
+    return re.sub(r"[\r\n]+", "\\\\n", re.sub(r"[\r\n]+$", "", s))
+
+
 def _statics():
     return ("T" if duplicator.static_duplicate_stack else "F") + \
            ("T" if duplicator.static_ignore_selection else "F") + \
@@ -530,14 +575,19 @@ def _dup_row(r):
         out = _invoke(group, imp, arg, r)
         cells = image_cells(out)
     except duplicator.UnclippableRoi as e:
-        return dict(pre, outcome="REFUSED", answer=str(e), in_md5=in_md5)
+        # The class name leads, because `NOT_ANSWERABLE` is keyed by it and `compare` looks the
+        # key up *in* this string. Without it the lookup fell through to `answer[:40]` and the
+        # report printed the message with an **empty** reason after it — a skip that named
+        # itself and explained nothing.
+        return dict(pre, outcome="REFUSED", answer=f"{type(e).__name__}: {e}",
+                    in_md5=in_md5)
     except Exception as e:                                  # noqa: BLE001 — a row, not a crash
         cells = {"outcome": "THREW",
                  "answer": f"{_java_name(e)}: {e}" if str(e) else _java_name(e)}
     cal = imp.calibration
     src = (f"{_roi_cell(imp.roi)} cal{_js(cal.x_origin)},{_js(cal.y_origin)}"
            f" s{imp.current_slice}")
-    return dict(pre, in_md5=in_md5, srcroi=src, statics=_statics(), **cells)
+    return dict(pre, in_md5=in_md5, srcroi=src, statics=_statics(), **_ambient(), **cells)
 
 
 def _java_name(e):
@@ -670,10 +720,14 @@ def _croproi_row(r):
             f"{_roi_cell(out)} area{'T' if out.is_area() else 'F'}"
             if r["arg"] != "imp=null" else _roi_cell(out))
     except duplicator.UnclippableRoi as e:
-        return {"outcome": "REFUSED", "answer": str(e), "inroi": _roi_cell(roi)}
+        return {"outcome": "REFUSED", "answer": f"{type(e).__name__}: {e}",
+                "inroi": _roi_cell(roi)}
     except Exception as e:                                  # noqa: BLE001
         answer = f"THREW {_java_name(e)}: {e}"
-    return {"outcome": "OK", "answer": answer, "inroi": _roi_cell(roi)}
+    # The JS reads the ambient three here too (`:1164`) and on no other non-image group, which
+    # is right: `cropRoi` is the one funnel that can throw, and a throw is where a stray abort
+    # would hide. The other four groups touch neither `Macro` nor `IJ`.
+    return dict(_ambient(), outcome="OK", answer=answer, inroi=_roi_cell(roi))
 
 
 def _ovl_row(r):
