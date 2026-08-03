@@ -503,7 +503,7 @@ class RGBStackMerge:
         else:                                                   # :188-194
             rgb = self.merge_stacks(width, height, stack_size,
                                     stacks[0], stacks[1], stacks[2], keep)
-            imp2 = _image_of("RGB", rgb)
+            imp2 = image_stack.image_of("RGB", rgb)
             if create_composite:                                # :191-193
                 imp2 = composite_converter.make_composite(imp2)
                 imp2.set_title("Composite")
@@ -524,7 +524,7 @@ class RGBStackMerge:
             for img in images:
                 if img is not None:
                     img.changes = False
-                    _close(img)
+                    img.close()   # :213
             if imp2.win is not None:                            # :216-217
                 WindowManager.set_current_image(imp2)
         return imp2
@@ -681,12 +681,15 @@ class RGBStackMerge:
             for _z in range(slices):                                 # :299
                 for c in range(channels):                            # :300
                     plane = stacks[c].get_processor(index[c] + 1)    # :301
-                    # `:302` reads `stacks[c].getSliceLabel(...)` and `:305` writes it
-                    # onto the merged slice. ADR 0007 has no per-slice label store, so the
-                    # label is dropped — see `image_stack`'s module docstring.
+                    # `:302` reads the source's slice label and `:305` writes it onto the
+                    # merged slice. #90 dropped it — ADR 0007 had no per-slice store — and
+                    # **#91 built one**, because `Concatenator` both reads and writes labels
+                    # and its reference has a column for them. Inert for every row of
+                    # #90's own reference, whose specimens carry no labels at all.
+                    label = stacks[c].get_slice_label(index[c] + 1)   # :302
                     if keep:                                         # :303-304
                         plane = plane.like(plane.pixels.copy())
-                    stack2.add_slice_processor(plane)                 # :305
+                    stack2.add_slice_processor(plane, label)          # :305
                     if keep:                                         # :306-307
                         index[c] += 1
                     else:                                            # :308-309
@@ -699,7 +702,7 @@ class RGBStackMerge:
             title = title[3:]
         else:                                                        # :316-317
             title = "Merged" if frames > 1 else "Composite"
-        imp2 = _image_of(title, stack2)                               # :318
+        imp2 = image_stack.image_of(title, stack2)                    # :318
         imp2.set_dimensions(channels, slices, frames)                 # :319
         imp2 = composite_image.wrap(imp2, composite_image.COMPOSITE,  # :320
                                     channels=channels)
@@ -829,25 +832,11 @@ class RGBStackMerge:
 
 
 # ---------------------------------------------------------------------------
-# The three helpers the methods above need across ADR 0007's boundary.
+# The helpers the methods above need across ADR 0007's boundary. (`_image_of` was one
+# of them until #91, when `Concatenator` needed the same `new ImagePlus(String,
+# ImageStack)` — two modules needing one rule is when the borrowed home stops being
+# cheaper, so it is `image_stack.image_of` now, beside `stack_of` and `set_stack`.)
 # ---------------------------------------------------------------------------
-
-def _image_of(title: str, stack: image_stack.Stack) -> ImagePlus:
-    """`new ImagePlus(title, stack)` — a `Stack` back into an `ImagePlus`.
-
-    The volume is a z-stack of `stack.size()` planes, which is what `new ImagePlus(String,
-    ImageStack)` produces: `nChannels = nFrames = 1` until a `setDimensions` re-cuts it.
-    The stack's `min`/`max` ride across, because `ImagePlus`'s constructor takes them off
-    the stack (`ImagePlus.java:129-135` into `setStack`) — and for a merged stack those
-    are the **first channel's**, copied by `add_slice_processor`.
-    """
-    volume = stack.volume()
-    imp = ImagePlus(title, volume.reshape(1, stack.size(), 1, stack.height, stack.width),
-                    stack.image_type)
-    if stack.dmin != image_stack.DOUBLE_MAX or stack.dmax != 0.0:
-        imp.set_display_range(stack.dmin, stack.dmax)
-    return imp
-
 
 def _is_color_lut(imp: ImagePlus) -> bool:
     """`imp.getProcessor().isColorLut()`, ImageProcessor.java:328-347.
@@ -889,14 +878,3 @@ def _is_inverted_lut(plane) -> bool:
     if palette is None:
         return False
     return lut.Lut(palette).is_inverted()
-
-
-def _close(imp: ImagePlus) -> None:
-    """`imp.close()` for `:213`, which is `ImagePlus.close` -> `ImageWindow.close`.
-
-    PyFiji has no `ImagePlus.close`: `Commands`' close arm is the built door and it works
-    through the window manager. So this is the part of it that is expressible — the image
-    leaves the window list — and the window teardown, which writes `image.loc` back to the
-    preferences file (`ImageWindow.java:458`, `measuring.md` §1), is not.
-    """
-    WindowManager.remove_image(imp)

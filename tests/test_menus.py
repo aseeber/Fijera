@@ -2910,13 +2910,19 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # #88's five did and for the same reason: `RGBStackMerge` is a plain `PlugIn`. It is the
     # first row of `Image ▸ Color`, so the subtraction is one row and a whole submenu's
     # first.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 4 - len(filters3d.ROWS)
+    # **`- 10` as of #91**, `Image ▸ Stacks ▸ Tools  ▸ Concatenate...`, which went to `runs`
+    # for the third time running and for the third time because the ij1 class is a plain
+    # `PlugIn`. It is the first row of `Tools ` a click can run, so like #90's it is one row
+    # and a whole submenu's first — and it is the first of these ten that raises **nothing**
+    # by name on any click.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 5 - len(filters3d.ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 2 + len(filters3d.ROWS), (
-        "Image Calculator... is built as of #86, the five 3D filters as of #88 and "
-        "Merge Channels... as of #90; every other running row predates them")
+    assert counted["runs"] == RUNNING_ROWS + 3 + len(filters3d.ROWS), (
+        "Image Calculator... is built as of #86, the five 3D filters as of #88, "
+        "Merge Channels... as of #90 and Concatenate... as of #91; every other running "
+        "row predates them")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no

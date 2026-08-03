@@ -209,7 +209,7 @@ waits on them or does not, which is
 | `Process ▸ Find Maxima...` | 1 | [#85](https://github.com/aseeber/PyFiji/issues/85) |
 | `Process ▸ Filters ▸ Mean 3D...` | 1 | [#88](https://github.com/aseeber/PyFiji/issues/88) **— built** |
 | `Image ▸ Color ▸ Merge Channels...` | 1 | [#90](https://github.com/aseeber/PyFiji/issues/90) **— built** |
-| `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | 1 | [#91](https://github.com/aseeber/PyFiji/issues/91) |
+| `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | 1 | [#91](https://github.com/aseeber/PyFiji/issues/91) **— built** |
 | `Process ▸ Math ▸ Multiply...` | 1 | [#95](https://github.com/aseeber/PyFiji/issues/95) |
 
 > **Two of the eleven have landed.**
@@ -290,6 +290,30 @@ which is a property of the caller and not of the method.
 Findings in `docs/wayfinder/rgb-stack-merge.md`. It also closed half of #88's remaining
 refusal: `Filters3D.filterHyperstack`'s multi-channel arm now waits on
 `ChannelSplitter.split` alone.
+
+**Seven of the eleven, and the seventh is a contract between two of the plugin's three
+commands.** [#91](https://github.com/aseeber/PyFiji/issues/91) built `Concatenator` whole —
+the two-image overload this page pairs (`concatenate(a, b, false)`), the array overload the
+menu row drives, and `concatenateHyperstacks`, which ij1 documents as obsolete and still
+dispatches to — against 123 reference rows and 3295 agreeing cells. Another plain `PlugIn`,
+so another row a click reaches, and the first of `Image ▸ Stacks ▸ Tools `.
+
+This page said *"slice order is load-bearing"*, and it is; what it did not say is that the
+**slice count** is too. `createHypervol` ends in `setDimensions(1, stackSize, total/stackSize)`
+with `stackSize` the *first* image's, so the two masks come back as a **two-frame hyperstack
+whose `getNSlices()` is 1**. An index into the stack finds both; a `setSlice`/`getNSlices`
+reading does not. Whether `loadMasks` relies on one or the other is
+[#83](https://github.com/aseeber/PyFiji/issues/83)'s decision, and the fact is on the record
+either way — a port that answered `1/2/1` would look right on the pixels and write a
+different TIFF header.
+
+Two more the port needs. **The call empties both masks' stacks**, third instance of the
+caution #88 raised and #90 sharpened — and `getStackSize()` again answers 1 rather than 0.
+And **a macro click gets the plain z-stack**, because `Open as 4D_image` keys as `open` and
+`getNextBoolean` reads a bare key's presence rather than a default: the same door-decides-the-
+format shape #90 found one menu away.
+
+Findings in `docs/wayfinder/concatenator.md`.
 
 And one new map ticket, because the mechanism column above is a hole in the map's rule
 rather than an answer to it:

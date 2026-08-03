@@ -528,11 +528,16 @@ class ImagePlus:
         #: it (ADR 0007); they are user-visible in the image window's subtitle and
         #: an ij1-written TIFF carries them in private tag 50839 (ADR 0012).
         self.slice_labels = None
-        #: `imp.getProperty("Info")` — what `Image ▸ Show Info...` prints above
-        #: ij1's own dimension block (`ImagePlus.java:1655`). ij1 has a whole
-        #: property map; this is the one entry anything reads, and a TIFF's
-        #: `fi.info` lands here (`FileOpener.java:290-291`).
-        self.info = None
+        #: `ImagePlus.java:82`'s `private Properties properties` — the map
+        #: `setProperty`/`getProperty` use, and **null until the first `setProperty`**,
+        #: which is a state `getProperties()` can return and `Concatenator` counts
+        #: (`Concatenator.java:183`, `:197`). `info` below is a view over its one
+        #: long-standing entry.
+        #:
+        #: Untyped values on purpose: ij1 puts an `Integer`, a `String[]` and a
+        #: `Properties[]` in here (`Concatenator.java:196-198`) and only `Info` is ever a
+        #: string. Not to be confused with `props` below, which is the *other* map.
+        self._properties: dict[str, object] | None = None
         #: `ImagePlus.java:104`'s `private Properties imageProperties` — the map `setProp`
         #: writes and `getProp` reads, **not** the one `setProperty`/`getProperty` use
         #: (`:82`). ij1 really has two, and they are not interchangeable: `Info` lives in
@@ -761,7 +766,12 @@ class ImagePlus:
         # every processor it builds carries — so the front processor's colour model does
         # ride across, where `compositeImage` and `openAsHyperStack` do not.
         out._color_model = imp._color_model                    # :144-147
-        out.info = imp.info                                    # :149 — `properties`
+        # `:149` is `properties = imp.getProperties()` — an assignment of the **map**, so
+        # the two images share one, and an image that never had a property leaves this
+        # null rather than acquiring an empty map. `out.info = imp.info` was the same
+        # thing while `info` was a field and is not now: it would route through
+        # `set_property`, which allocates before it tests for null (#91).
+        out._properties = imp.get_properties()                 # :149 — `properties`
         # `slice_label_prop` is deliberately absent: `imageProperties` is not on the copy
         # list. See the docstring — it is a whole key of two rows' cells.
         out.slice_labels = imp.slice_labels
@@ -915,6 +925,64 @@ class ImagePlus:
     @slice_label_prop.setter
     def slice_label_prop(self, value):
         self.set_prop("Slice_Label", value)
+
+    # -- `properties`, the other map ----------------------------------------
+    def set_property(self, key, value):
+        """setProperty, ImagePlus.java:1664-1671 — and **a null value removes the key**.
+
+            if (properties==null) properties = new Properties();
+            if (value==null) properties.remove(key);
+            else properties.put(key, value);
+
+        The allocation happens **before** the null test, so `setProperty(key, null)` on an
+        image that has never had a property leaves it with an *empty* map rather than a
+        null one — and `getProperties()` can then answer non-null with nothing in it.
+        `Concatenator` is what makes that observable: it puts every source's
+        `getProperties()` into the result's `Stacks Properties` array (`:183`, `:197`), so
+        the difference between null and empty is a slot in a committed reference row.
+
+        A `Hashtable` in ij1, so a null **key** would throw and a null value could not be
+        stored — which is the whole reason the remove arm exists.
+        """
+        if self._properties is None:                               # :1665-1666
+            self._properties = {}
+        if value is None:                                          # :1667-1668
+            self._properties.pop(key, None)
+        else:                                                      # :1669-1670
+            self._properties[key] = value
+
+    def get_property(self, key):
+        """getProperty, ImagePlus.java:1652-1657 — null when the map itself is null."""
+        if self._properties is None:                               # :1653-1654
+            return None
+        return self._properties.get(key)                           # :1656
+
+    def get_properties(self):
+        """getProperties, ImagePlus.java:1674-1676 — *"May return null"*, and it does.
+
+        ij1 hands back the map itself, not a copy, which is how
+        `ImagePlus(String pathOrURL)`'s `properties = imp.getProperties()` (`:149`) leaves
+        two images sharing one map. Transcribed as the same aliasing rather than a copy.
+        """
+        return self._properties
+
+    @property
+    def info(self):
+        """`getProperty("Info")` — what `Image ▸ Show Info...` prints above ij1's own
+        dimension block (`ImagePlus.java:1655`), and where a TIFF's `fi.info` lands
+        (`FileOpener.java:290-291`).
+
+        A view over `_properties` rather than a field of its own, for the reason
+        `slice_label_prop` is a view over `props`: ij1 has one map per spelling and two
+        homes for one entry would be two things to keep in step. It was a plain field until
+        #91, which needed the map — `Concatenator` writes three other keys into it and
+        counts whether a source has any at all.
+        """
+        return None if self._properties is None else self._properties.get("Info")
+
+    @info.setter
+    def info(self, value):
+        self.set_property("Info", value)
 
     # -- the lazily built stack --------------------------------------------
     def has_image_stack(self) -> bool:
@@ -1808,6 +1876,81 @@ class ImagePlus:
 
         self.win = show_listener(self)                    # :509-515
         IJ.show_status(status_message)                    # :519
+
+    # -- the two ways an image leaves the screen ---------------------------
+    def close(self):
+        """ImagePlus.close, ImagePlus.java:473-483 — and **which arm depends on a window**.
+
+            ImageWindow win = getWindow();
+            if (win!=null) win.close();
+            else {
+                if (WindowManager.getCurrentImage()==this)
+                    WindowManager.setTempCurrentImage(null);
+                deleteRoi();
+                Interpreter.removeBatchModeImage(this);
+            }
+
+        `Concatenator.concatenateHyperstacks` calls it on every source when `keep` is false
+        (`Concatenator.java:307-311`), and `RGBStackMerge.mergeStacks` at `:213`. Both
+        reach the **`win==null`** arm for an image nobody showed, which is every image a
+        headless suite or a `jjs` reference builds — so the observable part is that the
+        image stops being the current one.
+
+        What is not here: `deleteRoi` is transcribed as clearing the field, and
+        `Interpreter.removeBatchModeImage` has no counterpart (`ij1/macro.py` is deliberately
+        only the options protocol). The `win!=null` arm is `ImageWindow.close()`, which
+        writes `image.loc` back to the preferences file (`ImageWindow.java:458`,
+        `measuring.md` §1) — so what happens here is the window leaving the manager, and the
+        preference write is the part `ij1/` cannot own.
+        """
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if self.win is not None:                          # :474-476
+            WindowManager.remove_image(self)
+            self.win = None
+            return
+        if WindowManager.current_image is self:           # :478-479
+            WindowManager.set_current_image(None)
+        self.roi = None                                   # :480, `deleteRoi()`
+        WindowManager.remove_image(self)                  # `removeBatchModeImage`'s reach
+
+    def hide(self):
+        """ImagePlus.hide, ImagePlus.java:456-471 — **not `close`**, and the pair matters.
+
+            if (win==null) { img = null; Interpreter.removeBatchModeImage(this); return; }
+            boolean unlocked = lockSilently();
+            Overlay overlay2 = getOverlay();
+            changes = false;
+            win.close();
+            win = null;
+            setOverlay(overlay2);
+            if (unlocked) unlock();
+
+        `Concatenator.createHypervol` calls this on every consumed source (`:187`) where
+        `concatenateHyperstacks` calls `close()` (`:310`) — **one class, two paths, two ways
+        of getting rid of the same image**. The visible difference is the overlay: `hide`
+        reads it, closes the window, and puts it back, so an overlay survives a hide and
+        does not survive a close.
+
+        For an image with no window this is three lines and PyFiji has none of them: `img`
+        is the AWT cache ADR 0007 has no field for, and `removeBatchModeImage` has no
+        interpreter. So the honest transcription of the arm the row's programmatic door
+        reaches is a **no-op**, and saying so is the point — a caller cannot tell a hidden
+        never-shown image from an untouched one, which is exactly ij1's answer too.
+
+        The lock is transcribed rather than skipped even though nothing here observes it:
+        `lockSilently` is the *poll* form (`:193-195`), so the pair is a no-op net of itself,
+        and `Executer.run`'s error handler is what makes ij1's locking observable at all.
+        """
+        if self.win is None:                              # :457-461
+            return
+        unlocked = self.lock_silently()                   # :462
+        overlay2 = self.overlay                           # :463
+        self.changes = False                              # :464
+        self.close()                                      # :465-466, `win.close(); win=null`
+        self.overlay = overlay2                           # :467
+        if unlocked:                                      # :468
+            self.unlock()
 
     # -- title -------------------------------------------------------------
     def set_title(self, title):

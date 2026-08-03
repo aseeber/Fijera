@@ -77,7 +77,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut
+from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut, grayscale
 
 # CompositeImage.java:13 — the four display modes, and `:12`'s own comment says
 # TRANSPARENT *"has not yet been implemented"*. It is still a legal argument, because
@@ -114,7 +114,19 @@ def lut_from_color(rgb) -> Lut:
     """
     ramp = np.arange(LUT_SIZE, dtype=np.float64)
     palette = np.stack([(ramp * (c / 255.0)).astype(np.uint8) for c in rgb], axis=1)
-    return Lut(palette)
+    # **`0.0`, not `None`** (#91). `new LUT(reds, greens, blues)` leaves ij1's two public
+    # `double`s at their field initialisers (`LUT.java:11`, `:24-29`), and there is no flag
+    # beside them — `ImageProcessor.setLut` reads `lut.min!=0.0||lut.max!=0.0` as "a range
+    # was set" (`:1113-1119`) while `ImagePlus.getDisplayRangeMin` returns the raw field
+    # (`:3133`). So an unranged colour LUT **answers 0/0** rather than falling back to the
+    # pixel type's default, which is what `Concatenator.concatenateHyperstacks`' `copyLuts`
+    # makes visible: a composite whose channel 1 came from here reports `0/0`. Measured on
+    # the source specimen as well as on the concatenation.
+    #
+    # Every other caller assigns a range immediately afterwards (`setup_luts` from the
+    # processor, `rgb_stack_merge` from the source image), so this is only ever the answer
+    # for a LUT nobody gave one to — the same set of cases ij1 answers 0/0 for.
+    return Lut(palette, 0.0, 0.0)
 
 
 def lut_from_bytes(raw) -> Lut:
@@ -441,3 +453,89 @@ def set_channel_lut(imp, lut, channel):
     if imp.win is not None and channel == imp.position[0]:          # :669-670
         imp.color_model = imp.luts[channel - 1]
     imp.custom_luts = True                                          # :675
+
+
+def copy_luts(imp, source):
+    """CompositeImage.copyLuts(ImagePlus), `:602-621` — **and it usually does nothing**.
+
+        int channels = getNChannels();
+        if (!imp.isComposite() || imp.getNChannels()!=channels) return;
+        CompositeImage ci = (CompositeImage)imp;
+        LUT[] luts = ci.getLuts();
+        if (luts!=null && luts.length==channels) { lut = luts; cip = null; }
+        int mode2 = ci.getMode();
+        setMode(mode2);
+        if (mode2==COMPOSITE) { ... active[i] = active2[i] ... }
+        if (ci.hasCustomLuts()) customLuts = true;
+
+    Nine call sites in the tree and every one of them hands it the image a command was
+    *derived* from, so the guard is the interesting half: **a source that is not a composite
+    makes the whole method a no-op**, and so does one whose channel count differs.
+    `Concatenator.concatenateHyperstacks` (`:301`) is where that becomes visible, because
+    the same method also decides `imp2`'s mode from the same source (`:297-300`): a plain
+    multi-channel first image gives `mode = 0`, which `CompositeImage`'s constructor turns
+    into **COLOR** (`:45-46`), and `copyLuts` then declines to change it. A composite first
+    image gives its own mode and its own palettes. Measured, both ways round — and the
+    reverse order of the same pair of specimens is what says the answer comes from
+    `images[0]` and not from whichever is the composite.
+
+    `lut = luts` is an assignment of the **array**, not a copy of it, so ij1 leaves the two
+    images sharing one `LUT[]`; `getLuts()` however returns a fresh array of clones
+    (`:583-590`), so the sharing stops at the array and the entries are already private.
+    Transcribed as a list of clones for that reason.
+
+    `active[]` (`:616-619`) has no counterpart — which channels are *shown* in a blend, read
+    only by `updateImage`, and `wrap`'s docstring names that gap for the constructor's copy
+    of the same flags.
+    """
+    channels = imp.n_channels                                       # :603
+    if not source.composite or source.n_channels != channels:       # :604-605
+        return
+    luts = [table.copy() for table in source.luts]                  # :607-608, `getLuts()`
+    if len(luts) == channels:                                       # :609-612
+        # **`ip` is not touched**, and #91's first draft touched it. `cip = null` (`:611`)
+        # drops the per-channel processor cache, which ADR 0007 has no counterpart for, and
+        # `ip`'s own colour model is left alone until the next `updateImage` — measured: a
+        # concatenated composite's front processor still carries the **grey ramp** its stack
+        # gave it, whatever palettes came across. `set_channel_lut` writes `color_model` only
+        # under `getWindow()!=null` (`:669-670`) for the same reason.
+        imp.luts[:] = luts
+    set_mode(imp, source.display_mode)                              # :613-614
+    if has_custom_luts(source):                                     # :620-621
+        imp.custom_luts = True
+
+
+def set_mode(imp, mode):
+    """CompositeImage.setMode(int), `:517-544` — a guard, a clamp and one palette reset.
+
+        if (mode<COMPOSITE || mode>GRAYSCALE) return;
+        if (mode==COMPOSITE && getNChannels()>MAX_CHANNELS) mode = COLOR;
+        if (!(mode==COMPOSITE && mode==this.mode)) { ... active[i] = true ... }
+        if (this.mode!=COMPOSITE && mode==COMPOSITE) img = null;
+        this.mode = mode;
+        ...
+        if (mode==GRAYSCALE || mode==TRANSPARENT) ip.setColorModel(ip.getDefaultColorModel());
+        Channels.updateChannels();
+
+    **It refuses silently rather than clamping**, unlike the constructor at `:45-46`, which
+    turns an out-of-range mode into COLOR. So `new CompositeImage(imp, 0)` is a COLOR
+    composite and `setMode(0)` on an existing one changes nothing — two spellings of one
+    validation with opposite answers, and `Concatenator.concatenateHyperstacks` reaches the
+    first through `mode = 0` (`:297`).
+
+    The nine-channels clamp is the constructor's too (`:66-67`), and it is here as well
+    because the mode can be set after a `setDimensions` widened the channel count.
+
+    `active[]`, `img`, `cip`, `rgbPixels`, `awtImage` and `currentChannel` are all render
+    caches ADR 0007 has no counterpart for — `wrap`'s docstring names the same gap. What is
+    transcribed besides the mode is the GRAYSCALE arm's palette reset (`:541-542`), which is
+    observable: a composite switched to grayscale loses its front palette, and
+    `has_custom_luts` then answers false for a flag that is still set.
+    """
+    if mode < COMPOSITE or mode > GRAYSCALE:                        # :518-519
+        return
+    if mode == COMPOSITE and imp.n_channels > MAX_CHANNELS:         # :520-521
+        mode = COLOR
+    imp.display_mode = mode                                        # :528
+    if mode == GRAYSCALE:                                          # :541-542
+        imp.color_model = grayscale()

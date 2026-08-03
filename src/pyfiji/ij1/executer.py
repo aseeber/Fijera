@@ -822,6 +822,7 @@ def _register_builtins():
     from pyfiji.ij1 import menus, url_opener
     from pyfiji.ij1.animator import Animator
     from pyfiji.ij1.commands import Commands
+    from pyfiji.ij1.concatenator import Concatenator
     from pyfiji.ij1.converter import LABELS, Converter
     from pyfiji.ij1.filters3d import ROWS as FILTERS_3D
     from pyfiji.ij1.filters3d import Filters3D
@@ -928,6 +929,19 @@ def _register_builtins():
     # `RGBStackMerge.mergeChannels(images, keep)` call — which is the one smFRETanalyzer
     # makes — is asserted against 102 measured rows.
     register("Merge Channels...", RGBStackMerge)             # color02
+
+    # `IJ_Props.txt`'s `tools_02` (#91), and the **first row of `Image ▸ Stacks ▸ Tools `**
+    # a click can run — note the double space, which is the install's own and which
+    # `command-inventory.tsv` measured. Another `PlugIn` at a bare class name, so `run("")`
+    # is the live path and no `PlugInFilterRunner` is owed; `MECHANISM_GAPS` stays at three.
+    #
+    # Nothing here raises by name. `Concatenator`'s one unbuilt method is
+    # `itemStateChanged`, which adjusts the dialog's own `Choice` widgets — and the wiring
+    # that would call it is **omitted rather than refused**, because both of the states it
+    # maintains are ones the selection loop ignores (see `concatenator.show_dialog`). So a
+    # click and a macro both reach a real concatenation, and the `concatenate(imp1, imp2,
+    # false)` call `smFRETSpotFinder` makes is asserted against 123 measured rows.
+    register("Concatenate...", Concatenator)                 # tools_02
 
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a
