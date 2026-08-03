@@ -2,7 +2,7 @@
 
 The reference is two tables measured by `tools/duplicator_reference.js` under the bundled
 JRE's `jjs`, with **no Fiji running and no file opened**:
-`docs/wayfinder/duplicator-reference.tsv` (525 rows, twelve windowless groups) and
+`docs/wayfinder/duplicator-reference.tsv` (544 rows, twelve windowless groups) and
 `docs/wayfinder/duplicator-interactive.tsv` (20 rows, the modal door). Findings in
 `docs/wayfinder/duplicate.md` (#94).
 
@@ -52,7 +52,7 @@ GROUPS = sorted({r["group"] for r in REF}) + ["intr"]
 #: The sizes of the twelve windowless groups plus the modal one. Asserted rather than
 #: derived, because each number is what says a door was driven at all — see
 #: `test_the_references_own_shape_is_asserted_and_not_only_its_cells`.
-GROUP_SIZES = {"cmd": 45, "crop": 57, "croproi": 11, "dup": 57, "hyper": 24,
+GROUP_SIZES = {"cmd": 54, "crop": 62, "croproi": 14, "dup": 57, "hyper": 26,
                "impcrop": 180, "impdup": 54, "listen": 7, "ovl": 12, "procrop": 35,
                "range": 22, "title": 21, "intr": 20}
 
@@ -229,7 +229,7 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
     single-slice image (`:231-232`), so the two groups measure the same call over two thirds
     of the specimens and diverge only for the wrappers.
     """
-    assert len(REF) == 525 and len(INTR) == 20
+    assert len(REF) == 544 and len(INTR) == 20
     counts: dict[str, int] = {}
     for row in REF + INTR:
         counts[row["group"]] = counts.get(row["group"], 0) + 1
@@ -252,7 +252,7 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
 def test_the_three_columns_the_survey_had_measured_but_not_diffed():
     """`abort`, `log` and `error` — the hole the shape test found, now closed.
 
-    `log` and `error` are `-` on all 545 rows and that is #91's rule holding: `IJ.log` writes
+    `log` and `error` are `-` on all 564 rows and that is #91's rule holding: `IJ.log` writes
     **nowhere** when `logPanel==null && ij==null` (`IJ.java:554-561`) and the JS installs a
     peerless `TextPanel` to read the other end, so an empty cell here is a measurement rather
     than an absence. `duplicateHyperstack`'s `IJ.error` at `:575` is the one error this class
@@ -275,7 +275,7 @@ def test_the_three_columns_the_survey_had_measured_but_not_diffed():
     # them, and that asymmetry is the instrument being deliberate: `cropRoi` is the one funnel
     # that can throw, so the JS reads the three there (`:1164`) and nowhere else. Its
     # `imp=null` arm is a separate row builder that omitted them until this test asked why one
-    # row of 545 had a different shape from its nine siblings.
+    # row of 564 had a different shape from its nine siblings.
     assert {r["group"] for r in REF + INTR if r["abort"] == "-"} == {
         "ovl", "procrop", "title", "listen"}
 
@@ -297,7 +297,7 @@ def test_the_environment_tables_record_both_runs_as_preference_free():
     it per row and restores it, so this cell records the launch rather than the measurement.
     Named because the two readings look contradictory and neither is wrong.
     """
-    for path, rows in ((ds.ENV, 525), (ds.INTERACTIVE_ENV, 20)):
+    for path, rows in ((ds.ENV, 544), (ds.INTERACTIVE_ENV, 20)):
         env = _env(path)
         assert env["prefs.ijPrefsSizeBefore"] == "0"
         assert env["prefs.ijPrefsSizeResolved"] == "0"
@@ -310,10 +310,12 @@ def test_the_environment_tables_record_both_runs_as_preference_free():
         assert env["ij.recording"] == "false"
         assert env["interpreter.batchMode"] == "false"
         assert env["jar"] == "ij-1.54p.jar"
-        assert int(env["specimens"]) == len(ds.SPECIMENS) == 18
-        # Ten, because `ROI_ORDER`'s first entry is **no selection** — which is a case rather
-        # than a placeholder: `cropRoi(imp, null)` returning null is one of its five outcomes.
-        assert int(env["rois"]) == len(ds.ROIS) == 10
+        assert int(env["specimens"]) == len(ds.SPECIMENS) == 26
+        # Thirteen: ten in `ROI_ORDER` plus the three boundary selections the mutation pass
+        # earned, which are driven through `croproi` and `cmd` alone. `ROI_ORDER`'s first entry
+        # is **no selection** — a case rather than a placeholder, because `cropRoi(imp, null)`
+        # returning null is one of its five outcomes.
+        assert int(env["rois"]) == len(ds.ROIS) == 13
         assert int(env["rows"]) == rows
 
 
@@ -600,23 +602,52 @@ def test_the_output_shape_of_a_range_is_decided_by_a_property_no_argument_mentio
     assert (t.n_channels, t.n_slices, t.n_frames) == (1, 1, 2)
 
 
-def test_the_subvolume_door_is_the_only_one_that_drops_the_palette(world):
-    """`:418` passes **no** colour model where `:258` and `:371` pass the processor's.
+def test_all_three_stack_doors_pass_a_colour_model_the_first_slice_overwrites(world):
+    """`:418` passes **no** colour model where `:258` and `:371` pass the processor's — and
+    none of the three arguments can be observed.
 
         stack2 = new ImageStack(w, h);                    // :418, run(imp,c,z,t)
         stack2 = new ImageStack(w, h, imp.getProcessor().getColorModel());   // :258
 
-    Three lines apart from its siblings, one argument different. So a subvolume of an indexed
-    image loses its palette where a whole-stack duplicate keeps it — and `getColorModel()`
-    never answers null, because it **materialises** a grey ramp first
-    (`ImageProcessor.java:159-166`, then `:2668-2681`).
+    A first draft of this test asserted the reading — *"a subvolume of an indexed image loses
+    its palette where a whole-stack duplicate keeps it"* — and passed **tautologically**: its
+    `c256` specimen is a single plane, so `run(imp)` delegated to `crop(imp)` and never built a
+    stack, and its `st8` specimen had no palette to lose. #94's mutation pass is what said so,
+    by surviving two mutants that give each door the other's argument.
+
+    The reason is one line of `ImageStack`, and it is #91's `Concatenator:165` finding getting
+    its second and third instances in one class::
+
+        if (nSlices==0) { cm = ip.getColorModel(); min = ip.getMin(); max = ip.getMax(); }
+
+    `ImageStack.java:115-119`, and every door calls `addSlice(label, ip)` immediately after
+    constructing its stack — so the palette the output gets is the **cropped slice's** own,
+    whatever the constructor was told. Both arguments stay, because ij1 wrote them
+    (`CONTEXT.md`'s thirty-ninth caution).
+
+    `getColorModel()` never answers null either, which is the second half of why the argument
+    cannot matter: it **materialises** a grey ramp first (`ImageProcessor.java:159-166`, then
+    `:2668-2681`).
     """
-    imp = ds.make_image("c256")
-    imp.set_dimensions(1, 1, 1)
-    whole = duplicator.Duplicator().run(ds.make_image("c256"))
-    assert ds._palette(whole) == ds._palette(ds.make_image("c256"))
+    # The overwrite itself, at the seam that performs it.
+    grey = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
+    cyan = np.stack([np.zeros(256, np.uint8), np.arange(256, dtype=np.uint8),
+                     np.arange(256, dtype=np.uint8)], axis=1)
+    stack = image_stack.Stack(12, 9, GRAY8, palette=cyan)
+    assert stack.palette is cyan
+    stack.add_slice_processor(image_processor.Plane(
+        np.zeros((9, 12), np.uint8), GRAY8, palette=grey))
+    assert stack.palette is grey, "ImageStack.java:116 — the first slice decides"
+
+    # And through the doors: an indexed *stack*, whose front processor's palette is the one the
+    # constructor would have been given, comes back the same on all three.
+    src = ds.make_image("c256")
+    want = ds._palette(src)
+    for out in (duplicator.Duplicator().run(ds.make_image("c256")),
+                duplicator.Duplicator().crop(ds.make_image("c256"))):
+        assert ds._palette(out) == want
     sub = duplicator.Duplicator().run(ds.make_image("st8"), 1, 1, 1, 2, 1, 1)
-    assert ds._palette(sub) == ds._md5(ds._GREY.T.tobytes()), "no model, so the ramp"
+    assert ds._palette(sub) == ds._palette(ds.make_image("st8")), "the slice's, not the null"
 
 
 def test_crop_of_a_composite_in_composite_mode_is_not_a_one_slice_crop(world):
@@ -1179,3 +1210,262 @@ def test_no_image_open_is_the_one_place_ij1_ends_the_jvm(world):
         WindowManager.remove_image(imp)
     assert IJ.get_image() is None
     assert duplicator.Duplicator().run("") is None
+
+
+# ---------------------------------------------------------------------------
+# 4b. what the mutation pass asked for, second round
+#
+# Eight lines the 564-row reference cannot reach. Five are **live and unmeasurable** — a
+# combination no recipe produces — and three are **inert with a proof**, which is a different
+# claim and is written as one: the line stays because ij1 wrote it, and the proof is what says
+# a survivor here is not evidence of a gap (`CONTEXT.md`'s twelfth and forty-second cautions).
+# ---------------------------------------------------------------------------
+def test_the_output_keeps_no_selection_when_the_one_it_ignored_was_outside(world):
+    """`:93` — `roiOutside` gates the *output's* clone as well as the hyperstack's delete.
+
+        if (ignoreSelection && roi!=null) {
+            imp.setRoi(roi);                                        // :92, the source
+            if (!roiOutside) imp2.setRoi((Roi)roi.clone());          // :93-94, the output
+        }
+
+    Two conditions have to hold at once for `:93` to decide anything: the selection must be
+    **ignored** *and* **outside the image**, and `ignoreSelection` is false on every reference
+    row because `:61` computes it from statics no recipe sets. `ignoreNextSelection()` is the
+    public door that sets one — its ij1 callers are `RoiManager` and `Selection`, neither
+    built here — so this is the only way to reach the line at all.
+    """
+    def listener(gd):
+        gd.was_oked = True
+        gd.reset_counters()
+
+    generic_dialog.show_listener = listener
+    generic_dialog.measurer = lambda: ds._crude_measure
+    macro.batch_mode = True
+    try:
+        for roi_name, expected in (("rin", (2, 1, 6, 5)), ("rout", None)):
+            imp = ds.make_image("g8")
+            imp.roi = ds.ROIS[roi_name]()
+            WindowManager.set_temp_current_image(imp)
+            duplicator.ignore_next_selection_once()
+            duplicator.Duplicator().run("")
+            out = WindowManager.current_image
+            assert out is not imp, "the duplicate was shown"
+            assert imp.roi is not None, ":92 always puts it back on the source"
+            got = None if out.roi is None else out.roi.bounds_rect()
+            assert got == expected, roi_name
+            WindowManager.set_temp_current_image(None)
+    finally:
+        macro.batch_mode = False
+        duplicator.reset_statics()
+
+
+def test_the_slice_index_is_stored_unclamped_and_repaired_on_the_way_out():
+    """`setCurrentSlice` writes `currentSlice` raw; `getCurrentSlice` does the repairs.
+
+        public void setCurrentSlice(int slice) { currentSlice = slice; ... }   // :1824
+        public int getCurrentSlice() {
+            if (currentSlice<1) currentSlice = 1;                              // :1816-1817
+            if (currentSlice>getStackSize()) currentSlice = getStackSize();     // :1818-1819
+            return currentSlice;
+        }
+
+    Two lines apart in one class, and the direction matters: a caller that clamped on the way
+    **in** would agree with ij1 on every reading and disagree the moment something changed the
+    stack size between the write and the read. `Duplicator` is such a caller — `run(String)`'s
+    `:113` restores the index onto an output whose `setDimensions` has already run.
+    """
+    imp = ds.make_image("st8")
+    imp.set_current_slice(9)
+    assert imp._current_slice == 9, "stored raw, as :1824 does"
+    assert imp.current_slice == 4, "repaired on the way out, as :1818-1819 does"
+    imp.set_current_slice(0)
+    assert imp._current_slice == 0
+    assert imp.current_slice == 1
+
+
+def test_run_imp_wraps_with_mode_zero_and_copy_luts_puts_the_sources_mode_back(world):
+    """`:272`'s `0` is dead, and `copyLuts` at `:273` is what kills it.
+
+        if (imp.isComposite()) {
+            imp2 = new CompositeImage(imp2, 0);                     // :272
+            ((CompositeImage)imp2).copyLuts(imp);                   // :273
+        }
+
+    `0` is out of range, so the `CompositeImage` constructor clamps it to **COLOR**
+    (`CompositeImage.java:45-46`) — and then `copyLuts` copies the source's mode over it. Its
+    own guard is `!imp.isComposite() || imp.getNChannels()!=channels` (`:604-605`), and both
+    disjuncts are false here by construction: `:271` has just tested `isComposite()` and the
+    output's channel count came from the source's `getDimensions()`. So the argument cannot be
+    observed, and the reference says so from the other side — `cmpgs`' `dup` row comes back
+    **mode 3**, which the constructor could never have produced.
+    """
+    for name, mode in (("cmp8", 2), ("cmpgs", 3)):
+        out = duplicator.Duplicator().run(ds.make_image(name))
+        assert out.composite and out.display_mode == mode, name
+        row = next(r for r in REF if r["group"] == "dup" and r["specimen"] == name)
+        assert row["mode"] == str(mode), "and the reference agrees"
+    # The clamp, and the copy that overwrites it.
+    imp2 = ds.make_image("cmpgs")
+    composite_image.wrap(imp2, 0)
+    assert imp2.display_mode == 2, "0 is out of range, so COLOR"
+    composite_image.copy_luts(imp2, ds.make_image("cmpgs"))
+    assert imp2.display_mode == 3, "copyLuts:604-605 lets it through and copies the mode"
+
+
+def test_crop_needs_more_than_one_channel_as_well_as_composite_mode_to_divert(world):
+    """`:296`'s two conjuncts, and no specimen has only the second.
+
+        if (imp.getNChannels()>1 && imp.getCompositeMode()==IJ.COMPOSITE) { ... }
+
+    The reference's COMPOSITE-mode composites (`cmp1`, `cmp2`) both have more than one channel,
+    so a mutant dropping `getNChannels()>1` answers the same on all 564 rows. A **one**-channel
+    composite in COMPOSITE mode takes the single-slice path — one slice out, and a
+    `Slice_Label` property, which the diverted path does not write.
+    """
+    imp = ds.make_image("st8")
+    imp.set_dimensions(1, 4, 1)
+    composite_image.wrap(imp, duplicator.COMPOSITE_MODE)
+    imp.set_slice(2)
+    assert imp.n_channels == 1 and imp.display_mode == duplicator.COMPOSITE_MODE
+    out = duplicator.Duplicator().crop(imp)
+    assert out.stack_size() == 1, "the single-slice path, not run(imp,1,1,z,z,t,t)"
+    assert out.get_prop("Slice_Label") == "two", ":318, which the diverted path skips"
+
+
+def test_the_file_info_copy_is_shallow_and_nothing_this_class_does_can_tell(world):
+    """`(FileInfo)fi.clone()` at `:2659` — `Object.clone`, so a **field** copy.
+
+    `copy.copy` is the same thing and `copy.deepcopy` is not, and a mutant that deepens it
+    survives: `createImagePlus` writes two scalar fields on the copy (`:2660-2661`) and nothing
+    downstream mutates shared state through it. Kept shallow because ij1's is, and asserted at
+    the one observable that separates the two — a mutable field's **identity** — so the claim
+    is a measurement rather than a reading.
+    """
+    src = ds.make_image("g8")
+    fi = src.get_file_info()
+    fi.description = "shared"
+    src.file_info = fi
+    out = duplicator.Duplicator().crop(src)
+    assert out.file_info is not fi, "cloned"
+    assert out.file_info.directory is None and out.file_info.url is None   # :2660-2661
+    assert out.file_info.description == "shared"
+    aliased = [n for n in vars(fi)
+               if getattr(fi, n) is not None and not isinstance(
+                   getattr(fi, n), (int, float, str, bool))]
+    for name in aliased:
+        assert getattr(out.file_info, name) is getattr(fi, name), f"{name} is aliased"
+
+
+def test_the_macro_guard_at_478_is_redundant_given_60_and_both_are_transcribed(world):
+    """`:60` and `:478` both clear `duplicateStack` under a macro, and either alone would do.
+
+        duplicateStack = staticDuplicateStack && !IJ.isMacro();            // :60
+        duplicateStack = stackSize>1 && duplicateStack && !isMacro;        // :478
+
+    `showDialog` is reached only from `run(String)`, which has just run `:60`, so `:478`'s
+    third conjunct can never be the one that decides. A mutant dropping either survives; both stay,
+    because the two lines do **not** ask the same question — `IJ.isMacro()` is
+    `macroRunning || Interpreter.getInstance()!=null` while `:477` is
+    `Macro.getOptions()!=null`, so their agreement is a fact about this version rather than an
+    invariant (`CONTEXT.md`'s fifty-second caution, second habit).
+    """
+    duplicator.static_duplicate_stack = True
+    macro.set_options(MACRO)
+    try:
+        # **The two guards are not one predicate**, and this is the row that shows it. Nothing
+        # in the reference goes through `IJ.run`, so `macroRunning` is false on every macro row
+        # — while `:477`'s `Macro.getOptions()!=null` is true on all of them. ij1 agrees,
+        # because `jjs` sets no `Interpreter` instance either, which is why `--compare` is
+        # green: the same asymmetry on both sides.
+        assert IJ.macro_running() is False, "no IJ.run bracket, on either side"
+        assert macro.get_options() is not None, "but :477's test is options, and it is true"
+        d = duplicator.Duplicator()
+        d.imp = ds.make_image("st8")
+        d.duplicate_stack = True
+        stack_size, is_macro = d.imp.stack_size(), macro.get_options() is not None
+        d.duplicate_stack = stack_size > 1 and d.duplicate_stack and not is_macro   # :478
+        assert d.duplicate_stack is False, ":478 is what clears it on a measured row"
+    finally:
+        macro.set_options(None)
+        duplicator.reset_statics()
+
+
+def test_the_zero_size_refusal_is_unreachable_because_crop_roi_throws_first(world):
+    """`:574-576` is the file's only `IJ.error`, and nothing can reach it.
+
+        if (imp2.getWidth()==0 || imp2.getHeight()==0) {
+            IJ.error("Duplicator", "Selection is outside the image"); return; }
+
+    A zero dimension needs an empty crop rectangle, and `run(imp,c..t)` takes its rectangle
+    from `cropRoi`, which **throws** rather than returning an empty one (`:689-690`). The other road
+    in is a selection outside the image, which `:64-65` has already deleted. So both disjuncts
+    are false on every path, a mutant swapping `||` for `&&` survives, and the guard is
+    transcribed because ij1 wrote it — with the `IJ.error` mailbox asserted empty as the thing
+    that would say otherwise.
+    """
+    imp = ds.make_image("cmp8")
+    imp.roi = ds.ROIS["rout"]()
+    with pytest.raises(ValueError, match="Selection is outside the image"):
+        duplicator.Duplicator().crop_roi(imp, imp.roi)
+    macro.batch_mode = True
+    try:
+        WindowManager.set_temp_current_image(imp)
+        macro.set_options("title=copy duplicate ")
+        assert duplicator.Duplicator().run("") is None, "the hyperstack fork returns at :69"
+        out = WindowManager.current_image
+        assert out is not imp and out.width == 12 and out.height == 9
+        assert IJ.get_error_message() is None, "no row reaches :575"
+    finally:
+        macro.batch_mode = False
+        macro.set_options(None)
+    assert not [r for r in REF + INTR if r["error"] != "-"], "and none in 564 rows"
+
+
+def test_run_imp_and_crop_imp_are_the_same_call_for_a_single_image(world):
+    """`:84`'s `|| imp.getStackSize()==1` is redundant, and `:231-232` is why.
+
+        if (duplicateStack || imp.getStackSize()==1) imp2 = run(imp);    // :84-85
+        else                                         imp2 = crop(imp);   // :87-88
+
+    `run(imp)`'s own first statement is `if (imp.getStackSize()==1) return crop(imp);`, so both
+    arms of `:84` reach the same code for a single image and a mutant dropping the disjunct
+    survives. Asserted over **every** single-plane specimen rather than one, because "the same
+    call" is a claim about the whole delegation and not about one pixel type — and the two
+    methods diverge for their *wrappers*, which `impdup` and `impcrop` measure.
+    """
+    d = duplicator.Duplicator()
+    for name in ("g8", "g8lut", "g8cal", "g8p", "c256", "g16", "g16s", "g32", "rgb"):
+        a = ds.image_cells(d.run(ds.make_image(name)))
+        b = ds.image_cells(d.crop(ds.make_image(name)))
+        assert a == b, name
+
+
+def test_the_no_stack_slice_label_copy_is_redundant_with_the_properties_copy(world):
+    """`:327-331` re-copies a property `:310` has already carried.
+
+        imp2.setProperties(imp.getPropertiesAsArray());     // :310
+        if (imp.getStack() ... ) { ... } else {
+            String label = imp.getProp("Slice_Label");      // :328
+            if (label!=null) imp2.setProp("Slice_Label", label);
+        }
+
+    `getPropertiesAsArray` reads `imageProperties` — the `setProp` map, which is exactly where
+    `Slice_Label` lives (`ImagePlus.java:1580-1592`) — so `:310` has already put it on the
+    output and the `else` arm cannot change anything. A mutant that empties the arm survives,
+    and the reference cannot see it either: `g8sl` exists to reach the arm and its `props` cell
+    agrees whichever line filled it.
+
+    Asserted **both** ways round, because "redundant" is a claim about the pair and not about
+    either line: with `:310` alone the property arrives, and the arm's own read finds the same
+    value it would have written. The five lines stay because ij1 wrote them
+    (`CONTEXT.md`'s thirty-ninth caution).
+    """
+    src = ds.make_image("g8sl")
+    assert src.get_prop("Slice_Label") == "solo"
+    assert "Slice_Label" in src.properties_as_array(), ":310 reads the map it lives in"
+    out = duplicator.Duplicator().crop(src)
+    assert out.get_prop("Slice_Label") == "solo"
+    # :310 alone, without the arm: the property is already there.
+    bare = duplicator.create_image_plus(src, "bare", src.processor())
+    bare.set_properties(src.properties_as_array())
+    assert bare.get_prop("Slice_Label") == "solo", ":310 is what carries it"

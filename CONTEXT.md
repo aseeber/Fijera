@@ -582,7 +582,7 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Sixty-nine standing cautions. A line can be redundant in the original and still worth
+Seventy-three standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody
@@ -1874,6 +1874,77 @@ a transcription that leaned on it would break for a reason with no connection to
 general habit: when reproducing a narrowing, a rounding or an overflow, check whether the host
 language is doing it anyway — and if it is, say so at the line, because the next reader will
 otherwise take the redundancy for a mistake.
+
+**Fifty-sixth: a getter can have a side effect, and a class with a field *and* a same-named
+accessor makes choosing the wrong one look like a naming decision.**
+[#94](https://github.com/aseeber/PyFiji/issues/94). `GenericDialog` has a public
+`wasCanceled` **field** (`:55`) and a `wasCanceled()` **method** (`:1175-1180`), and only the
+method aborts the macro — `if (wasCanceled && !…Script_Macro$) Macro.abort();`. PyFiji had
+ported the field, which reads as the same thing and is not: a cancelled dialog left the macro
+running, on every one of the eight ij1 plugins that reach it (`Duplicator:503`/`:628`,
+`Concatenator:383`, `Filters3D:57`, `FolderOpener:607` …), and **every one of those callers
+uses the method**. Generally: when a source offers two spellings of one reading, the port is
+decided by a **call-site sweep** and not by which name is tidier — and a reading with a side
+effect belongs to the accessor, so treat a getter that only returns as a claim to be checked.
+Two corollaries from the same finding. What caught it was the reference column recording
+`Macro.aborted()`, which had been **measured and never diffed** — the fifty-fourth caution's
+second instance, this time on the *output* side, found by the test that asserts the
+reference's own **shape** rather than by any of the twelve that assert its cells. And a
+committed comment in `url_opener.py` had asserted the opposite (*"a field, as ij1's is"*),
+which is the twenty-seventh caution again: nothing executes a comment, so the wrong mechanism
+survived until a column disagreed with it.
+
+**Fifty-seventh: two stores of one quantity can be read one each by a single command, and a
+port that collapses them agrees with every reading taken alone.**
+[#94](https://github.com/aseeber/PyFiji/issues/94), twice over. `ImagePlus.setCurrentSlice`
+(`:1823-1829`) is **three `if`s with no `else` and no fallback**, so a flat index becomes a
+`(c,z,t)` triple only when one axis spans the whole stack: on a 1×3×2 hyperstack `setSlice(3)`
+leaves `getZ()` answering 1, and `currentSlice` and `position` then mean different things until
+something calls `setPosition`. PyFiji derived one from the other — right for every specimen
+whose stack *is* one axis and wrong for the three that are not. `Duplicator` is what exposed
+it, because one click reads **both**: `duplicateHyperstack` takes its range from the triple
+(`:568-569`) and `run(String)`'s tail restores the index (`:113`). The same shape appears one
+method away in the display range — `getDisplayRangeMin()` reads `lut[c].min` while
+`getProcessor().getMin()` does not, so `:449` hands a single-channel crop `(0.0, 0.0)` from a
+`createLutFromColor` LUT while the processor beside it answers `(0.0, 255.0)`, **decided per
+channel**. Generally: before collapsing two stores into one, look for a caller that reads each
+once — either reading alone will agree, so the specimen that separates them is a *command* and
+not a value. Adjacent to the fifty-third (something between two halves destroys what one
+reads) with the difference that here nothing is destroyed and nothing is wrong: the two stores
+simply never agreed.
+
+**Fifty-eighth: an empty string can mean *absent* rather than *empty*, and the two take
+different doors.** [#94](https://github.com/aseeber/PyFiji/issues/94).
+`Macro.setOptions("")` **removes** the thread's table entry (`Macro.java:99-100`), so `""` is
+*no macro* and not *a macro with no options* — `GenericDialog` then latches `macro=false` in
+its constructor (`:120-121`) and shows a **real modal dialog**. That cost a stall on each side
+of the port: the reference's `jjs` worker sat inside `setVisible(true)` past its 8 s join, and
+PyFiji's suite ran past 600 s and never finished, because another test file had left `ui/`'s
+show listener installed. Generally: for any registry keyed on **presence**, ask what its setter
+does with a falsy value before treating that value as data — and prefer a sentinel the caller
+cannot spell by accident. Two habits followed. A test suite whose subject can open a modal
+dialog needs an **autouse fixture** that clears the door, so a leak *raises* instead of
+blocking: the failure mode must never be *"the suite never finishes"*. And on the measuring
+side a **timed-out join has to be marked** — `WORKERSTUCK` in the answer cell — because "slow"
+and "never" are two states and `outcome=NULL` cannot tell either from a command that returned
+null.
+
+**Fifty-ninth: the host may rebuild the thing its guest's config file declares, so a vendored
+input can be dead on the machine that ships it.**
+[#94](https://github.com/aseeber/PyFiji/issues/94). `IJ_Props.txt`'s `popup06` really is
+`Duplicate Image...`, so ij1 alone does draw that label on the image popup — and Fiji's
+`MacroInstaller` rebuilds that popup out of `macros/StartupMacros.fiji.ijm`'s `pmCmds`, so the
+key never runs and the label exists **nowhere on any of Fiji's three surfaces**.
+`command-inventory.tsv` had the answer already: its `<popup>` block has thirteen rows and the
+third is `<popup> > Duplicate...`. Registering the props label anyway is what
+`tools/command_survey.py --check` caught, in the one direction ADR 0005 does not license.
+Generally: a vendored input is evidence about **ij1**, and the fidelity target is the running
+Fiji — so before porting a row a config file declares, check the surface it lands on in the
+inventory, because a second implementation may own that surface outright. Sibling to the
+fiftieth (a persisted value can be a receipt rather than a cause) with the twist that here the
+file is not a receipt at all: it is a live instruction that something else overrides. The
+correction paid for itself — Fiji's popup row carries the **menu bar's** label, so one
+registration lights all three surfaces and moved two leaves of the ratchet at once.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

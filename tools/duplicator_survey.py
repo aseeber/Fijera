@@ -137,6 +137,36 @@ NOT_ANSWERABLE = {
 # ---------------------------------------------------------------------------
 # the specimens — the same recipe as tools/duplicator_reference.js's SPECIMENS
 # ---------------------------------------------------------------------------
+def _dcm_short():
+    """`dcmShort` — has a newline past index 0 and `0002,`, and is 45 characters."""
+    return "0002,0000 Group Length: 190\n0002,0001 Version\n"
+
+
+def _dcm_no_newline():
+    """`dcmNoNewline` — over 250 with `0002,`, and no newline anywhere."""
+    s = "0002,0000 Group Length: 190 "
+    while len(s) < 300:
+        s += "0008,0018 SOP Instance UID: 1.2.840.113619 "
+    return s
+
+
+def _dcm_untagged():
+    """`dcmUntagged` — over 250 with a newline, and no `0002,`."""
+    s = "0008,0018 SOP Instance UID\n0008,0020 Study Date\n"
+    while len(s) < 300:
+        s += "0008,0018 SOP Instance UID: 1.2.840.113619\n"
+    return s
+
+
+def _dcm_leading_newline():
+    r"""`dcmLeadingNewline` — all three conditions, with the newline at index **0**, which
+    `label.find("\n") > 0` reads as *not multi-line*.
+
+    A raw docstring, because an unescaped `\n` in it would be a newline rather than the two
+    characters the rule is about — which is this specimen's own subject, one level up."""
+    return "\n" + _dicom_label()
+
+
 def _dicom_label():
     s = ("0002,0000 Group Length: 190\n"
          "0002,0001 File Meta Information Version\n")
@@ -223,6 +253,37 @@ SPECIMENS = {
     "stdcm": dict(bits=8, d=2, h=9, w=12, title="dicomish", slice=1, dicom_label=True,
                   fills=[(0, 2, 0, 9, 0, 12, 20), (0, 1, 0, 9, 0, 6, 5),
                          (1, 2, 0, 9, 0, 12, 240)]),
+    # -- what the mutation pass earned (#94) -------------------------------------
+    # Four labels, each one condition short of `crop`'s DICOM test (`:315`), so each shows
+    # that one of its three conjuncts is load-bearing; `stdcm` above satisfies all three.
+    "dcmshort": dict(bits=8, d=2, h=9, w=12, title="dcm short", slice=1,
+                     labels=(_dcm_short(), "two"), fills=[(0, 2, 0, 9, 0, 12, 20)]),
+    "dcmnonl": dict(bits=8, d=2, h=9, w=12, title="dcm one line", slice=1,
+                    labels=(_dcm_no_newline(), "two"), fills=[(0, 2, 0, 9, 0, 12, 21)]),
+    "dcmuntag": dict(bits=8, d=2, h=9, w=12, title="dcm untagged", slice=1,
+                     labels=(_dcm_untagged(), "two"), fills=[(0, 2, 0, 9, 0, 12, 22)]),
+    "dcmlead": dict(bits=8, d=2, h=9, w=12, title="dcm leading nl", slice=1,
+                    labels=(_dcm_leading_newline(), "two"), fills=[(0, 2, 0, 9, 0, 12, 23)]),
+    # A single plane carrying a `Slice_Label` **property** — `crop`'s `else` at `:327-331`.
+    "g8sl": dict(bits=8, d=1, h=9, w=12, title="labelled8", slice=1,
+                 props=(("Slice_Label", "solo"),), fills=[(0, 1, 0, 9, 0, 12, 24)]),
+    # An empty label on the current slice — `getNewTitle`'s `:544-545`, which turns it back
+    # into *no label* so the title falls back to the image's name.
+    "stempty": dict(bits=8, d=2, h=9, w=12, title="emptylabel", slice=1,
+                    labels=("", "two"), fills=[(0, 2, 0, 9, 0, 12, 25)]),
+    # Two channels, two slices, COMPOSITE mode: the one shape whose `singleComposite` is
+    # false while it is a multi-channel COMPOSITE composite (`:562-567`).
+    "cmp2": dict(bits=8, d=4, h=9, w=12, title="composite2", dims=(2, 2, 1), slice=3,
+                 composite="COMPOSITE", lut1="cyan", fills=[
+        (0, 4, 0, 9, 0, 12, 150), (0, 1, 0, 9, 0, 6, 151), (1, 2, 0, 9, 0, 6, 40),
+        (2, 3, 0, 9, 0, 6, 90), (3, 4, 0, 9, 0, 12, 159)]),
+    # A calibrated hyperstack, so `run(imp,c..t)`'s `:454-456` origin shift has a non-zero
+    # origin to shift — `g8cal` is a single plane and never reached that door.
+    "hypcal": dict(bits=8, d=6, h=9, w=12, title="hyper cal", dims=(1, 3, 2), slice=3,
+                   cal=dict(func=0, coeff=(100.0, 0.5), unit="OD", origin=(3.5, 2.0),
+                            pixel=(0.25, 0.5), unit_name="micron"),
+                   labels=("z1t1", "z2t1", "z3t1", "z1t2", "z2t2", "z3t2"),
+                   fills=[(0, 6, 0, 9, 0, 12, 100), (2, 3, 0, 9, 0, 6, 44)]),
 }
 
 _TYPE_FOR_BITS = {8: GRAY8, 16: GRAY16, 24: COLOR_RGB, 32: GRAY32}
@@ -243,6 +304,12 @@ ROIS = {
     "zero": lambda: Roi(5, 5, 1, 1, type=RECTANGLE),
     "hline": lambda: Roi(1, 1, 8, 1, type=LINE),
     "flatpoly": lambda: Roi(1, 3, 7, 0, type=POLYGON, xs=(1, 8, 4), ys=(3, 3, 3)),
+    # -- the three boundary selections the mutation pass earned (#94) -------------
+    # `rfull` sits exactly on `cropRoi`'s clip test (`:684`, `bx+bw > w` false by one),
+    # `redge` on `run(String)`'s `x >= width` (`:51`) and `rneg` on its `x+width <= 0`.
+    "rfull": lambda: Roi(0, 0, 12, 9, type=RECTANGLE),
+    "redge": lambda: Roi(12, 1, 5, 5, type=RECTANGLE),
+    "rneg": lambda: Roi(-5, 1, 5, 5, type=RECTANGLE),
 }
 
 
@@ -442,8 +509,24 @@ def _props(imp):
     arr = imp.properties_as_array()
     if not arr:
         return "-"
-    pairs = [f"{arr[i]}={arr[i + 1]}" for i in range(0, len(arr), 2)]
+    pairs = [f"{arr[i]}={_short_value(arr[i + 1])}" for i in range(0, len(arr), 2)]
     return ";".join(sorted(pairs))
+
+
+def _short_value(v):
+    """`shortValue` — a property value abbreviated the way `_info` abbreviates `Info`.
+
+    `crop` writes the current slice's label into a `Slice_Label` **property** (`:318`), so a
+    300-character DICOM label arrives here. Before this, the JS wrote it raw and its newlines
+    **added rows to the TSV** — see the generator's `row()`, which now escapes every cell
+    rather than trusting each column to have done it.
+    """
+    if v is None:
+        return "~"
+    v = str(v)
+    if len(v) > 40:
+        return f"len{len(v)}:{_md5(v.encode('utf-8'))[:8]}"
+    return v.replace("\r", "\\n").replace("\n", "\\n").replace("\t", "\\n")
 
 
 def _info(imp):
