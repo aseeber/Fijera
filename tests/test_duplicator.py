@@ -868,14 +868,38 @@ def test_empty_macro_options_take_the_interactive_door_on_this_side_too():
         macro.set_options(None)
 
 
-def test_both_labels_of_the_row_are_named_because_they_are_registered_separately():
-    """`Menus.java:183` and `IJ_Props.txt`'s `popup06` — one command, two labels.
+def test_one_label_reaches_this_class_on_all_three_surfaces():
+    """`Menus.java:183`, and **not** `IJ_Props.txt`'s `popup06`.
 
-    ij1 renamed the popup's row to `Duplicate Image...` and never fixed the props file, so a
-    test that counted this class's rows could not see that they are the same command.
-    `converter.BUILT_LABELS` is named for the same reason.
+    The props key really is `Duplicate Image...`, so bare ij1 draws that on the image popup. The
+    running Fiji does not: `MacroInstaller` rebuilds that popup out of
+    `macros/StartupMacros.fiji.ijm`, and `command-inventory.tsv`'s `<popup>` block has thirteen
+    rows whose third is `<popup> > Duplicate...`, filed to `ij.plugin.Duplicator` by rule. So
+    `Duplicate Image...` is a label Fiji has **nowhere on any of the three surfaces**, and
+    registering it made `tools/command_survey.py --check` fail for the right reason.
+
+    Asserted against the inventory rather than against the tuple alone, because the tuple is the
+    claim and the inventory is the measurement — and the claim was wrong for an afternoon.
     """
-    assert duplicator.BUILT_LABELS == ("Duplicate...", "Duplicate Image...")
+    assert duplicator.BUILT_LABELS == ("Duplicate...",)
+    inventory = pathlib.Path("docs/wayfinder/command-inventory.tsv")
+    with inventory.open(encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh, delimiter="\t"))
+    labels = {r["label"] for r in rows}
+    assert "Duplicate..." in labels
+    assert "Duplicate Image..." not in labels, "Fiji has it nowhere"
+    surfaces = {r["menu"] for r in rows if r["label"] == "Duplicate..."}
+    assert surfaces == {"Image", "<popup>"}, "the menu bar and the image popup"
+    # The ROI popup is the third, and its row carries no command of its own — the fifth entry
+    # of `ROI_POPUP_ROWS` is `("Duplicate...", None)`, so it resolves by label like the others.
+    from pyfiji.ij1.image_canvas import ROI_POPUP_ROWS
+
+    assert ("Duplicate...", None) in ROI_POPUP_ROWS
+    from pyfiji.ij1 import executer
+
+    executer._register_builtins()
+    assert executer.COMMANDS["Duplicate..."] == (duplicator.Duplicator, "")
+    assert "Duplicate..." not in executer.MECHANISM_GAPS
 
 
 # ---------------------------------------------------------------------------

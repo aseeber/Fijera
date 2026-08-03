@@ -1,9 +1,9 @@
 """TRANSCRIPTION — ij/plugin/Duplicator.java, `Image ▸ Duplicate...` and its four doors.
 
-The row is `Menus.java:183` (`Ctrl+Shift+D`) and `IJ_Props.txt`'s `popup06`, so a click
-reaches it from the menu bar **and** from the image canvas's popup — the second of those
-under the label ij1 renamed and never fixed in the props file (`ij1/menus.py`'s note on
-`Duplicate Image...`).
+The row is `Menus.java:183` (`Ctrl+Shift+D`), and a click reaches it from **three** surfaces:
+the menu bar, the ROI popup (`image_canvas.ROI_POPUP_ROWS`) and the image popup. All three
+under the same label — see `BUILT_LABELS`, which is where the `Duplicate Image...` that
+`IJ_Props.txt`'s `popup06` declares turns out not to be Fiji's.
 
 **Four public entry points, and the menu row is a fifth thing that chooses between them**
 ([#94](https://github.com/aseeber/PyFiji/issues/94)):
@@ -1299,8 +1299,24 @@ def create_image_plus(imp, title, source, image_type=None):
     return imp2
 
 
-#: `Duplicator` implements nine of `Image ▸ Duplicate...`'s and the popup's rows through one
-#: argument — the empty one. Named for the reason `converter.BUILT_LABELS` is: the two labels
-#: are registered separately (`Menus.java:183` and `IJ_Props.txt`'s `popup06`) and a test that
-#: counted the class's rows could not see that they are the same command.
-BUILT_LABELS = ("Duplicate...", "Duplicate Image...")
+#: The labels this class answers, and there is **one** — which is #104's correction to the two
+#: this held.
+#:
+#: `IJ_Props.txt`'s `popup06` really is `Duplicate Image...`, so ij1 on its own does draw that
+#: label on the image popup. **The running Fiji does not**, and the inventory is what says so:
+#: `command-inventory.tsv`'s `<popup>` block has thirteen rows and its third is
+#: `<popup> > Duplicate...`, filed to `ij.plugin.Duplicator` by rule. Fiji's `MacroInstaller`
+#: rebuilds that popup out of `macros/StartupMacros.fiji.ijm`'s `pmCmds`, so the props key never
+#: runs and `Duplicate Image...` is a label Fiji has **nowhere on any of the three surfaces**.
+#:
+#: Registering it anyway is what `tools/command_survey.py --check` caught, in the one direction
+#: ADR 0005 does not license: PyFiji answering a command Fiji has not got. And the correction
+#: costs nothing, because Fiji's popup row carries the **same** label as the menu bar's — so one
+#: registration lights the menu bar (`Menus.java:183`, `Ctrl+Shift+D`), the ROI popup
+#: (`image_canvas.ROI_POPUP_ROWS`' fifth entry) and the image popup at once.
+#:
+#: A tuple rather than a string, kept for the reason `converter.LABELS` is a table: the day
+#: PyFiji builds its own props-fed image popup (#72's fog), that surface *will* draw
+#: `Duplicate Image...` on a bare checkout — which is ADR 0017 §6's tiers applied to a **label**
+#: rather than to a row count, and this is where the second entry would go back.
+BUILT_LABELS = ("Duplicate...",)

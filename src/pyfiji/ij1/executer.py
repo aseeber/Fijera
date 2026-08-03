@@ -819,11 +819,12 @@ def _register_builtins():
     count read 31 here until #15 counted the `cmd.equals` chain; `ij1/commands.py`
     holds the correction and the two others beside it.)
     """
-    from pyfiji.ij1 import menus, url_opener
+    from pyfiji.ij1 import duplicator, menus, url_opener
     from pyfiji.ij1.animator import Animator
     from pyfiji.ij1.commands import Commands
     from pyfiji.ij1.concatenator import Concatenator
     from pyfiji.ij1.converter import LABELS, Converter
+    from pyfiji.ij1.duplicator import Duplicator
     from pyfiji.ij1.filters3d import ROWS as FILTERS_3D
     from pyfiji.ij1.filters3d import Filters3D
     from pyfiji.ij1.folder_opener import FolderOpener
@@ -942,6 +943,33 @@ def _register_builtins():
     # click and a macro both reach a real concatenation, and the `concatenate(imp1, imp2,
     # false)` call `smFRETSpotFinder` makes is asserted against 123 measured rows.
     register("Concatenate...", Concatenator)                 # tools_02
+
+    # `Menus.java:183` (`Ctrl+Shift+D`), and **one label lights all three surfaces** (#94):
+    # the menu bar, the ROI popup — whose fifth `ROI_POPUP_ROWS` entry is `Duplicate...` with
+    # no command of its own — and Fiji's image popup, whose row carries the same label.
+    #
+    # It was two labels for an afternoon. `IJ_Props.txt`'s `popup06` is `Duplicate Image...`,
+    # so bare ij1 does draw that; Fiji's `MacroInstaller` rebuilds the popup and does not, and
+    # `command_survey.py --check` failed on the registration for exactly the right reason —
+    # a label Fiji has nowhere, on none of the three surfaces. `BUILT_LABELS` carries the
+    # measurement and the tier the second entry would come back at.
+    #
+    # `Duplicator implements PlugIn` at a bare class name, so ADR 0008's protocol fits and
+    # `run("")` is the live path; `MECHANISM_GAPS` stays at three.
+    #
+    # **Two clicks raise by name and neither is `Duplicator`'s own arithmetic.** A
+    # `RotatedRectRoi` selection wants `straightenRotatedRect` and four more classes, which
+    # ADR 0007 §6 rules out — unreachable rather than refusing, because PyFiji has no such
+    # `Roi` subclass to make. A non-rectangular selection that hangs off the **edge** does
+    # refuse, at `ShapeRoi.and` through `java.awt.geom.Area` (`:684-687`): six rows of the
+    # reference, and ij1's answer for a triangle is bounds `(-1,1,8,7)`, which is not the
+    # arithmetic intersection of anything.
+    #
+    # Every other click, and all four public doors — which is where `ImagePlus.duplicate()`
+    # and `ImagePlus.crop()` live, the two smFRETanalyzer reaches thirteen times — are
+    # asserted against 545 measured rows.
+    for label in duplicator.BUILT_LABELS:
+        register(label, Duplicator)                          # Menus.java:183 · popup06
 
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a

@@ -2915,13 +2915,21 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # `PlugIn`. It is the first row of `Tools ` a click can run, so like #90's it is one row
     # and a whole submenu's first — and it is the first of these ten that raises **nothing**
     # by name on any click.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 5 - len(filters3d.ROWS)
+    # **`- 12` as of #94**, `Image ▸ Duplicate...`, which went to `runs` for the fourth time
+    # running because `Duplicator` is a plain `PlugIn` too — and it is the first of the twelve
+    # to move **two leaves for one registration**. The row is on the menu bar *and* it is
+    # `ROI_POPUP_ROWS`' fifth entry, so the term is `- 7` where #90's and #91's were `- 1`
+    # each. `image_canvas.ROI_POPUP_ROWS`' docstring already said the popup's eight rows are
+    # eight leaves and zero commands; this is the first ticket to demonstrate it by moving one,
+    # and the arithmetic is where the demonstration shows.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 7 - len(filters3d.ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 3 + len(filters3d.ROWS), (
+    assert counted["runs"] == RUNNING_ROWS + 5 + len(filters3d.ROWS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
-        "Merge Channels... as of #90 and Concatenate... as of #91; every other running "
+        "Merge Channels... as of #90, Concatenate... as of #91 and Duplicate... as of #94 "
+        "— that last one twice, on the menu bar and in the ROI popup; every other running "
         "row predates them")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
