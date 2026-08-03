@@ -80,10 +80,18 @@ merged image's per-channel display ranges can describe pixels that no longer exi
 WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
 ===============================================
 
-* **`imp.duplicate()`** (`:287`), reached only when the same `ImagePlus` appears twice in
-  the array — `isDuplicate` is transcribed and asserted on sixteen reference rows, and the
-  duplication itself is `ij.plugin.Duplicator`, which is
-  [#94](https://github.com/aseeber/PyFiji/issues/94)'s class.
+* **`imp.duplicate()`** (`:287`) — **built by
+  [#94](https://github.com/aseeber/PyFiji/issues/94)**, and it was the shortest-lived of the
+  three refusals. `isDuplicate` is asserted on sixteen reference rows and the arm it guards is
+  one line.
+
+  **No reference row reaches it, and that is a property of the instrument rather than of the
+  class.** Both survey and generator build a fresh `ImagePlus` per slot, so two `tgt8` entries
+  are two objects and `isDuplicate` — which is *identity*, not pixels (`:344-351`) — is false
+  for every one of the eight repeating recipes. A **click** reaches it, because picking the
+  same window in two `Choice` fields hands `mergeHyperstacks` the same object twice. So this
+  arm's only assertion is `tests/test_rgb_stack_merge.py`'s own, driven by aliasing on purpose,
+  and it is worth saying out loud that a reference of 109 rows measured *around* it.
 * **`mergeUsingRGBProjection`** (`:405-422`), reached from the dialog when a source is RGB
   *and* a channel past C3 is filled. It is `ZProjector.doRGBProjection`, which
   `z_projector` already refuses by name for the same reason. Two other things about it are
@@ -664,10 +672,15 @@ class RGBStackMerge:
         for i in range(channels):                                     # :284-289
             imp2 = images[i]
             if is_duplicate(i, images):                               # :286-287
-                raise NotTranscribed(
-                    "RGBStackMerge.mergeHyperstacks' duplicate arm "
-                    "(RGBStackMerge.java:286-287) calls imp.duplicate(), which is "
-                    "ij.plugin.Duplicator — see issue #94")
+                # **Live as of #94.** `imp.duplicate()` is `Duplicator.run(imp)` bracketed by
+                # a `deleteRoi`/`setRoi` pair, so it never crops — see `image_plus.duplicate`.
+                #
+                # The consequence is the whole point of the arm and it is not the copy: `:288`
+                # takes the **duplicate's** stack, so `keep=False`'s destruction eats the
+                # copy's slices and leaves the source whole. A window picked twice therefore
+                # survives where a window picked once is emptied, which is the one asymmetry
+                # `srcsizes` would show if any reference row reached here.
+                imp2 = imp2.duplicate()                               # :287
             stacks.append(image_stack.stack_of(imp2))                 # :288
 
         imp = images[0]                                               # :290

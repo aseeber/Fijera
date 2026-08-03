@@ -642,28 +642,62 @@ def test_the_row_runs_where_three_neighbouring_filters_still_refuse():
     assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
 
 
-def test_two_arms_refuse_by_name_and_each_names_its_own_class():
+def test_one_arm_refuses_by_name_and_it_names_its_own_class():
     """ADR 0008: a transcription that guesses is worse than one that stops.
 
-    Two arms reachable without a screen, and they are not the same gap:
+    There were **two** arms reachable without a screen and now there is one, because #94 built
+    `ij.plugin.Duplicator` and the duplicate arm at `:287` was a single line —
+    `test_the_same_window_twice_duplicates_it_and_the_copy_is_what_gets_eaten` below is the
+    replacement. What is left:
 
-        the duplicate arm            `ij.plugin.Duplicator` (#94)
         mergeUsingRGBProjection      `ZProjector.doRGBProjection`, which `z_projector`
                                      already refuses by name
 
-    Each is asserted by driving it, not by reading the source: a refusal nothing reaches is
-    a refusal nobody has checked. The `flatten` arm is the third and needs a click with four
-    RGB channels; the **macro arm is not among them**, because it turned out to be four
-    lines — see `test_a_click_merges_two_channels_end_to_end`.
+    Asserted by driving it, not by reading the source: a refusal nothing reaches is a refusal
+    nobody has checked. The `flatten` arm is the other and needs a click with four RGB
+    channels; the **macro arm is not among them**, because it turned out to be four lines —
+    see `test_a_click_merges_two_channels_end_to_end`.
     """
     a = _image("a", 10)
-    with pytest.raises(rgbm.NotTranscribed) as dup:
-        rgbm.merge_channels([a, a], False)
-    assert "Duplicator" in str(dup.value) and "#94" in str(dup.value)
-
     with pytest.raises(rgbm.NotTranscribed) as proj:
         rgbm.RGBStackMerge().merge_using_rgb_projection([a], True)
     assert "doRGBProjection" in str(proj.value)
+
+
+def test_the_same_window_twice_duplicates_it_and_the_copy_is_what_gets_eaten():
+    """`:286-288`, live as of #94 — and the copy matters more than the copying.
+
+        if (isDuplicate(i,images)) imp2 = imp2.duplicate();
+        stacks[i] = imp2.getStack();
+
+    `:288` takes the **duplicate's** stack, and `keep=false` then destroys as it goes — one
+    slice off the front of each source per plane written (`:308-309`). So the two channels get
+    two independent stacks and each starts at plane 1.
+
+    **The pixels are what prove it.** A two-plane source picked twice comes back
+    `[10, 10, 200, 200]` in `(c,z)` order — both channels read plane 1, then both read plane 2.
+    Sharing one stack would have had channel 2's first bite land on plane **2**, because channel
+    1 deleted plane 1 a line earlier, and then run off the end. So the duplicate is not a
+    politeness: without it this call reads the wrong planes and then throws.
+
+    **No reference row reaches this arm**, and that is the instrument rather than the class:
+    both survey and generator build a fresh `ImagePlus` per slot, and `isDuplicate` is
+    *identity* (`:344-351`), not pixels. So eight of the reference's recipes repeat a channel
+    name and none of them repeats an object. The aliasing here is deliberate for that reason —
+    it is the only door onto the line.
+    """
+    volume = np.zeros((1, 2, 1, 4, 5), dtype=np.uint8)
+    volume[0, 0], volume[0, 1] = 10, 200
+    a = image_plus.ImagePlus.from_array("a", volume)
+    out = rgbm.RGBStackMerge().merge_hyperstacks([a, a], False)
+    assert (out.n_channels, out.n_slices, out.n_frames) == (2, 2, 1)
+    planes = image_stack.stack_of(out).volume()
+    assert [int(planes[z][0][0]) for z in range(planes.shape[0])] == [10, 10, 200, 200]
+    # `isDuplicate` scans **backwards**, so slot 0 is never the duplicate: it eats the source's
+    # own stack and slot 1 eats the copy's. Both end empty here, and which one was eaten is
+    # exactly what the plane order above distinguishes.
+    assert image_stack.stack_of(a).size() == 0
+    assert [rgbm.is_duplicate(i, [a, a]) for i in range(2)] == [False, True]
 
 
 def test_a_macro_click_gives_a_flat_rgb_image_and_not_a_composite(sample_row_state):
