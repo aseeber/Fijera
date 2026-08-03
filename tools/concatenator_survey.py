@@ -321,6 +321,13 @@ def make_image(name: str):
     volume = build(name)
     imp = image_plus.ImagePlus(
         s["title"], volume.reshape(1, s["d"], 1, s["h"], s["w"]), image_type)
+    # The JS is `new ImagePlus(s.title, makeStack(name))` (`:322`), so `stack!=null` from the
+    # constructor — **including for the one-plane specimens**, where PyFiji's `has_stack` seed
+    # (`stack_size() > 1`) says otherwise. It decides whether `getStack()` invents a label out
+    # of the title and `Info` (`ImagePlus.java:1776-1780`), which `inf8` is the specimen for:
+    # ij1 reports **no** label for it because it never took that arm. #94 is where the arm
+    # started being taken and this line is where the recipes were found to disagree.
+    imp.set_has_stack()
     if "dims" in s:
         imp.set_dimensions(*s["dims"])
     if "range" in s:

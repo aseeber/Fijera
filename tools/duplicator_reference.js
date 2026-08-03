@@ -785,7 +785,7 @@ function imageCells(imp) {
 
 // ------------------------------------------------------------------ the table
 var COLUMNS = ["group", "door", "specimen", "roi", "arg",
-               "in_md5", "intype", "inrange", "indims", "inroi",
+               "in_md5", "intype", "inrange", "indims", "inroi", "inpal",
                "outcome", "title", "type", "bits", "size", "dims", "stacksize",
                "hyper", "openhyper", "composite", "mode", "luts", "range", "palette",
                "calfunc", "calcoeff", "calunit", "calorigin",
@@ -850,6 +850,14 @@ function dupRow(group, door, name, roiName, arg, extra, fn) {
     if (extra && extra.overlay) imp.setOverlay(makeOverlay());
     if (extra && extra.hideOverlay) { imp.setOverlay(makeOverlay()); imp.setHideOverlay(true); }
     if (extra && extra.changes) imp.changes = true;
+    // **`extra` goes in the `note` cell, because it is recipe and nothing else records it.**
+    // `group`/`specimen`/`roi`/`arg` name every other input a row has; an overlay was set by a
+    // fifth argument no column mentioned, so the mirror built four ROI-less images and
+    // disagreed on the `overlay` column for a reason the table could not express. #92's rule
+    // wants recipe in the table, and a `{overlay: true}` two rows apart from an identical
+    // `{hideOverlay: true}` is the case that makes the omission fatal rather than untidy.
+    var note = [];
+    if (extra) for (var ek in extra) note.push(ek + "=" + extra[ek]);
     var inMd5 = stackDigest(imp.getStack());
     // **The pre-call state, as three cells.** `in_md5` and `indims` are recipe — the
     // harness built them — but `inrange` is a *reading*: an 8-bit image answers a
@@ -867,7 +875,16 @@ function dupRow(group, door, name, roiName, arg, extra, fn) {
                // constructor arithmetic at all. Without this column the two sides would
                // build different selections and every downstream cell would disagree for a
                // reason no column named. #92's rule: recipe against reading.
-               inroi: roiCell(imp.getRoi())};
+               inroi: roiCell(imp.getRoi()),
+               // **The input's own front palette, for the reason `inrange` is here.**
+               // `run(imp)` builds its output stack out of the input's front colour
+               // model (`:258`), so a disagreement in the `palette` column has two
+               // possible homes and without this cell there is no telling which. It
+               // answered that on the first run: `cmp8` is COLOR mode with cyan in
+               // `luts[0]` and its front palette is the **grey ramp**, because the line
+               // that follows the channel lives in `CompositeImage.updateImage` and
+               // nothing has drawn.
+               inpal: paletteOf(imp)};
     clearLog();
     drainError();
     clearAbort();
@@ -894,7 +911,8 @@ function dupRow(group, door, name, roiName, arg, extra, fn) {
     row(mix(mix({group: group, door: door, specimen: name, roi: roiName,
                  in_md5: inMd5, arg: arg === undefined ? "-" : arg}, pre),
             mix(cells, {srcroi: src, statics: readStatics(), abort: readAbort(),
-                        log: readLog(), error: readError()})));
+                        log: readLog(), error: readError(),
+                        note: note.length === 0 ? "-" : note.join(" ")})));
 }
 
 // ------------------------------------------------------------------ group: dup
@@ -1257,7 +1275,15 @@ for (var i = 0; i < PROC_MAKERS.length; i++) {
             }
             var answer, dig = "-";
             try {
-                ip.setRoi(rect);
+                // **Named overload, because `setRoi(null)` is ambiguous under Nashorn.**
+                // `ImageProcessor` has `setRoi(Roi)` and `setRoi(Rectangle)`, and a JS `null`
+                // fits both — so the plain call threw `NoSuchMethodException: Can't
+                // unambiguously select…` on three rows and recorded that as if it were ij1's
+                // answer. It is the harness's answer. `resetRoi()` is what the Rectangle
+                // overload does with a null (`ImageProcessor.java:845-846`), and it is the arm
+                // `ImagePlus.getProcessor` takes for a non-area selection, so it is the one
+                // worth measuring.
+                ip["setRoi(java.awt.Rectangle)"](rect);
                 var ip2 = ip.crop();
                 answer = ip2.getWidth() + "x" + ip2.getHeight()
                     + " range" + js(ip2.getMin()) + "/" + js(ip2.getMax())
@@ -1504,6 +1530,16 @@ function onMacroThread(fn) {
     t.setDaemon(true);
     t.start();
     t.join(8000);
+    // **A join that times out is not an answer, and the first draft recorded one as if it
+    // were.** `Macro.setOptions("")` *removes* the table entry rather than storing an empty
+    // string (`Macro.java:99-100`), so the `<empty>` case is not the macro door at all —
+    // `GenericDialog` latches `macro = false`, `showDialog()` shows a real modal dialog on
+    // this worker, and the join gives up on it. The row came out `outcome=NULL` with a `-`
+    // in every other cell, which reads exactly like *"the command returned null"*. It reads
+    // that way because the worker is still in `setVisible(true)`; `halt(0)` collects it.
+    if (t.isAlive()) throw new Error(
+        "WORKERSTUCK: the worker was still running after 8000 ms — a modal dialog, which "
+        + "means this case is the interactive door and not the macro one");
     if (holder.err !== null) throw holder.err;
     return holder.value;
 }
@@ -1712,7 +1748,16 @@ function interactiveRow(name, roiName, statics, which, fields, note) {
                // constructor arithmetic at all. Without this column the two sides would
                // build different selections and every downstream cell would disagree for a
                // reason no column named. #92's rule: recipe against reading.
-               inroi: roiCell(imp.getRoi())};
+               inroi: roiCell(imp.getRoi()),
+               // **The input's own front palette, for the reason `inrange` is here.**
+               // `run(imp)` builds its output stack out of the input's front colour
+               // model (`:258`), so a disagreement in the `palette` column has two
+               // possible homes and without this cell there is no telling which. It
+               // answered that on the first run: `cmp8` is COLOR mode with cyan in
+               // `luts[0]` and its front palette is the **grey ramp**, because the line
+               // that follows the channel lives in `CompositeImage.updateImage` and
+               // nothing has drawn.
+               inpal: paletteOf(imp)};
     clearLog(); drainError(); clearAbort(); clearBatchImages();
     setStatics(statics[0], statics[1], statics[2]);
     Interpreter.batchMode = true;

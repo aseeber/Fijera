@@ -184,10 +184,11 @@ def build(spec) -> ImagePlus:
                               luts=[lut.copy()] if lut is not None else None)
     if spec.get("labels"):
         imp.slice_labels = tuple(spec["labels"])
-    if spec.get("stackOfOne") or spec.get("touchStack"):
-        # `imp.getStack()` in the generator, both times: a one-slice `ImageStack` for the
-        # first and a deliberate materialisation for the second. One flag either way.
-        imp.materialise_stack()
+    if spec.get("stackOfOne"):
+        # `new ImagePlus(title, new ImageStack(w, h, lut))` in the generator (`:347-351`) —
+        # the **constructor's** door, so `stack!=null` and no label is derived. The specimen
+        # supplies its own, above.
+        imp.set_has_stack()
     if spec.get("dims"):
         imp.set_dimensions(*spec["dims"])
     if spec.get("range"):
@@ -208,6 +209,13 @@ def build(spec) -> ImagePlus:
         imp.roi = Roi(x=x, y=y, width=rw, height=rh)
     if spec.get("position"):
         imp.set_position(*spec["position"])
+    if spec.get("touchStack"):
+        # `imp.getStack()`, and **last**, exactly where the generator has it (`:394`). The
+        # label this derives is `title + "\n" + Info` (`ImagePlus.java:1776-1780`), so it can
+        # only be right after the `Info` is on the image — which is what #94 found by deriving
+        # it here instead of on every read: with the call up beside `stackOfOne` the label came
+        # out empty and `derivedlbl`'s `labl` block, all 76 bytes of it, disappeared.
+        imp.materialise_stack()
     return imp
 
 

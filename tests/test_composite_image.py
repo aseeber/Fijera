@@ -521,12 +521,23 @@ def test_only_color_mode_puts_a_channels_lut_on_the_front_processor():
     `setLut` — so both leave the processor's palette exactly as the reader left it. Only
     COLOR moves it, and that is the single line separating `Neuron (5 channels)` from the
     four grey rows.
+
+    **And the method it is in only runs when there is something to draw**, which #94 added:
+    `updateImage()` is reached from `CompositeImage.getImage()` (`:100-104`) and
+    `updateAndDraw`, both of which want a canvas. So the window is part of the condition, not
+    scenery — `Neuron` was measured in a *running* Fiji with the row's window open, and
+    #94's `cmp8` specimen is the same mode with no window and answers the ramp. Asserted on
+    both sides of that now; the version before #94 wrapped and read with no window at all,
+    which asserted the rule under a state ij1's line cannot reach.
     """
     for mode, moved in ((composite_image.COMPOSITE, False),
                         (composite_image.GRAYSCALE, False),
                         (composite_image.COLOR, True)):
         imp = _stack(3, 3, 1, 1)
         composite_image.wrap(imp, mode)
+        assert cs.lut_string(imp) == "256:f3a25aa9", ("never shown, so the ramp "
+                                                      f"whatever the mode: {mode}")
+        imp.win = object()                     # `win!=null`, which is all the line needs
         assert (cs.lut_string(imp) == "256:42d2067b") is moved, mode
         assert (cs.lut_string(imp) == "256:f3a25aa9") is not moved, mode
 

@@ -41,9 +41,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from pyfiji.ij1 import (calibration as cal_mod, composite_image, duplicator,  # noqa: E402
-                        generic_dialog, image_plus, image_processor, image_stack,
-                        macro, overlay as overlay_mod)
+from pyfiji.ij1 import (calibration as cal_mod, color_processor, composite_image,  # noqa: E402
+                        duplicator, generic_dialog, image_plus, image_processor,
+                        image_stack, macro, overlay as overlay_mod)
 from pyfiji.ij1.calibration import Calibration, STRAIGHT_LINE  # noqa: E402
 from pyfiji.ij1.ij import IJ  # noqa: E402
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16,  # noqa: E402
@@ -58,8 +58,12 @@ INTERACTIVE = os.path.join(REPO, "docs", "wayfinder", "duplicator-interactive.ts
 
 #: The join keys — what the harness *builds*. Everything else in a row is an answer.
 INPUT_COLUMNS = ("group", "door", "specimen", "roi", "arg", "in_md5", "intype", "indims")
-#: Read from the subject on the way in, so diffed. See the module docstring.
-PRE_COLUMNS = ("inrange", "inroi")
+#: Read from the subject on the way in, so diffed. See the module docstring. `inpal` earns its
+#: place twice over: `run(imp)` builds its output stack out of the input's front colour model
+#: (`:258`), so without it a `palette` disagreement has two possible homes — and it is what
+#: localised #94's composite disagreement to `ImagePlus.color_model`'s COLOR arm rather than to
+#: anything `Duplicator` does.
+PRE_COLUMNS = ("inrange", "inroi", "inpal")
 RESULT_COLUMNS = ("outcome", "title", "type", "bits", "size", "dims", "stacksize",
                   "hyper", "openhyper", "composite", "mode", "luts", "range", "palette",
                   "calfunc", "calcoeff", "calunit", "calorigin",
@@ -71,15 +75,30 @@ THREW_COLUMNS = ("outcome", "answer")
 
 #: Every cell PyFiji answers differently **by a decision**, keyed by
 #: `(group, door, specimen, column)` and printed by `--compare`. Asserted by key, by size and
-#: by reason in `tests/test_duplicator.py`, so a third cannot appear silently and neither of
-#: these can quietly stop diverging.
-KNOWN_DIVERGENCES = {
-    ("procrop", "ByteProcessor", "-", "answer"):
-        "ByteProcessor.crop carries the display range only when a colour model has been "
-        "installed (`baseCM!=null`, ByteProcessor.java:139-140); PyFiji's `Plane` has no "
-        "`baseCM` field and uses `dmin is not None`, which `setMinAndMax` sets at the same "
-        "moment (`:441`) — the same answer for every reachable input and a different "
-        "mechanism, so the *unset* case is the one cell that differs",
+#: by reason in `tests/test_duplicator.py`, so one cannot appear silently or quietly stop
+#: diverging.
+#:
+#: **Empty, and that is a result rather than an omission.** It held one entry — that
+#: `ByteProcessor.crop` carries the display range on `baseCM!=null` where `Plane` tests
+#: `dmin is not None` — and the entry was wrong about being observable: `setMinAndMax` is what
+#: sets `baseCM` (`ByteProcessor.java:441`), so the two conditions coincide on every input the
+#: harness can build, and the `procrop` group's own setup line calls it. The rule still holds
+#: and lives where the code is (`image_processor.Plane.create_processor`). The dict stays so
+#: that a future divergence has a home and `--compare` keeps reporting the count.
+KNOWN_DIVERGENCES: dict[tuple[str, str, str, str], str] = {}
+
+#: Rows where **ij1** has no answer, keyed by the marker its `answer` cell carries. The
+#: instrument failed, not the subject, so there is nothing for PyFiji to agree with — the
+#: row is counted and named rather than compared. One entry, and finding it was the point of
+#: the marker: without it the row read as `outcome=NULL`, indistinguishable from a command
+#: that returned null.
+NO_REFERENCE_ANSWER = {
+    "WORKERSTUCK":
+        "the reference's worker was still in a modal `setVisible(true)` after 8 s. "
+        "`Macro.setOptions(\"\")` **removes** the table entry (Macro.java:99-100), so the "
+        "empty-options case is the interactive door wearing the macro door's clothes: "
+        "`GenericDialog` latches `macro=false` and shows a real dialog. The `intr` group is "
+        "where that door is measured, with a dismissal mechanism that does not need a peer",
 }
 
 #: Rows PyFiji declines to answer, with the reason. **Not a gap**: each is a refusal this
@@ -361,30 +380,30 @@ def _labels(st):
 
 
 def _palette(imp):
-    """The front processor's palette as 768 planar bytes, digested; `-` for a grey ramp or
-    an RGB image, matching the JS's `IndexColorModel` test."""
+    """The front processor's palette as 768 planar bytes, digested; `-` for an RGB image.
+
+    **A `None` colour model digests the grey ramp, because ij1's `getColorModel()` builds
+    one.** `if (cm==null) makeDefaultColorModel();` (`ImageProcessor.java:159-166`) installs
+    `r[i]=g[i]=b[i]=i` (`:2668-2681`) and *then* answers, so the JS's `paletteOf` never sees a
+    null for a Byte/Short/Float processor — it sees the ramp, and `e6899eaa…` is that ramp's
+    digest in 321 cells of the reference. `-` is right for a `ColorProcessor` only, whose
+    model is a `DirectColorModel` and fails the JS's `instanceof IndexColorModel` test.
+
+    A first draft had this backwards: it normalised ij1's ramp **to** `-` rather than building
+    PyFiji's, which made the column agree on a value neither side reports and hid the two rows
+    where the palettes genuinely differ (`cmp8`, `cmp1`).
+    """
     if imp.image_type == COLOR_RGB:
         return "-"
     cm = imp.color_model
-    if cm is None:
-        return "-"
-    palette = np.asarray(cm.palette, dtype=np.uint8)
-    if _is_grey_ramp(palette):
-        return "-"
+    palette = _GREY if cm is None else np.asarray(cm.palette, dtype=np.uint8)
     return _md5(palette.T.tobytes())
 
 
+#: `ImageProcessor.getDefaultColorModel()`, ImageProcessor.java:2668-2681 — the ramp every
+#: unset colour model materialises into. Held once because `_palette` and `_procrop_row` both
+#: need it, and a second copy is how the two would drift.
 _GREY = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
-
-
-def _is_grey_ramp(palette):
-    """ij1's default colour model is `null`, not a grey ramp — `getColorModel()` **builds**
-    one on demand (`ImageProcessor.java:2668-2681`) and `crop`'s JS cell reads `getColorModel`
-    off the processor, which for an unset model returns the built ramp. The JS records `-`
-    for it only because `paletteOf` tests `instanceof IndexColorModel` **after**
-    `getColorModel()` has made one — so a grey ramp digests to a constant on that side and to
-    `None` here. One rule, two spellings, and this is where they meet."""
-    return palette.shape == _GREY.shape and bool(np.array_equal(palette, _GREY))
 
 
 def _cal_cells(c):
@@ -496,7 +515,7 @@ def _dup_row(r):
     imp = make_image(name)
     if ROIS[roi_name] is not None:
         imp.roi = ROIS[roi_name]()
-    if "{overlay: true}" in r["note"] or _wants_overlay(r):
+    if _wants_overlay(r):
         imp.overlay = make_overlay()
     if _wants_hidden_overlay(r):
         imp.overlay = make_overlay()
@@ -505,7 +524,7 @@ def _dup_row(r):
            "inrange": "/".join(_js(v) for v in imp.display_range()),
            "indims": f"{imp.n_channels}/{imp.n_slices}/{imp.n_frames}"
                      f"@{imp.current_slice}",
-           "inroi": _roi_cell(imp.roi)}
+           "inroi": _roi_cell(imp.roi), "inpal": _palette(imp)}
     in_md5 = _stack_digest(image_stack.stack_of(imp))
     try:
         out = _invoke(group, imp, arg, r)
@@ -564,22 +583,50 @@ def _invoke(group, imp, arg, r):
 
 def _cmd_row(imp, arg):
     """The macro door: options on this thread, the image on the thread-local, and the answer
-    read back off `WindowManager` because `ImagePlus.show` puts it there."""
+    read back off `WindowManager` because `ImagePlus.show` puts it there.
+
+    **Batch mode, exactly as the JS sets it** (`Interpreter.batchMode = true`), because that is
+    the arm of `show()` that makes the output readable without a window — `:496-503`, and
+    `ImagePlus.show`'s docstring on why only the second disjunct is reachable. Without it the
+    62 `cmd` rows all came back `RuntimeError: ImagePlus.show has no way to open a window`,
+    which is the harness's answer and not PyFiji's.
+    """
     macro.set_options("" if arg == "<empty>" else arg)
+    macro.batch_mode = True
     WindowManager.set_temp_current_image(imp)
     try:
         duplicator.Duplicator().run("")
         out = WindowManager.current_image
         return None if out is imp else out
     finally:
+        macro.batch_mode = False
         macro.set_options(None)
         WindowManager.set_temp_current_image(None)
+
+
+def _crude_measure(text, font=None):
+    """A text measurer for a group that is not measuring text.
+
+    `GenericDialog.layout` needs one before `show_dialog` reaches the listener, and
+    `tests/test_generic_dialog.measure` — the GDI-backed table — **raises** on any string
+    nobody measured, which is every label of this dialog. The `intr` group's cells are titles,
+    slice ranges and statics; not one of them is a coordinate. So this returns a plausible
+    advance and says out loud that it is not a measurement: a geometry assertion that reached
+    for it would be reading 7 px per character, and `docs/wayfinder/dialog-geometry.md` is
+    where the real numbers are.
+    """
+    return 7 * len(text)
 
 
 def _intr_row(imp, r):
     """The interactive door. PyFiji's `GenericDialog` shows nothing without a listener, so
     `ui/`'s is replaced by one that sets the fields the reference recorded and returns — which
-    is what a click through the real dialog would leave behind."""
+    is what a click through the real dialog would leave behind.
+
+    **Batch mode, as `interactiveRow` sets it**, for the reason `_cmd_row` gives: `show()` has
+    to register the output rather than open a window, because that is where the answer is read
+    from.
+    """
     arg = r["arg"]
     statics = arg.split("statics=")[1][:3]
     duplicator.static_duplicate_stack = statics[0] == "T"
@@ -595,7 +642,10 @@ def _intr_row(imp, r):
         gd.reset_counters()
 
     previous = generic_dialog.show_listener
+    previous_measurer = generic_dialog.measurer
     generic_dialog.show_listener = listener
+    generic_dialog.measurer = lambda: _crude_measure
+    macro.batch_mode = True
     WindowManager.set_temp_current_image(imp)
     try:
         out = duplicator.Duplicator().run("")
@@ -604,7 +654,9 @@ def _intr_row(imp, r):
             out = current
         return None if out is imp else out
     finally:
+        macro.batch_mode = False
         generic_dialog.show_listener = previous
+        generic_dialog.measurer = previous_measurer
         WindowManager.set_temp_current_image(None)
 
 
@@ -670,13 +722,26 @@ def _procrop_row(r):
     if r["door"] == "ByteProcessor+cm":
         palette = np.flipud(_GREY)
         inverted = True
-    plane = image_processor.Plane(pixels, itype, 3.0, 40.0, palette)
+    # **`setMinAndMax(3, 40)` on an RGB processor is a pixel edit, not a display setting.**
+    # `ColorProcessor.setMinAndMax` builds a 256-entry stretch table out of the two numbers and
+    # runs `applyTable` over the pixels (`ColorProcessor.java:161-186`), which also forces the
+    # alpha byte opaque. So the harness's own setup line — there to make the *range* observable
+    # — rewrites the specimen for one of the five doors, and the reference's five
+    # ColorProcessor digests are of stretched pixels. Through `color_processor` rather than
+    # because the alternative is five cells excused for a rule ij1 states in one method.
+    if itype == COLOR_RGB:
+        pixels = color_processor.apply_table(pixels, color_processor.ramp(3.0, 40.0))
+        plane = image_processor.Plane(pixels, itype, 3.0, 40.0, palette)
+    else:
+        plane = image_processor.Plane(pixels, itype, 3.0, 40.0, palette)
     rect = None if r["arg"] == "null" else _parse_rect(r["arg"])
     out = image_processor.crop(plane, rect)
     lo, hi = out.range()
-    cm = "-" if out.palette is None else "index"
-    if itype == COLOR_RGB:
-        cm = "direct"
+    # `cm` is `getColorModel()`'s class and not the field's, so an unset model is the grey ramp
+    # ij1 materialises rather than a null — see `_palette`. `ColorProcessor` is the one that
+    # answers `direct`, because its model is a `DirectColorModel` and `createProcessor` gives
+    # the crop no model at all (`ColorProcessor.java:98-102`).
+    cm = "direct" if itype == COLOR_RGB else "index"
     answer = (f"{out.width}x{out.height} range{_js(lo)}/{_js(hi)} cm{cm} "
               f"inv{'T' if inverted and out.palette is not None else 'F'}")
     dig = "-"
@@ -684,7 +749,6 @@ def _procrop_row(r):
         st = image_stack.Stack(out.width, out.height, itype)
         st.add_slice_processor(out)
         dig = _stack_digest(st)
-    x, y, w, h = image_processor.set_roi(plane, rect)
     return {"outcome": "OK", "answer": answer, "out_md5": dig}
 
 
@@ -765,6 +829,7 @@ def write_synth() -> int:
 def compare(paths=(REFERENCE, INTERACTIVE)) -> int:
     bad, declared = [], []
     skipped: collections.Counter[str] = collections.Counter()
+    unmeasured: collections.Counter[str] = collections.Counter()
     cells = total = 0
     for path in paths:
         if not os.path.exists(path):
@@ -772,6 +837,10 @@ def compare(paths=(REFERENCE, INTERACTIVE)) -> int:
             return 1
         for r in read_reference(path):
             total += 1
+            marker = next((k for k in NO_REFERENCE_ANSWER if k in r["answer"]), None)
+            if marker is not None:
+                unmeasured[marker] += 1
+                continue
             got = _dup_row(r)
             if got.get("outcome") == "REFUSED":
                 key = next((k for k in NOT_ANSWERABLE if k in got["answer"]),
@@ -794,11 +863,16 @@ def compare(paths=(REFERENCE, INTERACTIVE)) -> int:
                 declared.append((r, got, diff))
             else:
                 bad.append((r, got, diff))
-    ok = total - sum(skipped.values()) - len(bad) - len(declared)
+    ok = (total - sum(skipped.values()) - sum(unmeasured.values())
+          - len(bad) - len(declared))
     print(f"{total} reference rows, {cells} cells: {ok} rows agree, {len(bad)} disagree, "
-          f"{len(declared)} diverge by decision, {sum(skipped.values())} not answerable")
+          f"{len(declared)} diverge by decision, {sum(skipped.values())} not answerable, "
+          f"{sum(unmeasured.values())} unmeasured")
     for reason, n in skipped.most_common():
         print(f"    {n:4d}  {reason}: {NOT_ANSWERABLE.get(reason, '')[:120]}")
+    for reason, n in unmeasured.most_common():
+        print(f"    {n:4d}  NO REFERENCE  {reason}: "
+              f"{NO_REFERENCE_ANSWER.get(reason, '')[:120]}")
     for r, got, diff in declared:
         for c in diff:
             print(f'  DECLARED  {r["group"]}/{r["door"]}/{r["specimen"]} {c}: '

@@ -533,6 +533,10 @@ class ImagePlus:
         self.open_as_hyperstack = False
         # ImagePlus.java:99 — `private int[] position = {1,1,1}`, one-based.
         self._position = [1, 1, 1]
+        #: `ImagePlus.java:83`'s `private int currentSlice`, a **second** store of where we
+        #: are — the flat index, which only sometimes agrees with the triple above. See
+        #: `set_current_slice`; #94 is where the disagreement became observable.
+        self._current_slice = 1
         self.roi = None
         # ij1's Overlay (ij/gui/Overlay.java) adds label, font and background
         # properties this does not have; a list of Roi is what both milestones
@@ -870,6 +874,7 @@ class ImagePlus:
             base = self.luts[0]
             self.luts = [base.copy() for _ in range(nC)]
         self._position = [1, 1, 1]
+        self._current_slice = 1
 
     def stack_size(self):
         """ImagePlus.getStackSize, ImagePlus.java:1238-1246 — and it can **lie**.
@@ -1070,6 +1075,17 @@ class ImagePlus:
         """
         return self.has_stack
 
+    def set_has_stack(self) -> None:
+        """`stack = theStack` — the **constructor's** door, `ImagePlus.java:129-135`.
+
+        `new ImagePlus(String, ImageStack)` makes `stack` non-null whatever its size, and
+        stores no label. That is the whole difference from `materialise_stack`, which is
+        `getStack()`'s door and derives one; the two were one method until #94, where a
+        one-plane `ImageStack` handed to the constructor grew a label out of its `Info` that
+        ij1 never gives it.
+        """
+        self.has_stack = True                                  # :131
+
     def materialise_stack(self) -> None:
         """`ImagePlus.getStack()`'s side effect, ImagePlus.java:1769-1786.
 
@@ -1078,12 +1094,23 @@ class ImagePlus:
         nothing to build — `PlaneSource` already is the stack — so what is left of that
         method is the flag, and this is the one line of it that outlives the call.
 
-        Named as a mutation on purpose. `slice_label(1)` derives the same label this
-        method's ij1 counterpart would have stored, so nothing here needs to call it to
-        *read* a label; what needs it is a caller reproducing a session in which something
-        already had. `tools/tiff_writer_survey.py`'s `derivedlbl` specimen is that caller.
+        Named as a mutation on purpose. `tools/tiff_writer_survey.py`'s `derivedlbl` specimen
+        is the caller reproducing a session in which something already asked.
+
+        **And the derived label is stored here rather than re-derived on every read**, which is
+        #94's correction. ij1 computes it once, inside the `stack==null` arm, and hands it to
+        `addSlice` (`:1776-1781`) — so afterwards it is an ordinary stack label and nothing
+        distinguishes it from one a file supplied. Deriving it on each read instead made it
+        *permanent*: an image built from a one-slice `ImageStack` (`:129-135`, where `stack` is
+        never null) would grow a label out of its `Info` that ij1 never gives it, which is what
+        `Concatenator`'s `inf8` source measures. So the flag and the label move together, and
+        `set_has_stack` is the other door — the constructor's, which stores no label.
         """
-        self.has_stack = True
+        if not self.has_stack and self.stack_size() == 1:      # :1771
+            label = self.derived_slice_label()                 # :1776-1780
+            if label is not None and self.slice_labels is None:
+                self.slice_labels = (label,)                   # :1781
+        self.has_stack = True                                  # :1783-1785
 
     def slice_label(self, n):
         """`ImageStack.getSliceLabel(n)`, **including where a one-slice label comes from**.
@@ -1111,10 +1138,25 @@ class ImagePlus:
         The three arms are ordered and the order is the finding: a `Slice_Label` prop
         **wins over** `Info`. Getting that backwards gives an image with both a prop and an
         `Info` the wrong label, and both DICOM rows have both.
+
+        **Read-only as of #94** — the derivation moved to `derived_slice_label` and is applied
+        once, by `materialise_stack`. This method answers the store, plus that derivation
+        for an image that has not been asked for a stack yet: `getStack()` is the only thing in
+        ij1 that derives, so an image whose `stack` is already non-null has whatever labels its
+        stack holds and no more.
         """
-        if self.stack_size() > 1 or self.slice_labels is not None:
+        if self.has_stack or self.stack_size() > 1 or self.slice_labels is not None:
             labels = self.slice_labels or ()
             return labels[n - 1] if n - 1 < len(labels) else None
+        return self.derived_slice_label()
+
+    def derived_slice_label(self):
+        """The label `getStack()`'s `stack==null` arm invents, ImagePlus.java:1776-1780.
+
+        Split out of `slice_label` by #94 so that `materialise_stack` can store it the way ij1
+        does. The three arms and their order are documented there; this is the pair of them
+        that does not read the store.
+        """
         if self.slice_label_prop is not None:                       # :1776
             return self.slice_label_prop
         if self.info is not None:                                   # :1778-1779
@@ -1217,13 +1259,62 @@ class ImagePlus:
         return tuple(self._position)
 
     def set_position(self, c, z, t):
-        """ImagePlus.setPosition, ImagePlus.java:1850. Clamps, as ij1 does."""
+        """ImagePlus.setPosition, ImagePlus.java:1853-1878. Clamps, as ij1 does.
+
+        **Writes both stores**, because ij1's does: `setSlice(index)` and then
+        `updatePosition(c, z, t)` (`:1870-1871`). See `set_current_slice` on why they are two.
+        """
         self._position = [min(max(c, 1), self.n_channels),
                           min(max(z, 1), self.n_slices),
                           min(max(t, 1), self.n_frames)]
+        self._current_slice = self.stack_index(*self._position)   # :1870
+
+    def set_current_slice(self, n):
+        """`setCurrentSlice(int)`, ImagePlus.java:1823-1829 — **and it only sometimes agrees
+        with `position`.**
+
+            currentSlice = slice;
+            int stackSize = getStackSize();
+            if (nChannels==stackSize) updatePosition(currentSlice, 1, 1);
+            if (nSlices==stackSize)   updatePosition(1, currentSlice, 1);
+            if (nFrames==stackSize)   updatePosition(1, 1, currentSlice);
+
+        **Three `if`s and not one `if/else if/else`, and no fallback.** A flat index is turned
+        back into a `(c, z, t)` triple only when *one* axis spans the whole stack; for a real
+        hyperstack — 1×3×2, say — none of the three tests holds and the triple is **left where
+        it was**. So `setSlice(3)` on such an image moves `currentSlice` to 3 and leaves
+        `getZ()` answering 1, and the two stores mean different things until something calls
+        `setPosition`.
+
+        PyFiji derived `current_slice` from `position` until #94, which is one store where ij1
+        has two — right for every specimen whose stack is one axis (`st8`, `tser`, `cmp1`) and
+        wrong for the three that are not. What made it visible is that `Duplicator` reads
+        **both**: `duplicateHyperstack` takes its range from `imp.getSlice()` (the *triple*,
+        `:568`) while `run(String)`'s tail restores `imp.getCurrentSlice()` (the *index*,
+        `:113`). So a click on `Image ▸ Duplicate...` over slice 3 of a 1×3×2 hyperstack
+        duplicates **z1t1** and not z3t1 — measured, `labels='z1t1'` in the reference's `cmd`
+        and `intr` rows, and PyFiji answered z3t1 with one store.
+
+        Note ij1 writes `currentSlice` **unclamped** here; `getCurrentSlice()` is where the
+        `<1` and `>stackSize` repairs happen (`:1816-1820`), so a stale index is corrected on
+        the way out rather than on the way in.
+        """
+        self._current_slice = n                                   # :1824
+        size = self.stack_size()
+        if self.n_channels == size:                               # :1826
+            self._position = [n, 1, 1]
+        if self.n_slices == size:                                 # :1827
+            self._position = [1, n, 1]
+        if self.n_frames == size:                                 # :1828
+            self._position = [1, 1, n]
 
     def set_slice(self, n):
-        """ImagePlus.setSlice, ImagePlus.java:1966 — position from a flat index.
+        """ImagePlus.setSlice, ImagePlus.java:1966 — the flat index, and *sometimes* the
+        position with it.
+
+        The triple is `set_current_slice`'s business and it updates it only when one axis
+        spans the stack — see that method, which is where #94's hyperstack rows live. Reading
+        this as "position from a flat index" is what a single store makes it look like.
 
         **The display range survives**, which is not obvious from ij1's storage:
         `setSlice` swaps the pixel array into the *existing* processor
@@ -1238,23 +1329,69 @@ class ImagePlus:
         exists rather than touching a widget. `set_position` deliberately does *not*
         repaint: `set_stack` calls it to clamp, and a conversion that repainted per
         slice would repaint 17 times for one command.
+
+        **And it installs the channel LUT on the front processor, in COMPOSITE mode only**
+        (`:2005-2009`)::
+
+            if (compositeImage && getCompositeMode()==IJ.COMPOSITE && ip!=null) {
+                int channel = getC();
+                if (channel>0 && channel<=getNChannels())
+                    ip.setLut(((CompositeImage)this).getChannelLut(channel));
+            }
+
+        The pair to `color_model`'s COLOR arm, and the opposite condition on both axes: this
+        one needs no window and runs on **COMPOSITE**, that one needs a window and runs on
+        **COLOR**. `GRAYSCALE` gets neither. #94's `cmp1` specimen — COMPOSITE, `setSlice(2)`
+        — is the row that made the absence visible: ij1 answers channel 2's LUT for its front
+        palette and PyFiji answered the ramp.
+
+        `getChannelLut(channel)` **raises** for an out-of-range channel where the no-argument
+        form clamps, which is why the guard at `:2007` is there rather than being redundant
+        with `set_position`'s own clamp.
         """
-        self.set_position(*self.position_from_index(n))
+        self.set_current_slice(n)                         # :1995
+        from pyfiji.ij1.composite_image import COMPOSITE, get_channel_lut
+
+        if self.composite and self.display_mode == COMPOSITE:      # :2005
+            channel = self.position[0]                             # :2006
+            if 0 < channel <= self.n_channels:                     # :2007
+                self._color_model = get_channel_lut(self, channel)  # :2008
         self.repaint_window()                             # :2020
 
     @property
     def current_slice(self):
-        """ImagePlus.getCurrentSlice — the one-based flat index of `position`."""
-        return self.stack_index(*self.position)
+        """`getCurrentSlice()`, ImagePlus.java:1815-1821 — the flat index, **its own field**.
+
+            if (currentSlice<1) setCurrentSlice(1);
+            if (currentSlice>getStackSize()) setCurrentSlice(getStackSize());
+            return currentSlice;
+
+        Derived from `position` until #94, which is the collapse `set_current_slice` explains.
+        The two repairs are ij1's and they are why `setCurrentSlice` can store an unclamped
+        index: a stack that shrank under the image is corrected here, on the read.
+        """
+        if self._current_slice < 1:                                # :1816-1817
+            self.set_current_slice(1)
+        if self._current_slice > self.stack_size():                # :1818-1819
+            self.set_current_slice(self.stack_size())
+        return self._current_slice                                 # :1820
 
     # -- pixels ------------------------------------------------------------
     def plane(self, c=None, z=None, t=None):
-        """The 2-D plane at (c, z, t), defaulting to the current position.
+        """The 2-D plane at (c, z, t), defaulting to the current **slice**.
 
         Stands in for `ImagePlus.getProcessor` — see the module docstring on why
         there is no processor object. A view when the planes are in memory.
+
+        **The default is the flat index and not the triple**, which matters only where the two
+        disagree — see `set_current_slice`. ij1's `ip` is whatever `setSlice` last pointed at
+        (`ip.setPixels(stack.getPixels(currentSlice))`, `:1997-1999`), so the *pixels* follow
+        `currentSlice` while `getZ()` can still be answering 1. `Duplicator.crop` reads the
+        pixels and `duplicateHyperstack` reads the triple, from the same image, in the same
+        click: 20 rows of the reference disagreed on which plane came out until the default
+        moved here.
         """
-        pc, pz, pt = self.position
+        pc, pz, pt = self.position_from_index(self.current_slice)
         c, z, t = (c or pc), (z or pz), (t or pt)
         c = min(max(c, 1), self.n_channels)
         z = min(max(z, 1), self.n_slices)
@@ -1294,10 +1431,30 @@ class ImagePlus:
 
         lut = self.lut
         dmin, dmax = (lut.min, lut.max) if lut.is_set else (None, None)
+        # **`ImageProcessor.setLut`'s own test for "a range was set"** (`:1113-1119`)::
+        #
+        #     if (min2!=0.0 || max2!=0.0) setMinAndMax(min2, max2);
+        #
+        # so a LUT carrying 0/0 leaves the processor's `minMaxSet` alone, and the processor
+        # answers its type's default. That is the one place ij1's two stores of the range
+        # visibly disagree and ADR 0007 has one: `CompositeImage.setChannelLut(lut, c)`
+        # installs a colour LUT wholesale, min/max included (`:668`), and
+        # `LUT.createLutFromColor` leaves both at 0 — so `getDisplayRangeMin()` answers 0
+        # while `getProcessor().getMin()` still answers 0 **and getMax() 255**. #94 measured
+        # it 17 times: `Duplicator.crop` on the `cmp8`/`cmpgs` specimens comes back 0/255
+        # where a collapsed store answers 0/0.
+        if dmin == 0.0 and dmax == 0.0:
+            dmin = dmax = None
         cal = self.calibration
+        # A `None` colour model is one something assigned — `Duplicator.crop`'s GRAYSCALE arm
+        # (`:322-323`) is the first, and ij1 answers the materialised grey ramp for it
+        # (`ImageProcessor.getColorModel`, `:159-166`). Carried as `None` here so the
+        # distinction survives to whoever asks; `duplicator_survey._palette` is where it is
+        # turned back into the ramp for comparison.
+        cm = self.color_model
         return image_processor.Plane(
             self.plane(c, z, t), self.image_type, dmin, dmax,
-            palette=self.color_model.palette,
+            palette=None if cm is None else cm.palette,
             c_table=cal.c_table() if cal.calibrated() else None)      # :982-985
 
     def bit_depth(self):
@@ -1427,11 +1584,29 @@ class ImagePlus:
         assigned on every position change, which is the same answer with nothing to keep
         in sync. That single line is why `Neuron (5 channels)`' `img.lut` is red and the
         four `mode=composite` rows' is the grayscale ramp (#52).
+
+        **And it is gated on there being a window, which #94 measured.** `updateImage` is
+        reached from `CompositeImage.getImage()` (`:100-104`) and `updateAndDraw`, both of
+        which want a canvas — so a COLOR composite that has never been shown still carries
+        whatever palette its stack gave it. The reference's `cmp8` row proves it: its
+        `Duplicator.run(imp)` output's front palette is the grey ramp, and `:258` builds that
+        output's stack out of `imp.getProcessor().getColorModel()`, so the *input's* front
+        palette was the ramp too — with channel 1's cyan sitting in `luts[0]` all along.
+        Ungated, this getter answered cyan for forty cells of that table, and #91 had already
+        worked around the same eagerness by excluding composites from its `palette` column
+        (`test_copy_luts_leaves_the_front_processors_palette_alone`). The gate is the
+        condition ij1's line has, rather than an exception to it.
+
+        The other half of the same pair is in `set_slice`: **COMPOSITE** mode installs the
+        channel LUT on the front processor without any window at all (`:2005-2009`), which is
+        why `cmp1` — a COMPOSITE specimen whose recipe ends `setSlice(2)` — answers channel
+        2's LUT here where `cmp8` answers the ramp. Two modes, two mechanisms, opposite
+        conditions.
         """
         from pyfiji.ij1.composite_image import COLOR
 
-        if self.composite and self.display_mode == COLOR:      # :226, :231-232
-            return self.luts[self.position[0] - 1]
+        if self.composite and self.display_mode == COLOR and self.win is not None:
+            return self.luts[self.position[0] - 1]           # :226, :231-232
         return self._color_model
 
     @color_model.setter
@@ -1923,6 +2098,7 @@ class ImagePlus:
         if dimensions_changed:
             self.roi = None
         self._position = [1, 1, 1]
+        self._current_slice = 1
 
     def set_stack(self, title, planes, image_type=None):
         """ImagePlus.setStack, ImagePlus.java:824-852.
@@ -2214,16 +2390,44 @@ class ImagePlus:
           * `:533-534`, `IJ.wait(25)` for the menu bar. PyFiji's menu bar is not
             per-window.
 
-        NOT transcribed: the macro/batch-mode branch (`:496-503`), which registers
-        the image with the `Interpreter` **instead** of showing it — PyFiji has no
-        interpreter and `ij1/macro.py` is deliberately only the options protocol;
-        `waitTillActivated` (`:520-521`); the overlay and ROI hand-off (`:516-518`),
-        which need a canvas `ij1/` cannot reach; and `notifyListeners(OPENED)`
+        **The batch-mode branch (`:496-503`) is transcribed as of #94**, because it is the
+        arm every headless measurement of a command's *output* goes through::
+
+            if ((IJ.isMacro() && ij==null) || Interpreter.isBatchMode()) {
+                if (isComposite()) ((CompositeImage)this).reset();
+                ImagePlus imp = WindowManager.getCurrentImage();
+                if (imp!=null) imp.saveRoi();
+                WindowManager.setTempCurrentImage(this);
+                Interpreter.addBatchModeImage(this);
+                return;
+            }
+
+        `setTempCurrentImage(this)` is the whole observable: a command that ends in
+        `imp2.show()` leaves its result as the current image and a caller reads it back off
+        `WindowManager` — which is what `Duplicator.run(String)`'s 62 reference rows do, and
+        what keeps `Prefs.useInvertingLut` at `:504` out of reach on that path. Only the
+        **second** disjunct is reachable here: `IJ.isMacro()` is `macroRunning ||
+        Interpreter.getInstance()!=null` and PyFiji has no interpreter, so a PyFiji
+        `executer.run` sets `macroRunning` but is not headless — the two halves cannot both be
+        true. Named as the condition rather than reduced to it.
+
+        Three lines inside it stay absent: `CompositeImage.reset()` (the `cip[]` cache ADR
+        0007's plane source replaces), `saveRoi` on the outgoing image (`Roi.state`, the same
+        gap `set_current_image` names), and `addBatchModeImage` (`ij1/macro.py` says why).
+
+        NOT transcribed: `waitTillActivated` (`:520-521`); the overlay and ROI hand-off
+        (`:516-518`), which need a canvas `ij1/` cannot reach; and `notifyListeners(OPENED)`
         (`:535`), which has no listeners.
         """
+        from pyfiji.ij1 import macro
+        from pyfiji.ij1.window_manager import WindowManager
+
         if self.is_visible():                             # :493
             return
         self.win = None                                   # :495
+        if macro.is_batch_mode():                         # :496
+            WindowManager.set_temp_current_image(self)     # :500
+            return                                        # :502
         if show_listener is None:
             raise RuntimeError(
                 "ImagePlus.show has no way to open a window: "

@@ -567,15 +567,32 @@ def stack_of(imp) -> Stack:
     # `s.addSlice(label, ip2)` (`:1781`) copies the processor's colour model onto the
     # stack and `s.update(ip2)` (`:1782`) its display range, so both ride across — which
     # is what makes `mergeStacks`' `isInvertedLut()` test see the image's own palette.
-    lo, hi = imp.display_range()
+    # **The *processor's* range and not the image's**, because `addSlice`'s is
+    # `min = ip.getMin()` (`ImageStack.java:117-118`). The two are one store here for every
+    # image but a composite, where `getDisplayRangeMin()` reads `lut[c].min` and the processor
+    # keeps its own — see `ImagePlus.processor`, and #94's seven `cmp8`/`cmpgs` rows where a
+    # duplicate came back 0/0 instead of the ByteProcessor's 0/255.
+    lo, hi = imp.processor().range()
+    # `imp.color_model` is `None` only where something has assigned one — `Duplicator.crop`'s
+    # GRAYSCALE arm is the first caller to (`Duplicator.java:322-323`). ij1 cannot see the
+    # difference at this line, because `addSlice` reads `ip.getColorModel()` and *that*
+    # materialises the grey ramp on demand (`ImageProcessor.java:159-166`, and
+    # `duplicator_survey._palette` is where the two spellings meet).
+    cm = imp.color_model
     stack = Stack(imp.width, imp.height, imp.image_type, planes, lo, hi,
-                  imp.color_model.palette)
+                  None if cm is None else cm.palette)
     # `s.addSlice(label, ip2)` (`:1781`) — the label rides across too, and ADR 0007 keeps
     # the canonical copy on the image (`slice_labels`). One entry per plane so the two
     # stores cannot disagree on length; #91 is where a caller first reads one back.
-    if imp.slice_labels:
-        for i, label in enumerate(imp.slice_labels[:len(planes)]):
-            stack.labels[i] = label
+    #
+    # **Through `slice_label(n)` and not off `slice_labels` directly**, because ij1's
+    # `stack==null` arm *invents* the label of the one-slice stack it builds — a `Slice_Label`
+    # prop, or the title and `Info` joined by a newline (`:1776-1780`). Reading the raw store
+    # skipped both, so a duplicate of a single image came back with no label at all where ij1
+    # had one; #94's `labels` column is 80 cells of exactly that. `slice_label` holds the three
+    # arms in their order, so this loop is one call per plane and no second copy of the rule.
+    for i in range(len(planes)):
+        stack.labels[i] = imp.slice_label(i + 1)
     imp._stack = stack                                          # :1783
     return stack
 
@@ -615,6 +632,14 @@ def image_of(title: str, stack: Stack):
     # copy on the image, so this is where the two stores meet (#91).
     if any(label is not None for label in stack.labels):
         imp.slice_labels = list(stack.labels)
+    # **`stack!=null` from the constructor, whatever the size** (`:129-135`), which is what
+    # `hasImageStack()` answers and what stops `getStack()` inventing a label for it. PyFiji
+    # seeds that flag from `stack_size() > 1`, a proxy that is wrong for exactly this door: a
+    # **one-slice** `ImageStack` handed to the constructor is still a stack, so the image has
+    # no `Info`-derived label and never will. #94 found it from the other side — `stack_of`
+    # started deriving labels the way `:1776-1780` does, and `Concatenator`'s reference said a
+    # one-plane source with an `Info` carries **no** label, because ij1 never took that arm.
+    imp.set_has_stack()
     return imp
 
 

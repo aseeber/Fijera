@@ -122,7 +122,7 @@ from pyfiji.ij1 import (composite_image, generic_dialog, image_plus, image_proce
                         image_stack, macro, overlay as overlay_mod, prefs)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import NotTranscribed
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.roi import COMPOSITE, RECTANGLE, Roi
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -213,10 +213,24 @@ def _parse_double(s):
     A protected method of the dialog rather than of this class, and it is `Tools.parseDouble`
     with a null guard — so an unparseable Range field is NaN and not an error, which is what
     makes `showDialog`'s `Double.isNaN` fallbacks reachable.
+
+    **The `catch` is `Tools.parseDouble`'s and it has to be here** (`Tools.java:186-193`)::
+
+        try { defaultValue = Double.parseDouble(s); }
+        catch (NumberFormatException e) {}
+        return defaultValue;
+
+    A first draft delegated straight to `prefs.parse_double`, which is `Double.valueOf` with no
+    guard because *its* caller holds the `try` (`Prefs.java:783`) — so `range=bogus` came back
+    as a `ValueError` where ij1 falls back to the whole stack. One row of the reference's `cmd`
+    group, and it is there precisely because a macro can put anything in that field.
     """
-    if s is None:
+    if s is None:                                              # :1437
         return float("nan")
-    return prefs.parse_double(s)
+    try:
+        return prefs.parse_double(s)                           # Tools.java:190
+    except ValueError:                                         # :191
+        return float("nan")
 
 
 class UnclippableRoi(NotTranscribed):
@@ -679,7 +693,10 @@ class Duplicator:
         it with a cropped one moved to the origin. Two different selections on the output from
         one click, and which you get depends on `ignoreSelection` and the ROI's type.
         """
-        self.imp = imp = WindowManager.get_image()                 # :40
+        # `IJ.getImage()` and not `WindowManager.getCurrentImage()`: the two differ only when
+        # there is no image, and then ij1's ends the JVM. See `IJ.get_image`'s docstring for
+        # the divergence, and the `None` test below for what stands in for it.
+        self.imp = imp = IJ.get_image()                            # :40
         if imp is None:
             return
         roi_a = imp.roi                                            # :41
@@ -1169,8 +1186,18 @@ def _processor_roi(imp):
     **The bounds, unclipped, and no `cropRoi`.** `setRoi(Rectangle)` does the intersecting
     (`ImageProcessor.java:855-866`), which is why `crop(imp)` answers a **0×0 image** for a
     selection wholly outside where `run(imp)` throws — the two doors differ in this one line.
+
+    **And a non-area selection is `resetRoi()`, not its bounds** — `getProcessor`'s test is
+    `roi!=null && roi.isArea()` and the `else` arm is `ip.resetRoi()`. So a `Line` across the
+    middle of the image duplicates the **whole plane**, not the line's bounding box: measured,
+    the `line` and `hline` rows of every `crop` and `dup` group, where ij1 answers 12×9 and a
+    first draft that read the bounds unconditionally answered 8×6 and 8×1. `run(imp)` reaches
+    the same rule by a different road — `cropRoi`'s result is only used `if (roi2.isArea())`
+    (`:236`) — so the two doors agree here and disagree three lines later.
     """
-    return None if imp.roi is None else imp.roi.bounds_rect()
+    if imp.roi is None or not imp.roi.is_area():
+        return None
+    return imp.roi.bounds_rect()
 
 
 def create_image_plus(imp, title, source, image_type=None):
@@ -1204,6 +1231,23 @@ def create_image_plus(imp, title, source, image_type=None):
     * **the file info, with `directory` and `url` cleared** — so the copy remembers what kind
       of file it came from and not where it was, which is what stops `File ▸ Save` writing
       over the original.
+
+    And two things the `setStack`/`setProcessor` half decides, both of which a reader would
+    expect `createImagePlus`' `setType(getType())` to have settled already:
+
+    * **the display range is the new pixels' processor's**, because in ij1 there is no other
+      copy of it: `getDisplayRangeMin()` *is* `ip.getMin()`. So a 16-bit crop keeps 500/3000
+      because `ShortProcessor.crop` carried it, and an 8-bit one keeps 20/100 only if a colour
+      model had been installed — `image_processor.crop`'s three rules, arriving here. A stack
+      carries the **first added slice's** (`ImageStack.addSlice`'s `if (nSlices==0)`,
+      `ImageStack.java:115-119`), which `ImageStack.getProcessor` then puts back on every
+      processor it hands out (`:329-330`).
+    * **`COLOR_256` does not survive**, because `setProcessor2` derives the type from the
+      processor's *class* — `ByteProcessor` is `GRAY8`, full stop (`ImagePlus.java:794-805`) —
+      and with `width==0` on a fresh `ImagePlus` that answer is assigned rather than merged
+      (`:802-803`). The palette rides across on the colour model, so an indexed image
+      duplicates to an 8-bit image that still looks indexed and no longer says so. The
+      reference's `c256` row is one cell wide and this is it.
     """
     if hasattr(source, "volume"):
         planes = image_plus.ArrayPlanes(source.volume()[:, None, None, :, :])
@@ -1212,16 +1256,33 @@ def create_image_plus(imp, title, source, image_type=None):
             labels = None
         palette = source.palette
         itype = source.image_type if image_type is None else image_type
+        # `ImageStack.addSlice`'s `if (nSlices==0) { min = ip.getMin(); max = ip.getMax(); }`
+        # (`ImageStack.java:115-119`), read back by `getProcessor` (`:329-330`) and landing on
+        # the image through `setStack` -> `setProcessor2`. `DOUBLE_MAX` is the sentinel
+        # `ImageStack` uses for "nothing added yet", so it means *no* range rather than a huge
+        # one — the same `if (min!=Double.MAX_VALUE)` guard `getProcessor` has.
+        drange = None if source.dmin == image_stack.DOUBLE_MAX else (source.dmin, source.dmax)
     else:
         planes = image_plus.ArrayPlanes(source.pixels[None, None, None, :, :])
         labels = None
         palette = source.palette
         itype = source.image_type if image_type is None else image_type
+        # `setProcessor` keeps no second copy: `getDisplayRangeMin()` returns `ip.getMin()`,
+        # so the processor's range *is* the image's. `None` here is a processor whose range
+        # was never set, which `Plane.range()` derives instead of storing.
+        drange = None if source.dmin is None else (source.dmin, source.dmax)
+    # `setProcessor2`'s four-way `instanceof` (`ImagePlus.java:794-805`), which is where
+    # `COLOR_256` is lost. Applied to the type the caller asked for, so `run_range`'s explicit
+    # argument goes through the same collapse.
+    itype = COLOR_RGB if itype == COLOR_RGB else (
+        GRAY8 if itype in (GRAY8, COLOR_256) else itype)
     luts = None
     if palette is not None:
         luts = [image_plus.Lut(palette)]
     imp2 = ImagePlus(title, planes, image_type=itype, luts=luts)
     imp2.slice_labels = labels
+    if drange is not None:
+        imp2.set_display_range(*drange)
     imp2.set_calibration(imp.calibration)                          # :2652
     info = imp.get_property("Info")                                # :2653
     if info is not None:                                           # :2654-2655
