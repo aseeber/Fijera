@@ -313,7 +313,10 @@ class Duplicator:
         **The colour model comes from `imp.getProcessor()` and not from the slice** (`:258`):
         `new ImageStack(w, h, imp.getProcessor().getColorModel())` is evaluated once, on the
         first slice that produces output, and reads the *current* slice's processor. For a
-        composite that is the front channel's, whatever slice the loop is on.
+        composite that is the front channel's, whatever slice the loop is on — **and the
+        argument is dead**, because `addSlice` overwrites `cm` from the first slice
+        (`ImageStack.java:115-119`). See `run_hyperstack`, whose `null` is the same line
+        saying something different and equally unobservable.
 
         **`setDimensions` is fed `getDimensions()`** (`:269-270`), so the shape survives — but
         `setStack` has already been called, and ij1's `setStack` collapses the dimensions to
@@ -541,9 +544,16 @@ class Duplicator:
         slice.
 
         **The colour model of the new stack is `null`** (`:418`), not
-        `imp.getProcessor().getColorModel()` as on the other two stack doors — so a subvolume
-        of an indexed image loses its palette where a whole-stack duplicate keeps it. One
-        argument different in one constructor call, three lines apart from its siblings.
+        `imp.getProcessor().getColorModel()` as on the other two stack doors — one argument
+        different in one constructor call, three lines apart from its siblings, and **it cannot
+        be observed**. `ImageStack.addSlice(String, ImageProcessor)` overwrites `cm` from the
+        first slice added (`ImageStack.java:115-119`) and all three doors add a slice
+        immediately, so the output's palette is the cropped slice's own whichever argument the
+        constructor was given. #94's mutation pass is what established that — a first draft's
+        docstring here said *"a subvolume of an indexed image loses its palette where a
+        whole-stack duplicate keeps it"* and the test that agreed with it was tautological.
+        Transcribed anyway, because ij1 wrote it; #91 found the same dead argument at
+        `Concatenator:165`.
 
         **The composite handling forks on the channel count** (`:426-451`): more than one
         channel wraps a `CompositeImage` and copies the per-channel LUTs *and* the active
@@ -719,6 +729,14 @@ class Duplicator:
         title = imp.title                                          # :57
         new_title = WindowManager.get_unique_name(imp, title)      # :58
         self.default_title = new_title                             # :59
+        # **ij1's `:60` reads `IJ.isMacro()` and this reads `macro_running`**, which is the
+        # exact pair `IJ.macro_running`'s docstring warns about — `isMacro()` is
+        # `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`). PyFiji has no
+        # interpreter, so the second disjunct is permanently false and the two are one
+        # predicate *here*; the substitution is named rather than silent because the day an
+        # interpreter arrives this line has to change with it. The guard is also false on every
+        # measured row on **both** sides — neither instrument goes through `IJ.run` — so
+        # `:478`'s `Macro.getOptions()!=null` is what actually clears the flag under a macro.
         self.duplicate_stack = static_duplicate_stack and not IJ.macro_running()   # :60
         self.ignore_selection = ((static_ignore_selection or ignore_next_selection)
                                  and macro.get_options() is None)  # :61

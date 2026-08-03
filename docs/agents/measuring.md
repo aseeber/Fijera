@@ -369,6 +369,29 @@ jar — so a difference is Fiji's doing and nothing else's.
   itself. Take a lock, put the holder's **pid** in it, and check whether that process is
   alive — a refusal that says *"delete this if it is stale"* is a refusal an operator waves
   away.
+- **One line of the subject ends the JVM, and it exits zero.** `IJ.getImage()` with nothing
+  open and no ImageJ instance is `IJ.noImage()` and then `System.exit(0)`
+  (`IJ.java:1810-1811`) — not a refusal that returns, not an exception that unwinds. It ate
+  #94's 564-row sweep three times: no exception, no stack trace, exit status **zero**, and a
+  log that looked like a run which had simply stopped early. Any command whose first
+  statement is `IJ.getImage()` has to be measured in **its own launch** with an image already
+  in `WindowManager`, or probed alone (`build/probe94.js`). The corollary is about the writer,
+  not the subject, and it sharpens the flush rule above: **rewrite the output table at every
+  group boundary**, because two of that sweep's three stalls were not throws at all — this
+  exit and an AWT deadlock — and a writer that only flushes on `close()` leaves nothing
+  behind for either. Thirteen rewrites of a small file buys a *partial reference naming the
+  group it died in*.
+- **A modal dialog wants a JVM that has not already opened one.** #94's `listen` group
+  constructs seven `GenericDialog`s and disposes each; after that the first modal
+  `setVisible(true)` took tens of seconds to unblock its thread on one run and **never**
+  unblocked on the next two — with the OK dispatched directly, and again on the EDT through
+  the Button's own `dispatchEvent`, which is `command_effects.js`'s proven click. In a fresh
+  JVM the same rows run in under a second each. So **split the launch** rather than
+  diagnosing AWT: `duplicator_reference.js` runs the windowless groups and
+  `duplicator_reference.js -- intr` runs the modal door, into its own table with its own
+  environment file. The split is honest because each table records the instrument that
+  produced it — and the general rule is that dialog work is a *different instrument* from
+  windowless work even when both are technique 1.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its
@@ -557,6 +580,18 @@ work — that value is the **divisor** of the chunk boundaries. Its specimens go
 field initialisers that are `Prefs.getInt` calls. None of them loads the file (measured:
 `ijPrefs` stays at size 0 for all eight classes that reference names), but the reach is one
 hop further out than #89's rule as written, and *checking* was three lines.
+
+**And a JS `null` can fit two overloads, so the instrument's complaint lands in the answer
+cell** ([#94](https://github.com/aseeber/PyFiji/issues/94)). `ImageProcessor` has
+`setRoi(Roi)` and `setRoi(Rectangle)`; `ip.setRoi(null)` is ambiguous under Nashorn and throws
+`NoSuchMethodException: Can't unambiguously select…`, which the row's `try` caught and recorded
+**as if it were ij1's answer** on three rows. Name the overload —
+`ip["setRoi(java.awt.Rectangle)"](rect)` — and pick it deliberately, because the two arms are
+not equivalent: the Rectangle one with a null is `resetRoi()`
+(`ImageProcessor.java:845-846`), which is the arm `ImagePlus.getProcessor` takes for a
+non-area selection and therefore the arm worth measuring. Same family as #90's varargs spread,
+one step earlier: there the reflected call reached the wrong *arity*, here the direct call
+reaches no method at all — and both fail with a message that reads like a finding.
 
 **It reaches the AWT *peers* too, which is more than Java2D.** `tools/awt_dialog_peers.js`
 builds real `Label`, `Button`, `TextField`, `Choice` and `Checkbox` components in a

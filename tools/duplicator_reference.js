@@ -380,8 +380,52 @@ var SPECIMENS = {
     // why one specimen carries all three and the `st8` rows carry none of them.
     stdcm: {bits: 8, d: 2, h: 9, w: 12, title: "dicomish", slice: 1, dicomLabel: true,
             fills: [[0, 2, 0, 9, 0, 12, 20], [0, 1, 0, 9, 0, 6, 5],
-                    [1, 2, 0, 9, 0, 12, 240]]}
+                    [1, 2, 0, 9, 0, 12, 240]]},
+    // **One condition short each** — the four specimens #94's mutation pass earned. Slice 1
+    // carries the label because `crop` reads `getCurrentSlice()`'s.
+    dcmshort: {bits: 8, d: 2, h: 9, w: 12, title: "dcm short", slice: 1,
+               labels: [dcmShort(), "two"], fills: [[0, 2, 0, 9, 0, 12, 20]]},
+    dcmnonl: {bits: 8, d: 2, h: 9, w: 12, title: "dcm one line", slice: 1,
+              labels: [dcmNoNewline(), "two"], fills: [[0, 2, 0, 9, 0, 12, 21]]},
+    dcmuntag: {bits: 8, d: 2, h: 9, w: 12, title: "dcm untagged", slice: 1,
+               labels: [dcmUntagged(), "two"], fills: [[0, 2, 0, 9, 0, 12, 22]]},
+    dcmlead: {bits: 8, d: 2, h: 9, w: 12, title: "dcm leading nl", slice: 1,
+              labels: [dcmLeadingNewline(), "two"], fills: [[0, 2, 0, 9, 0, 12, 23]]},
+    // **A single plane carrying a `Slice_Label` *property*** — `crop`'s `else` arm at
+    // `:327-331`, which copies it across. Every other single-plane specimen has no such
+    // property, so the arm read as inert.
+    g8sl: {bits: 8, d: 1, h: 9, w: 12, title: "labelled8", slice: 1,
+           props: [["Slice_Label", "solo"]], fills: [[0, 1, 0, 9, 0, 12, 24]]},
+    // **An empty slice label on the current slice** — `getNewTitle`'s `:544-545`, which turns
+    // a zero-length label back into *no label*. `getShortSliceLabel` answers `""` for it, and
+    // `""` is a title a mutant will happily offer.
+    stempty: {bits: 8, d: 2, h: 9, w: 12, title: "emptylabel", slice: 1,
+              labels: ["", "two"], fills: [[0, 2, 0, 9, 0, 12, 25]]},
+    // **Two channels, two slices, COMPOSITE mode** — the one shape that separates
+    // `duplicateHyperstack`'s two arms (`:562-567`). `singleComposite` is
+    // `isComposite() && nChannels==getStackSize()`, false here (2 != 4), so the `if` fires and
+    // **every** channel is duplicated; `cmp8` is the same shape in COLOR mode and `cmp1` has
+    // `nChannels == stackSize`, so neither can tell the axis comparison from `isComposite()`
+    // alone.
+    cmp2: {bits: 8, d: 4, h: 9, w: 12, title: "composite2", dims: [2, 2, 1], slice: 3,
+           composite: "COMPOSITE", lut1: "cyan", fills: [
+        [0, 4, 0, 9, 0, 12, 150], [0, 1, 0, 9, 0, 6, 151], [1, 2, 0, 9, 0, 6, 40],
+        [2, 3, 0, 9, 0, 6, 90], [3, 4, 0, 9, 0, 12, 159]]},
+    // **A calibrated hyperstack** — `run(imp,c..t)`'s `:454-456` shifts the calibration
+    // origin by the selection's bounds, and it is guarded on the origin being non-zero. The
+    // one calibrated specimen (`g8cal`) is a single plane, so no row reached the shift
+    // through this door. Same calibration, `hyp8`'s shape.
+    hypcal: {bits: 8, d: 6, h: 9, w: 12, title: "hyper cal", dims: [1, 3, 2], slice: 3,
+             cal: {func: 0, coeff: [100.0, 0.5], unit: "OD",
+                   origin: [3.5, 2.0], pixel: [0.25, 0.5], unitName: "micron"},
+             labels: ["z1t1", "z2t1", "z3t1", "z1t2", "z2t2", "z3t2"],
+             fills: [[0, 6, 0, 9, 0, 12, 100], [2, 3, 0, 9, 0, 6, 44]]}
 };
+
+// Driven through the `crop` group alone, because `crop` (`:311-318`) is the only door that
+// reads a slice label at all — adding them to `SPECIMEN_ORDER` would cost 9 `impcrop` rows
+// each for cells no condition of `:315` can move.
+var LABEL_SPECIMENS = ["dcmshort", "dcmnonl", "dcmuntag", "dcmlead", "g8sl"];
 
 var SINGLE = ["g8", "g8lut", "g8cal", "g8p", "c256", "g16", "g16s", "g32", "rgb"];
 var STACKS = ["st8", "st16", "strgb", "tser", "hyp8", "cmp8", "cmpgs", "cmp1", "stdcm"];
@@ -437,11 +481,27 @@ var ROIS = {
     flatpoly: function () {
         return new PolygonRoi(Java.to([1, 8, 4], "int[]"),
                               Java.to([3, 3, 3], "int[]"), 3, Roi.POLYGON);
-    }
+    },
+    // **The three boundary selections #94's mutation pass earned**, each sitting exactly on
+    // one comparison. `rout` is far outside and `rpart` is well over the edge, so neither can
+    // tell `>=` from `>` at `:51` nor `>` from `>=` at `:684`.
+    //
+    //   rfull  0,0,12,9  — exactly the image, so `:684`'s `bx+bw > w` is false by one and
+    //                      `cropRoi` returns the selection **unclipped and still RECTANGLE**
+    //   redge  12,1,5,5  — `x == width`, which `:51`'s `>=` calls outside
+    //   rneg   -5,1,5,5  — `x + width == 0`, which `:51`'s `<= 0` calls outside
+    rfull: function () { return new Roi(0, 0, 12, 9); },
+    redge: function () { return new Roi(12, 1, 5, 5); },
+    rneg: function () { return new Roi(-5, 1, 5, 5); }
 };
 
 var ROI_ORDER = ["-", "rin", "rpart", "rout", "oval", "poly", "line", "zero", "hline",
                  "flatpoly"];
+
+// Not in `ROI_ORDER`, because each is a boundary of **one** comparison and the cross product
+// would cost 51 rows for one cell each. `croproi` is where the `:684` boundary is adjudicated
+// and `cmd` is where the `:51` one is — see both groups below.
+var BOUNDARY_ROIS = ["rfull", "redge", "rneg"];
 
 function fillValue(v) {
     if (v instanceof Array) return Float.intBitsToFloat(v[1] | 0);
@@ -471,6 +531,28 @@ function dicomLabel() {
     var s = "0002,0000 Group Length: 190\n0002,0001 File Meta Information Version\n";
     while (s.length < 300) s += "0008,0018 SOP Instance UID: 1.2.840.113619\n";
     return s;
+}
+
+// **Four labels, each one condition short** — what #94's mutation pass asked for. One
+// specimen satisfying all three of `:315`'s conditions cannot show that *any* of them is
+// load-bearing: a mutant that drops the length test, the newline test or the `0002,` test
+// gives the same answer on `stdcm` as the original does. Each of these drops exactly one,
+// and the fourth is the boundary inside the newline test (`find("\n") > 0`, not `>= 0`).
+function dcmShort() {                       // has \n and 0002,, but 45 characters
+    return "0002,0000 Group Length: 190\n0002,0001 Version\n";
+}
+function dcmNoNewline() {                   // over 250 and 0002,, but no newline
+    var s = "0002,0000 Group Length: 190 ";
+    while (s.length < 300) s += "0008,0018 SOP Instance UID: 1.2.840.113619 ";
+    return s;
+}
+function dcmUntagged() {                    // over 250 with a newline, but no 0002,
+    var s = "0008,0018 SOP Instance UID\n0008,0020 Study Date\n";
+    while (s.length < 300) s += "0008,0018 SOP Instance UID: 1.2.840.113619\n";
+    return s;
+}
+function dcmLeadingNewline() {              // all three, with the newline at index 0
+    return "\n" + dicomLabel();
 }
 
 // A fresh specimen per row, built through `ImageStack.create` and `setVoxel` — #88's rule,
@@ -713,9 +795,23 @@ function propsOf(imp) {
     var a = imp.getPropertiesAsArray();
     if (a === null) return "-";
     var pairs = [];
-    for (var i = 0; i < a.length; i += 2) pairs.push(String(a[i]) + "=" + String(a[i + 1]));
+    // **The value is abbreviated the way `infoOf` abbreviates `Info`**, and for the same
+    // reason: `crop` writes the current slice's label into a `Slice_Label` *property*
+    // (`:318`), so a 300-character DICOM label can arrive here — which would swamp the row
+    // and, before `row()` escaped its cells, broke the file (#94).
+    for (var i = 0; i < a.length; i += 2)
+        pairs.push(String(a[i]) + "=" + shortValue(a[i + 1]));
     pairs.sort();
     return pairs.join(";");
+}
+
+// `len<n>:<8 hex>` over 40 characters, which is `labelsOf`'s and `infoOf`'s rule — enough to
+// say the same value came through and not enough to fill the row.
+function shortValue(v) {
+    if (v === null) return "~";
+    if (v.length && v.length() > 40)
+        return "len" + v.length() + ":" + md5OfBytes(v.getBytes("UTF-8")).substring(0, 8);
+    return String(v).replace(/[\r\n\t]/g, "\\n");
 }
 
 function infoOf(imp) {
@@ -795,11 +891,19 @@ var COLUMNS = ["group", "door", "specimen", "roi", "arg",
 
 var rows = [];
 
+// **Every cell is escaped here, not per column.** A tab or a newline in any cell adds a field
+// or a row, and a `DictReader` then fills the shortfall with `None` — so the file stops being
+// a table and the reader crashes three columns later, pointing at the wrong thing. #94 hit it
+// through `props`: `crop` puts the current slice's *label* into a `Slice_Label` property, and
+// four of its specimens carry a label with newlines in it. `infoOf` had been escaping its own
+// column since the first draft, which is exactly the trap — one column's guard reads as the
+// writer's.
 function row(o) {
     var line = [];
     for (var i = 0; i < COLUMNS.length; i++) {
         var v = o[COLUMNS[i]];
-        line.push(v === undefined || v === null ? "-" : String(v));
+        line.push(v === undefined || v === null ? "-"
+                  : String(v).replace(/[\r\n]+/g, "\\n").replace(/\t/g, "\\t"));
     }
     rows.push(line.join("\t"));
 }
@@ -975,6 +1079,15 @@ for (var i = 0; i < ROI_SPECIMENS.length; i++) {
         })(ROI_SPECIMENS[i], ROI_ORDER[j]);
     }
 }
+// **The four one-condition-short labels** (`:315`), which decide between `Slice_Label` and
+// `Info` and nothing else — so the `labels`, `props` and `info` cells are the whole of what
+// these rows say, and `stdcm` above is the case where all three conditions hold.
+for (var i = 0; i < LABEL_SPECIMENS.length; i++) {
+    (function (name) {
+        dupRow("crop", "Duplicator.crop(imp)", name, "-", "-", null,
+               function (imp) { return new Duplicator().crop(imp); });
+    })(LABEL_SPECIMENS[i]);
+}
 // `crop`'s overlay handling is **three** nested decisions where `run(imp)`'s is one
 // (`:332-345`): the rectangle crop, then a slice crop for a stack, then a *hyperstack* crop
 // by (c,z,t) rather than by slice. All three on one specimen each.
@@ -1036,7 +1149,12 @@ var HYPER_CASES = [
     // A plain stack through the hyperstack door: `getStackIndex(c,z,t)` clamps rather than
     // raising (`ImagePlus.java:1916-1924`), so this is legal and gives a 1-channel result.
     ["st8", [1, 1, 1, 4, 1, 1]], ["st8", [1, 1, 2, 3, 1, 1]],
-    ["g8", [1, 1, 1, 1, 1, 1]]
+    ["g8", [1, 1, 1, 1, 1, 1]],
+    // A calibrated hyperstack, so `:454-456`'s origin shift has a non-zero origin to shift.
+    // The no-selection row is the control: the guard is
+    // `roi!=null && (xOrigin!=0||yOrigin!=0)` and only one of its two conjuncts had ever been
+    // false in the same row.
+    ["hypcal", [1, 1, 1, 3, 1, 2]]
 ];
 for (var i = 0; i < HYPER_CASES.length; i++) {
     (function (c) {
@@ -1057,6 +1175,14 @@ for (var j = 1; j < ROI_ORDER.length; j++) {
         });
     })(ROI_ORDER[j]);
 }
+// The calibrated hyperstack **with** a selection, which is the other half of `:454-456`'s
+// guard. `rin` because the shift is by `roi.getBounds()` and an inside rectangle's bounds are
+// the ones the arithmetic can be read off.
+dupRow("hyper", "Duplicator.run(imp,c,z,t)", "hypcal", "rin", "1,1,1,3,1,2", null,
+       function (imp) {
+    return new Duplicator()["run(ij.ImagePlus,int,int,int,int,int,int)"](
+        imp, 1, 1, 1, 3, 1, 2);
+});
 // The overlay's third `crop` overload, and its `:464` guard — the (c,z,t) crop is skipped
 // entirely when the range is the **whole** volume, so an overlay survives a full-volume
 // duplicate with its positions untouched and a partial one has them renumbered.
@@ -1141,7 +1267,8 @@ function callCropRoi(imp, roi) {
     return CROP_ROI_METHOD.invoke(new Duplicator(), args);
 }
 
-for (var j = 0; j < ROI_ORDER.length; j++) {
+var CROPROI_ROIS = ROI_ORDER.concat(BOUNDARY_ROIS);
+for (var j = 0; j < CROPROI_ROIS.length; j++) {
     (function (roiName) {
         var imp = makeImage("g8");
         var roi = ROIS[roiName] ? ROIS[roiName]() : null;
@@ -1162,7 +1289,7 @@ for (var j = 0; j < ROI_ORDER.length; j++) {
         row({group: "croproi", door: "Duplicator.cropRoi", specimen: "g8", roi: roiName,
              arg: "-", inroi: roiCell(roi), outcome: "OK", answer: answer,
              log: readLog(), error: readError(), abort: readAbort()});
-    })(ROI_ORDER[j]);
+    })(CROPROI_ROIS[j]);
 }
 // The `imp==null` arm at `:677-678`, which returns the ROI **unclipped** — so a caller with
 // no image gets back whatever it passed, off the edge and all.
@@ -1607,7 +1734,36 @@ var CMD_CASES = [
     // fork**: `:64-65` deletes it first, so `run(imp,c..t)` never sees it and there is no
     // throw — the one place the outside-the-image case is handled rather than raised.
     ["cmp8", "rout", "title=copy duplicate"],
-    ["hyp8", "zero", "title=copy duplicate"]
+    // **The two boundaries of `:51`**, on the same door as `rout` above, because
+    // `roiOutside` is read in exactly one place (`:64-65`) and this is the only group that
+    // reaches it. `redge` sits on the `>=` and `rneg` on the `<= 0`: if either comparison
+    // were strict the selection would survive and `cropRoi` would throw instead.
+    ["cmp8", "redge", "title=copy duplicate"],
+    ["cmp8", "rneg", "title=copy duplicate"],
+    ["hyp8", "zero", "title=copy duplicate"],
+    // **Two macros with no `title=`**, which is the only way `getNewTitle`'s answer survives
+    // to the output: with a `title=` key `getNextString` returns the macro's value and the
+    // default is discarded, so `legacyMacro` (`:479`) was unobservable on every row above.
+    // `duplicate` alone has no `use`, so it **is** a legacy macro and gets the image's name;
+    // `use duplicate` is not, so it gets slice 2's label — `two`.
+    ["st8", "-", "duplicate"],
+    ["st8", "-", "use"],
+    // **A range open at one end**, which is what `:82`'s `||` is for: `2-4` on a four-slice
+    // stack has `first>1` and `last==stackSize`, `1-3` has the other one, and a range open at
+    // neither end (or at both) cannot tell `||` from `&&`. Both reach `run(imp,first,last)`
+    // and a whole-stack range reaches `run(imp)`.
+    ["st8", "-", "title=copy duplicate range=2-4"],
+    ["st8", "-", "title=copy duplicate range=1-3"],
+    // **An empty slice label**, which `:544-545` turns back into *no label* — so the title
+    // falls back to the image's name rather than to the empty string. Every other stack
+    // specimen's labels are non-empty, so the two lines read as inert.
+    ["stempty", "-", "use"],
+    // **The `!duplicateStack` arm of `duplicateHyperstack`**, on the one specimen whose
+    // `singleComposite` is false while it is a COMPOSITE-mode composite with more than one
+    // channel — so `:564-565` takes the whole channel range and the `else` at `:566-567` would
+    // take one. No `duplicate` in the options, because that is what reaches `:560` at all.
+    ["cmp2", "-", "title=copy"],
+    ["cmp2", "-", "title=copy duplicate"]
 ];
 for (var i = 0; i < CMD_CASES.length; i++) {
     (function (c) {
@@ -1943,8 +2099,12 @@ write(ENV, [
     "ij.instance\t" + (IJ.getInstance() === null ? "null" : "present"),
     "ij.recording\t" + IJ.recording(),
     "interpreter.batchMode\t" + Interpreter.batchMode,
-    "specimens\t" + SPECIMEN_ORDER.length,
-    "rois\t" + ROI_ORDER.length,
+    // **Every specimen and selection defined, not every one in an order list.** Three of the
+    // specimens the mutation pass earned are driven through `cmd` and `hyper` alone and would
+    // not have been counted by `SPECIMEN_ORDER.length` — and a count that misses a specimen is
+    // exactly the shape of omission the survey's mirror check exists to catch.
+    "specimens\t" + Object.keys(SPECIMENS).length,
+    "rois\t" + Object.keys(ROIS).length,
     "rows\t" + rows.length
 ]);
 

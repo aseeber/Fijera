@@ -40,8 +40,8 @@ same thing; on nine of the eleven they meet, and on two they do not.
 | `new Concatenator().concatenate(a, b, false)` | 1 | `Image ▸ Stacks ▸ Tools  ▸ Concatenate...` | `ij.plugin.Concatenator` | yes — the two-image overload at `:136` |
 | `new ImageConverter(imp).convertToGray32()` | 4 | `Image ▸ Type ▸ 32-bit` | `ij.plugin.Converter` arg `32-bit` | **built** ([#92](https://github.com/aseeber/PyFiji/issues/92)) — and it was not the cheap row this column called it |
 | `IJ.createImage(t, "16-bit black", w, h, 1)` | 3 | `File ▸ New ▸ Image...` | `ij.plugin.Commands` arg `new` | **no** — see below |
-| `imp.duplicate()` | 11 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | yes — `ImagePlus.java:2521` is `(new Duplicator()).run(this)` |
-| `imp.crop()` | 2 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | **not the obvious row** — see below |
+| `imp.duplicate()` | 11 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | **built** ([#94](https://github.com/aseeber/PyFiji/issues/94)) — `ImagePlus.java:2521` is `(new Duplicator()).run(this)`, so it never crops |
+| `imp.crop()` | 2 | `Image ▸ Duplicate...` | `ij.plugin.Duplicator` | **built** ([#94](https://github.com/aseeber/PyFiji/issues/94)) — and **not the obvious row**, see below |
 | `ip.multiply(1.0/255.0)` | 1 | `Process ▸ Math ▸ Multiply...` | `ij.plugin.filter.ImageMath` arg `mul` | yes — `ImageMath.java:62` is `ip.multiply(mulValue)` |
 
 ### Gaussian Blur is the pair that most changes the map
@@ -106,6 +106,13 @@ So the obvious row is the wrong row, and the right row is one already on the lis
 `duplicate()`. This is the hazard the ticket named, and it happens to cost nothing here —
 but a session that had looked up "crop" and filed `Image ▸ Crop` would have filed a row
 that does not deliver the call.
+
+**And the two wrappers are not two spellings of one call**
+([#94](https://github.com/aseeber/PyFiji/issues/94)). `duplicate()` is `run(imp)` bracketed by
+a `deleteRoi`/`setRoi` pair, so it **never crops**; `crop()` is `crop(imp)` with no bracket, so
+it **always** does. Both differences live in `ImagePlus`, not in `Duplicator` — and the class
+they call has **four** public doors that answer three different things about a selection
+outside the image. Findings in [`duplicate.md`](duplicate.md).
 
 ## The mechanisms are the majority, and the rule is silent about them
 
@@ -201,7 +208,7 @@ waits on them or does not, which is
 | row | sites | issue |
 | --- | --- | --- |
 | `File ▸ Save As ▸ Tiff...` | 12 | [#89](https://github.com/aseeber/PyFiji/issues/89) **— built** |
-| `Image ▸ Duplicate...` | 13 | [#94](https://github.com/aseeber/PyFiji/issues/94) |
+| `Image ▸ Duplicate...` | 13 | [#94](https://github.com/aseeber/PyFiji/issues/94) **— built** |
 | `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) **— built** |
 | `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) **— built** |
 | `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) **— built** |
@@ -328,10 +335,16 @@ every other type calls `StackConverter` directly. So both of the plugin's shapes
 method, and the two doors differ by `ImageConverter`'s own type guard and the `IJ.setMinAndMax`
 that corrects the range. Findings in `docs/wayfinder/thirty-two-bit-conversion.md`.
 
-**Six of the eleven rows are built** and four are open tickets —
-[#94](https://github.com/aseeber/PyFiji/issues/94) `Image ▸ Duplicate...` (13 sites, the
-largest left), [#93](https://github.com/aseeber/PyFiji/issues/93) `File ▸ New ▸ Image...`,
-[#95](https://github.com/aseeber/PyFiji/issues/95) `Process ▸ Math ▸ Multiply...` — plus
+**Seven of the eleven rows are built**, and the seventh is the largest of them:
+[#94](https://github.com/aseeber/PyFiji/issues/94) built `Image ▸ Duplicate...` and all four
+of `Duplicator`'s public doors against 545 measured rows, so the **thirteen** call sites
+`duplicate()` and `crop()` reach — the most of any row on this page — have their methods and
+the row runs on a click, from the menu bar and from both popups. Findings in
+[`duplicate.md`](duplicate.md).
+
+Three are open tickets — [#93](https://github.com/aseeber/PyFiji/issues/93)
+`File ▸ New ▸ Image...`, [#95](https://github.com/aseeber/PyFiji/issues/95)
+`Process ▸ Math ▸ Multiply...` — plus
 [#85](https://github.com/aseeber/PyFiji/issues/85)'s `Process ▸ Find Maxima...`, whose class is
 transcribed and whose row still waits on a `PlugInFilterRunner`.
 
