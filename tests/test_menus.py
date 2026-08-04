@@ -2935,15 +2935,30 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # seventeen stay in `NotBuilt`, because what is missing for them is inside
     # `ij1/image_math.py` and not underneath it. `executer.MECHANISM_GAPS`' docstring is where
     # that narrowing — the unit is the arm, not the class — is written down.
+    # **`- 16` as of #106**, `Process ▸ Find Maxima...`, which went to `runs` — and it is
+    # **the first row here that is not a `PlugIn` at all**. Every one of the fifteen before it
+    # reached its class through `plugin.run(arg)`; this one takes `IJ.runPlugIn`'s other arm
+    # (`IJ.java:215-218`) and goes through `PlugInFilterRunner`, which `executer.is_filter`
+    # picks by asking for `setup`. So the term is `- 1` and the mechanism behind it is the one
+    # ADR 0014 measured at 105 rows.
+    #
+    # **The mechanism bucket did not shrink by the same one, and that is the finding.** Four
+    # rows still refuse, and none of them says `PlugInFilterRunner` any more: `Tiff...` waits
+    # on `ij.io.SaveDialog` and the three `ExtendedPlugInFilter` rows on
+    # `GUI.newNonBlockingDialog`. Paying a mechanism off does not empty the queue behind it —
+    # the queue re-forms behind the next one, one class deeper, and the count of waiting rows
+    # went 5 → 4 rather than 5 → 0.
     assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 10 - len(filters3d.ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 6 + len(filters3d.ROWS), (
+    assert counted["runs"] == RUNNING_ROWS + 7 + len(filters3d.ROWS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
-        "— that one twice, on the menu bar and in the ROI popup — and "
-        "File ▸ New ▸ Image... as of #93; every other running row predates them")
+        "— that one twice, on the menu bar and in the ROI popup — "
+        "File ▸ New ▸ Image... as of #93, and Find Maxima... as of #106, which is the "
+        "first PlugInFilter row here rather than a PlugIn; every other running row "
+        "predates them")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no
@@ -2952,15 +2967,19 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # a label lands there when the arm behind it is transcribed and not before. #95 is what
     # narrowed that sentence from *class* to *arm*: `ImageMath` backs nineteen rows and two of
     # its arms are built, so a class-level rule would have put seventeen inert entries here.
-    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 5, (
-        "Find Maxima... (#85), Save As ▸ Tiff... (#89), Gaussian Blur... (#87) and "
-        "Math ▸ Multiply.../Divide... (#95), all five waiting on PlugInFilterRunner with "
-        "their own arithmetic already built")
-    # And **all five name the same mechanism**, which is the measured floor under ADR
-    # 0014's claim that `PlugInFilterRunner` is the largest unbuilt one. A sixth entry
-    # naming something else would be a finding, not a regression — this asserts the shape
-    # of today's table rather than forbidding tomorrow's.
-    assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
+    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 4, (
+        "Save As ▸ Tiff... (#89), Gaussian Blur... (#87) and Math ▸ Multiply.../Divide... "
+        "(#95), four rows whose own arithmetic is built. Find Maxima... was the fifth and "
+        "left in #106, which built the mechanism all five were named against")
+    # **Two mechanisms where there was one, which is what a sixth entry naming something
+    # else was predicted to be: a finding.** This assertion read
+    # `== {"PlugInFilterRunner"}` and called that "the measured floor under ADR 0014's claim
+    # that PlugInFilterRunner is the largest unbuilt one", saying explicitly that a second
+    # name would be a finding rather than a regression. #106 is that finding, arrived at from
+    # the inside: the runner was built, and the four rows behind it turned out to be waiting
+    # on two further mechanisms rather than on nothing.
+    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
+                                                     "ij.io.SaveDialog"}
 
 
 # ---------------------------------------------------------------------------

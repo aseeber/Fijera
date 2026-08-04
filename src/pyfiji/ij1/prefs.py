@@ -877,6 +877,42 @@ def bit(b: Bit) -> bool:
     return bool(get(word) & b.mask)
 
 
+#: `Prefs.disableUndo` (`Prefs.java:100`) — **and it is not a preference at all.**
+#:
+#: A plain `public static boolean` with no load line, no save line and no bit in either
+#: options word, so it never reaches `IJ_Prefs.txt` in either direction and `Key`/`Bit`
+#: below would both be the wrong shape for it. The only writer in the whole of ij1 is the
+#: macro function `setOption("DisableUndo", state)` (`Functions.java:4731`), which PyFiji
+#: has no interpreter to run — so `False` is what every session ij1 itself starts with and
+#: what every session here has.
+#:
+#: Its one reader is `PlugInFilterRunner:108`, `Prefs.disableUndo || (flags&NO_UNDO)!=0`,
+#: where it decides whether a filter's image gets a snapshot for undo. With the left term
+#: fixed at `False` the flag decides it alone, which is what makes the reference's
+#: `write plain` / `write no undo` pair discriminate: undo slot 1 against 0. A module
+#: variable rather than a constant because ij1's is assignable and a test that wants the
+#: other arm should be able to say so.
+disable_undo: bool = False
+
+#: `Prefs.blackBackground` (`Prefs.java:76`), **read through `bit()` and not as a field**,
+#: because it *is* a bit: `loadOptions` sets it from bit 4 at `:560` and `saveOptions`
+#: writes it back at `:606`.
+#:
+#: In ij1's own `defaultOptions` (`:553`), so a fresh install and the team's install both
+#: read **true**. That matters more than it looks: a JVM that never calls `Prefs.load` keeps
+#: the *declaration*, which is `false`, and `tools/pfr_reference.js` runs in exactly such a
+#: JVM — its `-env.tsv` records `false` and its `maxima` group sweeps both values, because
+#: the arm decides whether `Process ▸ Find Maxima...`'s output mask comes back with an
+#: inverting LUT. Same hazard as `INTEL_BYTE_ORDER` above, one bit over, and the second
+#: time it has changed a measured observable rather than a field nobody read.
+BLACK_BACKGROUND_BIT = Bit(
+    "BLACK_BACKGROUND", 4, "Prefs.blackBackground", loaded=True, default=True,
+    note="Prefs.java:560, and in ij1's own defaultOptions at :553 — so the loaded value "
+         "and the declared value DISAGREE and the loaded one wins. `MaximumFinder.run` "
+         "inverts the output mask's LUT when this is false (`:229-230`), which is the "
+         "only place a PyFiji observable turns on it so far.",
+)
+
 #: `Prefs.autoRunExamples`'s in-memory override, set by `ImageJ.itemStateChanged`
 #: (`ImageJ.java:347`). `None` means *nobody has toggled it*, so `bit()`'s answer stands.
 #: A separate slot rather than editing the loaded word, because `options2` is a **read** of
@@ -1607,7 +1643,7 @@ AUTO_RUN_EXAMPLES_BIT = Bit(
 
 OPTIONS_BITS: tuple[Bit, ...] = (
     MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
-    INTEL_BYTE_ORDER_BIT,
+    INTEL_BYTE_ORDER_BIT, BLACK_BACKGROUND_BIT,
     ANTIALIASED_TOOLS_BIT, ANTIALIASING_BIT, DOUBLE_BUFFER_BIT,
     SHOW_ALL_SLICE_ONLY_BIT, JFILE_CHOOSER_BIT,
 )

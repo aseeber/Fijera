@@ -290,7 +290,22 @@ desktop origin and a y that is not the screen centre, so the *rule* is unmeasure
 `MultiLineLabel`, for an `addMessage` whose text has a newline — a `Canvas` whose height is
 its own line count rather than a peer's; `enableYesNoCancel`'s `No` button; `setEchoChar`;
 sliders, radio buttons, text areas, checkbox groups, image panels, `addButton`,
-`addImageChoice`, and the `PlugInFilter` preview machinery.
+`addImageChoice`.
+
+**`addPreviewCheckbox` and the listener chain left this list in
+[#106](https://github.com/aseeber/PyFiji/issues/106).** `addPreviewCheckbox` (both overloads,
+which differ by more than the label — the one-argument form declines on a composite in
+COMPOSITE mode), `getPreviewCheckbox`, `isPreviewActive`, `previewRunning`,
+`addDialogListener`, `notifyListeners`, `getMessage`, and `dispose`/`finalizeRecording` are
+all transcribed. What is still absent is the background **thread** the preview would run on,
+which belongs to `PlugInFilterRunner` and is named there.
+
+Two of those carry findings rather than widgets.
+[`plugin-filter-runner.md`](plugin-filter-runner.md) §9 has the sharp one: `dispose()` calls
+`finalizeRecording()`, which calls the **first** dialog listener — so `dialogItemChanged` runs
+**twice** on every path, and `MaximumFinder` needs both calls to get its output type right,
+because `:161` reads a static that `:169` is about to overwrite. A method whose javadoc is
+about the macro recorder decides which image a click produces.
 
 `add_checkbox`, `addStringField`, `addDirectoryField`, `addMessage`, `addHelp` and
 `addNumericField`'s `units` panel **were on this list and are now built** (#40), and

@@ -659,16 +659,23 @@ def test_a_scaled_sigma_refuses_without_an_imageplus_rather_than_guessing():
     assert "pixelWidth" in str(exc.value) and "setup" in str(exc.value)
 
 
-def test_the_row_refuses_at_plug_in_filter_runner_and_the_class_is_transcribed():
-    """`Process ▸ Filters ▸ Gaussian Blur...` is `MECHANISM_GAPS`' third entry.
+def test_the_row_refuses_at_a_non_blocking_dialog_and_the_class_is_transcribed():
+    """`Process ▸ Filters ▸ Gaussian Blur...` still refuses, one step further in than #87.
 
     The discipline that table states: a label lands there when its ij1 class exists.
-    `ij1/gaussian_blur.py` is that class, `setup` returns ij1's own flags, and the gap a
-    click hits is the runner — for the third time and with the same name, which is the
-    measured floor under ADR 0014's *"largest unbuilt mechanism"*.
+    `ij1/gaussian_blur.py` is that class and `setup` returns ij1's own flags. This test
+    asserted `"PlugInFilterRunner"` for both values until #106 built the runner; the gap now
+    is `GUI.newNonBlockingDialog`, which `showDialog` wants and which
+    `Process ▸ Find Maxima...` did **not** — its dialog is an ordinary blocking
+    `GenericDialog` (`MaximumFinder.java:129`), and that is the difference that decided which
+    filter could be wired first.
+
+    The set assertion goes with it: the table names **two** mechanisms now, which is what
+    paying one off looks like — the queue re-forms behind the next one rather than emptying.
     """
-    assert executer.MECHANISM_GAPS["Gaussian Blur..."] == "PlugInFilterRunner"
-    assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
+    assert executer.MECHANISM_GAPS["Gaussian Blur..."] == "a non-blocking GenericDialog"
+    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
+                                                     "ij.io.SaveDialog"}
     assert gb.SETUP_FLAGS == (plugin_filter.DOES_ALL | plugin_filter.SUPPORTS_MASKING
                               | plugin_filter.KEEP_PREVIEW) == 0x1000000 | 31 | 64
     assert gb.GaussianBlur().setup("", None) == gb.SETUP_FLAGS

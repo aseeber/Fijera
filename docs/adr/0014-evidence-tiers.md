@@ -159,7 +159,9 @@ reason `prefs.Key.persisted` is *computed* from a live load and a live save both
 **The projection is ~60 command tickets plus ~20 mechanisms**, to make all 436 ij1-backed rows
 either work or refuse by name — against the 1,700 this started from, with every term measured
 rather than estimated. `PlugInFilterRunner` remains the single largest mechanism at 105 rows
-across 33 classes.
+across 33 classes. (Built by [#106](https://github.com/aseeber/PyFiji/issues/106); what that
+moved, including why 105 rows did not become 105 working rows, is in *What building the largest
+mechanism moved* below.)
 
 **The effect reference is the most complex Fiji-side script yet, and it must fail per row.**
 435 commands in sequence, any of which can throw, hang, or leave state that breaks the next.
@@ -191,7 +193,8 @@ decided on. Full detail in
   `Edit ▸ Options ▸ Reset... ` — which **deleted `~/.imagej/IJ_Prefs.txt`** while recording
   an observable of `-`. That last one is this ADR's own fifteenth-caution argument arriving
   in the worst possible place, and it is why `NO INSTRUMENT` being *published* matters.
-- **The interface floor is wrong for 3 of the 105.** "`PlugInFilter` … write pixels by
+- **The interface floor is wrong for 3 of the 105** — and #106 found a fourth shape; see
+  below. "`PlugInFilter` … write pixels by
   contract whatever a ticket thinks" is not what the interface means: `setup()`'s returned
   **capability flags** are. `Printer.setup("setup")` returns `DONE` (`:23`) and
   `LutViewer.setup` returns `DOES_ALL+NO_UNDO+NO_CHANGES` (`:20`). The floor is now the
@@ -203,6 +206,44 @@ decided on. Full detail in
   specimen moved. Comparing whole observables made every one of the first twelve rows
   specimen-dependent, `Edit ▸ Undo` included, because a before-value belongs to the
   precondition and the precondition differs by construction.
+
+## What building the largest mechanism moved
+
+[#106](https://github.com/aseeber/PyFiji/issues/106) built `PlugInFilterRunner`, which the
+Consequences above name as *"the single largest mechanism at 105 rows across 33 classes"*.
+Full detail in [`plugin-filter-runner.md`](../wayfinder/plugin-filter-runner.md); three of
+this record's terms move.
+
+- **105 rows became 1 working and 104 to go, and the queue did not empty.**
+  `executer.MECHANISM_GAPS` held five rows all naming this mechanism. One left;
+  the other four **re-formed behind two further mechanisms** — `ij.io.SaveDialog` for
+  `Tiff...`, and `GUI.newNonBlockingDialog` for the three `ExtendedPlugInFilter` rows, whose
+  `showDialog`s refuse one step *earlier* than a plain filter's `run`. So the honest
+  arithmetic of paying a mechanism is that the queue re-forms one class deeper. The
+  projection of *"~20 mechanisms"* is not thereby wrong, but a mechanism's row count is an
+  upper bound on what building it makes work, not an estimate of it.
+- **Which row a mechanism first serves is decided by the rows' *dialogs*, not their
+  arithmetic.** All four transcribed `ij/plugin/filter` classes had their arithmetic asserted
+  against thousands of reference cells before the runner existed. Only `MaximumFinder` could
+  be wired, because its `showDialog` builds an ordinary blocking `GenericDialog`
+  (`MaximumFinder.java:129`) where the other three build `GUI.newNonBlockingDialog`. Nothing
+  in the inventory or in this ADR's tiering could have predicted that: it is a property of one
+  method in each class.
+- **The interface floor's exemption list has a third kind of entry.** This record already
+  narrowed *"105 rows write pixels by contract"* to the interface minus a cited exemption
+  list, on the strength of `Printer.setup` returning `DONE` and `LutViewer.setup` returning
+  `NO_CHANGES`. #106 measured a third shape: `MaximumFinder` returns
+  `DOES_ALL|NO_CHANGES|NO_UNDO` and **writes no pixels at all** — its output is a *new*
+  `ImagePlus`. So a `PlugInFilter` row can be specimen-dependent, write nothing, and still be
+  the row a whole mechanism was built for.
+
+**And the measurement discipline gained a technique rather than an artifact.** The runner's
+behaviour is decided by what its collaborator declares, so no set of transcribed filters could
+reach its routing. `tools/pfr_reference.js` writes a `PlugInFilter` **in JavaScript** under
+Nashorn, sweeps the flag word, and records what the real runner asked it for; the survey writes
+the same filter in Python. `docs/agents/measuring.md` carries it as the sixth technique. The
+effect-reference model this ADR chose — run the real thing, record what moved — does not
+extend to a class with no observable of its own, and this is what does.
 
 ## What this does not decide
 

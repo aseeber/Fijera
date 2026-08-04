@@ -1,0 +1,237 @@
+group	case	step	method	detail
+flags	gate DOES_8G g8	0	setup	arg= imp=g8
+flags	gate DOES_8G g8	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_8G lut8	0	setup	arg= imp=lut8
+flags	gate DOES_8G lut8	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_8G g16	0	setup	arg= imp=g16
+flags	gate DOES_8G f32	0	setup	arg= imp=f32
+flags	gate DOES_8G rgb	0	setup	arg= imp=rgb
+flags	gate DOES_8C g8	0	setup	arg= imp=g8
+flags	gate DOES_8C lut8	0	setup	arg= imp=lut8
+flags	gate DOES_8C g16	0	setup	arg= imp=g16
+flags	gate DOES_8C f32	0	setup	arg= imp=f32
+flags	gate DOES_8C rgb	0	setup	arg= imp=rgb
+flags	gate DOES_16 g8	0	setup	arg= imp=g8
+flags	gate DOES_16 lut8	0	setup	arg= imp=lut8
+flags	gate DOES_16 g16	0	setup	arg= imp=g16
+flags	gate DOES_16 g16	1	run	cls=ShortProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_16 f32	0	setup	arg= imp=f32
+flags	gate DOES_16 rgb	0	setup	arg= imp=rgb
+flags	gate DOES_32 g8	0	setup	arg= imp=g8
+flags	gate DOES_32 lut8	0	setup	arg= imp=lut8
+flags	gate DOES_32 g16	0	setup	arg= imp=g16
+flags	gate DOES_32 f32	0	setup	arg= imp=f32
+flags	gate DOES_32 f32	1	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_32 rgb	0	setup	arg= imp=rgb
+flags	gate DOES_RGB g8	0	setup	arg= imp=g8
+flags	gate DOES_RGB lut8	0	setup	arg= imp=lut8
+flags	gate DOES_RGB g16	0	setup	arg= imp=g16
+flags	gate DOES_RGB f32	0	setup	arg= imp=f32
+flags	gate DOES_RGB rgb	0	setup	arg= imp=rgb
+flags	gate DOES_RGB rgb	1	run	cls=ColorProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_ALL g8	0	setup	arg= imp=g8
+flags	gate DOES_ALL g8	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_ALL lut8	0	setup	arg= imp=lut8
+flags	gate DOES_ALL lut8	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_ALL g16	0	setup	arg= imp=g16
+flags	gate DOES_ALL g16	1	run	cls=ShortProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_ALL f32	0	setup	arg= imp=f32
+flags	gate DOES_ALL f32	1	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	gate DOES_ALL rgb	0	setup	arg= imp=rgb
+flags	gate DOES_ALL rgb	1	run	cls=ColorProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	plain	0	setup	arg= imp=g8
+flags	plain	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	rect	0	setup	arg= imp=g8
+flags	rect	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=null snap=null
+flags	oval	0	setup	arg= imp=g8
+flags	oval	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=7x6:001110011111111111111111111111111110011100 snap=null
+flags	line	0	setup	arg= imp=g8
+flags	line	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	masking oval	0	setup	arg= imp=g8
+flags	masking oval	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=7x6:001110011111111111111111111111111110011100 snap=len108
+flags	masking rect	0	setup	arg= imp=g8
+flags	masking rect	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=null snap=null
+flags	snapshot	0	setup	arg= imp=g8
+flags	snapshot	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=len108
+flags	snapshot roi	0	setup	arg= imp=g8
+flags	snapshot roi	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=null snap=len108
+flags	done	0	setup	arg= imp=g8
+flags	no image required	0	setup	arg= imp=g8
+flags	no image required	1	run	ip=null
+flags	roi required	0	setup	arg= imp=g8
+flags	roi required	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=null snap=null
+flags	stack required single	0	setup	arg= imp=g8
+flags	stack required stack	0	setup	arg= imp=st8
+flags	stack required stack	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	stack no does_stacks	0	setup	arg= imp=st8
+flags	stack no does_stacks	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	single does_stacks	0	setup	arg= imp=g8
+flags	single does_stacks	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	stack does_stacks	0	setup	arg= imp=st8
+flags	stack does_stacks	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	stack does_stacks	2	run	cls=ByteProcessor slice=2 roi=0,0,12,9 mask=null snap=null
+flags	stack does_stacks	3	run	cls=ByteProcessor slice=3 roi=0,0,12,9 mask=null snap=null
+flags	stack does_stacks roi	0	setup	arg= imp=st8
+flags	stack does_stacks roi	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=null snap=null
+flags	stack does_stacks roi	2	run	cls=ByteProcessor slice=2 roi=2,1,7,6 mask=null snap=null
+flags	stack does_stacks roi	3	run	cls=ByteProcessor slice=3 roi=2,1,7,6 mask=null snap=null
+flags	stack parallel	0	setup	arg= imp=st8
+flags	stack parallel	1	run	cls=ByteProcessor slice=3 roi=0,0,12,9 mask=null snap=null
+flags	stack parallel	2	run	cls=ByteProcessor slice=2 roi=0,0,12,9 mask=null snap=null
+flags	stack parallel	3	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	stack parallel images	0	setup	arg= imp=st8
+flags	stack parallel images	1	run	cls=ByteProcessor slice=1 roi=0,0,12,1 mask=null snap=null
+flags	stack parallel images	2	run	cls=ByteProcessor slice=1 roi=0,2,12,1 mask=null snap=null
+flags	stack parallel images	3	run	cls=ByteProcessor slice=1 roi=0,1,12,1 mask=null snap=null
+flags	stack parallel images	4	run	cls=ByteProcessor slice=1 roi=0,3,12,1 mask=null snap=null
+flags	stack parallel images	5	run	cls=ByteProcessor slice=1 roi=0,8,12,1 mask=null snap=null
+flags	stack parallel images	6	run	cls=ByteProcessor slice=1 roi=0,4,12,1 mask=null snap=null
+flags	stack parallel images	7	run	cls=ByteProcessor slice=1 roi=0,6,12,1 mask=null snap=null
+flags	stack parallel images	8	run	cls=ByteProcessor slice=1 roi=0,7,12,1 mask=null snap=null
+flags	stack parallel images	9	run	cls=ByteProcessor slice=2 roi=0,0,12,1 mask=null snap=null
+flags	stack parallel images	10	run	cls=ByteProcessor slice=2 roi=0,1,12,1 mask=null snap=null
+flags	stack parallel images	11	run	cls=ByteProcessor slice=2 roi=0,2,12,1 mask=null snap=null
+flags	stack parallel images	12	run	cls=ByteProcessor slice=2 roi=0,8,12,1 mask=null snap=null
+flags	stack parallel images	13	run	cls=ByteProcessor slice=2 roi=0,3,12,1 mask=null snap=null
+flags	stack parallel images	14	run	cls=ByteProcessor slice=2 roi=0,6,12,1 mask=null snap=null
+flags	stack parallel images	15	run	cls=ByteProcessor slice=2 roi=0,4,12,1 mask=null snap=null
+flags	stack parallel images	16	run	cls=ByteProcessor slice=2 roi=0,7,12,1 mask=null snap=null
+flags	stack parallel images	17	run	cls=ByteProcessor slice=2 roi=0,5,12,1 mask=null snap=null
+flags	stack parallel images	18	run	cls=ByteProcessor slice=3 roi=0,0,12,1 mask=null snap=null
+flags	stack parallel images	19	run	cls=ByteProcessor slice=3 roi=0,1,12,1 mask=null snap=null
+flags	stack parallel images	20	run	cls=ByteProcessor slice=3 roi=0,2,12,1 mask=null snap=null
+flags	stack parallel images	21	run	cls=ByteProcessor slice=3 roi=0,3,12,1 mask=null snap=null
+flags	stack parallel images	22	run	cls=ByteProcessor slice=3 roi=0,8,12,1 mask=null snap=null
+flags	stack parallel images	23	run	cls=ByteProcessor slice=3 roi=0,5,12,1 mask=null snap=null
+flags	stack parallel images	24	run	cls=ByteProcessor slice=3 roi=0,4,12,1 mask=null snap=null
+flags	stack parallel images	25	run	cls=ByteProcessor slice=3 roi=0,7,12,1 mask=null snap=null
+flags	stack parallel images	26	run	cls=ByteProcessor slice=3 roi=0,6,12,1 mask=null snap=null
+flags	convert to float	0	setup	arg= imp=g8
+flags	convert to float	1	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	convert to float rgb	0	setup	arg= imp=rgb
+flags	convert to float rgb	1	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	convert to float rgb	2	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	convert to float rgb	3	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	convert to float f32	0	setup	arg= imp=f32
+flags	convert to float f32	1	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	final processing	0	setup	arg= imp=g8
+flags	final processing	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	final processing	2	setup	arg=final imp=g8
+flags	no image no required	0	setup	arg= imp=g8
+flags	no image no required	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	no image at all	0	setup	arg= imp=null
+flags	locked same thread	0	setup	arg= imp=g8
+flags	locked same thread	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+flags	locked other thread	0	setup	arg= imp=g8
+write	write plain	0	setup	arg= imp=g8
+write	write plain	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=len108
+write	write no undo	0	setup	arg= imp=g8
+write	write no undo	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+write	write roi	0	setup	arg= imp=g8
+write	write roi	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=null snap=len108
+write	write masking	0	setup	arg= imp=g8
+write	write masking	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=7x6:001110011111111111111111111111111110011100 snap=len108
+write	write masking no snapshot flag	0	setup	arg= imp=g8
+write	write masking no snapshot flag	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=7x6:001110011111111111111111111111111110011100 snap=len108
+write	write snapshot	0	setup	arg= imp=g8
+write	write snapshot	1	run	cls=ByteProcessor slice=1 roi=2,1,7,6 mask=null snap=len108
+write	write keep threshold	0	setup	arg= imp=g8
+write	write keep threshold	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=len108
+write	write 16	0	setup	arg= imp=g16
+write	write 16	1	run	cls=ShortProcessor slice=1 roi=0,0,12,9 mask=null snap=len108
+write	write stack	0	setup	arg= imp=st8
+write	write stack	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+write	write stack	2	run	cls=ByteProcessor slice=2 roi=0,0,12,9 mask=null snap=null
+write	write stack	3	run	cls=ByteProcessor slice=3 roi=0,0,12,9 mask=null snap=null
+write	write stack parallel	0	setup	arg= imp=st8
+write	write stack parallel	1	run	cls=ByteProcessor slice=3 roi=0,0,12,9 mask=null snap=null
+write	write stack parallel	2	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+write	write stack parallel	3	run	cls=ByteProcessor slice=2 roi=0,0,12,9 mask=null snap=null
+write	write stack clears undo	0	setup	arg= imp=st8
+write	write stack clears undo	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+write	write stack clears undo	2	run	cls=ByteProcessor slice=2 roi=0,0,12,9 mask=null snap=null
+write	write stack clears undo	3	run	cls=ByteProcessor slice=3 roi=0,0,12,9 mask=null snap=null
+write	write stack keeps undo	0	setup	arg= imp=st8
+write	write stack keeps undo	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+write	write stack keeps undo	2	run	cls=ByteProcessor slice=2 roi=0,0,12,9 mask=null snap=null
+write	write stack keeps undo	3	run	cls=ByteProcessor slice=3 roi=0,0,12,9 mask=null snap=null
+write	prior undo slot	0	setup	arg= imp=g8
+write	prior undo slot	1	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext plain	0	setup	arg= imp=g8
+ext	ext plain	1	showDialog	command=ext plain pfr=true
+ext	ext plain	2	setNPasses	n=1
+ext	ext plain	3	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext cancel	0	setup	arg= imp=g8
+ext	ext cancel	1	showDialog	command=ext cancel pfr=true
+ext	ext dialog widens	0	setup	arg= imp=g8
+ext	ext dialog widens	1	showDialog	command=ext dialog widens pfr=true
+ext	ext dialog widens	2	setNPasses	n=1
+ext	ext dialog widens	3	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=len108
+ext	ext stack	0	setup	arg= imp=st8
+ext	ext stack	1	showDialog	command=ext stack pfr=true
+ext	ext stack	2	setNPasses	n=3
+ext	ext stack	3	run	cls=ByteProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext stack	4	run	cls=ByteProcessor slice=2 roi=0,0,12,9 mask=null snap=null
+ext	ext stack	5	run	cls=ByteProcessor slice=3 roi=0,0,12,9 mask=null snap=null
+ext	ext convert to float	0	setup	arg= imp=rgb
+ext	ext convert to float	1	showDialog	command=ext convert to float pfr=true
+ext	ext convert to float	2	setNPasses	n=3
+ext	ext convert to float	3	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext convert to float	4	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext convert to float	5	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext stack convert to float	0	setup	arg= imp=rgb
+ext	ext stack convert to float	1	showDialog	command=ext stack convert to float pfr=true
+ext	ext stack convert to float	2	setNPasses	n=3
+ext	ext stack convert to float	3	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext stack convert to float	4	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext stack convert to float	5	run	cls=FloatProcessor slice=1 roi=0,0,12,9 mask=null snap=null
+ext	ext no image required	0	setup	arg= imp=g8
+ext	ext no image required	1	showDialog	command=ext no image required pfr=true
+ext	ext no image required	2	run	ip=null
+ext	ext setup done	0	setup	arg= imp=g8
+refuse	refuse no image	0	setup	arg= imp=null
+refuse	refuse wrong type one	0	setup	arg= imp=g8
+refuse	refuse wrong type two	0	setup	arg= imp=g8
+refuse	refuse wrong type four	0	setup	arg= imp=g8
+refuse	refuse roi required	0	setup	arg= imp=g8
+refuse	refuse stack required	0	setup	arg= imp=g8
+refuse	refuse wrong type both 8 bit	0	setup	arg= imp=g16
+dialog	dialog plain	0	Label	text=Prominence > bounds=18,46,91,23
+dialog	dialog plain	1	TextField	text=10.00 cols=4 bounds=109,46,52,23
+dialog	dialog plain	2	Checkbox	text=Strict bounds=38,87,46,23 state=false
+dialog	dialog plain	3	Checkbox	text=Exclude edge maxima bounds=38,110,140,23 state=false
+dialog	dialog plain	4	Checkbox	text=Light background bounds=38,133,114,23 state=false
+dialog	dialog plain	5	Label	text=Output type: bounds=31,161,78,23
+dialog	dialog plain	6	Choice	text=Single Points|Maxima Within Tolerance|Segmented Particles|Point Selection|List|Count sel=3 bounds=109,162,165,22
+dialog	dialog plain	7	Checkbox	text=Preview point selection bounds=38,189,145,23 state=false
+dialog	dialog plain	8	Label	text=     bounds=38,222,236,23
+dialog	dialog thresholded	0	Label	text=Prominence > bounds=18,46,91,23
+dialog	dialog thresholded	1	TextField	text=10.00 cols=4 bounds=109,46,52,23
+dialog	dialog thresholded	2	Checkbox	text=Strict bounds=38,87,46,23 state=false
+dialog	dialog thresholded	3	Checkbox	text=Exclude edge maxima bounds=38,110,140,23 state=false
+dialog	dialog thresholded	4	Checkbox	text=Above lower threshold bounds=38,133,140,23 state=false
+dialog	dialog thresholded	5	Checkbox	text=Light background bounds=38,156,114,23 state=false
+dialog	dialog thresholded	6	Label	text=Output type: bounds=31,184,78,23
+dialog	dialog thresholded	7	Choice	text=Single Points|Maxima Within Tolerance|Segmented Particles|Point Selection|List|Count sel=3 bounds=109,185,165,22
+dialog	dialog thresholded	8	Checkbox	text=Preview point selection bounds=38,212,145,23 state=false
+dialog	dialog thresholded	9	Label	text=     bounds=38,245,236,23
+dialog	dialog float	0	Label	text=Prominence > bounds=18,46,91,23
+dialog	dialog float	1	TextField	text=10.00 cols=4 bounds=109,46,52,23
+dialog	dialog float	2	Checkbox	text=Strict bounds=38,87,46,23 state=false
+dialog	dialog float	3	Checkbox	text=Exclude edge maxima bounds=38,110,140,23 state=false
+dialog	dialog float	4	Checkbox	text=Light background bounds=38,133,114,23 state=false
+dialog	dialog float	5	Label	text=Output type: bounds=31,161,78,23
+dialog	dialog float	6	Choice	text=Single Points|Maxima Within Tolerance|Segmented Particles|Point Selection|List|Count sel=3 bounds=109,162,165,21
+dialog	dialog float	7	Checkbox	text=Preview point selection bounds=38,189,145,23 state=false
+dialog	dialog float	8	Label	text=     bounds=38,222,236,23
+dialog	dialog unit	0	Label	text=Prominence > bounds=18,46,91,23
+dialog	dialog unit	1	Panel	text=- bounds=109,46,107,23
+dialog	dialog unit	2	Panel/TextField	text=10.00 cols=4 bounds=0,0,52,23
+dialog	dialog unit	3	Panel/Label	text= micron bounds=52,0,55,23
+dialog	dialog unit	4	Checkbox	text=Strict bounds=38,87,46,23 state=false
+dialog	dialog unit	5	Checkbox	text=Exclude edge maxima bounds=38,110,140,23 state=false
+dialog	dialog unit	6	Checkbox	text=Light background bounds=38,133,114,23 state=false
+dialog	dialog unit	7	Label	text=Output type: bounds=31,161,78,23
+dialog	dialog unit	8	Choice	text=Single Points|Maxima Within Tolerance|Segmented Particles|Point Selection|List|Count sel=3 bounds=109,162,165,22
+dialog	dialog unit	9	Checkbox	text=Preview point selection bounds=38,189,145,23 state=false
+dialog	dialog unit	10	Label	text=     bounds=38,222,236,23

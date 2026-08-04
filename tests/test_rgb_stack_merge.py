@@ -643,7 +643,10 @@ def test_the_row_runs_where_three_neighbouring_filters_still_refuse():
     assert factory is rgbm.RGBStackMerge
     assert arg == "", "the props value is a bare class name — color02"
     assert "Merge Channels..." not in executer.MECHANISM_GAPS
-    assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
+    # Two mechanisms since #106 built `PlugInFilterRunner`: the four rows behind it re-formed
+    # behind `GUI.newNonBlockingDialog` and `ij.io.SaveDialog`.
+    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
+                                                     "ij.io.SaveDialog"}
 
 
 def test_one_arm_refuses_by_name_and_it_names_its_own_class():

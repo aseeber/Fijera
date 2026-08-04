@@ -10,7 +10,7 @@ and every *"cannot be verified without a running Fiji"* caveat in the documents
 rested on that. **Prefer measuring to reading** — and where a document disagrees
 with a running Fiji, Fiji wins: correct the document in place.
 
-## Five techniques, cheapest one that answers the actual question
+## Six techniques, cheapest one that answers the actual question
 
 ### 1. Run the real thing
 
@@ -775,6 +775,52 @@ write-up that called the result "measured" without splitting it would be claimin
 part this cannot reach. See [`drag-and-drop.md`](../wayfinder/drag-and-drop.md) §2, and
 §7 for the residue.
 
+### 6. Write the collaborator, when the subject is a *mechanism*
+
+Techniques 1-3 run ij1's code and read what came out. That does not work when the thing
+being measured is a **mechanism** — a class whose whole behaviour is decided by what its
+collaborator declares. `ij.plugin.filter.PlugInFilterRunner` is the case
+([#106](https://github.com/aseeber/PyFiji/issues/106)): everything it does turns on the
+twenty capability bits `PlugInFilter.setup()` returns, and PyFiji's four transcribed filters
+return five distinct words between them. Driving the runner through them leaves most of its
+routing unreached and mixes two questions — *is the routing right* and *is the filter right*.
+
+**Nashorn implements a Java interface from an object literal**, so under technique 3's `jjs`
+you can hand ij1 a collaborator you wrote:
+
+```js
+var filter = new PlugInFilter() {
+    setup: function (arg, imp) { steps.push(["setup", arg]); return FLAGS; },
+    run:   function (ip)       { steps.push(["run", describe(ip)]); }
+};
+new PlugInFilterRunner(filter, "Probe", "");     // the real runner, driven
+```
+
+`FLAGS` becomes a swept parameter and the filter becomes the **recorder**. Two things follow
+that no other technique gives:
+
+* **Every branch is reachable from one specimen set.** `CONVERT_TO_FLOAT`,
+  `STACK_REQUIRED`, `FINAL_PROCESSING` and `NO_UNDO_RESET` are measured even though no
+  transcribed filter sets them.
+* **The observable is the call sequence**, which is the only observable a mechanism has.
+  Nothing on screen distinguishes *"ran once per slice"* from *"ran once"*, and no scalar
+  column does either, so the reference records what was called, in order, with the roi, mask
+  and snapshot that were on the processor at each call.
+
+Then write the **same** collaborator in Python against PyFiji's mechanism, so the synthetic
+one is the test double on both sides. That is what turns a branch nothing reaches into a
+branch discriminated cell by cell, rather than code that exists because the source has it —
+`CONTEXT.md`'s fifteenth caution, avoided rather than apologised for.
+
+`ExtendedPlugInFilter` works the same way: add `showDialog` and `setNPasses` to the literal
+and the runner calls them. Its return value **replaces** the flags, which is measurable and
+would not be guessable.
+
+Two limits. The interface's methods have to be implementable from JS — a method wanting a
+Java array or an inner class is awkward — and a package-private static (`MaximumFinder`'s
+`outputTypeNames`) is unreadable as a property and needs `getDeclaredField` +
+`setAccessible`. Both are cheaper than the alternative.
+
 ## Reference pixels
 
 Three kinds — **widget** (a real ij1 component painted into a `BufferedImage`;
@@ -784,7 +830,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the eighty-two standing cautions that
+files without Fiji or Python being the judge). And the eighty-three standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

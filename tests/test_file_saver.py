@@ -616,14 +616,19 @@ def test_a_virtual_stack_is_refused_at_both_ends():
 # ---------------------------------------------------------------------------
 # 6. the row
 # ---------------------------------------------------------------------------
-def test_the_row_refuses_at_plug_in_filter_runner_and_the_class_is_transcribed():
-    """`File ▸ Save As ▸ Tiff...` is `MECHANISM_GAPS`' second entry.
+def test_the_row_refuses_at_a_save_dialog_and_the_class_is_transcribed():
+    """`File ▸ Save As ▸ Tiff...` still refuses, and **#106 moved the reason one step in.**
 
     The discipline that table states: a label lands there when its ij1 class exists.
-    `ij1/writer.py` is that class, `setup` returns ij1's own flags, and the gap a click
-    hits first is the runner.
+    `ij1/writer.py` is that class and `setup` returns ij1's own flags. What changed is the
+    gap: this test asserted `"PlugInFilterRunner"` until the runner was built, and the honest
+    answer now is `ij.io.SaveDialog` — `Writer` is a plain `PlugInFilter`, so a click reaches
+    `Writer.run`, and the no-argument `saveAsTiff()` behind it has nowhere to ask for a path.
+
+    Renamed with the value, because a test whose *name* names the old mechanism is the drift
+    `CONTEXT.md`'s thirty-second caution is about.
     """
-    assert executer.MECHANISM_GAPS["Tiff..."] == "PlugInFilterRunner"
+    assert executer.MECHANISM_GAPS["Tiff..."] == "ij.io.SaveDialog"
     w = writer.Writer()
     # **159, and this line asserted 63 until #87.** `NO_CHANGES` is 128
     # (`PlugInFilter.java:57`) and #89 transcribed the bit's position in the list. The
