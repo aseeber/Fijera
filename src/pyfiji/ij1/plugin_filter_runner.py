@@ -1,0 +1,730 @@
+"""TRANSCRIPTION — ij/plugin/filter/PlugInFilterRunner.java, the door between a click
+and a `PlugInFilter`.
+
+[ADR 0014](../../../docs/adr/0014-evidence-tiers.md) measures this as *"the single
+largest mechanism at 105 rows across 33 classes"*, and until #106 it was the last one of
+that size unbuilt: `ij1/plugin_filter.py` had the twenty flag bits with **nothing that
+read them**, and four transcribed filters whose arithmetic was asserted against 3,000-odd
+reference cells while every one of their menu rows still refused.
+
+Reference: `docs/wayfinder/pfr-reference.tsv` and `-trace.tsv`, measured from ij1 1.54p
+itself; findings in `docs/wayfinder/plugin-filter-runner.md`. The row and cell counts live in
+`tests/test_plugin_filter_runner.py`, which asserts them — a number in prose here would go
+stale the first time a row is added, and four were added by the mutation pass alone
+(`CONTEXT.md`'s thirty-second caution).
+
+WHAT A RUNNER IS, AND WHY IT COULD NOT BE MEASURED THROUGH A FILTER
+==================================================================
+
+Everything this class does is decided by the flag word `setup()` returns. PyFiji's four
+transcribed filters return **five** distinct words between them, all of them
+`DOES_ALL`-based, so measuring the runner through them would have left most of its
+routing unreached — and would have mixed two questions, *is the routing right* and *is
+the filter right*.
+
+So `tools/pfr_reference.js` writes a filter **in JavaScript**, whose `setup` returns a
+swept flag word and whose `run` records what it was handed. Nashorn implements a Java
+interface from an object literal, so that filter is a real `PlugInFilter` and the real
+runner drives it. `tools/pfr_survey.py` builds the same filter in Python against this
+class. **The synthetic filter is the test double on both sides**, which is what makes a
+branch no transcribed filter reaches still discriminated cell by cell rather than being
+inert code that looks like coverage (`CONTEXT.md`'s fifteenth caution).
+
+NO `ImageProcessor`, SO THE FOUR THINGS `ip` CARRIES ARE KEYWORDS
+================================================================
+
+ij1's runner is written against a **mutable** `ImageProcessor`: it calls `ip.snapshot()`,
+`ip.setRoi(roi)`, `ip.getMask()`, `ip.setPixels(i, fp)` and `ip.reset(mask)`, and the
+filter reads the roi and the mask back off the same object.
+[ADR 0007](../../../docs/adr/0007-image-data-model.md) declined that object and
+[#96](https://github.com/aseeber/PyFiji/issues/96) is open on what a class below the
+command level gets instead. This ticket does not decide that question; it takes the shape
+the four transcribed filters already have — `maximum_finder.find_maxima(plane, …, roi=,
+mask=)` and `gaussian_blur.run(plane, roi=, snapshot=)` — and makes it the mechanism's
+interface:
+
+    setup(arg, imp) -> flags
+    show_dialog(imp, command, pfr) -> flags        # ExtendedPlugInFilter only
+    set_n_passes(n)                               # ExtendedPlugInFilter only
+    run(plane, *, roi, mask, snapshot) -> Plane | None
+
+`run` **returns** the new plane where ij1's mutates `ip`, and returns `None` for a filter
+that changed nothing. That is not a free choice: `image_processor.Plane` is frozen, and
+the alternative — putting a mutable roi, mask and snapshot on a value object four blitter
+paths share — is the widening `Plane`'s own docstring refuses.
+
+`None` and `NO_CHANGES` must agree, and the runner checks it. ij1 sets `ipChanged` from
+the **flags** and not from anything the filter said (`:264`), so a filter that clears
+`NO_CHANGES` and returns nothing would leave ij1 marking the image dirty and writing back
+pixels it never received. Here that raises, because it is a contract error rather than a
+divergence.
+
+**Two of the four transcribed filters have narrower `run` signatures and are not widened
+here.** `image_math.run(plane)` and `gaussian_blur.run(plane, roi, snapshot)` are
+unreachable through this class today — both refuse inside `show_dialog`, one step earlier
+— so widening them would add parameters nothing passes, which is Speculative Generality
+at the exact seam this module exists to define. `reachable_filters` below is the list that
+is asserted, so the day one of those dialogs lands, the test says what has to move.
+
+WHAT IS BUILT AND WHAT IS NAMED
+===============================
+
+Built: the constructor's whole spine — `setup`, the type gate, the lock, `showDialog`,
+`DONE` at both places it can arrive, the single-image path with its snapshot and undo
+bookkeeping, the stack loop, `PARALLELIZE_STACKS`' thread split, `CONVERT_TO_FLOAT`'s
+per-channel conversion, `SUPPORTS_MASKING`'s reset, `FINAL_PROCESSING`, and
+`getSliceNumber`'s per-thread table.
+
+Two of those branches are transcribed with **no input able to reach them**, and both are
+recorded rather than trusted: `PARALLELIZE_IMAGES` clearing `PARALLELIZE_STACKS` (the
+combination refuses in `_process_one_image` before the clearing can matter), and the mask
+reset at `:271-275` (`mask_of` refuses first). `plugin-filter-runner.md` §17 lists every
+branch the mutation pass proved indistinguishable and why, which is the honest form of
+*"built"* for a mechanism whose collaborators are not all here yet.
+
+NOT TRANSCRIBED, each named rather than stubbed:
+
+  * **The preview thread** — `runPreview` (`:483`), `killPreview` (`:559`),
+    `waitForPreviewDone` (`:572`) and the `KEEP_PREVIEW` keep-path at `:71-80`. What a
+    preview *shows* for the one row this ticket wires is a `PointRoi`
+    (`MaximumFinder.java:780-785`), which PyFiji has no class for and #106 explicitly
+    leaves out — so the machinery would drive a filter whose preview output cannot be
+    displayed. `set_dialog` and `dialog_item_changed` **are** built, because they are the
+    half of the contract `GenericDialog.add_preview_checkbox` needs in order to exist at
+    all, and `dialog_item_changed` names the gap where it would start the thread.
+  * **`PARALLELIZE_IMAGES`** and `processImageUsingThreads`/`processChannelUsingThreads`/
+    `duplicateProcessor`/`interruptRoiThreads` (`:278-374`). Two reasons, and the second
+    is the one that decided it. ij1 splits the roi into row bands and hands each a
+    `(ImageProcessor)ip.clone()` — a *shallow* clone, so every band writes into the one
+    shared pixel array, which is not a thing a returned frozen `Plane` can do. And the
+    number of bands is `Prefs.getThreads()`, so the observable is the measuring machine's
+    core count: the reference's `stack parallel images` row records **27** `run` calls for
+    3 slices on a 24-core box and would record a different number anywhere else. No filter
+    PyFiji has transcribed sets the bit; `PARALLELIZE_STACKS` is built because its answer
+    does not depend on the split.
+  * **`Roi.getMask()` for a non-rectangular selection.** `SUPPORTS_MASKING` needs the
+    rasterised shape, and PyFiji has no oval or polygon rasteriser — #96 names that
+    question and its `fillOval`-against-`skimage.draw.disk` sub-question is the same one.
+    `mask_of` below refuses by name, so the *rectangular* masking path (where ij1's own
+    `getMask` returns null, and the reference confirms it) is complete and the other one
+    says what it wants.
+  * **`prepareProcessor`'s threshold carry** (`:214-222`) — a stack slice inherits the
+    displayed slice's min/max threshold. PyFiji models a threshold as a flag on the
+    `ImagePlus` (`is_threshold`) and not as a per-slice pair, so there is nothing to
+    carry; and `resetBinaryThreshold` (`:123`) has nothing to reset for the same reason.
+  * **`ip.setLineWidth(Line.getWidth())`** (`:190`) — drawing, and ij1's own comment says
+    it exists only because `stack.getProcessor` skips what `imp.getProcessor` does.
+  * **`roi.endPaste()`** (`:56`) — the clipboard, which PyFiji has none of.
+  * **`Undo`'s `ColorProcessor` exception** (`:109`): `disableUndo` is overridden when the
+    processor is a `ColorProcessor` **and a window titled "B&C" is open**. PyFiji has no
+    `WindowManager.get_window(title)` and no `ContrastAdjuster` window, so the second term
+    is always false; the first is transcribed and the pair is named here.
+  * **`win.running`/`win.running2`** (`:173-177`) — the two flags an `ImageWindow` uses to
+    stop an animation. `ui/` has no equivalent.
+  * **Escape polling.** `IJ.escapePressed()` is read at `:161`, `:163` and `:200`, and
+    `IJ.resetEscape()` called at `:127`. The reset and the reads are transcribed; nothing
+    in PyFiji can set the flag mid-run yet, which is the same state `maximum_finder`
+    records for its own seven interrupt checks.
+  * **`IJ.showTime`'s string** (`:167`). The call is made; what it prints carries a wall
+    clock, so no reference row can hold it — `IJ.show_time`'s own docstring says why it
+    takes elapsed seconds rather than a start timestamp. In ij1 it is skipped in batch
+    mode entirely (`IJ.java:964-965`), which is why the reference has no cell for it.
+"""
+from __future__ import annotations
+
+import threading
+import time
+
+import numpy as np
+
+from pyfiji.ij1 import image_processor, plugin_filter, prefs, undo
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+
+#: The filters this class can drive today, by module-qualified name. **Asserted, not
+#: documented**: `maximum_finder.MaximumFinder` is the only one whose `run` takes the
+#: keyword contract this module defines, and the other three refuse one step earlier
+#: inside `show_dialog`. A test compares this against every transcribed `ij/plugin/filter`
+#: class, so a filter that grows a dialog without widening its `run` fails here rather
+#: than at a click.
+REACHABLE_FILTERS = ("pyfiji.ij1.maximum_finder.MaximumFinder",)
+
+
+def wrong_type(flags, cmd):
+    """`wrongType`, `:419-427` — the message, built from the flags.
+
+    The list is the types the filter **accepts**, in bit order, one tab-indented line
+    each, and the whole thing goes to `IJ.error(String)` with no title. Two things the
+    reference settled that reading would not:
+
+      * **The longest reachable message is four lines, not five.** The gate only calls
+        this when the image's own type is *not* among the declared ones, and the `switch`
+        at `:387-408` has five cases — so a filter declaring all five is never refused
+        and `DOES_ALL` cannot produce a message at all.
+      * `IJ.error(msg)` with a null title means `abortMacro` is **false**
+        (`IJ.java:843`), so the refusal does not abort a macro the way
+        `IJ.error(title, msg)` does. The three other refusals below all pass a title.
+    """
+    s = f'"{cmd}" requires an image of type:\n \n'                   # :420
+    if flags & plugin_filter.DOES_8G:                                # :421
+        s += "\t8-bit grayscale\n"
+    if flags & plugin_filter.DOES_8C:                                # :422
+        s += "\t8-bit color\n"
+    if flags & plugin_filter.DOES_16:                                # :423
+        s += "\t16-bit grayscale\n"
+    if flags & plugin_filter.DOES_32:                                # :424
+        s += "\t32-bit (float) grayscale\n"
+    if flags & plugin_filter.DOES_RGB:                               # :425
+        s += "\tRGB color\n"
+    IJ.error(s)                                                      # :426
+    return s
+
+
+#: `ImagePlus.getType()`'s five values against the bit each one demands, `:387-408`. A
+#: table rather than five `if`s, because ij1's `switch` has no `default` and the mapping
+#: is the whole of the gate — `test_plugin_filter_runner` sweeps 6x5 against the
+#: reference's `flags` group, which is ADR 0014's "every row, not one per code path"
+#: applied to a mechanism.
+#:
+#: **`COLOR_256` passes in none of the thirty measured cells**, and that is a property of
+#: `ImagePlus` rather than of this table: `imageType` starts at `GRAY8` and
+#: `setProcessor`'s `ByteProcessor` arm leaves it there, so an 8-bit image with a colour
+#: LUT answers `GRAY8` however colourful its palette. The only writers of `COLOR_256` are
+#: `ImageConverter`, `FileOpener` and `Opener` reading an indexed file, and no reference
+#: specimen comes from one. The row is here because the *mapping* is asserted; the reason
+#: it is never taken is recorded so nobody reads the gap as coverage.
+_TYPE_BIT = {
+    0: plugin_filter.DOES_8G,       # ImagePlus.GRAY8
+    1: plugin_filter.DOES_16,       # ImagePlus.GRAY16
+    2: plugin_filter.DOES_32,       # ImagePlus.GRAY32
+    3: plugin_filter.DOES_8C,       # ImagePlus.COLOR_256
+    4: plugin_filter.DOES_RGB,      # ImagePlus.COLOR_RGB
+}
+
+
+def check_image_plus(imp, flags, cmd):
+    """`checkImagePlus`, `:379-415` — whether this image may be filtered at all.
+
+    Four refusals in one method, and the order matters because each returns: no image,
+    wrong type, no selection, not a stack. `IJ.noImage()` and the three `IJ.error` calls
+    are the only things a user sees when a row declines, so the strings are measured
+    rather than written (the `refuse` group).
+    """
+    image_required = (flags & plugin_filter.NO_IMAGE_REQUIRED) == 0   # :380
+    if image_required and imp is None:                                # :381-382
+        IJ.no_image()
+        return False
+    if not image_required:                                            # :383's `if`
+        return True
+    bit = _TYPE_BIT.get(imp.image_type)                               # :386-408
+    if bit is not None and (flags & bit) == 0:
+        wrong_type(flags, cmd)
+        return False
+    if (flags & plugin_filter.ROI_REQUIRED) and imp.roi is None:      # :409-410
+        IJ.error(cmd, "This command requires a selection")
+        return False
+    if (flags & plugin_filter.STACK_REQUIRED) and imp.stack_size() == 1:  # :411-412
+        IJ.error(cmd, "This command requires a stack")
+        return False
+    return True                                                       # :414
+
+
+def mask_of(imp):
+    """`imp.getMask()` for the runner's purposes, and the one absence it names.
+
+    ij1's `ImagePlus.getMask()` returns `roi.getMask()` — `null` for a rectangle and a
+    rasterised `ByteProcessor` the size of the bounding box for every other area type.
+    The rectangular half is complete and is what the reference's `masking rect` row
+    records (`mask=null`); the other half wants a rasteriser PyFiji does not have.
+    """
+    roi = None if imp is None else imp.roi
+    if roi is None or not roi.is_area():
+        return None
+    from pyfiji.ij1.roi import RECTANGLE
+
+    if roi.type == RECTANGLE:
+        return None                     # ij1's own answer: a rectangle has no mask
+    raise NotTranscribed(
+        "SUPPORTS_MASKING on a non-rectangular selection needs Roi.getMask(), which "
+        "rasterises the shape into a ByteProcessor; PyFiji has no oval or polygon "
+        "rasteriser (issue #96 names that question). The rectangular case is built and "
+        "is null in ij1 too")
+
+
+class PlugInFilterRunner:
+    """`PlugInFilterRunner`, `:12-633`. **Constructing it runs the filter.**
+
+    ij1 does all the work in the constructor and keeps the object only so the dialog's
+    preview can call back into it (`setDialog`, `dialogItemChanged`) and so the filter can
+    ask which slice it is on (`getSliceNumber`). Reproduced as a constructor for that
+    reason rather than tidied into a `run()` method: `GenericDialog.add_preview_checkbox`
+    is handed `this` from inside `showDialog`, which is itself called from the constructor,
+    so a half-built object being useful is part of the contract.
+
+    `imp` comes from `WindowManager` and is not a parameter, exactly as at `:47` — ADR
+    0008's rule that a command reaches its world through statics. A test sets the temp
+    current image for its thread, which is what `Executer.start` does for a click.
+    """
+
+    def __init__(self, the_filter, command, arg=""):
+        self.command = command                                       # :46
+        self.the_filter = the_filter                                 # :45
+        self.imp = WindowManager.current_image                       # :47
+        #: `:25`. Set from the **flags** at `:258`/`:264`, never from what the filter
+        #: returned; see the module docstring on why that distinction is checked here.
+        self.ip_changed = False
+        #: `:26` — the slice the preview already did, so the stack loop can skip it. Always
+        #: 0 here: only the preview path writes it.
+        self.processed_as_preview = 0
+        self.snapshot_pixels = None                                  # :27
+        self.slices_for_thread = {}                                  # :28
+        #: `:30`, and ij1's one field with no `private` — the filter reads it through
+        #: `getSliceNumber()`. Keyed by thread, and locked, because the stack loop's
+        #: background threads write it concurrently.
+        self.slice_for_thread = {}
+        self._slice_lock = threading.Lock()
+        self.n_passes = 0                                            # :31
+        self.pass_ = 0                                               # :32
+        self.do_stack = False                                        # :33
+        self.gd = None                                               # :22
+        self.preview_checkbox = None                                 # :23
+        self.preview_checkbox_on = False                             # :18
+        self.preview_time = 0                                        # :24
+        #: NOT an ij1 field. The runner's record of every `run(...)` call and what was on
+        #: the plane when it made it — the one thing a filter cannot record about itself,
+        #: since it is handed the roi and the mask rather than asked for them.
+        #:
+        #: **`run` and nothing else.** `setup`, `show_dialog` and `set_n_passes` are all
+        #: recorded by the *filter* in `tools/pfr_survey.py`, so a runner that also logged
+        #: them produced each one twice and the merged sequence read
+        #: `...>run>run>run>setNPasses`. A mechanism's observable is its call sequence, so
+        #: the two halves have to partition it rather than overlap.
+        self.trace = []
+
+        self.flags = the_filter.setup(arg, self.imp)                  # :48
+        if self.flags & plugin_filter.DONE:                           # :49
+            return
+        if not check_image_plus(self.imp, self.flags, command):        # :50
+            return
+        if self.flags & plugin_filter.NO_IMAGE_REQUIRED:               # :51-52
+            self.imp = None
+        if self.imp is not None:                                      # :54-60
+            # `roi.endPaste()` (`:56`) is the clipboard and is a named absence.
+            if not self.imp.lock():                                   # :57-58
+                return
+            self.n_passes = (image_processor.get_n_channels(self.imp.processor())
+                             if self.flags & plugin_filter.CONVERT_TO_FLOAT
+                             else 1)                                  # :59
+        if self._is_extended():                                       # :61
+            try:
+                self.flags = the_filter.show_dialog(                   # :63
+                    self.imp, command, self)
+            except NotTranscribed:
+                # ij1 catches `Exception` here and rethrows only `MACRO_CANCELED`
+                # (`:64-68`), swallowing everything else after `killPreview()`. PyFiji's
+                # own admission that a dialog is unbuilt must not be swallowed — the same
+                # reason `Executer.run` re-raises it by identity — so the image is
+                # unlocked first and the exception goes on. Three of the four transcribed
+                # filters arrive here.
+                if self.imp is not None:
+                    self.imp.unlock()
+                raise
+            # `:69-70`. Unreachable while the preview thread is unbuilt: nothing else in
+            # `showDialog` can leave a snapshot behind.
+            if self.snapshot_pixels is not None:
+                undo.Undo.setup(undo.FILTER, self.imp)
+            # `:71-80`, the `KEEP_PREVIEW` bracket, is the preview thread's and is named
+            # in the module docstring. With `previewThread` null, ij1's own `else` runs
+            # `killPreview()` (a no-op) and zeroes `previewTime`.
+            self.preview_time = 0                                     # :79
+        if self.flags & plugin_filter.DONE:                           # :82-85
+            if self.imp is not None:
+                self.imp.unlock()
+            return
+        if self.imp is None:                                          # :86-88
+            the_filter.run(None)
+            return
+
+        slices = self.imp.stack_size()                                # :91
+        if self.flags & plugin_filter.PARALLELIZE_IMAGES:              # :93-94
+            self.flags &= ~plugin_filter.PARALLELIZE_STACKS
+        self.do_stack = (slices > 1
+                         and bool(self.flags & plugin_filter.DOES_STACKS))  # :95
+        started = time.monotonic()                                    # :96, startTiming
+        if self.do_stack or self.processed_as_preview == 0:            # :97
+            self.pass_ = 0                                            # :100
+            if not self.do_stack:                                     # :101-123
+                self._one_slice()
+            else:
+                self._whole_stack(slices)
+        if (self.flags & plugin_filter.FINAL_PROCESSING                # :161-162
+                and not IJ.escape_pressed()):
+            the_filter.setup("final", self.imp)
+        if IJ.escape_pressed():                                       # :163-165
+            IJ.show_status(command + " INTERRUPTED")
+            IJ.show_progress(1.0)
+        else:
+            # `:167`. The string carries a wall clock and no reference row holds it; see
+            # the module docstring.
+            #
+            # **`preview_time` is in seconds here where ij1's is milliseconds**, and the
+            # two agree only because it is always 0 while the preview thread is unbuilt.
+            # `IJ.show_time` takes elapsed seconds (its own docstring says why), so the
+            # subtraction has to be in the same units — noted rather than left, because a
+            # preview thread that started writing milliseconds into it would make this
+            # line wrong by a factor of a thousand and the status string is the one thing
+            # no reference row can catch.
+            IJ.show_time(self.imp, time.monotonic() - started - self.preview_time,
+                         command + ": ", slices if self.do_stack else 1)
+        IJ.show_progress(1.0)                                         # :168
+        if self.ip_changed:                                           # :169-172
+            self.imp.changes = True
+            self.imp.repaint_window()                                 # :171, updateAndDraw
+        # `:173-177`'s `win.running`/`running2` are a named absence.
+        self.imp.unlock()                                             # :178
+
+    # ------------------------------------------------------------------ the two paths
+    def _one_slice(self):
+        """`:101-123` — a single image, or a stack the filter did not ask to iterate.
+
+        The snapshot rule is the subject: a filter that clears `NO_CHANGES` gets one
+        unless undo is disabled, and `disableUndo` is `Prefs.disableUndo || NO_UNDO`
+        (`:108`). `Prefs.disableUndo` has no load line and no preference bit at all, so
+        the left term is `False` in every session ij1 itself starts and the flag decides
+        it alone — which is the whole of what the reference's `write plain` /
+        `write no undo` pair separates (undo slot 1 against 0).
+        """
+        plane = self.imp.processor()                                  # :99
+        roi_rect, mask = self._prepare_processor(plane)               # :103
+        self._announce_slice_number(self.imp.current_slice)           # :104
+        if self._is_extended():                                      # :105-106
+            self.the_filter.set_n_passes(self.n_passes)
+        if (self.flags & plugin_filter.NO_CHANGES) == 0:              # :107-113
+            disable_undo = prefs.disable_undo or bool(
+                self.flags & plugin_filter.NO_UNDO)                   # :108
+            # `:109`'s `(ip instanceof ColorProcessor) && getWindow("B&C")!=null`
+            # override is a named absence; its second term is always false here.
+            if not disable_undo:
+                plane, self.snapshot_pixels = image_processor.snapshot(plane)
+        result = self._process_one_image(plane, roi_rect, mask,
+                                        self.snapshot_pixels)         # :114
+        if result is not None:
+            self._write_back(result)
+        if (self.flags & plugin_filter.NO_CHANGES) == 0:              # :115-121
+            if self.snapshot_pixels is not None:
+                undo.Undo.setup(undo.FILTER, self.imp)                # :118
+            else:
+                undo.Undo.reset()                                     # :120
+        # `:122-123`'s `ip.resetBinaryThreshold()` under `!NO_CHANGES && !KEEP_THRESHOLD`
+        # is a named absence: PyFiji has no per-processor binary threshold to reset.
+
+    def _whole_stack(self, slices):
+        """`:124-159` — one `run` per slice, optionally across threads.
+
+        Three things happen before any pixel moves, and the first is the one a reader
+        would not predict: **the undo slot is emptied** (`:125-126`), because a stack
+        filter has nothing to restore. `NO_UNDO_RESET` opts out, and that pair needs a
+        slot that already holds something to discriminate at all — the reference's
+        `write stack clears undo` / `write stack keeps undo` rows load one first for
+        exactly that reason.
+        """
+        if (self.flags & plugin_filter.NO_UNDO_RESET) == 0:            # :125-126
+            undo.Undo.reset()
+        IJ.reset_escape()                                             # :127
+        slices_to_do = (slices - 1 if self.processed_as_preview else slices)  # :128
+        self.n_passes *= slices_to_do                                 # :129
+        if self._is_extended():                                       # :130-131
+            self.the_filter.set_n_passes(self.n_passes)
+        threads = 1                                                   # :132
+        if self.flags & plugin_filter.PARALLELIZE_STACKS:              # :133-137
+            threads = prefs.get_threads()
+            if threads > slices_to_do:
+                threads = slices_to_do
+        start_slice = 1                                               # :138
+        workers = []
+        for i in range(1, threads):                                   # :139-147
+            end_slice = (slices_to_do * i) // threads                  # :140
+            if self.processed_as_preview and self.processed_as_preview <= end_slice:
+                end_slice += 1                                        # :141
+            worker = threading.Thread(
+                target=self._process_stack, args=(start_slice, end_slice),
+                name=f"{self.command} {start_slice}-{end_slice}")      # :142
+            self.slices_for_thread[worker] = (start_slice, end_slice)   # :143
+            workers.append(worker)
+            worker.start()                                            # :144
+            start_slice = end_slice + 1                               # :146
+        self._process_stack(start_slice, slices)                       # :149
+        for worker in workers:                                        # :150-158
+            worker.join()
+            del self.slices_for_thread[worker]
+
+    def _process_stack(self, first_slice, end_slice):
+        """`processStack`, `:186-203` — the slices one thread is responsible for.
+
+        **The order of the two writes at `:196-198` is what makes the trace read the way
+        it does.** ij1 reuses *one* `ImageProcessor` and points it at each slice's pixel
+        array in turn, clearing the snapshot each time, so a stack row's `run` sees
+        `snap=null` on every slice however the flags are set. PyFiji has no processor to
+        re-point, so the equivalent is a fresh `Plane` per slice and `snapshot=None`
+        passed explicitly — the same observable by construction rather than by accident.
+        """
+        roi_rect, mask = None, None
+        for n in range(first_slice, end_slice + 1):                    # :193
+            if n == self.processed_as_preview:                         # :194
+                continue
+            self._announce_slice_number(n)                            # :195
+            c, z, t = self.imp.position_from_index(n)
+            plane = self.imp.processor(c, z, t)                        # :196
+            if roi_rect is None:                                      # :189, once
+                roi_rect, mask = self._prepare_processor(plane)
+            result = self._process_one_image(plane, roi_rect, mask, None)  # :199
+            if result is not None:
+                self._write_back(result, c, z, t)
+            if IJ.escape_pressed():                                   # :200
+                IJ.beep()
+                break
+
+    # ------------------------------------------------------------------ the call itself
+    def _prepare_processor(self, plane):
+        """`prepareProcessor`, `:207-225` — the roi and the mask, and nothing else here.
+
+        ij1 sets both on the processor; PyFiji returns them, because they are what
+        `run`'s keywords carry. `setRoi((Roi)null)` for a non-area selection (`:213`) is
+        the branch worth naming: **a line selection is not a roi to a filter**, so a
+        `PlugInFilter` run with a line gets the whole image and the reference's `line` row
+        records `roi=0,0,12,9`. The threshold carry at `:214-222` is a named absence.
+        """
+        roi = self.imp.roi
+        rect = None
+        if roi is not None and roi.is_area():                          # :210-211
+            rect = (roi.x, roi.y, roi.width, roi.height)
+        # `:208`'s `ImageProcessor mask = imp.getMask()` is **dead in ij1** — assigned and
+        # never read. The mask a filter sees is the one `ip.setRoi(roi)` puts on the
+        # processor, which `processOneImage` reads back; here that is `mask_of`, called
+        # once for both purposes because PyFiji has no processor to hold it.
+        return image_processor.set_roi(plane, rect), mask_of(self.imp)  # :210-213
+
+    def _process_one_image(self, plane, roi_rect, mask, snapshot_pixels):
+        """`processOneImage`, `:235-276` — one call to the filter, and the two wrappers.
+
+        `doMasking` and `SNAPSHOT` share one condition (`:243`), and the shape of it is
+        the finding: **a masking filter is snapshotted even when it declared
+        `NO_CHANGES`**, because the runner needs the original pixels to put back outside
+        the shape. The reference's `masking oval` row is that — `NO_CHANGES` set and
+        `snap=len108` on the processor anyway.
+
+        `CONVERT_TO_FLOAT` runs the filter once per channel and puts each result back
+        through `set_pixels` (`:247-262`), which for an RGB image is three calls with
+        three `FloatProcessor`s. The reference's `convert to float rgb` row records
+        exactly that and its `ext convert to float` twin adds `setNPasses(3)`.
+        """
+        if self.flags & plugin_filter.PARALLELIZE_IMAGES:               # :236-239
+            raise NotTranscribed(
+                "PARALLELIZE_IMAGES splits the roi into Prefs.getThreads() row bands, "
+                "each handed a shallow ImageProcessor clone that shares one pixel array "
+                "(PlugInFilterRunner:278-357). No transcribed filter sets the bit and "
+                "the number of run() calls is the measuring machine's core count")
+        convert_to_float = (bool(self.flags & plugin_filter.CONVERT_TO_FLOAT)
+                            and plane.image_type != image_processor.GRAY32)   # :241
+        do_masking = (bool(self.flags & plugin_filter.SUPPORTS_MASKING)
+                      and mask is not None)                            # :242
+        if snapshot_pixels is None and (                               # :243
+                do_masking or (self.flags & plugin_filter.SNAPSHOT
+                               and not convert_to_float)):
+            plane, snapshot_pixels = image_processor.snapshot(plane)    # :244
+            self.snapshot_pixels = snapshot_pixels                     # :245
+        out = None
+        if convert_to_float:                                          # :247-262
+            channels = image_processor.get_n_channels(plane)
+            fp = None
+            for i in range(channels):                                 # :248
+                fp = image_processor.to_float(plane, i, fp)            # :249
+                if self.flags & plugin_filter.SNAPSHOT:                # :252
+                    fp, _ = image_processor.snapshot(fp)
+                if self.do_stack:                                     # :253
+                    IJ.show_progress(self.pass_ / self.n_passes)
+                returned = self._call(fp, roi_rect, mask, None)        # :254
+                self.pass_ += 1                                       # :257
+                if (self.flags & plugin_filter.NO_CHANGES) == 0:       # :258-261
+                    self.ip_changed = True
+                    out = image_processor.set_pixels(
+                        out if out is not None else plane, i,
+                        returned if returned is not None else fp)      # :260
+        else:
+            if (self.flags & plugin_filter.NO_CHANGES) == 0:            # :264
+                self.ip_changed = True
+            if self.do_stack:                                          # :265
+                IJ.show_progress(self.pass_ / self.n_passes)
+            out = self._call(plane, roi_rect, mask, snapshot_pixels)    # :266
+            self.pass_ += 1                                            # :267
+        if do_masking:                                                 # :271-275
+            # `ip.reset(ip.getMask())` — put back every pixel of the bounding rectangle
+            # that the mask says is outside the shape. Unreachable today because
+            # `mask_of` refuses for the only roi types that have a mask; kept as the
+            # arithmetic it is so that the refusal is the *only* thing missing.
+            out = _reset_outside_mask(out if out is not None else plane,
+                                     snapshot_pixels, roi_rect, mask)
+        return out
+
+    def _call(self, plane, roi_rect, mask, snapshot_pixels):
+        """The one place `filter.run(...)` is called, and the contract check.
+
+        ij1's `run(ip)` is void and the pixels come back through the processor. Here they
+        come back as a return value, so a filter clearing `NO_CHANGES` and returning
+        `None` is a contract error rather than a silent no-op: the runner would set
+        `ipChanged`, mark the image dirty and have nothing to write. Raised as
+        `NotTranscribed` because that is what it is — a filter PyFiji has not finished.
+        """
+        returned = self.the_filter.run(plane, roi=roi_rect, mask=mask,
+                                      snapshot=snapshot_pixels)
+        self.trace.append(("run", trace_detail(plane, self.get_slice_number(),
+                                              roi_rect, mask, snapshot_pixels)))
+        writes = (self.flags & plugin_filter.NO_CHANGES) == 0
+        if writes and returned is None:
+            raise NotTranscribed(
+                f"{type(self.the_filter).__name__}.run returned nothing but its setup "
+                "flags do not carry NO_CHANGES, so PlugInFilterRunner has pixels to "
+                "write back and none to write. See plugin_filter_runner's docstring on "
+                "the run(plane, *, roi, mask, snapshot) -> Plane | None contract")
+        return returned
+
+    def _write_back(self, result, c=None, z=None, t=None):
+        """`ip.setPixels(...)` reaching the `ImagePlus`, which ij1 gets for free.
+
+        ij1's processor holds the *same* array the stack does, so a filter writing through
+        `ip` has already changed the image. PyFiji's filters return a new `Plane`, so the
+        write is explicit — into the plane view, which is what keeps the `ImagePlus`'s own
+        `PlaneSource` the one store (ADR 0007). A file-backed stack has no view to write
+        into, so it is materialised first, exactly as `ImagePlus.getStack()` would.
+        """
+        self.imp.materialise_stack()
+        view = self.imp.plane(c, z, t)
+        view[...] = result.pixels
+
+    # ------------------------------------------------------------------ small parts
+    def _is_extended(self):
+        """`theFilter instanceof ExtendedPlugInFilter` (`:61`, `:105`, `:130`).
+
+        Python has no interface to test, and duck-typing on `show_dialog` alone would
+        make a filter that grew the method by accident change what the runner does. Both
+        methods, because ij1's interface declares both and a filter with one is not one.
+        """
+        return (hasattr(self.the_filter, "show_dialog")
+                and hasattr(self.the_filter, "set_n_passes"))
+
+    def _announce_slice_number(self, slice_number):
+        """`announceSliceNumber`, `:432-437` — synchronized, and it has to be.
+
+        The stack loop's background threads all write this table, and `getSliceNumber` is
+        what a filter asks to find out which slice it is on. ij1 synchronizes on the
+        `Hashtable` itself; a `dict` plus a lock is the same guarantee.
+        """
+        with self._slice_lock:
+            self.slice_for_thread[threading.current_thread()] = slice_number
+
+    def get_slice_number(self):
+        """`getSliceNumber`, `:442-447` — **-1 when the calling thread is not filtering.**
+
+        The sentinel is the interesting half: a filter that asks from the wrong thread
+        gets -1 rather than an exception or a plausible 1, and ij1's own javadoc calls
+        that "on error".
+        """
+        with self._slice_lock:
+            return self.slice_for_thread.get(threading.current_thread(), -1)
+
+    def set_dialog(self, gd):
+        """`setDialog`, `:588-596` — the dialog registers itself, if it can preview.
+
+        Called from `GenericDialog.show_dialog` and **only if the dialog has a preview
+        checkbox**: the guard is `getPreviewCheckbox() != null`, so a dialog without one
+        never becomes `this.gd` and `dialogItemChanged` then has nothing to do. That is
+        why the two halves can be built while the preview thread is not — the wiring is
+        real and the thread it would start is the named absence.
+        """
+        if gd is not None and self.imp is not None:                    # :589
+            self.preview_checkbox = gd.get_preview_checkbox()          # :590
+            if self.preview_checkbox is not None:                      # :591
+                gd.add_dialog_listener(self)                           # :592
+                self.gd = gd                                           # :593
+
+    def dialog_item_changed(self, gd, event):
+        """`dialogItemChanged`, `:609-631` — the runner listening to its own dialog.
+
+        **Always returns true** (ij1's javadoc says so, and the return value is what
+        decides whether OK stays enabled), so the runner never disables the button; only
+        the *filter's* listener can. What it would otherwise do is start, restart or kill
+        the preview thread, and that thread is the named absence — so the first branch
+        raises rather than returning a true that means nothing happened.
+        """
+        if self.preview_checkbox is None or self.imp is None:           # :610
+            return True
+        self.preview_checkbox_on = self.preview_checkbox.state          # :611
+        if self.preview_checkbox_on:                                    # :612
+            raise NotTranscribed(
+                "ticking a PlugInFilter's Preview checkbox starts a background thread "
+                "that re-runs the filter on a snapshot and reverts it "
+                "(PlugInFilterRunner:483-583). Not built: for Find Maxima the preview's "
+                "output type is POINT_SELECTION, whose display is an ij.gui.PointRoi "
+                "that PyFiji has no class for")
+        return True                                                     # :630
+
+
+def trace_detail(plane, slice_number, roi_rect, mask, snapshot_pixels):
+    """One `run` call, in the reference's own words.
+
+    The format is `tools/pfr_reference.js`'s, because the reference is the older of the
+    two and a survey that reformatted it would be comparing its own spelling. `cls` is
+    the ij1 processor class the plane's pixel type corresponds to — the one place this
+    has to name a class PyFiji does not have, and it is named rather than dropped because
+    `CONVERT_TO_FLOAT` is only visible as `ByteProcessor` becoming `FloatProcessor`.
+
+    `slice_number` is `getSliceNumber()`'s answer for the calling thread, where ij1 reads
+    `ip.getSliceNumber()` — the same number by a different route, because ij1's processor
+    carries it and PyFiji's `Plane` does not. Under `CONVERT_TO_FLOAT` ij1 copies it onto
+    the `FloatProcessor` explicitly (`:250`), which is why the converted rows report the
+    slice rather than -1.
+    """
+    x, y, w, h = roi_rect
+    if mask is None:
+        mask_text = "null"
+    else:
+        bits = "".join("1" if v else "0" for v in np.asarray(mask).ravel())
+        mask_text = f"{w}x{h}:{bits}"
+    snap = "null" if snapshot_pixels is None else f"len{snapshot_pixels.size}"
+    return (f"cls={_PROCESSOR_CLASS[plane.image_type]} slice={slice_number} "
+            f"roi={x},{y},{w},{h} mask={mask_text} snap={snap}")
+
+
+#: `ip.getClass().getSimpleName()`, which the reference records per `run` call. The four
+#: subclasses ADR 0007 replaced with numpy arrays, kept as the *names* they are so the
+#: trace can be compared: `COLOR_256` and `GRAY8` are both a `ByteProcessor`, which is the
+#: distinction `plugin_filter.DOES_8C`'s docstring already makes.
+_PROCESSOR_CLASS = {
+    image_processor.GRAY8: "ByteProcessor",
+    image_processor.COLOR_256: "ByteProcessor",
+    image_processor.GRAY16: "ShortProcessor",
+    image_processor.GRAY32: "FloatProcessor",
+    image_processor.COLOR_RGB: "ColorProcessor",
+}
+
+
+def _reset_outside_mask(plane, snapshot_pixels, roi_rect, mask):
+    """`ip.reset(ip.getMask())`, ImageProcessor's four overrides — restore what is outside.
+
+    Only the pixels of the roi's **bounding rectangle** whose mask entry is zero go back;
+    everything beyond the rectangle was never touched. `resetOutOfRoi` on a filter — which
+    is what `GaussianBlur` does for itself — is the rows above and below, a different job.
+
+    Unreachable while `mask_of` refuses; here so that the refusal is the only gap.
+    """
+    if snapshot_pixels is None:
+        raise NotTranscribed(
+            "ip.reset(mask) needs the snapshot the runner should have taken at :243")
+    x, y, w, h = roi_rect
+    pixels = np.array(plane.pixels, copy=True)
+    inside = np.asarray(mask).reshape(h, w) != 0
+    window = pixels[y:y + h, x:x + w]
+    original = np.asarray(snapshot_pixels).reshape(plane.pixels.shape)[y:y + h, x:x + w]
+    pixels[y:y + h, x:x + w] = np.where(inside, window, original)
+    return plane.like(pixels)

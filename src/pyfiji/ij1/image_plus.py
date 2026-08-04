@@ -1936,6 +1936,25 @@ class ImagePlus:
         """
         return self.hide_overlay
 
+    def is_inverted_lut(self):
+        """ImagePlus.isInvertedLut, ImagePlus.java:1688-1690 — `ip!=null && ip.isInvertedLut()`.
+
+        Reads `color_model`, which is `getProcessor().getColorModel()`'s store here, and
+        answers **False** for the default grey ramp — which is also what ij1 says, because
+        `lut.Lut.is_inverted`'s ascending-step rule finds a step in the identity ramp at
+        every entry. So `None` and the ramp agree and the `None` arm is not a shortcut.
+
+        `ip!=null` is ij1's "no processor yet" guard, which an `ImagePlus` here never has:
+        the planes are the image. Two callers so far, and both are `MaximumFinder`'s
+        (`:170`, `:208`), where the answer decides whether the row searches for maxima or
+        minima — so a wrong `False` would silently invert a scientific result rather than
+        show anything.
+        """
+        cm = self.color_model
+        if cm is None:
+            return False
+        return cm.is_inverted()
+
     def is_threshold(self):
         """ImagePlus.isThreshold, ImagePlus.java:3060-3062.
 

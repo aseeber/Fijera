@@ -703,18 +703,24 @@ def test_the_default_multiplier_is_measured_and_not_read_off_the_source():
     assert measured[0]["out_md5"] == explicit[0]["out_md5"]
 
 
-def test_both_rows_still_refuse_at_the_runner_where_the_arithmetic_does_not():
-    """`ImageMath` is an `ExtendedPlugInFilter`, so a click needs `PlugInFilterRunner`.
+def test_both_rows_still_refuse_at_the_dialog_where_the_arithmetic_does_not():
+    """`ImageMath` is an `ExtendedPlugInFilter`, and its `showDialog` wants a non-blocking one.
 
-    `MECHANISM_GAPS`' fourth and fifth entries, and the **first pair whose class backs more
-    than one row** — which is why that table's discipline had to narrow from *class* to *arm*.
-    Nineteen `Process ▸ Math` rows share `ij.plugin.filter.ImageMath`; two of its arms are
-    built, so the other seventeen stay `NotBuilt` and naming the class is true of them.
+    `MECHANISM_GAPS`' two remaining `ImageMath` entries, and the **first pair whose class
+    backs more than one row** — which is why that table's discipline had to narrow from
+    *class* to *arm*. Nineteen `Process ▸ Math` rows share `ij.plugin.filter.ImageMath`; two
+    of its arms are built, so the other seventeen stay `NotBuilt` and naming the class is
+    true of them.
+
+    Both values said `"PlugInFilterRunner"` until #106 built it. `GUI.newNonBlockingDialog`
+    is what `showDialog` reaches for now, and `IJ.setupDialog`'s *Process all N slices?* box
+    is behind it.
     """
     executer._register_builtins()
     for label in ("Multiply...", "Divide..."):
-        assert executer.MECHANISM_GAPS[label] == "PlugInFilterRunner"
-    assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
+        assert executer.MECHANISM_GAPS[label] == "a non-blocking GenericDialog"
+    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
+                                                     "ij.io.SaveDialog"}
     # And the other seventeen are not in it, which is the half a class-level rule would break.
     for label in ("Add...", "Subtract...", "Gamma...", "Macro...", "Abs"):
         assert label not in executer.MECHANISM_GAPS, label

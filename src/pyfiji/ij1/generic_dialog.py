@@ -108,8 +108,10 @@ pair: no `IJ.addSeparator`, and `"file"` where the listener reads `"dir"`.
 NOT TRANSCRIBED, each a named absence rather than a stub: the `Recorder` bracket and
 `saveLabel`'s recording gate (`:219-220`, `:774-775`) — the label table is built
 unconditionally here, because PyFiji has no `Recorder` to gate on and a table nobody
-fills makes the macro branch dead; `addDialogListener` and the whole `PlugInFilter`
-preview machinery (`:1169-1173`); `addToSameRow` (`:1095`) and therefore every
+fills makes the macro branch dead; the preview **thread** — `addDialogListener`,
+`notifyListeners`, `addPreviewCheckbox`, `previewRunning`, `dispose` and
+`finalizeRecording` are all built as of #106, and what is not is the background thread
+`PlugInFilterRunner` would start (named there); `addToSameRow` (`:1095`) and therefore every
 `c.insets.left` mutation that only it can observe; `MultiLineLabel`, for an
 `addMessage` whose text has a newline (`:794-795`) — a `Canvas` whose height is its own
 line count rather than a peer's; sliders, radio buttons, text areas, checkbox groups,
@@ -141,6 +143,16 @@ REMAINDER = 0
 #: never leaves `NONE` and #37 could reproduce a whole dialog without it.
 NONE = 0
 HORIZONTAL = 2
+
+#: `private String previewLabel = " Preview"` (`:73`) — **with a leading space**, which is
+#: the default only `addPreviewCheckbox(pfr)` uses. Every PyFiji caller so far passes its
+#: own label, so the space is untested by any measured dialog and is transcribed as the
+#: literal it is rather than tidied.
+PREVIEW_LABEL = " Preview"
+
+#: `private final static String previewRunning = "wait..."` (`:74`) — what
+#: `previewRunning(true)` puts in the checkbox's place while the preview thread works.
+PREVIEW_RUNNING = "wait..."
 
 #: `java.awt.Color.darkGray` — (64,64,64), the one colour any built dialog names.
 #: **Here rather than in a caller**, because the parameter it is passed to is
@@ -466,7 +478,7 @@ class Cell:
     __slots__ = ("kind", "text", "items", "columns", "selected", "children",
                  "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
                  "font", "color", "state", "hgap", "align", "browse", "drop_target",
-                 "x", "y", "w", "h", "screen_h")
+                 "enabled", "x", "y", "w", "h", "screen_h")
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
                  text=None, items=None, columns=None, selected=0, children=(),
@@ -506,6 +518,15 @@ class Cell:
         #: (`:308-309`). True on every `addStringField` field and no other, which is
         #: where ij1 puts it — *not* only on the one the Import dialog's hint labels.
         self.drop_target = drop_target
+        #: `Component.setEnabled`, which `notifyListeners` writes on **two** components
+        #: (`:1870-1872`) — the preview checkbox and the OK button — when a listener has
+        #: vetoed the input. `True` for everything else, and the widget is what applies it.
+        #:
+        #: **`__slots__` is why this is here rather than assigned where it is needed.**
+        #: `notify_listeners` wrote `self.preview_checkbox.enabled = …` and a slotted `Cell`
+        #: raised `AttributeError` on it — found by the mutation pass, whose mutant of that
+        #: very line survived because nothing had ever executed it.
+        self.enabled = True
         self.x = self.y = self.w = self.h = None
         self.screen_h = None
 
@@ -733,6 +754,25 @@ class GenericDialog:
         #: `dialogpos-env.tsv` shows by moving the frame between monitors and watching
         #: the dialog follow it.
         self.center_dialog = True                                    # :78
+        #: `:70-72` and `:71` — the preview half. `preview_checkbox` is the `Cell`
+        #: `add_preview_checkbox` made, `pfr` the `PlugInFilterRunner` that will be told to
+        #: listen in `show_dialog`, and `dialog_listeners` the veto chain
+        #: `notify_listeners` walks. All three are `None`/empty on a dialog nobody asked to
+        #: preview, which is every dialog PyFiji built before #106.
+        self.preview_checkbox = None                                 # :70
+        self.dialog_listeners = []                                   # :71
+        self.pfr = None                                              # :72
+        self.preview_label = PREVIEW_LABEL                           # :73
+        #: `notifyListeners`' verdict, which ij1 keeps only as the enabled state of two
+        #: widgets. Held as a field because this module owns the rules and `ui/` applies
+        #: them; `True` on a dialog with no listeners, which is ij1's own answer.
+        self.everything_ok = True
+        #: `:86`'s `optionsRecorded` — the once-only guard on `finalize_recording`, which
+        #: is what stops a dialog disposed twice reading its fields a third time.
+        self.options_recorded = False                                # :86
+        #: `theLabel` (`:66`) — the component the **last** `addMessage` made, and the only
+        #: thing `getMessage` can return. One slot, overwritten each time.
+        self.the_label = None                                        # :66
         #: Where `set_location` put it, or `None`. ij1 keeps this in the AWT window;
         #: PyFiji has no window at this layer, so the request is held here and
         #: `ui/generic_dialog.py` applies it.
@@ -1090,6 +1130,10 @@ class GenericDialog:
             anchor=WEST, fill=HORIZONTAL,                              # :805-806
             insets=self._insets(0 if text == "" else 10, 20, 0, 0),     # :802
             text=text, font=font, color=color))
+        # `theLabel = new Label(text)` at `:797`, which `getMessage` returns. Assigned on
+        # every call, so a dialog with two messages can only reach its second — the
+        # property `MaximumFinder:141-142` relies on.
+        self.the_label = self.cells[-1]                              # :797
         return self.cells[-1]
 
     def add_checkbox(self, label, default_value):
@@ -1117,6 +1161,140 @@ class GenericDialog:
         self.checkbox.append(cb)
         self._save_label(cb, label)
         return cb
+
+    def add_preview_checkbox(self, pfr, label=None):
+        """addPreviewCheckbox, GenericDialog.java:590-612 — **both overloads, and they
+        differ by more than the label.**
+
+        The one-argument form declines to add a checkbox at all when the current image is
+        a `CompositeImage` in `COMPOSITE` mode (`:592-594`); the two-argument form does
+        not, and its javadoc says so explicitly. So a filter that wants a preview on a
+        composite has to name its own label — which is what `MaximumFinder` does
+        (`"Preview point selection"`), and what makes that row's checkbox appear on the
+        five `File ▸ Open Samples` composites #52 built.
+
+        Two things both forms share. **The checkbox is always off** (`:597`, `:611`) — the
+        javadoc calls that out, and it is why a click never previews until asked. And it
+        goes in through the *private* three-argument `addCheckbox` with `isPreview=true`
+        (`:542`), whose one difference is that it is **not recorded**: `saveLabel` is
+        skipped, so the preview state never reaches a macro. PyFiji builds the label table
+        unconditionally elsewhere (this module's absence list says why), so here the skip
+        is real rather than inherited — a recorded preview checkbox would put
+        `preview=` into a macro that ij1 never writes.
+
+        `pfr` is stored and used in exactly one place: `show_dialog` hands the dialog to it
+        so the runner can listen (`:1513-1514`). `None` is ij1's own "no automatic
+        preview" argument.
+        """
+        if self.preview_checkbox is not None:                        # :591, :607
+            return None
+        if label is None:
+            # `:592-594`. `imp.is_composite()` and the mode are the ImagePlus's; a dialog
+            # built with no current image passes straight through, as ij1's `imp!=null`
+            # does.
+            from pyfiji.ij1 import composite_image
+            from pyfiji.ij1.window_manager import WindowManager
+
+            imp = WindowManager.current_image
+            if (imp is not None and imp.composite
+                    and imp.display_mode == composite_image.COMPOSITE):
+                return None
+        else:
+            self.preview_label = label                               # :609
+        self.pfr = pfr                                               # :596, :610
+        cb = self.add_checkbox(self.preview_label, False)             # :597, :611
+        self.preview_checkbox = cb                                   # :569
+        # `:568`'s `if (!isPreview && (Recorder.record || macro)) saveLabel(...)` — the
+        # preview checkbox is the one component `addCheckbox` does **not** label, so the
+        # entry `add_checkbox` just made is taken back out again.
+        self.labels.pop(id(cb), None)
+        return cb
+
+    def get_preview_checkbox(self):
+        """getPreviewCheckbox, GenericDialog.java:1655-1657 — `None` when there is none."""
+        return self.preview_checkbox
+
+    def is_preview_active(self):
+        """isPreviewActive, GenericDialog.java:1660-1662 — there is one **and it is on**.
+
+        `MaximumFinder.dialogItemChanged` reads it to decide whether to clear its
+        *"nnn Maxima"* message (`:184-185`), which is the only PyFiji caller so far. Note
+        the name is a lie ij1 tells twice: the javadoc says *"and it is enabled"* where the
+        body reads `getState()`, and enabled and checked are different things.
+        """
+        return self.preview_checkbox is not None and self.preview_checkbox.state
+
+    def preview_running(self, is_running):
+        """previewRunning, GenericDialog.java:1676-1681 — the label becomes `"wait..."`.
+
+        The whole of the optical feedback a preview gives: `PlugInFilterRunner` calls this
+        with `True` before processing and `False` after, and the checkbox's *text* swaps
+        between the filter's label and the constant. Reproduced because the label is what a
+        screenshot of a previewing dialog shows; the `repaint()` beside it is a macOS 10.4
+        refresh workaround and ADR 0001 pins the Windows arm.
+        """
+        if self.preview_checkbox is not None:                        # :1677
+            self.preview_checkbox.text = (PREVIEW_RUNNING if is_running
+                                          else self.preview_label)   # :1678
+
+    def add_dialog_listener(self, listener):
+        """addDialogListener, GenericDialog.java:1169-1173.
+
+        **The first listener is not like the others**, and ij1's javadoc is where that
+        lives: it *"will be also called after the user has typed OK or if the dialog has
+        been invoked by a macro"*, so a filter that reads its parameters only in
+        `dialogItemChanged` still gets one call on the way out. `PlugInFilterRunner`
+        registers itself second (through `set_dialog`, from `show_dialog`), so it is never
+        the one called on OK — which is what keeps a filter's parameter check able to veto
+        the runner's preview and not the other way round.
+        """
+        self.dialog_listeners.append(listener)                       # :1170-1172
+
+    def notify_listeners(self, event):
+        """notifyListeners, GenericDialog.java:1848-1874 — **a veto chain, in order.**
+
+        Each listener is called with the counters reset, and the *first* to return false
+        stops the rest and disables both the OK button and the preview checkbox. That
+        ordering is the mechanism's point, and ij1's own comment says it: the runner
+        listens last precisely so that a filter which has spotted bad input can stop the
+        preview from running on it.
+
+        An exception from a listener does **not** stop the chain (`:1859-1863`): ij1 beeps,
+        logs, and carries on to the next — deliberately, because a modal dialog covering
+        the input is worse than a logged error. Transcribed, and it is the one place a
+        `NotTranscribed` from a filter is swallowed rather than raised, which is why the
+        log line names it.
+
+        `everything_ok`'s two effects are held here rather than in `ui/`: this module owns
+        the rules and the widgets are next door, so what is recorded is the *state* and
+        `ui/generic_dialog.py` applies it.
+        """
+        everything_ok = True
+        for listener in self.dialog_listeners:                       # :1852
+            if not everything_ok:
+                break
+            try:
+                self.reset_counters()                                # :1854
+                if not listener.dialog_item_changed(self, event):     # :1857
+                    everything_ok = False                            # :1858
+            except Exception as exc:                                 # :1859-1863
+                IJ.beep()
+                IJ.log(f"ERROR: {exc}\nin DialogListener of {listener}")
+        self.reset_counters()                                        # :1865
+        self.everything_ok = everything_ok                           # :1869-1872
+        if self.preview_checkbox is not None:
+            self.preview_checkbox.enabled = everything_ok            # :1870
+        return everything_ok
+
+    def get_message(self):
+        """getMessage, GenericDialog.java:1648-1651 — the **last** `addMessage`'s label.
+
+        One slot, overwritten by each call, so a dialog with two messages can only reach
+        the second. `MaximumFinder` relies on that being the last thing it added
+        (`:141-142`): it appends a four-space message purely to have somewhere to write
+        *"nnn Maxima"* during a preview, and takes the reference straight afterwards.
+        """
+        return self.the_label
 
     def add_help(self, url):
         """addHelp, GenericDialog.java:1912-1915 — two assignments and no widget.
@@ -1253,7 +1431,14 @@ class GenericDialog:
         """
         self.show_dialog_called = True                               # :1507
         if self.macro:                                               # :1509-1512
+            self.dispose()                                           # :1510
             return
+        # `:1513-1514`, and the guard is the whole of it: **only a non-macro dialog tells
+        # the runner to listen.** Under macro options ij1 has already returned above, so a
+        # filter's preview is never wired for a scripted click — which is why
+        # `PlugInFilterRunner.set_dialog` has no macro branch of its own.
+        if self.pfr is not None:                                     # :1513
+            self.pfr.set_dialog(self)                                # :1514
         self._add_buttons()
         self.layout()
         self.reset_counters()                                        # :1567
@@ -1264,6 +1449,11 @@ class GenericDialog:
                 "set for this thread. Install ui/generic_dialog (the application "
                 "does) or set macro options (a test does).")
         show_listener(self)                                          # :1568
+        # `dispose()` is ij1's, called from the OK/Cancel action listener before
+        # `setVisible(true)` returns (`:1741`, `:1758`) — so by the time `showDialog`'s
+        # caller looks at `wasCanceled`, it has already run. `show_listener` returns at the
+        # same point, which is why this line is here and not in `ui/`.
+        self.dispose()
 
     # `centerOnImageJScreen` (`:1566`) **is** transcribed as of #42 — `ij1/gui.py`
     # holds the arithmetic and `ui/generic_dialog.py` supplies the screen and the frame
@@ -1307,6 +1497,54 @@ class GenericDialog:
         self.cb_index = 0
         self.choice_index = 0
         self.invalid_number = False
+
+    def dispose(self):
+        """dispose, GenericDialog.java:1939-1950 — **and it calls a listener.**
+
+        Three lines of counter housekeeping around `finalizeRecording`, whose name says
+        *recording* and whose effect on `MaximumFinder` is arithmetic. See there.
+        """
+        self.reset_counters()                                        # :1947
+        self.finalize_recording()                                    # :1948
+        self.reset_counters()                                        # :1949
+
+    def finalize_recording(self):
+        """finalizeRecording, GenericDialog.java:1573-1590 — **the second read of the fields.**
+
+        ij1's own javadoc: *"For plugins that read their input only via dialogItemChanged,
+        call it at least once, then stop recording."* Only the **first** listener is called,
+        with a null event, and only if the dialog was not cancelled.
+
+        **This is not bookkeeping, and `MaximumFinder` is the proof.** Its
+        `dialogItemChanged` sets `outputType` from `dialogOutputType` at `:161` and then
+        overwrites `dialogOutputType` from the Choice at `:169` — so a *single* call leaves
+        `outputType` holding the value the field had before the dialog, which on a fresh
+        session is `POINT_SELECTION` whatever the user or the macro asked for. It takes two
+        calls for the answer to catch up, and this is the first of them: `dispose()` runs it
+        with `previewing` still true, and `showDialog:151` runs it again with `previewing`
+        false.
+        
+        Found by measurement, not by reading. `tools/pfr_survey.py`'s `maxima single points`
+        row asked for Single Points, got PyFiji's `PointRoi` refusal, and the reference had
+        an output image — one call against ij1's two.
+
+        `optionsRecorded` makes it once-only (`:1574-1576`), so a dialog disposed twice does
+        not read its fields three times.
+        """
+        if self.options_recorded:                                    # :1574-1575
+            return
+        self.options_recorded = True                                 # :1576
+        if not self._was_canceled and self.dialog_listeners:          # :1577
+            try:
+                self.reset_counters()                                # :1579
+                self.dialog_listeners[0].dialog_item_changed(self, None)   # :1580
+            except Exception as exc:                                 # :1581-1586
+                # ij1 beeps and logs rather than covering the input with a window. The
+                # same swallow `notify_listeners` makes, and named for the same reason.
+                IJ.beep()
+                IJ.log(f"ERROR: {exc}\nin DialogListener of "
+                       f"{self.dialog_listeners[0]}")
+        self.reset_counters()                                        # :1588
 
     # -- reading back ------------------------------------------------------
     def get_next_number(self):

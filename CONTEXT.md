@@ -582,7 +582,7 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Eighty-two standing cautions. A line can be redundant in the original and still worth
+Eighty-three standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody
@@ -2138,6 +2138,33 @@ both column lists, and the comparison drops it exactly where there was no image 
 throw, a null, or a group whose door answers a `Stack`. Generally: before diffing a column, ask
 whether the subject could have answered it; and before joining on one, ask whether the harness
 chose it. A cell can need both answers.
+
+**The sixty-ninth caution: a control is only a control if something checks it.**
+[#106](https://github.com/aseeber/PyFiji/issues/106). `tools/pfr_reference.js`'s header
+documented `Interpreter.batchMode = true` across five paragraphs — why it was set, what it
+made `ImagePlus.show()` do, which line of ij1 it reached — and **the assignment was never
+written**. Eight groups of measurement ran with the batch arm never taken: seventeen real
+`ImageWindow`s opened on the desktop every run, `WindowManager.imageList` accumulated across
+rows, and the recorded output titles came back `g8 Maxima-1` … `g8 Maxima-10`, a sequence that
+says nothing about the row it is on.
+
+The env table **already recorded the field**. That is the part worth keeping: it is read at
+the *end* of the run, so it would have published `false` beside 118 rows measured under the
+wrong regime and been believed, because a value in an env table is exactly what a reader
+trusts instead of checking. The fifteenth caution asks for a control beside an inert
+measurement; this is the other half — a control beside an *active* one, and it has to be an
+**assertion at the point the invariant is established**, not a column read afterwards. Both
+guards are in the script now, one where batch mode is set and one before the files are
+written.
+
+And the first version of the second guard fired on the wrong thing.
+`WindowManager.getImageCount()` is `imageList.size() +
+Interpreter.getBatchModeImageCount()`, plus a `1` for a temp current image with neither
+(`WindowManager.java:133-139`) — so under batch mode it counts the images that were
+deliberately *not* given windows, and it reported two windows where there were none. **A
+check that fires on the wrong thing is worse than no check**, because its message names a
+cause and sends the next reader after it; the guard reads `imageList` now, which is the
+window list and nothing else.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

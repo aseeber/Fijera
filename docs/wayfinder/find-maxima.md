@@ -10,6 +10,12 @@ here. Reference: `docs/wayfinder/find-maxima-reference.tsv`, 1472 rows.
 PlugInFilterRunner yet"* rather than naming a class PyFiji has. What a click needs and this
 ticket did not build is at the end.
 
+> **Superseded in part by [#106](https://github.com/aseeber/PyFiji/issues/106).** The runner is
+> built and `Process ▸ Find Maxima...` runs — it is the first `PlugInFilter` row a click can
+> reach. Four of the six output types still refuse by name, and one of them is the dialog's
+> **default**; see [`plugin-filter-runner.md`](plugin-filter-runner.md). Everything below about
+> the maxima *arithmetic* stands unchanged, including the reference and its 1472 rows.
+
 ## The instrument, which is the most reusable thing here
 
 `docs/agents/measuring.md`'s third technique is the bundled JRE's `jjs`, introduced for
@@ -221,13 +227,18 @@ which is the expensive part and is why it is written down rather than deferred s
   `output_type=SEGMENTED` raises `NotTranscribed` naming them rather than returning a
   plausible mask. **The reference measures all 320 SEGMENTED rows anyway** — the same `jjs`
   sweep, so the next ticket's evidence is already committed and it pays only for code.
-- **`PlugInFilterRunner`**, which is what a *click* needs.
-  [ADR 0014](../adr/0014-evidence-tiers.md) measures it as the largest unbuilt mechanism at
-  105 rows across 33 classes. Until it exists there is no door from the menu to
-  `PlugInFilter.run(ImageProcessor)`, so the dialog, its preview checkbox and `setNPasses`
-  have nothing to hang from either.
+- **`PlugInFilterRunner`**, which is what a *click* needs — **built by #106**, so this entry
+  is history rather than a gap. [ADR 0014](../adr/0014-evidence-tiers.md) measured it as the
+  largest unbuilt mechanism at 105 rows across 33 classes; the row, the dialog, its preview
+  checkbox and `setNPasses` all now hang from it. What #106 found is that the other four rows
+  named against that mechanism did **not** start working with it: they re-formed behind
+  `ij.io.SaveDialog` and `GUI.newNonBlockingDialog`. This row was the one that could be wired
+  because its dialog is an ordinary blocking `GenericDialog`.
 - **A `ResultsTable`** for the `List` and `Count` output types, and a **`PointRoi`** for
-  `Point Selection`. Neither costs any *arithmetic*: `analyzeAndMarkMaxima` groups all three
+  `Point Selection` — still absent after #106, and the `PointRoi` is now the sharpest of the
+  gaps here rather than the mildest: `dialogOutputType` starts at `POINT_SELECTION` (`:65`), so
+  a **first click with the dialog untouched asks for the one output the row cannot draw**, and
+  a preview asks for it too (`:161` forces it). Neither costs any *arithmetic*: `analyzeAndMarkMaxima` groups all three
   as `displayOrCount` (`:653`) and builds the same coordinate list, differing only in where
   it is shown. That is why the reference sweeps `POINT_SELECTION` alone and why PyFiji's
   missing `ResultsTable` costs no measured cell — checked in the source rather than assumed.

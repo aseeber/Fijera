@@ -16,11 +16,20 @@ on and the reason this class was transcribed before the other 32 filters. Both d
 reach the same seven-argument `findMaxima` (`:487`), so what is built here is that
 method and everything under it.
 
-**Neither door is wired to a menu.** `Process ▸ Find Maxima...` still refuses, and
-`executer.py` says why: the row needs `PlugInFilterRunner`, which
-[ADR 0014](../../../docs/adr/0014-evidence-tiers.md) names as the single largest
-unbuilt mechanism at 105 rows across 33 classes. What is built is the arithmetic both
-doors share, asserted against ij1's own answer.
+**Both doors are wired as of [#106](https://github.com/aseeber/PyFiji/issues/106)**, and
+this paragraph used to say neither was. `PlugInFilterRunner` — the mechanism
+[ADR 0014](../../../docs/adr/0014-evidence-tiers.md) measured at 105 rows across 33
+classes — is built, so `Process ▸ Find Maxima...` is the **first `PlugInFilter` row a
+click can run**: `setup`, `showDialog`, `dialogItemChanged`, `setNPasses` and
+`run(ImageProcessor)` are all below, and the whole click is asserted against
+`docs/wayfinder/pfr-reference.tsv`.
+
+**Two of the six output types still refuse, and one of them is the dialog's default.**
+`dialogOutputType` starts at `POINT_SELECTION` (`:65`), whose display is an
+`ij.gui.PointRoi`; `LIST` and `COUNT` want an `ij.measure.ResultsTable`; and
+`SEGMENTED` wants the watershed half. Each says which class it needs. `Single Points`
+and `Maxima Within Tolerance` open a maxima mask, which is what #106's tracer bullet
+is.
 
 NO `ImageProcessor`, SO THE ARGUMENT LIST CARRIES WHAT `ip` WAS ASKED FOR
 ========================================================================
@@ -118,12 +127,22 @@ NOT TRANSCRIBED, each named rather than dropped
     `deleteEdgeParticles` additionally needs `ij/gui/Wand.java`, which PyFiji has none
     of. The reference measures all 288 SEGMENTED rows anyway, so the next ticket has
     its evidence already and pays only for the code.
-  * **`run(ImageProcessor)`** (`:198`) and everything the row's door adds around the
-    arithmetic: the minima inversion for a light background, `Prefs.blackBackground`'s
-    LUT inversion, the output image's name and calibration, and `imp.saveRoi()`.
-  * **`showDialog`/`dialogItemChanged`/`setNPasses`** (`:120`, `:158`, `:191`) — the
-    dialog, its preview checkbox and the "n Maxima" label. `PlugInFilterRunner` is the
-    mechanism, and it is unbuilt.
+  * **`imp.saveRoi()` and the `PointRoi`** (`:200-202`, `:780-785`) — everything
+    `POINT_SELECTION` needs, including the two size rules for fewer than 15 points and
+    for exactly one, and an `Undo.ROI` slot for the selection it replaces. #106 named
+    this and did not build it; `run` refuses by name.
+  * **`useMinThreshold`'s `ip.getMinThreshold()`** (`:209`) — a per-processor threshold
+    *pair*, where PyFiji's `ImagePlus` carries only `is_threshold()`. The checkbox is
+    built (it appears only on a thresholded image, `:136-137`), and asking for it
+    refuses.
+  * **The threshold warning** (`:171-183`) — `IJ.showMessageWithCancel`, a modal dialog
+    with two buttons. Its *condition* is transcribed and its effect on
+    `useMinThreshold` reproduced, so an image that would provoke it gets the checkbox
+    cleared without the warning, which is ij1's own outcome once the warning has been
+    shown once.
+  * **`ip.invert()` for 16-bit, 32-bit and RGB** — the `lightBackground` arm's minima
+    search. Only `ByteProcessor`'s `255 - v` is measured; `_inverted_copy` names what
+    the other three want and why guessing would be worse.
   * **`POINT_SELECTION`'s `PointRoi`** (`:780-785`), with its two size rules for fewer
     than 15 points and for exactly one; and **`LIST`/`COUNT`**' `ResultsTable` output
     (`:787-821`). All three compute the *same* coordinates — `displayOrCount` at
@@ -144,7 +163,14 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import plugin_filter
 from .float_processor import java_float, java_int
+from .image_converter import NotTranscribed as CommandNotTranscribed
+
+#: `IJ.URL2+"/docs/menus/process.html#find-maxima"`, `:146`. Spelled out for the reason
+#: `folder_opener.HELP_URL` is: `IJ.URL2` is a constant and joining it here would put a
+#: second spelling of the stem in a second module.
+HELP_URL = "http://imagej.net/ij/docs/menus/process.html#find-maxima"
 
 #: `ImageProcessor.java` — the sentinel that means "no minimum height".
 NO_THRESHOLD = -808080.0
@@ -186,17 +212,58 @@ DIR_Y_OFFSET = (-1, -1, 0, 1, 1, 1, 0, -1)
 #: `:70`, `private static boolean excludeOnEdges` — the dialog's checkbox, and the
 #: value `analyzeAndMarkMaxima:761` filters the coordinate list on. See the module
 #: docstring: this is a *leak* into any plugin that calls `getMaxima` with the
-#: argument false, and it is at ij1's own default until a dialog exists to write it.
+#: argument false.
+#:
+#: **#106 made it reachable, and that is the sentence this comment used to end with the
+#: other way round.** It said the leak was "currently unreachable through PyFiji" because
+#: no dialog existed to write it; `dialog_item_changed` below is that dialog, so a user who
+#: ticks *Exclude edge maxima* now changes what a later `get_maxima(ip, tol, False)`
+#: returns — 9 points where 11 were expected, which is what the reference's `leak` group
+#: measures. The leak is ij1's and is reproduced; what changed is that PyFiji can now get
+#: there.
 EXCLUDE_ON_EDGES = False
 
+# ---------------------------------------------------------------------------
+# `:47-74` — the other six statics the dialog writes. All `private static`, so they are
+# module state for ADR 0008's reason, and all of them survive between clicks: `IJ.register`
+# at `:153` exists purely to stop the class being garbage-collected so that they do.
+# ---------------------------------------------------------------------------
+#: `:47` — "prominence", called "noise tolerance" before 1.52m.
+TOLERANCE = 10.0
+#: `:49` — off means one maximum is accepted even if nothing else is `tolerance` below it.
+STRICT = False
+#: `:63` — what `run(ip)` reads. Written by `dialogItemChanged` and **not** the same as
+#: the one below: during a preview it is forced to `POINT_SELECTION` (`:161`).
+OUTPUT_TYPE = 0
+#: `:65` — what the dialog's `Choice` shows, and the only one of the pair that persists.
+#: Its initial value is `POINT_SELECTION`, so **a fresh Find Maxima click asks for a point
+#: selection**, which is the one output type this ticket does not build.
+DIALOG_OUTPUT_TYPE = POINT_SELECTION
+#: `:72` — the *"Above lower threshold"* checkbox, which only appears on a thresholded
+#: image (`:136-137`).
+USE_MIN_THRESHOLD = False
+#: `:74` — *"Light background"*, which turns the whole search into a minima search.
+LIGHT_BACKGROUND = False
 
-class NotTranscribed(Exception):
+
+class NotTranscribed(CommandNotTranscribed):
     """A branch of `MaximumFinder` PyFiji has not built, named where it is refused.
 
     Deliberately *not* an `ArithmeticError` or a `ValueError`, for the reason
     [ADR 0008](../../../docs/adr/0008-command-layer.md) gives for
     `Converter.NotTranscribed`: a caller catching ij1's own error path must not
     swallow PyFiji's admission that it has no answer.
+
+    **It subclasses `image_converter.NotTranscribed` as of #106, and until then that was a
+    latent bug this class could not reach.** `Executer.run` re-raises PyFiji's shortfall
+    **by identity** — `except NotTranscribed: raise` above `except Exception` — so a
+    sibling class with the same name would have been caught by the second arm and filed as
+    an *ij1 exception report*, traceback and all, instead of reaching
+    `report_shortfall`'s two sentences. `generic_dialog.py` already carries that warning
+    about a second class with this name; nothing had tested it, because nothing could get
+    from a click to this module until `PlugInFilterRunner` existed. Two of the refusals in
+    `run` below are now one click away — `output=[Segmented Particles]` and
+    `output=[Point Selection]`, the latter being the dialog's own **default**.
     """
 
 
@@ -247,6 +314,116 @@ def _shift(values, d):
     return np.roll(values, (-DIR_Y_OFFSET[d], -DIR_X_OFFSET[d]), axis=(0, 1))
 
 
+#: `ColorProcessor.java:26` — `rWeight = gWeight = bWeight = 1/3`, the **static**
+#: defaults `Edit > Options > Conversions`' *"Weighted RGB conversions"* changes. Held as
+#: float64 because ij1's are `double` and the sum is cast to float32 only at the end
+#: (`:411`).
+RGB_WEIGHTS = (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+
+
+def _pixel_values(plane):
+    """What `ip.getPixelValue(x, y)` answers, which for RGB is **not the packed int**.
+
+    `findMaxima` reads pixel *values*, and this module's docstring says so — `plane` is
+    "`ip.getPixelValue(x,y)`". For the three grey processors that is the raw sample and the
+    array is already it. For a `ColorProcessor` it is the **weighted grey**
+    (`ColorProcessor.java:402-415`), `r/3 + g/3 + b/3` by default, and passing the packed
+    `0xRRGGBB` instead gives maxima at whichever pixels happen to have the largest red
+    channel.
+
+    Found by the reference: `maxima rgb`'s output mask disagreed while every other maxima
+    row agreed, which is the one shape a single specimen could not have shown.
+
+    `weights` (`:27`), set by `setWeights()` from the Conversions options, overrides the
+    three statics and is a named absence — PyFiji reads no such preference.
+    """
+    from pyfiji.ij1.image_plus import COLOR_RGB
+
+    if plane.image_type != COLOR_RGB:
+        return plane.pixels
+    packed = plane.pixels.astype(np.uint32)
+    r = ((packed & 0xFF0000) >> 16).astype(np.float64)        # :405
+    g = ((packed & 0xFF00) >> 8).astype(np.float64)           # :406
+    b = (packed & 0xFF).astype(np.float64)                    # :407
+    return java_float(r * RGB_WEIGHTS[0] + g * RGB_WEIGHTS[1]  # :411
+                      + b * RGB_WEIGHTS[2])
+
+
+def prominence_field(imp):
+    """`:130-133`'s three lines, as the `(digits, unit)` pair `addNumericField` is given.
+
+    **Extracted because it was written twice and only one copy was asserted.** `show_dialog`
+    had it inline, and `tools/pfr_survey.py`'s `dialog` rows had a second copy — so the
+    reference compared the *survey's* arithmetic against ij1 while the code a click runs went
+    unchecked, and two mutants of it survived the pass. Fowler's Duplicated Code with a
+    consequence: the duplicate was the thing under test.
+
+    The order is the finding (`plugin-filter-runner.md` §10):
+
+        :130  String unit = (imp.getCalibration()!=null) ? ...getValueUnit() : null;
+        :131  int digits = (ip instanceof FloatProcessor || unit != null) ? 2 : 0;
+        :132  if (unit.equals("Gray Value")) unit = null;
+
+    `:131` reads `unit` and `:132` then **discards** it. `Calibration.getValueUnit()` defaults
+    to `"Gray Value"` and `imp.getCalibration()` is never null, so `unit != null` is **always
+    true**: the Prominence field carries two decimals on every image, 8-bit included, and the
+    `digits = 0` arm is unreachable. It is transcribed as the branch it is rather than
+    collapsed to `2`, because the branch is ij1's and a future `Calibration` that could be
+    absent would take it.
+
+    `:132` also dereferences `unit` with no null check, one line after a ternary that can make
+    it null — ij1's own latent NPE, unreachable here because PyFiji's `Calibration` is never
+    None.
+    """
+    cal = imp.calibration
+    unit = cal.value_unit if cal is not None else None            # :130
+    digits = 2 if (imp.bit_depth() == 32 or unit is not None) else 0   # :131
+    if unit == "Gray Value":                                     # :132
+        unit = None
+    return digits, unit
+
+
+def _inverted_copy(plane):
+    """`ip.duplicate(); ip.invert()`, MaximumFinder.java:213-221 — the minima search.
+
+    ij1 duplicates the processor and inverts it, so the image on screen is untouched and
+    the search runs on `255 - v`. **The duplicate\'s roi is the full image** — a fresh
+    `ByteProcessor` has one — so the invert covers every pixel and `:222`\'s `setRoi(roi)`
+    puts the selection back afterwards.
+
+    `ImageProcessor.invert()` is `process(INVERT, 0.0)` (`:2164`), which for a
+    `ByteProcessor` is a 256-entry lookup of `255 - i` (`ImageProcessor.java:1035-1036`).
+
+    **8-bit only, and the other three are named rather than guessed.** They are not
+    `255 - v`:
+
+      * `ShortProcessor.invert` (`:582-595`) brackets `process(INVERT)` with
+        `setMinAndMax(0, range-1)` and `resetMinAndMax()` under
+        `Prefs.fullRange16bitInversions`, and `range` comes from
+        `ImagePlus.getDefault16bitRange()` — a preference PyFiji does not read and a
+        display-range side effect that outlives the call.
+      * `FloatProcessor.invert` (`:524-526`) is `max2 - (v - min2)` with `min2`/`max2` read
+        from `getMin()`/`getMax()`, so **inverting a float image depends on its display
+        range**, and `getMin()` *sets* `minMaxSet` as a side effect.
+      * `ColorProcessor` inverts each of three channels.
+
+    Only the 8-bit arm is measured — the reference\'s `maxima light` row — because
+    `lightBackground` is a checkbox and the other three types\' rows leave it clear. A
+    guess at the 16-bit rule would be an unmeasured value beside a measured one, which is
+    `CONTEXT.md`\'s sixty-eighth caution.
+    """
+    from pyfiji.ij1.image_plus import GRAY8
+
+    if plane.image_type != GRAY8:
+        raise NotTranscribed(
+            "Find Maxima\'s Light background arm calls ip.invert() on a processor of "
+            f"image type {plane.image_type}. Only ByteProcessor\'s 255-v lookup is "
+            "transcribed; ShortProcessor.invert needs Prefs.fullRange16bitInversions and "
+            "ImagePlus.getDefault16bitRange, FloatProcessor.invert is max-(v-min) off the "
+            "display range, and ColorProcessor inverts three channels")
+    return plane.like(np.uint8(255) - plane.pixels)          # :214, ImageProcessor:1036
+
+
 class MaximumFinder:
     """`MaximumFinder`, the maxima half. One instance per call, as ij1 assumes.
 
@@ -256,12 +433,30 @@ class MaximumFinder:
     instance carries the previous call's coordinate list, so callers make a fresh one.
     """
 
+    #: `:77` — `DOES_ALL|NO_CHANGES|NO_UNDO`, 415. **The whole of what the runner is told**,
+    #: and three consequences worth reading together: every pixel type is accepted, the
+    #: image is never written (so no snapshot is taken and `imp.changes` stays false), and
+    #: undo is not offered. `DOES_STACKS` is absent, so a click on a stack filters the
+    #: displayed slice only — which is why the output's title carries `(n)`.
+    SETUP_FLAGS = (plugin_filter.DOES_ALL | plugin_filter.NO_CHANGES
+                   | plugin_filter.NO_UNDO)
+
     def __init__(self):
         self.width = 0
         self.height = 0
         self.dir_offset = None
         self.xy_coordinates = None      # `:93` — POINT_SELECTION, LIST and COUNT
         self.imp = None                 # `:76`, what `setup` stores
+        #: `:75` — set only when a macro says `noise=` instead of `prominence=`, and it
+        #: then makes `excludeOnEdges` stand in for `strict` the way it did before 1.52m.
+        #: One field, one line of `run`, and it is the whole of that compatibility.
+        self.old_macro = False
+        self.thresholded = False        # `:78`
+        self.roi_saved = False          # `:79`
+        self.previewing = False         # `:80`
+        self.checkboxes = None          # `:81`
+        self.message_area = None        # `:83`
+        self.n_passes = 0               # `:85`
         # `:88-90`, used by the watershed half alone. Transcribed with it.
         self.int_encode_x_mask = 0
         self.int_encode_y_mask = 0
@@ -304,6 +499,219 @@ class MaximumFinder:
         if direction == 7:
             return x > 0 and y > 0
         return False
+
+    # ------------------------------------------------------ the row's door (#106)
+    def setup(self, arg, imp):
+        """`setup`, `:115-118` — two lines, and the flags are a field not a computation.
+
+        Unlike `GaussianBlur.setup`, nothing here is conditional: the word is fixed at
+        `:77` and `setup` hands it over unchanged. `arg` is ignored, which is right —
+        `Menus.java:196` registers this row with no argument at all.
+        """
+        self.imp = imp                                              # :116
+        return self.SETUP_FLAGS                                     # :117
+
+    def show_dialog(self, imp, command, pfr):
+        """`showDialog`, `:120-155` — the dialog, and the two things it does before one.
+
+        `ip.resetBinaryThreshold()` (`:122`) is a named absence; `thresholded` is read off
+        the `ImagePlus` instead, which is where PyFiji keeps it.
+
+        **The `noise=`/`prominence=` rewrite is a macro-compatibility hack that changes
+        arithmetic** (`:124-128`). A macro written before 1.52m says `noise=10`, and ij1
+        rewrites the *options string* to `prominence=10` and sets `oldMacro`, which then
+        makes `run` read `excludeOnEdges` where it would read `strict` (`:225`). So the two
+        renames are not independent: an old macro gets the old *meaning* as well as the old
+        spelling.
+
+        The dialog is a plain `GenericDialog`, **not** `GUI.newNonBlockingDialog` — which
+        is why this row could be wired when `Gaussian Blur...` and `Multiply...` could not.
+        Their `showDialog`s want the non-blocking form; this one blocks like every dialog
+        PyFiji already shows.
+
+        `messageArea` is a four-space `addMessage` used purely as somewhere to write
+        *"nnn Maxima"* during a preview (`:141-142`), and `getMessage` returns the last one
+        added — so the order of those two lines is load-bearing.
+        """
+        from pyfiji.ij1 import generic_dialog, macro
+
+        self.thresholded = imp.is_threshold()                        # :123
+        options = macro.get_options()                                # :124
+        if options is not None and "noise=" in options:              # :125
+            self.old_macro = True                                    # :126
+            macro.set_options(options.replace("noise=", "prominence="))  # :127
+        gd = generic_dialog.GenericDialog(command)                    # :129
+        digits, unit = prominence_field(imp)                          # :130-132
+        gd.add_numeric_field("Prominence >", TOLERANCE, digits, 6, unit)   # :133
+        gd.add_checkbox("Strict", STRICT)                            # :134
+        gd.add_checkbox("Exclude edge maxima", EXCLUDE_ON_EDGES)      # :135
+        if self.thresholded:                                         # :136-137
+            gd.add_checkbox("Above lower threshold", USE_MIN_THRESHOLD)
+        gd.add_checkbox("Light background", LIGHT_BACKGROUND)         # :138
+        gd.add_choice("Output type:", OUTPUT_TYPE_NAMES,              # :139
+                      OUTPUT_TYPE_NAMES[DIALOG_OUTPUT_TYPE])
+        gd.add_preview_checkbox(pfr, "Preview point selection")       # :140
+        gd.add_message("    ")                                       # :141
+        self.message_area = gd.get_message()                         # :142
+        gd.add_dialog_listener(self)                                 # :143
+        self.checkboxes = gd.checkbox                                # :144
+        self.previewing = True                                       # :145
+        gd.add_help(HELP_URL)                                        # :146
+        gd.show_dialog()                                             # :147
+        if gd.was_canceled:                                          # :148-149
+            return plugin_filter.DONE
+        self.previewing = False                                      # :150
+        if not self.dialog_item_changed(gd, None):                    # :151-152
+            return plugin_filter.DONE
+        # `IJ.register` at `:153` keeps the statics alive against the garbage collector;
+        # module state outlives the process here, so there is nothing to do.
+        return self.SETUP_FLAGS                                      # :154
+
+    def dialog_item_changed(self, gd, event):
+        """`dialogItemChanged`, `:158-187` — reads the fields, in the order they were added.
+
+        **`outputType` is not what the Choice says while previewing** (`:161`): it is forced
+        to `POINT_SELECTION`, because a preview marks points on the image rather than
+        opening a second window. So the same dialog produces two different output types
+        depending on whether the user is looking at a preview or has pressed OK, and
+        `dialogOutputType` is the one that persists to the next click.
+
+        The threshold warning at `:171-183` is a named absence: it needs
+        `IJ.showMessageWithCancel`, a modal dialog with two buttons that PyFiji has no
+        equivalent of, and its effect is to clear the checkbox it is complaining about. The
+        *condition* is transcribed, so an image that would provoke it gets
+        `use_min_threshold` cleared without the warning — which is ij1's own outcome once
+        the warning has been shown once (`thresholdWarningShown`).
+
+        Returns `not gd.invalid_number`, so a field holding `"abc"` disables OK — this is
+        the veto `notify_listeners` walks, and the runner listens after it for that reason.
+        """
+        global TOLERANCE, OUTPUT_TYPE, STRICT, EXCLUDE_ON_EDGES
+        global USE_MIN_THRESHOLD, LIGHT_BACKGROUND, DIALOG_OUTPUT_TYPE
+
+        TOLERANCE = gd.get_next_number()                             # :159
+        if TOLERANCE < 0:                                            # :160
+            TOLERANCE = 0
+        OUTPUT_TYPE = POINT_SELECTION if self.previewing else DIALOG_OUTPUT_TYPE  # :161
+        STRICT = gd.get_next_boolean()                               # :162
+        EXCLUDE_ON_EDGES = gd.get_next_boolean()                     # :163
+        if self.thresholded:                                         # :164-165
+            USE_MIN_THRESHOLD = gd.get_next_boolean()
+        else:
+            USE_MIN_THRESHOLD = False                                # :167
+        LIGHT_BACKGROUND = gd.get_next_boolean()                     # :168
+        DIALOG_OUTPUT_TYPE = gd.get_next_choice_index()              # :169
+        inverted_lut = self.imp.is_inverted_lut()                    # :170
+        if USE_MIN_THRESHOLD and (                                    # :171
+                (inverted_lut and not LIGHT_BACKGROUND)
+                or (not inverted_lut and LIGHT_BACKGROUND)):
+            # `:172-179`'s `IJ.showMessageWithCancel` is the named absence above.
+            USE_MIN_THRESHOLD = False                                # :181
+            if self.checkboxes is not None and len(self.checkboxes) > 1:
+                self.checkboxes[1].state = False                     # :182
+        if not gd.is_preview_active() and self.message_area is not None:  # :184
+            self.message_area.text = ""                              # :185
+        return not gd.invalid_number                                 # :186
+
+    def set_n_passes(self, n_passes):
+        """`setNPasses`, `:191-193` — one assignment, and it is the watershed's progress bar.
+
+        ij1's own comment says *"for the watershed progress bar only"*, and the watershed
+        half is not transcribed, so nothing reads this. Stored anyway: the runner calls it
+        for every `ExtendedPlugInFilter` and a filter that refused the call would make the
+        reference's `ext` group disagree about the call sequence rather than about a value.
+        """
+        self.n_passes = n_passes                                     # :192
+
+    def run(self, plane, *, roi=None, mask=None, snapshot=None):
+        """`run(ImageProcessor)`, `:198-247` — the row's arm, and it opens a window.
+
+        Takes `plugin_filter_runner`'s keyword contract; `snapshot` is unread, because
+        `setup` returns `NO_CHANGES` and the runner therefore never takes one. Returns
+        `None` for the same reason: nothing is written back into the input image, and the
+        answer is a **new** `ImagePlus` that shows itself at `:246`.
+
+        Four things happen that the arithmetic below `find_maxima` knows nothing about:
+
+        * **A light background inverts a copy of the pixels** (`:210-223`) and drops the
+          threshold. `ip.duplicate()` first, so the input image is untouched, and the
+          duplicate's roi is the full image — so the invert runs on every pixel and
+          `setRoi` is re-applied afterwards. The test is
+          `invertedLut != lightBackground`, i.e. an inverting LUT already means *"find
+          minima"* and ticking the box on top of one turns it back into a maxima search.
+        * **`Prefs.blackBackground` decides the output's LUT** (`:229-230`). False inverts
+          it, so the mask's 255s draw black on white; true leaves it normal. The bit is in
+          ij1's own default options, so a real Fiji reads **true** — and a JVM that never
+          loaded the preferences reads false, which is why the reference sweeps both.
+        * **The title carries the slice** for a stack (`:237-239`), because this filter does
+          not set `DOES_STACKS` and so only ever sees one plane: `st8(1) Maxima`.
+        * **The calibration is copied and then de-calibrated** (`:243-245`) — the spatial
+          part is kept and the *density* function dropped, which is right, since a mask's
+          0 and 255 mean nothing on the input's intensity scale.
+
+        `isEDM` is inferred from the **title** (`:226`), not from the data: a 32-bit image
+        called `EDM of …`. That is ij1's own heuristic and it is transcribed as one.
+        """
+        from pyfiji.ij1 import image_plus, image_processor, prefs
+        from pyfiji.ij1.window_manager import WindowManager
+
+        imp = self.imp
+        image_roi = imp.roi                                          # :199
+        if OUTPUT_TYPE == POINT_SELECTION and not self.roi_saved:     # :200-203
+            raise NotTranscribed(
+                "Find Maxima's Point Selection output calls imp.saveRoi() and then "
+                "imp.setRoi(new PointRoi(...)) (MaximumFinder.java:200-202, :780-785). "
+                "PyFiji has no PointRoi — issue #106 names it and does not build it — and "
+                "no Undo.ROI slot for the saved selection")
+        if image_roi is not None and (not image_roi.is_area()          # :204-207
+                                      or OUTPUT_TYPE == SEGMENTED):
+            imp.delete_roi()
+            image_roi = None
+        inverted_lut = imp.is_inverted_lut()                          # :208
+        threshold = NO_THRESHOLD                                      # :209
+        if USE_MIN_THRESHOLD:
+            raise NotTranscribed(
+                "Find Maxima's 'Above lower threshold' reads ip.getMinThreshold(), a "
+                "per-processor threshold pair PyFiji does not model — ImagePlus carries "
+                "only is_threshold()")
+        roi_rect = roi
+        if (inverted_lut and not LIGHT_BACKGROUND) or (               # :210
+                not inverted_lut and LIGHT_BACKGROUND):
+            threshold = NO_THRESHOLD                                  # :211
+            plane = _inverted_copy(plane)                             # :213-221
+            # `:222`'s `ip.setRoi(roi)` restores the selection the duplicate lost. Here the
+            # roi travels as an argument and was never on the plane, so it is unchanged and
+            # the line has nothing to do.
+        strict_mode = EXCLUDE_ON_EDGES if self.old_macro else STRICT   # :225
+        is_edm = (imp is not None and imp.bit_depth() == 32           # :226
+                  and imp.title.startswith("EDM of "))
+        out = self.find_maxima(_pixel_values(plane), TOLERANCE, strict_mode,   # :227
+                               threshold, OUTPUT_TYPE, EXCLUDE_ON_EDGES,
+                               is_edm, roi=roi_rect, mask=mask)
+        if out is None:                                              # :228
+            return None
+        result_name = " Segmented" if OUTPUT_TYPE == SEGMENTED else " Maxima"  # :232-235
+        outname = imp.title                                          # :236
+        if imp.n_slices > 1:                                         # :237-238
+            outname += f"({imp.current_slice})"
+        outname += result_name                                       # :239
+        if WindowManager.is_duplicate_name(outname):                  # :240
+            outname = WindowManager.get_unique_name(outname)          # :241
+        max_imp = image_plus.ImagePlus.from_array(outname, out)       # :242
+        # `:229-230`, applied here rather than at ij1's line number: `outIp.invertLut()`
+        # is a call on the **processor**, and `new ImagePlus(outname, outIp)` then takes
+        # the model off it — so in PyFiji the image has to exist first. Both stores are
+        # written, because `is_inverted_lut` reads `color_model` and a saved TIFF reads
+        # `luts`, and ij1's one processor is behind both (ADR 0007 §2).
+        if not prefs.bit(prefs.BLACK_BACKGROUND_BIT):                 # :229
+            inverted = image_processor.invert_lut(max_imp.luts[0])     # :230
+            max_imp.luts[0] = inverted
+            max_imp.color_model = inverted
+        cal = imp.calibration.copy()                                 # :243
+        cal.disable_density_calibration()                            # :244
+        max_imp.set_calibration(cal)                                 # :245
+        max_imp.show()                                               # :246
+        return None
 
     # ------------------------------------------------------------------ the doors
 

@@ -1,0 +1,123 @@
+group	case	specimen	bits	flags	roi	black_bg	outcome	calls	locked	changes	undo	out_md5	in_md5	title	error	note
+flags	gate DOES_8G g8	g8	8	129	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	checkImagePlus:387-408
+flags	gate DOES_8G lut8	lut8	8	129	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	lut8	-	checkImagePlus:387-408
+flags	gate DOES_8G g16	g16	16	129	none	-	OK	setup	false	false	0	5c1dfc6d39fd267353a03e1e83eb07a8	5c1dfc6d39fd267353a03e1e83eb07a8	g16	"gate DOES_8G g16" requires an image of type:\n \n\t8-bit grayscale\n	checkImagePlus:387-408
+flags	gate DOES_8G f32	f32	32	129	none	-	OK	setup	false	false	0	6957ec9bd70c5137f54e57c0c1f3a23e	6957ec9bd70c5137f54e57c0c1f3a23e	f32	"gate DOES_8G f32" requires an image of type:\n \n\t8-bit grayscale\n	checkImagePlus:387-408
+flags	gate DOES_8G rgb	rgb	24	129	none	-	OK	setup	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	"gate DOES_8G rgb" requires an image of type:\n \n\t8-bit grayscale\n	checkImagePlus:387-408
+flags	gate DOES_8C g8	g8	8	130	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	"gate DOES_8C g8" requires an image of type:\n \n\t8-bit color\n	checkImagePlus:387-408
+flags	gate DOES_8C lut8	lut8	8	130	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	lut8	"gate DOES_8C lut8" requires an image of type:\n \n\t8-bit color\n	checkImagePlus:387-408
+flags	gate DOES_8C g16	g16	16	130	none	-	OK	setup	false	false	0	5c1dfc6d39fd267353a03e1e83eb07a8	5c1dfc6d39fd267353a03e1e83eb07a8	g16	"gate DOES_8C g16" requires an image of type:\n \n\t8-bit color\n	checkImagePlus:387-408
+flags	gate DOES_8C f32	f32	32	130	none	-	OK	setup	false	false	0	6957ec9bd70c5137f54e57c0c1f3a23e	6957ec9bd70c5137f54e57c0c1f3a23e	f32	"gate DOES_8C f32" requires an image of type:\n \n\t8-bit color\n	checkImagePlus:387-408
+flags	gate DOES_8C rgb	rgb	24	130	none	-	OK	setup	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	"gate DOES_8C rgb" requires an image of type:\n \n\t8-bit color\n	checkImagePlus:387-408
+flags	gate DOES_16 g8	g8	8	132	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	"gate DOES_16 g8" requires an image of type:\n \n\t16-bit grayscale\n	checkImagePlus:387-408
+flags	gate DOES_16 lut8	lut8	8	132	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	lut8	"gate DOES_16 lut8" requires an image of type:\n \n\t16-bit grayscale\n	checkImagePlus:387-408
+flags	gate DOES_16 g16	g16	16	132	none	-	OK	setup>run	false	false	0	5c1dfc6d39fd267353a03e1e83eb07a8	5c1dfc6d39fd267353a03e1e83eb07a8	g16	-	checkImagePlus:387-408
+flags	gate DOES_16 f32	f32	32	132	none	-	OK	setup	false	false	0	6957ec9bd70c5137f54e57c0c1f3a23e	6957ec9bd70c5137f54e57c0c1f3a23e	f32	"gate DOES_16 f32" requires an image of type:\n \n\t16-bit grayscale\n	checkImagePlus:387-408
+flags	gate DOES_16 rgb	rgb	24	132	none	-	OK	setup	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	"gate DOES_16 rgb" requires an image of type:\n \n\t16-bit grayscale\n	checkImagePlus:387-408
+flags	gate DOES_32 g8	g8	8	136	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	"gate DOES_32 g8" requires an image of type:\n \n\t32-bit (float) grayscale\n	checkImagePlus:387-408
+flags	gate DOES_32 lut8	lut8	8	136	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	lut8	"gate DOES_32 lut8" requires an image of type:\n \n\t32-bit (float) grayscale\n	checkImagePlus:387-408
+flags	gate DOES_32 g16	g16	16	136	none	-	OK	setup	false	false	0	5c1dfc6d39fd267353a03e1e83eb07a8	5c1dfc6d39fd267353a03e1e83eb07a8	g16	"gate DOES_32 g16" requires an image of type:\n \n\t32-bit (float) grayscale\n	checkImagePlus:387-408
+flags	gate DOES_32 f32	f32	32	136	none	-	OK	setup>run	false	false	0	6957ec9bd70c5137f54e57c0c1f3a23e	6957ec9bd70c5137f54e57c0c1f3a23e	f32	-	checkImagePlus:387-408
+flags	gate DOES_32 rgb	rgb	24	136	none	-	OK	setup	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	"gate DOES_32 rgb" requires an image of type:\n \n\t32-bit (float) grayscale\n	checkImagePlus:387-408
+flags	gate DOES_RGB g8	g8	8	144	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	"gate DOES_RGB g8" requires an image of type:\n \n\tRGB color\n	checkImagePlus:387-408
+flags	gate DOES_RGB lut8	lut8	8	144	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	lut8	"gate DOES_RGB lut8" requires an image of type:\n \n\tRGB color\n	checkImagePlus:387-408
+flags	gate DOES_RGB g16	g16	16	144	none	-	OK	setup	false	false	0	5c1dfc6d39fd267353a03e1e83eb07a8	5c1dfc6d39fd267353a03e1e83eb07a8	g16	"gate DOES_RGB g16" requires an image of type:\n \n\tRGB color\n	checkImagePlus:387-408
+flags	gate DOES_RGB f32	f32	32	144	none	-	OK	setup	false	false	0	6957ec9bd70c5137f54e57c0c1f3a23e	6957ec9bd70c5137f54e57c0c1f3a23e	f32	"gate DOES_RGB f32" requires an image of type:\n \n\tRGB color\n	checkImagePlus:387-408
+flags	gate DOES_RGB rgb	rgb	24	144	none	-	OK	setup>run	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	-	checkImagePlus:387-408
+flags	gate DOES_ALL g8	g8	8	159	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	checkImagePlus:387-408
+flags	gate DOES_ALL lut8	lut8	8	159	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	lut8	-	checkImagePlus:387-408
+flags	gate DOES_ALL g16	g16	16	159	none	-	OK	setup>run	false	false	0	5c1dfc6d39fd267353a03e1e83eb07a8	5c1dfc6d39fd267353a03e1e83eb07a8	g16	-	checkImagePlus:387-408
+flags	gate DOES_ALL f32	f32	32	159	none	-	OK	setup>run	false	false	0	6957ec9bd70c5137f54e57c0c1f3a23e	6957ec9bd70c5137f54e57c0c1f3a23e	f32	-	checkImagePlus:387-408
+flags	gate DOES_ALL rgb	rgb	24	159	none	-	OK	setup>run	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	-	checkImagePlus:387-408
+flags	plain	g8	8	159	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	rect	g8	8	159	rect	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	oval	g8	8	159	oval	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	line	g8	8	159	line	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	masking oval	g8	8	223	oval	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	masking rect	g8	8	223	rect	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	snapshot	g8	8	16543	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	snapshot roi	g8	8	16543	rect	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	done	g8	8	4255	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	no image required	g8	8	671	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	roi required	g8	8	1183	rect	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	stack required single	g8	8	2207	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	This command requires a stack	-
+flags	stack required stack	st8	8	2207	none	-	OK	setup>run	false	false	0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+flags	stack no does_stacks	st8	8	159	none	-	OK	setup>run	false	false	0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+flags	single does_stacks	g8	8	191	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	stack does_stacks	st8	8	191	none	-	OK	setup>run>run>run	false	false	0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+flags	stack does_stacks roi	st8	8	191	rect	-	OK	setup>run>run>run	false	false	0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+flags	stack parallel	st8	8	32959	none	-	OK	setup>run>run>run	false	false	0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+flags	stack parallel images	st8	8	295103	none	-	OK	setup>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run>run	false	false	0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+flags	convert to float	g8	8	8351	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	convert to float rgb	rgb	24	8351	none	-	OK	setup>run>run>run	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	-	-
+flags	convert to float f32	f32	32	8351	none	-	OK	setup>run	false	false	0	6957ec9bd70c5137f54e57c0c1f3a23e	6957ec9bd70c5137f54e57c0c1f3a23e	f32	-	-
+flags	final processing	g8	8	65695	none	-	OK	setup>run>setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	no image no required	g8	8	159	none	-	OK	setup>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+flags	no image at all	g8	8	159	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	null	There are no images open	IJ.noImage at :382
+flags	locked same thread	g8	8	159	none	-	OK	setup>run	true	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	lock() is re-entrant per thread, :197-202
+flags	locked other thread	g8	8	159	none	-	OK	setup	true	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	imp.lock() fails at :57-58
+write	write plain	g8	8	31	none	-	OK	setup>run	false	true	1	d283e2063ee599286b5be534d8d3a237	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+write	write no undo	g8	8	287	none	-	OK	setup>run	false	true	0	d283e2063ee599286b5be534d8d3a237	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+write	write roi	g8	8	31	rect	-	OK	setup>run	false	true	1	ab2b3f29cbcf7c20369f977bb92d6f1d	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+write	write masking	g8	8	95	oval	-	OK	setup>run	false	true	1	d693e45ad86659ddb1a9ce0939336c4b	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+write	write masking no snapshot flag	g8	8	351	oval	-	OK	setup>run	false	true	1	d693e45ad86659ddb1a9ce0939336c4b	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+write	write snapshot	g8	8	16415	rect	-	OK	setup>run	false	true	1	ab2b3f29cbcf7c20369f977bb92d6f1d	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+write	write keep threshold	g8	8	131103	none	-	OK	setup>run	false	true	1	d283e2063ee599286b5be534d8d3a237	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+write	write 16	g16	16	31	none	-	OK	setup>run	false	true	1	d283e2063ee599286b5be534d8d3a237	5c1dfc6d39fd267353a03e1e83eb07a8	g16	-	-
+write	write stack	st8	8	63	none	-	OK	setup>run>run>run	false	true	0	4683d9caa1addd81282f0b634433b5e5	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+write	write stack parallel	st8	8	32831	none	-	OK	setup>run>run>run	false	true	0	4683d9caa1addd81282f0b634433b5e5	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+write	write stack clears undo	st8	8	63	none	-	OK	setup>run>run>run	false	true	0	4683d9caa1addd81282f0b634433b5e5	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	Undo.reset() at :125-126
+write	write stack keeps undo	st8	8	524351	none	-	OK	setup>run>run>run	false	true	1	4683d9caa1addd81282f0b634433b5e5	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	NO_UNDO_RESET skips :126
+write	prior undo slot	g8	8	287	none	-	OK	setup>run	false	true	0	d283e2063ee599286b5be534d8d3a237	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	undo held FILTER=1 before; :115-121
+ext	ext plain	g8	8	159	none	-	OK	setup>showDialog>setNPasses>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+ext	ext cancel	g8	8	159	none	-	OK	setup>showDialog	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+ext	ext dialog widens	g8	8	129	none	-	OK	setup>showDialog>setNPasses>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+ext	ext stack	st8	8	191	none	-	OK	setup>showDialog>setNPasses>run>run>run	false	false	0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8	-	-
+ext	ext convert to float	rgb	24	8351	none	-	OK	setup>showDialog>setNPasses>run>run>run	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	-	-
+ext	ext stack convert to float	rgb	24	8383	none	-	OK	setup>showDialog>setNPasses>run>run>run	false	false	0	dc3a7e19185073c751909b2e1fb0d6ba	dc3a7e19185073c751909b2e1fb0d6ba	rgb	-	-
+ext	ext no image required	g8	8	671	none	-	OK	setup>showDialog>run	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+ext	ext setup done	g8	8	4255	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	-	-
+refuse	refuse no image	g8	8	159	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	null	There are no images open	-
+refuse	refuse wrong type one	g8	8	132	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	"Cmd" requires an image of type:\n \n\t16-bit grayscale\n	-
+refuse	refuse wrong type two	g8	8	140	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	"Cmd" requires an image of type:\n \n\t16-bit grayscale\n\t32-bit (float) grayscale\n	-
+refuse	refuse wrong type four	g8	8	158	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	"Cmd" requires an image of type:\n \n\t8-bit color\n\t16-bit grayscale\n\t32-bit (float) grayscale\n\tRGB color\n	-
+refuse	refuse roi required	g8	8	1183	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	This command requires a selection	-
+refuse	refuse stack required	g8	8	2207	none	-	OK	setup	false	false	0	6d429ad8b0c4f5ff9c89d483c4d54c35	6d429ad8b0c4f5ff9c89d483c4d54c35	g8	This command requires a stack	-
+refuse	refuse wrong type both 8 bit	g16	16	131	none	-	OK	setup	false	false	0	5c1dfc6d39fd267353a03e1e83eb07a8	5c1dfc6d39fd267353a03e1e83eb07a8	g16	"Cmd" requires an image of type:\n \n\t8-bit grayscale\n\t8-bit color\n	-
+maxima	maxima single points	g8	8	-	none	true	OK	prominence=10 output=[Single Points]	false	false	0	2323d6cad9f5ad122f953d923386fee0	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima single points white	g8	8	-	none	false	OK	prominence=10 output=[Single Points]	false	false	0	2323d6cad9f5ad122f953d923386fee0	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit inverted	-	cal=1,1,pixel,fn=20
+maxima	maxima in tolerance	g8	8	-	none	true	OK	prominence=10 output=[Maxima Within Tolerance]	false	false	0	2323d6cad9f5ad122f953d923386fee0	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima in tolerance white	g8	8	-	none	false	OK	prominence=10 output=[Maxima Within Tolerance]	false	false	0	2323d6cad9f5ad122f953d923386fee0	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit inverted	-	cal=1,1,pixel,fn=20
+maxima	maxima prominence 50	g8	8	-	none	true	OK	prominence=50 output=[Single Points]	false	false	0	96d40b433feedfd606269e34a2b0be09	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima strict	g8	8	-	none	true	OK	prominence=10 strict output=[Single Points]	false	false	0	2323d6cad9f5ad122f953d923386fee0	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima exclude	g8	8	-	none	true	OK	prominence=10 exclude output=[Single Points]	false	false	0	7b1aa78af989b9850c8e53fef51d408f	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima light	g8	8	-	none	true	OK	prominence=10 light output=[Single Points]	false	false	0	888a2f27adcabd5a60434c61743980e5	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima roi	g8	8	-	rect	true	OK	prominence=10 output=[Single Points]	false	false	0	69874b8f7bdec0fc0ce00518fc688084	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima 16	g16	16	-	none	true	OK	prominence=10 output=[Single Points]	false	false	0	2323d6cad9f5ad122f953d923386fee0	5c1dfc6d39fd267353a03e1e83eb07a8	g16 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima 32	f32	32	-	none	true	OK	prominence=10 output=[Single Points]	false	false	0	2323d6cad9f5ad122f953d923386fee0	6957ec9bd70c5137f54e57c0c1f3a23e	f32 Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima rgb	rgb	24	-	none	true	OK	prominence=10 output=[Single Points]	false	false	0	18a3c96fb3adaf28e8634f4a1d90f242	dc3a7e19185073c751909b2e1fb0d6ba	rgb Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima stack	st8	8	-	none	true	OK	prominence=10 output=[Single Points]	false	false	0	2323d6cad9f5ad122f953d923386fee0	8d4c6c1b6c965eccb2d7a5a75ca5ec38	st8(1) Maxima 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima segmented	g8	8	-	none	true	OK	prominence=10 output=[Segmented Particles]	false	false	0	5d83be585a2685bd0ec90e93e2d02456	6d429ad8b0c4f5ff9c89d483c4d54c35	g8 Segmented 8-bit normal	-	cal=1,1,pixel,fn=20
+maxima	maxima point selection	g8	8	-	none	true	OK	prominence=10 output=[Point Selection]	false	false	0	-	6d429ad8b0c4f5ff9c89d483c4d54c35	null	-	-
+maxima	maxima count	g8	8	-	none	true	OK	prominence=10 output=Count	false	false	0	-	6d429ad8b0c4f5ff9c89d483c4d54c35	null	-	-
+maxima	maxima twice	g8	8	-	none	true	OK	twice	-	-	-	-	-	g8 Maxima | g8 Maxima-1	-	the second click collides and goes through WindowManager.getUniqueName at :240-241
+dialog	dialog plain	-	-	-	-	-	-	checkboxes=4 preview=Preview point selection previewActive=false message=    	-	-	-	-	-	292x263	-	client=256 components=9 digits=2
+dialog	dialog thresholded	-	-	-	-	-	-	checkboxes=5 preview=Preview point selection previewActive=false message=    	-	-	-	-	-	292x286	-	client=256 components=10 digits=2
+dialog	dialog float	-	-	-	-	-	-	checkboxes=4 preview=Preview point selection previewActive=false message=    	-	-	-	-	-	292x263	-	client=256 components=9 digits=2
+dialog	dialog unit	-	-	-	-	-	-	checkboxes=4 preview=Preview point selection previewActive=false message=    	-	-	-	-	-	292x263	-	client=256 components=11 digits=2
+advance	0	-	-	-	-	-	-	7	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Prominence >	-	-	-	-	-	-	77	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Strict	-	-	-	-	-	-	27	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Exclude edge maxima	-	-	-	-	-	-	121	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Light background	-	-	-	-	-	-	95	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Output type:	-	-	-	-	-	-	64	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Single Points	-	-	-	-	-	-	73	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Maxima Within Tolerance	-	-	-	-	-	-	137	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Segmented Particles	-	-	-	-	-	-	115	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Point Selection	-	-	-	-	-	-	82	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	List	-	-	-	-	-	-	20	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Count	-	-	-	-	-	-	33	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Preview point selection	-	-	-	-	-	-	126	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	    	-	-	-	-	-	-	12	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	Above lower threshold	-	-	-	-	-	-	121	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12
+advance	 micron	-	-	-	-	-	-	41	-	-	-	-	-	-	-	FontMetrics.stringWidth in Dialog PLAIN 12

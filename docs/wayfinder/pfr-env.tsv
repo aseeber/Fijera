@@ -1,0 +1,11 @@
+name	value	note
+ij.version	1.54p	ij.IJ.getVersion()
+java.version	1.8.0_322	the bundled JRE
+Prefs.blackBackground	true	the DECLARATION (Prefs.java:76). Loaded from options bit 4 at :560, which only Prefs.load reaches, and nothing here calls it. The team's install reads TRUE because bit 4 is in ij1's own defaultOptions (:553). SWEPT in the maxima group.
+Prefs.disableUndo	false	Prefs.java:100 — no load line and no bit. The only writer in ij1 is the macro function setOption("DisableUndo") (Functions.java:4731), so false is what every session starts with and PlugInFilterRunner:108's || is decided by NO_UNDO alone.
+Prefs.getThreads	24	Prefs.java:691 — the processor count on the measuring machine, so a PARALLELIZE_STACKS row's thread count is NOT portable. What is asserted is that the answer does not depend on it; see the findings.
+Interpreter.batchMode	true	true throughout, so ImagePlus.show() returns at :496-503 without a window
+IJ.getInstance	-	null, so IJ.error prints to stdout (IJ.java:816-817) and IJ.showTime is a no-op in batch mode (:964-965)
+PlugInFilter.DOES_ALL	31	the sum of the five type bits
+MaximumFinder.outputTypeNames	[Single Points, Maxima Within Tolerance, Segmented Particles, Point Selection, List, Count]	MaximumFinder.java:67-68, the dialog's Choice in its order
+IJ.URL2	http://imagej.net/ij	the help URL's stem, addHelp at MaximumFinder.java:146

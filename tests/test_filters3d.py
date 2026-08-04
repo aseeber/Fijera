@@ -301,7 +301,10 @@ def test_the_five_rows_run_where_three_neighbouring_filters_still_refuse():
         assert label not in executer.MECHANISM_GAPS, label
     assert set(filters3d.ROWS.values()) == set(filters3d.ARGUMENTS), (
         "every props argument has a dispatch arm and no arm is unreachable")
-    assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
+    # Two mechanisms since #106 built `PlugInFilterRunner` and the four rows behind it
+    # re-formed behind what each one actually wants next.
+    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
+                                                     "ij.io.SaveDialog"}
 
 
 # ---------------------------------------------------------------------------

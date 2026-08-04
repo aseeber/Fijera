@@ -76,8 +76,32 @@ COMMANDS: dict[str, tuple] = {}
 
 
 def register(label, factory, arg=""):
-    """Add a command. `factory()` must return an object with `run(arg)`."""
+    """Add a command. `factory()` must return a `PlugIn` or a `PlugInFilter`; see
+    `is_filter` for how the two are told apart and what each is then handed."""
     COMMANDS[label] = (factory, arg)
+
+
+def is_filter(plugin):
+    """Which of `IJ.runPlugIn`'s two arms this class takes — `IJ.java:215-218`.
+
+        if (thePlugIn instanceof PlugIn)
+            ((PlugIn)thePlugIn).run(arg);
+        else
+            new PlugInFilterRunner(thePlugIn, commandName, arg);
+
+    **`instanceof PlugIn`, with the filter as the `else`**, so a class implementing neither
+    interface goes to the runner and fails inside it. Reproduced as a positive test for
+    `setup` rather than a negative one for `run`, because Python cannot tell
+    `PlugIn.run(String)` from `PlugInFilter.run(ImageProcessor)` — one name, two interfaces,
+    two entirely different arguments. `setup(arg, imp)` is the method only a `PlugInFilter`
+    declares, so it is the discriminator ij1 gets from the type system.
+
+    Duck-typed on purpose rather than flagged at registration: a flag can disagree with the
+    class it describes, and this cannot. #106 is where it started to matter — before the
+    runner existed, every registered row was a `PlugIn` and the four transcribed filters
+    were reachable only from a test.
+    """
+    return hasattr(plugin, "setup")
 
 
 class Executer:
@@ -180,7 +204,15 @@ class Executer:
         factory, arg = entry
         plugin = factory()
         try:
-            plugin.run(arg)
+            if is_filter(plugin):                           # IJ.java:215-218
+                # `new PlugInFilterRunner(thePlugIn, commandName, arg)`. Imported here
+                # rather than at the top because the runner imports `WindowManager`, which
+                # imports `undo`, which imports this module.
+                from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner
+
+                PlugInFilterRunner(plugin, self.command, arg)   # :218
+            else:
+                plugin.run(arg)                             # :216
         except NotTranscribed:
             raise
         except Exception:                                   # :74 — catch(Throwable)
@@ -639,6 +671,32 @@ class NeedsMechanism:
 #: `CONTEXT.md`'s thirty-second caution again, on a pointer rather than a count.
 OPEN_SAMPLES_GAPS: dict[str, str] = {}
 
+#: **`Find Maxima...` has left, and the other four have been re-pointed** (#106).
+#:
+#: `PlugInFilterRunner` is built, so *"you are waiting on PlugInFilterRunner"* stopped being
+#: true of any of the five on the same day it stopped being true of the first. What each of
+#: the four now waits on is one step further in and is a different mechanism per class,
+#: which is the shape ADR 0014 predicted for a mechanism being paid: the queue behind it
+#: does not empty, it re-forms behind the next one.
+#:
+#: * **`Tiff...`** waits on `ij.io.SaveDialog`. `Writer` is a plain `PlugInFilter`, so a
+#:   click now reaches `Writer.run` — and the no-argument `saveAsTiff()` needs somewhere to
+#:   ask for a path. `FileSaver.get_path` already names it; this row is where a user meets
+#:   it.
+#: * **`Gaussian Blur...`**, **`Multiply...`** and **`Divide...`** wait on
+#:   `GUI.newNonBlockingDialog`. All three `showDialog`s build one, and all three refuse
+#:   there — one step *earlier* than `Tiff...`, because an `ExtendedPlugInFilter`'s dialog
+#:   comes before its `run`. `MaximumFinder` could be wired without it precisely because its
+#:   dialog is an ordinary blocking `GenericDialog` (`MaximumFinder.java:129`), which is the
+#:   difference that decided which row #106's tracer bullet could be.
+#:
+#: So the table now names **two** mechanisms where it named one, and the count of rows
+#: waiting is unchanged at four. Read that as the honest arithmetic of paying a mechanism
+#: off: 105 rows were never going to work the day the runner landed, and the one that did is
+#: the one whose remaining gaps were all already built.
+#:
+#: WHAT THE TABLE IS FOR, WHICH HAS NOT CHANGED
+#: --------------------------------------------
 #: PyFiji's OWN JUDGEMENT, the same kind of table as `OPEN_SAMPLES_GAPS` above and for the
 #: same reason — a row whose ij1 class PyFiji **has** must not answer with `NotBuilt`.
 #:
@@ -648,58 +706,21 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: exists. `NeedsMechanism`'s docstring names this exact case as its first shape — "a row
 #: whose ij1 class PyFiji *has* and whose gap is further down".
 #:
-#: **One entry, and it is not the 105 rows the mechanism serves.**
-#: [ADR 0014](../../../docs/adr/0014-evidence-tiers.md) measures `PlugInFilterRunner` as
-#: the largest unbuilt mechanism at 105 rows across 33 classes, and it would be easy to
-#: name all 105 here. That would be a claim about 32 classes nothing has read: the runner
-#: is what *drives* a filter, so a row only waits on it once its own class exists, and
-#: `Printer.setup` returning `DONE` is ADR 0014's own record of the interface floor being
-#: wrong about three of the 105. So a label lands here when its class is transcribed and
-#: not before — the same discipline `OPEN_SAMPLES_GAPS` was held to, where an inert entry
-#: that looks like coverage is `CONTEXT.md`'s fifteenth caution.
+#: **A label lands here when its own arm is built and a mechanism is the only thing left**,
+#: and not before. That is `MECHANISM_GAPS`' rule from #95, where the unit had to narrow
+#: from the class to the *arm*: `ij.plugin.filter.ImageMath` backs nineteen `Process ▸ Math`
+#: rows and seventeen of them are `NotTranscribed` inside the class, so those seventeen keep
+#: answering `NotBuilt` with the class name, which is true of them — the class is where the
+#: work would go and it has not been done.
 #:
-#: `Find Maxima...` (#85) is the first: `ij1/maximum_finder.py` transcribes the maxima half
-#: and 1144 reference cells assert it, while `PlugInFilter.run(ImageProcessor)`, the dialog
-#: and its preview have no runner to reach them.
-#: `Tiff...` (#89) is the second, and the first whose gap is **two mechanisms deep**.
-#: `ij1/writer.py` transcribes `ij.plugin.filter.Writer`'s eleven-arm chain and
-#: `ij1/file_saver.py` builds the TIFF arm whole — 80 reference rows, every byte of every
-#: file — but the row is a `PlugInFilter`, so a click needs the runner, and behind the
-#: runner the *no-argument* `saveAsTiff()` needs `ij.io.SaveDialog`. Only the outer gap is
-#: named here, because that is the one a click hits first; `FileSaver.get_path` names the
-#: other. The twelve smFRETanalyzer call sites reach neither, passing a path to the arm
-#: that is built.
-#: `Gaussian Blur...` (#87) is the third, and the first `ExtendedPlugInFilter`: on top of
-#: the runner its `showDialog` wants a *non-blocking* `GenericDialog` with a preview
-#: checkbox wired back to the runner, so the two mechanisms are the same one twice over
-#: rather than two in series. `ij1/gaussian_blur.py` is the class, 544 reference rows
-#: assert it, and the seven `ImageProcessor.blurGaussian(double)` calls smFRETanalyzer
-#: makes go through `image_processor.blur_gaussian` and touch no dialog at all.
-#:
-#: `Multiply...` and `Divide...` (#95) are the fourth and fifth, and the **first pair whose
-#: class backs more than one row**. `ij.plugin.filter.ImageMath` is nineteen
-#: `Process ▸ Math` rows behind one `arg`, so this table's stated discipline — *a label lands
-#: here when its class is transcribed* — needed narrowing rather than repeating: it would have
-#: put all nineteen here on the strength of `ij1/image_math.py` existing, and seventeen of
-#: those arms are `NotTranscribed` inside that class. **So the unit is the arm, not the
-#: class.** A label lands here when *its own arm* is built and the runner is the only thing
-#: left; the other seventeen keep answering `NotBuilt` with `ij.plugin.filter.ImageMath`,
-#: which is true of them — the class is where the work would go and it has not been done.
-#:
-#: `Divide...` is here because `ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind one
-#: guard: the same arithmetic, so refusing it would have been ADR 0018's lie about a class
-#: PyFiji has. #95 asked for one row and two fell out of three lines.
-#:
-#: **All five are the same mechanism**, which is what ADR 0014 predicted when it named
-#: `PlugInFilterRunner` the single largest unbuilt one at 105 rows across 33 classes. This
-#: table is now the measured lower bound on that claim: four classes transcribed, five
-#: rows still refusing, one mechanism between them.
+#: `Divide...` is here because `ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind
+#: one guard: the same arithmetic, so refusing it would have been ADR 0018's lie about a
+#: class PyFiji has. #95 asked for one row and two fell out of three lines.
 MECHANISM_GAPS: dict[str, str] = {
-    "Find Maxima...": "PlugInFilterRunner",
-    "Tiff...": "PlugInFilterRunner",
-    "Gaussian Blur...": "PlugInFilterRunner",
-    "Multiply...": "PlugInFilterRunner",
-    "Divide...": "PlugInFilterRunner",
+    "Tiff...": "ij.io.SaveDialog",
+    "Gaussian Blur...": "a non-blocking GenericDialog",
+    "Multiply...": "a non-blocking GenericDialog",
+    "Divide...": "a non-blocking GenericDialog",
 }
 
 #: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
@@ -845,6 +866,7 @@ def _register_builtins():
     from pyfiji.ij1.filters3d import Filters3D
     from pyfiji.ij1.folder_opener import FolderOpener
     from pyfiji.ij1.image_calculator import ImageCalculator
+    from pyfiji.ij1.maximum_finder import MaximumFinder
     from pyfiji.ij1.rgb_stack_merge import RGBStackMerge
     from pyfiji.ij1.url_opener import URLOpener
     from pyfiji.ij1.z_projector import ZProjector
@@ -974,6 +996,27 @@ def _register_builtins():
     # click and a macro both reach a real concatenation, and the `concatenate(imp1, imp2,
     # false)` call `smFRETSpotFinder` makes is asserted against 123 measured rows.
     register("Concatenate...", Concatenator)                 # tools_02
+
+    # `Menus.java:196`, no argument — and **the first `PlugInFilter` row a click can run**
+    # (#106). Everything before it on this list is a `PlugIn`, so `Executer.run` called
+    # `plugin.run(arg)` and there was nothing else to call; this row takes `IJ.runPlugIn`'s
+    # other arm and goes through `PlugInFilterRunner`, which `is_filter` decides by asking
+    # for `setup`.
+    #
+    # **Two of the six output types refuse, and one of them is the dialog's default.**
+    # `Point Selection` wants an `ij.gui.PointRoi` and `Count`/`List` an
+    # `ij.measure.ResultsTable`, neither of which PyFiji has; `dialogOutputType` starts at
+    # `POINT_SELECTION` (`MaximumFinder.java:65`), so a first click with the dialog untouched
+    # asks for the one output the row cannot draw. `Segmented Particles` wants the watershed
+    # half #85 named. `Single Points` and `Maxima Within Tolerance` open a maxima mask, which
+    # is what #106's tracer bullet is, and every one of the four refusals says which class it
+    # wants.
+    #
+    # The whole click — the type gate, the lock, the dialog, the mask, the output's title,
+    # its LUT under `Prefs.blackBackground`, and its calibration — is asserted against
+    # `docs/wayfinder/pfr-reference.tsv`; the maxima themselves against
+    # `find-maxima-reference.tsv`'s 1472 rows (#85).
+    register("Find Maxima...", MaximumFinder)                # Menus.java:196
 
     # `Menus.java:183` (`Ctrl+Shift+D`), and **one label lights all three surfaces** (#94):
     # the menu bar, the ROI popup — whose fifth `ROI_POPUP_ROWS` entry is `Duplicate...` with

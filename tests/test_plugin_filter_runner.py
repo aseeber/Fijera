@@ -1,0 +1,891 @@
+"""`ij.plugin.filter.PlugInFilterRunner` — the door between a click and a `PlugInFilter`.
+
+Three tiers, as ADR 0017 sets out.
+
+1. **Against the reference.** `docs/wayfinder/pfr-reference.tsv` and `-trace.tsv`, measured
+   from ij1 1.54p by `tools/pfr_reference.js`; `tools/pfr_survey.py` drives PyFiji's runner
+   over the same six groups and this file diffs the result cell by cell.
+2. **Against the reference's own shape** — that it still holds the rows it is quoted as
+   holding, and that the eight rows PyFiji declines to answer are the eight it says.
+3. **Against nothing at all** — the rules a reference cannot teach: which classes the runner
+   can drive, what a broken filter contract does, and the two absences that are named.
+
+WHY THE INSTRUMENT IS A FILTER
+=============================
+
+Everything the runner does is decided by the twenty capability bits `setup()` returns, and
+PyFiji's four transcribed filters return five words between them. So both sides drive a
+**synthetic** filter whose flags are a swept parameter — ij1's written in JavaScript under
+Nashorn, PyFiji's in `tools/pfr_survey.py`. That is what makes `CONVERT_TO_FLOAT`,
+`STACK_REQUIRED`, `FINAL_PROCESSING` and `NO_UNDO_RESET` discriminated cell by cell rather
+than branches that exist because the source has them.
+"""
+from __future__ import annotations
+
+import csv
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+from pyfiji.ij1 import executer, maximum_finder, plugin_filter, prefs  # noqa: E402
+from pyfiji.ij1 import plugin_filter_runner as pfr  # noqa: E402
+from pyfiji.ij1.generic_dialog import GenericDialog  # noqa: E402
+from pyfiji.ij1.ij import IJ  # noqa: E402
+from pyfiji.ij1.image_converter import NotTranscribed  # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+
+REFERENCE = ROOT / "docs" / "wayfinder" / "pfr-reference.tsv"
+TRACE = ROOT / "docs" / "wayfinder" / "pfr-trace.tsv"
+
+
+def _survey():
+    """`tools/pfr_survey.py`, imported by path — `tools/` is not a package.
+
+    The same module `--compare` runs, so the tool and the test cannot disagree about what
+    PyFiji answered; only about whether that answer is ij1's.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "_pfr_survey", ROOT / "tools" / "pfr_survey.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["_pfr_survey"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def survey():
+    return _survey()
+
+
+@pytest.fixture(scope="module")
+def rows(survey):
+    """Every row PyFiji answers, built once. The build drives the runner ~90 times."""
+    return survey.build()
+
+
+def _reference_rows():
+    with open(REFERENCE, newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def _trace_rows():
+    with open(TRACE, newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+REF = _reference_rows()
+REF_TRACE = _trace_rows()
+GROUPS = sorted({r["group"] for r in REF})
+
+
+# ---------------------------------------------------------------------------
+# 1. against the reference
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("group", GROUPS)
+def test_every_scalar_cell_of_every_group_agrees_with_ij1(survey, rows, group):
+    """One assertion per group, so a failure names the group rather than a row number."""
+    if group in survey.REFERENCE_ONLY_GROUPS:
+        pytest.skip(survey.REFERENCE_ONLY_GROUPS[group])
+    wanted = {(r["group"], r["case"]): r for r in REF if r["group"] == group}
+    mine = [r for r in rows if r["group"] == group]
+    assert mine, f"the survey builds no rows for {group!r}"
+    for row in mine:
+        key = (row["group"], row["case"])
+        if row["case"] in survey.DECLARED:
+            continue
+        want = wanted[key]
+        for column, value in row.items():
+            if column.startswith("_"):
+                continue
+            if column in survey.SKIP_COLUMNS.get(key, ()):
+                continue
+            assert survey.cell(value) == want[column], f"{key} {column}"
+
+
+@pytest.mark.parametrize("group", GROUPS)
+def test_every_recorded_call_of_every_group_agrees_with_ij1(survey, rows, group):
+    """The call **sequence**, which is the observable a mechanism has and a value does not.
+
+    Nothing on screen distinguishes *"ran once per slice"* from *"ran once"*, and no scalar
+    column can either — so the reference records every `run(ip)` with the roi, the mask and
+    the snapshot that were on the processor, and this compares them in order.
+    """
+    if group in survey.REFERENCE_ONLY_GROUPS:
+        pytest.skip(survey.REFERENCE_ONLY_GROUPS[group])
+    if group in survey.TRACE_NOT_COMPARED:
+        pytest.skip(survey.TRACE_NOT_COMPARED[group])
+    by_case = {}
+    for r in REF_TRACE:
+        by_case.setdefault((r["group"], r["case"]), []).append(r)
+    for row in [r for r in rows if r["group"] == group]:
+        key = (row["group"], row["case"])
+        if row["case"] in survey.DECLARED:
+            continue
+        want = by_case.get(key, [])
+        got = [(m, survey.cell(d)) for m, d in row["_trace"]]
+        if key in survey.UNORDERED_TRACE:
+            assert sorted((r["method"], r["detail"]) for r in want) == sorted(got), key
+            continue
+        assert [(r["method"], r["detail"]) for r in want] == got, key
+
+
+def test_the_type_gate_is_a_six_by_five_table_and_every_cell_is_measured():
+    """ADR 0014's *"every row, not one per code path"*, applied to a mechanism.
+
+    Six declarations against five pixel types is thirty cells, and `checkImagePlus`'s
+    `switch` (`:387-408`) has one `if` per case — so a transcription with one bit wrong
+    passes 29 of them. The count is asserted here because the parametrised comparison above
+    would still pass if the survey silently stopped building a row.
+    """
+    gate = [r for r in REF if r["group"] == "flags" and r["case"].startswith("gate ")]
+    assert len(gate) == 30
+    assert len({r["case"].split()[1] for r in gate}) == 6, "six declarations"
+    assert len({r["specimen"] for r in gate}) == 5, "five pixel types"
+
+
+def test_does_8c_passes_in_none_of_the_thirty_cells_and_that_is_imageplus_not_the_gate():
+    """The one hole in the gate's coverage, and it is ij1's rather than the sweep's.
+
+    `ImagePlus.imageType` starts at `GRAY8` and `setProcessor`'s `ByteProcessor` arm leaves
+    it there, so an 8-bit image whose `isColorLut()` is **true** still answers `GRAY8`.
+    `COLOR_256` is only ever assigned — by `ImageConverter`, `FileOpener` or `Opener`
+    reading an indexed file — and no reference specimen comes from one.
+
+    Asserted rather than commented, because the reference's specimen was called `c256` for
+    one run and PyFiji reproduced a real `COLOR_256` faithfully enough to disagree with ij1
+    in **both directions at once**: `DOES_8G` passing where ij1 refused and `DOES_8C`
+    refusing where ij1 passed. A cell wrong in both directions is the one a spot check
+    cannot see.
+    """
+    ran = [r for r in REF if r["group"] == "flags" and r["case"].startswith("gate ")
+           and r["calls"] != "setup"]
+    assert ran, "some gate cells do let the filter run"
+    assert not [r for r in ran if r["case"].split()[1] == "DOES_8C"], (
+        "DOES_8C never passes the gate on any reference specimen")
+    assert "lut8" in {r["specimen"] for r in REF if r["group"] == "flags"}, (
+        "the 8-bit-with-a-colour-LUT specimen is named for what it is")
+
+
+def test_the_measured_advances_come_from_the_reference_and_not_from_a_font(survey):
+    """`measure(text) -> px` is the dialog seam, filled from the reference's `advance` group.
+
+    So the `dialog` rows compare PyFiji's **layout** against ij1's, not two font stacks —
+    and a string the reference did not measure raises rather than falling back to a sum of
+    per-character widths, which would be a value that looks measured.
+    """
+    measure = survey.measurer()
+    assert measure("Strict") == 27
+    assert measure("Preview point selection") == 126
+    with pytest.raises(KeyError) as exc:
+        measure("a string nobody measured")
+    assert "advance group" in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# 2. against the reference's own shape
+# ---------------------------------------------------------------------------
+def test_the_reference_holds_the_rows_it_is_quoted_as_holding():
+    """The counts every docstring and findings section quotes, read off the file once.
+
+    `CONTEXT.md`'s thirty-second caution: a number written into prose goes stale silently.
+    Here it goes stale loudly.
+    """
+    assert len(REF) == 122
+    assert len(REF_TRACE) == 236
+    counts = {}
+    for r in REF:
+        counts[r["group"]] = counts.get(r["group"], 0) + 1
+    assert counts == {"advance": 16, "dialog": 4, "ext": 8, "flags": 57, "maxima": 17,
+                      "refuse": 7, "write": 13}
+
+
+def test_the_eight_rows_pyfiji_declines_are_the_eight_it_names(survey, rows):
+    """The declared-divergence list is a **list with a reason each**, not a count.
+
+    Every entry has to be a real reference row, and every row PyFiji answers has to be
+    absent from it — so a row that quietly stopped being compared shows up as an entry with
+    no matching answer rather than as a number nobody reads.
+    """
+    assert len(survey.DECLARED) == 8
+    cases = {r["case"] for r in REF}
+    for case, reason in survey.DECLARED.items():
+        assert case in cases, case
+        assert len(reason) > 60, f"{case}: a reason, not a label"
+    answered = {r["case"] for r in rows if r["case"] not in survey.DECLARED}
+    assert not (answered & set(survey.DECLARED))
+
+
+def test_every_declined_row_is_declined_for_one_of_four_named_gaps(survey):
+    """Four gaps behind eight rows, and each names a class or an issue.
+
+    `Roi.getMask()` (four rows), `PARALLELIZE_IMAGES` (one), `PointRoi`/`ResultsTable` (two)
+    and the watershed half (one). Asserted so that a ninth row cannot join the list without
+    a gap to join it under.
+    """
+    reasons = " ".join(survey.DECLARED.values())
+    for named in ("Roi.getMask()", "PARALLELIZE_IMAGES", "PointRoi", "ResultsTable",
+                  "watershed"):
+        assert named in reasons, named
+
+
+def test_the_two_races_are_compared_unordered_and_say_so(survey):
+    """`PARALLELIZE_STACKS` races the main thread against `threads-1` others.
+
+    ij1's own run recorded slices 3, 1, 2 — the main thread reached its slice before the two
+    it had just started reached theirs. The *set* of calls is the invariant; the order is
+    the scheduler's, and asserting it would pin a race.
+    """
+    assert set(survey.UNORDERED_TRACE) == {("flags", "stack parallel"),
+                                           ("write", "write stack parallel")}
+    for key in survey.UNORDERED_TRACE:
+        want = [r for r in REF_TRACE if (r["group"], r["case"]) == key]
+        assert len(want) == 4, "setup plus one run per slice"
+
+
+def test_a_leading_double_quote_survives_the_read_of_the_reference():
+    """`csv.DictReader`'s default `quotechar` eats it, and three cells start with one.
+
+    `wrongType`'s message is `"Cmd" requires an image of type:` — quotes included — so a
+    survey reading the file with the default dialect compared `Cmd requires...` against
+    ij1's own `"Cmd" requires...` and would have reported a disagreement in a string PyFiji
+    had right. The failure mode is a **silent correction of the reference**, which is why
+    this is asserted rather than left to `QUOTE_NONE` being remembered.
+    """
+    quoted = [r for r in REF if r["group"] == "refuse" and r["error"].startswith('"')]
+    assert len(quoted) == 4, "one per wrongType row"
+    for r in quoted:
+        assert r["error"].startswith(f'"{"Cmd"}" requires an image of type:')
+
+
+def test_the_longest_reachable_wrong_type_message_is_four_lines_and_not_five():
+    """`wrongType` lists the types the filter **accepts**, so `DOES_ALL` never produces one.
+
+    The gate calls it only when the image's own type is *not* among the declared ones and
+    the `switch` has five cases — so a five-line message would need a sixth pixel type.
+    Measured: the `refuse wrong type four` row, and there is no `five`.
+    """
+    lines = {r["case"]: r["error"].count("\\n") for r in REF if r["group"] == "refuse"}
+    assert lines["refuse wrong type one"] == 3, "header, blank, one type"
+    assert lines["refuse wrong type four"] == 6, "header, blank, four types"
+    assert "refuse wrong type five" not in lines
+    # **And the order of the lines is the order of the bits**, not of anything a caller
+    # said — a flag word has no order. The `both 8 bit` row is the only one that can
+    # separate them, and it needs a 16-bit image: on an 8-bit one `DOES_8G` accepts and
+    # there is no message. Asked for by the mutation pass.
+    both = next(r for r in REF if r["case"] == "refuse wrong type both 8 bit")["error"]
+    assert both.index("8-bit grayscale") < both.index("8-bit color")
+
+
+# ---------------------------------------------------------------------------
+# 3. against nothing at all — the rules a reference does not teach
+# ---------------------------------------------------------------------------
+def test_the_row_runs_and_is_no_longer_waiting_on_a_mechanism():
+    """`Process ▸ Find Maxima...` is registered, and it is the first `PlugInFilter` row.
+
+    Both halves, because either alone would pass a mutation: a registration that left the
+    row in `MECHANISM_GAPS` would still be reachable, and a removal from the table with no
+    registration would answer nothing at all.
+    """
+    executer._register_builtins()
+    factory, arg = executer.COMMANDS["Find Maxima..."]
+    assert factory is maximum_finder.MaximumFinder
+    assert arg == "", "Menus.java:196 registers the row with no argument"
+    assert "Find Maxima..." not in executer.MECHANISM_GAPS
+
+
+def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter_has():
+    """`IJ.runPlugIn`'s two arms (`IJ.java:215-218`), decided by `setup`.
+
+    Python cannot tell `PlugIn.run(String)` from `PlugInFilter.run(ImageProcessor)` — one
+    name, two interfaces, two entirely different arguments — so the discriminator is the
+    method only a `PlugInFilter` declares. Asserted over the **whole** registry, because the
+    cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
+    it with a message about flags.
+    """
+    executer._register_builtins()
+    filters = {label for label, (factory, _) in executer.COMMANDS.items()
+               if executer.is_filter(factory())}
+    assert filters == {"Find Maxima..."}, (
+        "the only PlugInFilter a click can reach today; the other three transcribed "
+        "filters are not registered, and MECHANISM_GAPS says what each waits on")
+    assert pfr.REACHABLE_FILTERS == ("pyfiji.ij1.maximum_finder.MaximumFinder",)
+
+
+def test_a_filter_that_writes_without_saying_so_is_a_contract_error_and_not_a_no_op():
+    """`run` returning `None` and `NO_CHANGES` being clear cannot both be true.
+
+    ij1 sets `ipChanged` from the **flags** (`:264`), never from anything the filter said, so
+    a filter that clears `NO_CHANGES` and hands back nothing would leave ij1 marking the
+    image dirty with no pixels to write. Here that raises, because it is PyFiji's own
+    contract rather than a divergence — and it raises `NotTranscribed`, so `Executer` reports
+    it as a shortfall rather than filing it as an ij1 exception.
+    """
+    survey = _survey()
+    survey.install_show()
+    imp = survey.specimen("g8")
+
+    class Silent(survey.Recorder):
+        def run(self, plane, *, roi=None, mask=None, snapshot=None):
+            return None
+
+    WindowManager.set_temp_current_image(imp)
+    try:
+        with pytest.raises(NotTranscribed) as exc:
+            pfr.PlugInFilterRunner(Silent(plugin_filter.DOES_ALL), "Silent", "")
+    finally:
+        WindowManager.set_temp_current_image(None)
+        imp.unlock()
+    assert "NO_CHANGES" in str(exc.value)
+    assert "roi, mask, snapshot" in str(exc.value)
+
+
+def test_get_slice_number_answers_minus_one_off_the_filtering_thread():
+    """`getSliceNumber`, `:442-447` — the sentinel is the interesting half.
+
+    A filter that asks from a thread the runner never announced gets **-1**, not an
+    exception and not a plausible 1. ij1's own javadoc calls that "on error", and a
+    transcription that answered 1 would give a stack filter's caller a wrong slice with no
+    way to notice.
+
+    ij1's filter is handed the runner by `showDialog`'s third argument, which is the only
+    way it ever gets one — so this asks from an `ExtendedPlugInFilter`, the way a real filter
+    would, rather than reaching for a half-built object.
+    """
+    import threading
+
+    survey = _survey()
+    survey.install_show()
+    imp = survey.specimen("g8")
+    seen = []
+
+    class Asker(survey.Extended):
+        def show_dialog(self, imp2, command, pfr_):
+            self.pfr = pfr_                          # what ij1's filters all keep
+            return super().show_dialog(imp2, command, pfr_)
+
+        def run(self, plane, *, roi=None, mask=None, snapshot=None):
+            seen.append(self.pfr.get_slice_number())
+            return None
+
+    flags = plugin_filter.DOES_ALL | plugin_filter.NO_CHANGES
+    the_filter = Asker(flags, flags)
+    WindowManager.set_temp_current_image(imp)
+    try:
+        runner = pfr.PlugInFilterRunner(the_filter, "Asker", "")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    assert seen == [1], "the runner announced slice 1 for its own thread"
+
+    answer = []
+    other = threading.Thread(target=lambda: answer.append(runner.get_slice_number()))
+    other.start()
+    other.join()
+    assert answer == [-1], "a thread the runner never announced gets the sentinel"
+
+
+def test_a_non_rectangular_selection_refuses_by_name_and_names_the_open_question():
+    """`Roi.getMask()` is the gap, and it is wider than `SUPPORTS_MASKING`.
+
+    The reference's `oval` row hands a mask to `run(ip)` with `SUPPORTS_MASKING` **clear**
+    and `NO_CHANGES` set, so the mask is not the masking flag's — every filter sees it. So no
+    PyFiji filter runs with an oval or polygon selection at all until a rasteriser exists,
+    which is #96's question and not a corner of this one.
+
+    The rectangular case is complete and ij1 agrees it is null, which is the pair that says
+    which half is built.
+    """
+    from pyfiji.ij1.roi import OVAL, RECTANGLE, Roi
+
+    survey = _survey()
+    imp = survey.specimen("g8")
+    imp.roi = Roi(2, 1, 7, 6, type=RECTANGLE)
+    assert pfr.mask_of(imp) is None, "ij1's own answer for a rectangle"
+    imp.roi = None
+    assert pfr.mask_of(imp) is None, "and for no selection at all"
+    imp.roi = Roi(2, 1, 7, 6, type=OVAL)
+    with pytest.raises(NotTranscribed) as exc:
+        pfr.mask_of(imp)
+    assert "Roi.getMask()" in str(exc.value) and "#96" in str(exc.value)
+
+
+def test_parallelize_images_refuses_and_says_why_its_answer_is_not_portable():
+    """The one flag whose observable is the measuring machine's core count.
+
+    ij1 splits the roi into `Prefs.getThreads()` row bands and hands each a **shallow**
+    `ImageProcessor` clone that shares one pixel array — which a returned frozen `Plane`
+    cannot do — and the number of bands is the CPU count. The reference records 27 `run`
+    calls for three slices on a 24-core box.
+    """
+    survey = _survey()
+    survey.install_show()
+    imp = survey.specimen("g8")
+    WindowManager.set_temp_current_image(imp)
+    try:
+        with pytest.raises(NotTranscribed) as exc:
+            pfr.PlugInFilterRunner(
+                survey.Recorder(plugin_filter.DOES_ALL | plugin_filter.NO_CHANGES
+                                | plugin_filter.PARALLELIZE_IMAGES), "Bands", "")
+    finally:
+        WindowManager.set_temp_current_image(None)
+        imp.unlock()
+    assert "PARALLELIZE_IMAGES" in str(exc.value)
+    assert "core count" in str(exc.value)
+
+
+def test_wrong_type_lists_the_bits_in_bit_order_and_not_in_any_callers_order():
+    """`:421-425` — five `if`s in bit order, so the message's line order is the flags'.
+
+    A filter declaring 32-bit-then-16-bit gets the same message as one declaring
+    16-bit-then-32-bit, because a flag word has no order. Tested directly because the
+    reference can only reach two of the ten orderings.
+    """
+    a = pfr.wrong_type(plugin_filter.DOES_32 | plugin_filter.DOES_16, "X")
+    b = pfr.wrong_type(plugin_filter.DOES_16 | plugin_filter.DOES_32, "X")
+    assert a == b
+    assert a.index("16-bit") < a.index("32-bit")
+
+
+def test_the_preview_checkbox_is_off_and_unrecorded_and_the_runner_is_told_to_listen():
+    """`addPreviewCheckbox`'s three properties, and the third is the one with a consequence.
+
+    It is always off (`:597`), it is the one component `addCheckbox` does **not** label — so
+    the preview state never reaches a macro — and `showDialog` hands the dialog to the
+    `PlugInFilterRunner` so the runner can listen (`:1513-1514`).
+    """
+    told = []
+
+    class Fake:
+        def set_dialog(self, gd):
+            told.append(gd)
+
+    gd = GenericDialog("T", measure=lambda text: len(text) * 7)
+    cb = gd.add_preview_checkbox(Fake(), "Preview point selection")
+    assert cb.state is False
+    assert gd.labels == {}, "not recordable, :568"
+    assert gd.get_preview_checkbox() is cb
+    assert gd.is_preview_active() is False
+    # `showDialog`'s `if (pfr!=null) pfr.setDialog(this)` (`:1513-1514`), reached directly
+    # because `show_dialog` also lays the dialog out and shows it, and the wiring is what is
+    # under test here.
+    gd.pfr.set_dialog(gd)
+    assert told == [gd]
+    # And a second call is a no-op, which is what stops a filter adding two.
+    assert gd.add_preview_checkbox(Fake(), "Another") is None
+    assert len(gd.checkbox) == 1
+
+
+def test_ticking_preview_refuses_by_name_where_leaving_it_alone_does_nothing():
+    """`dialogItemChanged` is built; the thread it would start is not.
+
+    The runner's listener always returns true (ij1's javadoc says so), so an untouched
+    preview checkbox costs nothing — which is why `Find Maxima...` could be wired at all.
+    Ticking it names the gap: the preview's output type is forced to `POINT_SELECTION`
+    (`MaximumFinder.java:161`) and that means a `PointRoi`.
+    """
+    survey = _survey()
+    imp = survey.specimen("g8")
+    WindowManager.set_temp_current_image(imp)
+    try:
+        runner = pfr.PlugInFilterRunner(
+            survey.Recorder(plugin_filter.DOES_ALL | plugin_filter.NO_CHANGES), "P", "")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    gd = GenericDialog("T", measure=lambda text: len(text) * 7)
+    cb = gd.add_preview_checkbox(runner, "Preview")
+    runner.imp = imp
+    runner.set_dialog(gd)
+    assert runner.gd is gd, "a dialog with a preview checkbox registers"
+    assert runner.dialog_item_changed(gd, None) is True, "off: nothing happens"
+    cb.state = True
+    with pytest.raises(NotTranscribed) as exc:
+        runner.dialog_item_changed(gd, None)
+    assert "PointRoi" in str(exc.value)
+
+
+def test_a_dialog_with_no_preview_checkbox_never_registers_and_has_nothing_to_do():
+    """`setDialog`'s guard is `getPreviewCheckbox() != null` (`:590-591`).
+
+    So the two halves of the preview contract can exist while the thread does not: a dialog
+    without the checkbox never becomes `this.gd`, and `dialogItemChanged` then returns true
+    at its first line. Every dialog PyFiji built before #106 is that case.
+    """
+    survey = _survey()
+    imp = survey.specimen("g8")
+    WindowManager.set_temp_current_image(imp)
+    try:
+        runner = pfr.PlugInFilterRunner(
+            survey.Recorder(plugin_filter.DOES_ALL | plugin_filter.NO_CHANGES), "P", "")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    gd = GenericDialog("T", measure=lambda text: len(text) * 7)
+    gd.add_numeric_field("Value:", 1, 0)
+    runner.set_dialog(gd)
+    assert runner.gd is None and runner.preview_checkbox is None
+    assert runner.dialog_item_changed(gd, None) is True
+
+
+def test_dispose_reads_the_fields_a_second_time_and_maximum_finder_needs_both_reads():
+    """`finalizeRecording` (`:1573-1590`) is not bookkeeping, and this is the proof.
+
+    `MaximumFinder.dialogItemChanged` sets `outputType` from `dialogOutputType` at `:161` and
+    then overwrites `dialogOutputType` from the Choice at `:169`, so **one** call leaves
+    `outputType` holding the value the field had before the dialog — `POINT_SELECTION` on a
+    fresh session, whatever the macro asked for. `dispose()` supplies the first call and
+    `showDialog:151` the second.
+
+    Asserted through the statics rather than through the output image, because that is where
+    the two calls differ: after one call `OUTPUT_TYPE` is wrong and `DIALOG_OUTPUT_TYPE` is
+    right, which is a state no single number reveals.
+    """
+    from pyfiji.ij1 import macro
+
+    survey = _survey()
+    survey._reset_maxima_statics()
+    assert maximum_finder.DIALOG_OUTPUT_TYPE == maximum_finder.POINT_SELECTION
+
+    calls = []
+
+    class Counting:
+        def dialog_item_changed(self, gd, event):
+            calls.append(event)
+            return True
+
+    macro.set_options("prominence=10 output=[Single Points]")
+    try:
+        gd = GenericDialog("Find Maxima...")
+        gd.add_dialog_listener(Counting())
+        gd.show_dialog()
+    finally:
+        macro.set_options(None)
+    assert calls == [None], "dispose() calls the first listener once, with a null event"
+    assert gd.options_recorded, "and only once, however often dispose is called"
+    gd.dispose()
+    assert calls == [None]
+
+
+def test_the_prominence_field_always_shows_two_digits_and_the_zero_arm_is_unreachable():
+    """`:131` reads `unit` and `:132` then nulls it — in that order.
+
+    `Calibration.getValueUnit()` defaults to `"Gray Value"` and `imp.getCalibration()` is
+    never null, so `unit != null` at `:131` is **always true** and the Prominence field
+    carries two decimals on an 8-bit image. The `digits = 0` arm cannot be reached, and
+    `:132` then discards the value the test depended on.
+
+    The reference recorded a 0-digit dialog for one run, because the first version of that
+    group swept `digits` as a parameter instead of deriving it. Two dialogs ij1 cannot build.
+
+    Asserted against `prominence_field` **and** against the reference. The function was
+    extracted for this: it was written twice — once in `show_dialog`, once in the survey's
+    `dialog` rows — so the reference checked the survey's copy and two mutants of the live
+    one survived the pass.
+    """
+    for row in [r for r in REF if r["group"] == "dialog"]:
+        assert "digits=2" in row["note"], row["case"]
+
+    class Stub:
+        def __init__(self, depth, unit):
+            self._depth = depth
+            self.calibration = type("Cal", (), {"value_unit": unit})()
+
+        def bit_depth(self):
+            return self._depth
+
+    # Every reachable combination, and the unreachable one stated as such.
+    assert maximum_finder.prominence_field(Stub(8, "Gray Value")) == (2, None)
+    assert maximum_finder.prominence_field(Stub(32, "Gray Value")) == (2, None)
+    assert maximum_finder.prominence_field(Stub(8, "micron")) == (2, "micron")
+    assert maximum_finder.prominence_field(Stub(32, "micron")) == (2, "micron")
+    # `digits = 0` needs a null unit, which `getValueUnit()` never returns — so this input
+    # cannot arise from an `ImagePlus` and the branch is kept for ij1's sake, not PyFiji's.
+    assert maximum_finder.prominence_field(Stub(8, None)) == (0, None)
+
+
+def test_the_output_masks_lut_turns_on_a_preference_whose_two_defaults_disagree():
+    """`Prefs.blackBackground` decides whether the maxima mask comes back inverted.
+
+    `MaximumFinder.run:229-230` inverts the output's LUT when the bit is **clear**. The bit
+    is in ij1's own `defaultOptions` (`Prefs.java:553`), so a real Fiji reads `true` — while a
+    JVM that never called `Prefs.load` keeps the field's *declaration*, which is `false`. The
+    reference runs in exactly such a JVM, which is why it sweeps both rather than reading one.
+    """
+    assert prefs.BLACK_BACKGROUND_BIT.default is True, "the LOADED default wins"
+    assert prefs.BLACK_BACKGROUND_BIT.loaded is True
+    assert prefs.bit(prefs.BLACK_BACKGROUND_BIT) is True, "no session override in a test"
+    both = {r["black_bg"] for r in REF if r["group"] == "maxima"}
+    assert both == {"true", "false"}, "swept, not read"
+    inverted = {r["case"] for r in REF if r["group"] == "maxima"
+                and "inverted" in r["title"]}
+    assert inverted == {"maxima single points white", "maxima in tolerance white"}
+
+
+def test_prefs_disable_undo_is_not_a_preference_and_the_flag_decides_undo_alone():
+    """`Prefs.disableUndo` (`Prefs.java:100`) has no load line, no save line and no bit.
+
+    Its only writer in ij1 is the macro function `setOption("DisableUndo", …)`, so `False` is
+    what every session starts with and `:108`'s `Prefs.disableUndo || (flags&NO_UNDO)!=0` is
+    decided by the flag. The reference's `write plain` / `write no undo` pair is that
+    difference: undo slot 1 against 0.
+    """
+    assert prefs.disable_undo is False
+    plain = next(r for r in REF if r["case"] == "write plain")
+    no_undo = next(r for r in REF if r["case"] == "write no undo")
+    assert (plain["undo"], no_undo["undo"]) == ("1", "0")
+
+
+def test_an_rgb_maxima_search_reads_the_weighted_grey_and_not_the_packed_int():
+    """`ColorProcessor.getPixelValue` is `r/3 + g/3 + b/3` (`:402-415`), not `0xRRGGBB`.
+
+    `findMaxima` reads pixel *values*, and for an RGB image passing the packed int instead
+    puts the maxima wherever the red channel happens to peak. Found by the reference —
+    `maxima rgb`'s output mask disagreed while every other maxima row agreed, which is the
+    one shape a single specimen could not have shown.
+    """
+    from pyfiji.ij1 import image_processor
+    from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8
+
+    packed = np.array([[0x00FF0000, 0x0000FF00]], dtype=np.uint32)
+    plane = image_processor.Plane(packed, COLOR_RGB, None, None)
+    values = maximum_finder._pixel_values(plane)
+    assert values.dtype == np.float32
+    assert values[0, 0] == pytest.approx(85.0, abs=1e-4), "255/3"
+    assert values[0, 1] == pytest.approx(85.0, abs=1e-4), "and the same for green"
+    grey = image_processor.Plane(np.array([[7, 9]], dtype=np.uint8), GRAY8, None, None)
+    assert maximum_finder._pixel_values(grey) is grey.pixels, "no conversion for grey"
+
+
+def test_maximum_finders_own_refusals_reach_report_shortfall_rather_than_a_traceback():
+    """`maximum_finder.NotTranscribed` subclasses the shared one, as of #106.
+
+    `Executer.run` re-raises PyFiji's shortfall **by identity** — `except NotTranscribed:
+    raise` above `except Exception` — so a sibling class with the same name would have been
+    caught by the second arm and filed as an ij1 exception report, traceback and all. Nothing
+    had tested it because nothing could get from a click to this module until the runner
+    existed; two of `run`'s refusals are now one click away, and one of them is the dialog's
+    default output type.
+    """
+    from pyfiji.ij1 import gaussian_blur
+
+    assert issubclass(maximum_finder.NotTranscribed, NotTranscribed)
+    assert issubclass(gaussian_blur.NotTranscribed, NotTranscribed)
+    assert maximum_finder.NotTranscribed is not NotTranscribed, (
+        "still its own class, so a caller can catch this module's refusals alone")
+
+
+def test_the_light_background_arm_inverts_eight_bit_and_names_the_other_three():
+    """`ip.invert()` is `255 - v` for a `ByteProcessor` and is not for the rest.
+
+    `ShortProcessor.invert` brackets itself with `setMinAndMax(0, range-1)` under
+    `Prefs.fullRange16bitInversions`; `FloatProcessor.invert` is `max - (v - min)` off the
+    **display range**; `ColorProcessor` inverts three channels. Only the 8-bit arm is
+    measured, because `lightBackground` is a checkbox and the other three types' reference
+    rows leave it clear — so guessing the 16-bit rule would put an unmeasured value beside a
+    measured one.
+    """
+    from pyfiji.ij1 import image_processor
+    from pyfiji.ij1.image_plus import GRAY16, GRAY8
+
+    grey = image_processor.Plane(np.array([[0, 7, 255]], dtype=np.uint8), GRAY8,
+                                 None, None)
+    out = maximum_finder._inverted_copy(grey)
+    assert list(out.pixels.ravel()) == [255, 248, 0]
+    short = image_processor.Plane(np.array([[1]], dtype=np.uint16), GRAY16, None, None)
+    with pytest.raises(NotTranscribed) as exc:
+        maximum_finder._inverted_copy(short)
+    assert "fullRange16bitInversions" in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# 3b. What the mutation pass found missing
+# ---------------------------------------------------------------------------
+# 63 mutants over the routing, the row's door and the dialog half. The pass earned its keep
+# twice: it asked for **four reference rows** that no reading would have suggested — see
+# `single does_stacks`, `convert to float f32`, `refuse wrong type both 8 bit` and
+# `ext setup done`, each with the reason at its site — and it found six behaviours the
+# comparison could not see because they are not cells. Those six are below.
+def test_preview_running_swaps_the_label_and_not_the_other_way_round():
+    """`previewRunning(true)` shows `"wait..."`, `(false)` the filter's own label.
+
+    The whole of the optical feedback a preview gives, and reversible without any test
+    noticing until now: a mutant that swapped the two arms survived, because nothing read
+    the label back.
+    """
+    gd = GenericDialog("T", measure=lambda text: len(text) * 7)
+    cb = gd.add_preview_checkbox(None, "Preview point selection")
+    gd.preview_running(True)
+    assert cb.text == "wait...", "the constant at GenericDialog.java:74"
+    gd.preview_running(False)
+    assert cb.text == "Preview point selection"
+    # And with no preview checkbox it is a no-op rather than an error, which is the guard
+    # at `:1677` and what lets `PlugInFilterRunner` call it unconditionally.
+    plain = GenericDialog("T", measure=lambda text: len(text) * 7)
+    plain.preview_running(True)
+
+
+def test_notify_listeners_stops_at_the_first_veto_and_disables_both_widgets():
+    """`notifyListeners`, `:1848-1874` — the **order** is the mechanism.
+
+    ij1's own comment says why the runner listens last: a filter that has spotted bad input
+    returns false, and the chain stops before the runner can run a preview on it. So a
+    second listener after a vetoing first must **not** be called.
+    """
+    called = []
+
+    class Listener:
+        def __init__(self, verdict):
+            self.verdict = verdict
+
+        def dialog_item_changed(self, gd, event):
+            called.append(self)
+            return self.verdict
+
+    gd = GenericDialog("T", measure=lambda text: len(text) * 7)
+    # A checkbox spans both columns, so a dialog holding nothing else has no column to
+    # measure and `arrange_grid` refuses by name. One numeric field is the minimum.
+    gd.add_numeric_field("Value:", 1, 0)
+    cb = gd.add_preview_checkbox(None, "Preview")
+    vetoer, runner_like = Listener(False), Listener(True)
+    gd.add_dialog_listener(vetoer)
+    gd.add_dialog_listener(runner_like)
+    assert gd.notify_listeners(None) is False
+    assert called == [vetoer], "the second listener is never reached"
+    assert gd.everything_ok is False
+    assert cb.enabled is False, ":1870 disables the preview checkbox"
+
+
+def test_finalize_recording_does_not_read_the_fields_after_a_cancel():
+    """`:1577`'s `!wasCanceled` — a cancelled dialog's fields are never read back.
+
+    Which matters because `MaximumFinder.dialogItemChanged` **writes the statics**: reading
+    a cancelled dialog would persist whatever the user had typed before pressing Cancel into
+    the next click's defaults.
+    """
+    called = []
+
+    class Listener:
+        def dialog_item_changed(self, gd, event):
+            called.append(event)
+            return True
+
+    gd = GenericDialog("T", measure=lambda text: len(text) * 7)
+    gd.add_dialog_listener(Listener())
+    gd.was_canceled = True
+    gd.dispose()
+    assert called == [], "a cancel reads nothing back"
+    assert gd.options_recorded, "and the once-only guard is still consumed"
+
+
+def test_show_dialog_is_what_tells_the_runner_to_listen():
+    """`:1513-1514`, and **only on the non-macro path.**
+
+    Under macro options ij1 has already returned, so a scripted click never wires a preview
+    — which is why `PlugInFilterRunner.set_dialog` needs no macro branch of its own. Driven
+    through `show_dialog` rather than by calling `set_dialog`, because the mutant that
+    deleted the call survived a test that called it directly.
+    """
+    from pyfiji.ij1 import generic_dialog as gd_module
+    from pyfiji.ij1 import macro
+
+    told = []
+
+    class Fake:
+        def set_dialog(self, gd):
+            told.append(gd)
+
+    saved = gd_module.show_listener
+    gd_module.show_listener = lambda gd: None
+    try:
+        # A wide-enough measurer: `show_dialog` lays the dialog out, and the button row
+        # spans both columns, so a narrow fake makes `arrange_grid` refuse at
+        # `GridBagLayout`'s untranscribed column-growth pass rather than at anything under
+        # test. The reference's own advances would do; twelve per character is enough.
+        gd = GenericDialog("T", measure=lambda text: len(text) * 12)
+        # A long prompt, so the two columns together exceed the button row's own width —
+        # otherwise the panel spanning them needs more than they give.
+        gd.add_numeric_field("A prompt long enough to widen the grid:", 1, 0)
+        gd.add_preview_checkbox(Fake(), "Preview")
+        gd.show_dialog()
+        assert told == [gd], "shown: the runner is told to listen"
+
+        macro.set_options("preview=x")
+        try:
+            scripted = GenericDialog("T", measure=lambda text: len(text) * 12)
+            scripted.add_numeric_field("A prompt long enough to widen the grid:", 1, 0)
+            scripted.add_preview_checkbox(Fake(), "Preview")
+            scripted.show_dialog()
+        finally:
+            macro.set_options(None)
+        assert told == [gd], "under a macro, nothing is told"
+    finally:
+        gd_module.show_listener = saved
+
+
+def test_get_message_answers_the_last_add_message_and_not_the_first():
+    """One slot, overwritten (`:797`), and `MaximumFinder:141-142` depends on it.
+
+    It appends a four-space message purely to have somewhere to write *"nnn Maxima"* and
+    takes the reference straight afterwards — so a `getMessage` that answered the *first*
+    message would hand it a different label on any dialog with two.
+    """
+    gd = GenericDialog("T", measure=lambda text: len(text) * 7)
+    first = gd.add_message("one")
+    assert gd.get_message() is first
+    second = gd.add_message("two")
+    assert gd.get_message() is second and second is not first
+
+
+def test_the_executer_hands_the_runner_the_command_and_not_the_argument():
+    """`new PlugInFilterRunner(thePlugIn, commandName, arg)` — `IJ.java:218`, in that order.
+
+    The command reaches two places a user sees: the status line, and **every refusal string**
+    `checkImagePlus` produces. `Find Maxima...` is registered with an empty argument, so a
+    transcription that passed `arg` twice would produce `"" requires an image of type:` and
+    no test of the runner alone could see it — the mutant survived until this one existed.
+    """
+    survey = _survey()
+    survey.install_show()
+    seen = []
+
+    class Only16:
+        def setup(self, arg, imp):
+            return plugin_filter.DOES_16 | plugin_filter.NO_CHANGES
+
+        def run(self, plane, *, roi=None, mask=None, snapshot=None):
+            seen.append("ran")
+            return None
+
+    executer.register("Probe Command...", Only16, "theArgument")
+    imp = survey.specimen("g8")
+    WindowManager.set_temp_current_image(imp)
+    IJ.get_error_message()
+    try:
+        executer.Executer("Probe Command...").run()
+    finally:
+        WindowManager.set_temp_current_image(None)
+        del executer.COMMANDS["Probe Command..."]
+    assert seen == [], "the type gate refused a 16-bit-only filter on an 8-bit image"
+    assert IJ.get_error_message().startswith('"Probe Command..." requires'), (
+        "the label, not the argument")
+
+
+def test_the_absence_list_holds_the_preview_thread_and_has_let_the_runner_go():
+    """The module's own docstring, asserted where it can go stale.
+
+    `PlugInFilterRunner` has to be gone from `maximum_finder`'s list of what a click still
+    needs, and the preview thread has to be on `plugin_filter_runner`'s. Both halves,
+    because a rewrite that dropped one sentence would leave the other reading as complete.
+    """
+    assert "and it is unbuilt" not in maximum_finder.__doc__
+    assert "Both doors are wired as of" in maximum_finder.__doc__
+    for named in ("PointRoi", "getMinThreshold", "showMessageWithCancel", "ip.invert()"):
+        assert named in maximum_finder.__doc__.split("NOT TRANSCRIBED", 1)[1], named
+    absences = pfr.__doc__.split("NOT TRANSCRIBED", 1)[1]
+    for named in ("preview thread", "PARALLELIZE_IMAGES", "Roi.getMask()",
+                  "threshold carry", "endPaste", "showTime"):
+        assert named in absences, named
+    assert "plugin_filter.py` had the twenty flag bits with **nothing that\nread them**" \
+        in pfr.__doc__, "the sentence that says why this module is the mechanism"
