@@ -582,7 +582,7 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Eighty-one standing cautions. A line can be redundant in the original and still worth
+Eighty-two standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody
@@ -2104,6 +2104,29 @@ table". Adding two entries broke all three, in files about `Concatenator`, `Filt
 `RGBStackMerge`. The membership assertion was theirs and the count was not; a count copied into a
 file whose subject is something else goes stale on somebody else's work, and the fix is to leave
 it where it is read off `len()` once.
+
+**Sixty-eighth: an assertion written to pin one claim also freezes whatever unmeasured value
+happened to be beside it, and then correcting that value reads as a regression.**
+[#103](https://github.com/aseeber/PyFiji/issues/103).
+`tests/test_folder_opener.py::test_under_a_macro_the_preference_is_not_read_at_all` exists to
+say *"the remembered directory is not read under a macro"*, and it said so with
+`assert dialog.string_field[0].text is None`. The claim is right and `""` satisfies it just as
+well; the assertion pinned the **identity**, so PyFiji's `None` — never measured against
+anything, and wrong, because `new TextField(null, columns)` runs through
+`java.awt.TextComponent`'s constructor and stores `""` — became a fact three tickets' worth of
+green suite were defending. Correcting it turned that test red, which is exactly what a
+regression looks like.
+
+Two things generalise. The first is what to write: assert the **claim** (*not the
+preference*), not the representation that happens to carry it, when the representation is
+something nobody has measured. The second is how it was found — not by re-reading
+`add_directory_field`, which had been through a review and a mutation pass, but by building
+the *other door*. `addFileField` and `addDirectoryField` differ in one token, so transcribing
+the second one re-derives every value the first one guessed; the null arm is the one a real
+caller reaches (a SciJava `File` parameter has no default) and it was the only input that
+separated `None` from `""`. **A pair check is worth most on the member that already exists**,
+and the sixteenth caution's "one specimen cannot separate a fact from a value" has a sibling
+here: one *door* cannot either.
 
 **And the fifty-fourth caution gets a second instance, on the recipe side.**
 [#93](https://github.com/aseeber/PyFiji/issues/93). `title` sat in the reference's *result*

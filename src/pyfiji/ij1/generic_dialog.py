@@ -97,6 +97,13 @@ are worth knowing before reading `arrange_grid`:
 dialog's twelve rows**: a one-shot flag, so a value set applies to the next `add*` and
 no other, and there is no right inset at all.
 
+**`addFileField` arrived with #103 and added no kind at all**, which is why nothing in
+the peer table moved. It is an `addStringField` and a `Button` in a `Panel` — the three
+kinds `addDirectoryField` already reaches, at the same widths — so the whole of its
+geometry was already measured, and the reference it *did* need
+(`docs/wayfinder/file-field-reference.tsv`) is about the two ways it differs from its
+pair: no `IJ.addSeparator`, and `"file"` where the listener reads `"dir"`.
+
 
 NOT TRANSCRIBED, each a named absence rather than a stub: the `Recorder` bracket and
 `saveLabel`'s recording gate (`:219-220`, `:774-775`) — the label table is built
@@ -106,7 +113,7 @@ preview machinery (`:1169-1173`); `addToSameRow` (`:1095`) and therefore every
 `c.insets.left` mutation that only it can observe; `MultiLineLabel`, for an
 `addMessage` whose text has a newline (`:794-795`) — a `Canvas` whose height is its own
 line count rather than a peer's; sliders, radio buttons, text areas, checkbox groups,
-image panels, `addButton`, `addFileField` and `addImageChoice`; `enableYesNoCancel`'s
+image panels, `addButton` and `addImageChoice`; `enableYesNoCancel`'s
 `No` button (`:1522-1525`); `setEchoChar`; `Prefs.getGuiScale()`'s font derivation
 (`:1555-1559`), which ADR 0001 puts out of reach; and the `Interpreter` fallbacks in `getNextNumber`, `getNextString` and
 `getNextChoiceIndex`, which read a macro *variable* where a literal was expected and
@@ -268,6 +275,41 @@ def is_match(s1, s2):
         if s1[i:i + len2] == s2:                                     # :1372-1376
             return True
     return False
+
+
+def browse_title(label, mode):
+    """BrowseButtonListener.actionPerformed's first four lines, `:2032-2037`.
+
+        String dialogTitle = label;
+        if (dialogTitle == null || dialogTitle.length() == 0)
+            dialogTitle = mode.equals("dir") ? "a Folder" : "a File";
+        else if (dialogTitle.endsWith(":"))
+            dialogTitle = dialogTitle.substring(0, dialogTitle.length() - 1);
+        dialogTitle = "Select " + dialogTitle;
+
+    **Here rather than in `ui/`, where it started.** The rule is ij1's and needs no
+    toolkit, so `ui/` holding it was the one place this module's own split — the rules
+    here, the widgets there — was not kept. Moving it costs nothing and buys a sweep
+    with no window open, which is the point of the whole seam.
+
+    The middle branch is an **else if**, and that turns out to be unobservable: the two
+    fallbacks are `"a Folder"` and `"a File"`, neither ends in a colon, so a plain `if`
+    would strip nothing from either and every input gives the same answer. A mutant
+    collapsing it survives the suite and **cannot** be killed. Kept as ij1's shape rather
+    than simplified — `CONTEXT.md`'s twelfth caution asks which of the two a line is, and
+    this one pins the source; the coincidence is recorded here rather than left to look
+    like coverage.
+
+    What *is* observable is one character further on: `title[:-1]` removes exactly one
+    colon where `rstrip(":")` would remove every trailing one, so a label of `"A::"`
+    separates them and `"A:B:"` does not.
+    """
+    title = label
+    if title is None or len(title) == 0:                             # :2033
+        title = "a Folder" if mode == "dir" else "a File"            # :2034
+    elif title.endswith(":"):                                        # :2035
+        title = title[:-1]                                           # :2036
+    return "Select " + title                                         # :2037
 
 
 def insets(top, left, bottom, right, custom=None):
@@ -892,52 +934,129 @@ class GenericDialog:
                   # custom-inset rows all have left 0 anyway on the field side, and
                   # load-bearing the moment a caller sets a left inset on a string row.
                   insets=(row_insets[0], 0, row_insets[2], row_insets[3]),
-                  text=default_text, columns=columns, drop_target=True)  # :308-309
+                  # `new TextField(null, columns)` is **not** a field holding null:
+                  # `java.awt.TextComponent`'s constructor stores `""` for a null
+                  # argument, and `getNextString` reads the field. So the cell — which
+                  # is PyFiji's field object — carries `""` where the *stored default*
+                  # below carries the `None` ij1 keeps (`:305`). Two slots, two values,
+                  # because ij1 has two. Reached by `add_file_field(label, None)`, which
+                  # is what a SciJava `File` parameter with no default ports to;
+                  # measured as `macro` rows `m5`/`m6`, both `""`.
+                  text="" if default_text is None else default_text,
+                  columns=columns, drop_target=True)                 # :308-309
         self.cells.append(tf)
         self.string_field.append(tf)
         self.default_strings.append(default_text)                    # :305
         self._save_label(tf, label)
         return tf
 
-    def add_directory_field(self, label, default_path, columns=None):
-        """addDirectoryField, GenericDialog.java:328-350 — both overloads.
+    @staticmethod
+    def _browse_columns(default_path):
+        """The width of a browse field, from the path — `:329-331` and `:362-363`.
 
-        **The field's width comes from the path's length**, clamped to `[25, 60]`
-        columns (`:329-331`) — so the measured 444 px is `7*60 + 24`, and it would
-        have been 444 for any remembered directory longer than 60 characters. A
-        shorter one gives a narrower field and therefore a **narrower dialog**: this
-        one row sets column 1, so `586x435` is a fact about the team's stored path and
-        not about the dialog. Said plainly because it is the one measured number here
-        that a different machine would legitimately contradict.
+        **One helper for two methods because ij1's two are character-identical.**
+        `addDirectoryField`'s one-argument overload and `addFileField`'s differ in
+        nothing but which three-argument method they call, so a second transcription
+        of the clamp would be two places to keep a measured `[25, 60]` in. The sweep
+        that says they agree is `docs/wayfinder/file-field-reference.tsv`'s `clamp`
+        group: nineteen paths through both doors, and the `columns` column is equal on
+        all nineteen while `text` differs on fifteen.
 
-        Then the two-step ij1 does and PyFiji has to reproduce as one: `addStringField`
-        adds the label and the field, and this method **reparents the field into a
-        `Panel`** with a `Browse` button and copies the field's own constraints onto
-        the panel (`:344-348`). In AWT that is a real move — a `Component` has one
-        parent — so the dialog's child list ends up `Label, Panel`, which is exactly
-        what the measurement shows. Here it is a list edit.
-
-        `IJ.addSeparator` runs first (`:335`), and it appends `File.separator` rather
-        than `/` when the path already contains one — so on Windows a stored
-        `C:\\x\\y` becomes `C:\\x\\y\\` and not `C:\\x\\y/`.
+        The clamp matters more than it looks. The measured 444 px directory field is
+        `7*60 + 24`, and it would have been 444 for any remembered path longer than
+        sixty characters; a shorter one gives a narrower field and therefore a
+        **narrower dialog**, because this one row sets column 1. So `586x435` is a
+        fact about the team's stored path rather than about the dialog — the one
+        measured number here that a different machine would legitimately contradict.
         """
-        if columns is None:                                          # :328-332
-            columns = max(len(default_path), 25) if default_path is not None else 25
-            if columns > 60:
-                columns = 60
-        default_path = add_separator(default_path)                   # :335
-        tf = self.add_string_field(label, default_path, columns)
-        # `GraphicsEnvironment.isHeadless()` returns before the button (`:336-337`).
-        # PyFiji has no headless mode — ADR 0002 makes Qt the only front end — so the
-        # branch is named rather than reproduced.
+        if default_path is None:                                     # :329, :362
+            return 25
+        return min(max(len(default_path), 25), 60)                   # :330-331
+
+    def _reparent_into_browse_panel(self, tf, label, mode):
+        """The reparent, `:336-352` and `:369-384` — identical but for one literal.
+
+        The two-step ij1 does and PyFiji has to reproduce as one: `addStringField` has
+        already added the label and the field, and this **moves the field into a
+        `Panel`** beside a `Browse` button, copying the field's own constraints onto
+        the panel (`:344-348`, `:381-382`). In AWT that is a real move — a `Component`
+        has one parent — so the dialog's child list ends up `Label, Panel`, which is
+        what every `case` in `docs/wayfinder/file-field-widgets.tsv` shows. Here it is
+        a list edit.
+
+        `mode` is the whole difference between the two callers, and it is not a
+        cosmetic one: it picks which arm of `BrowseButtonListener.actionPerformed`
+        runs (`:2038` against `:2050`), and those two arms disagree about more than
+        which chooser appears — see `ui/generic_dialog._browse`. Measured rather than
+        read off the source: the `listener` rows record the private field's value
+        through reflection, `file` and `dir`, together with the fact that the listener
+        holds the panel's *own* `TextField` and not some other one.
+
+        `GraphicsEnvironment.isHeadless()` returns before the button in both
+        (`:336-337`, `:369-370`). PyFiji has no headless mode — ADR 0002 makes Qt the
+        only front end — so the branch is named rather than reproduced.
+
+        Returns the **field**, not the panel it just built — which is why the name says
+        `reparent` rather than `panel`. Both ij1 methods are `void`; PyFiji's return the
+        `TextField` so a caller can read it back, and the field is the thing that moved.
+        """
         button = Cell("Button", 0, 0, 1, WEST, (0, 0, 0, 0), text=BROWSE_LABEL,
-                      browse=(label, "dir"))                  # :343
+                      browse=(label, mode))                    # :343, :375
         panel = Cell("Panel", gridx=tf.gridx, gridy=tf.gridy,
                      gridwidth=tf.gridwidth, anchor=tf.anchor, insets=tf.insets,
                      hgap=0, align=LEFT, children=[tf, button])
         self.cells[-1] = panel                                       # the reparent
-        self._save_label(panel, label)                               # :349-350
+        # `saveLabel(panel, label)` — the **panel**, after `addStringField` has already
+        # saved one for the field. So `_save_label`'s uniquifier fires and the two keys
+        # are `path` and `path_0`, which the `macro` rows record. `get_next_string`
+        # reads the field's, so the panel's entry is inert and ij1 stores it anyway.
+        self._save_label(panel, label)                               # :349-350, :383-384
         return tf
+
+    def add_directory_field(self, label, default_path, columns=None):
+        """addDirectoryField, GenericDialog.java:328-353 — both overloads.
+
+        Four lines, three of them shared with `add_file_field`. **`IJ.addSeparator` is
+        the one that is not** (`:335`), and it appends `File.separator` rather than `/`
+        when the path already contains one — so on Windows a stored `C:\\x\\y` becomes
+        `C:\\x\\y\\` and not `C:\\x\\y/`.
+        """
+        if columns is None:                                          # :328-332
+            columns = self._browse_columns(default_path)
+        default_path = add_separator(default_path)                   # :335
+        tf = self.add_string_field(label, default_path, columns)
+        return self._reparent_into_browse_panel(tf, label, "dir")    # :336-352
+
+    def add_file_field(self, label, default_path, columns=None):
+        """addFileField, GenericDialog.java:361-385 — both overloads.
+
+        **The same four lines as `add_directory_field` with `IJ.addSeparator` gone**,
+        and that absence is the whole behavioural difference: a path handed to a file
+        field arrives in the field verbatim, where a directory field's gains a trailing
+        separator. Fifteen of the `clamp` group's nineteen paths separate the two, and
+        the four that do not are `null`, `""` and the two already ending in a
+        separator — which is `IJ.addSeparator`'s own guard (`IJ.java:1916-1918`) rather
+        than a coincidence.
+
+        The field kind smFRETanalyzer needs: four `File` parameters across its three
+        commands, all `style = "open"`, two of them naming an earlier stage's output.
+        `docs/wayfinder/plugin-dialog.md` has the dialog those thirteen parameters
+        build.
+
+        **A null default is `""` in the field and `None` in `default_strings`**, which
+        is not a distinction PyFiji invented: `new TextField(null, columns)` runs
+        through `java.awt.TextComponent`'s constructor, which stores `""` for a null,
+        while `defaultStrings.addElement(defaultText)` (`:305`) stores the null. A
+        SciJava `File` parameter has no default, so null is the spelling a ported
+        plugin actually passes — and `getNextString` reads the field, so it comes back
+        `""`. Measured, `macro` rows `m5` and `m6`.
+        """
+        if columns is None:                                          # :361-365
+            columns = self._browse_columns(default_path)
+        # No `IJ.addSeparator` — `:368` goes straight to `addStringField` where
+        # `:335` intervened. The only line of difference between the two methods.
+        tf = self.add_string_field(label, default_path, columns)
+        return self._reparent_into_browse_panel(tf, label, "file")   # :369-384
 
     def add_message(self, text, font=None, color=None):
         """addMessage, GenericDialog.java:779-816 — all three overloads.

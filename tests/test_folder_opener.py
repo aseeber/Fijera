@@ -149,7 +149,15 @@ def test_under_a_macro_the_preference_is_not_read_at_all(tmp_path):
     prefs.set(prefs.IMPORT_SEQUENCE_DIR, str(tmp_path))
     macro.set_options("filter=.tif")
     dialog = built_dialog()
-    assert dialog.string_field[0].text is None          # not the preference
+    # **`""` and not `None`, corrected by #103.** `FolderOpener` hands the null through
+    # to `addDirectoryField`, and ij1's `new TextField(null, columns)` runs through
+    # `java.awt.TextComponent`'s constructor, which stores `""`. So the field is empty
+    # rather than holding a null, which is what
+    # `docs/wayfinder/file-field-reference.tsv`'s `clamp` row `p0` measures on both
+    # doors. The claim this test makes is unchanged: whatever it is, it is not the
+    # remembered preference.
+    assert dialog.string_field[0].text == ""            # not the preference
+    assert str(tmp_path) not in (dialog.string_field[0].text or "")
     assert field_text(dialog, "Count:") == "---"        # and nothing was counted
 
 

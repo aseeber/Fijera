@@ -1,0 +1,68 @@
+case	idx	depth	class	x	y	w	h	text	columns	gbc
+file25	0	0	java.awt.Label	18	46	37	23	File:	-	gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+file25	1	0	java.awt.Panel	55	46	255	23	-	-	gridx=-1 gridy=0 gridwidth=0 anchor=17 fill=0 insets=5,0,5,0
+file25	2	1	java.awt.TextField	0	0	199	23	C:\a\b.tif	25	-
+file25	3	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+dir25	0	0	java.awt.Label	18	46	33	23	Dir:	-	gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+dir25	1	0	java.awt.Panel	51	46	255	23	-	-	gridx=-1 gridy=0 gridwidth=0 anchor=17 fill=0 insets=5,0,5,0
+dir25	2	1	java.awt.TextField	0	0	199	23	C:\a\b.tif\	25	-
+dir25	3	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+pair	0	0	java.awt.Label	18	46	37	23	File:	-	gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+pair	1	0	java.awt.Panel	55	46	255	23	-	-	gridx=-1 gridy=0 gridwidth=0 anchor=17 fill=0 insets=5,0,5,0
+pair	2	1	java.awt.TextField	0	0	199	23	C:\a\b.tif	25	-
+pair	3	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+pair	4	0	java.awt.Label	22	74	33	23	Dir:	-	gridx=0 gridy=1 gridwidth=1 anchor=13 fill=0 insets=0,0,5,0
+pair	5	0	java.awt.Panel	55	74	255	23	-	-	gridx=-1 gridy=1 gridwidth=0 anchor=17 fill=0 insets=0,0,5,0
+pair	6	1	java.awt.TextField	0	0	199	23	C:\a\b.tif\	25	-
+pair	7	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+wide	0	0	java.awt.Label	18	46	37	23	File:	-	gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+wide	1	0	java.awt.Panel	55	46	500	23	-	-	gridx=-1 gridy=0 gridwidth=0 anchor=17 fill=0 insets=5,0,5,0
+wide	2	1	java.awt.TextField	0	0	444	23	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy	60	-
+wide	3	1	ij.gui.TrimmedButton	444	0	56	23	Browse	-	-
+mixed	0	0	java.awt.Label	25	46	50	23	Count:	-	gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,3,0
+mixed	1	0	java.awt.TextField	75	46	52	23	5	4	gridx=-1 gridy=0 gridwidth=1 anchor=17 fill=0 insets=5,0,3,0
+mixed	2	0	java.awt.Label	38	77	37	23	File:	-	gridx=0 gridy=1 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+mixed	3	0	java.awt.Panel	75	77	255	23	-	-	gridx=-1 gridy=1 gridwidth=0 anchor=17 fill=0 insets=5,0,5,0
+mixed	4	1	java.awt.TextField	0	0	199	23	C:\a\b.tif	25	-
+mixed	5	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+mixed	6	0	java.awt.Label	31	105	44	23	Filter:	-	gridx=0 gridy=2 gridwidth=1 anchor=13 fill=0 insets=0,0,5,0
+mixed	7	0	java.awt.TextField	75	105	94	23	*.tif	10	gridx=-1 gridy=2 gridwidth=0 anchor=17 fill=0 insets=0,0,5,0
+mixed	8	0	java.awt.Label	18	138	57	23	Method:	-	gridx=0 gridy=3 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+mixed	9	0	java.awt.Choice	75	139	51	22	One|Two selected=0	-	gridx=-1 gridy=3 gridwidth=1 anchor=17 fill=0 insets=5,0,5,0
+mixed	10	0	java.awt.Checkbox	38	181	109	23	Use virtual stack	-	gridx=0 gridy=4 gridwidth=2 anchor=17 fill=0 insets=15,20,0,0
+mixed	11	0	java.awt.Label	33	204	42	23	Step:	-	gridx=0 gridy=5 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+mixed	12	0	java.awt.TextField	75	204	52	23	1	4	gridx=-1 gridy=5 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+mixed	13	0	java.awt.Label	42	230	33	23	Dir:	-	gridx=0 gridy=6 gridwidth=1 anchor=13 fill=0 insets=0,0,5,0
+mixed	14	0	java.awt.Panel	75	230	255	23	-	-	gridx=-1 gridy=6 gridwidth=0 anchor=17 fill=0 insets=0,0,5,0
+mixed	15	1	java.awt.TextField	0	0	199	23	C:\a\b\	25	-
+mixed	16	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+spotfinder	0	0	java.awt.Label	88	46	52	23	Image:	-	gridx=0 gridy=0 gridwidth=1 anchor=13 fill=0 insets=5,0,5,0
+spotfinder	1	0	java.awt.Panel	140	46	255	23	-	-	gridx=-1 gridy=0 gridwidth=0 anchor=17 fill=0 insets=5,0,5,0
+spotfinder	2	1	java.awt.TextField	0	0	199	23	<empty>	25	-
+spotfinder	3	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+spotfinder	4	0	java.awt.Label	22	74	118	23	Mapping JSON file:	-	gridx=0 gridy=1 gridwidth=1 anchor=13 fill=0 insets=0,0,5,0
+spotfinder	5	0	java.awt.Panel	140	74	255	23	-	-	gridx=-1 gridy=1 gridwidth=0 anchor=17 fill=0 insets=0,0,5,0
+spotfinder	6	1	java.awt.TextField	0	0	199	23	<empty>	25	-
+spotfinder	7	1	ij.gui.TrimmedButton	199	0	56	23	Browse	-	-
+spotfinder	8	0	java.awt.Label	69	107	71	23	Start slice:	-	gridx=0 gridy=2 gridwidth=1 anchor=13 fill=0 insets=5,0,3,0
+spotfinder	9	0	java.awt.TextField	140	107	52	23	1	4	gridx=-1 gridy=2 gridwidth=1 anchor=17 fill=0 insets=5,0,3,0
+spotfinder	10	0	java.awt.Label	72	133	68	23	End slice:	-	gridx=0 gridy=3 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	11	0	java.awt.TextField	140	133	52	23	30	4	gridx=-1 gridy=3 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	12	0	java.awt.Label	43	159	97	23	Spot threshold:	-	gridx=0 gridy=4 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	13	0	java.awt.TextField	140	159	52	23	6	4	gridx=-1 gridy=4 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	14	0	java.awt.Label	44	185	96	23	Spot tolerance:	-	gridx=0 gridy=5 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	15	0	java.awt.TextField	140	185	52	23	10	4	gridx=-1 gridy=5 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	16	0	java.awt.Label	29	211	111	23	Spot prominence:	-	gridx=0 gridy=6 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	17	0	java.awt.TextField	140	211	66	23	1.800	6	gridx=-1 gridy=6 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	18	0	java.awt.Label	60	237	80	23	Spot sigma:	-	gridx=0 gridy=7 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	19	0	java.awt.TextField	140	237	52	23	2	4	gridx=-1 gridy=7 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	20	0	java.awt.Label	18	263	122	23	Camera black level:	-	gridx=0 gridy=8 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	21	0	java.awt.TextField	140	263	52	23	0	4	gridx=-1 gridy=8 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	22	0	java.awt.Label	51	289	89	23	Camera gain:	-	gridx=0 gridy=9 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	23	0	java.awt.TextField	140	289	52	23	1	4	gridx=-1 gridy=9 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	24	0	java.awt.Label	51	315	89	23	Spot spacing:	-	gridx=0 gridy=10 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	25	0	java.awt.TextField	140	315	52	23	3	4	gridx=-1 gridy=10 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	26	0	java.awt.Label	56	341	84	23	Spot margin:	-	gridx=0 gridy=11 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	27	0	java.awt.TextField	140	341	52	23	4	4	gridx=-1 gridy=11 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0
+spotfinder	28	0	java.awt.Label	52	367	88	23	Edge margin:	-	gridx=0 gridy=12 gridwidth=1 anchor=13 fill=0 insets=0,0,3,0
+spotfinder	29	0	java.awt.TextField	140	367	52	23	5	4	gridx=-1 gridy=12 gridwidth=1 anchor=17 fill=0 insets=0,0,3,0

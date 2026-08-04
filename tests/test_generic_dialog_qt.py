@@ -772,3 +772,204 @@ def test_the_import_command_runs_end_to_end_through_the_installed_application(
     assert "Use virtual stack" in msg and "FilePlanes" in msg
     assert "forced on by" not in msg     # the checkbox itself, not the separate-images
     assert folder_opener.HELP_URL not in msg
+
+
+# ---------------------------------------------------------------------------
+# addFileField's Browse, whose arm does more than change which dialog appears (#103)
+# ---------------------------------------------------------------------------
+def file_field_dialog(app, label="Mapping JSON file:", default="D:/runs/spots.json",
+                      door="file"):
+    """A one-row dialog with a real file field, built through live Qt.
+
+    Hand-built rather than taken from a command, because no PyFiji command has an
+    `addFileField` row yet: the four that want one are smFRETanalyzer's, which is
+    [#102](https://github.com/aseeber/PyFiji/issues/102)'s plugin contract. The
+    geometry is the reference's already (`docs/wayfinder/file-field-widgets.tsv`), so
+    what these tests are for is the *click*.
+    """
+    d = gd.GenericDialog("browse", gdui.measurer())
+    field = (d.add_file_field(label, default) if door == "file"
+             else d.add_directory_field(label, default))
+    # `_add_buttons` before `layout`, which is the order `show_dialog` uses — and
+    # `Ij1Dialog` requires it: the constructor ends `self._ok.setDefault(True)`, so a
+    # dialog with no button row cannot be built at all. The panel is 111 px inside a
+    # wider client, so it moves the height and nothing else.
+    d._add_buttons()
+    d.layout()
+    return d, gdui.Ij1Dialog(d), field
+
+
+def browse_button(d, dlg):
+    """The `Browse` widget — found by `Cell.browse`, so OK/Cancel cannot match."""
+    panel = [c for c in d.cells if c.kind == "Panel" and c.children
+             and c.children[-1].browse is not None][0]
+    return dlg._widgets[id(panel.children[-1])]
+
+
+@pytest.fixture
+def file_picks(monkeypatch):
+    """Substitute `ui/open_dialog.run_open`, the way `tests/test_open_dialog.py` does.
+
+    The file arm of `BrowseButtonListener` goes through the whole of `OpenDialog`, so
+    this is the same seam #61 built and the same thing it cannot witness: no shell
+    dialog appears, so nothing here says the window would have looked like Fiji's.
+    What it witnesses is everything on both sides of it.
+    """
+    from pyfiji.ij1 import open_dialog
+    from pyfiji.ui import open_dialog as open_dialog_ui
+
+    state: dict = {"calls": [], "answer": None}
+
+    def stub(parent, title, directory, file_name):
+        # One joined path back, which is what `QFileDialog.getOpenFileName` returns and
+        # what `split_picked` exists to take apart — not the `(dir, name)` pair
+        # `FileDialog` reports. Getting that backwards is the first thing this fixture
+        # got wrong.
+        state["calls"].append((title, directory, file_name))
+        return state["answer"]
+
+    open_dialog.reset()
+    monkeypatch.setattr(open_dialog_ui, "run_open", stub)
+    open_dialog_ui.install(None)
+    yield state
+    open_dialog.reset()
+
+
+def test_browsing_for_a_file_goes_through_open_dialog_and_not_straight_to_qt(
+        app, real_arial, file_picks):
+    """`new OpenDialog(dialogTitle, null)` (`:2048`), then `directory + name` (`:2052`).
+
+    Three things the obvious `QFileDialog.getOpenFileName` shortcut would have got wrong,
+    and all three are in the one call:
+
+      * the **title** is `"Select "` plus the label minus its colon, so
+        `"Mapping JSON file:"` gives `"Select Mapping JSON file"`;
+      * the **seed is `null`**, so `OpenDialog` supplies `getDefaultDirectory()` and the
+        field's own path is *not* consulted — a file field pointing at `D:/runs` opens
+        wherever the application last was; and
+      * the path written back is `getDirectory() + getFileName()` concatenated with
+        nothing between, because `getDirectory` already ends in the separator.
+    """
+    from pyfiji.ij1 import open_dialog
+
+    open_dialog.set_default_directory("E:/last/place")
+    d, dlg, field = file_field_dialog(app)
+    file_picks["answer"] = "E:/chosen/picked.json"
+    browse_button(d, dlg).click()
+
+    # `E:\last\place\` and not `E:/last/place/`: the stored default gained its separator
+    # from `IJ.addSeparator` (which appends `/` here, because the path has no backslash in
+    # it) and then `OpenDialog.open`'s `:174-175` rewrote the slashes, which is the
+    # `FileDialog.setDirectory` workaround transcribed rather than tidied. The field's own
+    # `D:/runs/spots.json` appears nowhere, which is the claim.
+    assert file_picks["calls"] == [
+        ("Select Mapping JSON file", "E:\\last\\place\\", None)]
+    assert "D:/runs" not in str(file_picks["calls"])
+    assert dlg._widgets[id(field)].text() == "E:\\chosen\\picked.json"
+
+
+def test_a_file_browse_moves_three_statics_where_a_folder_browse_moves_none(
+        app, real_arial, file_picks, monkeypatch):
+    """The half of `mode` that is not about which window appears — and it is measurable.
+
+    The `dir` arm brackets its chooser with `setDefaultDirectory(field)` /
+    `setDefaultDirectory(what it was)` (`:2039-2046`), so nothing is left moved. The
+    `file` arm has no such bracket: `OpenDialog`'s constructor calls
+    `setDefaultDirectory(dir)` on success (`OpenDialog.java:53-54`), `getDirectory()`
+    writes `lastDir` on every call (`:205`) and `getFileName()` writes `lastName` when the
+    name is non-null (`:211-214`). So one browse for a file moves where `File ▸ Open...`
+    will next point and one browse for a folder deliberately does not.
+
+    Asserted as the pair, because either arm alone reads like an accident.
+    """
+    from pyfiji.ij1 import open_dialog
+
+    open_dialog.set_default_directory("E:/before")
+    before = (open_dialog.get_default_directory(), open_dialog.get_last_directory(),
+              open_dialog.get_last_name())
+    # `/` and not `\`, because `IJ.addSeparator` appends `File.separator` only when the
+    # path already contains one — the two-flavour rule `ij.add_separator` records.
+    assert before == ("E:/before/", None, None)
+
+    # The folder arm: Qt's own chooser, and the statics untouched.
+    d, dlg, field = file_field_dialog(app, label="Dir:", default="D:/runs/", door="dir")
+    monkeypatch.setattr(gdui.QFileDialog, "getExistingDirectory",
+                        staticmethod(lambda *a: "E:/folder"))
+    browse_button(d, dlg).click()
+    assert dlg._widgets[id(field)].text() == "E:/folder"
+    assert (open_dialog.get_default_directory(), open_dialog.get_last_directory(),
+            open_dialog.get_last_name()) == before
+
+    # The file arm: all three moved. `split_picked` normalises Qt's forward slashes to the
+    # platform's, which is what AWT's `FileDialog` reports on each platform and why the
+    # values below are backslashed.
+    d2, dlg2, field2 = file_field_dialog(app)
+    file_picks["answer"] = "E:/chosen/picked.json"
+    browse_button(d2, dlg2).click()
+    assert dlg2._widgets[id(field2)].text() == "E:\\chosen\\picked.json"
+    assert open_dialog.get_default_directory() == "E:\\chosen\\"
+    assert open_dialog.get_last_directory() == "E:\\chosen\\"
+    assert open_dialog.get_last_name() == "picked.json"
+
+
+def test_browsing_for_a_file_leaves_the_field_alone_when_cancelled(
+        app, real_arial, file_picks):
+    """`if (name!=null)` (`:2051`) then `if (path!=null)` (`:2054`) — two guards, one
+    outcome: a cancelled chooser must not blank the path the user already had.
+
+    And the asymmetry `open_dialog.py` records is live on the way past: `getDirectory()`
+    writes `lastDir` even on a cancel, so a cancelled file browse still moves *one*
+    static. Stated here because it looks like a bug and is ij1's.
+    """
+    from pyfiji.ij1 import open_dialog
+
+    d, dlg, field = file_field_dialog(app)
+    file_picks["answer"] = None                    # getFile() came back null
+    browse_button(d, dlg).click()
+
+    assert dlg._widgets[id(field)].text() == "D:/runs/spots.json"
+    assert open_dialog.get_last_name() is None
+    assert open_dialog.get_last_directory() is None       # written, and written as null
+
+
+def test_an_empty_name_is_not_a_cancel_and_writes_the_directory_back(
+        app, real_arial, file_picks):
+    """`if (name!=null)` (`:2051`) and not `if (name)` — one character, and reachable here
+    where it is not in ij1.
+
+    `FileDialog.getFile()` is either null or a real name, so ij1 cannot produce an empty
+    one. PyFiji's seam can: `run_open` hands back a joined path and `split_picked` cuts at
+    the last separator, so a pick ending in one gives `name == ""` and
+    `directory + name == directory`. The faithful reading writes that directory into the
+    field; the truthy reading would treat it as a cancel and leave the field alone.
+
+    Pinned rather than argued, because a mutation to `is not None` survived every other
+    test in this file.
+    """
+    d, dlg, field = file_field_dialog(app)
+    file_picks["answer"] = "E:/chosen/"
+    browse_button(d, dlg).click()
+    assert dlg._widgets[id(field)].text() == "E:\\chosen\\"
+
+
+def test_the_browse_panels_two_children_are_the_field_and_the_button_on_screen(
+        app, real_arial):
+    """The reparent, through live Qt: a `QWidget` panel holding a `PathLineEdit` and a
+    `QPushButton`, at the reference's own boxes.
+
+    `PathLineEdit` and not a plain `QLineEdit`, because ij1 installs its `DropTarget` in
+    `addStringField` (`:308-309`) and so **every** string field has one — including the
+    one inside a file panel. So a file field accepts a drop as well as a Browse, which is
+    faithful and, for once, useful.
+    """
+    from PySide6.QtWidgets import QPushButton, QWidget
+
+    d, dlg, field = file_field_dialog(app, label="File:", default=r"C:\a\b.tif")
+    panel = d.cells[1]
+    assert isinstance(dlg._widgets[id(panel)], QWidget)
+    assert isinstance(dlg._widgets[id(field)], gdui.PathLineEdit)
+    assert isinstance(dlg._widgets[id(panel.children[-1])], QPushButton)
+    # The reference's `file25` boxes, reached through QFontMetrics instead of AWT's.
+    assert (panel.w, panel.h) == (255, 23)
+    assert (field.x, field.y, field.w, field.h) == (0, 0, 199, 23)
+    assert (panel.children[-1].x, panel.children[-1].w) == (199, 56)

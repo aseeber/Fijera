@@ -1,0 +1,14 @@
+key	value
+java.version	1.8.0_322
+java.vendor	Azul Systems, Inc.
+ij.version	1.54p99
+file.separator	\
+prefs.before	ijPrefs=0 props=0
+IJ.getInstance	null
+GraphicsEnvironment.isHeadless	false
+Prefs.blackCanvas	false
+prefs.after-Prefs-read	ijPrefs=0 props=0
+font.family	Dialog name=Dialog size=12
+font.charWidth0	7
+font.advance.Browse	42
+prefs.after-a-file-field	ijPrefs=0 props=0

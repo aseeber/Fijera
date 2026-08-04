@@ -290,9 +290,13 @@ desktop origin and a y that is not the screen centre, so the *rule* is unmeasure
 `MultiLineLabel`, for an `addMessage` whose text has a newline — a `Canvas` whose height is
 its own line count rather than a peer's; `enableYesNoCancel`'s `No` button; `setEchoChar`;
 sliders, radio buttons, text areas, checkbox groups, image panels, `addButton`,
-`addFileField`, `addImageChoice`, and the `PlugInFilter` preview machinery.
+`addImageChoice`, and the `PlugInFilter` preview machinery.
 
 `add_checkbox`, `addStringField`, `addDirectoryField`, `addMessage`, `addHelp` and
-`addNumericField`'s `units` panel **were on this list and are now built** (#40). The two
+`addNumericField`'s `units` panel **were on this list and are now built** (#40), and
+`addFileField` **left it with [#103](https://github.com/aseeber/PyFiji/issues/103)** — four
+lines, of which one is the only difference from `addDirectoryField`, plus the `"file"` arm
+of `BrowseButtonListener`, which turns out to move three `OpenDialog` statics where the
+`"dir"` arm carefully moves none. See [`file-field.md`](file-field.md). The two
 `showHelp` arms are split: the browser handoff works, the `<html>`/`HTMLDialog` arm refuses
 by name.

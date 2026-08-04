@@ -25,13 +25,22 @@ plugin.
 
 | | Spot Finder | what is missing |
 | --- | --- | --- |
-| `File`, `style = "open"` | 2 of 13 (4 of the plugin's 18) | `add_file_field`, a named absence at `generic_dialog.py:109` |
+| ~~`File`, `style = "open"`~~ | 2 of 13 (4 of the plugin's 18) | ~~`add_file_field`, a named absence at `generic_dialog.py:109`~~ — **built by [#103](https://github.com/aseeber/PyFiji/issues/103)**, see [`file-field.md`](file-field.md) |
 | `min` | 11 of 13 | `GenericDialog` validates nothing past parseability; `invalid_number` has no readers in `src/` |
 | author's label | 2 of 13 have one | the other 11 read SciJava's derived wording, not the author's |
 
 The prototype fell back to `add_string_field(label, "", 40)` for the two `File` fields,
 which is why its two text fields are 504 px and the frame is 782 wide. A real
 `add_file_field` narrows both and adds two `Browse` buttons.
+
+**[#103](https://github.com/aseeber/PyFiji/issues/103) built it, and measured what that
+does: `782x449` becomes `413x449`.** 369 px narrower and **exactly as tall**, which the
+prediction above did not reach: a file row *is* a string row's height, so those two rows
+never contributed any of the 449 in the first place. The client half, `377x352` without the
+button row, is now AWT's own number rather than PyFiji's arithmetic — the 13 parameters were
+built in Java and packed, `docs/wayfinder/file-field-reference.tsv`'s `spotfinder` case. The
+cell count goes 27 → 31: each file row is a `Label` and a `Panel` holding a `TextField` and
+a `Browse` button.
 
 **`add_file_field` is the cheap one, and the Qt layer already anticipated it.**
 `Cell.browse` is a `(label, mode)` tuple and `ui/generic_dialog._browse` already computes
@@ -91,9 +100,10 @@ reach regardless: the labels do not exist until the plugin has built its dialog.
 
 ## What this does not say
 
-It does not say the dialog is finished. `add_file_field` is filed as
+It does not say the dialog is finished. ~~`add_file_field` is filed as
 [#103](https://github.com/aseeber/PyFiji/issues/103) and unbuilt, so a port written today
-types its four paths by hand. It does not compare against a captured Fiji
+types its four paths by hand.~~ — **#103 is done; a port no longer types its paths, and the
+two gaps that remain are `min` and the author's label.** It does not compare against a captured Fiji
 dialog — smFRET's dialogs are SciJava's, built by `InputHarvester` and not by
 `GenericDialog` at all, so there is no widget-tier reference pixel for them and this
 prototype's geometry is PyFiji's own rather than a fidelity claim. And it settles nothing

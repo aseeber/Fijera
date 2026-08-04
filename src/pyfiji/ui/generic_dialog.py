@@ -102,7 +102,7 @@ from PySide6.QtGui import (QColor, QDesktopServices, QFontMetrics, QGuiApplicati
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabel,
                                QLineEdit, QPushButton, QWidget)
 
-from pyfiji.ij1 import generic_dialog, gui
+from pyfiji.ij1 import generic_dialog, gui, open_dialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
@@ -290,34 +290,80 @@ class Ij1Dialog(QDialog):
 
     # -- BrowseButtonListener, GenericDialog.java:2019-2060 -------------------
     def _browse(self, cell):
-        """`IJ.getDir(dialogTitle)` — a directory chooser, seeded from the field.
+        """`actionPerformed` (`:2030-2059`) — and its two arms do not merely differ in
+        which chooser appears.
 
-        The title is derived here rather than stored, because ij1 derives it here too
-        (`:2032-2037`): the field's label with a trailing colon stripped, after
-        `"Select "`. So `"Dir:"` gives `"Select Dir"`.
+        The title is `ij1/generic_dialog.browse_title`, derived at click time because
+        ij1 derives it at click time: the field's label with a trailing colon stripped,
+        after `"Select "`. So `"Dir:"` gives `"Select Dir"`.
 
-        DECLARED DIVERGENCE, and not the one the ticket expected. ij1's chooser is
+        **WHAT THE `mode` LITERAL ACTUALLY DECIDES.** Reading `:2038-2053` as "folders
+        here, files there" loses the two things that separate them, and both are
+        observable:
+
+          * **The `dir` arm seeds the chooser from the field and puts the static back
+            afterwards** (`:2039-2046`) — `setDefaultDirectory(field text)`, choose,
+            `setDefaultDirectory(what it was)`. The `file` arm passes a **null** path to
+            `OpenDialog` (`:2048`), so it seeds from `getDefaultDirectory()` and the
+            field's contents are not consulted at all. A file field pointing at
+            `D:/runs/x.json` therefore opens wherever the *application* last was, not
+            beside the path on screen.
+          * **The `file` arm moves three statics and the `dir` arm moves none.**
+            `OpenDialog`'s constructor calls `setDefaultDirectory(dir)` on success
+            (`OpenDialog.java:53-54`), `getDirectory()` writes `lastDir` on **every**
+            call including a cancelled one (`:205`), and `getFileName()` writes
+            `lastName` when the name is non-null (`:211-214`). So one browse for a file
+            moves where `File ▸ Open...` will next point; one browse for a folder
+            deliberately does not.
+
+        Which is why this arm is built out of `ij1/open_dialog.OpenDialog` rather than
+        calling `QFileDialog` directly: those writes are the transcription, they are
+        already built, and a shortcut through Qt would have reproduced the window and
+        none of the state.
+
+        DECLARED DIVERGENCE, on the **directory** arm only. ij1's folder chooser is
         **Swing's `JFileChooser`** under `Java2.setSystemLookAndFeel()`, in
         `DIRECTORIES_ONLY` mode with its approve button relabelled `"Select"`
         (`DirectoryChooser.java:36-64`) — a Java widget wearing the Windows theme, not
         the shell's own folder picker. Only macOS gets a native `FileDialog` (`:19-20`).
-        So this is Qt's dialog against Swing's, with neither being the platform's, and
-        nothing measured settles the difference — the same wording the module docstring
-        uses for an AWT `TextField`'s border.
+        So that arm is Qt's dialog against Swing's, with neither being the platform's,
+        and nothing measured settles the difference. **The file arm has no such gap**:
+        both toolkits hand off to the shell's own `#32770`, which is #61's whole
+        fidelity result and the reason `ui/open_dialog.py` is fourteen lines.
 
-        `OpenDialog`'s `defaultDirectory` static and the save/restore around it
-        (`:2039-2046`) are not transcribed: the seed comes from the field, which is
-        what that dance arranges anyway, and the static's other readers are all unbuilt.
+        The `dir` arm's own save/restore is still not transcribed, for the reason it
+        never was: PyFiji seeds Qt's chooser from the field directly, which is what the
+        dance arranges anyway, and doing it through the static would move a value ij1
+        puts back.
         """
         label, mode = cell.browse
-        title = label or ("a Folder" if mode == "dir" else "a File")   # :2033-2034
-        if title.endswith(":"):                                        # :2035-2036
-            title = title[:-1]
+        title = generic_dialog.browse_title(label, mode)               # :2032-2037
+        # `BrowseButtonListener`'s second constructor argument, and it is never absent:
+        # a Browse cell exists only inside the panel `_reparent_into_browse_panel` built around a
+        # `TextField`, and `_build` makes a widget for every `TextField` cell. So no
+        # guard here — one would be a line that cannot fire, which is
+        # `CONTEXT.md`'s twelfth caution.
         field = self._sibling_field(cell)
-        path = QFileDialog.getExistingDirectory(
-            self, "Select " + title, field.text() if field else "")    # :2037, :2044
-        if path:                                                       # :2054-2057
-            field.setText(path)
+        if mode == "dir":                                              # :2038
+            path = QFileDialog.getExistingDirectory(
+                self, title, field.text())                             # :2043-2044
+        else:
+            od = open_dialog.OpenDialog(title, None)                   # :2048
+            # Both getters **write** a static, and in ij1's order — though nothing can
+            # see the order, because they write different slots and neither reads the
+            # other's. A mutant swapping them survives; kept as ij1's expression order,
+            # with the coincidence recorded rather than left looking like coverage.
+            directory = od.get_directory()                             # :2049
+            name = od.get_file_name()                                  # :2050
+            # `directory + name` and not `os.path.join`: `getDirectory` already ends in
+            # the separator (`OpenDialog.java:181`) and ij1 concatenates with nothing
+            # between, which is the same expression `Opener.open`'s `:72` uses.
+            path = (directory + name) if name is not None else None     # :2051-2052
+        # ij1 tests `path != null` (`:2054`) and one cancel arrives as a null. The other
+        # does not: `QFileDialog.getExistingDirectory` returns `""`, so the falsy test
+        # is what covers both, and it is the same test the directory arm has always had.
+        if path:                                                       # :2054
+            field.setText(path)                                        # :2057
 
     def _sibling_field(self, cell):
         """The `TextField` the Browse button was built beside — `BrowseButtonListener`'s
