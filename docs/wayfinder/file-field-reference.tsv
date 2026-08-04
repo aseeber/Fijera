@@ -1,0 +1,95 @@
+group	case	door	arg	columns	gridwidth	text	frame_w	frame_h	in_top	in_left	in_bottom	in_right	extra
+clamp	p0	file	<null>	25	-	<empty>	-	-	-	-	-	-	-
+clamp	p1	file	<empty>	25	-	<empty>	-	-	-	-	-	-	-
+clamp	p2	file	a	25	-	a	-	-	-	-	-	-	-
+clamp	p3	file	x	25	-	x	-	-	-	-	-	-	-
+clamp	p4	file	xxxxxxxxxxxxxxxxxxxxxxxx	25	-	xxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p5	file	xxxxxxxxxxxxxxxxxxxxxxxxx	25	-	xxxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p6	file	xxxxxxxxxxxxxxxxxxxxxxxxxx	26	-	xxxxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p7	file	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	40	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p8	file	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	59	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p9	file	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	60	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p10	file	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	60	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p11	file	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	60	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	-	-	-	-	-	-	-
+clamp	p12	file	C:\a\b.tif	25	-	C:\a\b.tif	-	-	-	-	-	-	-
+clamp	p13	file	C:/a/b.tif	25	-	C:/a/b.tif	-	-	-	-	-	-	-
+clamp	p14	file	C:\a\b\	25	-	C:\a\b\	-	-	-	-	-	-	-
+clamp	p15	file	C:/a/b/	25	-	C:/a/b/	-	-	-	-	-	-	-
+clamp	p16	file	C:\a\b	25	-	C:\a\b	-	-	-	-	-	-	-
+clamp	p17	file	relative.tif	25	-	relative.tif	-	-	-	-	-	-	-
+clamp	p18	file	no-separator-at-all	25	-	no-separator-at-all	-	-	-	-	-	-	-
+clamp	p0	dir	<null>	25	-	<empty>	-	-	-	-	-	-	-
+clamp	p1	dir	<empty>	25	-	<empty>	-	-	-	-	-	-	-
+clamp	p2	dir	a	25	-	a/	-	-	-	-	-	-	-
+clamp	p3	dir	x	25	-	x/	-	-	-	-	-	-	-
+clamp	p4	dir	xxxxxxxxxxxxxxxxxxxxxxxx	25	-	xxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p5	dir	xxxxxxxxxxxxxxxxxxxxxxxxx	25	-	xxxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p6	dir	xxxxxxxxxxxxxxxxxxxxxxxxxx	26	-	xxxxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p7	dir	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	40	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p8	dir	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	59	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p9	dir	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	60	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p10	dir	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	60	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p11	dir	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	60	-	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/	-	-	-	-	-	-	-
+clamp	p12	dir	C:\a\b.tif	25	-	C:\a\b.tif\	-	-	-	-	-	-	-
+clamp	p13	dir	C:/a/b.tif	25	-	C:/a/b.tif/	-	-	-	-	-	-	-
+clamp	p14	dir	C:\a\b\	25	-	C:\a\b\	-	-	-	-	-	-	-
+clamp	p15	dir	C:/a/b/	25	-	C:/a/b/	-	-	-	-	-	-	-
+clamp	p16	dir	C:\a\b	25	-	C:\a\b\	-	-	-	-	-	-	-
+clamp	p17	dir	relative.tif	25	-	relative.tif/	-	-	-	-	-	-	-
+clamp	p18	dir	no-separator-at-all	25	-	no-separator-at-all/	-	-	-	-	-	-	-
+explicit	c1	file	1	1	1	C:/a/b.tif	-	-	-	-	-	-	-
+explicit	c4	file	4	4	1	C:/a/b.tif	-	-	-	-	-	-	-
+explicit	c8	file	8	8	1	C:/a/b.tif	-	-	-	-	-	-	-
+explicit	c9	file	9	9	0	C:/a/b.tif	-	-	-	-	-	-	-
+explicit	c25	file	25	25	0	C:/a/b.tif	-	-	-	-	-	-	-
+explicit	c40	file	40	40	0	C:/a/b.tif	-	-	-	-	-	-	-
+explicit	c100	file	100	100	0	C:/a/b.tif	-	-	-	-	-	-	-
+explicit	c1	dir	1	1	1	C:/a/b.tif/	-	-	-	-	-	-	-
+explicit	c4	dir	4	4	1	C:/a/b.tif/	-	-	-	-	-	-	-
+explicit	c8	dir	8	8	1	C:/a/b.tif/	-	-	-	-	-	-	-
+explicit	c9	dir	9	9	0	C:/a/b.tif/	-	-	-	-	-	-	-
+explicit	c25	dir	25	25	0	C:/a/b.tif/	-	-	-	-	-	-	-
+explicit	c40	dir	40	40	0	C:/a/b.tif/	-	-	-	-	-	-	-
+explicit	c100	dir	100	100	0	C:/a/b.tif/	-	-	-	-	-	-	-
+listener	one	file	-	-	-	-	-	-	-	-	-	-	class=ij.gui.GenericDialog$BrowseButtonListener mode=file label=Mapping JSON file: holdsPanelField=true button=ij.gui.TrimmedButton buttonLabel=Browse listeners=1
+listener	one	dir	-	-	-	-	-	-	-	-	-	-	class=ij.gui.GenericDialog$BrowseButtonListener mode=dir label=Mapping JSON file: holdsPanelField=true button=ij.gui.TrimmedButton buttonLabel=Browse listeners=1
+macro	m0	file	path=C:/from/macro.tif	-	-	C:/from/macro.tif	-	-	-	-	-	-	default=C:/default.tif labels=path,path_0 canceled=false note=the key is present
+macro	m1	file	other=1	-	-	C:/default.tif	-	-	-	-	-	-	default=C:/default.tif labels=path,path_0 canceled=false note=the key is absent
+macro	m2	file	path=[C:/with spaces/x.tif]	-	-	C:/with spaces/x.tif	-	-	-	-	-	-	default=C:/default.tif labels=path,path_0 canceled=false note=a bracketed value
+macro	m3	file	Path=C:/capitalised.tif	-	-	C:/default.tif	-	-	-	-	-	-	default=C:/default.tif labels=path,path_0 canceled=false note=the key as written, capitalised
+macro	m4	dir	path=C:/from/macro	-	-	C:/from/macro	-	-	-	-	-	-	default=C:/default.tif labels=path,path_0 canceled=false note=the pair, same options
+macro	m5	file	other=1	-	-	<empty>	-	-	-	-	-	-	default=<null> labels=path,path_0 canceled=false note=a null default, and the key is absent
+macro	m6	dir	other=1	-	-	<empty>	-	-	-	-	-	-	default=<null> labels=path,path_0 canceled=false note=the pair, null default
+macro	nomacro	file	-	-	-	-	-	-	-	-	-	-	labels=<null>
+advance	s0	Dialog12	<empty>	0	-	-	-	-	-	-	-	-	-
+advance	s1	Dialog12	0	7	-	-	-	-	-	-	-	-	-
+advance	s2	Dialog12	Browse	42	-	-	-	-	-	-	-	-	-
+advance	s3	Dialog12	File:	23	-	-	-	-	-	-	-	-	-
+advance	s4	Dialog12	Dir:	19	-	-	-	-	-	-	-	-	-
+advance	s5	Dialog12	Path:	28	-	-	-	-	-	-	-	-	-
+advance	s6	Dialog12	Count:	36	-	-	-	-	-	-	-	-	-
+advance	s7	Dialog12	Filter:	30	-	-	-	-	-	-	-	-	-
+advance	s8	Dialog12	Method:	43	-	-	-	-	-	-	-	-	-
+advance	s9	Dialog12	Step:	28	-	-	-	-	-	-	-	-	-
+advance	s10	Dialog12	Use virtual stack	90	-	-	-	-	-	-	-	-	-
+advance	s11	Dialog12	One	23	-	-	-	-	-	-	-	-	-
+advance	s12	Dialog12	Two	23	-	-	-	-	-	-	-	-	-
+advance	s13	Dialog12	Image:	38	-	-	-	-	-	-	-	-	-
+advance	s14	Dialog12	Mapping JSON file:	104	-	-	-	-	-	-	-	-	-
+advance	s15	Dialog12	Start slice:	57	-	-	-	-	-	-	-	-	-
+advance	s16	Dialog12	End slice:	54	-	-	-	-	-	-	-	-	-
+advance	s17	Dialog12	Spot threshold:	83	-	-	-	-	-	-	-	-	-
+advance	s18	Dialog12	Spot tolerance:	82	-	-	-	-	-	-	-	-	-
+advance	s19	Dialog12	Spot prominence:	97	-	-	-	-	-	-	-	-	-
+advance	s20	Dialog12	Spot sigma:	66	-	-	-	-	-	-	-	-	-
+advance	s21	Dialog12	Camera black level:	108	-	-	-	-	-	-	-	-	-
+advance	s22	Dialog12	Camera gain:	75	-	-	-	-	-	-	-	-	-
+advance	s23	Dialog12	Spot spacing:	75	-	-	-	-	-	-	-	-	-
+advance	s24	Dialog12	Spot margin:	70	-	-	-	-	-	-	-	-	-
+advance	s25	Dialog12	Edge margin:	74	-	-	-	-	-	-	-	-	-
+frame	file25	pack	-	-	-	-	328	92	41	18	18	18	client=292x33
+frame	dir25	pack	-	-	-	-	324	92	41	18	18	18	client=288x33
+frame	pair	pack	-	-	-	-	328	120	41	18	18	18	client=292x61
+frame	wide	pack	-	-	-	-	573	92	41	18	18	18	client=537x33
+frame	mixed	pack	-	-	-	-	348	276	41	18	18	18	client=312x217
+frame	spotfinder	pack	-	-	-	-	413	411	41	18	18	18	client=377x352
