@@ -1,0 +1,44 @@
+group	options	presetType	presetFill	answer	gwidth	gheight	gslices	gtype	gfill	name	staticWidth	staticHeight	staticSlices	staticType	staticFillWith	canceled	log	error	note
+plain	name=Untitled type=8-bit fill=Black width=7 height=5 slices=1	-	-	true	7	5	1	0	1	Untitled	7	5	1	0	1	-	-	-	-
+plain	name=Foo type=16-bit fill=Ramp width=9 height=4 slices=3	-	-	true	9	4	3	1	2	Foo	9	4	3	1	2	-	-	-	-
+plain	name=N type=32-bit fill=Noise width=4 height=4 slices=1	-	-	true	4	4	1	2	3	N	4	4	1	2	3	-	-	-	-
+plain	name=R type=RGB fill=White width=4 height=4 slices=1	-	-	true	4	4	1	3	0	R	4	4	1	3	0	-	-	-	-
+typeparse	name=R type=rgb fill=White width=4 height=4 slices=1	-	-	true	4	4	1	3	0	R	4	4	1	3	0	-	-	-	-
+typeparse	name=R type=32-bit fill=White width=4 height=4 slices=1	-	-	true	4	4	1	2	0	R	4	4	1	2	0	-	-	-	-
+typeparse	name=R type=8 fill=White width=4 height=4 slices=1	-	-	true	4	4	1	0	0	R	4	4	1	0	0	-	-	-	-
+typeparse	name=R type=16 fill=White width=4 height=4 slices=1	-	-	true	4	4	1	1	0	R	4	4	1	1	0	-	-	-	-
+typeparse	name=R type=nonsense fill=White width=4 height=4 slices=1	-	-	true	4	4	1	2	0	R	4	4	1	2	0	-	-	-	-
+typeparse	name=R type=RGB-ish fill=White width=4 height=4 slices=1	-	-	true	4	4	1	2	0	R	4	4	1	2	0	-	-	-	-
+fillparse	name=R type=8-bit fill=White width=4 height=4 slices=1	-	-	true	4	4	1	0	0	R	4	4	1	0	0	-	-	-	-
+fillparse	name=R type=8-bit fill=Ramp width=4 height=4 slices=1	-	-	true	4	4	1	0	2	R	4	4	1	0	2	-	-	-	-
+fillparse	name=R type=8-bit fill=Noise width=4 height=4 slices=1	-	-	true	4	4	1	0	3	R	4	4	1	0	3	-	-	-	-
+clamp	name=Z type=8-bit fill=Black width=4 height=4 slices=0	-	-	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	-
+clamp	name=Z type=8-bit fill=Black width=4 height=4 slices=-5	-	-	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	-
+clamp	name=Z type=8-bit fill=Black width=0 height=4 slices=1	-	-	false	0	4	1	0	1	Z	4	4	1	0	1	-	-	Width and height must be >#	-
+clamp	name=Z type=8-bit fill=Black width=4 height=0 slices=1	-	-	false	4	0	1	0	1	Z	4	4	1	0	1	-	-	Width and height must be >#	-
+clamp	name=Z type=8-bit fill=Black width=-3 height=4 slices=1	-	-	false	-3	4	1	0	1	Z	4	4	1	0	1	-	-	Width and height must be >#	-
+clamp	name=Z type=8-bit fill=Black width=0 height=0 slices=1	-	-	false	0	0	1	0	1	Z	4	4	1	0	1	-	-	Width and height must be >#	-
+truncate	name=Z type=8-bit fill=Black width=7.9 height=5.2 slices=2.8	-	-	true	7	5	2	0	1	Z	7	5	2	0	1	-	-	-	-
+truncate	name=Z type=8-bit fill=Black width=-0.5 height=5 slices=1	-	-	false	0	5	1	0	1	Z	7	5	2	0	1	-	-	Width and height must be >#	-
+missing	type=8-bit fill=Black width=4 height=4 slices=1	-	-	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	-
+missing	name=Z fill=Black width=4 height=4 slices=1	-	-	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	-
+missing	name=Z type=8-bit width=4 height=4 slices=1	-	-	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	-
+missing	name=Z type=8-bit fill=Black height=4 slices=1	-	-	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	-
+typeclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	-1	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticType preset
+typeclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticType preset
+typeclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	1	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticType preset
+typeclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	2	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticType preset
+typeclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	3	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticType preset
+typeclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	4	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticType preset
+typeclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	9	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticType preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	-1	THREW java.lang.ArrayIndexOutOfBoundsException: 4 at ij.gui.NewImage.showDialog:410	0	0	0	0	0	Z	4	4	1	0	4	-	-	-	staticFillWith preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	0	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticFillWith preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	1	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticFillWith preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	2	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticFillWith preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	3	true	4	4	1	0	1	Z	4	4	1	0	1	-	-	-	staticFillWith preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	4	THREW java.lang.ArrayIndexOutOfBoundsException: 4 at ij.gui.NewImage.showDialog:410	0	0	0	0	0	Z	4	4	1	0	4	-	-	-	staticFillWith preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	5	THREW java.lang.ArrayIndexOutOfBoundsException: 4 at ij.gui.NewImage.showDialog:410	0	0	0	0	0	Z	4	4	1	0	4	-	-	-	staticFillWith preset
+fillclamp	name=Z type=8-bit fill=Black width=4 height=4 slices=1	0	9	THREW java.lang.ArrayIndexOutOfBoundsException: 4 at ij.gui.NewImage.showDialog:410	0	0	0	0	0	Z	4	4	1	0	4	-	-	-	staticFillWith preset
+final	name=End type=8-bit fill=Black width=11 height=13 slices=2	-	-	THREW java.lang.ArrayIndexOutOfBoundsException: 4 at ij.gui.NewImage.showDialog:410	0	0	0	0	0	Z	4	4	1	0	4	-	-	-	-
+prefs	-	-	-	new.type=0 new.fill=4 new.width=4 new.height=4 new.slices=1	-	-	-	-	-	-	-	-	-	-	-	-	-	-	savePreferences after the sweep; before it was new.type=0 new.fill=4 new.width=4 new.height=4 new.slices=1
+unreachable	-	-	-	NO INSTRUMENT	-	-	-	-	-	-	-	-	-	-	-	-	-	-	wasCanceled(): GenericDialog.show disposes under macro options (:1509-1512), so the cancel arm of showDialog:415-416 has no macro route

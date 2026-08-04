@@ -1317,11 +1317,106 @@ DIR_IMAGE = Key(
          "real one only as a shape — `set:len=26,sep=true` — for the same reason.",
 )
 
+# ---------------------------------------------------------------------------
+# `File ▸ New ▸ Image...`'s five, added by [#93](https://github.com/aseeber/PyFiji/issues/93).
+# They are the first keys in this registry that are read by a **static field initialiser** and
+# written by a class of its own rather than by `saveOptions`/`savePluginPrefs`, and they are
+# also the first group where every member is `persisted` — a whole dialog's state round-tripping
+# with both ends live.
+#
+# **All five read at class-load and the file cannot be re-read**, which is the property that
+# makes them different in use from `.zproject.method` next door: `NewImage`'s statics are
+# `private static int staticWidth = Prefs.getInt(WIDTH, 512)` (`NewImage.java:26-30`), so the
+# value in force is whatever the file said when the class was first touched, and a later write
+# to the file changes nothing until the JVM restarts. `timing=CLASS_LOAD` is that fact.
+#
+# **And one of them can stop the row from opening at all.** `showDialog`'s clamp
+# (`:405-406`) is `if (staticFillWith<OLD_FILL_WHITE||staticFillWith>FILL_NOISE) staticFillWith
+# = FILL_WHITE` — and `FILL_WHITE` is **4**, while the `Fill with:` choice list has four
+# entries. So an out-of-range `new.fill` is clamped to an index that throws
+# `ArrayIndexOutOfBoundsException` at `:410`, and the static is left at 4 so every later open
+# throws too. Measured, in `docs/wayfinder/new-image-dialog.tsv`'s `fillclamp` group, at
+# -1, 4, 5 and 9. A guard that turns a bad preference into a guaranteed exception.
+# ---------------------------------------------------------------------------
+
+NEW_TYPE = Key(
+    "new.type", 0,
+    load="NewImage.java:29, a static field initialiser",
+    save="Prefs.java:520, via NewImage.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="Which of `8-bit`, `16-bit`, `32-bit`, `RGB` the dialog opens on, as an index "
+         "into `NewImage.TYPES`. Default `GRAY8`, and the team's file does not carry the "
+         "key, so their Fiji opens on 8-bit.\n"
+         "\n"
+         "**Its clamp is harmless where `new.fill`'s is not** (`:403-404`): an out-of-range "
+         "value becomes `GRAY8`, which is 0 and a legal index. The two clamps are three "
+         "lines apart and only one of them is safe — which is why both are measured rather "
+         "than one being taken as evidence about the other.",
+)
+
+NEW_FILL = Key(
+    "new.fill", 1,
+    load="NewImage.java:30, a static field initialiser",
+    save="Prefs.java:520, via NewImage.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="Which of `White`, `Black`, `Ramp`, `Noise` the dialog opens on, as the raw "
+         "**choice index** — 0..3 — and not as one of `NewImage`'s `FILL_*` constants. The "
+         "default is `FILL_BLACK`, which is **1**, and that is the one value where the two "
+         "vocabularies coincide: index 1 and `FILL_BLACK` are both 1, so the default reads "
+         "correctly under either reading and every other value does not.\n"
+         "\n"
+         "`openImage` passes the index as the whole options word (`:451`), and `getFill`'s "
+         "`OLD_FILL_WHITE` alias at zero is what makes index 0 mean white — see "
+         "`new_image.get_fill`.\n"
+         "\n"
+         "**Out of range, this key throws rather than defaulting.** See the block comment "
+         "above: the clamp targets `FILL_WHITE`, which is 4, and the choice list has four "
+         "entries. `docs/wayfinder/new-image-dialog.tsv` has the four rows.",
+)
+
+NEW_WIDTH = Key(
+    "new.width", 512,
+    load="NewImage.java:26, a static field initialiser",
+    save="Prefs.java:520, via NewImage.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The `Width:` field's initial value. Not clamped at load — `showDialog` clamps "
+         "only after the user has answered (`:432-434`), and it **errors** rather than "
+         "coercing: a width below 1 gives *Width and height must be >0* and returns false, "
+         "so the row does nothing. So a hand-edited `new.width=0` opens a dialog offering 0 "
+         "and refuses whatever the user does not change.",
+)
+
+NEW_HEIGHT = Key(
+    "new.height", 512,
+    load="NewImage.java:27, a static field initialiser",
+    save="Prefs.java:520, via NewImage.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The `Height:` field's initial value, and `new.width`'s twin in every respect — "
+         "including sharing the one error message, which names both and says which neither.",
+)
+
+NEW_SLICES = Key(
+    "new.slices", 1,
+    load="NewImage.java:28, a static field initialiser",
+    save="Prefs.java:520, via NewImage.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The `Slices:` field's initial value. **Clamped up rather than refused** "
+         "(`:431`): `if (gslices<1) gslices = 1`, so 0 and -5 both become one plane where a "
+         "width of 0 is an error. Two fields of one dialog, two answers to the same kind of "
+         "bad input — measured in `docs/wayfinder/new-image-dialog.tsv`'s `clamp` group.",
+)
+
 REGISTRY: tuple[Key, ...] = (
     ROICOLOR, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
     USE_INVERTING_LUT,
     DO_SCALING, CALIBRATE_CONVERSIONS, AUTO_CONTRAST,
     OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE, DIR_IMAGE,
+    NEW_TYPE, NEW_FILL, NEW_WIDTH, NEW_HEIGHT, NEW_SLICES,
 )
 
 # ---------------------------------------------------------------------------

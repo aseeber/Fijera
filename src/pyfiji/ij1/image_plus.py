@@ -524,6 +524,27 @@ class ImagePlus:
         #: which is why the reference's `hyper` specimen writes a `luts` metadata block
         #: and `rgb48`, built the same way but never assigned a LUT, does not.
         self.custom_luts = False
+        #: **Whether this image's processor is an `IntProcessor` rather than a
+        #: `ColorProcessor`** — signed 32-bit pixels in the same packed `int[]`. Added by
+        #: [#93](https://github.com/aseeber/PyFiji/issues/93), whose `NewImage.createIntImage`
+        #: is the only thing in the tree that produces one.
+        #:
+        #: Not an invented concept: ij1 stores the same bit under the same name on
+        #: `ImageStack` (`ImageStack.java:24`) and reads it at `getProcessor:320-323` to
+        #: decide which of the two classes to build over an `int[]`. What ij1 gets from the
+        #: runtime class of `imp.ip`, PyFiji needs a field for, because ADR 0007 stores a
+        #: plane as a numpy array and `uint32` cannot say which reading of its bits is meant.
+        #:
+        #: It is a **different** bit from `image_stack.Stack.signed_int`, and they disagree on
+        #: purpose: `NewImage.createStack:73-74` sets the stack's only for `slices>1`, so a
+        #: single-plane signed-int image has `imp.signed_int` true and its stack's false —
+        #: measured, in `docs/wayfinder/new-image-reference.tsv`'s `signedint` column.
+        #:
+        #: The one observable it decides today is the palette: `IntProcessor`'s constructor
+        #: calls `makeDefaultColorModel()` (`IntProcessor.java:20`), so a signed-int image
+        #: carries the grey ramp where a `ColorProcessor` carries a `DirectColorModel` and no
+        #: palette at all.
+        self.signed_int = False
         #: `ImagePlus.java:91` — `private boolean openAsHyperStack`. Set by the `hyperstack=`
         #: header line (`FileOpener.java:479-481`) and by `CompositeImage.java:95-96`'s
         #: `channels!=stackSize`, and read by `StackWindow.addScrollbars` (`:56`), which

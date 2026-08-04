@@ -32,7 +32,7 @@ ij1 is silent, and the menu row is never greyed out. Reproduced by doing nothing
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import open_dialog, opener, prefs
+from pyfiji.ij1 import new_image, open_dialog, opener, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import NotTranscribed
 from pyfiji.ij1.undo import Undo
@@ -48,6 +48,8 @@ class Commands:
             self.undo()                                  # :37
         elif arg == "open":
             self.open()                                  # :23-27
+        elif arg == "new":
+            self.new()                                   # :18-22
         else:
             raise NotTranscribed(
                 f"Commands.run's {arg!r} branch (Commands.java:17-48)")
@@ -87,6 +89,37 @@ class Commands:
             open_dialog.open_multiple()                  # :25
         else:
             opener.open()                                # :27
+
+    def new(self):                                        # noqa: A003 — ij1's own argument
+        """Commands' `"new"` branch, Commands.java:18-22 — **a fork on the Alt key**.
+
+            if (cmd.equals("new")) {
+                if (IJ.altKeyDown())
+                    IJ.runPlugIn("ij.plugin.HyperStackMaker", "");
+                else
+                    new NewImage();
+
+        So `File ▸ New ▸ Image...` and `File ▸ New ▸ Hyperstack...` are the **same row** when
+        Alt is held — one label, two commands, and nothing on screen says so. The plain arm is
+        built: `new NewImage()` is `openImage()` (`NewImage.java:35-37`), which is the dialog
+        and then the show.
+
+        The Alt arm refuses by name, which is criterion 5: `ij.plugin.HyperStackMaker` is
+        `File ▸ New ▸ Hyperstack...`'s own class and its own ticket, and PyFiji reaches part of
+        it already — `IJ.create_image_hyperstack` builds the same shapes through
+        `IJ.createImage`'s seven-argument door (#93) — but the *plugin* has a dialog of its own
+        that nothing here has read. `IJ.alt_key_down()` is false for every PyFiji gesture
+        (`ij.py` says why), so the arm is unreachable from a click today and the refusal is
+        what makes that legible rather than silent.
+        """
+        if IJ.alt_key_down():                             # :19
+            raise NotTranscribed(
+                "Commands.run's `new` branch takes ij.plugin.HyperStackMaker with Alt held "
+                "(Commands.java:19-20) — File ▸ New ▸ Hyperstack...'s own class, with its "
+                "own dialog. IJ.create_image_hyperstack builds the same shapes through "
+                "IJ.createImage's seven-argument door, so what is missing is the plugin's "
+                "dialog and not the arithmetic.")
+        return new_image.NewImage().open_image()          # :22
 
     def undo(self):
         """Commands.undo, Commands.java:72-78.

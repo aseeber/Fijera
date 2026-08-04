@@ -589,3 +589,152 @@ def blur_gaussian(plane: Plane, sigma: float) -> Plane:
     gb = gaussian_blur.GaussianBlur()
     gb.show_progress(False)                             # :2885
     return gb.blur_gaussian(plane, sigma)               # :2886
+
+
+# ---------------------------------------------------------------------------
+# The shared random state, and the LUT-building `process` every 8-bit arithmetic
+# operation goes through. Both are `ImageProcessor`'s own, and both are **static**, which
+# is the part that matters ([#93](https://github.com/aseeber/PyFiji/issues/93)).
+# ---------------------------------------------------------------------------
+
+#: `ImageProcessor.rnd`, `:117` — `protected static Random rnd`, created lazily by whichever
+#: `noise` runs first and **shared by every processor in the process**. `java_random.Random()`
+#: with no argument is ij1's `new Random()`: unseeded, so a fill nobody seeded is not
+#: reproducible — which #93's reference proves with a two-row control rather than asserting.
+_RND = None
+
+#: `ImageProcessor.seed`, a `static double` initialised to NaN and read by all four `noise`
+#: implementations. **One-shot**: each sets it back to NaN after using it, so a seed governs
+#: the next `noise` call and no other.
+_SEED = float("nan")
+
+
+def set_random_seed(random_seed: float) -> None:
+    """`setRandomSeed(double)`, ImageProcessor.java:2948-2950 — `seed = randomSeed`.
+
+    Two lines of ij1, and three facts that only show up in a caller.
+
+    * **The value is a `double` here and an `int` at the other end.** `noise` does
+      `rnd.setSeed((int)seed)` (`ByteProcessor.java:876`), so a seed of 2**40 is narrowed
+      to a Java int before it reaches the generator. The cast lives in `_reseed` below, at
+      the line that performs it, and not here.
+    * **It is process-wide.** `Process ▸ Noise ▸ Add Specified Noise...`, `Filters3D`'s
+      random arms and `File ▸ New ▸ Image...`'s `Noise` fill all draw from `_RND`, so a
+      seed set for one is consumed by whichever runs next.
+    * **NaN means *no seed***, and `Double.isNaN` is the test — so this function can only
+      ever arm the flag, never disarm it. `_reseed` is the only writer of the NaN.
+    """
+    global _SEED
+    _SEED = float(random_seed)
+
+
+def _reseed():
+    """The three lines at the top of every `noise`, and the generator they hand back.
+
+        if (rnd==null) rnd = new Random();               ByteProcessor.java:873-874
+        if (!Double.isNaN(seed)) rnd.setSeed((int)seed);              :875-876
+        seed = Double.NaN;                                           :877
+
+    `(int)seed` is a **Java** narrowing cast, which saturates rather than wrapping — a double
+    outside the int range becomes `Integer.MIN_VALUE`/`MAX_VALUE` and a NaN becomes 0 — where
+    Python's `int()` truncates toward zero and raises on NaN. So the cast is
+    `float_processor.java_int`, which is where that rule already lives.
+
+    One helper rather than four copies, because it is the same three lines in all four
+    subclasses and #86's habit is that a transcription's shape should make a divergence
+    between two implementations structural. Here there is none: the four `noise` methods
+    differ in what they do with the draws, not in how they get them.
+    """
+    global _RND, _SEED
+    from pyfiji.ij1 import float_processor, java_random
+
+    if _RND is None:                                     # :873-874
+        _RND = java_random.Random()
+    if not np.isnan(_SEED):                              # :875
+        # `java_int` is array-shaped because every other caller hands it a plane; a seed is a
+        # scalar, so the 0-d result is unwrapped here rather than a second cast being written.
+        _RND.set_seed(int(float_processor.java_int(_SEED)))   # :876
+    _SEED = float("nan")                                 # :877
+    return _RND
+
+
+#: `ImageProcessor`'s operation codes, `:57-59`. Only `ADD` has a caller here — `NewImage`'s
+#: byte and short noise fills each offset the plane before drawing — and the rest are named
+#: because `process` builds one table for all of them, so a reader following a citation into
+#: that method must land somewhere true.
+INVERT, FILL, ADD, MULT, AND, OR, XOR = 0, 1, 2, 3, 4, 5, 6
+GAMMA, LOG, EXP, SQR, SQRT, ABS, MINIMUM, MAXIMUM = 7, 8, 9, 10, 11, 12, 13, 14
+
+
+def process_table(op: int, value: float) -> np.ndarray:
+    """`ImageProcessor.process(int,double)`, :1028-1100 — **256 entries and a clamp**.
+
+        int[] lut = new int[256];
+        for (int i=0; i<256; i++) {
+            switch(op) { … case ADD: v = i + (int)value; break; … }
+            if (v < 0) v = 0;
+            if (v > 255) v = 255;
+            lut[i] = v;
+        }
+        applyTable(lut);
+
+    **The method is `private`, and that is a fact with consequences rather than a detail.**
+    A private method is not inherited, so `ImageProcessor.add(int)` (`:2167`) always calls
+    *this* one — the 8-bit LUT path — whatever the runtime class is. `ShortProcessor` and
+    `FloatProcessor` therefore **redeclare `add`** (`:600-601` and `:528-529`) so their own
+    `process` is reached; `ByteProcessor` and `ColorProcessor` do not, and get this. Nothing
+    in the source says so, and a reader who assumes `process` is overridden concludes that
+    `ip.add(32767)` on a 16-bit image clamps to 255.
+
+    Only the `ADD` arm is transcribed. The other fourteen are named in the constants above and
+    refused here, because a table for `GAMMA` or `LOG` that no caller reaches is a constant a
+    reference cannot check — #87's caution, whose resolution was to give the value one home
+    rather than a better test.
+    """
+    if op != ADD:
+        # `image_converter.NotTranscribed` and not a local class: `Executer.run` catches that
+        # one **by identity** so a PyFiji shortfall is reported in words rather than as an ij1
+        # exception report, and #41's caution is that three modules each defining their own
+        # silently missed the treatment. Imported here rather than at module scope because
+        # `image_converter` imports this module.
+        from pyfiji.ij1 import image_converter
+
+        raise image_converter.NotTranscribed(
+            f"ImageProcessor.process's op {op} (:1028-1100): only ADD has a caller in "
+            f"PyFiji, NewImage's fillNoiseByte and fillNoiseShort. The other fourteen "
+            f"build the same 256-entry table from a different expression at :1033-1089.")
+    table = np.arange(256, dtype=np.int64) + int(value)   # :1045
+    return np.clip(table, 0, 255).astype(np.int32)        # :1091-1094
+
+
+def invert_lut(channel_lut):
+    """`invertLut()`, ImageProcessor.java:224-247 — reverse the palette, keep the range.
+
+        icm.getReds(reds); … for (i) reds2[i] = reds[mapSize-i-1]; …
+        ColorModel cm = new IndexColorModel(8, mapSize, reds2, greens2, blues2);
+        double min=getMin(), max=getMax();
+        setColorModel(cm);
+        setMinAndMax(min, max);
+
+    **This is what *white* means for a 16- or 32-bit new image, and it is not a pixel
+    value.** `createShortImage:298-299` and `createFloatImage:346-347` leave the pixels at
+    **zero** under `FILL_WHITE` and call this instead, so the image reads white on screen and
+    holds nothing — measured: every `bd=16 fill=WHITE` row of #93's reference has
+    `invlut=true`, a palette running `255,255,255->0,0,0`, and a stack digest identical to the
+    `BLACK` row's.
+
+    The last two lines are why this returns a new `Lut` rather than mutating one. ij1 reads the
+    range *before* installing the model and puts it back *after*, because `setColorModel`
+    clears `baseCM`, `rLUT1`/`rLUT2` and the threshold and would otherwise lose it. PyFiji
+    keeps the range on the `Lut` beside the palette (ADR 0007), so carrying it across is one
+    argument — but the *reason* is ij1's, and without it a reader would take those two lines
+    for decoration.
+
+    `mapSize` is the palette's own length and not 256: `lut.Lut` accepts 1..256 because a
+    two-entry indexed PNG exists (#57), and the reversal is over whatever is there.
+    """
+    from pyfiji.ij1 import lut as lut_module
+
+    reversed_palette = np.ascontiguousarray(channel_lut.palette[::-1])   # :237-239
+    return lut_module.Lut(reversed_palette,                              # :242
+                          channel_lut.min, channel_lut.max)              # :245-246

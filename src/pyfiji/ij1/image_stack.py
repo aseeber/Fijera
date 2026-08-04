@@ -78,6 +78,8 @@ are the bridge, so a label survives a round trip through either direction.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from pyfiji.ij1 import image_plus, image_processor
@@ -198,6 +200,16 @@ class Stack:
         #: Kept the same length as `slices` by every mutator, so a label can only ever be
         #: missing as an explicit `None` — which is what an unlabelled ij1 slice is.
         self.labels: list[str | None] = [None] * len(self.slices)
+        #: `ImageStack.java:29`'s `private boolean signedInt`, written only by
+        #: `setOptions("32-bit int")` and read by `getProcessor` to decide between an
+        #: `IntProcessor` and a `ColorProcessor` for the same packed `int[]` — added by #93.
+        #:
+        #: Its one writer in the tree is `NewImage.createStack:73-74`, under
+        #: `type==RGB && signedInt`, which is reached only for `slices>1`. So the flag is a
+        #: property of *stacks* and a single-plane signed-int image has none — see
+        #: `set_options`, and the reference's `signedint` column, which is `false` on every
+        #: `slices=1` row of the `signed` group.
+        self.signed_int = False
 
     # ---------------------------------------------------------------- construction
 
@@ -465,6 +477,72 @@ class Stack:
         del self.slices[n - 1]
         del self.labels[n - 1]
 
+    def delete_last_slice(self) -> None:
+        """`deleteLastSlice()`, ImageStack.java:187-... — and it is **silent when empty**.
+
+        `if (nSlices>0) deleteSlice(nSlices)`, so unlike `delete_slice` this one has no way to
+        raise. `trim` below is the only caller here, and the guard is what lets it delete more
+        slices than the stack has.
+        """
+        if self.size() > 0:
+            self.delete_slice(self.size())
+
+    def trim(self) -> None:
+        """`trim()`, ImageStack.java:386-392 — *"frees memory by deleting a few slices"*.
+
+            int n = (int)Math.round(Math.log(nSlices)+1.0);
+            for (int i=0; i<n; i++) {
+                deleteLastSlice();
+                System.gc();
+            }
+
+        **A natural log**, which is the whole finding: 1000 slices lose **8** and not 3, 40
+        lose 5, and a one-slice stack loses its only slice. Measured over twelve counts in
+        `docs/wayfinder/new-image-oom.tsv`'s `trim` group, because a reader who assumes
+        `log10` gets a plausible answer for every count and the wrong one for all of them.
+
+        It can empty a stack outright — `1 -> 0` and `2 -> 0` are both in that table — which
+        matters to its one caller: `NewImage.createStack` catches `OutOfMemoryError`, calls
+        this, and then does `if (stack.size()>1) imp.setStack(null, stack)` (`:121-122`), so a
+        stack trimmed to one slice or none leaves the `ImagePlus` single-plane and the method
+        still **returns true**. There is nothing to free here — Python has no `System.gc()`
+        worth calling and no heap ceiling to free it under — so `trim` is a slice deletion and
+        `new_image.py`'s docstring is where that divergence is declared.
+        """
+        # `Math.log` and not `strict_math.log`: this is a *count*, and one ulp of a logarithm
+        # cannot move `Math.round` of it for any integer above zero. `log(0)` is `-inf` and
+        # `round(-inf)` is `Long.MIN_VALUE`, whose `(int)` cast is 0 — so an empty stack
+        # deletes nothing, which `java_round_to_int` gives without a special case.
+        n = image_plus.java_round_to_int(math.log(self.size()) + 1.0
+                                        if self.size() > 0 else float("-inf"))
+        for _ in range(n):                                      # :387-391
+            self.delete_last_slice()                            # :388
+
+    def set_options(self, options: str | None) -> None:
+        """`setOptions(String)`, ImageStack.java:718-721 — **three lines and one substring**.
+
+            if (options==null) return;
+            signedInt = options.contains("32-bit int");
+
+        The only writer of `signedInt` in the class, and `NewImage.createStack` is the only
+        caller in the tree: `if (type==RGB && signedInt) stack.setOptions("32-bit int")`
+        (`:73-74`). Two things follow that the line does not say.
+
+        **A single-plane signed-int image never reaches it**, because `createStack` runs only
+        for `slices>1` — so `NewImage.createImage(t, w, h, 1, 24, RAMP|SIGNED_INT)` produces
+        an `IntProcessor` on a stack whose `signedInt` is **false**, and the two-slice version
+        of the same call produces one whose flag is true. Measured: the reference's `signedint`
+        column is `false` on every `slices=1` row of the `signed` group and `true` above it.
+
+        **The test is a bare `contains`**, so any options string with those nine characters
+        anywhere sets the flag — the same shape as `measuring.md`'s warning about
+        `FolderOpener`'s `contains("use")`, and harmless only because one call site passes one
+        literal.
+        """
+        if options is None:                                     # :719
+            return
+        self.signed_int = "32-bit int" in options               # :720
+
     def update(self, plane: Plane) -> None:
         """update, ImageStack.java:204-211 — `min`/`max` copied off a processor.
 
@@ -476,42 +554,39 @@ class Stack:
 
 
 def create(width: int, height: int, depth: int, bit_depth: int) -> Stack:
-    """create, ImageStack.java:653-660 — and it is a longer route than it looks.
+    """create, ImageStack.java:652-659 — **two lines, and the first one is a whole class**.
 
-    `IJ.createImage("", w, h, d, bitdepth)` is `NewImage.createImage(..., FILL_BLACK)`
-    (`IJ.java:2289-2290`), and `NewImage.createStack` (`NewImage.java:39-...`) fills
-    **slice 1 from the processor it built** and every other slice from a fresh zeroed
-    array, copying the first slice's pixels across only
-    `if (fill==FILL_WHITE||fill==FILL_RAMP)` (`:104-105`). `FILL_BLACK` is neither.
+        ImageStack stack = IJ.createImage("", width, height, depth, bitdepth).getStack();
+        if (bitdepth==16 || bitdepth==32) { stack.min = Double.MAX_VALUE; stack.max = 0.0; }
+        return stack;
 
-    For three of the four bit depths that is invisible, because black *is* zero. For RGB
-    it is not: `createRGBImage`'s black is `0xff000000`, so **slice 1 of a new RGB stack
-    is opaque and every other slice is transparent**. Measured, in the `create` group:
-    a 4x3x2 RGB stack's probe reads `ff000000|ff000000|00000000|00000000`, and the same
-    stack at depth 1 reads `ff000000` throughout.
+    So this is `NewImage.createImage(…, FILL_BLACK)` (`IJ.java:2289-2290`) plus a display-range
+    overwrite, and until [#93](https://github.com/aseeber/PyFiji/issues/93) it was **the same
+    rule written twice**: #88 needed a black stack, `NewImage` was not built, and this function
+    reproduced its *answer* — the zeros, the opaque first RGB slice, the two ranges — from the
+    other end. Both spellings were right, which is exactly how two spellings of one rule come to
+    disagree, so the duplicate is gone and `ij.IJ.create_image`'s four-argument door is what
+    runs. The findings the old body carried are `new_image`'s to state now:
 
-    The two display numbers are the second asymmetry. `ImagePlus.getStack` calls
-    `update(ip)`, which copies the processor's range, so an 8- or 24-bit stack arrives
-    with `0`/`255` from a field initialiser; `create` then overwrites both with
-    `Double.MAX_VALUE`/`0.0` **only for 16- and 32-bit** (`:655-658`). So the 8- and
-    24-bit arms report a range they never scanned and the other two report a sentinel.
+    * **Slice 1 is the only one filled.** `createStack` copies the first processor's pixels
+      forward only under `FILL_WHITE` or `FILL_RAMP` (`NewImage.java:108-109`), and `FILL_BLACK`
+      is neither — so a new RGB stack is `0xff000000` on slice 1 and **transparent** on every
+      other one, where three of the four bit depths cannot show the difference because black is
+      zero. Measured over 420 rows of `new-image-reference.tsv`'s `create` group.
+    * **Two display numbers, two provenances.** `ImagePlus.getStack` calls `update(ip)`
+      (`ImagePlus.java:1796`), which copies the processor's range — a field initialiser for byte
+      and colour, a scan of zeros for short and float — and then the line below overwrites it
+      with the sentinel pair for 16- and 32-bit only. So the 8- and 24-bit arms report a range
+      nothing scanned and the other two report `Double.MAX_VALUE`/`0.0`.
+
+    The import is inside the call because `new_image` imports this module for `stack_of`.
     """
-    dtype = DTYPE[bit_depth]
-    slices = [np.zeros((height, width), dtype=dtype) for _ in range(depth)]
-    if bit_depth == 24 and slices:
-        # `createRGBImage`'s FILL_BLACK processor, on slice 1 alone.
-        slices[0][:, :] = 0xFF000000
-    stack = Stack(width, height, IMAGE_TYPE[bit_depth], slices)
-    # Both steps, in ij1's order. `ImagePlus.getStack` copies the processor's range
-    # (`ImagePlus.java:1796`), which for byte and colour is a field initialiser and for
-    # short and float is a scan of zeros; `create` then overwrites the second pair.
-    # Going through `update` rather than assigning `0.0, 255.0` here keeps the rule in
-    # `Plane.range()`, which is where the four processors' four answers already live.
-    stack.update(Plane(slices[0] if slices else
-                       np.zeros((height, width), dtype=dtype), IMAGE_TYPE[bit_depth]))
-    if bit_depth in (16, 32):
-        stack.dmin, stack.dmax = DOUBLE_MAX, 0.0            # :656-657
-    return stack
+    from pyfiji.ij1.ij import IJ
+
+    stack = stack_of(IJ.create_image("", width, height, depth, bit_depth))   # :653
+    if bit_depth in (16, 32):                               # :654
+        stack.dmin, stack.dmax = DOUBLE_MAX, 0.0            # :655-656
+    return stack                                            # :658
 
 
 # ---------------------------------------------------------------------------

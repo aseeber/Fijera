@@ -254,3 +254,48 @@ def copy_bits(dst, src, xloc, yloc, mode):
     converted = image_processor.convert_to_float(src)                        # :440
     blitter.float_blit(dst.pixels, converted.pixels, xloc, yloc, mode)       # :441
     return dst
+
+
+def noise(pixels, standard_deviation):
+    """noise, FloatProcessor.java:741-756 — **no rejection loop, because nothing is out of
+    range**.
+
+        float RandomBrightness = (float)(rnd.nextGaussian()*standardDeviation);
+        pixels[i] = pixels[i] + RandomBrightness;
+        …
+        resetMinAndMax();
+
+    The byte and short versions redraw until the sum fits; a float has no bound, so this is
+    one draw per pixel and the answer can be anything. Two consequences worth naming.
+
+    * **The stream advances exactly `width*height` times**, where the byte version's advance
+      is data dependent. So the same seed feeding an 8-bit and a 32-bit fill of the same size
+      leaves the shared generator in *different* places, and a reference that seeded once and
+      swept both would compare the second against a state it never predicted. #93's reference
+      seeds every row for this reason.
+    * **The cast is to `float` before the add, and the add is float32.**
+      `(float)(gaussian*sd)` rounds the double product to single precision and *then* adds it
+      to a float pixel, which is a different answer from adding in double and rounding once —
+      #88's caution about reading the type of every subexpression, in its smallest form.
+      `java_float` is that narrowing.
+
+    `resetMinAndMax()` at `:755` is the reason `createFloatImage` guards its own
+    `setMinAndMax(0.0, 1.0)` with `if (fill!=FILL_NOISE)` (`:353-354`): a noise fill keeps the
+    range it just scanned, and every other fill is pinned to 0..1. So this returned range is
+    the one case where a float new image reports its own pixels — measured, the reference's
+    `bd=32 fill=NOISE` rows carry ranges like `-2.0202746391296387/2.2163100242614746` where
+    every other 32-bit row is `0/1`.
+    """
+    # The import is inside the call for the reason `copy_bits`' is: `image_processor` reaches
+    # `type_converter`, which imports this module for `to_display`.
+    from pyfiji.ij1 import image_processor
+
+    rnd = image_processor._reseed()                       # :742-746
+    out = np.array(pixels, dtype=np.float32, copy=True)
+    flat = out.reshape(-1)
+    for i in range(flat.size):
+        brightness = java_float(rnd.next_gaussian() * standard_deviation)   # :750
+        flat[i] = java_float(flat[i] + brightness)                         # :751
+    # `find_min_and_max` takes the pixels rather than a `Plane` — see its own signature — so
+    # `resetMinAndMax`'s scan is that function and not a second one beside it.
+    return out, find_min_and_max(out)                     # :755

@@ -115,6 +115,36 @@ def _fresh_menu_bar():
     executer.COMMANDS.update(_PRISTINE_COMMANDS)
 
 
+@pytest.fixture(autouse=True)
+def _no_leaked_dialog_door():
+    """Shut `generic_dialog`'s two process-wide doors after every test.
+
+    **`CONTEXT.md`'s fifty-eighth caution prescribed this fixture and #93 is what needed it.**
+    That caution says a suite whose subject can open a modal dialog needs an autouse fixture
+    clearing the door, *so a leak raises instead of blocking* — because the failure mode must
+    never be "the suite never finishes". It was written for `ij1/generic_dialog`'s own guard and
+    the fixture was never added, and `File ▸ New ▸ Image...` collected the debt: with the row
+    built, `test_undo.py`'s enumeration of `Commands`' unbuilt arms drove `Commands.run("new")`
+    into `NewImage.openImage`, `ui/generic_dialog`'s show listener was still installed by an
+    earlier module, and a **real Qt modal dialog** opened. The suite died two files later with
+    `Windows fatal exception: code 0x8001010d`.
+    </br>
+    Both globals go, and for different reasons. `show_listener` is the door itself — with it
+    `None`, `show_dialog` raises a `RuntimeError` naming both ways to install one, which is a
+    test failure a reader can act on. `measurer` is the layout's text measurer, and a module
+    that installed a crude stand-in would otherwise leave a *later* geometry assertion reading
+    7 px per character.
+
+    After rather than before, like `_fresh_menu_bar`, so a test that installed a listener can
+    still inspect what it captured.
+    """
+    from pyfiji.ij1 import generic_dialog
+
+    yield
+    generic_dialog.show_listener = None
+    generic_dialog.measurer = None
+
+
 @contextlib.contextmanager
 def lock_held_elsewhere(imp):
     """Hold `imp`'s lock on another thread for the body of the `with`.

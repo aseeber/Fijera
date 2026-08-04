@@ -281,3 +281,33 @@ def copy_bits(dst, src, xloc, yloc, mode):
     blitter.color_blit(dst.pixels, converted.pixels, xloc, yloc, mode)       # :624
     return dst
 
+
+def set_channel(packed, channel: int, byte_pixels) -> np.ndarray:
+    """setChannel, ColorProcessor.java:563-572 — one sample in, **the others untouched**.
+
+        int shift = 16 - 8*(channel-1);
+        if (channel==4) shift=24;
+        int resetMask = 0xffffffff^(255<<shift);
+        pixels[i] = (pixels[i]&resetMask) | ((bPixels[i]&255)<<shift);
+
+    `get_channel`'s inverse, and the difference from `set_rgb` is the whole point of having
+    both: `set_rgb` writes a literal `0xff000000` alpha over every pixel (`:578`), where this
+    masks out one byte and leaves the other three — **alpha included**. So a three-call
+    round trip through `set_channel` preserves an alpha of 0 and one call to `set_rgb`
+    destroys it, and both are reachable from `ColorProcessor` in the same session.
+
+    `NewImage.fillNoiseRGB` is the caller that matters here (`:262`): it builds three
+    `ByteProcessor`s, offsets and noises each, and writes them into channels 1, 2 and 3 — so
+    the alpha byte of an RGB noise fill is whatever the plane already had. On the path
+    `createRGBImage` takes, that is **zero**, because the pixels came from `new int[size]`
+    and the `FILL_NOISE` arm never runs the `0xff000000` loop the `FILL_BLACK` arm does. The
+    reference's `bd=24 fill=NOISE` rows are the witness: their first-row values are all below
+    `0x01000000`, so every pixel is fully transparent.
+    """
+    if channel < 1 or channel > 4:
+        raise ValueError(f"channel must be 1..4, got {channel}")
+    shift = 24 if channel == 4 else 16 - 8 * (channel - 1)      # :567-568
+    reset_mask = np.uint32(0xFFFFFFFF) ^ (np.uint32(255) << np.uint32(shift))   # :569
+    out = np.asarray(packed, dtype=np.uint32) & reset_mask                      # :571
+    return out | (np.asarray(byte_pixels, dtype=np.uint32) << np.uint32(shift))
+

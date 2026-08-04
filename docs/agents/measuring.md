@@ -392,6 +392,26 @@ jar — so a difference is Fiji's doing and nothing else's.
   environment file. The split is honest because each table records the instrument that
   produced it — and the general rule is that dialog work is a *different instrument* from
   windowless work even when both are technique 1.
+- **`Macro.getOptions()` gates on the *thread's name*, not on the table it fills, so a dialog
+  driven under macro options from `jjs` opens a real modal window on somebody's screen.**
+  `Macro.java:86-95` returns null unless `Thread.currentThread().getName()` starts with `Run$_`
+  or `RMI TCP`. Under `jjs` the thread is `main`, so `Macro.setOptions(…)` writes an entry
+  nothing can read, `GenericDialog` latches `macro=false` in its constructor (`:120-121`) and
+  `showDialog` blocks inside `setVisible(true)` until the process is killed —
+  #93 lost a launch that way and had to `taskkill` a dialog off the desktop.
+  `Thread.currentThread().setName("Run$_whatever")` is the whole fix, and it is a
+  **precondition of driving any ij1 dialog from `jjs`**, not a quirk of one. It generalises past
+  dialogs: `OpenDialog`, `DirectoryChooser` and every `Macro.getValue` caller read through the
+  same gate, so a script that expects macro options to be in force has to earn them by name.
+- **A specimen built to make something *fail* has to fail on both sides of the port.**
+  #93's `CHECK_AVAILABLE_MEMORY` arm needs a request that will not fit, and two shapes were
+  wrong in opposite directions. 20000×20000×40 **succeeded** for 8-bit and allocated 16 GB doing
+  it, because each creator allocates plane 1 *before* the check runs — so overflow by the
+  **cheap** dimension (slice count), never by area. Then 10000×10000×1000, 93 GiB, overflowed
+  ij1's 26.6 GB `-Xmx` heap and not PyFiji's ceiling, which is physical RAM and 128 GB here:
+  same rule, different ceiling, opposite verdict, and the row would have read as a defect in the
+  port. Compute the request, check it against **both** ceilings, and have the survey print
+  `NO SPECIMEN` when the row has stopped being a test — `CONTEXT.md`'s sixty-third caution.
 - **Launch via the Bash tool, not PowerShell**, which mangles native-command
   arguments.
 - **`pack()` before believing any geometry.** An unpacked main window reports its
@@ -553,6 +573,24 @@ lands in the instrument you are using**, because the answer under `jjs` is not t
 a running Fiji. `IJ.getErrorMessage()` is the same shape for the other channel — it *clears*
 `lastErrorMessage` as it reads (`:868-872`), so it is read once per row and drained before each
 one.
+
+**And a script's arguments are `arguments`, not `$ARG`, without `-scripting`**
+([#93](https://github.com/aseeber/PyFiji/issues/93)). `jjs` defines `$ARG` only in scripting
+mode, so a script that reads it dies with `ReferenceError: "$ARG" is not defined` — before any
+measurement, which is the good failure. `arguments.length > 0 ? String(arguments[0]) : "main"` is
+what `duplicator_reference.js` and `new_image_reference.js` both use, and it is how a reference
+that needs a second launch for a *different instrument* names which one it is.
+
+**And a numeric divergence that is small and rare needs its rate measured before it is priced**
+([#93](https://github.com/aseeber/PyFiji/issues/93)). `java.util.Random.nextGaussian` ends in
+`StrictMath.sqrt(-2 * StrictMath.log(s)/s)`, and against Python's `math.log` **128 of 132**
+reference bit patterns agreed. Four failures look like a tolerance problem; they were not — over
+20,000 uniform doubles the two logs differ on about **7%**, so 128 agreeing was a coin flip that
+landed well. Two things made the fix available rather than a divergence: the reference recorded
+the stream as **raw IEEE bit patterns** (`Double.doubleToRawLongBits`) rather than as printed
+doubles, so the disagreement was visible at all; and `StrictMath`'s contract **names fdlibm**, so
+the algorithm is a specification and `src/pyfiji/ij1/strict_math.py` transcribes it. Where a
+reference's cells are floating-point and the question is exactness, dump the bits.
 
 **And sample the ambient value a third time — after every `Java.type` and before the sweep**
 ([#92](https://github.com/aseeber/PyFiji/issues/92)). #89's rule says to read what you depend
@@ -746,7 +784,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the sixty-nine standing cautions that
+files without Fiji or Python being the judge). And the seventy-nine standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for
@@ -833,6 +871,22 @@ is the one to use.
 
 ## Hazards
 
+- **A mutation pass can take this desktop down, and 128 GB does not save you**
+  ([#93](https://github.com/aseeber/PyFiji/issues/93)). Two crashes, same cause: the
+  `new-image` reference contains a deliberate 931 GiB request to make ij1's memory
+  check fire, and that request is **a million one-megabyte allocations** because it
+  has to be (see `CONTEXT.md`'s sixty-fourth caution). Disarm the check with a mutant
+  and nothing raises — every small allocation succeeds and the loop keeps going until
+  Windows dies. It is worse than it sounds in two ways: a **killed** run leaves the
+  mutation live on disk, so the *next* innocent command inherits it, and the failure
+  mode is a hard crash rather than a `MemoryError` you would notice in a log.
+  `tools/new_image_survey.py`'s `_allocation_budget` now bounds every reference row at
+  64 MiB and answers `OVER BUDGET`, which covers `--compare` and the suite both. The
+  general rules: **before scoring a mutant that removes a resource guard, ask what the
+  reference asks that guard to refuse**; run the bounded probe first and check it is
+  bounded before starting anything long; and after any interrupted mutation run, audit
+  the anchors (`build/mutate93.py`'s `old` strings) before trusting a single
+  measurement, because a stale mutation reads as a finding.
 - **PowerShell 5.1 splits here-strings passed to native commands** whenever the
   text contains quotes. This has bitten both `gh issue comment --body` and
   `git commit -m`. Write the text to a file and use `--body-file` / `-F`.

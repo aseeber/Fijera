@@ -1,0 +1,20 @@
+key	value
+subject	ij.gui.NewImage + ij.IJ's five createImage doors
+mode	windowless
+jar	ij-1.54p.jar
+instrument	jjs (bundled JRE), no Fiji running
+java.version	1.8.0_322
+os.name	Windows 10
+Prefs.ijPrefs size before any Java.type	0
+Prefs.ijPrefs size after all Java.type	0
+Prefs.ijPrefs size after the sweep	0
+Prefs.props size before any Java.type	0
+Prefs.props size after all Java.type	0
+Prefs.props size after the sweep	0
+IJ.maxMemory() bytes	28631367680
+NewImage.FILL_BLACK/RAMP/NOISE/WHITE	1/2/3/4
+NewImage.CHECK_AVAILABLE_MEMORY/SIGNED_INT	8/16
+NewImage.GRAY8/GRAY16/GRAY32/RGB	0/1/2/3
+IJ.COMPOSITE/COLOR/GRAYSCALE	1/2/3
+rows	934
+WHAT AGREED WITH THIS TABLE	nothing yet — the pixel columns are this run's only witness. The generator's own stream is pinned separately in the `random` group as raw bit patterns, so a disagreement there is about java.util.Random and one in `noise` is about NewImage.

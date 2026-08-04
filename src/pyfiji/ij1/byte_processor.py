@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import float_processor, image_plus
+from pyfiji.ij1 import float_processor, image_plus, image_processor
 
 
 def ramp(dmin, dmax):
@@ -179,3 +179,69 @@ def copy_bits(dst, src, xloc, yloc, mode):
     converted = image_processor.convert_to_byte(src, True)                   # :497
     blitter.byte_blit(dst.pixels, converted.pixels, xloc, yloc, mode)        # :498
     return dst
+
+
+def apply_table(pixels, table):
+    """applyTable, ByteProcessor.java:504-512 — one lookup per pixel, in place.
+
+        for (int i=lineEnd; --i>=lineStart;)
+            pixels[i] = (byte)lut[pixels[i]&0xff];
+
+    The loop counts **down** and the ROI is the whole plane on every path here, so the order
+    is unobservable and one numpy index expresses it. `(byte)` of a table already clamped to
+    0..255 by `process` cannot truncate, so the cast is not a second rule.
+    """
+    return np.asarray(table, dtype=np.int64)[pixels].astype(np.uint8)
+
+
+def add(pixels, value):
+    """`ImageProcessor.add(int)` on a `ByteProcessor` — `:2167` into `process(ADD, value)`.
+
+    **`ByteProcessor` does not redeclare `add`, so this is `ImageProcessor`'s LUT path**, not
+    a per-pixel add: a 256-entry table is built and clamped, then applied. For the one caller
+    here — `NewImage.fillNoiseByte`'s `ip.add(127)` on a zeroed plane — table and arithmetic
+    agree, so nothing distinguishes them. They part company at the clamp, and the specimen
+    that shows it is any plane already near 255. See `image_processor.process_table` for why
+    the private `process` decides which of two paths `add` takes on which subclass.
+    """
+    return apply_table(pixels, image_processor.process_table(image_processor.ADD, value))
+
+
+def noise(pixels, standard_deviation):
+    """noise, ByteProcessor.java:872-893 — **a rejection loop, so the draw count is data**.
+
+        do {
+            ran = (int)Math.round(rnd.nextGaussian()*standardDeviation);
+            v = (pixels[i] & 0xff) + ran;
+            inRange = v>=0 && v<=255;
+            if (inRange) pixels[i] = (byte)v;
+        } while (!inRange);
+
+    Three things this cannot be written as, and each is a way to get it wrong:
+
+    * **Not a clamp.** An out-of-range sum is *rejected and redrawn*, so the result is a
+      truncated Gaussian and not a clipped one. A clamp would pile probability mass on 0 and
+      255; this piles none, and the two differ on every specimen with a pixel near an end.
+    * **Not vectorised.** The number of draws behind pixel *i* depends on pixel *i*'s value,
+      so the stream cannot be sliced up front — pixel order *is* the draw order. Hence the
+      Python loop, which is honest about what ij1 does rather than fast.
+    * **No `resetMinAndMax` at the end**, where `ShortProcessor.noise:1199` and
+      `FloatProcessor.noise:755` both have one. A `ByteProcessor`'s range is a field
+      initialiser with no scan behind it (`ByteProcessor.java:20`), so there is nothing to
+      rescan — the asymmetry is real and it is not an omission.
+
+    `Math.round(double)` is `floor(x + 0.5)` and returns a long, so a gaussian of exactly
+    -0.5 rounds **up** to 0 rather than to -1. `image_plus.java_round_to_int` is that rule.
+    """
+    rnd = image_processor._reseed()                       # :873-877
+    out = np.array(pixels, dtype=np.uint8, copy=True)
+    flat = out.reshape(-1)
+    for i in range(flat.size):
+        while True:
+            ran = image_plus.java_round_to_int(
+                rnd.next_gaussian() * standard_deviation)  # :885
+            v = int(flat[i]) + ran                        # :886
+            if 0 <= v <= 255:                             # :887
+                flat[i] = v                               # :888
+                break                                     # :889
+    return out

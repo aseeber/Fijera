@@ -886,6 +886,21 @@ def _register_builtins():
     # (`docs/wayfinder/open-dialog-env.tsv`), so the row needs no Fiji special case the
     # way `File ▸ Import`'s forty-one do.
     register("Open...", Commands, "open")                  # Menus.java:112
+    # `IJ_Props.txt`'s `new01` — `"Image...[n]"`, `ij.plugin.Commands("new")`, `Ctrl+N` — and
+    # the **third** of `Commands`' eleven arguments to be built (#93). The label reaches
+    # `new NewImage()`, which is `openImage()`: the dialog, then `open`, which refuses at the
+    # `show`. So a click gets as far as building the image and says which line remains.
+    #
+    # **One row, two commands.** `Commands.java:19-20` sends the same label to
+    # `ij.plugin.HyperStackMaker` when Alt is held, and nothing on screen says so;
+    # `Commands.new` refuses that arm by name. `IJ.alt_key_down()` is false for every PyFiji
+    # gesture, so the fork is unreachable from here today.
+    #
+    # It is also the row whose *mechanism* three smFRET call sites already use without it:
+    # `IJ.createImage(title, "16-bit black", w, h, 1)` is a separate static onto the same
+    # class (`IJ.java:2297-2322`), which is why #93's build produced `ij.gui.NewImage` — a
+    # class no row's `klass` column names.
+    register("Image...", Commands, "new")                  # new01 · Ctrl+N
     # `Menus.java:206`, and the **first row that computes new pixels from two images**
     # (#86). A `PlugIn` with `run(String arg)`, so ADR 0008's protocol fits and no
     # `PlugInFilterRunner` is needed — unlike `Find Maxima...`, whose arithmetic is built
