@@ -15,6 +15,13 @@ ticket did not build is at the end.
 > reach. Four of the six output types still refuse by name, and one of them is the dialog's
 > **default**; see [`plugin-filter-runner.md`](plugin-filter-runner.md). Everything below about
 > the maxima *arithmetic* stands unchanged, including the reference and its 1472 rows.
+>
+> **And in part by [#107](https://github.com/aseeber/PyFiji/issues/107).** The watershed half
+> is built, so `Segmented Particles` is the third output type that answers and the 320
+> `SEGMENTED` rows this reference measured are **asserted rather than merely recorded**:
+> `--compare` reports 1464 agree, 0 disagree. Two of the inert lines listed below are inert no
+> longer, and the section titled *"What is not built"* has had its first entry spent. See
+> [`watershed.md`](watershed.md).
 
 ## The instrument, which is the most reusable thing here
 
@@ -182,12 +189,17 @@ never assert the redundant line.
 | roi clipping dropped (`:550-557`) | the candidate scan never leaves the roi, so for a rectangular roi with no mask there is nothing outside it to clear. |
 
 **Inert only because PyFiji's surface is smaller than ij1's** — these become observable when a
-named absence is built, and the follow-up ticket inherits them:
+named absence is built, and the follow-up ticket inherits them. **Both were collected by
+[#107](https://github.com/aseeber/PyFiji/issues/107)**, and the prediction held in each case:
 
-| mutation | what makes it observable |
-| --- | --- |
-| `excludeEdgesNow` ignores `SEGMENTED` (`:513`) | the watershed. Every `SEGMENTED` row refuses today. |
-| `nMax==0` fills `MAX_AREA` without `PROCESSED` (`:772`) | the watershed — `make8bit` and `cleanupMaxima` are the only readers of that bit. |
+| mutation | what makes it observable | outcome |
+| --- | --- | --- |
+| `excludeEdgesNow` ignores `SEGMENTED` (`:513`) | the watershed. Every `SEGMENTED` row refuses today. | killed by #107, both directions |
+| `nMax==0` fills `MAX_AREA` without `PROCESSED` (`:772`) | the watershed — `make8bit` and `cleanupMaxima` are the only readers of that bit. | both readers built; the bit is read |
+
+That is the one case in this repo where "inert, and here is the ticket that will make it
+testable" was written down and then honoured, so it is worth naming as the pattern: an inert
+mutant is only tolerable if the *reason* it is inert names something that will change.
 
 **Unclosed specimen gaps — 17 of them, and each one names the input it wants.** This is the
 honest state of the evidence rather than a clean sweep, and it is recorded here because a
@@ -221,12 +233,12 @@ which is the expensive part and is why it is written down rather than deferred s
 
 ## What is not built, and what each one is waiting on
 
-- **The watershed half** — `make8bit`, `cleanupMaxima`, `watershedSegment`, `processLevel`,
-  `makeFateTable`, `cleanupExtraLines`, `removeLineFrom`, `nRadii`, `watershedPostProcess`
-  and `deleteEdgeParticles`, the last of which additionally needs `ij/gui/Wand.java`.
-  `output_type=SEGMENTED` raises `NotTranscribed` naming them rather than returning a
-  plausible mask. **The reference measures all 320 SEGMENTED rows anyway** — the same `jjs`
-  sweep, so the next ticket's evidence is already committed and it pays only for code.
+- ~~**The watershed half**~~ — **built by [#107](https://github.com/aseeber/PyFiji/issues/107)**,
+  so this entry is history. All ten methods, plus `ij/gui/Wand.java` **and**
+  `ij/process/PolygonFiller.java`, which this entry did not foresee: `deleteEdgeParticles`
+  traces each edge particle and then fills the traced *polygon*, so the eleventh transcription
+  was two. The prediction that "the next ticket pays only for code" held exactly — no new
+  specimen, no new instrument, no launch. See [`watershed.md`](watershed.md).
 - **`PlugInFilterRunner`**, which is what a *click* needs — **built by #106**, so this entry
   is history rather than a gap. [ADR 0014](../adr/0014-evidence-tiers.md) measured it as the
   largest unbuilt mechanism at 105 rows across 33 classes; the row, the dialog, its preview

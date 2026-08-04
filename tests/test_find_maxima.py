@@ -38,7 +38,9 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import find_maxima_survey as fms                                   # noqa: E402
 
-from pyfiji.ij1 import maximum_finder as mf                        # noqa: E402
+from pyfiji.ij1 import image_plus, maximum_finder as mf            # noqa: E402
+from pyfiji.ij1 import plugin_filter_runner, polygon_filler        # noqa: E402
+from pyfiji.ij1 import roi as roi_module, wand as wand_module      # noqa: E402
 from pyfiji.ij1.roi import Roi                                     # noqa: E402
 
 REF = fms.read_reference()
@@ -249,27 +251,93 @@ def test_an_unset_roi_is_the_whole_image_and_not_a_skipped_block():
 # The named absences
 # ---------------------------------------------------------------------------
 
-def test_segmented_refuses_by_name_rather_than_returning_a_mask():
-    """The watershed half is not built, and says so with the methods it needs."""
-    with pytest.raises(mf.NotTranscribed) as exc:
-        mf.MaximumFinder().find_maxima(PLANES["peaks8"], 10.0, False,
-                                       mf.NO_THRESHOLD, mf.SEGMENTED, False, False)
-    for named in ("make8bit", "watershedSegment", "deleteEdgeParticles", "Wand"):
-        assert named in str(exc.value)
+def test_every_segmented_row_the_reference_measured_is_now_asserted():
+    """The 320 rows #85 measured and left unasserted, and #107 spent.
 
-
-def test_the_reference_measures_the_segmented_rows_the_next_ticket_will_need():
-    """288 rows are recorded and unasserted, on purpose.
-
-    An unasserted reference cell is normally a liability. These are the exception the
-    other way round: the measurement cost nothing extra (the same `jjs` sweep) and
-    the watershed ticket's evidence is the expensive half. If this count changes,
-    either the sweep shrank or the watershed arrived — and both want a reader.
+    This test used to be `..._the_next_ticket_will_need` and assert only that the cells
+    *existed* — an unasserted reference cell defended by a count. The count is kept,
+    because it is still the thing that says the sweep did not shrink, and the assertion
+    it guarded is now the real one: every SEGMENTED row is answered, and none of them is
+    refused or skipped.
     """
     segmented = [r for r in REF if r["out"] == "SEGMENTED"]
     assert len(segmented) == 320
     assert all(r["outcome"] == "OK" for r in segmented)
     assert all(r["out_md5"] != "-" for r in segmented)
+    outcomes = {fms.pyfiji_row(r, PLANES[r["specimen"]])["outcome"] for r in segmented}
+    assert outcomes == {"OK"}
+
+
+def test_excluding_edges_on_a_segmentation_happens_after_the_watershed():
+    """`:513` clears `excludeEdgesNow` for SEGMENTED, and `:542` applies it instead.
+
+    The line #85's mutation pass found **inert**, for the trivial reason that every
+    SEGMENTED row refused: `excludeEdgesNow = excludeOnEdges && outputType!=SEGMENTED`.
+    Testing it needs two things at once — that the flag reaches the *segmentation* (so
+    the answer moves) and that it did not reach `getSortedMaxPoints` (so it moved by
+    deleting whole particles rather than by never finding their maxima).
+
+    The second is what the counts show. On `peaks8` the edge exclusion removes 2687 of
+    3680 pixels: whole particles, each many pixels wide. Had `excludeEdgesNow` been left
+    true, the edge maxima would never have been marked and those particles would have
+    been *merged into their neighbours* by the watershed rather than deleted, so the
+    total would have gone the other way.
+    """
+    plane = PLANES["peaks8"]
+    kept = mf.MaximumFinder().find_maxima(plane, 5.0, False, mf.NO_THRESHOLD,
+                                          mf.SEGMENTED, False, False)
+    excluded = mf.MaximumFinder().find_maxima(plane, 5.0, False, mf.NO_THRESHOLD,
+                                              mf.SEGMENTED, True, False)
+    assert int((kept != 0).sum()) == 3680
+    assert int((excluded != 0).sum()) == 993
+    # Every surviving pixel survived in both, i.e. the exclusion only ever removes.
+    assert not ((excluded != 0) & (kept == 0)).any()
+
+
+def test_the_wand_traces_a_real_boundary_and_not_a_bounding_box():
+    """`deleteEdgeParticles` is reached, and what it hands the filler is a polygon.
+
+    Two failure modes this separates. A `_delete_edge_particles` that never fired would
+    leave the row above passing only because some *other* line moved the answer; and a
+    `traced_polygon_mask` that filled the bounding rectangle instead of the polygon
+    would still delete the particle, plus a corner of its neighbour.
+
+    So the outline is counted. On `peaks8` at tolerance 5 the three edge particles trace
+    4, 208 and 8 vertices — the 208 being an irregular region whose bounding box is much
+    larger than itself, which is the case a rectangle fill gets wrong.
+    """
+    traced = []
+    original = mf.MaximumFinder._delete_particle
+
+    def spy(self, x, y, pixels, wand):
+        result = original(self, x, y, pixels, wand)
+        traced.append(wand.npoints)
+        return result
+
+    mf.MaximumFinder._delete_particle = spy
+    try:
+        out = mf.MaximumFinder().find_maxima(PLANES["peaks8"], 5.0, False,
+                                             mf.NO_THRESHOLD, mf.SEGMENTED, True, False)
+    finally:
+        mf.MaximumFinder._delete_particle = original
+
+    assert traced == [4, 208, 8]
+    x0, y0, mask = polygon_filler.traced_polygon_mask(*_square_outline(3, 4, 5, 6))
+    assert (x0, y0) == (3, 4)
+    assert mask.shape == (6, 5), "the bounds are maxX-minX, with no +1 for corners"
+    assert (mask == 255).all()
+    assert int((out != 0).sum()) == 993
+
+
+def _square_outline(x, y, w, h):
+    """The four corner vertices of a `w` by `h` block of pixels at `(x, y)`.
+
+    A traced outline of a rectangle, in the vertex lattice `Wand` uses: the block spans
+    pixels `x..x+w-1`, so its corners are at `x` and `x+w`.
+    """
+    xs = [x, x + w, x + w, x]
+    ys = [y, y, y + h, y + h]
+    return xs, ys, 4
 
 
 def test_roi_contains_is_the_bounding_box_which_is_what_ij1s_base_class_does():
@@ -291,3 +359,150 @@ def test_roi_contains_is_the_bounding_box_which_is_what_ij1s_base_class_does():
     assert len(oval_rows) == 8
     assert all(fms.pyfiji_row(r, PLANES["peaks8"])["outcome"] == "NOT RUN"
                for r in oval_rows)
+
+
+def test_the_polygon_mask_does_not_settle_issue_96s_rasteriser():
+    """One subclass' mask, not `Roi.getMask()` — the distinction #107 could blur.
+
+    `polygon_filler` is the first rasteriser here, and the tempting next step is to point
+    `plugin_filter_runner.mask_of` at it. That would be wrong: `OvalRoi.getMask` walks
+    the ellipse analytically (`OvalRoi.java:290-310`) and a polygon approximation of an
+    oval disagrees with it. So the refusal stays, and this test is what stops the two
+    being confused — it asserts that the mask exists *and* that the runner still refuses.
+    """
+    _, _, mask = polygon_filler.traced_polygon_mask(*_square_outline(0, 0, 2, 2))
+    assert mask.shape == (2, 2) and (mask == 255).all()
+
+    imp = image_plus.ImagePlus.from_array("m", np.zeros((8, 8), np.uint8))
+    imp.roi = Roi(x=1, y=1, width=4, height=4, type=roi_module.OVAL)
+    with pytest.raises(Exception) as exc:
+        plugin_filter_runner.mask_of(imp)
+    assert "Roi.getMask()" in str(exc.value)
+    assert "#96" in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# Wand and PolygonFiller, at the unit tier
+# ---------------------------------------------------------------------------
+
+def test_the_wand_is_eight_connected_because_the_thresholds_make_it_so():
+    """`:146` is `!thresholdMode && !isLine(x, y)`, and `deleteParticle` sets both.
+
+    The consequence is a diagonal bridge. Two pixels touching only at a corner are one
+    region 8-connected and two regions 4-connected, so the trace either encloses both or
+    stops at the first. `MaximumFinder`'s call is the 8-connected case — and it gets
+    there through a *threshold* argument, not through a connectivity argument, which is
+    the sort of coupling a reimplementation gets wrong by choosing the reasonable default.
+
+    **And the mask is still only the two pixels**, which is the surprise. The outline
+    encloses both, so the tempting expectation is a filled 2x2 — but the path passes
+    through the shared vertex **twice**, and `Wand`'s own header (`:11-13`) says exactly
+    that case leaves "holes at the boundary". Measured against ij1 rather than reasoned
+    about: `Wand` + `PolygonRoi(TRACED_ROI).getMask()` under `jjs` answers `#.` / `.#`,
+    with the eight vertices `[2,3,3,2,2,1,1,2]` — note `2` at both index 0 and index 4.
+    """
+    pixels = np.zeros((5, 5), np.uint8)
+    pixels[1, 1] = 255
+    pixels[2, 2] = 255                          # touching only at the corner
+    w = wand_module.Wand(pixels)
+    w.auto_outline(1, 1, 255, 255)
+    xs = [w.xpoints[i] for i in range(w.npoints)]
+    ys = [w.ypoints[i] for i in range(w.npoints)]
+    assert xs == [2, 3, 3, 2, 2, 1, 1, 2], "an 8-connected trace reaches the far pixel"
+    assert ys == [2, 2, 3, 3, 2, 2, 1, 1]
+
+    x0, y0, mask = polygon_filler.traced_polygon_mask(w.xpoints, w.ypoints, w.npoints)
+    assert (x0, y0) == (1, 1) and mask.shape == (2, 2)
+    assert np.array_equal(mask != 0, np.array([[True, False],
+                                               [False, True]]))
+
+
+def test_the_wands_arrays_outlive_a_call_and_are_written_by_index():
+    """`xpoints` is ij1-shaped — 1000 slots, pre-zeroed — because `addPoint` assigns by index.
+
+    `traceEdge` resets `npoints` and never clears the arrays, so a reused `Wand` carries the
+    previous trace's vertices in the tail. That much is real; the tempting extra claim is that
+    `:263`'s `if (xpoints[0]!=x)` therefore *reads* stale state, and it does not — the walk
+    always adds at least one point first, so slot 0 is always the current trace's. What the
+    preallocation is actually needed for is `addPoint` writing `xpoints[npoints]`, which an
+    appending list cannot do.
+
+    The vertex order is measured, not derived: ij1's own `Wand` on a single pixel at
+    (1,1) answers `xs=[2,1,1,2]`, `ys=[2,2,1,1]`. It starts at the vertex just *right* of
+    the pixel going down, because `autoOutline` walks right until it leaves the region and
+    `traceEdge` then takes its `startDirection = 3` arm.
+    """
+    fresh = wand_module.Wand(np.zeros((3, 3), np.uint8))
+    assert fresh.xpoints[0] == 0 and len(fresh.xpoints) == 1000
+
+    pixels = np.zeros((6, 6), np.uint8)
+    pixels[1, 1] = 255
+    pixels[4, 4] = 255
+    shared = wand_module.Wand(pixels)
+    shared.auto_outline(1, 1, 255, 255)
+    first = [(shared.xpoints[i], shared.ypoints[i]) for i in range(shared.npoints)]
+    shared.auto_outline(4, 4, 255, 255)
+    second = [(shared.xpoints[i], shared.ypoints[i]) for i in range(shared.npoints)]
+    assert first == [(2, 2), (1, 2), (1, 1), (2, 1)]
+    assert second == [(5, 5), (4, 5), (4, 4), (5, 4)]
+
+
+def test_every_edge_of_a_traced_outline_is_vertical_with_slope_zero():
+    """The one fact behind seven inert `PolygonFiller` mechanisms.
+
+    A wand outline runs along pixel boundaries, so each side is horizontal — dropped at
+    `:106` — or vertical, and a vertical side has `slope == 0`. That makes the half-pixel
+    shift, the `1e-8` whisker, the per-row slope advance, the re-sort and both clamps do
+    nothing *for this caller*, which the mutation pass found by leaving all seven alive.
+
+    This test is what stops that being rediscovered as a bug. It asserts the cause rather
+    than the seven effects: the set of distinct slopes across every polygon the specimens
+    trace is exactly `{0.0}`. A caller with a diagonal edge would fail it, and should —
+    the failure is the signal that those seven lines have become load-bearing and want
+    assertions of their own.
+    """
+    slopes = set()
+    original = polygon_filler.PolygonFiller.build_edge_table
+
+    def spy(self):
+        original(self)
+        slopes.update(self.eslope[i] for i in range(self.edges))
+
+    polygon_filler.PolygonFiller.build_edge_table = spy
+    try:
+        for name in fms.SPECIMENS:
+            mf.MaximumFinder().find_maxima(PLANES[name], 5.0, False, mf.NO_THRESHOLD,
+                                           mf.SEGMENTED, True, False)
+    finally:
+        polygon_filler.PolygonFiller.build_edge_table = original
+
+    assert slopes == {0.0}
+
+    # And the geometry the mask does rest on: half-open spans over corner coordinates,
+    # so a 3x2 block of pixels comes back 6 pixels and not 4 or 9.
+    _, _, mask = polygon_filler.traced_polygon_mask(*_square_outline(0, 0, 3, 2))
+    assert mask.shape == (2, 3)
+    assert int((mask != 0).sum()) == 6
+
+
+def test_the_filler_ignores_horizontal_edges_and_still_closes_the_polygon():
+    """`:106-107` skips `y1==y2`, and `:102` closes the ring back to `polyStart`.
+
+    A rectangle has two horizontal sides and both are dropped from the edge table, so a
+    filler that needed them would produce nothing at all. What closes the shape is the
+    two vertical sides plus the half-open `x < x2` span. Asserted with an L, whose six
+    sides include three horizontals, because a rectangle alone cannot tell "skipped" from
+    "handled".
+    """
+    #  (0,0)---(3,0)      pixels: rows 0..0 x 0..2, plus rows 1..2 x 0..0
+    #    |        |
+    #    |      (3,1)---(1,1)
+    #    |                 |
+    #  (0,3)------------(1,3)
+    xs = [0, 3, 3, 1, 1, 0]
+    ys = [0, 0, 1, 1, 3, 3]
+    x0, y0, mask = polygon_filler.traced_polygon_mask(xs, ys, 6)
+    assert (x0, y0) == (0, 0) and mask.shape == (3, 3)
+    assert np.array_equal(mask != 0, np.array([[1, 1, 1],
+                                               [1, 0, 0],
+                                               [1, 0, 0]], dtype=bool))

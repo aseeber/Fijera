@@ -221,6 +221,8 @@ were both such siblings. `generic_dialog.py` already carried the warning; nothin
 it, because **nothing could get from a click to either module** until the runner existed.
 Both now subclass `image_converter.NotTranscribed`, and two of `MaximumFinder.run`'s
 refusals are one click away — one of them the dialog's default output type.
+[#107](https://github.com/aseeber/PyFiji/issues/107) spent the other, `Segmented Particles`,
+which leaves the default one as the only output-type refusal a click can reach.
 
 ## 14. Paying a mechanism off does not empty the queue behind it
 
@@ -281,8 +283,11 @@ is always false here; `win.running`/`running2` (`:173-177`); and `IJ.showTime`'s
 (`:167`), which carries a wall clock and which ij1 itself skips in batch mode.
 
 On `MaximumFinder`'s side: the `PointRoi` and `imp.saveRoi()`, the `ResultsTable`,
-`useMinThreshold`'s `getMinThreshold()`, `IJ.showMessageWithCancel`'s threshold warning, the
-watershed half, and `ip.invert()` for 16-bit, 32-bit and RGB — where the 16-bit rule needs
+`useMinThreshold`'s `getMinThreshold()`, `IJ.showMessageWithCancel`'s threshold warning,
+~~the watershed half~~ (**built by [#107](https://github.com/aseeber/PyFiji/issues/107)**, so
+`Segmented Particles` is the third output type this row can draw — see
+[`watershed.md`](watershed.md)), and `ip.invert()` for 16-bit, 32-bit and RGB — where the
+16-bit rule needs
 `Prefs.fullRange16bitInversions` and `ImagePlus.getDefault16bitRange`, and the 32-bit one
 depends on the **display range**. Only the 8-bit `255 - v` is measured, so guessing the
 others would put an unmeasured value beside a measured one.
