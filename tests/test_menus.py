@@ -2928,7 +2928,14 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # thirteen whose ij1 class no row's `klass` column names: what #93 built is
     # `ij.gui.NewImage`, which the row reaches through `Commands`' `new` argument, so the
     # subtraction is one leaf and the build behind it is a whole class the inventory cannot see.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 8 - len(filters3d.ROWS)
+    # **`- 15` as of #95**, `Process ▸ Math ▸ Multiply...` and `Divide...`, which moved the way
+    # `Tiff...` and `Gaussian Blur...` did — to `NeedsMechanism`, because `ImageMath` is an
+    # `ExtendedPlugInFilter` and a click needs the runner. Two rows for one term, and the first
+    # time this number moves by two on a class that backs **nineteen** rows: the other
+    # seventeen stay in `NotBuilt`, because what is missing for them is inside
+    # `ij1/image_math.py` and not underneath it. `executer.MECHANISM_GAPS`' docstring is where
+    # that narrowing — the unit is the arm, not the class — is written down.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 10 - len(filters3d.ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
@@ -2942,12 +2949,15 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # borrows its direction from whichever side is the reference, and a bucket with no
     # number of its own can absorb a row from either neighbour silently. All three entries
     # are `executer.MECHANISM_GAPS`', and that table's own docstring is the discipline —
-    # a label lands there when its ij1 class is transcribed and not before.
-    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 3, (
-        "Find Maxima... (#85), Save As ▸ Tiff... (#89) and Gaussian Blur... (#87), all "
-        "three waiting on PlugInFilterRunner with their own classes already built")
-    # And **all three name the same mechanism**, which is the measured floor under ADR
-    # 0014's claim that `PlugInFilterRunner` is the largest unbuilt one. A fourth entry
+    # a label lands there when the arm behind it is transcribed and not before. #95 is what
+    # narrowed that sentence from *class* to *arm*: `ImageMath` backs nineteen rows and two of
+    # its arms are built, so a class-level rule would have put seventeen inert entries here.
+    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 5, (
+        "Find Maxima... (#85), Save As ▸ Tiff... (#89), Gaussian Blur... (#87) and "
+        "Math ▸ Multiply.../Divide... (#95), all five waiting on PlugInFilterRunner with "
+        "their own arithmetic already built")
+    # And **all five name the same mechanism**, which is the measured floor under ADR
+    # 0014's claim that `PlugInFilterRunner` is the largest unbuilt one. A sixth entry
     # naming something else would be a finding, not a regression — this asserts the shape
     # of today's table rather than forbidding tomorrow's.
     assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}

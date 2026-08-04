@@ -205,6 +205,38 @@ def java_round_to_int(x) -> int:
     return ((rounded + 2 ** 31) % _INT32) - 2 ** 31
 
 
+def java_round_to_int_array(values):
+    """`java_round_to_int` over a whole array — **one rule, two spellings**, pinned.
+
+    `ShortProcessor.process`'s MULT arm is `(int)Math.round(v1*value)` per pixel
+    (`ShortProcessor.java:507`), and a 512x512 slice is a quarter of a million of them, so
+    the scalar above is not the shape the caller wants. Two spellings of one rule is how
+    they drift — `CONTEXT.md`'s caution about exactly that — so
+    `test_the_vectorised_java_round_agrees_with_the_scalar_one` sweeps both over the same
+    inputs, including every non-finite one, rather than trusting this docstring.
+
+    Kept **here** and not in `short_processor` because the rule is `java.lang.Math`'s and
+    the file it belongs beside is the one that already states it. The array form is not a
+    separate transcription; it is this module's own scalar, vectorised.
+    """
+    products = np.asarray(values, dtype=np.float64)
+    out = np.zeros(products.shape, dtype=np.int64)
+    nan = np.isnan(products)
+    # `Math.round` saturates rather than wrapping, and the two comparisons are `>=`/`<=`
+    # against `Long.MAX_VALUE`/`Long.MIN_VALUE` *as doubles* — both of which round to 2**63
+    # exactly, so `+Infinity` and `2**63` take the same branch. That is Java's answer too:
+    # its `else` arm is a `(long)` narrowing, which the JLS saturates.
+    high = ~nan & (products >= float(LONG_MAX))
+    low = ~nan & (products <= float(LONG_MIN))
+    out[high] = LONG_MAX
+    out[low] = LONG_MIN
+    middle = ~(nan | high | low)
+    out[middle] = np.floor(products[middle] + 0.5).astype(np.int64)
+    # `(int)` of a `long` keeps the low 32 bits, as above. Done in `int64` so the modulo is
+    # exact; `np.int32(...)` would be an implementation-defined cast rather than a wrap.
+    return (((out + 2 ** 31) % _INT32) - 2 ** 31).astype(np.int64)
+
+
 def java_double_string(x) -> str:
     """`java.lang.Double.toString`, which is not Python's `repr`.
 

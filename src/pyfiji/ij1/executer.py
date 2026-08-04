@@ -676,14 +676,30 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: assert it, and the seven `ImageProcessor.blurGaussian(double)` calls smFRETanalyzer
 #: makes go through `image_processor.blur_gaussian` and touch no dialog at all.
 #:
-#: **All three are the same mechanism**, which is what ADR 0014 predicted when it named
+#: `Multiply...` and `Divide...` (#95) are the fourth and fifth, and the **first pair whose
+#: class backs more than one row**. `ij.plugin.filter.ImageMath` is nineteen
+#: `Process ▸ Math` rows behind one `arg`, so this table's stated discipline — *a label lands
+#: here when its class is transcribed* — needed narrowing rather than repeating: it would have
+#: put all nineteen here on the strength of `ij1/image_math.py` existing, and seventeen of
+#: those arms are `NotTranscribed` inside that class. **So the unit is the arm, not the
+#: class.** A label lands here when *its own arm* is built and the runner is the only thing
+#: left; the other seventeen keep answering `NotBuilt` with `ij.plugin.filter.ImageMath`,
+#: which is true of them — the class is where the work would go and it has not been done.
+#:
+#: `Divide...` is here because `ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind one
+#: guard: the same arithmetic, so refusing it would have been ADR 0018's lie about a class
+#: PyFiji has. #95 asked for one row and two fell out of three lines.
+#:
+#: **All five are the same mechanism**, which is what ADR 0014 predicted when it named
 #: `PlugInFilterRunner` the single largest unbuilt one at 105 rows across 33 classes. This
-#: table is now the measured lower bound on that claim: three classes transcribed, three
+#: table is now the measured lower bound on that claim: four classes transcribed, five
 #: rows still refusing, one mechanism between them.
 MECHANISM_GAPS: dict[str, str] = {
     "Find Maxima...": "PlugInFilterRunner",
     "Tiff...": "PlugInFilterRunner",
     "Gaussian Blur...": "PlugInFilterRunner",
+    "Multiply...": "PlugInFilterRunner",
+    "Divide...": "PlugInFilterRunner",
 }
 
 #: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,

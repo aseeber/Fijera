@@ -327,6 +327,125 @@ def copy_bits(dst: Plane, src: Plane, xloc: int, yloc: int, mode: int) -> Plane:
     return color_processor.copy_bits(dst, src, xloc, yloc, mode)
 
 
+def is_signed_16_bit(plane: Plane) -> bool:
+    """`isSigned16Bit()`, ShortProcessor.java:1264-1266 — **a third spelling of "signed"**.
+
+        return cTable!=null && cTable[0]==-32768f && cTable[1]==-32767f;
+
+    `false` at `ImageProcessor.java:2847-2849` and overridden only on `ShortProcessor`, so
+    every other pixel type answers no by inheritance rather than by argument.
+
+    This is **not** `Calibration.isSigned16Bit`, which PyFiji already has: that one reads the
+    calibration *function* and its coefficients (`Calibration.java:489-492`), this one reads
+    two entries of the resulting *table*. Two predicates over two different fields for one
+    concept, and they can disagree — a calibration whose coefficients are `(-32768, 1)` gives
+    both `true`, but a table installed directly with `setCalibrationTable` gives only this one,
+    and a 16-bit image whose function is `NONE` gives only `Calibration`'s a `false` it would
+    have given anyway. Named here rather than delegated so that a reader following
+    `ShortProcessor.process`'s `offset` lands on the test ij1 actually makes.
+
+    A `Plane` carries `c_table` for `convert_to_float`'s sake (see the class docstring), so
+    the field this reads is already there and nothing had to be added to hold it.
+    """
+    table = plane.c_table
+    if table is None:
+        return False
+    return (len(table) >= 2
+            and float(table[0]) == -32768.0 and float(table[1]) == -32767.0)
+
+
+def multiply(plane: Plane, value: float) -> Plane:
+    """`multiply(double)`, ImageProcessor.java:2178 and three overrides — **and the range**.
+
+    Java gets this dispatch from the vtable and takes one of *two* routes, because `process`
+    is `private`:
+
+        ByteProcessor    no override -> ImageProcessor.process, the 256-entry LUT
+        ColorProcessor   no override -> the same LUT, over all three samples
+        ShortProcessor   :603        -> its own process, per pixel, offset and clamped
+        FloatProcessor   :531        -> its own process, per pixel, float32 and unclamped
+
+    **The display range is what this function adds over the four arms**, and it is a different
+    rule per type rather than a detail:
+
+    * `ShortProcessor.process` reads `getMin()`/`getMax()` at `:481-484` **before** the switch,
+      for every op including MULT. On a processor whose range was unset that is a
+      `findMinAndMax` over the **pre**-multiply pixels, cached — so a 16-bit multiply leaves a
+      range describing pixels that no longer exist. Read here, before delegating, because
+      `short_processor.multiply` is handed pixels and cannot know whether the range was set.
+    * `FloatProcessor.process` reads them only inside `if (op==INVERT)`, so `minMaxSet` is
+      untouched and the *next* `getMin()` rescans the new pixels. `Plane.range()` does exactly
+      that when `dmin` is `None`, so this arm carries nothing forward.
+    * `ByteProcessor` and `ColorProcessor` hold `min`/`max` as field initialisers with no scan
+      behind them, so there is nothing to read and nothing to move.
+
+    Measured on one specimen and one argument: #95's `mult ramp16` row at `value=0` comes back
+    with `dmin/dmax` of `0/255` — the ramp's own range — while `mult f32` at `value=0` comes
+    back `0/0`, the range of the zeros it just wrote.
+
+    **There is no `roi` parameter, and the reason is arithmetic rather than convenience.** ij1
+    walks `roiX/roiY/roiWidth/roiHeight`; every MULT arm is a per-pixel expression over a table
+    or a scalar, so a roi is purely the loop's bounds and slicing the caller's array is exact.
+    `tools/image_math_survey.py`'s `roi` group drives it that way against ij1's own rows. It
+    would *not* be exact for `INVERT`, `GAMMA`, `LOG` or `EXP`, whose 16-bit arms read the
+    whole plane's range inside the loop — so the claim is about MULT and stops there.
+    """
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor, short_processor
+
+    if plane.image_type in (GRAY8, COLOR_256):
+        return plane.like(byte_processor.multiply(plane.pixels, value))
+    if plane.image_type == COLOR_RGB:
+        return plane.like(color_processor.multiply(plane.pixels, value))
+    if plane.image_type == GRAY16:
+        lo, hi = plane.range()                                  # :481-484
+        pixels = short_processor.multiply(plane.pixels, value, is_signed_16_bit(plane))
+        return plane.like(pixels, dmin=lo, dmax=hi)
+    return plane.like(float_processor.multiply(plane.pixels, value))
+
+
+def threshold(plane: Plane, level: int) -> Plane:
+    """`threshold(int)`, abstract at ImageProcessor.java:2285 — **and two of four are `{}`**.
+
+        ByteProcessor.java:1187-1189    threshold(level+1, 255)
+        ShortProcessor.java:1202-1210   0 or (short)255, then findMinAndMax()
+        FloatProcessor.java:1105        public void threshold(int level) {}
+        ColorProcessor.java:1416        public void threshold(int level) {}
+
+    The two empty bodies are the finding, not the omission. `docs/wayfinder/smfret-calls.md`
+    records that smFRETanalyzer's `createOverlapMask` calls `imp.threshold(190)` and then
+    depends on the result being 0 or 255 — so **the plugin is one image type away from a
+    silent no-op**: had `overlapSumImage` come back 32-bit rather than 16-bit, this call would
+    have done nothing, `multiply(1.0/255.0)` would have scaled the whole plane, and every mask
+    would have been uniform with no error anywhere. #95's `pair` group is that pair of lines on
+    all four types, and the 32-bit row is the one that shows it.
+
+    Transcribed as the identity rather than as a refusal, because an empty body is what ij1
+    does and a `NotTranscribed` here would report a PyFiji gap where there is none.
+
+    **No `roi`.** Unlike `multiply` above this is not a choice: both implemented arms loop
+    `i<width*height` and ignore the processor's roi outright. Asserted, not assumed — #95's
+    `roi` group calls both methods at the same rectangle and the three thresholded digests are
+    identical.
+
+    `findMinAndMax` is the other asymmetry: `ShortProcessor` calls it at `:1209` and
+    `ByteProcessor` does not, so a 16-bit threshold moves the display range and an 8-bit one
+    cannot. The scan returns early when `fixedScale` is set (`ShortProcessor.java:71-72`),
+    which is exactly when `dmin` is not `None` here, so the carried range is conditional.
+    """
+    from pyfiji.ij1 import byte_processor, short_processor
+
+    if plane.image_type in (GRAY8, COLOR_256):
+        return plane.like(byte_processor.threshold(plane.pixels, level))
+    if plane.image_type == GRAY16:
+        pixels, scanned = short_processor.threshold(plane.pixels, level)
+        if plane.dmin is not None:
+            # `findMinAndMax` returned early: `setMinAndMax` set `fixedScale`, and the scan
+            # at `:1209` is the only thing that would have moved the range.
+            return plane.like(pixels)
+        return plane.like(pixels, dmin=scanned[0], dmax=scanned[1])
+    return plane                                # FloatProcessor:1105 / ColorProcessor:1416
+
+
 def insert(dst: Plane, src: Plane, xloc: int, yloc: int) -> Plane:
     """`insert`, ImageProcessor.java:1703-1705 — `copyBits(ip, xloc, yloc, COPY)`.
 
@@ -686,11 +805,32 @@ def process_table(op: int, value: float) -> np.ndarray:
     in the source says so, and a reader who assumes `process` is overridden concludes that
     `ip.add(32767)` on a 16-bit image clamps to 255.
 
-    Only the `ADD` arm is transcribed. The other fourteen are named in the constants above and
-    refused here, because a table for `GAMMA` or `LOG` that no caller reaches is a constant a
-    reference cannot check — #87's caution, whose resolution was to give the value one home
-    rather than a better test.
+    **`MULT`'s arm is `(int)Math.round(i * value)`, and both narrowings are live** —
+    `Math.round` returns a `long` and the assignment truncates it to `int`. So multiplying an
+    8-bit image by `+Infinity` does not saturate: `Math.round(+Infinity)` is `Long.MAX_VALUE`,
+    whose low 32 bits are `-1`, which the clamp two lines down lifts to **0**. Measured on
+    #95's `ramp8` rows, which come back all-zero for `inf`, `-inf` and `nan` alike — the last
+    because `Math.round(NaN)` is 0 and `0 * Infinity` is NaN, so index 0 gets there twice.
+    `image_plus.java_round_to_int` is that whole expression and is not re-derived here.
+
+    Only the `ADD` and `MULT` arms are transcribed. The other thirteen are named in the
+    constants above and refused here, because a table for `GAMMA` or `LOG` that no caller
+    reaches is a constant a reference cannot check — #87's caution, whose resolution was to
+    give the value one home rather than a better test.
+
+    **`ramp8` is why the table is asserted rather than inspected.** A 16x16 `ByteProcessor`
+    holding 0,1,...,255 in order comes back from `multiply(v)` holding `lut[0..255]` in order,
+    so ij1's own table is one reference row per argument and no reflection into a `private`
+    method is needed to read it.
     """
+    if op == MULT:
+        # A Python loop over 256 entries, not a vectorised round: this *is* ij1's loop, the
+        # cost is 256 iterations however many pixels follow, and `java_round_to_int` is the
+        # rule already written down. `short_processor.multiply` is the one that needs the
+        # array form, and it uses `java_round_to_int_array` for the same rule.
+        table = np.array([image_plus.java_round_to_int(i * float(value))   # :1046
+                          for i in range(256)], dtype=np.int64)
+        return np.clip(table, 0, 255).astype(np.int32)     # :1091-1094
     if op != ADD:
         # `image_converter.NotTranscribed` and not a local class: `Executer.run` catches that
         # one **by identity** so a PyFiji shortfall is reported in words rather than as an ij1
@@ -700,9 +840,10 @@ def process_table(op: int, value: float) -> np.ndarray:
         from pyfiji.ij1 import image_converter
 
         raise image_converter.NotTranscribed(
-            f"ImageProcessor.process's op {op} (:1028-1100): only ADD has a caller in "
-            f"PyFiji, NewImage's fillNoiseByte and fillNoiseShort. The other fourteen "
-            f"build the same 256-entry table from a different expression at :1033-1089.")
+            f"ImageProcessor.process's op {op} (:1028-1100): only ADD and MULT have "
+            f"callers in PyFiji — NewImage's fillNoiseByte and fillNoiseShort, and "
+            f"ImageMath's mul and div arms. The other thirteen build the same 256-entry "
+            f"table from a different expression at :1033-1089.")
     table = np.arange(256, dtype=np.int64) + int(value)   # :1045
     return np.clip(table, 0, 255).astype(np.int32)        # :1091-1094
 

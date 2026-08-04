@@ -148,6 +148,92 @@ def add(pixels, value):
     return np.clip(v2, 0, 65535).astype(np.uint16)        # :558-562
 
 
+def multiply(pixels, value, signed_16_bit=False):
+    """`multiply(double)` -> `process(MULT, value)`, ShortProcessor.java:603 and :479-563.
+
+    The MULT arm, with the offset:
+
+        int offset = isSigned16Bit()?32768:0;
+        v1 = (pixels[i]&0xffff) - offset;
+        case MULT: v2 = (int)Math.round(v1*value);
+        v2 += offset;
+        if (v2 < 0) v2 = 0;
+        if (v2 > 65535) v2 = 65535;
+        pixels[i++] = (short)v2;
+
+    **`signed_16_bit` is a parameter here where `add` above does not have one, and the reason
+    is the arithmetic rather than a preference.** For ADD the offset is subtracted from the
+    pixel and added back to the result, so it cancels and #93's mutation pass proved no input
+    could distinguish it — the parameter went. For MULT the multiplication happens *between*
+    those two lines, so `(p - 32768)*v + 32768` is not `p*v`: a signed image's zero is 32768
+    and the product is taken about that zero instead of about 0. Measured on the same two
+    specimens with and without the table (#95's `mult` and `signed` groups), where
+    `multiply(0)` returns all-zeros unsigned and all-**32768** signed.
+
+    So this is `CONTEXT.md`'s fortieth caution satisfied rather than dodged: the condition
+    earns its place because a reference row separates its two branches.
+
+    **Both narrowings are live.** `Math.round` returns a `long` and the assignment truncates
+    it to `int`, so `multiply(1e6)` on a pixel of 32768 gives a product of 3.2768e10, a long
+    of 32768000000, and an `int` of -1591738368 — which the clamp lifts to **0**, not to
+    65535. Two of #95's `wide16` rows are that exact fall, and `image_plus.java_round_to_int`
+    is the expression; the array form is used here because a slice is a quarter of a million
+    pixels and the rule must not be written twice.
+
+    `process` also reads `getMin()` and `getMax()` before the switch (`:481-484`), which MULT
+    never uses but which caches a range on a processor whose `minMaxSet` was false. That
+    side effect *is* observable — a 16-bit multiply leaves the display range describing the
+    **pre**-multiply pixels — and it belongs to the caller rather than here, so
+    `image_processor.multiply` reads the range before delegating. `FloatProcessor.process`
+    reads them only for INVERT, so the same call on a 32-bit image rescans afterwards; the
+    two are the same specimen and the same argument in #95's `mult` group.
+    """
+    offset = 32768 if signed_16_bit else 0                # :483
+    v1 = np.asarray(pixels, dtype=np.int64) - offset      # :492
+    # `errstate` because `0 * Infinity` is an invalid operation and Java's answer to it is
+    # NaN, which `java_round_to_int_array` then sends to 0 exactly as `Math.round` does. Only
+    # the warning is unwanted; no value changes.
+    with np.errstate(invalid="ignore"):
+        v2 = image_plus.java_round_to_int_array(v1 * float(value))   # :507
+    v2 = v2 + offset                                      # :557
+    return np.clip(v2, 0, 65535).astype(np.uint16)        # :558-562
+
+
+def threshold(pixels, level):
+    """`threshold(int)`, ShortProcessor.java:1202-1210 — **`(short)255`, not 65535**.
+
+        for (int i=0; i<width*height; i++) {
+            if ((pixels[i]&0xffff)<=level) pixels[i] = 0;
+            else pixels[i] = (short)255;
+        }
+        findMinAndMax();
+
+    The `255` is the whole reason `Process ▸ Math ▸ Multiply...` is worth a ticket. A 16-bit
+    threshold does not write the type's maximum, it writes 255 — so `imp.threshold(190)`
+    followed by `imp.multiply(1.0/255.0)` yields exactly 0 and 1, and the smFRET plugin's
+    masks compare cleanly against those two integers. Had it written 65535 the next line would
+    have produced 257.
+
+    Two more things, and one is a hazard:
+
+    * **The roi is ignored.** `i<width*height`, where `process` two hundred lines above walks
+      `roiX/roiY/roiWidth/roiHeight`. Asserted in #95's `roi` group rather than assumed.
+    * **`findMinAndMax()` at `:1209`**, which `ByteProcessor.threshold` does not have — so a
+      16-bit threshold *moves the display range* and an 8-bit one cannot. Returned as the
+      second element rather than applied, because `findMinAndMax` returns early when
+      `fixedScale` is set (`:71-72`) and only the caller knows whether a range was set.
+
+    Two of the four implementations of this method are **empty bodies** —
+    `FloatProcessor.java:1105` and `ColorProcessor.java:1416` — which is why
+    `image_processor.threshold` is where the four-way asymmetry is written down.
+    """
+    out = np.where(np.asarray(pixels, dtype=np.int64) <= level,
+                   0, 255).astype(np.uint16)              # :1204-1207
+    # `:1209` — the scan, as a value. `findMinAndMax` reads the raw pixels and not the
+    # calibration table (`:75-83`), so a signed image's range comes back unsigned too.
+    return out, (float(out.min()), float(out.max()))
+
+
 def noise(pixels, standard_deviation):
     """noise, ShortProcessor.java:1178-1200 — `ByteProcessor`'s loop over a wider range.
 
