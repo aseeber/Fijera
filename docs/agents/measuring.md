@@ -690,6 +690,37 @@ the recipe.
   *descendants* under their old keys, so a round that walked the wrong subtree could not be
   corrected by re-clicking. Any harness offering "do that one again" must delete the whole
   old subtree first.
+- **A native menu-bar drop-down CAN be opened by message, cross-process, and four true
+  facts hid that for four tickets.** `SC_KEYMENU` needs a mnemonic *when you give it one*,
+  and AWT's items carry no string in the `HMENU` — so `menubar_fiji.js`, `menupopup.py` and
+  `fiji_menubar.dropdown_origin` all concluded that only a finger could open one, and #73,
+  #105 and #108 each spent a HITL launch on that. With **`wParam == 0`** it matches nothing
+  and activates the bar exactly as F10 does; `VK_RIGHT` then walks it and `VK_DOWN` drops
+  the selected item. Every reason on the old list was about *naming* an item; none was about
+  *entering* the bar, and nobody checked the difference. Three things follow.
+  **It needs no foreground** — `SetForegroundWindow` was refused on all 24 rows of #108's
+  driven sweep and every drop-down opened anyway, because `WM_SYSCOMMAND` and `WM_KEYDOWN`
+  go to a window by handle rather than through the input queue, which is exactly what
+  `SendInput` cannot do on a desktop with an always-on-top browser. **Send `SC_KEYMENU`
+  with `SendMessageTimeoutW`**, never `SendMessageW`: menu tracking does not return until
+  the menu closes, so a blocking send parks the driver inside the other process's modal
+  loop. And **`SetWindowPos` re-parks the frame between cases**, so a sweep over parked
+  positions stops costing one launch each — `PYFIJI_FIJI_AT` parks once, at startup, and
+  each launch is another chance to lose the prefs file.
+- **`VK_RIGHT` means two different things and the wrong one produces a submenu that reads
+  as a drop-down.** In bar tracking it moves along the bar; inside an *open* drop-down it
+  opens the highlighted item's submenu. Pressing `VK_DOWN` before the arrows put #108's
+  second pass into the second mode, and the walk to bar item 2 came back with a 263x232
+  popup that is `File ▸ New` — right window class, right shape, wrong subject. So the order
+  is `SC_KEYMENU`, then the arrows, then `VK_DOWN`.
+- **Identify which menu is on screen from the `HMENU`, never from where it landed.**
+  `MN_GETHMENU` on the popup against `GetSubMenu(GetMenu(frame), i)` names the bar item with
+  no reference to geometry. That matters more than it sounds: geometry is what a placement
+  sweep *measures*, so an attribution taken from the rect makes the sweep agree with itself.
+  Two of #108's passes were thrown away for want of it, and neither failed loudly — both
+  returned real drop-downs of Fiji's, each filed under a neighbour's name, with plausible
+  sizes and a full table. A rect cannot do this job for a second reason either: the `#32768`
+  window is **recycled**, so the next drop-down along arrives on the same hwnd.
 - **A synthetic click DOES work — on a window you own — and refusing to click is the part
   that matters.** `SC_KEYMENU` is the only *message* that opens a menu-bar drop-down, and
   that made "the gesture" look unreachable for four tickets, so every probe case was
@@ -830,7 +861,7 @@ describes all three, along with the rungs *below* asking the real application �
 ask a person, ask it for a bigger surface, then a probe of our own — plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the eighty-four standing cautions that
+files without Fiji or Python being the judge). And the eighty-six standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

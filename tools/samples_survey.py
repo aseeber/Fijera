@@ -179,7 +179,26 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: probe, 62 KB of tests, and 19 KB for the two modules a *seedable* noise fill turned out to
 #: need — `java_random` and `strict_math`, the latter being fdlibm's `__ieee754_log` because
 #: `StrictMath`'s contract names it and Python's `math.log` disagreed on 4 of 132 patterns.
-TRACKED_BYTES = 14_871_536
+#: **And at #108 it fired for something no single ticket did**, which is new and is a property
+#: of a *tolerance* rather than of any ticket. The 14.18 MiB above is exactly `f50cb8a`, and the
+#: 5% band was crossed five commits later by an accumulation nobody could have reported:
+#:
+#:     f50cb8a  14.18 MiB   the recorded figure
+#:     4fd29e8  14.20 MiB   +22 KB    0.1%
+#:     8313190  14.43 MiB   +236 KB   1.6%
+#:     f1ccb8a  14.54 MiB   +114 KB   0.8%
+#:     ab2889c  14.82 MiB   +296 KB   2.0%   the largest single move, and still under the band
+#:     23e49f9  14.92 MiB   +107 KB   0.7%
+#:     #108     14.97 MiB   +52 KB    0.3%   5.55% total, and the suite went red here
+#:
+#: Every entry above this one names one ticket and its own contribution, which quietly implies
+#: the trigger fires on the ticket that caused it. It fires on the ticket that **crosses** it,
+#: and after four consecutive single-ticket moves that looked like the same thing. So do not
+#: read this figure's history as a list of the expensive tickets: `ab2889c` moved it more than
+#: `23e49f9` and neither was reportable alone. The lesson for any tolerance-based ratchet — and
+#: `command_survey`'s silent-row count is another — is that the ticket it fires on owes a
+#: re-measurement and an attribution, not an explanation.
+TRACKED_BYTES = 15_697_489
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

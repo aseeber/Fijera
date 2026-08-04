@@ -4,24 +4,33 @@
 //     PYFIJI_FIJI_AT=1552,1137 ImageJ-win64.exe -- --allow-multiple \
 //         --run tools/menubar_fiji.js
 //
-// WHY A PERSON, WHEN #23 NEEDED NOBODY
-// `menupopup_fiji.js` opens its own `PopupMenu` and `tools/menupopup.py --submenu` then
-// drives its submenu from outside with MN_SELECTITEM and MN_OPENHIERARCHY. Neither move
-// is available for a menu-bar drop-down, and the reason is in AWT rather than in this
-// desktop:
+// WHY A PERSON -- AND AS OF #108's SECOND PASS, ONLY FOR THE CLICK
+// `menupopup.py --dropdown-drive` opens every drop-down on this bar by message, with
+// nobody at the desk, so this script serves an AFK run just as well as a HITL one. The
+// paragraph below used to argue that a person was the ONLY way, and its four facts are all
+// still true:
 //
 //   * Nothing in ij1 can be asked to open a drop-down. `MenuBar` has no such API, and
 //     `java.awt.Robot` returns black and cannot take the foreground here anyway.
-//   * `SC_KEYMENU` needs a mnemonic, and there is none to find. `AwtMenu::AddItem`
-//     passes `(LPCTSTR) this` -- the peer pointer -- as `lpNewItem` under MF_OWNERDRAW,
-//     so a Fiji menu item's label is never a *string* in the HMENU at all.
+//   * `SC_KEYMENU` has no mnemonic to match. `AwtMenu::AddItem` passes `(LPCTSTR) this`
+//     -- the peer pointer -- as `lpNewItem` under MF_OWNERDRAW, so a Fiji menu item's
+//     label is never a *string* in the HMENU at all.
 //   * `WM_NCLBUTTONDOWN`/HTMENU and `SC_MOUSEMENU` return instantly when sent, even to
 //     our own foreground window: menu-bar tracking wants real input state.
 //   * The MN_* family addresses a #32768 window, which does not exist until the menu is
 //     already open -- so it cannot be what opens one.
 //
-// So the strongest available evidence is somebody clicking, and this script's whole job
-// is to hold the real application still while they do.
+// Every one of those is about NAMING an item to `SC_KEYMENU`. None of them is about
+// ENTERING the bar: `SC_KEYMENU` with wParam 0 matches nothing, activates the menu bar as
+// F10 does, and the keyboard walks from there -- cross-process, and without the foreground,
+// which is what `SendInput` could never have.
+//
+// A person is still wanted for the CLICK, because the two gestures are measured not to
+// agree: in `dropdown_origin`'s third branch a clicked drop-down slides clear of its bar
+// item and a keyboard-opened one keeps the item's left edge, 62 px apart. A click is map
+// #64's door, so the finger measures the shipping gesture and the driven sweep measures
+// everything a park can reach. Either way this script's job is the same: hold the real
+// application still.
 //
 // WHY THE WINDOW GETS MOVED
 // PYFIJI_FIJI_AT parks the frame, and parking it low is what makes ONE click measure TWO
