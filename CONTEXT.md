@@ -597,7 +597,30 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Eighty-four standing cautions. A line can be redundant in the original and still worth
+**And several true facts can add up to a false conclusion, which is how a HITL launch outlives
+its reason (#108).** Four tickets held that only a person's finger could open a drop-down on
+Fiji's native menu bar, and four separate documents said so: AWT's items carry no string in the
+`HMENU` so `SC_KEYMENU` has no mnemonic to match, `WM_NCLBUTTONDOWN`/`HTMENU` and `SC_MOUSEMENU`
+return instantly, and the `MN_*` family addresses a window that does not exist until the menu is
+already open. **Every one of those is true, and every one is about *naming an item* rather than
+about *entering the bar*.** `SC_KEYMENU` with `wParam == 0` matches nothing, activates the bar as
+F10 does, and the keyboard walks it from there — cross-process, and without the foreground, which
+is the one thing `SendInput` could never have here. So the gap in the argument was not a missing
+fact but a missing *question*, and a chain of convincing evidence is exactly the shape that stops
+one being asked. The habit: when a conclusion is "impossible", check that the evidence addresses
+the conclusion's own verb. And the cost is not only the launches — a HITL step gets scheduled
+around, so #108 sat open for three days with three-quarters of it already done.
+
+**And a placement sweep must never identify its subject by where the subject landed (#108).**
+Which drop-down is on screen was first taken from the popup's rect, and that is circular: the
+rect is the measurement. Two passes were thrown away for it, and neither failed loudly — both
+returned real drop-downs of Fiji's, plausibly sized, each filed under a *neighbour's* name, in a
+table with no empty cells. `MN_GETHMENU` against `GetSubMenu(GetMenu(frame), i)` names the item
+with no reference to geometry at all. Generalise past menus: whenever a sweep's row has an
+identity and a measurement, ask whether the identity was derived from the measurement — a wrong
+attribution reads as a finding where a missing row reads as a gap.
+
+Eighty-six standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody

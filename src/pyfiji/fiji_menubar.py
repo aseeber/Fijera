@@ -785,12 +785,13 @@ def dropdown_origin(item, size, screen):
     `BAND_HEIGHT` excludes — so Qt lands one pixel low. `FOOTPRINT_H` is what the bar
     costs a window; `BAND_HEIGHT` is what a drop-down hangs off.
 
-    MEASURED on **Fiji's own menu bar**, which took a human click: `AwtMenu::AddItem`
+    MEASURED on **Fiji's own menu bar**, first by a human click: `AwtMenu::AddItem`
     (awt_Menu.cpp:233-242) passes `(LPCTSTR) this` — the peer pointer — as `lpNewItem`
     under `MF_OWNERDRAW`, so no Fiji menu item carries a string in the `HMENU` and there
-    is no mnemonic for `SC_KEYMENU` to match. With Fiji parked low on the screen, one
-    click gave two branches at once, and each drop-down's height was predicted exactly
-    from its item count alone. All eight of Fiji's drop-downs land on this rule; the three
+    is no mnemonic for `SC_KEYMENU` to match — **which is true and does not mean what four
+    tickets took it to mean**, since `SC_KEYMENU` needs a mnemonic only when given one. With
+    Fiji parked low on the screen, one click gave two branches at once, and each drop-down's
+    height was predicted exactly from its item count alone. All eight of Fiji's drop-downs land on this rule; the three
     that name a distinct branch are:
 
     ============  ===========================  ===========================  ============
@@ -808,22 +809,28 @@ def dropdown_origin(item, size, screen):
     *"Fiji's tallest is `Plugins` at 46 rows and 1168 px, which fits a 1440-tall screen
     whole"* — is why the branch went four tickets without a specimen.
 
-    The two clamps are `tools/menupopup.py --dropdown-probe` rather than Fiji, since
-    reaching them needs the bar within a drop-down's width of a monitor edge. Note they
-    are against the **monitor** and not the desktop, as `submenu_origin`'s are. The
-    third branch's clamp is measured by neither and is one of two residues this function
-    still carries: what Windows does when sliding clear of the item would overrun the
-    monitor's right edge is unknown, and the `min`/`max` above is the other branches'
-    answer borrowed, not a reading.
+    **Both clamps are Fiji's own**, and used to be `--dropdown-probe`'s because reaching
+    them needs the bar within a drop-down's width of a monitor edge. Driving the frame from
+    outside with `SetWindowPos` reaches both in one launch: `File` and `Edit` with their bar
+    items at a **negative** x both land at x=0, and `Help` — item at 2456, drop-down 210
+    wide, so wanting 2666 on a 2560-wide monitor — lands at 2350. Note they are against the
+    **monitor** and not the desktop, as `submenu_origin`'s are.
 
-    **The other residue is one boundary, and only one of the two is measured.** The above
-    branch's `>=` *is*: Fiji's 46-row `Plugins` had `item[1] - height` come to exactly 0 on
-    a monitor whose top is 0, and it flipped above rather than falling through, which is
-    the row `(1824,0)-(2040,1168)`. The below branch's `<=` has no such specimen — no
-    drop-down here lands its bottom exactly on the monitor's bottom while hanging below its
-    item — so it rests on symmetry with the branch that does, and a mutation pass finds it
-    the one surviving change to this function. It predates #108 and needs a drop-down of a
-    particular height at a particular parked `y` to settle.
+    The third branch's clamp is still measured by nobody, and #108's second pass narrowed
+    *why* rather than closing it: the sideways move is the **mouse's** (below), so the
+    keyboard route that can reach these parks never slides sideways and has nothing to
+    clamp. Posing the question needs a *clicked* drop-down whose slid position would overrun
+    the monitor, which is a person at a particular park.
+
+    **The below branch's `<=` is measured, eight times.** The above branch's `>=` always
+    was: Fiji's 46-row `Plugins` had `item[1] - height` come to exactly 0 on a monitor whose
+    top is 0, and it flipped above rather than falling through, which is the row
+    `(1824,0)-(2040,1168)`. This one had no specimen for four tickets and rested on symmetry
+    with it — which is why a mutation pass found it the one surviving change to this
+    function. Parking makes it arithmetic rather than a search: a drop-down `h` tall has its
+    bottom on the monitor's bottom when the frame sits at
+    `screen[3] - h - BAND_HEIGHT - off_y`. All eight of Fiji's menus were parked there in
+    turn and all eight hung **below** their item. A `<` would have flipped every one above.
 
     **The rule holds at any height, including a clamped one**, and needed no change for
     it: the third row above is already where a drop-down too tall for the monitor goes.
@@ -855,11 +862,35 @@ def dropdown_origin(item, size, screen):
     `y` is the **work area's** where a drop-down's is the **monitor's**, 48 px apart here.
     It says what the sideways move is, not when Windows chooses to make it.
 
-    So the rule is Fiji's, and the probe is the thing that now disagrees with it — a
-    deliberate, asserted disagreement (`test_where_a_menu_bar_of_our_own_and_awts_disagree`)
-    rather than a rule that fails on an instrument. **Why** AWT's bar item is excluded and
-    ours is not is what #108 leaves open, along with a second Fiji specimen and both clamps;
-    `docs/wayfinder/menu-geometry.md` §2b is the list and §2a the numbers.
+    **AND THE THING THAT DECIDES IT IS THE GESTURE, WHICH IS FIJI'S OWN READING TWICE
+    OVER.** #108's second pass opened all eight drop-downs *by message* — `SC_KEYMENU` with
+    `wParam == 0` enters the bar's tracking mode with no mnemonic to match, and the keyboard
+    walks from there, cross-process, with nobody touching the mouse. Eighteen of its 24 rows
+    land on this rule. The six that do not are every one of them the third branch, and they
+    take the item's **left** edge:
+
+    ==============  =============================  ==============  ================
+    opened by       `Plugins` item (1824,…,1886,…)  lands at        edge
+    ==============  =============================  ==============  ================
+    a finger (#73)  216x1194, fits neither         ``(1886, 246)``  the item's right
+    a message        216x1194, fits neither         ``(1824, 246)``  the item's left
+    ==============  =============================  ==============  ================
+
+    Same install, same park, same item rect, same drop-down. So the sideways move is what a
+    **mouse-opened** drop-down does, which is exactly what `rcExclude` is for — it keeps a
+    popup clear of the thing that was clicked, and a keyboard-opened menu has nothing to keep
+    clear of. `Analyze` (190x778, parked into the branch) is the second specimen and agrees,
+    so this is a property of the branch under a gesture rather than of the one menu.
+
+    **The rule does not change, and the reason is scope.** A click is map #64's door and
+    keyboard dispatch is on its Out-of-scope list, so all eight *clicked* drop-downs landing
+    on the rule is the fidelity that matters. What this does retire is the older framing of
+    the owner-draw probe as the odd one out: its thirteen cases were every one of them
+    keyboard-opened, and they agree with Fiji's keyboard reading exactly. The disagreement
+    `test_where_a_menu_bar_of_our_own_and_awts_disagree` pins is real and its *name* is now
+    one word wrong — it is where a keyboard-opened drop-down and a clicked one disagree.
+    Which leaves open only why our own bar takes the left edge under a real `SendInput`
+    click too; `docs/wayfinder/menu-geometry.md` §2b is the list and §2a the numbers.
 
     The other seven drop-downs are exact too, measured on Fiji's own bar over all 1053
     menu-bar leaves rather than the four this rule was fitted to.

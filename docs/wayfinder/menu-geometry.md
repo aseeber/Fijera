@@ -150,21 +150,109 @@ instrument; the probe's fits-neither case is now a **deliberate** disagreement, 
 `DIVERGES-AS-MEASURED` and asserted as one in
 `test_where_a_menu_bar_of_our_own_and_awts_disagree`.
 
-## 2b. What #108 leaves open
+## 2b. The gesture is the variable, and three of the four owed items are now measured
 
-- **Why AWT's bar item is excluded and ours is not.** Eleven cases say what it is not. The
-  next thing to try is a second Fiji specimen: `PYFIJI_FIJI_AT` takes an arbitrary point, so
-  parking the frame elsewhere puts *other* menus in the third branch and would say whether
-  this is the branch or that menu.
-- **Both horizontal clamps, from Fiji.** Still the probe's, and the third branch's clamp is
-  measured by nobody — what Windows does when sliding clear would overrun the monitor's right
-  edge is unknown, and the rule borrows the other branches' answer for it.
-- **The below branch's `<=`.** Its counterpart on the above branch *is* measured — Fiji's
-  46-row `Plugins` had `item[1] − height` come to exactly 0 and flipped above rather than
-  falling through — but no drop-down here lands its bottom exactly on the monitor's bottom
-  while hanging below its item. It is the one surviving mutant against this function, it
-  predates #108, and settling it needs a particular height at a particular parked `y`.
-- **The four `NOT REACHED` popups** of §6, which one click on `Plugins` would close.
+`docs/wayfinder/menubar-fiji-dropdown-drive.tsv`, 24 rows, **no person and no click**:
+`SC_KEYMENU` with `wParam == 0` activates Fiji's menu bar with no mnemonic to match, and
+posted arrow keys walk it. See §2d for why that was thought impossible for four tickets.
+
+**The answer to "is it the branch or that menu" is neither on its own — it is the gesture.**
+
+| opened by | `Plugins`, item `(1824,1168)-(1886,1187)`, drop-down 216x1194 | lands at | edge |
+| --- | --- | --- | --- |
+| a finger (#73, three passes) | fits neither below nor above | `(1886, 246)` | the item's **right** |
+| a message (24-row sweep, twice) | the same branch, the same park | `(1824, 246)` | the item's **left** |
+
+Same install, same park, same item rect, same drop-down: 62 px apart. And `rcExclude` — which
+#108's first pass measured to be exactly what moves it — exists to keep a popup clear of *what
+was clicked*. A keyboard-opened menu has nothing to keep clear of, so the exclusion has no
+reason to be applied and is not. `Analyze` (190x778, parked into the branch) agrees, and both
+menus give the same pixel by either keyboard route — arriving, or arriving then stepping off
+and back on — so the walk is not the confound.
+
+**The rule does not change, and the reason is scope rather than preference.** A click is
+[map #64](https://github.com/aseeber/PyFiji/issues/64)'s door and keyboard dispatch is on its
+Out-of-scope list, so all eight *clicked* drop-downs landing on `dropdown_origin` is the
+fidelity that matters. What this does retire is §2a's framing of the owner-draw probe as the
+odd one out: its thirteen cases were every one of them keyboard-opened, and they agree with
+Fiji's keyboard reading exactly. The probe was never the outlier — the gesture was the
+uncontrolled variable, in both instruments at once.
+
+Also now measured, both by parking the frame from outside with `SetWindowPos` rather than by
+relaunching with a different `PYFIJI_FIJI_AT`:
+
+- **The below branch's `<=`**, eight times. A drop-down `h` tall has its bottom exactly on the
+  monitor's bottom when the frame sits at `screen[3] − h − BAND_HEIGHT − off_y`; all eight of
+  Fiji's menus were parked there and all eight hung **below** their item. It was the one
+  surviving mutant against this function and had rested on symmetry with the above branch's
+  `>=` for four tickets. A `<` would have flipped every one of the eight above.
+- **Both horizontal clamps, on Fiji.** `File` and `Edit` with their bar items at a *negative*
+  x land at x=0; `Help` — item at 2456, drop-down 210 wide, monitor 2560 — lands at 2350.
+
+### Still open
+
+- **Why our own bar keeps the left edge under a real `SendInput` click too.** The question has
+  shrunk: it is no longer "why is AWT's item excluded and ours not" but "why does our probe's
+  click not get the exclusion Fiji's does". §2a's eleven cases still say what it is not.
+- **The third branch's clamp.** Narrowed rather than closed, and by the finding above: the
+  keyboard route that can reach these parks never slides sideways, so it has nothing to clamp.
+  Posing the question needs a *clicked* drop-down whose slid position would overrun the
+  monitor — a person at a particular park.
+- **The four `NOT REACHED` popups** of §6. The message route reaches them in principle, and
+  there is a hazard in the way: `menutree.py` identifies which menu the operator opened by
+  matching `dropdown_origin` against the rect (`how=shape` is the *fallback*), and the
+  keyboard route breaks exactly that for `Plugins` — the one menu whose popups are missing.
+  Doing this AFK means giving that tool the `MN_GETHMENU` witness first. See §2c.
+
+## 2c. The same mistake as §3, in a new place, three passes later
+
+§3 of this document is called *"never identify a subject with the rule under test"*, and the
+first two passes of the driven sweep did it anyway: which drop-down was on screen was taken
+from the popup's **rect**, which is the measurement. Neither pass failed loudly. Both returned
+real drop-downs of Fiji's, plausibly sized, in a table with no empty cells — each one filed
+under a *neighbour's* name. The first pass looked so nearly right that its `Plugins` row was
+read as a live finding for several minutes.
+
+`MN_GETHMENU` on the popup against `GetSubMenu(GetMenu(frame), i)` names the bar item with no
+reference to geometry at all, and a rect could not have done the job for a second reason
+besides: the `#32768` window is **recycled**, so walking the bar hands the next drop-down the
+same `hwnd`. The committed sweep asserts, on every run, that no two adjacent menus share a
+drop-down rect — not because the identification needs it, but so a human reading the asset can
+still tell the eight apart.
+
+The general form, which is what §3 was missing: a sweep's row carries an **identity** and a
+**measurement**, and the question to ask of every instrument is whether the identity was
+derived from the measurement. A wrong attribution reads as a finding; a missing row reads as a
+gap. Only one of those gets checked.
+
+## 2d. What the fifteen-minute HITL launch was resting on
+
+Four documents said a person's finger was the only way to open a drop-down on Fiji's native
+menu bar — `menubar_fiji.js`, `menupopup.py`'s module header, `watch_fiji_dropdown`, and
+`fiji_menubar.dropdown_origin` — and they gave the same four reasons:
+
+1. `AwtMenu::AddItem` passes the peer pointer as `lpNewItem` under `MF_OWNERDRAW`, so no item
+   carries a string in the `HMENU` and `SC_KEYMENU` has no mnemonic to match.
+2. `WM_NCLBUTTONDOWN`/`HTMENU` returns instantly when sent, even to our own foreground window.
+3. `WM_SYSCOMMAND`/`SC_MOUSEMENU` likewise.
+4. The `MN_*` family addresses a `#32768` window, which does not exist until a menu is open.
+
+**All four are true.** All four are also about *naming an item* to `SC_KEYMENU`, and none is
+about *entering the bar*: `wParam == 0` matches nothing and activates the menu bar exactly as
+F10 does. #108's own first pass had even used that route — on our own bar, for the case with no
+string at all, noted in passing as *"opened by arrow key since it has no mnemonic"* — without
+anyone asking whether Fiji's bar would answer the same three messages.
+
+So what kept three tickets HITL was not a missing fact but a missing question, and a chain of
+convincing evidence is exactly the shape that stops one being asked. Two properties of the
+route are worth having on the record because they are better than a click, not merely cheaper:
+it needs **no foreground** (`SetForegroundWindow` was refused on all 24 rows and every
+drop-down opened anyway, because these messages go to a window by handle rather than through
+the input queue — the always-on-top browser is irrelevant), and it cannot deliver an event
+into the wrong application by accident, which is the hazard `click_bar_item`'s
+`WindowFromPoint` guard exists for. Send `SC_KEYMENU` with `SendMessageTimeoutW`: menu tracking
+does not return until the menu closes, so a blocking send parks the driver inside Fiji's own
+modal loop.
 
 ## 3. Never identify a subject with the rule under test
 

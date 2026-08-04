@@ -582,3 +582,207 @@ def test_the_reference_carries_the_ambient_state_every_row_was_measured_against(
     assert {r["how"] for r in rounds} == {"shape"}
     assert all(ambient["monitor"][0] <= r["at"][0] < ambient["monitor"][2]
                for r in rounds)
+
+
+# --------------------------------------------------------------------------------------
+# The driven sweep: Fiji's own drop-downs opened by MESSAGE rather than by a finger, over
+# four parked positions ([#108]). `docs/wayfinder/menubar-fiji-dropdown-drive.tsv`.
+#
+# What it settles, and none of the three was reachable before:
+#
+#   * the **below branch's `<=`**, which had no specimen and rested on symmetry with the
+#     above branch's `>=` -- now eight, one per menu, each landing its bottom on exactly
+#     the monitor's bottom;
+#   * **both horizontal clamps on Fiji**, which were the owner-draw probe's;
+#   * a **second menu** in the third branch, which is what says whether the sideways move
+#     belongs to the branch or to the one menu that had reached it.
+#
+# And it moves the answer to #108's own question, so read `THE GESTURE IS THE VARIABLE`
+# below before treating the third branch as settled.
+# --------------------------------------------------------------------------------------
+
+#: The park the reference was taken at, so a row's `park` column is checkable rather than
+#: decorative. `menubar_fiji.js` reads it from `PYFIJI_FIJI_AT`.
+DRIVEN_PARK = (1552, 1137)
+DRIVEN_MONITOR = (0, 0, 2560, 1440)
+
+
+def _driven():
+    """`docs/wayfinder/menubar-fiji-dropdown-drive.tsv`, one dict per row."""
+    rows = list(csv.DictReader(io.open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
+                               delimiter="\t"))
+    tuples = ("park", "frame", "item", "monitor", "popup", "client", "size", "rule")
+    return [{**r, **{k: tuple(int(v) for v in r[k].split(",")) for k in tuples if r[k]}}
+            for r in rows]
+
+
+def test_every_drop_down_on_fijis_bar_opened_without_anybody_touching_the_mouse():
+    """The premise this asset overturns: that only a finger can open an AWT drop-down.
+
+    Both `tools/menubar_fiji.js` and `menupopup.watch_fiji_dropdown` said so, and gave the
+    same four reasons -- no mnemonic in the `HMENU`, `WM_NCLBUTTONDOWN`/`HTMENU` and
+    `SC_MOUSEMENU` inert, the `MN_*` family addressing a window that does not exist yet.
+    All four are true and the conclusion did not follow: **`SC_KEYMENU` needs a mnemonic
+    only when you give it one.** With `wParam == 0` it matches nothing, enters the bar's
+    tracking mode, and the keyboard walks from there -- across a process boundary, into an
+    application nobody is touching.
+
+    Asserted as a **count** rather than as a capability, because the failure mode is
+    partial: a walk that loses one arrow key still opens *a* drop-down, and #108's first
+    two passes each came back with real drop-downs of Fiji's filed under their neighbours'
+    names. Eight of eight, distinct, is what says the walk arrived where it aimed.
+    """
+    rows = _driven()
+    launched = [r for r in rows if r["case"] == "as launched"]
+    assert len(launched) == len(mt.BAR_LABELS) == 8
+    assert [r["menu"] for r in launched] == list(mt.BAR_LABELS)
+    assert all(r["popup"] for r in launched), "every bar item answered a message"
+    assert len({r["popup"] for r in launched}) == 8, "eight distinct drop-downs"
+    # The identification is the `HMENU`, never the rect -- but if two adjacent menus had
+    # the same rect a reader could not tell the two apart in the asset either.
+    assert all(a["popup"] != b["popup"] for a, b in zip(launched, launched[1:]))
+    assert {r["park"] for r in launched} == {DRIVEN_PARK}
+    assert {r["monitor"] for r in launched} == {DRIVEN_MONITOR}
+    # And the frame went where each row ASKED it to, which is the one thing that makes the
+    # other 16 rows mean anything: they are named after a park, and `SetWindowPos` on
+    # another process's window is a request. A mutation of a `park` cell survived every
+    # other assertion here, because `park` is the recipe and the rest of the row is the
+    # reading -- so the join between them has to be asserted or the recipe is decoration.
+    assert all(r["frame"][:2] == r["park"] for r in _driven())
+
+
+def test_the_message_route_never_once_held_the_foreground():
+    """And that is why it beats a synthetic click rather than merely being tidier.
+
+    `SendInput` posts into the input queue, so it needs the target window in front -- and
+    this desktop has an always-on-top browser, which is why `click_bar_item` refuses
+    unless `WindowFromPoint` answers with our own window. `SetForegroundWindow` was
+    refused on **every** row here and every drop-down opened anyway, because
+    `WM_SYSCOMMAND` and `WM_KEYDOWN` go to a window by handle and not through the queue.
+    So the route needs neither the foreground nor the guard, and it cannot deliver an
+    event into somebody else's application by mistake.
+    """
+    rows = _driven()
+    assert rows, "the asset is not empty"
+    assert all("SetForegroundWindow refused" in r["note"] for r in rows)
+    assert all(r["popup"] for r in rows)
+
+
+def test_the_below_branchs_boundary_is_le_and_here_are_eight_specimens():
+    """`item[3] + height <= screen[3]`, with the `<=` measured instead of assumed.
+
+    This was `dropdown_origin`'s one surviving mutant for four tickets, and the reason was
+    stated honestly on the function: the *above* branch's `>=` had a specimen -- Fiji's
+    46-row `Plugins` came to exactly 0 on a monitor whose top is 0 and flipped above
+    rather than falling through -- and this one had none, so it rested on symmetry.
+
+    Parking makes it arithmetic rather than a search: a drop-down `h` tall has its bottom
+    on the monitor's bottom when the frame sits at `screen[3] - h - BAND_HEIGHT - off_y`.
+    All eight of Fiji's menus were parked there, all eight landed **below** their item, and
+    a `<` would have flipped every one of them above.
+    """
+    rows = [r for r in _driven() if r["case"] == "bottom exactly"]
+    assert len(rows) == 8, "one per bar item"
+    for r in rows:
+        assert r["item"][3] + r["size"][1] == r["monitor"][3], "exactly on the bottom"
+        assert r["popup"][1] == r["item"][3], "and hung BELOW the item"
+        assert r["verdict"] == "OK"
+        # What a `<` would have done instead, stated so the assertion above has a foil.
+        assert r["popup"][1] != r["item"][1] - r["size"][1]
+
+
+def test_both_horizontal_clamps_are_now_fijis_own_and_not_the_probes():
+    """`max(min(x, screen[2] - width), screen[0])`, both ends, on the real application.
+
+    Reaching them needs the bar within a drop-down's width of a monitor edge, which is why
+    #73 and #108 left both as readings of the owner-draw probe. Driving the frame from
+    outside with `SetWindowPos` reaches both in one launch: `File` and `Edit` with the bar
+    item at a **negative** x, and `Help` with its drop-down overrunning the right edge.
+    """
+    rows = [r for r in _driven() if r["case"] in ("left edge", "right edge")]
+    left = [r for r in rows if r["case"] == "left edge"]
+    assert len(left) == 2 and all(r["item"][0] < r["monitor"][0] for r in left)
+    for r in left:
+        assert r["popup"][0] == r["monitor"][0] == 0, "clamped to the monitor's left"
+        assert r["verdict"] == "OK"
+    overran = [r for r in rows if r["case"] == "right edge"
+               and r["item"][0] + r["size"][0] > r["monitor"][2]]
+    assert overran, "at least one drop-down wanted to overrun the right edge"
+    for r in overran:
+        assert r["popup"][0] == r["monitor"][2] - r["size"][0]
+        assert r["verdict"] == "OK"
+
+
+def test_the_gesture_is_the_variable_and_the_third_branch_is_the_only_place_it_shows():
+    """THE GESTURE IS THE VARIABLE -- #108's open question, answered by two readings.
+
+    `dropdown_origin`'s third branch says the drop-down takes its bar item's **right**
+    edge, and that is what Fiji does when somebody **clicks**: `Plugins` at
+    `(1886, 246)`, measured on three separate passes, and #108 reproduced the same pixel
+    by handing Windows' own positioner the bar item as `TPMPARAMS.rcExclude`.
+
+    Opened by **message**, the same menu at the same park with the same item rect and the
+    same 216x1194 drop-down lands at `(1824, 246)` -- its item's **left** edge. Six rows
+    say so: two distinct menus (`Analyze` at 190x778 is the second specimen this ticket
+    wanted), two routes each, three parked positions. So the sideways move belongs to
+    neither the branch alone nor the one menu: it is what a **mouse-opened** drop-down
+    does, and `rcExclude` exists precisely to keep a popup clear of the thing that was
+    clicked. A keyboard-opened menu has nothing to keep clear of.
+
+    **The rule does not change, and the reason is scope rather than preference.** A click
+    is map #64's door; hotkey and keyboard dispatch are on its Out-of-scope list. All
+    eight clicked drop-downs land on the rule, so this is a second *named* divergence
+    beside `PROBE_DIVERGES` -- and it retires the older framing of the probe as the odd
+    one out, because the probe's thirteen cases were every one of them keyboard-opened and
+    they agree with Fiji's keyboard reading exactly.
+
+    Every other branch agrees under both gestures, which is what makes the claim narrow:
+    18 of these 24 rows are `OK` against a rule fitted to somebody's finger.
+    """
+    rows = _driven()
+    diverging = [r for r in rows if r["verdict"] == "DIVERGES"]
+    assert {r["branch"] for r in diverging} == {"fits neither"}, "only the third branch"
+    assert {r["menu"] for r in diverging} == {"Plugins", "Analyze"}, "two menus, not one"
+    for r in diverging:
+        assert r["edge"] == "left", "the keyboard keeps the item's own left edge"
+        assert r["popup"][0] == r["item"][0]
+        assert r["rule"][0] == min(r["item"][2], r["monitor"][2] - r["size"][0])
+        assert r["popup"][1] == r["rule"][1], "the y agrees; only the x is the gesture's"
+    # The clicked reading this contradicts is the one already committed, unchanged --
+    # and only the rows at the *launched* x, since the clamp pass parks `Plugins` 500 px
+    # right of it and its item rect is deliberately somewhere else.
+    plugins = [r for r in diverging if r["menu"] == "Plugins"
+               and r["park"][0] == DRIVEN_PARK[0]]
+    assert plugins and all(r["size"] == PLUGINS_DROPDOWN_SIZE for r in plugins)
+    assert all(r["item"][0] == PLUGINS_ITEM[0] and r["item"][2] == PLUGINS_ITEM[2]
+               for r in plugins)
+    assert all(r["popup"][:2] == (PLUGINS_ITEM[0], PLUGINS_DROPDOWN_AT[1])
+               for r in plugins)
+    assert PLUGINS_DROPDOWN_AT[0] - PLUGINS_ITEM[0] == PLUGINS_RULE_OFFSET == 62
+    assert len(rows) - len(diverging) == 18
+
+
+def test_the_second_specimen_is_a_different_menu_of_a_different_height():
+    """`Analyze`, and naming what makes it a specimen rather than a repeat.
+
+    #108 asked for a second Fiji specimen because `Plugins` was the only drop-down in the
+    tree that reached the third branch **at the launched park** -- so every reading of that
+    branch was one menu, one height, one item rect, and a property of the menu could not be
+    told from a property of the branch. Parking the band at the middle of the monitor puts
+    any drop-down taller than `(screen_height - BAND_HEIGHT) / 2` in it, which on this
+    install is two: `Plugins` at 1194 and `Analyze` at 778.
+    """
+    rows = [r for r in _driven() if r["case"] == "fits neither"]
+    heights = {r["menu"]: r["size"][1] for r in rows}
+    assert heights == {"Plugins": 1194, "Analyze": 778}, "two heights, not one"
+    for r in rows:
+        mon, size, item = r["monitor"], r["size"], r["item"]
+        assert item[3] + size[1] > mon[3], "does not fit below"
+        assert item[1] - size[1] < mon[1], "and does not fit above"
+        assert size[1] > (mon[3] - mon[1] - fm.BAND_HEIGHT) // 2, "which is the threshold"
+    # Both routes, so the *walk* to the item is not what decided the placement: arriving,
+    # stepping off with VK_LEFT and stepping back on with VK_RIGHT gives the same pixel.
+    assert {r["note"].rsplit(", ", 1)[-1] for r in rows} == {"walk", "reopen"}
+    for menu in ("Plugins", "Analyze"):
+        both = {r["popup"] for r in rows if r["menu"] == menu}
+        assert len(both) == 1, "lands in one place by either route"

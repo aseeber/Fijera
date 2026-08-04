@@ -8,6 +8,7 @@
     python tools/menupopup.py --submenu        # open and measure Fiji's own submenu
     python tools/menupopup.py --submenu-probe  # the same rule, three cases, no Fiji
     python tools/menupopup.py --dropdown       # measure a drop-down a PERSON opens
+    python tools/menupopup.py --dropdown-drive # every drop-down, opened by message, AFK
     python tools/menupopup.py --dropdown-probe # every drop-down branch, no Fiji
     python tools/menupopup.py --scroll         # Fiji's own popup, clamped and scrolling
     python tools/menupopup.py --scroll-probe   # the clamp's four cases, no Fiji
@@ -133,23 +134,33 @@ position, which is what a future session needs when the rule itself is in doubt.
 
 A MENU-BAR DROP-DOWN, WHERE THE LADDER RUNS OUT OF MESSAGES (#25)
 ----------------------------------------------------------------
-`--dropdown` measures a drop-down on Fiji's own menu bar, and the last rung is a
-person's index finger. That is not a shortcut taken for convenience; it is the only
-rung there is, and the reason is in AWT.
+`--dropdown` measures a drop-down on Fiji's own menu bar with a person's index finger,
+and `--dropdown-drive` measures every one of them with **nobody at the desk**. This
+paragraph used to say the finger was "the only rung there is", and the correction is
+worth leaving visible because the four facts it rested on are all still true.
 
 `AwtMenu::AddItem` passes `(LPCTSTR) this` — the peer pointer — as `lpNewItem`, under
 `MF_OWNERDRAW`. For an owner-draw item that parameter is opaque application data, so a
 Fiji menu item's label is **never a string in the `HMENU` at all**, and there is no
 mnemonic for `SC_KEYMENU` to match. `MF_STRING` is 0x0000 and changes nothing.
 
-Nor is there a message to send instead. `WM_NCLBUTTONDOWN` with `HTMENU` and
-`WM_SYSCOMMAND`/`SC_MOUSEMENU` were both tried and return instantly even on our own
-foreground window: menu-bar tracking wants real input state. And #23's
-`MN_SELECTITEM`/`MN_OPENHIERARCHY` do not apply, because they address a `#32768` window
-that exists only once a menu is *already* open — which is exactly the thing being asked
-for. So the ladder is: the real application's pixels *(--submenu, and --dropdown with a
-human)* → the platform's pixels for our reproduction of the request *(--accel,
---submenu-probe, --dropdown-probe)* → the request read from source.
+`WM_NCLBUTTONDOWN` with `HTMENU` and `WM_SYSCOMMAND`/`SC_MOUSEMENU` were both tried and
+return instantly even on our own foreground window: menu-bar tracking wants real input
+state. And #23's `MN_SELECTITEM`/`MN_OPENHIERARCHY` do not apply, because they address a
+`#32768` window that exists only once a menu is *already* open.
+
+**All four say a menu item cannot be NAMED to `SC_KEYMENU`, and none of them says the bar
+cannot be ENTERED.** `SC_KEYMENU` with `wParam == 0` matches nothing, activates the menu
+bar exactly as F10 does, and leaves the keyboard to walk it — cross-process, without the
+foreground, into an application nobody is touching. The gap between "no mnemonic" and "no
+route" went unexamined for four tickets because the first three facts are so convincing.
+
+So the ladder is: the real application's pixels under the gesture the product ships
+*(--submenu, --dropdown with a human)* → the real application's pixels under a gesture it
+also has *(--dropdown-drive)* → the platform's pixels for our reproduction of the request
+*(--accel, --submenu-probe, --dropdown-probe)* → the request read from source. The second
+rung is new and is **not** interchangeable with the first: #108 measured the two gestures
+placing the same drop-down 62 px apart in one of the rule's three branches.
 
 One click measures two branches when Fiji is parked low on the screen, which is what
 `menubar_fiji.js` is for: a short drop-down still fits below the band and a tall one has
@@ -157,9 +168,12 @@ to flip above it. It also re-confirmed three popup constants for free — `Windo
 `Plugins` came out at exactly the 180 px and 1168 px their item counts predict at the
 pinned 26 px item, 9 px separator and 3 px inset.
 
-`--dropdown-probe` covers all four branches without Fiji, including the two horizontal
-clamps, which need the bar within a drop-down's width of a monitor edge and so cannot be
-had from a window a person is using.
+`--dropdown-probe` covers all four branches without Fiji. Its **two horizontal clamps are
+no longer the only ones**: they need the bar within a drop-down's width of a monitor edge,
+which cannot be had from a window a person is using — but a driven sweep moves the frame
+itself with `SetWindowPos`, so `--dropdown-drive` reaches both on Fiji, along with the
+below branch's `<=` boundary and a second menu in the third branch. Three of the four
+things #108 was left owing, in one launch, because parking stopped costing a relaunch.
 
 WHAT THIS IS STILL NOT
 ----------------------
@@ -1337,8 +1351,9 @@ def report_reference(out=sys.stdout):
 WM_NCLBUTTONDOWN, HTMENU = 0x00A1, 5
 WM_SYSCOMMAND, SC_KEYMENU, SC_MOUSEMENU = 0x0112, 0xF100, 0xF090
 MIIM_FTYPE, MFT_OWNERDRAW = 0x0100, 0x0100
-WM_KEYDOWN, VK_RIGHT, VK_DOWN = 0x0100, 0x27, 0x28
+WM_KEYDOWN, VK_LEFT, VK_RIGHT, VK_DOWN = 0x0100, 0x25, 0x27, 0x28
 HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE = W.HWND(-1), 0x0001, 0x0002
+SWP_NOZORDER, SWP_NOACTIVATE = 0x0004, 0x0010
 INPUT_MOUSE = 0
 MOUSEEVENTF_MOVE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_VIRTUALDESK = 0x0001, 0x8000, 0x4000
 MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP = 0x0002, 0x0004
@@ -1860,6 +1875,383 @@ def report_dropdown_sweep(out=sys.stdout, path=DROPDOWN_SWEEP_TSV):
 
 
 
+#: Where the driven sweep lands. One row per (park position, bar item) pair.
+DROPDOWN_DRIVE_TSV = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), "docs", "wayfinder",
+    "menubar-fiji-dropdown-drive.tsv")
+
+
+def cancel_open_menus(timeout=2.0):
+    """Close every visible menu popup, and say whether the desktop came back clean.
+
+    `MN_CANCELMENUS` on each `#32768` in turn, which is what `--submenu` already uses to
+    put Fiji's own popup away. Timed rather than blocking, because the window being
+    addressed belongs to another process sitting in a modal loop.
+    """
+    deadline = time.time() + timeout
+    while True:
+        popups = open_popups(minimum=8)
+        if not popups:
+            return True
+        if time.time() > deadline:
+            return False
+        for phwnd, _ in popups:
+            u32.SendMessageTimeoutW(phwnd, MN_CANCELMENUS, 0, 0, SMTO_ABORTIFHUNG,
+                                    500, None)
+        time.sleep(0.1)
+
+
+def open_fiji_dropdown(hwnd, index, tries=40, delay=0.05, route="walk"):
+    """Open the `index`-th drop-down on Fiji's own menu bar BY MESSAGE. No finger.
+
+    Returns `(popup hwnd, popup rect, note)`, with the hwnd None if nothing opened.
+
+    **This is the rung `watch_fiji_dropdown`'s docstring said did not exist, and the
+    reason it looked that way is a narrow reading of one message.** `SC_KEYMENU` does
+    need a mnemonic *when you give it one* — `wParam` is the character to match, and
+    `AwtMenu::AddItem` (awt_Menu.cpp:233-242) passes the peer pointer as `lpNewItem`
+    under `MF_OWNERDRAW`, so no Fiji item carries a string for it to match. With
+    **`wParam == 0`** it matches nothing and simply enters the bar's own tracking mode,
+    and from there the keyboard walks: `VK_RIGHT` moves along the bar, `VK_DOWN` drops
+    the selected item.
+
+    #108 already proved that on a bar item built AWT's own one-step way, with no string
+    at all — `capture_dropdown_probe(one_step=True)` opens it exactly like this and the
+    sweep row is committed. What was never tried is the same three messages **across a
+    process boundary**, which is the whole of the difference between an AFK reading and
+    a fifteen-minute launch with somebody's index finger in it.
+
+    The send is `SendMessageTimeoutW`, not `SendMessageW` — menu tracking does not return
+    until the menu closes, so a blocking send would park this driver inside Fiji's modal
+    loop with nothing left to measure from.
+
+    **The order is SC_KEYMENU, then the arrows, then `VK_DOWN` — and getting it wrong
+    produces a submenu that reads as a drop-down.** `SC_KEYMENU` with `wParam == 0`
+    *highlights* the first bar item without dropping anything; `VK_RIGHT` then walks the
+    bar, and `VK_DOWN` opens whatever is highlighted. Drop the menu first and `VK_RIGHT`
+    stops meaning "next bar item": inside an open drop-down it opens the highlighted
+    **item's** submenu, and `File`'s first item is `New`, so an attempted walk to bar item
+    2 came back with a 263x232 popup that is `File ▸ New` — the right size, the right
+    class, the wrong subject entirely.
+
+    **So which drop-down is on screen is read from the `HMENU`, never inferred from where
+    it landed.** `MN_GETHMENU` asked of the popup against `GetSubMenu(GetMenu(frame), i)`
+    identifies the bar item with no reference to geometry — which matters because geometry
+    is the thing under test, and an attribution taken from the rect would be assuming the
+    rule this sweep exists to check. `docs/agents/measuring.md`: when a probe infers that
+    something ran from a trace, ask who else writes that trace.
+    """
+    if not cancel_open_menus():
+        return None, None, "a menu was already open and would not close"
+    foreground = bool(u32.SetForegroundWindow(hwnd))
+    note = "ok" if foreground else "SetForegroundWindow refused"
+    # Masked because the two calls disagree about signedness: `GetSubMenu`'s restype is
+    # a void pointer and comes back unsigned, `SendMessageW`'s is a signed long long.
+    want = u32.GetSubMenu(u32.GetMenu(hwnd), index) & 0xFFFFFFFFFFFFFFFF
+    u32.SendMessageTimeoutW(hwnd, WM_SYSCOMMAND, SC_KEYMENU, 0, SMTO_ABORTIFHUNG,
+                            250, None)
+    for _ in range(index):
+        u32.PostMessageW(hwnd, WM_KEYDOWN, VK_RIGHT, 0)
+        time.sleep(delay)
+    if route == "reopen":
+        # Step off the item and back on, before dropping it. The walk is the one thing
+        # this route has that a click does not, so a placement that survives leaving and
+        # re-entering the item is a placement the arrival did not decide.
+        for key in (VK_LEFT, VK_RIGHT):
+            u32.PostMessageW(hwnd, WM_KEYDOWN, key, 0)
+            time.sleep(delay)
+    u32.PostMessageW(hwnd, WM_KEYDOWN, VK_DOWN, 0)
+    found = _await_popup(want, tries, delay)
+    if found is None:
+        cancel_open_menus()
+        return None, None, f"no drop-down for bar item {index} ({note}, {route})"
+    return found[0], found[1], f"{note}, {route}"
+
+
+def _await_popup(want, tries=40, delay=0.05):
+    """Wait for a visible `#32768` whose own `HMENU` is `want`, and return `(hwnd, rect)`.
+
+    Neither the hwnd nor the rect can play this part. The popup **window is recycled**, so
+    walking the bar hands the next drop-down the same hwnd; and a rect is the measurement,
+    so using it to decide which menu arrived would make the sweep agree with itself. The
+    `HMENU` is the one identifier that is neither.
+    """
+    for _ in range(tries):
+        for phwnd, prect in open_popups(minimum=8):
+            if u32.SendMessageW(phwnd, MN_GETHMENU, 0, 0) & 0xFFFFFFFFFFFFFFFF == want:
+                return phwnd, prect
+        time.sleep(delay)
+    return None
+
+
+def park_frame(hwnd, x, y, settle=0.15):
+    """Move Fiji's frame to `(x, y)` from outside, without resizing or raising it.
+
+    `PYFIJI_FIJI_AT` parks the frame **once**, at startup, so a sweep over park
+    positions used to mean a launch per position — and each launch is another chance to
+    lose `IJ_Prefs.txt` (`docs/agents/measuring.md`). `SetWindowPos` on somebody else's
+    top-level window is the same move `ij.setLocation` makes and needs no cooperation
+    from the JVM: `GetMenuItemRect` reports the new item rects immediately afterwards.
+    Nothing persists it, because the script exits through `halt(0)`.
+    """
+    u32.SetWindowPos(hwnd, None, x, y, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+    time.sleep(settle)
+    return window_rect(hwnd)
+
+
+def drive_dropdown_case(hwnd, hmenu, name, index, park, pixels=False,
+                        route="walk"):
+    """One row: park the frame, open bar item `index` by message, measure, put it away."""
+    frame = park_frame(hwnd, *park) if park else window_rect(hwnd)
+    item = rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, index)
+    row = {"case": name, "menu": BAR_LABELS[index], "index": index,
+           "park": park or frame[:2], "frame": frame, "item": item,
+           "monitor": monitor_rect(hwnd), "route": route}
+    phwnd, prect, note = open_fiji_dropdown(hwnd, index, route=route)
+    row["note"] = note
+    if phwnd is None:
+        row["popup"] = row["client"] = None
+        return row
+    row["popup"] = prect
+    row["client"] = client_rect(phwnd)
+    row["monitor"] = monitor_rect(phwnd)
+    if pixels:
+        row["pixels"] = painted_window_pixels(phwnd, prect)
+    cancel_open_menus()
+    return row
+
+
+def drive_fiji_dropdowns(out=sys.stdout, timeout=900.0):
+    """Every drop-down on Fiji's own menu bar, opened by message and swept over parks.
+
+    Three passes, and the second and third are computed from the first — which is the
+    point of driving it rather than clicking it. Pass 1 opens all eight items where the
+    launcher parked the frame and records each drop-down's size; pass 2 uses those
+    heights to park the band where a *named* menu can fit neither below nor above, which
+    is `dropdown_origin`'s third branch and had exactly one specimen; pass 3 parks the
+    band near the monitor's edges to reach the two horizontal clamps, which no reading of
+    Fiji has ever covered.
+    """
+    deadline = time.time() + timeout
+    while not os.path.exists(DROPDOWN_MARKER):
+        if time.time() > deadline:
+            print("Fiji never wrote its marker", file=out)
+            return None
+        time.sleep(0.25)
+    hwnd = find_frame()
+    if not hwnd:
+        print("no Fiji frame", file=out)
+        return None
+    hmenu = u32.GetMenu(hwnd)
+    if not hmenu:
+        print("Fiji's frame reports no menu", file=out)
+        return None
+    launched_at = window_rect(hwnd)
+    rows = []
+    try:
+        print(f"Fiji's frame as launched: {launched_at}", file=out, flush=True)
+        for i in range(len(BAR_LABELS)):
+            row = drive_dropdown_case(hwnd, hmenu, "as launched", i, None)
+            rows.append(row)
+            _print_drive_row(row, out)
+        sizes = {r["menu"]: (r["popup"][2] - r["popup"][0], r["popup"][3] - r["popup"][1])
+                 for r in rows if r["popup"]}
+        if not sizes:
+            print("\nNOTHING OPENED -- the message route does not reach Fiji's bar.",
+                  file=out, flush=True)
+            return {"frame": launched_at, "rows": rows, "sizes": {}}
+        rows.extend(_drive_third_branch(hwnd, hmenu, rows, sizes, out))
+        rows.extend(_drive_below_boundary(hwnd, hmenu, rows, sizes, out))
+        rows.extend(_drive_clamps(hwnd, hmenu, rows, sizes, out))
+    finally:
+        cancel_open_menus()
+        park_frame(hwnd, launched_at[0], launched_at[1])
+        with open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:
+            fh.write("done\n")
+    return {"frame": launched_at, "rows": rows, "sizes": sizes}
+
+
+def _print_drive_row(row, out):
+    if row["popup"] is None:
+        print(f"  {row['case']:16} {row['menu']:9} item {row['item']}  "
+              f"NO POPUP: {row['note']}", file=out, flush=True)
+        return
+    p, mon = row["popup"], row["monitor"]
+    size = (p[2] - p[0], p[3] - p[1])
+    rule = fiji_menubar.dropdown_origin(row["item"], size, mon)
+    print(f"  {row['case']:16} {row['menu']:9} item {row['item']}  "
+          f"{size[0]}x{size[1]} at {p[:2]}  rule {rule}  "
+          f"{'OK' if rule == p[:2] else 'DIVERGES'}", file=out, flush=True)
+
+
+def _band_offset(rows, index):
+    """The bar item's offset inside the frame, so a park can aim the band."""
+    for r in rows:
+        if r["index"] == index:
+            return r["item"][0] - r["frame"][0], r["item"][1] - r["frame"][1]
+    return None
+
+
+def _drive_third_branch(hwnd, hmenu, rows, sizes, out):
+    """Park the band so a named menu fits neither below its item nor above it.
+
+    A drop-down `h` tall reaches the third branch when `item_bottom + h > screen_bottom`
+    **and** `item_top - h < screen_top`, so with a 19 px band the reachable heights are
+    `h > (screen_height - 19) / 2` and the park that reaches them is the middle of the
+    monitor. Which menus qualify is a property of the install, so it is computed here
+    rather than listed: whatever is tall enough gets a row.
+    """
+    mon = next(r["monitor"] for r in rows if r["popup"])
+    height = mon[3] - mon[1]
+    target_top = mon[1] + (height + fiji_menubar.BAND_HEIGHT) // 2
+    print(f"\nTHIRD BRANCH -- band aimed at y={target_top} on monitor {mon}",
+          file=out, flush=True)
+    out_rows = []
+    for index, label in enumerate(BAR_LABELS):
+        h = sizes.get(label, (0, 0))[1]
+        if h <= (height - fiji_menubar.BAND_HEIGHT) // 2:
+            continue
+        off = _band_offset(rows, index)
+        park = (rows[0]["frame"][0], target_top - off[1])
+        for route in ("walk", "reopen"):
+            row = drive_dropdown_case(hwnd, hmenu, "fits neither", index, park,
+                                      route=route)
+            out_rows.append(row)
+            _print_drive_row(row, out)
+    if not out_rows:
+        print("  no menu on this install is tall enough to reach it", file=out)
+    return out_rows
+
+
+def _drive_clamps(hwnd, hmenu, rows, sizes, out):
+    """Park the band within a drop-down's width of each monitor edge.
+
+    `dropdown_origin`'s clamp is `max(min(x, screen[2] - width), screen[0])` and **no**
+    reading of Fiji has ever reached either end of it -- both are the owner-draw probe's.
+    The right one is reachable by parking the frame so the widest drop-down would overrun;
+    the left one needs the bar item left of the monitor's own left edge, which on a
+    two-monitor desktop moves the window to the *other* monitor instead, so it is
+    attempted and its outcome recorded either way rather than assumed.
+    """
+    mon = next(r["monitor"] for r in rows if r["popup"])
+    frame = rows[0]["frame"]
+    frame_w = frame[2] - frame[0]
+    print(f"\nCLAMPS -- monitor {mon}, frame {frame_w} px wide", file=out, flush=True)
+    out_rows = []
+    # The last bar item and the first, since those are the ones a park can push over an
+    # edge. Which park reaches the clamp is not predicted here: the earlier version gated
+    # each case on its own arithmetic and skipped seven of eight, reporting "no bar item
+    # reaches either clamp" when `Help` missed the right edge by 14 px. Park, then read.
+    for name, park_x, index in (("right edge", mon[2] - frame_w + 120, 7),
+                                ("right edge", mon[2] - frame_w + 120, 5),
+                                ("left edge", mon[0] - 120, 0),
+                                ("left edge", mon[0] - 120, 1)):
+        off = _band_offset(rows, index)
+        width = sizes.get(BAR_LABELS[index], (0, 0))[0]
+        row = drive_dropdown_case(hwnd, hmenu, name, index, (park_x, frame[1]))
+        row["unclamped"] = (park_x + off[0], park_x + off[0] + width)
+        out_rows.append(row)
+        _print_drive_row(row, out)
+    return out_rows
+
+
+def _drive_below_boundary(hwnd, hmenu, rows, sizes, out):
+    """Land a drop-down's bottom EXACTLY on the monitor's bottom, hanging below its item.
+
+    `dropdown_origin`'s below branch tests `item[3] + height <= screen[3]` and the `<=` is
+    the one change a mutation pass survives, because nothing measured has ever sat on it:
+    the *above* branch's `>=` has a specimen (Fiji's 46-row `Plugins` came to exactly 0 and
+    flipped above) and this one rests on symmetry with it.
+
+    Parking makes it reachable, and the park is arithmetic rather than a search: with the
+    band `BAND_HEIGHT` tall and the item `off_y` below the frame's top, a drop-down `h`
+    tall has its bottom on `screen[3]` when the frame sits at
+    `screen[3] - h - BAND_HEIGHT - off_y`. If Windows still hangs it below, the operator is
+    `<=`; if it flips above, it is `<`.
+    """
+    mon = next(r["monitor"] for r in rows if r["popup"])
+    print(f"\nBELOW BRANCH's BOUNDARY -- bottom aimed at exactly y={mon[3]}",
+          file=out, flush=True)
+    out_rows = []
+    for index, label in enumerate(BAR_LABELS):
+        h = sizes.get(label, (0, 0))[1]
+        off = _band_offset(rows, index)
+        if not h or off is None:
+            continue
+        park_y = mon[3] - h - fiji_menubar.BAND_HEIGHT - off[1]
+        if park_y < mon[1]:
+            continue                          # the frame would leave the monitor
+        row = drive_dropdown_case(hwnd, hmenu, "bottom exactly", index,
+                                  (rows[0]["frame"][0], park_y))
+        out_rows.append(row)
+        _print_drive_row(row, out)
+        if row["popup"]:
+            exact = row["item"][3] + h == row["monitor"][3]
+            print(f"      item bottom {row['item'][3]} + {h} = "
+                  f"{row['item'][3] + h} vs monitor bottom {row['monitor'][3]}"
+                  f"{'  EXACT' if exact else '  missed -- not the boundary case'}",
+                  file=out, flush=True)
+    return out_rows
+
+
+def report_dropdown_drive(measured, out=sys.stdout, path=DROPDOWN_DRIVE_TSV):
+    """Every driven row against `fiji_menubar.dropdown_origin`, and commit the table.
+
+    `edge` is the finding, and it is named rather than left as a number: `left` when the
+    drop-down took the bar item's own left edge, `right` when it took the item's right,
+    `clamped` when the monitor's edge decided instead. #108's whole question is whether
+    `right` belongs to the third **branch** or to the one **menu** that had reached it, so
+    the column that answers it is `edge` beside `menu`.
+    """
+    rows, findings = [], []
+    print("\nDROP-DOWN PLACEMENT -- Fiji's own menu bar, opened by message (#108)",
+          file=out)
+    for r in measured["rows"]:
+        p, item, mon = r["popup"], r["item"], r["monitor"]
+        if p is None:
+            rows.append({**r, "size": None, "edge": "NOTHING OPENED", "rule": None,
+                         "verdict": "NO POPUP"})
+            continue
+        size = (p[2] - p[0], p[3] - p[1])
+        rule = fiji_menubar.dropdown_origin(item, size, mon)
+        branch = ("below" if item[3] + size[1] <= mon[3] else
+                  "above" if item[1] - size[1] >= mon[1] else "fits neither")
+        edge = ("left" if p[0] == item[0] else "right" if p[0] == item[2] else
+                "clamped" if p[0] in (mon[0], mon[2] - size[0]) else str(p[0]))
+        verdict = "OK" if rule == p[:2] else "DIVERGES"
+        if verdict != "OK":
+            findings.append((r["case"], r["menu"], p[:2], rule))
+        rows.append({**r, "size": size, "branch": branch, "edge": edge,
+                     "rule": rule, "verdict": verdict})
+    columns = ("case", "menu", "index", "park", "frame", "item", "monitor", "popup",
+               "client", "size", "branch", "edge", "rule", "verdict", "note")
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        writer.writerow(columns)
+        for row in rows:
+            writer.writerow([_tsv(row.get(k)) for k in columns])
+    print(f"wrote {path}", file=out)
+    # `_await_popup` distinguishes one drop-down from the next by its RECT, so two
+    # adjacent menus of identical size would let the walk report an arrival that never
+    # happened. That is a property of the install rather than of the code, so it is
+    # checked here on every run instead of being argued once.
+    launched = [r for r in rows if r["case"] == "as launched" and r.get("size")]
+    adjacent = [(a["menu"], b["menu"]) for a, b in zip(launched, launched[1:])
+                if a["popup"] == b["popup"]]
+    print(f"  {len(launched)} of {len(BAR_LABELS)} bar items opened; adjacent pairs "
+          f"sharing a drop-down rect: {adjacent or 'none'}", file=out)
+    for branch in ("below", "above", "fits neither"):
+        edges = sorted({r["edge"] for r in rows if r.get("branch") == branch})
+        n = sum(1 for r in rows if r.get("branch") == branch)
+        print(f"  {branch:13} {n:3} rows   edges taken: {edges or ['--']}", file=out)
+    print(f"  {len(rows)} rows, {len(rows) - len(findings)} on the rule, "
+          f"{len(findings)} diverging", file=out)
+    for case, menu, got, rule in findings:
+        print(f"    DIVERGES  {case:16} {menu:9} at {got}, rule says {rule}", file=out)
+    return rows
+
+
 def watch_fiji_dropdown(timeout=900.0, grace=10.0, out=sys.stdout):
     """Measure whatever drop-down a PERSON opens on Fiji's own menu bar (#25, rung 1).
 
@@ -1867,13 +2259,23 @@ def watch_fiji_dropdown(timeout=900.0, grace=10.0, out=sys.stdout):
     the caller asks. Returns a dict of the bar's geometry plus a list of every distinct
     popup seen, each with its window and client rects and its own pixels.
 
-    **A person, and not a message, because AWT leaves nothing to talk to.**
-    `AwtMenu::AddItem` passes `(LPCTSTR) this` -- the peer pointer -- as `lpNewItem`
-    under `MF_OWNERDRAW`, so a Fiji menu item's label is never a string in the `HMENU`
-    and `SC_KEYMENU` has no mnemonic to match. `WM_NCLBUTTONDOWN`/`HTMENU` and
-    `SC_MOUSEMENU` do nothing when sent. #23's `MN_SELECTITEM`/`MN_OPENHIERARCHY` are no
-    help either: they address a popup window that only exists once the menu is *already*
-    open. So the ladder stops here, and the last rung is somebody's index finger.
+    **A person, and this is the SECOND rung rather than the only one** -- see
+    `drive_fiji_dropdowns`, which opens all eight by message with nobody at the desk. Kept,
+    and kept first, because a **click** is what map #64 is about and the two gestures are
+    measured not to agree: in `dropdown_origin`'s third branch a clicked drop-down slides
+    clear of its bar item and a keyboard-opened one does not. So this is the instrument for
+    the gesture the product cares about, and the driven sweep is the one needing no person.
+
+    The four reasons this docstring gave for "a person, and not a message" are each still
+    true, and the conclusion did not follow from them. `AwtMenu::AddItem` passes
+    `(LPCTSTR) this` -- the peer pointer -- as `lpNewItem` under `MF_OWNERDRAW`, so a Fiji
+    menu item's label is never a string in the `HMENU` and `SC_KEYMENU` has no mnemonic to
+    match; `WM_NCLBUTTONDOWN`/`HTMENU` and `SC_MOUSEMENU` do nothing when sent; and #23's
+    `MN_SELECTITEM`/`MN_OPENHIERARCHY` address a popup window that only exists once the menu
+    is already open. **What nobody checked is that `SC_KEYMENU` needs a mnemonic only when
+    you give it one** -- `wParam == 0` matches nothing and enters the bar's tracking mode,
+    from where the keyboard walks. Four true facts, one wrong conclusion, four tickets of
+    clicking.
 
     Park Fiji low on the screen and one click measures two branches at once: a short
     drop-down still fits below the band and a tall one has to flip above it.
@@ -2830,6 +3232,10 @@ if __name__ == "__main__":
         report_dropdown_probe()
     if "--dropdown-sweep" in sys.argv:
         report_dropdown_sweep()
+    if "--dropdown-drive" in sys.argv:
+        driven = drive_fiji_dropdowns()
+        if driven:
+            report_dropdown_drive(driven)
     if "--dropdown" in sys.argv:
         measured = watch_fiji_dropdown()
         if measured:
