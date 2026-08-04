@@ -505,6 +505,21 @@ orders of magnitude. So **read the type of every subexpression, not just the acc
 `double x += a*b` over floats is a float multiply — and where a formula is numerically
 unstable, transcribe the instability rather than improving it.
 
+**And Java answers where Python raises, so the degenerate input is a value and not a crash
+(#107).** `MaximumFinder.make8bit:846` is `factor = 253/(globalMax-minValue)`, and on a uniform
+image that denominator is **0**. Java's double division gives `Infinity`; the next line's
+`0.0 * Infinity` gives NaN; and `Math.round(NaN)` gives **0**, because the JDK specifies
+`Math.round(double)` as a `(long)` cast of `floor(d+0.5)` and a narrowing cast sends NaN to
+zero rather than propagating it. So ij1's rescale answers 1 on that image and never notices.
+Python's `253/0.0` raises `ZeroDivisionError`, and `np.rint` on NaN is not 0 — so a *verbatim*
+transcription of those three lines turns a branch ij1 walks through into a stack trace, and a
+tidied one gets a different byte. Two habits. **A division whose denominator can be zero needs
+the Java answer written down, not the Python one** — here that is `np.float64` under
+`np.errstate` plus an explicit NaN→0, three lines and a citation each. And **the specimen that
+reaches it may be the one nobody thinks about**: `flat8` exists to test an *inverted output*
+branch, and it was the only input that touched this arithmetic at all. Its 16 rows were the
+first thing `--compare` failed on.
+
 **And a public static can consume the object you handed it (#88, #90).**
 `Filters3D.filter(stack, ...)` on an RGB stack reaches `ChannelSplitter.splitRGB(stack,
 false)`, whose `inc = keepSource?1:0` keeps the read index at 1 and calls `deleteSlice(1)`
@@ -582,7 +597,7 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Eighty-three standing cautions. A line can be redundant in the original and still worth
+Eighty-four standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody
@@ -1221,6 +1236,16 @@ built, and **seventeen are specimen gaps still open** — each named, with the i
 in `docs/wayfinder/find-maxima.md`. A mutation pass is not a gate that goes green; on a
 method this size it is a *list of what the reference does not yet discriminate*, and writing
 that list down beats reporting a number.
+
+**And the "become observable when an absence is built" category is only honest if the absence
+is named (#107).** Two of #85's survivors were filed that way, both naming the watershed;
+#107 built it and killed both. That is the category earning its keep — but it is also the
+category most available for hiding an untested line behind a plausible sentence, so the rule
+is the narrow one: **an inert mutant is tolerable only when the reason it is inert names
+something that will change.** Without a named successor it is not a deferred assertion, it is
+an untested line wearing a justification. `docs/adr/0014-evidence-tiers.md` carries the same
+rule for a *reference cell* that is measured and not asserted, and the four conditions it has
+to meet.
 
 **One survivor was left alive on purpose, because the line is genuinely dead.**
 `FolderOpener` sets `nFiles = list.length` twice — at `:197-198` under `nFiles==0` and

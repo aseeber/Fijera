@@ -1,9 +1,18 @@
-"""TRANSCRIPTION — ij/plugin/filter/MaximumFinder.java, the maxima of one plane.
+"""TRANSCRIPTION — ij/plugin/filter/MaximumFinder.java, whole.
 
 `Process ▸ Find Maxima...` (`Menus.java:196`, no argument), and the first class from
 **`ij/plugin/filter`** transcribed here. Reference:
-`docs/wayfinder/find-maxima-reference.tsv`, 1320 rows measured from ij1 1.54p itself;
-findings in `docs/wayfinder/find-maxima.md` (#85).
+`docs/wayfinder/find-maxima-reference.tsv`, 1472 rows measured from ij1 1.54p itself;
+findings in `docs/wayfinder/find-maxima.md` (#85, #107).
+
+**The watershed half arrived with [#107](https://github.com/aseeber/PyFiji/issues/107)**,
+and this file used to say "the maxima of one plane" because it was only that. `make8bit`,
+`cleanupMaxima`, `watershedSegment`, `processLevel`, `makeFateTable`, `cleanupExtraLines`,
+`nRadii`, `removeLineFrom`, `watershedPostProcess` and `deleteEdgeParticles` are all
+below, so `output_type=SEGMENTED` answers. It cost two further transcriptions —
+`wand.py` and `polygon_filler.py`, because `deleteEdgeParticles` traces each edge
+particle's boundary and fills the polygon — and it turned the reference's 320
+measured-but-unasserted rows into asserted ones: **1464 agree, 0 disagree.**
 
 TWO DOORS, AND THE TICKET IS ABOUT THE SECOND
 =============================================
@@ -24,12 +33,13 @@ click can run**: `setup`, `showDialog`, `dialogItemChanged`, `setNPasses` and
 `run(ImageProcessor)` are all below, and the whole click is asserted against
 `docs/wayfinder/pfr-reference.tsv`.
 
-**Two of the six output types still refuse, and one of them is the dialog's default.**
+**Three of the six output types still refuse, and one of them is the dialog's default.**
 `dialogOutputType` starts at `POINT_SELECTION` (`:65`), whose display is an
-`ij.gui.PointRoi`; `LIST` and `COUNT` want an `ij.measure.ResultsTable`; and
-`SEGMENTED` wants the watershed half. Each says which class it needs. `Single Points`
-and `Maxima Within Tolerance` open a maxima mask, which is what #106's tracer bullet
-is.
+`ij.gui.PointRoi`, and `LIST` and `COUNT` want an `ij.measure.ResultsTable`. Each says
+which class it needs. The other three — `Single Points`, `Maxima Within Tolerance` and
+now `Segmented Particles` — open an image. All three compute the *same* coordinates
+(`displayOrCount`, `:653`), so what the missing three lack is presentation, not
+arithmetic.
 
 NO `ImageProcessor`, SO THE ARGUMENT LIST CARRIES WHAT `ip` WAS ASKED FOR
 ========================================================================
@@ -119,14 +129,11 @@ false is not.
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **The whole watershed half** — `make8bit` (`:837`), `cleanupMaxima` (`:917`),
-    `cleanupExtraLines` (`:976`), `removeLineFrom` (`:993`), `nRadii` (`:1027`),
-    `watershedSegment` (`:1122`), `processLevel` (`:1242`), `makeFateTable` (`:1300`),
-    `watershedPostProcess` (`:1056`) and `deleteEdgeParticles` (`:1073`). So
-    `output_type=SEGMENTED` raises rather than returning a wrong mask.
-    `deleteEdgeParticles` additionally needs `ij/gui/Wand.java`, which PyFiji has none
-    of. The reference measures all 288 SEGMENTED rows anyway, so the next ticket has
-    its evidence already and pays only for the code.
+  * **The watershed's escape key and its debug movie.** `IJ.escapePressed()` at `:1177`
+    is the only way `watershedSegment` returns false, which is the only way a
+    `SEGMENTED` `findMaxima` returns null with maxima present; and `IJ.debugMode` shows
+    a "Segmentation Movie" of selected levels (`:1123-1128`, `:1216-1219`). Both named on
+    `_watershed_segment`, along with `addProgress` and the `IJ.log("ERROR")` at `:1190`.
   * **`imp.saveRoi()` and the `PointRoi`** (`:200-202`, `:780-785`) — everything
     `POINT_SELECTION` needs, including the two size rules for fewer than 15 points and
     for exactly one, and an `Undo.ROI` slot for the selection it replaces. #106 named
@@ -166,6 +173,8 @@ import numpy as np
 from . import plugin_filter
 from .float_processor import java_float, java_int
 from .image_converter import NotTranscribed as CommandNotTranscribed
+from .polygon_filler import traced_polygon_mask
+from .wand import Wand
 
 #: `IJ.URL2+"/docs/menus/process.html#find-maxima"`, `:146`. Spelled out for the reason
 #: `folder_opener.HELP_URL` is: `IJ.URL2` is a constant and joining it here would put a
@@ -789,16 +798,31 @@ class MaximumFinder:
         if output_type in (POINT_SELECTION, LIST, COUNT):               # `:526-527`
             return None
 
-        if output_type == SEGMENTED:                                    # `:531-543`
-            raise NotTranscribed(
-                "MaximumFinder's watershed half is not built: make8bit, "
-                "cleanupMaxima, watershedSegment, cleanupExtraLines, "
-                "watershedPostProcess and deleteEdgeParticles (which needs "
-                "ij.gui.Wand). See the module docstring.")
-        mask_bit = OUTPUT_TYPE_MASKS[output_type]                       # `:544-547`
-        out = np.frombuffer(bytes(types), dtype=np.uint8).copy()
-        out = np.where((out & mask_bit) != 0, 255, 0).astype(np.uint8)
-        out = out.reshape(height, width)
+        if output_type == SEGMENTED:                                    # `:531-541`
+            # `:533`'s comment says why 8-bit images are converted too: "the calibration
+            # may have a negative slope", so the byte values a watershed climbs are not
+            # necessarily the input's.
+            out_pixels = self._make8bit(values, types, is_edm, global_min,
+                                        global_max, threshold)          # `:534`
+            self._cleanup_maxima(out_pixels, types, max_points)          # `:536`
+            if not self._watershed_segment(out_pixels):                  # `:538-539`
+                return None                                             # user cancelled
+            if not is_edm:                                              # `:540`
+                self._cleanup_extra_lines(out_pixels)
+            self._watershed_post_process(out_pixels)                     # `:541`
+            if exclude_on_edges:                                        # `:542`
+                # The **argument**, not `excludeEdgesNow` — which `:513` deliberately
+                # cleared for a segmentation, because the exclusion cannot happen until
+                # the particles exist. This is the line #85's mutation pass found inert
+                # for the trivial reason that every SEGMENTED row refused.
+                self._delete_edge_particles(out_pixels, types)
+            out = np.frombuffer(bytes(out_pixels), dtype=np.uint8).copy()
+            out = out.reshape(height, width)
+        else:
+            mask_bit = OUTPUT_TYPE_MASKS[output_type]                   # `:544-547`
+            out = np.frombuffer(bytes(types), dtype=np.uint8).copy()
+            out = np.where((out & mask_bit) != 0, 255, 0).astype(np.uint8)
+            out = out.reshape(height, width)
 
         # `:550-557`. The roi block always runs, because `roi` is never null; with a
         # full-image rectangle and no mask every test below is false.
@@ -1024,3 +1048,595 @@ class MaximumFinder:
 
         if display_or_count and self.xy_coordinates is None:            # `:775-776`
             self.xy_coordinates = []
+
+    # -------------------------------------------------------------- the watershed
+    # `make8bit` through `makeFateTable`, the half #85 named and did not build. Every
+    # one of these operates on a `bytearray` of `width*height` — the byte image
+    # `make8bit` produces, which the watershed then climbs down level by level. Two of
+    # them also read and write `types`, the same notepad the maxima half filled.
+    #
+    # WHY SO LITTLE OF THIS IS VECTORISED
+    # ===================================
+    # `make8bit` and `watershedPostProcess` are pure per-pixel maps and are vectorised.
+    # Nothing else can be: `cleanupMaxima` floods from each maximum and what the *next*
+    # one finds depends on the `ELIMINATED` marks the previous one left; `processLevel`
+    # reads a 3x3 neighbourhood of pixels that earlier passes of the same level have
+    # already set to 255, which is the whole mechanism of a constrained dilation; and
+    # `cleanupExtraLines` walks a pixel at a time *because* `removeLineFrom` is
+    # rewriting the pixels it is about to read. Rewriting any of the three as an array
+    # operation would change the answer, not merely the speed.
+
+    def _make8bit(self, values, types, is_edm, global_min, global_max, threshold):
+        """`make8bit`, `:837-870` — rescale to 1..254, with the true maxima at 255.
+
+        Three bands come out, and the watershed reads all three as levels: **0** is
+        below threshold and stays background, **255** is `MAX_AREA` and is where the
+        flooding starts, and **1..254** is everything else, linearly rescaled.
+
+        The offset at `:844` is what keeps them apart:
+
+            offset = minValue - (globalMax-minValue)*(1./253/2-1e-6)
+
+        Half a level below `minValue`, less a whisker — so a pixel exactly *at*
+        `minValue` rounds to 1 rather than to 0, and no non-background pixel can collide
+        with the background band. ij1's comment says only "everything above minValue
+        should become >(byte)0"; the `1e-6` is what makes that true at the boundary
+        rather than one-rounding-mode away from it.
+
+        **`Math.round` is `floor(x + 0.5)`, not numpy's `rint`** — the JDK defines it that
+        way, so ties go *up* where `np.rint` sends them to the nearest even. Written as
+        `floor(x + 0.5)` for that reason, and **the two are indistinguishable here**, which
+        this docstring claimed the opposite of until the mutation pass left the `rint` mutant
+        alive. The offset above puts every rescaled value at `k + 0.5 - 253e-6`, a whisker
+        *below* the tie, so neither rounding mode ever meets one. Dropping the `1e-6` **is**
+        killed — so the constant is there for the tie, and the surviving mutant is what says
+        so. The arithmetic is `double` throughout (`offset` and `factor` are doubles at
+        `:845-846`), which is why `float_processor.java_float` is deliberately *not* used
+        here; `values` arrived float32 from `find_maxima` and the widening is ij1's.
+
+        **`isEDM` overrides both ends** (`:840-842`): the threshold becomes 0.5, the
+        minimum becomes 1.0, and `factor` is clamped to 1 because a distance map already
+        carries integer-ish steps and stretching them would invent resolution. That
+        clamp is why `edm32`'s `is_edm=true` rows differ from its `is_edm=false` ones by
+        more than a threshold.
+        """
+        if is_edm:                                                      # `:840-842`
+            threshold = 0.5
+            min_value = 1.0
+        else:                                                           # `:844`
+            min_value = (float(global_min) if threshold == NO_THRESHOLD
+                         else float(threshold))
+        span = np.float64(global_max) - np.float64(min_value)
+        offset = min_value - span * (1.0 / 253 / 2 - 1e-6)              # `:845`
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            # **`253/0.0` is `Infinity` in Java, not an error**, and `flat8` reaches it:
+            # a uniform image has `globalMax == globalMin`, so `span` is 0. Python's `/`
+            # raises there, which is the one place this arithmetic is not a transcription
+            # unless it is written through numpy.
+            factor = np.float64(253) / span                             # `:846`
+            if is_edm and factor > 1:                                   # `:847-848`
+                factor = np.float64(1)
+            raw = values.astype(np.float64)                             # `:857`
+            rounded = np.floor((raw - offset) * factor + 0.5)           # `:864`
+        # **`Math.round(NaN)` is 0**, because it is specified as a `(long)` cast of
+        # `floor(d+0.5)` and Java's narrowing cast sends NaN to zero rather than
+        # propagating it. `flat8` reaches this: `span` is 0, so `factor` is Infinity and
+        # every pixel's `0.0 * Infinity` is NaN — and ij1's rescale therefore answers
+        # `1 + 0`, not a garbage byte.
+        #
+        # **The *value* is provably unobservable**, and the mutation pass is what settled it:
+        # a zero span means `globalMax == globalMin`, which makes `maximumPossible` false at
+        # `:506`, which leaves `nMax == 0`, which sends `analyzeAndMarkMaxima` down its
+        # `:771-772` branch and marks **every** pixel `MAX_AREA` — so every pixel becomes 255
+        # three lines below. This substitution exists to stop Python *raising*, not to get a
+        # byte right, and it is kept for that reason alone.
+        rounded = np.where(np.isnan(rounded), 0.0, rounded)
+        v = 1.0 + rounded                                              # `:864`
+        v = np.where(v < 1, 1, np.where(v <= 254, v, 254))              # `:865-867`
+        out = v.astype(np.uint8).ravel()
+        marked = (np.frombuffer(bytes(types), dtype=np.uint8) & MAX_AREA) != 0
+        out = np.where(marked, np.uint8(255), out)                      # `:861-862`
+        if threshold != NO_THRESHOLD:                                   # `:858-859`
+            out = np.where(raw.ravel() < threshold, np.uint8(0), out)
+        return bytearray(out.astype(np.uint8).tobytes())
+
+    def _cleanup_maxima(self, pixels, types, max_points):
+        """`cleanupMaxima`, `:917-974` — flatten every maximum that is not a real one.
+
+        Each unmarked maximum floods downward one level at a time until it touches
+        something already `MAX_AREA` or an `ELIMINATED` plateau that leads to one; then
+        every pixel *above* that saddle level is set to the saddle level and marked
+        `ELIMINATED`. So the watershed that follows starts from a surface with exactly
+        the marked maxima on it and no others — which is what its docstring at `:1116`
+        requires ("should not have any local maxima other than the marked ones").
+
+        **`lastLen`, not `listLen`, bounds the flattening** (`:970`). `lastLen` is the
+        list length as it stood *before* the level that found the saddle, so the pixels
+        added at the saddle level itself are reset to `LISTED`-clear and left alone. Using
+        `listLen` there would flatten the saddle too and merge the two particles it
+        separates.
+
+        Note `loLevel` is read *after* the loop that decrements it, so a maximum whose
+        flood reached level 0 without finding a saddle flattens to 0 — and `types` still
+        gets `ELIMINATED`, so it is never revisited.
+        """
+        width, height = self.width, self.height
+        dir_offset = self.dir_offset
+        p_list = [0] * (width * height)                                 # `:922`
+        for i_max in range(len(max_points) - 1, -1, -1):                # `:923`
+            offset0 = max_points[i_max] & 0xFFFFFFFF                    # `:924`
+            if types[offset0] & (MAX_AREA | ELIMINATED):                # `:925`
+                continue
+            level = pixels[offset0]                                     # `:926`
+            lo_level = level + 1                                        # `:927`
+            p_list[0] = offset0                                         # `:928`
+            types[offset0] |= LISTED                                    # `:929`
+            list_len = 1                                                # `:930`
+            last_len = 1                                                # `:931`
+            saddle_found = False                                        # `:933`
+            while not saddle_found and lo_level > 0:                    # `:934`
+                lo_level -= 1                                           # `:935`
+                last_len = list_len                                     # `:936`
+                list_i = 0                                              # `:937`
+                while True:                                             # `:938`, do-while
+                    offset = p_list[list_i]                             # `:939`
+                    x = offset % width                                  # `:940`
+                    y = offset // width                                 # `:941`
+                    for d in range(8):                                  # `:943`
+                        offset2 = offset + dir_offset[d]                # `:944`
+                        if not self.is_within(x, y, d):                 # `:945`
+                            continue
+                        if types[offset2] & LISTED:
+                            continue
+                        if (types[offset2] & MAX_AREA) or (             # `:946`
+                                (types[offset2] & ELIMINATED)
+                                and pixels[offset2] >= lo_level):
+                            saddle_found = True                         # `:947`
+                            break
+                        if (pixels[offset2] >= lo_level                  # `:949`
+                                and not (types[offset2] & ELIMINATED)):
+                            p_list[list_len] = offset2                  # `:950`
+                            list_len += 1                               # `:953`
+                            types[offset2] |= LISTED                    # `:954`
+                    if saddle_found:                                    # `:957`
+                        break
+                    list_i += 1                                         # `:958`
+                    if not list_i < list_len:                           # `:959`
+                        break
+            for list_i in range(list_len):                              # `:962-963`
+                types[p_list[list_i]] &= ~LISTED & 0xFF
+            for list_i in range(last_len):                              # `:964-968`
+                offset = p_list[list_i]
+                pixels[offset] = lo_level & 0xFF                        # `:966`
+                types[offset] |= ELIMINATED                             # `:967`
+
+    def _watershed_segment(self, pixels):
+        """`watershedSegment`, `:1122-1240` — the constrained dilation, level by level.
+
+        Returns True; the False arm is the escape key, a named absence below.
+
+        **The coordinate list is the speed trick and it is also a correctness
+        constraint.** `:1136-1141` buckets every pixel between 1 and 254 by level, in
+        raster order within each bucket, and `processLevel` then *compacts* the bucket in
+        place — writing the pixels it could not set back to the front of the same region
+        it is reading. That is why `remaining` is a count rather than a set, and why the
+        pass order (`{7,3,1,5,0,4,2,6}`, "diagonal directions first", `:1157`) changes the
+        answer rather than only the schedule.
+
+        **`idle` has post-increment semantics that read wrong** (`:1170`):
+        `while (remaining>0 && idle++<8)` tests `idle < 8` and *then* increments, so the
+        inner do-while runs up to nine times per `sumN` batch and the outer
+        `while (remaining>0 && idle<8)` sees the incremented value. `if (n>0) idle = 0`
+        resets it, so the loops exit only after eight consecutive fruitless directions.
+        Transcribed with the increment where ij1 has it.
+
+        **Unreached pixels are promoted one level down, but only at a border**
+        (`:1181-1215`). ij1's comment says the principled thing — add *all* unprocessed
+        pixels to the next level — would be "very slow for some images", so it adds only
+        those on the image border or touching a below-threshold area and leaves the rest
+        to `cleanupExtraLines`. So the two methods are coupled: the line pruning is not
+        cosmetic, it is the correction for this shortcut, and that is why `:540` skips it
+        only for an EDM (which has no local minima to leave pixels stranded).
+
+        Named absences: `IJ.debugMode`'s "Segmentation Movie" (`:1123-1128`, `:1216-1219`),
+        `addProgress` (`:1176`), `IJ.escapePressed` and its beep (`:1177-1181`) — ADR 0009's
+        thread exists but nothing can interrupt it — and the `IJ.log("ERROR")` at `:1190`,
+        a diagnostic for a state ij1 believes impossible.
+        """
+        width, height = self.width, self.height
+        dir_offset = self.dir_offset
+        # A writable numpy view of the same bytes, so `_process_level` can gather
+        # neighbourhoods without copying and its writes land in the caller's bytearray.
+        pix = np.frombuffer(pixels, dtype=np.uint8)
+        histogram = [int(n) for n in np.bincount(pix, minlength=256)]    # `:1133`
+        array_size = width * height - histogram[0] - histogram[255]     # `:1134`
+        # `:1135`'s array is exactly `arraySize` long, and the promotion at `:1218` can
+        # never overrun it: `nextLevel < level`, so `levelStart[nextLevel]+histogram
+        # [nextLevel] <= levelStart[level]`, and at most `remaining <= histogram[level]`
+        # entries are added. Sized the same rather than generously, so a future edit that
+        # broke that argument raises here as it would throw there.
+        coordinates = np.zeros(array_size, dtype=np.int64)               # `:1135`
+        highest_value = 0                                               # `:1136`
+        max_bin_size = 0                                                # `:1137`
+        offset = 0                                                      # `:1138`
+        level_start = [0] * 256                                         # `:1139`
+        for v in range(1, 255):                                         # `:1140-1146`
+            level_start[v] = offset
+            offset += histogram[v]
+            if histogram[v] > 0:
+                highest_value = v
+            if histogram[v] > max_bin_size:
+                max_bin_size = histogram[v]
+        level_offset = [0] * (highest_value + 1)                        # `:1147`
+        i = 0
+        for y in range(height):                                        # `:1148-1157`
+            for x in range(width):
+                v = pixels[i]
+                if 0 < v < 255:
+                    offset = level_start[v] + level_offset[v]
+                    coordinates[offset] = x | (y << self.int_encode_shift)
+                    level_offset[v] += 1
+                i += 1
+        # `:1161`'s `setPointList` is sized `min(maxBinSize, (width*height+2)/3)` — a cap
+        # ij1 justifies by the fate table, since no pass can set more than a third of the
+        # pixels. Kept, because exceeding it raises here as it would throw there.
+        set_point_list = np.zeros(max(1, min(max_bin_size,
+                                             (width * height + 2) // 3)), dtype=np.int64)
+        table = np.asarray(self._make_fate_table(), dtype=np.int64)      # `:1166`
+        direction_sequence = (7, 3, 1, 5, 0, 4, 2, 6)                   # `:1168`
+        for level in range(highest_value, 0, -1):                       # `:1169`
+            remaining = histogram[level]                                # `:1170`
+            idle = 0                                                    # `:1171`
+            while remaining > 0 and idle < 8:                           # `:1172`
+                # `:1173`'s `sumN` accumulates only for `addProgress(sumN/arraySize)` at
+                # `:1184`, which is the named absence below — so it is not accumulated here.
+                # Dropping the variable rather than summing into nothing, on #40's rule for
+                # a redundant line: name what it fed, do not keep a dead adder.
+                d_index = 0                                             # `:1174`
+                while True:                                             # `:1175`, do-while
+                    n = self._process_level(direction_sequence[d_index % 8], pix,
+                                            table, level_start[level], remaining,
+                                            coordinates, set_point_list)
+                    remaining -= n                                      # `:1179`
+                    if n > 0:                                           # `:1181`
+                        idle = 0
+                    d_index += 1                                        # `:1182`
+                    # `:1183`, `while (remaining>0 && idle++<8)` — the test reads the
+                    # pre-increment value and the increment happens either way.
+                    keep_going = remaining > 0 and idle < 8
+                    idle += 1
+                    if not keep_going:
+                        break
+                # `:1184-1189`, addProgress and the escape key, both named absences.
+            if remaining > 0 and level > 1:                             # `:1191`
+                next_level = level                                      # `:1192`
+                while True:                                             # `:1193-1195`
+                    next_level -= 1
+                    if not (next_level > 1 and histogram[next_level] == 0):
+                        break
+                if next_level > 0:                                     # `:1201`
+                    new_next_level_end = (level_start[next_level]        # `:1202`
+                                          + histogram[next_level])
+                    p = level_start[level]
+                    for _ in range(remaining):                          # `:1203`
+                        xy = int(coordinates[p])                        # `:1204`
+                        x = xy & self.int_encode_x_mask                 # `:1205`
+                        y = (xy & self.int_encode_y_mask) >> self.int_encode_shift
+                        p_offset = x + y * width                        # `:1207`
+                        # `:1208`'s IJ.log("ERROR") is the named diagnostic above.
+                        add_to_next = False                            # `:1209`
+                        if x == 0 or y == 0 or x == width - 1 or y == height - 1:
+                            add_to_next = True                         # `:1211`
+                        else:
+                            for d in range(8):                          # `:1212-1216`
+                                if (self.is_within(x, y, d)
+                                        and pixels[p_offset + dir_offset[d]] == 0):
+                                    add_to_next = True
+                                    break
+                        if add_to_next:                                # `:1217-1218`
+                            coordinates[new_next_level_end] = xy
+                            new_next_level_end += 1
+                        p += 1
+                    histogram[next_level] = (new_next_level_end          # `:1223`
+                                             - level_start[next_level])
+        return True                                                     # `:1229`
+
+    def _process_level(self, a_pass, pixels, fate_table, level_start, level_n_points,
+                       coordinates, set_point_list):
+        """`processLevel`, `:1242-1283` — one direction of dilation over one level.
+
+        The index into the fate table is the 3x3 neighbourhood, and its bit order is the
+        one `makeFateTable`'s diagram draws (`:1286-1290`): 1, 2, 4, 8, 16, 32, 64, 128
+        clockwise from north, which is also `DIR_X_OFFSET`/`DIR_Y_OFFSET`'s order. ij1
+        writes the eight tests out longhand at `:1256-1271` with their own bounds checks
+        rather than looping over `dirOffset`, and **`^=` rather than `|=`** — which agree,
+        because each bit is set by exactly one test.
+
+        VECTORISED, AND THE DEFERRED WRITE IS WHY THAT IS FAITHFUL
+        =========================================================
+
+        The rest of the watershed cannot be vectorised because each step reads what the
+        previous one wrote. This method is the exception, and **`:1279-1280` is the
+        reason**: the pixels are not set to 255 until every point of the level has been
+        judged. So the neighbourhood index of *every* point in one call is computed
+        against the same frozen image, and computing them together is not an
+        approximation — a pixel set in this pass cannot enable its neighbour in the same
+        pass, which is exactly what makes one pass a simultaneous dilation rather than a
+        flood. That is also the property the pass sequence at `:1168` exists to work
+        around.
+
+        It was a per-pixel loop first, and it was **74% of the whole ticket's runtime**
+        (10996 calls, 5.2 s of 7.0 s for 56 segmentations). The two orderings ij1 relies
+        on are both preserved:
+
+          * **The compaction at `:1276` keeps raster order.** ij1 writes the kept points
+            back to the front of the same region it is reading, and `nUnchanged <= i`
+            always holds, so the write never overtakes the read. Here every point is read
+            before any is written and the boolean mask preserves order, which gives the
+            same array.
+          * **`setPointList` keeps its cap** (`:1161`), so a pass that somehow wanted to
+            set more than a third of the image raises here as it would throw there,
+            rather than growing a buffer ij1 sized deliberately.
+        """
+        width = self.width
+        xmax = width - 1                                                # `:1243`
+        ymax = self.height - 1                                          # `:1244`
+        if level_n_points == 0:
+            return 0
+        xy = coordinates[level_start:level_start + level_n_points]      # `:1251`
+        x = xy & self.int_encode_x_mask                                 # `:1252`
+        y = (xy & self.int_encode_y_mask) >> self.int_encode_shift       # `:1253`
+        offset = x + y * width                                          # `:1254`
+        index = np.zeros(len(xy), dtype=np.int64)                       # `:1255`
+        # One row per `if` at `:1256-1271`: the bit, the bounds test, and the neighbour.
+        for bit, inside, neighbour in (
+                (1, y > 0, offset - width),                             # `:1256`
+                (2, (x < xmax) & (y > 0), offset - width + 1),          # `:1258`
+                (4, x < xmax, offset + 1),                              # `:1260`
+                (8, (x < xmax) & (y < ymax), offset + width + 1),       # `:1262`
+                (16, y < ymax, offset + width),                         # `:1264`
+                (32, (x > 0) & (y < ymax), offset + width - 1),         # `:1266`
+                (64, x > 0, offset - 1),                                # `:1268`
+                (128, (x > 0) & (y > 0), offset - width - 1)):          # `:1270`
+            # `np.where` on the offset keeps the gather in bounds where `inside` is
+            # false; ij1's `&&` short-circuits instead, and never reads those slots.
+            safe = np.where(inside, neighbour, 0)
+            index ^= np.where(inside & (pixels[safe] == 255), bit, 0)
+        mask = 1 << a_pass                                              # `:1272`
+        changed = (fate_table[index] & mask) == mask                    # `:1273`
+        n_changed = int(changed.sum())
+        set_point_list[:n_changed] = offset[changed]                    # `:1274`
+        kept = xy[~changed]                                             # `:1276`
+        coordinates[level_start:level_start + len(kept)] = kept
+        pixels[set_point_list[:n_changed]] = 255                        # `:1279-1280`
+        return n_changed                                                # `:1281`
+
+    def _make_fate_table(self):
+        """`makeFateTable`, `:1300-1330` — 256 entries, one per 3x3 neighbourhood.
+
+        Two rules, and the second is what makes this a watershed rather than a dilation:
+
+          * **Dilate away from your neighbours** (`:1310-1313`): bit `i` of the entry is
+            set when the neighbour *opposite* direction `i` is already 255. So a pixel
+            with a set neighbour to the north is added on the pass that moves south.
+          * **Refuse if the neighbourhood holds more than one region** (`:1320-1326`).
+            The transition count around the ring is 2 for one connected run and 4 or more
+            for two — and if two, dilation into this pixel would merge two particles, so
+            the entry is zeroed and nothing ever sets it. Those are the segmentation
+            lines, and the reason they survive `watershedPostProcess` as non-255 values.
+
+        The loop at `:1315-1319` is the subtlety: before counting transitions, every set
+        *side* pixel marks its two diagonal neighbours set as well, "as good as if the
+        adjacent edges were also set". It mutates `isSet` while iterating, and cannot
+        interfere with itself because it only reads even indices and only writes odd
+        ones.
+
+        Independent of the image, so ij1 could have made it static and did not; built per
+        `watershedSegment` call here for the same reason.
+        """
+        table = [0] * 256
+        for item in range(256):
+            is_set = [(item & (1 << i)) != 0 for i in range(8)]          # `:1303-1306`
+            for i in range(8):                                          # `:1308-1311`
+                if is_set[(i + 4) % 8]:
+                    table[item] |= 1 << i
+            for i in range(0, 8, 2):                                    # `:1313-1317`
+                if is_set[i]:
+                    is_set[(i + 1) % 8] = True
+                    is_set[(i + 7) % 8] = True
+            transitions = 0                                             # `:1318`
+            for i in range(8):                                          # `:1319-1322`
+                if is_set[i] != is_set[(i + 1) % 8]:
+                    transitions += 1
+            if transitions >= 4:                                        # `:1323-1324`
+                table[item] = 0
+        return table
+
+    def _cleanup_extra_lines(self, pixels):
+        """`cleanupExtraLines`, `:976-991` — the correction for the shortcut above.
+
+        A non-EDM image has local minima, and `watershedSegment` leaves pixels stranded
+        at them rather than promoting every unprocessed pixel down a level. What survives
+        is either a patch with no line through it (`nRadii == 0`, so it is interior and
+        becomes particle) or a line with one loose end (`nRadii == 1`, so it goes
+        nowhere and is walked away). Two or more radii is a real segmentation line and is
+        left alone.
+
+        **It reads the pixels `removeLineFrom` is rewriting**, in raster order, so the
+        walk order is part of the answer: a line erased at `(x, y)` changes what
+        `nRadii` says at `(x+1, y)` two iterations later. Not vectorisable even in
+        principle, which is the module's note above.
+        """
+        width, height = self.width, self.height
+        i = 0
+        for y in range(height):                                        # `:978-979`
+            for x in range(width):
+                v = pixels[i]                                          # `:980`
+                if v != 255 and v != 0:                                 # `:981`
+                    n = self._n_radii(pixels, x, y)                     # `:982`
+                    if n == 0:                                         # `:983-984`
+                        pixels[i] = 255
+                    elif n == 1:                                       # `:985-986`
+                        self._remove_line_from(pixels, x, y)
+                i += 1
+
+    def _remove_line_from(self, pixels, x, y):
+        """`removeLineFrom`, `:993-1025` — erase a dead-end line up to its next vertex.
+
+        Only the four **4-connected** directions are followed (`d += 2`), and the walk
+        continues only while the next point is itself a line end (`nRadii == 1`); a
+        `nRadii == 0` point is erased and the walk stops, because there is nothing
+        further along. `isInner` is recomputed inside the loop against the *moved* x and
+        y, which is why it is not hoisted.
+        """
+        width = self.width
+        dir_offset = self.dir_offset
+        pixels[x + width * y] = 255                                    # `:995`
+        while True:                                                    # `:997`, do-while
+            continues = False                                          # `:998`
+            for d in range(0, 8, 2):                                   # `:1000`
+                if not self.is_within(x, y, d):                        # `:1001`
+                    continue
+                v = pixels[x + width * y + dir_offset[d]]              # `:1002`
+                if v != 255 and v != 0:                                 # `:1003`
+                    n = self._n_radii(pixels, x + DIR_X_OFFSET[d],     # `:1004`
+                                      y + DIR_Y_OFFSET[d])
+                    if n <= 1:                                         # `:1005`
+                        x += DIR_X_OFFSET[d]                           # `:1006`
+                        y += DIR_Y_OFFSET[d]                           # `:1007`
+                        pixels[x + width * y] = 255                    # `:1008`
+                        continues = n == 1                             # `:1009`
+                        break
+            if not continues:                                          # `:1014`
+                break
+
+    def _n_radii(self, pixels, x, y):
+        """`nRadii`, `:1027-1054` — how many 4-connected lines leave this point.
+
+        The convention is inverted from what a reader expects: a pixel is **foreground
+        when it is not 255**, because by this stage 255 means "inside a particle" and the
+        lines are the leftover levels. And **out-of-bounds counts as foreground**
+        (`:1039`), so a line running into the image border is not a loose end.
+
+        Diagonals cannot open a line on their own (`:1035-1037`): a set diagonal leaves
+        `pixelSet` at whatever the previous direction said, while a *clear* diagonal
+        forces it false — so a diagonal can only ever *separate* two lines, never make
+        one. That asymmetry is why the walk is `d < 8` rather than `d += 2` here while
+        `removeLineFrom`'s is `d += 2`.
+
+        The wrap-around at `:1051-1052` closes the ring using the direction-0 value
+        saved on the first iteration.
+        """
+        offset = x + y * self.width                                    # `:1028`
+        dir_offset = self.dir_offset
+        count_transitions = 0                                          # `:1029`
+        prev_pixel_set = True                                          # `:1030`
+        first_pixel_set = True                                         # `:1031`
+        for d in range(8):                                             # `:1033`
+            pixel_set = prev_pixel_set                                 # `:1034`
+            if self.is_within(x, y, d):                                # `:1035`
+                is_set = pixels[offset + dir_offset[d]] != 255          # `:1036`
+                if (d & 1) == 0:                                       # `:1037`
+                    pixel_set = is_set
+                elif not is_set:                                       # `:1038-1039`
+                    pixel_set = False
+            else:                                                      # `:1040-1042`
+                pixel_set = True
+            if pixel_set and not prev_pixel_set:                       # `:1043-1044`
+                count_transitions += 1
+            prev_pixel_set = pixel_set                                 # `:1045`
+            if d == 0:                                                 # `:1046-1047`
+                first_pixel_set = pixel_set
+        if first_pixel_set and not prev_pixel_set:                     # `:1049-1050`
+            count_transitions += 1
+        return count_transitions                                       # `:1051`
+
+    def _watershed_post_process(self, pixels):
+        """`watershedPostProcess`, `:1056-1066` — everything below 255 becomes 0.
+
+        One line, and it is what turns a levels image into a mask: the particles reached
+        255 during the dilation, and the segmentation lines are whatever level they were
+        stranded at. `<255`, so a line at 254 goes to 0 exactly as one at 1 does.
+        """
+        pix = np.frombuffer(pixels, dtype=np.uint8)                    # `:1060-1063`
+        pix[pix < 255] = 0
+
+    def _delete_edge_particles(self, pixels, types):
+        """`deleteEdgeParticles`, `:1073-1099` — the `Wand`, and what it is asked.
+
+        `excludeOnEdges` cannot be applied before the watershed (`:513` says so), so it
+        is applied here: every **border pixel** that both carries `MAX_AREA` in `types`
+        and is still 255 in the segmentation is inside a particle grown from an edge
+        maximum, and that whole particle goes.
+
+        **The order of the two loops is part of the answer.** `:1080-1087` walks the top
+        and bottom rows for every x — including the corners — and `:1088-1095` then walks
+        the left and right columns for `y` in `1..height-2`, skipping the corners it has
+        already done. A particle touching two borders is found by whichever loop reaches
+        it first and is gone by the time the second looks, because its pixels are no
+        longer 255.
+
+        `ip.setValue(0)` at `:1077` is the fill value, and `deleteParticle` then does
+        snapshot / setRoi / fill / reset — whose net effect is stated in
+        `_delete_particle`.
+
+        `:1075-1076` re-reads `width` and `height` off the processor, which is the same
+        image, so it is a no-op here.
+        """
+        # `:1078` — **one** `Wand` for the whole walk, over a live view of the same bytes.
+        # ij1's `Wand` holds the processor's own `byte[]`, so each trace sees the
+        # deletions the previous ones made; `np.frombuffer` on a `bytearray` aliases
+        # rather than copies, which is that sharing and not an imitation of it.
+        wand = Wand(np.frombuffer(pixels, dtype=np.uint8)
+                    .reshape(self.height, self.width))
+        width, height = self.width, self.height
+        for x in range(width):                                         # `:1080`
+            y = 0                                                      # `:1081`
+            if (types[x + y * width] & MAX_AREA) and pixels[x + y * width] != 0:
+                self._delete_particle(x, y, pixels, wand)
+            y = height - 1                                             # `:1084`
+            if (types[x + y * width] & MAX_AREA) and pixels[x + y * width] != 0:
+                self._delete_particle(x, y, pixels, wand)
+        for y in range(1, height - 1):                                 # `:1088`
+            x = 0                                                      # `:1089`
+            if (types[x + y * width] & MAX_AREA) and pixels[x + y * width] != 0:
+                self._delete_particle(x, y, pixels, wand)
+            x = width - 1                                              # `:1092`
+            if (types[x + y * width] & MAX_AREA) and pixels[x + y * width] != 0:
+                self._delete_particle(x, y, pixels, wand)
+
+    def _delete_particle(self, x, y, pixels, wand):
+        """`deleteParticle`, `:1101-1114` — trace the particle and zero it.
+
+        Four `ImageProcessor` calls whose **net effect is one thing**, and the
+        transcription is that thing rather than four PyFiji processors:
+
+            ip.snapshot();  ip.setRoi(roi);  ip.fill();  ip.reset(ip.getMask());
+
+        `fill()` is `process(FILL, 0.0)` (`ImageProcessor.java:1718`), a 256-entry lookup
+        of the foreground value applied over the **roi rectangle**; `reset(mask)` then
+        restores from the snapshot every pixel the mask leaves clear
+        (`ByteProcessor.java:192-207`). So the pair sets the mask's pixels to `fgColor`,
+        which `deleteEdgeParticles` made 0, and leaves everything else alone. The
+        snapshot exists only to undo the rectangle's overshoot, which is why it is taken
+        per particle and why accumulating deletions is safe.
+
+        `wand.npoints == 0` (`:1103-1106`) is ij1's own "wand error" path: it logs and
+        returns, leaving the particle in place. Reproduced as a return, with the log a named
+        absence, and it is **unreachable**: the caller has already read this pixel as 255, so
+        the wand always finds a border. (The mutant that deletes the guard survives, which is
+        the evidence.)
+
+        `pixels` is not read through here — `wand.pixels` is already a live 2-D view of the
+        same `bytearray`, which is what makes the sharing in `_delete_edge_particles` real
+        rather than imitated. Rebuilding a second view per particle was the first version and
+        said the same thing twice.
+        """
+        wand.auto_outline(x, y, 255, 255)                               # `:1102`
+        if wand.npoints == 0:                                          # `:1103-1106`
+            return
+        x0, y0, mask = traced_polygon_mask(wand.xpoints, wand.ypoints,  # `:1107`
+                                           wand.npoints)
+        h, w = mask.shape
+        window = wand.pixels[y0:y0 + h, x0:x0 + w]                     # `:1110-1112`
+        window[mask != 0] = 0

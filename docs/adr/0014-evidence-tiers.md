@@ -245,6 +245,47 @@ the same filter in Python. `docs/agents/measuring.md` carries it as the sixth te
 effect-reference model this ADR chose — run the real thing, record what moved — does not
 extend to a class with no observable of its own, and this is what does.
 
+## What a measured-but-unasserted cell is worth
+
+[#107](https://github.com/aseeber/PyFiji/issues/107) built `MaximumFinder`'s watershed half.
+Full detail in [`watershed.md`](../wayfinder/watershed.md); what it adds to *this* record is
+an answer to a question the Decision above leaves open.
+
+**A reference cell that is measured and not asserted is normally a liability**, and this record
+says why at length: the tier keys on the observable, and an observable nobody checks is the
+fifteenth caution's shape with evidence attached.
+[#85](https://github.com/aseeber/PyFiji/issues/85) created 320 of them on purpose —
+every `SEGMENTED` row of `find-maxima-reference.tsv`, measured by a sweep it was already
+running, against a code path that refused. It defended them with a test that pinned the
+*count* and a findings entry naming the ticket that would spend them.
+
+**That is a good trade, and the conditions are narrow enough to state as a rule:**
+
+1. **The measurement is free** — the same instrument, the same run, no new specimen. #85's
+   `jjs` sweep recorded all six output types in five seconds whether or not PyFiji could answer
+   three of them. Had the cells cost a launch, or a specimen chosen for them, they would have
+   been speculative apparatus.
+2. **The refusal is named and asserted**, so nothing reads the gap as agreement. `--compare`
+   printed `320 REFUSED: MaximumFinder's watershed half is not built` beside the agreement
+   count for two tickets.
+3. **The count is pinned by a test**, so the cells cannot quietly disappear — a shrunk sweep
+   and an arrived transcription both want a reader, and the test named the second in its own
+   title.
+4. **The ticket that will assert them exists.** Not "later": #85's findings doc listed the ten
+   methods and the extra class, and #107 is that ticket.
+
+Without (1) the cells are waste; without (2) they are a false clean sweep; without (3) they
+rot; without (4) they are a plan, not a decision. All four held, and the result is that #107
+paid for **code only** — 320 rows went from refused to agreeing with no measuring work at all,
+which is the cheapest ticket of this size in the repo.
+
+**The same discipline caught its own trap from the other side.** #85's mutation pass listed two
+mutants as *"inert only because PyFiji's surface is smaller than ij1's"*, each naming what would
+make it observable — and both were the watershed. #107 killed both. So the pattern generalises
+past reference cells: **an inert mutant is tolerable only when the reason it is inert names
+something that will change.** An inert mutant with no such name is an untested line wearing a
+justification.
+
 ## What this does not decide
 
 - **Where the invariant/specimen-dependent line actually falls.** The floor is known — 105 rows
