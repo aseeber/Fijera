@@ -125,6 +125,62 @@ def java_int(a):
     return np.clip(out, INT_MIN, INT_MAX).astype(np.int64)
 
 
+def multiply(pixels, value):
+    """`multiply(double)` -> `process(MULT, value)`, FloatProcessor.java:531 and :446-511.
+
+        float c = (float)value;
+        v1 = pixels[i];
+        case MULT: v2 = v1 * c;
+        pixels[i++] = v2;
+
+    Four lines and three of them matter.
+
+    **The argument is narrowed to `float` once, before the loop** (`:448`). So the smFRET call
+    site's `multiply(1.0/255.0)` does not multiply by the `double` 0.00392156862745098 — it
+    multiplies by `java_float` of it, `0x3B808081`. Multiplying by the un-narrowed double is a
+    real divergence and #95's `f32` digests would catch it.
+
+    > **But the cast's *spelling* is not observable, and #95's mutation pass proved it rather
+    > than assuming either way.** Two mutants survived all 422 reference rows and both are
+    > equivalent by construction, not by a gap in the specimens:
+    >
+    > * `c = float(value)` instead of `java_float(value)`. A Python float is a *weak* scalar
+    >   under NEP 50, so multiplying a `float32` array by one already narrows it — numpy
+    >   implements `(float)value` for free. The explicit cast stays because it states the rule
+    >   where a promotion rule states nothing, and because that promotion has changed between
+    >   numpy majors.
+    > * computing the product in `float64` and narrowing afterwards. **This is bit-identical,
+    >   provably:** a float32 x float32 product needs at most 24+24 = 48 significand bits, so
+    >   the float64 multiply is *exact* and the narrowing rounds exactly once — the same single
+    >   rounding IEEE float32 multiplication does. Verified over 200,000 random values plus the
+    >   subnormal, overflow and NaN/infinity cases in
+    >   `test_the_two_spellings_of_the_float_cast_are_provably_one_answer`.
+    >
+    > So what `:448` buys is a statement, not an answer. Named as redundant rather than left
+    > looking tested, which is #68's rule.
+
+    **There is no clamp and no rounding.** The three integer arms end in `if (v2<0) v2=0` and
+    a cast; this one stores whatever float32 multiplication produced, so infinities and NaN
+    pass straight through and `multiply(1e6)` overflows to `+Infinity` rather than saturating
+    at a maximum. `0 * Infinity` is the one that is easy to miss: it is NaN, and on x86 the
+    NaN it produces is the hardware's `0xffc00000` rather than `Float.NaN`'s `0x7fc00000` —
+    which numpy reproduces because it is the same instruction, and which #95's `inf` row on the
+    `f32` specimen records as a probe rather than as an assumption.
+
+    **`process` never reads the display range for MULT** — `min2`/`max2` are set inside
+    `if (op==INVERT)` (`:450-451`) — where `ShortProcessor.process` reads it for every op. So a
+    32-bit multiply leaves `minMaxSet` alone and the *next* `getMin()` rescans the new pixels,
+    while a 16-bit one leaves a range describing the old ones. `image_processor.multiply` is
+    where that difference is expressed; here it is the absence of a line.
+    """
+    # `errstate` and not a special case, for `java_float`'s reason above: an overflow to
+    # infinity and an invalid `0*inf` are both Java's answers, and only the warning is
+    # unwanted. This changes no value.
+    with np.errstate(over="ignore", invalid="ignore"):
+        c = java_float(value)                                   # :448
+        return java_float(np.asarray(pixels, dtype=np.float32) * c)   # :470
+
+
 def find_min_and_max(plane):
     """`FloatProcessor.findMinAndMax`, FloatProcessor.java:92-115 — **NaN is skipped**.
 

@@ -207,6 +207,76 @@ def add(pixels, value):
     return apply_table(pixels, image_processor.process_table(image_processor.ADD, value))
 
 
+def multiply(pixels, value):
+    """`ImageProcessor.multiply(double)` on a `ByteProcessor` — `:2178` into `process(MULT)`.
+
+    `ByteProcessor` redeclares neither `multiply` nor `process`, so this is the inherited
+    one-liner reaching the **256-entry LUT** exactly as `add` above does, and for the same
+    reason: `process` is `private`, so it is not overridable and the subclass would have had
+    to redeclare `multiply` to escape it. `ShortProcessor` and `FloatProcessor` both do;
+    `ByteProcessor` and `ColorProcessor` do not.
+
+    That is not a detail. **The table is built over 0..255 and clamped there**, so
+    `multiply(100)` on an 8-bit image sends every pixel above 2 to 255, where the same call on
+    a 16-bit image reaches 25500. Both are in #95's reference on the *same* ramp, which is
+    what makes the sentence an assertion rather than a claim about a private method.
+
+    `threshold(190)` followed by `multiply(1.0/255.0)` — the smFRET call site — gives exactly
+    0 and 1 here too, not only on the 16-bit processor the ticket's own reasoning named:
+    `round(0/255)` is 0 and `round(255/255)` is 1, and the LUT has no opinion about which type
+    produced the 255. See `docs/wayfinder/image-math.md` §4.
+    """
+    return apply_table(pixels, image_processor.process_table(image_processor.MULT, value))
+
+
+def threshold_two(pixels, level1, level2):
+    """`threshold(int,int)`, ByteProcessor.java:1174-1182 — **the whole plane, not the roi**.
+
+        for (int i=0; i<width*height; i++) {
+            int value = (pixels[i]&0xff);
+            if (value<level1 || value>level2) pixels[i] = 0;
+            else pixels[i] = (byte)255;
+        }
+
+    `i<width*height` and no `roiX`/`roiY` in sight, where `applyTable` three hundred lines
+    above walks the roi rectangle. **Two methods on one class, one respecting a selection and
+    one not** — measured rather than assumed: #95's `roi` group sets the same rectangle on the
+    same specimen and calls both, and the three thresholded outputs are identical whatever the
+    rectangle was.
+
+    ij1 overrides this only here. `ImageProcessor.java:2280-2281` is an empty body with the
+    javadoc *"Only works with 8-bit images"*, and that is the literal truth: the other three
+    subclasses inherit the empty one.
+
+    **`level2` is inclusive and it does discriminate** — for the levels ij1's own two-argument
+    caller passes. What is *not* observable is `threshold(int)`'s choice of 255 for it: `value`
+    came out of a `uint8`, so `v > 255` and `v > 999` are both always false, and #95's mutation
+    pass has a survivor that says so. Named as redundant rather than tested, because killing it
+    would mean asserting the argument of an internal call (#68's rule).
+    """
+    v = np.asarray(pixels, dtype=np.int64)
+    return np.where((v < level1) | (v > level2), 0, 255).astype(np.uint8)   # :1177-1180
+
+
+def threshold(pixels, level):
+    """`threshold(int)`, ByteProcessor.java:1187-1189 — `threshold(level+1, 255)`.
+
+    **The `+1` is the whole method**, and it makes two levels behave in ways a reader would
+    not predict from the javadoc's *"less than or equal to 'level' to 0"*:
+
+    * `threshold(255)` is `threshold(256, 255)` — a window with **nothing** in it, since no
+      byte is both `>=256` and `<=255`. Every pixel goes to 0.
+    * `threshold(-1)` is `threshold(0, 255)`, which is every byte, so every pixel goes to 255.
+
+    Both are in #95's reference. The method is abstract at `ImageProcessor.java:2285` and has
+    **no menu row at all**: across 1.54p the only `.threshold(` call site is `Binary.java:172`
+    and it uses the two-argument form, so this is plugin-only API — which is why
+    `docs/wayfinder/smfret-calls.md` reaches it through a plugin's own source rather than
+    through the command inventory.
+    """
+    return threshold_two(pixels, level + 1, 255)                            # :1188
+
+
 def noise(pixels, standard_deviation):
     """noise, ByteProcessor.java:872-893 — **a rejection loop, so the draw count is data**.
 

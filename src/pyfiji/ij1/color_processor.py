@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import image_plus
+from pyfiji.ij1 import image_plus, image_processor
 
 #: `LUT`'s size, and `applyTable`'s three lookups are all into 256 entries.
 TABLE_SIZE = 256
@@ -176,6 +176,27 @@ def apply_table(pixels: np.ndarray, table: np.ndarray) -> np.ndarray:
     g = table[(pixels >> 8) & 0xFF]
     b = table[pixels & 0xFF]
     return (0xFF000000 | (r << 16) | (g << 8) | b).astype(np.uint32)
+
+
+def multiply(pixels: np.ndarray, value: float) -> np.ndarray:
+    """`ImageProcessor.multiply(double)` on a `ColorProcessor` — `:2178` into `process(MULT)`.
+
+    Like `ByteProcessor`, `ColorProcessor` redeclares neither `multiply` nor `process`, so the
+    inherited one-liner reaches the **256-entry LUT** and `applyTable` above runs it over all
+    three samples of every pixel. One table, three channels — not three tables — so an RGB
+    multiply cannot scale the channels differently even in principle.
+
+    **`multiply(1.0)` is not a no-op here**, and that is the sharpest thing on this path. The
+    LUT is the identity, but `applyTable` writes `0xff000000 + (r<<16) + (g<<8) + b`, so a
+    pixel that arrived with alpha 0 comes back with alpha 255. Measured: #95's `rgb` specimen
+    carries one `0x00ffffff` pixel and every `mult` row of that specimen returns it as
+    `0xffffffff`, including the `value=1` row. `apply_table`'s docstring says the alpha is
+    re-imposed rather than preserved; this is the call that makes it observable.
+    """
+    table = image_processor.process_table(image_processor.MULT, value)
+    # `uint32` because `apply_table` ORs `0xFF000000` in, which does not fit the `int32`
+    # `process_table` returns — the table's own values are 0..255 either way.
+    return apply_table(pixels, table.astype(np.uint32))
 
 
 def set_min_and_max(imp, minimum: float, maximum: float) -> None:

@@ -169,6 +169,15 @@ Three of these carry real fidelity risk and the rest are structural:
   `createOverlapMask` comment is groping at when it says 16-bit images "don't get
   auto-scaled when converted back from float32, but 8 bit images do, why IDK".
 
+  > **Corrected by [#95](https://github.com/aseeber/PyFiji/issues/95), which built the pair
+  > and measured it.** The paragraph above attributes the working mask to *`ShortProcessor`'s*
+  > arm, as though 16-bit were what made it come out right. An **8-bit** image gives 0 and 1
+  > as well: `round(0/255)` is 0, `round(255/255)` is 1, and `multiply`'s 256-entry LUT has no
+  > opinion about which type produced the 255. The load-bearing fact is `threshold`'s **255**
+  > rather than `65535`; the pixel type matters only in that two of the four types do not
+  > threshold at all. The hazard in the second paragraph is unchanged and is now asserted —
+  > [`image-math.md`](image-math.md) §3 has the four types side by side.
+
 `ImageStack`, `ResultsTable` and `Overlay` carry no arithmetic risk, but `ResultsTable`'s
 CSV *format* is a contract: stage 2 writes it with `saveAs` and stage 3 reads it back with
 `open2`, and the reference run in

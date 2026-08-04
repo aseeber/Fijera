@@ -631,14 +631,18 @@ def test_the_row_runs_where_three_neighbouring_filters_still_refuse():
     That is the whole difference from `Find Maxima...` (#85), `Tiff...` (#89) and
     `Gaussian Blur...` (#87), whose arithmetic is *also* built and whose rows all still
     refuse: those three are `PlugInFilter`s. The contrast is about an interface and not
-    about pixels, and `MECHANISM_GAPS` stays at three entries.
+    about pixels.
+
+    `len(MECHANISM_GAPS) == 3` was asserted here as well, and #95 broke it by adding
+    `Multiply...` and `Divide...` — a count copied into a file whose subject is something else,
+    which is `CONTEXT.md`'s thirty-second caution. The number lives in `test_menus.py`'s
+    partition, read off `len()` once.
     """
     executer._register_builtins()
     factory, arg = executer.COMMANDS["Merge Channels..."]
     assert factory is rgbm.RGBStackMerge
     assert arg == "", "the props value is a bare class name — color02"
     assert "Merge Channels..." not in executer.MECHANISM_GAPS
-    assert len(executer.MECHANISM_GAPS) == 3
     assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
 
 

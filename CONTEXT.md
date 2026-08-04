@@ -582,7 +582,7 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Eighty standing cautions. A line can be redundant in the original and still worth
+Eighty-one standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody
@@ -2079,6 +2079,31 @@ pass showed that placement is observationally identical to inside it, because cl
 already-false flag is a no-op. So the reset existing is a fact and where it sits is not, which is
 the twenty-eighth and #68's rules meeting: state the part an input can distinguish, and name the
 rest as redundant instead of implying a mechanism.
+
+**Sixty-seventh: when one class backs many rows, a table keyed by *class* over-promises — the
+unit a refusal is chosen on has to be the unit the work was done in.**
+[#95](https://github.com/aseeber/PyFiji/issues/95). `executer.MECHANISM_GAPS`' discipline had
+been *"a label lands here when its ij1 class is transcribed and not before"*, written across four
+tickets in which one class meant one row. `ij.plugin.filter.ImageMath` is **nineteen**
+`Process ▸ Math` rows behind one `arg` string, and #95 built two of its arms. Read literally, the
+rule put all nineteen labels in the mechanism table on the strength of `ij1/image_math.py`
+existing — seventeen entries claiming *"only the runner is missing"* about arms that are
+`NotTranscribed` inside that very file. That is the fifteenth caution's inert-entry-that-looks-like
+-coverage, arrived at by following a rule rather than by neglecting one.
+
+So the unit narrowed from the class to the **arm**, and the seventeen keep answering `NotBuilt`
+with the class name, which is true of them: the class is where their work would go and it has not
+been done. The general form is that a *"has PyFiji got X?"* table inherits its granularity from
+whatever X was when the table was coined, and the first subject with a different shape breaks it
+silently — because both readings type-check and only one is honest. When a class arrives that
+backs more than one row, re-read every table keyed by its name before adding a row to any of them.
+
+A second, smaller thing from the same ticket, and it is the thirty-second caution again: three
+*other* test files asserted `len(MECHANISM_GAPS) == 3` as a way of saying "my row is not in that
+table". Adding two entries broke all three, in files about `Concatenator`, `Filters3D` and
+`RGBStackMerge`. The membership assertion was theirs and the count was not; a count copied into a
+file whose subject is something else goes stale on somebody else's work, and the fix is to leave
+it where it is read off `len()` once.
 
 **And the fifty-fourth caution gets a second instance, on the recipe side.**
 [#93](https://github.com/aseeber/PyFiji/issues/93). `title` sat in the reference's *result*

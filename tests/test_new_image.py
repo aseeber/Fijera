@@ -903,13 +903,15 @@ def test_add_takes_the_lut_path_on_a_byte_processor_and_not_on_a_short_one():
     table = image_processor.process_table(image_processor.ADD, 127)
     assert len(table) == 256
     assert table[0] == 127 and table[200] == 255, "the byte path clamps at 255"
-    assert list(byte_processor.add(np.full((1, 2), 200, np.uint8)).ravel()
-                if False else byte_processor.add(np.full((1, 2), 200, np.uint8), 127)
-                .ravel()) == [255, 255]
+    assert list(byte_processor.add(np.full((1, 2), 200, np.uint8), 127).ravel()) == [255, 255]
     assert list(short_processor.add(np.zeros((1, 2), np.uint16), 32767).ravel()) == [
         32767, 32767]
-    with pytest.raises(NotTranscribed, match="only ADD"):
-        image_processor.process_table(image_processor.MULT, 2)
+    # **`MULT` was the refused op here until #95 built it**, so the assertion moved to an arm
+    # that is still refused rather than being dropped: what it is for is that `process_table`
+    # answers for the arms with callers and refuses the rest by number, which is #87's caution.
+    # `test_image_math.py` owns the wider version over five ops.
+    with pytest.raises(NotTranscribed, match="ADD and MULT"):
+        image_processor.process_table(image_processor.GAMMA, 2)
 
 
 def test_the_short_add_clamps_at_65535():

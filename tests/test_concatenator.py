@@ -715,13 +715,18 @@ def test_the_row_runs_and_nothing_about_it_refuses_by_name():
 
     The first of the ten rows built since #86 that raises **nothing** on any click: #87's and
     #89's wait on `PlugInFilterRunner`, #88's refuses a multi-channel hyperstack, #90's has
-    four arms that name a class. `MECHANISM_GAPS` stays at three.
+    four arms that name a class.
+
+    This test used to re-assert `len(MECHANISM_GAPS) == 3`, which is not a fact this ticket
+    owns and which #95 broke by adding two entries that have nothing to do with `Concatenator`.
+    `CONTEXT.md`'s thirty-second caution is exactly that: a count copied into a file whose
+    subject is something else goes stale on somebody else's work. The count lives in
+    `test_menus.py`'s partition, where it is read off `len()` once.
     """
     factory, argument = executer.COMMANDS["Concatenate..."]
     assert factory is concatenator.Concatenator
     assert argument == ""
     assert "Concatenate..." not in executer.MECHANISM_GAPS
-    assert len(executer.MECHANISM_GAPS) == 3
     # One raiser in the whole module, and nothing calls it.
     assert issubclass(concatenator.NotTranscribed, RuntimeError)
     with pytest.raises(concatenator.NotTranscribed, match="itemStateChanged"):

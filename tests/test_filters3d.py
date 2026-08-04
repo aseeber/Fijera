@@ -287,6 +287,12 @@ def test_the_five_rows_run_where_three_neighbouring_filters_still_refuse():
     the *contrast*: `Find Maxima...`, `Save As ▸ Tiff...` and `Gaussian Blur...` all have
     their arithmetic transcribed and all three rows still refuse, and these five do not,
     for a reason that is about the interface and not about the arithmetic.
+
+    The table's *size* used to be asserted here too, and #95 broke it by adding two entries
+    that have nothing to do with `Filters3D` — `CONTEXT.md`'s thirty-second caution, on a count
+    copied into a file whose subject is something else. What stays is the part this ticket owns:
+    none of these five is in the table, and every entry that *is* names the same mechanism.
+    `test_menus.py`'s partition owns the number.
     """
     for label, argument in filters3d.ROWS.items():
         factory, arg = executer.COMMANDS[label]
@@ -295,7 +301,6 @@ def test_the_five_rows_run_where_three_neighbouring_filters_still_refuse():
         assert label not in executer.MECHANISM_GAPS, label
     assert set(filters3d.ROWS.values()) == set(filters3d.ARGUMENTS), (
         "every props argument has a dispatch arm and no arm is unreachable")
-    assert len(executer.MECHANISM_GAPS) == 3
     assert set(executer.MECHANISM_GAPS.values()) == {"PlugInFilterRunner"}
 
 
