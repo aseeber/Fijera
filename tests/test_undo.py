@@ -620,12 +620,21 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     """A class named after an ij1 file is only as transcribed as the branch you reach.
 
     `Commands.run`'s chain is **eleven** `cmd.equals` tests — the count read 31 here and
-    in `ij1/commands.py` until #15 counted them against the tree — and **two** are now
-    built: `undo` since #33 and `open` since #61. So `"open"` has left this list, which
-    is the whole point of a test that enumerates the unbuilt arms rather than asserting a
-    number: the arm that got built is the one that fails the test.
+    in `ij1/commands.py` until #15 counted them against the tree — and **three** are now
+    built: `undo` since #33, `open` since #61 and `new` since #93. So each of those has left
+    this list in turn, which is the whole point of a test that enumerates the unbuilt arms
+    rather than asserting a number: the arm that got built is the one that fails the test.
+
+    **And #93's departure cost more than a line here, which is worth recording.** `"new"`
+    reaches `NewImage.openImage`, so with the arm built this loop opened a **real Qt modal
+    dialog** — `ui/generic_dialog`'s show listener was still installed by an earlier module,
+    and the suite died with `Windows fatal exception: code 0x8001010d` two files later.
+    `CONTEXT.md`'s fifty-eighth caution had prescribed the fixture that stops it; the caution
+    was written and the fixture was not, so `conftest._no_leaked_dialog_door` is that fixture
+    now. A test that enumerates *unbuilt* arms is one built arm away from driving the
+    application, and this is the shape of what happens then.
     """
-    for arg in ("close", "close-all", "save", "quit", "revert", "new", "ij", "tab",
+    for arg in ("close", "close-all", "save", "quit", "revert", "ij", "tab",
                 "startup"):
         with pytest.raises(NotTranscribed, match="Commands.run"):
             Commands().run(arg)

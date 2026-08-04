@@ -284,17 +284,27 @@ def test_reading_the_file_needs_a_load_site_as_well_as_a_parser():
     assert not prefs.DO_SCALING.read_from_file      # load commented out in ij1
 
 
-def test_the_read_keys_are_the_seven_the_decision_names():
-    """ADR 0011 decision 2's list, and it was six until #61 added `dir.image`.
+def test_the_read_keys_are_the_twelve_the_decisions_name():
+    """ADR 0011 decision 2's list, six at first, seven with #61's `dir.image`, twelve with #93.
 
-    The seventh is the folder `File ▸ Open...` opens on, and it is the first read key
-    whose value is **one teammate's own path** — which is why the ADR's amendment spells
-    out that it is read and never written, and why #61's measurement records the real
-    value only as a length.
+    The seventh is the folder `File ▸ Open...` opens on, and it is the first read key whose
+    value is **one teammate's own path** — which is why the ADR's amendment spells out that it
+    is read and never written, and why #61's measurement records the real value only as a
+    length.
+
+    The last five are `File ▸ New ▸ Image...`'s, and they are the first **group** here: a whole
+    dialog's state round-tripping, read by `NewImage`'s static field initialisers
+    (`NewImage.java:26-30`) and written by `Prefs.java:520`. They are also the first read keys
+    whose *timing* is `CLASS_LOAD` for a reason that is observable — the fields initialise once,
+    so an edit to `IJ_Prefs.txt` changes nothing until the JVM restarts.
+
+    A list rather than a count, deliberately: a build ticket that adds a read key has to name it
+    here, which is how the ADR's decision stays a decision rather than a number that drifts.
     """
     read = {k.name for k in prefs.REGISTRY if k.read_from_file}
     assert read == {"roicolor", "showcolor", "fcolor", "bcolor", "menu.size",
-                    "gui.scale", "dir.image"}
+                    "gui.scale", "dir.image",
+                    "new.type", "new.fill", "new.width", "new.height", "new.slices"}
 
 
 def test_every_persisted_key_cites_both_ends_and_a_timing():

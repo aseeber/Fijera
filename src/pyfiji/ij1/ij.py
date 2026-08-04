@@ -597,8 +597,33 @@ class Ij:
         `IJ.doCommand` does **not** set it (`:287-289` is one line), so a click reads
         false. `executer.run` sets it and `executer.do_command` does not, which is where
         the asymmetry is reproduced.
+
+        **`is_macro` is the sibling, and it exists as of #93.** Until then callers that wanted
+        `IJ.isMacro()` reached for this one with the substitution named at the line
+        (`duplicator.py:60`) — honest, and one caller away from becoming a habit. Two ij1
+        methods with one letter of difference in the concept now have two names here.
         """
         return self._macro_running
+
+    def is_macro(self):
+        """IJ.isMacro, IJ.java:440-442 — `macroRunning || Interpreter.getInstance()!=null`.
+
+        **The second disjunct is permanently false here**, because PyFiji has no macro
+        interpreter, so this is one predicate today and two in ij1. Written as its own method
+        rather than as a call to `macro_running` at each site because the two mean different
+        things and their call sites do not overlap: `Commands.java:24` reads `macroRunning`
+        and `NewImage.java:436` and `Duplicator.java:60` read this one. Collapsing them would
+        make a later interpreter a search rather than an edit — `CONTEXT.md`'s eleventh
+        caution, about a mechanism that is invisible while PyFiji has one of the things it
+        coordinates.
+
+        What it guards where it is read: whether a dialog **writes its answers back** into the
+        statics it opened with. So a scripted new image leaves the remembered width alone and a
+        clicked one moves it, which is the only reason the distinction is observable at all.
+        """
+        # `Interpreter.getInstance()` is the absent half; it is not stubbed as a call to
+        # something that returns None, because a call would read as a mechanism that exists.
+        return self._macro_running                          # :441
 
     def set_macro_running(self, running):
         """`macroRunning = <bool>`, the assignment at IJ.java:324 and :327.
@@ -826,6 +851,245 @@ class Ij:
         else:
             rate_str = f", {d2s(rate / 1_000_000.0, 1)} million pixels/second"
         self.show_status(f"{prefix}{d2s(seconds, 2)} seconds{rate_str}")
+
+    # -- the five createImage doors, IJ.java:2289-2381 ---------------------
+    # Every one of them ends in `NewImage.createImage`, and what they add is an **option
+    # mapping**: a bit depth and an options word out of a type string, dimensions out of
+    # three counts. #93's three smFRET call sites all come through the second of them.
+
+    def create_image(self, title, *args):
+        """`IJ.createImage`, the two image doors — dispatched on **arity**, as Java does.
+
+            createImage(String title, int width, int height, int depth, int bitdepth)
+            createImage(String title, String type, int width, int height, int depth)
+
+        Python has no overloading, so the fork is on the shape of the arguments: a `str` in
+        second position is the type-string door and an `int` is the bit-depth one. That is the
+        one place this file departs from ij1's structure, and it is a *dispatch* rather than a
+        rule — both bodies are transcribed whole below.
+
+        `create_hyper_stack` and `create_image_hyperstack` are the other two doors; ij1
+        spells the seven-argument type-string one `createImage` as well, and it is separated
+        here because collapsing three arities onto one name would make the dispatch itself
+        into the transcription.
+        """
+        if len(args) == 4 and isinstance(args[0], str):
+            return self._create_image_from_type(title, *args)
+        if len(args) == 4:
+            return self._create_image_from_bit_depth(title, *args)
+        raise TypeError(
+            "IJ.createImage takes (title, w, h, depth, bitdepth) or "
+            f"(title, type, w, h, depth); got {len(args) + 1} arguments")
+
+    def _create_image_from_bit_depth(self, title, width, height, depth, bitdepth):
+        """`createImage(String,int,int,int,int)`, IJ.java:2289-2291 — **one line**.
+
+            return NewImage.createImage(title, width, height, depth, bitdepth,
+                                        NewImage.FILL_BLACK);
+
+        So this door is always black, never checks memory, and never signs an int. It is the
+        one `ImageStack.create` goes through (`ImageStack.java:653`), which is how every
+        `Stack` PyFiji builds from scratch has been reaching `NewImage` since #88 — see
+        `image_stack.create`, which now delegates rather than reproducing the answer.
+        """
+        from pyfiji.ij1 import new_image
+
+        return new_image.create_image(title, width, height, depth, bitdepth,
+                                      new_image.FILL_BLACK)          # :2290
+
+    def _create_image_from_type(self, title, type_string, width, height, depth):
+        """`createImage(String,String,int,int,int)`, IJ.java:2297-2322 — the type-string parser.
+
+            type = type.toLowerCase(Locale.US);
+            int bitDepth = 8;
+            if (type.contains("16")) bitDepth = 16;
+            boolean signedInt = type.contains("32-bit int");
+            if (type.contains("32")) bitDepth = 32;
+            if (type.contains("24") || type.contains("rgb") || signedInt) bitDepth = 24;
+            int options = NewImage.FILL_WHITE;
+            if (bitDepth==16 || bitDepth==32) options = NewImage.FILL_BLACK;
+            if (type.contains("white")) options = NewImage.FILL_WHITE;
+            else if (type.contains("black")) options = NewImage.FILL_BLACK;
+            else if (type.contains("ramp")) options = NewImage.FILL_RAMP;
+            else if (type.contains("noise") || type.contains("random"))
+                options = NewImage.FILL_NOISE;
+            options += NewImage.CHECK_AVAILABLE_MEMORY;
+            if (signedInt) options += NewImage.SIGNED_INT;
+
+        **This is the door smFRETSpotFinder uses**, three times, as
+        `IJ.createImage(title, "16-bit black", w, h, 1)`. Four things about it that a reading
+        of the javadoc gets wrong:
+
+        * **The default fill depends on the bit depth.** `options` starts at `FILL_WHITE` and
+          only 16- and 32-bit reassign it, so a bare `"8-bit"` is **white** and a bare
+          `"RGB"` is white too, while `"16-bit"` and `"32-bit"` are black. Measured: the
+          reference's `ij5` rows for `"8-bit"` are all `-1` pixels. The seven-argument door's
+          javadoc calls black *"the default"*, which is true only because that overload
+          appends the word itself.
+        * **The bit-depth tests are sequential assignments, not a chain.** Each `if` overwrites
+          the last, so `"8-bit 32-bit"` is 32-bit and `"32-bit int"` ends at **24** — measured,
+          both are rows.
+        * **`signedInt` is read before the `32` test and used after the `24` one**, so
+          `"32-bit int"` sets bit depth 32 and then 24, and only the flag remembers which
+          creator was meant.
+        * **The fill tests are an `else if` chain over the whole string**, so `"white ramp"` is
+          white and `"ramp white"` is white too — the first *matching* clause wins and `white`
+          is tested first, whatever the order in the string. Both are rows, and they are the
+          pair that separates "first clause" from "first word".
+
+        `+=` and not `|=` for the two flags (`:2320`, `:2322`). They agree here because
+        `options` is one of 1, 2, 3 or 4 at that point and the flags are 8 and 16 — so a mutant
+        that swaps them cannot be killed, which is `CONTEXT.md`'s line-redundant-in-the-original
+        shape and is said at the line rather than tested.
+        """
+        from pyfiji.ij1 import new_image
+
+        # `toLowerCase(Locale.US)` and not the default locale: a Turkish JVM lowercases `I`
+        # to a dotless `ı`, which would stop `"RGB"` matching `"rgb"`. Python's `str.lower()`
+        # is locale-independent and therefore already the `Locale.US` behaviour for ASCII.
+        type_string = type_string.lower()                            # :2298
+        bit_depth = 8                                                # :2299
+        if "16" in type_string:                                      # :2300
+            bit_depth = 16                                           # :2301
+        signed_int = "32-bit int" in type_string                     # :2302
+        if "32" in type_string:                                      # :2303
+            bit_depth = 32                                           # :2304
+        if "24" in type_string or "rgb" in type_string or signed_int:  # :2305
+            bit_depth = 24                                           # :2306
+        options = new_image.FILL_WHITE                               # :2307
+        if bit_depth in (16, 32):                                    # :2308
+            options = new_image.FILL_BLACK                           # :2309
+        if "white" in type_string:                                   # :2310
+            options = new_image.FILL_WHITE                           # :2311
+        elif "black" in type_string:                                 # :2312
+            options = new_image.FILL_BLACK                           # :2313
+        elif "ramp" in type_string:                                  # :2314
+            options = new_image.FILL_RAMP                            # :2315
+        elif "noise" in type_string or "random" in type_string:      # :2316
+            options = new_image.FILL_NOISE                           # :2317
+        options += new_image.CHECK_AVAILABLE_MEMORY                  # :2320
+        if signed_int:                                               # :2321
+            options += new_image.SIGNED_INT                          # :2322
+        return new_image.create_image(title, width, height, depth,
+                                      bit_depth, options)            # :2321
+
+    def create_image_hyperstack(self, title, type_string, width, height,
+                                channels, slices, frames):
+        """`createImage(String,String,int,int,int,int,int)`, IJ.java:2335-2352 — the hyperstack
+        door, which **rewrites the type string before delegating**.
+
+            if (type.contains("label")) type += "ramp";
+            if (!(type.contains("white")||type.contains("ramp"))) type += "black";
+            ImagePlus imp = IJ.createImage(title, type, width, height, channels*slices*frames);
+            imp.setDimensions(channels, slices, frames);
+            int mode = IJ.COLOR;
+            if (type.contains("composite")) mode = IJ.COMPOSITE;
+            if (type.contains("grayscale")) mode = IJ.GRAYSCALE;
+            if (channels>1 && imp.getBitDepth()!=24) imp = new CompositeImage(imp, mode);
+            imp.setOpenAsHyperStack(true);
+            if (type.contains("label")) HyperStackMaker.labelHyperstack(imp);
+            return imp;
+
+        **The `"black"` append is what makes this door's default differ from the five-argument
+        one's**, and it is the only reason the javadoc's *"black (the default)"* is true
+        anywhere. So the same word means white through one door and black through the other,
+        for the same bit depth.
+
+        **`channels>1 && bitDepth!=24` wraps in a composite whatever the string said**, at
+        `IJ.COLOR` — so a plain `"8-bit"` two-channel hyperstack comes back
+        `isComposite()==true` with mode 2, which nothing in the call asked for. Measured, in
+        the reference's `ij7` group; and `createHyperStack` next door does the same wrap at
+        `IJ.COMPOSITE` instead, so two doors onto one shape disagree about the display mode.
+
+        The `label` arm is refused. `HyperStackMaker.labelHyperstack` (`:90-...`) fills each
+        plane black and draws a 24 px `SansSerif` string into it, so it needs text rendering
+        into a plane — a mechanism, and one whose absence is not hidden by this refusal
+        because the rows that reach it are measured: on a 5x3 image `yloc=30` exceeds the
+        height, so ij1's answer is an all-black plane with the text clipped away entirely and
+        slice labels of the form `"1,2,1"` **with the quotes in them**.
+        """
+        from pyfiji.ij1 import composite_image, new_image
+        from pyfiji.ij1.image_converter import NotTranscribed
+
+        labelling = "label" in type_string                            # :2336
+        if labelling:
+            type_string += "ramp"                                    # :2337
+        if not ("white" in type_string or "ramp" in type_string):     # :2338
+            type_string += "black"                                   # :2339
+        imp = self.create_image(title, type_string, width, height,
+                                channels * slices * frames)          # :2340
+        imp.set_dimensions(channels, slices, frames)                 # :2341
+        mode = composite_image.COLOR                                 # :2342
+        if "composite" in type_string:                               # :2343
+            mode = composite_image.COMPOSITE                         # :2344
+        if "grayscale" in type_string:                               # :2345
+            mode = composite_image.GRAYSCALE                         # :2346
+        if channels > 1 and imp.bit_depth() != 24:                     # :2347
+            imp = composite_image.wrap(imp, mode)                    # :2348
+        imp.open_as_hyperstack = True                                # :2349
+        if labelling:                                                # :2350
+            raise NotTranscribed(
+                "IJ.createImage's `label` arm (IJ.java:2350-2351) reaches "
+                "HyperStackMaker.labelHyperstack (:90-135), which fills every plane black "
+                "and draws a 24px SansSerif string into it — text rendering into a plane, "
+                "which PyFiji has for no command yet. The hyperstack itself is built: "
+                f"{imp.width}x{imp.height}, {imp.n_channels}/{imp.n_slices}/{imp.n_frames}. "
+                "docs/wayfinder/new-image-reference.tsv's `ij7` rows carry ij1's answer, "
+                'including slice labels of the form "1,2,1" with the quotes in them.')
+        return imp                                                   # :2352
+
+    def create_hyper_stack(self, title, width, height, channels, slices, frames, bitdepth):
+        """`createHyperStack`, IJ.java:2364-2372 — the bit-depth hyperstack door.
+
+            ImagePlus imp = createImage(title, width, height, channels*slices*frames, bitdepth);
+            imp.setDimensions(channels, slices, frames);
+            if (channels>1 && bitdepth!=24) imp = new CompositeImage(imp, IJ.COMPOSITE);
+            imp.setOpenAsHyperStack(true);
+
+        Four lines, and two of them differ from the type-string door next door: this one is
+        **always FILL_BLACK** (its delegate is the four-argument `createImage`) and it wraps at
+        **`IJ.COMPOSITE`** where the other defaults to `IJ.COLOR`. So `IJ.createImage(t,
+        "8-bit", w, h, 2, 1, 1)` and `IJ.createHyperStack(t, w, h, 2, 1, 1, 8)` produce the
+        same pixels with different display modes — 2 against 1, measured in the reference's
+        `ij7` and `hyperbd` groups.
+
+        It also never checks memory, because the door it delegates to does not.
+        """
+        from pyfiji.ij1 import composite_image
+
+        imp = self.create_image(title, width, height,
+                                channels * slices * frames, bitdepth)   # :2365
+        imp.set_dimensions(channels, slices, frames)                     # :2366
+        if channels > 1 and bitdepth != 24:                              # :2367
+            imp = composite_image.wrap(imp, composite_image.COMPOSITE)   # :2368
+        imp.open_as_hyperstack = True                                    # :2369
+        return imp                                                       # :2371
+
+    def new_image(self, title, type_string, width, height, depth):
+        """`IJ.newImage`, IJ.java:2378-2385 — `createImage` and then **show**.
+
+            ImagePlus imp = createImage(title, type, width, height, depth);
+            if (imp!=null) { macroRunning = true; imp.show(); macroRunning = false; }
+
+        The `macroRunning` bracket is the interesting part rather than the show: it makes
+        `imp.show()` behave as if a macro were running, which suppresses the
+        "duplicate name" check `NewImage.open` deliberately turns **on**. So the two doors
+        onto a shown new image disagree about titling, in opposite directions.
+
+        Refused at the show, like `new_image.open_image_window` — the image is built and one
+        line remains.
+        """
+        from pyfiji.ij1.image_converter import NotTranscribed
+
+        imp = self.create_image(title, type_string, width, height, depth)   # :2379
+        if imp is None:                                                    # :2380
+            return None
+        raise NotTranscribed(
+            f"IJ.newImage's show (IJ.java:2381-2383) — the image is built "
+            f"({imp.width}x{imp.height}, {imp.bit_depth()}-bit, {imp.stack_size()} slices) "
+            "and what remains is `macroRunning = true; imp.show(); macroRunning = false`. "
+            "The bracket suppresses show()'s duplicate-name check, which "
+            "NewImage.open turns on instead — window_manager's to build.")
 
 
 #: The module-level instance. Swap it to redirect a command's world; see the

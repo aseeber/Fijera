@@ -582,7 +582,7 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Seventy-three standing cautions. A line can be redundant in the original and still worth
+Seventy-nine standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody
@@ -1945,6 +1945,121 @@ fiftieth (a persisted value can be a receipt rather than a cause) with the twist
 file is not a receipt at all: it is a live instruction that something else overrides. The
 correction paid for itself — Fiji's popup row carries the **menu bar's** label, so one
 registration lights all three surfaces and moved two leaves of the ratchet at once.
+
+**Sixtieth: a clamp can be worse than no clamp, when its target is out of range for the thing
+that reads it.** [#93](https://github.com/aseeber/PyFiji/issues/93).
+`NewImage.showDialog`'s `if (staticFillWith<OLD_FILL_WHITE||staticFillWith>FILL_NOISE)
+staticFillWith = FILL_WHITE;` (`:405-406`) reads as a defensive default and is a guaranteed
+crash: `FILL_WHITE` is **4** and the `Fill with:` choice list has **four** entries, so
+`fill[staticFillWith]` at `:410` throws `ArrayIndexOutOfBoundsException` *before* the dialog is
+built — and the static is left at 4, so every later open throws too and `savePreferences` would
+write 4 into the file. An out-of-range `new.fill` preference therefore stops
+`File ▸ New ▸ Image...` from opening at all, permanently. The clamp three lines above it is the
+control that makes this legible rather than a guess: `staticType` clamps to `GRAY8`, which is 0
+and a legal index, so the same author wrote one safe clamp and one fatal one in adjacent lines.
+Generally: a clamp is two vocabularies meeting — the value's and the *consumer's* — and checking
+that the fallback is legal **for the consumer** is a different question from checking that the
+input was in range. The tell is a fallback named after a constant rather than after a position.
+
+**Sixty-first: a *specification* is transcribable where a library is not — and "128 of 132
+agreed" is not evidence that the other four were a near miss.**
+[#93](https://github.com/aseeber/PyFiji/issues/93). `java.util.Random.nextGaussian` ends in
+`StrictMath.sqrt(-2 * StrictMath.log(s)/s)`. `sqrt` is IEEE-required to be correctly rounded so
+Python's agrees by construction; `log` is not, and against `math.log` **128 of the reference's
+132 gaussian bit patterns agreed and 4 did not** — in two *pairs*, one of them off by 2 ulps.
+The pairing is the diagnosis: `nextGaussian` computes two values from one multiplier, so a wrong
+`log` moves both and a wrong draw would move one. What made the fix available rather than a
+divergence is that `StrictMath`'s contract **names fdlibm**, so transcribing
+`__ieee754_log` is following a specification and not modelling a library — the ninth caution's
+line, from the permitted side. And the four were not marginal: over 20,000 uniform doubles the
+two logs differ on about **7%**, so 128 agreeing was a coin flip that landed well 128 times. Two
+habits. When a numeric divergence is small and rare, **measure how often the two disagree at
+all** before pricing a tolerance; a rate near zero and a rate near 7% look identical from four
+failures. And ask whether the thing you are matching is *specified* — a published algorithm is a
+transcription target and a library's output is not.
+
+**Sixty-second: when siblings share a defect's cause, which of them *has* the defect is decided
+by a line that has nothing to do with the cause.**
+[#93](https://github.com/aseeber/PyFiji/issues/93). `NewImage`'s five creators all end
+`if (slices>1) { boolean ok = createStack(...); if (!ok) imp = null; }` — and only
+`createShortImage` and `createFloatImage` throw `NullPointerException` on a memory refusal,
+because only those two have a line **after** the guard (`:305` and `:354`, both pushing a default
+display range). The other three return the null. So the guard is identical in all five and the
+bug is in two, and the discriminator is a display-range convention that has nothing to do with
+memory. Generally: after finding a defect in one of a family, do not ask *"do the siblings share
+the cause"* — they usually do — but *"do the siblings share the line that makes the cause
+observable"*. Reproduce it where it is and not where it could have been; ADR 0005 wants Fiji's
+defects, which means two of five and not five of five. Adjacent to the twelfth caution from the
+other side: there a line looked dead and was live, here a line looks harmless and is what turns
+a null into a throw.
+
+**Sixty-third: a specimen built to make something *fail* must fail on both sides of the port, or
+it measures the desktop.** [#93](https://github.com/aseeber/PyFiji/issues/93).
+`createStack`'s `CHECK_AVAILABLE_MEMORY` arm needs a request that will not fit, and two drafts
+chose one that did. 20000×20000×40 **succeeded** for 8-bit, allocating 16 GB on the way, because
+each creator allocates plane 1 *before* `createStack` runs — so a shape that overflows by being
+enormous in x and y pays for the overflow twice. Then 10000×10000×1000 — 93 GiB — overflowed
+ij1's 26.6 GB `-Xmx` heap and **not** PyFiji's ceiling, which is physical RAM and 128 GB on this
+desktop: same rule, different ceiling, opposite verdict, and the row would have read as a defect
+in the port. Three habits, and the third is the durable one. Keep the *cheap* dimension cheap —
+overflow by slice count, not by area. Check the ceiling on **both** sides rather than on the one
+you measured. And make the row say when it has expired: the survey now computes the request and
+prints `NO SPECIMEN` if `IJ.max_memory()` exceeds it, so a bigger machine gets a named refusal
+rather than a silent pass. Sibling of the forty-fifth (a measurement of a moving target needs a
+manifest) with the target being the *machine* rather than the install.
+
+**Sixty-fourth: a specimen built to defeat two ceilings is the worst thing in the reference to
+run with its guard removed — so bound the *harness*, because the specimen cannot be made safe.**
+[#93](https://github.com/aseeber/PyFiji/issues/93). The sixty-third caution above settled the
+`mem` group's failing shape at 1000×1000×1000000, and every constraint that chose it also made
+it dangerous: the total must exceed both ceilings, and plane 1 must stay inside a signed int
+because each creator allocates it before the check runs — which forces **a million
+one-megabyte slices**. Every one of those allocations individually succeeds, so a build whose
+memory check does not fire **never raises**. It does not fail, it does not time out in any useful
+way, it just keeps going a megabyte at a time. The mutation pass disarmed that check and scored
+it against the suite: it took the desktop down twice, once from `pytest` and once from
+`--compare`, the second time because a killed run had left the mutation live on disk.
+
+There is no safer shape, and that is the point. A request that failed in **one** allocation would
+raise instantly and need no guard, but it needs a plane larger than `Integer.MAX_VALUE` bytes,
+which ij1 cannot allocate at all — so the row would stop measuring the memory check and start
+measuring `NegativeArraySizeException`. Anything that reaches the ceiling by *accumulation*
+thrashes when the guard goes. So the bound belongs in the harness that drives the specimen, and
+it must be a **budget that reports** rather than a skip: `tools/new_image_survey.py`'s
+`_allocation_budget` caps any row at 64 MiB and answers `OVER BUDGET`, which is a row that
+disagrees loudly instead of a row that passes quietly. Two corollaries earned the hard way.
+**Give the guard no input to parse** — a first draft triggered the budget on the row's computed
+size and crashed on the `odd` group, whose whole point is a bit depth `NewImage` cannot size, so
+now it simply always applies. And **put the guard where both doors pass**: the tests reach these
+rows through the survey's own driver, so one budget covers the suite and `--compare` both.
+
+**Sixty-fifth: a stub pinned to a live reading of a moving quantity fails *statistically*, and a
+mutation pass reads that noise as signal.**
+[#93](https://github.com/aseeber/PyFiji/issues/93). A test drove the memory check's strict bound
+with `max_memory = lambda: current_memory() + wanted`, which looks like a ceiling of exactly the
+requested bytes and is not one: `_enough_memory` re-reads `current_memory()` after its `gc`
+(ij1's own shape at `:53-58`), the process's resident set has grown a page by then, and
+`available` lands under `wanted`. It failed on **roughly half of all runs with no mutation
+applied**. The damage was not a red suite, which anyone would have chased — it was **evidence**.
+Two mutants the wayfinder doc had named as expected survivors came back `killed` in two seconds
+each, so the pass appeared to have found tests where it had found a race, and the round's kills
+as a whole became worthless: any of them might have been the flake. A round whose verdicts cannot
+be trusted has to be thrown away and run again, which is the fifty-first caution's neighbour —
+that one is about a run started twice, this one about a run whose *oracle* is nondeterministic.
+So: stub **every** reading the code under test takes, not just the one you were thinking about;
+and when a test is the oracle for evidence, prove the stub is not a race by repeating it, with
+the bound asserted from both sides so the repeats cannot be vacuous.
+
+**And the fifty-fourth caution gets a second instance, on the recipe side.**
+[#93](https://github.com/aseeber/PyFiji/issues/93). `title` sat in the reference's *result*
+columns only — it is what `imp.getTitle()` answers — while the groups passed four different
+titles, so the mirror had no way to know which and **34 rows disagreed about a value the harness
+had chosen**. The distinction the fifty-fourth draws is recipe against reading, and this is the
+case where one cell is **both**: recipe on the way in, reading on the way out. So it belongs in
+both column lists, and the comparison drops it exactly where there was no image to ask — a
+throw, a null, or a group whose door answers a `Stack`. Generally: before diffing a column, ask
+whether the subject could have answered it; and before joining on one, ask whether the harness
+chose it. A cell can need both answers.
 
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**

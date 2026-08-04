@@ -2922,15 +2922,21 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # each. `image_canvas.ROI_POPUP_ROWS`' docstring already said the popup's eight rows are
     # eight leaves and zero commands; this is the first ticket to demonstrate it by moving one,
     # and the arithmetic is where the demonstration shows.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 7 - len(filters3d.ROWS)
+    # **`- 13` as of #93**, `File ▸ New ▸ Image...`, which went to `runs` for the fifth time
+    # running — and this one because `Commands` is a plain `PlugIn` **already registered under
+    # two other labels**, so the term is a row and not a class. It is the first of the
+    # thirteen whose ij1 class no row's `klass` column names: what #93 built is
+    # `ij.gui.NewImage`, which the row reaches through `Commands`' `new` argument, so the
+    # subtraction is one leaf and the build behind it is a whole class the inventory cannot see.
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 8 - len(filters3d.ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 5 + len(filters3d.ROWS), (
+    assert counted["runs"] == RUNNING_ROWS + 6 + len(filters3d.ROWS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
-        "Merge Channels... as of #90, Concatenate... as of #91 and Duplicate... as of #94 "
-        "— that last one twice, on the menu bar and in the ROI popup; every other running "
-        "row predates them")
+        "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
+        "— that one twice, on the menu bar and in the ROI popup — and "
+        "File ▸ New ▸ Image... as of #93; every other running row predates them")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no

@@ -95,6 +95,15 @@ nobody's `klass`. So the row and the call share a mechanism rather than a class:
 `IJ.createImage(..., "16-bit black", ...)` calls then need `IJ.createImage`'s option
 mapping on top of it. Small, but it is one more thing than the map implied.
 
+> **Built by [#93](https://github.com/aseeber/PyFiji/issues/93), and the option mapping was
+> not the small part.** Findings in [`new-image.md`](new-image.md): the two doors disagree
+> about the **default fill** (a bare `"8-bit"` is white and a bare `"16-bit"` is black), the
+> menu row can reach neither `CHECK_AVAILABLE_MEMORY` nor `SIGNED_INT` because `openImage`
+> passes a choice index as the whole options word, and two of the five creators throw
+> `NullPointerException` on a memory refusal where the other three return null. The three
+> call sites get zeros at a display range of 0..65535, and `slices=1` skips the arm that
+> throws.
+
 ### `imp.crop()`'s row is `Duplicate...`, not `Crop`
 
 `ImagePlus.crop()` (`:2549`) is `(new Duplicator()).crop(this)`. `Image ▸ Crop`'s class is
@@ -212,7 +221,7 @@ waits on them or does not, which is
 | `Process ▸ Filters ▸ Gaussian Blur...` | 7 | [#87](https://github.com/aseeber/PyFiji/issues/87) **— built** |
 | `Process ▸ Image Calculator...` | 5 | [#86](https://github.com/aseeber/PyFiji/issues/86) **— built** |
 | `Image ▸ Type ▸ 32-bit` | 4 | [#92](https://github.com/aseeber/PyFiji/issues/92) **— built** |
-| `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) |
+| `File ▸ New ▸ Image...` | 3 | [#93](https://github.com/aseeber/PyFiji/issues/93) **— built** |
 | `Process ▸ Find Maxima...` | 1 | [#85](https://github.com/aseeber/PyFiji/issues/85) |
 | `Process ▸ Filters ▸ Mean 3D...` | 1 | [#88](https://github.com/aseeber/PyFiji/issues/88) **— built** |
 | `Image ▸ Color ▸ Merge Channels...` | 1 | [#90](https://github.com/aseeber/PyFiji/issues/90) **— built** |

@@ -729,15 +729,15 @@ class Duplicator:
         title = imp.title                                          # :57
         new_title = WindowManager.get_unique_name(imp, title)      # :58
         self.default_title = new_title                             # :59
-        # **ij1's `:60` reads `IJ.isMacro()` and this reads `macro_running`**, which is the
-        # exact pair `IJ.macro_running`'s docstring warns about — `isMacro()` is
-        # `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`). PyFiji has no
-        # interpreter, so the second disjunct is permanently false and the two are one
-        # predicate *here*; the substitution is named rather than silent because the day an
-        # interpreter arrives this line has to change with it. The guard is also false on every
-        # measured row on **both** sides — neither instrument goes through `IJ.run` — so
-        # `:478`'s `Macro.getOptions()!=null` is what actually clears the flag under a macro.
-        self.duplicate_stack = static_duplicate_stack and not IJ.macro_running()   # :60
+        # **`IJ.is_macro` and not `macro_running`, as of #93** — the pair
+        # `IJ.macro_running`'s docstring warns about, and this line used to be the one place
+        # the substitution was named instead of made. `isMacro()` is `macroRunning ||
+        # Interpreter.getInstance()!=null` (`IJ.java:440-442`); PyFiji has no interpreter, so
+        # the two are one predicate today and two names, which is what makes an interpreter an
+        # edit rather than a search. The guard is false on every measured row on **both**
+        # sides — neither instrument goes through `IJ.run` — so `:478`'s
+        # `Macro.getOptions()!=null` is what actually clears the flag under a macro.
+        self.duplicate_stack = static_duplicate_stack and not IJ.is_macro()   # :60
         self.ignore_selection = ((static_ignore_selection or ignore_next_selection)
                                  and macro.get_options() is None)  # :61
         # :62 — `!IJ.altKeyDown() || stackSize>1`. `IJ.altKeyDown()` reads a static ij1 sets
