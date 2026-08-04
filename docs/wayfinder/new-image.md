@@ -258,15 +258,14 @@ a **static field initialiser** (`NewImage.java:26-30`) and written by
 `FILL_BLACK`, which is 1 — the one value where the two vocabularies coincide, so the default
 reads correctly under either reading and every other value does not.
 
-## 8. What is refused, and it is four things
+## 8. What is refused, and it is three things
 
-* **`open()` and `IJ.newImage()`.** Both end in `imp.show()`. Transcribed to the point of the
-  show and refusing there, because everything before it is under assertion. What remains is
-  `WindowManager.checkForDuplicateName = true`, the show and a status line — and the flag is the
-  interesting half: it is a static nothing resets, so the first `File ▸ New ▸ Image...` of a
-  session changes how every later window is titled. `IJ.newImage` brackets its show in
-  `macroRunning` instead, which **suppresses** that check — so the two doors onto a shown new
-  image disagree about titling, in opposite directions.
+> **This section used to list five, and two were withdrawn** — `open()` and `IJ.newImage()`,
+> both refused at `imp.show()`. Both refusals rested on claims about
+> `WindowManager.checkForDuplicateName` and `macroRunning` that were **reasoned rather than
+> read**, and reading the tree disproved both. See §10's fifth lesson; the mechanism turned out
+> to be three lines against a subsystem, and both doors are now built.
+
 * **`createIntImage`'s noise fill**, for the reason in §4.
 * **The `label` arm of `IJ.createImage`'s seven-argument door.**
   `HyperStackMaker.labelHyperstack:102-120` fills each plane black and draws a 24 px `SansSerif`
@@ -301,7 +300,7 @@ emptied outright. Pinned over twelve counts in the `trim` group.
 * **`IJ.showProgress`'s seven calls inside `fillNoiseRGB`** (`:254-261`). Nothing reads a
   progress value back, so they are omitted rather than stubbed, and this sentence is the record.
 
-## 10. Four things the instrument taught, now in `measuring.md`
+## 10. Five things the instrument taught, now in `measuring.md`
 
 * **`Macro.getOptions()` gates on the thread's *name*** (`Macro.java:86-95`) — it returns null
   unless the name starts with `Run$_` or `RMI TCP`. Under `jjs` the thread is `main`, so a
@@ -320,7 +319,18 @@ emptied outright. Pinned over twelve counts in the `trim` group.
   titles and `title` was on the *reading* side only, so 34 rows disagreed about a value the
   harness had chosen. It is now both — recipe on the way in, reading on the way out — and the
   survey diffs it only where there was an image to ask.
-* **And the specimen that satisfies the point above is the one that can take the desktop down.**
+* **A refusal's reason is a claim, and two of this ticket's were guesses.** `open()` and
+  `IJ.newImage()` were refused at `imp.show()` on the grounds that
+  `WindowManager.checkForDuplicateName` is *"a static nothing resets"* and that `IJ.newImage`'s
+  `macroRunning` bracket *"suppresses"* the duplicate-name check. Neither survived
+  `measuring.md` §2's own method. `WindowManager.java:325` **does** reset it, one line below the
+  `if`; and grepping all of `ij/` for `macroRunning` finds two readers on that path, neither
+  about names — a 500 ms wait when a locked image refuses a lock (`ImagePlus:207`) and the
+  *save changes?* prompt on close (`ImageWindow:426`). §2 says *measure values, read rules*, and
+  both of these were rules. What it cost was **coverage**: the mechanism was three lines and one
+  already-measured grammar, not a subsystem, so a confident sentence kept two doors refused for
+  no reason. A refusal with a plausible reason attached is the kind nobody re-examines, which
+  makes a wrong reason more expensive here than an admitted *"unknown"* would have been.
   Every constraint that settled the shape at 1000×1000×1000000 — exceed both ceilings, keep plane
   1 inside a signed int — forces **a million one-megabyte allocations**, and each of them
   individually succeeds. So a build whose memory check does not fire never raises: it climbs a
@@ -337,7 +347,7 @@ emptied outright. Pinned over twelve counts in the `trim` group.
 the code.** The first scored 105 and **28 survived**; the triage widened the reference by two
 groups, wrote nine tests, deleted one dead parameter and corrected three docstrings. Rounds two
 and three then produced numbers that had to be **thrown away**, for two reasons worth more than
-the numbers were, and round four re-scored all 31 from scratch: **26 killed, 5 survive.** Read as
+the numbers were, and round four re-scored all 31 from scratch: **26 killed, 5 survive** — plus 12 more on the show path the withdrawn refusals opened up, of which 11 died. Read as
 [#85](https://github.com/aseeber/PyFiji/issues/85)'s caution says to — *a surviving mutant is a
 claim about the specimens first and about the code second* — most of the 28 were the reference's
 fault rather than the transcription's.
@@ -363,6 +373,11 @@ fault rather than the transcription's.
 
 Both are the same shape of mistake — **the instrument was wrong and the readings looked like
 findings** — which is why they are written up here at the same length as the code findings.
+
+And because those two rounds had to be discarded on the strength of a log file nobody else can
+read, round four's verdicts are written out below rather than cited. A mutation pass whose
+evidence lives only in `build/` is a claim, not a measurement — the same standard this doc holds
+the reference tables to.
 
 **Two whole reference groups exist because of it**, and neither would have been thought of
 otherwise:
@@ -413,7 +428,38 @@ the original, and which is which is decided by a constant in a different express
 tested individually, because a test that pinned the red mask would pass, name the wrong cause and
 survive the mutation that matters (#68's rule).
 
-### The residue: five survivors, each with the input that would kill it
+### Round four's verdicts, in full, because the harness is not committed
+
+`build/` is git-ignored — it is the scratch area, and no ticket has committed a mutation
+harness — so a log file is not evidence anybody else can check. The 31 names below are, and each
+one describes its own mutation well enough to re-apply by hand. **26 killed, 5 survived.**
+
+| verdict | mutants |
+|---|---|
+| killed (26) | `getSize` errors with a title · the float ramp divides in float32 · the memory check runs whatever the options say · the memory check never runs · a zero ceiling refuses rather than skipping · the memory bound is `>=` rather than `>` · the write-back happens under a macro too · `CHECK_AVAILABLE_MEMORY` is not added · `isMacro` becomes a fresh predicate · the rejection loop accepts `s == 0` · …accepts `s == 1` · the sqrt(2)/2 split constant moves (both directions) · the `\|f\| < 2**-20` short series is dropped · the `i>0`/`i<=0` groupings are swapped · byte noise clamps instead of redrawing · byte noise's bound is exclusive · `setChannel`'s reset mask keeps the old byte · `setChannel`'s channel-4 shift is 32 · the seed is not narrowed to an int · `invertLut` loses the range it carried · `setOptions` matches a shorter substring · `setOptions` ignores `None` by setting `False` · `deleteLastSlice` raises on an empty stack · the short add drops its clamp · `ImageStack.create` stops overwriting the 16/32 sentinel range |
+| survived (5) | the five in the residue table below |
+
+Three of those kills are new since round one and each cost a reference row rather than a test:
+both directions of the split constant, and the grouping swap. Two more — `if (stack.size()>1)`
+and the `add`/`noise` order — were reported killed by the void rounds and are **not** in the list
+above, because round four put them back where they belong.
+
+### A twelfth mutant on the show path, and the one that survived is the correction itself
+
+Withdrawing the two refusals (§10's fifth lesson) added a branch, so it got its own pass: **12
+mutants, 11 killed.** The survivor is the mistake the correction was about — move
+`checkForDuplicateName`'s reset *inside* the `if`, which is what *"a static nothing resets"*
+would have meant — and it survives for a reason worth having found: the two placements are
+**observationally identical**, because clearing a false flag does nothing. So the correction
+stands (the reset exists, which is what the refusal denied) while the emphasis on *where* it sits
+does not, and the docstring now says so instead of claiming a mechanism.
+
+The mutant that separates the real rule from the redundant detail is the reset moved inside the
+**inner** `if` — reset only when a rename actually happened — and that one is **killed**, by the
+assertion that an armed add of a *non*-colliding title still spends the flag. One line, two
+mutations, and only one of them is about anything.
+
+### The residue: six survivors, each with the input that would kill it
 
 Round four confirmed this table unchanged, and two of its rows are the reason the flake mattered:
 rounds two and three reported `if (stack.size()>1)` and the `add`/`noise` order as **killed**,
@@ -427,8 +473,9 @@ were the race. The list below is what four rounds actually leave standing.
 | `createStack`'s `if (stack.size()>1)` | the loop appends before it checks the escape, so the list always holds ≥ 2; the other arm needs a stack `trim()` has cut down, which is the `OutOfMemoryError` path PyFiji does not have |
 | the noise **size threshold** (10 against 250) | it gates `IJ.showStatus`/`showProgress` only, and neither has an observable in this reference |
 | the three `add`s before the three `noise`s | `add` draws nothing, so interleaving them changes no answer — the *noise* order is what matters and is asserted |
+| `checkForDuplicateName`'s reset being **outside** the `if` (`:325`) | clearing a flag that is already false is a no-op, so the two placements differ on no input. Found by the show path's own pass, below |
 
-All five are named at their lines rather than tested, which is the resolution
+All six are named at their lines rather than tested, which is the resolution
 [#68](https://github.com/aseeber/PyFiji/issues/68) and [#71](https://github.com/aseeber/PyFiji/issues/71)
 arrived at from opposite directions: transcribe the redundant line because ij1 wrote it, say in
 the docstring that it is redundant, and do **not** write a test that asserts it.

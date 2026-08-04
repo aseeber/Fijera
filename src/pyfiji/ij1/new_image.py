@@ -78,6 +78,8 @@ of those rows is.
 """
 from __future__ import annotations
 
+import time
+
 import numpy as np
 
 from pyfiji.ij1 import (byte_processor, color_processor, float_processor, image_processor,
@@ -800,16 +802,31 @@ def open_image_window(title, width, height, n_slices, ntype, options):
             IJ.showStatus(IJ.d2s(…, 2)+" seconds");
         }
 
-    Transcribed **to** the show and refusing there, rather than skipped: the type-to-bit-depth
-    conversion is this method's own arithmetic and `create_image` is already under assertion,
-    so what is missing is one line and it is named. A stub that returned the image without
-    showing it would be a command that appears to work.
+    **Built, and it replaced a refusal whose reason was wrong.** The refusal said
+    `WindowManager.checkForDuplicateName` was *"a static nothing resets"* and that the first
+    `File ▸ New ▸ Image...` of a session would rename every later window. Reading
+    `WindowManager.java:319-326` instead of reasoning about it says the opposite: the flag is
+    cleared at `:325`, **outside** the `if`, by the next image added. It is a one-shot, the
+    mechanism was three lines rather than a subsystem, and `window_manager` already had the
+    unique-name grammar #94 measured. `measuring.md` §2's rule — *measure values, read rules* —
+    is exactly the rule that was broken: this was a rule, and it was guessed.
 
-    `WindowManager.checkForDuplicateName` is the interesting half of the three lines: it makes
-    the *next* `show()` uniquify a title that collides, and it is a static nothing resets — so
-    the first `File ▸ New ▸ Image...` of a session changes how every later window is named.
-    That is `window_manager`'s to build, and this refusal names it.
+    So what remains here is ij1's own three lines, and the interesting one is still the flag:
+    it makes the *next* image added uniquify a title that collides, and `imp.show()` is what
+    adds one. In batch mode `show()` returns before any window exists
+    (`ImagePlus:496-502`), so the flag stays armed and the next *shown* image spends it —
+    ij1's behaviour, not a divergence, and asserted in `window_manager`.
+
+    **The elapsed-time status line is quantised to whole milliseconds**, because
+    `System.currentTimeMillis()` is a long: ij1 divides an integer count of milliseconds by
+    1000.0 and hands that to `d2s(…, 2)`. Written the same way rather than as a float
+    subtraction, so the two decimal places round off the same value.
     """
+    # `ij` for the module-level `d2s` (a `DecimalFormat`, not a method on `IJ`), the same
+    # two-name import `_enough_memory` uses for `max_memory`.
+    from pyfiji.ij1 import ij
+    from pyfiji.ij1.window_manager import WindowManager
+
     bit_depth = 8                                         # :372
     if ntype == GRAY16_TYPE:                              # :373
         bit_depth = 16
@@ -817,15 +834,18 @@ def open_image_window(title, width, height, n_slices, ntype, options):
         bit_depth = 32
     elif ntype == RGB_TYPE:                               # :375
         bit_depth = 24
+    # `:376`. Whole milliseconds, as `System.currentTimeMillis()` gives them — see the docstring.
+    start_millis = int(time.time() * 1000)                # :376
     imp = create_image(title, width, height, n_slices, bit_depth, options)     # :377
     if imp is None:                                       # :378
+        # ij1 is `void` and simply falls out of the `if`; the image is returned here so a
+        # caller can assert what was opened, which `openImage` above already relied on.
         return None
-    raise NotTranscribed(
-        f"NewImage.open's show (:379-382) — the image is built ({imp.width}x{imp.height}, "
-        f"{bit_depth}-bit, {imp.stack_size()} slices) and three lines remain: "
-        "WindowManager.checkForDuplicateName = true, imp.show(), and the elapsed-time "
-        "status line. checkForDuplicateName is a static nothing resets, so it changes how "
-        "every later window is titled — window_manager's to build, not this row's.")
+    WindowManager.check_for_duplicate_name = True          # :379
+    imp.show()                                            # :380
+    IJ.show_status(ij.d2s((int(time.time() * 1000) - start_millis) / 1000.0, 2)
+                   + " seconds")                          # :381
+    return imp
 
 
 # ---------------------------------------------------------------------------

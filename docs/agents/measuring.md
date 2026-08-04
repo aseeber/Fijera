@@ -784,7 +784,7 @@ describes all three, along with the rungs *below* asking the real application â€
 ask a person, ask it for a bigger surface, then a probe of our own â€” plus one that
 sits *above* them all where it exists: **the data's own record**, written by
 whatever produced it (`zstack_index.csv`'s per-file `mean` and `max` settled 68
-files without Fiji or Python being the judge). And the seventy-nine standing cautions that
+files without Fiji or Python being the judge). And the eighty standing cautions that
 attach to them.
 
 One of those is worth carrying into any capture work rather than being looked up: **for

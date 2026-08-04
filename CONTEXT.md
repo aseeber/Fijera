@@ -582,7 +582,7 @@ that would have cost the whole click path. #90's lesson was that a refusal can c
 coverage of everything behind it; this is the same rule from the other side — the arm you
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
-Seventy-nine standing cautions. A line can be redundant in the original and still worth
+Eighty standing cautions. A line can be redundant in the original and still worth
 transcribing, and mutation testing is how you find out which — and #92 adds the sharper
 form: a line can be redundant because the **host language** already does it, which makes
 the survivor evidence about numpy rather than about the transcription. A reference asset nobody
@@ -2049,6 +2049,36 @@ that one is about a run started twice, this one about a run whose *oracle* is no
 So: stub **every** reading the code under test takes, not just the one you were thinking about;
 and when a test is the oracle for evidence, prove the stub is not a race by repeating it, with
 the bound asserted from both sides so the repeats cannot be vacuous.
+
+**Sixty-sixth: a refusal's stated reason is a claim like any other, and a *plausible* wrong one
+costs more coverage than an admitted "unknown" — because nobody re-examines a gap that has a
+confident sentence attached.**
+[#93](https://github.com/aseeber/PyFiji/issues/93). Two arms were refused at `imp.show()`:
+`NewImage.open` and `IJ.newImage`. The reasons given were that
+`WindowManager.checkForDuplicateName` is *"a static nothing resets"*, so the mechanism belonged
+to `window_manager`, and that `IJ.newImage`'s `macroRunning` bracket *"suppresses"* the
+duplicate-name check. Both were **reasoned from the call site rather than read**, and both were
+wrong: `WindowManager.java:325` resets the flag one line below the `if`, and grepping all of
+`ij/` for `macroRunning` finds two readers on that path, neither about names — a 500 ms wait when
+a locked image refuses a lock, and the *save changes?* prompt on close. What the mistake cost was
+not correctness but **scope**: the real mechanism was three lines plus a unique-name grammar
+[#94](https://github.com/aseeber/PyFiji/issues/94) had already measured, so a row that could have
+opened a window stayed refused, and its refusal read as settled.
+
+This is `measuring.md` §2 — *measure values, read rules* — applied to the one place it is easiest
+to skip, because a refusal feels like the end of an investigation rather than a claim inside one.
+Three habits follow. **Read the rule before refusing on it**, since the refusal is the assertion
+that will not be revisited. **Grep for every reader** rather than reasoning from one call site;
+one of these two errors was a missing `grep -rn`. And when the reason really is unknown, **say
+unknown** — a refusal that admits it invites the next reader to look, and one that explains itself
+wrongly forecloses that.
+
+There is a sequel in the same ticket, from the other direction: the *correction* over-claimed too.
+Its docstring made much of the reset sitting **outside** the `if`, and the show path's mutation
+pass showed that placement is observationally identical to inside it, because clearing an
+already-false flag is a no-op. So the reset existing is a fact and where it sits is not, which is
+the twenty-eighth and #68's rules meeting: state the part an input can distinguish, and name the
+rest as redundant instead of implying a mechanism.
 
 **And the fifty-fourth caution gets a second instance, on the recipe side.**
 [#93](https://github.com/aseeber/PyFiji/issues/93). `title` sat in the reference's *result*

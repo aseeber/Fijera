@@ -170,7 +170,16 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: already disposed an AWT dialog is not a clean host for a modal one — plus about 3,000 lines
 #: of transcription for `Duplicator`, `Overlay`, `ImageProcessor.crop` and the `Roi` position
 #: fields ADR 0007 §6's account was missing.
-TRACKED_BYTES = 14_010_332
+#: **#93 moved it 6.1%**, to 14.18 MiB, and the habit held again — the suite was run after
+#: `git add` and this assertion is what it caught, on its own, exactly as #61 said it would.
+#: 572 KB across thirteen files, and **half of it is one table**: `new-image-reference.tsv` is
+#: 281 KB of 934 rows at 44 columns, because `ij.gui.NewImage` is four bit depths times five
+#: fills times seven shapes times three slice counts before any of the five `IJ.createImage`
+#: doors are asked. The rest is 61 KB of transcription for `NewImage` itself, 70 KB of Nashorn
+#: probe, 62 KB of tests, and 19 KB for the two modules a *seedable* noise fill turned out to
+#: need — `java_random` and `strict_math`, the latter being fdlibm's `__ieee754_log` because
+#: `StrictMath`'s contract names it and Python's `math.log` disagreed on 4 of 132 patterns.
+TRACKED_BYTES = 14_871_536
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

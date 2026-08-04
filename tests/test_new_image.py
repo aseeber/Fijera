@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import csv
 import math
+import re
 import pathlib
 import struct
 import sys
@@ -1155,11 +1156,19 @@ def _inventory():
 
 
 def test_every_refusal_names_its_ij1_lines():
-    """Five arms refuse, and each says which lines and what it would need.
+    """Three arms refuse, and each says which lines and what it would need.
 
     A refusal's stated reason is a claim about the evidence (#56's caution), so each of these
     is checked for the citation that makes it falsifiable by opening a file — not merely for
     the fact that it raised.
+
+    **It was five, and two of them were withdrawn** — `NewImage.open`'s show and
+    `IJ.newImage`'s. Both refusals rested on a claim about
+    `WindowManager.checkForDuplicateName` that reading `WindowManager.java:319-326` disproved:
+    the flag is a one-shot cleared at `:325`, not a static nothing resets, and the mechanism was
+    three lines rather than a subsystem. That is the shape to watch for — **a refusal whose
+    reason is a guess can cost more coverage than the thing it refused**, because nobody
+    re-examines a gap that has a confident sentence attached.
     """
     with pytest.raises(NotTranscribed, match=r"fillNoiseInt \(:265-271\)"):
         new_image.create_image("n", 4, 3, 1, 24,
@@ -1174,13 +1183,8 @@ def test_every_refusal_names_its_ij1_lines():
     with pytest.raises(NotTranscribed, match=r"createStack's IntProcessor noise arm"):
         new_image.create_stack(imp, plane, 2, new_image.RGB_TYPE,
                                new_image.FILL_NOISE | new_image.SIGNED_INT)
-    with pytest.raises(NotTranscribed, match=r"NewImage.open's show \(:379-382\)"):
-        new_image.open_image_window("t", 4, 3, 1, new_image.GRAY8_TYPE,
-                                    new_image.FILL_BLACK)
     with pytest.raises(NotTranscribed, match=r"labelHyperstack"):
         IJ.create_image_hyperstack("t", "8-bit label", 4, 3, 1, 2, 1)
-    with pytest.raises(NotTranscribed, match=r"IJ.newImage's show"):
-        IJ.new_image("t", "8-bit", 4, 3, 1)
 
 
 def test_the_five_preference_keys_are_persisted_at_both_ends():
@@ -1230,3 +1234,149 @@ def test_the_alt_arm_of_the_row_refuses_by_name():
             commands.Commands().new()
     finally:
         commands_module.IJ = saved
+
+
+# ---------------------------------------------------------------------------
+# The show, which was two refusals until `WindowManager.java:319-326` was read.
+# ---------------------------------------------------------------------------
+
+def _window_stub():
+    """A stand-in for `ui/main_window.open_image`, doing the one thing under test.
+
+    It replaces the **Qt half** — building a widget — and keeps the ij1 half:
+    `WindowManager.set_current_image(imp)` at `main_window.py:832`, which is PyFiji's
+    `addImageWindow` and therefore where the duplicate-name check is consumed. Dropping that
+    call would make these tests pass against a `show()` that never registered a window, which
+    is `CONTEXT.md`'s forty-fourth caution about identifying the subject with the rule.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    def show(imp):
+        WindowManager.set_current_image(imp)
+        return object()                       # `imp.win`, held opaquely by ij1 and by PyFiji
+
+    return show
+
+
+def test_the_row_opens_a_window_arms_the_flag_and_times_itself(sample_row_state):
+    """`open`, NewImage.java:371-383 — all three lines, and each is separately observable.
+
+    This replaces a refusal. Its stated reason was that
+    `WindowManager.checkForDuplicateName` is *"a static nothing resets"*, so the mechanism
+    belonged to `window_manager` — and `WindowManager.java:325` clears it unconditionally, one
+    line below the `if`. The refusal was a **guess about a rule**, which `measuring.md` §2
+    forbids in exactly these words: measure values, read rules.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    image_plus.show_listener = _window_stub()
+    IJ.logs.clear()
+    imp = new_image.open_image_window("shown", 4, 3, 1, new_image.GRAY16_TYPE,
+                                      new_image.FILL_BLACK)
+    assert imp is not None and imp.bit_depth() == 16, "the type-to-bit-depth map, :373-375"
+    assert imp.win is not None, "imp.show() ran and the listener answered a window (:380)"
+    assert imp in WindowManager.images, "the window was registered, so the row is on screen"
+    # `:379` armed the flag and the show spent it on this very image — so it is false again.
+    assert WindowManager.check_for_duplicate_name is False
+    # `:381`, `IJ.d2s(seconds, 2) + " seconds"`. The elapsed time is ambient, so the shape is
+    # what can be asserted; two decimal places and the word are not.
+    assert re.fullmatch(r"\d+\.\d\d seconds", IJ.statuses[-1]), IJ.statuses
+
+
+def test_a_null_from_the_creators_opens_nothing(sample_row_state):
+    """`:378`'s `if (imp!=null)` — a refused image must not reach the show or the flag.
+
+    The memory refusal is the reachable way to make `createImage` answer null, and the
+    interesting part is that **all three** of the lines behind the guard have to stay unrun:
+    no window, no status line, and — the one a stub would get wrong — the flag left alone, so a
+    failed `File ▸ New ▸ Image...` cannot rename somebody else's window later.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    image_plus.show_listener = _window_stub()
+    saved, saved_current = ij_module.max_memory, ij_module.current_memory
+    IJ.logs.clear()
+    try:
+        ij_module.max_memory = lambda: 1000
+        assert new_image.open_image_window(
+            "refused", 4, 3, 3, new_image.GRAY8_TYPE,
+            new_image.FILL_BLACK | new_image.CHECK_AVAILABLE_MEMORY) is None
+    finally:
+        ij_module.max_memory, ij_module.current_memory = saved, saved_current
+    assert WindowManager.check_for_duplicate_name is False, "never armed, so still false"
+    assert WindowManager.images == (), "nothing was shown"
+    macro.reset_abort()
+
+
+def test_the_duplicate_name_flag_is_a_one_shot_the_next_added_image_spends(sample_row_state):
+    """`checkForDuplicateName`, WindowManager.java:319-326 — five behaviours, one method.
+
+    The refusal this replaced said the flag was *"a static nothing resets"*; `:325` resets it.
+    Everything below follows from the reset existing plus the call site at `:313`, and each is a
+    separate assertion because a mutant can break them one at a time.
+
+    **What is deliberately not asserted** is that `:325` sits *outside* the `if` rather than
+    inside it. The mutation pass showed the two placements differ on no input — clearing an
+    already-false flag is a no-op — so pinning it would be asserting a line that does nothing.
+    What assertion 4 pins instead is the reset firing on an add that did **not** rename, which
+    is observable and which a reset moved inside the *inner* `if` fails.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    def shown(title):
+        imp = image_plus.ImagePlus(title, np.zeros((3, 4), np.uint8))
+        WindowManager.set_current_image(imp)
+        return imp
+
+    first = shown("t")
+    # 1. Armed plus a collision renames, using the grammar #94 measured (`-1` appended).
+    WindowManager.check_for_duplicate_name = True
+    assert shown("t").title == "t-1"
+    # 2. And the flag is spent, so a *second* collision keeps its duplicate title.
+    assert WindowManager.check_for_duplicate_name is False
+    assert shown("t").title == "t", "unarmed, so ij1 allows two windows named the same"
+    # 3. The check runs before the list append (`:313` before `:314`), so an armed add of a
+    #    *unique* title cannot collide with itself and come out renamed.
+    WindowManager.check_for_duplicate_name = True
+    assert shown("fresh").title == "fresh"
+    # 4. ...but that add still spent the flag — which is the one-shot's sharp edge: arm it and
+    #    let anything else be added first, and that image is the one uniquified.
+    assert WindowManager.check_for_duplicate_name is False
+    # 5. A null image never consumes it (`addImageWindow:312` returns first), and neither does
+    #    a *switch* to an image already in the list — only an add is `addImageWindow`.
+    WindowManager.check_for_duplicate_name = True
+    WindowManager.set_current_image(None)
+    assert WindowManager.check_for_duplicate_name is True, "null returned before the check"
+    WindowManager.set_current_image(first)
+    assert WindowManager.check_for_duplicate_name is True, "a switch is not an add"
+
+
+def test_the_two_shown_doors_disagree_about_titling_and_not_for_the_reason_first_written(
+        sample_row_state):
+    """`NewImage.open:379` against `IJ.newImage:2381-2383` — one arms the flag, one does not.
+
+    The first reading of this said `IJ.newImage`'s `macroRunning` bracket *"suppresses show()'s
+    duplicate-name check"*. Grepping `ij/` for `macroRunning` — `measuring.md` §2's whole-tree
+    rule — finds two readers on this path and neither concerns names: `ImagePlus:207` waits
+    500 ms when a locked image refuses a lock, and `ImageWindow:426` suppresses the *save
+    changes?* prompt. The difference is only that one door sets the flag.
+
+    So the observable is this: the same collision, through the two doors, comes out renamed one
+    way and duplicated the other. Which is a *sharper* claim than the one it replaces, and
+    testable, where "suppresses" was neither.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    image_plus.show_listener = _window_stub()
+    image_plus.ImagePlus("clash", np.zeros((3, 4), np.uint8))
+    WindowManager.set_current_image(image_plus.ImagePlus("clash",
+                                                        np.zeros((3, 4), np.uint8)))
+    # The menu row's door arms the flag, so the colliding title is uniquified.
+    through_open = new_image.open_image_window("clash", 4, 3, 1, new_image.GRAY8_TYPE,
+                                              new_image.FILL_BLACK)
+    assert through_open.title == "clash-1"
+    # `IJ.newImage` never arms it, so the collision stands.
+    through_ij = IJ.new_image("clash", "8-bit", 4, 3, 1)
+    assert through_ij.title == "clash", "no flag, no rename — and two windows named alike"
+    # The bracket is restored to false either way, because `:2383` clears rather than restores.
+    assert IJ.macro_running() is False

@@ -48,6 +48,13 @@ class WindowManagerState:
         self._current = None
         #: WindowManager.java:29 — `tempImageTable`, keyed by thread.
         self._temp: dict = {}
+        #: `WindowManager.java:17` — `public static boolean checkForDuplicateName`, and it is
+        #: **public because its writers are elsewhere**: six of them, in `NewImage.open`,
+        #: `Opener`, `Clipboard` twice, `HyperStackMaker` and `URLOpener` twice. Every one sets
+        #: it `true` immediately before an `imp.show()`, and none of them ever sets it false —
+        #: `_consume_check_for_duplicate_name` does that, which is why this is a **one-shot**
+        #: and not a mode. Added by #93, whose row is one of the six writers.
+        self.check_for_duplicate_name = False
 
     # -- WindowManager.getCurrentImage, WindowManager.java:96-105 ----------
     @property
@@ -85,7 +92,63 @@ class WindowManagerState:
         Undo.reset()                                      # :48
         self._current = imp
         if imp is not None and imp not in self._images:
-            self._images.append(imp)
+            # `addImageWindow:310-316`, whose first act is the duplicate-name check and whose
+            # second is the list append. **This branch is that method**: ij1 reaches
+            # `setCurrentWindow` from inside `addImageWindow`, so PyFiji's one method is their
+            # collapse, and an image already in the list is a *switch* rather than an add — which
+            # is why the check sits in here rather than at the top. See the method below for why
+            # the order within the branch is load-bearing.
+            self._consume_check_for_duplicate_name(imp)   # :313
+            self._images.append(imp)                      # :314
+
+    def _consume_check_for_duplicate_name(self, imp):
+        """`checkForDuplicateName(ImagePlus)`, WindowManager.java:319-326 — a **one-shot**.
+
+            static void checkForDuplicateName(ImagePlus imp) {
+                if (checkForDuplicateName) {
+                    String name = imp.getTitle();
+                    if (isDuplicateName(name))
+                        imp.setTitle(getUniqueName(name));
+                }
+                checkForDuplicateName = false;
+            }
+
+        Three things here, and #93 got two of them wrong by reasoning instead of reading — the
+        refusal it replaced said *"a static nothing resets"*, which is the opposite of `:325`.
+
+        * **The reset happens on any armed add, not only on one that renamed.** That is the
+          load-bearing part, and it is what makes this a one-shot: arm the flag, add an image
+          whose name does *not* collide, and the flag is spent anyway. So it can be spent on the
+          **wrong** window — a writer sets it, and if anything else is added first that image is
+          the one that had the chance to be uniquified. Six writers all set it immediately before
+          their own `show()`, which is what makes that safe in practice rather than by
+          construction.
+
+          `:325` sitting *outside* the `if` rather than inside it is **not** observable, and the
+          mutation pass is what established that: clearing a flag that is already false is a
+          no-op, so the two placements differ on no input. Transcribed at ij1's position and
+          named here as redundant rather than tested, which is #68's rule — a test pinning the
+          placement would pass, claim a mechanism, and survive the mutation that matters (the
+          reset moving inside the *inner* `if`, which is killed).
+        * **The check runs before the list append** (`:313` before `:314`), and it has to:
+          `isDuplicateName` walks the image list, so an image added first would always collide
+          with itself and every shown image would come out renamed.
+        * **A null image never consumes it** — `addImageWindow:312` returns before the call —
+          so `set_current_image(None)` leaves the flag armed. Transcribed as the `is not None`
+          in the caller's condition.
+
+        **`show()`'s batch-mode arm never reaches here**, because ij1 returns at
+        `ImagePlus:502` before any window is made. So a headless `NewImage.open` arms the flag
+        and nothing disarms it, and the next image *shown* in that session is the one renamed.
+        That is not a divergence — it is ij1's behaviour, reachable in ij1 the same way — and it
+        is the one case where the flag really does outlive its writer. Asserted, in
+        `test_the_duplicate_name_flag_is_a_one_shot_the_next_added_image_spends`.
+        """
+        if self.check_for_duplicate_name:                 # :320
+            name = imp.title                              # :321
+            if self.is_duplicate_name(name):              # :322
+                imp.set_title(self.get_unique_name(name))  # :323
+        self.check_for_duplicate_name = False             # :325
 
     @property
     def temp_current_image(self):

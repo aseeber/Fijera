@@ -1071,25 +1071,32 @@ class Ij:
             ImagePlus imp = createImage(title, type, width, height, depth);
             if (imp!=null) { macroRunning = true; imp.show(); macroRunning = false; }
 
-        The `macroRunning` bracket is the interesting part rather than the show: it makes
-        `imp.show()` behave as if a macro were running, which suppresses the
-        "duplicate name" check `NewImage.open` deliberately turns **on**. So the two doors
-        onto a shown new image disagree about titling, in opposite directions.
+        **The two doors do differ about titling, and #93's first reading had the reason
+        wrong.** It claimed the `macroRunning` bracket *"suppresses show()'s duplicate-name
+        check"*. It does not: grepping `ij/` for `macroRunning` finds two readers on this path
+        and neither is about names — `ImagePlus:207` waits 500 ms when a *locked* image refuses
+        a lock, and `ImageWindow:426` suppresses the *save changes?* prompt on close. The real
+        difference is plainer: `NewImage.open` sets `WindowManager.checkForDuplicateName` and
+        this door **does not**, so a collision here keeps its duplicate title. One door arms the
+        flag; the other simply doesn't.
 
-        Refused at the show, like `new_image.open_image_window` — the image is built and one
-        line remains.
+        What the bracket does reach is `IJ.isMacro()`, which `ImagePlus.show`'s batch-mode
+        condition reads as `(IJ.isMacro() && ij==null)` — so in a *headless* JVM this door pushes
+        its own show down the batch path. **In PyFiji that conjunct is unreachable** for the
+        reason `show`'s docstring gives: `macro_running` is set by `executer.run`, which is not
+        headless, and there is no interpreter. So the bracket is transcribed with no observable
+        here, and this is the sentence saying so rather than a line that looks load-bearing.
+
+        `macroRunning = false` at `:2383` is an **unconditional** clear, not a restore, so
+        calling this from inside something that had set it leaves it false. ij1's, kept.
         """
-        from pyfiji.ij1.image_converter import NotTranscribed
-
         imp = self.create_image(title, type_string, width, height, depth)   # :2379
         if imp is None:                                                    # :2380
             return None
-        raise NotTranscribed(
-            f"IJ.newImage's show (IJ.java:2381-2383) — the image is built "
-            f"({imp.width}x{imp.height}, {imp.bit_depth()}-bit, {imp.stack_size()} slices) "
-            "and what remains is `macroRunning = true; imp.show(); macroRunning = false`. "
-            "The bracket suppresses show()'s duplicate-name check, which "
-            "NewImage.open turns on instead — window_manager's to build.")
+        self._macro_running = True                                         # :2381
+        imp.show()                                                         # :2382
+        self._macro_running = False                                        # :2383
+        return imp
 
 
 #: The module-level instance. Swap it to redirect a command's world; see the
