@@ -85,6 +85,29 @@ authors can settle in one commit what no amount of reading can:
 [Ask the smFRETanalyzer authors for a LICENSE file](https://github.com/aseeber/PyFiji/issues/97)
 holds it.
 
+### Asked and answered on 2026-08-04 — in person, and about use rather than about the file
+
+**The answer did not arrive in the repository.** `aseeber`, who knows the author personally,
+reports that Hazen Babcock — smFRETanalyzer's sole committer — asked for the plugin to be used
+as a trial PyFiji plugin. So the grant comes from the rights holder, by the one route this
+section said was open, and #97 is closed on `aseeber`'s direction rather than on a commit.
+
+**What that settles is the whole of what this map needs.** ADR 0019 §4 allowed the port to be
+written and run under *either* reading and held back only publishing. The grant turns writing and
+running from a working assumption into a permission from the person who can give one, so the
+map's destination — discovery, registration, and three stages end to end on the lab's own data —
+is clear of this question entirely.
+
+**What it does not change is a single measured fact above.** The repository still has no
+`LICENSE` file, GitHub still reports `"license": null`, and the pom still declares the Unlicense
+from inside a file of archetype placeholders. A personal grant for one use is not a licence and
+does not travel with a copy — an artifact handed to a third party still arrives carrying no
+terms. So the residue sits exactly where
+[#98](https://github.com/aseeber/PyFiji/issues/98) already put it: *"the home decides how much
+the licence question costs"*, and it costs nothing on the local arm and the same as before on the
+public-commit arm. ADR 0019's own trigger — escalate to whoever owns legal/IP before the port
+reaches anyone outside this work — is what governs there, and a closed ticket does not retire it.
+
 ## 2. `getSpotOverlay`, which is BSD 2-clause and is copied nearly verbatim
 
 The comment retained above `smFRETSpotFinder.java:230` names the author, the copyright and the
@@ -309,7 +332,7 @@ but for as long as a result traces back through TurboReg, presenting it carries 
 
 | Code | Route into Python | Notice owed |
 |---|---|---|
-| smFRETanalyzer's own code (the great majority) | direct translation | none if the Unlicense governs; unresolved otherwise |
+| smFRETanalyzer's own code (the great majority) | direct translation | none for writing and running it — the author granted that in person (§1). Redistribution terms are still unstated |
 | `getSpotOverlay` | direct translation | **yes** — BSD-2 notice + canonical text |
 | `saveTempImageFile` | **not ported at all** — no temp file survives | none |
 | TurboReg's affine | reimplemented from the 1998 paper, verified against measured output | citation while in use; no code notice |
@@ -324,8 +347,10 @@ notices](https://github.com/aseeber/PyFiji/issues/98) holds that.
 
 ## What this does not say
 
-- **It does not decide whether the Unlicense governs smFRETanalyzer.** That is a legal
-  judgement over an authors' declaration with no file behind it, and the answer is to ask.
+- **It does not decide whether the Unlicense governs smFRETanalyzer**, and neither does §1's
+  answer. That is still a legal judgement over an authors' declaration with no file behind it.
+  What the author granted in person is permission to *use* the plugin as a trial PyFiji plugin,
+  which is the only thing this map needs; what a redistributed copy would carry is unstated.
 - **It does not claim four lines of `FileSaver` glue are protected expression.** It removes
   the need to decide.
 - **It says nothing about the *other* direction** — whether PyFiji's own transcription of

@@ -96,6 +96,10 @@ so until [#97](https://github.com/aseeber/PyFiji/issues/97) is answered the port
 specimen and the TurboReg jar already live. That keeps the map moving on the only question the
 licence actually gates.
 
+> **#97 is answered and closed — read the addendum below before relying on this section.** The
+> answer was a personal grant to *use* the plugin, not a `LICENSE` file, so this section's first
+> half is now a permission and its second half stands exactly as written.
+
 ## Consequences
 
 - **[#84](https://github.com/aseeber/PyFiji/issues/84) inherits a hard constraint**: the affine
@@ -103,7 +107,8 @@ licence actually gates.
   the reference run is now a requirement, not sequencing.
 - **[#97](https://github.com/aseeber/PyFiji/issues/97) exists and is HITL.** Contacting a third
   party is a person's action in their own name; an agent must not open it. The evidence and a
-  drafted ask are on the ticket.
+  drafted ask are on the ticket. **Closed 2026-08-04 — and the person, not the agent, is how it
+  closed: see the #97 addendum.**
 - **[#98](https://github.com/aseeber/PyFiji/issues/98) exists**, because the notice obligation has
   no home until the port does — and a fixture-only port pulls a toy plugin back into the test
   suite, which this map's Notes deliberately refused.
@@ -149,3 +154,48 @@ when *they* copied it. Dropping an attribution to save a line is the wrong trade
 consent"* implies consent is obtainable. Not taken: the port does not need to be a derivative,
 so there is nothing to ask for. Revisit only if the paper turns out to be an insufficient
 description, which #84 will discover if true.
+
+## Addendum, #97: the author answered in person, which settles use and not redistribution
+
+[Ask the smFRETanalyzer authors for a LICENSE
+file](https://github.com/aseeber/PyFiji/issues/97) is closed. It did not close the way §4
+imagined — by a commit adding a file — and the difference is the whole content of this addendum.
+
+**What arrived.** `aseeber`, who knows the author personally, reports that Hazen Babcock — the
+plugin's sole committer — asked for the plugin to be used as a trial PyFiji plugin. That is a
+grant from the rights holder, from the only party §4 said could give one, and #97 is closed on
+`aseeber`'s direction. `provenance.md` §1 carries it with the measured facts it does not disturb.
+
+**§4's first half is now stronger than a working assumption.** *"The port may be written and
+run under either reading"* was a bet that neither reading forbade it. It is now a permission.
+Every stage of [the plugin-mechanism map](https://github.com/aseeber/PyFiji/issues/77) — a `.py`
+discovered under `plugins/`, registered, and run end to end on the lab's own data — is clear of
+this question, and it was always the half of §4 that gated the destination.
+
+**§4's second half stands, and closing the ticket does not retire it.** *"Publishing it needs
+the first [reading]"* turned on what a **redistributed artifact** carries, and none of the three
+facts behind that moved: no `LICENSE` file at
+[`TJHaLab/smFRETanalyzer`](https://github.com/TJHaLab/smFRETanalyzer), `"license": null` from
+GitHub's own endpoint, and an Unlicense declaration inside a pom of unedited archetype
+placeholders. A personal grant for one use is not a licence and does not travel with a copy. So
+the boundary §4 drew is unchanged; only the reason for standing on the near side of it is — not
+*"we have not asked yet"* but *"what we were given covers this use"*.
+
+**Where the residue lives, and it is not here.**
+[#98](https://github.com/aseeber/PyFiji/issues/98) already framed it correctly — *"the licence
+question does not decide the home; the home decides how much the licence question costs"* — and
+this grant sharpens its second point rather than answering it. A port kept behind
+`PYFIJI_FIXTURE_DIR` with the specimen and the TurboReg jar costs nothing, and now costs nothing
+for a better reason. A port committed anywhere public costs exactly what it did before, and the
+Consequences' standing trigger is what governs that arm: **escalate to whoever owns legal/IP
+before the port reaches anyone outside this work.** A closed #97 is not that escalation.
+
+**One thing this addendum deliberately does not do**: change this ADR's status, or record that
+the Unlicense governs. Nothing measured supports that, and §4 named the question a legal
+judgement rather than answering it — which is still the right shape for it.
+
+**The drafted ask carried two smaller notes that were never sent**, and both are obligations of
+this ADR rather than of the ticket, so closing #97 drops neither. `get_spot_overlay`'s BSD-2
+notice and canonical SPDX text are §3. TurboReg's citation — Thévenaz, Ruttimann & Unser, *IEEE
+Trans. Image Processing* 7(1):27-41 (1998) — is live in the Consequences while the reference
+pipeline uses it.
