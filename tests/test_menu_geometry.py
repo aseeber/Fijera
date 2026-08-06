@@ -2022,13 +2022,605 @@ def test_check_runs_the_origin_sweep_over_both_references_before_the_qt_comparis
     monkeypatch.setattr(mt, "report_check", lambda *a, **k: True)
     monkeypatch.setattr(mt, "report_origins",
                         lambda paths, **k: calls.append(k["geometry"]) or True)
+    monkeypatch.setattr(mt, "report_parks",
+                        lambda paths, **k: calls.append(mt.PARKED_GEOMETRY) or True)
     assert mt.main(["--check"]) == 0
-    assert calls == [mt.GEOMETRY, mt.DRIVEN_GEOMETRY]
+    assert calls == [mt.GEOMETRY, mt.DRIVEN_GEOMETRY, mt.PARKED_GEOMETRY]
 
     calls.clear()
     assert mt.main(["--origins"]) == 0, "and on its own, without the Qt half"
-    assert calls == [mt.GEOMETRY, mt.DRIVEN_GEOMETRY]
+    assert calls == [mt.GEOMETRY, mt.DRIVEN_GEOMETRY, mt.PARKED_GEOMETRY]
 
     monkeypatch.setattr(mt, "report_origins", lambda paths, **k: False)
     assert mt.main(["--origins"]) == 1, "a disagreeing sweep fails the command"
     assert mt.main(["--check"]) == 1
+    # And the parked half is its own gate: with the two un-parked sweeps green, a parked round
+    # that disagrees still fails the command. It has to be, because the branches only it
+    # evidences are exactly the ones no other sweep can report on.
+    monkeypatch.setattr(mt, "report_origins", lambda paths, **k: True)
+    monkeypatch.setattr(mt, "report_parks", lambda paths, **k: False)
+    assert mt.main(["--origins"]) == 1
+    assert mt.main(["--check"]) == 1
+
+
+# ======================================================================================
+# THE THREE CORNERS FIJI'S OWN TREE AT ONE PARK CANNOT REACH ([#112])
+#
+# #111's census ended in three residues, and every one of them was a fact about where the
+# frame **sat** rather than about the rule: two of the six branch combinations had no
+# specimen, and neither the horizontal `>` nor the clamp's own `if y < screen[1]` had a
+# reading on its boundary. `--parks` drives the whole round at six solved positions in one
+# launch, and all three close. The rule needed no change.
+#
+# [#112]: https://github.com/aseeber/PyFiji/issues/112
+# ======================================================================================
+
+#: Submenus per park, and how many parks. Same tree at six positions, so the count is the
+#: driven round's every time -- a park that came back short would be a lost popup rather than
+#: a smaller tree, which is why this is asserted per park and not as a total.
+PARKED_SUBMENUS, PARKED_PARKS = 107, 6
+
+#: The union census in **distinct submenus** rather than in readings, over the six parks and
+#: the two un-parked references. A subject measured at four parks counts once: over eight
+#: rounds a cell holding seven readings could be one popup seven times, which is the number
+#: that looks like coverage and is not. Both of #111's empty cells are filled.
+UNION_SUBJECTS = {("right", "down"): 84, ("right", "up"): 12,
+                  ("right", "monitor-bottom"): 4, ("flip-left", "down"): 32,
+                  ("flip-left", "up"): 6, ("flip-left", "monitor-bottom"): 2}
+
+#: The six submenus that reach `flip-left+up` -- no room to the right *and* no room below, the
+#: interaction `dropdown_origin`'s third branch made worth measuring rather than assuming.
+FLIP_LEFT_UP = ("Analyze > QuickPALM", "Help > Examples > JavaScript",
+                "Help > Examples > Macro", "Image > Stacks > Tools ",
+                "Plugins > Labkit > Macro Recordable", "Plugins > Process")
+
+#: The two that reach `flip-left+monitor-bottom`, and there is no third -- see
+#: `test_no_submenu_shorter_than_the_clamp_threshold_can_reach_the_clamp_at_any_park`.
+FLIP_LEFT_CLAMP = ("Help > Examples > JavaScript", "Plugins > Process")
+
+#: What kills each loosened comparison, over all 852 measured origins. The x boundary and the
+#: clamp guard had no specimen anywhere before the parks; the y one is #111's single popup,
+#: now read in six rounds rather than two.
+BOUNDARY_SPECIMENS = {
+    "loose_x": ("Analyze > Local Thickness", "Help > About Plugins", "Help > Examples",
+                "Help > Examples > JavaScript", "Help > Examples > Macro",
+                "Plugins > Examples", "Plugins > HDF5", "Plugins > Macros"),
+    "loose_y": (STRICTNESS_SPECIMEN,),
+    "loose_clamp": ("Edit > Selection", "File > Save As", "Help > Examples > JavaScript",
+                    "Plugins > Process"),
+}
+
+
+def _parked_cases():
+    """`{park: {index_path: (name, parent, item, size, screen, at)}}` for the parked sweep."""
+    out = {}
+    by_park = mt.read_parked_reference(REPO / mt.PARKED_GEOMETRY, REPO / mt.PARKED_ROWS)
+    for park, (popups, rows, _unreached) in by_park.items():
+        cases = {}
+        for index_path in popups:
+            if "." not in index_path:
+                continue
+            case = mt.origin_case(popups, rows, index_path)
+            if case is not None:
+                cases[index_path] = (popups[index_path]["path"],) + case
+        out[park] = cases
+    return out
+
+
+def _every_reading():
+    """Every measured origin there is: six parks plus both un-parked references."""
+    for park, cases in _parked_cases().items():
+        for case in cases.values():
+            yield (park,) + case
+    for geometry, rows_path in _both_references():
+        for case in _origin_cases(geometry, rows_path).values():
+            yield (geometry,) + case
+
+
+def test_every_submenu_origin_at_every_park_is_where_submenu_origin_says():
+    """852 measured origins, over eight rounds, and the rule needed no change for any of them.
+
+    #111 held `submenu_origin` to the 210 the two committed references already carried. This
+    adds 642 more, taken with the frame at six positions solved for the branches Fiji's tree at
+    one park cannot reach — so the claim is no longer *the rule holds where Fiji happens to
+    sit*, it is the rule holding in all six of its branch combinations.
+
+    The count is asserted per park rather than as a total, because the interesting failure is a
+    park that came back short: 107 every time means the same tree was walked six times, and a
+    round of 103 would be four lost popups wearing a smaller number.
+    """
+    parked = _parked_cases()
+    assert len(parked) == PARKED_PARKS
+    assert {park: len(cases) for park, cases in parked.items()} \
+        == {f"{px},{py}": PARKED_SUBMENUS for (px, py), _why in mt.PARKS}
+    bad = {}
+    for where, name, parent, item, size, screen, at in _every_reading():
+        if fm.submenu_origin(parent, item, size, screen) != at:
+            bad[(where, name)] = (fm.submenu_origin(parent, item, size, screen), at)
+    assert bad == {}
+    assert sum(1 for _ in _every_reading()) == 852 \
+        == PARKED_PARKS * PARKED_SUBMENUS + sum(SUBMENU_ORIGINS.values())
+
+
+def test_the_parks_fill_both_interaction_cells_so_no_combination_is_unevidenced():
+    """The residue #111 named first, closed — and the answer is that the axes are independent.
+
+    `submenu_origin` is two independent `if`s, so its docstring's four-row table is really a
+    2x3 product and Fiji's tree at one park reaches four cells. Both empty ones are filled here,
+    and that was worth a launch rather than an assumption: `dropdown_origin`'s third branch
+    turned out to move **both** coordinates ([#108]) — a rule that looked like two independent
+    axes right up to the case that needed both. This one is not like that. With no room on
+    either axis each axis takes its own fallback and nothing else happens.
+
+    Counted in **distinct submenus**, because over eight rounds a readings count cannot tell six
+    specimens from one specimen measured six times.
+
+    [#108]: https://github.com/aseeber/PyFiji/issues/108
+    """
+    subjects = {}
+    for _where, name, parent, item, size, screen, _at in _every_reading():
+        subjects.setdefault(mt.origin_arms(parent, item, size, screen), set()).add(name)
+    filled = {arms: names for arms, names in subjects.items() if "ambiguous" not in arms}
+    assert {arms: len(names) for arms, names in filled.items()} == UNION_SUBJECTS
+    assert set(filled) == {(x, y) for x in mt.ORIGIN_X_ARMS for y in mt.ORIGIN_Y_ARMS}
+    assert not NO_SPECIMEN - set(filled), "both cells #111 could not reach now have specimens"
+    assert tuple(sorted(filled[("flip-left", "up")])) == FLIP_LEFT_UP
+    assert tuple(sorted(filled[("flip-left", "monitor-bottom")])) == FLIP_LEFT_CLAMP
+    # And #111's claim about the un-parked references is unchanged rather than superseded: the
+    # cells are empty *there*, which is the reading those two files support and all they do.
+    for geometry, rows_path in _both_references():
+        one = {mt.origin_arms(p, i, s, m)
+               for _n, p, i, s, m, _at in _origin_cases(geometry, rows_path).values()}
+        assert not NO_SPECIMEN & one
+
+
+def test_all_three_comparisons_are_settled_by_specimens_that_land_on_the_boundary():
+    """`>` against `>=`, and `<` against `<=`, asked of all three by running the mutants.
+
+    #111 could settle only the vertical one: nothing in Fiji's tree at its park landed on the
+    monitor's right edge, and no mirror landed on its top, so a `>=` and a `<=` agreed with all
+    210 readings and both stayed residues. Parking the frame is what makes the specimen exist,
+    and each of the three is now killed by readings of the real application:
+
+    * **the horizontal `>`** by eight submenus whose right edge lands exactly on 2560 — Windows
+      keeps them where the main rule put them, where a `>=` flips them left;
+    * **the vertical `>`** by `Plugins ▸ Labkit ▸ Macro Recordable`, in six of the eight rounds;
+    * **the clamp's own `<`** by four whose mirror lands exactly on the monitor's top — Windows
+      keeps the mirror at y=0, where a `<=` would clamp them to the monitor's bottom instead.
+
+    `Help ▸ Examples ▸ JavaScript` parked at 1609,539 settles two of the three at once, at
+    (2382, 0): its right edge lands on 2560 and its mirror lands on 0. Which is also why the
+    subject lists overlap rather than partition.
+    """
+    def variant(parent, item, size, screen, loose_x=False, loose_y=False,
+                loose_clamp=False):
+        width, height = size
+        inset = fm.POPUP_CLIENT_INSET
+        x = item[2] - inset
+        if (x + width >= screen[2]) if loose_x else (x + width > screen[2]):
+            x = parent[0] + inset - width
+        y = item[1] - inset
+        if (y + height >= screen[3]) if loose_y else (y + height > screen[3]):
+            y = item[3] + inset - height
+            if (y <= screen[1]) if loose_clamp else (y < screen[1]):
+                y = screen[3] - height
+        return x, y
+
+    readings = list(_every_reading())
+    # With every comparison left strict the variant agrees everywhere, so each kill below is
+    # the loosened comparison and not the rewrite.
+    assert all(variant(p, i, s, m) == at for _w, _n, p, i, s, m, at in readings)
+    killed, rounds = {}, {}
+    for which in BOUNDARY_SPECIMENS:
+        names, wheres = set(), set()
+        for where, name, parent, item, size, screen, at in readings:
+            if variant(parent, item, size, screen, **{which: True}) != at:
+                names.add(name)
+                wheres.add(where)
+        killed[which] = tuple(sorted(names))
+        rounds[which] = wheres
+    assert killed == {k: tuple(v) for k, v in BOUNDARY_SPECIMENS.items()}
+    # The vertical specimen is a property of the tree rather than of a park, so it turns up in
+    # six of the eight rounds; the other two are properties of a park and turn up in one each.
+    parks = {f"{px},{py}" for (px, py), _why in mt.PARKS}
+    assert len(rounds["loose_y"]) == 6 and not rounds["loose_y"] <= parks
+    # And these two are properties of a *park*, so no un-parked reference kills either — which
+    # is #111's finding restated from the other side, and the reason the launch was owed. Five
+    # parks carry the eight x specimens and four carry the four clamp ones, because a park that
+    # puts one submenu's right edge on 2560 can do it for two at once.
+    assert rounds["loose_x"] <= parks and len(rounds["loose_x"]) == 5
+    assert rounds["loose_clamp"] <= parks and len(rounds["loose_clamp"]) == 4
+    # And the one popup that settles two comparisons at once, named rather than left implicit.
+    assert (set(BOUNDARY_SPECIMENS["loose_x"]) & set(BOUNDARY_SPECIMENS["loose_clamp"])
+            == {"Help > Examples > JavaScript"})
+
+
+def test_no_submenu_shorter_than_the_clamp_threshold_can_reach_the_clamp_at_any_park():
+    """Why `flip-left+monitor-bottom` has two specimens and no amount of searching finds a third.
+
+    This is the honest form of *no specimen*: a bound, not a report of how hard somebody looked.
+    The clamp is reached only when the mirror fails (`item_bottom + inset - height < screen[1]`)
+    and the mirror is only computed when the main rule overflowed (`item_top - inset + height >
+    screen[3]`). With a 26 px parent row those two cross at `item_top = 707` — so no submenu
+    shorter than **737 px** can take the clamp wherever the frame is parked.
+
+    Seven of the 107 qualify, and both of the cell's specimens are among them. The other five
+    are not a gap in the sweep: four hang off `File`, `Edit` and `Image`, the leftmost bar
+    labels, and would need the frame parked past x=2101 for the submenu to overrun the monitor's
+    right edge as well — outside the box the sweep is allowed, which is the frame wholly on the
+    primary monitor because the second screen is at 150% and would supply the wrong monitor rect.
+    """
+    item_h, inset, screen_b = fm.POPUP_ITEM_H, fm.POPUP_CLIENT_INSET, 1440
+    # The threshold, derived here rather than quoted: the smallest height for which some item
+    # top satisfies both conditions at once.
+    needed = min(max(screen_b + 1 + inset - top, top + item_h + inset + 1)
+                 for top in range(screen_b + 1))
+    assert needed == mt.CLAMP_NEEDS_HEIGHT == 737
+    tall = {name for _w, name, _p, _i, size, _s, _a in _every_reading()
+            if size[1] >= needed}
+    assert len(tall) == 7
+    assert set(FLIP_LEFT_CLAMP) <= tall
+    # Nothing shorter reaches the clamp in any of the eight rounds, which is the claim the bound
+    # is for -- the arm is available to seven submenus and taken by six.
+    took = {name for _w, name, p, i, s, m, _a in _every_reading()
+            if mt.origin_arms(p, i, s, m)[1] == "monitor-bottom"}
+    assert took <= tall and len(took) == 6
+
+
+def test_the_control_park_reproduces_the_driven_reference_and_nothing_changed_size():
+    """The sweep's two controls, which ride inside it rather than being appealed to.
+
+    `PARKS`' first entry is the park `menu-geometry-driven.tsv` was taken at, so that round has
+    to reproduce it — all 115 origins, not only the 107 submenus. That is what says moving
+    somebody else's top-level window with `SetWindowPos` is the same move `ij.setLocation` made:
+    if AWT and Win32 disagreed about where the frame was, every park below would be measuring an
+    offset desktop while agreeing with itself, and nothing else here would notice.
+
+    And a popup's **size** is a function of its labels, its accelerators and the monitor's
+    height, none of which a park touches — so 115 popups agreeing across six rounds is the sweep
+    saying it measured one tree six times, and it is a re-take of the drift check as well
+    (`docs/agents/measuring.md`: what you measured will change without you).
+    """
+    by_park = mt.read_parked_reference(REPO / mt.PARKED_GEOMETRY, REPO / mt.PARKED_ROWS)
+    driven = mt.read_reference(REPO / mt.DRIVEN_GEOMETRY, REPO / mt.DRIVEN_ROWS)[0]
+    compared, bad = mt.parked_control(by_park, driven)
+    assert (compared, bad) == (115, [])
+    assert mt.parked_size_drift(by_park, driven) == []
+    # A sweep with no round at the reference park has taken no control, and that is a refusal
+    # rather than a pass: `report_parks` says so and returns a false verdict.
+    control = f"{mt.PARKS[0][0][0]},{mt.PARKS[0][0][1]}"
+    assert mt.parked_control({k: v for k, v in by_park.items() if k != control},
+                             driven) is None
+    printed = io.StringIO()
+    assert mt.report_parks(
+        {}, out=printed, geometry=str(REPO / mt.PARKED_GEOMETRY),
+        rows_path=str(REPO / mt.PARKED_ROWS), also=(),
+        driven=(str(REPO / mt.DRIVEN_GEOMETRY), str(REPO / mt.DRIVEN_ROWS))) is True
+    assert "control park (1552, 1137): 115 of 115" in printed.getvalue()
+    assert "every combination reached" in printed.getvalue()
+    assert "0 popups changed SIZE" in printed.getvalue()
+
+
+def test_report_parks_refuses_without_a_control_park_and_names_a_size_that_moved(tmp_path):
+    """The two controls' failure paths, which the real reference can only ever pass.
+
+    Both are branches with no specimen in the repository, so they would be mutants otherwise —
+    #109's lesson about reporting code that only runs with a real desktop under it. Driven on a
+    hand-written parked file with one park that is **not** the reference park and one popup whose
+    height moved.
+    """
+    geometry, rows_path = tmp_path / "p.tsv", tmp_path / "pr.tsv"
+
+    def row(park, index_path, path, at, size):
+        values = dict(park=park, index_path=index_path, path=path, join="ok", depth="1",
+                      rows="1", items="1", separators="0", win_w=str(size[0]),
+                      win_h=str(size[1]), client_w=str(size[0] - 6),
+                      client_h=str(size[1] - 6), inset_x="3", inset_y="3",
+                      at_x=str(at[0]), at_y=str(at[1]), mon_l="0", mon_t="0",
+                      mon_r="2560", mon_b="1440", scrolled="no")
+        return "\t".join(values[c] for c in ("park",) + mt.GEOMETRY_COLUMNS)
+
+    io.open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
+        "\t".join(("park",) + mt.GEOMETRY_COLUMNS),
+        row("10,20", "0", "File", (100, 200), (216, 500)),
+        row("10,20", "0.0", "File > New", (310, 200), (90, 84))]) + "\n")
+    io.open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join([
+        "\t".join(("park",) + mt.ROW_COLUMNS),
+        "\t".join(("10,20", "0", "0", "item", "0", "0", "210", "26"))]) + "\n")
+
+    out = io.StringIO()
+    assert mt.report_parks({}, out=out, geometry=str(geometry), rows_path=str(rows_path),
+                           also=(), driven=(str(REPO / mt.DRIVEN_GEOMETRY),
+                                            str(REPO / mt.DRIVEN_ROWS))) is False
+    printed = out.getvalue()
+    assert "CONTROL NOT TAKEN" in printed
+    assert "not in PARKS" in printed, "a park nobody solved for is labelled as one"
+    # `File`'s real window is 219x519, so this file's 216x500 is a size that moved -- one row
+    # named per popup and per park, with both numbers, rather than a count.
+    assert "changed SIZE" in printed and "driven 219x519, parked 216x500" in printed
+    # A missing reference is a message and no verdict, like every other report in this module.
+    assert mt.report_parks({}, out=io.StringIO(),
+                           geometry=str(tmp_path / "nope.tsv")) is None
+
+
+def test_the_parks_were_solved_and_each_one_names_the_specimen_it_exists_for():
+    """`PARKS` is a table of answers, so its shape is asserted rather than trusted.
+
+    Every park carries the reason it is in the list, the first is the control, and none is
+    outside the box the sweep is allowed — the frame wholly on the primary monitor, because a
+    popup that wandered onto the 150% second screen would be measured against the wrong monitor
+    rect, which is the one input `submenu_origin` cannot be wrong about and still agree.
+
+    And every specimen those reasons name is a submenu that really exists in the reference, so a
+    park whose reason went stale is a failure rather than a comment nobody reads.
+    """
+    names = {row["path"] for row
+             in mt.read_reference(REPO / mt.DRIVEN_GEOMETRY, REPO / mt.DRIVEN_ROWS)[0].values()}
+    assert mt.PARKS[0][0] == (1552, 1137) and "CONTROL" in mt.PARKS[0][1]
+    assert len(mt.PARKS) == PARKED_PARKS == len({park for park, _why in mt.PARKS})
+    for (px, py), why in mt.PARKS:
+        assert 0 <= px <= 2560 - 625 and 0 <= py <= 1440 - 116, (px, py)
+        assert why
+        for specimen in FLIP_LEFT_UP + FLIP_LEFT_CLAMP + BOUNDARY_SPECIMENS["loose_x"]:
+            if specimen.strip() in why:
+                assert specimen in names, specimen
+
+
+def test_parks_writes_the_reference_one_park_at_a_time_so_a_short_launch_leaves_some(
+        monkeypatch):
+    """The write-as-you-go wiring, which is a decision rather than plumbing.
+
+    `menubar_fiji.js` holds the application for fifteen minutes and then `halt(0)`s regardless,
+    so a sweep that only wrote at the end would leave **nothing** behind when the budget runs
+    out mid-park — measuring.md's rule about rewriting the table at every group boundary, where
+    the group here is a park. So each round is appended the moment it finishes, and the header is
+    written by whichever park is written *first* rather than by the first park attempted.
+
+    That last distinction is the one worth a test: a park that measured nothing must not consume
+    the header, or the next park's rows land in a file with no columns. Driven with the launch
+    stubbed, so this asserts the argument handling and nothing else.
+    """
+    written = []
+    monkeypatch.setattr(mt, "tree_for", lambda ijpath=None, out=None: ({}, {}))
+    monkeypatch.setattr(mt, "write_reference",
+                        lambda measured, tree, paths, *files, **k:
+                        written.append((k["park"], k["append"])))
+
+    def rounds(*measured):
+        got = {park: {"popups": popups} for park, popups in measured}
+
+        def stub(tree, on_round=None):
+            for park, one in got.items():
+                on_round(park, one)
+            return got
+        monkeypatch.setattr(mt, "drive_parks", stub)
+
+    rounds(("1,2", {"0": {}}), ("3,4", {"0": {}}))
+    assert mt.main(["--parks"]) == 0
+    assert written == [("1,2", False), ("3,4", True)]
+
+    written.clear()
+    rounds(("1,2", {}), ("3,4", {"0": {}}))
+    assert mt.main(["--parks"]) == 1, "a park that measured nothing fails the command"
+    assert written == [("3,4", False)], "and does not consume the header"
+
+    written.clear()
+    monkeypatch.setattr(mt, "drive_parks", lambda tree, on_round=None: None)
+    assert mt.main(["--parks"]) == 1, "and a launch that never happened is not a green run"
+    assert written == []
+
+
+#: `File`'s drop-down as the driven reference has it, which is what the parked sweep's control
+#: park has to reproduce. Written out here because the synthetic files below have to be able to
+#: agree with it exactly and then disagree in exactly one way.
+DRIVEN_FILE = dict(at=(1560, 649), size=(219, 519))
+
+
+def _parked_file(tmp_path, rounds, name="p"):
+    """Write a parked reference by hand. `rounds` is `{park: [(index_path, path, at, size)]}`.
+
+    Every popup gets one 213x26 row, so a submenu at index `0.0` hangs off a parent item whose
+    screen rect is the parent's `at` + inset + row — the same arithmetic `origin_case` does.
+    """
+    geometry, rows_path = tmp_path / f"{name}.tsv", tmp_path / f"{name}r.tsv"
+
+    def row(park, index_path, path, at, size):
+        values = dict(park=park, index_path=index_path, path=path, join="ok", depth="1",
+                      rows="1", items="1", separators="0", win_w=str(size[0]),
+                      win_h=str(size[1]), client_w=str(size[0] - 6),
+                      client_h=str(size[1] - 6), inset_x="3", inset_y="3",
+                      at_x=str(at[0]), at_y=str(at[1]), mon_l="0", mon_t="0",
+                      mon_r="2560", mon_b="1440", scrolled="no")
+        return "\t".join(values[c] for c in ("park",) + mt.GEOMETRY_COLUMNS)
+
+    lines = ["\t".join(("park",) + mt.GEOMETRY_COLUMNS)]
+    row_lines = ["\t".join(("park",) + mt.ROW_COLUMNS)]
+    for park, popups in rounds.items():
+        for index_path, path, at, size in popups:
+            lines.append(row(park, index_path, path, at, size))
+            row_lines.append("\t".join((park, index_path, "0", "item", "0", "0", "213", "26")))
+    io.open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
+    io.open(rows_path, "w", encoding="utf-8",
+            newline="\n").write("\n".join(row_lines) + "\n")
+    return geometry, rows_path
+
+
+def _parked_verdict(tmp_path, rounds, name="p"):
+    """`(verdict, printed)` for `report_parks` over a hand-written parked file."""
+    geometry, rows_path = _parked_file(tmp_path, rounds, name)
+    out = io.StringIO()
+    verdict = mt.report_parks({}, out=out, geometry=str(geometry), rows_path=str(rows_path),
+                             also=(), driven=(str(REPO / mt.DRIVEN_GEOMETRY),
+                                              str(REPO / mt.DRIVEN_ROWS)))
+    return verdict, out.getvalue()
+
+
+#: The control park's key, and a `File` row that agrees with the driven reference in every way.
+CONTROL_PARK = f"{mt.PARKS[0][0][0]},{mt.PARKS[0][0][1]}"
+AGREEING_FILE = ("0", "File", DRIVEN_FILE["at"], DRIVEN_FILE["size"])
+
+
+def test_the_control_park_fails_on_an_origin_that_moved_and_not_on_a_size_that_did_not(
+        tmp_path):
+    """The control's own failure path, on a fault that is *only* an origin.
+
+    Its whole job is to say the park mechanism changed nothing, so it has to compare the thing a
+    park changes — where the popup went — and a control that compared sizes instead would pass
+    here while looking identical. That is not hypothetical: the sizes agree at every park by
+    construction (`parked_size_drift` asserts exactly that), so a size-comparing control is a
+    control that can never fail.
+
+    One park, the reference park, one popup, 40 px off. Nothing else about the file is wrong.
+    """
+    verdict, printed = _parked_verdict(
+        tmp_path, {CONTROL_PARK: [("0", "File", (1600, 649), DRIVEN_FILE["size"])]})
+    assert verdict is False
+    assert "control park (1552, 1137): 0 of 1 origins" in printed
+    assert "File: driven (1560, 649), parked (1600, 649)" in printed
+    # And the size half of the same file is clean, so the verdict above is the control's alone.
+    assert "0 popups changed SIZE" in printed
+    # The same file with the origin put back is green, which is what makes the failure a
+    # measurement of the fault rather than of the fixture.
+    ok, printed = _parked_verdict(tmp_path, {CONTROL_PARK: [AGREEING_FILE]}, name="q")
+    assert ok is True and "control park (1552, 1137): 1 of 1 origins" in printed
+
+
+def test_a_size_that_moved_fails_the_sweep_even_with_the_control_park_green(tmp_path):
+    """The other control, isolated the same way — and the exemptions it does *not* grant.
+
+    A popup's size is a function of its labels and the monitor, so a size that moved between
+    parks means the sweep did not measure one tree and every branch it reports is about two. With
+    the control park present and agreeing, this is the only fault in the file, so the verdict is
+    the drift check's own.
+
+    A popup the driven reference has never seen is **skipped** rather than reported: the check is
+    for a size that *moved*, and there is nothing to have moved from. `File ▸ Open Recent` is the
+    one popup exempt on its size, for `expired`'s reason — fifteen absolute paths out of the
+    preferences file, so somebody opening a file mid-sweep would move it and that is not a
+    finding about the park.
+    """
+    verdict, printed = _parked_verdict(tmp_path, {
+        CONTROL_PARK: [AGREEING_FILE],
+        "10,20": [("0", "File", (10, 20), (216, 500)),
+                  ("9", "Synthetic", (1560, 649), (219, 519)),
+                  ("9.0", "Synthetic > Child", (1773, 649), (90, 84))]})
+    assert verdict is False
+    assert "control park (1552, 1137): 1 of 1 origins" in printed
+    assert "1 popups changed SIZE" in printed
+    assert "@ 10,20 File: driven 219x519, parked 216x500" in printed
+    assert "Synthetic" not in printed.split("changed SIZE")[1], \
+        "a popup the driven reference lacks has no size to have moved from"
+
+
+def test_a_park_whose_origins_disagree_with_the_rule_fails_the_whole_sweep(tmp_path):
+    """A per-park disagreement has to reach the sweep's verdict, or the parks assert nothing.
+
+    `report_parks` prints a census per park, and the branches only the parks evidence are
+    reported nowhere else — so a park that disagrees and is merely *printed* would leave
+    `--origins` green while the interaction cells were being measured wrongly.
+
+    `File`'s row 0 puts the parent item at (1563, 652)-(1776, 678), so the rule places `0.0` at
+    (1773, 649). This file writes it 4 px out in one of its two parks, with the control park
+    green and no size drift — the submenu is a label the driven reference has not got, so neither
+    control looks at it and the failure is the rule comparison's alone.
+    """
+    verdict, printed = _parked_verdict(tmp_path, {
+        CONTROL_PARK: [AGREEING_FILE, ("9", "Synthetic", (1560, 649), (219, 519)),
+                       ("9.0", "Synthetic > Child", (1773, 649), (90, 84))],
+        "10,20": [AGREEING_FILE, ("9", "Synthetic", (1560, 649), (219, 519)),
+                  ("9.0", "Synthetic > Child", (1777, 649), (90, 84))]})
+    assert verdict is False
+    assert "1 disagreements" in printed
+    assert "Synthetic > Child: rule (1773, 649) on the ('right', 'down') branch" in printed
+    # The park that agrees still reports zero, so the failure names which park it came from.
+    assert printed.count("0 disagreements") == 1
+    assert "control park (1552, 1137): 1 of 1 origins" in printed
+    assert "0 popups changed SIZE" in printed
+
+
+def test_a_sweep_with_no_control_park_refuses_even_when_everything_else_agrees(tmp_path):
+    """`CONTROL NOT TAKEN` is a false verdict and not a warning.
+
+    A parked reference whose rounds are all fine but which never visited the reference park has
+    measured six desktops with nothing tying them to the one the driven reference describes. That
+    is the failure mode where a green run would be worst — every number plausible, nothing
+    anchored — so it fails, and the file below is otherwise completely clean.
+    """
+    verdict, printed = _parked_verdict(tmp_path, {"10,20": [AGREEING_FILE]})
+    assert verdict is False
+    assert "CONTROL NOT TAKEN" in printed
+    assert "not in PARKS" in printed, "a park nobody solved for is labelled as one"
+    assert "0 popups changed SIZE" in printed and "0 disagreements" in printed
+
+
+def test_report_parks_prints_the_union_in_subjects_and_folds_every_round_into_it():
+    """The union line, asserted number by number, because it is where the residues are closed.
+
+    A `NO SPECIMEN` marker only means anything over the union: a cell empty at one park is not a
+    cell Fiji cannot reach, which is the whole of #112. So this asserts the printed line rather
+    than recomputing the census — a fold that dropped the un-parked references, or kept only the
+    last park, or counted readings where it says subjects, would leave every per-park block
+    correct and the one line that matters wrong.
+    """
+    printed = io.StringIO()
+    assert mt.report_parks(
+        {}, out=printed, geometry=str(REPO / mt.PARKED_GEOMETRY),
+        rows_path=str(REPO / mt.PARKED_ROWS),
+        also=((str(REPO / mt.GEOMETRY), str(REPO / mt.ROWS)),
+              (str(REPO / mt.DRIVEN_GEOMETRY), str(REPO / mt.DRIVEN_ROWS))),
+        driven=(str(REPO / mt.DRIVEN_GEOMETRY), str(REPO / mt.DRIVEN_ROWS))) is True
+    union = [line for line in printed.getvalue().splitlines()
+             if line.startswith("  combinations:")][-1]
+    cells = {}
+    for chunk in union.split("combinations: ")[1].split(" — ")[0].split(", "):
+        label, counts, _subj = chunk.split(" ")
+        readings, subjects = counts.split("/")
+        cells[tuple(label.split("+"))] = (int(readings), int(subjects))
+    assert {arms: n for arms, (_r, n) in cells.items()} == UNION_SUBJECTS
+    # The combinations line holds the six NAMED cells, so its readings come to 718 and the
+    # remaining 134 are the y-ambiguous ones, which have no cell by construction.
+    assert sum(r for r, _n in cells.values()) == 718
+    assert "every combination reached" in union
+    assert (f"ORIGINS UNION over {PARKED_PARKS} parks and 2 un-parked references: 852"
+            in printed.getvalue())
+
+
+def test_write_reference_and_read_parked_reference_round_trip_two_parks(tmp_path):
+    """The park column and the append, round-tripped — the file format's own test.
+
+    Six rounds share one file and are told apart by a column, so the writer and the reader have
+    to agree about it: a park written without its column reads as somebody else's round, and a
+    second park that truncated the file would leave a reference whose header is right and whose
+    contents are one park. Both halves are asserted here rather than trusted, and a `NOT REACHED`
+    row is written for the same reason it is in the un-parked writer — a popup that is merely
+    absent reads as a popup that does not exist.
+    """
+    def measured(at, lost=()):
+        return {"popups": {"0": {"window": (219, 519), "client": (213, 513), "inset": (3, 3),
+                                 "at": at, "monitor": (0, 0, 2560, 1440),
+                                 "rows": [("0", "item", 0, 0, 213, 26)]}},
+                "lost": [(p, "parent not reached") for p in lost],
+                "frame": (0, 0, 625, 116), "client": (8, 51, 617, 108),
+                "monitor": (0, 0, 2560, 1440), "items": [(0, 0, 10, 19)] * 8,
+                "gesture": mt.DRIVEN}
+
+    files = (str(tmp_path / "g.tsv"), str(tmp_path / "r.tsv"), str(tmp_path / "b.tsv"))
+    paths = {"0": "File", "1": "Edit"}
+    mt.write_reference(measured((100, 200)), {}, paths, *files, out=io.StringIO(),
+                       park="100,200", append=False)
+    mt.write_reference(measured((300, 400), lost=("1",)), {}, paths, *files,
+                       out=io.StringIO(), park="300,400", append=True)
+    by_park = mt.read_parked_reference(files[0], files[1])
+    assert sorted(by_park) == ["100,200", "300,400"]
+    assert [int(by_park[p][0]["0"]["at_x"]) for p in ("100,200", "300,400")] == [100, 300]
+    assert all(rows["0"][0]["w"] == "213" for _p, rows, _u in by_park.values())
+    # The second park's unreached popup is its own, and it did not leak into the first.
+    assert list(by_park["300,400"][2]) == ["1"]
+    assert by_park["100,200"][2] == {}
+    # And the header is written once, by whichever park went in first.
+    assert io.open(files[0], encoding="utf-8").read().count("index_path") == 1
+    assert io.open(files[1], encoding="utf-8").read().count("index_path") == 1
+    assert io.open(files[2], encoding="utf-8").read().count("gesture") == 1
+    bar = [line.split("\t") for line in
+           io.open(files[2], encoding="utf-8").read().splitlines()[1:]]
+    assert {row[0] for row in bar} == {"100,200", "300,400"}

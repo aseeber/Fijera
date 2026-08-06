@@ -2,6 +2,7 @@
 
     python tools/menutree.py --predict --ijpath C:/Utility/Fiji.app
     python tools/menutree.py --drive   --ijpath C:/Utility/Fiji.app  # AFK: no operator
+    python tools/menutree.py --parks   --ijpath C:/Utility/Fiji.app  # AFK: six parks, 1 launch
     python tools/menutree.py --measure            # HITL: eight clicks, writes the TSVs
     python tools/menutree.py --check --ijpath C:/Utility/Fiji.app
     python tools/menutree.py --origins            # the placement rule, offline, no Qt
@@ -39,6 +40,30 @@ would quote. Kept apart, the pair buys something neither could alone — **111 p
 twice, by two instruments, agreeing on every size and every row rect** — which is a
 cross-instrument corroboration #73 had no way to state, and a second independent reading of
 #108's gesture finding.
+
+AND A THIRD ROUND, WHICH MOVES THE TREE INSTEAD OF READING IT WHERE IT SITS
+---------------------------------------------------------------------------
+`--parks` takes the driven round **six times in one launch**, at positions solved for rather
+than chosen ([#112](https://github.com/aseeber/PyFiji/issues/112)). #111 held
+`submenu_origin` to all 210 origins the two references carry and every one agreed — and then
+said what those 210 do *not* evidence: two of the rule's six branch combinations, the
+horizontal `>` and the clamp's own `if y < screen[1]`. Every one of those is a fact about
+where the tree **sat**, not about the rule, so each is a park away.
+
+    menu-geometry-parked.tsv        --parks, a message, six positions. THE BRANCH REFERENCE:
+    menu-geometry-parked-rows.tsv   115 popups x 6 parks, with the park as a column of every
+    menu-geometry-parked-bar.tsv    row, because the park is the ambient state it was read at.
+
+The parks are `PARKS`, and each one carries the reason it exists. They are answers, not
+guesses: the eight bar items translate with the frame, `dropdown_origin` places the
+drop-downs, `submenu_origin` cascades below, and that model reproduces all 115 measured
+origins of the driven reference — so which submenu lands in which arm is arithmetic.
+
+Two controls ride inside the sweep rather than being appealed to. The **first park is the
+reference park**, so its round has to reproduce `menu-geometry-driven.tsv` exactly; that is
+what says moving somebody else's window with `SetWindowPos` changed nothing. And a popup's
+**size** is a property of the tree rather than of the park, so 115 popups agreeing across six
+rounds is the sweep saying it measured one tree six times.
 
 WHY THE MESSAGE ROUTE REACHES A DROP-DOWN AT ALL
 ------------------------------------------------
@@ -122,7 +147,7 @@ from menupopup import (DROPDOWN_DONE, DROPDOWN_MARKER, MENUITEMINFOW,  # noqa: E
                        MFT_SEPARATOR, MIIM_SUBMENU, MIIM_TYPE, MN_CANCELMENUS,
                        MN_GETHMENU, cancel_open_menus, client_rect, find_frame,
                        monitor_rect, open_fiji_dropdown, open_hierarchy,
-                       open_popups, rect_tuple, u32, window_rect)
+                       open_popups, park_frame, rect_tuple, u32, window_rect)
 from pyfiji import fiji_menubar                                     # noqa: E402
 from pyfiji.ij1 import menus                                        # noqa: E402
 
@@ -137,6 +162,16 @@ BAR = "docs/wayfinder/menu-geometry-bar.tsv"
 DRIVEN_GEOMETRY = "docs/wayfinder/menu-geometry-driven.tsv"
 DRIVEN_ROWS = "docs/wayfinder/menu-geometry-driven-rows.tsv"
 DRIVEN_BAR = "docs/wayfinder/menu-geometry-driven-bar.tsv"
+
+#: The parked round's three files ([#112](https://github.com/aseeber/PyFiji/issues/112)). One
+#: file per *kind* rather than one per park, with the park as a column of every row — the park
+#: is the ambient state the whole round was measured against, and measuring.md's rule is that
+#: ambient state belongs to the row. Six parks in one file also make the cross-park assertions
+#: expressible: a popup's size is a property of the tree and not of where the frame sits, so
+#: 115 popups measured six times agreeing on every size is a claim this shape can state.
+PARKED_GEOMETRY = "docs/wayfinder/menu-geometry-parked.tsv"
+PARKED_ROWS = "docs/wayfinder/menu-geometry-parked-rows.tsv"
+PARKED_BAR = "docs/wayfinder/menu-geometry-parked-bar.tsv"
 
 GEOMETRY_COLUMNS = ("index_path", "path", "join", "depth", "rows", "items",
                     "separators", "win_w", "win_h", "client_w", "client_h",
@@ -164,6 +199,57 @@ HMENU_MASK = 0xFFFFFFFFFFFFFFFF
 #: still only a `WM_MEASUREITEM` per row; the second is a human.
 CHILD_TIMEOUT = 1.5
 CLICK_TIMEOUT = 900.0
+
+#: The parks the sweep drives, and what each one was **solved for** rather than hoped to
+#: catch ([#112](https://github.com/aseeber/PyFiji/issues/112)).
+#:
+#: #111 held `submenu_origin` to 210 measured origins and named exactly what those 210 do not
+#: evidence: the two `flip-left`+vertical-fallback cells nothing in Fiji's tree at one park
+#: reaches, the horizontal `>` (nothing lands on the monitor's right edge) and the clamp's own
+#: `if y < screen[1]` (no mirror lands on the monitor's top). All three are properties of where
+#: the tree *sits*, and `park_frame` moves the whole tree by whole pixels — so each is a park
+#: away, and #110 measured that a submenu's origin follows its parent exactly.
+#:
+#: Solved offline against `menu-geometry-driven.tsv`: the eight bar items translate with the
+#: frame, `dropdown_origin` places the drop-downs and `submenu_origin` cascades below, which
+#: reproduces all 115 measured origins at the reference park. So these are the *answers* to
+#: which park puts which submenu in which corner, and every specimen named below has an
+#: ancestor chain in already-evidenced arms — a boundary specimen hanging off a boundary
+#: parent would be a cascade rather than a reading.
+#:
+#: The box is the frame **wholly on the primary monitor**, `px 0..1935`, `py 0..1324`. The
+#: second screen is 2560x1440 at 150% and a popup that wandered onto it would be measured
+#: against the wrong monitor rect, which is the one input `submenu_origin` cannot be wrong
+#: about and still agree.
+PARKS = (
+    ((1552, 1137), "THE CONTROL: the reference park, so the round must reproduce "
+                   "menu-geometry-driven.tsv's 115 origins exactly"),
+    ((1730, 1251), "flip-left+up x2 (Help > Examples > Macro, > JavaScript), "
+                   "flip-left+monitor-bottom (Plugins > Process), "
+                   "x edge (Plugins > Examples), clamp on the top (File > Save As)"),
+    ((1781, 149), "flip-left+up x2 (Plugins > Labkit > Macro Recordable, "
+                  "Plugins > Process), x edge x2 (Help > Examples, Plugins > HDF5), "
+                  "clamp on the top (Plugins > Process)"),
+    ((1823, 435), "flip-left+up x2 (Analyze > QuickPALM, Image > Stacks > Tools), "
+                  "x edge (Analyze > Local Thickness), clamp on the top (Edit > Selection)"),
+    ((1609, 539), "x edge x2 (Help > Examples > JavaScript, > Macro), "
+                  "clamp on the top (Help > Examples > JavaScript)"),
+    ((1647, 538), "flip-left+monitor-bottom (Help > Examples > JavaScript) — the only other "
+                  "submenu in the tree that can reach that cell; x edge (Help > About "
+                  "Plugins)"),
+)
+
+#: Why `flip-left+monitor-bottom` gets **two** specimens and no amount of searching finds a
+#: third. The clamp is only reached when the mirror fails (`item_bottom + inset - height <
+#: screen[1]`, so `height >= item_top + POPUP_ITEM_H + inset + 1`) and the mirror is only
+#: computed when the main rule overflowed (`item_top - inset + height > screen[3]`, so
+#: `height >= screen[3] + inset + 1 - item_top`). Those two cross at `item_top = 707`, so **no
+#: submenu under 737 px tall can take the clamp at any park**, which is 7 of the 107. Four of
+#: those seven hang off `File`, `Edit` and `Image` — the leftmost bar labels — and would need the
+#: frame parked past x=2101 for the submenu to overrun the monitor's right edge as well, which is
+#: outside the box above. The answer is a property of where Fiji puts its bar labels, not of the
+#: search.
+CLAMP_NEEDS_HEIGHT = 737
 
 #: How many times to re-open a submenu that would not answer. **This is what the four
 #: `NOT REACHED` popups were**: `Plugins ▸ Multiview Reconstruction ▸ Batch Processing`
@@ -847,53 +933,121 @@ def drive(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
     hwnd, hmenu = await_frame(out, timeout)
     if hwnd is None:
         return None
+    try:
+        return drive_rounds(hwnd, hmenu, bar_hmenus(hwnd), tree, out)
+    finally:
+        cancel_open_menus()
+        with io.open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:  # lets Fiji halt(0)
+            fh.write("done\n")
+
+
+def drive_rounds(hwnd, hmenu, hmenus, tree, out):
+    """All eight drop-downs by message, against the bar as it stands **right now**.
+
+    Split out of `drive` so the parked sweep can take the same round at six positions in one
+    launch without a second copy of it: everything about the walk is the same measurement at
+    every park, and the only thing that changes is the ambient state `bar_state` reads. Which
+    is also why the bar is re-read here rather than passed in — a round that carried a stale
+    item rect would identify every drop-down against a bar that has moved, and
+    `which_bar_item` would file 55 popups under a neighbour's name.
+    """
     state = bar_state(hwnd, hmenu)
     items, monitor = state["items"], state["monitor"]
-    hmenus = bar_hmenus(hwnd)
     result = dict(state, gesture=DRIVEN, popups={}, lost=[])
     print("\nFiji's menu bar:", file=out)
     for label, r in zip(BAR_LABELS, items):
         print(f"  {label:9} {r}  w={r[2] - r[0]} h={r[3] - r[1]}", file=out)
     print(f"\nOpening all {len(BAR_LABELS)} drop-downs by message. Nobody need touch "
           f"anything.", file=out, flush=True)
+    for index in range(len(BAR_LABELS)):
+        # The launch's own fifteen minutes is the budget, not an operator's patience --
+        # `menubar_fiji.js` halts regardless and deletes its marker on the way out, and
+        # without this check a dead desktop reads exactly like a slow one.
+        if not os.path.exists(DROPDOWN_MARKER):
+            print(f"\nFiji has gone (its fifteen minutes ran out, or it exited): "
+                  f"{index} of {len(BAR_LABELS)} menus measured. Keeping those.",
+                  file=out, flush=True)
+            break
+        root_hwnd, root_rect, note = open_fiji_dropdown(hwnd, index)
+        if root_hwnd is None:
+            result["lost"].append((str(index), f"no drop-down opened: {note}"))
+            print(f"  {BAR_LABELS[index]:9} NO DROP-DOWN: {note}", file=out,
+                  flush=True)
+            continue
+        root = popup_geometry(root_hwnd, root_rect)
+        if root is None:
+            result["lost"].append((str(index), "drop-down closed before it was read"))
+            print(f"  {BAR_LABELS[index]:9} closed before it could be read",
+                  file=out, flush=True)
+            continue
+        found, how = which_bar_item(root_rect, items, monitor, root, tree, hmenus)
+        if found != index:
+            # A finding, not a warning. It is the shape of the two passes #108 threw
+            # away, and the only reason it is visible here is that the round asks a
+            # witness rather than trusting where it aimed.
+            print(f"  AIMED at {BAR_LABELS[index]} and got "
+                  f"{BAR_LABELS[found]} (by {how}) — recording it as "
+                  f"{BAR_LABELS[found]}", file=out, flush=True)
+        record_round(result, found, how, root_hwnd, root_rect, root, hwnd, tree, out,
+                     len(BAR_LABELS) - index - 1)
+        cancel_open_menus()
+    return result
+
+
+def drive_parks(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT, parks=PARKS,
+                on_round=None):
+    """`{park: round}` — the same driven round at each of `PARKS`, in ONE launch (#112).
+
+    What this buys is the three things #111 could not evidence, and it buys them by arithmetic
+    rather than by hoping Fiji's tree happens to contain a specimen: `park_frame` moves the
+    whole tree by whole pixels, #110 measured that a submenu's origin follows its parent
+    exactly, so the arm any given submenu lands in is a *computable* function of the park. See
+    `PARKS` for what each one was solved for.
+
+    **Every park is another 107 readings, not only its own specimens.** So the sweep is also a
+    widening of the reference in measuring.md's sense — six rounds of the whole tree, which is
+    what makes the cross-park assertions available: a popup's size is a property of the tree
+    and not of the park, and the first park is the reference park, so the control is *inside*
+    the sweep rather than being an appeal to a file taken months ago.
+
+    The marker is checked before every park for the reason `drive` checks it before every
+    drop-down: the launch's fifteen minutes is the budget, and a park that never happened is a
+    park missing from the file rather than a park measured against a dead desktop. `on_round`
+    is called as each park finishes so the reference grows a park at a time — the same reason,
+    one level out: a sweep that only wrote at the end would leave nothing behind at all.
+    """
+    hwnd, hmenu = await_frame(out, timeout)
+    if hwnd is None:
+        return None
+    hmenus = bar_hmenus(hwnd)
+    was = window_rect(hwnd)
+    rounds = {}
     try:
-        for index in range(len(BAR_LABELS)):
-            # The launch's own fifteen minutes is the budget, not an operator's patience --
-            # `menubar_fiji.js` halts regardless and deletes its marker on the way out, and
-            # without this check a dead desktop reads exactly like a slow one.
+        for (px, py), why in parks:
             if not os.path.exists(DROPDOWN_MARKER):
-                print(f"\nFiji has gone (its fifteen minutes ran out, or it exited): "
-                      f"{index} of {len(BAR_LABELS)} menus measured. Keeping those.",
-                      file=out, flush=True)
+                print(f"\nFiji has gone: {len(rounds)} of {len(parks)} parks measured. "
+                      f"Keeping those.", file=out, flush=True)
                 break
-            root_hwnd, root_rect, note = open_fiji_dropdown(hwnd, index)
-            if root_hwnd is None:
-                result["lost"].append((str(index), f"no drop-down opened: {note}"))
-                print(f"  {BAR_LABELS[index]:9} NO DROP-DOWN: {note}", file=out,
-                      flush=True)
-                continue
-            root = popup_geometry(root_hwnd, root_rect)
-            if root is None:
-                result["lost"].append((str(index), "drop-down closed before it was read"))
-                print(f"  {BAR_LABELS[index]:9} closed before it could be read",
-                      file=out, flush=True)
-                continue
-            found, how = which_bar_item(root_rect, items, monitor, root, tree, hmenus)
-            if found != index:
-                # A finding, not a warning. It is the shape of the two passes #108 threw
-                # away, and the only reason it is visible here is that the round asks a
-                # witness rather than trusting where it aimed.
-                print(f"  AIMED at {BAR_LABELS[index]} and got "
-                      f"{BAR_LABELS[found]} (by {how}) — recording it as "
-                      f"{BAR_LABELS[found]}", file=out, flush=True)
-            record_round(result, found, how, root_hwnd, root_rect, root, hwnd, tree, out,
-                         len(BAR_LABELS) - index - 1)
-            cancel_open_menus()
+            frame = park_frame(hwnd, px, py)
+            # The park is recorded as what Windows GAVE, not as what was asked for. A frame
+            # that landed elsewhere would put every specimen in a different arm, and a
+            # reference whose park column said the request would be describing a desktop that
+            # never existed.
+            if frame[:2] != (px, py):
+                print(f"\nPARK asked for ({px},{py}) and got {frame[:2]} — recording what "
+                      f"it got; the solved specimens are for ({px},{py})", file=out)
+            park = f"{frame[0]},{frame[1]}"
+            print(f"\n=== PARK {park}   {why}", file=out, flush=True)
+            rounds[park] = dict(drive_rounds(hwnd, hmenu, hmenus, tree, out), park=park,
+                                asked=f"{px},{py}", why=why)
+            if on_round is not None:
+                on_round(park, rounds[park])
     finally:
         cancel_open_menus()
+        park_frame(hwnd, *was[:2])          # leave it where the launch put it
         with io.open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:  # lets Fiji halt(0)
             fh.write("done\n")
-    return result
+    return rounds
 
 
 # --------------------------------------------------------------------------
@@ -925,7 +1079,7 @@ def join_verdict(rows, inventory_rows):
 
 
 def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
-                    bar_path=BAR, out=sys.stdout):
+                    bar_path=BAR, out=sys.stdout, park=None, append=False):
     """Both TSVs, in index-path order. Labels are joined in; none is written.
 
     A popup Windows opened at an index path the inventory has not got gets `?` rather
@@ -936,6 +1090,12 @@ def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
     filter is the same rule here: a popup that is merely absent reads to the next session
     as a popup that does not exist, and there are 115 of these — nobody is going to notice
     a hole by counting.
+
+    `park` writes one round of the parked sweep: the frame's own top-left as the first column
+    of every row, and `append` puts the next park in the same file behind the same header. The
+    park is ambient state and therefore a column (measuring.md), and it is the **measured**
+    top-left rather than the requested one — `park_frame` asks Windows to move somebody else's
+    window and what it recorded has to be what it got.
     """
     order = sorted(measured["popups"],
                    key=lambda p: [int(x) for x in p.split(".")])
@@ -948,10 +1108,14 @@ def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
     for index_path in tree:
         if index_path not in measured["popups"] and index_path not in lost:
             lost[index_path] = "parent not reached"
-    with io.open(geometry, "w", encoding="utf-8", newline="\n") as gh, \
-            io.open(rows_path, "w", encoding="utf-8", newline="\n") as rh:
-        gh.write("\t".join(GEOMETRY_COLUMNS) + "\n")
-        rh.write("\t".join(ROW_COLUMNS) + "\n")
+    prefix = () if park is None else (park,)
+    named = () if park is None else ("park",)
+    mode = "a" if append else "w"
+    with io.open(geometry, mode, encoding="utf-8", newline="\n") as gh, \
+            io.open(rows_path, mode, encoding="utf-8", newline="\n") as rh:
+        if not append:
+            gh.write("\t".join(named + GEOMETRY_COLUMNS) + "\n")
+            rh.write("\t".join(named + ROW_COLUMNS) + "\n")
         for index_path in order:
             g = measured["popups"][index_path]
             path = paths.get(index_path)
@@ -959,7 +1123,7 @@ def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
                        else fiji_menubar.POPUP_ITEM_H for _, kind, _, _, _, _ in g["rows"]]
             scrolled = g["window"][1] < fiji_menubar.popup_height(heights)
             gh.write("\t".join(str(v) for v in (
-                index_path, path or "?",
+                *prefix, index_path, path or "?",
                 join_verdict(g["rows"], tree.get(index_path)),
                 index_path.count(".") + 1, len(g["rows"]),
                 sum(1 for r in g["rows"] if r[1] == "item"),
@@ -969,18 +1133,18 @@ def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
                 *g["monitor"], "yes" if scrolled else "no")) + "\n")
             for idx, kind, x, y, w, h in g["rows"]:
                 rh.write("\t".join(str(v) for v in
-                                   (index_path, idx, kind, x, y, w, h)) + "\n")
+                                   (*prefix, index_path, idx, kind, x, y, w, h)) + "\n")
         for index_path in sorted(lost, key=lambda p: [int(x) for x in p.split(".")]):
-            gh.write("\t".join([index_path, paths.get(index_path, "?"),
+            gh.write("\t".join([*prefix, index_path, paths.get(index_path, "?"),
                                 f"NOT REACHED: {lost[index_path]}",
                                 str(index_path.count(".") + 1)]
                                + ["-"] * (len(GEOMETRY_COLUMNS) - 4)) + "\n")
     print(f"wrote {geometry} ({len(order)} popups measured, {len(lost)} NOT reached) "
-          f"and {rows_path}", file=out)
-    write_bar(measured, path=bar_path, out=out)
+          f"and {rows_path}{'' if park is None else f'   park {park}'}", file=out)
+    write_bar(measured, path=bar_path, out=out, park=park, append=append)
 
 
-def write_bar(measured, path=BAR, out=sys.stdout):
+def write_bar(measured, path=BAR, out=sys.stdout, park=None, append=False):
     """The ambient state every popup row was measured against, plus one row per click.
 
     Two kinds of row, and the second is why this file exists at all. `bar`/`frame`/`client`/
@@ -1001,19 +1165,23 @@ def write_bar(measured, path=BAR, out=sys.stdout):
     """
     columns = ("kind", "which", "how", "gesture", "left", "top", "right", "bottom", "note")
     gesture = measured.get("gesture", CLICKED)
-    with io.open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("\t".join(columns) + "\n")
+    prefix = () if park is None else (park,)
+    named = () if park is None else ("park",)
+    with io.open(path, "a" if append else "w", encoding="utf-8", newline="\n") as fh:
+        if not append:
+            fh.write("\t".join(named + columns) + "\n")
         for kind, which, rect in (("frame", "-", measured["frame"]),
                                  ("client", "-", measured["client"]),
                                  ("monitor", "-", measured["monitor"])):
             fh.write("\t".join(str(v) for v in
-                               (kind, which, "-", gesture, *rect, "-")) + "\n")
+                               (*prefix, kind, which, "-", gesture, *rect, "-")) + "\n")
         for i, rect in enumerate(measured["items"]):
             fh.write("\t".join(str(v) for v in
-                               ("bar", BAR_LABELS[i], "-", gesture, *rect, "-")) + "\n")
+                               (*prefix, "bar", BAR_LABELS[i], "-", gesture, *rect, "-"))
+                     + "\n")
         for r in measured.get("rounds", ()):
             fh.write("\t".join(str(v) for v in
-                               ("round", BAR_LABELS[r["index"]], r["how"], gesture,
+                               (*prefix, "round", BAR_LABELS[r["index"]], r["how"], gesture,
                                 *r["at"],
                                 f"rows={r['shape'][0]} separators={r['shape'][1]}"))
                      + "\n")
@@ -1047,6 +1215,29 @@ def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
     for r in csv.DictReader(io.open(rows_path, encoding="utf-8"), delimiter="\t"):
         rows.setdefault(r["index_path"], []).append(r)
     return popups, rows, unreached
+
+
+def read_parked_reference(geometry=PARKED_GEOMETRY, rows_path=PARKED_ROWS, tree=None):
+    """`{park: (popups, rows, unreached)}` — the parked sweep split back into its rounds.
+
+    One file per kind with a `park` column, so this groups rather than globbing: a round is a
+    park and nothing in the file is keyed by index path alone. Park order is the file's, which
+    is `PARKS`' order, so the control comes first and a reader that takes the first round gets
+    the one that has to reproduce the driven reference.
+    """
+    by_park = {}
+    for r in csv.DictReader(io.open(geometry, encoding="utf-8"), delimiter="\t"):
+        popups, _rows, unreached = by_park.setdefault(r["park"], ({}, {}, {}))
+        (unreached if r["join"].startswith("NOT REACHED") else popups)[
+            r["index_path"]] = r
+    for r in csv.DictReader(io.open(rows_path, encoding="utf-8"), delimiter="\t"):
+        by_park[r["park"]][1].setdefault(r["index_path"], []).append(r)
+    for park, (popups, _rows, unreached) in by_park.items():
+        for index_path in (tree or ()):
+            if index_path not in popups and index_path not in unreached:
+                unreached[index_path] = {"index_path": index_path, "path": "?",
+                                         "join": "NOT REACHED: absent from the reference"}
+    return by_park
 
 
 #: The one popup in this tree whose reference **expires without anybody touching the repo**:
@@ -1242,7 +1433,82 @@ def origin_slack(parent, item, size, screen):
             screen[3] - (item[1] - inset + size[1]))
 
 
-def report_origins(paths, out=sys.stdout, geometry=GEOMETRY, rows_path=ROWS):
+def origin_census(popups, rows, paths):
+    """`(census, discriminating, tightest, bad, skipped, subjects)` for one round of the tree.
+
+    Split out of `report_origins` so the parked sweep can add six rounds' censuses together
+    ([#112](https://github.com/aseeber/PyFiji/issues/112)) without a second implementation of
+    the counting. The union is the whole point there: a cell with no specimen at any one park
+    is not a cell with no specimen, and the residues #111 named are only closed by the parks
+    that reach them.
+
+    `subjects` maps each combination to the *set of popups* that reached it, which the union
+    needs and one round does not: over six parks a cell holding seven readings could be one
+    submenu measured seven times, and one subject is one specimen however many parks agree
+    about it. Same hazard as `origin_discriminates` counts — a number that looks like coverage.
+    """
+    census, discriminating, tightest, bad, skipped, subjects = {}, {}, {}, [], [], {}
+    for index_path in sorted((p for p in popups if "." in p),
+                             key=lambda p: [int(x) for x in p.split(".")]):
+        name = (popups[index_path]["path"] if popups[index_path]["path"] != "?"
+                else paths.get(index_path, index_path))
+        case = origin_case(popups, rows, index_path)
+        if case is None:
+            skipped.append(name)
+            continue
+        parent, item, size, screen, at = case
+        arms = origin_arms(parent, item, size, screen)
+        census[arms] = census.get(arms, 0) + 1
+        subjects.setdefault(arms, set()).add(name)
+        want = fiji_menubar.submenu_origin(parent, item, size, screen)
+        slack = origin_slack(parent, item, size, screen)
+        if want != at:
+            bad.append((name, want, at, arms, slack))
+        for axis, alone in enumerate(origin_discriminates(parent, item, size, screen)):
+            if not alone:
+                continue
+            discriminating[(axis, arms[axis])] = (
+                discriminating.get((axis, arms[axis]), 0) + 1)
+            side = (axis, slack[axis] < 0)
+            if side not in tightest or abs(slack[axis]) < abs(tightest[side][0]):
+                tightest[side] = (slack[axis], name)
+    return census, discriminating, tightest, bad, skipped, subjects
+
+
+def print_census(census, discriminating, tightest, out=sys.stdout, subjects=None):
+    """The per-axis counts, the 2x3 product's empty cells, and how tightly each `>` is pinned.
+
+    One printer for one round and for the union of six, because the union is where the
+    `NO SPECIMEN` markers are supposed to *go away* and a second copy of this could report a
+    cell closed on one side and open on the other.
+    """
+    for axis, all_arms in ((0, ORIGIN_X_ARMS), (1, ORIGIN_Y_ARMS)):
+        for arm in all_arms + ("ambiguous",):
+            got = sum(n for arms, n in census.items() if arms[axis] == arm)
+            alone = discriminating.get((axis, arm), 0)
+            print(f"  {'xy'[axis]}  {arm:15} {got:4d} reached, {alone:4d} discriminating"
+                  f"{'   NO SPECIMEN' if not got and arm != 'ambiguous' else ''}", file=out)
+    print("  combinations: " + ", ".join(
+        f"{x}+{y} {census.get((x, y), 0)}"
+        + ("" if subjects is None else f"/{len(subjects.get((x, y), ()))} subj")
+        for x in ORIGIN_X_ARMS for y in ORIGIN_Y_ARMS)
+        + " — " + (", ".join(f"NO SPECIMEN for {x}+{y}"
+                             for x in ORIGIN_X_ARMS for y in ORIGIN_Y_ARMS
+                             if not census.get((x, y), 0))
+                   or "every combination reached"), file=out)
+    # The bracket, not the verdict. How tightly the readings pin each `>` is descriptive; which
+    # of the two comparisons Windows uses is settled in `tests/test_menu_geometry.py`, by running
+    # the `>=` variant over every case and naming the popups that kill it.
+    for axis in (0, 1):
+        fit, over = tightest.get((axis, False)), tightest.get((axis, True))
+        print(f"  {'xy'[axis]}  brackets the `>` at "
+              f"[{over[0] if over else '?'}, {fit[0] if fit else '?'}] px: tightest fit "
+              f"{fit[1] if fit else '-'}, tightest overflow {over[1] if over else '-'}",
+              file=out)
+
+
+def report_origins(paths, out=sys.stdout, geometry=GEOMETRY, rows_path=ROWS,
+                   popups=None, rows=None, label=None):
     """Every submenu's measured origin against `submenu_origin`, and the branch census (#111).
 
     The two references carry an `at_x`/`at_y` for all 115 popups and until this existed
@@ -1277,57 +1543,17 @@ def report_origins(paths, out=sys.stdout, geometry=GEOMETRY, rows_path=ROWS):
     exercised. This function can only ever see the first: it compares Fiji's own measured
     origins with the rule and never asks PyFiji anything.
     """
-    if not os.path.exists(geometry):
-        print(f"no {geometry} — run --measure or --drive first", file=out)
-        return None
-    popups, rows, _unreached = read_reference(geometry, rows_path)
-    census, discriminating, tightest, bad, skipped = {}, {}, {}, [], []
-    for index_path in sorted((p for p in popups if "." in p),
-                             key=lambda p: [int(x) for x in p.split(".")]):
-        name = (popups[index_path]["path"] if popups[index_path]["path"] != "?"
-                else paths.get(index_path, index_path))
-        case = origin_case(popups, rows, index_path)
-        if case is None:
-            skipped.append(name)
-            continue
-        parent, item, size, screen, at = case
-        arms = origin_arms(parent, item, size, screen)
-        census[arms] = census.get(arms, 0) + 1
-        want = fiji_menubar.submenu_origin(parent, item, size, screen)
-        if want != at:
-            bad.append((name, want, at, arms, origin_slack(parent, item, size, screen)))
-        slack = origin_slack(parent, item, size, screen)
-        for axis, alone in enumerate(origin_discriminates(parent, item, size, screen)):
-            if not alone:
-                continue
-            discriminating[(axis, arms[axis])] = (
-                discriminating.get((axis, arms[axis]), 0) + 1)
-            side = (axis, slack[axis] < 0)
-            if side not in tightest or abs(slack[axis]) < abs(tightest[side][0]):
-                tightest[side] = (slack[axis], name)
+    if popups is None:
+        if not os.path.exists(geometry):
+            print(f"no {geometry} — run --measure or --drive first", file=out)
+            return None
+        popups, rows, _unreached = read_reference(geometry, rows_path)
+    census, discriminating, tightest, bad, skipped, _subjects = origin_census(
+        popups, rows, paths)
 
-    print(f"ORIGINS {geometry}: {sum(census.values())} submenu origins against "
+    print(f"ORIGINS {label or geometry}: {sum(census.values())} submenu origins against "
           f"`submenu_origin`, paired by index path", file=out)
-    for axis, all_arms in ((0, ORIGIN_X_ARMS), (1, ORIGIN_Y_ARMS)):
-        for arm in all_arms + ("ambiguous",):
-            got = sum(n for arms, n in census.items() if arms[axis] == arm)
-            alone = discriminating.get((axis, arm), 0)
-            print(f"  {'xy'[axis]}  {arm:15} {got:4d} reached, {alone:4d} discriminating"
-                  f"{'   NO SPECIMEN' if not got and arm != 'ambiguous' else ''}", file=out)
-    print("  combinations: " + ", ".join(
-        f"{x}+{y} {census.get((x, y), 0)}" for x in ORIGIN_X_ARMS for y in ORIGIN_Y_ARMS)
-        + " — " + ", ".join(f"NO SPECIMEN for {x}+{y}"
-                            for x in ORIGIN_X_ARMS for y in ORIGIN_Y_ARMS
-                            if not census.get((x, y), 0)), file=out)
-    # The bracket, not the verdict. How tightly the readings pin each `>` is descriptive; which
-    # of the two comparisons Windows uses is settled in `tests/test_menu_geometry.py`, by running
-    # the `>=` variant over every case and naming the one popup that kills it.
-    for axis in (0, 1):
-        fit, over = tightest.get((axis, False)), tightest.get((axis, True))
-        print(f"  {'xy'[axis]}  brackets the `>` at "
-              f"[{over[0] if over else '?'}, {fit[0] if fit else '?'}] px: tightest fit "
-              f"{fit[1] if fit else '-'}, tightest overflow {over[1] if over else '-'}",
-              file=out)
+    print_census(census, discriminating, tightest, out)
     for name in skipped:
         print(f"  NOT COMPARED, parent never reached: {name}", file=out)
     print(f"  {len(bad)} disagreements", file=out)
@@ -1335,6 +1561,138 @@ def report_origins(paths, out=sys.stdout, geometry=GEOMETRY, rows_path=ROWS):
         print(f"    {name}: rule {want} on the {arms} branch, Windows {at}, "
               f"main-rule slack {slack}", file=out)
     return not bad
+
+
+def parked_size_drift(by_park, driven_popups):
+    """Popups whose SIZE moved between parks, or away from the driven reference.
+
+    A popup's width and height are functions of its labels, its accelerators and the monitor's
+    height — none of which a park touches — so this should be empty, and it is the sweep's own
+    control for having measured the same tree six times rather than six trees. `File ▸ Open
+    Recent` is exempt on the width only for `expired`'s reason: its rows are fifteen absolute
+    paths out of the preferences file, so somebody opening a file mid-sweep would move it and
+    that is not a finding about the park.
+    """
+    out = []
+    for park, (popups, _rows, _unreached) in by_park.items():
+        for index_path, row in popups.items():
+            got = (int(row["win_w"]), int(row["win_h"]))
+            ref = driven_popups.get(index_path)
+            if ref is None:
+                continue
+            want = (int(ref["win_w"]), int(ref["win_h"]))
+            if got != want and row["path"] not in EXPIRES_WITH_THE_PREFERENCES:
+                out.append((park, row["path"], want, got))
+    return out
+
+
+def parked_control(by_park, driven_popups, control=PARKS[0][0]):
+    """The control park's origins against the driven reference's, popup for popup.
+
+    `PARKS`' first entry is the park `menu-geometry-driven.tsv` was taken at, so this round has
+    to reproduce it exactly — same frame, same gesture, same tree. It is what says the *park
+    mechanism* changed nothing: `park_frame` moves somebody else's top-level window with
+    `SetWindowPos` where the launch moved it with `ij.setLocation`, and if AWT and Win32
+    disagreed about where the frame was, every park below would be measuring an offset desktop
+    while agreeing with itself. Returns `(compared, disagreements)`, or `None` when the sweep
+    did not reach the control park at all.
+
+    `compared` counts the popups that really were compared rather than the round's size, so
+    *"115 of 115 origins reproduce"* says what it sounds like: a popup the driven reference has
+    not got is skipped, and counting it would inflate the control with rows it never looked at.
+    """
+    key = f"{control[0]},{control[1]}"
+    if key not in by_park:
+        return None
+    popups, _rows, _unreached = by_park[key]
+    bad, compared = [], 0
+    for index_path, row in popups.items():
+        ref = driven_popups.get(index_path)
+        if ref is None:
+            continue
+        compared += 1
+        got = (int(row["at_x"]), int(row["at_y"]))
+        want = (int(ref["at_x"]), int(ref["at_y"]))
+        if got != want:
+            bad.append((row["path"], want, got))
+    return compared, bad
+
+
+def report_parks(paths, out=sys.stdout, geometry=PARKED_GEOMETRY, rows_path=PARKED_ROWS,
+                 also=((GEOMETRY, ROWS), (DRIVEN_GEOMETRY, DRIVEN_ROWS)),
+                 driven=(DRIVEN_GEOMETRY, DRIVEN_ROWS)):
+    """The parked sweep: a census per park, then the union, then the two controls (#112).
+
+    #111's census over one park said all five arms are reached and **two of the six
+    combinations are not**, and that the horizontal `>` and the clamp's own `if y < screen[1]`
+    had no specimen anywhere in Fiji's tree. All three are facts about where the tree *sat*, so
+    this reads the same tree at six solved parks and takes the **union** — which is the only
+    level at which a `NO SPECIMEN` marker means anything, since a cell empty at one park is not
+    a cell Fiji cannot reach.
+
+    `also` folds the two un-parked references in, because they are readings of the same rule
+    and dropping them would make the union smaller than the evidence.
+
+    Two controls, and they answer different objections. `parked_control` says the sweep
+    measures the same desktop the driven reference did, so the parks below it are moves from a
+    known position rather than an unrelated round. `parked_size_drift` says the six rounds
+    measured one tree: every popup's size is identical at every park, which is 115 popups
+    agreeing six times over and also a re-take of the drift check
+    (`docs/agents/measuring.md`: what you measured will change without you).
+    """
+    if not os.path.exists(geometry):
+        print(f"no {geometry} — run --parks --ijpath <install> first", file=out)
+        return None
+    by_park = read_parked_reference(geometry, rows_path)
+    ok = True
+    census, discriminating, tightest, subjects = {}, {}, {}, {}
+
+    def fold(popups, rows, where):
+        one, alone, tight, _bad, _skipped, mine = origin_census(popups, rows, paths)
+        for arms, n in one.items():
+            census[arms] = census.get(arms, 0) + n
+        for key, n in alone.items():
+            discriminating[key] = discriminating.get(key, 0) + n
+        for arms, names in mine.items():
+            subjects.setdefault(arms, set()).update(names)
+        for side, (slack, name) in tight.items():
+            if side not in tightest or abs(slack) < abs(tightest[side][0]):
+                tightest[side] = (slack, f"{name} @ {where}")
+
+    for park, (popups, rows, _unreached) in by_park.items():
+        why = next((w for (px, py), w in PARKS if f"{px},{py}" == park), "not in PARKS")
+        print(file=out)
+        ok = bool(report_origins(paths, out=out, popups=popups, rows=rows,
+                                 label=f"{geometry} @ {park} — {why}")) and ok
+        fold(popups, rows, park)
+    for files in also:
+        if os.path.exists(files[0]):
+            fold(*read_reference(*files)[:2], files[0])
+
+    print(f"\nORIGINS UNION over {len(by_park)} parks and {len(also)} un-parked references: "
+          f"{sum(census.values())} submenu origins", file=out)
+    print_census(census, discriminating, tightest, out, subjects=subjects)
+
+    driven_popups = read_reference(*driven)[0] if os.path.exists(driven[0]) else {}
+    control = parked_control(by_park, driven_popups)
+    if control is None:
+        print(f"  CONTROL NOT TAKEN: no round at the reference park {PARKS[0][0]}, so nothing "
+              f"says the park mechanism changed nothing", file=out)
+        ok = False
+    else:
+        compared, bad = control
+        print(f"  control park {PARKS[0][0]}: {compared - len(bad)} of {compared} origins "
+              f"reproduce {driven[0]}", file=out)
+        for name, want, got in bad:
+            print(f"    {name}: driven {want}, parked {got}", file=out)
+        ok = ok and not bad
+    drift = parked_size_drift(by_park, driven_popups)
+    print(f"  {len(drift)} popups changed SIZE between parks or against the driven reference",
+          file=out)
+    for park, name, want, got in drift:
+        print(f"    @ {park} {name}: driven {want[0]}x{want[1]}, parked {got[0]}x{got[1]}",
+              file=out)
+    return ok and not drift
 
 
 def report_predict(tree, paths, out=sys.stdout, screen_height=1440, geometry=GEOMETRY,
@@ -1597,6 +1955,28 @@ def main(argv=None):
         else:
             print(f"{flag}: nothing measured")
             ok = False
+    if "--parks" in argv:
+        written = []
+
+        def keep(park, measured):
+            """Append this park to the reference the moment its round finishes.
+
+            measuring.md's rule about rewriting the table at every group boundary, where the
+            group is a park: a launch whose fifteen minutes run out then leaves a reference
+            naming the parks it *did* reach, rather than nothing at all.
+            """
+            if not measured["popups"]:
+                print(f"--parks: nothing measured at {park}")
+                return False
+            write_reference(measured, tree, paths, PARKED_GEOMETRY, PARKED_ROWS,
+                            PARKED_BAR, park=park, append=bool(written))
+            written.append(park)
+            return True
+
+        rounds = drive_parks(tree, on_round=keep)
+        if not written:
+            print("--parks: nothing measured")
+        ok = bool(written) and len(written) == len(rounds or ()) and ok
     if "--predict" in argv:
         report_predict(tree, paths)
     if "--origins" in argv or "--check" in argv:
@@ -1608,6 +1988,11 @@ def main(argv=None):
             if os.path.exists(files[0]):
                 ok = bool(report_origins(paths, geometry=files[0],
                                          rows_path=files[1])) and ok
+        # And the parked sweep, which is where the branches Fiji's tree at one position cannot
+        # reach are evidenced. It carries its own two controls, so it reports a verdict of its
+        # own rather than only a census.
+        if os.path.exists(PARKED_GEOMETRY):
+            ok = bool(report_parks(paths)) and ok
     if "--check" in argv:
         # Both references, reported apart. A single verdict over the union would hide which
         # instrument disagreed, and the whole reason there are two files is that they are two
@@ -1627,7 +2012,7 @@ def main(argv=None):
                                        predicted=predicted, pyfiji=pyfiji)) and ok
     if not any(a.startswith("--") and a != "--ijpath" for a in argv):
         print(__doc__.strip().splitlines()[0])
-        print("  --predict | --drive | --measure | --check | --origins")
+        print("  --predict | --drive | --parks | --measure | --check | --origins")
     return 0 if ok else 1
 
 

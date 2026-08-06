@@ -2255,6 +2255,27 @@ And the two questions are not the same question. `Plugins ▸ Labkit ▸ Macro R
 ambiguous and it still settles the condition, because a `>=` sends it down a formula neither of its
 coinciding arms uses. Ambiguous-arm and no-evidence are different verdicts; report both.
 
+**The seventy-second caution: "nothing in the tree reaches that branch" is usually a claim about
+where the tree is, not about the tree — and where the position is a parameter, the missing specimen
+is arithmetic rather than a search.**
+[#112](https://github.com/aseeber/PyFiji/issues/112). The caution above named three residues in
+`submenu_origin` — two branch combinations with no specimen and two comparisons no reading pinned —
+and expected a synthetic probe to be the only way at them. Every one of the three was a fact about
+where Fiji's frame **sat**: `park_frame` moves it by whole pixels, a submenu's origin follows its
+parent exactly (#110), so *which park puts which submenu in which arm* is solvable. Six parks in
+one launch closed all three, and the rule needed no change.
+
+What makes it a caution and not a trick is the order of operations. **Model first, against the
+reference you already have, and require the model to reproduce it before believing where it says
+the specimen will be** — here all 115 measured origins, or the parks would have been guesses
+wearing arithmetic. **Then check the specimen discriminates before spending the launch**, because
+the caution above is exactly the specimen that looks decisive and settles nothing. **And require
+the specimen's ancestors to be in already-evidenced branches**, or a divergence is a cascade from a
+parent rather than a reading of the child — the forty-fourth caution's circularity one generation
+up. Where the box does run out, say what bounds it: four of the seven submenus tall enough to reach
+one cell need the frame parked past x=2101 and the safe box ends at 1935, so *two specimens* is a
+property of where Fiji puts its bar labels and not of how hard anybody looked.
+
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**
 ([#2](https://github.com/aseeber/PyFiji/issues/2)): the goal is all of Fiji's

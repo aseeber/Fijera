@@ -705,6 +705,20 @@ the recipe.
   files. Before booking a launch, go through the reference's columns and ask which of them any
   assertion consumes; a measured column with no reader is an unspent asset, and it stays unspent
   in silence because a green run counts the popups it *did* compare.
+- **When a branch has no specimen, ask whether the subject can be MOVED into it — and solve for the
+  move against the reference you already have** ([#112](https://github.com/aseeber/PyFiji/issues/112)).
+  #111 named three residues in `submenu_origin` and expected a synthetic probe to be the only way at
+  them; all three were facts about where Fiji's frame sat. `park_frame` moves it by whole pixels and
+  a submenu's origin follows its parent exactly, so *which park puts which submenu in which arm* is
+  arithmetic, and six parks in one launch closed all three. Three rules make it a method rather than
+  a lucky park. **Make the model reproduce the existing reference before believing where it says the
+  specimen will be** — here all 115 measured origins, or the parks are guesses wearing arithmetic.
+  **Check the specimen discriminates first**, because the bullet below is the case that looks
+  decisive and settles nothing. **And require the specimen's ancestors to be in already-evidenced
+  branches**, or a divergence is a cascade from the parent rather than a reading of the child. Where
+  the reachable box does run out, say what bounds it: *two specimens* here is a property of where
+  Fiji puts its leftmost bar labels, not of how hard anybody looked. And the reference grows by the
+  whole round each time — six parks is 642 more readings, not six.
 - **Report per branch, not per subject, and classify a branch by the rule's answer rather than by
   its condition.** *No disagreements over 107 popups* cannot tell a rule that holds everywhere
   from one whose fallbacks are never taken, so the useful output names which arm each reading
