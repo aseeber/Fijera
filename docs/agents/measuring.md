@@ -679,12 +679,38 @@ the recipe.
   which is indistinguishable from an operator who has not clicked yet. A whole pass went
   that way, and two more went to fixes made *inside* the same fifteen minutes. Check the
   marker still exists on every iteration, and do the tool's fixing before the launch.
+  **The budget does not go away when the launch goes AFK, it only stops being somebody's
+  patience** — `menutree.py --drive` checks the same marker before every one of its eight
+  rounds, for the same reason.
+- **A reference nobody can re-take is a reference that will expire and blame the subject**
+  ([#110](https://github.com/aseeber/PyFiji/issues/110)). This is the drift hazard below, met
+  from the other end. `menu-geometry.tsv`'s `File ▸ Open Recent` row measured fifteen absolute
+  paths, one of them 150 characters; the recent list has since become fifteen paths of 97, so
+  the rules now predict 732 px against a recorded 1223 and the assertion read
+  `assert (1223, 26) == (732, 26)` — *PyFiji lays this popup out 491 px too narrow*. Nothing
+  about PyFiji had changed. Two things follow, and the second is the one worth having.
+  **Name the expiry**: one check whose single job is to say the measurement has moved, granted
+  to a named subject, unspendable while the values still agree, and carrying the remedy in its
+  message. **And make the round re-takeable**, because that is what decides the cost of an
+  expired reading: in a re-runnable reference it is one command, and in a HITL one it is
+  somebody's afternoon and it therefore does not happen. Where a measurement depends on ambient
+  state that a *person* changes — recent files, window positions, a preferences key — an AFK
+  round is not a convenience, it is what keeps the asset alive.
 - **A window can vanish between being found and being read, and that is a row not a
   crash.** `MonitorFromWindow` returns NULL for a handle Windows has already destroyed and
   `GetMonitorInfo` then fails with **1461**, `ERROR_INVALID_MONITOR_HANDLE`. Letting the
   exception out of a 115-popup walk lost fifteen already-measured popups and four of
   somebody's clicks. Transient windows — menus, tooltips, popups — need every read guarded
   and the failure recorded per subject.
+  **And a guarded row is only half the answer, because a race deserves a retry**
+  ([#110](https://github.com/aseeber/PyFiji/issues/110)). #73 recorded the vanished popup
+  honestly and still lost **four** popups to it, because the three descendants of an unopened
+  parent are never attempted — a parent with no items has nothing to walk. Asking again costs
+  nothing when it works and only a failing subject ever pays; `menutree.open_child` retries
+  three times and the four popups came back on the first attempt. So guard the read *and* retry
+  the open, and keep the reasons distinct — refused, never appeared, appeared and died are three
+  readings of one transient window, and a `NOT REACHED` row should name the one it gave up on
+  rather than the one it started with.
 - **`update()` is not "replace", and a re-runnable round has to evict.** #73 promised that
   clicking a menu again would replace its rows; `dict.update` left the previous round's
   *descendants* under their old keys, so a round that walked the wrong subtree could not be

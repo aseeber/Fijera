@@ -44,6 +44,26 @@ on the subject under test. `reconcile_with_install` still runs and now inserts n
 
 [#105]: https://github.com/aseeber/PyFiji/issues/105
 [#74]: https://github.com/aseeber/PyFiji/issues/74
+
+TWO INSTRUMENTS, AND THE PAIR SAYS MORE THAN EITHER
+===================================================
+[#110] added a second round of the same measurement with **nobody at the desk**: `--drive`
+opens all eight drop-downs by message rather than waiting for a finger, and its reference is
+`menu-geometry-driven*.tsv`. The two are kept apart because the gesture is a real variable —
+see `test_the_gesture_moves_fifty_one_popups_and_every_one_by_the_same_62_px` — and keeping
+them apart is what makes the cross-check below possible at all:
+
+    clicked   111 popups, 1 NOT REACHED, `File ▸ Open Recent` EXPIRED.  THE PLACEMENT
+              reference: a click is map #64's door, so these eight origins are the ones
+              fidelity is owed to.
+    driven    115 popups, 0 NOT REACHED, every join `ok`.  THE ROW reference: complete
+              coverage, re-runnable with one command, and every one of its 115 sizes
+              confirmed by the prediction.
+
+**110 popups and 1227 row rects measured twice, by two instruments, agreeing exactly** — a
+corroboration #73 could not state, because it had only one instrument.
+
+[#110]: https://github.com/aseeber/PyFiji/issues/110
 """
 from __future__ import annotations
 
@@ -67,10 +87,23 @@ FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
 #: are `Plugins ▸ Multiview Reconstruction ▸ Batch Processing` plus its three descendants —
 #: one popup closed between being found and being read, and its children were therefore
 #: never attempted. Recorded rather than absent, which is the point of the number being here.
+#:
+#: **The clicked round is still 111 and the tree is now covered anyway**
+#: ([#110]): `--drive` opens the eight drop-downs by message and reached all 115 in one AFK
+#: launch, so the four are measured — in the *driven* reference, by a different instrument.
+#: These numbers stay because they describe the file they are about.
 POPUPS_EXPECTED = 115
 POPUPS_MEASURED = 111
 POPUPS_UNREACHED = 4
 UNREACHED_ROOT = "Plugins > Multiview Reconstruction > Batch Processing"
+
+#: The four the clicked round missed and the driven round reached, with the row counts
+#: Windows reported for them. Named rather than counted, because the value of the AFK round
+#: is these four specific popups and a count of 115 does not say which ones arrived.
+NEWLY_REACHED = {UNREACHED_ROOT: 6,
+                 f"{UNREACHED_ROOT} > Resave": 2,
+                 f"{UNREACHED_ROOT} > Tools": 9,
+                 f"{UNREACHED_ROOT} > Tools > Cluster": 2}
 
 #: The **rows Fiji's bar has and PyFiji does not build** — [#74]'s residue, measured from
 #: this reference rather than estimated. **Empty as of
@@ -106,9 +139,10 @@ def _reference(tree=None):
     return mt.read_reference(REPO / mt.GEOMETRY, REPO / mt.ROWS, tree=tree)
 
 
-def _bar():
-    """`docs/wayfinder/menu-geometry-bar.tsv`, split into its two kinds of row."""
-    rows = list(csv.DictReader(io.open(REPO / mt.BAR, encoding="utf-8"), delimiter="\t"))
+def _bar(path=None):
+    """A bar reference, split into its three kinds of row plus the gestures it records."""
+    rows = list(csv.DictReader(io.open(REPO / (path or mt.BAR), encoding="utf-8"),
+                               delimiter="\t"))
     ambient = {r["kind"]: tuple(int(r[k]) for k in ("left", "top", "right", "bottom"))
                for r in rows if r["kind"] in ("frame", "client", "monitor")}
     items = [tuple(int(r[k]) for k in ("left", "top", "right", "bottom"))
@@ -116,7 +150,7 @@ def _bar():
     rounds = [dict(which=r["which"], how=r["how"],
                    at=tuple(int(r[k]) for k in ("left", "top", "right", "bottom")))
               for r in rows if r["kind"] == "round"]
-    return ambient, items, rounds
+    return ambient, items, rounds, {r["gesture"] for r in rows}
 
 
 def _sweep():
@@ -259,17 +293,26 @@ def test_every_popup_windows_opened_is_the_size_the_rule_predicted():
     returns a *client* width where `popup_height` returns a *window* height, insets included.
     A reader who assumes symmetry is 6 px out on every row, so the reference records both and
     so does this.
+
+    **110 of the 111 as of [#110], because one popup's reference has expired** — see
+    `test_the_one_popup_whose_reference_expires_says_so_rather_than_failing`. It is
+    `File ▸ Open Recent`, whose width is a reading of one machine's `IJ_Prefs.txt` rather than
+    a property of the tree, and it is excluded here by name and by a check that it really has
+    moved. The claim itself is not dropped: the driven reference re-takes it AFK.
     """
     tree, paths = _tree_with_install()
     predicted = mt.predict(tree, screen_height=1440)
     popups, _rows, _unreached = _reference(tree)
+    stale = mt.expired(popups, predicted, paths)
     checked = 0
     for index_path, row in popups.items():
         assert index_path in predicted, f"{row['path']} was measured and not predicted"
+        if index_path in stale:
+            continue
         client_w, win_h, _n, _scrolled = predicted[index_path]
         assert (int(row["client_w"]), int(row["win_h"])) == (client_w, win_h), row["path"]
         checked += 1
-    assert checked == POPUPS_MEASURED
+    assert checked == POPUPS_MEASURED - len(stale) == 110
 
 
 def test_every_row_is_26_or_9_px_tall_and_spans_the_whole_client():
@@ -303,7 +346,7 @@ def test_nothing_on_this_monitor_scrolled_and_the_tallest_popup_is_named():
     screen a third of this tree would scroll and none of these numbers would hold — which is
     the residue, stated where the numbers are rather than in prose somewhere else.
     """
-    _ambient, _items, _rounds = _bar()
+    _ambient, _items, _rounds, _g = _bar()
     popups, _rows, _ = _reference()
     assert {p["scrolled"] for p in popups.values()} == {"no"}
     tallest = max(popups.values(), key=lambda p: int(p["win_h"]))
@@ -319,7 +362,7 @@ def test_fijis_menu_bar_is_still_the_eight_rects_the_port_carries():
     invalidate every other number in the file: every drop-down origin below is stated
     relative to these rects.
     """
-    ambient, items, _rounds = _bar()
+    ambient, items, _rounds, _g = _bar()
     assert tuple(r[2] - r[0] for r in items) == fm.ITEM_WIDTHS
     assert {r[3] - r[1] for r in items} == {fm.BAND_HEIGHT}
     assert items[0][0] == ambient["frame"][0] + 8, "first item at the client's left"
@@ -340,7 +383,7 @@ def test_all_eight_dropdowns_are_exactly_where_dropdown_origin_says():
     stops being checked, so the third branch is now asserted by the same line as the others
     and `Plugins` is named below only to prove it was really in the loop.
     """
-    ambient, items, rounds = _bar()
+    ambient, items, rounds, _g = _bar()
     popups, _rows, _ = _reference()
     by_name = {p["path"]: p for p in popups.values() if "." not in p["index_path"]}
     checked = []
@@ -393,7 +436,7 @@ def test_the_eighth_dropdown_slides_62_px_clear_of_its_item_and_the_rule_now_say
       and note the correction has not made that safe: the rule now returns the *neighbour's*
       left edge in this branch, so identifying by it would be wrong in the same direction.
     """
-    ambient, items, rounds = _bar()
+    ambient, items, rounds, _g = _bar()
     popups, _rows, _ = _reference()
     plugins = popups["5"]
     assert items[mt.BAR_LABELS.index("Plugins")] == PLUGINS_ITEM
@@ -481,6 +524,7 @@ def test_pyfiji_reproduces_every_popup_fiji_granted_row_rect_for_row_rect():
     """
     tree, paths = _tree_with_install()
     popups, rows, _ = _reference(tree)
+    stale = mt.expired(popups, mt.predict(tree, screen_height=1440), paths)
     _win, mine, mine_paths = mt.pyfiji_popups()
     ref_paths = {k: popups[k]["path"] for k in popups}
     matched, unmatched = mt.match_popups(ref_paths, mine_paths)
@@ -488,6 +532,8 @@ def test_pyfiji_reproduces_every_popup_fiji_granted_row_rect_for_row_rect():
 
     width_bad, row_bad = set(), set()
     for index_path, ref in popups.items():
+        if index_path in stale:
+            continue
         menu = mine[matched[index_path]]
         ours = [r for r in (menu.actionGeometry(a) for a in menu.actions())
                 if not r.isEmpty()]
@@ -501,7 +547,7 @@ def test_pyfiji_reproduces_every_popup_fiji_granted_row_rect_for_row_rect():
             assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
     assert row_bad == set(MISSING_ROWS)
     assert width_bad == NARROWED_BY_A_MISSING_ROW
-    assert len(popups) - len(row_bad) == POPUPS_MEASURED - len(MISSING_ROWS) == 111
+    assert len(popups) - len(row_bad) - len(stale) == 110
 
 
 def test_no_row_of_fijis_popups_is_missing_from_pyfijis():
@@ -550,6 +596,12 @@ def test_the_four_popups_the_walk_missed_are_recorded_rather_than_absent():
     One closed between being found and being read (`MonitorFromWindow` returns NULL for a
     dead handle, and `GetMonitorInfo` then fails with 1461); its three descendants were never
     attempted, because their parent was never opened.
+
+    **Still four here, and the tree is covered anyway** — see
+    `test_the_driven_round_reached_all_115_popups_including_the_four_that_were_not`. Being a
+    row rather than a silence is what made them findable, and it is the reason this assertion
+    stays as it is rather than being edited to say they are fine now: the clicked reference
+    did not reach them, and a reference should say what its own instrument did.
     """
     tree, paths = _tree_with_install()
     popups, _rows, unreached = _reference(tree)
@@ -563,6 +615,115 @@ def test_the_four_popups_the_walk_missed_are_recorded_rather_than_absent():
     assert all(v["join"].startswith("NOT REACHED") for v in unreached.values())
 
 
+def test_the_one_popup_whose_reference_expires_says_so_rather_than_failing():
+    """`File ▸ Open Recent`, and the failure it used to produce named the wrong culprit.
+
+    Its fifteen rows are one teammate's absolute paths, so its width is a reading of
+    `IJ_Prefs.txt` at one moment rather than a property of the tree — and this machine's list
+    has moved since #73's launch: fifteen paths of 97 characters where the reference recorded
+    one of 150-odd, so the same rules that predicted 1223 px now predict 732. The comparison
+    reported *`assert (1223, 26) == (732, 26)`*, which reads as **PyFiji laying a popup out
+    491 px too narrow**, and nothing about PyFiji or about the rules had changed at all.
+
+    measuring.md prescribes the shape: *"give one test the single job of saying the measurement
+    has expired, so it is never spent in silence."* This is that test, and the three things
+    below are what stop it being a tolerance.
+    """
+    tree, paths = _tree_with_install()
+    popups, _rows, _ = _reference(tree)
+    predicted = mt.predict(tree, screen_height=1440)
+    stale = mt.expired(popups, predicted, paths)
+
+    # It fires, on exactly the one popup, and the reason names both numbers and the remedy.
+    assert [popups[k]["path"] for k in stale] == ["File > Open Recent"]
+    assert len(mt.EXPIRES_WITH_THE_PREFERENCES) == 1, "a second member needs its own reason"
+    why = next(iter(stale.values()))
+    assert "1223x396" in why and "732x396" in why and "--drive" in why
+
+    # 1. It CANNOT be spent while the widths agree: hand it a reference row that matches
+    #    what the install predicts and it returns nothing, so a machine whose recent list is
+    #    still #73's asserts this popup like every other.
+    key = next(iter(stale))
+    agreeing = dict(popups[key], client_w=str(predicted[key][0]),
+                    win_h=str(predicted[key][1]))
+    assert mt.expired({key: agreeing}, predicted, paths) == {}
+
+    # 2. It is granted to one NAMED popup. The same disagreement anywhere else is a failure.
+    elsewhere = "1" if popups["1"]["path"] != "File > Open Recent" else "2"
+    assert mt.expired({elsewhere: dict(popups[elsewhere], client_w="1", win_h="1")},
+                      predicted, paths) == {}, "not by shape, and not by disagreeing"
+
+    # 3. And it needs a prediction to compare against: with none, nothing is excused, because
+    #    "I could not check" must not read the same as "I checked and it has moved".
+    assert mt.expired(popups, {}, paths) == {}
+
+    # 4. Both numbers, not just the width. A recent list that loses an entry without losing its
+    #    widest one changes the popup's HEIGHT and nothing else, and a width-only comparison
+    #    would then assert a stale row count as though it were current.
+    same_width = dict(agreeing, win_h=str(predicted[key][1] - 26))
+    assert list(mt.expired({key: same_width}, predicted, paths)) == [key]
+
+
+def test_the_witness_beats_the_shape_beats_the_rule_beats_the_nearest_edge():
+    """`which_bar_item`'s four strengths, driven as a function ([#110]).
+
+    [#110]: https://github.com/aseeber/PyFiji/issues/110
+
+    The ordering is the whole content of the function and it is a claim about **what each
+    witness owes**: `MN_GETHMENU` owes nothing (Windows naming its own handle), `shape` owes
+    the inventory (so it inherits every way an index path goes stale), `rule` owes
+    `dropdown_origin` — which is circular wherever placement is what a round measures — and
+    `nearest-edge` is a guess. A mutant that reorders them, or that stops returning the
+    method, would leave every committed round looking equally strong.
+
+    Driven here rather than through a desktop for the reason #109 recorded: a branch that only
+    runs with a real Fiji under it is a branch no test reaches, and three mutants survived in
+    exactly that position in `command_survey`'s reporting.
+    """
+    items = [(0, 0, 40, 19), (40, 0, 90, 19), (90, 0, 150, 19)]
+    monitor = (0, 0, 2560, 1440)
+    #: Two popups whose shapes differ, so `shape` has something to discriminate on.
+    tree = {"0": [(0, "item", "a", ""), (1, "separator", "-", "")],
+            "1": [(0, "item", "a", ""), (1, "item", "b", ""), (2, "item", "c", "")],
+            "2": [(0, "item", "a", ""), (1, "separator", "-", "")]}
+    shape_of_1 = [(0, "item", 0, 0, 100, 26), (1, "item", 0, 26, 100, 26),
+                  (2, "item", 0, 52, 100, 26)]
+    hmenus = [0x1000, 0x2000, 0x3000]
+
+    # 1. The witness answers, and it answers even where the shape is ambiguous (`0` and `2`
+    #    are the same shape) and where the rule would point elsewhere.
+    ambiguous = dict(rows=[(0, "item", 0, 0, 100, 26), (1, "separator", 0, 26, 100, 9)],
+                     hmenu=0x3000)
+    assert mt.which_bar_item((0, 19, 100, 90), items, monitor, ambiguous, tree,
+                             hmenus) == (2, "hmenu")
+
+    # 2. ...and it BEATS the shape rather than merely being tried first, which is the
+    #    ordering claim. Here the shape says item 1 and the handle says item 0.
+    assert mt.which_bar_item((0, 19, 100, 97), items, monitor,
+                             dict(rows=shape_of_1, hmenu=0x1000), tree,
+                             hmenus) == (0, "hmenu")
+
+    # 3. With no handle to match, the shape answers -- and says so, so the asset records a
+    #    weaker claim as a weaker claim.
+    assert mt.which_bar_item((0, 19, 100, 97), items, monitor,
+                             dict(rows=shape_of_1, hmenu=0), tree, hmenus)[1] == "shape"
+    assert mt.which_bar_item((0, 19, 100, 97), items, monitor,
+                             dict(rows=shape_of_1, hmenu=0x9999), tree, hmenus) == (
+                                 1, "shape")
+    assert mt.which_bar_item((0, 19, 100, 97), items, monitor,
+                             dict(rows=shape_of_1, hmenu=0x1000), tree, None) == (1, "shape")
+
+    # 4. With neither, the rule -- and it is right here only because the rect was computed
+    #    from the rule, which is exactly the circularity the label exists to flag.
+    size = (100, 78)
+    at = fm.dropdown_origin(items[1], size, monitor)
+    rect = (at[0], at[1], at[0] + size[0], at[1] + size[1])
+    assert mt.which_bar_item(rect, items, monitor) == (1, "rule")
+
+    # 5. And with nothing at all, the nearest left edge, labelled as the guess it is.
+    assert mt.which_bar_item((1000, 19, 1100, 97), items, monitor) == (2, "nearest-edge")
+
+
 def test_the_reference_carries_the_ambient_state_every_row_was_measured_against():
     """The frame, the monitor and the bar rects — without which no origin re-derives.
 
@@ -574,7 +735,7 @@ def test_the_reference_carries_the_ambient_state_every_row_was_measured_against(
     Each round also records **how** the clicked menu was identified, because `shape`, `rule`
     and `nearest-edge` are three different strengths of claim and the middle one is circular.
     """
-    ambient, items, rounds = _bar()
+    ambient, items, rounds, gestures = _bar()
     assert set(ambient) == {"frame", "client", "monitor"}
     assert len(items) == len(mt.BAR_LABELS) == 8
     assert len(rounds) == 8
@@ -582,6 +743,10 @@ def test_the_reference_carries_the_ambient_state_every_row_was_measured_against(
     assert {r["how"] for r in rounds} == {"shape"}
     assert all(ambient["monitor"][0] <= r["at"][0] < ambient["monitor"][2]
                for r in rounds)
+    # And the gesture, which is the one piece of ambient state that changes a reading in this
+    # file: this is the clicked round, so these are the eight origins map #64 owes fidelity
+    # to. #110's driven round carries `message` in its own file, 62 px away on one of them.
+    assert gestures == {mt.CLICKED} == {"click"}
 
 
 # --------------------------------------------------------------------------------------
@@ -786,3 +951,603 @@ def test_the_second_specimen_is_a_different_menu_of_a_different_height():
     for menu in ("Plugins", "Analyze"):
         both = {r["popup"] for r in rows if r["menu"] == menu}
         assert len(both) == 1, "lands in one place by either route"
+
+
+# ======================================================================================
+# 4. The driven round: the same measurement with nobody at the desk ([#110])
+#
+# `--drive` opens all eight of Fiji's drop-downs by message -- `SC_KEYMENU` with
+# `wParam == 0` activates the bar, posted arrows walk it, `VK_DOWN` drops the selection --
+# and walks each one. One AFK launch, all 115 popups, 0 NOT REACHED, and the prefs file
+# byte-identical afterwards.
+#
+# The pair of references is worth more than the coverage, which is the part #73 could not
+# have: 110 popups and 1227 row rects are now measured TWICE, by two instruments, and they
+# agree exactly. What they disagree about is the one thing #108 predicted they would.
+# ======================================================================================
+
+#: What the driven round reached, against the clicked round's 111.
+DRIVEN_POPUPS = 115
+DRIVEN_ROW_RECTS = 1261
+
+#: Popups the two references share, and the row rects inside them -- minus the one popup whose
+#: reference has expired, which is compared against the install rather than against the other
+#: instrument. 111 shared - 1 expired = 110, and 1242 - 15 recent rows = 1227.
+SHARED_POPUPS = 110
+SHARED_ROW_RECTS = 1227
+
+#: `Plugins` and its fifty descendants: the popups the *gesture* moves. Fifty-one of 115, not
+#: one, because a submenu is placed against its parent and the parent is what slid.
+GESTURE_MOVES = 51
+
+
+def _driven_reference(tree=None):
+    return mt.read_reference(REPO / mt.DRIVEN_GEOMETRY, REPO / mt.DRIVEN_ROWS, tree=tree)
+
+
+def test_the_driven_round_reached_all_115_popups_including_the_four_that_were_not():
+    """Complete coverage of the tree, in one launch nobody sat through.
+
+    #73's `NOT REACHED` rows were a race — `Plugins ▸ Multiview Reconstruction ▸ Batch
+    Processing` was destroyed between `_new_popup` finding it and `popup_geometry` reading it,
+    and its three descendants went unattempted behind it because a parent that never opened
+    has no items to walk. `open_child` retries, so the race costs a second attempt instead of
+    four popups.
+
+    **The four are named rather than counted.** A round that reports 115 does not say *which*
+    115, and the whole value of this launch is these four specific popups plus the deepest
+    subtree in the tree (`… ▸ Tools ▸ Cluster` is six levels down) being walked by message.
+    """
+    popups, rows, unreached = _driven_reference()
+    assert (len(popups), len(unreached)) == (DRIVEN_POPUPS, 0)
+    assert sum(len(v) for v in rows.values()) == DRIVEN_ROW_RECTS
+    by_path = {p["path"]: p for p in popups.values()}
+    for path, want in NEWLY_REACHED.items():
+        assert path in by_path, f"{path} was NOT REACHED again"
+        assert int(by_path[path]["rows"]) == want, path
+    # And the unreached set is derived from the tree too, so a reference short of a popup
+    # cannot read as complete just because no row says otherwise.
+    tree, _paths = _tree_with_install()
+    assert _driven_reference(tree)[2] == {}
+    assert len(tree) == DRIVEN_POPUPS == POPUPS_EXPECTED
+    assert {p["join"] for p in popups.values()} == {"ok"}
+
+
+def test_every_driven_round_was_identified_by_the_hmenu_and_not_by_a_weaker_witness():
+    """`how=hmenu` on all eight — what separates this asset from #108's first two passes.
+
+    The round *aims* at bar item `i`, so it could have assumed it arrived, and #108 threw two
+    passes away for exactly that. A walk that loses one arrow key still opens *a* drop-down,
+    and both passes came back with real drop-downs of Fiji's, plausibly sized, in a table with
+    no empty cells, each filed under a **neighbour's** name.
+
+    `MN_GETHMENU` against `GetSubMenu(GetMenu(frame), i)` owes nothing to geometry, which
+    matters because geometry is what this reference measures. A rect could not have done the
+    job for a second reason either: the `#32768` window is **recycled**, so walking the bar
+    hands the next drop-down the same `hwnd`.
+    """
+    ambient, items, rounds, gestures = _bar(mt.DRIVEN_BAR)
+    assert gestures == {mt.DRIVEN} == {"message"}
+    assert len(rounds) == 8
+    assert sorted(r["which"] for r in rounds) == sorted(mt.BAR_LABELS)
+    assert {r["how"] for r in rounds} == {"hmenu"}, "the witness, on every round"
+    # Same park, same bar rects, same monitor as the clicked round -- which is what licenses
+    # the comparison below. Two references taken at different parks would differ everywhere,
+    # and the gesture would be unrecoverable from the difference.
+    clicked_ambient, clicked_items, _r, _g = _bar()
+    assert ambient == clicked_ambient
+    assert items == clicked_items
+    assert ambient["frame"][:2] == DRIVEN_PARK
+
+
+def test_the_two_instruments_agree_on_every_size_and_every_row_rect():
+    """110 popups and 1227 row rects measured **twice**, by two instruments, agreeing exactly.
+
+    #73 could not state this: it had one instrument, so *"the size rules hold"* rested on the
+    rules agreeing with one reading. A finger and a message are two different ways of getting
+    Windows to lay a menu out, and they produce byte-identical geometry for every popup here —
+    which says the rows a popup contains are a property of the menu and not of how it was
+    opened, and is what licenses the driven reference to be the row reference.
+
+    The one popup they disagree about is `File ▸ Open Recent`, and it is not the instruments
+    disagreeing: it is the clicked reference having **expired**. See
+    `test_the_one_popup_whose_reference_expires_says_so_rather_than_failing`.
+    """
+    clicked, clicked_rows, unreached = _reference()
+    driven, driven_rows, _ = _driven_reference()
+    shared = [k for k in clicked if k not in unreached]
+    assert len(shared) == POPUPS_MEASURED == 111
+
+    same = ("win_w", "win_h", "client_w", "client_h", "rows", "items", "separators",
+            "inset_x", "inset_y", "scrolled", "join", "path", "depth")
+    differ, rects = [], 0
+    for k in shared:
+        assert k in driven, clicked[k]["path"]
+        if [clicked[k][c] for c in same] != [driven[k][c] for c in same]:
+            differ.append(clicked[k]["path"])
+            continue
+        theirs = [(r["idx"], r["kind"], r["x"], r["y"], r["w"], r["h"])
+                  for r in clicked_rows[k]]
+        ours = [(r["idx"], r["kind"], r["x"], r["y"], r["w"], r["h"])
+                for r in driven_rows[k]]
+        assert theirs == ours, clicked[k]["path"]
+        rects += len(theirs)
+    assert differ == ["File > Open Recent"], "the expired popup, and nothing else"
+    assert (len(shared) - len(differ), rects) == (SHARED_POPUPS, SHARED_ROW_RECTS)
+
+
+def test_the_gesture_moves_fifty_one_popups_and_every_one_by_the_same_62_px():
+    """#108's finding, reproduced by a second instrument — and it is 51 popups, not one.
+
+    #108 measured the gesture on eight drop-downs with `menupopup.py --dropdown-drive`. This is
+    the same claim falling out of a tool that was not built to test it: `menutree`'s round
+    records where every popup landed, and diffing the two references isolates the gesture
+    because everything else about the two launches is identical (same park, same bar rects,
+    same monitor — asserted above).
+
+    **`Plugins` moves 62 px and so does every submenu under it**, because a submenu is placed
+    against its parent's rect and the parent is what slid. So the gesture reaches **51 of the
+    115 popups** — which is the number that settles why these are two files rather than one
+    with a column: a merged reference would carry 51 origins whose meaning depends on a
+    gesture, and the reader who needed to know would be the one reading a single row.
+
+    The `y` never moves, on any of the 51. That is the sharp form of the claim: `rcExclude`
+    keeps a popup clear of *what was clicked*, horizontally, and a keyboard-opened menu has
+    nothing to keep clear of.
+    """
+    clicked, _cr, unreached = _reference()
+    driven, _dr, _ = _driven_reference()
+    # Keyed on the **index** path, not the label path. `Plugins` has two submenus both called
+    # `Utilities` -- ij1's 23-row one at index 2 and Fiji's 8-row one at index 36 -- so a dict
+    # keyed on the label merges them and this count comes out 50. It did, on the first run.
+    moved = {k: (clicked[k]["path"],
+                 int(driven[k]["at_x"]) - int(clicked[k]["at_x"]),
+                 int(driven[k]["at_y"]) - int(clicked[k]["at_y"]))
+             for k in clicked
+             if k not in unreached and (clicked[k]["at_x"], clicked[k]["at_y"])
+             != (driven[k]["at_x"], driven[k]["at_y"])}
+    # `Open Recent` moved for the other reason -- its width changed, so its submenu took a
+    # different branch. It is not the gesture's, and it is excluded by name rather than by
+    # magnitude: an exclusion by size would swallow a second real divergence.
+    assert [p for p, _dx, _dy in moved.values()].count("File > Open Recent") == 1
+    gesture = {k: v for k, v in moved.items() if v[0] != "File > Open Recent"}
+    assert len(gesture) == GESTURE_MOVES == 51
+    assert {(dx, dy) for _p, dx, dy in gesture.values()} == {(-PLUGINS_RULE_OFFSET, 0)}, \
+        "one dx, and never a dy"
+    assert all(p == "Plugins" or p.startswith("Plugins > ")
+               for p, _dx, _dy in gesture.values())
+    # Every one of them really is under the `Plugins` drop-down, by index path too -- which is
+    # the claim that makes "the parent slid and the children followed" a mechanism rather than
+    # a coincidence of labels.
+    assert all(k == "5" or k.startswith("5.") for k in gesture)
+    # The clicked drop-down is at the item's right edge and the driven one at its left, which
+    # is the rule's third branch measured against the gesture that does not reach it.
+    assert (int(clicked["5"]["at_x"]), int(driven["5"]["at_x"])) == (PLUGINS_ITEM[2],
+                                                                    PLUGINS_ITEM[0])
+    assert fm.dropdown_origin(PLUGINS_ITEM, PLUGINS_DROPDOWN_SIZE,
+                              DRIVEN_MONITOR)[0] == int(clicked["5"]["at_x"])
+
+
+def test_pyfiji_lays_out_the_four_popups_the_clicked_round_never_reached():
+    """The point of the coverage: four popups that were never compared to PyFiji at all.
+
+    They were `NOT REACHED`, so `report_check` skipped them, so PyFiji's layout of the deepest
+    subtree in the tree had no measurement behind it — a hole that reads as agreement, because
+    *111 of 111 compared* is what a green run said. Row rect for row rect now, against Windows.
+    """
+    tree, paths = _tree_with_install()
+    driven, driven_rows, _ = _driven_reference()
+    _win, mine, mine_paths = mt.pyfiji_popups()
+    matched, unmatched = mt.match_popups({k: driven[k]["path"] for k in driven}, mine_paths)
+    assert unmatched == [], "every popup Windows opened exists in PyFiji's tree"
+
+    checked = 0
+    for index_path, ref in driven.items():
+        if ref["path"] not in NEWLY_REACHED:
+            continue
+        menu = mine[matched[index_path]]
+        ours = [r for r in (menu.actionGeometry(a) for a in menu.actions())
+                if not r.isEmpty()]
+        assert {r.width() for r in ours} == {int(ref["client_w"])}, ref["path"]
+        assert menu.width() == int(ref["client_w"]) + 2 * fm.POPUP_CLIENT_INSET
+        theirs = driven_rows[index_path]
+        assert len(theirs) == len(ours) == int(ref["rows"]), ref["path"]
+        for r, q in zip(theirs, ours):
+            assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
+        checked += 1
+    assert checked == len(NEWLY_REACHED) == 4
+
+
+def test_pyfiji_reproduces_all_115_of_the_driven_reference_row_rect_for_row_rect():
+    """The whole tree, with nothing unmeasured and nothing allowed for.
+
+    This is what the clicked reference cannot say, on two counts: four popups it never reached
+    and one whose width has expired. The driven round has neither, so the claim here is the
+    strongest one in this file — **115 popups, 1261 row rects, 0 disagreements** — and it is
+    re-takeable with one command against whatever the install becomes.
+    """
+    tree, paths = _tree_with_install()
+    driven, driven_rows, unreached = _driven_reference(tree)
+    assert unreached == {}
+    stale = mt.expired(driven, mt.predict(tree, screen_height=1440), paths)
+    assert stale == {}, "the driven round re-took Open Recent, so nothing has expired"
+    _win, mine, mine_paths = mt.pyfiji_popups()
+    matched, unmatched = mt.match_popups({k: driven[k]["path"] for k in driven}, mine_paths)
+    assert unmatched == []
+
+    rects = 0
+    for index_path, ref in driven.items():
+        menu = mine[matched[index_path]]
+        ours = [r for r in (menu.actionGeometry(a) for a in menu.actions())
+                if not r.isEmpty()]
+        assert {r.width() for r in ours} == {int(ref["client_w"])}, ref["path"]
+        theirs = driven_rows[index_path]
+        assert len(theirs) == len(ours), ref["path"]
+        for r, q in zip(theirs, ours):
+            assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
+        rects += len(theirs)
+    assert (len(driven), rects) == (DRIVEN_POPUPS, DRIVEN_ROW_RECTS) == (115, 1261)
+
+
+def test_open_recents_submenu_changed_branch_and_that_is_a_residue_not_a_claim():
+    """The expired popup did not merely change width — it changed **branch**.
+
+    `File ▸ Open Recent` was 1223 px wide when #73 measured it and 732 now. At 1223 it did not
+    fit to the right of the `File` drop-down and Windows flipped it to the **left**, landing at
+    x=334; at 732 it fits, and it lands at 1773. So the two references exercise two different
+    arms of the submenu placement rule, and which arm this popup takes is a property of **one
+    machine's recent-file list**.
+
+    Recorded as a residue because nothing in this repo asserts a *submenu's* origin — only the
+    eight drop-down origins are held to `dropdown_origin`, in `menu-geometry-bar.tsv`. Naming
+    it is the point: the flip-left arm has a specimen in the clicked file and **lost** it in
+    the driven one, so a reader who assumed the driven reference strictly dominates the clicked
+    one would be wrong about exactly this.
+    """
+    clicked, _cr, _u = _reference()
+    driven, _dr, _ = _driven_reference()
+    recent = [k for k in clicked if clicked[k]["path"] == "File > Open Recent"]
+    assert len(recent) == 1
+    key = recent[0]
+    parent = clicked[key[:key.rindex(".")]]
+    parent_right = int(parent["at_x"]) + int(parent["win_w"])
+    monitor_right = int(clicked[key]["mon_r"])
+
+    # Clicked: too wide to fit on the right, so flipped left of its parent.
+    assert parent_right + int(clicked[key]["win_w"]) > monitor_right
+    assert int(clicked[key]["at_x"]) < int(parent["at_x"])
+    # Driven: narrow enough to fit, so it goes to the right and stays on the monitor.
+    assert parent_right + int(driven[key]["win_w"]) <= monitor_right
+    assert int(driven[key]["at_x"]) > int(parent["at_x"])
+    assert int(driven[key]["at_x"]) + int(driven[key]["win_w"]) <= monitor_right
+
+
+def test_open_child_retries_a_popup_that_vanishes_and_gives_up_naming_the_last_reason(
+        monkeypatch):
+    """The retry that closes #73's four popups, driven without a desktop.
+
+    This is the mechanism of the whole ticket and it lives in a function that only runs with a
+    live Fiji under it, which is where #109 found three surviving mutants. So the three calls
+    it makes are substituted and the *sequence* is asserted: how many attempts, in what order,
+    and what a give-up records.
+
+    The three failure modes are three readings of one transient window — `MN_OPENHIERARCHY`
+    refused, no popup appeared, and a popup that appeared and was destroyed before
+    `GetMenuItemRect` could be asked about it. #73 lost `Batch Processing` to the third.
+    """
+    calls = []
+
+    def fake(sequence):
+        """`open_hierarchy` always agrees; `_new_popup` and `popup_geometry` follow a script."""
+        state = {"n": 0}
+
+        def new_popup(chain, timeout=None):
+            calls.append("new_popup")
+            return (0x1234, (0, 0, 10, 10))
+
+        def geometry(hwnd, rect):
+            calls.append("geometry")
+            got = sequence[min(state["n"], len(sequence) - 1)]
+            state["n"] += 1
+            return got
+
+        monkeypatch.setattr(mt, "open_hierarchy", lambda h, i, **k: calls.append("open") or True)
+        monkeypatch.setattr(mt, "_new_popup", new_popup)
+        monkeypatch.setattr(mt, "popup_geometry", geometry)
+
+    # Vanishes twice, then answers: three attempts, and the caller gets the third reading.
+    fake([None, None, {"rows": [], "submenus": [], "hmenu": 7}])
+    hwnd, rect, got, why = mt.open_child(0x9, 3, set())
+    assert (hwnd, rect, why) == (0x1234, (0, 0, 10, 10), None)
+    assert got["hmenu"] == 7
+    assert calls.count("geometry") == 3, "it really retried rather than reading once"
+
+    # Never answers: it gives up after CHILD_TRIES and names the last reason, which is what
+    # becomes the `NOT REACHED` row's text -- #73's row said exactly this.
+    calls.clear()
+    fake([None])
+    hwnd, rect, got, why = mt.open_child(0x9, 3, set())
+    assert (hwnd, rect, got) == (None, None, None)
+    assert why == "popup closed before it could be read"
+    assert calls.count("geometry") == mt.CHILD_TRIES == 3
+
+    # A single try is a single try: the retry count is a parameter and not a coincidence.
+    calls.clear()
+    fake([None])
+    assert mt.open_child(0x9, 3, set(), tries=1)[3] == "popup closed before it could be read"
+    assert calls.count("geometry") == 1
+
+    # And a submenu that never appears is a different reason, so the row says which race it was.
+    calls.clear()
+    monkeypatch.setattr(mt, "open_hierarchy", lambda h, i, **k: True)
+    monkeypatch.setattr(mt, "_new_popup", lambda chain, timeout=None: None)
+    assert mt.open_child(0x9, 3, set())[3] == "no submenu appeared"
+    monkeypatch.setattr(mt, "open_hierarchy", lambda h, i, **k: False)
+    assert mt.open_child(0x9, 3, set())[3] == "MN_OPENHIERARCHY refused"
+
+    # The reason is the **last** attempt's, not the first's. A subject that vanished once and
+    # then refused to open at all failed two ways, and the row should name the way it gave up —
+    # otherwise the initial value stands in for a reading and the `NOT REACHED` text is fiction.
+    opens = {"n": 0}
+
+    def refuses_after_the_first(hwnd, index, **kw):
+        opens["n"] += 1
+        return opens["n"] == 1
+
+    monkeypatch.setattr(mt, "open_hierarchy", refuses_after_the_first)
+    monkeypatch.setattr(mt, "_new_popup", lambda chain, timeout=None: (0x1, (0, 0, 1, 1)))
+    monkeypatch.setattr(mt, "popup_geometry", lambda hwnd, rect: None)
+    assert mt.open_child(0x9, 3, set())[3] == "MN_OPENHIERARCHY refused"
+    assert opens["n"] == mt.CHILD_TRIES, "and it really made all three attempts"
+
+
+def test_a_second_round_on_one_menu_evicts_the_whole_subtree_the_first_one_left(monkeypatch):
+    """`update()` is not "replace", and #73 promised it was.
+
+    Clicking a menu again was supposed to replace its rows; `dict.update` left the previous
+    round's **descendants** under their old keys, so a round that walked the wrong subtree
+    could not be corrected by clicking again — 54 popups of `Plugins` would have stayed behind.
+    The eviction covers `lost` too, or a popup that was `NOT REACHED` on the first pass and
+    measured on the second is reported as both.
+
+    Driven as a function for the same reason as `open_child` above: the loop it lives in needs
+    a desktop, and an untested branch is where the mutants were.
+    """
+    monkeypatch.setattr(mt, "window_rect", lambda hwnd: (0, 0, 1, 1))
+    result = {"popups": {"5": "old", "5.1": "old", "5.1.2": "old", "6": "keep"},
+              "lost": [("5.9", "old race"), ("6.1", "keep")]}
+    walked = {"5": "new", "5.2": "new"}
+    monkeypatch.setattr(mt, "walk", lambda *a, **k: (walked, [("5.3", "new race")]))
+    root = {"rows": [(0, "item", 0, 0, 1, 1)]}
+
+    mt.record_round(result, 5, "hmenu", 0x1, (0, 0, 1, 1), root, 0x2, None,
+                    io.StringIO(), 0)
+    assert result["popups"] == {"5": "new", "5.2": "new", "6": "keep"}, "the subtree is gone"
+    assert result["lost"] == [("6.1", "keep"), ("5.3", "new race")]
+    assert result["rounds"] == [{"index": 5, "how": "hmenu", "at": (0, 0, 1, 1),
+                                 "frame": (0, 0, 1, 1), "shape": (1, ())}]
+
+    # A popup that throws mid-walk costs its round and not the launch, and the throw is
+    # recorded as the reason rather than propagating -- `Executer.run`'s shape, one tool over.
+    def boom(*a, **k):
+        raise RuntimeError("the desktop went away")
+
+    monkeypatch.setattr(mt, "walk", boom)
+    mt.record_round(result, 5, "hmenu", 0x1, (0, 0, 1, 1), root, 0x2, None,
+                    io.StringIO(), 0)
+    assert "5" not in result["popups"] and result["popups"] == {"6": "keep"}
+    assert ("5", "RuntimeError: the desktop went away") in result["lost"]
+
+
+def test_a_round_prints_the_shortfall_as_a_number_rather_than_as_arithmetic(monkeypatch):
+    """`3 popups of 10`, and the reason for every popup it could not reach.
+
+    A round that reported `Help 3 popups` where the tree has ten said nothing else, and the
+    seven missing popups had to be worked out afterwards from the inventory — by which time the
+    desktop that could have been re-walked was gone. measuring.md carries this as a rule of its
+    own, and it is asserted here because the alternative is a print statement nobody checks.
+    """
+    monkeypatch.setattr(mt, "window_rect", lambda hwnd: (0, 0, 1, 1))
+    monkeypatch.setattr(mt, "walk", lambda *a, **k: ({"7": 1, "7.1": 1, "7.2": 1},
+                                                    [("7.3", "no submenu appeared")]))
+    tree = {str(i): [] for i in range(8)} | {f"7.{i}": [] for i in range(7)}
+    out = io.StringIO()
+    mt.record_round({"popups": {}, "lost": []}, 7, "hmenu", 0x1, (0, 0, 1, 1),
+                    {"rows": []}, 0x2, tree, out, 0)
+    text = out.getvalue()
+    assert "3 popups of 8" in text, "the shortfall, as a number"
+    assert "1 NOT reached" in text and "7.3: no submenu appeared" in text
+    assert "by hmenu" in text, "and which witness named the menu"
+
+    # ...and `all` when nothing is short, so a complete round is legible at a glance.
+    out = io.StringIO()
+    monkeypatch.setattr(mt, "walk", lambda *a, **k: ({"7": 1}, []))
+    mt.record_round({"popups": {}, "lost": []}, 7, "hmenu", 0x1, (0, 0, 1, 1),
+                    {"rows": []}, 0x2, {"7": []}, out, 0)
+    assert "1 popups of 1  all" in out.getvalue()
+    assert "NOT reached" not in out.getvalue()
+
+
+def test_bar_hmenus_asks_each_bar_item_for_its_own_submenu_handle(monkeypatch):
+    """`GetSubMenu(GetMenu(frame), i)`, eight times — the witness's other half.
+
+    Substituted rather than launched, because a real frame is the one thing a test cannot have
+    and this is where the witness gets the handles it compares against. Two mutants lived here:
+    returning the frame's own `HMENU` eight times (so every popup matches item 0) and returning
+    seven (so `Help` falls through to a weaker witness for ever).
+    """
+    asked = []
+
+    class FakeU32:
+        def GetMenu(self, hwnd):
+            asked.append(("GetMenu", hwnd))
+            return 0xBA5
+
+        def GetSubMenu(self, hmenu, index):
+            asked.append(("GetSubMenu", hmenu, index))
+            return 0x1000 + index
+
+    monkeypatch.setattr(mt, "u32", FakeU32())
+    got = mt.bar_hmenus(0xFEED)
+    assert got == [0x1000 + i for i in range(8)], "one handle per bar item, in bar order"
+    assert len(got) == len(mt.BAR_LABELS) == 8
+    assert len(set(got)) == 8, "and distinct, which is what the witness relies on"
+    assert asked[0] == ("GetMenu", 0xFEED)
+    assert [a[2] for a in asked[1:]] == list(range(8)), "each item's own submenu"
+    assert {a[1] for a in asked[1:]} == {0xBA5}, "all off the frame's menu bar"
+
+
+def test_the_popup_handle_is_masked_because_two_win32_apis_disagree_on_its_sign():
+    """`SendMessageW`'s `c_longlong` against `GetSubMenu`'s `HMENU`, and the top bit.
+
+    The same handle comes back **negative** through one binding and **positive** through the
+    other, so an unmasked comparison never matches on a machine whose handles are above 2^63 —
+    and it fails silently, by the witness quietly declining to answer and the round falling
+    back to the shape. On this desktop the handles are small, so the mutant is inert here and
+    the fix is only visible with the sign forced.
+
+    Same family as `gdi_advances`' one-ctypes-binding-per-DLL rule: `WinDLL` hands out a fresh
+    object per call and `argtypes` are per instance, so two modules can disagree about the type
+    of the identical handle.
+    """
+    class FakeU32:
+        def SendMessageW(self, hwnd, msg, wp, lp):
+            assert msg == mp.MN_GETHMENU
+            return -12345                      # what a c_longlong makes of a large handle
+
+    import types
+    fake = types.SimpleNamespace(SendMessageW=FakeU32().SendMessageW)
+    saved = mt.u32
+    try:
+        mt.u32 = fake
+        got = mt._hmenu_of(0xFEED)
+    finally:
+        mt.u32 = saved
+    assert got > 0, "a handle is not negative"
+    assert got == (-12345) & mt.HMENU_MASK == 0xFFFFFFFFFFFFCFC7
+    assert mt.HMENU_MASK == 0xFFFFFFFFFFFFFFFF
+
+
+def test_the_witness_declines_unless_the_handle_is_unique_and_not_zero():
+    """Both guards on the `hmenu` arm, and neither is decoration.
+
+    **Zero is not a handle.** `GetSubMenu` returns NULL for a bar item with no submenu, and
+    `MN_GETHMENU` returns 0 for a popup whose menu is not attached yet — so a comparison that
+    let 0 match would file such a popup under the first item that has no submenu. Fiji's eight
+    all have one, which is why the mutant is inert against the real bar and needs a case here.
+
+    **A handle has to be unique to name anything.** It always is, coming from `GetSubMenu`; the
+    guard is what makes that a stated requirement rather than a coincidence, so a future caller
+    that passes a list with a repeat gets the weaker witness instead of a confident wrong answer.
+    """
+    items = [(0, 0, 40, 19), (40, 0, 90, 19), (90, 0, 150, 19)]
+    monitor = (0, 0, 2560, 1440)
+    # `File` and `Process` are both 23 rows in the real tree, so an ambiguous shape is §3's own
+    # example rather than a contrivance. Here items 0 and 2 share one.
+    tree = {"0": [(0, "item", "a", ""), (1, "separator", "-", "")],
+            "1": [(0, "item", "a", "")],
+            "2": [(0, "item", "a", ""), (1, "separator", "-", "")]}
+    rows = [(0, "item", 0, 0, 100, 26), (1, "separator", 0, 26, 100, 9)]
+
+    # Zero on the popup against a bar list holding exactly ONE zero -- the case that matters,
+    # because a comparison without the guard finds a unique hit and answers **item 0** with
+    # full confidence. Two zeros would make it ambiguous and hide the bug behind the other
+    # guard, which is how this survived its first mutation pass.
+    assert mt.which_bar_item((0, 19, 100, 54), items, monitor,
+                             dict(rows=rows, hmenu=0), tree,
+                             [0, 0x2000, 0x3000])[1] != "hmenu"
+    # And with several zeros, still not the witness -- belt and braces, from either guard.
+    assert mt.which_bar_item((0, 19, 100, 54), items, monitor,
+                             dict(rows=rows, hmenu=0), tree, [0, 0, 0])[1] != "hmenu"
+
+    # A repeated handle: two candidates, so the witness declines rather than taking the first.
+    assert mt.which_bar_item((0, 19, 100, 54), items, monitor,
+                             dict(rows=rows, hmenu=0x7), tree,
+                             [0x7, 0x2000, 0x7])[1] != "hmenu"
+    # ...and one occurrence of the same handle answers, which is what says the decline above is
+    # about the repeat and not about the value.
+    assert mt.which_bar_item((0, 19, 100, 54), items, monitor,
+                             dict(rows=rows, hmenu=0x7), tree,
+                             [0x1, 0x2000, 0x7]) == (2, "hmenu")
+
+    # And the shape declines on an ambiguous pair too, for the same reason: two hits is not an
+    # identification. With both stronger witnesses out, the answer is the labelled fallback.
+    assert mt.which_bar_item((0, 19, 100, 54), items, monitor,
+                             dict(rows=rows, hmenu=0), tree, None)[1] in ("rule",
+                                                                          "nearest-edge")
+
+
+def test_walk_reads_each_popup_once_and_names_every_one_it_could_not_reach(monkeypatch):
+    """Two claims the recursion carries, and both were mutants until this existed.
+
+    **Each popup is read once.** `open_child` measures a child in order to decide whether the
+    open *worked*, so re-reading it inside `walk` would be a second sample of a window that is
+    allowed to vanish — and the identification would then belong to a different reading from
+    the recorded geometry. A round could record a popup it did not measure.
+
+    **Every popup the `HMENU` claims and the walk misses is a row.** #73's whole `NOT REACHED`
+    mechanism rests on this append, and a walk that skipped silently would report a subtree that
+    does not exist rather than one it could not reach.
+    """
+    reads = []
+    monkeypatch.setattr(mt, "popup_geometry",
+                        lambda hwnd, rect: reads.append(hwnd) or {"rows": [], "submenus": [],
+                                                                  "hmenu": hwnd})
+
+    def fake_open_child(hwnd, index, chain, tries=mt.CHILD_TRIES):
+        if index == 1:                      # the one that will not answer
+            return None, None, None, "popup closed before it could be read"
+        child = {"rows": [(0, "item", 0, 0, 5, 26)],
+                 "submenus": [False], "hmenu": 0x500 + index}
+        return 0x500 + index, (0, 0, 5, 5), child, None
+
+    monkeypatch.setattr(mt, "open_child", fake_open_child)
+    root = {"rows": [(0, "item", 0, 0, 5, 26)] * 3,
+            "submenus": [True, True, True], "hmenu": 0x1}
+    out, lost = mt.walk(0x1, (0, 0, 5, 5), "5", set(), {}, geometry=root)
+
+    assert sorted(out) == ["5", "5.0", "5.2"], "two children reached, one not"
+    assert lost == [("5.1", "popup closed before it could be read")]
+    assert reads == [], "not one popup was read twice -- the openers' readings are the record"
+    assert out["5.0"]["hmenu"] == 0x500, "and the recorded geometry is the opener's"
+
+    # With no geometry handed in, the root IS read here -- the one popup that has no opener.
+    out, lost = mt.walk(0x1, (0, 0, 5, 5), "5", set(), {})
+    assert reads == [0x1] and out["5"]["hmenu"] == 0x1
+    # ...and a root that has already gone is a row rather than a crash.
+    monkeypatch.setattr(mt, "popup_geometry", lambda hwnd, rect: None)
+    out, lost = mt.walk(0x1, (0, 0, 5, 5), "5", set(), {})
+    assert (out, lost) == ({}, [("5", "popup closed before it could be read")])
+
+
+def test_write_bar_stamps_the_gesture_on_every_row_of_the_file(tmp_path):
+    """The column that keeps the two references from being quoted as one.
+
+    A `round` row is a **placement** reading and the gesture is what decides it — 62 px on
+    `Plugins`, and on the 50 submenus underneath it. So a file whose rows did not say which
+    gesture produced them would be a file where the one row somebody looked up is the one they
+    could get wrong. Written on every row rather than once at the top, which is measuring.md's
+    rule about ambient state.
+    """
+    measured = {"frame": (1, 2, 3, 4), "client": (5, 6, 7, 8), "monitor": (0, 0, 9, 9),
+                "items": [(i, 0, i + 1, 19) for i in range(8)],
+                "gesture": mt.DRIVEN,
+                "rounds": [{"index": 5, "how": "hmenu", "at": (10, 20, 30, 40),
+                            "shape": (47, (7, 40))}]}
+    path = tmp_path / "bar.tsv"
+    mt.write_bar(measured, path=str(path), out=io.StringIO())
+    rows = list(csv.DictReader(io.open(path, encoding="utf-8"), delimiter="\t"))
+    assert len(rows) == 3 + 8 + 1
+    assert {r["gesture"] for r in rows} == {"message"}, "every row, not just the rounds"
+    assert [r["kind"] for r in rows[:3]] == ["frame", "client", "monitor"]
+    round_row = rows[-1]
+    assert (round_row["which"], round_row["how"]) == ("Plugins", "hmenu")
+    assert round_row["note"] == "rows=47 separators=(7, 40)"
+
+    # A round with no gesture recorded is a clicked one -- the default is the older instrument,
+    # so a file written by anything predating #110 reads correctly rather than as `message`.
+    del measured["gesture"]
+    mt.write_bar(measured, path=str(path), out=io.StringIO())
+    rows = list(csv.DictReader(io.open(path, encoding="utf-8"), delimiter="\t"))
+    assert {r["gesture"] for r in rows} == {"click"} == {mt.CLICKED}
+    assert mt.CLICKED != mt.DRIVEN, "two gestures, so two strings"
