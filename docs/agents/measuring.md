@@ -719,6 +719,27 @@ the recipe.
   the reachable box does run out, say what bounds it: *two specimens* here is a property of where
   Fiji puts its leftmost bar labels, not of how hard anybody looked. And the reference grows by the
   whole round each time — six parks is 642 more readings, not six.
+- **Enumerate the candidate RULES, not the candidate numbers — then solve for the set of specimens
+  whose INTERSECTION leaves one standing** ([#114](https://github.com/aseeber/PyFiji/issues/114)).
+  One specimen, however decisive it looks, leaves a *set* of rules standing, because every pair of
+  plausible rules agrees somewhere: a clamp and an unclamped slide are the same reading wherever the
+  slide fits, and two readings of one comparison differ at exactly one pixel. So write the candidates
+  as functions, tabulate what each predicts at each candidate park, and pick the parks that separate
+  them — then check it offline by feeding every candidate in as the measured value, before spending
+  the launch. Three parks and three clicks settled `dropdown_origin`'s last arm uniquely for all six
+  candidates; the first one alone would have left four. Two rules on choosing them: make one of the
+  specimens the **park a committed reference was already taken at**, since a sweep that cannot
+  reproduce a reading it already has is measuring a different desktop; and expect the *answer* to
+  create a boundary specimen, because a rule with a new comparison has a new edge.
+- **A control that never ran is not a control that failed, and a reading of ambient state you set is
+  not a reading of the state you asked for** (#114). Both cost a launch. An operator's Escape leaves
+  the keyboard walk unreliable and three drop-downs simply did not open; code that counted those with
+  the *diverging* controls marked two good parks bad and then crashed on a rect that was `None`.
+  Separately, the frame moved 68 px between one park's controls and its click — a nudged window — and
+  because every reading re-read `GetMenuItemRect` the row was honest and merely answered a question
+  nobody had asked. Re-read the ambient state per reading, put it back when it drifts, name the
+  drifted row rather than crediting it, and **commit rows per round before computing any verdict**, so
+  a report that raises cannot cost the launch that produced them.
 - **Report per branch, not per subject, and classify a branch by the rule's answer rather than by
   its condition.** *No disagreements over 107 popups* cannot tell a rule that holds everywhere
   from one whose fallbacks are never taken, so the useful output names which arm each reading

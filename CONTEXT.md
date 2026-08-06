@@ -2276,6 +2276,39 @@ up. Where the box does run out, say what bounds it: four of the seven submenus t
 one cell need the frame parked past x=2101 and the safe box ends at 1935, so *two specimens* is a
 property of where Fiji puts its bar labels and not of how hard anybody looked.
 
+**The seventy-third caution: a residue that names the value it is missing has already assumed the
+shape — and where several shapes fit the evidence, ONE specimen cannot pick one out however
+decisive it looks. Choose the specimens whose intersection can.**
+[#114](https://github.com/aseeber/PyFiji/issues/114). `dropdown_origin`'s third branch had one arm
+nobody had measured, and it was recorded for four tickets as *"the third branch's clamp"* — a
+phrasing that asks *which value* and quietly assumes the branch absorbs a horizontal overrun the way
+the other two do. It does not: it **mirrors** about the bar item, taking the exclusion's other side,
+and the clamp is unreachable there by arithmetic. The residue was not unmeasured, it was
+mis-specified, and the specification is the part a later session inherits.
+
+The method that fixes it is the caution above run one level up. Enumerate the candidate **rules**
+rather than the candidate numbers — here six, and three of them arms of the positioner §2a had
+already attributed the behaviour to, so they were predictions and not a list of guesses. Then notice
+that every pair of them agrees somewhere: clamping and sliding are the same reading wherever the
+slide fits, mirroring and always-flipping are the same wherever it does not, and the two readings of
+one comparison differ at exactly one pixel. So **a single specimen leaves a set standing, and the
+thing to solve for is a set of specimens whose intersection is a singleton** — verified offline, by
+feeding each candidate in as the measured value, before the launch was spent. Three parks, one click
+each, unique for all six. The first specimen was the park a committed reference was already taken
+at, because a sweep that cannot reproduce a reading it already has is measuring a different desktop;
+and the boundary specimen exists because the *answer* created a comparison, which is the mutant #111
+left and #112 spent a ticket closing.
+
+Two failures worth carrying, both cheap and both about the difference between a gap and a
+disagreement. **A control that never ran is not a control that failed** — an operator's Escape
+leaves the keyboard walk unreliable, three drop-downs did not open, and code that counted those as
+divergences marked two good parks bad and then crashed the report on a rect that was `None`.
+**And never identify the park with where the frame was put**: a window somebody nudges by 68 px
+yields an honest reading of a park nobody solved for, so re-read the ambient state per reading, put
+the frame back, and name a drifted row rather than crediting it. Both are the forty-fourth
+caution's shape — the thing under test must not be the thing you identify the subject by — and
+`docs/wayfinder/menu-geometry.md` §2e has the numbers.
+
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**
 ([#2](https://github.com/aseeber/PyFiji/issues/2)): the goal is all of Fiji's

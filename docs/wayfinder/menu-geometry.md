@@ -22,8 +22,11 @@ laid the same rows out differently.**
 **#73 left one placement rule wrong by 62 px and
 [#108](https://github.com/aseeber/PyFiji/issues/108) closed it**, so all eight drop-downs now
 land where `dropdown_origin` says. §2 is the corrected finding, §2a the eleven cases and the
-control that settled which of two instruments to believe, §2b what is still open. The rest of
-this document is #73's and stands.
+control that settled which of two instruments to believe, §2b what is still open. **§2e is the
+last arm of either placement rule that rested on nobody having tried
+([#114](https://github.com/aseeber/PyFiji/issues/114)), and the rule was wrong there too**: the
+third branch mirrors about its bar item where the other two clamp, and the residue §2b recorded
+had assumed otherwise. The rest of this document is #73's and stands.
 
 ## What was actually under test, which is not what it looks like
 
@@ -209,10 +212,12 @@ relaunching with a different `PYFIJI_FIJI_AT`:
 - **Why our own bar keeps the left edge under a real `SendInput` click too.** The question has
   shrunk: it is no longer "why is AWT's item excluded and ours not" but "why does our probe's
   click not get the exclusion Fiji's does". §2a's eleven cases still say what it is not.
-- **The third branch's clamp.** Narrowed rather than closed, and by the finding above: the
-  keyboard route that can reach these parks never slides sideways, so it has nothing to clamp.
-  Posing the question needs a *clicked* drop-down whose slid position would overrun the
-  monitor — a person at a particular park.
+- ~~**The third branch's clamp.**~~ **Done — [#114](https://github.com/aseeber/PyFiji/issues/114),
+  and the answer was that there is no clamp on that arm.** The bullet asked the wrong question,
+  which is the finding: it assumed the branch absorbed a horizontal overrun the way the other
+  two do. It mirrors instead. See §2e — and note the bullet's own diagnosis was right, that
+  posing it needed a clicked drop-down at a particular park, and that the park turned out to be
+  computable rather than a search.
 - ~~**The four `NOT REACHED` popups** of §6.~~ **Done —
   [#110](https://github.com/aseeber/PyFiji/issues/110)**, and the hazard this bullet named was
   real: `menutree.py` has the `MN_GETHMENU` witness now, and all eight of its driven rounds
@@ -268,6 +273,84 @@ into the wrong application by accident, which is the hazard `click_bar_item`'s
 `WindowFromPoint` guard exists for. Send `SC_KEYMENU` with `SendMessageTimeoutW`: menu tracking
 does not return until the menu closes, so a blocking send parks the driver inside Fiji's own
 modal loop.
+
+## 2e. The third branch mirrors where the other two clamp, and one park could not have said so
+
+`docs/wayfinder/menubar-fiji-dropdown-clicked-park.tsv`, 27 rows over three parks in one
+launch, three clicks ([#114](https://github.com/aseeber/PyFiji/issues/114)). This is the last
+arm of either placement rule that rested on nobody having tried, and **`dropdown_origin` was
+wrong about it** — the correction is four lines and the reasoning is the part worth keeping.
+
+A clicked `Plugins` slides clear of its bar item (§2b). What §2b's "still open" bullet assumed
+is that when the slide would overrun the monitor, the shared clamp at the end of the function
+would absorb it, as it demonstrably does on the other two branches. It does not:
+
+| the frame parked at | `Plugins`' item | clicked drop-down landed at | what that is |
+| --- | --- | --- | --- |
+| `(1552,1137)` — the control | `1824`–`1886` | **`(1886, 246)`** | the item's right edge, the committed reading reproduced |
+| `(2041,1137)` — the reading | `2313`–`2375` | **`(2097, 246)`** | the item's **left** less the width — a mirror, not the clamp's `2344` |
+| `(2010,1137)` — the boundary | `2282`–`2344` | **`(2344, 246)`** | slid, and its right edge exactly on the monitor's |
+
+So the sideways move has **two sides and takes whichever fits**, which is what `rcExclude` does
+everywhere else in Windows — *try one side of the excluded rectangle, else the other side, else
+ignore the exclusion*. §2a had already attributed the slide to that positioner, so the second
+arm was predicted before it was measured. The third rung was **ruled out**: Windows does not
+drop the exclusion and cover the item, which would have been x=2313 and is 216 px from what
+happened.
+
+**The other two branches clamp, in the same round, at the same park.** `Window` overran by 63 px
+hanging *below* its item and went to `2560 − 248`; `Help` the same *above* its item, to
+`2560 − 210`. That is what makes the mirror a property of the **branch** rather than of the
+desktop — and, because both of those are the clamp landing on the primary monitor's edge while
+the frame's right end overhangs a second screen, it is also what says Windows measured against
+the primary monitor at all. Two controls doing two jobs with the same two numbers.
+
+### No one park could have answered it, and the arithmetic says which
+
+Six candidate rules, and each pair of them agrees somewhere:
+
+| | at `1552` | at `2041` | at `2010` |
+| --- | --- | --- | --- |
+| the old rule — slide, then clamp | 1886 | 2344 | 2344 |
+| slide, never clamp | 1886 | 2375 | 2344 |
+| ignore the exclusion | 1824 | 2313 | 2282 |
+| always take the other side | 1608 | 2097 | 2066 |
+| **mirror on `>`** | **1886** | **2097** | **2344** |
+| mirror on `>=` | 1886 | 2097 | 2066 |
+
+`clamped` and `slid` agree wherever the slide fits; `flipped` and the mirrors agree wherever it
+does not; and the two mirrors agree everywhere except the boundary park, where they are 278 px
+apart. So the round reports the **intersection** over parks rather than a verdict per park, and
+the three parks leave exactly one rule standing for *every* one of the six — checked by feeding
+each in as the measured value offline before the launch was spent.
+
+**The boundary park exists because the answer created it.** The mirror needs a comparison, and
+a comparison has an edge; leaving it would have left precisely the mutant
+[#111](https://github.com/aseeber/PyFiji/issues/111) left in `submenu_origin` and
+[#112](https://github.com/aseeber/PyFiji/issues/112) spent a ticket closing. It cost one more
+click on the same launch.
+
+### And the clamp is now unreachable on that arm, by arithmetic
+
+Both sides can only fail together when `2 × width + item_width > monitor_width`. For `Plugins`
+that is 494 against 2560, so on this monitor the expression's ends cannot be reached from the
+third branch at any park. The clamp stays in the code because it is one expression serving three
+branches and the other two are measured at both ends — but nothing is owed on it here.
+
+### Two limits the reading cannot carry, and one hazard it did
+
+- **A work-area clamp is not separable from a monitor clamp horizontally**, because the two share
+  their right edge on this desktop. The same reading's `y` does separate them: 246 is the
+  monitor's bottom less 1194, where the work area's would be 198.
+- **The frame's right end overhangs the second screen** at both outer parks. `Window` and `Help`
+  above are what makes the readings attributable; without them this is a reading of an unknown
+  monitor rect.
+- **A window somebody nudges is a reading of a park nobody solved for.** Fiji's frame moved 68 px
+  between one park's controls and its click, and because every click re-reads
+  `GetMenuItemRect` the row was *honest* and merely answered a question nobody had asked — the
+  slide fitted at the drifted position, so there was no boundary in it. The round now puts a
+  moved frame back and asks again, and names a drifted row rather than crediting it. §3's rule
+  one rung out: never identify the *park* with where the frame was put, either.
 
 ## 3. Never identify a subject with the rule under test
 
