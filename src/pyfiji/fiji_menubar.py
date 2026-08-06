@@ -807,13 +807,26 @@ def dropdown_origin(item, size, screen):
     won't fit on the monitor      x clamped into it, at either edge
     won't fit below the item      window bottom = the item's **top**
     won't fit above it either     window bottom = the monitor's bottom, **and**
-                                  window left = the item's **right**
+                                  window left = the item's **right** -- or, when *that*
+                                  overruns the monitor, window **right** = the item's
+                                  left
     ============================  ==================================================
 
     That third row is [#108](https://github.com/aseeber/PyFiji/issues/108)'s and it is the
     only one that moves *both* coordinates: with nowhere above or below to hang the
     drop-down, Windows stops trying to keep it under its item and instead slides it clear
     of the item sideways, so the shift is exactly the bar item's own width.
+
+    **And it is the only one that absorbs a horizontal overrun by MIRRORING rather than
+    clamping** ([#114](https://github.com/aseeber/PyFiji/issues/114)). Measured, after four
+    tickets of standing on symmetry with the first row and being wrong: a clicked `Plugins`
+    whose slid position would want x=2375 on a 2560-wide monitor lands at **2097**, its
+    right edge exactly on the item's left, not at the 2344 a clamp would give. So the
+    sideways move has two sides and takes whichever fits, which is what `rcExclude` does
+    everywhere else in Windows. The other two branches clamp at the same park and in the
+    same reading -- `Window` overran by 63 px hanging *below* its item and went to
+    2560 - 248, `Help` the same *above* its item -- so this is a property of the branch and
+    not of the desktop.
 
     **This is not `submenu_origin` rotated, and the difference is the frame of
     reference.** A submenu is stated in *client* coordinates because its client abuts
@@ -860,11 +873,47 @@ def dropdown_origin(item, size, screen):
     wide, so wanting 2666 on a 2560-wide monitor — lands at 2350. Note they are against the
     **monitor** and not the desktop, as `submenu_origin`'s are.
 
-    The third branch's clamp is still measured by nobody, and #108's second pass narrowed
-    *why* rather than closing it: the sideways move is the **mouse's** (below), so the
-    keyboard route that can reach these parks never slides sideways and has nothing to
-    clamp. Posing the question needs a *clicked* drop-down whose slid position would overrun
-    the monitor, which is a person at a particular park.
+    **The third branch never reaches that clamp at all, and on this monitor it cannot**
+    (#114). Its own fallback fires first, and both sides can only fail together when
+    `2 * width + item_width > monitor_width` -- 494 against 2560 for `Plugins`, so the
+    expression's ends are unreachable in this branch by arithmetic rather than by nobody
+    having looked. The clamp stays in the code because it is one expression serving three
+    branches and the other two are measured at both ends.
+
+    **How the branch was measured, since the message route cannot reach it.** The sideways
+    move is the **mouse's** (below), so the keyboard route that can reach these parks never
+    slides and has nothing to fall back from -- posing the question needs a *clicked*
+    drop-down whose slid position would overrun the monitor, which is a person at a
+    particular park. #112's method supplied the park: the bar items translate with the frame,
+    so `park_frame` makes it arithmetic. `menupopup.py --dropdown-park` is the instrument and
+    `menubar-fiji-dropdown-clicked-park.tsv` the reading -- three parks in one launch, one
+    click each, and **no single park could have answered it**. `clamped` and `slid` agree
+    wherever the slide fits, `flipped` and the mirror agree wherever it does not, and the
+    two readings of *this function's own `>`* agree everywhere but one pixel. Three parks
+    leave exactly one rule standing for every one of the six candidates, which is why the
+    round reports an intersection rather than a verdict per park:
+
+    ==================  ================================  ==========================
+    park                clicked `Plugins` landed at       leaves standing
+    ==================  ================================  ==========================
+    ``(1552,1137)``     2097 → no: **1886**, item right    clamped, slid, both mirrors
+    ``(2041,1137)``     **2097**, item left less width     flipped, both mirrors
+    ``(2010,1137)``     **2344**, slid, fits exactly       clamped, slid, mirror ``>``
+    ==================  ================================  ==========================
+
+    The first park is the one `menu-geometry-bar.tsv` was clicked at, so it is the control:
+    reproducing 1886 says the sweep measured the desktop #73 did. The third is the boundary
+    the answer created -- with the slid right edge landing exactly on the monitor's, a `>`
+    slides and a `>=` mirrors, 278 px apart -- so the comparison two lines above is
+    **measured** rather than assumed, which is what #111 left open in `submenu_origin` and
+    #112 had to spend a ticket closing.
+
+    Two limits, stated because the reading cannot carry them. The frame's right end
+    overhangs a second screen at both of the outer parks, and what says Windows still
+    measured against the *primary* monitor is `Window` and `Help` clamping to
+    `2560 - width` in the same round. And a clamp to the **work area** is not separable from
+    a clamp to the monitor here, because the two share their right edge on this desktop --
+    the `y` does separate them, landing on the monitor's 246 and not the work area's 198.
 
     **The below branch's `<=` is measured, eight times.** The above branch's `>=` always
     was: Fiji's 46-row `Plugins` had `item[1] - height` come to exactly 0 on a monitor whose
@@ -936,6 +985,15 @@ def dropdown_origin(item, size, screen):
     Which leaves open only why our own bar takes the left edge under a real `SendInput`
     click too; `docs/wayfinder/menu-geometry.md` §2b is the list and §2a the numbers.
 
+    **The mirror is the same reading twice over, which is what makes it the branch's rather
+    than the park's.** `rcExclude`'s documented shape is *try one side of the excluded
+    rectangle, else the other side, else ignore the exclusion*, and #108 had already shown
+    `TrackPopupMenuEx` with the bar item as the exclude rect reproducing the slide exactly.
+    So the third arm was predicted by the positioner this branch was already attributed to,
+    and then found. What the reading rules out is the third rung: Windows does **not** drop
+    the exclusion and cover the item, which is `ignored` in
+    `menupopup.THIRD_BRANCH_HYPOTHESES` and is 216 px from what happened.
+
     The other seven drop-downs are exact too, measured on Fiji's own bar over all 1053
     menu-bar leaves rather than the four this rule was fitted to.
     """
@@ -946,8 +1004,12 @@ def dropdown_origin(item, size, screen):
         x, y = item[0], item[1] - height
     else:
         # Nowhere to hang it, so Windows moves it clear of the item sideways instead of
-        # covering it: the drop-down's window left takes the item's *right*.
+        # covering it: the drop-down's window left takes the item's *right*, and when that
+        # would run off the monitor it takes the item's *left* less the width -- the other
+        # side of the same exclusion, rather than the clamp the other two branches take.
         x, y = item[2], screen[3] - height
+        if x + width > screen[2]:
+            x = item[0] - width
     return max(min(x, screen[2] - width), screen[0]), y
 
 

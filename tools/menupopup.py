@@ -9,6 +9,7 @@
     python tools/menupopup.py --submenu-probe  # the same rule, three cases, no Fiji
     python tools/menupopup.py --dropdown       # measure a drop-down a PERSON opens
     python tools/menupopup.py --dropdown-drive # every drop-down, opened by message, AFK
+    python tools/menupopup.py --dropdown-park  # a solved park: 8 controls, then 1 CLICK
     python tools/menupopup.py --dropdown-probe # every drop-down branch, no Fiji
     python tools/menupopup.py --scroll         # Fiji's own popup, clamped and scrolling
     python tools/menupopup.py --scroll-probe   # the clamp's four cases, no Fiji
@@ -341,6 +342,26 @@ def monitor_rect(hwnd):
                                C.byref(mi)):
         raise RuntimeError(f"GetMonitorInfo failed: {C.get_last_error()}")
     r = mi.rcMonitor
+    return (r.left, r.top, r.right, r.bottom)
+
+
+def work_rect(hwnd):
+    """The WORK AREA of the monitor `hwnd` sits on -- the monitor less the taskbar.
+
+    Not what any placement rule here uses, and recorded for exactly that reason. A clamp
+    to the work area and a clamp to the monitor are the same reading wherever the two
+    edges coincide, and on this desktop they coincide **horizontally** and differ by 48 px
+    **vertically** -- so a reading that lands on the monitor's bottom says the positioner
+    took the monitor, and no reading of a right-hand clamp here can tell the two apart
+    ([#114](https://github.com/aseeber/PyFiji/issues/114)). Measuring it is what turns
+    that from an assumption into a stated limit.
+    """
+    mi = MONITORINFO()
+    mi.cbSize = C.sizeof(mi)
+    if not u32.GetMonitorInfoW(u32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                               C.byref(mi)):
+        raise RuntimeError(f"GetMonitorInfo failed: {C.get_last_error()}")
+    r = mi.rcWork
     return (r.left, r.top, r.right, r.bottom)
 
 
@@ -1880,6 +1901,88 @@ DROPDOWN_DRIVE_TSV = os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), "docs", "wayfinder",
     "menubar-fiji-dropdown-drive.tsv")
 
+#: Where the clicked round at a solved park lands.
+CLICKED_PARK_TSV = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), "docs", "wayfinder",
+    "menubar-fiji-dropdown-clicked-park.tsv")
+
+#: The parks that pose `dropdown_origin`'s last unmeasured question, and they are ANSWERS
+#: rather than hopes ([#114](https://github.com/aseeber/PyFiji/issues/114)).
+#:
+#: The third branch is the only arm that moves both coordinates, and a *clicked* drop-down
+#: there slides clear of its own bar item where a message-opened one keeps the item's left
+#: edge (#108). What had never been measured is the slide with nowhere to go: `Plugins`'
+#: 216 px drop-down slid to its item's right edge, with that edge inside 216 px of the
+#: monitor's own. Four things Windows could do then, and the first park is chosen so that
+#: all four land further apart than a window rect can be wrong by -- see
+#: `THIRD_BRANCH_HYPOTHESES`. The second park is the boundary the answer created: once
+#: Windows is known to *flip* rather than clamp, the test that decides it has an edge, and
+#: the edge is a park away.
+#:
+#: Solved offline against `menu-geometry-bar.tsv`, the **clicked** reference, whose eight
+#: origins `dropdown_origin` reproduces exactly; the bar items translate with the frame and
+#: `menu-geometry-parked-bar.tsv` says so at six parks, item offsets and drop-down sizes
+#: identical at every one. Both parks keep the reference park's own `y`, so `Plugins` is in
+#: the same branch it was measured in and the one thing that differs from a taken reading
+#: is the frame's `x`. #112's method, one rule over: model first, then check the specimen
+#: discriminates, then spend the launch.
+#:
+#: Every bar item stays on the primary monitor at both, which is what makes the two clamped
+#: controls attributable -- the frame's right end overhangs a second screen at 150%.
+THIRD_BRANCH_PARKS = (
+    ((1552, 1137), "THE CONTROL: the park menu-geometry-bar.tsv was clicked at, so this "
+                   "round has to reproduce its eight origins -- Plugins at x=1886, the "
+                   "item's right edge, unclamped and nowhere near an edge"),
+    ((2041, 1137), "THE READING: Plugins' slid x overruns the monitor by 31 px, and no "
+                   "two hypotheses land closer than 31 px apart"),
+    ((2010, 1137), "THE BOUNDARY: the slid right edge lands EXACTLY on the monitor's, so "
+                   "a `>` slides (x=2344) and a `>=` flips (x=2066) -- 278 px apart"),
+)
+
+
+def _mirror(item, size, mon, tight):
+    """Slide clear of the item, and take the exclusion's OTHER side when that will not fit.
+
+    The shape of Windows' own exclude-rect positioner, parameterised on the one comparison
+    a reading has to settle: `tight` is the `>=` reading of "will not fit" and `False` the
+    `>`. `THIRD_BRANCH_PARKS`' third park is the park where the two differ.
+    """
+    x = item[2]
+    if (x + size[0] >= mon[2]) if tight else (x + size[0] > mon[2]):
+        x = item[0] - size[0]
+    return max(min(x, mon[2] - size[0]), mon[0])
+
+
+#: What each answer at a park would MEAN, and the point of having six rather than one is
+#: that **no single reading picks one out** -- the parks are chosen so the *intersection*
+#: over all three does ([#114](https://github.com/aseeber/PyFiji/issues/114)).
+#:
+#: `clamped` is the rule as `dropdown_origin` wrote it before this ticket. The rest are arms
+#: of Windows' own exclude-rect positioner, which #108 named as the thing doing the sliding
+#: -- `TrackPopupMenuEx` handed the bar item as `TPMPARAMS.rcExclude` reproduces the move
+#: exactly. Its documented shape is *try one side of the excluded rectangle, else the other
+#: side, else ignore the exclusion*, so `flipped` and `ignored` are not idle alternatives:
+#: they are what that positioner does when the preferred side will not fit.
+#:
+#: The two `mirrored` entries are the same rule under the two readings of one comparison, so
+#: they are indistinguishable everywhere except the boundary park. Keeping them apart is
+#: what stops the `>` being the survivor a mutation pass finds later, which is exactly how
+#: [#111](https://github.com/aseeber/PyFiji/issues/111) left `submenu_origin`.
+#:
+#: One more -- the clamp taken against the WORK AREA rather than the monitor -- is *not*
+#: separable here, and saying so is the honest half: the two share their right edge on this
+#: desktop. The same reading's `y` does separate them, 48 px apart, which is why `work_rect`
+#: is recorded per row.
+THIRD_BRANCH_HYPOTHESES = {
+    "clamped": lambda item, size, mon: max(min(item[2], mon[2] - size[0]), mon[0]),
+    "slid": lambda item, size, mon: item[2],
+    "ignored": lambda item, size, mon: max(min(item[0], mon[2] - size[0]), mon[0]),
+    "flipped": lambda item, size, mon: max(min(item[0] - size[0], mon[2] - size[0]),
+                                           mon[0]),
+    "mirrored_gt": lambda item, size, mon: _mirror(item, size, mon, False),
+    "mirrored_ge": lambda item, size, mon: _mirror(item, size, mon, True),
+}
+
 
 def cancel_open_menus(timeout=2.0):
     """Close every visible menu popup, and say whether the desktop came back clean.
@@ -2215,8 +2318,7 @@ def report_dropdown_drive(measured, out=sys.stdout, path=DROPDOWN_DRIVE_TSV):
             continue
         size = (p[2] - p[0], p[3] - p[1])
         rule = fiji_menubar.dropdown_origin(item, size, mon)
-        branch = ("below" if item[3] + size[1] <= mon[3] else
-                  "above" if item[1] - size[1] >= mon[1] else "fits neither")
+        branch = dropdown_branch(item, size, mon)
         edge = ("left" if p[0] == item[0] else "right" if p[0] == item[2] else
                 "clamped" if p[0] in (mon[0], mon[2] - size[0]) else str(p[0]))
         verdict = "OK" if rule == p[:2] else "DIVERGES"
@@ -2250,6 +2352,402 @@ def report_dropdown_drive(measured, out=sys.stdout, path=DROPDOWN_DRIVE_TSV):
     for case, menu, got, rule in findings:
         print(f"    DIVERGES  {case:16} {menu:9} at {got}, rule says {rule}", file=out)
     return rows
+
+
+def dropdown_branch(item, size, screen):
+    """Which of `dropdown_origin`'s three branches this drop-down is in, **by the fit**.
+
+    One function because two reporters needed it and a copy each is how a mutant hides: the
+    same three-way expression appeared in `report_dropdown_drive` and in `clicked_park_rows`,
+    so a mutation of one matched the other first and survived saying nothing.
+
+    Classified by whether the drop-down *fits*, never by where `dropdown_origin` puts it --
+    §3's rule, and here the rule's answer is the thing under test. The `<=` is #110's, measured
+    eight times by parking each menu so its drop-down's bottom lands exactly on the monitor's:
+    all eight hung **below** their item, where a `<` would have flipped every one above.
+    """
+    if item[3] + size[1] <= screen[3]:
+        return "below"
+    return "above" if item[1] - size[1] >= screen[1] else "fits neither"
+
+
+def bar_index_of(hwnd, phwnd, count=len(BAR_LABELS)):
+    """Which bar item this open popup belongs to, by `HMENU` and by nothing else.
+
+    Returns the index, or None for a popup that is not one of the frame's own drop-downs --
+    a submenu, or somebody else's context menu. **Never by where it landed**: geometry is
+    the measurement here, so an attribution taken from the rect would make the round agree
+    with itself, and #108 threw two whole passes away for exactly that
+    (`docs/wayfinder/menu-geometry.md` §3). The mask is the signedness rule from
+    `_await_popup`.
+    """
+    got = u32.SendMessageW(phwnd, MN_GETHMENU, 0, 0) & 0xFFFFFFFFFFFFFFFF
+    bar = u32.GetMenu(hwnd)
+    for index in range(count):
+        if u32.GetSubMenu(bar, index) & 0xFFFFFFFFFFFFFFFF == got:
+            return index
+    return None
+
+
+def clicked_park_round(hwnd, hmenu, park, why, deadline, grace=12.0, out=sys.stdout):
+    """One park: the eight drop-downs by message, then whatever a FINGER opens.
+
+    The order is the point, and both halves are controls for each other:
+
+    * **The controls come first and cost nobody anything.** All eight opened by message
+      before the operator is asked for a thing. Seven are on branches this repo has already
+      measured -- and at both of `THIRD_BRANCH_PARKS` two of those seven, `Window` and
+      `Help`, are pushed into the **horizontal clamp**, so the round carries its own witness
+      that Windows is measuring against the **primary monitor** at this frame position
+      rather than the second screen the frame's right end overhangs. If the controls
+      disagree, what follows is a reading of an offset desktop and not of the rule.
+    * **Then the click.** The third branch's sideways move is what a *mouse-opened*
+      drop-down does and `SC_KEYMENU` never makes it (#108), so the arm is unreachable by
+      message on purpose -- the one measurement on map #64 a message cannot take. `Plugins`
+      is the only drop-down in Fiji's tree tall enough to reach the branch at all.
+
+    Every popup is identified by `bar_index_of`, so a click that lands on the wrong label
+    is a named row rather than a silent mis-attribution, and the operator may click in any
+    order.
+    """
+    frame = park_frame(hwnd, *park)
+    # What Windows GAVE, not what was asked for -- the same reason `drive_parks` records
+    # the measured top-left. A frame Windows put somewhere else would leave a file
+    # describing a desktop that never existed.
+    if frame[:2] != tuple(park):
+        print(f"\nPARK asked for {tuple(park)} and got {frame[:2]} -- recording what it "
+              f"got; the hypotheses were solved for {tuple(park)}", file=out)
+    round_ = {"asked": tuple(park), "why": why, "park": frame[:2], "frame": frame,
+              "monitor": monitor_rect(hwnd), "work": work_rect(hwnd),
+              "items": [rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, i)
+                        for i in range(len(BAR_LABELS))],
+              "driven": [], "clicked": []}
+    print(f"\n=== PARK {frame[:2]}   {why}", file=out)
+    print(f"monitor {round_['monitor']}   work area {round_['work']}", file=out)
+    for label, r in zip(BAR_LABELS, round_["items"]):
+        print(f"  {label:9} {r}  w={r[2] - r[0]}", file=out)
+    print("\nCONTROLS -- all eight by message, nobody at the desk:", file=out, flush=True)
+    for index in range(len(BAR_LABELS)):
+        row = drive_dropdown_case(hwnd, hmenu, "control", index, None)
+        row.update(by="message", park=frame[:2], why=why, work=round_["work"])
+        round_["driven"].append(row)
+        _print_drive_row(row, out)
+    cancel_open_menus()
+    want = round_["items"][BAR_LABELS.index("Plugins")]
+    print(f"\nNOW A FINGER. Click Plugins on Fiji's menu bar -- it is at "
+          f"x={want[0]}..{want[2]}, y={want[1]}..{want[3]} -- then press Escape. "
+          f"Any other menu you click is recorded too, and this park ends "
+          f"{grace:.0f} s after the last popup.", file=out, flush=True)
+    seen, last, puts_back = set(), None, 0
+    while time.time() < deadline:
+        popups = open_popups(minimum=8)
+        # **Put the frame back if it has moved.** A window somebody nudged is the one way
+        # this round can produce a reading of a park nobody solved for, and it happened: 68
+        # px between one park's controls and its click. Only with nothing open, because
+        # moving the frame under an open menu would measure the move rather than the rule.
+        if not popups and window_rect(hwnd)[:2] != tuple(park) and puts_back < PARK_RETRIES:
+            was = window_rect(hwnd)
+            park_frame(hwnd, *park)
+            puts_back += 1
+            want = round_["items"][BAR_LABELS.index("Plugins")]
+            print(f"  the frame had moved to {was[:2]} -- put back at {tuple(park)} "
+                  f"({puts_back} of {PARK_RETRIES}). Click Plugins again, at "
+                  f"x={want[0]}..{want[2]}", file=out, flush=True)
+            continue
+        for phwnd, prect in popups:
+            if prect in seen:
+                continue
+            seen.add(prect)
+            index = bar_index_of(hwnd, phwnd)
+            row = {"case": "clicked", "by": "finger", "index": index,
+                   "menu": "NOT A DROP-DOWN" if index is None else BAR_LABELS[index],
+                   "park": frame[:2], "why": why, "frame": window_rect(hwnd),
+                   "item": None if index is None else
+                           rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, index),
+                   "monitor": monitor_rect(phwnd), "work": work_rect(phwnd),
+                   "popup": prect, "client": client_rect(phwnd),
+                   "note": "identified by MN_GETHMENU"}
+            round_["clicked"].append(row)
+            if row["item"] is None:
+                print(f"  clicked          {row['menu']:9} window={prect} -- not one of "
+                      f"the frame's own drop-downs, recorded and ignored", file=out,
+                      flush=True)
+            else:
+                _print_drive_row(row, out)
+            last = time.time()
+        if last is not None and time.time() - last > grace:
+            break
+        time.sleep(0.2)
+    cancel_open_menus()
+    return round_
+
+
+#: How many times a park will put a moved frame back before giving up and letting the row
+#: be recorded wherever the frame is. Bounded rather than unbounded because the failure to
+#: be avoided is a driver spinning on a `SetWindowPos` that cannot move the window, which
+#: would fill the log for fifteen minutes and read like a busy operator.
+PARK_RETRIES = 8
+
+#: One row per (park, bar item, gesture). The park is a column of every row for the reason
+#: #112 gave: it is the ambient state the row was read at (`docs/agents/measuring.md`).
+CLICKED_PARK_COLUMNS = ("park", "case", "by", "menu", "index", "asked", "frame", "item",
+                        "monitor", "work", "popup", "client", "size", "branch", "rule",
+                        "hypothesis", "verdict", "why", "note")
+
+
+def write_clicked_park(rows, path=CLICKED_PARK_TSV, append=False, out=sys.stdout):
+    """Commit these rows, header only when starting fresh.
+
+    Called once per park as the park finishes, and again over everything by
+    `report_clicked_park`. **Per park is the point**: a report that raises -- and one did,
+    on a control that never opened -- must not cost the launch that produced the readings.
+    Same reason `menutree --parks` writes a park at a time.
+    """
+    with open(path, "a" if append else "w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        if not append:
+            writer.writerow(CLICKED_PARK_COLUMNS)
+        for row in rows:
+            writer.writerow([_tsv(row.get(k)) for k in CLICKED_PARK_COLUMNS])
+    print(f"  wrote {len(rows)} rows to {path}", file=out, flush=True)
+
+
+def watch_clicked_park(parks=THIRD_BRANCH_PARKS, timeout=900.0, grace=12.0,
+                       on_round=None, out=sys.stdout):
+    """Fiji at each SOLVED park in turn, its eight drop-downs by message, then a FINGER.
+
+    The instrument for `dropdown_origin`'s last unmeasured arm (#114). One launch covers
+    every park, because `park_frame` moves somebody else's top-level window from outside
+    and each launch is another chance to lose `IJ_Prefs.txt` (`docs/agents/measuring.md`).
+
+    The marker is checked before every park, for the reason `drive_parks` checks it before
+    every drop-down: `menubar_fiji.js` gives fifteen minutes and then `halt(0)`s, deleting
+    its own marker, and without the check a dead desktop reads exactly like a slow operator.
+    A park that never happened is a park missing from the file.
+
+    The frame is put back where the launch left it in the `finally`, and `DROPDOWN_DONE` is
+    written there too so `menubar_fiji.js` can reach its `halt(0)` even if this raises.
+    """
+    deadline = time.time() + timeout
+    while not os.path.exists(DROPDOWN_MARKER):
+        if time.time() > deadline:
+            print("Fiji never wrote its marker", file=out)
+            return None
+        time.sleep(0.25)
+    hwnd = find_frame()
+    if not hwnd:
+        print("no Fiji frame", file=out)
+        return None
+    hmenu = u32.GetMenu(hwnd)
+    if not hmenu:
+        print("Fiji's frame reports no menu", file=out)
+        return None
+    launched_at = window_rect(hwnd)
+    result = {"launched_at": launched_at, "rounds": []}
+    try:
+        print(f"Fiji's frame as launched: {launched_at}", file=out, flush=True)
+        for park, why in parks:
+            if not os.path.exists(DROPDOWN_MARKER):
+                print(f"\nFiji has gone: {len(result['rounds'])} of {len(parks)} parks "
+                      f"measured. Keeping those.", file=out, flush=True)
+                break
+            round_ = clicked_park_round(hwnd, hmenu, park, why, deadline, grace, out)
+            result["rounds"].append(round_)
+            if on_round is not None:
+                on_round(round_)
+    finally:
+        cancel_open_menus()
+        park_frame(hwnd, launched_at[0], launched_at[1])
+        with open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:
+            fh.write("done\n")
+    return result if any(r["clicked"] for r in result["rounds"]) else None
+
+
+def run_dropdown_park(parks=THIRD_BRANCH_PARKS, path=CLICKED_PARK_TSV, out=sys.stdout):
+    """`--dropdown-park`: take the sweep, and commit each park's rows as it finishes.
+
+    A function rather than four lines inside `__main__` because the **write-a-park-at-a-time**
+    decision lives here, and it is the decision a report that raises cannot be allowed to
+    undo. It already has: one crashed on a control that never opened, after three clicks.
+    """
+    written = []
+
+    def keep(round_):
+        write_clicked_park(clicked_park_rows(round_), path=path, append=bool(written),
+                           out=out)
+        written.append(round_["park"])
+
+    parked = watch_clicked_park(parks=parks, on_round=keep, out=out)
+    if parked is None:
+        print("--dropdown-park: nothing was clicked", file=out)
+        return False
+    return report_clicked_park(parked, out=out, path=path)
+
+
+def clicked_park_rows(round_):
+    """Every row of one park with its verdict, controls and click alike.
+
+    Split from the printing so the same verdict can be asserted without a Fiji: `branch`
+    and `rule` come from `fiji_menubar`, `hypothesis` names which of
+    `THIRD_BRANCH_HYPOTHESES` the measured x actually landed on, and `verdict` is the
+    comparison map #64 owes fidelity to.
+    """
+    rows = []
+    for row in round_["driven"] + round_["clicked"]:
+        p, item, mon = row["popup"], row["item"], row["monitor"]
+        if p is None or item is None:
+            rows.append({**row, "size": None, "branch": None, "rule": None,
+                         "hypothesis": None, "verdict": "NO POPUP"})
+            continue
+        size = (p[2] - p[0], p[3] - p[1])
+        rule = fiji_menubar.dropdown_origin(item, size, mon)
+        branch = dropdown_branch(item, size, mon)
+        # Named for every row, not only the third branch's: on the other two branches
+        # several hypotheses collapse onto the same x, so a name there is a check that the
+        # collapse really happens rather than a claim about the arm.
+        hit = sorted(name for name, fn in THIRD_BRANCH_HYPOTHESES.items()
+                     if fn(item, size, mon) == p[0])
+        rows.append({**row, "size": size, "branch": branch, "rule": rule,
+                     "hypothesis": "|".join(hit) or "NONE OF THEM",
+                     "verdict": "OK" if rule == p[:2] else "DIVERGES"})
+    return rows
+
+
+def asked_item(verdict, menu):
+    """The item rect the CONTROLS saw for `menu`, so a drifted click can be shown against
+    the park it was solved for rather than only against where it ended up."""
+    return next((r["item"] for r in verdict["controls"] if r["menu"] == menu), None)
+
+
+def clicked_park_verdict(rows, frame=None):
+    """One park's judgement, in one place, so the report prints what a test asserts.
+
+    `green` is whether this round is a reading of the rule at all; `explains` is the set of
+    `THIRD_BRANCH_HYPOTHESES` consistent with its clicked third-branch rows, which is what
+    the sweep intersects.
+    """
+    controls = [r for r in rows if r["by"] == "message"]
+    # A control that never OPENED is a coverage gap, not a disagreement, and the two must
+    # not be counted together. Measured the hard way: the operator's Escape leaves the bar's
+    # tracking mode unreliable for the first item or two, so `open_fiji_dropdown`'s walk
+    # comes back empty for `File` and `Edit` at any park after the first -- and lumping
+    # those in with a diverging control marked two good parks NOT GREEN for a reason that
+    # says nothing about placement.
+    lost = [r for r in controls if r["popup"] is None]
+    # A message row in the third branch is EXPECTED to diverge -- that is #108's finding,
+    # and treating it as a control failure would make every one of these rounds fail.
+    bad = [r for r in controls if r["popup"] is not None and r["verdict"] != "OK"
+           and r["branch"] != "fits neither"]
+    clamped = [r for r in controls if r.get("size")
+               and r["popup"][0] == r["monitor"][2] - r["size"][0]]
+    keyboard = [r for r in controls if r["popup"] is not None
+                and r["branch"] == "fits neither"]
+    third = [r for r in rows if r["by"] == "finger" and r["branch"] == "fits neither"]
+    # A clamped control is wanted only where the frame overhangs the monitor, because that
+    # is the only place there is a question about which monitor Windows measured against.
+    # Demanding one everywhere would fail the control park, whose frame sits wholly on the
+    # primary and whose whole job is to reproduce a reading already taken there.
+    mon = (controls or third or [{}])[0].get("monitor")
+    needs_clamp = bool(frame and mon) and not (mon[0] <= frame[0] and frame[2] <= mon[2])
+    # **A reading whose item rect is not the park's is a reading of a DIFFERENT park**, and
+    # it is why every click re-reads `GetMenuItemRect` instead of trusting where the frame
+    # was put. Measured the hard way too: Fiji's frame moved 68 px between one park's
+    # controls and its click -- a window somebody dragged -- and the round recorded the item
+    # it actually had, so the row is honest and merely answers a question nobody asked.
+    asked = {r["menu"]: r["item"] for r in controls}
+    drifted = [r for r in third if asked.get(r["menu"]) not in (None, r["item"])]
+    explains = set(THIRD_BRANCH_HYPOTHESES)
+    for r in third:
+        explains &= {name for name, fn in THIRD_BRANCH_HYPOTHESES.items()
+                     if fn(r["item"], r["size"], r["monitor"]) == r["popup"][0]}
+    green = (not bad and bool(keyboard)
+             and all(r["hypothesis"] == "ignored" for r in keyboard)
+             and (bool(clamped) or not needs_clamp))
+    return {"controls": controls, "bad": bad, "lost": lost, "clamped": clamped,
+            "keyboard": keyboard, "third": third, "drifted": drifted,
+            "needs_clamp": needs_clamp, "green": green,
+            "explains": explains if third else set()}
+
+
+def report_clicked_park(measured, out=sys.stdout, path=CLICKED_PARK_TSV):
+    """The clicked rounds against `dropdown_origin`, and commit the table (#114).
+
+    Returns True when the sweep names ONE rule: every park green, and the **intersection**
+    of the hypotheses each park's reading is consistent with is a single name. No one park
+    can do that and the arithmetic says which -- `clamped` and `slid` agree wherever the
+    slide fits, `flipped` and `mirrored` agree wherever it does not, and the two `mirrored`
+    readings agree everywhere but the boundary. Three parks, one survivor.
+    """
+    print("\nDROP-DOWN PLACEMENT -- Fiji's own bar at solved parks (#114)", file=out)
+    all_rows, green, explains = [], bool(measured["rounds"]), set(THIRD_BRANCH_HYPOTHESES)
+    read = drifted = 0
+    for round_ in measured["rounds"]:
+        rows = clicked_park_rows(round_)
+        all_rows.extend(rows)
+        v = clicked_park_verdict(rows, round_["frame"])
+        print(f"\n  PARK {round_['park']}  (asked {round_['asked']})  {round_['why']}",
+              file=out)
+        print(f"    CONTROLS: {len(v['controls'])} by message, "
+              f"{len(v['controls']) - len(v['bad']) - len(v['lost'])} on the rule, "
+              f"{len(v['lost'])} never opened; {len(v['clamped'])} "
+              f"pushed into the horizontal clamp "
+              f"({', '.join(r['menu'] for r in v['clamped']) or 'none'}"
+              f"{'; none needed, the frame is wholly on the monitor' if not v['needs_clamp'] else ''})",
+              file=out)
+        if v["lost"]:
+            print(f"      CONTROLS LOST (a gap, not a disagreement): "
+                  f"{', '.join(r['menu'] for r in v['lost'])}", file=out)
+        for r in v["bad"]:
+            print(f"      CONTROL DIVERGES  {r['menu']:9} at {r['popup'][:2]}, rule says "
+                  f"{r['rule']}", file=out)
+        for r in v["drifted"]:
+            print(f"      FRAME DRIFTED between the controls and the click: {r['menu']} "
+                  f"item was {asked_item(v, r['menu'])} and is {r['item']} -- this row is "
+                  f"a reading of a park nobody solved for", file=out)
+        if v["needs_clamp"] and not v["clamped"]:
+            print("      NO CONTROL ON THE CLAMP: the frame overhangs the monitor and "
+                  "nothing here says which monitor Windows measured against, so the "
+                  "reading is not attributable", file=out)
+        # The other control, and the one that says the two gestures are compared at the
+        # SAME park rather than across a move: the message route's own third-branch row.
+        # #108 measured it keeping the item's left edge, which is `ignored`.
+        for r in v["keyboard"]:
+            print(f"      by message  {r['menu']:9} at {r['popup'][:2]} -> "
+                  f"{r['hypothesis']}   (#108: a keyboard-opened drop-down keeps the "
+                  f"item's left edge, so 'ignored' is the expected name)", file=out)
+        print(f"    THE READING: {len(v['third'])} clicked drop-down(s) in the third "
+              f"branch", file=out)
+        for r in v["third"]:
+            item, size, mon = r["item"], r["size"], r["monitor"]
+            print(f"      {r['menu']:9} item {item}  {size[0]}x{size[1]}  landed at "
+                  f"{r['popup'][:2]}  -> {r['hypothesis']}   rule says {r['rule']}",
+                  file=out)
+            for name, fn in sorted(THIRD_BRANCH_HYPOTHESES.items()):
+                x = fn(item, size, mon)
+                print(f"        {name:11} would be x={x}"
+                      f"{'   <-- consistent' if x == r['popup'][0] else ''}", file=out)
+            # The `y` is the other half of the same reading and separates two things the
+            # `x` cannot here: the monitor's bottom from the work area's, 48 px apart.
+            print(f"        y={r['popup'][1]}: the monitor's bottom would give "
+                  f"{mon[3] - size[1]}, the work area's {r['work'][3] - size[1]}",
+                  file=out)
+        print(f"    consistent with: {sorted(v['explains']) or 'NOTHING'}   controls "
+              f"{'green' if v['green'] else 'NOT GREEN'}", file=out)
+        green = green and v["green"]
+        drifted += len(v["drifted"])
+        if v["third"]:
+            # A drifted reading still constrains the rule -- the item rect is real and any
+            # true rule has to explain it -- but it does not do the job its park was chosen
+            # for, so it is counted separately rather than quietly credited.
+            explains &= v["explains"]
+            read += 1
+    write_clicked_park(all_rows, path, out=out)
+    survivors = sorted(explains) if read else []
+    ok = green and len(survivors) == 1 and not drifted
+    print(f"  ACROSS {read} PARKS ({drifted} at a park the frame had drifted to) the third "
+          f"branch is consistent with {survivors or 'NOTHING'} -- "
+          f"{'SETTLED' if ok else 'NOT SETTLED'}", file=out)
+    return ok
 
 
 def watch_fiji_dropdown(timeout=900.0, grace=10.0, out=sys.stdout):
@@ -3236,6 +3734,8 @@ if __name__ == "__main__":
         driven = drive_fiji_dropdowns()
         if driven:
             report_dropdown_drive(driven)
+    if "--dropdown-park" in sys.argv:
+        run_dropdown_park()
     if "--dropdown" in sys.argv:
         measured = watch_fiji_dropdown()
         if measured:

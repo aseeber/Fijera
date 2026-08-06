@@ -2624,3 +2624,688 @@ def test_write_reference_and_read_parked_reference_round_trip_two_parks(tmp_path
     bar = [line.split("\t") for line in
            io.open(files[2], encoding="utf-8").read().splitlines()[1:]]
     assert {row[0] for row in bar} == {"100,200", "300,400"}
+
+
+# ---------------------------------------------------------------------------------------
+# #114: `dropdown_origin`'s third branch MIRRORS where the other two clamp
+# ---------------------------------------------------------------------------------------
+#: `docs/wayfinder/menubar-fiji-dropdown-clicked-park.tsv`: three parks in one launch, eight
+#: drop-downs by message and one click at each. 27 rather than 24 because the click is a row.
+CLICKED_PARK_ROWS, CLICKED_PARKS = 27, 3
+
+#: The three clicked readings that settle the branch, as
+#: `park -> (Plugins' item, where Windows put its 216x1194 drop-down)`. Written out rather
+#: than only read from the file, because these three numbers *are* the finding and a reference
+#: that changed silently would otherwise still pass.
+#:
+#: The middle one is the correction: `dropdown_origin` said 2344 -- the shared clamp -- and
+#: Windows mirrored the drop-down about the bar item instead, right edge exactly on the item's
+#: left. The third is the boundary that settles the comparison the mirror introduced.
+CLICKED_THIRD_BRANCH = {
+    (1552, 1137): ((1824, 1168, 1886, 1187), (1886, 246)),
+    (2041, 1137): ((2313, 1168, 2375, 1187), (2097, 246)),
+    (2010, 1137): ((2282, 1168, 2344, 1187), (2344, 246)),
+}
+
+#: The two controls that clamp in the same round the third branch mirrors in, at both parks
+#: where the frame overhangs the second screen. They do two jobs with the same two numbers:
+#: they say a horizontal overrun is absorbed differently *per branch*, and they say Windows
+#: measured against the **primary** monitor rather than the screen the frame hangs over.
+CLAMPED_CONTROLS = {
+    (2041, 1137): {"Window": ((2375, 1168, 2442, 1187), (248, 180), (2312, 1187)),
+                   "Help": ((2442, 1168, 2485, 1187), (210, 389), (2350, 779))},
+    (2010, 1137): {"Window": ((2344, 1168, 2411, 1187), (248, 180), (2312, 1187)),
+                   "Help": ((2411, 1168, 2454, 1187), (210, 389), (2350, 779))},
+}
+
+#: The one rule left standing by all three parks, of `mp.THIRD_BRANCH_HYPOTHESES`' six.
+THE_THIRD_BRANCH_RULE = "mirrored_gt"
+
+#: The monitor every reading here was taken against, and the work area of the same monitor.
+#: The two share their right edge, which is why no horizontal reading here can tell a
+#: work-area clamp from a monitor clamp -- and differ by 48 px vertically, which is why the
+#: `y` can.
+CLICKED_MONITOR, CLICKED_WORK = (0, 0, 2560, 1440), (0, 0, 2560, 1392)
+
+
+def _clicked_parks(path=None):
+    """`{park: [row]}` from the clicked-park reference, tuple columns parsed."""
+    rows = list(csv.DictReader(io.open(path or (REPO / mp.CLICKED_PARK_TSV),
+                                      encoding="utf-8"), delimiter="\t"))
+    tuples = ("park", "asked", "frame", "item", "monitor", "work", "popup", "client",
+              "size", "rule")
+    out = {}
+    for r in rows:
+        row = {**r, **{k: tuple(int(v) for v in r[k].split(",")) if r[k] else None
+                       for k in tuples}}
+        out.setdefault(row["park"], []).append(row)
+    return out
+
+
+def _bar_offsets(path=None):
+    """`(labels -> (left, right) inside the frame, band offsets, sizes, frame width)`.
+
+    Read off the **clicked** reference, which is the one `dropdown_origin` is held to, so the
+    parks below are arithmetic against a committed reading rather than against typed numbers.
+    """
+    ambient, items, rounds, _gestures = _bar(path or mt.BAR)
+    frame = ambient["frame"]
+    labels = mt.BAR_LABELS
+    off = {l: (it[0] - frame[0], it[2] - frame[0]) for l, it in zip(labels, items)}
+    size = {r["which"]: (r["at"][2] - r["at"][0], r["at"][3] - r["at"][1]) for r in rounds}
+    return off, (items[0][1] - frame[1], items[0][3] - frame[1]), size, frame[2] - frame[0]
+
+
+def _synthetic_round(park, clicked_x, plugins_message_x=None, drop=(), clicked=None,
+                     clicked_item=None, why="synthetic"):
+    """One round of the clicked sweep, built from the committed bar reference.
+
+    The controls are `dropdown_origin`'s own answers except in the third branch, where a
+    message-opened drop-down keeps the item's left edge (#108) -- so a fixture that used the
+    rule there would be asserting the divergence away.
+    """
+    off, band, size, width = _bar_offsets()
+    mon, work = CLICKED_MONITOR, CLICKED_WORK
+
+    def item(label):
+        return (park[0] + off[label][0], park[1] + band[0],
+                park[0] + off[label][1], park[1] + band[1])
+
+    def row(label, by, x, y, case):
+        w, h = size[label]
+        return {"case": case, "by": by, "menu": label, "why": why,
+                "index": mt.BAR_LABELS.index(label), "park": park, "asked": park,
+                "frame": (park[0], park[1], park[0] + width, park[1] + 116),
+                "item": item(label), "monitor": mon, "work": work,
+                "popup": (x, y, x + w, y + h), "client": (x + 3, y + 3, x + w - 3,
+                                                          y + h - 3),
+                "note": "synthetic"}
+
+    driven = []
+    for label in mt.BAR_LABELS:
+        if label in drop:
+            continue
+        it = item(label)
+        x, y = fm.dropdown_origin(it, size[label], mon)
+        if it[3] + size[label][1] > mon[3] and it[1] - size[label][1] < mon[1]:
+            x = it[0] if plugins_message_x is None else plugins_message_x
+        driven.append(row(label, "message", x, y, "control"))
+    if clicked is None:
+        clicked = [row("Plugins", "finger", clicked_x, 246, "clicked")]
+        if clicked_item is not None:
+            clicked[0]["item"] = clicked_item
+    return {"asked": park, "why": why, "park": park, "monitor": mon, "work": work,
+            "frame": (park[0], park[1], park[0] + width, park[1] + 116),
+            "items": [item(l) for l in mt.BAR_LABELS], "driven": driven,
+            "clicked": clicked}
+
+
+def _sweep_verdict(*rounds, path=None):
+    """`(settled, printed)` for a synthetic sweep, written to `path` rather than the repo."""
+    out = io.StringIO()
+    settled = mp.report_clicked_park({"launched_at": (1552, 1137, 2177, 1253),
+                                      "rounds": list(rounds)}, out=out, path=str(path))
+    return settled, out.getvalue()
+
+
+def test_the_third_branch_mirrors_about_its_bar_item_at_all_three_measured_parks():
+    """The correction, and it is a correction rather than a confirmation.
+
+    `dropdown_origin`'s third branch used to slide the drop-down to its bar item's right edge
+    and then lean on the clamp the other two branches use. At `(2041,1137)` Windows put a
+    clicked `Plugins` at **2097** where the clamp would give 2344 -- the drop-down's *right*
+    edge exactly on the item's left, which is the other side of the same exclusion. So the
+    rule gained four lines, and the three parks are what say which four.
+    """
+    for park, (item, at) in CLICKED_THIRD_BRANCH.items():
+        size = (216, 1194)
+        assert item[3] + size[1] > CLICKED_MONITOR[3], f"{park}: not the third branch"
+        assert item[1] - size[1] < CLICKED_MONITOR[1], f"{park}: not the third branch"
+        assert fm.dropdown_origin(item, size, CLICKED_MONITOR) == at, park
+    # The middle park is the one that could not have been read before, and 2344 is what the
+    # rule used to answer there. Named so a regression is legible as the old rule returning.
+    item, at = CLICKED_THIRD_BRANCH[(2041, 1137)]
+    assert at[0] == item[0] - 216 and at[0] != max(min(item[2], 2560 - 216), 0) == 2344
+
+
+def test_the_other_two_branches_clamp_where_the_third_one_mirrors():
+    """What makes the mirror a property of the BRANCH and not of the desktop.
+
+    Both of these overran the monitor's right edge at the same park, in the same round, and
+    both were absorbed by the clamp: `Window` hanging below its item, `Help` above it. If the
+    mirror were something about that frame position, these two would have mirrored too.
+
+    They are also the round's own witness that Windows measured against the **primary**
+    monitor: the frame's right end overhangs a 150% second screen at both of these parks, and
+    `2560 - width` is the primary's edge.
+    """
+    for park, controls in CLAMPED_CONTROLS.items():
+        for menu, (item, size, at) in controls.items():
+            assert fm.dropdown_origin(item, size, CLICKED_MONITOR) == at, (park, menu)
+            assert at[0] == CLICKED_MONITOR[2] - size[0], (park, menu, "not clamped")
+            mirror = item[0] - size[0]
+            assert at[0] != mirror, (park, menu, "clamp and mirror agree -- no reading")
+
+
+def test_every_clicked_reading_at_every_park_is_where_dropdown_origin_says():
+    """The whole committed reference against the corrected rule, park by park.
+
+    The finger rows are what map #64 owes fidelity to, so every one of them has to land. The
+    message rows are held too, *except* in the third branch, where #108 measured the two
+    gestures 62 px apart -- asserting those would be asserting the divergence away.
+    """
+    by_park = _clicked_parks()
+    assert len(by_park) == CLICKED_PARKS
+    assert sum(len(v) for v in by_park.values()) == CLICKED_PARK_ROWS
+    fingers = 0
+    for park, rows in by_park.items():
+        for r in rows:
+            if r["popup"] is None:
+                assert r["by"] == "message", f"{park}: a CLICK went unrecorded"
+                continue
+            rule = fm.dropdown_origin(r["item"], r["size"], r["monitor"])
+            if r["by"] == "finger":
+                fingers += 1
+                assert rule == r["popup"][:2], (park, r["menu"], r["verdict"])
+            elif r["branch"] != "fits neither":
+                assert rule == r["popup"][:2], (park, r["menu"], "a control diverged")
+    assert fingers == CLICKED_PARKS, "one clicked reading per park"
+
+
+def test_the_message_route_keeps_the_item_left_edge_in_the_third_branch_at_every_park():
+    """#108's finding, re-taken at three parks, and it is this sweep's third control.
+
+    A keyboard-opened drop-down has nothing to keep clear of, so the exclusion is not applied
+    and the drop-down keeps the item's left edge. At the two outer parks that x is 31 and 62 px
+    from the rule's, so a message row landing anywhere else would mean the frame is not where
+    the sweep thinks it is.
+    """
+    for park, rows in _clicked_parks().items():
+        third = [r for r in rows
+                 if r["by"] == "message" and r["branch"] == "fits neither"]
+        assert len(third) == 1, park
+        r = third[0]
+        assert r["popup"][0] == r["item"][0], (park, "not the item's left edge")
+        assert r["hypothesis"] == "ignored", (park, r["hypothesis"])
+        assert r["verdict"] == "DIVERGES", (park, "the two gestures agreed -- see #108")
+
+
+def test_three_parks_leave_exactly_one_rule_standing_and_no_single_park_does():
+    """Why the round reports an intersection rather than a verdict per park.
+
+    Six candidate rules, and every pair of them agrees somewhere: a clamp and an unclamped
+    slide are the same reading wherever the slide fits, mirroring and always-flipping are the
+    same wherever it does not, and the two readings of the mirror's own comparison differ at
+    exactly one pixel. So one specimen leaves a *set* standing however decisive it looks, and
+    the thing to solve for is the set of parks whose intersection is a singleton.
+    """
+    size = (216, 1194)
+    standing = {}
+    for park, (item, at) in CLICKED_THIRD_BRANCH.items():
+        standing[park] = {name for name, fn in mp.THIRD_BRANCH_HYPOTHESES.items()
+                          if fn(item, size, CLICKED_MONITOR) == at[0]}
+        assert len(standing[park]) > 1, f"{park} alone would have settled it"
+    survivors = set.intersection(*standing.values())
+    assert survivors == {THE_THIRD_BRANCH_RULE}, survivors
+    # And no PAIR of them does either, which is what makes the third park worth its click.
+    for a, b in ((0, 1), (0, 2), (1, 2)):
+        parks = list(CLICKED_THIRD_BRANCH)
+        pair = standing[parks[a]] & standing[parks[b]]
+        assert pair >= survivors, (parks[a], parks[b])
+        if {parks[a], parks[b]} != {(2041, 1137), (2010, 1137)}:
+            assert len(pair) > 1, f"{parks[a]} and {parks[b]} alone would settle it"
+
+
+def test_the_parks_would_have_settled_it_whichever_rule_had_been_true():
+    """The parks discriminate, not merely agree with the answer that arrived.
+
+    #111's trap in one sentence: a specimen that looks decisive can have slack 0 on an arm no
+    formula can name. So each of the six candidates is fed in as the measured value in turn,
+    and the three parks have to name *that* one. A park set that only separates the truth it
+    happened to meet would pass a weaker version of the test above and fail here.
+    """
+    size = (216, 1194)
+    for truth, fn in mp.THIRD_BRANCH_HYPOTHESES.items():
+        standing = set(mp.THIRD_BRANCH_HYPOTHESES)
+        for item, _at in CLICKED_THIRD_BRANCH.values():
+            x = fn(item, size, CLICKED_MONITOR)
+            standing &= {n for n, g in mp.THIRD_BRANCH_HYPOTHESES.items()
+                         if g(item, size, CLICKED_MONITOR) == x}
+        assert standing == {truth}, (truth, standing)
+
+
+def test_the_boundary_park_is_what_settles_the_mirrors_own_comparison():
+    """The `>` two lines into the third branch, and a `>=` would have moved it 278 px.
+
+    The mirror needs a test for "will not fit", and a test has an edge. At `(2010,1137)` the
+    slid drop-down's right edge lands **exactly** on the monitor's, so a `>` slides and a `>=`
+    mirrors. Windows slid. Leaving this would have left precisely the mutant #111 left in
+    `submenu_origin` and #112 spent a ticket closing.
+    """
+    item, at = CLICKED_THIRD_BRANCH[(2010, 1137)]
+    size = (216, 1194)
+    assert item[2] + size[0] == CLICKED_MONITOR[2], "not on the boundary"
+    assert mp.THIRD_BRANCH_HYPOTHESES["mirrored_gt"](item, size, CLICKED_MONITOR) == at[0]
+    tight = mp.THIRD_BRANCH_HYPOTHESES["mirrored_ge"](item, size, CLICKED_MONITOR)
+    assert tight == item[0] - size[0] and at[0] - tight == 278, tight
+    # And the two agree at both other parks, which is why this park exists at all.
+    for park in ((1552, 1137), (2041, 1137)):
+        other, _ = CLICKED_THIRD_BRANCH[park]
+        assert (mp.THIRD_BRANCH_HYPOTHESES["mirrored_gt"](other, size, CLICKED_MONITOR)
+                == mp.THIRD_BRANCH_HYPOTHESES["mirrored_ge"](other, size, CLICKED_MONITOR))
+
+
+def test_no_park_can_reach_the_third_branchs_clamp_on_this_monitor():
+    """The clamp stays in the code and is unreachable from this branch, by arithmetic.
+
+    Both sides of the exclusion can only fail together when `2 * width + item_width` exceeds
+    the monitor's width. Derived here rather than asserted as a number, so the bound moves if
+    the tree or the monitor does -- and `Plugins` is the only drop-down that reaches the branch
+    at all, which is what makes one inequality enough.
+    """
+    width, item_width = 216, 1886 - 1824
+    monitor = CLICKED_MONITOR[2] - CLICKED_MONITOR[0]
+    assert 2 * width + item_width <= monitor, "the clamp would be reachable"
+    # Which is the same statement as: no frame x puts both sides off the monitor.
+    off, band, size, _w = _bar_offsets()
+    assert size["Plugins"] == (width, 1194)
+    reached = [px for px in range(-2000, 4000)
+               if (px + off["Plugins"][1] + width > CLICKED_MONITOR[2]
+                   and px + off["Plugins"][0] - width < CLICKED_MONITOR[0])]
+    assert reached == [], reached[:4]
+
+
+def test_the_third_branchs_y_says_the_monitor_and_not_the_work_area():
+    """The half of the reading the `x` cannot carry.
+
+    A clamp to the work area and a clamp to the monitor are indistinguishable horizontally on
+    this desktop, because the two share their right edge. Vertically they are 48 px apart, and
+    every third-branch reading lands on the monitor's bottom.
+    """
+    assert CLICKED_WORK[2] == CLICKED_MONITOR[2], "the x would separate them after all"
+    assert CLICKED_MONITOR[3] - CLICKED_WORK[3] == 48
+    for park, (_item, at) in CLICKED_THIRD_BRANCH.items():
+        assert at[1] == CLICKED_MONITOR[3] - 1194, park
+        assert at[1] != CLICKED_WORK[3] - 1194, park
+    for rows in _clicked_parks().values():
+        for r in rows:
+            if r["work"] is not None:
+                assert r["work"] == CLICKED_WORK, r["menu"]
+
+
+def test_the_parks_are_arithmetic_against_a_reference_the_rule_already_reproduces():
+    """Model first: the parks are answers only because the model reproduces a committed round.
+
+    `dropdown_origin` reproduces all eight origins of the **clicked** reference, and the bar
+    items translate with the frame -- so each park's item rects are computable, and the
+    measured ones agree to the pixel. Without this the parks would be guesses wearing
+    arithmetic (CONTEXT.md's seventy-second caution).
+    """
+    ambient, items, rounds, _g = _bar()
+    for r, item in zip(rounds, items):
+        size = (r["at"][2] - r["at"][0], r["at"][3] - r["at"][1])
+        assert fm.dropdown_origin(item, size, ambient["monitor"]) == r["at"][:2], r["which"]
+    off, band, _size, _w = _bar_offsets()
+    for (px, py), rows in _clicked_parks().items():
+        for r in rows:
+            if r["item"] is None:
+                continue
+            assert r["item"] == (px + off[r["menu"]][0], py + band[0],
+                                 px + off[r["menu"]][1], py + band[1]), (park, r["menu"])
+
+
+def test_a_control_that_never_opened_is_not_a_control_that_diverged(tmp_path):
+    """The failure that marked two good parks bad and then crashed the report.
+
+    An operator's Escape leaves the bar's tracking mode unreliable, so the keyboard walk comes
+    back empty for the first item or two at any park after the first -- three of eight, in the
+    launch this reference came from. A round that counts those with the *diverging* controls is
+    reporting a coverage gap as a disagreement, and then subscripts a rect that is `None`.
+    """
+    park = (2041, 1137)
+    lost = _synthetic_round(park, 2097, drop=("File", "Edit", "Image"))
+    v = mp.clicked_park_verdict(mp.clicked_park_rows(lost), lost["frame"])
+    assert not v["bad"] and not v["lost"], "dropping a row is not the same as a null popup"
+    # Now the shape the launch actually produced: the row is present and its popup is None.
+    kept = _synthetic_round(park, 2097)
+    for r in kept["driven"]:
+        if r["menu"] in ("File", "Edit", "Image"):
+            r["popup"] = r["client"] = None
+    v = mp.clicked_park_verdict(mp.clicked_park_rows(kept), kept["frame"])
+    assert [r["menu"] for r in v["lost"]] == ["File", "Edit", "Image"]
+    assert v["bad"] == [], "a control that never opened is not one that disagreed"
+    assert v["green"], "three lost controls must not fail a park that clamped twice"
+    _settled, printed = _sweep_verdict(kept, path=tmp_path / "kept.tsv")
+    assert "CONTROLS LOST (a gap, not a disagreement): File, Edit, Image" in printed
+    assert "CONTROL DIVERGES" not in printed
+    # And a control that really does disagree still fails it.
+    bent = _synthetic_round(park, 2097)
+    bent["driven"][0]["popup"] = tuple(v + 7 for v in bent["driven"][0]["popup"])
+    v = mp.clicked_park_verdict(mp.clicked_park_rows(bent), bent["frame"])
+    assert [r["menu"] for r in v["bad"]] == ["File"] and not v["green"]
+
+
+def test_a_drifted_click_is_named_rather_than_credited_to_the_park(tmp_path):
+    """A window somebody nudges is an honest reading of a park nobody solved for.
+
+    Fiji's frame moved 68 px between one park's controls and its click. Because every click
+    re-reads `GetMenuItemRect` the row was true -- and at the drifted position the slide fitted,
+    so it answered a question nobody had asked. The verdict names it instead of counting it.
+    """
+    park = (2010, 1137)
+    drifted = _synthetic_round(park, 2276, clicked_item=(2214, 1168, 2276, 1187))
+    v = mp.clicked_park_verdict(mp.clicked_park_rows(drifted), drifted["frame"])
+    assert [r["menu"] for r in v["drifted"]] == ["Plugins"]
+    settled, printed = _sweep_verdict(drifted, path=tmp_path / "drift.tsv")
+    assert "FRAME DRIFTED between the controls and the click" in printed
+    assert not settled, "a drifted park must not settle the arm"
+    assert mp.asked_item(v, "Plugins") == (2282, 1168, 2344, 1187)
+    # The same reading at the park it was solved for does settle, so the refusal is the drift.
+    ok = _synthetic_round(park, 2344)
+    assert not mp.clicked_park_verdict(mp.clicked_park_rows(ok), ok["frame"])["drifted"]
+
+
+def test_a_clamped_control_is_wanted_only_where_the_frame_overhangs_the_monitor(tmp_path):
+    """Otherwise the control park -- whose whole job is reproducing a taken reading -- fails.
+
+    The clamped controls exist to say which monitor Windows measured against, and there is no
+    question to answer when the frame sits wholly on one. At `(1552,1137)` nothing clamps, and
+    that park still has to be green.
+    """
+    inside = _synthetic_round((1552, 1137), 1886)
+    v = mp.clicked_park_verdict(mp.clicked_park_rows(inside), inside["frame"])
+    assert not v["needs_clamp"] and not v["clamped"] and v["green"]
+    _settled, printed = _sweep_verdict(inside, path=tmp_path / "inside.tsv")
+    assert "none needed, the frame is wholly on the monitor" in printed
+    assert "NO CONTROL ON THE CLAMP" not in printed
+    # Where it does overhang, losing both clamped controls stops the reading being attributable.
+    over = _synthetic_round((2041, 1137), 2097, drop=("Window", "Help"))
+    v = mp.clicked_park_verdict(mp.clicked_park_rows(over), over["frame"])
+    assert v["needs_clamp"] and not v["clamped"] and not v["green"]
+    _settled, printed = _sweep_verdict(over, path=tmp_path / "over.tsv")
+    assert "NO CONTROL ON THE CLAMP" in printed
+
+
+def _good_sweep():
+    """The three rounds as measured, so a refusal can bend exactly one thing.
+
+    Every refusal below is a **full sweep with one park bent**, not a single park. A one-park
+    sweep is refused for the reason every one-park sweep is refused -- three candidates left
+    standing -- so it cannot say whether the thing being tested was noticed. Six mutants
+    survived a version of this test that used one park each.
+    """
+    return [_synthetic_round(p, at[0]) for p, (_i, at) in CLICKED_THIRD_BRANCH.items()]
+
+
+def test_report_clicked_park_refuses_every_way_a_sweep_is_not_a_reading(tmp_path):
+    """Nine refusals, because a green sweep is the thing this reference rests on."""
+    assert _sweep_verdict(*_good_sweep(), path=tmp_path / "good.tsv")[0]
+
+    def bend(index, **kw):
+        rounds = _good_sweep()
+        park = list(CLICKED_THIRD_BRANCH)[index]
+        at = CLICKED_THIRD_BRANCH[park][1][0]
+        rounds[index] = _synthetic_round(park, kw.pop("clicked_x", at), **kw)
+        return rounds
+
+    def lose_a_control(index, *menus, drop=False):
+        """Either blank the row's popup (it never opened) or remove the row entirely."""
+        rounds = _good_sweep()
+        if drop:
+            rounds[index]["driven"] = [r for r in rounds[index]["driven"]
+                                       if r["menu"] not in menus]
+            return rounds
+        for r in rounds[index]["driven"]:
+            if r["menu"] in menus:
+                r["popup"] = r["client"] = None
+        return rounds
+
+    def bend_a_control(index, menu, by):
+        """Move one control's item AND its popup together, so the control stays GREEN.
+
+        The only way to make a park *drift* without also making a control diverge, and drift
+        is the thing under test here. The popup follows the **keyboard's** rule -- the item's
+        left edge -- because this row is in the third branch and #108 measured the two gestures
+        apart there; giving it `dropdown_origin`'s answer would fail the park as a bad keyboard
+        control instead, which is how this refusal passed while its mutant survived.
+        """
+        rounds = _good_sweep()
+        for r in rounds[index]["driven"]:
+            if r["menu"] != menu:
+                continue
+            w, h = r["popup"][2] - r["popup"][0], r["popup"][3] - r["popup"][1]
+            r["item"] = tuple(v + by if i in (0, 2) else v for i, v in enumerate(r["item"]))
+            x = (r["item"][0] if mp.dropdown_branch(r["item"], (w, h), r["monitor"])
+                 == "fits neither" else fm.dropdown_origin(r["item"], (w, h),
+                                                           r["monitor"])[0])
+            r["popup"] = (x, r["popup"][1], x + w, r["popup"][3])
+        return rounds
+
+    cases = {
+        "an x on none of the six": bend(1, clicked_x=9999),
+        "the message row not on the item's left edge":
+            bend(1, plugins_message_x=2344),
+        "the operator clicked the wrong menu": bend(1, clicked=[]),
+        "no keyboard control at all": lose_a_control(1, "Plugins"),
+        "no clamped control where the frame overhangs":
+            lose_a_control(1, "Window", "Help"),
+        "the frame drifted before the click": bend_a_control(1, "Plugins", 4),
+        "two parks that contradict each other":
+            [_synthetic_round((2041, 1137), 2097), _synthetic_round((2010, 1137), 2282)],
+        "one park short of unique": [_synthetic_round((1552, 1137), 1886)],
+        "no rounds at all": [],
+    }
+    for name, rounds in cases.items():
+        settled, printed = _sweep_verdict(*rounds, path=tmp_path / "x.tsv")
+        assert not settled, name
+        assert "NOT SETTLED" in printed, name
+
+    # And a park with a *diverging* control fails even when its reading is right, which the
+    # `drop` above cannot show because a dropped row is a gap.
+    rounds = _good_sweep()
+    rounds[1]["driven"][0]["popup"] = tuple(v + 7 for v in rounds[1]["driven"][0]["popup"])
+    settled, printed = _sweep_verdict(*rounds, path=tmp_path / "bad.tsv")
+    assert not settled and "CONTROL DIVERGES" in printed
+    # Losing both clamped controls at an overhanging park is a refusal however they are lost.
+    for drop in (False, True):
+        rounds = lose_a_control(1, "Window", "Help", drop=drop)
+        settled, printed = _sweep_verdict(*rounds, path=tmp_path / "noclamp.tsv")
+        assert not settled and "NO CONTROL ON THE CLAMP" in printed, drop
+
+
+def test_a_park_with_no_clicked_reading_constrains_nothing(tmp_path):
+    """Its `explains` is empty, not every candidate.
+
+    A park whose click never arrived has read nothing, so the set of rules it is consistent
+    with is empty rather than universal -- and the sweep must not fold a universal set into
+    the intersection and call it coverage. Asserted on the verdict rather than only through
+    the sweep, because the sweep skips such a park and would agree either way.
+    """
+    round_ = _synthetic_round((2041, 1137), 2097, clicked=[])
+    v = mp.clicked_park_verdict(mp.clicked_park_rows(round_), round_["frame"])
+    assert v["third"] == [] and v["explains"] == set()
+    full = _synthetic_round((2041, 1137), 2097)
+    assert mp.clicked_park_verdict(mp.clicked_park_rows(full), full["frame"])["explains"]
+
+
+def test_a_row_that_never_opened_says_so_in_its_verdict_and_its_hypothesis(tmp_path):
+    """`NO POPUP` and `NONE OF THEM` are the two strings that keep the table honest.
+
+    A control that never opened must not read as `OK`, and a reading on none of the candidate
+    rules must not be filed under one of them -- both would turn a hole in the reference into
+    something that looks like evidence.
+    """
+    round_ = _synthetic_round((2041, 1137), 2097)
+    for r in round_["driven"]:
+        if r["menu"] == "File":
+            r["popup"] = r["client"] = None
+    rows = mp.clicked_park_rows(round_)
+    lost = [r for r in rows if r["menu"] == "File"][0]
+    assert lost["verdict"] == "NO POPUP" and lost["hypothesis"] is None
+    off = mp.clicked_park_rows(_synthetic_round((2041, 1137), 9999))
+    click = [r for r in off if r["by"] == "finger"][0]
+    assert click["hypothesis"] == "NONE OF THEM", click["hypothesis"]
+    # And both survive the round trip into the committed table.
+    mp.write_clicked_park(rows + off, path=str(tmp_path / "t.tsv"), out=io.StringIO())
+    written = [r for v in _clicked_parks(tmp_path / "t.tsv").values() for r in v]
+    assert "NO POPUP" in {r["verdict"] for r in written}
+    assert "NONE OF THEM" in {r["hypothesis"] for r in written}
+
+
+def test_the_branch_is_decided_by_the_fit_and_never_by_the_rules_own_answer():
+    """§3's rule, in the one place a shortcut would have been tempting.
+
+    `clicked_park_rows` needs each row's branch to decide which controls are exempt from
+    divergence and which rows are the reading -- and `dropdown_origin`'s answer is *not*
+    allowed to be how it decides, because the answer is the thing under test. A row whose
+    branch came from the rule would take the third branch's rows out of the reading entirely.
+    """
+    round_ = _synthetic_round((2041, 1137), 2097)
+    rows = mp.clicked_park_rows(round_)
+    third = [r for r in rows if r["branch"] == "fits neither"]
+    assert {r["menu"] for r in third} == {"Plugins"}
+    for r in third:
+        assert r["item"][3] + r["size"][1] > r["monitor"][3]
+        assert r["item"][1] - r["size"][1] < r["monitor"][1]
+        # The rule's own y agrees here, and that agreement is not what classified it.
+        assert r["rule"][1] == r["monitor"][3] - r["size"][1]
+    below = [r for r in rows if r["branch"] == "below"]
+    assert {r["menu"] for r in below} == {"Window"}
+    assert all(r["branch"] == "above" for r in rows
+               if r["menu"] not in ("Plugins", "Window"))
+    # And the `<=` is #110's, measured eight times: a drop-down whose bottom lands EXACTLY on
+    # the monitor's bottom hangs below its item. Asserted on the shared classifier, because no
+    # row of this reference sits on that boundary and a `<` would otherwise go unnoticed.
+    mon = CLICKED_MONITOR
+    for item, size, want in (((0, 1300, 50, 1319), (200, 121), "below"),
+                             ((0, 1300, 50, 1319), (200, 122), "above"),
+                             ((0, 1168, 50, 1187), (200, 1194), "fits neither"),
+                             ((0, 1168, 50, 1187), (200, 1168), "above")):
+        assert mp.dropdown_branch(item, size, mon) == want, (item, size)
+    # The first pair is the `<=` and the last is the above branch's `>=`: bottom exactly on
+    # 1440 hangs below, and `item_top - height` coming to exactly 0 flips above.
+    assert 1319 + 121 == mon[3] and 1168 - 1168 == mon[1]
+
+
+def test_both_reporters_classify_a_branch_the_same_way_and_neither_asks_the_rule(tmp_path):
+    """`report_dropdown_drive` and `clicked_park_rows` share one classifier, so assert both.
+
+    #108's reference is read from its committed file everywhere else in this suite, so nothing
+    ran the reporter that wrote it -- and a mutation of its branch column survived saying only
+    that. Re-running it over its own rows closes the gap and, incidentally, says the committed
+    `branch` column is still what the code computes rather than what it computed once.
+    """
+    rows = list(csv.DictReader(io.open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
+                               delimiter="\t"))
+    tuples = ("park", "frame", "item", "monitor", "popup", "client")
+    measured = {"frame": (1552, 1137, 2177, 1253), "sizes": {},
+                "rows": [{**r, "index": int(r["index"]),
+                          **{k: tuple(int(v) for v in r[k].split(",")) if r[k] else None
+                             for k in tuples}} for r in rows]}
+    out = io.StringIO()
+    recomputed = mp.report_dropdown_drive(measured, out=out,
+                                          path=str(tmp_path / "drive.tsv"))
+    assert len(recomputed) == len(rows)
+    for was, now in zip(rows, recomputed):
+        assert now.get("branch", was["branch"]) == was["branch"], (was["case"], was["menu"])
+        if now.get("size"):
+            assert mp.dropdown_branch(now["item"], now["size"],
+                                      now["monitor"]) == was["branch"]
+    assert {r["branch"] for r in rows} == {"below", "above", "fits neither"}
+
+
+def test_the_dropdown_park_command_writes_each_park_before_the_report_runs(monkeypatch,
+                                                                          tmp_path):
+    """The wiring, and the decision it carries: a raising report must not cost the launch.
+
+    `run_dropdown_park` exists as a function rather than four lines in `__main__` for exactly
+    this -- so the append can be asserted. The sweep is replaced by the three measured rounds
+    and the report is made to raise; the file still has to hold all three parks.
+    """
+    path = tmp_path / "parks.tsv"
+    rounds = _good_sweep()
+    monkeypatch.setattr(mp, "watch_clicked_park",
+                        lambda parks, on_round, out: (
+                            [on_round(r) for r in rounds] and
+                            {"launched_at": (0, 0, 1, 1), "rounds": rounds}))
+
+    def boom(*_a, **_k):
+        raise RuntimeError("a control that never opened")
+
+    monkeypatch.setattr(mp, "report_clicked_park", boom)
+    with pytest.raises(RuntimeError):
+        mp.run_dropdown_park(path=str(path), out=io.StringIO())
+    assert list(_clicked_parks(path)) == list(CLICKED_THIRD_BRANCH), \
+        "the parks were overwritten, so a raising report cost the launch"
+    assert sum(len(v) for v in _clicked_parks(path).values()) == 9 * CLICKED_PARKS
+
+    # The command's verdict is the report's, not a cheerful True: a sweep that did not settle
+    # the arm has to fail the command, or `--dropdown-park` exits 0 on a reading of nothing.
+    monkeypatch.setattr(mp, "report_clicked_park", lambda *_a, **_k: False)
+    assert mp.run_dropdown_park(path=str(tmp_path / "p2.tsv"), out=io.StringIO()) is False
+    monkeypatch.setattr(mp, "report_clicked_park", lambda *_a, **_k: True)
+    assert mp.run_dropdown_park(path=str(tmp_path / "p3.tsv"), out=io.StringIO()) is True
+
+    # And a sweep nobody clicked in is a refusal rather than an empty file.
+    monkeypatch.setattr(mp, "watch_clicked_park", lambda parks, on_round, out: None)
+    monkeypatch.setattr(mp, "report_clicked_park", boom)
+    out = io.StringIO()
+    assert mp.run_dropdown_park(path=str(tmp_path / "none.tsv"), out=out) is False
+    assert "nothing was clicked" in out.getvalue()
+
+
+def test_the_sweep_writes_a_park_at_a_time_so_a_failing_report_cannot_cost_the_launch(
+        tmp_path):
+    """The reason the rows are committed before any verdict is computed: a report DID raise.
+
+    `menupopup.py --dropdown-park` writes each park's rows as the park finishes, so a launch
+    whose report crashes -- or whose fifteen minutes run out -- leaves a file naming the parks
+    it reached. Same reason `menutree --parks` appends.
+    """
+    path = tmp_path / "parks.tsv"
+    written = []
+    for park, (_item, at) in CLICKED_THIRD_BRANCH.items():
+        round_ = _synthetic_round(park, at[0])
+        mp.write_clicked_park(mp.clicked_park_rows(round_), path=str(path),
+                              append=bool(written), out=io.StringIO())
+        written.append(park)
+        rows = _clicked_parks(path)
+        assert len(rows) == len(written), "a park was overwritten rather than appended"
+    assert sum(len(v) for v in _clicked_parks(path).values()) == 9 * len(written)
+    assert list(_clicked_parks(path)) == written, "the parks are in the order they were read"
+
+
+def test_the_clicked_park_sweep_asks_for_the_parks_it_says_it_solved_for():
+    """`THIRD_BRANCH_PARKS`' shape, and that every entry carries the reason it exists.
+
+    Three parks, each with a sentence saying what it discriminates -- the same idiom as
+    `menutree.PARKS`, and for the same reason: a park with no stated purpose is a park a later
+    session cannot tell from a lucky one.
+    """
+    assert len(mp.THIRD_BRANCH_PARKS) == CLICKED_PARKS
+    assert [p for p, _why in mp.THIRD_BRANCH_PARKS] == list(CLICKED_THIRD_BRANCH)
+    assert mp.THIRD_BRANCH_PARKS[0][0] == _bar()[0]["frame"][:2], "the first is the control"
+    for park, why in mp.THIRD_BRANCH_PARKS:
+        assert len(why) > 40 and why.strip() == why, park
+    for name in ("CONTROL", "READING", "BOUNDARY"):
+        assert any(name in why for _p, why in mp.THIRD_BRANCH_PARKS), name
+
+
+def test_the_mirror_helper_is_the_one_comparison_and_nothing_else():
+    """`_mirror`'s `tight` is the whole difference between the two surviving candidates.
+
+    Asserted directly, because the two differ at exactly one pixel per park and a helper that
+    ignored the flag would still pass every reading except the boundary's.
+    """
+    size = (216, 1194)
+    for item, _at in CLICKED_THIRD_BRANCH.values():
+        loose = mp._mirror(item, size, CLICKED_MONITOR, False)
+        tight = mp._mirror(item, size, CLICKED_MONITOR, True)
+        assert loose in (item[2], item[0] - size[0])
+        assert tight in (item[2], item[0] - size[0])
+        if item[2] + size[0] == CLICKED_MONITOR[2]:
+            assert loose == item[2] and tight == item[0] - size[0], item
+        else:
+            assert loose == tight, item
+    assert mp._mirror((0, 0, 10, 19), (5000, 1194), CLICKED_MONITOR, False) == 0, \
+        "with neither side fitting the clamp is what is left"
