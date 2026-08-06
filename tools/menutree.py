@@ -1,6 +1,7 @@
 """Measure every drop-down and submenu Fiji lays out, and hold PyFiji to it (#73).
 
     python tools/menutree.py --predict --ijpath C:/Utility/Fiji.app
+    python tools/menutree.py --drive   --ijpath C:/Utility/Fiji.app  # AFK: no operator
     python tools/menutree.py --measure            # HITL: eight clicks, writes the TSVs
     python tools/menutree.py --check --ijpath C:/Utility/Fiji.app
 
@@ -9,20 +10,53 @@ a measurement"*. The shortcut table is complete now, so this is the tool that re
 excuse: it reads the **granted** geometry of all 115 popups off the running Fiji and
 diffs PyFiji's Qt layout against it, row rect for row rect.
 
-WHY EIGHT CLICKS, AND WHY ONLY EIGHT
-------------------------------------
-`tools/menupopup.py` records the ladder and where it stops: `GetMenuItemRect` on a
-*closed* popup returns TRUE with a degenerate rect, and nothing on this desktop can open
-a menu-bar drop-down — not `keybd_event`, not `WM_SYSCOMMAND`/`SC_KEYMENU`, not
-`java.awt.Robot` from inside Fiji — because `AwtMenu::AddItem` passes the peer pointer as
-`lpNewItem` under `MF_OWNERDRAW`, so no Fiji menu item is a *string* in the `HMENU` and
-there is no mnemonic to match. The last rung is somebody's index finger.
+TWO GESTURES, TWO INSTRUMENTS, TWO TABLES
+-----------------------------------------
+`--measure` waits for a **person** to open each drop-down; `--drive` opens all eight **by
+message** with nobody at the desk ([#110](https://github.com/aseeber/PyFiji/issues/110)).
+They are not interchangeable and the reference does not pretend they are, because
+[#108](https://github.com/aseeber/PyFiji/issues/108) measured that the two gestures place
+one drop-down 62 px apart: `Plugins` reaches `dropdown_origin`'s third branch, a clicked
+drop-down slides clear of its own bar item there and a keyboard-opened one keeps the item's
+left edge. `TPMPARAMS.rcExclude` exists to keep a popup clear of *what was clicked*, and a
+keyboard-opened menu has nothing to keep clear of.
 
-What is new here is that the finger is needed **once per top-level menu and no more**.
-#23's `MN_SELECTITEM` / `MN_OPENHIERARCHY` address a `#32768` window, which is why they
-cannot open a drop-down — but once a person has opened one, every submenu under it is
-reachable by message, to any depth, with no synthetic input at all. Eight clicks buy 107
-submenus. Neither message activates anything (that is `MN_BUTTONUP`), so walking a tree
+So each table records the instrument that produced it — measuring.md's rule from #94, where
+a modal launch and a windowless one became two tables for the same reason:
+
+    menu-geometry.tsv          --measure, a finger. 111 popups. THE PLACEMENT REFERENCE:
+    menu-geometry-rows.tsv     a click is map #64's door, so the eight drop-down origins
+    menu-geometry-bar.tsv      here are the ones fidelity is owed to.
+
+    menu-geometry-driven.tsv        --drive, a message. 115 popups. THE ROW REFERENCE:
+    menu-geometry-driven-rows.tsv   complete coverage of the tree, re-runnable with no
+    menu-geometry-driven-bar.tsv    operator, and its eight origins are the keyboard's.
+
+Merging them would have been cheaper and wrong: a mixed-provenance file cannot say which
+gesture any row belongs to, and the one row where that matters is exactly the row somebody
+would quote. Kept apart, the pair buys something neither could alone — **111 popups measured
+twice, by two instruments, agreeing on every size and every row rect** — which is a
+cross-instrument corroboration #73 had no way to state, and a second independent reading of
+#108's gesture finding.
+
+WHY THE MESSAGE ROUTE REACHES A DROP-DOWN AT ALL
+------------------------------------------------
+This header used to say the last rung was somebody's index finger, on four true facts:
+`GetMenuItemRect` on a *closed* popup returns TRUE with a degenerate rect; `keybd_event`,
+`WM_SYSCOMMAND`/`SC_MOUSEMENU` and `java.awt.Robot` all fail here; and `AwtMenu::AddItem`
+passes the peer pointer as `lpNewItem` under `MF_OWNERDRAW`, so no Fiji menu item is a
+*string* in the `HMENU` and `SC_KEYMENU` has no mnemonic to match.
+
+Every one of those is about **naming an item** to `SC_KEYMENU`, and none is about **entering
+the bar**. With `wParam == 0` it matches nothing and activates the menu bar exactly as F10
+does; posted arrow keys walk it and `VK_DOWN` drops the selected item — cross-process, and
+without the foreground, which `SendInput` could never have. `menupopup.open_fiji_dropdown`
+is that rung and `--drive` is this tool standing on it.
+
+The other half was never in doubt: #23's `MN_SELECTITEM` / `MN_OPENHIERARCHY` address a
+`#32768` window, so they cannot *open* a drop-down, but once one is open every submenu below
+it is reachable by message, to any depth, with no synthetic input at all. Eight openings buy
+107 submenus. Neither message activates anything (that is `MN_BUTTONUP`), so walking a tree
 whose items have real listeners is safe.
 
 WHAT IT CANNOT READ, AND WHY THAT IS THE REDACTION ANSWER
@@ -85,7 +119,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from menupopup import (DROPDOWN_DONE, DROPDOWN_MARKER, MENUITEMINFOW,  # noqa: E402
                        MFT_SEPARATOR, MIIM_SUBMENU, MIIM_TYPE, MN_CANCELMENUS,
-                       client_rect, find_frame, monitor_rect, open_hierarchy,
+                       MN_GETHMENU, cancel_open_menus, client_rect, find_frame,
+                       monitor_rect, open_fiji_dropdown, open_hierarchy,
                        open_popups, rect_tuple, u32, window_rect)
 from pyfiji import fiji_menubar                                     # noqa: E402
 from pyfiji.ij1 import menus                                        # noqa: E402
@@ -94,6 +129,13 @@ INVENTORY = "docs/wayfinder/command-inventory.tsv"
 GEOMETRY = "docs/wayfinder/menu-geometry.tsv"
 ROWS = "docs/wayfinder/menu-geometry-rows.tsv"
 BAR = "docs/wayfinder/menu-geometry-bar.tsv"
+
+#: The driven round's own three files. Separate rather than merged because the two gestures
+#: place one drop-down differently and a mixed table could not say which gesture a row
+#: belongs to; see the module header.
+DRIVEN_GEOMETRY = "docs/wayfinder/menu-geometry-driven.tsv"
+DRIVEN_ROWS = "docs/wayfinder/menu-geometry-driven-rows.tsv"
+DRIVEN_BAR = "docs/wayfinder/menu-geometry-driven-bar.tsv"
 
 GEOMETRY_COLUMNS = ("index_path", "path", "join", "depth", "rows", "items",
                     "separators", "win_w", "win_h", "client_w", "client_h",
@@ -104,11 +146,31 @@ ROW_COLUMNS = ("index_path", "idx", "kind", "x", "y", "w", "h")
 BAR_LABELS = ("File", "Edit", "Image", "Process", "Analyze", "Plugins",
               "Window", "Help")
 
+#: `click` or `message` — which gesture opened the drop-downs a round measured. Ambient
+#: state, so it is a column of every row rather than a note in a header
+#: (`docs/agents/measuring.md`), and it is the one thing that separates the two references:
+#: the eight origins in a `click` file are the ones PyFiji owes fidelity to.
+CLICKED, DRIVEN = "click", "message"
+
+#: `GetSubMenu` comes back through a `W.HMENU` restype (unsigned) and `SendMessageW` through
+#: a `c_longlong` (signed), so the two disagree about the top bit of the same handle. Mask
+#: both before comparing, or the witness silently never matches on a large handle — the same
+#: shape of failure as the one-ctypes-binding-per-DLL rule in `gdi_advances`.
+HMENU_MASK = 0xFFFFFFFFFFFFFFFF
+
 #: How long to wait for a submenu to appear after `MN_OPENHIERARCHY`, and how long for
 #: the person's click. The first is generous because a jar-fed submenu of 40 rows is
 #: still only a `WM_MEASUREITEM` per row; the second is a human.
 CHILD_TIMEOUT = 1.5
 CLICK_TIMEOUT = 900.0
+
+#: How many times to re-open a submenu that would not answer. **This is what the four
+#: `NOT REACHED` popups were**: `Plugins ▸ Multiview Reconstruction ▸ Batch Processing`
+#: closed between `_new_popup` finding it and `popup_geometry` reading it, and its three
+#: descendants were therefore never attempted — one race costing four popups, on the one
+#: subtree in the tree that is six deep. A transient window is a *race*, so the answer is a
+#: retry rather than a wider guard.
+CHILD_TRIES = 3
 
 
 # --------------------------------------------------------------------------
@@ -361,7 +423,7 @@ def _hmenu_of(hwnd, timeout=0.5):
     """
     deadline = time.time() + timeout
     while True:
-        hmenu = u32.SendMessageW(hwnd, 0x01E1, 0, 0)              # MN_GETHMENU
+        hmenu = u32.SendMessageW(hwnd, MN_GETHMENU, 0, 0) & HMENU_MASK
         if hmenu or time.time() > deadline:
             return hmenu
         time.sleep(0.02)
@@ -423,7 +485,7 @@ def popup_geometry(hwnd, rect):
                      r.right - r.left, r.bottom - r.top))
     return {"window": (right - left, bottom - top), "client": (client_w, client_h),
             "inset": (origin.x - left, origin.y - top), "at": (left, top),
-            "monitor": monitor, "rows": rows, "submenus": submenus}
+            "monitor": monitor, "rows": rows, "submenus": submenus, "hmenu": hmenu}
 
 
 def _new_popup(chain, timeout=CHILD_TIMEOUT):
@@ -437,7 +499,46 @@ def _new_popup(chain, timeout=CHILD_TIMEOUT):
     return None
 
 
-def walk(hwnd, rect, index_path, chain, out, log=sys.stdout, lost=None):
+def open_child(hwnd, index, chain, tries=CHILD_TRIES):
+    """Open item `index`'s submenu and measure it. `(hwnd, rect, geometry, why)`.
+
+    **The retry is what closes #73's four `NOT REACHED` popups, and the reason it is a retry
+    rather than a wider guard is that all three failures here are races.** A submenu that
+    would not answer `MN_OPENHIERARCHY`, one that never appeared, and one that appeared and
+    was destroyed before `GetMenuItemRect` could be asked about it are three readings of the
+    same transient window, and #73 lost `Plugins ▸ Multiview Reconstruction ▸ Batch
+    Processing` to the third — with its three descendants going unattempted behind it,
+    because a parent that was never opened has no items to walk. One race, four popups, on
+    the deepest subtree in the tree.
+
+    Asking again costs nothing when it works and `CHILD_TIMEOUT` when it does not, and only
+    a failing item ever pays. It also recovers from the *previous* attempt rather than
+    fighting it: if a child is still open, `_new_popup` finds exactly that one popup and
+    `popup_geometry` reads it, so a retry after a slow open is a read and not a re-open.
+
+    The `why` is the last reason rather than a list, because a subject that failed three
+    ways is not three findings — and it is only ever consumed as the text of a `NOT REACHED`
+    row, whose job is to name what went wrong on the attempt that finally gave up.
+    """
+    why = "MN_OPENHIERARCHY refused"
+    for _ in range(tries):
+        if not open_hierarchy(hwnd, index):
+            why = "MN_OPENHIERARCHY refused"
+            continue
+        child = _new_popup(chain)
+        if child is None:
+            why = "no submenu appeared"
+            continue
+        geometry = popup_geometry(child[0], child[1])
+        if geometry is None:
+            why = "popup closed before it could be read"
+            continue
+        return child[0], child[1], geometry, None
+    return None, None, None, why
+
+
+def walk(hwnd, rect, index_path, chain, out, lost=None, geometry=None,
+         tries=CHILD_TRIES):
     """Measure this popup, then open and measure every submenu under it, recursively.
 
     Opening a sibling closes the previous sibling's whole subtree, because
@@ -451,9 +552,16 @@ def walk(hwnd, rect, index_path, chain, out, log=sys.stdout, lost=None):
     should have produced ten popups produced three, said so in a number nobody could check
     against anything, and the missing seven had to be worked out afterwards from the
     inventory. A shortfall is a finding; it should not need arithmetic to notice.
+
+    `geometry` is passed in for a popup the caller has already read, which is every popup
+    but the root of the very first call: `open_child` measures a child in order to decide
+    whether the open *worked*, so reading it a second time here would be a second sample of
+    a window that is allowed to vanish — the identification and the recorded geometry have to
+    be one reading or the round can record a popup it did not measure.
     """
     lost = [] if lost is None else lost
-    geometry = popup_geometry(hwnd, rect)
+    if geometry is None:
+        geometry = popup_geometry(hwnd, rect)
     if geometry is None:
         lost.append((index_path, "popup closed before it could be read"))
         return out, lost
@@ -461,14 +569,13 @@ def walk(hwnd, rect, index_path, chain, out, log=sys.stdout, lost=None):
     for index, has_submenu in enumerate(geometry["submenus"]):
         if not has_submenu:
             continue
-        if not open_hierarchy(hwnd, index):
-            lost.append((f"{index_path}.{index}", "MN_OPENHIERARCHY refused"))
+        child, child_rect, child_geometry, why = open_child(hwnd, index, chain | {hwnd},
+                                                            tries)
+        if child_geometry is None:
+            lost.append((f"{index_path}.{index}", why))
             continue
-        child = _new_popup(chain | {hwnd})
-        if child is None:
-            lost.append((f"{index_path}.{index}", "no submenu appeared"))
-            continue
-        walk(child[0], child[1], f"{index_path}.{index}", chain | {hwnd}, out, log, lost)
+        walk(child, child_rect, f"{index_path}.{index}", chain | {hwnd}, out, lost,
+             child_geometry, tries)
     return out, lost
 
 
@@ -484,24 +591,55 @@ def bar_shape(rows):
     return (len(rows), tuple(i for i, row in enumerate(rows) if row[1] == "separator"))
 
 
-def which_bar_item(rect, items, monitor, geometry=None, tree=None):
-    """Which bar item a drop-down hangs off — **by its shape, not by the rule under test.**
+def bar_hmenus(hwnd):
+    """`[HMENU]`, one per bar item, from `GetSubMenu(GetMenu(frame), i)`.
 
-    The first version asked `dropdown_origin` where each item's drop-down would go and took
-    the item that matched. That is circular, and the circularity is not academic: it sent
-    **55 of `Plugins`' popups into `Window`'s keys, twice, reporting a match "by the rule"
-    both times.** The arithmetic says why. `dropdown_origin`'s `y` depends only on the
-    popup's height and the band, which every item shares, so `x` is the only discriminator
-    — and for `Window`'s item to match, the popup has to be 675–736 px wide and flush to the
-    monitor's right edge, against the 216 px the rule predicts. Windows had made the
-    drop-down **multi-column**, and `dropdown_origin`'s third branch says it clamps instead.
-
-    So a rule that is wrong does not merely fail to identify the menu; it identifies the
-    wrong one confidently. Shape first, therefore: `bar_shape` against each candidate in the
-    tree, which is data Windows reports and this ticket is not testing. The rule is kept as
-    the second attempt and the nearest left edge as the third, and **the method is returned**
-    so a round identified by a fallback is never read as one the rule agreed with.
+    The witness `which_bar_item` prefers to everything else, and the only identifier here
+    that owes **nothing** to geometry or to the tree — Windows is being asked which of its
+    own handles a bar item holds, and the answer would be the same on a blank desktop.
     """
+    hmenu = u32.GetMenu(hwnd)
+    return [u32.GetSubMenu(hmenu, i) & HMENU_MASK for i in range(len(BAR_LABELS))]
+
+
+def which_bar_item(rect, items, monitor, geometry=None, tree=None, hmenus=None):
+    """Which bar item a drop-down hangs off. `(index, how)`, strongest witness first.
+
+    Four strengths of claim, reported as four and never as one:
+
+        hmenu         the popup's own `MN_GETHMENU` against `GetSubMenu(GetMenu(frame), i)`.
+                      Owes nothing to geometry and nothing to the inventory.
+        shape         `bar_shape` against the tree — Windows' row count and separator
+                      positions, which is data Windows reports and no rule here predicts.
+        rule          `dropdown_origin`. **Circular**, kept only as a labelled fallback.
+        nearest-edge  the closest bar item. A guess, and labelled as one.
+
+    **`rule` is circular and the circularity is not academic**: the first version of this
+    function used it alone and sent **55 of `Plugins`' popups into `Window`'s keys, twice,
+    reporting a match "by the rule" both times.** The arithmetic says why.
+    `dropdown_origin`'s `y` depends only on the popup's height and the band, which every item
+    shares, so `x` is the only discriminator — and menu-bar items *abut*, so the `Plugins`
+    item's right edge is the `Window` item's left edge. A rule that is wrong does not merely
+    fail to identify the menu; it identifies the wrong one confidently.
+
+    **`shape` was the fix and it is not enough either, which is why `hmenu` is now first**
+    ([#110](https://github.com/aseeber/PyFiji/issues/110)). Two failures it cannot see. It
+    needs the tree, so it inherits every way an index path can go stale — one jar dropped into
+    `plugins/` renumbers `Plugins` and the shape lookup then asks about the wrong candidate.
+    And it is *silent* rather than wrong when the pair is not unique: `File` and `Process` are
+    both 23 rows, so the count alone never separated them and only the separators do. With the
+    keyboard route the stakes rose again, because `--drive` walks *to* an item and needs to
+    check it arrived at the one it aimed for — a question `shape` answers from the same tree
+    the walk is indexed by, and `hmenu` answers from Windows.
+
+    `MN_GETHMENU` is also the only witness that survives the popup window being **recycled**:
+    walking the bar hands the next drop-down the same `hwnd`, so nothing about the window
+    identifies the menu inside it.
+    """
+    if hmenus and geometry is not None and geometry.get("hmenu"):
+        hits = [i for i, h in enumerate(hmenus) if h == geometry["hmenu"]]
+        if len(hits) == 1:
+            return hits[0], "hmenu"
     if geometry is not None and tree is not None:
         shape = bar_shape(geometry["rows"])
         hits = [i for i in range(len(items))
@@ -516,6 +654,39 @@ def which_bar_item(rect, items, monitor, geometry=None, tree=None):
     return nearest, "nearest-edge"
 
 
+def await_frame(out=sys.stdout, timeout=CLICK_TIMEOUT):
+    """Wait for `tools/menubar_fiji.js`'s marker; `(hwnd, hmenu)` or `(None, None)`.
+
+    Shared by both rounds because both stand on the same launch, and factored out for the
+    same reason `dropdown_probe_verdict` was: a branch that only runs with a real desktop
+    under it is a branch no test can reach, and #109 found three surviving mutants in exactly
+    that position in `command_survey`'s reporting.
+    """
+    print(f"waiting for {DROPDOWN_MARKER}\n  "
+          f"PYFIJI_FIJI_AT=1552,1137 ImageJ-win64.exe -- --allow-multiple "
+          f"--run tools/menubar_fiji.js", file=out, flush=True)
+    deadline = time.time() + timeout
+    while not os.path.exists(DROPDOWN_MARKER):
+        if time.time() > deadline:
+            print("Fiji never wrote its marker", file=out)
+            return None, None
+        time.sleep(0.25)
+    hwnd = find_frame()
+    hmenu = u32.GetMenu(hwnd) if hwnd else None
+    if not hmenu:
+        print("no Fiji frame with a native menu bar", file=out)
+        return None, None
+    return hwnd, hmenu
+
+
+def bar_state(hwnd, hmenu):
+    """The ambient state a round's every row is measured against, read in one place."""
+    return {"frame": window_rect(hwnd), "client": client_rect(hwnd),
+            "monitor": monitor_rect(hwnd),
+            "items": [rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, i)
+                      for i in range(len(BAR_LABELS))]}
+
+
 def measure(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
     """Wait for `tools/menubar_fiji.js`, then walk whatever the person opens.
 
@@ -526,26 +697,19 @@ def measure(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
     `tree` is the reconciled inventory, used only to say how many popups the round
     *should* have produced — a click that yields 3 popups where the tree has 10 is the
     thing worth seeing while the operator is still sitting there, not afterwards.
+
+    **Kept HITL on purpose, now that `drive` exists.** A click is
+    [map #64](https://github.com/aseeber/PyFiji/issues/64)'s door and the two gestures place
+    `Plugins`' drop-down 62 px apart (#108), so this is the round whose eight origins PyFiji
+    owes fidelity to. What `drive` replaces is not this — it is the *coverage* half.
     """
-    print(f"waiting for {DROPDOWN_MARKER}\n  "
-          f"PYFIJI_FIJI_AT=1552,1137 ImageJ-win64.exe -- --allow-multiple "
-          f"--run tools/menubar_fiji.js", file=out, flush=True)
-    deadline = time.time() + timeout
-    while not os.path.exists(DROPDOWN_MARKER):
-        if time.time() > deadline:
-            print("Fiji never wrote its marker", file=out)
-            return None
-        time.sleep(0.25)
-    hwnd = find_frame()
-    hmenu = u32.GetMenu(hwnd) if hwnd else None
-    if not hmenu:
-        print("no Fiji frame with a native menu bar", file=out)
+    hwnd, hmenu = await_frame(out, timeout)
+    if hwnd is None:
         return None
-    items = [rect_tuple(u32.GetMenuItemRect, hwnd, hmenu, i)
-             for i in range(len(BAR_LABELS))]
-    monitor = monitor_rect(hwnd)
-    result = {"frame": window_rect(hwnd), "client": client_rect(hwnd),
-              "monitor": monitor, "items": items, "popups": {}, "lost": []}
+    state = bar_state(hwnd, hmenu)
+    items, monitor = state["items"], state["monitor"]
+    hmenus = bar_hmenus(hwnd)
+    result = dict(state, gesture=CLICKED, popups={}, lost=[])
     print("\nFiji's menu bar:", file=out)
     for label, r in zip(BAR_LABELS, items):
         print(f"  {label:9} {r}  w={r[2] - r[0]} h={r[3] - r[1]}", file=out)
@@ -586,39 +750,148 @@ def measure(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
         if root is None:
             time.sleep(0.1)
             continue
-        index, how = which_bar_item(root_rect, items, monitor, root, tree)
-        result.setdefault("rounds", []).append(
-            {"index": index, "how": how, "at": root_rect, "frame": window_rect(hwnd),
-             "shape": bar_shape(root["rows"])})
-        try:
-            walked, lost = walk(root_hwnd, root_rect, str(index), set(), {}, out)
-        except Exception as exc:                # one bad popup must not cost the round
-            walked, lost = {}, [(str(index), f"{type(exc).__name__}: {exc}")]
-        # A second round on the same menu **replaces** it, which `update` alone does not
-        # do: the old round's descendants keep whatever keys they had, so a round that
-        # walked the wrong subtree leaves 54 popups behind that the re-click cannot reach.
-        for stale in [p for p in result["popups"]
-                      if p == str(index) or p.startswith(f"{index}.")]:
-            del result["popups"][stale]
-        result["popups"].update(walked)
-        result["lost"] = [(p, why) for p, why in result["lost"]
-                          if not (p == str(index) or p.startswith(f"{index}."))] + lost
+        index, how = which_bar_item(root_rect, items, monitor, root, tree, hmenus)
+        record_round(result, index, how, root_hwnd, root_rect, root, hwnd, tree, out,
+                     len(BAR_LABELS) - len(done) - 1)
         done.add(index)
         u32.SendMessageW(root_hwnd, MN_CANCELMENUS, 0, 0)
-        want = (sum(1 for p in tree if p == str(index) or p.startswith(f"{index}."))
-                if tree else None)
-        short = "" if want is None else (f" of {want}" if len(walked) != want
-                                        else f" of {want}  all")
-        print(f"  {BAR_LABELS[index]:9} {len(walked):3d} popups{short}"
-              f"{f', {len(lost)} NOT reached' if lost else ''}"
-              f"   by {how}   {len(BAR_LABELS) - len(done)} to go", file=out, flush=True)
-        for where, why in lost:
-            print(f"      {where}: {why}", file=out, flush=True)
         deadline = time.time() + timeout
         while open_popups(minimum=8):
             time.sleep(0.1)
     with io.open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:   # lets Fiji halt(0)
         fh.write("done\n")
+    return result
+
+
+def record_round(result, index, how, root_hwnd, root_rect, root, hwnd, tree, out, to_go):
+    """Walk one open drop-down into `result`, replacing anything a previous round left.
+
+    Shared by both gestures, because everything below the drop-down is the same
+    measurement whichever way it was opened — the gesture changes where Windows *puts* the
+    drop-down and nothing about the rows inside it, which is the whole reason the two
+    references can be diffed against each other at all.
+
+    **A second round on the same menu replaces it, which `update` alone does not do.** #73
+    promised that clicking a menu again would replace its rows; the previous round's
+    *descendants* kept whatever keys they had, so a round that walked the wrong subtree left
+    54 popups behind that the re-click could not reach. Every key at or under `index` is
+    evicted first, from `lost` as well as from `popups`.
+
+    The eviction tests `p == str(index) or p.startswith(f"{index}.")` rather than
+    `p.startswith(str(index))`, and the difference is currently **inert**: `index` is a bar
+    item, so it is one digit, and every top-level key is one digit too. It is written the
+    careful way for the day the bar has more than ten menus, when `1` would swallow `10`. A
+    mutation to the loose form survives, and this paragraph is why rather than a missing test.
+    """
+    result.setdefault("rounds", []).append(
+        {"index": index, "how": how, "at": root_rect, "frame": window_rect(hwnd),
+         "shape": bar_shape(root["rows"])})
+    try:
+        walked, lost = walk(root_hwnd, root_rect, str(index), set(), {}, geometry=root)
+    except Exception as exc:                    # one bad popup must not cost the round
+        walked, lost = {}, [(str(index), f"{type(exc).__name__}: {exc}")]
+    for stale in [p for p in result["popups"]
+                  if p == str(index) or p.startswith(f"{index}.")]:
+        del result["popups"][stale]
+    result["popups"].update(walked)
+    result["lost"] = [(p, why) for p, why in result["lost"]
+                      if not (p == str(index) or p.startswith(f"{index}."))] + lost
+    # `3 popups of 10` rather than `3 popups`. A round that reported only the first number
+    # said nothing else, and the seven missing popups had to be worked out afterwards from
+    # the inventory -- while the desktop that could still have been re-walked was gone.
+    want = (sum(1 for p in tree if p == str(index) or p.startswith(f"{index}."))
+            if tree else None)
+    short = "" if want is None else (f" of {want}" if len(walked) != want
+                                     else f" of {want}  all")
+    print(f"  {BAR_LABELS[index]:9} {len(walked):3d} popups{short}"
+          f"{f', {len(lost)} NOT reached' if lost else ''}"
+          f"   by {how}   {to_go} to go", file=out, flush=True)
+    for where, why in lost:
+        print(f"      {where}: {why}", file=out, flush=True)
+    return walked, lost
+
+
+def drive(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
+    """The same round with nobody at the desk: all eight drop-downs opened by MESSAGE.
+
+    `menupopup.open_fiji_dropdown` is the rung four documents said did not exist —
+    `SC_KEYMENU` with `wParam == 0` matches no mnemonic and merely activates Fiji's menu bar,
+    posted arrow keys walk it, `VK_DOWN` drops the selected item — and this is that rung
+    carrying `menutree`'s whole round. What it buys over `measure` is not convenience:
+
+    * **Complete coverage.** #73's one HITL pass left four popups `NOT REACHED` behind one
+      race, and re-running cost a person fifteen minutes. `open_child`'s retry and a round
+      nobody has to sit through together take the reference from 111 popups to 115.
+    * **Re-runnability.** `--check` can be pointed at a live Fiji whenever the install
+      changes, which is what turns the reference from a historical reading into a check.
+    * **No foreground, and no way to click into somebody else's application.**
+      `SetForegroundWindow` was refused on all 24 rows of #108's sweep and every drop-down
+      opened anyway, because `WM_SYSCOMMAND` and `WM_KEYDOWN` go to a window *by handle*.
+
+    What it does **not** replace is the placement reading. In `dropdown_origin`'s third
+    branch a clicked drop-down slides clear of its own bar item and a keyboard-opened one
+    keeps the item's left edge, 62 px apart (#108) — so `Plugins`' origin here is the
+    keyboard's and `menu-geometry-bar.tsv`'s is the one map #64 owes fidelity to. Every other
+    number in the two files is expected to agree exactly, and asserting that is the point of
+    keeping both.
+
+    **The identification is `MN_GETHMENU` even though the index was asked for.** This round
+    *aims* at bar item `i`, so it could simply assume it arrived — and #108's first two passes
+    are why it does not: a walk that loses one arrow key still opens *a* drop-down, and both
+    passes came back with real drop-downs of Fiji's filed under their neighbours' names, in a
+    table with no empty cells. `open_fiji_dropdown` waits for a popup whose own `HMENU` is the
+    one it wanted, and `which_bar_item` is asked again here so the *asset* records which
+    witness answered rather than the caller's intention.
+    """
+    hwnd, hmenu = await_frame(out, timeout)
+    if hwnd is None:
+        return None
+    state = bar_state(hwnd, hmenu)
+    items, monitor = state["items"], state["monitor"]
+    hmenus = bar_hmenus(hwnd)
+    result = dict(state, gesture=DRIVEN, popups={}, lost=[])
+    print("\nFiji's menu bar:", file=out)
+    for label, r in zip(BAR_LABELS, items):
+        print(f"  {label:9} {r}  w={r[2] - r[0]} h={r[3] - r[1]}", file=out)
+    print(f"\nOpening all {len(BAR_LABELS)} drop-downs by message. Nobody need touch "
+          f"anything.", file=out, flush=True)
+    try:
+        for index in range(len(BAR_LABELS)):
+            # The launch's own fifteen minutes is the budget, not an operator's patience --
+            # `menubar_fiji.js` halts regardless and deletes its marker on the way out, and
+            # without this check a dead desktop reads exactly like a slow one.
+            if not os.path.exists(DROPDOWN_MARKER):
+                print(f"\nFiji has gone (its fifteen minutes ran out, or it exited): "
+                      f"{index} of {len(BAR_LABELS)} menus measured. Keeping those.",
+                      file=out, flush=True)
+                break
+            root_hwnd, root_rect, note = open_fiji_dropdown(hwnd, index)
+            if root_hwnd is None:
+                result["lost"].append((str(index), f"no drop-down opened: {note}"))
+                print(f"  {BAR_LABELS[index]:9} NO DROP-DOWN: {note}", file=out,
+                      flush=True)
+                continue
+            root = popup_geometry(root_hwnd, root_rect)
+            if root is None:
+                result["lost"].append((str(index), "drop-down closed before it was read"))
+                print(f"  {BAR_LABELS[index]:9} closed before it could be read",
+                      file=out, flush=True)
+                continue
+            found, how = which_bar_item(root_rect, items, monitor, root, tree, hmenus)
+            if found != index:
+                # A finding, not a warning. It is the shape of the two passes #108 threw
+                # away, and the only reason it is visible here is that the round asks a
+                # witness rather than trusting where it aimed.
+                print(f"  AIMED at {BAR_LABELS[index]} and got "
+                      f"{BAR_LABELS[found]} (by {how}) — recording it as "
+                      f"{BAR_LABELS[found]}", file=out, flush=True)
+            record_round(result, found, how, root_hwnd, root_rect, root, hwnd, tree, out,
+                         len(BAR_LABELS) - index - 1)
+            cancel_open_menus()
+    finally:
+        cancel_open_menus()
+        with io.open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:  # lets Fiji halt(0)
+            fh.write("done\n")
     return result
 
 
@@ -651,7 +924,7 @@ def join_verdict(rows, inventory_rows):
 
 
 def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
-                    out=sys.stdout):
+                    bar_path=BAR, out=sys.stdout):
     """Both TSVs, in index-path order. Labels are joined in; none is written.
 
     A popup Windows opened at an index path the inventory has not got gets `?` rather
@@ -703,7 +976,7 @@ def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
                                + ["-"] * (len(GEOMETRY_COLUMNS) - 4)) + "\n")
     print(f"wrote {geometry} ({len(order)} popups measured, {len(lost)} NOT reached) "
           f"and {rows_path}", file=out)
-    write_bar(measured, out=out)
+    write_bar(measured, path=bar_path, out=out)
 
 
 def write_bar(measured, path=BAR, out=sys.stdout):
@@ -714,28 +987,37 @@ def write_bar(measured, path=BAR, out=sys.stdout):
     origin in the reference can be re-derived from anything committed — measuring.md's rule
     that ambient state belongs in the asset and not in a header.
 
-    A `round` row records **how the clicked menu was identified** (`shape`, `rule` or
+    A `round` row records **how the menu was identified** (`hmenu`, `shape`, `rule` or
     `nearest-edge`) beside the drop-down's observed origin. That is the difference between
     a reference that says *Windows put `Plugins` here* and one that says *something the rule
-    could not place went here* — and on this desktop the second is the true statement for
-    `Plugins`, whose drop-down goes multi-column.
+    could not place went here* — four strengths of claim, and the third is circular.
+
+    And a `gesture` column on **every** row, because the gesture is the one piece of ambient
+    state that changes a reading in this file: `click` and `message` place `Plugins`'
+    drop-down 62 px apart (#108). Constant per file by construction, and a column rather than
+    a header for measuring.md's reason — ambient state belongs to the row, or a consumer
+    reading one line has to know which file it came out of.
     """
-    columns = ("kind", "which", "how", "left", "top", "right", "bottom", "note")
+    columns = ("kind", "which", "how", "gesture", "left", "top", "right", "bottom", "note")
+    gesture = measured.get("gesture", CLICKED)
     with io.open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\t".join(columns) + "\n")
         for kind, which, rect in (("frame", "-", measured["frame"]),
                                  ("client", "-", measured["client"]),
                                  ("monitor", "-", measured["monitor"])):
-            fh.write("\t".join(str(v) for v in (kind, which, "-", *rect, "-")) + "\n")
+            fh.write("\t".join(str(v) for v in
+                               (kind, which, "-", gesture, *rect, "-")) + "\n")
         for i, rect in enumerate(measured["items"]):
             fh.write("\t".join(str(v) for v in
-                               ("bar", BAR_LABELS[i], "-", *rect, "-")) + "\n")
+                               ("bar", BAR_LABELS[i], "-", gesture, *rect, "-")) + "\n")
         for r in measured.get("rounds", ()):
             fh.write("\t".join(str(v) for v in
-                               ("round", BAR_LABELS[r["index"]], r["how"], *r["at"],
+                               ("round", BAR_LABELS[r["index"]], r["how"], gesture,
+                                *r["at"],
                                 f"rows={r['shape'][0]} separators={r['shape'][1]}"))
                      + "\n")
-    print(f"wrote {path} ({len(measured.get('rounds', ()))} rounds)", file=out)
+    print(f"wrote {path} ({len(measured.get('rounds', ()))} rounds, gesture={gesture})",
+          file=out)
 
 
 def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
@@ -766,7 +1048,66 @@ def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
     return popups, rows, unreached
 
 
-def report_predict(tree, paths, out=sys.stdout, screen_height=1440):
+#: The one popup in this tree whose reference **expires without anybody touching the repo**:
+#: `File ▸ Open Recent`'s fifteen rows are one teammate's absolute paths, so its width is a
+#: reading of `IJ_Prefs.txt` at one moment and not a property of the tree. Named as a tuple
+#: rather than tested for by shape, so a second member has to be argued for.
+EXPIRES_WITH_THE_PREFERENCES = ("File > Open Recent",)
+
+
+def expired(popups, predicted, paths):
+    """`{index_path: why}` for popups whose reference is a reading of state that has moved.
+
+    **#73's clicked reference has expired here and the failure named the wrong culprit**,
+    which is the whole reason this function exists rather than a tolerance. Its
+    `File ▸ Open Recent` row recorded a 1223 px popup — fifteen absolute paths, one of them
+    150-odd characters — and this machine's recent list is now fifteen paths of 97 characters
+    apiece, so the same rules predict 732. The comparison reported that as
+    *`File > Open Recent  assert (1223, 26) == (732, 26)`*, which reads as **PyFiji laying a
+    popup out 491 px too narrow** and is not what happened at all: nothing about PyFiji or
+    about the rules changed, somebody opened some files.
+
+    `docs/agents/measuring.md` prescribes the shape of the answer — *"give one test the single
+    job of saying the measurement has expired, so it is never spent in silence"* — and it is
+    the same asymmetry trap the `command-inventory.tsv` drift note records, one asset over: a
+    check borrows its direction from whichever side is the reference, and gets it backwards
+    precisely when the reference is what moved.
+
+    Three things keep this from being an allowance in disguise.
+
+    **It cannot be spent while the widths agree.** The comparison is against what the *install*
+    predicts right now, so on a machine whose recent list still matches the reference this
+    returns nothing and the popup is asserted like every other.
+
+    **It is granted to one named popup**, and only to the popup whose committed labels are
+    redacted `<recent N>` — the one place in the tree where the reference *cannot* carry what
+    it measured. Any other popup that disagrees is still a failure.
+
+    **The claim is not lost, it moves to the instrument that can hold it.** `--drive` re-takes
+    the whole round with no operator, so the driven reference's `Open Recent` is current and
+    the width is asserted there. That is the difference the AFK round buys and the reason the
+    two tables are worth keeping apart: an expired popup in a re-runnable reference is one
+    command away from being a measurement again, and in a HITL one it is somebody's afternoon.
+    """
+    out = {}
+    for index_path, row in popups.items():
+        name = row["path"] if row["path"] != "?" else paths.get(index_path, index_path)
+        if name not in EXPIRES_WITH_THE_PREFERENCES:
+            continue
+        want = predicted.get(index_path)
+        if want is None:
+            continue
+        got = (int(row["client_w"]), int(row["win_h"]))
+        if got != want[:2]:
+            out[index_path] = (f"{name} was measured at {got[0]}x{got[1]} against a "
+                               f"preferences file that has since changed; the install now "
+                               f"predicts {want[0]}x{want[1]}. Re-take it with "
+                               f"`--drive --ijpath <install>`")
+    return out
+
+
+def report_predict(tree, paths, out=sys.stdout, screen_height=1440, geometry=GEOMETRY,
+                   rows_path=ROWS):
     """Every popup's predicted geometry, and the measurement's verdict where there is one.
 
     Printed even with no reference on disk, because the prediction is the falsifiable half
@@ -774,9 +1115,9 @@ def report_predict(tree, paths, out=sys.stdout, screen_height=1440):
     """
     predicted = predict(tree, screen_height)
     print(f"PREDICTED, from the rules and the inventory's own labels "
-          f"({len(predicted)} popups)", file=out)
-    if os.path.exists(GEOMETRY):
-        popups, _, unreached = read_reference(tree=tree)
+          f"({len(predicted)} popups), against {geometry}", file=out)
+    if os.path.exists(geometry):
+        popups, _, unreached = read_reference(geometry, rows_path, tree=tree)
     else:
         popups, unreached = {}, {}
     agree, disagree = 0, []
@@ -887,7 +1228,8 @@ def match_popups(ref_paths, mine_paths):
     return matched, unmatched
 
 
-def report_check(paths, tree=None, out=sys.stdout):
+def report_check(paths, tree=None, out=sys.stdout, geometry=GEOMETRY, rows_path=ROWS,
+                 predicted=None, pyfiji=None):
     """The reference against PyFiji's Qt layout, popup by popup and row by row.
 
     Three claims, and they are deliberately separate. The **advances** are GDI's for all
@@ -901,22 +1243,41 @@ def report_check(paths, tree=None, out=sys.stdout):
     the row-count report separate from the rect report is the same split: a popup that
     disagrees because it is missing a row is #74's, and one whose rows are the same and
     laid out differently is this ticket's.
+
+    Run against **both** references by `main`, and neither one subsumes the other: the
+    clicked file is 111 popups of the gesture PyFiji ships and the driven file is all 115 of
+    a gesture it does not. Nothing here reads `at_x`/`at_y`, which is why one function can
+    serve both — the placement claim is `menu-geometry-bar.tsv`'s and is asserted in
+    `tests/test_menu_geometry.py`, not here.
+
+    **`predicted` and `pyfiji` are passed in when there are two references, and they have to
+    be.** Neither `menus.menu_bar()` nor `MainWindow()` is idempotent in one process: run twice
+    without `prefs.reset()` in between and the tree comes back with **127** popups and every
+    menu several rows longer, because the second build appends to the first. The second
+    reference then disagreed on 36 popups' row counts — a table of confident nonsense about a
+    tree that is in fact correct, produced by the *instrument* and not by the subject. Building
+    each once and sharing it is the fix and is also what the tests do, by resetting.
     """
-    if not os.path.exists(GEOMETRY):
-        print(f"no {GEOMETRY} — run --measure first", file=out)
+    if not os.path.exists(geometry):
+        print(f"no {geometry} — run --measure or --drive first", file=out)
         return None
-    popups, rows, unreached = read_reference(tree=tree)
+    popups, rows, unreached = read_reference(geometry, rows_path, tree=tree)
     for index_path in sorted(unreached, key=lambda p: [int(x) for x in p.split(".")]):
         row = unreached[index_path]
         name = row["path"] if row["path"] != "?" else paths.get(index_path, index_path)
         print(f"  NOT MEASURED, so not compared: {name}  ({row['join']})", file=out)
-    _win, mine, mine_paths = pyfiji_popups()
+    if predicted is None:
+        predicted = predict(tree, 1440) if tree else {}
+    stale = expired(popups, predicted, paths)
+    for index_path, why in stale.items():
+        print(f"  EXPIRED, so not compared: {why}", file=out)
+    _win, mine, mine_paths = pyfiji_popups() if pyfiji is None else pyfiji
     ref_paths = {k: (popups[k]["path"] if popups[k]["path"] != "?" else paths.get(k, k))
                  for k in popups}
     matched, missing = match_popups(ref_paths, mine_paths)
 
-    print(f"REFERENCE {len(popups)} popups against PyFiji's {len(mine)}, paired by "
-          f"label path", file=out)
+    print(f"REFERENCE {geometry}: {len(popups)} popups against PyFiji's {len(mine)}, "
+          f"paired by label path", file=out)
     for key in missing:
         print(f"  PyFiji has no popup at {ref_paths.get(key, key)}   (#74)", file=out)
 
@@ -924,7 +1285,7 @@ def report_check(paths, tree=None, out=sys.stdout):
     inset = fiji_menubar.POPUP_CLIENT_INSET
     for index_path, ref in popups.items():
         menu = mine.get(matched.get(index_path))
-        if menu is None:
+        if menu is None or index_path in stale:
             continue
         checked += 1
         name = ref_paths.get(index_path, index_path)
@@ -993,20 +1354,40 @@ def main(argv=None):
         prefs.load()
     tree, paths = tree_for(ijpath)
     ok = True
-    if "--measure" in argv:
-        measured = measure(tree)
+    for flag, round_, files in (("--measure", measure, (GEOMETRY, ROWS, BAR)),
+                               ("--drive", drive, (DRIVEN_GEOMETRY, DRIVEN_ROWS,
+                                                   DRIVEN_BAR))):
+        if flag not in argv:
+            continue
+        measured = round_(tree)
         if measured and measured["popups"]:
-            write_reference(measured, tree, paths)
+            write_reference(measured, tree, paths, *files)
+            report_predict(tree, paths, geometry=files[0], rows_path=files[1])
         else:
-            print("nothing measured")
+            print(f"{flag}: nothing measured")
             ok = False
-    if "--predict" in argv or "--measure" in argv:
+    if "--predict" in argv:
         report_predict(tree, paths)
     if "--check" in argv:
-        ok = bool(report_check(paths, tree)) and ok
+        # Both references, reported apart. A single verdict over the union would hide which
+        # instrument disagreed, and the whole reason there are two files is that they are two
+        # instruments -- `menu-geometry.tsv` is 111 popups of the gesture PyFiji ships and
+        # `menu-geometry-driven.tsv` is all 115 of one it does not.
+        #
+        # The prediction and PyFiji's tree are built ONCE and shared, because neither
+        # `menus.menu_bar()` nor `MainWindow()` is idempotent: a second build appends, so the
+        # second reference was compared against a 127-popup tree and reported 36 row-count
+        # disagreements about a tree that is correct. An instrument failing as a table of
+        # findings is this ticket's own hazard, one file over.
+        predicted = predict(tree, 1440) if tree else {}
+        pyfiji = pyfiji_popups()
+        for files in ((GEOMETRY, ROWS), (DRIVEN_GEOMETRY, DRIVEN_ROWS)):
+            if os.path.exists(files[0]):
+                ok = bool(report_check(paths, tree, geometry=files[0], rows_path=files[1],
+                                       predicted=predicted, pyfiji=pyfiji)) and ok
     if not any(a.startswith("--") and a != "--ijpath" for a in argv):
         print(__doc__.strip().splitlines()[0])
-        print("  --predict | --measure | --check")
+        print("  --predict | --drive | --measure | --check")
     return 0 if ok else 1
 
 

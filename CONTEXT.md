@@ -2214,6 +2214,23 @@ check that fires on the wrong thing is worse than no check**, because its messag
 cause and sends the next reader after it; the guard reads `imageList` now, which is the
 window list and nothing else.
 
+**The seventieth caution: running the instrument twice in one process can produce a table of
+findings about a subject that is correct.** [#110](https://github.com/aseeber/PyFiji/issues/110).
+`menutree.py --check` gained a second reference to compare against, so it called
+`report_check` twice — and neither `menus.menu_bar()` nor `MainWindow()` is idempotent in one
+process: the second build **appends** to the first. PyFiji's tree came back with **127** popups
+instead of 115 and every menu several rows longer, so the second reference reported **36
+row-count disagreements** about a tree that is in fact right, one line per menu, every number
+plausible. The tests never saw it because each one calls `prefs.reset()` first.
+
+The shape is the fifty-first caution's — three copies of a mutation script running at once, every
+verdict junk — and measuring.md's *two probe processes on one output file*, moved inward: not two
+processes, one process going round twice. What makes it worth its own number is the **direction of
+the accusation**. A stale lock or a truncated file looks like a tool problem; this looks like a
+finding, and it names the subject. The fix is not "reset between runs" but **build the shared
+state once and pass it in** — a function that quietly re-derives an expensive thing is a function
+that will be called twice, and the second call is the one nobody checks.
+
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**
 ([#2](https://github.com/aseeber/PyFiji/issues/2)): the goal is all of Fiji's

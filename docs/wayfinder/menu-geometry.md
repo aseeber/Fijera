@@ -1,9 +1,15 @@
-# The size rules hold on 111 popups, and so does the placement rule now
+# The size rules hold on all 115 popups, and so does the placement rule now
 
 Findings from [The drop-down widths that were never a
 measurement](https://github.com/aseeber/PyFiji/issues/73). Fiji's own drop-down and submenu
-geometry, read off the live `HMENU` for **111 of its 115 popups**, and PyFiji held to it row
-rect for row rect.
+geometry, read off the live `HMENU`, and PyFiji held to it row rect for row rect.
+
+**#73 reached 111 of the 115 with somebody's finger;
+[#110](https://github.com/aseeber/PyFiji/issues/110) reached all 115 with nobody at the desk**,
+and kept both readings rather than replacing one with the other — because the two gestures place
+51 of the popups differently. §6a is that pair and what it buys; §6b is the one popup whose
+reference had expired. The rest of this document is #73's and stands, read as being about the
+clicked reference.
 
 The ticket was raised on a caveat `menus.py` used to carry — *"the shortcuts here are
 incomplete, so no drop-down's width is a measurement"* — which the props port and the jar scan
@@ -28,8 +34,9 @@ caution's shape, and the reason this was its own ticket.
 
 ```bash
 python tools/menutree.py --predict --ijpath C:/Utility/Fiji.app   # 115, no Fiji
+python tools/menutree.py --drive   --ijpath C:/Utility/Fiji.app   # AFK, no operator (#110)
 python tools/menutree.py --measure --ijpath C:/Utility/Fiji.app   # HITL, eight clicks
-python tools/menutree.py --check   --ijpath C:/Utility/Fiji.app   # reference vs PyFiji
+python tools/menutree.py --check   --ijpath C:/Utility/Fiji.app   # BOTH references vs PyFiji
 ```
 
 **Eight clicks buy 107 submenus.** `tools/menupopup.py` had established that nothing on this
@@ -40,8 +47,15 @@ desktop can open a menu-bar drop-down — `AwtMenu::AddItem` passes the peer poi
 open a drop-down, but once a person has, every submenu below it is reachable by message,
 recursively, with no synthetic input. So the finger is needed once per top-level menu.
 
-`IJ_Prefs.txt` is byte-identical (`d1fc18b3d7431085ed274644948b5e0c`, 6840 bytes) across all
-four launches, each of which reached `halt(0)`.
+**And #108 removed the last finger** — `SC_KEYMENU` with `wParam == 0` names no mnemonic and
+merely activates the bar, which is §2d. The finger is now needed only because a *click* is what
+map #64 ships and the two gestures differ; see §6a.
+
+`IJ_Prefs.txt` is byte-identical across every launch, each of which reached `halt(0)` —
+`d1fc18b3d7431085ed274644948b5e0c`, 6840 bytes for #73's four, and
+`e5e5f086ca8d58959b6ae07f12aa388b`, 6500 bytes for #110's one. **The two digests differ and
+that is the point of §6b**: the preferences file moved between the tickets, without anybody
+touching this repo, and one popup's reference expired with it.
 
 ## 1. The size rules hold, everywhere, exactly
 
@@ -198,11 +212,11 @@ relaunching with a different `PYFIJI_FIJI_AT`:
   keyboard route that can reach these parks never slides sideways, so it has nothing to clamp.
   Posing the question needs a *clicked* drop-down whose slid position would overrun the
   monitor — a person at a particular park.
-- **The four `NOT REACHED` popups** of §6. The message route reaches them in principle, and
-  there is a hazard in the way: `menutree.py` identifies which menu the operator opened by
-  matching `dropdown_origin` against the rect (`how=shape` is the *fallback*), and the
-  keyboard route breaks exactly that for `Plugins` — the one menu whose popups are missing.
-  Doing this AFK means giving that tool the `MN_GETHMENU` witness first. See §2c.
+- ~~**The four `NOT REACHED` popups** of §6.~~ **Done —
+  [#110](https://github.com/aseeber/PyFiji/issues/110)**, and the hazard this bullet named was
+  real: `menutree.py` has the `MN_GETHMENU` witness now, and all eight of its driven rounds
+  report `how=hmenu`. §6 is the new finding, and the four popups turned out to be the smaller
+  half of what the AFK round bought.
 
 ## 2c. The same mistake as §3, in a new place, three passes later
 
@@ -353,6 +367,89 @@ a popup that does not exist, and there are 115 of these — nobody notices a hol
 `read_reference` additionally derives the unreached set from the tree, so a consumer cannot
 compare 111 popups and report on 115.
 
+**Being a row is what made them fixable, and
+[#110](https://github.com/aseeber/PyFiji/issues/110) fixed them** — see §6a. The clicked
+reference still says four, because it is a record of what a finger reached and editing that
+would be the silence this section is about.
+
+## 6a. A second instrument, and the pair says more than the coverage
+
+`python tools/menutree.py --drive --ijpath C:/Utility/Fiji.app` opens all eight of Fiji's
+drop-downs **by message** and walks each one, with nobody at the desk. One launch: **115
+popups, 0 `NOT REACHED`, every `join` `ok`, 1261 row rects, and all 115 sizes confirmed by the
+prediction.** `IJ_Prefs.txt` byte-identical (`e5e5f086ca8d58959b6ae07f12aa388b`, 6500 bytes).
+
+The four popups were a **race**, so a retry was the answer rather than a wider guard.
+`open_child` asks up to three times, and the three ways a submenu can fail —
+`MN_OPENHIERARCHY` refused, no popup appeared, a popup appeared and was destroyed before
+`GetMenuItemRect` could be asked about it — are three readings of the same transient window.
+#73 lost the third and its three descendants went with it, because a parent that never opened
+has no items to walk. One race, four popups, on the deepest subtree in the tree.
+
+### Two references, because the gesture is not a detail
+
+|  | `menu-geometry*.tsv` | `menu-geometry-driven*.tsv` |
+| --- | --- | --- |
+| how it was opened | a finger | `SC_KEYMENU`, `wParam == 0` |
+| popups | 111 measured, 4 `NOT REACHED` | **115**, none unreached |
+| `File ▸ Open Recent` | **EXPIRED** (§6b) | current |
+| identified by | `how=shape` | `how=hmenu` |
+| what it is the reference for | **placement** — a click is [map #64](https://github.com/aseeber/PyFiji/issues/64)'s door | **rows** — complete, and re-takeable with one command |
+
+Merging them would have been cheaper and wrong. **The gesture moves 51 of the 115 popups**, not
+one: `Plugins` slides 62 px and every one of the 50 submenus under it follows, because a submenu
+is placed against its parent's rect. A single file with a `gesture` column would carry 51 origins
+whose meaning depends on a value, and the reader who needed to know would be the one reading a
+single row. Each table records the instrument that produced it — measuring.md's rule from #94,
+where a modal launch and a windowless one became two tables for the same reason.
+
+### What the pair buys that neither half could
+
+**110 popups and 1227 row rects are now measured twice, by two instruments, and they agree
+exactly** — every width, every height, every inset, every row rect, every separator position.
+#73 could not state this: it had one instrument, so *"the size rules hold"* rested on the rules
+agreeing with a single reading. What it says is that the rows a popup contains are a property of
+the menu and not of how it was opened, which is precisely what licenses the driven file to be
+the row reference while the clicked one keeps placement.
+
+And it is **#108's gesture finding reproduced by a tool that was not built to test it**. #108
+measured the 62 px on eight drop-downs with a purpose-built sweep; here it falls out of diffing
+two references whose every other input is identical — same park (`1552,1137`), same eight bar
+rects, same monitor, all asserted. The `y` never moves, on any of the 51. That is the sharp form:
+`TPMPARAMS.rcExclude` keeps a popup clear of *what was clicked*, horizontally, and a
+keyboard-opened menu has nothing to keep clear of.
+
+## 6b. `File ▸ Open Recent`'s reference had expired, and the failure named PyFiji
+
+Two tests were red before this ticket, and the assertion read
+`File > Open Recent  assert (1223, 26) == (732, 26)` — which says **PyFiji lays this popup out
+491 px too narrow**. Nothing about PyFiji or about the rules had changed. #73 measured fifteen
+absolute paths, one of them 150-odd characters; this machine's recent list is now fifteen paths
+of 97 characters apiece, so the same rules predict 732 where the reference says 1223.
+
+This is the asymmetry trap the `command-inventory.tsv` drift note records, one asset over: a
+check borrows its direction from whichever side is the reference, and gets it backwards exactly
+when the reference is what moved. measuring.md prescribes the shape of the answer — *"give one
+test the single job of saying the measurement has expired, so it is never spent in silence"* —
+and `menutree.expired` is it, with three things keeping it from being a tolerance:
+
+- **It cannot be spent while the widths agree.** The comparison is against what the install
+  predicts *now*, so on a machine whose recent list still matches #73's it returns nothing.
+- **It is granted to one named popup**, `EXPIRES_WITH_THE_PREFERENCES`, and only to the popup
+  whose committed labels are redacted `<recent N>` — the one place in the tree where a reference
+  cannot carry what it measured. Any other popup that disagrees is still a failure.
+- **The claim moves to the instrument that can hold it.** The driven round re-took it, so the
+  width *is* asserted — over there. An expired popup in a re-runnable reference is one command
+  away from being a measurement again; in a HITL one it is somebody's afternoon.
+
+**It changed branch, not only width, and that is a residue.** At 1223 px the submenu did not fit
+to the right of the `File` drop-down and Windows flipped it **left**, landing at x=334; at 732 it
+fits and lands at 1773. So the two references exercise two arms of the *submenu* placement rule,
+and which arm this popup takes is a property of one machine's recent-file list. Nothing here
+asserts a submenu's origin — only the eight drop-down origins are held to `dropdown_origin` — so
+this is named rather than claimed. The flip-left arm has a specimen in the clicked file and
+**lost** it in the driven one, which is the one way the driven reference does not dominate.
+
 ## 7. Four hazards, each of which cost a pass
 
 - **The launch's fifteen minutes is the budget, not the operator's patience.**
@@ -386,4 +483,12 @@ compare 111 popups and report on 115.
   rows are one teammate's absolute paths, the widest labels in the tree; the reference records
   what Windows made of them and the labels stay `<recent N>`. The prediction for that one popup
   is read from the install at run time, and with no install it is reported as unpredictable
-  rather than quietly predicted wrong.
+  rather than quietly predicted wrong. **And it is the popup that expires** — §6b.
+- **The clicked round's *coverage* is not re-takeable.** #110 made the round AFK, so the driven
+  reference can be re-taken against any install with one command; the clicked one still needs a
+  person, which is why #73's four `NOT REACHED` rows and its expired popup stay as they are.
+  What is asserted about the *shipping* gesture is therefore eight origins and 110 corroborated
+  popups, and it will stay eight until somebody sits down again.
+- **No submenu's origin is asserted, by either instrument.** Only the eight drop-down origins
+  are held to `dropdown_origin`. The 107 submenu origins are recorded in both references and
+  compared to nothing — which is how §6b's branch flip is an observation rather than a finding.
