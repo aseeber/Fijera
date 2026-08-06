@@ -8,8 +8,9 @@ geometry, read off the live `HMENU`, and PyFiji held to it row rect for row rect
 [#110](https://github.com/aseeber/PyFiji/issues/110) reached all 115 with nobody at the desk**,
 and kept both readings rather than replacing one with the other — because the two gestures place
 51 of the popups differently. §6a is that pair and what it buys; §6b is the one popup whose
-reference had expired. The rest of this document is #73's and stands, read as being about the
-clicked reference.
+reference had expired; **§6c is the 210 submenu origins both files were carrying and nothing was
+reading**, which needed no launch at all. The rest of this document is #73's and stands, read as
+being about the clicked reference.
 
 The ticket was raised on a caveat `menus.py` used to carry — *"the shortcuts here are
 incomplete, so no drop-down's width is a measurement"* — which the props port and the jar scan
@@ -450,6 +451,128 @@ asserts a submenu's origin — only the eight drop-down origins are held to `dro
 this is named rather than claimed. The flip-left arm has a specimen in the clicked file and
 **lost** it in the driven one, which is the one way the driven reference does not dominate.
 
+## 6c. The 210 submenu origins nothing was reading, and the arms Fiji actually reaches
+
+The bullet at the foot of this document used to say *"no submenu's origin is asserted, by either
+instrument"*. [#111](https://github.com/aseeber/PyFiji/issues/111) closed that, and it needed no
+Fiji: both references already carried an `at_x`/`at_y` for every popup they reached, so the
+evidence had been sitting in the repository since #73 — **210 readings of Windows' own submenu
+placement, 110 of them taken twice** — with only the eight drop-down origins ever read.
+`python tools/menutree.py --origins` is the sweep, and it runs with no install, no Qt and no
+launch.
+
+**Every one of the 210 is where `submenu_origin` says**, which is §1's result for the other rule:
+fitted to about six specimens by #23 and #24, held to a whole tree, and it holds. It is 210 and
+not 214 because the clicked round never reached `Plugins ▸ Multiview Reconstruction ▸ Batch
+Processing`, so four submenu origins do not exist to be read on that instrument.
+
+### The census, which is the half a green comparison cannot say
+
+*No disagreements* over 107 popups is compatible with a rule whose fallbacks are never taken, so
+the useful output is per **arm**, and a zero in it is a finding. `submenu_origin` is two
+independent `if`s, so what its docstring's four-row table describes is really a 2×3 product:
+
+| | `down` | `up` | `monitor-bottom` |
+| --- | --- | --- | --- |
+| **`right`** | 67 / 71 | 7 | 4 |
+| **`flip-left`** | 8 | **none** | **none** |
+
+(clicked / driven where they differ; the y-ambiguous readings below are not in these cells.)
+
+All five arms have Fiji specimens. The arm #24 added because `File ▸ Import` lands there — the
+clamp to the monitor's bottom — turns out to have **four** tree specimens rather than the two it
+was measured on: `File ▸ Open Samples`, `File ▸ Import`, `File ▸ Save As` and
+`Image ▸ Lookup Tables`, whose mirrors would land 114 to 522 px above the monitor's top.
+
+**And nothing in Fiji's tree runs out of room on both axes at once.** The vertical fallbacks are
+evidenced only while the horizontal one is not taken, which is a narrower claim than *all four
+branches hold* and is the one the reference supports. That is worth having as a number rather than
+an impression: a rule read as a table of arms hides its own interaction cells, and two of these
+six have never been seen.
+
+### Seventeen readings are silent, and sixteen of them cannot ever speak
+
+An arm is only a specimen for itself where the *other* arms on that axis give a different pixel,
+so the census classifies by which formula produced the answer and reports a coincidence as
+`ambiguous` rather than taking the first match. Seventeen y readings are that:
+
+- **Fifteen** are one-item popups. A one-item popup is `POPUP_ITEM_H + 2 × POPUP_CLIENT_INSET`
+  = 32 px tall and hangs off a 26 px row, so *item top − inset* and *item bottom + inset − height*
+  are the same pixel **by construction** — the popup is exactly as tall as its own parent item
+  plus the two frames. No one-item submenu can ever evidence the vertical flip, wherever Windows
+  puts it.
+- **`Plugins ▸ Scripting`** is a sixteenth that also ends on the monitor's bottom edge, so all
+  *three* y formulas agree.
+- **`Plugins ▸ Labkit ▸ Macro Recordable`** ends there too, at 110 px, so the main rule and the
+  clamp coincide.
+
+Taking the first match would have counted all sixteen as evidence for the main rule and reported
+91 specimens for it instead of 75.
+
+### `>` against `>=`: settled vertically, open horizontally
+
+A rule tested only on cases that miss by hundreds of pixels has not been tested where it could be
+wrong, so the boundary was asked directly — swap one comparison, keep everything else, and count
+what stops agreeing with Windows.
+
+**The vertical test is strict, and exactly one popup in the tree says so.**
+`Plugins ▸ Labkit ▸ Macro Recordable` ends on the monitor's bottom edge, so a `>=` sends it to the
+mirror and 78 px up from where Windows put it. The interesting part is that this is one of the two
+readings whose *arm* is ambiguous: **arm-ambiguity and condition-evidence are different
+questions**, and a census that only counted discriminating arms would have called this boundary
+unevidenced. Its two coinciding arms are `down` and `monitor-bottom`; the formula a `>=` reaches
+for is `up`, which neither of them is.
+
+**The horizontal test is not settled.** No submenu lands on the monitor's right edge — the
+tightest fit is 45 px (`Help ▸ Examples ▸ Python`) and the tightest overflow 28 — so a `>=` there
+agrees with all 210 readings. Nor is the clamp's own guard, `if y < screen[1]`: reaching it needs
+a mirror that lands *exactly* on the monitor's top, and the four popups that take the clamp
+overshoot it by 114 to 522 px. Both are residues rather than claims, both survive the mutation
+pass on purpose, and `tools/menupopup.py --submenu` is what could measure either.
+
+### Two more things the pair of references buys
+
+**The gesture tightens the horizontal bracket by the same 62 px.** `Plugins` and its fifty
+submenus sit 62 px further left when the drop-down is opened by message, so every one of them is
+62 px further from the monitor's right edge: `Plugins ▸ Stitching ▸ deprecated` overflows by 90 px
+under a finger and by 28 under a message. Neither reaches the edge, so this settles nothing — it
+says the AFK round is *strictly better evidence* about the horizontal comparison, which a single
+instrument could not have said either way.
+
+**The flip-left arm does not rest on the one popup that expires.** §6b left that open: `File ▸
+Open Recent` changed arm between the two rounds, and it is the only reading in the tree that goes
+stale without anybody touching the repo. It is not the arm's only specimen — **nine in each
+reference, eight of them the same eight** (seven `Plugins` submenus deep on the right of the
+screen, plus two of `Help ▸ Examples`'), none of them a preferences reading. The clicked file's
+ninth is `Open Recent` and the driven file's is `Batch Processing`, so the two files lose and gain
+a specimen for entirely unrelated reasons and both still carry nine.
+
+### The cascade hazard, turned into the strongest thing here
+
+A submenu's origin is relative to its parent, so #110's finding that `Plugins` slides 62 px and
+all fifty submenus under it follow is the mechanism working — and it is also the failure mode
+#111 was raised warning about: a comparison that got one parent wrong would report fifty
+disagreements and bury whichever one was real, which is §3's shape again.
+
+Neither reference reports any. Every one of the fifty is placed by the rule from **its own
+parent's** slid rect, in both files, so the 62 px cascade is *derived* rather than fitted: one
+rule, one tree, two positions, 100 origins reproduced.
+
+### What a disagreement would have meant, decided before there was one
+
+Three different things, and three different tickets — written down in advance because a failure
+invites whichever reading is nearest to hand:
+
+- **Windows putting a popup somewhere else** → the rule is wrong.
+- **`pyfiji.ui.menu` laying its own submenu out elsewhere** → the rule is right and *not
+  consulted*. `_windows_origin` returns `None` for a computed position off the monitor's top or
+  left, leaving Qt's answer standing. It declines on **none** of these 210, so PyFiji reaches the
+  rule on every submenu in the tree — asserted, because "the rule holds" and "the rule is used"
+  are not the same claim.
+- **Qt putting a submenu where Windows would have anyway** → the third arm is still *correct by
+  accident*, which `submenu_origin`'s docstring records and which this sweep cannot see either
+  way. The sweep compares Fiji's measured origins with the rule and never asks PyFiji anything.
+
 ## 7. Four hazards, each of which cost a pass
 
 - **The launch's fifteen minutes is the budget, not the operator's patience.**
@@ -489,6 +612,14 @@ this is named rather than claimed. The flip-left arm has a specimen in the click
   person, which is why #73's four `NOT REACHED` rows and its expired popup stay as they are.
   What is asserted about the *shipping* gesture is therefore eight origins and 110 corroborated
   popups, and it will stay eight until somebody sits down again.
-- **No submenu's origin is asserted, by either instrument.** Only the eight drop-down origins
-  are held to `dropdown_origin`. The 107 submenu origins are recorded in both references and
-  compared to nothing — which is how §6b's branch flip is an observation rather than a finding.
+- **Two of `submenu_origin`'s six combinations have no specimen**, and the horizontal `>` is not
+  settled — §6c. All five arms are reached and every one of the 210 origins agrees with the rule;
+  what is unevidenced is what Windows does when a submenu runs out of room on *both* axes,
+  whether a submenu landing exactly on the monitor's right edge flips, and whether a mirror
+  landing exactly on the monitor's top is clamped. None of the three is reachable from this tree
+  at this parked position, so all three wait on `tools/menupopup.py --submenu`.
+- **The submenu origins are Windows' against the rule, not PyFiji's against Windows.** §6c
+  asserts that `pyfiji.ui.menu` would *consult* the rule on all 107 rather than falling back to
+  Qt's own answer, which is a weaker thing than asserting where Qt put them. Where Qt agrees with
+  Windows by accident — which `submenu_origin`'s docstring records for the arm #24 added — is
+  still not visible from anything committed.

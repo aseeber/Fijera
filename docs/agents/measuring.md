@@ -696,6 +696,25 @@ the recipe.
   somebody's afternoon and it therefore does not happen. Where a measurement depends on ambient
   state that a *person* changes — recent files, window positions, a preferences key — an AFK
   round is not a convenience, it is what keeps the asset alive.
+- **A reference you already own is cheaper than a launch, and the columns nobody reads are
+  where it is hiding** ([#111](https://github.com/aseeber/PyFiji/issues/111)). Both menu-geometry
+  references had carried an `at_x`/`at_y` per popup since #73, and only the eight drop-down
+  origins were ever compared to anything — so **210 readings of Windows' own submenu placement,
+  110 of them taken twice**, sat beside a rule fitted to about six specimens. Holding the rule to
+  them needed no Fiji, no Qt and no install: `menutree.py --origins` is a re-reading of committed
+  files. Before booking a launch, go through the reference's columns and ask which of them any
+  assertion consumes; a measured column with no reader is an unspent asset, and it stays unspent
+  in silence because a green run counts the popups it *did* compare.
+- **Report per branch, not per subject, and classify a branch by the rule's answer rather than by
+  its condition.** *No disagreements over 107 popups* cannot tell a rule that holds everywhere
+  from one whose fallbacks are never taken, so the useful output names which arm each reading
+  landed in and which arms have none. Two things then matter. Derive the arm from **which formula
+  produced the coordinate**, not by re-testing the branch condition — otherwise the census
+  restates the code it is auditing and a `>` → `>=` mutant moves both together. And say
+  **ambiguous** where two arms give the same pixel: 16 of these readings are one-item popups,
+  exactly as tall as their own parent item plus the two frames, so the main rule and its mirror
+  agree by construction and no such popup can ever evidence the flip. See CONTEXT.md's
+  seventy-first caution.
 - **A window can vanish between being found and being read, and that is a row not a
   crash.** `MonitorFromWindow` returns NULL for a handle Windows has already destroyed and
   `GetMonitorInfo` then fails with **1461**, `ERROR_INVALID_MONITOR_HANDLE`. Letting the
