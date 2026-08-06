@@ -704,17 +704,30 @@ def submenu_origin(parent, item, size, screen):
     but their two `POPUP_CLIENT_INSET` frames. Both fallbacks are that rule mirrored —
     on the axis that ran out of room, the far edge takes the item's far edge:
 
-    ============================  ==============================================  =======
-    branch                        where it puts the popup                         Fiji
-    ============================  ==============================================  =======
-    room both ways                client top-left = the item's top-right              75
-    no room to the right          submenu window right = parent's client left           9
-    no room below                 submenu client bottom = parent item's bottom          7
-    no room above it either       submenu window bottom = the monitor's bottom          4
-    ============================  ==============================================  =======
+    ============================  ==============================================
+    branch                        where it puts the popup
+    ============================  ==============================================
+    room both ways                client top-left = the item's top-right
+    no room to the right          submenu window right = parent's client left
+    no room below                 submenu client bottom = parent item's bottom
+    no room above it either       submenu window bottom = the monitor's bottom
+    ============================  ==============================================
 
-    The third row was added by [#24](https://github.com/aseeber/PyFiji/issues/24) and it
-    is not an edge case: it is where `File ▸ Import` lands. #23's cases never reached it,
+    Those are four sentences and **six** branches, because the two `if`s below are
+    independent — so the specimen count belongs to the product and not to the list. Distinct
+    Fiji submenus per cell, over eight measured rounds:
+
+    ===========  =======  =====  ================
+    x arm        `down`   `up`   `monitor-bottom`
+    ===========  =======  =====  ================
+    `right`           84     12                 4
+    `flip-left`       32      6                 2
+    ===========  =======  =====  ================
+
+    The **monitor-bottom** column was added by
+    [#24](https://github.com/aseeber/PyFiji/issues/24) — named rather than called "the third
+    row", which was already one out and is ambiguous now there are two tables — and it is not an
+    edge case: it is where `File ▸ Import` lands. #23's cases never reached it,
     so this function used to return a position off the top of the monitor and
     `pyfiji.ui.menu` declined rather than use it — correct by accident, because Qt's own
     answer happens to be the same pixel. Measured twice, both on the mirror failing:
@@ -722,21 +735,33 @@ def submenu_origin(parent, item, size, screen):
     at y=347 went to y=**56**, and Fiji's own 70-item submenu, clamped to 1418, went to
     y=**22**. Both are `screen[3] - height`.
 
-    **The last column is Fiji's own tree, and it is what
-    [#111](https://github.com/aseeber/PyFiji/issues/111) added: all 107 submenu origins in
-    `docs/wayfinder/menu-geometry-driven.tsv` agree with this function, and 103 of them again
-    in the clicked reference.** That is 210 readings against a rule fitted to about six, so
-    the table's rows have stopped being cases and become branches with specimen counts — the
-    monitor-bottom clamp has four Fiji specimens now, not #24's two, and 75 + 9 + 7 + 4 leaves
-    the 17 readings where two of these formulas give the same pixel and the arm cannot be told
-    from the answer. `python tools/menutree.py --origins` is the sweep.
+    **That matrix is what [#111](https://github.com/aseeber/PyFiji/issues/111) and
+    [#112](https://github.com/aseeber/PyFiji/issues/112) between them measured: 852 submenu
+    origins over eight rounds, every one of them where this function says.** #111 held the rule
+    to the 210 origins the two committed references already carried; #112 moved the frame to
+    six solved positions in one launch and took 642 more. So the rows above stopped being cases
+    and became branches with specimen counts — the monitor-bottom clamp has six now, against
+    #24's two. `python tools/menutree.py --origins` is the sweep, and it needs no Fiji.
 
-    **What that table hides, and this sentence does not: the two `if`s below are
-    independent, so there are six combinations and Fiji reaches four.** Nothing in the tree
-    runs out of room to the right *and* below, so the vertical fallbacks are evidenced only
-    while the horizontal one is not taken. Nor does anything land on the monitor's right edge,
-    so the horizontal `>=` is unevidenced; the vertical one is settled, by
-    `Plugins ▸ Labkit ▸ Macro Recordable` alone. `docs/wayfinder/menu-geometry.md` §6c.
+    **The bottom row's two right-hand cells were empty until the frame was parked**, because
+    nothing in Fiji's tree at one position runs out of room to the right *and* below at once. That
+    they were worth a launch rather than an assumption is `dropdown_origin`'s doing: its third
+    branch turned out to move *both* coordinates
+    ([#108](https://github.com/aseeber/PyFiji/issues/108)) — a rule that looked like two
+    independent axes right up to the case that needed both. This one is not like that. Each axis
+    takes its own fallback and nothing else happens, which is a reading rather than the shape of
+    the code. Note the rows are not a partition now that they are filled: the six `flip-left+up`
+    and two `flip-left+monitor-bottom` submenus are 39 distinct popups rather than 40, because
+    `Help ▸ Examples ▸ JavaScript` reaches both, at different parks.
+
+    **All three comparisons are settled by specimens that land exactly on the boundary**, which
+    is what the parks bought and #111 could not: running each of them loosened over all 852
+    readings, `x + width >= screen[2]` is killed by **8** submenus whose right edge lands on
+    2560 (Windows keeps them where the main rule put them), `y + height >= screen[3]` by
+    `Plugins ▸ Labkit ▸ Macro Recordable` in six rounds, and `y <= screen[1]` by **4** whose
+    mirror lands exactly on the monitor's top (Windows keeps the mirror rather than clamping).
+    `Help ▸ Examples ▸ JavaScript` parked at 1609,539 settles two of the three at once, at
+    (2382, 0). `docs/wayfinder/menu-geometry.md` §6c and §6d.
 
     Note the horizontal test is against the **monitor**, not the desktop: measured at
     x=2380 on a 2560-wide primary screen with a second screen continuing to 5120,

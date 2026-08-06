@@ -1,0 +1,115 @@
+park	kind	which	how	gesture	left	top	right	bottom	note
+1552,1137	frame	-	-	message	1552	1137	2177	1253	-
+1552,1137	client	-	-	message	1560	1188	2169	1245	-
+1552,1137	monitor	-	-	message	0	0	2560	1440	-
+1552,1137	bar	File	-	message	1560	1168	1597	1187	-
+1552,1137	bar	Edit	-	message	1597	1168	1636	1187	-
+1552,1137	bar	Image	-	message	1636	1168	1690	1187	-
+1552,1137	bar	Process	-	message	1690	1168	1759	1187	-
+1552,1137	bar	Analyze	-	message	1759	1168	1824	1187	-
+1552,1137	bar	Plugins	-	message	1824	1168	1886	1187	-
+1552,1137	bar	Window	-	message	1886	1168	1953	1187	-
+1552,1137	bar	Help	-	message	1953	1168	1996	1187	-
+1552,1137	round	File	hmenu	message	1560	649	1779	1168	rows=23 separators=(7, 13, 16, 18, 20)
+1552,1137	round	Edit	hmenu	message	1597	797	1773	1168	rows=16 separators=(1, 7, 13)
+1552,1137	round	Image	hmenu	message	1636	623	1863	1168	rows=24 separators=(1, 8, 16, 18, 22)
+1552,1137	round	Process	hmenu	message	1690	598	1964	1168	rows=23 separators=(11, 16)
+1552,1137	round	Analyze	hmenu	message	1759	390	1949	1168	rows=31 separators=(7, 15)
+1552,1137	round	Plugins	hmenu	message	1824	246	2040	1440	rows=47 separators=(7, 40)
+1552,1137	round	Window	hmenu	message	1886	1187	2134	1367	rows=8 separators=(5, 6)
+1552,1137	round	Help	hmenu	message	1953	779	2163	1168	rows=18 separators=(1, 5, 9, 12, 15)
+1730,1251	frame	-	-	message	1730	1251	2355	1367	-
+1730,1251	client	-	-	message	1738	1302	2347	1359	-
+1730,1251	monitor	-	-	message	0	0	2560	1440	-
+1730,1251	bar	File	-	message	1738	1282	1775	1301	-
+1730,1251	bar	Edit	-	message	1775	1282	1814	1301	-
+1730,1251	bar	Image	-	message	1814	1282	1868	1301	-
+1730,1251	bar	Process	-	message	1868	1282	1937	1301	-
+1730,1251	bar	Analyze	-	message	1937	1282	2002	1301	-
+1730,1251	bar	Plugins	-	message	2002	1282	2064	1301	-
+1730,1251	bar	Window	-	message	2064	1282	2131	1301	-
+1730,1251	bar	Help	-	message	2131	1282	2174	1301	-
+1730,1251	round	File	hmenu	message	1738	763	1957	1282	rows=23 separators=(7, 13, 16, 18, 20)
+1730,1251	round	Edit	hmenu	message	1775	911	1951	1282	rows=16 separators=(1, 7, 13)
+1730,1251	round	Image	hmenu	message	1814	737	2041	1282	rows=24 separators=(1, 8, 16, 18, 22)
+1730,1251	round	Process	hmenu	message	1868	712	2142	1282	rows=23 separators=(11, 16)
+1730,1251	round	Analyze	hmenu	message	1937	504	2127	1282	rows=31 separators=(7, 15)
+1730,1251	round	Plugins	hmenu	message	2002	88	2218	1282	rows=47 separators=(7, 40)
+1730,1251	round	Window	hmenu	message	2064	1102	2312	1282	rows=8 separators=(5, 6)
+1730,1251	round	Help	hmenu	message	2131	893	2341	1282	rows=18 separators=(1, 5, 9, 12, 15)
+1781,149	frame	-	-	message	1781	149	2406	265	-
+1781,149	client	-	-	message	1789	200	2398	257	-
+1781,149	monitor	-	-	message	0	0	2560	1440	-
+1781,149	bar	File	-	message	1789	180	1826	199	-
+1781,149	bar	Edit	-	message	1826	180	1865	199	-
+1781,149	bar	Image	-	message	1865	180	1919	199	-
+1781,149	bar	Process	-	message	1919	180	1988	199	-
+1781,149	bar	Analyze	-	message	1988	180	2053	199	-
+1781,149	bar	Plugins	-	message	2053	180	2115	199	-
+1781,149	bar	Window	-	message	2115	180	2182	199	-
+1781,149	bar	Help	-	message	2182	180	2225	199	-
+1781,149	round	File	hmenu	message	1789	199	2008	718	rows=23 separators=(7, 13, 16, 18, 20)
+1781,149	round	Edit	hmenu	message	1826	199	2002	570	rows=16 separators=(1, 7, 13)
+1781,149	round	Image	hmenu	message	1865	199	2092	744	rows=24 separators=(1, 8, 16, 18, 22)
+1781,149	round	Process	hmenu	message	1919	199	2193	769	rows=23 separators=(11, 16)
+1781,149	round	Analyze	hmenu	message	1988	199	2178	977	rows=31 separators=(7, 15)
+1781,149	round	Plugins	hmenu	message	2053	199	2269	1393	rows=47 separators=(7, 40)
+1781,149	round	Window	hmenu	message	2115	199	2363	379	rows=8 separators=(5, 6)
+1781,149	round	Help	hmenu	message	2182	199	2392	588	rows=18 separators=(1, 5, 9, 12, 15)
+1823,435	frame	-	-	message	1823	435	2448	551	-
+1823,435	client	-	-	message	1831	486	2440	543	-
+1823,435	monitor	-	-	message	0	0	2560	1440	-
+1823,435	bar	File	-	message	1831	466	1868	485	-
+1823,435	bar	Edit	-	message	1868	466	1907	485	-
+1823,435	bar	Image	-	message	1907	466	1961	485	-
+1823,435	bar	Process	-	message	1961	466	2030	485	-
+1823,435	bar	Analyze	-	message	2030	466	2095	485	-
+1823,435	bar	Plugins	-	message	2095	466	2157	485	-
+1823,435	bar	Window	-	message	2157	466	2224	485	-
+1823,435	bar	Help	-	message	2224	466	2267	485	-
+1823,435	round	File	hmenu	message	1831	485	2050	1004	rows=23 separators=(7, 13, 16, 18, 20)
+1823,435	round	Edit	hmenu	message	1868	485	2044	856	rows=16 separators=(1, 7, 13)
+1823,435	round	Image	hmenu	message	1907	485	2134	1030	rows=24 separators=(1, 8, 16, 18, 22)
+1823,435	round	Process	hmenu	message	1961	485	2235	1055	rows=23 separators=(11, 16)
+1823,435	round	Analyze	hmenu	message	2030	485	2220	1263	rows=31 separators=(7, 15)
+1823,435	round	Plugins	hmenu	message	2095	246	2311	1440	rows=47 separators=(7, 40)
+1823,435	round	Window	hmenu	message	2157	485	2405	665	rows=8 separators=(5, 6)
+1823,435	round	Help	hmenu	message	2224	485	2434	874	rows=18 separators=(1, 5, 9, 12, 15)
+1609,539	frame	-	-	message	1609	539	2234	655	-
+1609,539	client	-	-	message	1617	590	2226	647	-
+1609,539	monitor	-	-	message	0	0	2560	1440	-
+1609,539	bar	File	-	message	1617	570	1654	589	-
+1609,539	bar	Edit	-	message	1654	570	1693	589	-
+1609,539	bar	Image	-	message	1693	570	1747	589	-
+1609,539	bar	Process	-	message	1747	570	1816	589	-
+1609,539	bar	Analyze	-	message	1816	570	1881	589	-
+1609,539	bar	Plugins	-	message	1881	570	1943	589	-
+1609,539	bar	Window	-	message	1943	570	2010	589	-
+1609,539	bar	Help	-	message	2010	570	2053	589	-
+1609,539	round	File	hmenu	message	1617	589	1836	1108	rows=23 separators=(7, 13, 16, 18, 20)
+1609,539	round	Edit	hmenu	message	1654	589	1830	960	rows=16 separators=(1, 7, 13)
+1609,539	round	Image	hmenu	message	1693	589	1920	1134	rows=24 separators=(1, 8, 16, 18, 22)
+1609,539	round	Process	hmenu	message	1747	589	2021	1159	rows=23 separators=(11, 16)
+1609,539	round	Analyze	hmenu	message	1816	589	2006	1367	rows=31 separators=(7, 15)
+1609,539	round	Plugins	hmenu	message	1881	246	2097	1440	rows=47 separators=(7, 40)
+1609,539	round	Window	hmenu	message	1943	589	2191	769	rows=8 separators=(5, 6)
+1609,539	round	Help	hmenu	message	2010	589	2220	978	rows=18 separators=(1, 5, 9, 12, 15)
+1647,538	frame	-	-	message	1647	538	2272	654	-
+1647,538	client	-	-	message	1655	589	2264	646	-
+1647,538	monitor	-	-	message	0	0	2560	1440	-
+1647,538	bar	File	-	message	1655	569	1692	588	-
+1647,538	bar	Edit	-	message	1692	569	1731	588	-
+1647,538	bar	Image	-	message	1731	569	1785	588	-
+1647,538	bar	Process	-	message	1785	569	1854	588	-
+1647,538	bar	Analyze	-	message	1854	569	1919	588	-
+1647,538	bar	Plugins	-	message	1919	569	1981	588	-
+1647,538	bar	Window	-	message	1981	569	2048	588	-
+1647,538	bar	Help	-	message	2048	569	2091	588	-
+1647,538	round	File	hmenu	message	1655	588	1874	1107	rows=23 separators=(7, 13, 16, 18, 20)
+1647,538	round	Edit	hmenu	message	1692	588	1868	959	rows=16 separators=(1, 7, 13)
+1647,538	round	Image	hmenu	message	1731	588	1958	1133	rows=24 separators=(1, 8, 16, 18, 22)
+1647,538	round	Process	hmenu	message	1785	588	2059	1158	rows=23 separators=(11, 16)
+1647,538	round	Analyze	hmenu	message	1854	588	2044	1366	rows=31 separators=(7, 15)
+1647,538	round	Plugins	hmenu	message	1919	246	2135	1440	rows=47 separators=(7, 40)
+1647,538	round	Window	hmenu	message	1981	588	2229	768	rows=8 separators=(5, 6)
+1647,538	round	Help	hmenu	message	2048	588	2258	977	rows=18 separators=(1, 5, 9, 12, 15)

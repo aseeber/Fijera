@@ -484,11 +484,13 @@ clamp to the monitor's bottom — turns out to have **four** tree specimens rath
 was measured on: `File ▸ Open Samples`, `File ▸ Import`, `File ▸ Save As` and
 `Image ▸ Lookup Tables`, whose mirrors would land 114 to 522 px above the monitor's top.
 
-**And nothing in Fiji's tree runs out of room on both axes at once.** The vertical fallbacks are
-evidenced only while the horizontal one is not taken, which is a narrower claim than *all four
-branches hold* and is the one the reference supports. That is worth having as a number rather than
-an impression: a rule read as a table of arms hides its own interaction cells, and two of these
-six have never been seen.
+**And nothing in Fiji's tree runs out of room on both axes at once** — *at this park*. The
+vertical fallbacks are evidenced only while the horizontal one is not taken, which is a narrower
+claim than *all four branches hold* and is the one **this** reference supports. That is worth
+having as a number rather than an impression: a rule read as a table of arms hides its own
+interaction cells, and two of these six had never been seen. §6d fills both, by moving the frame
+until they exist — which is the other half of the finding, because *"nothing in the tree reaches
+it"* turned out to be a statement about where the tree sat.
 
 ### Seventeen readings are silent, and sixteen of them cannot ever speak
 
@@ -523,12 +525,13 @@ questions**, and a census that only counted discriminating arms would have calle
 unevidenced. Its two coinciding arms are `down` and `monitor-bottom`; the formula a `>=` reaches
 for is `up`, which neither of them is.
 
-**The horizontal test is not settled.** No submenu lands on the monitor's right edge — the
-tightest fit is 45 px (`Help ▸ Examples ▸ Python`) and the tightest overflow 28 — so a `>=` there
-agrees with all 210 readings. Nor is the clamp's own guard, `if y < screen[1]`: reaching it needs
-a mirror that lands *exactly* on the monitor's top, and the four popups that take the clamp
-overshoot it by 114 to 522 px. Both are residues rather than claims, both survive the mutation
-pass on purpose, and `tools/menupopup.py --submenu` is what could measure either.
+**The horizontal test is not settled by these 210.** No submenu lands on the monitor's right edge
+— the tightest fit is 45 px (`Help ▸ Examples ▸ Python`) and the tightest overflow 28 — so a `>=`
+there agrees with all 210 readings. Nor is the clamp's own guard, `if y < screen[1]`: reaching it
+needs a mirror that lands *exactly* on the monitor's top, and the four popups that take the clamp
+overshoot it by 114 to 522 px. Both were left as residues rather than claims, and both are
+**settled in §6d** — by parking the frame at the pixel that makes the specimen exist, which is
+cheaper than the `--submenu` probe this section expected to need and one rung stronger.
 
 ### Two more things the pair of references buys
 
@@ -573,6 +576,103 @@ invites whichever reading is nearest to hand:
   accident*, which `submenu_origin`'s docstring records and which this sweep cannot see either
   way. The sweep compares Fiji's measured origins with the rule and never asks PyFiji anything.
 
+## 6d. The three corners, reached by moving the frame instead of waiting for a specimen
+
+[#112](https://github.com/aseeber/PyFiji/issues/112) took §6c's three residues and made specimens
+for all three, in **one launch**. `python tools/menutree.py --parks --ijpath <install>` drives the
+whole driven round at six positions; `--origins` then reads the resulting
+`menu-geometry-parked.tsv`, park by park and as a union.
+
+**Every one of the 852 measured submenu origins is where `submenu_origin` says** — the 210 §6c
+already had, plus 642 more over six parks — and the function needed **no change**. That is the
+headline and it is not the interesting part.
+
+### A residue that says "nothing in the tree reaches it" is a claim about the tree's position
+
+Each of the three was a fact about where the frame sat, and `park_frame` moves the frame by whole
+pixels, so each was arithmetic rather than a search. #110 measured that a submenu's origin follows
+its parent exactly; the eight bar items translate with the frame; `dropdown_origin` places the
+drop-downs and `submenu_origin` cascades below. That model **reproduces all 115 measured origins of
+the driven reference**, so it can be asked *which park puts which submenu in which arm* and be
+believed. The parks in `PARKS` are its answers, each carrying the specimen it was solved for.
+
+Two things this discipline bought that a spread of hopeful parks would not:
+
+- **Every specimen has an ancestor chain in already-evidenced arms.** A boundary specimen hanging
+  off a boundary parent is a cascade, not a reading — §6c's own hazard, one generation up.
+- **The launch was spent on specimens known to discriminate.** §6c's `Plugins ▸ Scripting` is the
+  trap: slack 0 on an arm no formula can name. Solving first means the sweep never pays for one.
+
+### The 2×3 product, filled
+
+| | `down` | `up` | `monitor-bottom` |
+| --- | --- | --- | --- |
+| **`right`** | 84 | 12 | 4 |
+| **`flip-left`** | 32 | **6** | **2** |
+
+Distinct submenus over all eight rounds, so a subject measured at four parks counts once — the
+number that looks like coverage and is not. Both formerly-empty cells are filled, and
+`flip-left+up`'s six are `Analyze ▸ QuickPALM`, `Help ▸ Examples ▸ Macro`,
+`Help ▸ Examples ▸ JavaScript`, `Image ▸ Stacks ▸ Tools`, `Plugins ▸ Labkit ▸ Macro Recordable` and
+`Plugins ▸ Process`.
+
+**The interaction was the one worth measuring rather than assuming.**
+`dropdown_origin`'s third branch moves *both* coordinates (§2, #108) — a rule that looked like two
+independent axes right up to the case that needed both. `submenu_origin` does not: with no room on
+either axis it takes each axis's own fallback and nothing else happens. A reading, not a reading of
+the code's shape.
+
+### And two is all `flip-left+monitor-bottom` will ever have
+
+Not a shortage of searching, and the argument is worth keeping because it is the honest form of *no
+specimen*. The clamp is only reached when the mirror fails
+(`item_bottom + inset − height < screen[1]`) and the mirror is only computed when the main rule
+overflowed (`item_top − inset + height > screen[3]`). With a 26 px parent row those two cross at
+`item_top = 707` — so **no submenu shorter than 737 px can take the clamp at any park**, which is
+7 of the 107. Four of those seven hang off `File`, `Edit` and `Image`, the leftmost bar labels, and
+would need the frame parked past x=2101 for the submenu to overrun the monitor's right edge too —
+outside the box. So the answer is a property of where Fiji puts its bar labels.
+
+The box is the frame **wholly on the primary monitor**, `px 0..1935`, `py 0..1324`, and that is a
+deliberate constraint rather than an oversight: the second screen is 2560×1440 at 150%, and a popup
+that wandered onto it would be measured against the wrong monitor rect — the one input this rule
+cannot be wrong about and still agree.
+
+### All three comparisons, settled by specimens on the boundary
+
+Each mutant run over all 852 readings and compared with **Windows**, not with the rule:
+
+| loosened | killed by | what Windows does at the boundary |
+| --- | --- | --- |
+| `x + width >= screen[2]` | **8** submenus | keeps the main rule's x; a `>=` flips it left |
+| `y + height >= screen[3]` | `Plugins ▸ Labkit ▸ Macro Recordable`, in 6 rounds | keeps the main rule's y |
+| `y <= screen[1]` | **4** submenus | keeps the *mirror* at y=0; a `<=` clamps to the monitor's bottom |
+
+So all three comparisons are strict, measured rather than argued from symmetry. The 8 are
+`Analyze ▸ Local Thickness`, `Help ▸ About Plugins`, `Help ▸ Examples`,
+`Help ▸ Examples ▸ JavaScript`, `Help ▸ Examples ▸ Macro`, `Plugins ▸ Examples`, `Plugins ▸ HDF5`
+and `Plugins ▸ Macros`; the 4 are `Edit ▸ Selection`, `File ▸ Save As`,
+`Help ▸ Examples ▸ JavaScript` and `Plugins ▸ Process`. **`Help ▸ Examples ▸ JavaScript` parked at
+1609,539 settles two of the three at once**, at (2382, 0): its right edge lands on 2560 and its
+mirror lands on 0.
+
+### The two controls ride inside the sweep
+
+Not appeals to a file taken months ago, which is the difference between a control and a hope:
+
+- **The first park is the reference park**, so that round has to reproduce
+  `menu-geometry-driven.tsv`. All **115 of 115** origins do. That is what says moving somebody
+  else's top-level window with `SetWindowPos` is the same move `ij.setLocation` made — if AWT and
+  Win32 disagreed about where the frame was, every park below would be measuring an offset desktop
+  while agreeing with itself.
+- **A popup's size is a property of the tree, not of the park.** Zero popups changed size across
+  six rounds or against the driven reference — 115 popups agreeing six times, which is also a
+  re-take of the drift check (`docs/agents/measuring.md`).
+
+And the launch cost what #110's did: `IJ_Prefs.txt` md5 `e5e5f086ca8d58959b6ae07f12aa388b` before
+and after, every park landing on the exact pixel it was asked for, no popup lost, no drop-down
+misidentified.
+
 ## 7. Four hazards, each of which cost a pass
 
 - **The launch's fifteen minutes is the budget, not the operator's patience.**
@@ -596,10 +696,11 @@ invites whichever reading is nearest to hand:
 - The third branch has **one Fiji specimen**, `Plugins`, and the rule now follows it. What
   separates AWT's drop-down from our own probe's is still unmeasured — §2a says what it is not
   and §2b what would settle it.
-- **One parked position.** All eight drop-downs were measured with the frame at `1552,1137`, so
-  the below-branch has one specimen (`Window`), the fits-neither branch has one (`Plugins`) and
-  the two horizontal clamps have none from Fiji — they remain the probe's, as
-  `dropdown_origin`'s docstring says.
+- **One parked position, for the eight *drop-down* origins.** `menu-geometry-bar.tsv`'s eight were
+  measured with the frame at `1552,1137`, so the below-branch has one specimen (`Window`) and the
+  fits-neither branch one (`Plugins`). §6d parks the frame six times and holds `submenu_origin` to
+  all of it, but it does not re-open the drop-down question: `dropdown_origin`'s two horizontal
+  clamps are #108's driven sweep's and its third-branch slide is still the mouse's alone.
 - **One monitor, 2560×1440 at 100%.** Nothing here exercises the scroll clamp, and the second
   screen at 150% is untouched.
 - **`File ▸ Open Recent`'s width is still not assertable from anything committed.** Its fifteen
@@ -612,14 +713,15 @@ invites whichever reading is nearest to hand:
   person, which is why #73's four `NOT REACHED` rows and its expired popup stay as they are.
   What is asserted about the *shipping* gesture is therefore eight origins and 110 corroborated
   popups, and it will stay eight until somebody sits down again.
-- **Two of `submenu_origin`'s six combinations have no specimen**, and the horizontal `>` is not
-  settled — §6c. All five arms are reached and every one of the 210 origins agrees with the rule;
-  what is unevidenced is what Windows does when a submenu runs out of room on *both* axes,
-  whether a submenu landing exactly on the monitor's right edge flips, and whether a mirror
-  landing exactly on the monitor's top is clamped. None of the three is reachable from this tree
-  at this parked position, so all three wait on `tools/menupopup.py --submenu`.
+- ~~**Two of `submenu_origin`'s six combinations have no specimen**, and the horizontal `>` is not
+  settled.~~ **All six are measured and all three comparisons are settled** — §6d, by parking the
+  frame at the pixel that makes each specimen exist. What is left is one monitor's worth: every
+  reading here is against a 2560×1440 screen at 100% whose top-left is the desktop's origin, so
+  `screen[1]` and `screen[3]` have only ever been 0 and 1440.
 - **The submenu origins are Windows' against the rule, not PyFiji's against Windows.** §6c
   asserts that `pyfiji.ui.menu` would *consult* the rule on all 107 rather than falling back to
   Qt's own answer, which is a weaker thing than asserting where Qt put them. Where Qt agrees with
   Windows by accident — which `submenu_origin`'s docstring records for the arm #24 added — is
-  still not visible from anything committed.
+  still not visible from anything committed. **And the parks do not widen that half at all**:
+  PyFiji's own window is not parked, so its tree still reaches four of the six cells and the two
+  §6d added are arms the rule is now measured in and PyFiji cannot get to.
