@@ -2231,6 +2231,30 @@ finding, and it names the subject. The fix is not "reset between runs" but **bui
 state once and pass it in** — a function that quietly re-derives an expensive thing is a function
 that will be called twice, and the second call is the one nobody checks.
 
+**The seventy-first caution: a rule's docstring lists its arms, the code lists its conditions,
+and the number of branches is the product.**
+[#111](https://github.com/aseeber/PyFiji/issues/111). `submenu_origin`'s table has four rows and
+reads as four branches; the function is two independent `if`s, so it has **six** combinations and
+Fiji's tree reaches four. Nothing in 210 measured submenu origins runs out of room to the right
+*and* below, so *all four branches hold* was a claim about arms, and the two interaction cells had
+never been seen by anything. Count the product before believing a coverage claim.
+
+Its harder half is about the specimens themselves. **A boundary specimen can be structurally
+silent, and a census that classifies by re-testing the condition cannot tell.** Sixteen of those
+readings are one-item popups, which are exactly `POPUP_ITEM_H + 2 × POPUP_CLIENT_INSET` tall and
+hang off a 26 px row — so the main rule and its vertical mirror return the *same pixel*, by
+construction, however Windows places them. Classifying by which formula produced the answer says
+so; re-testing `y + height > screen[3]` would have counted all sixteen as evidence for the main
+rule, and a test written on the one whose slack is zero would have claimed to settle `>` against
+`>=` while passing under either. It is the forty-fourth caution's circularity in a new place: not
+identifying a *subject* with the rule under test, but identifying which *branch* of the rule ran
+with the rule under test, and a census derived from the conditions it is auditing agrees with
+itself.
+
+And the two questions are not the same question. `Plugins ▸ Labkit ▸ Macro Recordable`'s *arm* is
+ambiguous and it still settles the condition, because a `>=` sends it down a formula neither of its
+coinciding arms uses. Ambiguous-arm and no-evidence are different verdicts; report both.
+
 **Slice** — one real workflow belonging to one real teammate, chosen as the unit
 of work PyFiji must make run end to end. **A slice does not define scope**
 ([#2](https://github.com/aseeber/PyFiji/issues/2)): the goal is all of Fiji's

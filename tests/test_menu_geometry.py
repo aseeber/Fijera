@@ -1551,3 +1551,484 @@ def test_write_bar_stamps_the_gesture_on_every_row_of_the_file(tmp_path):
     rows = list(csv.DictReader(io.open(path, encoding="utf-8"), delimiter="\t"))
     assert {r["gesture"] for r in rows} == {"click"} == {mt.CLICKED}
     assert mt.CLICKED != mt.DRIVEN, "two gestures, so two strings"
+
+
+# ======================================================================================
+# THE 210 SUBMENU ORIGINS, AND WHICH OF THE RULE'S ARMS FIJI REACHES ([#111])
+# ======================================================================================
+# Both references carry an `at_x`/`at_y` for every popup, and until #111 **nothing read
+# either column below the menu bar**: the eight drop-down origins are held to
+# `dropdown_origin` in `menu-geometry-bar.tsv`, and the 107 submenu origins under them were
+# compared to nothing at all. So `submenu_origin` sat where `popup_width` sat before #73 --
+# arms fitted to two or three specimens each, with a tree of unexamined evidence in the same
+# files. No launch was owed: 210 readings, already committed, already measured twice.
+#
+# [#111]: https://github.com/aseeber/PyFiji/issues/111
+# ======================================================================================
+
+#: Submenus per reference: 111 - 8 drop-downs = 103 clicked, 115 - 8 = 107 driven. **Not 107
+#: each**, which is what #111 was raised saying: the clicked round never reached `Plugins ▸
+#: Multiview Reconstruction ▸ Batch Processing`, so four of its submenu origins do not exist
+#: to be read. 210 readings, not 214.
+SUBMENU_ORIGINS = {mt.GEOMETRY: 103, mt.DRIVEN_GEOMETRY: 107}
+
+#: Every arm's specimen count, per axis, in **both** references -- the x arms first. The two
+#: numbers that differ between the files are `right` and `down`, by the four popups only the
+#: driven round reached; every fallback arm has exactly the same specimens in both.
+ORIGIN_CENSUS = {
+    mt.GEOMETRY: {"right": 94, "flip-left": 9,
+                  "down": 75, "up": 7, "monitor-bottom": 4, "ambiguous": 17},
+    mt.DRIVEN_GEOMETRY: {"right": 98, "flip-left": 9,
+                         "down": 79, "up": 7, "monitor-bottom": 4, "ambiguous": 17},
+}
+
+#: The combinations of the two axes' arms that **no popup in Fiji's tree reaches**. All five
+#: arms have specimens, and the interaction between them has none: nothing that runs out of
+#: room to the right also runs out of room below. So `submenu_origin`'s two `if`s are
+#: evidenced independently and never together.
+NO_SPECIMEN = {("flip-left", "up"), ("flip-left", "monitor-bottom")}
+
+#: The one popup whose reading tells `>` from `>=` on the vertical test, in both references.
+STRICTNESS_SPECIMEN = "Plugins > Labkit > Macro Recordable"
+
+#: The 32 px popup that cannot: one item, so it is exactly `POPUP_ITEM_H + 2 *
+#: POPUP_CLIENT_INSET` tall, and it ends on the monitor's bottom edge -- which makes all three
+#: of the y formulas the same pixel.
+SILENT_BOUNDARY_SPECIMEN = "Plugins > Scripting"
+
+
+def _origin_cases(geometry, rows_path):
+    """`{index_path: (name, parent, item, size, screen, measured_at)}` for one reference."""
+    popups, rows, _unreached = mt.read_reference(REPO / geometry, REPO / rows_path)
+    out = {}
+    for index_path in popups:
+        if "." not in index_path:
+            continue
+        case = mt.origin_case(popups, rows, index_path)
+        if case is not None:
+            out[index_path] = (popups[index_path]["path"],) + case
+    return out
+
+
+def _both_references():
+    return ((mt.GEOMETRY, mt.ROWS), (mt.DRIVEN_GEOMETRY, mt.DRIVEN_ROWS))
+
+
+@pytest.mark.parametrize("geometry,rows_path", _both_references())
+def test_every_submenu_origin_in_both_references_is_where_submenu_origin_says(geometry,
+                                                                             rows_path):
+    """The rule against Windows on 210 readings, having been fitted to about six.
+
+    #23 measured `submenu_origin` on a handful of specimens and #24 added its third arm on two
+    more. What was in the same files all along is where Windows put **every** submenu in Fiji's
+    tree, twice over, and this is that comparison: the parent popup's window rect, the parent
+    item's row rect and the child's granted size, all read off the reference, against the
+    child's recorded `at_x`/`at_y`.
+
+    It is the same shape as #73's width finding — a rule fitted to a few specimens held to a
+    whole tree — and it comes out the same way: **no disagreements, on either instrument.**
+
+    Cheap in a way that is worth naming: no Fiji, no Qt, no install and no launch. Everything
+    this asserts was paid for by #73's eight clicks and #110's one AFK round.
+    """
+    cases = _origin_cases(geometry, rows_path)
+    assert len(cases) == SUBMENU_ORIGINS[geometry]
+    bad = {name: (fm.submenu_origin(parent, item, size, screen), at)
+           for name, parent, item, size, screen, at in cases.values()
+           if fm.submenu_origin(parent, item, size, screen) != at}
+    assert bad == {}
+    # Fitted to about six specimens, held to a hundred: the count is the claim, so it is
+    # asserted rather than left as the length of an empty dict.
+    assert sum(SUBMENU_ORIGINS.values()) == 210
+
+    # And the tool's own verdict, over the real files, with nothing skipped. The eight
+    # drop-downs are excluded by having no parent *popup* — which is a fact about the bar and
+    # not a failure to reach anything, so sweeping them would print eight `NOT COMPARED` rows
+    # that read as holes in a complete round.
+    printed = io.StringIO()
+    assert mt.report_origins({}, out=printed, geometry=str(REPO / geometry),
+                             rows_path=str(REPO / rows_path)) is True
+    assert f"{SUBMENU_ORIGINS[geometry]} submenu origins" in printed.getvalue()
+    assert "NOT COMPARED" not in printed.getvalue()
+    assert "0 disagreements" in printed.getvalue()
+
+
+@pytest.mark.parametrize("geometry,rows_path", _both_references())
+def test_all_five_arms_have_specimens_and_two_combinations_have_none(geometry, rows_path):
+    """Which branches Fiji actually reaches — the half of #111 a green comparison cannot say.
+
+    *No disagreements* over 107 popups is compatible with a rule whose fallbacks are never
+    taken, so the census is the answer and the zeroes in it are findings. Fiji reaches **all
+    five arms**: 9 submenus have no room to the right, 7 none below, and 4 neither below nor
+    above — the arm #24 added because `File ▸ Import` lands there, which turns out to have four
+    tree specimens rather than the two it was measured on.
+
+    **And two combinations have no specimen at all.** `submenu_origin` is two independent `if`s,
+    so what its docstring's four-row table describes is really a 2x3 product, and nothing in
+    Fiji's tree runs out of room on both axes at once. The vertical fallbacks are evidenced only
+    while the horizontal one is not taken, which is a narrower claim than *all four branches
+    hold* and is the honest one.
+    """
+    counts = {arm: 0 for arm in ORIGIN_CENSUS[geometry]}
+    combinations = set()
+    for _name, parent, item, size, screen, _at in _origin_cases(geometry,
+                                                                rows_path).values():
+        arms = mt.origin_arms(parent, item, size, screen)
+        combinations.add(arms)
+        for arm in dict.fromkeys(arms):
+            counts[arm] += 1
+    assert counts == ORIGIN_CENSUS[geometry]
+    assert {(x, y) for x in mt.ORIGIN_X_ARMS for y in mt.ORIGIN_Y_ARMS} - combinations \
+        == NO_SPECIMEN
+    # Every arm named in the module's own tuples is reached, and no arm outside them is: a
+    # sixth formula would have to be argued for rather than appearing in a count.
+    assert set(mt.ORIGIN_X_ARMS + mt.ORIGIN_Y_ARMS + ("ambiguous",)) == set(counts)
+    assert all(counts[arm] for arm in mt.ORIGIN_X_ARMS + mt.ORIGIN_Y_ARMS)
+
+
+@pytest.mark.parametrize("geometry,rows_path", _both_references())
+def test_sixteen_submenus_cannot_evidence_the_vertical_flip_however_windows_places_them(
+        geometry, rows_path):
+    """The 17 `ambiguous` readings, and 16 of them are silent **by construction**.
+
+    A one-item popup is `POPUP_ITEM_H + 2 * POPUP_CLIENT_INSET` = 32 px tall and hangs off a
+    26 px row, so *item top - inset* and *item bottom + inset - height* are the same pixel: the
+    popup is exactly as tall as its own parent item plus the two frames. Fifteen submenus in
+    this tree are that shape, `Plugins ▸ Scripting` is a sixteenth that also ends on the
+    monitor's bottom edge so all **three** y formulas coincide, and one more —
+    `Plugins ▸ Labkit ▸ Macro Recordable` — happens to end there at 110 px tall.
+
+    Why it matters that the census says so instead of taking the first match: sixteen popups
+    would otherwise have been counted as evidence for the main rule while being unable to
+    contradict the mirror, and the count of specimens for `down` would have read 91 rather
+    than 75. A witness that cannot distinguish two answers is silent, not wrong — the same
+    thing `which_bar_item`'s `shape` arm is careful about one file over.
+    """
+    inset, silent = fm.POPUP_CLIENT_INSET, {}
+    for name, parent, item, size, screen, _at in _origin_cases(geometry,
+                                                               rows_path).values():
+        if mt.origin_arms(parent, item, size, screen)[1] != "ambiguous":
+            continue
+        ys = mt.origin_formulas(parent, item, size, screen)[1]
+        silent[name] = tuple(sorted(k for k, v in ys.items()
+                                    if v == fm.submenu_origin(parent, item, size,
+                                                              screen)[1]))
+        assert not mt.origin_discriminates(parent, item, size, screen)[1]
+    assert len(silent) == ORIGIN_CENSUS[geometry]["ambiguous"] == 17
+    assert sum(1 for v in silent.values() if v == ("down", "up")) == 15
+    assert silent[SILENT_BOUNDARY_SPECIMEN] == ("down", "monitor-bottom", "up")
+    assert silent[STRICTNESS_SPECIMEN] == ("down", "monitor-bottom")
+    # The 32 px height is the mechanism, not a coincidence of this install: it is the item
+    # height and the two frames, so the coincidence follows from the size rules themselves.
+    assert fm.POPUP_ITEM_H + 2 * inset == 32
+    assert all(size[1] == 32 for name, _p, _i, size, _s, _a
+               in _origin_cases(geometry, rows_path).values()
+               if silent.get(name) == ("down", "up"))
+
+
+@pytest.mark.parametrize("geometry,rows_path", _both_references())
+def test_the_reference_settles_the_vertical_comparison_and_not_the_horizontal_one(
+        geometry, rows_path):
+    """`>` against `>=`, asked of both axes by running the mutant over all 210 readings.
+
+    A rule tested only on cases that miss by hundreds of pixels has not been tested where it
+    could be wrong, so this is the boundary question asked directly: swap one comparison, keep
+    everything else, and count what stops agreeing with Windows.
+
+    **The vertical test is strict, and one popup in the whole tree says so.**
+    `Plugins ▸ Labkit ▸ Macro Recordable` ends exactly on the monitor's bottom edge, so a `>=`
+    sends it to the mirror and 78 px up from where Windows put it. That it is *also* one of the
+    two readings whose **arm** is ambiguous is the interesting part: arm-ambiguity and
+    condition-evidence are different questions, and a census that only counted discriminating
+    arms would have called this boundary unevidenced.
+
+    **The horizontal test is not settled and this is where that is recorded.** No submenu in
+    the tree lands on the monitor's right edge — the tightest fit is 45 px and the tightest
+    overflow 28 — so a `>=` there agrees with all 210 readings. It stays a residue rather than
+    a claim; `menupopup.py --submenu` is what could measure it.
+    """
+    def variant(parent, item, size, screen, loose_x=False, loose_y=False):
+        width, height = size
+        inset = fm.POPUP_CLIENT_INSET
+        x = item[2] - inset
+        if (x + width >= screen[2]) if loose_x else (x + width > screen[2]):
+            x = parent[0] + inset - width
+        y = item[1] - inset
+        if (y + height >= screen[3]) if loose_y else (y + height > screen[3]):
+            y = item[3] + inset - height
+            if y < screen[1]:
+                y = screen[3] - height
+        return x, y
+
+    cases = _origin_cases(geometry, rows_path)
+    killed = {}
+    for axis in ("loose_x", "loose_y"):
+        killed[axis] = sorted(
+            name for name, parent, item, size, screen, at in cases.values()
+            if variant(parent, item, size, screen, **{axis: True}) != at)
+    assert killed["loose_y"] == [STRICTNESS_SPECIMEN]
+    assert killed["loose_x"] == [], "no specimen on the monitor's right edge, in either file"
+    # The mutant is a real one: with both comparisons left strict it agrees everywhere, so the
+    # kill above is the `>=` and not the rewrite.
+    assert all(variant(parent, item, size, screen) == at
+               for _n, parent, item, size, screen, at in cases.values())
+    # And the slack the tightest discriminating readings leave, which is what "not settled"
+    # means quantitatively rather than as an absence.
+    slack = {name: mt.origin_slack(parent, item, size, screen)
+             for name, parent, item, size, screen, _at in cases.values()
+             if all(mt.origin_discriminates(parent, item, size, screen))}
+    assert min(abs(s[0]) for s in slack.values()) >= 28
+    assert min(abs(s[1]) for s in slack.values()) == 2
+
+
+def test_the_gesture_tightens_the_horizontal_bracket_by_the_same_62_px():
+    """A second thing the pair of references buys, and it is about the *rule* this time.
+
+    `Plugins` and its fifty submenus sit 62 px further left when the drop-down is opened by
+    message, so every one of them is 62 px further from the monitor's right edge — which means
+    the driven reference brackets the horizontal `>` more tightly than the clicked one does, by
+    exactly that number. `Plugins ▸ Stitching ▸ deprecated` overflows by 90 px under a finger
+    and by 28 under a message.
+
+    Neither instrument reaches the edge, so this does not settle the comparison; it says the AFK
+    round is strictly better evidence about it, which is not a thing #73's single instrument
+    could have said either way.
+    """
+    tightest = {}
+    for geometry, rows_path in _both_references():
+        overflowing = [(mt.origin_slack(p, i, s, m)[0], name)
+                       for name, p, i, s, m, _at in _origin_cases(geometry,
+                                                                  rows_path).values()
+                       if mt.origin_slack(p, i, s, m)[0] < 0]
+        tightest[geometry] = max(overflowing)
+    assert tightest[mt.GEOMETRY] == (-90, "Plugins > Stitching > deprecated")
+    assert tightest[mt.DRIVEN_GEOMETRY] == (-28, "Plugins > Stitching > deprecated")
+    assert (tightest[mt.DRIVEN_GEOMETRY][0] - tightest[mt.GEOMETRY][0]
+            == PLUGINS_RULE_OFFSET == 62)
+
+
+def test_the_horizontal_flip_survives_open_recent_changing_its_mind():
+    """#111's own worry, measured: the flip-left arm does not rest on one expiring popup.
+
+    `File ▸ Open Recent`'s width is a reading of somebody's recent-file list, and it changed
+    arm between the two rounds — 1229 px wide it did not fit right of `File` and Windows flipped
+    it to x=334; 780 px wide it fits and lands at 1773. So the ticket asked whether the arm's
+    only specimen was the one piece of evidence in the tree that expires without anybody
+    touching the repo.
+
+    It is not. **Nine specimens in each reference, eight of them the same eight**, none of them
+    a preferences reading: seven `Plugins` submenus deep on the right of the screen, plus
+    `Help ▸ Examples`' two. The clicked file's ninth is `Open Recent` and the driven file's is
+    `Plugins ▸ Multiview Reconstruction ▸ Batch Processing`, which the clicked round never
+    reached — so the two files lose and gain a specimen for entirely unrelated reasons and both
+    still carry nine.
+    """
+    flipped = {}
+    for geometry, rows_path in _both_references():
+        flipped[geometry] = {name for name, p, i, s, m, _at
+                             in _origin_cases(geometry, rows_path).values()
+                             if mt.origin_arms(p, i, s, m)[0] == "flip-left"}
+    clicked, driven = flipped[mt.GEOMETRY], flipped[mt.DRIVEN_GEOMETRY]
+    assert len(clicked) == len(driven) == 9
+    assert len(clicked & driven) == 8
+    assert clicked - driven == {"File > Open Recent"}
+    assert driven - clicked == {UNREACHED_ROOT}
+    assert not any(p in mt.EXPIRES_WITH_THE_PREFERENCES for p in clicked & driven)
+
+
+def test_the_fifty_submenus_that_slid_with_plugins_are_derived_and_not_fitted():
+    """The cascade hazard, turned into the strongest thing this comparison says.
+
+    A submenu's origin is relative to its parent, so #110's finding that `Plugins` slides 62 px
+    and all fifty submenus under it follow is the mechanism working — and it is also the failure
+    mode #111 was warned about: a comparison that got one parent wrong would report fifty
+    disagreements and bury whichever one was real.
+
+    Neither reference reports any. Every one of the fifty is placed by the rule from **its own
+    parent's** slid rect, in both files, so the 62 px cascade is *derived* rather than fitted:
+    the same rule, fed the same tree in two positions, reproduces 50 different origins in each.
+    """
+    under_plugins = {}
+    for geometry, rows_path in _both_references():
+        cases = _origin_cases(geometry, rows_path)
+        under_plugins[geometry] = {k: v for k, v in cases.items() if k.startswith("5.")}
+        assert all(fm.submenu_origin(p, i, s, m) == at
+                   for _n, p, i, s, m, at in under_plugins[geometry].values())
+    shared = set(under_plugins[mt.GEOMETRY]) & set(under_plugins[mt.DRIVEN_GEOMETRY])
+    assert len(shared) == 50
+    moved = {under_plugins[mt.DRIVEN_GEOMETRY][k][-1][0]
+             - under_plugins[mt.GEOMETRY][k][-1][0] for k in shared}
+    assert moved == {-PLUGINS_RULE_OFFSET}, "one dx for all fifty, and the rule found each"
+
+
+@pytest.mark.parametrize("geometry,rows_path", _both_references())
+def test_pyfiji_would_consult_the_rule_on_every_one_of_these_submenus(geometry, rows_path):
+    """The second of the three things a disagreement could have meant, ruled out in advance.
+
+    `pyfiji.ui.menu._windows_origin` returns `None` — leaving Qt's own answer standing — for a
+    computed position off the monitor's top or left, because nothing has measured a popup wider
+    than the monitor. So a rule that is right and a popup that is placed wrongly are compatible,
+    and the difference is whether PyFiji reaches the rule at all.
+
+    It does, on all of them: no origin in either reference is off the monitor's top-left, so
+    `_clamped` declines none of the 210 and none of these popups is Qt's answer by default. The
+    third possibility — Qt agreeing with Windows by accident, which the docstring records for
+    the arm #24 added — is not visible from here either way, and nothing in this file claims it.
+    """
+    for name, parent, item, size, screen, _at in _origin_cases(geometry,
+                                                               rows_path).values():
+        x, y = fm.submenu_origin(parent, item, size, screen)
+        assert (x >= screen[0] and y >= screen[1]), name
+
+
+def test_origin_case_pairs_parent_to_child_by_index_path_and_never_by_label():
+    """The pairing, on a reference built to break a label-keyed one.
+
+    Two submenus of the same parent with the **same label** at different indices is not a
+    hypothetical: `Plugins` has ij1's 23-row `Utilities` at index 2 and Fiji's 8-row one at
+    index 36, and #110 measured 50 moved popups instead of 51 by keying on the label. So the
+    parent is the index path's own prefix and the parent item is that popup's row at the last
+    component — the walk's own keying, owing nothing to a label and nothing to geometry.
+
+    Also the arithmetic, which is the one place this function could be quietly wrong: the item
+    rect is the parent's `at` plus its `inset` plus the client-relative row, and the parent
+    rect is `at` plus `win_*` and **not** `client_*`, because the horizontal mirror takes the
+    parent's *window* left edge.
+    """
+    popups = {"5": dict(at_x="100", at_y="200", inset_x="3", inset_y="3",
+                        win_w="216", win_h="500", client_w="210", client_h="494",
+                        mon_l="0", mon_t="0", mon_r="2560", mon_b="1440", path="Plugins"),
+              "5.2": dict(at_x="313", at_y="223", win_w="90", win_h="84",
+                          path="Plugins > Utilities"),
+              "5.36": dict(at_x="313", at_y="483", win_w="70", win_h="58",
+                           path="Plugins > Utilities")}
+    rows = {"5": [dict(idx=str(i), kind="item", x="0", y=str(26 * i), w="210", h="26")
+                  for i in range(40)]}
+    first = mt.origin_case(popups, rows, "5.2")
+    second = mt.origin_case(popups, rows, "5.36")
+    assert first[1] == (103, 255, 313, 281), "row 2 of the parent's client, on screen"
+    assert second[1] == (103, 1139, 313, 1165), "row 36, and not row 2 again"
+    assert first[0] == second[0] == (100, 200, 316, 700), "the parent's WINDOW rect"
+    assert (first[2], first[4]) == ((90, 84), (313, 223))
+    # A submenu whose parent was never reached has no origin to compare -- the clicked
+    # reference's four, and the reason this returns None instead of inventing a parent.
+    assert mt.origin_case(popups, rows, "5.23.0") is None
+    # ...and so does one whose parent was reached but whose row is not in the file.
+    assert mt.origin_case(popups, {"5": rows["5"][:3]}, "5.36") is None
+
+
+def test_origin_arms_reads_the_answer_rather_than_re_testing_the_condition():
+    """Why the census is not a mirror of the code it is measuring.
+
+    Each arm is one formula, so the arm taken is whichever formula produced the coordinate
+    returned. Re-testing `x + width > screen[2]` here would have made the census restate the
+    branch conditions, and the `>=` mutant would then move the census and the rule together
+    and be invisible — the circularity `menu-geometry.md` §2c is about, in the small.
+
+    So: a case placed by the main rule with a mutated `submenu_origin` reports the arm the
+    *mutant* took, not the arm the condition says it should have.
+    """
+    parent, item, screen = (100, 200, 316, 700), (103, 255, 313, 281), (0, 0, 2560, 1440)
+    assert mt.origin_arms(parent, item, (90, 84), screen) == ("right", "down")
+    # No room to the right: 2500 + 90 > 2560, so the window's right edge takes the parent's
+    # client left. No room below either would be the pair with no specimen in Fiji's tree.
+    assert mt.origin_arms((2400, 200, 2540, 700), (2403, 255, 2500, 281),
+                          (90, 84), screen) == ("flip-left", "down")
+    assert mt.origin_arms(parent, (103, 1200, 313, 1226), (90, 300), screen) \
+        == ("right", "up")
+    # Taller than the room above it as well, so the mirror lands off the monitor's top and the
+    # clamp takes over -- the arm #24 added, with `File ▸ Import`'s shape.
+    assert mt.origin_arms(parent, (103, 1400, 313, 1426), (90, 1430), screen) \
+        == ("right", "monitor-bottom")
+    # Two formulas, one pixel: a 32 px popup off a 26 px row, which is 16 of the tree's.
+    assert mt.origin_arms(parent, item, (90, 32), screen) == ("right", "ambiguous")
+    assert mt.origin_discriminates(parent, item, (90, 32), screen) == (True, False)
+    assert mt.origin_discriminates(parent, item, (90, 84), screen) == (True, True)
+
+
+def test_report_origins_names_the_popup_and_fails_when_the_rule_disagrees(tmp_path):
+    """The reporting decision: a disagreement is a named row and a false verdict.
+
+    Driven as a function because the assertion above can only ever pass — there are no
+    disagreements — so the branch that *reports* one has no specimen in the repository and
+    would be a mutant otherwise. Two popups written by hand, one of them 4 px from where the
+    rule puts it.
+    """
+    geometry, rows_path = tmp_path / "g.tsv", tmp_path / "r.tsv"
+    header = "\t".join(mt.GEOMETRY_COLUMNS)
+
+    def row(index_path, path, at, size, join="ok"):
+        values = dict(index_path=index_path, path=path, join=join, depth="1", rows="1",
+                      items="1", separators="0", win_w=str(size[0]), win_h=str(size[1]),
+                      client_w=str(size[0] - 6), client_h=str(size[1] - 6), inset_x="3",
+                      inset_y="3", at_x=str(at[0]), at_y=str(at[1]), mon_l="0", mon_t="0",
+                      mon_r="2560", mon_b="1440", scrolled="no")
+        return "\t".join(values[c] for c in mt.GEOMETRY_COLUMNS)
+
+    # Row 0 of `File`'s client is (103, 203)-(313, 229) on screen, so the rule puts `New` at
+    # (310, 200) and `Import`, one row down, at (310, 226). `Import`'s is written 4 px out.
+    # `9.0`'s parent is not in the file at all, which is the hole `read_reference`'s docstring
+    # describes: a reference written before the `parent not reached` row existed has three.
+    # It is a named row rather than a silent omission, and rather than a comparison against a
+    # parent rect somebody invented.
+    io.open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
+        header, row("0", "File", (100, 200), (216, 500)),
+        row("0.0", "File > New", (310, 200), (90, 84)),
+        row("0.1", "File > Import", (310, 230), (90, 84)),
+        row("9.0", "Nowhere > Orphan", (10, 10), (90, 84))]) + "\n")
+    io.open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join(
+        ["\t".join(mt.ROW_COLUMNS)]
+        + ["\t".join(("0", str(i), "item", "0", str(26 * i), "210", "26"))
+           for i in range(2)]) + "\n")
+
+    out = io.StringIO()
+    assert mt.report_origins({}, out=out, geometry=str(geometry),
+                             rows_path=str(rows_path)) is False
+    printed = out.getvalue()
+    assert "File > Import" in printed and "1 disagreements" in printed
+    assert "File > New" not in printed.split("disagreements")[1]
+    assert "NOT COMPARED, parent never reached: Nowhere > Orphan" in printed
+    # The popup that agrees is still counted and still censused, so a green row is not
+    # silence: two origins compared, one arm named per axis, and the orphan is not one of them.
+    assert "2 submenu origins" in printed
+    # The arms nothing reached are marked on their own line, not only in the combinations
+    # summary -- asserted per line, because "NO SPECIMEN appears somewhere" passed with the
+    # per-arm marker deleted.
+    marked = {line.split()[1] for line in printed.splitlines() if "NO SPECIMEN" in line
+              and line.startswith(("  x ", "  y "))}
+    assert marked == {"flip-left", "up", "monitor-bottom"}
+    # A missing reference is a message and no verdict, like every other report here.
+    assert mt.report_origins({}, out=io.StringIO(), geometry=str(tmp_path / "nope.tsv"),
+                             rows_path=str(rows_path)) is None
+
+
+def test_check_runs_the_origin_sweep_over_both_references_before_the_qt_comparison(
+        monkeypatch):
+    """The wiring, which is a decision rather than plumbing.
+
+    The sweep needs no Qt, no install and no launch, so it belongs in the *unconditional* part
+    of `--check` rather than behind `--ijpath`: a machine with neither Fiji nor a display can
+    still hold the placement rule to 210 measured origins. And it runs over **both** references,
+    because #110 established that the gesture moves 51 popups — a rule that agreed with only one
+    of the two files would be a finding, and a sweep that read only one could not see it.
+
+    Driven with everything expensive stubbed, so this asserts the argument handling and nothing
+    else. A failing sweep also has to fail the command, which is the other half of being a gate.
+    """
+    calls = []
+    monkeypatch.setattr(mt, "tree_for", lambda ijpath=None, out=None: ({}, {}))
+    monkeypatch.setattr(mt, "predict", lambda tree, height=None: {})
+    monkeypatch.setattr(mt, "pyfiji_popups", lambda: (None, {}, {}))
+    monkeypatch.setattr(mt, "report_check", lambda *a, **k: True)
+    monkeypatch.setattr(mt, "report_origins",
+                        lambda paths, **k: calls.append(k["geometry"]) or True)
+    assert mt.main(["--check"]) == 0
+    assert calls == [mt.GEOMETRY, mt.DRIVEN_GEOMETRY]
+
+    calls.clear()
+    assert mt.main(["--origins"]) == 0, "and on its own, without the Qt half"
+    assert calls == [mt.GEOMETRY, mt.DRIVEN_GEOMETRY]
+
+    monkeypatch.setattr(mt, "report_origins", lambda paths, **k: False)
+    assert mt.main(["--origins"]) == 1, "a disagreeing sweep fails the command"
+    assert mt.main(["--check"]) == 1

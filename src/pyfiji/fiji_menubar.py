@@ -704,11 +704,14 @@ def submenu_origin(parent, item, size, screen):
     but their two `POPUP_CLIENT_INSET` frames. Both fallbacks are that rule mirrored —
     on the axis that ran out of room, the far edge takes the item's far edge:
 
-    ============================  ==================================================
-    no room to the right          submenu window right = parent's client left
-    no room below                 submenu client bottom = parent item's bottom
-    no room above it either       submenu window bottom = the monitor's bottom
-    ============================  ==================================================
+    ============================  ==============================================  =======
+    branch                        where it puts the popup                         Fiji
+    ============================  ==============================================  =======
+    room both ways                client top-left = the item's top-right              75
+    no room to the right          submenu window right = parent's client left           9
+    no room below                 submenu client bottom = parent item's bottom          7
+    no room above it either       submenu window bottom = the monitor's bottom          4
+    ============================  ==============================================  =======
 
     The third row was added by [#24](https://github.com/aseeber/PyFiji/issues/24) and it
     is not an edge case: it is where `File ▸ Import` lands. #23's cases never reached it,
@@ -718,6 +721,22 @@ def submenu_origin(parent, item, size, screen):
     a 53-item submenu (1384 px, which *fits* a 1440 monitor) whose parent item bottom was
     at y=347 went to y=**56**, and Fiji's own 70-item submenu, clamped to 1418, went to
     y=**22**. Both are `screen[3] - height`.
+
+    **The last column is Fiji's own tree, and it is what
+    [#111](https://github.com/aseeber/PyFiji/issues/111) added: all 107 submenu origins in
+    `docs/wayfinder/menu-geometry-driven.tsv` agree with this function, and 103 of them again
+    in the clicked reference.** That is 210 readings against a rule fitted to about six, so
+    the table's rows have stopped being cases and become branches with specimen counts — the
+    monitor-bottom clamp has four Fiji specimens now, not #24's two, and 75 + 9 + 7 + 4 leaves
+    the 17 readings where two of these formulas give the same pixel and the arm cannot be told
+    from the answer. `python tools/menutree.py --origins` is the sweep.
+
+    **What that table hides, and this sentence does not: the two `if`s below are
+    independent, so there are six combinations and Fiji reaches four.** Nothing in the tree
+    runs out of room to the right *and* below, so the vertical fallbacks are evidenced only
+    while the horizontal one is not taken. Nor does anything land on the monitor's right edge,
+    so the horizontal `>=` is unevidenced; the vertical one is settled, by
+    `Plugins ▸ Labkit ▸ Macro Recordable` alone. `docs/wayfinder/menu-geometry.md` §6c.
 
     Note the horizontal test is against the **monitor**, not the desktop: measured at
     x=2380 on a 2560-wide primary screen with a second screen continuing to 5120,
