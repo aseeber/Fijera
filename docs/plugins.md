@@ -1,0 +1,245 @@
+# Writing a PyFiji plugin
+
+PyFiji runs third-party Python plugins out of the same `plugins/` folder ImageJ and Fiji
+use. A plugin is a **directory** with a **`pyfiji.config`** in it:
+
+```
+<imagej dir>/plugins/
+    MyPlugin/
+        pyfiji.config
+        rows.py
+        helper.py
+```
+
+Drop it in, start PyFiji, and the rows the declaration names are on the menu bar. Nothing
+is compiled, nothing is registered anywhere else, and there is no plugin API to learn
+beyond this page.
+
+This document is the contract. It is stable in the sense the rest of this page explains,
+and the decision behind every rule here is
+[ADR 0020](adr/0020-python-plugin-contract.md).
+
+---
+
+## 1. The declaration
+
+`pyfiji.config` uses **ImageJ's `plugins.config` format**, unchanged. One row per line:
+
+```
+Menu>Submenu, "The Label", module.ClassName
+```
+
+* **`# comments`** are ignored, and so is any line shorter than three characters.
+* **`"-"`** in place of a label adds a separator.
+* **`"Label[K]"`** gives the row the accelerator `K`. An uppercase letter means the
+  shortcut is shifted, exactly as in ImageJ.
+* **`module.ClassName("an argument")`** passes that string to the row's `run`. One class
+  can serve many rows this way — it is how ImageJ's own `Converter` serves nine.
+
+The **label is used exactly as written**, between the quotes. No underscore is turned into
+a space, no extension is stripped, nothing is trimmed. (Fiji does all three to a *script
+file's name*, which is why `Examples/chess_.py` appears on its bar as `chess ` with a
+trailing space. A declared label is not a file name, so none of that applies.)
+
+### Where the row lands
+
+Three forms, and they are ImageJ's three:
+
+| The line starts with | Where the row goes |
+| --- | --- |
+| `Plugins>Name,` | `Plugins ▸ Name`, created if it does not exist |
+| `"` — no menu path at all | `Plugins ▸ <your directory's name>` |
+| anything else, e.g. `Image>Adjust,` | that menu path, created if it does not exist |
+
+**Any menu is allowed**, including `File` and `Image`. That is not an oversight: it is what
+`plugins.config` permits and what most of a real Fiji install actually does — 178 of one
+install's 397 declaration lines name a menu other than `Plugins`.
+
+A menu path is created if it is missing, so you do not have to know whether the submenu
+already exists.
+
+### Provenance
+
+Put your licence, author and version in `#` comments at the top, the way most ImageJ
+plugins do. PyFiji never parses them — there is no key for any of it, deliberately — but
+that is where a reader looks, and 86 of one install's 94 `plugins.config` files already do
+it.
+
+---
+
+## 2. The code
+
+Each declared row names a **class** in one of your modules. The last dot separates the
+module from the class:
+
+```python
+# rows.py
+from . import helper
+
+
+class Analyse:
+    def run(self, arg):
+        ...
+```
+
+* **Import your own modules relatively** — `from . import helper`, `from .util import x`.
+  Your directory is a Python package, so this works and needs no `__init__.py`.
+* **Your module names cannot collide with anything.** PyFiji imports your directory under
+  a private name of its own, so a module you call `utils` is yours alone — not PyFiji's,
+  not another plugin's.
+* **Your modules are imported when a row is clicked**, not at startup. PyFiji reads
+  `pyfiji.config` as bytes and never executes anything to build the menu bar, which is why
+  a startup with twenty plugins installed costs nothing and why a mistake in your code is
+  reported when someone clicks rather than at launch.
+
+### The one rule about the directory's name
+
+**No dot in it.** `MyPlugin`, `my plugin` and `smFRET` are all fine; `MyPlugin-1.0.0` is
+not, because Python reads the dot as a package boundary. PyFiji says so in the log and
+shows no rows for that directory, so the symptom is not mysterious — but it is easier to
+just not use one. (Put the version in a `#` comment instead.)
+
+### A filter instead of a command
+
+If your class declares `setup(self, arg, imp)` as well as `run(self, ip)`, PyFiji runs it
+through ImageJ's `PlugInFilterRunner` rather than calling `run` directly — the same
+distinction ImageJ draws between `PlugIn` and `PlugInFilter`. You do not declare which; the
+methods decide.
+
+---
+
+## 3. What the host gives you
+
+Import from `pyfiji.ij1` directly. There is no facade:
+
+```python
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+```
+
+**A name that transcribes an ImageJ name is one you can rely on.** `add_numeric_field`
+*is* `addNumericField`; PyFiji cannot rename it, because every name in `pyfiji.ij1` cites
+the ImageJ source it came from and a renamed method would break its own citation. So the
+surface only ever grows, and it grows toward an API that has been fixed for twenty years.
+
+That promise is against **ImageJ 1.54p**, not against PyFiji's version number — PyFiji's
+version counts how much of ImageJ is built, so it would tell you nothing about
+compatibility. A handful of names in those modules are PyFiji's own inventions and are
+*not* promised; they are listed in
+[ADR 0020's #102 addendum](adr/0020-python-plugin-contract.md).
+
+### Your dialog is yours
+
+Build a `GenericDialog` in your `run`, the way every ImageJ plugin does. `pyfiji.config`
+declares menu rows and nothing else — no parameters, no types, no validation.
+
+One thing worth knowing: `GenericDialog`'s macro keys are derived from your labels by
+cutting at the first space, so `Spot threshold:` and `Spot sigma:` both key on `spot` and
+get uniquified positionally. ImageJ's own fix works here: write `Spot_threshold:` and the
+key is `spot_threshold` while the displayed label is byte-identical, because the underscore
+is replaced with a space for display only.
+
+Do **not** pass `measure=` to `GenericDialog`. The host installs the text measurer; passing
+your own lays the dialog out in a font the application is not using, silently.
+
+### Your thread, and what happens if you crash
+
+Your row is an ordinary registered command, so a click gives you everything ImageJ gives its
+own commands:
+
+* you run on a **worker thread**, so the window stays live;
+* `IJ.show_status(...)` and `IJ.show_progress(...)` work, unmarshalled, from that thread;
+* `IJ.escape_pressed()` is reset before you start, and is yours to poll — **nothing
+  interrupts you if you don't**, exactly as in ImageJ;
+* if you raise, the status line is cleared, the progress bar is driven to full, the current
+  image is unlocked and your traceback goes to the log. You get ImageJ's own recovery for
+  free, which matters most if you die halfway through a loop.
+
+Nothing stops a plugin that never returns. ImageJ does not either, and Python cannot kill a
+thread at all. The rest of the application stays usable; what a hung plugin leaves behind is
+a stale status line, a part-drawn progress bar and a locked image.
+
+### Running without a display
+
+There is no headless mode and no key to declare one, but there **is** a display-free run,
+and it is ImageJ's own mechanism rather than a PyFiji feature:
+
+```python
+from pyfiji.ij1 import executer, macro
+
+macro.batch_mode = True                     # ImagePlus.show() registers, opens no window
+macro.set_options("spot=7 ")                # GenericDialog reads its fields from this
+executer.run("Your Row")                    # the synchronous door — see below
+```
+
+(`executer.run` is ImageJ's own `IJ.run` — it does not return until the command has
+finished. A click takes the other door and threads.)
+
+Both flags are per-thread in the same way ImageJ's are, so a display-free run has to go
+through **`executer.run(label)`** and not through a click: a click hands the work to a worker
+thread that has no options set. A click has a display anyway.
+
+---
+
+## 4. When something is wrong
+
+| What you did | What happens |
+| --- | --- |
+| declared a class that is not there | the row appears; clicking it says `Plugin or class not found: "rows.Whatever"` |
+| your module raises while importing | the row appears; clicking it logs your traceback |
+| declared a label some other row already has | your row is not added, and the log says which label collided |
+| put `pyfiji.config` in `plugins/` itself | ignored, with a log line — one declaration per plugin, inside the plugin |
+| put it two directories deep | not found; PyFiji looks exactly one level under `plugins/` |
+| dot in the directory name | no rows, with a log line saying why |
+
+The first two only surface on the click, and that is a consequence of PyFiji never executing
+your code to build a menu. The last four are reported at startup, because they produce no
+row and there would be nothing to click.
+
+**Nothing you declare can replace an existing row.** Plugins are read after everything else,
+so if your label is already taken, the existing row keeps it.
+
+---
+
+## 5. A complete example
+
+`plugins/Blobs/pyfiji.config`:
+
+```
+# Blobs — © 2026 Somebody. MIT.
+# Author: somebody@example.org
+# Version: 1.2
+Plugins>Blobs, "Count Blobs...", count.CountBlobs
+Plugins>Blobs, "-"
+Image>Adjust, "Blob Threshold...", count.CountBlobs("threshold")
+```
+
+`plugins/Blobs/count.py`:
+
+```python
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
+
+from . import scoring
+
+
+class CountBlobs:
+    def run(self, arg):
+        imp = WindowManager.current_image
+        if imp is None:
+            IJ.error("Count Blobs", "No image open.")
+            return
+        dialog = GenericDialog("Count Blobs")
+        dialog.add_numeric_field("Min_size:", 20, 0)
+        dialog.show_dialog()
+        if dialog.was_canceled():
+            return
+        minimum = dialog.get_next_number()
+        IJ.show_status("Counting...")
+        count = scoring.count(imp, minimum, threshold_only=(arg == "threshold"))
+        IJ.show_status(f"{count} blobs")
+```
+
+Three rows, one class, two modules, no registration and no build step.

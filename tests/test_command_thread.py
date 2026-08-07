@@ -229,6 +229,14 @@ def test_not_transcribed_escapes_the_synchronous_path_and_is_reported_on_the_thr
     thread there is no caller, and Python's default hook would print to stderr where
     nobody looks, so `_run_reporting` says it in words instead. Both halves asserted,
     because catching it in `run` would pass the second and silently break the first.
+
+    **The wording moved under [#99](https://github.com/aseeber/PyFiji/issues/99) and the
+    class below is why.** `Missing` is a stand-in this test invented, not one of ADR 0018's
+    three, so `report_shortfall`'s discriminator — the same test `command_survey.is_built`
+    makes — reads it as a **built** row that reached a gap, and says so. That is the right
+    reading of what the class actually is: it declares `run` and runs, and the thing that
+    is not transcribed is whatever `run` reached. `tests/test_plugins.py` holds the other
+    arm, where the factory really is a refusal and the sentence is unchanged.
     """
     class Missing:
         def run(self, _arg):
@@ -241,6 +249,12 @@ def test_not_transcribed_escapes_the_synchronous_path_and_is_reported_on_the_thr
 
     t = executer.do_command("Missing")
     t.join(5)
+    assert IJ.statuses[-1] == "Missing: ij1's SomeClass.someMethod (:123)"
+    assert any("reached something not transcribed" in m for m in IJ.logs)
+    # And the majority path from the same door, so this test still covers both wordings:
+    # a real refusal class names itself and keeps *"Not built yet"*.
+    executer.register("Missing", executer.NotBuilt, "ij.plugin.SomeClass")
+    executer.do_command("Missing").join(5)
     assert IJ.statuses[-1] == "Not built yet: Missing"
     assert any("is not transcribed" in m for m in IJ.logs)
 

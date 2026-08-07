@@ -844,3 +844,199 @@ invariant over whatever the package binds, so a module added later is covered by
   decides what the promise attaches to, not how PyFiji would ship.
 - **Whether a plugin may open a *refused* arm** — `IJ.getDirectory("temp")` is #96's one-line
   decision and §6 only makes the refusal catchable, not permitted.
+
+## Addendum, #99: the mechanism is built, and every decision it needed was already here
+
+[Build the plugin mechanism ADR 0020 specifies, from `pyfiji.config` to the
+click](https://github.com/aseeber/PyFiji/issues/99) is the execution of everything above.
+**The headline is that nothing above needed revising**: §1's directory, §2's discriminator,
+§3's name and format, §4's read-bytes-never-execute, §5's entry shape and ordinary commands,
+§6's three arms and §7's fixture tier all survived contact with a working reader. What
+follows is what the build had to *choose*, and three things it measured that reading could
+not have settled.
+
+The arm is `src/pyfiji/plugins.py`, the third-party document §195 asked for is
+[`docs/plugins.md`](../plugins.md), and `tests/test_plugins.py` holds 33 assertions across a
+temporary install per test and the committed synthetic one.
+
+### 1. The arm lives outside `ij1/`, and it runs last — which is the whole of the registry story
+
+`ui/main_window` calls `plugins.install(menus)` after every Fiji mechanism and immediately
+before `executer.register_menu_rows()`. Both halves of that position do work no code has to:
+
+- **A declared row registers its own command first**, so `register_menu_rows`' `if label in
+  COMMANDS: continue` leaves it alone and no refusal branch ever sees it. §5 predicted
+  exactly this — *"the guard written to make a second call safe turns out to be the whole
+  protection"* — and the ticket asked for it asserted rather than assumed, so
+  `test_a_plugin_registers_before_register_menu_rows_and_so_is_never_refused` pins both
+  directions: with the arm first the factory is `Declared`, and with the entry removed the
+  same row takes `NotIj1`.
+- **Running last means the arm cannot perturb a measured order.** `fiji_bridge`'s 103 rows
+  and `fiji_hooks`' five are readings of one install on one day; a plugin's rows are nobody's
+  measurement. It is also Fiji-shaped by accident: a `.py` reaches Fiji's bar through the
+  SciJava script service, which registers after ij1 has finished, which is why those rows sit
+  at the tail of their submenus too.
+
+`ij1/` may not import it, which is `fiji_bridge.install`'s rule from the same caller, so
+`menus` arrives as a parameter. A row goes on through **`menus.add_plug_in_item`** — ij1's own
+`addPlugInItem`, the function that writes a row *and* its command — so the accelerator
+bookkeeping, the plugin count and the command table are ij1's rather than reimplemented, and
+the only thing that differs is the string in the table.
+
+### 2. The entry shape is `plugin:<directory>/<dotted target>`
+
+Mirroring `script:<path inside the install>`: **relative**, so no home directory can leak into
+a refusal pasted into an issue, and carrying both halves the click needs. Two plugins
+declaring the same dotted target stay distinct because the directory is in the key.
+
+The bare dotted name was the obvious alternative and it fails on a measurement rather than on
+taste: `register_menu_rows` tests `entry.startswith("ij.")`, so a bare dotted name is
+indistinguishable from *any other class* and would take `NotIj1` — which is the exact
+mishandling this ADR's second Consequence says §5 exists to keep unreachable.
+
+**The parenthesised argument is supported, because §3's promise is the whole format.**
+`mod.Cls("arg")` is parsed by ij1's own rule — `endsWith("\")")` then `lastIndexOf("(\"")`,
+`Menus.java:634-637` — and 383 of this install's jar rows use it, for the reason `Converter`
+is registered nine times.
+
+### 3. A private parent package, and the directory name is unconstrained except for a dot
+
+A plugin directory is imported as `pyfiji._plugins.<directory>`, under a synthetic parent
+`plugins.py` owns. So **every `sys.modules` key a third party creates starts with that
+prefix** — a module called `stages` in one plugin cannot be the `stages` in another, and
+neither can collide with PyFiji's own. Intra-plugin imports are relative and no `__init__.py`
+is needed, because a directory without one is a namespace package.
+
+**Two probes inverted what the contract was about to promise.** The first was going to say the
+directory name must be a Python identifier. It does not: `importlib.import_module` does a
+filesystem lookup on the name, so `plugins/my plugin/` imports, so does `plugins/import/`, and
+a relative import *inside* them works — because a plugin never writes an `import` statement
+naming its own directory. The second found the single real exception: a **dot** is read as a
+package boundary, so `plugins/smFRET-1.0.0/` would be asked for as
+`pyfiji._plugins.smFRET-1`.
+
+That constraint was then checked against the target rather than argued about: **all 7
+subdirectories of this desktop's `plugins/` are plain identifiers**, none with a dot or a
+space. So it is a constraint Fiji's own install has never needed, and the answer is to state
+it and report it at discovery. Mangling the name was the alternative and it costs the thing
+the private parent is *for*, which is a traceback that says which plugin.
+
+A third probe result is worth recording because it decides a failure mode: a plugin module
+that raises at import leaves **nothing** in `sys.modules`, so a second click genuinely
+re-imports rather than serving a half-built module.
+
+### 4. Three sentences, and only one of them is the one §4 owed
+
+- **`Plugin or class not found: "<target>"`** — this ADR's third Consequence, now built.
+  ij1's words through `IJ.error` with one argument (`IJ.java:248-252`), so no title and no
+  macro abort. **ij1's underscore gate is not transcribed**, for ADR 0018 §3's reason: it
+  reports only `if (className.contains("_"))`, and a row enabled, clickable and completely
+  silent is worse than a row that is not there.
+- **A duplicate label leaves the first claimant alone, and says so once.** That is
+  `installJarPlugin`'s own `duplicateCommand` answer reached from outside, the way
+  `IJ1Helper.addCommand`'s `containsKey` guard is. Because the arm runs last, every host row
+  wins, so a plugin cannot shadow `File ▸ Open...`. The log line is the one divergence from
+  ij1's silence and it is deliberate: unlike ij1's case there is a third-party author to
+  tell, and §4 means this is the only moment PyFiji can tell them.
+- **A misplaced or dotted declaration is reported at discovery**, for the same reason
+  inverted. §4 forces every *other* failure onto the click; these two produce **no row at
+  all**, so there is nothing to click and silence would make them invisible. A
+  `pyfiji.config` in `plugins/` itself is §1's *one shared file per install* and is ignored.
+
+**Lookup failure and execution failure are deliberately different.** A module that is not
+*found* is a declaration a reader should fix; a module that raises while *executing* is the
+plugin failing, and gets ij1's `catch (Throwable)` recovery. `ModuleNotFoundError` is claimed
+only when `exc.name` is the module the declaration asked for — a plugin whose own
+`import numpy` fails raises the same class, and reporting *that* as `Plugin or class not
+found` would be a refusal naming the wrong gap.
+
+### 5. #71's label rule does not apply, and that is the answer rather than an omission
+
+[#71](https://github.com/aseeber/PyFiji/issues/71) measured what Fiji does to a **script
+path**: `_` to a space on every component, the real extension stripped, and no trim — which
+is why `Examples/chess_.py` is on Fiji's bar as `chess ` with a trailing space. A
+`pyfiji.config` label is **quoted text**, so `parse_plugin_item` takes what is between the
+quotes and nothing rewrites it. The ticket asked which, because the neighbouring `.py` rows on
+the bar were labelled by the other rule.
+
+**The directory's name is verbatim too**, which is a rule *not* firing where two neighbours do
+fire: `addLuts` and `autoGenerateConfigFile` both rewrite `_` to a space, and
+`getSubmenuName` does not. So the fixture's plugin directory is called `Fixture_Plugin` while
+its arm-1 lines declare `Plugins>Fixture Plugin`, and the two land in **two different
+submenus** — one artifact witnessing both readings, which one name could not.
+
+### 6. One thing `installJarPlugin` does that the arm does not, named rather than hidden
+
+**`addSorted` is not reproduced.** Its middle arm sets it so a pathless jar row is *inserted*
+in alphanumeric order; the flag is `Menus.addItem`'s insertion policy rather than part of the
+routing §6 names, it is module-private to `menus`, and reaching it from here would mean
+writing another module's private, which nothing in `src/` does.
+
+The cost is close to nil and the reason is measurable: `getSubmenuName` on a declaration one
+level down **always** names the directory, so arms 1 and 2 land in the same submenu and differ
+only in order, which an author sets by line order. `add_item`'s `addItemSorted` half — the one
+that inserts among the user's plugins at `userPluginsIndex` — is therefore unreachable from a
+plugin, and that is asserted rather than argued. The one input that reaches
+`getSubmenuName`'s `equals("plugins")` guard is a plugin directory literally called `plugins`;
+absurd, reachable, and written.
+
+**`addPluginSeparatorIfNeeded` *is* reproduced, and this arm is where it stops being inert.**
+`menuSeparators` is created one line before `installPlugins` (`Menus.java:261`), so every
+call above that line answers 0 and the props-built tree has no separator anybody has to
+account for. The plugin arm runs long after it, so the map is live: a row declared into a
+menu that already has items gets a **separator ahead of it**, and a row opening a fresh
+submenu does not, because `getItemCount() > 0` is the test. A plugin's row in `File ▸ Import`
+therefore sits below the same line a jar row does. A mutation pass is what surfaced it —
+deleting the call survived, because the arm test only asked whether the row arrived — which
+makes it the second instance in this ticket of `CONTEXT.md`'s fortieth caution inverted: a
+surviving mutant meant thin tests, not a dead line. The first was the `isfile` guard, whose
+absence would have logged a line per undeclared subdirectory, and six of this install's seven
+are undeclared.
+
+**Two lines survived the pass and are named rather than asserted**, per the thirty-ninth
+caution: the `length()>=3` floor, which cannot decide an answer because the shortest line that
+produces a row is `"",` at three characters, and the argument split's `arg_start > 0`, which
+would need a target beginning with `("`. They join `install_jar_plugin`'s third
+`addSorted = false` and `auto_generate_config_file`'s `indexOf("_")>0` as lines ij1 spells and
+does not need.
+
+### 7. The shortfall sentence now names the raiser, which was #100's decision and this ticket's code
+
+The #100 addendum §5 predicted the case and it is built. A refusal row keeps *"Not built yet:
+`<label>`"* unchanged; a **built** row whose dependency refuses gets *"`<label>`: `<the
+exception>`"*. The false clause was *"Not built yet"* applied to the row, not the naming of the
+row, so both halves stay — a reader needs which click *and* which gap, the more so now that
+three long plugin commands can be running at once.
+
+**The discriminator is `executer.REFUSALS`, the same set `command_survey.is_built` tests**, so
+the two cannot disagree; it is added here as classes while the tool keeps its own tuple of
+names, and a test asserts they name the same three. A label with **no** table entry counts as
+*the row is the gap*, which is what `ui/main_window`'s `<popup>` caller needs.
+
+### 8. Two things the arm made reachable that were latent
+
+- **`plugin = factory()` moved inside `Executer.run`'s `try`**, which is where ij1 has it:
+  `runCommand` does the lookup *and* the instantiation inside `run`'s `catch (Throwable)`
+  (`:74`). Nothing built could tell the difference, because a PyFiji factory is a class with
+  no constructor to fail. A third party's is `plugins.Declared`, which imports somebody else's
+  module there — so a plugin raising on import now gets the recovery instead of dying on a
+  worker thread's stderr.
+- **`ij_fixture.read_tree` skips `__pycache__`.** The fixture install now holds importable
+  Python, and CPython writes a `.pyc` beside any source it imports — so the very act the
+  plugin fixture exists to witness left bytes `--check` reported as *"third-party bytes?"*.
+  The provenance claim is unweakened: a `.pyc` is derived from a file that is already
+  digest-checked, it is git-ignored, and nothing reads it as evidence.
+
+### 9. What this does not decide
+
+- **What a plugin gets below the command level** stays
+  [#96](https://github.com/aseeber/PyFiji/issues/96)'s. Nothing here concedes a mechanism.
+- **The declared-dependency question** stays map [#77](https://github.com/aseeber/PyFiji/issues/77)'s
+  fog. `pyfiji.config` is now published, so §195's *"expensive to change"* has become the
+  ordinary cost of a third-party format rather than a deadline — and the three refused keys
+  (provenance, headless, API version) are the standing argument any fourth has to beat.
+- **The fidelity bar for the port** stays fog, and the mechanism deliberately measures
+  nothing about what a plugin computes.
+- **Whether a plugin directory may be a wheel, a zip, or a `pip`-installed package.** §1
+  chose a directory and the Considered options rejected an archive; nothing here reopens it,
+  and `PACKAGE`'s private parent is the seam a later answer would move.

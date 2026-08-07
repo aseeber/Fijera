@@ -481,6 +481,64 @@ def test_the_fixture_holds_exactly_what_the_reader_will_be_asked_to_find():
         "macro_files"]
 
 
+def test_the_plugin_directory_holds_what_the_plugin_reader_will_be_asked_to_find():
+    """TIER 2, and the same argument one artifact along —
+    [#99](https://github.com/aseeber/PyFiji/issues/99)'s plugin directory as **bytes**.
+
+    Counted here beside the jars because this file owns the fixture's shape and
+    `tests/test_plugins.py` owns the reader; the numbers have one home either way, which is
+    `EXPECTED`. `plugin_skipped` is the same `Menus.java:749` floor the jar configs meet —
+    §3's promise is the whole format, `#` comments included, which is where ADR 0020's #98
+    addendum sends a plugin's provenance.
+    """
+    tree = fx.tree()
+    under = [p for p in tree if p.startswith(f"plugins/{fx.PLUGIN_DIR}/")]
+    modules = [p for p in under if p.endswith(".py")]
+    assert len(modules) == fx.EXPECTED["plugin_modules"]
+    assert len(under) == fx.EXPECTED["plugin_modules"] + 1, "the modules and one declaration"
+
+    text = tree[f"plugins/{fx.PLUGIN_DIR}/pyfiji.config"].decode()
+    leaves, separators, skipped = 0, 0, 0
+    for line in text.splitlines():
+        if len(line) < 3 or line.startswith("#"):                  # Menus.java:749
+            skipped += 1
+        elif '"-"' in line:
+            separators += 1
+        else:
+            leaves += 1
+    assert leaves == fx.EXPECTED["plugin_leaves"]
+    assert separators == fx.EXPECTED["plugin_separators"]
+    assert skipped == fx.EXPECTED["plugin_skipped"]
+    assert sum("NoSuchClass" in line for line in text.splitlines()) == fx.EXPECTED[
+        "plugin_absent"], "one declaration names a class that is not there, on purpose"
+
+    # **The modules import each other relatively**, which is the case ADR 0020 §1 chose a
+    # directory for and the one thing a single-module fixture could not witness.
+    assert "from . import helper" in tree[f"plugins/{fx.PLUGIN_DIR}/rows.py"].decode()
+
+
+def test_the_plugins_own_py_files_are_also_in_ij1s_macro_scan():
+    """TIER 2. **ADR 0020 §2's discriminator, with both readings of the same bytes
+    present at once.**
+
+    `validMacroName` accepts a `.py` outright (`Menus.java:1151-1154`) and
+    `checkSubdirectory` collects one level down — so the plugin's two modules land in
+    `Menus.macroFiles` exactly as Fiji's `Examples/chess_.py` does. They have no row,
+    because `installMacros()` is never called; and they *do* have rows, through the
+    declaration above them. Which is the whole of §2: *"A `.py` named by a `pyfiji.config`
+    is a PyFiji plugin. A `.py` with no declaration above it is a Jython script."*
+
+    Asserted rather than argued because it looks like a defect until it is read twice.
+    """
+    prefs.set_home_dir(str(fx.ROOT))
+    menus.reset_menu_bar()
+    menus.setup_plugins_and_macros_paths()
+    menus.get_plugins()
+    found = sorted(n for n in (menus._macro_files or []) if n.endswith(".py"))
+    assert found == [f"{fx.PLUGIN_DIR}/helper.py", f"{fx.PLUGIN_DIR}/rows.py"], found
+    assert menus.macro_count() == 0, "installMacros stays uncalled, so no row comes of it"
+
+
 def test_the_two_lut_names_exercise_both_sides_of_addLuts_underscore_rule():
     """TIER 2. `Menus.addLuts`, `Menus.java:505-506`:
     `if (name.contains("_") && !name.contains(" ")) name = name.replace("_", " ")`.
@@ -508,7 +566,11 @@ def test_the_fixture_reads_as_an_install_through_the_flag():
     assert menus.imagej_path() == str(fx.ROOT) + SEP
     assert ij.get_directory("imagej") == str(fx.ROOT) + SEP
     found = sorted(p.name for p in pathlib.Path(menus.plugins_path()).iterdir())
-    assert found == sorted(fx.JARS), found
+    # **The three jars plus one plugin directory**, which is what
+    # [#99](https://github.com/aseeber/PyFiji/issues/99) added. Spelled as the two sources
+    # rather than as a literal list, so a fixture that gained a second plugin would move
+    # this expectation by moving the tool it comes from.
+    assert found == sorted([*fx.JARS, fx.PLUGIN_DIR]), found
 
 
 def test_git_is_told_not_to_rewrite_the_fixtures_line_endings():

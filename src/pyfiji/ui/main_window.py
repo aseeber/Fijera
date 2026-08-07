@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
-from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar
+from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (executer, image_canvas, image_plus, imagej,
                         macro_installer, menus)
 from pyfiji.ij1 import toolbar as ij1_toolbar
@@ -395,6 +395,22 @@ class MainWindow(QWidget):
         # so it may only fill gaps — `test_registering_the_menu_rows_twice_changes_nothing`
         # asserts exactly that, because a version which overwrote would replace `URLOpener`
         # on the four `File ▸ Open Samples` rows PyFiji runs.
+        #
+        # **Third-party plugins go immediately above it, and the position is the whole of the
+        # registry story** ([#99](https://github.com/aseeber/PyFiji/issues/99),
+        # [ADR 0020](../../../docs/adr/0020-python-plugin-contract.md) §5). A declared row
+        # registers its own command here, so the `label in COMMANDS` guard below leaves it
+        # alone and no refusal branch ever sees it; put the two the other way round and every
+        # plugin row would take `NotIj1`, because a `plugin:` entry does not start with `ij.`.
+        #
+        # **Last of all the mechanisms, and that is deliberate rather than incidental.**
+        # `fiji_bridge`'s 103 rows and `fiji_hooks`' five are readings of one install on one
+        # day; a plugin's rows are nobody's measurement, so they go after everything that is
+        # one and cannot perturb a measured order. It also happens to be Fiji-shaped: a `.py`
+        # under `plugins/` reaches Fiji's bar through the SciJava script service, which
+        # registers after ij1 has finished building, which is why those rows sit at the tail
+        # of their submenus too.
+        plugins.install(menus)
         executer.register_menu_rows()
         for menu in menus.menu_bar().menus:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
