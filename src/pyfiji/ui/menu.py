@@ -24,19 +24,37 @@ the wrong rect and with one extra branch:
 * **One pixel vertically, always.** A `QMenuBar` action rect is the full 20 px
   `FOOTPRINT_H`, including the border row below the band, where Windows hangs the
   drop-down off the 19 px `BAND_HEIGHT`. So Qt lands a pixel low on every drop-down.
-* **By the bar item's width horizontally, when the drop-down fits neither below the
-  item nor above it.** `qmenubar.cpp:309-325` shifts it sideways by `actionWidth`;
-  Windows keeps the item's left edge and pins the popup to the monitor's bottom, which
-  Qt then does too (qmenu.cpp:2494-2498) — so the y agrees and only the x is wrong.
-  Not a rare branch: Fiji's `Plugins` is **1168 px**, which fits below the bar only
+* **Nowhere at all, when the drop-down fits neither below the item nor above it — and
+  this is the one place Qt turns out to be *right*.** `qmenubar.cpp:309-325` shifts it
+  sideways by `actionWidth` and `qmenu.cpp:2494-2498` pins it to the monitor's bottom.
+  This paragraph used to say Windows keeps the item's **left** edge there, which
+  [#108](https://github.com/aseeber/PyFiji/issues/108) measured to be wrong for a
+  *clicked* drop-down (it slides clear of the item, which is what `rcExclude` is for) and
+  [#114](https://github.com/aseeber/PyFiji/issues/114) refined again (when the slide would
+  overrun the monitor it **mirrors** about the item rather than clamping). Both of those
+  are what Qt already does: `qt-menu-origins.tsv` has three shown drop-downs in that arm,
+  two distinct menus, and Qt wanted the identical pixel on both axes each time. So the
+  branch is not a divergence at all, and `dropdown_origin` serves it because the same
+  expression serves the two branches that *are*.
+  Not a rare branch either: Fiji's `Plugins` is **1194 px**, which fits below the bar only
   while the main window is near the top of the screen, and never on a 1080-tall display.
 
 Qt agrees on everything else — the x in the ordinary case, both monitor clamps, and the
 flip above the item. For a submenu, `internalDelayedPopup` (qmenu.cpp:3671-3686) lines
-the two items up as Windows does, and its flip (qmenu.cpp:2532-2537) lands on exactly
-the same pixel; it is one pixel out horizontally, where `PM_SubMenuOverlap` wants
-`1 - POPUP_CLIENT_INSET`, and **140 px** out when the submenu will not fit below,
-going to the bottom of the *screen* where Windows goes to the bottom of the *item*.
+the two items up as Windows does, and its horizontal mirror lands on exactly the same
+pixel; it is one pixel out horizontally in the ordinary case, where `PM_SubMenuOverlap`
+wants `1 - POPUP_CLIENT_INSET`, and **26 to 603 px** out when the submenu will not fit
+below, going to the bottom of the *screen* where Windows goes to the bottom of the *item*.
+
+**Those four are now readings of shown windows and not only of Qt's source**
+([#115](https://github.com/aseeber/PyFiji/issues/115)). `tools/qt_origins.py` opens 609
+popups of PyFiji's own tree over seven parks and reads back where each window ended up,
+Qt's `geometry()` and Windows' `GetWindowRect` agreeing on every one: **the one-pixel
+vertical error is 53 of the 56 drop-downs, the one-pixel horizontal one is 374 of the 375
+ordinary submenus, and the biggest divergence anywhere in this tree is 603 px** at the
+corner where both submenu fallbacks fire at once. Every one of the 609 landed where the
+rules say. See `docs/wayfinder/menu-geometry.md` §6e for what the round could *not*
+witness, which is the more useful half.
 
 Three of the four cannot be reached through the style at all — Qt's screen fitting and
 the menu bar's sideways shift are inside `QMenuPrivate::popup` and
@@ -66,6 +84,12 @@ row. See the comment there for why it is a property rather than a style hint.
 a comment saying so (qwidget.cpp:8128), so moving the popup here costs no flicker.
 By that point Qt has already sized the menu, which is deliberate: the size stays Qt's,
 including any clamping it did, and only the position is ours.
+
+**And that paragraph is now a measurement rather than a reading of `qwidget.cpp`** (#115).
+The `move()` issued here survives `show_sys()`: on all 609 shown popups Windows had the
+window at the pixel this rule asked for, none of them moved after the show event, and not
+one was re-clamped to Qt's own answer. `tools/qt_origins.py --check` re-takes the whole
+round AFK in one command.
 
 **One interaction is not exercised and is recorded rather than claimed.** Qt's *sloppy
 submenu* tracking — the diagonal region that keeps a submenu open while the pointer
@@ -264,6 +288,20 @@ class Ij1Menu(QMenu):
         parent is on screen — so it can be asserted without showing a window, which the
         test suite never does. The only caller is `showEvent`, and a menu is only ever
         shown while whatever it hangs off is up.
+
+        **That design is what left this hop unread for seven tickets, and it is read now**
+        ([#115](https://github.com/aseeber/PyFiji/issues/115)). The rule was measured
+        against Windows and the wiring against the rule; nothing had asked a *shown*
+        window where it ended up. `tools/qt_origins.py` does, on 609 popups of this tree
+        over seven parks, and every one landed on this function's answer — 441 of them at a
+        pixel Qt did not want, which is the half that makes it evidence. The suite still
+        shows nothing: the reading is a committed reference (`qt-menu-origins.tsv`) and
+        `tests/test_qt_origins.py` re-derives these rules from each row's own state.
+
+        The other 168 are worth knowing about before trusting an arm: they are readings
+        where **Qt's answer was the same pixel**, so they are compatible with this method
+        doing nothing at all. Both `flip-left` fallbacks are like that horizontally and
+        `dropdown_origin`'s third branch is on both axes — see `menu-geometry.md` §6e.
         """
         if self.parent_bar is not None:
             return self._clamped(self._dropdown_origin())

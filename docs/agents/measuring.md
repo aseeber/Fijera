@@ -731,6 +731,30 @@ the recipe.
   specimens the **park a committed reference was already taken at**, since a sweep that cannot
   reproduce a reading it already has is measuring a different desktop; and expect the *answer* to
   create a boundary specimen, because a rule with a new comparison has a new edge.
+- **When the subject is OUR OWN process, every technique above gets cheaper — and the thing to
+  spend the saving on is asking whether the reading can witness anything at all**
+  ([#115](https://github.com/aseeber/PyFiji/issues/115)). `tools/qt_origins.py` reads where Qt
+  actually puts a shown `QMenu`, against the rules `submenu_origin` and `dropdown_origin` measured
+  from Windows. Four costs of the Fiji rounds simply vanish: **parking is `win.move()`** rather
+  than cross-process `SetWindowPos`, so #112's method costs one line; there is no `IJ_Prefs.txt`
+  to lose and no launch to lose it in, so a round is seconds and `--check` is re-runnable at will;
+  the always-on-top browser is irrelevant because the reading is **geometry, not pixels**
+  (`GetWindowRect` answers for an occluded window); and the gesture cannot matter, because
+  `QMenuBar::mousePressEvent` and `keyPressEvent` both end in the same `popupAction` — which is a
+  source reading that costs nothing and would have been a launch against a native menu bar. What
+  that buys is 609 shown popups over seven parks in one command. **And what to do with it is the
+  ambiguity question**: 168 of those 609 landed on a pixel Qt wanted anyway, so they are
+  compatible with the placement code doing nothing, and two of the three arms the ticket was
+  raised about are like that. Ask of each arm *would the other toolkit have agreed here anyway*
+  before treating a reading in it as coverage — CONTEXT.md's seventy-sixth caution, and the
+  reason the round reports per branch with the divergence per axis beside it.
+- **A hazard you have written down is not a hazard you have prevented; the fix has to be in the
+  shape of the data** (#115, again #110's). `Plugins` holds two submenus both called `Utilities`,
+  measuring.md and `menutree.origin_case` both say so, and a **new** instrument keyed its
+  predictions on the label path anyway — pairing one `Utilities`' size with the other's item rect,
+  reporting an arm no popup was in, and solving a park for it. It was caught only because the
+  round then disagreed with its own solve. Give the subject an **index** key at the point it is
+  enumerated, and let the label be a column nothing joins on.
 - **A control that never ran is not a control that failed, and a reading of ambient state you set is
   not a reading of the state you asked for** (#114). Both cost a launch. An operator's Escape leaves
   the keyboard walk unreliable and three drop-downs simply did not open; code that counted those with
