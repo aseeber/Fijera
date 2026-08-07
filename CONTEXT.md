@@ -272,6 +272,40 @@ a separator. `Prefs.getImageJDir`'s ladder, which resolves to `user.dir` unless
 by being launched from inside one, and by nothing else** except that flag — so an
 "install PyFiji can read" is a launch property, not a machine property.
 
+**Plugin** — a word this repository inherits from ij1 doing **five** jobs, and
+[#99](https://github.com/aseeber/PyFiji/issues/99) added the fifth. Which one is meant is
+never obvious from the word, so they are told apart here:
+
+1. **An ij1 `PlugIn` or `PlugInFilter`** — the *interface* a command implements.
+   `executer.is_filter` duck-types the two apart on `setup`, because Python cannot tell
+   `run(String)` from `run(ImageProcessor)`.
+2. **A plugin jar** — one of `plugins/`'s 99 `_`-named archives, whose own
+   `plugins.config` `Menus.installJarPlugins` reads for **383** rows.
+3. **A loose plugin class** — a `_`-named `.class` under `plugins/`, installed by
+   `Menus.installUserPlugin`. One row on this install: `Plugins ▸ wrmtrck ▸ wrMTrck `.
+4. **A third-party Python plugin** — PyFiji's own, and the only sense that is not ij1's:
+   a **directory** under `plugins/` declared by a `pyfiji.config` inside it
+   ([ADR 0020](docs/adr/0020-python-plugin-contract.md), and
+   [`docs/plugins.md`](docs/plugins.md) is what a third party reads). Its rows are
+   ordinary registered commands under a fifth command-table entry shape,
+   `plugin:<directory>/<dotted target>`, and its modules are imported under a private
+   parent so nothing a third party names can collide.
+5. **`Menus.pluginsTable`** — which is **not a table of plugins at all**. It is the
+   *command table*, keyed by the exact menu label, and most of its 1074 entries are ij1's
+   own props rows. `menus.get_commands()` is it; `executer.COMMANDS` is the other table —
+   what PyFiji can actually **run** — and the two are deliberately separate.
+
+**The fourth sense is the one that has to survive contact with the third.** A `.py` under
+`plugins/` is a **Jython script** and refuses by name; the *same bytes* become a plugin
+module when a `pyfiji.config` above them names them, and ij1's own scan collects them
+either way — the fixture install's two plugin modules really are in `Menus.macroFiles`.
+The declaration is the whole discriminator, which is why its **absence** is what keeps map
+[#77](https://github.com/aseeber/PyFiji/issues/77)'s Out-of-scope promise about the 16
+Jython rows true. See **Promised name** for what such a plugin may import, and **Refusal**
+for the one sentence it can be answered with that is *not* a refusal —
+`Plugin or class not found`, ij1's words, because a declared module that will not import is
+an accident rather than a ruling.
+
 **Read live / vendored** — where a menu row's *input data* comes from.
 **Read live** is out of the ImageJ directory at startup: the 94 `plugins.config` files,
 the 36 `.lut` files, the `macros/` listing, and `StartupMacros.fiji.ijm`. **Vendored** is

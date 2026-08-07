@@ -342,8 +342,16 @@ class Executer:
         if entry is None:
             return else_branch(self.command, self.repeating_command)
         factory, arg = entry
-        plugin = factory()
+        plugin = None
         try:
+            # **Inside the try, which is where ij1 has it** — `runCommand` does the lookup
+            # *and* the instantiation inside `run`'s `catch (Throwable)` (`:74`), and until
+            # #99 this line sat above it. Nothing built could tell the difference, because a
+            # PyFiji factory is a class with no constructor to fail; a third party's is
+            # `plugins.Declared`, which imports somebody else's module here. So a plugin that
+            # raises on import now gets the recovery below rather than dying on a worker
+            # thread's stderr, where a teammate will never look.
+            plugin = factory()
             if is_filter(plugin):                           # IJ.java:215-218
                 # `new PlugInFilterRunner(thePlugIn, commandName, arg)`. Imported here
                 # rather than at the top because the runner imports `WindowManager`, which
@@ -384,11 +392,36 @@ def report_shortfall(command, exc):
     names the interpreter. Two callers, one wording — the alternative was `ui/` growing its
     own sentence, and then a teammate reading two different phrasings for one gap.
 
+    **THE SENTENCE NAMES THE RAISER WHEN THAT IS NOT THE ROW**, which is
+    [ADR 0020](../../../docs/adr/0020-python-plugin-contract.md)'s #100 addendum §5 and
+    [#99](https://github.com/aseeber/PyFiji/issues/99)'s code. Until a third party had rows,
+    the raiser was **always** the clicked row's own code, so naming one named the other.
+    A plugin's row breaks that identity on day one of the port: `IJ.getDirectory("temp")` is
+    a named refusal today and smFRET needs it twice for TurboReg's scratch files, so a click
+    on stage 1 said *"Not built yet: smFRET Channel Mapper"* — a row that **is** built,
+    refusing on behalf of one ij1 function that is not.
+
+    The wrong clause was *"Not built yet"* applied to the **row**, not the naming of the
+    row, so both halves stay and only the false one goes. A reader needs which click *and*
+    which gap — the more so now that three long plugin commands can be running at once
+    (the #100 addendum §4's interleaving).
+
+    **The discriminator is the factory, and it is the same test `command_survey.is_built`
+    uses**, so the two cannot disagree — `REFUSALS` above is that set spelled as classes.
+    A label with **no table entry** counts as *the row is the gap*: `ui/main_window`'s
+    `<popup>` caller reaches here with a label `COMMANDS` has never held, and that row's own
+    mechanism really is what is missing.
+
     Returns `None`, which is what `_run_reporting` returned here and what a caller with
     nothing to hand back should give.
     """
-    IJ.show_status(f"Not built yet: {command}")
-    IJ.log(f"<<PyFiji: {command} is not transcribed — {exc}>>")
+    entry = COMMANDS.get(command)
+    if entry is None or entry[0] in REFUSALS:
+        IJ.show_status(f"Not built yet: {command}")
+        IJ.log(f"<<PyFiji: {command} is not transcribed — {exc}>>")
+        return None
+    IJ.show_status(f"{command}: {exc}")
+    IJ.log(f"<<PyFiji: {command} reached something not transcribed — {exc}>>")
     return None
 
 
@@ -809,6 +842,19 @@ class NeedsMechanism:
         from pyfiji.ij1.image_converter import NotTranscribed
 
         raise NotTranscribed(f"PyFiji has no {arg} yet")
+
+
+#: The three classes of [ADR 0018](../../../docs/adr/0018-refusal-classes.md), as classes —
+#: *"a registration that does not run"*, which is the complement of every factory that does.
+#:
+#: **Here because `report_shortfall` needs the same test `command_survey.is_built` makes**,
+#: and [#99](https://github.com/aseeber/PyFiji/issues/99) is where the two had to agree: the
+#: shortfall sentence turns on whether the clicked row *is* the gap or merely reached one,
+#: which is exactly the built/refuses split. The tool keeps its own tuple **of names**
+#: because it reports on a registry it did not build and a name is all a report needs; two
+#: spellings of one set is the drift `CONTEXT.md` argues against, so
+#: `tests/test_plugins.py` asserts they name the same three.
+REFUSALS = (NotBuilt, NeedsMechanism, NotIj1)
 
 
 #: PyFiji's OWN JUDGEMENT — a fourth kind of table beside `menus.py`'s transcriptions
