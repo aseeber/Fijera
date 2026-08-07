@@ -80,7 +80,11 @@ makes the bare menu **537 rows** and calls that ij1's behaviour rather than a sh
 Keeping a hand-listed 62 inside a file whose new claim is *"the tree is generated"* would
 reintroduce exactly the lie this ticket closes. They live where the `Window` menu's
 `Console` row already lived — pinned in the test suite as reference data — which is the
-precedent this file set for itself at #27.
+precedent this file set for itself at #27. **And `Console` has since gone the same way
+the 62 did**: it is a row of Fiji's legacy bridge (`fiji_bridge_rows.tsv` 145, with 144's
+separator ahead of it) rather than the runtime window-list entry three files here called
+it, so #71 built it and only the bare tree is without it. The runtime list is `Menus`'
+own and still unbuilt — `Menus.java:1362-1440`, off `WINDOW_MENU_ITEMS`.
 
 The one thing that did **not** move out is the six `File ▸ Open Samples` rows PyFiji has
 *built*: their `ij.plugin.URLOpener("<absolute url>")` arguments are command-table

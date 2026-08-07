@@ -2345,3 +2345,28 @@ than excused. And **two rungs of one ladder can want the same mechanism**, at wh
 rung survived a test that matched on the sentence, and what kills it is asking whether the rungs
 *between* the two were consulted at all. The forty-fourth caution again — do not identify the thing
 under test by the thing under test.
+
+**The seventy-fifth caution: prose that says what a thing IS travels further than prose that says
+what a number cannot do — and the answer is usually already a column in something this repo
+measured.** [Map #64](https://github.com/aseeber/PyFiji/issues/64)'s `Window` fog patch.
+[#27](https://github.com/aseeber/PyFiji/issues/27) classified `Window ▸ Console` and the separator
+before it as *"a runtime window-list entry rather than a row of a menu definition"*, and that
+sentence went into `menus.py`, `ui/menu.py`, a test docstring and the map itself — where it hardened
+into the patch's stated blocker, *"cannot be until the tree is generated"*, and then outlived that
+blocker by six tickets. It was wrong, and `command-inventory.tsv` had held the refutation in a
+column the whole time: `Window > Console` reads `generator=scijava` with
+`command:org.scijava.ui.swing.console.ShowConsole`, so it is one of the bridge's 103 rows,
+[#71](https://github.com/aseeber/PyFiji/issues/71) built it, and it is two lines of
+`fiji_bridge_rows.tsv` that land on screen on any install. The runtime window list is real, is
+`Menus.java:1362-1440`, and holds nothing here because PyFiji has no window to list until the
+commands that open one run. The seventy-fourth caution is this same failure one step down: there a
+*number* had a reason attached and the reason got quoted instead of checked; here a *thing* had a
+**kind** attached, which is worse, because no ratchet sits beside a kind and nothing can fail while
+it is false. So before repeating a classification, ask which committed measurement already has a
+column for exactly that classification — and then read the cell rather than the sentence.
+
+One smaller edge. **A mechanism can be ruled out by the order it would have produced.** Had
+`Console` arrived through `insertWindowMenuItem`, its separator would sit *after* it
+(`Menus.java:1369-1376`, and `java.awt.Menu.insertSeparator` appends when the index equals the item
+count), so Fiji's two **adjacent** etches are themselves the refutation. That needed no second
+instrument — only the shape the alternative implies, checked against a reading already committed.

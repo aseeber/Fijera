@@ -1483,15 +1483,20 @@ def test_fijis_own_window_drop_down_is_the_width_pyfiji_asks_for():
 #: Fiji's own `Window` drop-down, row for row, out of the menu dump #8 took from the
 #: running application with nothing open — the state a teammate sees on launch. Two
 #: adjacent separators, because ij1 ends the menu with `addSeparator()` (`Menus.java:240`,
-#: and `WINDOW_MENU_ITEMS` is 6 counting it) and Fiji's `Console` entry arrives after it
-#: with a separator of its own.
+#: and `WINDOW_MENU_ITEMS` is 6 counting it) and Fiji's legacy bridge opens its own block
+#: with a second one.
 #:
-#: **Reference data, deliberately not a table PyFiji builds.** `Console` is a runtime
-#: window-list entry rather than a row of a menu definition, and `pyfiji.ij1.menus` is
-#: labelled scaffolding — putting these rows there would make a placeholder look finished
-#: and plant a computed row that later reads as a measurement, which is exactly the trap
-#: #26 was caught by. So this pins Fiji's rows where they can be checked against the rule
-#: without anything pretending to be the real menu mechanism.
+#: **`Console` is a bridge row, and calling it a runtime window-list entry was a misreading
+#: this comment carried from #27 until somebody checked.** The inventory measured it as
+#: `generator=scijava` with `command:org.scijava.ui.swing.console.ShowConsole` — a static
+#: row of the legacy bridge, `fiji_bridge_rows.tsv` line 145 with 144's separator ahead of
+#: it — so #71 built it, and on an install PyFiji shows all eight of these rows in this
+#: order (`tests/test_bridge_rows.py`). The runtime window list is a different mechanism
+#: that nothing here reaches: `Menus.java:1362-1440`, indexing off `WINDOW_MENU_ITEMS`.
+#:
+#: Kept as a constant all the same, because these tests want Fiji's *shape* — which
+#: separators earn a row — with no install and nothing built, which is the one thing
+#: `menus.menu_bar()` cannot hand them.
 FIJI_WINDOW_ROWS = ("Show All", "Main Window [enter]", "Put Behind [tab]", "Cascade",
                     "Tile", "-", "-", "Console")
 
@@ -1757,9 +1762,14 @@ def test_pyfijis_own_window_drop_down_draws_its_trailing_separator(popups):
     `pyfiji.ij1.menus` is the one place PyFiji's own tables carry an edge separator, and it
     is the same one ij1 has: `Window` ends with a `-`. Its height is now every row in the
     table, so the etch at the bottom is drawn. It is still 9 px short of Fiji's 180 and 26
-    more short of it than that, because Fiji's `Console` row and its second separator are
-    runtime entries the scaffolding has no mechanism for — stated here rather than papered
-    over, since #26's lesson is that a number nobody has provenance for gets quoted back.
+    more short of it than that, and **that is ij1's own behaviour with no install rather
+    than a missing mechanism**: Fiji's `Console` row and the separator before it are two
+    rows of the legacy bridge's table (`fiji_bridge_rows.tsv` 144-145), the bridge ships
+    inside the install, and ADR 0017 §4 makes a row an install does not supply simply
+    absent. This suite runs bare, so it reads the shorter menu; `tests/test_bridge_rows.py`
+    reads all eight against the install. Stated rather than papered over, since #26's lesson
+    is that a number nobody has provenance for gets quoted back — which is exactly how
+    *"runtime entries the scaffolding has no mechanism for"* outlived #71 building the row.
     """
     menu = next(m for name, m, _ in popups if name == "Window")
     rows = menus.menu_rows("Window")
