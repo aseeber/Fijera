@@ -1,0 +1,18 @@
+what	value	expected	verdict
+Menus.getCommands().get("Repeat Command")	null	null	AS READ
+Menus.getCommands().get("Repeat a Recent Command")	null	null	AS READ
+Menus.getShortcuts().get(82)  // R	Repeat Command	Repeat Command	AS READ
+listeners before ours	0	0	AS READ
+Executer.getCommand() at startup	null		
+Executer.getCommand() after clearing	null	null	AS READ
+Executer.getCommand() after the control	PyFiji 113 probe no such command	PyFiji 113 probe no such command	AS READ
+Executer.getCommand() after repeating	PyFiji 113 probe no such command	PyFiji 113 probe no such command	AS READ
+Executer.getCommand() after Undo	PyFiji 113 probe no such command	PyFiji 113 probe no such command	AS READ
+Executer.getCommand() after Close	PyFiji 113 probe no such command	PyFiji 113 probe no such command	AS READ
+Executer.getCommand() after IJ.run(Repeat Command)	PyFiji 113 probe no such command	PyFiji 113 probe no such command	AS READ
+Executer.getCommand() after IJ.run(Colors...)	PyFiji 113 probe no such command	PyFiji 113 probe no such command	AS READ
+Executer.getCommand() after setAsRepeatCommand	print("PyFiji 113");	print("PyFiji 113");	AS READ
+IJ.shiftKeyDown() with shift set	true	true	AS READ
+IJ.shiftKeyDown() after a NON-repeat click	true	true	AS READ
+IJ.shiftKeyDown() after a repeat click	false	false	AS READ
+images open at exit	0	0	AS READ

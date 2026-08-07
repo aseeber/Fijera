@@ -110,15 +110,29 @@ PLACEHOLDER = "(contents)"
 #: How many rows PyFiji may show that answer a click with **nothing at all** — the failure
 #: mode #15 called worse than a row that is not there, and #67 asked for as a ratchet.
 #:
-#: **155 before #68 and 1 after.** The one is `Process ▸ Repeat Command`, which ij1 adds
-#: with `addItem` rather than `addPlugInItem` (`Menus.java:208`) and names no class for; it
-#: is answered there by `Executer.runCommand`'s `repeatingCommand` rung, which is
-#: [#70](https://github.com/aseeber/PyFiji/issues/70)'s. So the floor is not zero and
-#: reaching zero means building that ladder rather than inventing a class.
+#: **155 before #68, 1 after it, and 0 after
+#: [#113](https://github.com/aseeber/PyFiji/issues/113).** The one was `Process ▸ Repeat
+#: Command`, which ij1 adds with `addItem` rather than `addPlugInItem` (`Menus.java:208`)
+#: and names no class for. This literal carried the reason it could not come down —
+#: *"answered by `Executer.runCommand`'s `repeatingCommand` rung … reaching zero means
+#: building that ladder"* — and the reason was wrong. The row is answered by the **click
+#: constructor** (`Executer.java:37-44`), which swaps the label for the previous one before
+#: `runCommand` is reached at all, so it needed a one-field slot and not an interpreter.
+#:
+#: **AND A WIRED ROW WITH AN EMPTY SLOT IS NOT AN UNWIRED ROW.** On a fresh session there
+#: is nothing to repeat, `command` is null, and ij1's `run` returns at `:55-56` having done
+#: nothing — so this row *does* answer a click with nothing at all, some of the time, in
+#: Fiji too. That is the one case where this count's question ("did anybody wire it?") and
+#: its wording ("answers with nothing") come apart, and the way to tell them apart is to
+#: **ask the reference what IT does in the same state** rather than to argue about the
+#: wording: case `A_fresh` of `docs/wayfinder/repeat-command-fiji.tsv` is that reading, and
+#: it is silence measured rather than assumed. What this counts is rows nothing answers for
+#: — see `pyfiji.ij1.executer.answers`, which is the predicate — and by that question the
+#: floor is now genuinely zero.
 #:
 #: Checked in **both** directions on purpose. Exceeding it is a regression; falling below
 #: it without lowering the number is how a ratchet quietly stops being one.
-SILENT_ROW_RATCHET = 1
+SILENT_ROW_RATCHET = 0
 
 #: How many rows **Fiji** has that PyFiji does not — the converse ratchet, and the direction
 #: this tool did not have until [#74](https://github.com/aseeber/PyFiji/issues/74).
@@ -1222,14 +1236,15 @@ def report_converse(report, ours, drifted):
 #: The order is the order `classify_row` asks in, and it is `Executer.runCommand`'s: the
 #: table first, then the ladder.
 #:
-#: **ADR 0018 §5 asked for three buckets and the tree has seven**, which is not scope creep
-#: but three later tickets. #70 built the ladder, so 140 rows answer with no table entry at
+#: **ADR 0018 §5 asked for three buckets and the tree has nine**, which is not scope creep
+#: but four later tickets. #70 built the ladder, so 140 rows answer with no table entry at
 #: all and would otherwise read as silent; the same ticket built the one checkbox
 #: `ImageJ.itemStateChanged` answers by itself; #72 built the popup, whose rows answer
-#: through `MacroInstaller` rather than through the table. The ADR's sentence — *"every leaf
-#: is built, or refuses through one of the three classes, or is silent"* — is still the
-#: shape; what moved is how many ways there are to not be a command.
-PARTITION = ("runs", "NotBuilt", "NeedsMechanism", "NotIj1",
+#: through `MacroInstaller` rather than through the table; #113 built the repeat slot, which
+#: is answered **before** the table and so cannot be a kind of table hit. The ADR's
+#: sentence — *"every leaf is built, or refuses through one of the three classes, or is
+#: silent"* — is still the shape; what moved is how many ways there are to not be a command.
+PARTITION = ("runs", "NotBuilt", "NeedsMechanism", "NotIj1", "the repeat slot",
              "the ladder", "item-state-only", "the popup installer's", "silent")
 
 
@@ -1241,14 +1256,27 @@ def classify_row(row, commands):
     by 31 for keying on the label. What is asked *of* the row is `command` — `QAction.data()`,
     i.e. `MenuItem.getActionCommand()` — for the same reason `tree_rows` records it.
     """
-    from pyfiji.ij1 import imagej
+    from pyfiji.ij1 import executer, imagej
 
     if row["path"].startswith("<popup> > "):
         # The popup's rows answer through their listener and not the table, so asking the
         # table would file all 12 under whatever entry happens to share the label — and two
         # of them have one they never reach.
+        #
+        # First, and it stays first even though the repeat test below is `Executer`'s own
+        # first act: a `<popup>` row never reaches an `Executer` at all
+        # (`MacroInstaller.actionPerformed`), so the repeat branch cannot fire on one.
         return "the popup installer's"
     command = row["command"]
+    # **Before the table, because `Executer`'s is** (`:37`, the click constructor, and
+    # `executer.is_repeat` is the one predicate all three call sites share). Two rows, and
+    # the second is the reason the order is a finding rather than a formality: `Repeat a
+    # Recent Command` HAS a table entry — `fiji.util.Recent_Commands`, so it would file
+    # under `NotIj1` — and a click never looks at it. #113 measured that in Fiji
+    # (`repeat-command-fiji.tsv`, case `E_recent_prefix`), which is also why the entry stays
+    # registered: `IJ.run` still reaches it, exactly as in ij1. Dead to the click, not gone.
+    if executer.is_repeat(command):
+        return "the repeat slot"
     entry = commands.get(command)
     if entry is not None:
         return "runs" if is_built(entry[0]) else entry[0].__name__
@@ -1276,8 +1304,8 @@ def report_partition(report, ours, commands):
     table([(n, counted.get(n, 0)) for n in PARTITION], [24, 6])
     if sum(counted.values()) == len(ours) and set(counted) <= set(PARTITION):
         report.ok(f"the {len(PARTITION)} outcomes partition all {len(ours)} rows: every one "
-                  f"runs, refuses by name, takes a rung of Executer's ladder, or is counted "
-                  f"silent above")
+                  f"runs, refuses by name, repeats, takes a rung of Executer's ladder, or "
+                  f"is counted silent above")
     else:
         report.fail(f"{sorted(set(counted) - set(PARTITION))} is outside the partition, or "
                     f"{sum(counted.values())} classifications for {len(ours)} rows")
@@ -1399,10 +1427,11 @@ def pane_pyfiji(report):
 
     # **The second ratchet, and the one #67 asked for.** A row that is labelled, enabled and
     # silent is the failure mode #39 found `Edit ▸ Undo` in and #15 called worse than a row
-    # that is not there, so the count may fall and may not rise. 155 before #68 and **1**
-    # after, because the refusal loop now walks the whole command table rather than four
-    # named submenus: what is left is `Process ▸ Repeat Command`, the one row in the tree
-    # ij1 adds with `addItem` and names no class for (`Menus.java:208`).
+    # that is not there, so the count may fall and may not rise. 155 before #68, **1** after
+    # it — because the refusal loop began walking the whole command table rather than four
+    # named submenus — and **0** after #113, which built the repeat slot the last row waits
+    # on. That is the whole of the map's Destination now met: no `(contents)` row, no missing
+    # row, no silent row.
     #
     # **#70 added 137 rows with no command-table entry and the count did not move**, which is
     # the strongest thing this ratchet has done: the question `registered` asks changed from

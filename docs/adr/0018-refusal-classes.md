@@ -355,3 +355,33 @@ than adding one, because `MenuRefresher.overrideCommands` retargets `Compile and
 unconnected to a mechanism until now. And **one of the seven runs**:
 `Tracks for TrackMate (807K)` is `ij.plugin.URLOpener("…")`, so the run count went 56 → 57 for
 a row nobody had to build.
+
+## The silent ratchet reaches zero, and the reason it could not was never true
+
+[The one silent row left: make Process ▸ Repeat Command
+answer](https://github.com/aseeber/PyFiji/issues/113). `SILENT_ROW_RATCHET` is **0**, so §5's
+falling ceiling has landed and the count it guards can now only be asserted at zero — which is
+what §5 said it was for, and the first time this project has been able to say it.
+
+**The floor was 1 for forty-six tickets on a reason that was a misreading**, and the reason is
+worth recording here because §5's argument depends on the ceiling being falsifiable. The
+literal said the row was answered by `Executer.runCommand`'s `repeatingCommand` rung and so
+needed a macro interpreter; it is answered by the **click constructor** (`Executer.java:37-44`),
+before any command-table lookup, and needed one module-level name.
+`docs/wayfinder/repeat-command.md` has the measurement, and `CONTEXT.md`'s seventy-fourth
+caution has the general form: a comment saying why a number cannot improve gets quoted rather
+than checked.
+
+**The eight buckets are nine**, and the ninth is *the repeat slot* — not a kind of table hit,
+because it is asked **before** the table. That order is the finding rather than a formality:
+`Plugins ▸ Utilities ▸ Repeat a Recent Command` has a command-table entry
+(`fiji.util.Recent_Commands`, so it filed under `NotIj1`) and a click never reaches it, because
+`startsWith("Repeat")` is a prefix and captures that row too. The partition is
+`69 runs / 359 NotBuilt / 57 NeedsMechanism / 434 NotIj1 / 2 the repeat slot / 140 ladder /
+1 item-state-only / 12 popup / 0 silent` over 1074 rows on the team's install.
+
+The entry stays registered, and §2's vocabulary is why that is right rather than untidy: ij1
+keeps it too, and `IJ.run("Repeat a Recent Command")` reaches the class on both. What the row
+promises through the macro door is still *"stop waiting"*; what it does through the click door
+is repeat. **A refusal class describes a target, not a surface** — so a row can carry an honest
+`NotIj1` that one of its two doors never consults.
