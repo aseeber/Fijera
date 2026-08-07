@@ -234,3 +234,35 @@ will be sharpest.~~
 > be cancelled and a PyFiji that stopped early on Escape would diverge. The ticket
 > inherited the opposite instruction and it was wrong. So the rule reads: a long loop is
 > a reason to *check the source* for a poll, not a licence to add one.
+> **And [#100](https://github.com/aseeber/PyFiji/issues/100) is where every guarantee above first
+> covers code this repository does not own — which needed no new mechanism at all.** A third-party
+> Python plugin's rows are ordinary registered commands
+> ([ADR 0020](0020-python-plugin-contract.md) §5), so a click reaches `do_command` *before* it
+> reaches the table and the plugin gets this ADR's thread, its escape reset, its per-thread temp
+> current image and its `catch (Throwable)` recovery by nothing being written for it. The most
+> valuable of those is the recovery: measured off the jar, smFRETanalyzer calls `IJ.showProgress`
+> twice and both calls are inside a loop, so a plugin that dies mid-loop has **the half-drawn bar
+> finished for it** by `run`'s handler, in the place ij1 has it.
+>
+> Three things this ADR already declared read differently in that light.
+>
+> **The daemon divergence earns its keep for the first time.** It was declared with a reason about
+> a half-run command PyFiji cannot show anyone; a third-party plugin that never returns is that
+> case arriving for real, and Qt's exit does not wait for it. Enforcement is not on the menu, and
+> the reason is not a preference — ij1 enforces nothing, Java cannot safely kill a thread, and
+> **Python cannot kill one at all** — so the residue is documented instead: a status line holding
+> the plugin's last message, a bar frozen mid-draw, the current image locked with its stack sliders
+> greyed, and a temp current image slot keyed to a thread that will never finish. Only the first
+> three cost anything; a stale temp slot is invisible to every other thread, which is asserted.
+>
+> **The escape obligation's referent moves for a port.** *Poll where ij1 polls* presumes an ij1
+> method to go and check, and a `PORT` module's subject is the upstream Java instead. Measured, the
+> plugin polls nothing whatever — no `escape`, no `isInterrupted`, no thread of its own — so its
+> two per-slice loops are uncancellable in PyFiji exactly as they are in Fiji. That is
+> `stack_converter`'s answer, reached the same way, in code this repository did not write.
+>
+> **And `_run_reporting`'s sentence turns out to carry an assumption.** `report_shortfall` names the
+> label that was **clicked**, which has always also been the raiser, because the raiser was always
+> that row's own code. A plugin row breaks the identity — it is built, and refuses on behalf of one
+> unbuilt ij1 function — so ADR 0020's #100 addendum decides the sentence names the raiser when the
+> two differ, and [#99](https://github.com/aseeber/PyFiji/issues/99) builds it.
