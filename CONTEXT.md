@@ -112,6 +112,18 @@ row ([ADR 0018](docs/adr/0018-refusal-classes.md)): `NotBuilt` — wait for a ti
 `NotTranscribed`, which `Executer.run` re-raises by identity so PyFiji's own shortfall is
 never filed as an ij1 exception report.
 
+**That sentence was true of eight of the eleven classes bound to that name, and
+[#102](https://github.com/aseeber/PyFiji/issues/102) measured which three it was not.**
+`NotTranscribed` is re-exported by 21 of `pyfiji.ij1`'s modules and subclassed by seven, but
+`concatenator`, `filters3d` and `rgb_stack_merge` declared their own on `RuntimeError` — so
+`Executer.run`'s catch by identity missed them, six raise sites fell into the
+`catch (Throwable)` recovery instead, and a refusal was logged as a **traceback**: the shape a
+*crash* has. All three subclass `image_converter.NotTranscribed` now
+([ADR 0008](docs/adr/0008-command-layer.md)'s #102 addendum), so the entry above is true of
+eleven of eleven and `except NotTranscribed` is one clause. `executer.NotIj1` is deliberately
+outside it: its base is `object`, because the three classes are promises a *row* makes and
+`NotTranscribed` is the exception all three raise.
+
 **And a refusal names a *subject*, which has been the clicked row only because the row and
 the raiser were always the same thing**
 ([#100](https://github.com/aseeber/PyFiji/issues/100)). `report_shortfall`'s status line is
@@ -326,6 +338,20 @@ is invisible. Two exist: the non-native menu bar ([ADR 0002](docs/adr/0002-gui-t
 and `ij1/image_plus.py`'s axis layout ([ADR 0007](docs/adr/0007-image-data-model.md)).
 Not a licence to improve on ij1 generally — [ADR 0005](docs/adr/0005-fiji-window-target.md)
 still says Fiji's *pixel* defects get reproduced.
+
+**Promised name** — a name in `pyfiji.ij1` a third party may rely on, and the test is whether it
+transcribes an ij1 name ([#102](https://github.com/aseeber/PyFiji/issues/102),
+[ADR 0020](docs/adr/0020-python-plugin-contract.md)). `add_numeric_field` **is**
+`addNumericField`, so it is not PyFiji's to rename — the citation it carries would stop
+resolving — and the promise attaches to [ADR 0005](docs/adr/0005-fiji-window-target.md)'s **spec
+pin** rather than to `pyfiji.__version__`, which measures how many rows are built. The term
+exists because the module-level **transcription** label cannot express this: a transcription
+module's public surface holds a few names that transcribe nothing and are therefore *unpromised*
+— the text-measuring seam, the `ui/` listener seams, `macro.batch_mode`, the refusal classes,
+and `image_processor.Plane`. Unpromised is not off limits; it means the name may move while the
+pin does not. Distinct from **declared divergence**, which is about a transcription's
+*internals* while its behaviour stays ij1's — this is about a name in its *surface* that is
+PyFiji's own.
 
 **Plane** — one 2-D image at one (channel, slice, frame). What the canvas paints, and
 the unit `PlaneSource` hands out. ij1 calls the object holding it an `ImageProcessor`;

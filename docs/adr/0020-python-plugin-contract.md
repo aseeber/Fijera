@@ -687,3 +687,160 @@ improve a message in a state the application never enters.
 - **Whether the port should carry the plugin's own `isHeadless` field.** That is the port's
   fidelity question — a field read nowhere in one of three classes is exactly the kind of
   reproduced quirk the map's Notes put in scope, and nothing here rules on it.
+
+## Addendum, #102: what a plugin may import, and a promise inherited rather than versioned
+
+[#102](https://github.com/aseeber/PyFiji/issues/102) asked which of `pyfiji.ij1`'s modules a
+third-party plugin may import and what promise that import carries across versions. **There is
+no facade and there is no version number.** A plugin imports `pyfiji.ij1.<module>` directly,
+and the surface it reaches splits in two: the names that **transcribe** an ij1 name are
+promised, and the handful that are **PyFiji's own** are enumerated below and are not.
+
+**The surface was measured before it was promised.** Eight modules answer everything the port
+needs — 172 module-level public names, out of the package's 74 modules and 1274 — and
+`GenericDialog` alone is 31 public methods. Then the same history was walked at both
+granularities. All 71 commits that have touched `src/pyfiji/ij1`: **1306 public names ever
+introduced, 1274 live, 32 removed or renamed — and none of the 32 in any of the eight modules
+the port needs.** The removals cluster in `menus.py` (14), `filters3d.py` (5) and `opener.py`
+(3), which a plugin never imports. At method level, on the four classes a plugin's call sites
+actually land on:
+
+| class | commits | public methods at HEAD | added | removed | signature changes |
+| --- | --- | --- | --- | --- | --- |
+| `GenericDialog` | 9 | 31 | 20 | **0** | **0** |
+| `ImagePlus` | 25 | 75 | 49 | 1 | **0** |
+| `Ij` | 16 | 24 | 18 | **0** | **0** |
+| `Roi` | 6 | 12 | 10 | **0** | **0** |
+
+The one removal is `ImagePlus.display_plane` → `display_image` (`76f6ff8`, #63), a rename of a
+display helper `ui/` calls. **The honest caveat is the sample**: this repository is 129 commits
+and fourteen days old (2026-07-24 to 2026-08-07), so *"it has held still"* on its own would be
+a claim about the future dressed as a measurement. What makes it a promise is the next section.
+
+### 1. No facade, because the citation rule is what keeps the surface honest
+
+A curated `pyfiji.plugin` re-exporting the names a plugin may use buys one import line and one
+place to hang the promise. It costs three things. It is a Middle Man over 172 names. It breaks
+`ij1/__init__.py`'s **one module per ij1 source file** rule — the rule that makes every citation
+in this package resolve to exactly one file, which is the whole reason a reader can check a
+constant. And it needs re-curating every time [#96](https://github.com/aseeber/PyFiji/issues/96)
+concedes a mechanism, so the facade becomes a second place for the surface to be wrong.
+
+So the import a plugin writes is the ordinary one, and it names the ij1 file it is reaching
+into:
+
+    from pyfiji.ij1.generic_dialog import GenericDialog
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.image_plus import ImagePlus
+
+### 2. Tier one: a transcribed name is promised, and PyFiji is not the one promising it
+
+`add_numeric_field` **is** `addNumericField`. The name is not PyFiji's to choose — renaming it
+breaks the citation it carries, and a citation that no longer resolves is the one defect this
+package's whole convention exists to prevent. Which is why the measurement above came out
+purely additive rather than merely lucky: **growth toward `GenericDialog.java` cannot subtract,
+because the thing being grown toward has been fixed for twenty years.** A transcription's
+public surface is inherited, and so is its stability.
+
+**The promise therefore attaches to the pin, not to `pyfiji.__version__`.** A transcribed name
+lasts as long as the ij1 **1.54p** method it transcribes does — [ADR 0005](0005-fiji-window-target.md)'s
+spec revision. Semver over PyFiji's own version cannot carry this: `0.0.1` → `0.1.0` will mean
+*more rows built*, so the major-version bump semver reserves for a break would never fire, and
+a plugin author reading it would learn nothing about compatibility. And the one event that
+could retire a promised name — moving the pin — **already has a rule**, in `ij1/__init__.py`:
+moving it means re-checking every citation, and not doing it casually. No deprecation window is
+introduced, because there are no releases for a window to be counted in and the measured
+removal count on this tier is zero.
+
+### 3. Tier two: five things in these modules are PyFiji's own, and none of them is promised
+
+The module-level **TRANSCRIPTION** label cannot express this, which is the find worth carrying
+forward: a transcription module's public surface holds a few names that transcribe nothing.
+They exist because ij1 reached something PyFiji reaches differently — a native peer, a static
+initialiser, a Java exception hierarchy — and they are the names a plugin might come to depend
+on without noticing they are local.
+
+- **`generic_dialog.measurer` and `GenericDialog(measure=...)`** — the text-measuring seam. AWT
+  has native Win32 peers and no analogue to cite. See §5.
+- **The four listener seams** — `image_plus.show_listener`, `generic_dialog.show_listener`,
+  `IJ.status_listener`, `IJ.progress_listener`, and their siblings. They are how `ui/` installs
+  itself; ij1 calls its own components directly.
+- **`macro.batch_mode` and `macro.set_options`** — the two seams [#101](https://github.com/aseeber/PyFiji/issues/101)
+  measured a display-free run through. The *protocol* is ij1's and the thread-keying is
+  `Macro.table`'s, but the Python spelling and the assignable module attribute are PyFiji's.
+- **`NotTranscribed`, `NeedsMechanism` and `executer.NotIj1`** — [ADR 0018](0018-refusal-classes.md)'s,
+  and ij1 has no exception for a shortfall because ij1 has no shortfalls. §6.
+- **`image_processor.Plane`** — the parameter object [ADR 0007](0007-image-data-model.md) chose
+  instead of the `ImageProcessor` class it declined. Its own docstring says it is *not* the class
+  ij1 has.
+
+Unpromised does not mean off limits: a plugin that sets `macro.batch_mode` is doing exactly what
+#101 measured, and a port that catches `NotTranscribed` is doing the right thing. It means the
+name may move without the pin moving, and a plugin that relies on one has taken on that risk
+knowingly.
+
+### 4. `pyfiji.config` carries no API-version key, and this is the first of the three refusals with a consumer
+
+The provenance field ([#98](https://github.com/aseeber/PyFiji/issues/98)) and the headless key
+(#101) were both refused partly for having **no consumer**. This one would have had one — PyFiji
+reading a declared version and refusing to load a plugin it cannot serve — which is why it
+needed its own answer rather than a third restatement.
+
+It fails anyway, and the reason is §2: **there is no version number for the key to name.** The
+promise is against the pin, and a plugin declaring *written against ij1 1.54p* is declaring
+something about ImageJ rather than about PyFiji — a fact every ij1 call it makes already
+implies. §3's format argument still stands (`plugins.config` has no key-value grammar, so any
+key breaks the promise ADR 0020 §3 made), §4 still never executes, and a load gated on a
+declared version means PyFiji refusing to run a plugin Fiji would have run, which is
+[ADR 0005](0005-fiji-window-target.md)'s forbidden direction.
+
+**And the real fact already has a home.** ADR 0015's `PORT` convention, from
+[#83](https://github.com/aseeber/PyFiji/issues/83), gives a port's first docstring lines a named
+upstream version and a line saying what has actually been checked. That is where *this port was
+written against that thing* belongs — in the port, not in the host's config.
+
+### 5. The `measure` seam: a plugin passes nothing, and `ui/` already says why
+
+`GenericDialog(title, measure=None)` is optional at construction and required by `layout`, and
+the module-level `measurer` is installed by `ui/generic_dialog.install`. That install's own
+comment is the contract line, written for #37 and true of a plugin for a reason it did not know
+about: *"the measurer, which #37 left to callers and no **command** is one"*. A plugin's rows
+are ordinary registered commands ([#81](https://github.com/aseeber/PyFiji/issues/81),
+[#100](https://github.com/aseeber/PyFiji/issues/100)), so a plugin is not a caller either. It
+leaves `measure` unset and gets the host's measurer, which is correct by construction because
+that host is what is running it.
+
+**Passing one is a divergence rather than an error**: the dialog would lay out in a font the
+host is not using, and silently. Nothing enforces this, for the reason §3 gives — the name is
+unpromised, not forbidden. The *constructed-before-install* case that looked like the other
+hazard is unreachable: §4 never executes, the plugin class is imported on the click, and by then
+the main window has installed both seams. This is #101 §4's answer for the same reason, and no
+message changes.
+
+### 6. One refusal, and it turned out to be eleven classes
+
+`except NotTranscribed` is a sentence a plugin author writes, because ADR 0020's contract lets
+hosted code call a row that refuses. Measured: the name is bound in **31** of this package's
+modules and resolves to **11 distinct classes**, whose only common ancestor was `RuntimeError`.
+`except image_converter.NotTranscribed` — the best single clause available — caught **8 of 11**.
+
+That was not only a plugin-facing wart, and the whole finding is in
+[ADR 0008](0008-command-layer.md)'s #102 addendum. The three classes outside the hierarchy have
+been brought inside it, so the clause now catches 11 of 11 and six raise sites reach the refusal
+path instead of the `catch (Throwable)` recovery. `tests/test_refusal_hierarchy.py` holds the
+invariant over whatever the package binds, so a module added later is covered by construction.
+
+### 7. What this does not decide
+
+- **What a plugin gets *below* the command level** stays [#96](https://github.com/aseeber/PyFiji/issues/96)'s.
+  Tier one is a rule rather than a list, so whatever #96 concedes is promised or not by the same
+  test — does the name transcribe an ij1 name — and this addendum needs no amendment when it
+  lands. What #96 may add is tier-two entries, and those it must enumerate.
+- **The home of the unified refusal base.** It is `image_converter.NotTranscribed`, in a module
+  about conversions, with a docstring about conversions, imported for the general case by 21
+  others. Moving it re-points those plus `executer.py`'s two catch-by-identity sites; that is a
+  refactor with its own review and it is named here as residue rather than done.
+- **Publishing `pyfiji` as a package**, and any versioning policy that would come with it. §2
+  decides what the promise attaches to, not how PyFiji would ship.
+- **Whether a plugin may open a *refused* arm** — `IJ.getDirectory("temp")` is #96's one-line
+  decision and §6 only makes the refusal catchable, not permitted.
