@@ -151,8 +151,41 @@ the real `HMENU` is how its geometry is known. ~~Which makes it the one main-win
 surface whose appearance is measurable but never picturable.~~ **It is picturable —
 see the third kind of reference below.**
 
-Every module says in its docstring which of the three it is, so the distinction
-never has to be guessed.
+**Port** — the fourth, added by [#83](https://github.com/aseeber/PyFiji/issues/83): code
+translated from a **third-party plugin**, whose target is neither ij1's source nor the
+running install but *another program's output*. So it is
+[ADR 0015](docs/adr/0015-evidence-for-another-implementation.md)'s convention one level out
+— a digest against that program's own run, a **named upstream version**, and specimens
+chosen to discriminate — rather than a rule of its own. A module carrying it opens
+`PORT — smFRETanalyzer 1.0.0-SNAPSHOT at <commit>, <what this module is>.` and carries a
+second line saying what has actually been *checked*, because the reference run
+([#79](https://github.com/aseeber/PyFiji/issues/79)) is blocked on a human and a port can
+exist before it. `Reference: NONE — #79 has not run` is the honest state today, and a
+counted ratchet over that form is what keeps it from staying the state.
+
+**A ported plugin's output is not marked anywhere on screen** — not a window, not a title,
+and not the log, which is one of the *plugin's* own output surfaces and so the most
+expensive of the three. ADR 0001's promise is appearance, its own Consequences say so, and
+it never covered the numbers: a badge would break the one axis that ADR does decide in
+order to close a gap it never had. The boundary lives in the evidence instead. No **host**
+surface carries a plugin's notices either — those travel with the plugin, and which
+artifact is [#98](https://github.com/aseeber/PyFiji/issues/98)'s.
+
+**`provenance` is two words in this repository.** This entry and the three above are a
+module's *evidence* class. [ADR 0019](docs/adr/0019-port-provenance.md)'s **title** uses the
+same word for whose **copyright** the code carries. This sense wins, because 88 modules
+declare it; text meaning the other says **licence provenance** in as many words.
+
+Every module is meant to say which of these it is in its docstring, and **88 of the 100
+under `src/pyfiji/` open with the word**: 75 `TRANSCRIPTION`, 9 `SCAFFOLDING` (all under
+`ui/` plus `demo.py`, none in `ij1/`, as the scaffolding entry above says), 3 `MEASURED`,
+1 `NOT A TRANSCRIPTION`. The other **12 say it further down in prose, or not at all**, and
+`ui/menu.py` says two at once — *"SCAFFOLDING in structure, MEASURED in content"* — which is
+legal, and is the shape a `PORT` module with no reference yet takes. So the first word is a
+**habit rather than a rule**: nothing reads the position, which is how this file came to
+claim every module while twelve did not. Measured by #83; the enforcement is
+[#116](https://github.com/aseeber/PyFiji/issues/116) rather than done here, because it moves
+`ui/` modules that have nothing to do with a port.
 
 **Effect** — everything a command changes. `Converter`'s effect is the pixels, the
 display range, the lock, the log line, the `changes` flag, the title and the undo slot;
@@ -2404,3 +2437,25 @@ the **label** path anyway, paired one `Utilities`' size with the other's item re
 for an arm no popup was in. It was caught by the round disagreeing with its own solve, which is luck
 dressed as a check. Give a subject an index key where it is enumerated and let the label be a column
 nothing joins on.
+
+**The seventy-seventh caution: a decision record's *title* is what was asked; its Consequences are
+what was decided — and a dilemma priced against the title can have a horn that does not exist.**
+[#83](https://github.com/aseeber/PyFiji/issues/83). The ticket asked whether a ported plugin's
+window should say that a Python library computed its numbers, and put it as a genuine dilemma:
+*"Marking it violates the fidelity target; not marking it means the target's promise quietly stops
+applying somewhere with nothing on screen to say so. Both answers are defensible."* They are not
+equally defensible, and the reason was already in the record being cited:
+[ADR 0001](docs/adr/0001-fidelity-target.md)'s own Consequences say **"This decides appearance
+only … Nothing here licenses numeric drift"**. The promise never extended to the numbers, so
+declining to mark them leaves no hole in it, while a badge would break the one axis that ADR does
+decide. The ticket reasoned from *the fidelity target* as a title, and so did two later readings of
+it. So: before pricing a trade-off against a decision here, read that record's **Consequences** and
+its **what this does not decide** — half of what looks like a fresh dilemma is an old scope
+statement, and the older it is the more likely it is being cited by its title.
+
+One smaller edge, and it is the same failure in a convention rather than in a record. Every module
+here declares its provenance in its **first docstring word**, this file said so in those terms, and
+**88 of 100 do** — the other twelve say the same thing further down in prose, and nothing anywhere
+reads the position. The sentence had been true in substance and false in position for as long as
+anyone had claimed it, and one census found it. A convention holds only where something reads it;
+until then a count is the only way to know which kind you have.
