@@ -287,3 +287,106 @@ the dialog. `docs/wayfinder/plugin-dialog.md` holds it.
 `pyfiji.ij1.generic_dialog`**, and today every module under `pyfiji.ij1` is internal and
 free to move. That is the map's API-promise fog, and this decision is what made it sharp:
 it is now [#102](https://github.com/aseeber/PyFiji/issues/102) rather than a patch.
+
+## Addendum, #98: the port lives behind the fixture gate, and the format gains nothing
+
+[Where the ported plugin's source lives, and which artifact carries its
+notices](https://github.com/aseeber/PyFiji/issues/98) asked the three questions §1 and §7 left
+downstream of themselves. Two of them were already answered by records this ADR did not cite, and
+the third had a deadline: §193's *"`pyfiji.config`'s format is now expensive to change"* means a
+field wanted for provenance is cheapest to refuse **before**
+[#99](https://github.com/aseeber/PyFiji/issues/99) publishes it.
+
+### 1. Nothing of the port is committed here; it is `CONTEXT.md`'s **first** fixture pattern
+
+The port lives in a plugin directory behind `PYFIJI_FIXTURE_DIR`, beside the specimen and the
+TurboReg jar. Three records agree and none of them is about licences:
+
+- **§7 already put it there**, for a survey reason — `invented` and *every label in
+  `executer.COMMANDS` exists in Fiji's menu bar* are both `--check` gates a registered plugin
+  command fails on its own.
+- **`CONTEXT.md`'s test for the two fixture patterns is *who wrote the bytes*.** A translation of
+  someone else's program is the first pattern by that test, whatever the translation's own
+  copyright is.
+- **[ADR 0019](0019-port-provenance.md) §4's publishing boundary stands.** #97's answer was a
+  personal grant to *use*, which does not travel with a copy, so 0019's standing trigger —
+  escalate to whoever owns legal/IP before the port reaches anyone outside this work — governs any
+  arm that commits it.
+
+**Committing it was a real option and it was declined on the third point rather than the first
+two.** The port's Python is PyFiji's own expression, this repository is private, and an in-tree
+port would get review, the suite and every ratchet — which is a genuine loss to accept. What
+decided it is that a commit is durable and travels, and the derived-work question about a
+translation is exactly the one 0019 declined to answer.
+
+**So `PYFIJI_FIXTURE_DIR` holds code for the first time.** Its two existing occupants are data —
+1.6 GB of microscope specimen, a 96 KB jar. A directory of importable Python behind the same gate
+is new, and the consequence is that **nothing in the repository can import the port**: no test may
+reference it, and every caller that wants it skips and says why, which is that pattern's own rule
+rather than a new one.
+
+### 2. The mechanism's tests use the synthetic install that already exists
+
+This ticket's own sharp edge was that a fixture-only port *"pulls a toy plugin back into the test
+suite — which this map's Notes deliberately refused"*. It does not, and the reason is that the toy
+is already there and already sanctioned. `docs/wayfinder/ij-fixture/` is a whole synthetic ImageJ
+install — jars the repo zips, `.lut` files, a macro — built and digest-checked by
+`tools/ij_fixture.py --check`, and it is [ADR 0017](0017-menu-row-sources.md) §6's middle tier,
+whose wording is *"a few zips holding known `plugins.config` text … no third-party binary
+committed"*. It gains a **plugin directory**, which is one more artifact of the second fixture
+pattern: bytes this repo writes, committed precisely so they cannot go missing, so nothing reading
+them may skip.
+
+The Notes refused a toy as **the proof the mechanism is real**, not as reader evidence, and those
+are two of ADR 0017 §6's *three different claims*. The port stays the first; the fixture proves the
+**reader**. Nothing about the ratchets moves: the fixture install is built into a temporary
+directory for the test and is never the install `--check` measures, so `invented` stays 0 and the
+silent-row count is untouched — the same answer §7 gave, for the same reason, one tier down.
+
+### 3. `pyfiji.config` gains **no** provenance field, because the format already carries provenance
+
+The format is `plugins.config`'s (§3), and `plugins.config` already has the mechanism: **`#`
+comments**, which third parties overwhelmingly already use for exactly this. Measured over this
+install's `plugins/`:
+
+| | jars |
+| --- | --- |
+| carry a `plugins.config` | 94 |
+| whose config carries a `#` comment block | **86** |
+| with an explicit copyright line | 43 |
+| with an author line | 63 |
+
+`AnalyzeSkeleton_-3.4.2.jar` is the shape: a 20-line GPL header block delimited `#%L` … `#L%`,
+then `# Name:`, `# Author:`, `# Version:`, `# Date:`, `# Requires:`. So a plugin's licence travels
+in the declaration today, as prose in comments, and inventing a key would break §3's promise to
+reach a convention that already exists.
+
+Three things converge on refusing the field. §4's *reads bytes and never executes* means PyFiji
+never interprets comments, so the data would be parsed for nobody. #82's addendum already refused
+a typed parameter grammar for the same reason and left §3's promise intact. And
+[#83](https://github.com/aseeber/PyFiji/issues/83) decided that **no host surface displays a
+hosted plugin's provenance**, so there is no consumer to serve — a field would be write-only
+metadata whose first effect would be a third party expecting PyFiji to show it somewhere.
+
+**A required field was the strongest-sounding option and it is the one to name as rejected.**
+Refusing to load a plugin whose config declares no licence would make the host the enforcer of a
+legal question 0019 deliberately left to a person, and it is PyFiji doing what Fiji does not,
+which [ADR 0005](0005-fiji-window-target.md) does not license.
+
+**What #99 owes as a result.** §195 already requires the format documented *"where a third party
+reads it without reading PyFiji"*; that document now has one more thing to say — provenance goes
+in `#` comments at the top, the way 86 of 94 configs on a real install do it, and PyFiji does not
+read them. Naming it here is the whole point of answering before the format is published.
+
+### 4. What this does not move
+
+- **`licenses/NOTICE.md` still gains nothing.** 0019 said so because PyFiji ships none of the
+  port, and §1 above does not change that; where the notice the port owes actually sits is
+  0019 §3's business, and its note now names the artifact.
+- **The declared-dependency question is sharpened, not answered.** Map
+  [#77](https://github.com/aseeber/PyFiji/issues/77)'s fog asks what the mechanism does about a
+  plugin needing a Java plugin, and observes that `pyfiji.config` is now *a place such a
+  dependency could be declared*. This addendum narrows the ground: **any new key breaks §3's
+  promise**, so that question is a choice between an inert comment and a deliberate format break —
+  and unlike a provenance field, a dependency field would have a real consumer, which is why it
+  stays open rather than falling to the same argument.

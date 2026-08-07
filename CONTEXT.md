@@ -280,7 +280,17 @@ fits:
 
 The test that tells them apart is not size but **who wrote the bytes**: the first
 pattern exists because someone else did and the licence does not travel, the second
-because we did and the digest proves it. The second is [ADR
+because we did and the digest proves it.
+
+**The first pattern is about to hold *code*, which it never has**
+([#98](https://github.com/aseeber/PyFiji/issues/98)). Both occupants today are data — 1.6 GB
+of specimen and a 96 KB jar — and the ported smFRET plugin behind the same gate is a
+directory of importable Python. The consequence is worth stating because it is the natural
+thing to reach for: **nothing in this repository may import the port**, no test may reference
+it, and every caller skips and says why. The plugin the *mechanism's* tests use is the second
+pattern instead — `docs/wayfinder/ij-fixture/` gaining a plugin directory, bytes we wrote and
+can digest — which is why a port kept out of the tree does not drag a toy plugin into the
+suite. The second is [ADR
 0017](docs/adr/0017-menu-row-sources.md)'s middle assertion tier — the vendored floor
 proves the tree, this proves the *reader*, and only the team's own install proves the
 1065.
@@ -2459,3 +2469,13 @@ here declares its provenance in its **first docstring word**, this file said so 
 reads the position. The sentence had been true in substance and false in position for as long as
 anyone had claimed it, and one census found it. A convention holds only where something reads it;
 until then a count is the only way to know which kind you have.
+
+**A second instance, one ticket later, and it is the harder version.**
+[#98](https://github.com/aseeber/PyFiji/issues/98) called its own third question the sharp edge —
+*"a fixture-only port pulls a toy plugin back into the test suite, which this map's Notes
+refused"* — and the answer was two entries above in this file, plus ADR 0017 §6's assertion tiers.
+Neither was cited by the ticket. So the habit is wider than reading a cited record properly:
+**before pricing a question, go looking for the record that already answers it**, because the
+expensive case is not the record you misread but the one you never opened. The tell both times was
+a ticket describing a tension in its own words rather than quoting a document — #83 paraphrased
+*the fidelity target*, #98 paraphrased *the map's Notes*.
