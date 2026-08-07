@@ -80,6 +80,23 @@ is a paraphrase, and the repository has no licence file, so the conditions come 
 canonical text, exactly as ADR 0004 sourced LGPLv3 and GPLv3 from SPDX). Whichever artifact
 contains those lines carries a notice at the site plus the full text alongside.
 
+> **The artifact is now named, and the timing is deliberate — [#98](https://github.com/aseeber/PyFiji/issues/98).**
+> It is the **plugin directory** behind `PYFIJI_FIXTURE_DIR`, which
+> [ADR 0020](0020-python-plugin-contract.md) §1 only just made a candidate: before it, a port had
+> nowhere of its own to put a licence file. So the notice is a comment at the `get_spot_overlay`
+> site plus SPDX's canonical BSD-2 text as a file inside that directory.
+>
+> **Written now, not on redistribution**, and that is a narrowing of BSD-2 rather than a reading of
+> it: the condition binds redistribution, and a directory on one machine redistributes nothing, so
+> strictly nothing is owed today. It is written anyway because the alternative is a step that first
+> becomes due on the day it is easiest to forget — `CONTEXT.md`'s **seventy-sixth** caution's
+> smaller edge, that a documented obligation is not a discharged one. It costs one comment and one
+> text file.
+>
+> `licenses/NOTICE.md` still gains nothing, for the reason the Consequences already give: PyFiji
+> ships none of the port. What #98 settled is where the notice the *port* owes sits, not whether
+> PyFiji owes one.
+
 `saveTempImageFile` is **not ported**. Not because four lines of `FileSaver` glue are or are not
 protectable — that judgement is not made — but because the port has no temp file to write. This
 removes the strictest chain of the four (EPFL's terms → a public-domain patch deferring back to
