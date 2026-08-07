@@ -150,7 +150,16 @@ def item_state_changed(label, checked):
       answer with a refusal and why `executer.answers` does not know about it.
     * **A row on the Window menu activates that window** (`:348-349`).
       `Menus.window` is the identity test, so it is the *menu* and not the label that
-      decides. The Window menu's rows are `WindowManager`'s and not on map #64.
+      decides — and the rows it fires on are the **runtime** ones. Their mechanism is
+      `Menus`' own and not `WindowManager`'s, four methods at `Menus.java:1362-1440`
+      (`insertWindowMenuItem`, `addWindowMenuItem`, `removeWindowMenuItem`,
+      `updateWindowMenuItem`) that `WindowManager` calls as windows open, close and are
+      renamed, all of them indexing against `WINDOW_MENU_ITEMS = 6` — the five rows
+      `addMenuBar` adds plus the trailing separator at `:240`. Still not on map #64, but
+      for the reason that PyFiji has no window to list until the commands that open one
+      run. **`Window ▸ Console` is not one of these rows**: it is a bridge row,
+      `fiji_bridge_rows.tsv` line 145 with its separator on 144, and it is on screen on
+      any install.
     * **Everything else is `doCommand(cmd)`** (`:350-351`), which is how `Image ▸ Type`'s
       nine reach `Converter`.
 

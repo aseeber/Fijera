@@ -397,6 +397,14 @@ def test_no_install_means_no_bridge_rows(tmp_path):
     prefs.set_home_dir(str(tmp_path))
     menus.menu_bar()
     assert menus.get_plugins() is None, "no plugins/ means no scan and no bridge"
+    # The `Window` menu is the clearest case, and the one three files here got wrong: bare,
+    # it is ij1's five rows and the trailing separator — the six `WINDOW_MENU_ITEMS` counts
+    # — and `Console` is absent because the bridge that supplies it ships in the install.
+    # That is ij1's behaviour with no install, not a shortfall, and not a missing runtime
+    # mechanism. `tests/test_menu_popup_vs_fiji.py` reads this shorter menu; the install
+    # tier below reads all eight rows.
+    assert [i.label for i in menus.find_menu("Window").items] == \
+        ["Show All", "Main Window [enter]", "Put Behind [tab]", "Cascade", "Tile", "-"]
     prefs.reset()
 
 
@@ -590,6 +598,51 @@ def test_the_call_site_puts_the_rows_on_the_real_menu_bar(app):
     assert wanted <= seen, f"missing from the window: {sorted(wanted - seen)[:5]}"
     # And they answer through the same door a click uses, `QAction.data()`.
     assert executer.answers("Look and Feel...")
+    prefs.reset()
+
+
+def test_fijis_window_drop_down_is_five_ij1_rows_and_the_bridges_two(app):
+    """The row three files here called a runtime window list, and it never was one.
+
+    `menus.py`, `ui/menu.py` and `tests/test_menu_popup_vs_fiji.py` all said `Window`'s
+    `Console` row and the separator before it were **runtime** entries — a window list
+    rather than rows of a definition — and map #64 carried the same sentence as the reason
+    its `Window` patch *"cannot be decided until the tree is generated"*. The inventory has
+    said otherwise since it was measured: `Window > Console` is `generator=scijava` with
+    `command:org.scijava.ui.swing.console.ShowConsole`, so it is one of the bridge's 103 and
+    #71 built it along with the other 101.
+
+    So the drop-down is two mechanisms, and neither is a window list: five `addPlugInItem`
+    calls and a trailing separator (`Menus.java:234-240` — the six `WINDOW_MENU_ITEMS`
+    counts), then the bridge's block appended after them. **Asserted with the separators
+    in**, because the separator is the half that was wrong. Fiji's two adjacent etches are
+    ij1's trailing one and the bridge's block-opening one; had `Console` really arrived
+    through `insertWindowMenuItem`, the reading would be the row *first* and its separator
+    after it (`Menus.java:1369-1376`, and `Menu.insertSeparator` appends when the index is
+    the item count), which is not what the running window shows.
+
+    The runtime list is real, is `Menus`' own at `:1362-1440`, and is unbuilt — PyFiji has
+    no window to list until the commands that open one run.
+    """
+    needs_install()
+    from pyfiji.ui.main_window import MainWindow
+    prefs.reset()
+    prefs.set_home_dir(str(FIJI_APP))
+    win = MainWindow()
+
+    shown = None
+    for act in win.menubar.actions():
+        if act.text().replace("&&", "&").replace("&", "") == "Window":
+            shown = ["-" if a.isSeparator() else a.text().split("\t")[0]
+                     for a in act.menu().actions()]
+    measured = [r["label"] for r in reference() if r["menu"] == "Window"]
+    assert shown == measured == ["Show All", "Main Window [enter]", "Put Behind [tab]",
+                                 "Cascade", "Tile", "-", "-", "Console"]
+
+    # And which mechanism owns which row: the bridge's table is the last two, exactly.
+    assert [(r["kind"], r["label"]) for r in fiji_bridge.rows()
+            if r["parent"] == "Window"] == [("separator", "-"), ("item", "Console")]
+    assert executer.answers("Console"), "the bridge row answers a click like the other 101"
     prefs.reset()
 
 
