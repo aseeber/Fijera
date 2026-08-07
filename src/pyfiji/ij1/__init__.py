@@ -264,6 +264,39 @@ parse gets wrong for an ij1 file is the `ImageDescription`, which is a Java
 `Properties` document with `\\uXXXX` escapes; that goes through `prefs.parse_properties`.
 
 
+WHAT A PLUGIN MAY IMPORT, AND WHAT IS PROMISED ABOUT IT
+=======================================================
+
+A third-party Python plugin imports from this package directly — there is no facade,
+because a facade would be a second place for the surface to be wrong and would break
+the one-module-per-ij1-source-file rule above. ADR 0020's #102 addendum is the whole
+decision; this is the part a reader of the package needs.
+
+**A name that transcribes an ij1 name is promised, and PyFiji is not the one promising
+it.** `add_numeric_field` *is* `addNumericField`: renaming it breaks the citation it
+carries, so the surface can only grow. The promise attaches to THE PIN below rather
+than to `pyfiji.__version__` — a transcribed name lasts as long as the ij1 1.54p method
+it transcribes does — because PyFiji's version measures how many rows are built and
+would never fire semver's break signal.
+
+**Five things in these modules are PyFiji's own and are NOT promised.** They exist
+where ij1 reached something PyFiji reaches differently, and the TRANSCRIPTION label on
+a module cannot distinguish them:
+
+    generic_dialog.measurer, GenericDialog(measure=...)   the text-measuring seam
+    image_plus.show_listener, generic_dialog.show_listener,
+        IJ.status_listener, IJ.progress_listener, ...     how ui/ installs itself
+    macro.batch_mode, macro.set_options                   #101's display-free run
+    NotTranscribed, NeedsMechanism, executer.NotIj1       ADR 0018's; ij1 has none
+    image_processor.Plane                                 the object ADR 0007 chose
+
+Not off limits — a plugin setting `macro.batch_mode` is doing what #101 measured — but
+they may move without the pin moving.
+
+**A plugin passes no measurer.** `ui/generic_dialog.install` supplies the module-level
+one and no *command* is a caller of that seam; a plugin's rows are ordinary commands.
+Passing one lays the dialog out in a font the host is not using, silently.
+
 THE PIN
 =======
 

@@ -140,3 +140,48 @@ still fog; `GenericDialog`, which milestone 1 never shows and milestone 2 needs;
 ~~and how a command reports progress for an operation long enough to need
 cancelling.~~ Threading, cancelling and progress are all [ADR
 0009](0009-command-threading.md)'s.
+
+## Addendum, #102: one refusal, and it was eleven classes
+
+This ADR's Decision says a conversion PyFiji has not built **raises `NotTranscribed`**, and
+`CONTEXT.md`'s **Refusal** entry says all three of ADR 0018's classes raise it and that
+`Executer.run` re-raises it by identity *"so PyFiji's own shortfall is never filed as an ij1
+exception report"*. Both were true of most of the package and false of part of it, and
+[#102](https://github.com/aseeber/PyFiji/issues/102) measured which part while pricing what a
+third-party plugin may import.
+
+**The name is bound in 31 of `pyfiji.ij1`'s modules and resolves to 11 distinct classes.** Twenty
+one re-export `image_converter.NotTranscribed`; seven — `dicom`, `opener`, `pgm_reader`,
+`gaussian_blur`, `maximum_finder`, `roi_decoder`, `text_roi` — subclass it to narrow the sentence;
+and three — `concatenator`, `filters3d`, `rgb_stack_merge` — declared their own on `RuntimeError`,
+sharing no ancestor with the rest but `RuntimeError` itself. So `except
+image_converter.NotTranscribed`, the best single clause available, caught **8 of 11**, and every
+other spelling caught exactly one.
+
+**The consequence was worse than an uncatchable exception, and it is the opposite of what reading
+suggests.** `Executer.run` does not catch `NotTranscribed` — deliberately, `executer.py:286` and
+`:326` — so a refusal propagates to the caller and nothing goes in the log. The three outside the
+hierarchy missed that pass-through and fell into the `catch (Throwable)` recovery instead, which
+logged a **traceback**: the shape a *crash* has. Six raise sites were in that state, and
+`filters3d`'s is the one a click could reach, because the five 3D filter rows are registered and
+`filter_hyperstack` refuses on a hyperstack.
+
+**Decided: the three subclass `image_converter.NotTranscribed`.** Three one-word edits, and they
+are the whole fix — the clause that caught 8 of 11 missed exactly those three, so it now catches
+11 of 11, and the six raise sites reach the refusal path. `tests/test_refusal_hierarchy.py` holds
+the invariant, written over **whatever the package binds** rather than over a list, because the
+failure this pins is one a module added later reintroduces for free by typing `class
+NotTranscribed(RuntimeError)`.
+
+**The rule this ADR's Decision actually makes survives intact.** `NotTranscribed` is still
+deliberately *not* a subclass of `UnsupportedConversion`: the base is `NotImplementedError` and
+`UnsupportedConversion` is a `ValueError`, so the two remain uncatchable together and reporting
+Fiji's own supported conversions as unsupported is still impossible. What changed is only that
+three modules had opted out of the hierarchy the rule is about.
+
+**Two things named rather than done.** The base lives in `image_converter`, a module about
+conversions, with a docstring about conversions, imported for the general case by 21 others;
+moving it re-points those plus `executer.py`'s two catch-by-identity sites, which is a refactor
+with its own review. And `executer.NotIj1` is **not** in this hierarchy and should not be — its
+base is `object`, because ADR 0018's three classes are promises a *row* makes and
+`NotTranscribed` is the exception all three raise.

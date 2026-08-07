@@ -117,7 +117,8 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import color_processor, composite_converter, composite_image
-from pyfiji.ij1 import generic_dialog, image_processor, image_stack, lut, macro
+from pyfiji.ij1 import generic_dialog, image_converter, image_processor
+from pyfiji.ij1 import image_stack, lut, macro
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -157,8 +158,13 @@ _static_keep = False
 _static_ignore_luts = False
 
 
-class NotTranscribed(RuntimeError):
+class NotTranscribed(image_converter.NotTranscribed):
     """A branch of `RGBStackMerge` PyFiji has not built, named rather than approximated.
+
+    **The base is `image_converter`'s and not `RuntimeError`** — #102's, so that
+    `Executer.run`'s catch-by-identity reaches these four arms and a refusal is not logged
+    as a traceback. See `concatenator.NotTranscribed` for the argument and
+    `tests/test_refusal_hierarchy.py` for the invariant.
 
     ADR 0008's rule: a transcription that guesses is worse than one that stops. The
     raisers are the duplicate arm, `merge_using_rgb_projection`, the `flatten` arm and the
