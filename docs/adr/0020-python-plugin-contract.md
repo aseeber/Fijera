@@ -555,3 +555,135 @@ code is [#99](https://github.com/aseeber/PyFiji/issues/99)'s.
 - **Whether a plugin's *own* long loop should report progress at all.** That is the port's fidelity
   question: the Java reports twice and PyFiji will report twice, and whether the numbers agree is
   the bar #77's fog still holds.
+
+## Addendum, #101: no headless declaration, because the display-free run PyFiji has belongs to the run rather than to a command
+
+[#101](https://github.com/aseeber/PyFiji/issues/101) asked whether the mechanism owes a headless
+run, and what one would mean to a Qt host. The answer is that **PyFiji already has a display-free
+run, it works end to end for a port-shaped command, and none of it is a headless mode** — the two
+switches are ij1's own, they are properties of the *run* rather than declarations by a *command*,
+and that is why the format needs no key.
+
+**Measured in one process, with `PySide6` absent from `sys.modules` before and after** — a real
+display-free run rather than a simulated one. Two synthetic commands: a *plugin-shaped* one
+(status, five progress reports, then `imp.show()`) and a *port-shaped* one (a `GenericDialog` with
+a numeric field, then work, then `imp.show()`), because #82 settled that the plugin builds its own
+dialog and so meets `show_dialog` **before** `show`.
+
+| command | flags | outcome |
+| --- | --- | --- |
+| plugin-shaped, `executer.run` | none | **raises** at `show()`; recovery logs the traceback, status `''`, progress ends `1.0` |
+| plugin-shaped, `do_command` | none | **identical** — same status list, same progress list, same log |
+| plugin-shaped, either door | `batch_mode` | **runs clean**: empty log, `win = None`, the image in the temp current image slot |
+| port-shaped, `executer.run` | `set_options("spot=7 ")` + `batch_mode` | **runs end to end**: `7.0` read out of the options string, `win = None`, temp slot held |
+| port-shaped, `do_command` | the same two | **fails** — options are thread-keyed, the worker has none, so the dialog lays out |
+
+Status and progress are recorded in full with no listener attached
+(`['Estimating background...', '']`, `[0.0, 0.2, 0.4, 0.6, 0.8, 1.0]`), which is what `ij1/ij.py`'s
+class docstring already claims and what makes a display-free run *observable* rather than merely
+quiet.
+
+**And the plugin's own declaration was measured too, because #100's lesson was not to take this
+ticket's premise on trust.** Parsed off the jar with the class-file parser #100 built and
+cross-checked: all three commands hold an `isHeadless` **boolean field**, `putfield`-assigned in
+`<init>` from `GraphicsEnvironment.isHeadless()` (`smFRETAnalyzer:56`,
+`smFRETChannelMapper:49`, `smFRETSpotFinder:81`). Of the five `UIService.show` sites,
+`smFRETChannelMapper`'s two (`:338`, `:339`) and `smFRETSpotFinder`'s one (`:599`) sit behind an
+`ifne` on that field; `smFRETAnalyzer`'s two (`:291`, `:292`) have **no branch and no read of the
+field**. So the ticket's *"two of its five sites run regardless"* is exactly right, and its account
+of the mechanism is one step off: `smFRETAnalyzer` **does** call `isHeadless()` and store the
+answer, then never reads it. A forgotten read rather than an absent notion — which makes the
+plugin evidence that its author found headless broken and guarded two classes of three.
+
+### 1. `pyfiji.config` carries no headless declaration, and this is §3's argument with a new leg
+
+The #98 addendum's §3 refused a provenance field on three grounds and left a *dependency* field open
+on one distinction: a dependency would have a real consumer. A headless declaration has none, and
+the reason is the shape of the thing being declared.
+
+`plugins.config`'s format has no key-value grammar at all — `Menu>Sub, "Label", class` lines and
+`#` comments — so any headless key breaks §3's promise outright. §4 never executes, so a comment
+is parsed for nobody. And the state PyFiji can enter is entered by **a flag on the run**, set by
+whoever starts it; there is nothing for a per-command boolean to gate, because PyFiji never refuses
+to run a command on the grounds that it might want a display. An inert `#` comment was the middle
+option and it fails the same test #98 applied: prose in a file whose only reader ignores it.
+
+**A required, honoured key was the strongest-sounding option and it is the one to name as
+rejected.** PyFiji would be gating on a state it cannot compute — `GraphicsEnvironment.isHeadless()`
+has no analogue a Qt host can answer honestly, which is the shape `prefs.py` already declines for
+`plugins.dir` — and enforcing a restriction Fiji has not got is the direction
+[ADR 0005](0005-fiji-window-target.md) does not license. The map's own customer is the argument
+against trusting such a key anyway: it declares `headless = true` on all three commands and then
+shows two windows regardless.
+
+### 2. What PyFiji has instead is ij1's macro protocol, and the difference is what the notion belongs to
+
+**SciJava's `headless` is a property of a command. ij1's batch mode and macro options are
+properties of a run.** PyFiji is ij1's, so a per-command declaration has nowhere to live, and the
+question rebases onto two seams that already exist, one per surface:
+
+- **`macro.set_options(...)`** — `show_dialog` shows nothing (`GenericDialog.java:1509-1512`) and
+  every `get_next_*` reads its value out of the options string by the field's label. This is why
+  field order and label text are load-bearing, which `ij1/macro.py` has said all along.
+- **`macro.batch_mode`** — `show()` registers the image as the temp current one and returns
+  without a window (`ImagePlus.java:496-503`). `ij1/window_manager.py`'s opening line already
+  calls the temp current image *the headless path*, and the measurement above is what makes that
+  a demonstrated claim rather than a description.
+
+Neither is new and neither is PyFiji's invention: both halves are transcribed, `set_options` is
+thread-keyed exactly as `Macro.table` is, and every effect reference in this repository already
+drives the Java side this way. **So the mechanism owes nothing.** What it owes instead is the
+sentence above written down, because *"PyFiji has no headless mode"* — true of a launch — reads as
+denying a display-free run that demonstrably works.
+
+**No setter is added.** `IJ.setBatchMode` is a macro function and PyFiji has no interpreter behind
+it, so transcribing it would put an entry point where ij1 reaches one only from a macro; the flag
+is an assignable module attribute already, which is all the measurement needed.
+
+### 3. Macro options are a *fourth* thing the two entry points disagree about
+
+`ij1/executer.py` has walked three — the thread, `resetEscape`, and `previousCommand`. Options are
+the fourth, and it is ij1's own property rather than a divergence: `Executer(cmd, imp)` spawns the
+thread at `Executer.java:47-48` and never touches `Macro.table`, so the worker has no options in
+Fiji either. A macro drives `IJ.run`, which is the synchronous door.
+
+The consequence a plugin meets: **a display-free run must go through the synchronous entry point**
+— which is `IJ.run(label)`, and which §5 above already gives a plugin's rows without anything
+being built for it. The threaded door is the click, and a click has a display by construction.
+
+### 4. Three seam-not-installed messages now have a third-party audience
+
+The display-free measurements reached three messages written for whoever is *assembling* PyFiji:
+
+- `ImagePlus.show has no way to open a window: image_plus.show_listener is unset. …`
+- `GenericDialog.show_dialog has no way to show anything: … no macro options are set for this
+  thread. …`
+- `GenericDialog.layout needs a text measurer: measure(text) -> px. …`
+
+All three say *install `ui/…`* or *a test does*, and hosted third-party code can now reach every
+one of them. **Nothing changes.** They are not [ADR 0018](0018-refusal-classes.md) refusals — an
+absent window system is not an unbuilt ij1 function — and the application never enters the state:
+`python -m pyfiji` installs both listeners. The messages already name precisely what is missing,
+which is more than a refusal class would.
+
+**One known consequence is recorded rather than fixed:** the third fires *before* the second, because
+`show_dialog` lays out before it checks for a listener, exactly as ij1 packs before
+`setVisible`. So a display-free caller who forgot the options is told about a font metric rather
+than about options. Reordering was the alternative and it diverges from ij1's order of operations to
+improve a message in a state the application never enters.
+
+### 5. What this does not decide
+
+- **A headless PyFiji** — a `--headless` launch, a display-free front end, or honouring a declared
+  `headless` — is **out of scope** for map [#77](https://github.com/aseeber/PyFiji/issues/77) rather
+  than refused here. [ADR 0002](0002-gui-toolkit.md) makes Qt the only front end, and the map's
+  destination is satisfied by a click.
+- **The log window** stays map #77's fog. §4's messages travel by exception, and where the
+  traceback lands is [ADR 0009](0009-command-threading.md)'s already.
+- **Which of `pyfiji.ij1`'s names a plugin may read** is
+  [#102](https://github.com/aseeber/PyFiji/issues/102)'s, and §2 names two module attributes
+  without licensing them: they are how a *caller* configures a run, not part of what a plugin
+  imports.
+- **Whether the port should carry the plugin's own `isHeadless` field.** That is the port's
+  fidelity question — a field read nowhere in one of three classes is exactly the kind of
+  reproduced quirk the map's Notes put in scope, and nothing here rules on it.

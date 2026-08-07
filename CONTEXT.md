@@ -24,6 +24,20 @@ porting Java.
 **Fiji** — the ImageJ2 distribution the team runs: ImageJ2 plus a launcher, an
 updater, the Script Editor, and a bundled plugin set.
 
+**Headless** — a word this repository uses for **four** different things, and which one is
+meant decides the answer to *can PyFiji run without a display*
+([#101](https://github.com/aseeber/PyFiji/issues/101)). **SciJava's sense is a property of a
+command** — the `headless = true` an ImageJ2 `@Plugin` declares about itself. **ij1's is a
+property of a run**: batch mode, and a thread's macro options, both set by whoever starts the
+run. PyFiji has the second and not the first, which is why a third party's declaration has
+nowhere to live. The two remaining senses are local and looser: *no front end installed*, the
+state the whole test suite runs in and the one that leaves a command's status and progress
+recorded rather than drawn; and *a display-free launch*, which PyFiji has none of because
+[ADR 0002](docs/adr/0002-gui-toolkit.md) makes Qt the only front end. So
+`ij1/window_manager.py` calling the temp current image *the headless path* and
+`ij1/generic_dialog.py` saying *PyFiji has no headless mode* are both true and not about the
+same thing.
+
 ## PyFiji's own terms
 
 **Fidelity target** — the exact appearance PyFiji must match. Not "looks like

@@ -65,6 +65,23 @@ again under stock ij1 in `repeat-command-ij1.tsv`, where all twelve resolutions 
 to the character. See `Executer.start`, which is where the branch lives, and
 `get_command` / `set_as_repeat_command` for the slot itself.
 
+AND MACRO OPTIONS ARE THE FOURTH, WHICH IS THE ONE A PLUGIN MEETS
+=================================================================
+
+`Macro.getOptions()` reads `table.get(Thread.currentThread())` (`Macro.java:86-94`),
+and `Executer(cmd, imp)` spawns its thread at `:47-48` without touching that table —
+so a command reached through the threaded door has **no options**, in ij1 as here.
+Nothing is transcribed for this: it falls out of `macro.set_options` being thread-keyed
+because ij1's table is.
+
+The consequence is #101's and is measured there. A **display-free** run needs both
+macro seams — options, so `GenericDialog.show_dialog` reads its fields out of a string
+rather than showing anything; `macro.batch_mode`, so `ImagePlus.show` registers the temp
+current image and returns without a window — and only `run` below can carry them, since
+`start` hands the work to a thread the caller cannot reach. So a third-party plugin's
+rows run display-free through `IJ.run(label)` and never through a click, which costs
+nothing: a click has a display by construction.
+
 NOT TRANSCRIBED, and each would be a lie if stubbed: the `CommandListener` chain
 (`:57-63`) — which is nevertheless how #113 measured this class, since a listener
 reads the resolution of a click and can cancel it before anything happens, and
