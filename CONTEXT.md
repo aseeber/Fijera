@@ -98,6 +98,16 @@ row ([ADR 0018](docs/adr/0018-refusal-classes.md)): `NotBuilt` — wait for a ti
 `NotTranscribed`, which `Executer.run` re-raises by identity so PyFiji's own shortfall is
 never filed as an ij1 exception report.
 
+**And a refusal names a *subject*, which has been the clicked row only because the row and
+the raiser were always the same thing**
+([#100](https://github.com/aseeber/PyFiji/issues/100)). `report_shortfall`'s status line is
+`Not built yet: <the clicked label>`, and every raiser so far has been that row's own code.
+A third-party plugin's row is the first to break the identity: the row **is** built, and it
+refuses on behalf of one ij1 function that is not — `IJ.getDirectory("temp")`, which the
+smFRET port needs twice — so the sentence must name the raiser when the two differ. The
+general form is that a refusal stays honest only while its subject and its cause coincide,
+and nothing checks that they do.
+
 **Which one a row gets is decided by its target — the command-table entry — and never by
 what generated the row.** The two disagree on 15 of Fiji's leaves in both directions: six
 rows read out of a plugin jar name `ij.*` classes PyFiji already runs, and nine rows the

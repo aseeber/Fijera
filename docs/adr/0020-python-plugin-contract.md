@@ -390,3 +390,168 @@ read them. Naming it here is the whole point of answering before the format is p
   promise**, so that question is a choice between an inert comment and a deliberate format break —
   and unlike a provenance field, a dependency field would have a real consumer, which is why it
   stays open rather than falling to the same argument.
+
+## Addendum, #100: a plugin gets the command layer by not being special-cased, and the one sentence that comes out wrong is named
+
+[Whether a plugin gets PyFiji's command layer, or runs on its caller's
+thread](https://github.com/aseeber/PyFiji/issues/100) asks four things about
+[ADR 0009](0009-command-threading.md) and a third-party plugin, and §5's *ordinary commands*
+answers all four the same way: **by not special-casing anything.** The addendum sits here rather
+than in 0009 because what grew is the plugin contract and not the threading decision; 0009 gains a
+note recording that its guarantees now serve code this repository does not own.
+
+**Two measured facts reshape the ticket before it can be answered, and one of them corrects it.**
+There is no JDK on this desktop — Fiji ships a JRE — so the three command classes' constant pools
+and their `Code` / `LineNumberTable` attributes were parsed straight out of the jar behind
+`PYFIJI_FIXTURE_DIR`. The parser agrees exactly with three counts recorded independently and not
+by it: `IJ.handleException` **9** (`smfret-calls.md`), `LogService.info` **44** (map #77's Notes),
+`UIService.show` **5** (`smfret-calls.md`).
+
+| | sites | where |
+| --- | --- | --- |
+| `IJ.showProgress(double)` | **2** | `smFRETAnalyzer.backGroundEstimation:85` and `measureTimeTraces:145` — both inside a backward branch |
+| `IJ.showStatus(String)` | **3** | `smFRETAnalyzer:77`, `:122`, `:138` — none inside a loop |
+
+**The plugin's opinion about the progress bar belongs to one of its three commands.**
+`smFRETChannelMapper` and `smFRETSpotFinder` reference neither symbol, so the ticket's *"the plugin
+has an opinion and it is measured"* is true of stage 3 and of nothing else. Neither call appears in
+#78's 44-API enumeration at all, which is why this was worth measuring rather than reading — and
+the smaller lesson is that a fact measured over an artifact is not a fact about each of its parts.
+
+**And the plugin creates no thread and polls nothing cancel-shaped.** `java/lang/Thread`,
+`Executor`, `SwingWorker`, `invokeLater`, `interrupt`, `isInterrupted`, `escape` and `Macro` appear
+in none of the three classes. So the ticket's *"a plugin that drives the progress bar from its own
+thread is either using the layer or fighting it"* has no second horn: there is no other thread for
+it to fight from.
+
+### 1. Invocation goes through `executer.do_command`, because there is no second path to build
+
+§5 made a plugin's rows ordinary registered commands, and `Executer.run`'s whole body is
+`COMMANDS.get(label)` → `factory()` → `plugin.run(arg)`. A menu click reaches `do_command`
+**before** it reaches the table, so a plugin row gets ADR 0009's thread, its `IJ.reset_escape()`,
+its per-thread temp current image and its global recovery by nothing at all being written. The
+fifth entry shape §5 specifies is the only new code, and it sits below the decision this ticket
+asked about.
+
+**A caller's-thread arm was the real alternative and its cost is a second dispatch path whose only
+job is to disagree with §5.** What it would buy — third-party code that cannot block the command
+thread — it does not actually buy, because a synchronous plugin would block whichever thread
+called it, and for a menu click that is the GUI thread. So the arm trades a live menu bar for a
+frozen window.
+
+**What going through `Executer` buys is measured rather than argued.** `run`'s `except Exception`
+(`Executer.java:74-118`) clears the status, calls `show_progress(1.0)`, unlocks the current image
+and logs the traceback. A plugin that dies halfway through one of stage 3's two loops therefore has
+**the half-drawn bar finished for it**, by ij1's own handler, in the place ij1 has it. That is the
+most valuable thing in this decision and it is free.
+
+### 2. Nothing is enforced about a plugin that never returns, and the residue is four things
+
+**Enforcement is not on the menu, and the reason is not a preference.** ij1 enforces nothing here;
+Java cannot safely kill a thread; **Python cannot kill one at all.** A watchdog would be PyFiji
+inventing a restriction ij1 has not got, which is the direction
+[ADR 0005](0005-fiji-window-target.md) does not license, and its threshold would be unmeasurable —
+stage 3's per-frame loop is legitimately long. A declared timeout in `pyfiji.config` fails twice
+over: it breaks §3's format promise *and* the host still could not act on the answer.
+
+So the mechanism documents, and what it documents is the residue. **The rest of PyFiji stays
+usable** — `do_command` returned the moment the worker started, and a second click starts a second
+worker. What a hung plugin leaves behind is exactly the four things `run`'s recovery and its
+`finally` never reach:
+
+- the **status line** holding whatever the plugin last set;
+- the **progress bar** frozen mid-draw, since nothing calls `show_progress(1.0)`;
+- the **current image locked**, and by ADR 0009's own bullet its stack sliders greyed — the one
+  visible effect PyFiji marshals;
+- the **temp current image** still keyed to a thread that will never finish. This one is harmless
+  and it is worth saying so rather than listing it as a cost: `current_image` ignores another
+  thread's temp entry, which is asserted, so a stale slot is invisible to everyone but the hung
+  worker itself.
+
+**ADR 0009's daemon divergence earns its keep here for the first time.** It was declared with a
+reason about a half-run command PyFiji cannot show anyone; a third-party plugin that never returns
+is that case arriving for real, and because the worker is a daemon, Qt's exit does not wait for it.
+The *other* declared divergence on that path — no thread priority — is untouched: a plugin's worker
+runs at whatever priority Python gives, exactly as every built row's does.
+
+### 3. Escape reaches a plugin already, and for a port the rule's referent moves
+
+The flag is `IJ.escape_pressed()` and `IJ.reset_escape()` on the singleton, and it reaches a plugin
+row **whether or not the plugin looks at it**: `Executer.start` resets it before the worker starts,
+which `test_the_threaded_entry_point_resets_escape_and_the_synchronous_one_does_not` pins today. A
+plugin polls under the rule ADR 0009 already carries — poll where the Java polls, one decision per
+site, since ij1's own two sites disagree about what stopping means.
+
+**For this plugin that rule answers *nowhere*.** Nothing in the three classes polls anything, so
+stage 3's two loops are **uncancellable in PyFiji exactly as they are in Fiji** — which is the
+`stack_converter` case ADR 0009 already reproduced deliberately, arriving a second time in code
+this repository did not write.
+
+**And the rule's referent moves, which is the part worth writing down.** *Poll where ij1 polls*
+presumes an ij1 method to check. A port has none — its subject is the upstream Java — so the rule
+reads, for a `PORT` module, *poll where the upstream polls*, and
+[#83](https://github.com/aseeber/PyFiji/issues/83)'s version pin is what makes that a checkable
+claim rather than a memory.
+
+**The name stays snake_case.** An `escapePressed` alias would be the first camelCase name in
+`pyfiji.ij1` and would make the package bilingual for one method; the general question — which of
+`pyfiji.ij1`'s names a third party reads, and what the version promise on them is — is
+[#102](https://github.com/aseeber/PyFiji/issues/102)'s, and this decision deliberately does not
+pre-empt it.
+
+### 4. The progress bar is the plugin's to drive, and two drivers interleave as ij1's do
+
+A plugin drives it through `IJ.show_progress`, on its own worker, unmarshalled — and `ui/`
+marshals at the boundary with the 90 ms throttle running on the **emitting** side, which is where
+ij1 has it and what makes a per-frame loop affordable. Nothing about a plugin's call is different
+from a built row's.
+
+**Two concurrent drivers interleave in one state machine, and that is ij1's behaviour rather than a
+new hazard.** `Marshal` holds one `pbar_state` per application; ij1 holds one
+`ImageJ.progressBar`, and `ProgressBar.show` is not synchronized either. The last writer wins and
+the reading is nonsense, in both. Giving each command its own bar state would show the user a bar
+Fiji never shows — ADR 0005's forbidden direction, and untestable against the running Fiji.
+Serialising commands would remove the interleaving by removing the concurrency, along with ij1's
+own whitelist behaviour where the interactive display commands stay usable while something else
+runs.
+
+**What plugins do change is reachability, and it is measured on both sides.** ADR 0009 recorded the
+team's last 101 commands as eleven labels with nothing slow in them, so two commands overlapping
+has been nearly unreachable through built rows; all three of smFRET's are long. So the quirk is
+reproduced *and* becomes gettable for the first time, which is a thing to have written down before
+someone reports it as a bug.
+
+### 5. The shortfall sentence names the mechanism rather than the row, and #99 builds it
+
+Adopting `_run_reporting` adopts its refusal wording, and that wording is measurably wrong for a
+plugin. `run` re-raises `NotTranscribed` by identity on purpose; `_run_reporting` catches it and
+`report_shortfall` puts **`Not built yet: <the label that was clicked>`** on the status line.
+
+Until now the raiser was always the clicked row's own code, so the row and the shortfall were the
+same thing. **A third-party row breaks that identity for the first time**, and it breaks on day one
+of the port: `IJ.getDirectory("temp")` is a named refusal today and smFRET needs it twice for
+TurboReg's scratch files, so a click on stage 1 would say *"Not built yet: smFRET Channel
+Mapper"* — a row that **is** built, refusing on behalf of one ij1 function that is not. The log
+line carries the exception text and so does name the gap; the status line does not, and the status
+line is what a reader sees.
+
+So the sentence names the **raiser** when the two differ. This is the failure mode
+[#15](https://github.com/aseeber/PyFiji/issues/15) and
+[#39](https://github.com/aseeber/PyFiji/issues/39) both refused, arriving from a third side: not a
+silent row and not an `ImportError`, but a refusal that misattributes itself. The change lands in
+`executer.py`, a built module rather than the plugin arm, so the decision is this ticket's and the
+code is [#99](https://github.com/aseeber/PyFiji/issues/99)'s.
+
+### 6. What this does not decide
+
+- **The log window.** Map #77's fog asks whether the host owes a *window* for `LogService` and
+  `IJ.log`. This addendum touches the log only as the place a traceback and a shortfall go, which
+  is where ADR 0009 already put them.
+- **Headless.** [#101](https://github.com/aseeber/PyFiji/issues/101) owns it, and
+  `smfret-calls.md` already warns that the plugin is inconsistent about its own
+  `headless = true`. Nothing here assumes a display.
+- **Which of `pyfiji.ij1`'s names a plugin may read**, which is #102's — §3 above answers it for
+  exactly one method and says why it stops there.
+- **Whether a plugin's *own* long loop should report progress at all.** That is the port's fidelity
+  question: the Java reports twice and PyFiji will report twice, and whether the numbers agree is
+  the bar #77's fog still holds.
