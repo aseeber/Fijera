@@ -3298,9 +3298,19 @@ def add_menu_bar():
     add_plug_in_item(process, "Subtract Background...",
                      "ij.plugin.filter.BackgroundSubtracter", 0, False)   # :207
     # `:208` — `addItem`, not `addPlugInItem`: **the one row in the whole tree ij1 adds
-    # without registering a class for it.** `Executer.runCommand`'s `repeatingCommand`
-    # rung is what answers it, which is why the inventory has no command-table entry for
-    # this label and why that is not a hole.
+    # without registering a class for it**, which is why the inventory has no command-table
+    # entry for this label and why that is not a hole.
+    #
+    # What answers it is `Executer`'s **click constructor** (`Executer.java:37-44`), which
+    # swaps the label for the previous one before `runCommand` is reached — not the
+    # `repeatingCommand` rung of the ladder, which is what this comment used to say and what
+    # [#113](https://github.com/aseeber/PyFiji/issues/113) measured to be false. The rung is
+    # the Script Editor's case; see `ij1/executer.py`'s `Executer.start`.
+    #
+    # And `startsWith("Repeat")` is a **prefix**, so this is not the only row that reaches
+    # that branch: `Plugins ▸ Utilities ▸ Repeat a Recent Command` — a Fiji jar row, added
+    # much later and by a different mechanism — does too, and its own class never runs from
+    # a click. Two rows, one branch, and only one of them is here.
     add_item(process, "Repeat Command", VK_R, False)                  # :208
 
     analyze_menu = get_menu("Analyze")                                # :210

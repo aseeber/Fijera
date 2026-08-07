@@ -2316,3 +2316,32 @@ functionality, and a slice is the next thing made to run, so nothing is out of s
 merely because the current slice does not touch it. Work is out of scope only on its
 own evidence. The earlier reading — that the first slice fixed the scope of the whole
 map — is withdrawn; see [`docs/wayfinder/first-milestones.md`](docs/wayfinder/first-milestones.md).
+
+**The seventy-fourth caution: a comment explaining why a number cannot improve is a claim, and it
+ages worse than the number it guards. Re-derive the reason before believing the floor.**
+[#113](https://github.com/aseeber/PyFiji/issues/113). `command_survey`'s silent-row ratchet sat at
+**1** for forty-six tickets, and the literal carried its own explanation: the row was *"answered by
+`Executer.runCommand`'s `repeatingCommand` rung … so the floor is not zero and reaching zero means
+building that ladder rather than inventing a class"*. That sentence was written by
+[#70](https://github.com/aseeber/PyFiji/issues/70), propagated verbatim into `executer.py`'s
+`else_branch` docstring and `menus.py`'s `addItem` comment, and repeated in the ticket that finally
+came to do the work — four places agreeing, none of them a reading. It was wrong: the row is answered
+by the **click constructor**, `Executer.java:37-44`, which swaps the label for the previous one
+*before* `runCommand` is reached at all, so what it wanted was one module-level name and four lines
+rather than a macro interpreter. A number nobody can move gets checked; a number with a reason
+attached gets **quoted**, which is worse, because the reason is what stops the next reader from
+opening the file. The ratchet did its job throughout — it never let the count rise — and what
+decayed was the prose beside it. So when a literal says why it is stuck, treat that clause as the
+oldest and least-tested thing in the file.
+
+Two smaller edges from the same ticket. **A row that is wired but whose state is empty is not an
+unwired row**, and the wording of a ratchet will not settle which one you have: on a fresh session
+`Repeat Command` genuinely answers a click with nothing, in Fiji too, because `previousCommand` is
+null and `run` returns at `:55-56`. The way out is not to argue about the phrasing but to **ask the
+reference what IT does in the same state** — case `A_fresh` of
+`docs/wayfinder/repeat-command-fiji.tsv` is that reading, and it makes the silence measured rather
+than excused. And **two rungs of one ladder can want the same mechanism**, at which point the refusal
+*message* stops identifying which rung answered: a mutant that moved the repeat rung above the macro
+rung survived a test that matched on the sentence, and what kills it is asking whether the rungs
+*between* the two were consulted at all. The forty-fourth caution again — do not identify the thing
+under test by the thing under test.

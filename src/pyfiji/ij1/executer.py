@@ -51,10 +51,27 @@ a PyFiji command competes with the UI on equal terms where ij1's yields to it.
 What makes that tolerable is that numpy releases the GIL for the array work, so
 the Qt thread is not starved of the interpreter for the duration.
 
+THE REPEAT SLOT IS THE THIRD THING THE TWO DOORS DISAGREE ABOUT
+===============================================================
+
+Threading is the first and `resetEscape` the second; `previousCommand` is the third,
+and it is the one a user can see. Only `Executer(cmd, imp)` writes it and only
+`Executer(cmd, imp)` reads it (`:37-44`), so **`Process ▸ Repeat Command` repeats
+clicks and is blind to everything a macro ran** — `IJ.run("Colors...")` leaves the
+slot alone, and `IJ.run("Repeat Command")` does not repeat at all but falls through
+`runCommand` to `IJ.error("Unrecognized command: …")`. Measured both ways, in
+`docs/wayfinder/repeat-command-fiji.tsv` (cases `K_run_plain` and `J_run_repeat`) and
+again under stock ij1 in `repeat-command-ij1.tsv`, where all twelve resolutions agree
+to the character. See `Executer.start`, which is where the branch lives, and
+`get_command` / `set_as_repeat_command` for the slot itself.
+
 NOT TRANSCRIBED, and each would be a lie if stubbed: the `CommandListener` chain
-(`:57-63`), the `Recorder` bracket (`:65-69`), `IJ.setKeyUp(ALL_KEYS)` on success
-(`:71-73`, and PyFiji tracks no modifier keys to set up), the whole `runCommand`
-fallback ladder — macros, LUT files, Open Recent, Help examples (`:153-184`) — and
+(`:57-63`) — which is nevertheless how #113 measured this class, since a listener
+reads the resolution of a click and can cancel it before anything happens, and
+`tools/repeat_reference.js` is that probe — the `Recorder` bracket (`:65-69`),
+`IJ.setKeyUp(ALL_KEYS)` on success (`:71-73`, and PyFiji tracks no modifier keys to
+set up, which is also why `:39`'s `setKeyUp(VK_SHIFT)` is named in `start` rather than
+built), and
 `Prefs.nonBlockingFilterDialogs`'s locked-image whitelist (`:138-147`, `:202-208`),
 which is **off on the team's own install**: their `prefs.options2` is ij1's own
 default of 2, which leaves `NON_BLOCKING_DIALOGS` (`1<<12`) clear, so ij1 never runs
@@ -73,6 +90,46 @@ from pyfiji.ij1.window_manager import WindowManager
 
 #: label -> (factory, argument). Populated by `register`; see `_register_builtins`.
 COMMANDS: dict[str, tuple] = {}
+
+#: `Executer.previousCommand`, `Executer.java:19` — a private static, and the whole of the
+#: state behind `Process ▸ Repeat Command`.
+#:
+#: **A record of clicks, not of commands**, which is measured rather than deduced:
+#: `docs/wayfinder/repeat-command-fiji.tsv` case `K_run_plain` runs a real command through
+#: `IJ.run` and the slot does not move, because only the threaded constructor writes it
+#: (`:43-44`) and `IJ.run` reaches the other one. So a macro cannot change what a repeat
+#: repeats, and neither can a `<popup>` row — those go through
+#: `MacroInstaller.actionPerformed` with no `Executer` in the path at all.
+_previous_command: str | None = None
+
+
+def get_command():
+    """`Executer.getCommand()`, `:255-258` — *"Returns the last command executed. Returns
+    null if no command has been executed."*
+
+    A module-level function over a module-level name because ij1's is a **static** over a
+    static: one slot per process, shared by every `Executer`, which is what makes
+    `Repeat Command` mean anything at all.
+    """
+    return _previous_command
+
+
+def set_as_repeat_command(cmd):
+    """`Executer.setAsRepeatCommand(cmd)`, `:260-262` — `previousCommand = cmd`.
+
+    **ij1's one caller is the Script Editor**, and it does not pass a label:
+    `Editor.java:792`'s *Assign to Repeat Command* stores the editor's selected text, i.e.
+    **macro source**. That is the only way the slot comes to hold something the command
+    table cannot answer, and therefore the only way `else_branch`'s `repeat` rung is ever
+    reached — measured as case `L_macro_text`. PyFiji has no Script Editor
+    ([#13](https://github.com/aseeber/PyFiji/issues/13)), so that rung is unreachable from
+    any gesture PyFiji offers and reachable only from here.
+
+    Public because ij1's is, and because `set_as_repeat_command(None)` is the only way to
+    empty the slot — ij1 has no `reset`, and the tests need the state a fresh session has.
+    """
+    global _previous_command
+    _previous_command = cmd
 
 
 def register(label, factory, arg=""):
@@ -117,17 +174,20 @@ class Executer:
         """
         self.command = command
         self.thread = None      # :24 — non-null only on the threaded path
+        self.repeating_command = False   # :25 — set by `start`, read by `else_branch`
 
     def start(self, imp=None):
         """Executer(String, ImagePlus), Executer.java:36-52 — the threaded one.
 
-        Three things happen before the thread starts, and the order is the point:
+        Four things happen before the thread starts, and the order is the point:
 
-        1. **`IJ.resetEscape()`** (`:46`) — so Escape means *this* command, not one
+        1. **The repeat branch** (`:37-44`) — below, and the reason this constructor is
+           not merely the threaded twin of the other one.
+        2. **`IJ.resetEscape()`** (`:46`) — so Escape means *this* command, not one
            the user cancelled a minute ago. The synchronous path does not do this,
            which is an asymmetry reproduced rather than tidied.
-        2. The thread is created (`:47`).
-        3. **The temp current image is keyed to the new thread** (`:49-51`), before
+        3. The thread is created (`:47`).
+        4. **The temp current image is keyed to the new thread** (`:49-51`), before
            it runs. That is why `WindowManager.setTempCurrentImage` takes a thread:
            the image has to be in the table before the thread can look itself up.
 
@@ -139,10 +199,65 @@ class Executer:
         ij1 relies on that to finish a save; PyFiji's Qt loop exiting should not wait
         on a half-run command it cannot show the user anyway. Declared, and it is the
         second divergence on this path.
+
+        **`Process ▸ Repeat Command` is answered HERE, not by the ladder** — the
+        finding of [#113](https://github.com/aseeber/PyFiji/issues/113), and three
+        places in this repo used to say otherwise:
+
+            if (cmd.startsWith("Repeat")) {          // :37
+                command = previousCommand;           // :38
+                IJ.setKeyUp(KeyEvent.VK_SHIFT);      // :39
+                repeatingCommand = true;             // :40
+            } else {
+                command = cmd;                       // :42
+                if (!(cmd.equals("Undo")||cmd.equals("Close")))
+                    previousCommand = cmd;           // :43-44
+            }
+
+        So the click **re-dispatches the previous label through the ordinary table**,
+        and no interpreter appears anywhere in it. Four consequences, all measured in
+        `docs/wayfinder/repeat-command-fiji.tsv` and all reproduced here:
+
+        * **`startsWith` is a prefix test**, so `Plugins ▸ Utilities ▸ Repeat a Recent
+          Command` takes this branch too and Fiji's own Recent Commands dialog is
+          unreachable from its own menu row (case `E_recent_prefix`). The row keeps its
+          `NotIj1` table entry because ij1 keeps its, and `IJ.run` still reaches it —
+          the entry is dead to the *click*, not deleted.
+        * It is **case-sensitive** (`G_prefix_case`), so `repeat command` is an
+          ordinary unknown label and is recorded as one.
+        * **With an empty slot the command becomes `None`** and `run` returns without
+          doing anything (`:55-56`) — case `A_fresh`, and Fiji is silent there too.
+        * The branch **does not write the slot**, so repeating is idempotent
+          (`D_repeat_again`), and `Undo`/`Close` never enter it (`H_undo`, `I_close`).
+
+        `command = cmd` at `:42` is already done — `__init__` did it — so the else-arm
+        here is only the recording. And the thread is named after the label **asked
+        for**, not the one resolved to (`new Thread(this, cmd)`, `:47`), which is why
+        `asked` is held across the branch.
+
+        `IJ.setKeyUp(VK_SHIFT)` at `:39` is **not transcribed**, and it is the one
+        statement here that does nothing in PyFiji rather than something invisible.
+        It exists because a shift-click on a macro row *opens* the macro instead of
+        running it (`runCommand`, `:148-149`), so a repeat must not inherit the shift
+        the click carried; ij1 clears it, and the reference measures that it is this
+        branch and not the click which does (`IJ.shiftKeyDown()` stays true across a
+        non-repeat click and goes false across a repeat). PyFiji builds no modifier
+        state at all — `IJ.alt_key_down` returns `False` for the same reason, and the
+        module docstring lists `setKeyUp(ALL_KEYS)` under NOT TRANSCRIBED — so there
+        is nothing to clear and a `set_key_up` here would write a field no arm reads.
+        Named rather than built, `CONTEXT.md`'s twelfth caution: the arm this protects
+        is not reachable through PyFiji's own arguments.
         """
+        asked = self.command                            # :47 — the thread's name
+        if is_repeat(self.command):                      # :37
+            self.command = get_command()                 # :38
+            # :39 — `IJ.setKeyUp(VK_SHIFT)`. See the docstring.
+            self.repeating_command = True                # :40
+        elif self.command not in ("Undo", "Close"):      # :43
+            set_as_repeat_command(self.command)          # :44
         IJ.reset_escape()
         self.thread = threading.Thread(target=self._run_reporting,
-                                       name=self.command, daemon=True)
+                                       name=asked, daemon=True)
         if imp is not None:
             WindowManager.set_temp_current_image(imp, self.thread)
         self.thread.start()
@@ -198,9 +313,17 @@ class Executer:
         """
         from pyfiji.ij1.image_converter import NotTranscribed
 
+        # `:55-56` — `if (command==null) return;`. The only way to get here with no
+        # command is a repeat with an empty slot (`start`'s `:38`), and ij1's answer is
+        # to do nothing at all — before the listeners, before the recorder, before any
+        # lookup. Measured as `A_fresh`: the probe's `CommandListener` never fires, which
+        # is what says this return happens rather than an error being swallowed later.
+        if self.command is None:
+            return None
+
         entry = COMMANDS.get(self.command)
         if entry is None:
-            return else_branch(self.command)
+            return else_branch(self.command, self.repeating_command)
         factory, arg = entry
         plugin = factory()
         try:
@@ -273,10 +396,20 @@ LADDER_GAPS = {
     #: `wsr.imagej.net` and opens an `Editor` on it, running it when
     #: `Prefs.autoRunExamples`. Two gaps and the editor is the nearer one.
     "example": "script editor",
+    #: `IJ.runMacro(previousCommand)` (`:176-177`) — the sixth rung, and the ONLY part
+    #: of `Process ▸ Repeat Command` that needs a mechanism. Reached when the repeat slot
+    #: holds something no table entry and no rung above can answer, which happens exactly
+    #: when the Script Editor's *Assign to Repeat Command* has stored macro **source**
+    #: there (`set_as_repeat_command`, and case `L_macro_text` of the reference). A click
+    #: on the row never gets here — it re-dispatches a *label* — so this rung is
+    #: unreachable from any gesture PyFiji offers, and [#113](
+    #: https://github.com/aseeber/PyFiji/issues/113) is where that stopped being the
+    #: reason the row was called silent.
+    "repeat": "macro interpreter",
 }
 
 
-def else_branch(cmd):
+def else_branch(cmd, repeating=False):
     """`Executer.runCommand`'s `else`, `Executer.java:154-176` — **the five rungs a row
     with no command-table entry falls through.**
 
@@ -306,19 +439,31 @@ def else_branch(cmd):
     **one** silent row, and every row these four generators add would otherwise be a
     second, third and four-hundredth.
 
-    Rungs 5 and 6 are ij1's and are *not* PyFiji's to refuse:
+    Rung 5 is ij1's and is *not* PyFiji's to refuse: `"Auto Threshold"`, `"Enhance Local
+    Contrast (CLAHE)"` and `"Table..."` are three hard-coded aliases (`:169-176`) that
+    redirect to another label, and each one's target is a jar row — so they arrive with
+    [#69](https://github.com/aseeber/PyFiji/issues/69) and there is nothing to redirect
+    to yet.
 
-    * `"Auto Threshold"`, `"Enhance Local Contrast (CLAHE)"` and `"Table..."` are three
-      hard-coded aliases (`:169-176`) that redirect to another label, and each one's target
-      is a jar row — so they arrive with
-      [#69](https://github.com/aseeber/PyFiji/issues/69) and there is nothing to redirect
-      to yet.
-    * `repeatingCommand → IJ.runMacro(previousCommand)` (`:180-181`) is what answers
-      `Process ▸ Repeat Command`, the tree's **one** row ij1 adds with `addItem`. It is
-      still the survey's single allowed silent row, and it stays that way because a
-      repeat needs the interpreter too — naming that here would make it a fifth
-      `NeedsMechanism` and lower the ratchet for a reason that is about the *previous*
-      command rather than about this row.
+    **Rung 6 is `repeating`, and what this docstring used to say about it was wrong.** It
+    said `repeatingCommand → IJ.runMacro(previousCommand)` *"is what answers `Process ▸
+    Repeat Command`"* and that the row therefore had to stay the survey's one silent row
+    until there was an interpreter. [#113](https://github.com/aseeber/PyFiji/issues/113)
+    measured it: the row is answered by the **click constructor**, `Executer.start`'s
+    `:37-44`, which swaps the label for the previous one *before* `runCommand` is called at
+    all — so a repeat normally comes back through the table above and never reaches here.
+    This rung is the other case, and the reference separates the two by measurement rather
+    than by reading:
+
+    * `C_repeat` — the slot holds a **label**, and the resolved command is that label. The
+      ladder is not involved.
+    * `L_macro_text` — the slot holds **macro source**, put there by the Script Editor's
+      *Assign to Repeat Command*. Every rung above misses, and this one runs it as a macro.
+
+    So the gap named here is real and is the interpreter — but it is the gap of one arm of
+    one row, not the reason the row was silent. Unreachable from a PyFiji gesture, because
+    `set_as_repeat_command` is the only door to it; kept rather than skipped, because that
+    is the arm a Script Editor would light up.
 
     Returns whatever the rung's plugin returned, so the caller cannot tell a table hit
     from a ladder hit — which is `runCommand`'s own shape, since both arms just `return`.
@@ -333,9 +478,28 @@ def else_branch(cmd):
         return NeedsMechanism().run(LADDER_GAPS["recent"])
     if is_example(cmd):                                         # :165-168
         return NeedsMechanism().run(LADDER_GAPS["example"])
-    # `:169-186` — the three aliases, `repeatingCommand`, `extraCommand`, and then
-    # `IJ.error("Unrecognized command: …")`. Nothing here reaches PyFiji yet; see above.
+    # `:169-176` — the three aliases. See above: nothing to redirect to yet.
+    if repeating:                                               # :176-177
+        return NeedsMechanism().run(LADDER_GAPS["repeat"])
+    # `:179-183` — `extraCommand` and then `IJ.error("Unrecognized command: …")`.
     return None
+
+
+def is_repeat(cmd):
+    """`cmd.startsWith("Repeat")`, `Executer.java:37` — the click constructor's first test.
+
+    **One function for three call sites**, which is the whole reason it exists rather than
+    being three `startswith` calls: `Executer.start` takes the branch, `answers` reports
+    that the branch is an answer, and `tools/command_survey.py`'s `classify_row` files the
+    row under it. #114 spent a mutation pass on exactly this shape — a three-way
+    classification duplicated in two places, where the mutant kept landing on the copy the
+    suite never reaches.
+
+    A **prefix**, and case-sensitive, both measured rather than assumed: `Repeat a Recent
+    Command` takes this branch (case `E_recent_prefix`), bare `Repeat` would too
+    (`F_prefix_bare`), and `repeat command` does not (`G_prefix_case`).
+    """
+    return cmd is not None and cmd.startswith("Repeat")
 
 
 def answers(cmd):
@@ -349,7 +513,14 @@ def answers(cmd):
 
     The four rungs are *predicates* rather than actions precisely so this can ask them
     without running anything.
+
+    **The repeat test comes first, because ij1's does** (`Executer.start`, `:37`): it is in
+    the constructor, before `runCommand` and therefore before the table. Asking it second
+    would agree on `Repeat Command` and disagree on `Repeat a Recent Command`, whose table
+    entry a click never looks at — so the order here is the finding rather than a style.
     """
+    if is_repeat(cmd):
+        return True
     if cmd in COMMANDS:
         return True
     from pyfiji.ij1 import macro_installer
@@ -1098,9 +1269,10 @@ def _register_builtins():
     #
     # A row ij1 names no class for is **not** silent, and `else_branch` is why: the LUTs, the
     # recent paths, the examples and the macro rows are answered by four rungs of
-    # `Executer.runCommand`'s own ladder, none of which needs a table entry. What is left is
-    # `Process ▸ Repeat Command`, added with `addItem` and answered by the `repeatingCommand`
-    # rung — the one row in the whole tree this loop and that ladder both decline.
+    # `Executer.runCommand`'s own ladder, none of which needs a table entry. What was left
+    # was `Process ▸ Repeat Command`, added with `addItem` — and as of #113 nothing is: it is
+    # answered *earlier* than this loop or that ladder, in the click constructor, so it is
+    # the one row neither of them has to have an opinion about. See `Executer.start`.
     #
     # **The jar rows branch here as of #69.** `menus.get_jar_file_for_menu_entry` is
     # `Menus.getJarFileForMenuEntry` — the same oracle `command-inventory.tsv`'s `jar`

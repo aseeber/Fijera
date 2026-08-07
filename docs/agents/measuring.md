@@ -886,6 +886,38 @@ write-up that called the result "measured" without splitting it would be claimin
 part this cannot reach. See [`drag-and-drop.md`](../wayfinder/drag-and-drop.md) §2, and
 §7 for the residue.
 
+**And a listener that CANCELS turns an effect into a resolution.** The variant worth
+knowing separately, because it measures a different thing: ij1's `CommandListener` is
+handed the command `Executer.run` is about to dispatch and **aborts the dispatch by
+returning null** (`Executer.java:57-62`). So `tools/repeat_reference.js` reads what a
+click resolves to — thirteen cases in one launch — and nothing runs. Three payoffs, and
+the second is the one to reach for:
+
+- **No side effects to undo.** No image opens, no window moves, no preference is
+  written, so the cases need no reset between them and the run needs no fixture.
+- **It reaches cases that are otherwise unmeasurable AFK.** `IJ.run("Repeat Command")`
+  ends in `IJ.error(…)`, a **modal dialog** on a live instance — i.e. a hung launch with
+  no operator to dismiss it. Cancelled before it opens, the answer is one row of a
+  table. Any command whose failure path is a dialog is in this class.
+- **A label nothing can claim becomes a control.** ij1 records `previousCommand` before
+  any lookup, so a probe string can be planted through the real door and read back,
+  which is a value no real command could have produced.
+
+What it cannot see is a case that never reaches the listener at all — and say so, because
+that reading is a **silence**, indistinguishable from a broken probe unless a control
+fires in the same run. `A_fresh` (a repeat with nothing to repeat) returns at `:55-56`
+before the listeners, so the absence of a fire *is* the measurement, and the control two
+lines later is what makes it one.
+
+**Where nothing in a probe shows a window, run it twice: Fiji and stock ij1, for free.**
+Technique 1's stock comparison usually costs a second install; a listener probe costs a
+second command line, because `jjs -cp <the ij jar> probe.js` is the same script in a JVM
+with none of Fiji's patches or plugins. Commit both outputs and assert the difference: the
+cells that differ should be nameable in advance (a row only Fiji supplies, a listener only
+Fiji installs, an instance only a GUI has), and anything else is Fiji's doing and is the
+finding. The stock pass is also where a probe's own bugs are cheap — two of this one's were
+caught there, before the Fiji launch was spent.
+
 ### 6. Write the collaborator, when the subject is a *mechanism*
 
 Techniques 1-3 run ij1's code and read what came out. That does not work when the thing
