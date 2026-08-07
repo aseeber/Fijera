@@ -763,6 +763,24 @@ def submenu_origin(parent, item, size, screen):
     `Help ▸ Examples ▸ JavaScript` parked at 1609,539 settles two of the three at once, at
     (2382, 0). `docs/wayfinder/menu-geometry.md` §6c and §6d.
 
+    **And the two `flip-left` cells are now read against a shown `QMenu` as well as against
+    Windows** ([#115](https://github.com/aseeber/PyFiji/issues/115)), which is a different
+    question and answers it in two directions. `tools/qt_origins.py` parks PyFiji's own window
+    — a method call, since the subject is our own process — and reads where Qt actually put
+    each popup. All of them landed here. But **Qt's horizontal mirror is this rule's pixel
+    exactly**, on all 178 `flip-left` readings, so that arm cannot witness the placement at
+    all; what does is `flip-left`+`up`, where Qt goes to the bottom of the *screen* and this
+    goes to the bottom of the *item* — 13 readings over nine distinct submenus, 26 to 603 px
+    apart, every window on this rule's answer. And `flip-left`+`monitor-bottom` is the
+    suspicion two paragraphs up confirmed: six readings over four submenus where Qt wants the
+    identical pixel on **both** axes, so PyFiji would be right there with no rule of ours.
+
+    **The horizontal `>` is worth 369 px, and that is what the boundary specimens bought.**
+    `Image ▸ Video Editing` at one park is 151 px wide with its parent item's right at 2412,
+    so this rule puts it at 2409 with its right edge exactly on the monitor's — and Qt mirrors
+    it, to 2040. The eight Fiji submenus landing on 2560 said which way Windows goes; this says
+    what a `>=` would cost on screen.
+
     Note the horizontal test is against the **monitor**, not the desktop: measured at
     x=2380 on a 2560-wide primary screen with a second screen continuing to 5120,
     Windows flipped rather than spilling across the boundary.
@@ -993,6 +1011,18 @@ def dropdown_origin(item, size, screen):
     and then found. What the reading rules out is the third rung: Windows does **not** drop
     the exclusion and cover the item, which is `ignored` in
     `menupopup.THIRD_BRANCH_HYPOTHESES` and is 216 px from what happened.
+
+    **And the third branch is the one arm of PyFiji's placement that cannot be wrong**
+    ([#115](https://github.com/aseeber/PyFiji/issues/115)). Reading a shown `QMenu` — 56
+    drop-downs of PyFiji's own tree over seven parks — puts Qt one pixel **low** in the two
+    ordinary branches, 53 readings of it, which is `QMenuBarPrivate::popupAction` offsetting
+    from the 20 px footprint where this offsets from the 19 px band. In the third branch Qt
+    wants the *identical* pixel on both axes, three readings over two distinct menus: it
+    shifts sideways by `actionWidth` (`qmenubar.cpp:309-325`) exactly as this slides to the
+    item's right, mirrors when that overruns exactly as this does, and pins to the monitor's
+    bottom (`qmenu.cpp:2494-2498`). So the branch that cost #108 and #114 a launch each to
+    measure against Windows is the branch where PyFiji would land right with no rule at all —
+    worth knowing in that order, because it is the arms that look risky that get the tickets.
 
     The other seven drop-downs are exact too, measured on Fiji's own bar over all 1053
     menu-bar leaves rather than the four this rule was fitted to.

@@ -2370,3 +2370,37 @@ One smaller edge. **A mechanism can be ruled out by the order it would have prod
 (`Menus.java:1369-1376`, and `java.awt.Menu.insertSeparator` appends when the index equals the item
 count), so Fiji's two **adjacent** etches are themselves the refutation. That needed no second
 instrument — only the shape the alternative implies, checked against a reading already committed.
+
+**The seventy-sixth caution: a port's rule can be right, applied, and still unwitnessable — because
+the toolkit underneath sometimes agrees with it anyway.**
+[#115](https://github.com/aseeber/PyFiji/issues/115). `submenu_origin` and `dropdown_origin` are
+measured against Windows over 852 origins; `Ij1Menu.showEvent` applies them; and the ticket asked the
+one question neither of those answers — does a **shown** `QMenu` land there. It does: all 609 popups
+of PyFiji's own tree, over seven parks, at the pixel the rules name, with Qt's `geometry()` and
+Windows' `GetWindowRect` agreeing on every one. The useful half of the round is the other number.
+**168 of the 609 landed on a pixel Qt wanted anyway**, so those readings are equally consistent with
+`showEvent` doing nothing at all — and that includes two of the three arms the ticket was raised
+about: `submenu_origin`'s horizontal mirror is Qt's own answer on all 178 readings of it, and
+`dropdown_origin`'s third branch is Qt's answer on **both** axes, which is the branch
+[#108](https://github.com/aseeber/PyFiji/issues/108) and
+[#114](https://github.com/aseeber/PyFiji/issues/114) each spent a HITL Fiji launch on. What does
+witness the move is `flip-left`+`up`, where Qt goes to the bottom of the screen and Windows to the
+bottom of the item — 26 to 603 px, thirteen readings, nine distinct submenus.
+
+This is the seventy-first caution one level up. There two *formulas of one rule* coincided, so a
+census that took the first match reported coverage it did not have; here a whole *second
+implementation* coincides, and no ratchet in this repo could have seen it, because both sides are
+right and the code between them is untested either way. Two rules follow. **Record the other
+toolkit's answer per reading, not just yours and the outcome** — one column, `dx`/`dy`, is what
+turns "609 agree" into "441 could have disagreed and did not". And **ask which arms the other side
+would have got right anyway before pricing a ticket by them**, because the risk in an arm is not how
+exotic it is: it is whether anything could tell if you were wrong.
+
+One smaller edge, and it is a hazard this repo had already written down. **A documented hazard is
+not a prevented one; the fix has to be in the shape of the data.** `Plugins` holds two submenus both
+called `Utilities`, `menutree.origin_case`'s docstring says why that matters and
+`docs/agents/measuring.md` carries it from #110 — and the new instrument keyed its predictions on
+the **label** path anyway, paired one `Utilities`' size with the other's item rect, and solved a park
+for an arm no popup was in. It was caught by the round disagreeing with its own solve, which is luck
+dressed as a check. Give a subject an index key where it is enumerated and let the label be a column
+nothing joins on.

@@ -756,6 +756,97 @@ And the launch cost what #110's did: `IJ_Prefs.txt` md5 `e5e5f086ca8d58959b6ae07
 and after, every park landing on the exact pixel it was asked for, no popup lost, no drop-down
 misidentified.
 
+## 6e. The other side of the hop: where Qt actually puts a shown menu
+
+[#115](https://github.com/aseeber/PyFiji/issues/115). Everything above measures **Windows** and
+holds the rules to it. `pyfiji.ui.menu.Ij1Menu` applies those rules in `showEvent`, and
+`_windows_origin` is deliberately *"a function of widget state and nothing else … so it can be
+asserted without showing a window, which the test suite never does"*. So the rule was measured
+against Windows, the wiring against the rule, and nothing had asked a **shown** window where it
+ended up. `tools/qt_origins.py --sweep` is that reading: 609 popups of PyFiji's own tree, seven
+parks, `docs/wayfinder/qt-menu-origins.tsv`.
+
+**Every one landed where the rules say**, and both witnesses agree on every row — Qt's
+`geometry()` after the fact and Windows' `GetWindowRect`, which is also what says the two
+coordinate spaces coincide on this monitor. So `showEvent`'s `move()` survives
+`QWidgetPrivate::show_helper` calling `show_sys()` afterwards; that sentence in `ui/menu.py` was a
+reading of `qwidget.cpp` and is now a measurement.
+
+### Three positions per popup, and the third is what makes the other two mean anything
+
+Per row the reference records where **Qt** had put the menu when the show event was delivered (an
+event filter runs ahead of the widget's own handler), where the **rule** says, and where
+**Windows** had the window afterwards. `verdict` combines them:
+
+| verdict | readings | what it means |
+| --- | --- | --- |
+| `ours-stood` | 441 | Windows' rect is the rule's answer **and Qt wanted another pixel** |
+| `ambiguous` | 168 | all three agree, so the reading evidences neither |
+| `ours-overridden` | 0 | Qt's answer stood |
+| `elsewhere` | 0 | none of the three — this would have been the finding |
+
+The 168 are the point of the round. They are compatible with `showEvent` doing nothing at all, and
+a count of readings would have reported them as coverage — CONTEXT.md's seventy-sixth caution, and
+the seventy-first one level up: there two formulas of one rule coincided, here a whole second
+implementation does.
+
+### What each arm can and cannot witness
+
+Derived from which formula produced the coordinate, never by re-testing the condition, and with
+Qt's divergence per axis (`dx`, `dy`) beside it:
+
+| surface | x arm | y arm | readings | Qt differs on x | on y |
+| --- | --- | --- | --- | --- | --- |
+| dropdown | `item-left` | `below` | 46 | 0 | 46 |
+| dropdown | `clamp-right` | `below` | 7 | 0 | 7 |
+| dropdown | `mirror-left` | `monitor-bottom` | 3 | **0** | **0** |
+| submenu | `right` | `down` | 287 | 287 | 0 |
+| submenu | `right` | ambiguous | 68 | 68 | 0 |
+| submenu | `right` | `monitor-bottom` | 18 | 18 | 0 |
+| submenu | `right` | `up` | 2 | 2 | 2 |
+| submenu | `flip-left` | `down` | 141 | **0** | **0** |
+| submenu | `flip-left` | ambiguous | 18 | **0** | **0** |
+| submenu | `flip-left` | `up` | 13 | **0** | 13 |
+| submenu | `flip-left` | `monitor-bottom` | 6 | **0** | **0** |
+
+Read down the two right-hand columns and the answer to #115's three arms falls out:
+
+- **`flip-left`+`up` is the one that witnesses**, and it witnesses hard: Qt mirrors to our exact
+  x and then goes to the bottom of the *screen* where Windows goes to the bottom of the *item*, so
+  the two answers are **26 to 603 px** apart and all thirteen windows landed on ours. Nine
+  distinct submenus over three parks, so it is the branch's behaviour and not one popup's.
+- **`flip-left`+`monitor-bottom` cannot witness anything.** Six readings over four submenus, `dx`
+  and `dy` both zero. `submenu_origin`'s docstring suspected exactly this — the clamp was *"correct
+  by accident, because Qt's own answer happens to be the same pixel"* — and this is that suspicion
+  measured on the Qt side.
+- **`dropdown_origin`'s third branch is Qt's answer on both axes.** Three readings, `Plugins` and
+  `Analyze`. Qt shifts sideways by `actionWidth` exactly as the rule slides to the item's right,
+  mirrors when that overruns exactly as #114 measured Windows doing, and pins to the monitor's
+  bottom. The arm two HITL Fiji launches were spent on is the arm PyFiji cannot get wrong.
+
+The two small divergences hold everywhere else and are what keep the round from being silent: Qt is
+**one pixel low** on 53 of the 56 drop-downs (`QMenuBarPrivate::popupAction` offsets from the 20 px
+footprint, the rule from the 19 px band) and **one pixel out horizontally** on 374 of the 375
+ordinary submenus (`PM_SubMenuOverlap` against `1 - POPUP_CLIENT_INSET`).
+
+### And one boundary specimen, worth 369 px
+
+`Image ▸ Video Editing` at park (2112, 616) is 151 px wide with its parent item's right at 2412, so
+`item[2] - inset + width` is **exactly** the monitor's right edge. `submenu_origin`'s `>` keeps it
+in the main arm at 2409; **Qt mirrors it, to 2040.** §6d settled that comparison against `>=` with
+eight Fiji submenus landing on 2560; this says what getting it wrong would cost on screen — more
+than two popup widths, in the one place the two toolkits diverge by anything but a pixel.
+
+### What the round cost, and why it is re-runnable
+
+Nothing of what a Fiji round costs. The subject is our own process, so parking is `win.move()`
+rather than cross-process `SetWindowPos`; there is no `IJ_Prefs.txt` in reach and no launch to lose;
+the always-on-top browser is irrelevant because the reading is geometry and not pixels; and the
+gesture cannot matter, because `QMenuBar::mousePressEvent` and `keyPressEvent` both end in the same
+`popupAction`. `--check` re-takes all 609 and diffs them column for column, and did so identically.
+The seam is an instrument plus a committed reference precisely so the suite keeps `conftest.py`'s
+promise that nothing is shown.
+
 ## 7. Four hazards, each of which cost a pass
 
 - **The launch's fifteen minutes is the budget, not the operator's patience.**
@@ -801,10 +892,17 @@ misidentified.
   frame at the pixel that makes each specimen exist. What is left is one monitor's worth: every
   reading here is against a 2560×1440 screen at 100% whose top-left is the desktop's origin, so
   `screen[1]` and `screen[3]` have only ever been 0 and 1440.
-- **The submenu origins are Windows' against the rule, not PyFiji's against Windows.** §6c
+- ~~**The submenu origins are Windows' against the rule, not PyFiji's against Windows.** §6c
   asserts that `pyfiji.ui.menu` would *consult* the rule on all 107 rather than falling back to
   Qt's own answer, which is a weaker thing than asserting where Qt put them. Where Qt agrees with
   Windows by accident — which `submenu_origin`'s docstring records for the arm #24 added — is
   still not visible from anything committed. **And the parks do not widen that half at all**:
   PyFiji's own window is not parked, so its tree still reaches four of the six cells and the two
-  §6d added are arms the rule is now measured in and PyFiji cannot get to.
+  §6d added are arms the rule is now measured in and PyFiji cannot get to.~~ **§6e reads it**:
+  PyFiji's window parks with `win.move`, 609 shown popups land on the rules, and *where Qt agrees
+  by accident* is now a column of the reference rather than a worry in a docstring — 168 of the
+  609, including both of the cells §6d added.
+- **What §6e still does not reach is a second toolkit version and a second monitor.** Every Qt
+  reading is PySide6 6.11.1 on the 100% primary; the 150% screen has an unmeasured
+  logical-to-physical conversion in front of every one of these rules, and the round says so in
+  its env table rather than sweeping it.

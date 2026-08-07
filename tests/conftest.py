@@ -9,6 +9,14 @@ including the one ADR 0002's toolkit choice rests on.
 
 So the Qt tests run on the native platform. Nothing is shown: widgets are
 constructed but never `show()`n, so no window appears and the suite stays quiet.
+
+**Where a reading DOES need a shown window, the instrument is outside this suite**
+(#115). `tools/qt_origins.py` opens 609 real popups to check that
+`Ij1Menu.showEvent`'s move survives Qt mapping the window, and it writes
+`docs/wayfinder/qt-menu-origins.tsv`; `tests/test_qt_origins.py` then re-derives
+the placement rules from each row's own recorded state. That keeps the rule above
+— nothing here takes a mouse grab or paints on anybody's desktop — without
+leaving the toolkit hop unmeasured. Re-taking it is one AFK command.
 Tests that need real font metrics guard on the font resolving and skip with a
 reason if it does not — that is the `real_fonts` fixture below. It lives here
 rather than in one test file because two now need it: the main window's 609 px and
