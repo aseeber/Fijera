@@ -198,7 +198,39 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: `23e49f9` and neither was reportable alone. The lesson for any tolerance-based ratchet — and
 #: `command_survey`'s silent-row count is another — is that the ticket it fires on owes a
 #: re-measurement and an attribution, not an explanation.
-TRACKED_BYTES = 15_697_489
+#:
+#: **#115 crossed it and #83 owes the re-measurement**, which is that lesson arriving one ticket
+#: later. From the recorded figure to the commit the suite went red on:
+#:
+#:     d6529c7  14.97 MiB   the recorded figure (#108)
+#:     9f98088  14.98 MiB   +5 KB     0.0%
+#:     92a7201  15.09 MiB   +120 KB   0.8%
+#:     fd6af49  15.15 MiB   +57 KB    0.4%
+#:     b5983d1  15.53 MiB   +399 KB   2.5%   the largest single move, and under the band
+#:     eecb3ee  15.61 MiB   +90 KB    0.6%
+#:     5b1dbe1  15.70 MiB   +89 KB    0.6%
+#:     ed01643  15.70 MiB   +7 KB     0.0%   4.90% total, and still green
+#:     97dfb92  15.90 MiB   +202 KB   1.3%   6.18%, and this is where it crossed
+#:
+#: The constant below reads 15.91 rather than 15.90 because it is the **index** at the commit that
+#: fixes it, which includes #83's own 18 KB of decision record — the same one-commit offset the
+#: 14.97 MiB figure had against `d6529c7`'s tree.
+#:
+#: What #115's 202 KB bought: `qt-menu-origins.tsv`, 609 readings of where a **shown** `QMenu`
+#: actually landed (117 KB) with its env pane, 462 lines of tests that re-derive both placement
+#: rules from each row's own state, and the instrument that re-takes the whole round in one
+#: command. Not specimen bytes; the first evidence here that the placement code survives a
+#: platform window.
+#:
+#: **And the staging habit went unfollowed for the sixth time of asking**, which is worth more
+#: than the bytes. #115's full suite was green because it ran before `git add`, and #83's found
+#: this red at `HEAD` one ticket later — the #104 shape exactly, after #94 and #93 had both held.
+#: Six askings, five paragraphs of prediction and two worked examples have not made it
+#: mechanical, so the honest conclusion is that **a note cannot**: see
+#: [#117](https://github.com/aseeber/PyFiji/issues/117), which is a hook or a `--check` over the
+#: index rather than a seventh restatement. Nothing above is deleted until that lands, because a
+#: history of firings is what makes the ratchet legible.
+TRACKED_BYTES = 16_686_767
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

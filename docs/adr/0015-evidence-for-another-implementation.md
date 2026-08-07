@@ -238,3 +238,167 @@ renamed with the class rather than being left as the last place the old word sur
 - **Whether this convention covers a writer.** Everything here is a read. A `FileSaver`
   whose target is another implementation's *output bytes* is a different question and no
   specimen addresses it.
+  > **Extended by the #83 addendum below, and not by a `FileSaver`.** A port's target *is*
+  > another implementation's output bytes — the reference run in
+  > [#79](https://github.com/aseeber/PyFiji/issues/79) — so the convention now covers a write.
+  > What stays untouched is the case this bullet actually names: a PyFiji row whose target is a
+  > file another implementation wrote. [#89](https://github.com/aseeber/PyFiji/issues/89) built
+  > the TIFF writer against **ij1's** bytes, which is a transcription, so nothing has needed it.
+
+## Addendum, #83: a port is this convention one level out, and its first word is `PORT`
+
+[What provenance a ported third-party plugin's code has, and whether its windows say
+so](https://github.com/aseeber/PyFiji/issues/83), on
+[the plugin-mechanism map](https://github.com/aseeber/PyFiji/issues/77), asked whether a ported
+third-party plugin earns a **fourth** provenance beside `CONTEXT.md`'s transcription,
+scaffolding and measured, or an amendment to [0014](0014-evidence-tiers.md) and
+[0018](0018-refusal-classes.md). Neither. It is **this** convention applied one level out, and
+the three parts transfer term for term:
+
+| this ADR, for a decoder | a port |
+| --- | --- |
+| a digest match against the effect reference | a digest match against [#79](https://github.com/aseeber/PyFiji/issues/79)'s reference run of the Java plugin |
+| a **named library version** — Pillow 12.3.0 | a **named upstream version** — smFRETanalyzer `1.0.0-SNAPSHOT` at the commit it was read at |
+| specimens chosen to separate the candidate implementations | the lab's own data, plus whatever separates ij1's arithmetic from a substitute's |
+
+The sentence this ADR gave its own rule survives with one word swapped: *a transcription is true
+of every future version of everything, and a bit-exactness claim against another implementation
+is true only of the versions it was measured against.* A port's target is a **program** rather
+than a library, and that changes nothing about the shape of the claim.
+
+### The word is `PORT`, and it names the target rather than the state of the evidence
+
+Every module under `src/pyfiji/` opens its docstring with its provenance in caps before an em
+dash — `TRANSCRIPTION — ij/plugin/filter/GaussianBlur.java, the whole class.`,
+`MEASURED — the geometry Windows gives ij1's menu bar`. This ADR's own module is the one
+exception and it is a **negative**: `awt_image.py` opens `NOT A TRANSCRIPTION —`, which was fine
+for one module and does not scale to a plugin's worth of them. So:
+
+    PORT — smFRETanalyzer 1.0.0-SNAPSHOT at <commit>, <what this module is>.
+
+`PORT` names the act, as `TRANSCRIPTION` and `MEASURED` do, and it cannot be written without
+naming what was ported *from* and at which version — the half of the three-part claim that gives
+it its scope, and the half a word like `MEASURED AGAINST` would let an author skip.
+
+`awt_image.py` keeps its negative rather than converging on the new word. Its target is a library
+the JDK happened to call, not a translation of a program: there is no upstream version of *ours*
+to name, only Pillow's, and one word covering both situations would lose the distinction this ADR
+exists to draw.
+
+**The version pin has a hole in it today.** [`provenance.md`](../wayfinder/provenance.md) §1
+records the root commit `640ae9c` (2026-07-18) and that the history is 21 commits last pushed
+2026-07-30. `<commit>` above is the one the port was **read** at, and it is on record nowhere.
+Whoever writes the first `PORT` module records it, in the module and in `provenance.md`.
+
+### The state goes on a line of its own, because the reference does not exist yet
+
+[#79](https://github.com/aseeber/PyFiji/issues/79) is blocked on a human —
+[`reference-run.md`](../wayfinder/reference-run.md)'s status table has the specimen and the jar,
+both in one Drive folder unreachable from this account, as *needs a human* — so the port can be
+written before the thing it answers to exists. A first word meaning *asserted against the Java
+plugin's output* would be false on day one.
+
+So `PORT` names the target and a **required second line** names what has actually been checked:
+
+    Reference: docs/wayfinder/<name>.tsv, N rows from #79's run.
+    Reference: NONE — #79 has not run; nothing here is asserted against the Java plugin.
+
+with a **counted ratchet** over the second form, so an unasserted port is visible and moves
+deliberately rather than quietly staying unasserted. That is
+[0014](0014-evidence-tiers.md)'s rule for a measured-but-unasserted cell read from the other
+side — its four conditions require that *the ticket that will assert them exists*, and #79 is
+that ticket — with the ratchet as the third condition, a pinned count.
+
+Two precedents, and the second is why a compound state is legal at all.
+[#71](https://github.com/aseeber/PyFiji/issues/71) split `MEASURED` into a *rule* and an
+*inventory* for exactly this reason: one word covered two strengths of claim, so the modules
+carrying the weaker one say which kind they are. And `ui/menu.py` already opens *"SCAFFOLDING in
+structure, MEASURED in content"* — a module declaring two provenances at once, which is what a
+`PORT` module with no reference cell is.
+
+**Where the ratchet is built is not here.** No `PORT` module exists, and a ratchet over an empty
+set is the speculative apparatus this ADR refused when it rejected *shrink the nine first*. It is
+specified here and built by the ticket that writes the first one.
+
+### A ported plugin's output carries no mark, and ADR 0001 is the reason in a narrower way than the ticket assumed
+
+#83's sharp half asked whether a window holding numbers a Python library computed says so, and
+posed it as a dilemma: marking violates the fidelity target, not marking means the target's
+promise *"quietly stops applying somewhere with nothing on screen to say so"*. **One horn of that
+does not exist.** [ADR 0001](0001-fidelity-target.md)'s Consequences already say *"This decides
+appearance only. The accuracy of measured numbers … is a separate axis and remains in the map's
+fog … Nothing here licenses numeric drift"*. ADR 0001's promise never extended to the numbers, so
+declining to mark them leaves no hole in it. What a badge *would* do is change the appearance —
+the one axis ADR 0001 does decide.
+
+**So: no mark, on any surface.** Not a window, not a title, not the log. The boundary is stated in
+the evidence: the `Reference:` line above, plus a named divergence in the module wherever a
+substitute's number is knowingly not ij1's.
+
+The log looked like the cheap middle and is not. The plugin makes **44 `log.info` calls of its
+own**, so the log is one of *its* output surfaces: an added line there is as much a divergence as
+a badge, and it lands in the one surface #79's reference may capture.
+
+And the arithmetic makes the question smaller than it reads.
+[`smfret-calls.md`](../wayfinder/smfret-calls.md) puts **4 APIs across 10 of 159 call sites**
+outside ij1 altogether, and three of the four are serialisation — HDF5, the `.traces` stream,
+Jackson JSON. **Only TurboReg's affine computes an image number no ij1 row could have computed**,
+and it is [#84](https://github.com/aseeber/PyFiji/issues/84)'s. Everything else is either Fiji's
+own arithmetic — the seven `blurGaussian` calls have 6504 agreeing cells behind them, and
+`Filters3D` shrinks its divisor at the edges where no `scipy.ndimage` mode does — or a mechanism
+site, which is [#96](https://github.com/aseeber/PyFiji/issues/96)'s and not this decision's.
+
+### No host surface carries a hosted plugin's provenance either
+
+The licence half of *"whether its windows say so"* comes out the same way and for the same
+reason: **the surfaces belong to different parties.** BSD-2 binds source redistribution rather
+than display, so `get_spot_overlay`'s notice is discharged at the site plus the canonical text
+alongside ([0019](0019-port-provenance.md) §3). TurboReg's terms ask for a citation *"whenever you
+present or publish results"* — an obligation on a person publishing a result, held by 0019's
+Consequences, and it lapses when #84's own affine lands. And
+[ADR 0004](0004-lgpl-compliance.md)'s About-box precedent points the other way than it looks:
+LGPLv3 §4(c) attaches to **the combined work PyFiji distributes**, and PyFiji distributes none of
+the plugin. Fiji's own About box names no installed plugins, so an entry in PyFiji's would be a
+divergence on a surface the fidelity target *does* cover, to discharge an obligation that never
+asked for display.
+
+Which artifact carries the notice stays [#98](https://github.com/aseeber/PyFiji/issues/98)'s.
+This settles only whether a **host** surface participates: it does not.
+
+### `diagnostic_mode = true` keeps its answer and changes its reason
+
+Map #77's **Out of scope** already has it — *"The port reproduces the plugin, including its
+`FIXME`s and its `diagnostic_mode = true`"* — and #83 asked whether
+[ADR 0005](0005-fiji-window-target.md)'s requirement to reproduce Fiji's defects extends to a
+third party's. It does not need to. The reason is narrower and stronger: #79's reference will hold
+**15 output files, seven of them only because that flag is hard-coded**, and a port that wrote
+eight could not be compared against it. Reproducing the flag is what makes the assertion possible,
+not a principle inherited from ADR 0005.
+
+### What #83 corrected on the way
+
+- **Its own worry is mostly retired, by a measurement rather than an argument** — the 4-of-44
+  arithmetic above. *"Neither Fiji's nor evidenced against anything"* was true of the plugin as a
+  whole when the ticket was written and is now true of one call site.
+- **The docstring convention is a habit, not a rule.** Of 100 modules under `src/pyfiji/`, **88**
+  open with the provenance word (75 `TRANSCRIPTION`, 9 `SCAFFOLDING`, 3 `MEASURED`, 1
+  `NOT A TRANSCRIPTION`) and **12 say it further down in prose, or not at all** — so
+  `CONTEXT.md`'s *"Every module says in its docstring which of the three it is"* is true in
+  substance and false in position, and nothing checks either. Corrected there; the enforcement is
+  [#116](https://github.com/aseeber/PyFiji/issues/116) rather than this ticket's, because it moves
+  `ui/` modules that have nothing to do with a port.
+- **`provenance` is two words in this repository.** `CONTEXT.md` uses it for a module's evidence
+  class; [0019](0019-port-provenance.md)'s own title uses it for whose copyright the code carries.
+  The glossary's sense wins — 88 modules declare it — and text meaning the other says **licence
+  provenance** in as many words. 0019's title is the loose one and is left alone.
+
+### What this addendum does not decide
+
+- **Where the port's source lives.** [#98](https://github.com/aseeber/PyFiji/issues/98). The word
+  and the docstring rule hold wherever the files land, which is why #83 did not wait on it.
+- **What the 97 mechanism sites get.** [#96](https://github.com/aseeber/PyFiji/issues/96). A
+  `PORT` module whose numbers come from `skimage` rather than from a transcription still declares
+  `PORT`; whether it is *allowed* to is that ticket's.
+- **The fidelity bar for the port** — exact against the Java plugin, or a stated tolerance. Map
+  #77's fog, and unanswerable before #79 runs. This addendum fixes the claim's *shape*, not how
+  close the numbers have to be.
