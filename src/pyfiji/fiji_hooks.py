@@ -1,4 +1,4 @@
-"""The four Fiji-side mechanisms that edit the bar after `Menus` has finished.
+"""NOT A TRANSCRIPTION — the four Fiji-side mechanisms that edit the bar after `Menus` has finished.
 
 [The seven rows that are neither ij1's nor the bridge's, five of them from a plugins.config
 in jars/](https://github.com/aseeber/PyFiji/issues/76), and
@@ -62,12 +62,18 @@ residue rule that started this chain.
 
 WHICH KIND OF EVIDENCE THIS IS
 ==============================
-`CONTEXT.md`'s three provenances are **transcription**, **scaffolding** and **measured**,
-and this file is none of them as written. It is a **derivation from another project's
+`CONTEXT.md`'s three positive provenances are **transcription**, **scaffolding** and
+**measured**, and this file is none of them. It is a **derivation from another project's
 bytecode** — the same standing as `menus._listing`'s patched sort, which
 `docs/wayfinder/fiji-vs-imagej1.md` records as a Fiji divergence declared where it
 happens. Every rule below cites the class and the method it was read from, and
 `tools/command_survey.py --check --ijpath` is what says the reading was right.
+
+Which is why the first word is the **negative**. `NOT A TRANSCRIPTION` rules out the one
+thing a reader would otherwise assume of a module full of cited class names — that the
+citations are ij1's — and leaves this section to say what they are instead
+([#116](https://github.com/aseeber/PyFiji/issues/116)). The alternative was a fifth word
+for a class of one, which is a vocabulary growing to fit its instances.
 
 It is **not** `fiji_bridge`'s kind of thing: that file is an inventory of one install on
 one day and can go stale without being wrong. These are rules, so they hold for any

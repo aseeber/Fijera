@@ -212,16 +212,27 @@ module's *evidence* class. [ADR 0019](docs/adr/0019-port-provenance.md)'s **titl
 same word for whose **copyright** the code carries. This sense wins, because 88 modules
 declare it; text meaning the other says **licence provenance** in as many words.
 
-Every module is meant to say which of these it is in its docstring, and **88 of the 100
-under `src/pyfiji/` open with the word**: 75 `TRANSCRIPTION`, 9 `SCAFFOLDING` (all under
-`ui/` plus `demo.py`, none in `ij1/`, as the scaffolding entry above says), 3 `MEASURED`,
-1 `NOT A TRANSCRIPTION`. The other **12 say it further down in prose, or not at all**, and
-`ui/menu.py` says two at once — *"SCAFFOLDING in structure, MEASURED in content"* — which is
-legal, and is the shape a `PORT` module with no reference yet takes. So the first word is a
-**habit rather than a rule**: nothing reads the position, which is how this file came to
-claim every module while twelve did not. Measured by #83; the enforcement is
-[#116](https://github.com/aseeber/PyFiji/issues/116) rather than done here, because it moves
-`ui/` modules that have nothing to do with a port.
+Every module says which of these it is in its **first docstring line**, and
+[#116](https://github.com/aseeber/PyFiji/issues/116) is what reads it. Of the **101** under
+`src/pyfiji/`, **99 declare and 2 are cited exemptions**: 75 `TRANSCRIPTION`, 14
+`SCAFFOLDING` (none in `ij1/`, as the scaffolding entry above says), 4 `MEASURED`, 4
+`NOT A TRANSCRIPTION`, and 2 compound — `ui/menu.py` and `ui/menu_style.py` both say
+*"SCAFFOLDING in structure, MEASURED in content"*, which is legal and is the shape a `PORT`
+module with no reference yet takes. `tests/test_provenance.py` walks the tree rather than a
+typed list, so a new module cannot escape by not being on one, and the exemptions —
+`__init__.py`, which *states* the convention, and `__main__.py`, whose flags cite nothing —
+carry their reason in the test.
+
+**The negative went from one module to four, and that is the vocabulary holding rather than
+slipping.** `NOT A TRANSCRIPTION` means the module has a target and the target is not ij1's
+source: the JDK's decoders (`ij1/awt_image.py`), `java.awt.Graphics` (`painter.py`), another
+project's bytecode (`fiji_hooks.py`), nothing upstream at all (`plugins.py`). Three of the
+four already said so in prose; what #116 moved was the position. The alternative was a fresh
+word per instance, and a vocabulary that grows to fit its instances stops sorting them.
+
+Before that, the first word was a **habit rather than a rule** — 88 of 100, with twelve
+saying it further down in prose where a reader could find it and a test could not, which is
+how this file came to claim every module while twelve did not. Measured by #83.
 
 **Effect** — everything a command changes. `Converter`'s effect is the pixels, the
 display range, the lock, the log line, the `changes` flag, the title and the undo slot;

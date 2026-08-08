@@ -402,3 +402,40 @@ not a principle inherited from ADR 0005.
 - **The fidelity bar for the port** — exact against the Java plugin, or a stated tolerance. Map
   #77's fog, and unanswerable before #79 runs. This addendum fixes the claim's *shape*, not how
   close the numbers have to be.
+
+## Addendum, #116: the convention is a rule now, and the negative holds four modules
+
+[#116](https://github.com/aseeber/PyFiji/issues/116) built the enforcement the #83 addendum
+above named and did not write. `tests/test_provenance.py` walks `src/pyfiji/` and asserts that
+every module opens its docstring with a recognised word before an em dash. Two things in this
+record move.
+
+**`PORT` is recognised before the first `PORT` module exists.** The word was coined here against
+a port that had not been written, so nothing could have read it. The test now parses the exact
+shape this record states — `PORT — smFRETanalyzer 1.0.0-SNAPSHOT at <commit>, …` with the
+`Reference:` line beneath — against a synthetic module, so the port's first file is covered on
+arrival rather than after somebody notices.
+
+**The negative went from one module to four, and the reason it is still one word is worth
+stating.** The Decision above says `awt_image.py` is *"the one exception and it is a negative"*.
+Enforcing the position found three more modules that had always been negatives and had always
+said so in prose: `painter.py` (target `java.awt.Graphics`, and there is no `ij.Painter` to cite
+a line of), `fiji_hooks.py` (another project's bytecode — its own `WHICH KIND OF EVIDENCE THIS
+IS` section said *"none of them as written"*), and `plugins.py`, which arrived after this
+addendum was written and had already chosen `NOT a transcription` in lower case.
+
+So the count is wrong and the argument is not. `NOT A TRANSCRIPTION` means the module **has** a
+target and the target is not ij1's source; which target it is, is the module's own prose to say.
+That is what this record refused to fold into `PORT`, and holding four instances is the word
+doing its job rather than outgrowing it — the alternative was a fresh word per instance, which
+is a vocabulary that stops sorting anything.
+
+**Two modules are cited exemptions rather than declarations**, in ADR 0014's interface-floor
+shape: `__init__.py`, which *states* the convention and reproduces nothing, and `__main__.py`,
+whose flags are PyFiji's own and cite no ij1 source, no install and no other program. The reason
+lives in the test beside the name, and an exempted module that later gains the word fails until
+its entry is dropped — so the list cannot go stale in the quiet direction.
+
+The counts in *What #83 corrected on the way* are left as they were measured: 88 of 100 was true
+when it was written, and a record should show what it was decided on. The live numbers are
+`CONTEXT.md`'s and the test's.

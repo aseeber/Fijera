@@ -1,4 +1,4 @@
-"""Building a QFont that matches Java's font semantics.
+"""SCAFFOLDING — building a QFont that matches Java's font semantics.
 
 One function, and it exists to make a single mistake impossible: `QFont(family,
 size)` and `setPointSize` interpret `size` as **points**, which at 96 dpi is 4/3

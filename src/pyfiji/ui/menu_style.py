@@ -1,4 +1,5 @@
-"""AWT's classic owner-drawn drop-down, reproduced through Qt (#20).
+"""SCAFFOLDING in structure, MEASURED in content — AWT's classic owner-drawn drop-down,
+reproduced through Qt (#20).
 
 Qt cannot be styled into this. Not "it would be fiddly" — the appearance is not
 reachable from a palette or a stylesheet, because it is not a *theme*: it is what

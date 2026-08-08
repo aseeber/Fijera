@@ -1,4 +1,4 @@
-"""The Qt adapter for `pyfiji.painter.Painter`.
+"""SCAFFOLDING — the Qt adapter for `pyfiji.painter.Painter`.
 
 Small, and deliberately so: everything it does is translate Java drawing
 semantics into Qt calls. Qt turned out to need almost no correction — its integer

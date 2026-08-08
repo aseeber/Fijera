@@ -1,4 +1,4 @@
-"""The 103 menu rows Fiji's legacy bridge adds, which no ij1 mechanism generates.
+"""MEASURED — the 103 menu rows Fiji's legacy bridge adds, which no ij1 mechanism generates.
 
 [The 103 rows no ij1 mechanism generates, as a measured table that says
 so](https://github.com/aseeber/PyFiji/issues/71).

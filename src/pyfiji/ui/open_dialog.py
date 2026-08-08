@@ -1,4 +1,4 @@
-"""The Qt half of `OpenDialog`'s AWT arm — and the one surface PyFiji does not draw.
+"""SCAFFOLDING — the Qt half of `OpenDialog`'s AWT arm, the one surface PyFiji does not draw.
 
 `ij1/open_dialog.py` decides *which* dialog and reads the answer back. This module puts
 the dialog on screen, and the whole of it is fourteen lines because of what the measured
