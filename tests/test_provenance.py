@@ -208,9 +208,20 @@ def test_nothing_under_ij1_is_scaffolding():
     assert not [n for n in scaffolding if n.startswith("ij1/")]
 
 
-def test_ij1_is_transcription_apart_from_the_one_cited_negative():
-    """ADR 0015's module is the exception under `ij1/`, and it says so in the negative."""
+def test_ij1_is_transcription_apart_from_the_two_cited_negatives():
+    """Two modules under `ij1/` transcribe nothing, and both say so in the negative.
+
+    `awt_image.py` is ADR 0015's: its target is the JDK's own six decoders rather than
+    ij1's source. `shortfall.py` is [#118](https://github.com/aseeber/PyFiji/issues/118)'s
+    and has no target at all — **ij1 has no shortfalls**, so the exception every module
+    here raises when PyFiji falls short is named after nothing upstream.
+
+    Asserted as a closed list because the one-module-per-ij1-source-file rule in
+    `ij1/__init__.py` is what makes a citation resolve to exactly one module, and each
+    exception to it costs a reader that guarantee. A third wants an argument in the diff.
+    """
     negatives = [_rel(p) for p in _modules() if _rel(p).startswith("ij1/")
                  and declaration(p) != ["TRANSCRIPTION"]]
-    assert negatives == ["ij1/awt_image.py"]
-    assert declaration(SRC / "ij1" / "awt_image.py") == ["NOT A TRANSCRIPTION"]
+    assert negatives == ["ij1/awt_image.py", "ij1/shortfall.py"]
+    for name in negatives:
+        assert declaration(SRC / name) == ["NOT A TRANSCRIPTION"]

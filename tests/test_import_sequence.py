@@ -39,7 +39,7 @@ import fixture                                                    # noqa: E402
 from pyfiji.ij1 import (executer, folder_opener as fo, image_plus, macro, menus,
                         opener)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 
@@ -337,7 +337,7 @@ def test_a_non_image_is_none_and_a_missing_reader_raises(tmp_path):
     with pytest.raises(NotTranscribed) as e:
         opener.open_temp_image(str(tmp_path), "frames.gif")
     assert "gif (6)" in str(e.value) and "no reader for" in str(e.value)
-    # And it is `image_converter.NotTranscribed` by inheritance, which is what
+    # And it is `shortfall.NotTranscribed` by inheritance, which is what
     # `Executer.run` catches to report a PyFiji shortfall in words rather than as an
     # ij1 exception report. Three same-named classes existed and only one was caught;
     # #41 is what made the other two reachable from a running command.

@@ -92,7 +92,7 @@ from pyfiji.ij1 import generic_dialog, macro, opener, prefs
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FILE_SEPARATOR, FONT10, IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import GRAY16, GRAY32, ArrayPlanes, ImagePlus
 
 #: `types`, FolderOpener.java:20 — the `Type:` choice, in order.

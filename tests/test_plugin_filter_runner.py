@@ -36,7 +36,7 @@ from pyfiji.ij1 import executer, maximum_finder, plugin_filter, prefs  # noqa: E
 from pyfiji.ij1 import plugin_filter_runner as pfr  # noqa: E402
 from pyfiji.ij1.generic_dialog import GenericDialog  # noqa: E402
 from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed  # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
 
 REFERENCE = ROOT / "docs" / "wayfinder" / "pfr-reference.tsv"

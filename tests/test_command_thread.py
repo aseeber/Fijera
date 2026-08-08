@@ -28,7 +28,7 @@ import pytest
 from pyfiji.ij1 import executer, opener, prefs, progress_bar
 from pyfiji.ij1.executer import Executer
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.undo import NOTHING, Undo
 from pyfiji.ij1.window_manager import WindowManager

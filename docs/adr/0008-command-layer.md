@@ -185,3 +185,43 @@ moving it re-points those plus `executer.py`'s two catch-by-identity sites, whic
 with its own review. And `executer.NotIj1` is **not** in this hierarchy and should not be — its
 base is `object`, because ADR 0018's three classes are promises a *row* makes and
 `NotTranscribed` is the exception all three raise.
+
+## Addendum, #118: the refusal has an address of its own
+
+The first of those two is done. [The refusal every module raises lives in image_converter, a
+module about conversions](https://github.com/aseeber/PyFiji/issues/118) moved
+`NotTranscribed` to **`src/pyfiji/ij1/shortfall.py`**, touching 38 modules under `src/`, 31
+test files and 6 tools, `executer.py`'s five local import sites among them. No compatibility
+re-export was left behind: a second name for one class is how the two drift, and
+`image_converter` now imports it like any other caller.
+
+**The name was the part worth deciding.** `refusal` was the obvious candidate and it is
+taken — ADR 0018's *refusal classes* are the three promises a **row** makes (`NotBuilt`,
+`NotIj1`, `NeedsMechanism`), they live in `executer.py`, and one of them is deliberately not
+an exception at all. A module called `refusal.py` holding the exception none of them is would
+have put two meanings on one word in the same package. `shortfall` is what `CONTEXT.md` and
+`executer.report_shortfall` already call the thing, and it is the right subject: the gap
+between ij1 and PyFiji, which is a thing only a partial reproduction has.
+
+**Three things went with the move rather than being tidied around it.**
+
+- **`UnsupportedConversion` stayed in `image_converter`.** This ADR's Decision turns on the
+  two being uncatchable together, and it is the same sentence in a reader's head — *PyFiji
+  will not do that* — for opposite facts. One is ij1 declining and reproduced faithfully;
+  the other is PyFiji not having built ij1's answer. Its docstring now says so where a
+  reader meets it, rather than only here.
+- **The new module imports nothing from `pyfiji`**, which the old one could not manage:
+  `image_converter` pulls in `prefs`, `image_plus`, `lut` and `type_converter`. `ij1/fonts.py` had already
+  priced that — it declines to raise at all partly because taking the class would *"drag the
+  whole conversion graph into the UI layer"* — and `ui/main_window.py` catches this exception
+  to answer a click. `tests/test_refusal_hierarchy.py` asserts the emptiness rather than
+  trusting it, because an import added later is invisible until something measures.
+- **One local import became a module-scope one.** `image_processor.process` imported the
+  class inside the function because `image_converter` imports `image_processor` — a cycle
+  that no longer exists. The comment saying why is gone with it.
+
+**`ij1/__init__.py`'s one-module-per-ij1-source-file rule now has two exceptions and they are
+both declared.** `awt_image.py` targets the JDK's decoders; `shortfall.py` targets nothing
+upstream, so both open `NOT A TRANSCRIPTION` and `tests/test_provenance.py`
+([#116](https://github.com/aseeber/PyFiji/issues/116)) asserts the pair as a closed list. A
+third exception has to argue for itself in a diff.

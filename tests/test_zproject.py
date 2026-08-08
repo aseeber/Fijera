@@ -37,7 +37,7 @@ import zproject_survey as zs                                         # noqa: E40
 from pyfiji.ij1 import executer, image_plus, macro, menus, prefs     # noqa: E402
 from pyfiji.ij1 import z_projector as zp                             # noqa: E402
 from pyfiji.ij1.ij import IJ                                        # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed                # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
 from pyfiji.ij1.undo import NOTHING, TYPE_CONVERSION, Undo           # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402

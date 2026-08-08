@@ -172,7 +172,7 @@ import numpy as np
 
 from . import plugin_filter
 from .float_processor import java_float, java_int
-from .image_converter import NotTranscribed as CommandNotTranscribed
+from .shortfall import NotTranscribed as CommandNotTranscribed
 from .polygon_filler import traced_polygon_mask
 from .wand import Wand
 
@@ -263,7 +263,7 @@ class NotTranscribed(CommandNotTranscribed):
     `Converter.NotTranscribed`: a caller catching ij1's own error path must not
     swallow PyFiji's admission that it has no answer.
 
-    **It subclasses `image_converter.NotTranscribed` as of #106, and until then that was a
+    **It subclasses `shortfall.NotTranscribed` as of #106, and until then that was a
     latent bug this class could not reach.** `Executer.run` re-raises PyFiji's shortfall
     **by identity** — `except NotTranscribed: raise` above `except Exception` — so a
     sibling class with the same name would have been caught by the second arm and filed as

@@ -85,7 +85,7 @@ import numpy as np
 from pyfiji.ij1 import (byte_processor, color_processor, float_processor, image_processor,
                         image_stack, short_processor)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import ImagePlus
 
 # ---------------------------------------------------------------------------

@@ -56,7 +56,7 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import fonts, image_converter
+from pyfiji.ij1 import fonts, shortfall
 
 #: `TextRoi.java:16` — `public static final int LEFT=0, CENTER=1, RIGHT=2;`
 LEFT, CENTER, RIGHT = 0, 1, 2
@@ -73,11 +73,11 @@ MAX_LINES = 50
 DEFAULT_FAMILY, DEFAULT_STYLE, DEFAULT_SIZE = "SansSerif", "PLAIN", 18
 
 
-class NotTranscribed(image_converter.NotTranscribed):
+class NotTranscribed(shortfall.NotTranscribed):
     """A font `updateBounds` can measure and PyFiji has not measured.
 
     Its own class, for the reason `roi_decoder.NotTranscribed` and `pgm_reader`'s record:
-    `Executer.run` catches `image_converter.NotTranscribed` by name to report a PyFiji
+    `Executer.run` catches `shortfall.NotTranscribed` by name to report a PyFiji
     shortfall in words rather than as an ij1 exception report, and a text overlay is
     reachable from a command.
 

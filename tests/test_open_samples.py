@@ -39,7 +39,7 @@ import pytest
 import fiji_rows
 
 from pyfiji.ij1 import executer, menus
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 

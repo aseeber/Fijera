@@ -1509,7 +1509,7 @@ def test_the_ladder_answers_every_row_the_command_table_has_not(tmp_path):
     ratchet is for.
     """
     from pyfiji.ij1 import macro_installer as mi
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     luts = tmp_path / "luts"
     luts.mkdir()
     (luts / "Fixture_Ramp.lut").write_bytes(b"")
@@ -1543,7 +1543,7 @@ def test_the_ladders_order_is_load_bearing(tmp_path):
     question first (`:156`), so the macro wins and the LUT is unreachable by click.
     """
     from pyfiji.ij1 import macro_installer as mi
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     luts = tmp_path / "luts"
     luts.mkdir()
     (luts / "Collide.lut").write_bytes(b"")
@@ -2224,7 +2224,7 @@ def test_a_jar_row_refuses_by_naming_its_class_and_its_jars_file_name():
     if not FIJI_APP.is_dir():
         pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6")
     from pyfiji.ij1 import executer
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     prefs.reset()
     prefs.set_home_dir(str(FIJI_APP))
     menus.reset_menu_bar()
@@ -2507,7 +2507,7 @@ def test_every_popup_row_answers_by_naming_the_macro_interpreter():
     file's own `macro "Popup Menu"` block with the label as its argument.
     """
     from pyfiji.ij1 import macro_installer as mi
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     menus.install_popup_menu()
     mi.install(popup_macro_text(), macros_menu=None)
     named = [i for i in menus.popup_menu().items if not i.separator]

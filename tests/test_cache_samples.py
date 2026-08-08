@@ -45,7 +45,7 @@ import samples_survey as ss                                        # noqa: E402
 
 import fiji_rows                                                   # noqa: E402
 from pyfiji.ij1 import executer, menus, prefs, url_opener          # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed              # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed              # noqa: E402
 
 SUBMENU = "File > Open Samples"
 

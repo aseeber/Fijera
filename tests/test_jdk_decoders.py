@@ -620,7 +620,7 @@ def test_the_shapes_no_specimen_measures_refuse_by_name(tmp_path):
     answer — and each is reached here by a hand-built header rather than by a fixture,
     because a fixture for a case nobody measured would be inventing the measurement.
     """
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     # A four-component (CMYK) JPEG. `Nf` is byte 9 of the SOF segment (T.81 Table B.2),
     # and ij1's own error message names exactly this case at `Opener.java:705`.
@@ -665,7 +665,7 @@ def test_a_gif_with_a_short_colour_table_refuses_because_nothing_measured_one(tm
     here**. Padding with zeros is the obvious guess and it would be a guess that reached
     `img.lut`, which is a digest over the whole table and so fails on the padding alone.
     """
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     # A 1x1 GIF with a four-entry global colour table, written by Pillow so the file is
     # real rather than hand-assembled — the point is the table's length, not the bytes.
@@ -803,7 +803,7 @@ def test_a_frame_mixing_h1v2_with_another_upsampled_group_refuses_by_name():
     wearing a citation — and a **mutation sweep is what put it under test**, having deleted
     the refusal and survived.
     """
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     with pytest.raises(NotTranscribed, match="mixes the h1v2 upsampling group"):
         awt_image.needs_replicated_upsampling([(2, 2), (1, 1), (2, 1)])

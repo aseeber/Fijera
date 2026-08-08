@@ -34,8 +34,8 @@ from pyfiji.ij1 import menus, prefs                               # noqa: E402
 from pyfiji.ij1.converter import Converter, SUPPORTED_CONVERSIONS  # noqa: E402
 from pyfiji.ij1.ij import IJ, Ij, d2s                             # noqa: E402
 from pyfiji.ij1.image_converter import (ImageConverter,           # noqa: E402
-                                        NotTranscribed,
                                         UnsupportedConversion)
+from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus, java_round  # noqa: E402
 from pyfiji.ij1.lut import Lut                                    # noqa: E402
 from pyfiji.ij1.stack_converter import StackConverter             # noqa: E402

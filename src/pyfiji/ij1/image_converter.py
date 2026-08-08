@@ -46,6 +46,11 @@ from __future__ import annotations
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, COLOR_256, COLOR_RGB
 from pyfiji.ij1.lut import grayscale
+# The general refusal, raised by four of the branches below. It lived *here* until
+# [#118](https://github.com/aseeber/PyFiji/issues/118), for the reason `shortfall.py`
+# gives: `Converter` was PyFiji's first command, so a conversion PyFiji had not built
+# was the only shortfall there was. This module is one of its 30-odd callers now.
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.type_converter import convert_rgb_to_byte, convert_short_to_byte
 
 
@@ -55,15 +60,14 @@ class UnsupportedConversion(ValueError):
 
     `Converter.convert` catches it and shows the *Supported Conversions* list, so
     this is a **reproduced** error path and not a PyFiji shortfall.
-    """
 
-
-class NotTranscribed(NotImplementedError):
-    """A conversion ij1 supports and PyFiji has not built yet.
-
-    Deliberately **not** a subclass of `UnsupportedConversion`: catching the two
-    together would report Fiji's own supported conversions as unsupported, which
-    is a fidelity lie that looks like faithfulness. This one propagates.
+    **This one stays here and `NotTranscribed` did not** (#118). The two are the same
+    sentence in a reader's head — *PyFiji will not do that* — and they are opposite
+    facts: this is ij1 declining, and a shortfall is PyFiji not having built ij1's
+    answer. That is also why it is a `ValueError` while `NotTranscribed` is a
+    `NotImplementedError`: they must stay **uncatchable together**, or one `except`
+    clause reports Fiji's own supported conversions as unsupported. ADR 0008's
+    Decision is the whole argument.
     """
 
 

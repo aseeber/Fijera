@@ -67,7 +67,7 @@ import os
 from pyfiji.ij1 import composite_image, file_info as fi_mod, tiff_encoder
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import (COLOR_256, GRAY8, GRAY16, GRAY32,
                                    java_double_string)
 

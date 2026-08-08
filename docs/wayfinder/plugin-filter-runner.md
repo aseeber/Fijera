@@ -219,7 +219,7 @@ filed as an *ij1 exception report*, traceback and all, instead of reaching
 `maximum_finder.NotTranscribed(Exception)` and `gaussian_blur.NotTranscribed(RuntimeError)`
 were both such siblings. `generic_dialog.py` already carried the warning; nothing had tested
 it, because **nothing could get from a click to either module** until the runner existed.
-Both now subclass `image_converter.NotTranscribed`, and two of `MaximumFinder.run`'s
+Both now subclass `shortfall.NotTranscribed`, and two of `MaximumFinder.run`'s
 refusals are one click away — one of them the dialog's default output type.
 [#107](https://github.com/aseeber/PyFiji/issues/107) spent the other, `Segmented Particles`,
 which leaves the default one as the only output-type refusal a click can reach.

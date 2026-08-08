@@ -139,7 +139,7 @@ import numpy as np
 
 from pyfiji.ij1 import image_processor, plugin_filter, prefs, undo
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: The filters this class can drive today, by module-qualified name. **Asserted, not

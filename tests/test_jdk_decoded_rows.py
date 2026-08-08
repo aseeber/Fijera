@@ -51,7 +51,7 @@ import command_survey as cs                                        # noqa: E402
 import jdk_decoders as jd                                          # noqa: E402
 
 from pyfiji.ij1 import awt_image, executer, opener, url_opener   # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed            # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed            # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 
 #: The sixteen, in the order `jdk-decoders.tsv` holds them — which is the probe's own

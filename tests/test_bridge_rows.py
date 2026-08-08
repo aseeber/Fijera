@@ -34,7 +34,7 @@ import pytest
 
 from pyfiji import fiji_bridge
 from pyfiji.ij1 import executer, menus, prefs
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import bridge_rows                                                  # noqa: E402

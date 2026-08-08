@@ -129,7 +129,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from pyfiji.ij1 import image_converter, open_dialog, prefs, roi_decoder
+from pyfiji.ij1 import open_dialog, prefs, roi_decoder, shortfall
 from pyfiji.ij1.calibration import (Calibration, EXP_RECOVERY,
                                     NONE as CALIBRATION_NONE, STRAIGHT_LINE,
                                     UNCALIBRATED_OD)
@@ -224,7 +224,7 @@ MODES = {"composite": COMPOSITE, "color": COLOR, "grayscale": GRAYSCALE,
          "gray": GRAYSCALE}
 
 
-class NotTranscribed(image_converter.NotTranscribed):
+class NotTranscribed(shortfall.NotTranscribed):
     """A file PyFiji could read but has not been taught to.
 
     Distinct from a malformed file: the caller asked for something real.

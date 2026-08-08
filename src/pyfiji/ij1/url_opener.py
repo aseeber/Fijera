@@ -78,7 +78,7 @@ import os
 
 from pyfiji.ij1 import menus, opener, plugin_installer, prefs
 from pyfiji.ij1.ij import IJ, URL2, get_directory
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import ImagePlus
 
 #: The submenu whose rows are the sample list — `Menus.getImageJMenu("File>Open

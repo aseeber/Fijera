@@ -213,7 +213,7 @@ def pane_labels(report):
 def pane_sequence(report, digests=False):
     from pyfiji.ij1 import folder_opener as fo, image_plus, macro
     from pyfiji.ij1.ij import IJ
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     print("\n== sequence: ten imports, with the Log ==")
     why = fixture.absent(FOLDER)

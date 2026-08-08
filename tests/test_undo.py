@@ -42,7 +42,8 @@ from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.commands import Commands
 from pyfiji.ij1.converter import Converter
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed, UnsupportedConversion
+from pyfiji.ij1.image_converter import UnsupportedConversion
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.undo import (COMPOUND_FILTER, COMPOUND_FILTER_DONE, FILTER,
                              NOTHING, OVERLAY_ADDITION, TRANSFORM,

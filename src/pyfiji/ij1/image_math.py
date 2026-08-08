@@ -45,7 +45,7 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import image_processor
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.plugin_filter import (DOES_ALL, KEEP_PREVIEW, PARALLELIZE_STACKS,
                                       SUPPORTS_MASKING)
 

@@ -50,7 +50,7 @@ from pyfiji.ij1 import (image_plus, image_processor, macro, maximum_finder,  # n
                         plugin_filter, prefs, undo)
 from pyfiji.ij1.generic_dialog import GenericDialog  # noqa: E402
 from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed  # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
 from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner  # noqa: E402
 from pyfiji.ij1.roi import OVAL, RECTANGLE, Roi  # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager  # noqa: E402

@@ -47,7 +47,7 @@ import time
 
 from pyfiji.ij1 import image_window, prefs
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `Animator.animationRate`, `Animator.java:12` — `private static double`, seeded from

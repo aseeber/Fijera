@@ -101,7 +101,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pyfiji.ij1 import image_converter
+from pyfiji.ij1 import shortfall
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ArrayPlanes, ImagePlus
 
@@ -116,11 +116,11 @@ MAGIC = {
 }
 
 
-class NotTranscribed(image_converter.NotTranscribed):
+class NotTranscribed(shortfall.NotTranscribed):
     """A PxM variant ij1 opens and this does not. P3 and P6.
 
     A subclass rather than a namesake for the reason `opener.NotTranscribed` records:
-    `Executer.run` catches `image_converter.NotTranscribed` by name, and #41 made a
+    `Executer.run` catches `shortfall.NotTranscribed` by name, and #41 made a
     reader's refusal reachable from a running command.
     """
 
