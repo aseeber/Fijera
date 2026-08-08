@@ -215,7 +215,10 @@ exactly one module here:
                                             can hold NaN and ij1 does not guard for
                                             it (#63))
     contrast_adjuster.py ij/plugin/frame/ContrastAdjuster.java
-    fonts.py             NOT a transcription — see its docstring
+    fonts.py             ij1's logical families, resolved through the JDK's own
+                                            fontconfig.properties — it used to guess and
+                                            no longer does, which is why it opens
+                                            TRANSCRIPTION (its docstring, and ADR 0003)
 
 **Three of these hold a module-level singleton**, `ij.py`, `window_manager.py` and
 `undo.py`, because ij1's `IJ`, `WindowManager` and `Undo` are classes of static

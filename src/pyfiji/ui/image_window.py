@@ -1,4 +1,4 @@
-"""One image's window — the Qt half of ij.gui.ImageWindow.
+"""SCAFFOLDING — one image's window, the Qt half of ij.gui.ImageWindow.
 
 **Takes an `ImagePlus`.** It used to take a bare `uint16` plane and a name, which
 was enough while nothing could change an image; `Image ▸ Type ▸ 8-bit` changes the

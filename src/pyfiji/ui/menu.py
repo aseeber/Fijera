@@ -1,9 +1,10 @@
-"""Where a menu goes, and how tall it is allowed to be: a drop-down against its bar item
-(#25), a submenu against its parent item (#23), a popup at the cursor (#72), and any of
-them clamped to the monitor with scroll arrows (#24). Qt gets all four nearly right and
-none of them exactly.
+"""SCAFFOLDING in structure, MEASURED in content — where a menu goes, and how tall.
 
-SCAFFOLDING in structure, MEASURED in content: the rules themselves are
+A drop-down against its bar item (#25), a submenu against its parent item (#23), a popup at
+the cursor (#72), and any of them clamped to the monitor with scroll arrows (#24). Qt gets
+all four nearly right and none of them exactly.
+
+Both halves of that first line are load-bearing: the rules themselves are
 `pyfiji.fiji_menubar.dropdown_origin`, `submenu_origin`, `cursor_popup_origin` and
 `scrolled_popup_height`, measured from Fiji's own menu bar and its own popups; this module
 is only the hook that applies them, plus the two arrow bands Qt will not draw on its own.

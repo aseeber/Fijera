@@ -1,4 +1,4 @@
-"""NOT a transcription — the arm that puts a **third-party Python plugin**'s rows on the
+"""NOT A TRANSCRIPTION — the arm that puts a **third-party Python plugin**'s rows on the
 bar and runs them.
 
 [ADR 0020](../../docs/adr/0020-python-plugin-contract.md) is the contract and

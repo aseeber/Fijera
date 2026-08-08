@@ -1,4 +1,4 @@
-"""The Qt half of `GenericDialog`: the widgets, and the hop that makes it modal.
+"""SCAFFOLDING — the Qt half of `GenericDialog`: the widgets, and the hop that makes it modal.
 
 `ij1/generic_dialog.py` computed every coordinate. This module puts a widget at each
 one and supplies the one thing the transcription asked for — a text measurer — so the

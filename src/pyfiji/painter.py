@@ -1,7 +1,10 @@
-"""The seam between the ij1 transcription and the toolkit that draws it.
+"""NOT A TRANSCRIPTION — the seam between the ij1 transcription and the toolkit that draws it.
 
 Belongs to neither side: `pyfiji.ij1` draws *through* a Painter and never learns
 what implements it, and `pyfiji.ui` implements one without owning the interface.
+That is also why the first word is the negative rather than `TRANSCRIPTION`: the
+methods below have a target and it is **java.awt.Graphics**, not an ij1 class —
+there is no `ij.Painter` to cite a line of.
 
 Every method is specified in **Java** semantics, because the thing being
 reproduced is java.awt.Graphics output. An adapter's job is to make its toolkit
