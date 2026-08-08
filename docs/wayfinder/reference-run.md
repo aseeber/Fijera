@@ -1,49 +1,106 @@
-# TurboReg 2.0.1 is one 96 KB file that may not be redistributed, and the reference run waits on the specimen
+# Both jars are installed and the specimen has arrived; what is left is one interactive run
 
 The runbook for [The Java plugin's own output on the lab's data, as the reference the port
 answers to](https://github.com/aseeber/PyFiji/issues/79) — the reference
 [Milestone 4](https://github.com/aseeber/PyFiji/issues/77)'s port is asserted against.
 
 Everything here was settled **without launching Fiji**, so `IJ_Prefs.txt` was never at risk —
-including installing TurboReg, which was verified out of process. What remains needs the
-specimen, and this doc is the checklist.
+including installing both jars, which were verified out of process. What remains is steps 4
+and 5, and they are an interactive run rather than a discovery: every parameter value, every
+output filename and every hazard is pinned below.
 
 ## Status
 
 | step | state |
 | --- | --- |
-| 1. Obtain the specimen (Google Drive) | **needs a human** — not reachable from this account |
-| 2. Obtain the plugin jar | **needs a human** — no compiler on this desktop |
+| 1. Obtain the specimen (Google Drive) | **done** — `hel1.tif`, granted by the plugin's author, digest below |
+| 2. Obtain and install the plugin jar | **done** — installed and verified, digest below |
 | 3. Obtain and install TurboReg 2.0.1 | **done** — installed and verified, digest below |
-| 4. Run the three stages | blocked on 1–3; every parameter value is already pinned |
+| 4. Run the three stages | **takeable** — needs a human at the keyboard; read *Hazards* first |
 | 5. Record the 15 outputs | blocked on 4; the manifest is already pinned |
+
+**The install is no longer a pristine Fiji, and that is deliberate.** Two jars have been added
+by hand — `TurboReg_-2.0.1.jar` and `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` — so the live bar now
+carries TurboReg's row plus three under `Plugins ▸ smFRET`. Nothing in the repository breaks,
+because the tests and `command_survey --check` assert against the committed TSVs rather than the
+live install; re-verified after both installs at `silent 0`, `invented 0` and the 1074-row
+partition intact. **A future re-measurement must remove both jars first.**
 
 ## The steps, in order
 
-### 1. The specimen
+### 1. The specimen — done
 
-The plugin's README points at one Google Drive folder for **both** the plugin and the sample
-data: `drive.google.com/drive/folders/192O865s8ed4xjRbJcMlRRvQdlp4nRN1J`.
+**`hel1.tif`, `sha256 9b77d4438effadef6e5a5ae7de58b843bdd6f0786d916a715179fd023d476a29`,
+7 871 536 bytes.** Shared directly by **Hazen Babcock**, smFRETanalyzer's sole committer — the
+same person whose grant [#97](https://github.com/aseeber/PyFiji/issues/97) recorded, so the
+specimen arrives under a permission from the rights holder rather than under an inference about
+one. The Google Drive route was never taken: a query for the README's folder id
+(`192O865s8ed4xjRbJcMlRRvQdlp4nRN1J`) against this account returned nothing, since it is
+link-shared and was never added to the account.
 
-A Drive query for that folder id against this account returned **nothing** — it is a
-link-shared folder that has not been added to the account, so it is not reachable
-programmatically from here. Someone with the link has to fetch it in a browser.
+Read out of the file itself, without ImageJ: **30 IFDs, 512×512, 8-bit, uncompressed,
+little-endian**, one sample per pixel, `rowsPerStrip` 512, one 262 144-byte strip per slice. Its
+`ImageDescription` is `{"shape": [512, 512]}` — **tifffile's, not ImageJ's**, so this file has
+been through Python; it is a specimen rather than a camera's own output, which is a fact the
+reference has to carry. **30 frames is exactly `backgroundAverageNFrames`' default**, so the
+background estimate consumes the whole stack and no frame is spare.
 
-The bytes land behind `PYFIJI_FIXTURE_DIR` / a gitignored `fixture.local`, per `CONTEXT.md`'s
+The bytes stay behind `PYFIJI_FIXTURE_DIR` / a gitignored `fixture.local`, per `CONTEXT.md`'s
 first fixture pattern: per-machine, and every caller **skips and says why** when it is absent.
 Run the plugin in a throwaway directory, not in the fixture directory — the outputs are written
 next to the input image (see *Where the litter goes*).
 
-### 2. The plugin jar
+### 2. The plugin jar — done
 
-Take the prebuilt jar from the same Drive folder. **Building it here is not an option**: this
-desktop has no `javac` and no `mvn`. Fiji's bundled Java is a **JRE**, not a JDK —
-`java/win64/zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64/` contains only a `jre/` subdirectory, whose
-`bin` has `java.exe` and `jjs.exe` but no compiler, despite `jdk` in the directory name.
+**`plugins/smFRETAnalyzer-1.0.0-SNAPSHOT.jar` — 25 710 bytes,
+`sha256 725896559e1693d1ca1a725fa9f10a14af95f4e2fed1c176fc3d669c686c530d`,
+`md5 28d8ee6aac15b3c6a2fde8c6a5ac52f4`.** Byte-identical to the copy supplied by the author.
+`Implementation-Build: dfdc3be304e92047a76575d43d714dd3d006cb94`,
+`Implementation-Date: 2026-07-30T18:45:26+0000` — a build of the day before this map was
+charted. No compiler was needed and none was installed; this desktop still has no `javac` and no
+`mvn`, and Fiji's bundled Java is a **JRE** (`java/win64/zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64/`
+holds only `jre/`, whose `bin` has `java.exe` and `jjs.exe` and no compiler, despite `jdk` in the
+directory name). Building from source would still mean installing a toolchain, which is a larger
+decision than this ticket.
 
-If a jar is not in the folder, building it means installing a JDK and Maven first, and that is a
-larger decision than this ticket — say so on the ticket rather than quietly installing a
-toolchain.
+Three checks, all out of process — **Fiji never launched, so `IJ_Prefs.txt` was never at risk**:
+
+- **`Build-Jdk-Spec: 11` does not mean Java 11 bytecode.** All four classes are **major 52,
+  minor 0** — Java 8 — so Zulu 8 loads them. The same false alarm TurboReg's
+  `Created-By: 22.0.2+9` was, and worth checking rather than assuming: major 55 would have died
+  on `UnsupportedClassVersionError` after a full launch.
+- **Discovery is SciJava's, not ij1's.** There is **no `plugins.config`** and not one class name
+  ends in `_`, so neither `installJarPlugins` nor `installUserPlugin` would ever find it. What
+  puts the rows on the bar is `META-INF/json/org.scijava.plugin.Plugin`, present in the jar and
+  naming all three commands with `"type":"org.scijava.command.Command"` and `"headless":true` —
+  the `scijava` generator, and map #77's *"all three commands are SciJava, not ij1"* now read off
+  the artifact rather than off the source.
+- **The three menu paths, verbatim from that index** — these are the rows to click, in this
+  order:
+
+      Plugins>smFRET>smFRET Channel Mapping
+      Plugins>smFRET>smFRET Spot Finder
+      Plugins>smFRET>smFRET Time Traces
+
+**All nine runtime dependencies are present in `jars/`, and seven of the nine diverge** — which
+corrects the earlier reading that *not one* pinned version matches. `base-18.09.0.jar` and
+`jama-1.0.3.jar` match exactly:
+
+| dependency | the jar's `Class-Path` | what will load | |
+| --- | --- | --- | --- |
+| `ij` | 1.54g | **1.54p** | ✗ |
+| `mpicbg` | 1.6.6 | 1.6.0 | ✗ (imported nowhere — see below) |
+| `jackson-databind` | 2.14.0 | 2.14.2 | ✗ |
+| `guava` | 33.6.0-jre | 31.1-jre | ✗ (real: `.traces` is written with it) |
+| `jhdf5` | 19.04.0 | 19.04.1 | ✗ |
+| `commons-io` | 2.17.0 | 2.11.0 | ✗ |
+| `commons-lang3` | 3.17.0 | 3.12.0 | ✗ |
+| `base` | 18.09.0 | 18.09.0 | ✓ |
+| `jama` | 1.0.3 | 1.0.3 | ✓ |
+
+**Record these versions with the run.** A port validated against this reference is validated
+against *these* jars, and `guava` is the one that can move an output byte, since
+`LittleEndianDataOutputStream` is how `.traces` is written.
 
 ### 3. TurboReg 2.0.1 — done
 
