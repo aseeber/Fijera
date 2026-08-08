@@ -140,6 +140,15 @@ accident.
 | **`IJ.handleException`** | every `catch` in all three classes | 9 | executer has ADR 0009's error handler; no `handle_exception` |
 | **`IJ.getDirectory("temp")`** | the TurboReg scratch files | 2 | **a named refusal on a built function** — `ij.py:117` lists it as *"the java.io.tmpdir system property"* and raises `NotTranscribed`. The cheapest unblock on this page |
 
+> **The `PyFiji today` column is dated, and [#96](https://github.com/aseeber/PyFiji/issues/96)
+> re-measured it.** Three cells expired while this ticket's own successor sat blocked on #79.
+> `image_processor.py` now holds a **frozen** `Plane`, with `threshold(int)`, `multiply` and
+> `convertToShort` built (#95); `image_stack.py` holds `Stack` with `add_slice`/`size` (#88,
+> #91); and `overlay.py` exists — which *confirms* the row rather than contradicting it, since
+> an overlay is a plain list of `Roi` by ADR 0007 §6. `ResultsTable`, `handle_exception` and
+> the `"temp"` refusal are unchanged. The `cornerDiameter` cell is corrected in §3 below.
+> Findings in [`plugin-mechanisms.md`](plugin-mechanisms.md).
+
 Three of these carry real fidelity risk and the rest are structural:
 
 - **`fillOval` decides which spots survive.** `createSpotsNeighborhoodMask` fills
@@ -147,6 +156,18 @@ Three of these carry real fidelity risk and the rest are structural:
   pixel's value. ij1's oval rasterisation and `skimage.draw.disk` will not agree at the
   boundary, and every disagreement is a spot that appears or vanishes. This one needs ij1's
   own algorithm, not a substitute.
+
+  > **The risk is real and this paragraph names the wrong cause**
+  > ([#96](https://github.com/aseeber/PyFiji/issues/96), which swept it). `fillOval` is
+  > `OvalRoi.getMask()` painted, and that mask **is** the predicate `skimage` implements —
+  > byte-identical across all **153 boxes** measured, square and oblong. There is no ij1
+  > algorithm to transcribe. What disagrees is the **centre**: ij1's is `(w−1)/2`, half a
+  > pixel left of the box's geometric middle, which is the reading ADR 0007 §6's
+  > top-left-corner rule invites. Take the wrong one and **all 21** square diameters are
+  > wrong, by 1 to 29 pixels — 9 on this call's own r=3 spot, times #79's 199 spots, and
+  > silently. So the last sentence inverts: it needs ij1's own *convention*, and a
+  > substitute algorithm is fine. `oval-mask.tsv` and `tests/test_oval_mask_reference.py`
+  > pin it; findings in [`plugin-mechanisms.md`](plugin-mechanisms.md) §2.
 - **`getValue` is not `getPixel`, and the plugin's author hit it.**
   `smFRETAnalyzer.measureTimeTraces` reads `getValue(x, y)` with the `getPixel(x,y)[0]`
   version left commented out two lines below — on a `FloatProcessor` (the traces are read
@@ -183,6 +204,21 @@ CSV *format* is a contract: stage 2 writes it with `saveAs` and stage 3 reads it
 `open2`, and the reference run in
 [#79](https://github.com/aseeber/PyFiji/issues/79) will produce ij1's version of that file.
 If the port is asserted against that file, the format is part of the assertion.
+
+> **Right, and #79's file makes the format concrete**
+> ([#96](https://github.com/aseeber/PyFiji/issues/96)). `hel1_spotf_spots.csv` is 4144 bytes,
+> **CRLF**, header `x,y,snr,prominence` with **no row-number column**, `x`/`y` written bare on
+> all 199 rows and `snr`/`prominence` at exactly 3 decimal places with trailing zeros kept.
+> That is `d2s`'s auto rule — integral values print through `d2s(n, 0)` — so a port reaching
+> for `f"{v:.3f}"` writes `35.000` and loses the file at row 1, column 1.
+>
+> **And `Overlay` does carry a byte risk after all**, which this line missed because the
+> plugin's call sites do not show it: `FileSaver` serialises the overlay into
+> `_spotf_qc_image.tif` through `ij.io.RoiEncoder`, which PyFiji **refuses by name**. The 199
+> blobs decoded out of #79's file are stored type **1, rectangle**, with
+> `roundedRectArcSize` **0** — so `cornerDiameter` is passed as zero, there is no rounded
+> rectangle and no `OvalRoi` in the overlay at all, and the mechanism table's
+> *"no rounded-rect constructor"* names something nothing needs.
 
 ## Four things with no row, and no ij1 either
 
@@ -378,6 +414,18 @@ And one new map ticket, because the mechanism column above is a hole in the map'
 rather than an answer to it:
 [What a plugin gets below the command level, where PyFiji has no ImageProcessor at
 all](https://github.com/aseeber/PyFiji/issues/96).
+
+> **Answered, and it filed three more ordinary rows rather than a category.** The third
+> bucket is a test — *does the mechanism decide a byte in an output the reference can
+> check?* — and everything it selects turns out to have a PyFiji consumer refusing already,
+> so the residue joins the eleven above rather than the map. `oval_mask`
+> ([#121](https://github.com/aseeber/PyFiji/issues/121), §2's convention), `results_table`
+> as a **format** ([#122](https://github.com/aseeber/PyFiji/issues/122)), and
+> **`RoiEncoder`** ([#123](https://github.com/aseeber/PyFiji/issues/123)) — which no census of the plugin's
+> call sites could have found, because `FileSaver` calls it on the plugin's behalf. The 52
+> accessor sites get numpy, and the `getValue`/`getPixel` trap leaves with the API it
+> belongs to. Findings in [`plugin-mechanisms.md`](plugin-mechanisms.md); the decision is
+> ADR 0020's #96 addendum.
 
 ## What this does not say
 

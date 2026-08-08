@@ -361,7 +361,7 @@ def test_roi_contains_is_the_bounding_box_which_is_what_ij1s_base_class_does():
                for r in oval_rows)
 
 
-def test_the_polygon_mask_does_not_settle_issue_96s_rasteriser():
+def test_the_polygon_mask_does_not_settle_the_oval_rasteriser():
     """One subclass' mask, not `Roi.getMask()` — the distinction #107 could blur.
 
     `polygon_filler` is the first rasteriser here, and the tempting next step is to point
@@ -369,6 +369,12 @@ def test_the_polygon_mask_does_not_settle_issue_96s_rasteriser():
     the ellipse analytically (`OvalRoi.java:290-310`) and a polygon approximation of an
     oval disagrees with it. So the refusal stays, and this test is what stops the two
     being confused — it asserts that the mask exists *and* that the runner still refuses.
+
+    **#96 measured the analytic claim and it holds**, which is why this test's own reason
+    survives its ticket being answered: the oval mask is byte-identical to the plain
+    ellipse predicate across 153 boxes (`docs/wayfinder/oval-mask.tsv`), so a polygon
+    approximation of it is wrong for the reason stated. The refusal now points at
+    [#121](https://github.com/aseeber/PyFiji/issues/121) rather than at #96.
     """
     _, _, mask = polygon_filler.traced_polygon_mask(*_square_outline(0, 0, 2, 2))
     assert mask.shape == (2, 2) and (mask == 255).all()
@@ -378,7 +384,7 @@ def test_the_polygon_mask_does_not_settle_issue_96s_rasteriser():
     with pytest.raises(Exception) as exc:
         plugin_filter_runner.mask_of(imp)
     assert "Roi.getMask()" in str(exc.value)
-    assert "#96" in str(exc.value)
+    assert "#121" in str(exc.value)
 
 
 # ---------------------------------------------------------------------------

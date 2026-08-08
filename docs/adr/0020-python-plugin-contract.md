@@ -1207,3 +1207,122 @@ the reference.
   put it and this addendum's §5 disclaimer is what would need revising.
 - **Nothing about `plugins.config`'s grammar.** The format is unchanged and remains ImageJ's;
   §3's promise has now survived four attempts on it.
+
+## Addendum, #96: what a plugin gets below the command level is decided by a test, and the test selects only things PyFiji already owed
+
+[#96](https://github.com/aseeber/PyFiji/issues/96) is the ticket
+[#78](https://github.com/aseeber/PyFiji/issues/78) raised against map #77's own rule. That
+rule — *look the operation up in `command-inventory.tsv`; a row means file an issue for the
+row, no row means `scipy`* — has two buckets, and #78 measured that **97 of smFRETanalyzer's
+159 ij1 call sites fall between them**, going to `ij.*` classes no menu row names. The
+*"no row, so scipy"* arm fires on all 97 and is wrong about most of them.
+
+Findings in [`docs/wayfinder/plugin-mechanisms.md`](../wayfinder/plugin-mechanisms.md).
+[ADR 0007](0007-image-data-model.md) is the record this addendum sits under rather than
+beside: it declined an `ImageProcessor` object outright, and nothing here reopens it.
+
+### 1. The third bucket is a question about bytes, and it has two halves
+
+> **Does the mechanism decide a byte in an output the reference can check?**
+> If yes, PyFiji builds it. If no, the port writes numpy.
+>
+> The test says **whether**. The existing two buckets say **who files it**.
+
+The alternative test — *"is it ij1 semantics?"* — selects all 26, because all 26 are ij1
+through and through. It would resurrect the class ADR 0007 declined and hand a Python author
+an object model no Python author asked for. `putPixel`, `getPixel`, `getProcessor`,
+`getStack`, `setRoi`, `updateAndDraw`, `setColor` and `setLineWidth` are **52 of the 97
+sites** and are accessors: `arr[y, x] = v` is the same byte through either door.
+
+The test also has to be about the **byte** and not about the **call site**, and one case
+forces it. `ij.io.RoiEncoder` appears in none of #78's 26 because the plugin never names it —
+`FileSaver` calls it, on the plugin's behalf, and
+[`file_saver.py`](../../src/pyfiji/ij1/file_saver.py) refuses it by name. It decides 199 ROI
+blobs in `_spotf_qc_image.tif`, a documented output whose digest is committed. A bucket
+scoped to what the plugin calls would have left that file 199 ROIs short and discovered it at
+the port's first run.
+
+### 2. Everything the test selects is already PyFiji's own gap, and that is the finding
+
+Three mechanisms pass. Each has a consumer inside PyFiji **refusing today**, reachable by a
+user with no plugin installed:
+
+| passes the test | non-plugin consumer refusing today |
+| --- | --- |
+| [`oval_mask`](https://github.com/aseeber/PyFiji/issues/121) | `plugin_filter_runner.mask_of` — Find Maxima's `SUPPORTS_MASKING` |
+| [`results_table`, the format](https://github.com/aseeber/PyFiji/issues/122) | `maximum_finder` — the `LIST` and `COUNT` outputs |
+| [`RoiEncoder`](https://github.com/aseeber/PyFiji/issues/123) | `file_saver` — on the already-built `File ▸ Save As ▸ Tiff...` row |
+
+So the third bucket is **not a new category of work**. It is a new way of *discovering* work
+the existing two buckets already route, which is why all three are filed as ordinary
+`ready-for-agent` PyFiji issues rather than as children of map #77 — the same treatment
+#78's eleven rows got. The port waits on them or does not, which is
+[#83](https://github.com/aseeber/PyFiji/issues/83)'s decision; the difference here is that
+`RoiEncoder` blocks stage 2 outright, so waiting means the map's destination waits.
+
+That table is offered as a **prediction**, not a tally of three: a mechanism that decides a
+byte decides it in a *file*, and a file is something a PyFiji row can produce. What would
+falsify it is a mechanism that passes the test and has no PyFiji consumer — an ij1 class
+writing an output no row of the 1065 can reach. None of the 26 is one. Meeting one is the
+case where the bucket really does open a category, and that entry would belong on the map.
+
+### 3. Two of the three collapse under measurement, and one grows
+
+**`fillOval` is not a rasteriser to transcribe.** It is `OvalRoi.getMask()` painted —
+identical on every box probed — and that mask is the plain analytic ellipse, byte-identical
+across **153 boxes** to the predicate `skimage.draw.ellipse` implements. #78's *"ij1's oval
+rasterisation and `skimage.draw.disk` will not agree at the boundary"* is false. What does
+not agree is the **centre convention**: `(w−1)/2`, half a pixel left of the box's geometric
+middle, which is the reading ADR 0007 §6's top-left-corner rule invites. Take the wrong one
+and every one of the 21 square boxes is wrong, by 1 to 29 pixels — 9 on the plugin's own r=3
+spot, times 199 spots, silently.
+
+So it is built for the **checking**, not for the arithmetic. A one-line predicate whose only
+risk is a convention is exactly the thing that must live where a test reads it, and it
+returns a **mask** rather than drawing — which is what `PolygonFiller` already established a
+rasteriser returns here, and what keeps `Plane` frozen.
+
+**`ResultsTable` is built as the format, not the class.** What decides bytes in the
+stage-2 → stage-3 contract file is `d2s`'s auto rule (an integral value prints bare, so `35`
+and not `35.000`), the CRLF, and the absent row-number column. The *window* decides nothing
+and is not built — the same shape [`overlay.py`](../../src/pyfiji/ij1/overlay.py) has, where
+three reached methods are built and the other thirty are declined by name. The honest cost of
+the word *format*: `incrementCounter`/`addValue` really are a growable table, so this is a
+small object with state and not a function pair.
+
+**`RoiEncoder` is the one that grows**, because it was on no list.
+
+### 4. Two hazards #78 raised have no referent, and the reason is the test's own logic
+
+**`getValue` is not `getPixel`** — a ~10³⁸ error the plugin's own author hit, and the
+sharpest warning on #78's page. It is a property of ij1 having two accessors, not of the
+arithmetic: a `float32` ndarray has no bit-reinterpreting read, so `arr[y, x]` is the value
+and the bits take a deliberate `.view()`. The trap leaves with the API. This is the test
+working rather than the test getting lucky — reproducing the accessors would have imported
+the hazard along with them.
+
+**`IJ.getDirectory("temp")`** was #78's *"cheapest unblock on this page"*, needed twice. It
+is needed zero times: #119 settled that the port replaces TurboReg rather than calling it,
+and #80 settled that `saveTempImageFile` is not ported. The refusal in
+[`ij.py`](../../src/pyfiji/ij1/ij.py)'s `_UNBUILT_ARMS` stays and leaves this map's critical
+path.
+
+### 5. Nothing here changes what a plugin may import
+
+[#102](https://github.com/aseeber/PyFiji/issues/102)'s answer stands unaltered: a plugin
+imports `pyfiji.ij1.<module>` directly, a transcribed name is promised, and the five things
+that are PyFiji's own are not. The three mechanisms above land in `ij1/` under exactly those
+terms — `oval_mask` and the results-table format transcribe ij1 names and are therefore
+promised; nothing about them is a plugin-facing special case. **A plugin gets what PyFiji's
+own transcription gets**, which was never in doubt once ADR 0007 and #102 were both read;
+what #96 decides is what that surface should *contain*.
+
+### 6. What this does not decide
+
+- **Whether the three tickets get built, or when.** They are ordinary queue items.
+- **Whether the host owes a `ResultsTable` window**, or a Log window. Both are host surfaces
+  PyFiji has none of, both decide no bytes, and both stay in map #77's fog.
+- **Anything about non-square ovals in a caller.** The rule is swept over 132 oblong boxes so
+  that it is measured rather than extrapolated, but nothing in this repo draws one.
+- **Whether the predicate is `≤ 1` or `< 1`.** Unobservable on every integer box, for a
+  stated reason, and pinned by a test rather than resolved.
