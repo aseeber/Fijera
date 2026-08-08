@@ -37,8 +37,11 @@ ij1's runner is written against a **mutable** `ImageProcessor`: it calls `ip.sna
 `ip.setRoi(roi)`, `ip.getMask()`, `ip.setPixels(i, fp)` and `ip.reset(mask)`, and the
 filter reads the roi and the mask back off the same object.
 [ADR 0007](../../../docs/adr/0007-image-data-model.md) declined that object and
-[#96](https://github.com/aseeber/PyFiji/issues/96) is open on what a class below the
-command level gets instead. This ticket does not decide that question; it takes the shape
+[#96](https://github.com/aseeber/PyFiji/issues/96) was open on what a class below the
+command level gets instead. It is answered and the answer changes nothing here: a caller
+gets free functions over numpy, ADR 0007 stands, and the only mechanisms PyFiji builds
+below the command level are the ones that decide a byte an output carries (ADR 0020's #96
+addendum). This ticket did not decide that question; it takes the shape
 the four transcribed filters already have — `maximum_finder.find_maxima(plane, …, roi=,
 mask=)` and `gaussian_blur.run(plane, roi=, snapshot=)` — and makes it the mechanism's
 interface:
@@ -103,8 +106,11 @@ NOT TRANSCRIBED, each named rather than stubbed:
     PyFiji has transcribed sets the bit; `PARALLELIZE_STACKS` is built because its answer
     does not depend on the split.
   * **`Roi.getMask()` for a non-rectangular selection.** `SUPPORTS_MASKING` needs the
-    rasterised shape, and PyFiji has no oval or polygon rasteriser — #96 names that
-    question and its `fillOval`-against-`skimage.draw.disk` sub-question is the same one.
+    rasterised shape, and PyFiji has no oval or polygon rasteriser. #96 measured that
+    question and its `fillOval` sub-question **are** the same one, and split it: the oval
+    half is [#121](https://github.com/aseeber/PyFiji/issues/121), where the finding is that
+    there is no ij1 algorithm to transcribe — only a centre convention, `(w-1)/2`, half a
+    pixel left of where ADR 0007 §6 invites you to put it. The polygon half stays open.
     `mask_of` below refuses by name, so the *rectangular* masking path (where ij1's own
     `getMask` returns null, and the reference confirms it) is complete and the other one
     says what it wants.
@@ -248,7 +254,7 @@ def mask_of(imp):
     raise NotTranscribed(
         "SUPPORTS_MASKING on a non-rectangular selection needs Roi.getMask(), which "
         "rasterises the shape into a ByteProcessor; PyFiji has no oval or polygon "
-        "rasteriser (issue #96 names that question). The rectangular case is built and "
+        "rasteriser (issue #121 builds the oval one). The rectangular case is built and "
         "is null in ij1 too")
 
 

@@ -105,6 +105,19 @@ metrics and are now built too. **An empty table is not a dead one** — it is th
 gap-naming ticket reuses, and the rule that no gap's reason may name a decoder is still
 armed. The thirty-second caution has what let the drift happen.
 
+[#96](https://github.com/aseeber/PyFiji/issues/96) gave the word a **test**, because
+map #77's rule for a third-party plugin had two buckets and 97 of smFRETanalyzer's 159 ij1
+call sites fell between them: *does the mechanism decide a byte in an output the reference
+can check?* If yes it is a mechanism and PyFiji builds it; if no, the caller writes numpy.
+The test is about the **byte**, not the call site — `ij.io.RoiEncoder` decides 199 ROI blobs
+in a documented output and the plugin never names it, `FileSaver` does. And the finding
+that keeps the word meaning what it already meant: **everything the test selected already
+had a PyFiji consumer refusing** — `mask_of`, `maximum_finder`'s `LIST`/`COUNT`,
+`file_saver` — so a plugin's mechanism is not a fourth kind of thing beside the six above.
+It is the same thing, discovered from the other end. What would break that is a mechanism
+passing the test with no PyFiji consumer, which none of the 26 is (ADR 0020's #96 addendum,
+`docs/wayfinder/plugin-mechanisms.md`).
+
 **Refusal** — what a menu row answers a click with when PyFiji does not run it. There are
 **three**, and the axis is the *promise* the sentence makes rather than the shape of the
 row ([ADR 0018](docs/adr/0018-refusal-classes.md)): `NotBuilt` — wait for a ticket,

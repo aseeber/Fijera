@@ -394,7 +394,15 @@ def test_a_non_rectangular_selection_refuses_by_name_and_names_the_open_question
     The reference's `oval` row hands a mask to `run(ip)` with `SUPPORTS_MASKING` **clear**
     and `NO_CHANGES` set, so the mask is not the masking flag's — every filter sees it. So no
     PyFiji filter runs with an oval or polygon selection at all until a rasteriser exists,
-    which is #96's question and not a corner of this one.
+    which was #96's question and not a corner of this one.
+
+    **#96 answered it and the refusal narrowed rather than lifting**, so the number this
+    asserts moved: the oval half is [#121](https://github.com/aseeber/PyFiji/issues/121),
+    where the finding is that there is no ij1 algorithm to transcribe — only a centre
+    convention, `(w-1)/2`, measured byte-identical to the analytic ellipse across 153 boxes
+    (`docs/wayfinder/oval-mask.tsv`). The polygon half has no ticket. Asserting the *ticket
+    number* rather than just the class name is deliberate: a refusal that points at a closed
+    question is how a reader gets sent somewhere that has already moved on.
 
     The rectangular case is complete and ij1 agrees it is null, which is the pair that says
     which half is built.
@@ -410,7 +418,8 @@ def test_a_non_rectangular_selection_refuses_by_name_and_names_the_open_question
     imp.roi = Roi(2, 1, 7, 6, type=OVAL)
     with pytest.raises(NotTranscribed) as exc:
         pfr.mask_of(imp)
-    assert "Roi.getMask()" in str(exc.value) and "#96" in str(exc.value)
+    assert "Roi.getMask()" in str(exc.value) and "#121" in str(exc.value)
+    assert "#96" not in str(exc.value), "#96 is answered; a refusal must not send a reader there"
 
 
 def test_parallelize_images_refuses_and_says_why_its_answer_is_not_portable():

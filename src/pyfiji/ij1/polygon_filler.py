@@ -7,14 +7,15 @@ this class — `PolygonRoi.getMask` (`PolygonRoi.java:1236-1251`) builds a
 `PolygonFiller`, calls `setPolygon(xp, yp, nPoints)` and returns
 `pf.getMask(width, height)`.
 
-WHAT THIS IS *NOT*: THE RASTERISER #96 IS WAITING FOR
-=====================================================
+WHAT THIS IS *NOT*: THE RASTERISER #121 BUILDS
+==============================================
 
-[#96](https://github.com/aseeber/PyFiji/issues/96) asks what a class below the command
-level gets in place of an `ImageProcessor`, and one of its open questions is
+[#96](https://github.com/aseeber/PyFiji/issues/96) asked what a class below the command
+level gets in place of an `ImageProcessor`, and one of its open questions was
 `Roi.getMask()` — the thing `plugin_filter_runner.mask_of` refuses for a non-rectangular
-selection. **This does not settle that**, and the difference is worth stating so nobody
-reads it as settled:
+selection. It split that question and filed the oval half as
+[#121](https://github.com/aseeber/PyFiji/issues/121). **This does not settle either
+half**, and the difference is worth stating so nobody reads it as settled:
 
   * `OvalRoi.getMask` is *not* this. It has its own integer arm
     (`OvalRoi.java:290-310`) that walks the ellipse analytically, and a polygon
@@ -28,6 +29,13 @@ reads it as settled:
 
 So the honest summary is that #96's rasteriser question is now **one case smaller**,
 not answered.
+
+> **The first bullet is right and #96 measured how right.** `OvalRoi.getMask` really is
+> the ellipse walked analytically — swept over 153 boxes it is byte-identical to
+> `(y-cy)²/(h/2)² + (x-cx)²/(w/2)² <= 1` at `cx=(w-1)/2`, `cy=(h-1)/2`, so #121 has no
+> algorithm to transcribe, only that centre. Which sharpens what *this* file is: the
+> polygon arm is the one with real rasterisation in it, and the oval arm never was.
+> `docs/wayfinder/oval-mask.tsv` and `docs/wayfinder/plugin-mechanisms.md` §2.
 
 THE CONVENTIONS THAT DECIDE EVERY BOUNDARY PIXEL — AND WHICH OF THEM THIS CALLER USES
 ====================================================================================
