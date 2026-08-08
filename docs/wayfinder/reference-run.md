@@ -38,12 +38,21 @@ one. The Google Drive route was never taken: a query for the README's folder id
 (`192O865s8ed4xjRbJcMlRRvQdlp4nRN1J`) against this account returned nothing, since it is
 link-shared and was never added to the account.
 
+**This is the file the author tests with**, confirmed by him — not a sample cut down for us and
+not raw camera output. That makes it the strongest input this reference could have: the
+behaviour the Java plugin is *expected* to produce is defined against these bytes, so a
+divergence found here is a divergence the author would recognise.
+
 Read out of the file itself, without ImageJ: **30 IFDs, 512×512, 8-bit, uncompressed,
 little-endian**, one sample per pixel, `rowsPerStrip` 512, one 262 144-byte strip per slice. Its
-`ImageDescription` is `{"shape": [512, 512]}` — **tifffile's, not ImageJ's**, so this file has
-been through Python; it is a specimen rather than a camera's own output, which is a fact the
-reference has to carry. **30 frames is exactly `backgroundAverageNFrames`' default**, so the
-background estimate consumes the whole stack and no frame is spare.
+`ImageDescription` is `{"shape": [512, 512]}`, which is **tifffile's rather than ImageJ's** — so
+the author's test fixture was written from Python. Worth recording because it is easy to
+misread as a degraded copy; it is not, and the port must not "correct" for it.
+
+**30 frames is exactly `backgroundAverageNFrames`' default**, so the background estimate consumes
+the whole stack and no frame is spare. On a file chosen as the author's own test input that reads
+as deliberate rather than coincidental, and it makes the parameter's default load-bearing for
+this reference: change it and there are not enough frames.
 
 The bytes stay behind `PYFIJI_FIXTURE_DIR` / a gitignored `fixture.local`, per `CONTEXT.md`'s
 first fixture pattern: per-machine, and every caller **skips and says why** when it is absent.
