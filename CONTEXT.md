@@ -2670,3 +2670,36 @@ zero mismatched pixels of 131 072. And **check whether the higher-level call is 
 `skimage.transform.warp` takes a cubic-*convolution* fast path for a 2-D affine, so its `mode`
 argument barely moves the answer, which is exactly what a swept column shows and a single
 comparison does not.
+
+**The eightieth caution: a tolerance stated in a unit the consumer does not read can rank
+the candidates backwards, and it looks like a ranking either way.**
+[#120](https://github.com/aseeber/PyFiji/issues/120).
+[#84](https://github.com/aseeber/PyFiji/issues/84) priced four Python replacements for
+TurboReg's affine fit in **spot displacement**, in px, and concluded that neither serious
+candidate *"can change a sampled pixel"* — because `spotSigma` is 2.0 and
+`smFRETSpotFinder` samples at `(int)` coordinates. The first clause is right. The second is
+about the sampled **coordinate**, and a sub-pixel shift of the map is exactly what carries a
+coordinate across an integer boundary. Measured on the reference's own 199 spots:
+
+| candidate | displacement (max) | spots on a different `(int)` |
+| --- | --- | --- |
+| `SimpleITK` | **0.079 px** | 11 of 199 |
+| `cv2` | 0.131 px | 11 of 199 |
+| scipy-only | 0.344 px | **9 of 199** |
+
+Two readings 66% apart in px tie exactly in the unit that moves a byte, and the *worst*
+candidate on px is the best on crossings. So the px column was not a weak predictor of the
+consumer's behaviour — it was **no** predictor, while reading as a league table with a
+winner at the top.
+
+The habit: when you state a bar, state it in the quantity the **consumer** reads, and if you
+must use a proxy, check that the proxy orders the candidates the same way before you let
+anyone rank on it. A proxy that does not predict is worse than no proxy, because a number
+with three decimal places invites exactly the comparison it cannot support — which is the
+mistake `affine-fit.md` §4 warns against in its own first column and then makes in its third.
+
+**And the same sentence can be right about one mechanism and wrong about another.** *"Neither
+can change a sampled pixel"* covered the blur width and the sampling coordinate at once; the
+blur half survives and the coordinate half does not. Adjacent to the twentieth caution (scope
+a measured claim to the surface it was measured on) — here the two surfaces are inside one
+clause, which is what made it hard to see.
