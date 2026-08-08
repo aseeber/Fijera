@@ -224,7 +224,7 @@ If the port is asserted against that file, the format is part of the assertion.
 
 | what | the plugin's use | answer |
 | --- | --- | --- |
-| **TurboReg** — `IJ.runPlugIn("TurboReg_", …)` ×2 plus reflection | every affine fit and warp | **0 of 1065 rows**, and not installed. [#84](https://github.com/aseeber/PyFiji/issues/84) |
+| **TurboReg** — `IJ.runPlugIn("TurboReg_", …)` ×2 plus reflection | every affine fit and warp | **0 of 1065 rows**. Answered: the warp is `scipy.ndimage`, exactly; the fit is an intensity registration and not `skimage.transform`. [#84](https://github.com/aseeber/PyFiji/issues/84), [`affine-fit.md`](affine-fit.md) |
 | **HDF5** — `HDF5Factory.configure(...).writer()` | the `.h5` output | `h5py` |
 | **`LittleEndianDataOutputStream`** (Guava) | the `.traces` output | `struct` |
 | **Jackson `ObjectMapper`** | `_mapping.json` and `_spotf_finding.json`, read and written | `json` |

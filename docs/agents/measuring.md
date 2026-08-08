@@ -461,6 +461,24 @@ the tool** ([#85](https://github.com/aseeber/PyFiji/issues/85)):
 "$JRE/bin/jjs.exe" -cp C:/Utility/Fiji.app/jars/ij-1.54p.jar tools/whatever_reference.js
 ```
 
+**That `-cp` carries exactly one jar, and a second one needs a different launcher**
+([#84](https://github.com/aseeber/PyFiji/issues/84)). `jjs -cp "a;b"` dies with
+`Illegal char <:> at index 39` — Nashorn hands the whole string to `Paths.get` rather than
+splitting on `File.pathSeparator` — and repeating `-cp` silently keeps only the last, which is
+worse, because the run then fails inside the measurement as a `ClassNotFoundException` that
+reads like the subject. The JVM's own classpath parser is one launcher away:
+
+```
+"$JRE/bin/java.exe" -cp "<ij jar>;<plugin jar>;$JRE/lib/ext/nashorn.jar" \
+    jdk.nashorn.tools.Shell tools/whatever_reference.js
+```
+
+Same Nashorn, same JVM, and it is what lets a **third-party plugin** be measured on this rung
+rather than on rung 1: `tools/turboreg_reference.js` drives `IJ.runPlugIn("TurboReg_", …)` and
+its reflected getters in three seconds with no Fiji running, because `IJ.getClassLoader()`
+falls back to the system loader when `Menus.getPlugInsPath()` is null. A whole Fiji launch was
+what that question looked like it needed.
+
 `ij.io.Opener` reads a TIFF, `ij.plugin.filter.MaximumFinder` runs every one of its output
 types including the watershed, and `tools/find_maxima_reference.js` records 1472 rows in
 **five seconds** with no Fiji anywhere. So `jjs` serves not only Java2D but **any question
@@ -507,6 +525,18 @@ found out the hard way.**
 > *method's* transitive calls — extend it to the static initialiser of every class the
 > script names**, which is where this one hides. `docs/wayfinder/tiff-writer-env.tsv` carries
 > both values as a measured pair.
+>
+> **SHARPENED (#84): the bisection cleared `ImagePlus`, and `new ImagePlus(<path>)` loads the
+> file anyway.** #89 tested six class names one at a time and reported that `IJ`, `ImagePlus`,
+> `ByteProcessor`, `FileSaver` and `FileInfo` do not — which is true, and is a statement about
+> **resolving** a class. `ImagePlus(String)` reaches `ij.io.Opener` at run time
+> (`ImagePlus.java:154-158`), so `ijPrefs` goes 0 → 196 and `intelByteOrder` `true` → `false`
+> across that one statement. Measured in `docs/wayfinder/turboreg-probe.tsv`, whose `env`
+> group samples both values at every group boundary until one of them names the caller — and
+> the sample that attributes it costs one line, which is #92's rule applied to a *statement*
+> rather than to a `Java.type`. So the rule has two halves: **a class can be inert to resolve
+> and a door on the very next line**, and a script that writes files for the subject to read
+> back has to know which side of that line it is on.
 
 **And when the instrument is this cheap, widen the reference rather than name the gap**
 ([#86](https://github.com/aseeber/PyFiji/issues/86)). Its reference swept 14 image pairs and

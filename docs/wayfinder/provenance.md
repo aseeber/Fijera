@@ -272,7 +272,38 @@ results rather than to code.
 `<distribution>manual</distribution>` is Maven's way of saying the artifact is not to be
 fetched from a repository, which matches.
 
-### The GPLv3+ label on imagej.net is wrong, and its own front matter shows why
+### CORRECTION (#84): the GPLv3+ label is RIGHT, and EPFL relicensed in 2023
+
+**The section below is wrong, and it is wrong by a date rather than by a misreading.** Every
+byte it quotes is still accurate about the two GitHub repositories; what it did not do was ask
+the rights holder's own page, and the answer there is different.
+
+`bigwww.epfl.ch/thevenaz/turboreg/` §IX *Conditions of Use*, read 2026-08-08, is the **GNU
+General Public License v3 or later**, followed by the citation undertaking and the warranty
+disclaimer. Those last two sentences are **verbatim** the last two of `LICENSE.txt`, so §IX is
+that file with *"you must not transmit and distribute it without our consent"* replaced by a
+GPL grant — one deliberate edit rather than two unrelated texts. The Internet Archive dates it:
+the old terms at **2023-03-19**, the GPL grant at **2023-07-14**.
+
+Both repositories were last pushed **2017-05-09** and `LICENSE.txt` was added **2017-03-22**,
+so they are mirrors that predate the change. GitHub still reports `NOASSERTION` for each,
+which is what a licence file it cannot classify produces — not a statement that none exists.
+
+**What moves, and what does not.** *"Committing the jar: no"* was decided on a distribution
+prohibition that has been withdrawn, so that bullet is now a question rather than an answer,
+and it is [#98](https://github.com/aseeber/PyFiji/issues/98)'s rather than this page's — the
+jar is a *reference's* dependency (`CONTEXT.md`'s sense 3) and nothing needs it committed.
+*"Deriving a Python replacement by reading its source: do not"* **stands, under a second and
+independent reason**: GPLv3 is copyleft, a translation is a derivative, and the ported
+plugin's home is undecided. So the route is now closed by a licence that permits reading and
+constrains the result, where before it was closed by one that constrained reading. Both of the
+clean routes named below were taken and neither depended on which reading governs —
+[`affine-fit.md`](affine-fit.md) is where they landed.
+
+**The citation obligation survives**: §IX still carries it, and it still attaches to results
+rather than to code.
+
+### The GPLv3+ label on imagej.net — the reading this page made, kept for the record
 
 `_pages/plugins/turboreg.md` in
 [`imagej/imagej.github.io`](https://github.com/imagej/imagej.github.io) reads, in full
@@ -286,11 +317,20 @@ license-url: /licensing/gpl
 update-site: BIG-EPFL
 ```
 
-It names two things and contradicts both: the `source-url` repository carries EPFL's
-`LICENSE.txt`, and the `artifact`'s own pom says `Not an OSS license!`. **A site's metadata
-field is not a grant** — only the copyright holder's terms are, and here the holder's terms
-are in the repository the page links to. Treat `license-label: GPLv3+` as a site-template
-error. It matters because smFRETanalyzer's `README.md` sends readers to exactly that page.
+It names two things and appears to contradict both: the `source-url` repository carries EPFL's
+`LICENSE.txt`, and the `artifact`'s own pom says `Not an OSS license!`. ~~Treat
+`license-label: GPLv3+` as a site-template error.~~ **It is not an error** — see the
+correction above; the label matches EPFL's own page and the two repositories are the stale
+side. It matters because smFRETanalyzer's `README.md` sends readers to exactly that page, and
+it now sends them somewhere right.
+
+**The sentence this page got right anyway is the general one**: *a site's metadata field is
+not a grant* — only the copyright holder's terms are. What went wrong was deciding which of
+three documents was the holder's, on the strength of two that agreed with each other and were
+both mirrors. The tiebreak that was available and not taken is the same one
+`CONTEXT.md`'s [#108](https://github.com/aseeber/PyFiji/issues/108) caution names: **when two
+instruments disagree, go to the one that is not a copy.** Two 2017 GitHub mirrors are not a
+majority over the project's own live page.
 
 ### What this permits, and the one route it closes
 
@@ -298,23 +338,33 @@ error. It matters because smFRETanalyzer's `README.md` sends readers to exactly 
   [the reference-run ticket](https://github.com/aseeber/PyFiji/issues/79) —
   `TurboReg_-2.0.1.jar`, 96 387 bytes, taken as a plain static file from the BIG-EPFL update
   site's directory, recorded in [`reference-run.md`](reference-run.md).
-- **Committing the jar to this repository: no.** That is transmitting and distributing. It
-  stays behind `PYFIJI_FIXTURE_DIR`, with the specimen.
+- **Committing the jar to this repository: no** — and under the corrected licence that is a
+  *choice* rather than a prohibition. The distribution ban this bullet rested on was
+  withdrawn in 2023; GPLv3 permits redistribution on its own conditions. Nothing needs the
+  jar committed either way, since it is a **reference's** dependency and not the port's
+  (`CONTEXT.md`'s sense 3), so it stays behind `PYFIJI_FIXTURE_DIR` with the specimen and
+  [#98](https://github.com/aseeber/PyFiji/issues/98) owns any reopening.
 - **Committing the reference *output*: yes.** Digests and derived artifacts are results, not
   the software. The terms restrict distributing *this software*; they say nothing about
   images that came out of it.
-- **Deriving a Python replacement by reading its source: do not.** The terms are silent on
-  derivative works, but a translation is a derivative, and distributing a derivative runs
-  straight into *"must not transmit and distribute it without our consent"*. There is no need
-  to test that reading, because two clean routes exist:
+- **Deriving a Python replacement by reading its source: do not** — and the correction above
+  gives this a second, independent reason rather than removing the first. Under the 2017
+  terms, a translation is a derivative and distributing one runs straight into *"must not
+  transmit and distribute it without our consent"*. Under the 2023 terms it is a GPLv3
+  derivative, so the port would have to ship under GPLv3 — and the ported plugin's home is
+  [#98](https://github.com/aseeber/PyFiji/issues/98)'s open question. Neither reading needed
+  testing, because two clean routes exist and
+  [#84](https://github.com/aseeber/PyFiji/issues/84) took both:
   1. **The published paper.** Thévenaz, Ruttimann & Unser, *A Pyramid Approach to Subpixel
      Registration Based on Intensity*, IEEE Transactions on Image Processing 7(1):27-41,
      January 1998 — the description both TurboReg's own site and MultiStackReg's credits
      dialog point at. Implementing from a paper is not deriving from source.
   2. **Measured output**, which is the stronger rung anyway under
-     [ADR 0014](../adr/0014-evidence-tiers.md) and how
-     [#84](https://github.com/aseeber/PyFiji/issues/84) is already built — it is blocked on
-     the reference run for precisely this reason.
+     [ADR 0014](../adr/0014-evidence-tiers.md) and why
+     [#84](https://github.com/aseeber/PyFiji/issues/84) was blocked on the reference run.
+     Both routes landed: the page's own published description plus TurboReg's measured output
+     reproduce the warp **bit-identically** on 131 072 pixels, and the fit to within 0.08 px
+     of spot displacement. [`affine-fit.md`](affine-fit.md).
 
 ### The citation obligation is a use obligation, and the Java plugin does not meet it
 

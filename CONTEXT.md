@@ -359,6 +359,11 @@ reason.
    ([#80](https://github.com/aseeber/PyFiji/issues/80) — the source is never read, the
    affine comes from Thevenaz et al. 1998 and measured output), so TurboReg is sense 3 and
    never sense 2. It lives on the desktop and must not be committed.
+   **Delivered by [#84](https://github.com/aseeber/PyFiji/issues/84)**, both routes and no
+   reading: `docs/wayfinder/affine-fit.md`. Note that the *reason* the jar must not be
+   committed changed underneath this sentence — EPFL relicensed TurboReg to GPLv3+ in 2023,
+   so it is now a choice rather than a prohibition (`provenance.md` §4's correction). The
+   sense-3 classification is what actually keeps it off the tree, and that is unaffected.
 4. **PyFiji's own** — what the package installs to run at all. Not a plugin's business and
    not promised to one; see **Promised name**.
 
@@ -2625,3 +2630,43 @@ Neither was cited by the ticket. So the habit is wider than reading a cited reco
 expensive case is not the record you misread but the one you never opened. The tell both times was
 a ticket describing a tension in its own words rather than quoting a document — #83 paraphrased
 *the fidelity target*, #98 paraphrased *the map's Notes*.
+
+**The seventy-eighth caution: three point pairs can be a *parameterisation* rather than a
+correspondence, and the tool whose signature they fit will read no pixels at all.**
+[#84](https://github.com/aseeber/PyFiji/issues/84). TurboReg's affine takes three landmark pairs in
+and returns three landmark pairs out, so the obvious Python answer is
+`skimage.transform.AffineTransform.estimate`, which is what the ticket named. But the pairs going
+in are **equal** — `(2iw, ih)` in both images, three times — because six numbers are how an affine
+is written down here, not because anything matched a feature to a feature. `estimate` on three
+coincident pairs returns the identity, in `4 ms`, having looked at neither image; the fit it appears
+to perform is the whole thing that was missing, and the ticket's own reading of the plugin's source
+could not see it because the source spells the argument `sourcePoints`. What separated them was the
+published description — *"the landmarks of the source are then automatically refined to minimize the
+mean-square difference"* — and the check that would have caught it without any reading is
+mechanical: **ask what a candidate returns when handed the caller's real inputs**, and put
+`read_pixels` in the reference as a column. `docs/wayfinder/affine-fit-python.tsv` has it, and the
+row that says `no` is the finding.
+
+**And the second half is what to do once you have three answers instead of one.** The three
+candidates that *do* read pixels land 0.055, 0.070 and 0.270 px from TurboReg's landmarks — and the
+one that is furthest away achieves a **lower** mean square than TurboReg's own answer does on a
+common objective. So the criterion is flat at the scale they disagree on, all four sit within 0.6%
+of each other, and *"reproduce the reference's numbers"* is a bar that cannot be met and would mean
+nothing if it were: it is asserting on the last digits of a plateau. The fix is not a looser
+tolerance, it is **a different unit — the consumer's**. A channel map is not an output, it is stage
+2's input, so the column that decides anything is how far the reference's own **199 spots** move
+under each candidate's map: 0.079 px worst case, against a `spotSigma` of 2.0 and integer sampling.
+Generalise it: where a reference value is the argmin of something flat, price the error where it is
+*consumed*, and say so at the reference rather than only in the findings, because a tolerance
+travels away from the reasoning that set it.
+
+**And a boundary condition on a whole-image filter reaches the middle of the plane.** The same
+ticket's warp samples nowhere near an edge — a 3.8 px shift on a 256-wide image — so `mode` reads as
+cosmetic. It is not: a cubic B-spline *prefilter* is a recursive filter over the whole array, and
+`"reflect"` reproduces TurboReg to `4e-06` counts where `"mirror"`, the other half-sample convention
+and one word away in scipy's own documentation, misses 127 pixels outright. Two habits. **Sweep the
+argument that looks cosmetic** — six recipes cost one line each here and turned "close enough" into
+zero mismatched pixels of 131 072. And **check whether the higher-level call is the same call**:
+`skimage.transform.warp` takes a cubic-*convolution* fast path for a 2-D affine, so its `mode`
+argument barely moves the answer, which is exactly what a swept column shows and a single
+comparison does not.

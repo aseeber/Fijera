@@ -100,6 +100,17 @@ uniform with no error anywhere. It comes back 16-bit because `transformImagePlus
 > LUT has no opinion about which type produced the 255. The fact that mattered was
 > `threshold`'s **255**; the pixel type mattered only in that two of the four types do not
 > threshold at all. The narrower claim is the true one, and the hazard is unchanged.
+>
+> **Do not read that as "an 8-bit mask would have been fine"**
+> ([#84](https://github.com/aseeber/PyFiji/issues/84),
+> [`affine-fit.md`](affine-fit.md) §6). These two lines are type-blind, and the line *above*
+> them is not: `ImageCalculator.run(t, s, "add create")` with an 8-bit destination sends its
+> 16-bit source through `convertToByte(doScaling=true)`, so the sum saturates at 255 where the
+> 16-bit arm reaches 217. Measured end to end, an 8-bit `createOverlapMask` produces a mask
+> that is still two-valued, still 0 and 1, and **wrong on 1998 pixels** — which is the shape
+> this warning has all along: the failure is quiet and the correct-looking arm is the one the
+> plugin happens to take. The claim above is about `threshold` and `multiply`, and it stops
+> there.
 
 `threshold(int)` has **no menu row and can never have one**: it is abstract at
 `ImageProcessor.java:2285`, and across the whole of 1.54p's `ij/` tree the only `.threshold(`

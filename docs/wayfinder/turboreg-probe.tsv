@@ -1,0 +1,395 @@
+group	subject	key	value
+env	-	java.version	1.8.0_322
+env	-	ij.version	1.54p
+env	-	ijPrefs.at_top	0
+env	-	ijPrefs.after_types	0
+env	-	Prefs.intelByteOrder	true
+env	-	ImageConverter.getDoScaling	true
+env	-	specimen.sha256	9b77d4438effadef6e5a5ae7de58b843bdd6f0786d916a715179fd023d476a29
+env	-	logPanel.installed	true
+env	ambient	before_fit.ijPrefs	0
+env	ambient	before_fit.intelByteOrder	true
+fit	input	n_slices	30
+fit	input	bit_depth	8
+fit	input	width	512
+fit	input	height	512
+env	ambient	after_new_ImagePlus.ijPrefs	196
+env	ambient	after_new_ImagePlus.intelByteOrder	false
+env	ambient	after_ZProjector.ijPrefs	196
+env	ambient	after_ZProjector.intelByteOrder	false
+fit	average	width	512
+fit	average	height	512
+fit	average	bit_depth	8
+fit	average	n_slices	1
+fit	average	sha256	838085c3b4cf99e0f4e97fcfa6cde8dfab252a526949f8136863a81b8851e65c
+fit	average	min	10
+fit	average	max	78
+fit	average	mean	18.050567626953125
+fit	average	distinct	>24
+fit	average	values	CAPPED
+fit	average_target	width	256
+fit	average_target	height	512
+fit	average_target	bit_depth	8
+fit	average_target	n_slices	1
+fit	average_target	sha256	be7d78be440402546c58c96e254b554bd705253ed86458ffa8b8e616af6a6629
+fit	average_target	min	14
+fit	average_target	max	78
+fit	average_target	mean	18.87841796875
+fit	average_target	distinct	>24
+fit	average_target	values	CAPPED
+fit	average_source	width	256
+fit	average_source	height	512
+fit	average_source	bit_depth	8
+fit	average_source	n_slices	1
+fit	average_source	sha256	8771d9599d4d8c483d9c96b14e70ca252bb030fa2f7ac0a9260ddaeab06867c4
+fit	average_source	min	10
+fit	average_source	max	54
+fit	average_source	mean	17.22271728515625
+fit	average_source	distinct	>24
+fit	average_source	values	CAPPED
+env	ambient	after_FileSaver.ijPrefs	196
+env	ambient	after_FileSaver.intelByteOrder	false
+fit	landmarks	iw	64
+fit	landmarks	ih	128
+fit	landmarks	initial	128 128 128 128 64 384 64 384 192 384 192 384
+fit	align	options	-align -file <tmp>/-<uuid>-average_image_source 0 0 255 511 -file <tmp>/-<uuid>-average_image_target 0 0 255 511 -affine 128 128 128 128 64 384 64 384 192 384 192 384 -hideOutput
+fit	align/pass1	wall_ms	266
+fit	align/pass1	log	
+fit	align/pass1	error	
+fit	align/pass1	source_points_rows	4
+fit	align/pass1	source_points_cols	2
+fit	align/pass1/source	p0x	124.19327179835233
+fit	align/pass1/source	p0x_bits	405f0c5e90ad4a64
+fit	align/pass1/source	p0y	128.10520760710716
+fit	align/pass1/source	p0y_bits	4060035ddc57fa1a
+fit	align/pass1/source	p1x	61.19426639283195
+fit	align/pass1/source	p1x_bits	404e98ddb89df66a
+fit	align/pass1/source	p1y	384.0986557123156
+fit	align/pass1/source	p1y_bits	4078019418031f58
+fit	align/pass1/source	p2x	188.78458173540307
+fit	align/pass1/source	p2x_bits	4067991b4b27d30b
+fit	align/pass1/source	p2y	384.03945332709793
+fit	align/pass1/source	p2y_bits	407800a199cfd9aa
+fit	align/pass1/source	p3x	0
+fit	align/pass1/source	p3x_bits	0
+fit	align/pass1/source	p3y	0
+fit	align/pass1/source	p3y_bits	0
+fit	align/pass1/target	p0x	128
+fit	align/pass1/target	p0x_bits	4060000000000000
+fit	align/pass1/target	p0y	128
+fit	align/pass1/target	p0y_bits	4060000000000000
+fit	align/pass1/target	p1x	64
+fit	align/pass1/target	p1x_bits	4050000000000000
+fit	align/pass1/target	p1y	384
+fit	align/pass1/target	p1y_bits	4078000000000000
+fit	align/pass1/target	p2x	192
+fit	align/pass1/target	p2x_bits	4068000000000000
+fit	align/pass1/target	p2y	384
+fit	align/pass1/target	p2y_bits	4078000000000000
+fit	align/pass1/target	p3x	0
+fit	align/pass1/target	p3x_bits	0
+fit	align/pass1/target	p3y	0
+fit	align/pass1/target	p3y_bits	0
+fit	align/pass2	wall_ms	98
+fit	align/pass2	log	
+fit	align/pass2	error	
+fit	align/pass2	source_points_rows	4
+fit	align/pass2	source_points_cols	2
+fit	align/pass2/source	p0x	124.19327179835233
+fit	align/pass2/source	p0x_bits	405f0c5e90ad4a64
+fit	align/pass2/source	p0y	128.10520760710716
+fit	align/pass2/source	p0y_bits	4060035ddc57fa1a
+fit	align/pass2/source	p1x	61.19426639283195
+fit	align/pass2/source	p1x_bits	404e98ddb89df66a
+fit	align/pass2/source	p1y	384.0986557123156
+fit	align/pass2/source	p1y_bits	4078019418031f58
+fit	align/pass2/source	p2x	188.78458173540307
+fit	align/pass2/source	p2x_bits	4067991b4b27d30b
+fit	align/pass2/source	p2y	384.03945332709793
+fit	align/pass2/source	p2y_bits	407800a199cfd9aa
+fit	align/pass2/source	p3x	0
+fit	align/pass2/source	p3x_bits	0
+fit	align/pass2/source	p3y	0
+fit	align/pass2/source	p3y_bits	0
+fit	align/pass2/target	p0x	128
+fit	align/pass2/target	p0x_bits	4060000000000000
+fit	align/pass2/target	p0y	128
+fit	align/pass2/target	p0y_bits	4060000000000000
+fit	align/pass2/target	p1x	64
+fit	align/pass2/target	p1x_bits	4050000000000000
+fit	align/pass2/target	p1y	384
+fit	align/pass2/target	p1y_bits	4078000000000000
+fit	align/pass2/target	p2x	192
+fit	align/pass2/target	p2x_bits	4068000000000000
+fit	align/pass2/target	p2y	384
+fit	align/pass2/target	p2y_bits	4078000000000000
+fit	align/pass2/target	p3x	0
+fit	align/pass2/target	p3x_bits	0
+fit	align/pass2/target	p3y	0
+fit	align/pass2/target	p3y_bits	0
+env	ambient	after_align.ijPrefs	196
+env	ambient	after_align.intelByteOrder	false
+warp	committed	source_points	124.19327179835233,128.10520760710716 61.19426639283195,384.0986557123156 188.78458173540307,384.03945332709793 0,0
+warp	committed	target_points	128,128 64,384 192,384 0,0
+warp	committed	transform_string	124.19327179835233 128.10520760710716 128 128 61.19426639283195 384.0986557123156 64 384 188.78458173540307 384.03945332709793 192 384
+warp	committed	image_width	512
+warp	committed	image_height	512
+warp	average_source	transform_options	 -transform -file <tmp>/-<uuid>-scratch.tif 256 512 -affine 124.19327179835233 128.10520760710716 128 128 61.19426639283195 384.0986557123156 64 384 188.78458173540307 384.03945332709793 192 384 -hideOutput
+warp	average_source	transform_ms	18
+warp	average_source	log	
+warp	average_source	error	
+warp	average_source	returned_stack_size	2
+warp	average_source	returned_bit_depth	32
+warp	average_source	slice1_sha256	df5e57b311945b298390789b8acfe9f1b9bb43d390ed19d7aafc7f45947e57bc
+warp	average_source	slice1_min	0
+warp	average_source	slice1_max	52.10655212402344
+warp	average_source	slice1_mean	17.07626208376314
+warp	average_source	slice1_distinct	>24
+warp	average_source	slice2_sha256	fec52d2ae04c675aa36155931cdd2d6e139561f14041889d7ed24687263f3ea4
+warp	average_source	slice2_min	0
+warp	average_source	slice2_max	1
+warp	average_source	slice2_mean	0.9882431030273438
+warp	average_source	slice2_distinct	2
+warp	average_source/convertToShort(false)	width	256
+warp	average_source/convertToShort(false)	height	512
+warp	average_source/convertToShort(false)	bit_depth	16
+warp	average_source/convertToShort(false)	n_slices	1
+warp	average_source/convertToShort(false)	sha256	c2271e5bbc2ecf9be57dbdc00b956489b415b7853a89681735469c824f0f5960
+warp	average_source/convertToShort(false)	min	0
+warp	average_source/convertToShort(false)	max	52
+warp	average_source/convertToShort(false)	mean	17.075790405273438
+warp	average_source/convertToShort(false)	distinct	>24
+warp	average_source/convertToShort(false)	values	CAPPED
+warp	average_source/convertToShort(true)	width	256
+warp	average_source/convertToShort(true)	height	512
+warp	average_source/convertToShort(true)	bit_depth	16
+warp	average_source/convertToShort(true)	n_slices	1
+warp	average_source/convertToShort(true)	sha256	2ecde453f37bec5431b963811095a718646acb43b018d5f20c41ea24fda97901
+warp	average_source/convertToShort(true)	min	0
+warp	average_source/convertToShort(true)	max	65535
+warp	average_source/convertToShort(true)	mean	21477.007354736328
+warp	average_source/convertToShort(true)	distinct	>24
+warp	average_source/convertToShort(true)	values	CAPPED
+warp	qc_blue_convertToGray8	width	256
+warp	qc_blue_convertToGray8	height	512
+warp	qc_blue_convertToGray8	bit_depth	8
+warp	qc_blue_convertToGray8	n_slices	1
+warp	qc_blue_convertToGray8	sha256	6d3e1df84646d1904f4b679baa363635bc0aade873de33f021124d24fc32e216
+warp	qc_blue_convertToGray8	min	0
+warp	qc_blue_convertToGray8	max	251
+warp	qc_blue_convertToGray8	mean	82.35028839111328
+warp	qc_blue_convertToGray8	distinct	>24
+warp	qc_blue_convertToGray8	values	CAPPED
+warp	qc_red_convertToGray8	width	256
+warp	qc_red_convertToGray8	height	512
+warp	qc_red_convertToGray8	bit_depth	8
+warp	qc_red_convertToGray8	n_slices	1
+warp	qc_red_convertToGray8	sha256	be7d78be440402546c58c96e254b554bd705253ed86458ffa8b8e616af6a6629
+warp	qc_red_convertToGray8	min	14
+warp	qc_red_convertToGray8	max	78
+warp	qc_red_convertToGray8	mean	18.87841796875
+warp	qc_red_convertToGray8	distinct	>24
+warp	qc_red_convertToGray8	values	CAPPED
+env	ambient	before_mask.ijPrefs	196
+env	ambient	before_mask.intelByteOrder	false
+mask	8-bit black/mask	width	512
+mask	8-bit black/mask	height	512
+mask	8-bit black/mask	bit_depth	8
+mask	8-bit black/mask	n_slices	1
+mask	8-bit black/mask	sha256	1e7adf6c4876f1f848db3658fb2473dd089a401b24c9afaafcc136e1cdd42289
+mask	8-bit black/mask	min	0
+mask	8-bit black/mask	max	100
+mask	8-bit black/mask	mean	94.2169189453125
+mask	8-bit black/mask	distinct	2
+mask	8-bit black/mask	values	0x15160 100x246984
+mask	8-bit black/split_target	width	256
+mask	8-bit black/split_target	height	512
+mask	8-bit black/split_target	bit_depth	8
+mask	8-bit black/split_target	n_slices	1
+mask	8-bit black/split_target	sha256	c9c57253f5de1965199a712aeab3a7df5447d7bc9049d0a4611ebaa6594199fb
+mask	8-bit black/split_target	min	0
+mask	8-bit black/split_target	max	100
+mask	8-bit black/split_target	mean	94.2169189453125
+mask	8-bit black/split_target	distinct	2
+mask	8-bit black/split_target	values	0x7580 100x123492
+mask	8-bit black/split_source	width	256
+mask	8-bit black/split_source	height	512
+mask	8-bit black/split_source	bit_depth	8
+mask	8-bit black/split_source	n_slices	1
+mask	8-bit black/split_source	sha256	c9c57253f5de1965199a712aeab3a7df5447d7bc9049d0a4611ebaa6594199fb
+mask	8-bit black/split_source	min	0
+mask	8-bit black/split_source	max	100
+mask	8-bit black/split_source	mean	94.2169189453125
+mask	8-bit black/split_source	distinct	2
+mask	8-bit black/split_source	values	0x7580 100x123492
+mask	8-bit black/warp	transform_options	 -transform -file <tmp>/-<uuid>-scratch.tif 256 512 -affine 124.19327179835233 128.10520760710716 128 128 61.19426639283195 384.0986557123156 64 384 188.78458173540307 384.03945332709793 192 384 -hideOutput
+mask	8-bit black/warp	transform_ms	31
+mask	8-bit black/warp	log	
+mask	8-bit black/warp	error	
+mask	8-bit black/warp	returned_stack_size	2
+mask	8-bit black/warp	returned_bit_depth	32
+mask	8-bit black/warp	slice1_sha256	7bdc5af1258c17351a527e22446bd20fe6478165f726c4bf9bce742ec1affb24
+mask	8-bit black/warp	slice1_min	-10.781657218933105
+mask	8-bit black/warp	slice1_max	117.17945098876953
+mask	8-bit black/warp	slice1_mean	94.53631607137619
+mask	8-bit black/warp	slice1_distinct	>24
+mask	8-bit black/warp	slice2_sha256	fec52d2ae04c675aa36155931cdd2d6e139561f14041889d7ed24687263f3ea4
+mask	8-bit black/warp	slice2_min	0
+mask	8-bit black/warp	slice2_max	1
+mask	8-bit black/warp	slice2_mean	0.9882431030273438
+mask	8-bit black/warp	slice2_distinct	2
+mask	8-bit black/warp/convertToShort(false)	width	256
+mask	8-bit black/warp/convertToShort(false)	height	512
+mask	8-bit black/warp/convertToShort(false)	bit_depth	16
+mask	8-bit black/warp/convertToShort(false)	n_slices	1
+mask	8-bit black/warp/convertToShort(false)	sha256	05df6db2986e682089ff9a6527e3ef632e082872b720e2dc326db5acc795b741
+mask	8-bit black/warp/convertToShort(false)	min	0
+mask	8-bit black/warp/convertToShort(false)	max	117
+mask	8-bit black/warp/convertToShort(false)	mean	94.5951156616211
+mask	8-bit black/warp/convertToShort(false)	distinct	>24
+mask	8-bit black/warp/convertToShort(false)	values	CAPPED
+mask	8-bit black/warp/convertToShort(true)	width	256
+mask	8-bit black/warp/convertToShort(true)	height	512
+mask	8-bit black/warp/convertToShort(true)	bit_depth	16
+mask	8-bit black/warp/convertToShort(true)	n_slices	1
+mask	8-bit black/warp/convertToShort(true)	sha256	6fa281da5d646fe1633101bdd13f9544869d1c42d36cb48c6d1cc32183b2216f
+mask	8-bit black/warp/convertToShort(true)	min	0
+mask	8-bit black/warp/convertToShort(true)	max	65535
+mask	8-bit black/warp/convertToShort(true)	mean	53938.72548675537
+mask	8-bit black/warp/convertToShort(true)	distinct	>24
+mask	8-bit black/warp/convertToShort(true)	values	CAPPED
+mask	8-bit black/add	target_bit_depth	8
+mask	8-bit black/add	source_bit_depth	16
+mask	8-bit black/add	width	256
+mask	8-bit black/add	height	512
+mask	8-bit black/add	bit_depth	8
+mask	8-bit black/add	n_slices	1
+mask	8-bit black/add	sha256	03a36378ecd26a6987d9357c795be49f4c4547a230ba5f4f30a02ceaff0c3319
+mask	8-bit black/add	min	0
+mask	8-bit black/add	max	255
+mask	8-bit black/add	mean	241.82089233398438
+mask	8-bit black/add	distinct	>24
+mask	8-bit black/add	values	CAPPED
+mask	8-bit black/threshold(190)	width	256
+mask	8-bit black/threshold(190)	height	512
+mask	8-bit black/threshold(190)	bit_depth	8
+mask	8-bit black/threshold(190)	n_slices	1
+mask	8-bit black/threshold(190)	sha256	43d52ed47fb5130c41728232998021640d39860f7240a3ee6cf8954b389639fb
+mask	8-bit black/threshold(190)	min	0
+mask	8-bit black/threshold(190)	max	255
+mask	8-bit black/threshold(190)	mean	240.78426361083984
+mask	8-bit black/threshold(190)	distinct	2
+mask	8-bit black/threshold(190)	values	0x7307 255x123765
+mask	8-bit black/multiply(1/255)	width	256
+mask	8-bit black/multiply(1/255)	height	512
+mask	8-bit black/multiply(1/255)	bit_depth	8
+mask	8-bit black/multiply(1/255)	n_slices	1
+mask	8-bit black/multiply(1/255)	sha256	5db3e0c8deaa33fc8c68ee2b0355eedcd6d35bdd4eba5459cd7a1f2da754ac31
+mask	8-bit black/multiply(1/255)	min	0
+mask	8-bit black/multiply(1/255)	max	1
+mask	8-bit black/multiply(1/255)	mean	0.9442520141601562
+mask	8-bit black/multiply(1/255)	distinct	2
+mask	8-bit black/multiply(1/255)	values	0x7307 1x123765
+env	ambient	after_first_createImage.ijPrefs	196
+env	ambient	after_first_createImage.intelByteOrder	false
+mask	16-bit black/mask	width	512
+mask	16-bit black/mask	height	512
+mask	16-bit black/mask	bit_depth	16
+mask	16-bit black/mask	n_slices	1
+mask	16-bit black/mask	sha256	98bd7cc8cea3ff0bd8df2aebc8fb8c4ed85263f3a8d0dd3fda6e90d1f797523e
+mask	16-bit black/mask	min	0
+mask	16-bit black/mask	max	100
+mask	16-bit black/mask	mean	94.2169189453125
+mask	16-bit black/mask	distinct	2
+mask	16-bit black/mask	values	0x15160 100x246984
+mask	16-bit black/split_target	width	256
+mask	16-bit black/split_target	height	512
+mask	16-bit black/split_target	bit_depth	16
+mask	16-bit black/split_target	n_slices	1
+mask	16-bit black/split_target	sha256	e9196bfd12d89f42e591995b377710955b41a4b32cc76dbf602f48e55d59663a
+mask	16-bit black/split_target	min	0
+mask	16-bit black/split_target	max	100
+mask	16-bit black/split_target	mean	94.2169189453125
+mask	16-bit black/split_target	distinct	2
+mask	16-bit black/split_target	values	0x7580 100x123492
+mask	16-bit black/split_source	width	256
+mask	16-bit black/split_source	height	512
+mask	16-bit black/split_source	bit_depth	16
+mask	16-bit black/split_source	n_slices	1
+mask	16-bit black/split_source	sha256	e9196bfd12d89f42e591995b377710955b41a4b32cc76dbf602f48e55d59663a
+mask	16-bit black/split_source	min	0
+mask	16-bit black/split_source	max	100
+mask	16-bit black/split_source	mean	94.2169189453125
+mask	16-bit black/split_source	distinct	2
+mask	16-bit black/split_source	values	0x7580 100x123492
+mask	16-bit black/warp	transform_options	 -transform -file <tmp>/-<uuid>-scratch.tif 256 512 -affine 124.19327179835233 128.10520760710716 128 128 61.19426639283195 384.0986557123156 64 384 188.78458173540307 384.03945332709793 192 384 -hideOutput
+mask	16-bit black/warp	transform_ms	26
+mask	16-bit black/warp	log	
+mask	16-bit black/warp	error	
+mask	16-bit black/warp	returned_stack_size	2
+mask	16-bit black/warp	returned_bit_depth	32
+mask	16-bit black/warp	slice1_sha256	7bdc5af1258c17351a527e22446bd20fe6478165f726c4bf9bce742ec1affb24
+mask	16-bit black/warp	slice1_min	-10.781657218933105
+mask	16-bit black/warp	slice1_max	117.17945098876953
+mask	16-bit black/warp	slice1_mean	94.53631607137619
+mask	16-bit black/warp	slice1_distinct	>24
+mask	16-bit black/warp	slice2_sha256	fec52d2ae04c675aa36155931cdd2d6e139561f14041889d7ed24687263f3ea4
+mask	16-bit black/warp	slice2_min	0
+mask	16-bit black/warp	slice2_max	1
+mask	16-bit black/warp	slice2_mean	0.9882431030273438
+mask	16-bit black/warp	slice2_distinct	2
+mask	16-bit black/warp/convertToShort(false)	width	256
+mask	16-bit black/warp/convertToShort(false)	height	512
+mask	16-bit black/warp/convertToShort(false)	bit_depth	16
+mask	16-bit black/warp/convertToShort(false)	n_slices	1
+mask	16-bit black/warp/convertToShort(false)	sha256	05df6db2986e682089ff9a6527e3ef632e082872b720e2dc326db5acc795b741
+mask	16-bit black/warp/convertToShort(false)	min	0
+mask	16-bit black/warp/convertToShort(false)	max	117
+mask	16-bit black/warp/convertToShort(false)	mean	94.5951156616211
+mask	16-bit black/warp/convertToShort(false)	distinct	>24
+mask	16-bit black/warp/convertToShort(false)	values	CAPPED
+mask	16-bit black/warp/convertToShort(true)	width	256
+mask	16-bit black/warp/convertToShort(true)	height	512
+mask	16-bit black/warp/convertToShort(true)	bit_depth	16
+mask	16-bit black/warp/convertToShort(true)	n_slices	1
+mask	16-bit black/warp/convertToShort(true)	sha256	6fa281da5d646fe1633101bdd13f9544869d1c42d36cb48c6d1cc32183b2216f
+mask	16-bit black/warp/convertToShort(true)	min	0
+mask	16-bit black/warp/convertToShort(true)	max	65535
+mask	16-bit black/warp/convertToShort(true)	mean	53938.72548675537
+mask	16-bit black/warp/convertToShort(true)	distinct	>24
+mask	16-bit black/warp/convertToShort(true)	values	CAPPED
+mask	16-bit black/add	target_bit_depth	16
+mask	16-bit black/add	source_bit_depth	16
+mask	16-bit black/add	width	256
+mask	16-bit black/add	height	512
+mask	16-bit black/add	bit_depth	16
+mask	16-bit black/add	n_slices	1
+mask	16-bit black/add	sha256	354b679ddee9eeb7ae37f1f68f156dabb2c20a4c41c116c512206cbc6d746be4
+mask	16-bit black/add	min	0
+mask	16-bit black/add	max	217
+mask	16-bit black/add	mean	188.8120346069336
+mask	16-bit black/add	distinct	>24
+mask	16-bit black/add	values	CAPPED
+mask	16-bit black/threshold(190)	width	256
+mask	16-bit black/threshold(190)	height	512
+mask	16-bit black/threshold(190)	bit_depth	16
+mask	16-bit black/threshold(190)	n_slices	1
+mask	16-bit black/threshold(190)	sha256	f87e32cfa6a942f2dc1a3ef234fe04c9ecacbdba057f983ab67aeef9f9ef16de
+mask	16-bit black/threshold(190)	min	0
+mask	16-bit black/threshold(190)	max	255
+mask	16-bit black/threshold(190)	mean	236.89716339111328
+mask	16-bit black/threshold(190)	distinct	2
+mask	16-bit black/threshold(190)	values	0x9305 255x121767
+mask	16-bit black/multiply(1/255)	width	256
+mask	16-bit black/multiply(1/255)	height	512
+mask	16-bit black/multiply(1/255)	bit_depth	16
+mask	16-bit black/multiply(1/255)	n_slices	1
+mask	16-bit black/multiply(1/255)	sha256	6029d3dbf311be515c1a830414fd79d50f646ccdc06cba5af4fc32b5cdf8c60f
+mask	16-bit black/multiply(1/255)	min	0
+mask	16-bit black/multiply(1/255)	max	1
+mask	16-bit black/multiply(1/255)	mean	0.9290084838867188
+mask	16-bit black/multiply(1/255)	distinct	2
+mask	16-bit black/multiply(1/255)	values	0x9305 1x121767
+mask	8-bit vs 16-bit	disagreeing_pixels	1998
+env	-	ijPrefs.after_sweep	196
+env	-	DONE	1
