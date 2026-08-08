@@ -2671,6 +2671,56 @@ zero mismatched pixels of 131 072. And **check whether the higher-level call is 
 argument barely moves the answer, which is exactly what a swept column shows and a single
 comparison does not.
 
+**The seventy-ninth caution: *"there is no algorithm to transcribe"* is a claim about the
+arithmetic, and it is never a reason not to open the file.**
+[#121](https://github.com/aseeber/PyFiji/issues/121). #96 measured `OvalRoi.getMask()` across 153
+boxes and found it byte-identical to the plain analytic ellipse — a genuine finding, and the ticket
+it filed said in its own words that there was no rasterisation to reproduce, only a centre
+convention. Both true. A module written from that formula alone would still have been wrong, and
+opening `OvalRoi.java` cost about a minute and returned three things the sweep could not:
+
+  * **The convention lives in statement *order*, not in the formula.** `a2=a*a` is `:409` and
+    `a -= 0.5` is `:410`, so the semi-axis is `w/2` and the centre is `w/2 - 0.5`. Written as one
+    expression the two are indistinguishable; written as ij1 writes them, swapping the lines is a
+    visible edit. The predicate is also `<= 1.0` at `:419`, which **no integer box can discriminate
+    from `< 1.0`** — so the source is the only evidence for it that exists, and a test now pins that
+    the reference cannot check it rather than implying it did.
+  * **The mechanism next door was not what the summary said.** `plugin-mechanisms.md` had
+    `fillOval` as "this mask painted", measured identical box for box. `ImageProcessor.java:1338-1343`
+    is `getPolygon()` → `Wand.autoOutline` → `PolygonFiller` — three mechanisms and a round trip
+    whose fixed point was *measured*. The conclusion survives; "one mechanism, not two" was right.
+    What changes is that it is a fixed point and not a definition, which is the difference between a
+    fact that keeps holding and one that has been checked.
+  * **Three documents carried a citation that resolved to the wrong method** — `OvalRoi.java:290-310`
+    is `draw`'s handles — copied between them because none of the three needed to open it.
+
+The general rule: a finding that an implementation is *simple* is a finding about its **body**. Its
+line numbers, its neighbours, and the guards its callers rely on are not in scope of that finding,
+and each of the three above was found by reading rather than by measuring. Cheaper than the sweep
+that established the simplicity in the first place.
+
+**And building a gap makes its neighbours reachable, which is where the next transcription is
+owed.** `mask_of` answering for an oval put four held reference rows back into the comparison —
+1781 cells to 1857, still 0 disagreeing — and one of them, `write masking`'s output digest, is the
+first check `ip.reset(mask)` has ever had. It also surfaced a divergence upstream that no reference
+row reaches: `ip.setRoi(roi)` sets the mask from the roi's **own** bounds and the rectangle from
+`getBounds()` *intersected with the image*, and then **reconciles them in the same method** —
+cropping the mask to the intersection (`ImageProcessor.java:866-873`) and dropping it outright if it
+still disagrees (`:878-879`). PyFiji had built the two independently, which is right for every
+selection inside the image and hands a filter a too-large mask for one that is not.
+`image_processor.set_roi_mask` is the missing half. **When a refusal lifts, re-read what was
+upstream and downstream of it** — the code that was unreachable is exactly the code nobody has had
+a reason to check.
+
+**The near miss inside that is worth more than the fix.** The first reading had the mismatch
+surviving as far as `reset`'s size guard — a real line, `Mask size (WxH) != ROI size (WxH)`, in all
+four overrides — and transcribed the guard with a test whose premise was *"the case that reaches it
+is an oval off the edge"*. Green, cited, and backwards: `setRoi` guarantees the guard never fires
+through that door, which is precisely why the crop it does instead had to be built. A **defensive
+check that looks reachable is evidence that something upstream is missing**, not evidence that it is
+present; the question to ask of any guard being transcribed is not *"is this line real"* but *"what
+in the caller makes it unnecessary"*. Reading two lines further up the same method answered it.
+
 **The eightieth caution: a tolerance stated in a unit the consumer does not read can rank
 the candidates backwards, and it looks like a ranking either way.**
 [#120](https://github.com/aseeber/PyFiji/issues/120).

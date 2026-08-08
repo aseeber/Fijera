@@ -84,12 +84,44 @@ only needed when the flag is set.
 roi's mask on the processor and every filter can read it. `MaximumFinder` does
 (`getMaskArray()` at `:551`).
 
-So **no PyFiji filter can run with an oval or polygon selection at all** until
-`Roi.getMask()` exists — a rasteriser PyFiji has none of, and
+So **no PyFiji filter could run with an oval or polygon selection at all** until
+`Roi.getMask()` existed — a rasteriser PyFiji had none of, and
 [#96](https://github.com/aseeber/PyFiji/issues/96)'s `fillOval`-against-`skimage.draw.disk`
-sub-question is the same one. Four of the eight uncompared rows are that, and the
-rectangular case is complete: ij1 answers `mask=null` there too, which is the pair that says
-which half is built.
+sub-question was the same one. Four of the eight uncompared rows were that, and the
+rectangular case was already complete: ij1 answers `mask=null` there too, which is the pair
+that says which half is built.
+
+> **The oval half landed with [#121](https://github.com/aseeber/PyFiji/issues/121)**, and
+> the four rows left the declared list by being **compared** rather than reworded: 1781
+> cells → **1857, still 0 disagreeing**. `oval`, `masking oval`, `write masking` and `write
+> masking no snapshot flag`. Four rows remain declared, behind four gaps, and none of them
+> is a mask.
+>
+> Two things fell out of comparing them that the paragraph above could not have predicted.
+> `write masking`'s `out_md5` is the **first end-to-end check of `ip.reset(mask)`** — the
+> reset at `:271-275` had been carrying arithmetic no reference could reach.
+>
+> And `ip.setRoi(roi)` turns out to do **two** things, where `prepareProcessor` reads as if
+> it does one. `roi.getMask()` is the size of the roi's own bounds while the rectangle is
+> `getBounds()` *intersected with the image*, so an off-edge selection presents a mismatched
+> pair — and the same method reconciles them, cropping the mask to the intersection
+> (`ImageProcessor.java:866-873`) and dropping it outright if it still disagrees
+> (`:878-879`). Both are now `image_processor.set_roi_mask`, the other half of the method
+> `set_roi` was already half of. This was invisible while `mask_of` refused: PyFiji built
+> the rectangle and the mask from the same roi independently, which is right for every
+> selection inside the image and hands a filter a too-large mask for one that is not.
+>
+> The consequence for the reset's own **size guard** — `Mask size (WxH) != ROI size (WxH)`,
+> which all four overrides raise — is that it **cannot fire through the runner**. It is
+> transcribed because ij1 asserts it anyway and a caller assembling the pair by hand reaches
+> it; it is *not* the off-edge case, and a reading that assumed otherwise would have left
+> `set_roi_mask` unwritten and the real divergence in place.
+>
+> The **polygon** half is still open and still has no ticket. What is missing is named more
+> precisely than *"a rasteriser"* now, since `polygon_filler.py` is one: it is
+> `PolygonRoi.getMask()`'s own choices — which of its two arms a given roi takes, how it
+> sizes its box for a vertex list that is not a wand outline, and `ShapeRoi` for a
+> composite.
 
 One thing worth keeping: `doMasking` and `SNAPSHOT` share one condition (`:243`), so a
 masking filter is snapshotted **even when it declared `NO_CHANGES`** — the runner needs the

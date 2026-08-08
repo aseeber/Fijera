@@ -187,6 +187,12 @@ def set_roi(plane: Plane, rect) -> tuple[int, int, int, int]:
     answers, decided by which door was used (`docs/wayfinder/duplicate.md` §3).
 
     `rect=None` is `resetRoi()` (`:846`), which is the whole plane.
+
+    **This is one half of `setRoi(int,int,int,int)`; `set_roi_mask` below is the other.**
+    ij1 stores the rectangle and the mask on the same object and clips them in the same
+    method, so the two are split here only because a frozen `Plane` holds neither. A caller
+    with a mask must call both — see `set_roi_mask`'s docstring for what happens if it
+    does not.
     """
     if rect is None:                                        # :845-846
         return 0, 0, plane.width, plane.height
@@ -200,6 +206,57 @@ def set_roi(plane: Plane, rect) -> tuple[int, int, int, int]:
             return 0, 0, 0, 0
         return x2, y2, w2, h2
     return x, y, w, h
+
+
+def set_roi_mask(plane: Plane, rect, mask):
+    """The mask half of `setRoi(int,int,int,int)`, `:866-879` — clip it, or drop it.
+
+    `ip.setRoi(Roi)` (`:909-910`) sets the mask from `roi.getMask()`, which is the size of
+    the roi's **own** bounds, and then sets the rectangle, which `set_roi` above intersects
+    with the image. ij1 reconciles the two inside the same method and in two steps:
+
+        if (mask!=null && mask.getWidth()==rwidth && mask.getHeight()==rheight) {
+            Rectangle r3 = new Rectangle(0, 0, r2.width, r2.height);
+            if (x<0) r3.x = -x;
+            if (y<0) r3.y = -y;
+            mask.setRoi(r3);
+            if (mask!=null) mask = mask.crop();
+        }
+        ...
+        if (mask!=null && (mask.getWidth()!=roiWidth||mask.getHeight()!=roiHeight))
+            mask = null;
+
+    So a selection hanging off an edge keeps **the part of its mask that is still on the
+    image**, aligned to the clipped rectangle; one wholly outside loses the mask entirely
+    (`:864`), and so does one whose mask never matched the *unclipped* box in the first
+    place (`:878-879`). A filter therefore never sees a mask that disagrees with the
+    rectangle it was handed — which is the invariant every `reset(ImageProcessor)` override
+    then asserts, and why that assertion is unreachable through this door.
+
+    That last `mask = null` is the line worth not collapsing: it is why `ip.reset(mask)`
+    on such a selection quietly restores **nothing** rather than throwing. The refusal to
+    guess is ij1's, and dropping the mask silently is a real behaviour rather than a
+    defensive check.
+
+    Returns the mask the processor would then report, or `None`. `mask=None` is `:866`'s
+    own first term and returns `None` unchanged.
+    """
+    if mask is None or rect is None:
+        return mask
+    x, y, w, h = (int(v) for v in rect)
+    if not (x < 0 or y < 0 or x + w > plane.width or y + h > plane.height):   # :856
+        return mask                                          # `:874-875`, nothing to do
+    rx, ry, rw, rh = set_roi(plane, rect)
+    if rw <= 0 or rh <= 0:                                   # :860-865
+        return None
+    mask = np.asarray(mask)
+    if mask.shape == (h, w):                                 # :866
+        x3 = -x if x < 0 else 0                              # :868-869
+        y3 = -y if y < 0 else 0
+        mask = mask[y3:y3 + rh, x3:x3 + rw]                  # :870-872, setRoi then crop
+    if mask.shape != (rh, rw):                               # :878-879
+        return None
+    return mask
 
 
 def crop(plane: Plane, rect=None) -> Plane:

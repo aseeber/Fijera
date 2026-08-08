@@ -42,10 +42,19 @@ the same origin:
 | `fillOval(3,3,4,4)` | yes | 12 |
 
 So the drawing method decomposes into exactly the mask
-[`plugin_filter_runner.mask_of`](../../src/pyfiji/ij1/plugin_filter_runner.py) already
-refuses by name for `SUPPORTS_MASKING`, and which
+[`plugin_filter_runner.mask_of`](../../src/pyfiji/ij1/plugin_filter_runner.py) refused by
+name for `SUPPORTS_MASKING`, and which
 [`polygon_filler.py`](../../src/pyfiji/ij1/polygon_filler.py) says in its own header it does
 **not** settle. One mechanism serves both, and the plugin is not its first customer.
+
+> **SHARPENED (#121), and the conclusion survives.** Reading the method showed the fill is not
+> this mask *painted*: `ImageProcessor.java:1338-1343` is
+> `new OvalRoi(...).getPolygon()` → `fillPolygon`, and `getPolygon` (`OvalRoi.java:325-333`)
+> is `getMask()` traced by `Wand.autoOutline`. So the route is mask → wand → `PolygonFiller`,
+> three mechanisms PyFiji has, and the table above is the measurement that the round trip
+> returns its own input. *"One mechanism, not two"* is right and is now a **measured fixed
+> point** rather than a structural identity — which matters for the next box, not this one:
+> a box that broke the round trip would break the fill and leave the mask correct.
 
 ## 2. #78's `skimage` claim is false, and the real hazard is half a pixel
 
@@ -87,6 +96,21 @@ would mean inventing a box ij1 has no caller for.
 > `skimage` is **not installed** in this venv and is not a dependency, so its documented
 > predicate was computed directly rather than called. The claim above is about the rule the
 > library implements, not about a run of the library.
+
+> **BUILT (#121).** [`oval_mask.py`](../../src/pyfiji/ij1/oval_mask.py) is the module, and
+> reading `OvalRoi.getMask` to write it sharpened one sentence above. *"There is no ij1
+> algorithm to transcribe"* is right about the **rasterisation** and the method is still
+> worth citing line by line, because the centre convention is not a remark about the code —
+> it is `a2` being computed on `:409` and `a -= 0.5` landing on `:410`, one line apart and
+> in that order. A transcription that reordered them would be wrong and would still look
+> like the formula above.
+>
+> Two references now say so from different doors: `oval-mask.tsv`'s 153 boxes through
+> `OvalRoi.getMask()` directly, and `pfr-trace.tsv`'s `oval` row through
+> `imp.getMask()`/`ip.setRoi(roi)` into `run(ip)`. The second is what
+> `plugin_filter_runner.mask_of` is asserted against, and lifting its four held rows took
+> `pfr_survey.py --compare` from 1781 compared cells to **1857, still 0 disagreeing** —
+> including `write masking`'s output digest, which is `SUPPORTS_MASKING`'s reset end to end.
 
 ## 3. There is no oval and no rounded rectangle in the overlay — 199 plain green boxes
 
@@ -155,7 +179,7 @@ travel. The refusal stays, and stops being on this map's critical path.
 
 | to build | what a byte depends on it | non-plugin consumer refusing **today** |
 | --- | --- | --- |
-| [`oval_mask`](https://github.com/aseeber/PyFiji/issues/121) (§2) | `_spotf_masks.tif`, and the 199-row spots CSV through it | `plugin_filter_runner.mask_of` — Find Maxima's `SUPPORTS_MASKING` |
+| ~~[`oval_mask`](https://github.com/aseeber/PyFiji/issues/121) (§2)~~ **built** | `_spotf_masks.tif`, and the 199-row spots CSV through it | ~~`plugin_filter_runner.mask_of`~~ — it answers, and the four reference rows it held are compared |
 | [`results_table`, the **format**](https://github.com/aseeber/PyFiji/issues/122) (§4) | `_spotf_spots.csv`, 4144 bytes | `maximum_finder` — the `LIST` and `COUNT` outputs |
 | [`RoiEncoder`](https://github.com/aseeber/PyFiji/issues/123) | 199 blobs in `_spotf_qc_image.tif` | `file_saver` — on the **already-built** `File ▸ Save As ▸ Tiff...` row |
 

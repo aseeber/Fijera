@@ -713,20 +713,6 @@ DECLARED = {
         "PARALLELIZE_IMAGES splits the roi into Prefs.getThreads() bands, so ij1's own "
         "call count is the measuring machine's core count (27 on a 24-core box). Named "
         "absence in plugin_filter_runner",
-    "write masking":
-        "SUPPORTS_MASKING on an oval selection needs Roi.getMask() (#96). PyFiji refuses "
-        "by name; ij1 answers",
-    "write masking no snapshot flag":
-        "the same Roi.getMask() gap as `write masking`, on the pair that would have shown "
-        "whether NO_UNDO changes which snapshot the mask reset uses",
-    "masking oval":
-        "the same Roi.getMask() gap as `write masking`, and the row that shows the mask "
-        "reaches run(ip) even under NO_CHANGES — so it is not the masking flag's",
-    "oval":
-        "an oval selection hands run(ip) a mask **whether or not SUPPORTS_MASKING is "
-        "set** — the reference's `oval` row records one on a NO_CHANGES filter with the "
-        "flag clear. So no PyFiji filter can run with a non-rectangular selection at all "
-        "until Roi.getMask() exists (#96), which is a wider gap than the masking flag",
     "maxima segmented":
         "MaximumFinder's watershed half is not transcribed (#85 named all ten methods)",
     "maxima point selection":

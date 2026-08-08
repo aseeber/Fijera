@@ -105,15 +105,20 @@ NOT TRANSCRIBED, each named rather than stubbed:
     3 slices on a 24-core box and would record a different number anywhere else. No filter
     PyFiji has transcribed sets the bit; `PARALLELIZE_STACKS` is built because its answer
     does not depend on the split.
-  * **`Roi.getMask()` for a non-rectangular selection.** `SUPPORTS_MASKING` needs the
-    rasterised shape, and PyFiji has no oval or polygon rasteriser. #96 measured that
-    question and its `fillOval` sub-question **are** the same one, and split it: the oval
-    half is [#121](https://github.com/aseeber/PyFiji/issues/121), where the finding is that
-    there is no ij1 algorithm to transcribe — only a centre convention, `(w-1)/2`, half a
-    pixel left of where ADR 0007 §6 invites you to put it. The polygon half stays open.
-    `mask_of` below refuses by name, so the *rectangular* masking path (where ij1's own
-    `getMask` returns null, and the reference confirms it) is complete and the other one
-    says what it wants.
+  * **`Roi.getMask()` for the polygon family** — and only for it, since
+    [#121](https://github.com/aseeber/PyFiji/issues/121). `SUPPORTS_MASKING` needs the
+    rasterised shape; the rectangle is ij1's own `null`, the oval is
+    [`oval_mask.py`](oval_mask.py), and what is left is `PolygonRoi.getMask()` for
+    `POLYGON`/`FREEROI`/`TRACED_ROI` and `ShapeRoi.getMask()` for `COMPOSITE`. `mask_of`
+    below says which arm is which and what the last one is waiting on, which is no longer
+    *"a rasteriser"* — `polygon_filler.py` is one — but three unmeasured choices inside
+    `PolygonRoi`.
+    **Building the oval arm made `_reset_outside_mask` reachable**, and with it the mask's
+    four `masking` reference rows: `--compare` reads 1857 cells where it read 1781, still 0
+    disagreeing, and `write masking`'s output digest is the first check `ip.reset(mask)` has
+    ever had. It also cost `image_processor.set_roi_mask` — `ip.setRoi(roi)` clips the mask
+    as well as the rectangle, which `_prepare_processor` had no reason to notice while every
+    roi carrying a mask was refused.
   * **`prepareProcessor`'s threshold carry** (`:214-222`) — a stack slice inherits the
     displayed slice's min/max threshold. PyFiji models a threshold as a flag on the
     `ImagePlus` (`is_threshold`) and not as a per-slice pair, so there is nothing to
@@ -143,7 +148,7 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import image_processor, plugin_filter, prefs, undo
+from pyfiji.ij1 import image_processor, oval_mask, plugin_filter, prefs, undo
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
@@ -237,25 +242,42 @@ def check_image_plus(imp, flags, cmd):
 
 
 def mask_of(imp):
-    """`imp.getMask()` for the runner's purposes, and the one absence it names.
+    """`imp.getMask()` for the runner's purposes, and the one absence it still names.
 
     ij1's `ImagePlus.getMask()` returns `roi.getMask()` — `null` for a rectangle and a
     rasterised `ByteProcessor` the size of the bounding box for every other area type.
-    The rectangular half is complete and is what the reference's `masking rect` row
-    records (`mask=null`); the other half wants a rasteriser PyFiji does not have.
+
+    **Two of the three arms are built.** The rectangular one is ij1's own `null`, which the
+    reference's `masking rect` row records; the oval one is
+    [`oval_mask.get_mask`](oval_mask.py), built by
+    [#121](https://github.com/aseeber/PyFiji/issues/121) and asserted against the `oval`
+    row's own bits. What is left is the polygon family, and the refusal below names the
+    method rather than the shape because the *rasteriser* is not what is missing —
+    `polygon_filler.py` is here, and `traced_polygon_mask` drives it for the one caller
+    `MaximumFinder.deleteParticle` has.
+
+    What is missing is `PolygonRoi.getMask()` itself, which is three decisions this ticket
+    had no reference for: which of `PolygonRoi`'s arms a given roi takes (the integer one,
+    or `buildEdgeTable`'s float one when `xpf` or `xSpline` is set), whether the mask's box
+    is `getBounds()`'s `max - min` or one wider for a vertex list that is not a wand
+    outline, and `ShapeRoi` for `COMPOSITE`. `traced_polygon_mask`'s own docstring settles
+    the first two **for a traced outline only**, and says so.
     """
     roi = None if imp is None else imp.roi
     if roi is None or not roi.is_area():
         return None
-    from pyfiji.ij1.roi import RECTANGLE
+    from pyfiji.ij1.roi import OVAL, RECTANGLE
 
     if roi.type == RECTANGLE:
         return None                     # ij1's own answer: a rectangle has no mask
+    if roi.type == OVAL:
+        return oval_mask.get_mask(roi.width, roi.height)   # OvalRoi.java:403-425
     raise NotTranscribed(
-        "SUPPORTS_MASKING on a non-rectangular selection needs Roi.getMask(), which "
-        "rasterises the shape into a ByteProcessor; PyFiji has no oval or polygon "
-        "rasteriser (issue #121 builds the oval one). The rectangular case is built and "
-        "is null in ij1 too")
+        "SUPPORTS_MASKING on a polygon, freehand, traced or composite selection needs "
+        "PolygonRoi.getMask() (or ShapeRoi.getMask() for a composite), which PyFiji has "
+        "not built: polygon_filler.PolygonFiller is here and traced_polygon_mask drives "
+        "it for a wand outline, but which arm a PolygonRoi takes and how it sizes its box "
+        "are unmeasured. The rectangular case is null in ij1 too and the oval one is built")
 
 
 class PlugInFilterRunner:
@@ -500,6 +522,13 @@ class PlugInFilterRunner:
         the branch worth naming: **a line selection is not a roi to a filter**, so a
         `PlugInFilter` run with a line gets the whole image and the reference's `line` row
         records `roi=0,0,12,9`. The threshold carry at `:214-222` is a named absence.
+
+        **`ip.setRoi(roi)` clips the mask as well as the rectangle**, and the two calls
+        below are that one method's two halves — `ImageProcessor.java:856-884`, split
+        because a frozen `Plane` holds neither. An oval hanging off an edge keeps only the
+        part of its mask still on the image, and one wholly outside loses it; skipping
+        `set_roi_mask` would hand the filter a mask a size larger than the rectangle beside
+        it. Unexercised while `mask_of` refused every roi that has a mask.
         """
         roi = self.imp.roi
         rect = None
@@ -509,7 +538,8 @@ class PlugInFilterRunner:
         # never read. The mask a filter sees is the one `ip.setRoi(roi)` puts on the
         # processor, which `processOneImage` reads back; here that is `mask_of`, called
         # once for both purposes because PyFiji has no processor to hold it.
-        return image_processor.set_roi(plane, rect), mask_of(self.imp)  # :210-213
+        mask = image_processor.set_roi_mask(plane, rect, mask_of(self.imp))
+        return image_processor.set_roi(plane, rect), mask               # :210-213
 
     def _process_one_image(self, plane, roi_rect, mask, snapshot_pixels):
         """`processOneImage`, `:235-276` — one call to the filter, and the two wrappers.
@@ -566,9 +596,11 @@ class PlugInFilterRunner:
             self.pass_ += 1                                            # :267
         if do_masking:                                                 # :271-275
             # `ip.reset(ip.getMask())` — put back every pixel of the bounding rectangle
-            # that the mask says is outside the shape. Unreachable today because
-            # `mask_of` refuses for the only roi types that have a mask; kept as the
-            # arithmetic it is so that the refusal is the *only* thing missing.
+            # that the mask says is outside the shape. **Reached since #121**, by the
+            # reference's own `write masking` row, whose output digest is what compares.
+            # It was unreachable for as long as `mask_of` refused every roi type that has
+            # a mask, and was kept as the arithmetic it is so the refusal was the only
+            # thing missing; that arithmetic is now checked rather than only present.
             out = _reset_outside_mask(out if out is not None else plane,
                                      snapshot_pixels, roi_rect, mask)
         return out
@@ -722,14 +754,46 @@ def _reset_outside_mask(plane, snapshot_pixels, roi_rect, mask):
     everything beyond the rectangle was never touched. `resetOutOfRoi` on a filter — which
     is what `GaussianBlur` does for itself — is the rows above and below, a different job.
 
-    Unreachable while `mask_of` refuses; here so that the refusal is the only gap.
+    **Reachable since [#121](https://github.com/aseeber/PyFiji/issues/121)** — `mask_of`
+    refused every roi that has a mask, so nothing below this line had ever run.
+
+    All four `reset(ImageProcessor)` overrides open with a size check and throw before
+    touching a pixel:
+
+        if (mask.getWidth()!=roiWidth||mask.getHeight()!=roiHeight)
+            throw new IllegalArgumentException(maskSizeError(mask));
+
+    `maskSizeError` (`ImageProcessor.java:2652-2655`) is the message, verbatim.
+    **It cannot fire through the runner, and that is a fact about `setRoi` rather than
+    about this method.** The obvious way to reach it — an oval hanging off an edge, where
+    the roi's own bounds are bigger than the clipped rectangle — is exactly the case
+    `image_processor.set_roi_mask` handles: ij1 crops the mask to the intersection at
+    `:866-873` and drops it entirely at `:878-879` if it still disagrees, so a filter is
+    never handed a pair that disagrees. Transcribed anyway, because ij1 asserts it anyway
+    and because a caller that builds `(rect, mask)` by hand — every test below that does —
+    reaches it by the same door. Without it the mismatch would surface as numpy's
+    `cannot reshape array of size 42`: a `ValueError` of the right *type* naming neither
+    the mask nor the roi.
+
+    **The check reads the mask's `shape`, where ij1 reads two fields beside a flat array.**
+    A `ByteProcessor` carries `width`/`height` next to a 1-D `byte[]`; PyFiji's mask is a
+    `(height, width)` ndarray and its shape *is* those two fields, so a 2-D array is the
+    contract rather than a convenience. This line used to `reshape(h, w)` instead, which
+    would have accepted a flat mask of the right length and silently invented its width —
+    the one input the guard exists to reject.
     """
     if snapshot_pixels is None:
         raise NotTranscribed(
             "ip.reset(mask) needs the snapshot the runner should have taken at :243")
     x, y, w, h = roi_rect
+    mask = np.asarray(mask)
+    if mask.ndim != 2:
+        raise ValueError(f"Mask is {mask.ndim}-D; a mask carries its own height and width")
+    mask_h, mask_w = mask.shape
+    if mask_w != w or mask_h != h:                         # `ByteProcessor.java:195-196`
+        raise ValueError(f"Mask size ({mask_w}x{mask_h}) != ROI size ({w}x{h})")
     pixels = np.array(plane.pixels, copy=True)
-    inside = np.asarray(mask).reshape(h, w) != 0
+    inside = mask != 0
     window = pixels[y:y + h, x:x + w]
     original = np.asarray(snapshot_pixels).reshape(plane.pixels.shape)[y:y + h, x:x + w]
     pixels[y:y + h, x:x + w] = np.where(inside, window, original)

@@ -40,23 +40,34 @@ cosmetic: on `peaks8` the exclusion takes the mask from 3680 nonzero pixels to 9
 
 ### It is *not* the rasteriser #96 is waiting for
 
-The tempting next move is to point `plugin_filter_runner.mask_of` — which refuses a
+The tempting next move was to point `plugin_filter_runner.mask_of` — which refused every
 non-rectangular selection — at the new filler.
-[#96](https://github.com/aseeber/PyFiji/issues/96) would then look settled. It is not:
+[#96](https://github.com/aseeber/PyFiji/issues/96) would then have looked settled. It is not:
 
-- **`OvalRoi.getMask` is a different algorithm.** `OvalRoi.java:290-310` walks the ellipse
+- **`OvalRoi.getMask` is a different algorithm.** `OvalRoi.java:403-425` walks the ellipse
   analytically; a polygon approximation of an oval disagrees with it pixel for pixel.
 - **`Roi.getMask()` on the base rectangle returns null**, which `mask_of` already answers.
 - What #107 settled is **one subclass' mask**, for integer vertices only. `PolygonFiller`'s
   float arm (`:121-150`) — sub-pixel coordinates, splines, and NaN-separated multi-polygons —
   is a named absence.
 
-`test_the_polygon_mask_does_not_settle_the_oval_rasteriser` asserts both halves of that: the
-mask exists, and the runner still refuses — and the test is what stops a later reader collapsing
-the two. #96 has since **split** the rasteriser question rather than answering it whole: the oval
-half is [#121](https://github.com/aseeber/PyFiji/issues/121), where the finding is that
-`OvalRoi.getMask` is the plain analytic ellipse and the only thing at stake is a centre
-convention; the float-arm polygon half named above has no ticket.
+`test_the_oval_mask_is_analytic_and_the_polygon_mask_is_still_a_different_thing` asserts both
+halves of that, and it is what stops a later reader collapsing the two. #96 **split** the
+rasteriser question rather than answering it whole, and
+[#121](https://github.com/aseeber/PyFiji/issues/121) has since built the oval half as
+[`oval_mask.py`](../../src/pyfiji/ij1/oval_mask.py) — a per-pixel predicate, not a second
+rasteriser, whose whole risk is the centre. So the test's assertion flipped from *"the runner
+still refuses"* to *"the runner answers, and answers with the analytic mask rather than with
+`PolygonFiller`"*, which is the same claim with the gap closed. The float-arm polygon half named
+above still has no ticket.
+
+> Two citation corrections came out of building it, both from reading 1.54p rather than the
+> 1.54u the older modules cite. `OvalRoi.java:290-310` above is `draw`'s handles and
+> `drawPixels`; `getMask` is `:403-425`. And `OvalRoi.getMask` is not what
+> `ImageProcessor.fillOval` paints *directly* — `fillOval` (`:1338-1343`) goes through
+> `getPolygon()`, which is this mask traced by `Wand.autoOutline` and refilled by
+> `PolygonFiller`. The two agree box for box, measured; the identity is a fixed point rather
+> than a definition.
 
 ## Four things in the arithmetic worth writing down
 
@@ -304,8 +315,9 @@ Three of its notes were load-bearing and worth confirming rather than quietly re
   `List` and `Count`. Neither costs any arithmetic: all three share
   `analyzeAndMarkMaxima`'s `displayOrCount` coordinates.
 - **`PolygonFiller`'s float arm**, and with it `Roi.getMask()` for every non-traced subclass.
-  The **oval** subclass left with [#121](https://github.com/aseeber/PyFiji/issues/121); what
-  stays here is the float arm and the polygon family, which has no ticket.
+  The **oval** subclass left with [#121](https://github.com/aseeber/PyFiji/issues/121) and is
+  **built** — `oval_mask.py`, and `mask_of` answers for it. What stays here is the float arm
+  and the polygon family, which has no ticket.
 - **The watershed's escape key.** `IJ.escapePressed()` at `:1177` is the only way
   `watershedSegment` returns false, which is the only way a `SEGMENTED` `findMaxima` returns
   null with maxima present. ADR 0009's thread exists but nothing can interrupt it, so the

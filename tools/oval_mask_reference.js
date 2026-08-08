@@ -9,11 +9,14 @@
 // `tests/test_oval_mask_reference.py` reads that file back. Findings in
 // `docs/wayfinder/plugin-mechanisms.md` ([#96]).
 //
-// **PyFiji has no oval mask yet, and this reference deliberately arrives first.** #96
-// decided the rule below is worth building and filed it as an ordinary PyFiji ticket,
-// because its first consumer is `plugin_filter_runner.mask_of` and not any plugin. So
-// today the test asserts the *rule* against these 153 boxes; when the module lands it
-// asserts the module against them too, and the reference does not move.
+// **This reference deliberately arrived before the module, and the module has landed.**
+// #96 decided the rule below is worth building and filed it as an ordinary PyFiji ticket,
+// because its first consumer is `plugin_filter_runner.mask_of` and not any plugin. That is
+// [#121](https://github.com/aseeber/PyFiji/issues/121) and it is built:
+// `src/pyfiji/ij1/oval_mask.py`. The test asserted the *rule* against these 153 boxes while
+// it did not exist and asserts the module against them now, and **the reference did not
+// move** -- which is the property this ordering exists to have. Do not re-run this to make
+// a failing test pass; a disagreement means the module is wrong, not the file.
 //
 // THE FINDING THIS EXISTS TO PIN, AND WHY IT IS A REFERENCE AND NOT A COMMENT
 // ==========================================================================
