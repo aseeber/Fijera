@@ -129,8 +129,9 @@ exactly one module here:
                                             an ROI or overlay at `ij.io.RoiEncoder`, and
                                             the other ten formats by name — #89)
     writer.py            ij/plugin/filter/Writer.java  (eleven `File ▸ Save As` rows in one
-                                            `arg.equals` chain, one arm built. The row
-                                            still waits on `PlugInFilterRunner` — #89)
+                                            `arg.equals` chain, one arm built. #106 built
+                                            the runner, so the row now waits on
+                                            `ij.io.SaveDialog` alone — #89, #106)
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
     prefs.py             ij/Prefs.java  (reads IJ_Prefs.txt; ADR 0011)

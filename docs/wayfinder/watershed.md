@@ -51,9 +51,12 @@ non-rectangular selection — at the new filler.
   float arm (`:121-150`) — sub-pixel coordinates, splines, and NaN-separated multi-polygons —
   is a named absence.
 
-`test_the_polygon_mask_does_not_settle_issue_96s_rasteriser` asserts both halves of that: the
-mask exists, and the runner still refuses. So #96's question is **one case smaller**, not
-answered — and the test is what stops a later reader collapsing the two.
+`test_the_polygon_mask_does_not_settle_the_oval_rasteriser` asserts both halves of that: the
+mask exists, and the runner still refuses — and the test is what stops a later reader collapsing
+the two. #96 has since **split** the rasteriser question rather than answering it whole: the oval
+half is [#121](https://github.com/aseeber/PyFiji/issues/121), where the finding is that
+`OvalRoi.getMask` is the plain analytic ellipse and the only thing at stake is a centre
+convention; the float-arm polygon half named above has no ticket.
 
 ## Four things in the arithmetic worth writing down
 
@@ -300,8 +303,9 @@ Three of its notes were load-bearing and worth confirming rather than quietly re
   untouched asks for the one output the row cannot draw. **`ij.measure.ResultsTable`** for
   `List` and `Count`. Neither costs any arithmetic: all three share
   `analyzeAndMarkMaxima`'s `displayOrCount` coordinates.
-- **`PolygonFiller`'s float arm**, and with it `Roi.getMask()` for every non-traced subclass —
-  #96's question, one case smaller.
+- **`PolygonFiller`'s float arm**, and with it `Roi.getMask()` for every non-traced subclass.
+  The **oval** subclass left with [#121](https://github.com/aseeber/PyFiji/issues/121); what
+  stays here is the float arm and the polygon family, which has no ticket.
 - **The watershed's escape key.** `IJ.escapePressed()` at `:1177` is the only way
   `watershedSegment` returns false, which is the only way a `SEGMENTED` `findMaxima` returns
   null with maxima present. ADR 0009's thread exists but nothing can interrupt it, so the

@@ -212,10 +212,14 @@ def setup_plugins_and_macros_paths() -> None:
     `ImageJPath`.
 
     Called from the top of `addMenuBar` (`:109`), before a single row is added, which
-    is why it lands at the head of PyFiji's menu-bar build too. **Nothing reads the two
-    directories for rows yet** — the jar rows, the LUT rows and the macro rows are
-    later tickets — so what this earns today is the third thing: `ImageJPath`, which is
-    `prefs.imagej_dir`'s rung 1 and was structurally unreachable until now.
+    is why it lands at the head of PyFiji's menu-bar build too. When this was written
+    **nothing read the two directories for rows**, and the third thing — `ImageJPath`,
+    `prefs.imagej_dir`'s rung 1 — was all it earned. Two of those three have since
+    landed: the jar rows through `install_jar_plugins` (#69, called at the foot of
+    `add_menu_bar`) and the LUT rows through `add_luts` (#70). The **macro** rows are
+    the one that is still absent, and not as a later ticket — `install_macros` is
+    transcribed and deliberately not called, for the measured reason given at its own
+    call site below.
 
     THE ARMS, IN ij1's ORDER, AND WHICH OF THEM CAN FIRE HERE
     =========================================================
