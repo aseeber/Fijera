@@ -69,6 +69,42 @@ def test_every_digest_is_a_sha256_and_no_two_outputs_are_the_same_bytes():
     assert len(set(digests)) == len(digests)
 
 
+def test_the_canonical_digest_is_the_raw_one_on_exactly_the_portable_rows():
+    """The invariant that says `canonical_sha256` is a *rule* and not a second opinion.
+
+    `_canonicalise` replaces the run directory and touches nothing else, so on a file that
+    holds no path it is the identity. The two columns therefore agree on exactly the 13
+    portable rows and differ on exactly the 2 unportable ones — asserted both ways, because
+    a tool that wrote the raw digest into both columns by mistake would pass the equality
+    half alone and quietly give the port two rows it could never fail.
+    """
+    rows = _tsv("output-manifest.tsv")
+    for r in rows:
+        assert re.fullmatch(r"[0-9a-f]{64}", r["canonical_sha256"]), r["suffix"]
+        same = r["sha256"] == r["canonical_sha256"]
+        assert same == (r["portable"] == "yes"), r["suffix"]
+    assert sum(r["sha256"] != r["canonical_sha256"] for r in rows) == 2
+
+
+def test_the_one_canonicalised_artifact_is_the_bytes_its_manifest_row_hashes():
+    """The committed file and the column that describes it, joined rather than assumed.
+
+    `hel1_spotf_finding.canonical.json` is the only unportable output committed in any
+    form — the `.h5` is 66 KB of binary and carries its canonical digest alone. Hashing
+    the artifact here is what stops the two drifting: a later edit to the JSON that nobody
+    re-ran the tool for would leave a digest describing bytes that no longer exist, which
+    is [ADR 0015](../docs/adr/0015-evidence-for-another-implementation.md)'s thirty-first
+    caution in the one place this reference can actually check it.
+    """
+    import hashlib
+    row = next(r for r in _tsv("output-manifest.tsv") if r["suffix"] == "_spotf_finding.json")
+    data = REF.joinpath("hel1_spotf_finding.canonical.json").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == row["canonical_sha256"]
+    assert len(data) < int(row["bytes"]), (
+        "canonicalising replaces a path with a shorter token, so the canonical form is a "
+        "digest input and not a valid file of its own format")
+
+
 def test_the_traces_header_layout_agrees_with_its_own_body_length():
     """`writeInt(nFrames)`, `writeShort(nTraces / 2)`, then `nFrames x nTraces` int16.
 
@@ -123,15 +159,24 @@ def test_the_affine_fits_target_points_are_the_landmarks_the_dimensions_predict(
             "the fit should be a small correction, not a different image")
 
 
-def test_the_redacted_finding_json_carries_the_parameters_and_no_paths():
-    """The redacted copy is evidence of the SHAPE; the manifest holds the raw bytes' hash.
+def test_the_canonical_finding_json_carries_the_parameters_and_no_paths():
+    """The canonical copy is what the manifest's `canonical_sha256` is a digest **of**.
 
-    Its five path-valued keys are kept — with `<run>` in place of the directory — because
+    It used to be re-dumped `sort_keys=True`, which made it diffable and made it evidence
+    of the file's *shape* only. [#120](https://github.com/aseeber/PyFiji/issues/120) made
+    the bar bytes, so the key order became a byte the port has to reproduce — arbitrary,
+    Jackson's, meaning nothing, and no less a byte for that — and a sorted copy was the
+    only record of this file and did not preserve it.
+
+    Its five path-valued keys are kept, with `<run>` in place of the directory, because
     *which* keys carry paths is itself the finding that made two digests unportable.
     """
-    text = REF.joinpath("hel1_spotf_finding.redacted.json").read_text(encoding="utf-8")
+    text = REF.joinpath("hel1_spotf_finding.canonical.json").read_text(encoding="utf-8")
     assert not re.search(r"[A-Za-z]:\\|/Users/|AppData", text), "a path survived redaction"
     obj = json.loads(text)
+    assert list(obj)[0] == "spot threshold", (
+        "the canonical copy keeps the plugin's own key order; sorted would start at "
+        "`camera black`, and that difference is the whole reason this file was rewritten")
 
     # The nine numeric parameters stage 2 was given, back out of its own record.
     assert obj["spot threshold"] == 6.0 and obj["spot tolerance"] == 10.0
@@ -180,7 +225,7 @@ def test_the_run_record_spells_all_eighteen_user_parameters():
 
 @pytest.mark.parametrize("name", [
     "run.tsv", "output-manifest.tsv", "traces-header.tsv",
-    "hel1_mapping.json", "hel1_spotf_spots.csv", "hel1_spotf_finding.redacted.json",
+    "hel1_mapping.json", "hel1_spotf_spots.csv", "hel1_spotf_finding.canonical.json",
     "README.md",
 ])
 def test_nothing_in_the_committed_reference_names_a_machine(name):

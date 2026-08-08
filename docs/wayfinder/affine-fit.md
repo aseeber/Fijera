@@ -19,7 +19,7 @@ since changed, and why the route stays closed anyway.
 | --- | --- | --- |
 | 1 | What is TurboReg's affine landmark fit? | An **intensity** registration — mean square, cubic-spline, coarse-to-fine, Marquardt-Levenberg — whose *parameters* are three landmark pairs. §1 |
 | 2 | What in Python computes the same thing? | The **warp**: `scipy.ndimage.map_coordinates(order=3, mode="reflect")`, exactly. The **fit**: not `skimage.transform` — an intensity registration, and `cv2.findTransformECC` is the recommendation on the ticket's own ordering. §2, §3 |
-| 3 | How is the substitution validated? | The warp, **bit-identically** on 131072 pixels. The fit, by how far the reference's own 199 spots move — **≤ 0.079 px**, on a criterion measurably flat at that scale. §3, §4 |
+| 3 | How is the substitution validated? | The warp, **bit-identically** on 131072 pixels. The fit, by how far the reference's own 199 spots move — **≤ 0.079 px**, on a criterion measurably flat at that scale. §3, §4. *The px half was restated in a unit that moves a byte at [#120](https://github.com/aseeber/PyFiji/issues/120) — see §4's correction.* |
 | 4 | The three ij1 details that are not TurboReg's | All three already transcribed, and the plugin's own comment about two of them is **misattributed**. §6 |
 
 And one that was not asked: **`createOverlapMask` runs end to end in PyFiji and numpy with
@@ -213,6 +213,19 @@ Two things follow, and the second is the one to keep.
   `spotSigma` is 2.0 and `smFRETSpotFinder` samples the smoothed images at `(int)`
   coordinates, so neither can change a sampled pixel; 0.34 px — the hand-rolled fit — changes
   one only where a spot sits within 0.34 px of a pixel boundary.
+
+> **Corrected at [#120](https://github.com/aseeber/PyFiji/issues/120): the second bullet's last
+> sentence is wrong, and the px column is not a ranking.** *"Neither can change a sampled
+> pixel"* is right about `spotSigma` and wrong about the sampled **coordinate**, which is what
+> a sub-pixel map shift moves across an integer boundary. Measured on these same 199 spots:
+> `SimpleITK` puts **11 of 199** on a different `(int)` than TurboReg's map does, `cv2` also
+> **11**, and the hand-rolled fit **9** — so two readings 66% apart in px tie exactly in the
+> unit a byte is in, and the worst candidate on px is the best on crossings. The px figures
+> below stay as measured; what changes is that they are evidence *about* the bar and not the
+> bar, which is now **188 of 199 on the same `(int)`** — see
+> [`the-bar.md`](the-bar.md) §2. This section's own warning against ranking on the plateau was
+> right and did not go far enough: the column does not merely fail to discriminate, it orders
+> the candidates the other way.
 
 ### The recommendation is `cv2`, and the flatness is why the closest answer does not win
 

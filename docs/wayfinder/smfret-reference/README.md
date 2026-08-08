@@ -29,10 +29,10 @@ minutes, which is a fact map #77's progress-bar fog was waiting on.
 | file | what it is |
 | --- | --- |
 | `run.tsv` | the run: environment, the 18 parameters as sent, wall clock and per-stage channels |
-| `output-manifest.tsv` | all 15 outputs — size, `sha256`, whether the digest is portable, and why the file is kept |
+| `output-manifest.tsv` | all 15 outputs — size, `sha256`, whether the digest is portable, the `canonical_sha256` every row carries, and why the file is kept |
 | `hel1_mapping.json` | **stage 1's affine fit, verbatim** — 253 bytes, no paths |
 | `hel1_spotf_spots.csv` | 199 spots with `x,y,snr,prominence` — the stage 2 → stage 3 contract |
-| `hel1_spotf_finding.redacted.json` | stage 2's parameter record, **paths replaced by `<run>`**, re-dumped sorted |
+| `hel1_spotf_finding.canonical.json` | stage 2's parameter record, **paths replaced by `<run>`**, key order kept |
 | `traces-header.tsv` | the `.traces` header parsed: 30 frames, 199 molecules, 398 traces |
 
 ## Two of the fifteen digests are not portable, and that is measured
@@ -45,6 +45,26 @@ comparison that treats all 15 alike will fail on exactly those two, for a reason
 about the filesystem and not about the port.
 
 The other **13 are path-free**, so their digests travel to any machine.
+
+### And every row now carries a second digest, so all 15 are comparable
+
+[#120](https://github.com/aseeber/PyFiji/issues/120) made the bar the port clears **bytes**,
+which left the two unportable rows with nothing to be compared against. `canonical_sha256`
+closes that with one rule: **replace the run directory with `<run>`, touch nothing else,
+digest**. On a path-free file that is the identity, so the two columns are equal on exactly
+the 13 portable rows — asserted both ways in `tests/test_smfret_reference.py` rather than
+trusted.
+
+The `.h5`'s unportability is **two fields**, measured rather than assumed: `spot-json-file`
+and `spot-json-file-contents`, the latter being the finding JSON's verbatim text. That is
+why one rule covers both files, and why `target-traces`, `source-traces`, `spots-fields` and
+`background-average-n-frames` need no special handling.
+
+The canonical form is a **digest input, not a file**: the token is shorter than the path it
+replaces, so an `.h5`'s internal offsets stop describing its contents. Nothing opens it.
+`hel1_spotf_finding.canonical.json` is committed because it is 383 bytes and its own
+`sha256` *is* its manifest row's `canonical_sha256`, which a reader can check with any
+digest tool; the `.h5` is 66 KB of binary and carries its digest alone.
 
 ## `hel1_mapping.json` is the most valuable file here
 
@@ -64,8 +84,11 @@ reproduce.
 ([`../affine-fit.md`](../affine-fit.md)). The `source points` are *not* reproducible to their
 decimals and asserting on them would be a mistake: the criterion behind them is flat, and a
 fit written from the published paper reaches a **lower** mean square 0.27 px away. The bar
-that replaced it is how far these numbers move `hel1_spotf_spots.csv`'s 199 spots — 0.079 px
-worst case, measured. Given the file, on the other hand, the *warp* is exact: four lines of
+that replaced it is about `hel1_spotf_spots.csv`'s 199 spots, and
+[#120](https://github.com/aseeber/PyFiji/issues/120) restated it in the unit a byte is in
+because the px reading orders the candidates backwards: **at least 188 of the 199 on the same
+`(int)`** as TurboReg's map puts them, where 0.079 px of displacement moves 11 of them.
+Given the file, on the other hand, the *warp* is exact: four lines of
 `scipy.ndimage` reproduce TurboReg's output bit-for-bit on all 131 072 pixels through
 `convertToShort(false)`. So this file's value is now split — its `source points` are a
 specimen of one microscope's channel map, and the affine they spell is a settled computation.

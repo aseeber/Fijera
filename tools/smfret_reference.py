@@ -11,18 +11,22 @@ WHAT MAY BE COMMITTED, AND THE ANSWER IS NOT "THE OUTPUTS"
 =========================================================
 15 files come out and **2 of them embed absolute paths**, measured rather than assumed:
 `_spotf_finding.json` carries five (`root name`, `image name`, `mapping file`, `masks file`,
-`spots file`) and the `.h5` carries them too. Three consequences, and the second is the one
-a later reader needs:
+`spots file`) and the `.h5` carries them too — measured at
+[#120](https://github.com/aseeber/PyFiji/issues/120) down to which fields: the `.h5`'s are
+`spot-json-file` and `spot-json-file-contents`, the latter being the finding JSON's verbatim
+text, which is why **one** rule covers both files. Three consequences:
 
 * **Neither may be committed raw** — they name a teammate's home directory, which is what
   `tools/redaction_sweep.py` exists to forbid.
-* **Their digests are not portable.** Re-run in a different directory and those two bytes
-  change while nothing about the plugin has. So the manifest carries a `portable` column,
-  and a comparison that treats all 15 alike would fail on two rows for a reason that is
-  about the filesystem. The other 13 are path-free and their digests travel.
-* **The redacted copy is evidence of the *shape*, not of the bytes.** It is committed with
-  the run directory replaced by `<run>`, so the parameter values and the key set can be
-  asserted while the digest column keeps the raw file's own hash.
+* **Their raw digests are not portable.** Re-run in a different directory and those two
+  bytes change while nothing about the plugin has. So the manifest carries a `portable`
+  column, and a comparison that treats all 15 alike would fail on two rows for a reason
+  that is about the filesystem. The other 13 are path-free and their digests travel.
+* **So every row carries a second digest.** #120 made the bar the port clears **bytes**,
+  which left these two with nothing to be compared against. `canonical_sha256` is the
+  digest after `_canonicalise`, and on a path-free file that function is the identity — so
+  the 13 portable rows have the two columns equal, which is the invariant
+  `tests/test_smfret_reference.py` asserts rather than trusting the column.
 
 WHAT IS WORTH MOST HERE
 =======================
@@ -37,7 +41,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import pathlib
 import re
 import struct
@@ -78,16 +81,47 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _redact(text: str, run: pathlib.Path) -> str:
-    """Replace the run directory with `<run>`, both slash spellings and JSON-escaped.
+def _forms(run: pathlib.Path) -> list[str]:
+    """Every spelling of the run directory a plugin output has been seen to carry.
 
+    Longest first, so the JSON-escaped form is consumed before the plain one it contains.
     `str.replace` rather than a regex, for `tools/zproject_reference.js`'s reason: a
     directory holding a regex metacharacter must not silently fail to redact.
     """
     forms = [str(run), str(run).replace("\\", "/"), str(run).replace("\\", "\\\\")]
-    for form in sorted(forms, key=len, reverse=True):
+    return sorted(forms, key=len, reverse=True)
+
+
+def _redact(text: str, run: pathlib.Path) -> str:
+    """Replace the run directory with `<run>`, both slash spellings and JSON-escaped."""
+    for form in _forms(run):
         text = text.replace(form, "<run>")
     return text
+
+
+def _canonicalise(data: bytes, run: pathlib.Path) -> bytes:
+    """`_redact` at the byte level, which is what makes an unportable digest portable.
+
+    [#120](https://github.com/aseeber/PyFiji/issues/120)'s answer to the two outputs whose
+    bytes move with the run directory. The rule is deliberately the *whole* rule — replace
+    the run directory, touch nothing else — so it can be restated in one sentence and
+    recomputed by anything that can read a file, with no HDF5 reader and no JSON parser.
+
+    The result is a digest input and **not a valid file of its own format**: the token is
+    shorter than the path it replaces, so an `.h5`'s internal offsets no longer describe
+    its contents. Nothing is meant to open it.
+
+    Measured on the `.h5` #79 produced: **two** fields carry paths, `spot-json-file` and
+    `spot-json-file-contents` — the latter being the finding JSON's verbatim text, which is
+    why one rule covers both files. Everything else in it (`target-traces`,
+    `source-traces`, `spots-fields`, `background-average-n-frames`) is path-free.
+
+    On a path-free file this is the identity, so `canonical_sha256 == sha256` for the 13
+    portable outputs and a test asserts exactly that rather than trusting the column.
+    """
+    for form in _forms(run):
+        data = data.replace(form.encode("utf-8"), b"<run>")
+    return data
 
 
 def build(run: pathlib.Path, stem: str) -> int:
@@ -103,15 +137,17 @@ def build(run: pathlib.Path, stem: str) -> int:
         portable = not _PATHISH.search(data)
         if not portable:
             unportable.append(suffix)
+        canonical = _canonicalise(data, run)
+        assert not _PATHISH.search(canonical), f"{suffix} is path-bearing after canonicalising"
         rows.append((stage, suffix, len(data), _digest(data),
-                     "yes" if portable else "no", why))
+                     "yes" if portable else "no", _digest(canonical), why))
 
     if missing:
         print(f"MISSING {len(missing)} of {len(MANIFEST)}: {' '.join(missing)}",
               file=sys.stderr)
 
     # -- the manifest -------------------------------------------------------------
-    lines = ["stage\tsuffix\tbytes\tsha256\tportable\tkept_because"]
+    lines = ["stage\tsuffix\tbytes\tsha256\tportable\tcanonical_sha256\tkept_because"]
     lines += ["\t".join(str(c) for c in r) for r in rows]
     (OUT / "output-manifest.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -123,17 +159,23 @@ def build(run: pathlib.Path, stem: str) -> int:
             assert not _PATHISH.search(data), f"{suffix} is path-bearing after all"
             (OUT / f"hel1{suffix}").write_bytes(data)
 
-    # -- the path-bearing JSON, redacted, with its raw digest recorded ------------
+    # -- the path-bearing JSON, canonicalised, so the artifact IS what the digest is of --
+    #
+    # This used to be re-dumped `sort_keys=True`, on the reasoning that the raw file's key
+    # order is Jackson's and carries no meaning. That is still true about the *meaning* and
+    # it stopped being the right artifact at #120: the bar is now bytes, so the order is a
+    # byte the port has to reproduce whether or not it means anything, and a sorted copy
+    # was the only record of the file and did not preserve it. Writing the canonical form
+    # verbatim makes the committed file's own `sha256` equal the manifest's
+    # `canonical_sha256`, which a reader can check with any digest tool.
     finding = run / f"{stem}_spotf_finding.json"
     if finding.exists():
-        raw = finding.read_bytes()
-        red = _redact(raw.decode("utf-8"), run)
-        assert not _PATHISH.search(red.encode("utf-8")), "redaction missed a path"
-        # Re-dumped sorted, so the committed copy is diffable — the raw file's key order
-        # is Jackson's and carries no meaning, and the digest above is the byte record.
-        obj = json.loads(red)
-        (OUT / "hel1_spotf_finding.redacted.json").write_text(
-            json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        canonical = _canonicalise(finding.read_bytes(), run)
+        assert not _PATHISH.search(canonical), "canonicalisation missed a path"
+        (OUT / "hel1_spotf_finding.canonical.json").write_bytes(canonical)
+        stale = OUT / "hel1_spotf_finding.redacted.json"
+        if stale.exists():
+            stale.unlink()
 
     # -- the `.traces` header, parsed rather than described ------------------------
     traces = run / f"{stem}.traces"

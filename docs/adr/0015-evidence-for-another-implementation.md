@@ -443,3 +443,67 @@ its entry is dropped — so the list cannot go stale in the quiet direction.
 The counts in *What #83 corrected on the way* are left as they were measured: 88 of 100 was true
 when it was written, and a record should show what it was decided on. The live numbers are
 `CONTEXT.md`'s and the test's.
+
+## Addendum, #120: the digest half of the port's claim, sized — and the unit is the stage
+
+[The bar the port has to clear against the reference: exact, or a stated
+tolerance](https://github.com/aseeber/PyFiji/issues/120), on
+[map #77](https://github.com/aseeber/PyFiji/issues/77). The #83 addendum's table gave a port
+*"a digest match against #79's reference run"* in one line. #79 has since been taken, and the
+line turned out to hide a question: **a digest match of what, against what input**. The
+findings are [`docs/wayfinder/the-bar.md`](../wayfinder/the-bar.md); this records what binds.
+
+**The unit is the stage, and therefore the bar is bytes.** Each of smFRETanalyzer's three
+stages is run against the reference's own input files — the chain is file-mediated, which
+`run.tsv` records rather than anyone inferring — and each output is compared by digest. That
+choice is what *makes* byte-equality available: run the pipeline end to end from `hel1.tif`
+instead and it is available for **3 of 15 outputs**, because 11 of them are downstream of
+TurboReg's affine fit, which [#84](https://github.com/aseeber/PyFiji/issues/84) established is
+not reproducible to its decimals. Per stage it is available for 13.
+
+So the `portable` column and the bar answer different questions — whether a digest travels
+between *machines*, and whether the *port* can reproduce those bytes — and reading the first
+as the second is what made the ticket's own premise wrong by a factor of four.
+
+**The one file with no bytes to compare gets a bar in the unit a byte is in.** `_mapping.json`
+is the fit; its bar is **188 of the reference's 199 spots on the same `(int)`** as TurboReg's
+map produces. Not a pixel tolerance, and the reason is measured: at this scale spot
+displacement has **no predictive power** over integer crossings — `SimpleITK` and `cv2` differ
+by 66% in px and tie exactly on crossings, and the scipy-only fit is worst on px and best on
+crossings. #84's px figures stay as evidence about the bar and stop being read as a ranking.
+
+**Every manifest row gains a `canonical_sha256`, from one rule.** Replace the run directory
+with a token, touch nothing else, digest. It makes the two path-bearing outputs comparable
+without an HDF5 reader or a JSON parser, and on a path-free file it is the identity — so the
+two digest columns agree on exactly the 13 portable rows, which is asserted in both directions
+rather than trusted. This is the *first* place this ADR's evidence has needed a **derived**
+digest rather than the file's own, and the rule is stated where the column is written because
+a digest whose definition lives only in prose is a digest nobody can recompute.
+
+**The verdict is a committed table, because a test may not import the port.**
+[ADR 0020](0020-python-plugin-contract.md)'s #98 addendum §1 forbids it outright. A comparison
+over a run *directory* imports nothing, which is not a loophole but the same fact as the bar
+being over outputs — and since a checkout has neither a port run nor `hel1.tif`, the tool
+measures where the data is and a committed verdict table is what the suite carries. That is
+the AFK-round idiom `menutree` and `tools/qt_origins.py` already use, applied to a target that
+is a program rather than a Windows API. [#126](https://github.com/aseeber/PyFiji/issues/126)
+builds it.
+
+**The thirty-first caution fires three times in one ticket, which is the pattern worth
+naming.** The two canonical digests were computed from the bytes they certify; the verdict
+table will be asserted by a test that can only confirm what the table says; and the structural
+tier restates counts the digests already contain. Each is a tautology until something
+independent agrees, and in all three cases the independent thing is the same: **re-running the
+producer**. What differs is the price — a Fiji launch for the reference, pure Python for the
+verdict table — and that price is the thing to record beside each claim, because it decides
+whether corroboration actually happens.
+
+### What this addendum does not decide
+
+- **Which fit the port takes.** All three serious candidates clear 188 of 199, so the bar does
+  not discriminate; #84's recommendation stands on its own reasoning.
+- **What a red row means.** Fix the port, record a divergence, or re-take the reference —
+  it depends on what moved, exactly as this ADR already qualifies a Pillow upgrade.
+- **`_mapping_qc_image.tif`.** Its blue channel is the warp, so it is downstream of the fit,
+  and whether `convertToGray8` quantises the difference away is unmeasured —
+  [#125](https://github.com/aseeber/PyFiji/issues/125), which needs `scipy` and no Fiji.
