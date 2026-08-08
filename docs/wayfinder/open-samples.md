@@ -278,7 +278,10 @@ this row moves none of them: no image, no window, no title, no preference. So *"
 observable matched"* is not available, and an assertion that nothing happened would pass
 against an empty method just as happily. The row is evidenced by decomposition into
 three parts instead, which is #48's own framing and now
-`tests/test_cache_samples.py`'s (65 tests):
+`tests/test_cache_samples.py`'s (70 tests — the repository's *own* size moved out to
+`tests/test_tracked_size.py` at
+[#117](https://github.com/aseeber/PyFiji/issues/117), where the pre-commit hook that
+enforces it lives):
 
 | part | ij1 | evidence |
 | --- | --- | --- |

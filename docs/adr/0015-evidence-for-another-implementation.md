@@ -186,9 +186,13 @@ neither, so the representation traps are the first reader evidence here that run
 laptop with no network and no Fiji install at all.
 
 **The repository figure stops being copied.** `tools/samples_survey.py` holds it once as
-`TRACKED_BYTES`, `tracked_bytes()` re-measures it from `git ls-tree`, and a test fails when
-the two drift more than 5% — so the next 606 KiB commit turns the suite red instead of
-quietly falsifying seven documents. The six other sites now either say "the repository" or
+`TRACKED_BYTES`, `tracked_bytes()` re-measures it from the **git index** (not `git ls-tree`,
+which is the previous commit — that function's docstring rejects it by name), and a test
+fails when the two drift more than 5% — so the next 606 KiB commit turns the suite red
+instead of quietly falsifying seven documents. Since
+[#117](https://github.com/aseeber/PyFiji/issues/117) a pre-commit hook asks the same
+question at the moment the index *is* the commit, because a suite run before `git add` was
+not the claim it read as. The six other sites now either say "the repository" or
 mark their number as the figure *at the time*, and **both derived multiples are gone**: a
 ratio is left to be computed rather than remembered, because it goes stale when either term
 moves. This is `CONTEXT.md`'s thirty-second caution applied to the thing that prompted it.
