@@ -85,10 +85,11 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: multiple ("eleven times the repository") was wrong with it. #60 took it to
 #: **8.19 MiB**.
 #:
-#: So the figure lives here, `tracked_bytes()` re-measures it, and
-#: `tests/test_cache_samples.py` fails when the two drift more than
+#: So the figure lives here, `tracked_bytes()` re-measures it, and both
+#: `tests/test_tracked_size.py` and a **pre-commit hook** fail when the two drift more than
 #: `TRACKED_TOLERANCE`. That is `CONTEXT.md`'s thirty-second caution applied to itself: a
 #: deferral needs a trigger that fires, and prose next to a number is not one.
+#: `tools/tracked_size.py` is the mechanism and the argument for its shape.
 #:
 #: **And it fired, at [#60](https://github.com/aseeber/PyFiji/issues/60)** — the first time
 #: since #58 built it. That ticket's references add ~545 KB (a 4620-row arrow sweep at
@@ -106,14 +107,15 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: (see below), so an untracked file is invisible to it — every full-suite run of #61 was
 #: green until `git add`, and the review that found it ran after staging. That is the
 #: function working as documented rather than a flaw, but it means *"the suite was green"*
-#: is not the same claim before and after staging, and a ticket that adds files should run
-#: the suite once more after adding them. Written here because this is where the reader
-#: with the failing assertion arrives.
+#: is not the same claim before and after staging. Six firings later that observation is
+#: what [#117](https://github.com/aseeber/PyFiji/issues/117) turned into a pre-commit hook,
+#: which is a moment neither claim can be made at the wrong side of.
 #:
 #: **And 8.69 MiB is now 7.3× smaller than the 63.0 MiB of samples**, not eleven times.
 #: The *derived multiple* is what went stale in seven places before #58; it is not restated
-#: in prose anywhere any more, and `test_the_samples_dwarf_the_repository` divides rather
-#: than quoting a figure — which is why this update touches one constant and no documents.
+#: in prose anywhere any more, and the numerator and this denominator are pinned by two
+#: separate tests rather than the ratio by one — which is why an update here touches one
+#: constant and no documents.
 #:
 #: **#69 moved it 5.4%**, which is over the tolerance below and so failed the suite exactly
 #: as designed. `docs/wayfinder/jar-plugins.tsv` is 400-odd lines of jar names and config
@@ -130,17 +132,12 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: Worth recording because of *when* it fired: #85's commit alone was inside the tolerance and
 #: the suite was green, and #86's second table crossed it. So this assertion is **cumulative**
 #: across tickets and the ticket that trips it is not necessarily the one that should be asked
-#: to justify itself. The note above about staging applies again and is now twice-proven: both
-#: tickets ran a full green suite before `git add`, because `tracked_bytes` reads the index.
+#: to justify itself.
 #:
-#: **#104 and #86 moved it 7.6% more**, to 11.07 MiB, and the staging
-#: habit above went unfollowed in between — so the figure is worth reading for that rather
-#: than for the bytes. #104 committed 2051 insertions including four reference assets, ran a
-#: green suite *before* `git add`, and left this assertion **red at `HEAD`** for the whole of
-#: the next ticket; #86's transcription pass found it there and fixed it on the way past. The
-#: docstring three paragraphs up predicted exactly this failure mode and predicting it was
-#: not enough, which is the argument for the habit being a step in the checklist rather than a
-#: note here: **run the suite once more after `git add`.**
+#: **#104 and #86 moved it 7.6% more**, to 11.07 MiB. #104 committed 2051 insertions
+#: including four reference assets, ran a green suite *before* `git add`, and left this
+#: assertion **red at `HEAD`** for the whole of the next ticket; #86's transcription pass
+#: found it there and fixed it on the way past.
 #:
 #: What the 7.6% bought, in two parts. #104: `roi-popup.tsv` plus its witness and env panes,
 #: the eight rows of the third menu surface and the measurement that settles which image they
@@ -149,36 +146,33 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: conversions, the coercion layer and 59 tests. Neither is specimen bytes; both are text that
 #: makes a command's whole observable diffable with no Fiji in the checkout.
 #:
-#: **#87 and #88 moved it 9.9% between them**, to 12.17 MiB — and *the staging habit went
-#: unfollowed a third time*, which is the part worth recording. #87's commit alone was a 6.6%
-#: move and left this assertion **red at `HEAD`**; #88's suite run found it there, three
-#: paragraphs of prediction and one worked example later. So the habit is not landing as a
-#: note, and the honest reading is that it needs to be mechanical: either a hook, or the
-#: figure re-measured as part of the commit rather than before it. Until then, **run the suite
-#: once more after `git add`** is the fourth time of asking.
+#: **#87 and #88 moved it 9.9% between them**, to 12.17 MiB. #87's commit alone was a 6.6%
+#: move and left this assertion **red at `HEAD`**; #88's suite run found it there.
 #:
 #: What the 9.9% bought, in two parts, and neither is specimen bytes. #87: 546 reference rows
 #: of ij1's own Gaussian blur (135 KB) plus about 3,200 lines of transcription, prose and
 #: tests. #88: 734 rows of its own three-dimensional filters (178 KB) plus about 3,000 more
 #: for `Filters3D`, `StackProcessor`, `ArrayUtil` and `ImageStack` — which between them are
 #: the five `Process ▸ Filters` rows a click can now run.
-#: **#94 moved it 9.8% on its own**, to 13.36 MiB, and this time the habit *was* followed —
-#: the figure below was re-measured **after** `git add`, which is the fifth time of asking and
-#: the first time it was not the next ticket's suite that found it. What the 9.8% bought is
+#:
+#: **#94 moved it 9.8% on its own**, to 13.36 MiB, and it is the first firing a ticket's own
+#: session caught rather than the next one's. What the 9.8% bought is
 #: two reference tables rather than one: 525 rows of `Image ▸ Duplicate...`'s four windowless
 #: doors (169 KB) and 20 of its **modal** door in a second table, because a JVM that has
 #: already disposed an AWT dialog is not a clean host for a modal one — plus about 3,000 lines
 #: of transcription for `Duplicator`, `Overlay`, `ImageProcessor.crop` and the `Roi` position
 #: fields ADR 0007 §6's account was missing.
-#: **#93 moved it 6.1%**, to 14.18 MiB, and the habit held again — the suite was run after
-#: `git add` and this assertion is what it caught, on its own, exactly as #61 said it would.
-#: 572 KB across thirteen files, and **half of it is one table**: `new-image-reference.tsv` is
+#:
+#: **#93 moved it 6.1%**, to 14.18 MiB, caught by this assertion on its own and in its own
+#: ticket, exactly as #61 said it would. 572 KB across thirteen files, and
+#: **half of it is one table**: `new-image-reference.tsv` is
 #: 281 KB of 934 rows at 44 columns, because `ij.gui.NewImage` is four bit depths times five
 #: fills times seven shapes times three slice counts before any of the five `IJ.createImage`
 #: doors are asked. The rest is 61 KB of transcription for `NewImage` itself, 70 KB of Nashorn
 #: probe, 62 KB of tests, and 19 KB for the two modules a *seedable* noise fill turned out to
 #: need — `java_random` and `strict_math`, the latter being fdlibm's `__ieee754_log` because
 #: `StrictMath`'s contract names it and Python's `math.log` disagreed on 4 of 132 patterns.
+#:
 #: **And at #108 it fired for something no single ticket did**, which is new and is a property
 #: of a *tolerance* rather than of any ticket. The 14.18 MiB above is exactly `f50cb8a`, and the
 #: 5% band was crossed five commits later by an accumulation nobody could have reported:
@@ -222,14 +216,19 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: command. Not specimen bytes; the first evidence here that the placement code survives a
 #: platform window.
 #:
-#: **And the staging habit went unfollowed for the sixth time of asking**, which is worth more
-#: than the bytes. #115's full suite was green because it ran before `git add`, and #83's found
-#: this red at `HEAD` one ticket later — the #104 shape exactly, after #94 and #93 had both held.
-#: Six askings, five paragraphs of prediction and two worked examples have not made it
-#: mechanical, so the honest conclusion is that **a note cannot**: see
-#: [#117](https://github.com/aseeber/PyFiji/issues/117), which is a hook or a `--check` over the
-#: index rather than a seventh restatement. Nothing above is deleted until that lands, because a
-#: history of firings is what makes the ratchet legible.
+#: **#115 is the last firing a note was responsible for.** Its full suite was green because it
+#: ran before `git add`, and #83's found this red at `HEAD` one ticket later — the #104 shape
+#: exactly. That was the sixth session to report a suite it had run on the wrong side of
+#: `git add`, and [#117](https://github.com/aseeber/PyFiji/issues/117) took six for proof
+#: that no seventh restatement would have worked either:
+#: the check now runs from a **pre-commit hook**, where the index it reads *is* the commit
+#: being made. `tools/tracked_size.py` holds the mechanism and argues its shape against the
+#: two alternatives; `tests/test_tracked_size.py` fails if this checkout has not installed it.
+#:
+#: The firings above stay, because a history of them is what makes a ratchet legible. The six
+#: paragraphs that asked a session to *"run the suite once more after `git add`"* have gone —
+#: a note that has been ignored six times is not documentation, and beside a working check it
+#: would be misleading about what enforces what.
 TRACKED_BYTES = 16_686_767
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what

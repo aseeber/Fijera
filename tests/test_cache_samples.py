@@ -672,39 +672,16 @@ def test_the_table_totals_the_size_that_kept_it_out_of_the_repository():
     the repository"*, which was 63.0/5.8 when #48 measured it and 63.0/7.66 by
     [#58](https://github.com/aseeber/PyFiji/issues/58) — a derived figure that goes stale
     whenever either term moves, in the one place a reader would trust it most. The
-    numerator is pinned below and the denominator has its own test; the ratio is left to be
-    computed rather than remembered.
+    numerator is pinned below and the denominator has its own test — in
+    `tests/test_tracked_size.py`, since
+    [#117](https://github.com/aseeber/PyFiji/issues/117) gave the ratchet around it a
+    pre-commit hook and a home. The ratio is left to be computed rather than remembered.
 
     Pinned exactly rather than as a range: it is a property of 36 files whose digests
     are committed beside it, so a wobble here means one of them changed upstream and
     that is a finding, not a tolerance.
     """
     assert sum(int(row["bytes"]) for row in DIGESTS) == 66_067_704
-
-
-def test_the_repositorys_own_tracked_size_still_matches_what_the_documents_divide_by():
-    """The denominator, re-measured — CONTEXT.md's **thirty-second** caution on itself.
-
-    Seven documents divided by *"a 5.8 MiB repository"* and none of them re-measured it, so
-    when [#58](https://github.com/aseeber/PyFiji/issues/58) added 606.2 KiB of specimens the
-    figure had already been wrong for three tickets and two *derived* multiples were wrong
-    with it. Prose beside a number is not a trigger; this is.
-
-    A tolerance rather than an equality, because the point is not the exact byte count — it
-    is whether the arguments built on the figure still hold. 5% lets an ordinary commit
-    through and catches a change of #58's size (+8%). When it fires, re-measure with
-    `samples_survey.tracked_bytes()` and update `TRACKED_BYTES` *and* every document that
-    quotes it; the docstring on that constant lists them.
-    """
-    measured = ss.tracked_bytes()
-    if measured is None:
-        pytest.skip("not a git checkout, so the tracked size cannot be measured")
-    drift = abs(measured - ss.TRACKED_BYTES) / ss.TRACKED_BYTES
-    assert drift <= ss.TRACKED_TOLERANCE, (
-        f"the repository is {measured} bytes ({measured / 1048576:.2f} MiB) against a "
-        f"recorded {ss.TRACKED_BYTES} ({ss.TRACKED_BYTES / 1048576:.2f} MiB) — "
-        f"{drift:.1%} drift. Every 'X against the repository' argument divides by this; "
-        f"see samples_survey.TRACKED_BYTES for the list to update.")
 
 
 def test_the_table_says_what_agreed_with_it():
