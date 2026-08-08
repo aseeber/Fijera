@@ -155,6 +155,12 @@ _PLUGIN_CONFIG = """\
 # Provenance goes in `#` comments, which is where 86 of this install's 94 plugins.config
 # files put it and what ADR 0020's #98 addendum documents instead of inventing a key.
 # Author: this repository. Licence: the repository's.
+#
+# And so does a dependency — 19 of those 94 carry a `Requires:` line, two of them naming
+# other plugins rather than a host version. ADR 0020's #119 addendum refuses the fourth
+# key on the same ground as the provenance one, so this line is here to be *ignored*:
+# nothing below it is conditional on anything it names.
+# Requires: ImageJ 1.54p, a_plugin_nobody_has
 Plugins>Fixture Plugin, "Plugin One", rows.One
 Plugins>Fixture Plugin, "Plugin Two[Y]", rows.Two
 Plugins>Fixture Plugin, "-"
@@ -238,7 +244,10 @@ EXPECTED = {
     "plugin_modules": 2,        # helper.py and rows.py; one cannot witness an import
     "plugin_leaves": 5,         # rows the arm adds — the separator is not one
     "plugin_separators": 1,
-    "plugin_skipped": 6,        # 5 `#` lines, one of them bare, and `ab`
+    "plugin_skipped": 12,       # 11 `#` lines, two of them bare, and `ab`. Six of the
+                                # eleven arrived with ADR 0020's #119 addendum, and one is
+                                # a `Requires:` naming a plugin nobody has — a dependency
+                                # this fixture declares in order to be ignored.
     "plugin_absent": 1,         # a declaration naming a class that is not there
     "plugin_submenus": 2,       # `Fixture Plugin` declared, `Fixture_Plugin` derived
 }

@@ -65,6 +65,34 @@ plugins do. PyFiji never parses them — there is no key for any of it, delibera
 that is where a reader looks, and 86 of one install's 94 `plugins.config` files already do
 it.
 
+### What you need
+
+Say what your plugin needs in a `# Requires:` comment. There is no key for it and PyFiji
+does not read it — the audience is the person installing your plugin:
+
+```
+# Requires: ImageJ 1.54p, TurboReg, h5py
+```
+
+That is a convention rather than an invention: **19 of one install's 94 `plugins.config`
+files already carry a `Requires:` line**, and two of them name other plugins rather than a
+host version — `panorama_` asks for `mpicbg.jar 0.5b panorama`, `Volume_Calculator` for
+`Fiji, AnalyzeSkeleton, Skeletonize3D, ImageViewer`. Name whatever you need, in one list:
+another plugin, a Python package, a version. PyFiji draws no line between them because it
+reads none of them.
+
+**A version number here is not a promise PyFiji makes back.** Seventeen of those nineteen
+lines name ImageJ and a version, and PyFiji does not read that number, does not gate the
+load on it, and does not undertake to match it. There is no PyFiji version for you to name
+either — what a piece of ported code was written against belongs in that code's own
+docstring, which is where this repository keeps it.
+
+**Nothing you name changes what happens.** Your rows go on the bar whether or not what you
+need is installed, and the failure arrives on the click, in the words of whatever was
+missing — see [§4](#4-when-something-is-wrong). PyFiji declining to show a plugin on the
+strength of a claim in a file would mean refusing something Fiji would have run, and
+declining to *read* the claim is what keeps that impossible rather than merely unwise.
+
 ---
 
 ## 2. The code
@@ -188,14 +216,20 @@ thread that has no options set. A click has a display anyway.
 | --- | --- |
 | declared a class that is not there | the row appears; clicking it says `Plugin or class not found: "rows.Whatever"` |
 | your module raises while importing | the row appears; clicking it logs your traceback |
+| you import something that is not installed | the row appears; clicking it logs `ModuleNotFoundError: No module named 'h5py'` — the name you asked for, not PyFiji's |
 | declared a label some other row already has | your row is not added, and the log says which label collided |
 | put `pyfiji.config` in `plugins/` itself | ignored, with a log line — one declaration per plugin, inside the plugin |
 | put it two directories deep | not found; PyFiji looks exactly one level under `plugins/` |
 | dot in the directory name | no rows, with a log line saying why |
 
-The first two only surface on the click, and that is a consequence of PyFiji never executing
-your code to build a menu. The last four are reported at startup, because they produce no
-row and there would be nothing to click.
+The first three only surface on the click, and that is a consequence of PyFiji never
+executing your code to build a menu. The last four are reported at startup, because they
+produce no row and there would be nothing to click.
+
+**A missing dependency is a missing import and nothing more special than that.** It is not
+dressed up as `Plugin or class not found`, which means the class you declared was absent —
+your `import h5py` failing says so in `h5py`'s own words, so the message names the gap
+rather than the row.
 
 **Nothing you declare can replace an existing row.** Plugins are read after everything else,
 so if your label is already taken, the existing row keeps it.
@@ -210,6 +244,7 @@ so if your label is already taken, the existing row keeps it.
 # Blobs — © 2026 Somebody. MIT.
 # Author: somebody@example.org
 # Version: 1.2
+# Requires: ImageJ 1.54p, numpy
 Plugins>Blobs, "Count Blobs...", count.CountBlobs
 Plugins>Blobs, "-"
 Image>Adjust, "Blob Threshold...", count.CountBlobs("threshold")
@@ -242,4 +277,6 @@ class CountBlobs:
         IJ.show_status(f"{count} blobs")
 ```
 
-Three rows, one class, two modules, no registration and no build step.
+Three rows, one class, two modules, no registration and no build step. The `Requires:` line
+says `numpy` because `scoring` imports it; PyFiji does not read that line, and if `numpy`
+were absent the rows would still appear and the click would say so in `numpy`'s words.

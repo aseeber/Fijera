@@ -856,8 +856,9 @@ follows is what the build had to *choose*, and three things it measured that rea
 not have settled.
 
 The arm is `src/pyfiji/plugins.py`, the third-party document §195 asked for is
-[`docs/plugins.md`](../plugins.md), and `tests/test_plugins.py` holds 33 assertions across a
-temporary install per test and the committed synthetic one.
+[`docs/plugins.md`](../plugins.md), and `tests/test_plugins.py` holds 38 assertions across a
+temporary install per test and the committed synthetic one. (Written as 33 mid-build and
+corrected under the #119 addendum, which takes it to 40.)
 
 ### 1. The arm lives outside `ij1/`, and it runs last — which is the whole of the registry story
 
@@ -1040,3 +1041,159 @@ names, and a test asserts they name the same three. A label with **no** table en
 - **Whether a plugin directory may be a wheel, a zip, or a `pip`-installed package.** §1
   chose a directory and the Considered options rejected an archive; nothing here reopens it,
   and `PACKAGE`'s private parent is the seam a later answer would move.
+
+---
+
+## Addendum, #119: a declared dependency is a comment, and the fourth key is refused on the third's argument
+
+[Whether `pyfiji.config` declares a dependency PyFiji cannot satisfy, and what the host does
+about it](https://github.com/aseeber/PyFiji/issues/119) is the last of the format questions,
+and it is the fourth key in a row to be refused. What makes this one different is that the
+refusal is not a judgement about grammar: **a convention for exactly this already exists in
+the format, and third parties already use it.**
+
+### 1. `# Requires:` is measured, not invented
+
+Read out of this install's 101 jars, of which 94 carry a `plugins.config`:
+
+| | configs |
+| --- | --- |
+| carry a `plugins.config` | 94 |
+| whose config carries a `Requires:` line | **19** |
+| naming ImageJ or ImageJA **and a version** | 17 |
+| naming **other plugins** | 2 |
+| naming a language-level library | 0 |
+
+The two that name other plugins are the interesting ones, because they are the shape this
+ticket was written about. `panorama_-3.0.2.jar` asks for *"ImageJA 1.43b, mpicbg.jar 0.5b
+panorama"*; `Volume_Calculator-2.0.3.jar` asks for *"Fiji, AnalyzeSkeleton, Skeletonize3D,
+ImageViewer"*. So **a plugin declaring that it needs another plugin is already expressible in
+`plugins.config` as it stands**, by a convention two third parties on this desktop use today.
+
+It is prose. No two of the nineteen agree on a grammar — `ImageJ` and `ImageJA`, a bare name
+and a name with a version, `mpicbg.jar 0.5b panorama` running a jar, a version and a word
+together in one field. ij1 parses none of it (`Menus.java:749` drops every `#` line before
+anything looks at it), which is exactly the property that let it stay this loose.
+
+### 2. `pyfiji.config` gains no dependency field, and this is §3's argument a second time
+
+The reasoning is [the #98 addendum §3](#3-pyfijiconfig-gains-no-provenance-field-because-the-format-already-carries-provenance)'s,
+transplanted whole: the format is `plugins.config`'s (§3), `plugins.config` already has the
+mechanism, and inventing a key would break §3's promise in order to reach a convention that
+already exists. The provenance field fell to a measured 86 of 94; this one falls to a
+measured 19 of 94, which is a thinner majority and the same argument, because the question is
+whether the *mechanism* exists rather than how popular it is.
+
+**Four keys have now been refused, and they did not all fail for the same reason** — which is
+worth stating, because "PyFiji refuses keys" is not a principle and should not become one:
+
+| key | why it failed |
+| --- | --- |
+| provenance ([#98](https://github.com/aseeber/PyFiji/issues/98)) | the format already carries it, and §4 gave it no consumer |
+| headless ([#101](https://github.com/aseeber/PyFiji/issues/101)) | the state is a property of a *run*, not of a *command*, so a command could not declare it |
+| API version ([#102](https://github.com/aseeber/PyFiji/issues/102)) | its consumer was real, but there is no version to name and gating would refuse a plugin Fiji would run |
+| dependency (this) | the format already carries it — **and** the consumer that would have justified it is the one #102 refused |
+
+The fourth is the first to fail on *two* of the three grounds at once, which is why it needed
+no new argument. #98 left it open on the reasoning that a dependency field *would* have a real
+consumer, unlike provenance; #102 then established that having a consumer no longer saves a
+key, because the consumer it would have — PyFiji deciding whether to load — is
+[ADR 0005](0005-fiji-window-target.md)'s forbidden direction.
+
+### 3. Declining at discovery is unreachable, which is stronger than declining to do it
+
+The ticket asked which of the mechanism's two demonstrated behaviours a declared dependency
+would get: *show the rows and let the click fail*, which a broken import gets, or *decline the
+plugin at discovery*, which a dotted directory name gets. **The question dissolves once §2 is
+answered.** Nothing parses the line, so there is no branch that could refuse — the second
+behaviour is not rejected, it is unreachable.
+
+That distinction is the point rather than a technicality. Declining at discovery would mean
+PyFiji refusing to show a row on the strength of a claim in a file, and a claim in a file is
+not a measurement: a plugin may name a dependency it no longer uses, or fail to name one it
+does. *Not reading the claim* is a guarantee; *reading it and choosing not to act* would be a
+policy, and policies acquire exceptions.
+
+### 4. The unit is anything the plugin names, because the failure surface already is
+
+The ticket asked whether *a Java plugin* is the right unit, given that
+[#78](https://github.com/aseeber/PyFiji/issues/78) sends 97 of smFRETanalyzer's 159 call
+sites to `scipy` / `skimage` / `h5py`. It is not, and the reason is measured rather than
+tidy-minded: the host's answer for a missing dependency is already uniform. A click on a row
+whose module cannot import gives `ModuleNotFoundError: No module named 'turboreg'` and
+`ModuleNotFoundError: No module named 'h5py'` in the same words, through the same line.
+
+A field naming only Java dependencies would have drawn a distinction the failure path does
+not draw. `docs/plugins.md` therefore says *name whatever you need, in one list* — another
+plugin, a Python package, a version — **and PyFiji draws no line between them because it
+reads none of them.**
+
+### 5. The example carries a version line, and says what PyFiji does not do with it
+
+Seventeen of the nineteen `Requires:` lines name ImageJ and a version, so a document that
+showed only dependency names would be documenting a tidied convention rather than the one
+that exists. `docs/plugins.md` shows `# Requires: ImageJ 1.54p, TurboReg, h5py` and states,
+next to it, that PyFiji does not read that number, does not gate the load on it, and does not
+undertake to match it — with #102's finding that there is no PyFiji version for a third party
+to name either.
+
+This is the one place this addendum could have quietly re-opened #102. A published contract
+that displays a version field without disclaiming it is an implied promise, and the disclaimer
+belongs beside the example rather than three sections away, because the reader tempted to rely
+on it is the one reading the example.
+
+### 6. A missing dependency's only surface is stderr, and that is the log window's problem
+
+Measured by clicking real rows on a real install: `Executer.run`'s recovery clears the status
+bar (`:75`) and sends the traceback to `IJ.log`, whose sink is `main_window._log`, which is
+`print(s, file=sys.stderr)`. ij1 opens a `TextWindow("Exception")` there. So the answer a user
+gets today for a missing dependency is **invisible to anyone who launched PyFiji from a
+shortcut** — as is `Plugin or class not found`, and as is every discovery-time log line the
+#99 addendum §4 built.
+
+**This addendum fixes none of it, deliberately.** The finding is not plugin-specific: every
+command's exception traceback is equally dark, and giving one exception class a status-bar
+sentence would make the surface less uniform rather than more. It sharpens map
+[#77](https://github.com/aseeber/PyFiji/issues/77)'s standing log-window patch, which already
+holds the question of whether the host owes a window, and it is a third thing waiting on that
+answer rather than a new question.
+
+The contrast that makes it concrete: a plugin reaching a **named PyFiji refusal** — smFRET's
+`IJ.getDirectory("temp")`, which it needs twice — gets *"Refused: `IJ.getDirectory('temp')`
+needs the `java.io.tmpdir` system property…"* on the **status bar**, because
+`report_shortfall` writes there. One channel a user sees, one they do not, decided by which
+kind of gap was hit.
+
+### 7. The ticket's own case dissolved: TurboReg is the reference's dependency, not the port's
+
+The ticket opens *"TurboReg is the case and it will not be the last"*. On inspection it is not
+the case at all. [#80](https://github.com/aseeber/PyFiji/issues/80) settled that TurboReg's
+source is **never read** and the affine comes from Thévenaz et al. (1998) plus measured
+output, so the ported smFRET **replaces** TurboReg rather than calling it. Its `# Requires:`
+line will name `numpy`, `scipy`, `skimage` and `h5py`, and not TurboReg.
+
+TurboReg remains a dependency of [#79](https://github.com/aseeber/PyFiji/issues/79)'s
+reference run, which is Fiji's side of the comparison and always was — which is why
+`TurboReg_-2.0.1.jar` sits in the desktop's `plugins/` and must not be committed. The two
+facts have different audiences and different homes:
+
+- **what the port was written against** goes in [ADR 0015](0015-evidence-for-another-implementation.md)'s
+  `PORT` docstring, where #83 put it and where #102 sent the API-version fact — it is read by
+  someone reading the code;
+- **what has to be installed for it to run** goes in the `# Requires:` comment — it is read by
+  someone installing it.
+
+They do not overlap, and the case that prompted this ticket belongs to neither: it belongs to
+the reference.
+
+### 8. What this does not decide
+
+- **Whether the host owes a Log window.** §6 sharpens map #77's fog patch and answers none of
+  it.
+- **What a plugin gets below the command level** stays
+  [#96](https://github.com/aseeber/PyFiji/issues/96)'s.
+- **Whether a future PyFiji version number exists to be named.** #102 refused the key because
+  there is none; if one is ever minted, the `# Requires:` convention already has somewhere to
+  put it and this addendum's §5 disclaimer is what would need revising.
+- **Nothing about `plugins.config`'s grammar.** The format is unchanged and remains ImageJ's;
+  §3's promise has now survived four attempts on it.
