@@ -249,9 +249,13 @@ deeper.
 
 ij1's runner is written against a **mutable** `ImageProcessor`: `ip.snapshot()`,
 `ip.setRoi(roi)`, `ip.getMask()`, `ip.setPixels(i, fp)`, `ip.reset(mask)`.
-[ADR 0007](../adr/0007-image-data-model.md) declined that object, and #96 is open on what a
-class below the command level gets instead. #106 does not decide that; it takes the shape the
-four transcribed filters already have and makes it the mechanism's interface:
+[ADR 0007](../adr/0007-image-data-model.md) declined that object, and #96 was open on what a
+class below the command level gets instead. #106 did not decide that, and #96 has since
+answered it without moving anything here: a caller gets free functions over numpy, and the only
+mechanisms PyFiji builds below the command level are the ones that decide a byte an output
+carries (ADR 0020's #96 addendum, [`plugin-mechanisms.md`](plugin-mechanisms.md)). So this
+section takes the shape the four transcribed filters already have and makes it the mechanism's
+interface:
 
 ```
 setup(arg, imp) -> flags

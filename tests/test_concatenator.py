@@ -714,8 +714,10 @@ def test_the_row_runs_and_nothing_about_it_refuses_by_name():
     """`Concatenator implements PlugIn`, so ADR 0008's protocol fits and no runner is owed.
 
     The first of the ten rows built since #86 that raises **nothing** on any click: #87's and
-    #89's wait on `PlugInFilterRunner`, #88's refuses a multi-channel hyperstack, #90's has
-    four arms that name a class.
+    #89's waited on `PlugInFilterRunner` when this was written and #106 has since built it, so
+    both now wait on a dialog instead — `MECHANISM_GAPS` is the live answer and this sentence
+    deliberately does not restate it. #88's refuses a multi-channel hyperstack, #90's has four
+    arms that name a class.
 
     This test used to re-assert `len(MECHANISM_GAPS) == 3`, which is not a fact this ticket
     owns and which #95 broke by adding two entries that have nothing to do with `Concatenator`.

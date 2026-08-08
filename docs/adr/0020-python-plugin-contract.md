@@ -852,8 +852,11 @@ invariant over whatever the package binds, so a module added later is covered by
   argument and what else moved with it.
 - **Publishing `pyfiji` as a package**, and any versioning policy that would come with it. §2
   decides what the promise attaches to, not how PyFiji would ship.
-- **Whether a plugin may open a *refused* arm** — `IJ.getDirectory("temp")` is #96's one-line
-  decision and §6 only makes the refusal catchable, not permitted.
+- **Whether a plugin may open a *refused* arm** — §6 only makes the refusal catchable, not
+  permitted. This deferred `IJ.getDirectory("temp")` to #96, which found the question had no
+  case behind it: the port needs that arm **zero** times, because #119 put TurboReg on the
+  reference's side and #80 left `saveTempImageFile` unported. The general question is
+  undecided; the example that motivated it is gone.
 
 ## Addendum, #99: the mechanism is built, and every decision it needed was already here
 
