@@ -543,6 +543,69 @@ def test_a_comment_line_is_dropped_even_when_it_holds_a_quoted_label(tmp_path):
     assert [i.label for i in menus.find_menu("Plugins > Commented").items] == ["Live Row"]
 
 
+def test_a_requires_line_is_read_by_nobody_and_gates_nothing(tmp_path):
+    """[#119](https://github.com/aseeber/PyFiji/issues/119)'s decision, made falsifiable.
+
+    `# Requires:` is the convention `docs/plugins.md` now documents — **19 of this
+    install's 94 `plugins.config` files already carry one**, and two of them name other
+    plugins rather than a host version. The decision is that PyFiji reads none of it, and
+    the only way to say that in a test is to declare a dependency that is *definitely*
+    absent and watch the rows go on the bar anyway.
+
+    The alternative — decline the plugin at discovery — is not rejected here so much as
+    **unreachable**: nothing parses the line, so there is no branch that could refuse. That
+    matters because declining would mean PyFiji refusing to show something Fiji would have
+    run, which is [ADR 0005](../docs/adr/0005-fiji-window-target.md)'s forbidden direction,
+    and *not reading the claim* is a stronger guarantee than deciding not to act on it.
+    """
+    IJ.logs.clear()
+    added = _install(tmp_path, {
+        "plugins/needy/pyfiji.config": """\
+            # Requires: ImageJ 1.54p, TurboReg, a_library_nobody_has
+            Plugins>Needy, "Row One", m.C
+            Plugins>Needy, "Row Two", m.C
+            """,
+        "plugins/needy/m.py": "class C:\n    def run(self, a): return 1\n"})
+
+    assert added == 2, "both rows, with three unsatisfiable dependencies declared"
+    assert [i.label for i in menus.find_menu("Plugins > Needy").items] == \
+        ["Row One", "Row Two"]
+    assert IJ.logs == [], (
+        "silent: a `Requires:` line is a comment, and the reader has no opinion about it")
+    # And the line did not become a row, which is what separates *ignored as a comment*
+    # from *parsed and found harmless*.
+    assert not any("Requires" in label for label in menus.get_commands())
+
+
+def test_a_dependency_imported_inside_run_fails_at_the_same_place(tmp_path):
+    """The deferred half of the same surface, and it is a different line of `Executer.run`.
+
+    `docs/plugins.md`'s table promises one answer for *you import something that is not
+    installed*, but a plugin can do that at either of two moments: while its module is
+    imported (`factory()`, `:354`) or inside `run` (`plugin.run(arg)`, `:363`). #99 pinned
+    the first. Both land in ij1's `catch (Throwable)` and both name the missing module,
+    which is what makes the table's single row honest.
+    """
+    _install(tmp_path, {
+        "plugins/late/pyfiji.config": """\
+            # Requires: a_library_nobody_has
+            Plugins>Late, "Late Import", m.C
+            """,
+        "plugins/late/m.py": """\
+            class C:
+                def run(self, arg):
+                    import a_library_nobody_has
+                    return a_library_nobody_has.thing()
+            """})
+    IJ.logs.clear()
+    IJ.last_error_message = None
+    executer.run("Late Import")
+
+    assert IJ.last_error_message is None, "still not `Plugin or class not found`"
+    assert any("a_library_nobody_has" in line for line in IJ.logs), IJ.logs
+    assert any(line.startswith("Exception") for line in IJ.logs), IJ.logs
+
+
 def test_a_plugin_may_be_a_plug_in_filter_and_the_runner_takes_it(tmp_path):
     """A consequence of the entry shape rather than a decision.
 

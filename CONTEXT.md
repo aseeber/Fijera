@@ -306,6 +306,33 @@ for the one sentence it can be answered with that is *not* a refusal —
 `Plugin or class not found`, ij1's words, because a declared module that will not import is
 an accident rather than a ruling.
 
+**Dependency** — a word doing **four** jobs across this map, and
+[#119](https://github.com/aseeber/PyFiji/issues/119) turned on the difference between two
+of them. Its own opening sentence — *"TurboReg is the case"* — was wrong for exactly that
+reason.
+
+1. **A plugin's declared dependency** — a `# Requires:` line in `pyfiji.config`. Prose in a
+   `#` comment, the convention 19 of this install's 94 `plugins.config` files already use.
+   **Read by nobody**: not ij1, not PyFiji. Its audience is the person installing the
+   plugin, and it gates nothing (ADR 0020's #119 addendum).
+2. **A port's runtime dependency** — what its modules actually `import`: `numpy`, `h5py`.
+   Missing one is a `ModuleNotFoundError` on the **click**, in that module's own words,
+   which is deliberately *not* `Plugin or class not found`.
+3. **A reference's dependency** — what the *Fiji* side of a comparison needs to produce the
+   run PyFiji is measured against. `TurboReg_-2.0.1.jar` is this and only this: the ported
+   smFRET **replaces** TurboReg rather than calling it
+   ([#80](https://github.com/aseeber/PyFiji/issues/80) — the source is never read, the
+   affine comes from Thevenaz et al. 1998 and measured output), so TurboReg is sense 3 and
+   never sense 2. It lives on the desktop and must not be committed.
+4. **PyFiji's own** — what the package installs to run at all. Not a plugin's business and
+   not promised to one; see **Promised name**.
+
+**Senses 1 and 2 answer to different readers, and 3 is not the host's problem at all.** What
+a port was *written against* is a fourth thing again and has its own home — ADR 0015's
+`PORT` docstring — because it is evidence rather than a requirement. Conflating 2 with 3 is
+what made a Java plugin look like the unit a declaration should name; it is not, and the
+declaration names whatever the plugin needs without distinguishing.
+
 **Read live / vendored** — where a menu row's *input data* comes from.
 **Read live** is out of the ImageJ directory at startup: the 94 `plugins.config` files,
 the 36 `.lut` files, the `macros/` listing, and `StartupMacros.fiji.ijm`. **Vendored** is

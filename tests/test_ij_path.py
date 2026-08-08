@@ -516,6 +516,12 @@ def test_the_plugin_directory_holds_what_the_plugin_reader_will_be_asked_to_find
     # directory for and the one thing a single-module fixture could not witness.
     assert "from . import helper" in tree[f"plugins/{fx.PLUGIN_DIR}/rows.py"].decode()
 
+    # **And the declaration names a dependency nobody has**, per ADR 0020's #119 addendum.
+    # It is here to be *ignored*: `plugin_leaves` above is unconditional, so this file
+    # asserts in the same breath that the line exists and that it changes nothing. The
+    # reader's side is `tests/test_plugins.py`, where all five rows install regardless.
+    assert "# Requires: ImageJ 1.54p, a_plugin_nobody_has" in text
+
 
 def test_the_plugins_own_py_files_are_also_in_ij1s_macro_scan():
     """TIER 2. **ADR 0020 §2's discriminator, with both readings of the same bytes
