@@ -1,13 +1,12 @@
-# Both jars are installed and the specimen has arrived; what is left is one interactive run
+# The reference run is taken, and it never needed an operator
 
 The runbook for [The Java plugin's own output on the lab's data, as the reference the port
 answers to](https://github.com/aseeber/PyFiji/issues/79) — the reference
 [Milestone 4](https://github.com/aseeber/PyFiji/issues/77)'s port is asserted against.
 
-Everything here was settled **without launching Fiji**, so `IJ_Prefs.txt` was never at risk —
-including installing both jars, which were verified out of process. What remains is steps 4
-and 5, and they are an interactive run rather than a discovery: every parameter value, every
-output filename and every hazard is pinned below.
+**All five steps are done and the reference is
+[`smfret-reference/`](smfret-reference/README.md).** Every launch here was AFK and
+`IJ_Prefs.txt` came back byte-identical from each one.
 
 ## Status
 
@@ -16,8 +15,23 @@ output filename and every hazard is pinned below.
 | 1. Obtain the specimen (Google Drive) | **done** — `hel1.tif`, granted by the plugin's author, digest below |
 | 2. Obtain and install the plugin jar | **done** — installed and verified, digest below |
 | 3. Obtain and install TurboReg 2.0.1 | **done** — installed and verified, digest below |
-| 4. Run the three stages | **takeable** — needs a human at the keyboard; read *Hazards* first |
-| 5. Record the 15 outputs | blocked on 4; the manifest is already pinned |
+| 4. Run the three stages | **done** — AFK, no dialogs; `tools/smfret_reference.js` |
+| 5. Record the 15 outputs | **done** — [`smfret-reference/`](smfret-reference/README.md) |
+
+**The interactive run this runbook planned for was not needed, and that is the find.** Every
+`@Parameter` on all three commands is a `File` or a boxed number — there is no `Dataset` and
+no open image, because `inputImageName` is a `File` with `style="open"`. So SciJava's
+`CommandService.run(class, true, map)` with **all 18 inputs supplied** leaves the input
+harvester nothing to ask for and **no dialog opens**: measured, with a daemon watching for
+one through the whole launch and reporting `none` at every stage. Which means the run is
+re-takeable in two commands rather than being somebody's afternoon —
+`measuring.md`'s [#110](https://github.com/aseeber/PyFiji/issues/110) rule about a reference
+nobody can re-take, satisfied by accident of the plugin's own parameter types.
+
+```
+ImageJ-win64.exe -- --allow-multiple --run tools/smfret_reference.js
+python tools/smfret_reference.py --run <the RUN_DIR it printed>
+```
 
 **The install is no longer a pristine Fiji, and that is deliberate.** Two jars have been added
 by hand — `TurboReg_-2.0.1.jar` and `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` — so the live bar now

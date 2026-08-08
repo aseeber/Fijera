@@ -1,0 +1,18 @@
+{
+  "camera black": 0,
+  "camera gain": 1.0,
+  "edge margin": 5,
+  "end slice": 30,
+  "image name": "<run>\\hel1.tif",
+  "mapping file": "<run>\\hel1_mapping.json",
+  "masks file": "<run>\\hel1_spotf_masks.tif",
+  "root name": "<run>\\hel1",
+  "spot margin": 4,
+  "spot prominence": 1.8,
+  "spot sigma": 2.0,
+  "spot spacing": 3,
+  "spot threshold": 6.0,
+  "spot tolerance": 10.0,
+  "spots file": "<run>\\hel1_spotf_spots.csv",
+  "start slice": 1
+}
