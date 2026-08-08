@@ -361,30 +361,35 @@ def test_roi_contains_is_the_bounding_box_which_is_what_ij1s_base_class_does():
                for r in oval_rows)
 
 
-def test_the_polygon_mask_does_not_settle_the_oval_rasteriser():
+def test_the_oval_mask_is_analytic_and_the_polygon_mask_is_still_a_different_thing():
     """One subclass' mask, not `Roi.getMask()` — the distinction #107 could blur.
 
-    `polygon_filler` is the first rasteriser here, and the tempting next step is to point
-    `plugin_filter_runner.mask_of` at it. That would be wrong: `OvalRoi.getMask` walks
-    the ellipse analytically (`OvalRoi.java:290-310`) and a polygon approximation of an
-    oval disagrees with it. So the refusal stays, and this test is what stops the two
-    being confused — it asserts that the mask exists *and* that the runner still refuses.
+    `polygon_filler` was the first rasteriser here, and the tempting next step was to point
+    `plugin_filter_runner.mask_of` at it. That would have been wrong, and this test existed
+    to stop it: `OvalRoi.getMask` walks the ellipse analytically and a polygon approximation
+    of an oval disagrees with it.
 
-    **#96 measured the analytic claim and it holds**, which is why this test's own reason
-    survives its ticket being answered: the oval mask is byte-identical to the plain
-    ellipse predicate across 153 boxes (`docs/wayfinder/oval-mask.tsv`), so a polygon
-    approximation of it is wrong for the reason stated. The refusal now points at
-    [#121](https://github.com/aseeber/PyFiji/issues/121) rather than at #96.
+    **[#121](https://github.com/aseeber/PyFiji/issues/121) built the oval arm and the
+    distinction is what it built it *as*.** So the assertion flips from *"the runner still
+    refuses"* to *"the runner answers, and answers with the analytic mask rather than with
+    this file's rasteriser"* — which is the same claim with the gap closed, and the one that
+    would fail if someone later routed ovals through `PolygonFiller`. The polygon family
+    itself is still refused, and asserting that here keeps the two halves visibly separate.
     """
+    from pyfiji.ij1 import oval_mask
+
     _, _, mask = polygon_filler.traced_polygon_mask(*_square_outline(0, 0, 2, 2))
     assert mask.shape == (2, 2) and (mask == 255).all()
 
     imp = image_plus.ImagePlus.from_array("m", np.zeros((8, 8), np.uint8))
     imp.roi = Roi(x=1, y=1, width=4, height=4, type=roi_module.OVAL)
+    answered = plugin_filter_runner.mask_of(imp)
+    assert np.array_equal(answered, oval_mask.get_mask(4, 4)), "the analytic ellipse"
+
+    imp.roi = Roi(x=1, y=1, width=4, height=4, type=roi_module.POLYGON)
     with pytest.raises(Exception) as exc:
         plugin_filter_runner.mask_of(imp)
-    assert "Roi.getMask()" in str(exc.value)
-    assert "#121" in str(exc.value)
+    assert "PolygonRoi.getMask()" in str(exc.value)
 
 
 # ---------------------------------------------------------------------------

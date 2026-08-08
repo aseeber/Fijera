@@ -5,8 +5,8 @@ The reference is `docs/wayfinder/oval-mask.tsv` — 153 boxes measured by
 JRE's `jjs` with **no Fiji running and no file opened**. Findings in
 `docs/wayfinder/plugin-mechanisms.md` ([#96](https://github.com/aseeber/PyFiji/issues/96)).
 
-WHY THIS TEST EXISTS BEFORE THE MODULE IT WILL EVENTUALLY GUARD
-===============================================================
+WHY THIS TEST EXISTED BEFORE THE MODULE IT NOW GUARDS
+=====================================================
 [#78](https://github.com/aseeber/PyFiji/issues/78) recorded that smFRETanalyzer decides a
 molecule's life on one pixel of a `fillOval`, and concluded that ij1's rasterisation and
 `skimage.draw.disk` *"will not agree at the boundary"*, so *"this one needs ij1's own
@@ -17,17 +17,21 @@ So the risk #78 named is real and its cause is not what #78 said. That distincti
 worth a test rather than a paragraph, because a paragraph cannot fail — and the wrong
 centre is silent, costs 9 pixels on the plugin's own r=3 spot, and would do it 199 times.
 
-**PyFiji has no oval mask yet.** #96 decided the rule is PyFiji's to build and filed it as
-an ordinary ticket, because its first consumer is `plugin_filter_runner.mask_of` — Find
-Maxima's `SUPPORTS_MASKING` path, which refuses today — and not any plugin. Until that
-lands, these tests assert the *rule* against ij1's own pixels. When it lands they assert
-the module too, and the reference does not move.
+**The module landed with [#121](https://github.com/aseeber/PyFiji/issues/121) and these
+tests moved onto it**, which is what #96 said would happen: they asserted the *rule*
+against ij1's own pixels while `oval_mask` did not exist, and the reference did not move
+when it did. The rule is still here, in `ellipse_mask` below, and it now has one job it
+did not have before — being the **independent** statement of the predicate that
+`oval_mask.get_mask` is checked against, so that a module rewritten to agree with itself
+does not agree with this file.
 
-THREE TIERS, FAILING DIFFERENTLY ON PURPOSE
-===========================================
-- **Against the committed reference** — the rule reproduces every one of the 153 boxes,
-  plus a test of the reference's own *shape*, because a reference that has quietly lost
-  its `oblong` group still reports that every row agrees.
+FOUR TIERS, FAILING DIFFERENTLY ON PURPOSE
+==========================================
+- **The module against the committed reference** — `oval_mask.get_mask` reproduces every
+  one of the 153 boxes, plus a test of the reference's own *shape*, because a reference
+  that has quietly lost its `oblong` group still reports that every row agrees.
+- **The module against the rule** — the two agree at ij1's settings, which is what makes
+  the two tiers below evidence about the module and not only about a helper.
 - **Against nothing at all** — that the obvious wrong centre is wrong, and wrong
   *everywhere* rather than in a corner case a spot check would miss.
 - **The caller's own shape** — the plugin's `fillOval(x-r, y-r, 2r+1, 2r+1)` at the radius
@@ -54,6 +58,8 @@ import pathlib
 
 import numpy as np
 import pytest
+
+from pyfiji.ij1 import oval_mask
 
 REFERENCE = (pathlib.Path(__file__).resolve().parent.parent
              / "docs" / "wayfinder" / "oval-mask.tsv")
@@ -114,15 +120,49 @@ def test_every_reference_rows_area_matches_the_mask_beside_it():
 
 
 @pytest.mark.parametrize("group", ["square", "oblong"])
-def test_the_analytic_ellipse_reproduces_ij1s_mask_on_every_box(group):
+def test_the_module_reproduces_ij1s_mask_on_every_box(group):
     """0 pixels differing, on all 153 — which is what makes it a convention, not an
     algorithm."""
     rows = [r for r in _rows() if r["group"] == group]
     assert rows
     for row in rows:
         w, h = int(row["w"]), int(row["h"])
-        differing = int((ellipse_mask(w, h) ^ _mask_of(row)).sum())
+        differing = int((oval_mask.get_mask(w, h).astype(bool) ^ _mask_of(row)).sum())
         assert differing == 0, f"{group} {w}x{h}: {differing} pixels differ from ij1"
+
+
+def test_the_module_returns_the_byte_processors_own_two_values_and_shape():
+    """`getMask()` hands back a `ByteProcessor`, and the two things a caller reads off it
+    are its shape and its non-zero test.
+
+    `plugin_filter_runner`'s two consumers pin both: `_reset_outside_mask` does
+    `np.asarray(mask).reshape(h, w) != 0`, and `trace_detail` writes one character per
+    element — so a mask of `True`/`False` would compare equal here and print the same
+    bits, while a mask of the wrong *shape* would reshape silently. ij1 stores `-1`,
+    which is 255 unsigned, and the reference's own `pfr-reference.tsv` rows were recorded
+    off that array.
+    """
+    mask = oval_mask.get_mask(7, 6)
+    assert mask.dtype == np.uint8, "a ByteProcessor's pixels, as PolygonFiller returns them"
+    assert mask.shape == (6, 7), "(height, width) — ij1 indexes it y*width + x"
+    assert set(np.unique(mask)) <= {0, 255}
+    assert mask[0, 0] == 0 and mask[3, 3] == 255
+
+
+def test_the_module_and_the_rule_agree_on_every_box_at_ij1s_settings():
+    """The two tiers below assert things about `ellipse_mask`, and this is what makes
+    them assertions about the module as well.
+
+    Written as `<=` and `0.5` in two places on purpose: `ellipse_mask` is the predicate
+    as this file states it, `oval_mask` is the predicate as ij1 writes it — a subtraction
+    off the half-axis rather than a centre — and agreeing across 153 boxes is the claim
+    that those are the same arithmetic. If the module is ever rewritten, this is the test
+    that notices it no longer matches the rule the docstrings all quote.
+    """
+    for row in _rows():
+        w, h = int(row["w"]), int(row["h"])
+        assert np.array_equal(oval_mask.get_mask(w, h).astype(bool), ellipse_mask(w, h)), \
+            f"{w}x{h}: the module and this file's statement of the rule have parted"
 
 
 # ---------------------------------------------------------------------------
@@ -180,9 +220,9 @@ def test_the_wrong_centre_costs_nine_pixels_on_the_shape_the_plugin_actually_dra
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("r", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-def test_the_rule_holds_at_every_2r_plus_1_the_plugins_radius_can_produce(r):
+def test_the_module_holds_at_every_2r_plus_1_the_plugins_radius_can_produce(r):
     """A rule right in general and wrong at `2r+1` would cost this map its destination
     and nothing else, so the plugin's own family is asserted by name."""
     d = 2 * r + 1
     row = next(rw for rw in _rows() if rw["group"] == "square" and int(rw["w"]) == d)
-    assert int((ellipse_mask(d, d) ^ _mask_of(row)).sum()) == 0
+    assert int((oval_mask.get_mask(d, d).astype(bool) ^ _mask_of(row)).sum()) == 0

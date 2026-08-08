@@ -1252,7 +1252,7 @@ user with no plugin installed:
 
 | passes the test | non-plugin consumer refusing today |
 | --- | --- |
-| [`oval_mask`](https://github.com/aseeber/PyFiji/issues/121) | `plugin_filter_runner.mask_of` — Find Maxima's `SUPPORTS_MASKING` |
+| [`oval_mask`](https://github.com/aseeber/PyFiji/issues/121) — **built** | `plugin_filter_runner.mask_of` — Find Maxima's `SUPPORTS_MASKING`, which now answers |
 | [`results_table`, the format](https://github.com/aseeber/PyFiji/issues/122) | `maximum_finder` — the `LIST` and `COUNT` outputs |
 | [`RoiEncoder`](https://github.com/aseeber/PyFiji/issues/123) | `file_saver` — on the already-built `File ▸ Save As ▸ Tiff...` row |
 
@@ -1319,6 +1319,15 @@ terms — `oval_mask` and the results-table format transcribe ij1 names and are 
 promised; nothing about them is a plugin-facing special case. **A plugin gets what PyFiji's
 own transcription gets**, which was never in doubt once ADR 0007 and #102 were both read;
 what #96 decides is what that surface should *contain*.
+
+> **One thing building `oval_mask` made precise (#121).** The promised name is
+> `oval_mask.get_mask`, because `get_mask` **is** `getMask`. The **module** name is PyFiji's
+> own and is not promised: `ij1/__init__.py`'s rule is one module per ij1 source *file, named
+> after it*, and this one is named after a method, because the file is `OvalRoi.java` and
+> ADR 0007 declined the `Roi` subclass tree. So a citation still resolves to exactly one
+> module, by a route the rule did not anticipate. That is a third kind of entry in that
+> table, alongside `awt_image.py` and `shortfall.py`, which are not ij1 files at all — and it
+> is the shape any *method* of a declined class will take next.
 
 ### 6. What this does not decide
 

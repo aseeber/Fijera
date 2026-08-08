@@ -183,6 +183,16 @@ exactly one module here:
                                             takes is #61's measurement, so
                                             `show_dialog` raises by name — #62)
     roi.py               ij/gui/Roi.java
+    oval_mask.py         ij/gui/OvalRoi.java's `getMask()`, and **named after the method
+                                            rather than the file** — the one entry here
+                                            that breaks the rule above while still coming
+                                            from an ij1 file. `OvalRoi` is a `Roi`
+                                            subclass and ADR 0007 declined the subclass
+                                            tree, so the one method anything reaches is a
+                                            module and the other twenty are named absences
+                                            in it. A citation still resolves to exactly
+                                            one place. The promised name is `get_mask`;
+                                            the module name is PyFiji's own — #121
     roi_decoder.py       ij/io/RoiDecoder.java  (the selection and the overlay a TIFF
                                             carries in tags 50838 and 50839. **Was
                                             missing from this map** until #60 added the
@@ -344,6 +354,12 @@ into `Opener`, `FileOpener`, `TiffDecoder`, `TiffEncoder`, `ImageReader`,
 older cites 1.54u and so runs one release ahead until re-cited. Bumping the whole
 package to 1.54p is the right end state and is a re-checking job, not an edit to
 this docstring.
+
+**`oval_mask.py` cites 1.54p** (#121), and re-citing one neighbour proved the point of
+the whole paragraph: `OvalRoi.getMask` had been cited as `:290-310` in three documents,
+which in 1.54p is `draw`'s handles and `drawPixels`. It is `:403-425`. A citation copied
+between documents is never re-checked by any of them, so the drift shows up only when
+somebody finally opens the file — `CONTEXT.md`'s seventy-ninth caution.
 
 ImageJ 1.x is **public domain** — developed at the NIH by a federal employee,
 so not subject to copyright under 17 U.S.C. §105 (upstream `LICENSE.txt`).

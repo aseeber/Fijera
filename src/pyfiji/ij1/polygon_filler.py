@@ -7,19 +7,19 @@ this class — `PolygonRoi.getMask` (`PolygonRoi.java:1236-1251`) builds a
 `PolygonFiller`, calls `setPolygon(xp, yp, nPoints)` and returns
 `pf.getMask(width, height)`.
 
-WHAT THIS IS *NOT*: THE RASTERISER #121 BUILDS
-==============================================
+WHAT THIS IS *NOT*: THE OVAL MASK, WHICH IS `oval_mask.py`
+==========================================================
 
 [#96](https://github.com/aseeber/PyFiji/issues/96) asked what a class below the command
 level gets in place of an `ImageProcessor`, and one of its open questions was
-`Roi.getMask()` — the thing `plugin_filter_runner.mask_of` refuses for a non-rectangular
+`Roi.getMask()` — the thing `plugin_filter_runner.mask_of` refused for a non-rectangular
 selection. It split that question and filed the oval half as
-[#121](https://github.com/aseeber/PyFiji/issues/121). **This does not settle either
-half**, and the difference is worth stating so nobody reads it as settled:
+[#121](https://github.com/aseeber/PyFiji/issues/121). **This settles neither half**, and
+the difference is worth stating so nobody reads it as settled:
 
-  * `OvalRoi.getMask` is *not* this. It has its own integer arm
-    (`OvalRoi.java:290-310`) that walks the ellipse analytically, and a polygon
-    approximation of an oval would disagree with it.
+  * `OvalRoi.getMask` is *not* this. It walks the ellipse analytically
+    (`OvalRoi.java:403-425`), and a polygon approximation of an oval would disagree
+    with it.
   * `Roi.getMask()` on the base rectangle returns **null**, which is the case
     `mask_of` already answers.
   * What this settles is *one* subclass' mask — a traced polygon with integer
@@ -30,12 +30,25 @@ half**, and the difference is worth stating so nobody reads it as settled:
 So the honest summary is that #96's rasteriser question is now **one case smaller**,
 not answered.
 
-> **The first bullet is right and #96 measured how right.** `OvalRoi.getMask` really is
-> the ellipse walked analytically — swept over 153 boxes it is byte-identical to
-> `(y-cy)²/(h/2)² + (x-cx)²/(w/2)² <= 1` at `cx=(w-1)/2`, `cy=(h-1)/2`, so #121 has no
-> algorithm to transcribe, only that centre. Which sharpens what *this* file is: the
-> polygon arm is the one with real rasterisation in it, and the oval arm never was.
-> `docs/wayfinder/oval-mask.tsv` and `docs/wayfinder/plugin-mechanisms.md` §2.
+> **RE-POINTED (#121).** The first bullet is right, #96 measured how right, and the oval
+> half is now built — [`oval_mask.py`](oval_mask.py), byte-identical across 153 boxes to
+> `(y-cy)²/(h/2)² + (x-cx)²/(w/2)² <= 1` at `cx=(w-1)/2`, `cy=(h-1)/2`. It is **not** a
+> second rasteriser: it is a per-pixel predicate, and its whole risk is that centre.
+> Which sharpens what *this* file is — the polygon arm is the one with real rasterisation
+> in it, and the oval arm never was.
+>
+> **The two are wired together in one place, and it is a measurement rather than a
+> definition.** `ImageProcessor.fillOval` (`:1338-1343`) is `new OvalRoi(...).getPolygon()`
+> handed to `fillPolygon` — so ij1's own oval *fill* is `oval_mask`'s array traced by
+> `wand.py` and refilled by this class, a round trip whose fixed point
+> `docs/wayfinder/plugin-mechanisms.md` §1 measured box by box. Nothing calls that route
+> here yet; when something does, this is the sentence that says the identity was checked
+> rather than assumed.
+>
+> What is still open is `PolygonRoi.getMask()` itself, which is three choices this class
+> does not make: which arm a given roi takes, how the mask's box is sized for a vertex list
+> that is **not** a wand outline (`traced_polygon_mask` below settles that for a traced one
+> and says so), and `ShapeRoi` for a composite. `mask_of`'s refusal names all three.
 
 THE CONVENTIONS THAT DECIDE EVERY BOUNDARY PIXEL — AND WHICH OF THEM THIS CALLER USES
 ====================================================================================

@@ -6,7 +6,7 @@ Three tiers, as ADR 0017 sets out.
    from ij1 1.54p by `tools/pfr_reference.js`; `tools/pfr_survey.py` drives PyFiji's runner
    over the same six groups and this file diffs the result cell by cell.
 2. **Against the reference's own shape** — that it still holds the rows it is quoted as
-   holding, and that the eight rows PyFiji declines to answer are the eight it says.
+   holding, and that the four rows PyFiji declines to answer are the four it says.
 3. **Against nothing at all** — the rules a reference cannot teach: which classes the runner
    can drive, what a broken filter contract does, and the two absences that are named.
 
@@ -204,14 +204,20 @@ def test_the_reference_holds_the_rows_it_is_quoted_as_holding():
                       "refuse": 7, "write": 13}
 
 
-def test_the_eight_rows_pyfiji_declines_are_the_eight_it_names(survey, rows):
+def test_the_four_rows_pyfiji_declines_are_the_four_it_names(survey, rows):
     """The declared-divergence list is a **list with a reason each**, not a count.
 
     Every entry has to be a real reference row, and every row PyFiji answers has to be
     absent from it — so a row that quietly stopped being compared shows up as an entry with
     no matching answer rather than as a number nobody reads.
+
+    **Eight until [#121](https://github.com/aseeber/PyFiji/issues/121).** The four that left
+    were the four `Roi.getMask()` held — `oval`, `masking oval`, `write masking` and `write
+    masking no snapshot flag` — and they left by being *compared*, not by being reworded:
+    `--compare` reads 1857 cells against 1781, still 0 disagreeing, and among the 76 is
+    `write masking`'s output digest, which is the mask reset at `:271-275` end to end.
     """
-    assert len(survey.DECLARED) == 8
+    assert len(survey.DECLARED) == 4
     cases = {r["case"] for r in REF}
     for case, reason in survey.DECLARED.items():
         assert case in cases, case
@@ -220,17 +226,34 @@ def test_the_eight_rows_pyfiji_declines_are_the_eight_it_names(survey, rows):
     assert not (answered & set(survey.DECLARED))
 
 
-def test_every_declined_row_is_declined_for_one_of_four_named_gaps(survey):
-    """Four gaps behind eight rows, and each names a class or an issue.
+def test_the_cell_count_five_documents_quote_is_the_one_compare_prints(survey, capsys):
+    """**1857 and 0** appear in five files, and a figure copied five times is a figure
+    nobody re-checks.
 
-    `Roi.getMask()` (four rows), `PARALLELIZE_IMAGES` (one), `PointRoi`/`ResultsTable` (two)
-    and the watershed half (one). Asserted so that a ninth row cannot join the list without
-    a gap to join it under.
+    `CONTEXT.md`'s thirty-second caution — a number written into prose goes stale silently —
+    and its seventy-ninth, which is about a citation that went stale in exactly three
+    documents for exactly that reason. This is the cheap countermeasure: read the number off
+    the instrument, so a re-run that moves it fails here rather than leaving five paragraphs
+    quietly wrong.
+    """
+    assert survey.compare() == 0, "0 disagreeing"
+    printed = capsys.readouterr().out
+    assert "cells 1857 agree 0 disagree" in printed, printed.splitlines()[-1]
+    assert "4 recorded and not compared" in printed
+
+
+def test_every_declined_row_is_declined_for_one_of_four_named_gaps(survey):
+    """Four gaps behind four rows now, and each names a class or an issue.
+
+    `PARALLELIZE_IMAGES` (one row), `PointRoi` (one), `ResultsTable` (one) and the watershed
+    half (one). Asserted so that a fifth row cannot join the list without a gap to join it
+    under — and `Roi.getMask()` is asserted **absent**, because a reason left behind after
+    its gap closed is how eight becomes four in the count and stays eight in the prose.
     """
     reasons = " ".join(survey.DECLARED.values())
-    for named in ("Roi.getMask()", "PARALLELIZE_IMAGES", "PointRoi", "ResultsTable",
-                  "watershed"):
+    for named in ("PARALLELIZE_IMAGES", "PointRoi", "ResultsTable", "watershed"):
         assert named in reasons, named
+    assert "getMask()" not in reasons, "#121 closed it; no row waits on it any more"
 
 
 def test_the_two_races_are_compared_unordered_and_say_so(survey):
@@ -388,26 +411,30 @@ def test_get_slice_number_answers_minus_one_off_the_filtering_thread():
     assert answer == [-1], "a thread the runner never announced gets the sentinel"
 
 
-def test_a_non_rectangular_selection_refuses_by_name_and_names_the_open_question():
-    """`Roi.getMask()` is the gap, and it is wider than `SUPPORTS_MASKING`.
+def test_an_oval_selection_is_answered_and_the_polygon_family_is_still_refused():
+    """`Roi.getMask()` was one gap and [#121](https://github.com/aseeber/PyFiji/issues/121)
+    closed half of it.
 
     The reference's `oval` row hands a mask to `run(ip)` with `SUPPORTS_MASKING` **clear**
-    and `NO_CHANGES` set, so the mask is not the masking flag's — every filter sees it. So no
-    PyFiji filter runs with an oval or polygon selection at all until a rasteriser exists,
-    which was #96's question and not a corner of this one.
+    and `NO_CHANGES` set, so the mask is not the masking flag's — every filter sees it. That
+    is why the oval half had to be built before any PyFiji filter could run with a
+    non-rectangular selection at all, and it is why the four rows that waited on it are now
+    compared rather than declared.
 
-    **#96 answered it and the refusal narrowed rather than lifting**, so the number this
-    asserts moved: the oval half is [#121](https://github.com/aseeber/PyFiji/issues/121),
-    where the finding is that there is no ij1 algorithm to transcribe — only a centre
-    convention, `(w-1)/2`, measured byte-identical to the analytic ellipse across 153 boxes
-    (`docs/wayfinder/oval-mask.tsv`). The polygon half has no ticket. Asserting the *ticket
-    number* rather than just the class name is deliberate: a refusal that points at a closed
-    question is how a reader gets sent somewhere that has already moved on.
+    **The bits are asserted against `pfr-trace.tsv`, not against `oval_mask`'s own
+    reference.** Two independent measurements of the same 7x6 oval exist —
+    `tools/oval_mask_reference.js` called `OvalRoi.getMask()` directly, and
+    `tools/pfr_reference.js` recorded what reached `run(ip)` through
+    `imp.getMask()`/`ip.setRoi(roi)`. Asserting the second here is what says `mask_of`
+    delivers the mask *by the runner's route*, which is a claim `test_oval_mask_reference`
+    cannot make.
 
-    The rectangular case is complete and ij1 agrees it is null, which is the pair that says
-    which half is built.
+    The rectangular case is untouched and ij1 agrees it is null, which is the pair that says
+    which half is built; the polygon family is still refused, and the refusal now names what
+    is actually missing rather than the whole class.
     """
-    from pyfiji.ij1.roi import OVAL, RECTANGLE, Roi
+    from pyfiji.ij1.roi import (COMPOSITE, FREEROI, OVAL, POLYGON, RECTANGLE, TRACED_ROI,
+                                Roi)
 
     survey = _survey()
     imp = survey.specimen("g8")
@@ -415,11 +442,73 @@ def test_a_non_rectangular_selection_refuses_by_name_and_names_the_open_question
     assert pfr.mask_of(imp) is None, "ij1's own answer for a rectangle"
     imp.roi = None
     assert pfr.mask_of(imp) is None, "and for no selection at all"
+
     imp.roi = Roi(2, 1, 7, 6, type=OVAL)
-    with pytest.raises(NotTranscribed) as exc:
-        pfr.mask_of(imp)
-    assert "Roi.getMask()" in str(exc.value) and "#121" in str(exc.value)
-    assert "#96" not in str(exc.value), "#96 is answered; a refusal must not send a reader there"
+    mask = pfr.mask_of(imp)
+    assert mask.shape == (6, 7)
+    measured = next(r["detail"] for r in REF_TRACE
+                    if (r["group"], r["case"], r["method"]) == ("flags", "oval", "run"))
+    bits = "".join("1" if v else "0" for v in np.asarray(mask).ravel())
+    assert f"mask=7x6:{bits}" in measured, "ij1's own bits, through ij1's own route"
+
+    for kind in (POLYGON, FREEROI, TRACED_ROI, COMPOSITE):
+        imp.roi = Roi(2, 1, 7, 6, type=kind)
+        with pytest.raises(NotTranscribed) as exc:
+            pfr.mask_of(imp)
+        assert "PolygonRoi.getMask()" in str(exc.value), kind
+        assert "#121" not in str(exc.value), (
+            "#121 built the oval; a refusal must not send a reader to a closed ticket")
+        assert "#96" not in str(exc.value), "#96 is answered too"
+
+
+def test_an_off_edge_oval_has_its_mask_clipped_rather_than_reaching_the_size_guard():
+    """`ip.setRoi(roi)` reconciles the mask and the rectangle, and the guard is what is
+    left over.
+
+    The tempting story is that an oval hanging off an edge leaves the two disagreeing —
+    `roi.getMask()` is the roi's **own** bounds while `setRoi(Rectangle)` *intersects* with
+    the image — and so reaches `reset`'s size check. It does not. The same method crops the
+    mask to the intersection (`ImageProcessor.java:866-873`) and drops it entirely if it
+    still disagrees (`:878-879`), so a filter is never handed a mismatched pair. Both halves
+    are asserted here because getting this wrong is silent in the direction that matters: a
+    mask one row too tall would reach the filter looking plausible.
+
+    The guard itself is still transcribed and still raises ij1's own message, for a caller
+    that builds the pair by hand. All of this was unreachable while `mask_of` refused;
+    [#121](https://github.com/aseeber/PyFiji/issues/121) is what opened it.
+    """
+    from pyfiji.ij1 import image_processor, oval_mask
+    from pyfiji.ij1.roi import OVAL, Roi
+
+    survey = _survey()
+    imp = survey.specimen("g8")
+    plane = imp.processor()
+    assert (plane.width, plane.height) == (12, 9), "the reference's own specimen"
+
+    # Five columns of a 7-wide oval hang off the right edge; two rows off the bottom.
+    imp.roi = Roi(10, 8, 7, 6, type=OVAL)
+    rect = (10, 8, 7, 6)
+    clipped = image_processor.set_roi(plane, rect)
+    assert clipped == (10, 8, 2, 1), "setRoi intersects"
+    kept = image_processor.set_roi_mask(plane, rect, oval_mask.get_mask(7, 6))
+    assert kept.shape == (1, 2), "and the mask is cropped to match, not left 7x6"
+    assert np.array_equal(kept, oval_mask.get_mask(7, 6)[0:1, 0:2]), "the top-left corner"
+
+    # Wholly outside: `:860-865` zeroes the rectangle and nulls the mask, and `ip.reset`
+    # on a null mask restores nothing rather than throwing (`ByteProcessor.java:193-194`).
+    assert image_processor.set_roi(plane, (99, 99, 7, 6)) == (0, 0, 0, 0)
+    assert image_processor.set_roi_mask(plane, (99, 99, 7, 6),
+                                        oval_mask.get_mask(7, 6)) is None
+
+    # Negative origin takes the other arm of `:868-869` — the crop starts inside the mask.
+    kept = image_processor.set_roi_mask(plane, (-3, -2, 7, 6), oval_mask.get_mask(7, 6))
+    assert np.array_equal(kept, oval_mask.get_mask(7, 6)[2:, 3:])
+
+    # The guard survives for a caller that builds the pair itself.
+    with pytest.raises(ValueError) as exc:
+        pfr._reset_outside_mask(plane, np.zeros(plane.pixels.size), (2, 1, 7, 6),
+                                oval_mask.get_mask(7, 7))
+    assert str(exc.value) == "Mask size (7x7) != ROI size (7x6)"
 
 
 def test_parallelize_images_refuses_and_says_why_its_answer_is_not_portable():
