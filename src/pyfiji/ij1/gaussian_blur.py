@@ -131,7 +131,7 @@ import math
 import numpy as np
 
 from pyfiji.ij1 import plugin_filter
-from pyfiji.ij1.image_converter import NotTranscribed as _CommandNotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed as _CommandNotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8
 
 #: `Double.MAX_VALUE`, `makeGaussianKernel`'s seed for the edge-correction slope
@@ -162,7 +162,7 @@ SIGMA_SCALED_S = False
 class NotTranscribed(_CommandNotTranscribed):
     """A branch of ij1 that is deliberately not built, naming what it would need.
 
-    Subclasses `image_converter.NotTranscribed` for the reason
+    Subclasses `shortfall.NotTranscribed` for the reason
     `maximum_finder.NotTranscribed` gives at length: `Executer.run` re-raises a shortfall
     by identity, so a same-named sibling would be filed as an ij1 exception report
     instead. Reachable as of #106 — `Gaussian Blur...`'s click now gets as far as

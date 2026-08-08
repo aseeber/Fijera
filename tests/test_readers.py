@@ -41,8 +41,8 @@ import pathlib
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import (composite_image, image_converter, lut as lut_mod, opener,
-                        pgm_reader, prefs)
+from pyfiji.ij1 import (composite_image, lut as lut_mod, opener,
+                        pgm_reader, prefs, shortfall)
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 
 WAYFINDER = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder"
@@ -762,7 +762,7 @@ def test_a_jpeg_with_no_sof_marker_refuses_where_the_decoder_is_rather_than_at_t
     p = tmp_path / "x.jpg"
     p.write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 128)
     assert opener.get_file_type(p) == opener.JPEG
-    with pytest.raises(image_converter.NotTranscribed, match="no SOF marker"):
+    with pytest.raises(shortfall.NotTranscribed, match="no SOF marker"):
         opener.open_image(p)
 
 

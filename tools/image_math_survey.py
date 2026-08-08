@@ -425,7 +425,7 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
     drift apart on how a row is driven.
     """
     from pyfiji.ij1 import image_math, image_processor
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     group, door = row["group"], row["door"]
     bits = int(row["bits"])

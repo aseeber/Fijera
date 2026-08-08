@@ -76,8 +76,8 @@ import time
 
 from pyfiji.ij1 import macro, menus
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import (ImageConverter, NotTranscribed,
-                                        UnsupportedConversion)
+from pyfiji.ij1.image_converter import ImageConverter, UnsupportedConversion
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.stack_converter import StackConverter
 from pyfiji.ij1.undo import TYPE_CONVERSION, Undo
 from pyfiji.ij1.window_manager import WindowManager

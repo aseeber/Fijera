@@ -61,7 +61,7 @@ import numpy as np
 
 from pyfiji.ij1 import file_info as fi_mod
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `ImageWriter.write:277` — `fi.width*fi.height*fi.getBytesPerPixel()<26214400`.
 #: 25 MiB, and the comparison is on **one image**, not the stack, so a 100-slice

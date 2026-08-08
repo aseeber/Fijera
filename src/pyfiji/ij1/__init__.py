@@ -36,7 +36,8 @@ exactly one module here:
                                             0xFFrrggbb layout) and `is_grayscale`
                                             (:1391-1401's full r==g==b scan), both
                                             #57's)
-    awt_image.py         **NOT an ij1 file, and the only entry here that is not.** It
+    awt_image.py         **NOT an ij1 file**, and one of the two entries here that are
+                                            not — `shortfall.py` below is the other. It
                                             stands in for java.awt.Image plus
                                             java.awt.image.ColorModel as the JDK's own
                                             six decoders produce them — the surface
@@ -219,6 +220,19 @@ exactly one module here:
                                             fontconfig.properties — it used to guess and
                                             no longer does, which is why it opens
                                             TRANSCRIPTION (its docstring, and ADR 0003)
+    shortfall.py         **NOT an ij1 file either, and it cites none.** It holds
+                                            `NotTranscribed`, the one exception raised
+                                            wherever PyFiji has not built something ij1
+                                            does — so its subject is the *gap between*
+                                            ij1 and PyFiji, which is a thing only a
+                                            partial reproduction has and no ij1 source
+                                            file describes. It lived in
+                                            `image_converter.py` until #118, from when
+                                            `Converter` was the only command and a
+                                            conversion was the only shortfall there was.
+                                            It imports nothing from this package, which
+                                            is what makes `except NotTranscribed` cost a
+                                            plugin one module (#118)
 
 **Three of these hold a module-level singleton**, `ij.py`, `window_manager.py` and
 `undo.py`, because ij1's `IJ`, `WindowManager` and `Undo` are classes of static
@@ -290,7 +304,8 @@ a module cannot distinguish them:
     image_plus.show_listener, generic_dialog.show_listener,
         IJ.status_listener, IJ.progress_listener, ...     how ui/ installs itself
     macro.batch_mode, macro.set_options                   #101's display-free run
-    NotTranscribed, NeedsMechanism, executer.NotIj1       ADR 0018's; ij1 has none
+    shortfall.NotTranscribed, executer.NeedsMechanism,
+        executer.NotIj1                                   ADR 0018's; ij1 has none
     image_processor.Plane                                 the object ADR 0007 chose
 
 Not off limits — a plugin setting `macro.batch_mode` is doing what #101 measured — but

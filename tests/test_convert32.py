@@ -43,7 +43,8 @@ survey = _tool("convert32_survey")
 from pyfiji.ij1 import (calibration, composite_image, converter, curve_fitter,
                         image_plus, macro, stack_converter)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import ImageConverter, NotTranscribed
+from pyfiji.ij1.image_converter import ImageConverter
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.stack_converter import StackConverter
 from pyfiji.ij1.window_manager import WindowManager

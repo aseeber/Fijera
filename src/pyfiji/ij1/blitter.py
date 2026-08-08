@@ -77,7 +77,7 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import float_processor
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 # ---------------------------------------------------------------------------
 # Blitter.java:5-50 — the fifteen modes, in the interface's own order. The value

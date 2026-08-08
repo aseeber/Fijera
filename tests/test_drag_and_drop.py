@@ -29,7 +29,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 from pyfiji.ij1 import drag_and_drop as dnd                          # noqa: E402
 from pyfiji.ij1 import image_plus, imagej, opener, toolbar                       # noqa: E402
 from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed                # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
 
 import canvas_pixels_survey as cps                                   # noqa: E402
 

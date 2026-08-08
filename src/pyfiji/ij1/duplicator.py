@@ -121,7 +121,7 @@ import math
 from pyfiji.ij1 import (composite_image, generic_dialog, image_plus, image_processor,
                         image_stack, macro, overlay as overlay_mod, prefs)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.roi import COMPOSITE, RECTANGLE, Roi
 from pyfiji.ij1.window_manager import WindowManager

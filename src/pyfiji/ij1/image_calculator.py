@@ -60,7 +60,7 @@ from dataclasses import replace
 
 from pyfiji.ij1 import blitter, generic_dialog, image_processor, undo
 from pyfiji.ij1.ij import IJ, URL2
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
 

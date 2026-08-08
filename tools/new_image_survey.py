@@ -51,7 +51,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 from pyfiji.ij1 import (byte_processor, image_plus, image_processor,  # noqa: E402
                         image_stack, java_random, macro, new_image, strict_math)
 from pyfiji.ij1 import ij as ij_module                                              # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed                               # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                               # noqa: E402
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 REFERENCE = WAYFINDER / "new-image-reference.tsv"

@@ -735,7 +735,7 @@ class ImagePlus:
         """
         from pyfiji.ij1 import awt_image
         from pyfiji.ij1.color_processor import pack_rgb
-        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.shortfall import NotTranscribed
         from pyfiji.ij1.lut import Lut
 
         if awt.bi_type is not None:                            # :623

@@ -15,7 +15,7 @@ import pytest
 from pyfiji.ij1 import (executer, folder_opener as fo, generic_dialog as gd,
                         image_plus, macro, prefs)
 from pyfiji.ij1.ij import IJ, add_separator
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 from tests.test_generic_dialog import measure
 

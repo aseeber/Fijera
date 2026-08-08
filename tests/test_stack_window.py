@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QApplication                     # noqa: E402
 import recording_painter                                       # noqa: E402
 from pyfiji.ij1 import animator, executer, image_window, prefs  # noqa: E402
 from pyfiji.ij1.ij import IJ                                   # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed          # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed          # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager            # noqa: E402
 from pyfiji.ui import command_thread                           # noqa: E402

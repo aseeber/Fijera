@@ -99,7 +99,7 @@ import numpy as np
 
 from pyfiji.ij1 import generic_dialog, prefs
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import (COLOR_256, GRAY8, GRAY16, GRAY32, ImagePlus)
 from pyfiji.ij1.window_manager import WindowManager
 

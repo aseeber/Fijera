@@ -54,7 +54,7 @@ import command_survey as cs                                          # noqa: E40
 from pyfiji.ij1 import commands, executer, macro, open_dialog        # noqa: E402
 from pyfiji.ij1 import opener, prefs                                 # noqa: E402
 from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed                # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
 from pyfiji.ui import open_dialog as open_dialog_ui                  # noqa: E402
 

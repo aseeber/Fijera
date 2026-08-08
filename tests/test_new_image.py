@@ -49,7 +49,7 @@ from pyfiji.ij1 import image_stack, java_random, macro, new_image     # noqa: E4
 from pyfiji.ij1 import prefs, short_processor, strict_math            # noqa: E402
 from pyfiji.ij1 import ij as ij_module                               # noqa: E402
 from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed                # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
 
 REF = ns.read_rows(ns.REFERENCE)
 DLG = ns.read_rows(ns.DIALOG)

@@ -634,7 +634,7 @@ CMD_EXTRAS = {21: {"roi": True}, 22: {"changes": True}, 23: {"lock": True}}
 
 def pyfiji_row(row: dict[str, str], cmd_index: int | None = None) -> dict[str, str]:
     """PyFiji's answer for one reference row, as the same cells."""
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     from pyfiji.ij1.roi import Roi
 
     blank = {c: "-" for c in RESULT_COLUMNS}

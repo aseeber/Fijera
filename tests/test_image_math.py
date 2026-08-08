@@ -36,7 +36,7 @@ import image_math_survey as ims                                     # noqa: E402
 from pyfiji.ij1 import byte_processor, color_processor              # noqa: E402
 from pyfiji.ij1 import executer, float_processor, image_math        # noqa: E402
 from pyfiji.ij1 import image_plus, image_processor, short_processor  # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed               # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed               # noqa: E402
 from pyfiji.ij1.image_processor import Plane                        # noqa: E402
 
 REF = ims.read_reference()

@@ -831,8 +831,8 @@ def test_the_not_transcribed_class_is_the_one_executer_re_raises():
     `NotTranscribed` by identity so the UI reports PyFiji's shortfall in words; a
     second class would be caught by the `except Exception` beside it and filed as an
     ij1 exception report."""
-    from pyfiji.ij1 import image_converter
-    assert gd.NotTranscribed is image_converter.NotTranscribed
+    from pyfiji.ij1 import shortfall
+    assert gd.NotTranscribed is shortfall.NotTranscribed
 
 
 def test_show_dialog_with_no_listener_and_no_options_says_which_to_set():

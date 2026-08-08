@@ -54,7 +54,7 @@ from __future__ import annotations
 from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1 import macro, prefs
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `private static String defaultDirectory` (`:20`), `lastDir, lastName` (`:23`) and
 #: `defaultDirectorySet` (`:24`). Module-level because ij1's are `static`: one slot per

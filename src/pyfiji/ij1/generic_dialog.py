@@ -131,7 +131,7 @@ from pyfiji.ij1.ij import IJ, add_separator, d2s
 # `except Exception` beside it and filed as an ij1 exception report instead — a
 # fidelity lie that looks like faithfulness, which is ADR 0008's phrase for the
 # mistake it already avoided once.
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 # -- java.awt.GridBagConstraints, the six values ij1 actually sets -------------
 EAST = 13

@@ -107,7 +107,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from pyfiji.ij1 import color_processor, composite_image, generic_dialog
-from pyfiji.ij1 import image_converter, image_processor, image_stack, macro, menus
+from pyfiji.ij1 import image_processor, image_stack, macro, menus, shortfall
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -147,14 +147,14 @@ _INTERPRETER_BATCH_MODE = False
 FLOAT_MAX = 3.4028234663852886e38
 
 
-class NotTranscribed(image_converter.NotTranscribed):
+class NotTranscribed(shortfall.NotTranscribed):
     """A branch of `Concatenator` PyFiji has not built, named rather than approximated.
 
     ADR 0008's rule: a transcription that guesses is worse than one that stops. There is
     exactly one raiser — `item_state_changed`, which nothing here calls — and the module
     docstring says why the arm that would have called it is skipped instead of refused.
 
-    **The base is `image_converter`'s and not `RuntimeError`** — #102's, and the reason is
+    **The base is `shortfall`'s and not `RuntimeError`** — #102's, and the reason is
     `Executer.run`, which catches `NotTranscribed` by identity so a refusal propagates
     instead of being filed as an ij1 exception report. On `RuntimeError` this class missed
     that catch and landed in the `catch (Throwable)` recovery, logged as a traceback: the

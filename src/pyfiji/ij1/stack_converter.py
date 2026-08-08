@@ -65,10 +65,10 @@ import numpy as np
 
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import (NotTranscribed, UnsupportedConversion,
-                                        get_do_scaling)
+from pyfiji.ij1.image_converter import UnsupportedConversion, get_do_scaling
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    ArrayPlanes)
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.type_converter import convert_short_to_byte
 
 

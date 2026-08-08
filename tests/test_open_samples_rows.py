@@ -63,7 +63,7 @@ import fiji_rows                                                   # noqa: E402
 
 from pyfiji.ij1 import composite_image, executer, image_window      # noqa: E402
 from pyfiji.ij1 import opener, url_opener                           # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed              # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed              # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 
 #: The ten, in the order #50's own table lists them. Held as labels alone: everything else

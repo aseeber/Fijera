@@ -93,7 +93,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 # `java.awt.image.BufferedImage`'s type constants, for the seven this reproduces.
 # `ImagePlus.setImage` dispatches on these by value (`:625-644`), so they are the

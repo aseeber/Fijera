@@ -252,7 +252,7 @@ def test_the_menu_font_size_reads_the_preference():
 def test_a_gui_scale_the_ui_cannot_render_refuses_to_load(tmp_path):
     """ADR 0001 pins 1.0 and every size is derived there, so honouring 1.5 would be
     wrong and ignoring it silently would be worse."""
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     p = tmp_path / "IJ_Prefs.txt"
     p.write_text("gui.scale=1.5\n", encoding="latin-1")
     with pytest.raises(NotTranscribed) as e:
@@ -714,7 +714,7 @@ def test_every_other_arm_of_getDirectory_refuses_by_name():
     reason is stated: a refusal nobody can date is one nobody can retire.
     """
     from pyfiji.ij1 import ij
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     for title in ("home", "downloads", "current",
                   "default", "preferences", "temp", "image", "file", "cwd",
                   "Choose a folder"):

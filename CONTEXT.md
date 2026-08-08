@@ -118,11 +118,22 @@ never filed as an ij1 exception report.
 `concatenator`, `filters3d` and `rgb_stack_merge` declared their own on `RuntimeError` — so
 `Executer.run`'s catch by identity missed them, six raise sites fell into the
 `catch (Throwable)` recovery instead, and a refusal was logged as a **traceback**: the shape a
-*crash* has. All three subclass `image_converter.NotTranscribed` now
-([ADR 0008](docs/adr/0008-command-layer.md)'s #102 addendum), so the entry above is true of
-eleven of eleven and `except NotTranscribed` is one clause. `executer.NotIj1` is deliberately
-outside it: its base is `object`, because the three classes are promises a *row* makes and
-`NotTranscribed` is the exception all three raise.
+*crash* has. All three subclass it now ([ADR 0008](docs/adr/0008-command-layer.md)'s #102
+addendum), so the entry above is true of eleven of eleven and `except NotTranscribed` is one
+clause. `executer.NotIj1` is deliberately outside it: its base is `object`, because the three
+classes are promises a *row* makes and `NotTranscribed` is the exception all three raise.
+
+**And the class had been living in `image_converter` all along, which #102 named as residue
+and [#118](https://github.com/aseeber/PyFiji/issues/118) moved.** It is
+`shortfall.NotTranscribed` now — `src/pyfiji/ij1/shortfall.py`, a module about the gap
+between ij1 and PyFiji rather than about converting one image's type. The old address was
+true when `Converter` was the only command PyFiji had, so a conversion it had not built was
+the only shortfall there was; it stayed true of nothing afterwards and stayed the address for
+thirty-odd modules. **A third party writes `except NotTranscribed` too**, so the import line
+above that clause is surface PyFiji publishes, and the one it published said refusals come
+from the conversion machinery. `image_converter.UnsupportedConversion` did **not** move: that
+one is ij1 declining, not PyFiji falling short, and the two must stay uncatchable together.
+`ij1/shortfall.py` imports nothing at all, so catching a refusal costs one module.
 
 **And a refusal names a *subject*, which has been the clicked row only because the row and
 the raiser were always the same thing**

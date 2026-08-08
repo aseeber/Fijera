@@ -292,7 +292,7 @@ class Executer:
         Everything ij1 *does* catch is still handled inside `run`, where ij1 handles
         it; this wrapper adds one branch and does not duplicate the recovery.
         """
-        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         try:
             return self.run()
@@ -328,7 +328,7 @@ class Executer:
         (`ui/main_window.py`); routing it through this handler would file PyFiji's
         own shortfall as an ij1 exception report.
         """
-        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         # `:55-56` — `if (command==null) return;`. The only way to get here with no
         # command is a repeat with an empty slot (`start`'s `:38`), and ij1's answer is
@@ -693,7 +693,7 @@ class NotBuilt:
         # Imported here, as everything else in this module imports it: the *same*
         # class `Executer.run` re-raises by identity, so the UI reports PyFiji's own
         # shortfall in words instead of filing it as an ij1 exception report.
-        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         raise NotTranscribed(f"ij1 answers this row with {arg}")
 
@@ -749,7 +749,7 @@ class NotIj1:
     def run(self, arg):
         # Imported here for the reason `NotBuilt.run` gives above: `Executer.run`
         # re-raises this class by identity.
-        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         class_name, jar = arg
         # **`jar is None` names the target alone**, and it is 49 rows rather than an edge
@@ -839,7 +839,7 @@ class NeedsMechanism:
     def run(self, arg):
         # Imported here for the reason `NotBuilt.run` gives above: `Executer.run`
         # re-raises this class by identity.
-        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         raise NotTranscribed(f"PyFiji has no {arg} yet")
 

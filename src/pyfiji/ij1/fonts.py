@@ -209,12 +209,16 @@ def java_font_metrics(size, family="SansSerif"):
 # checks it. Extending it to a size or style not in the table means running the probe;
 # guessing one would be the twenty-first caution with a font in it.
 #
-# **This module raises nothing, and imports nothing from this package.** `ui/fonts.py`
-# depends on it, so giving it `image_converter.NotTranscribed` would drag the whole
-# conversion graph into the UI layer for one exception class. (`pathlib`, added with the
-# table below, is stdlib and costs nothing.) So `advances` returns `None` for a combination
-# nobody measured and the caller refuses; `ij1/text_roi.py` is the caller and its
-# `NotTranscribed` is what `Executer` reports.
+# **This module raises nothing, and imports nothing from this package.** One of the two
+# reasons has since expired and the other is the real one, which is worth separating rather
+# than leaving as one argument. The expired one: `ui/fonts.py` depends on this module, so
+# taking `image_converter.NotTranscribed` would have dragged the whole conversion graph into
+# the UI layer for one exception class — and #118 moved that class to `ij1/shortfall.py`,
+# which imports nothing, so it would now cost one module. The one that survives is
+# **the measurer is not the refuser**: `advances` returns `None` for a combination nobody
+# measured, which is a fact about the table, and the caller decides whether that is fatal.
+# `ij1/text_roi.py` is the caller, and its `NotTranscribed` is what `Executer` reports.
+# (`pathlib`, added with the table below, is stdlib and costs nothing.)
 
 _ADVANCES_ASSET = pathlib.Path(__file__).with_name("font_advances.txt")
 

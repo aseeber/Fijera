@@ -27,7 +27,7 @@ from pyfiji.ij1.file_saver import FileSaver, _int_or_double, int2hex
 # `getPropertiesAsArray` for `createImagePlus` — the method is `ImagePlus`'s in ij1 and now
 # here too. `file_saver` calls `imp.properties_as_array()`.
 from pyfiji.ij1.image_plus import _java_string_hash, hashtable_order as _hashtable_order
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus, java_double_string
 from pyfiji.ij1.lut import Lut, grayscale, inverting
 

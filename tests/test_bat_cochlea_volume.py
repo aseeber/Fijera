@@ -74,7 +74,7 @@ import samples_survey as ss                                        # noqa: E402
 
 from pyfiji.ij1 import executer, image_plus, image_window, opener  # noqa: E402
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_converter import NotTranscribed              # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed              # noqa: E402
 from pyfiji.ij1.lut import Lut, grayscale                          # noqa: E402
 from pyfiji.ij1.roi import Roi                                     # noqa: E402
 from pyfiji.ij1.undo import FILTER, NOTHING, Undo                  # noqa: E402

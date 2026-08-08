@@ -215,7 +215,7 @@ def test_the_flag_travels_from_the_constructor_to_the_ladders_rung(monkeypatch):
     Driven through `start` and then `run` by hand, because the threaded path reports a
     shortfall rather than raising it (`_run_reporting`) — so the exception a test can see is
     only visible to a caller ij1 also has."""
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     executer.set_as_repeat_command(MACRO_TEXT)
     monkeypatch.setattr(executer.Executer, "_run_reporting", lambda self: None)
@@ -248,7 +248,7 @@ def test_the_ladders_rung_is_the_editors_case_and_only_that():
     Command* (`Editor.java:792`, `setAsRepeatCommand`'s one ij1 caller). So the rung's gap
     is the macro interpreter, and it is the gap of **one arm of one row** rather than the
     reason the row was silent for 46 tickets."""
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     assert executer.LADDER_GAPS["repeat"] == "macro interpreter"
     # Without the flag the same text falls off the end of the ladder — ij1's
@@ -275,7 +275,7 @@ def test_the_rung_is_below_all_four_of_70s_so_a_label_a_rung_claims_goes_there_f
     pass is what found that: `is_macro_command(cmd) and not repeating` survived a version of
     this test that only matched on the message."""
     from pyfiji.ij1 import macro_installer
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     asked = []
     monkeypatch.setattr(macro_installer, "is_macro_command", lambda cmd: True)

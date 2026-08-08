@@ -30,7 +30,7 @@ import image_calculator_survey as survey          # noqa: E402
 
 from pyfiji.ij1 import (blitter, calibration, executer, image_calculator,  # noqa: E402
                         image_plus, image_processor, prefs, type_converter, undo)
-from pyfiji.ij1.image_converter import NotTranscribed                     # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                               # noqa: E402
 
 

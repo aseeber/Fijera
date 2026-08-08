@@ -44,7 +44,7 @@ from typing import Any
 
 import numpy as np
 
-from pyfiji.ij1 import image_plus
+from pyfiji.ij1 import image_plus, shortfall
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 
 
@@ -832,14 +832,13 @@ def process_table(op: int, value: float) -> np.ndarray:
                           for i in range(256)], dtype=np.int64)
         return np.clip(table, 0, 255).astype(np.int32)     # :1091-1094
     if op != ADD:
-        # `image_converter.NotTranscribed` and not a local class: `Executer.run` catches that
+        # `shortfall.NotTranscribed` and not a local class: `Executer.run` catches that
         # one **by identity** so a PyFiji shortfall is reported in words rather than as an ij1
         # exception report, and #41's caution is that three modules each defining their own
-        # silently missed the treatment. Imported here rather than at module scope because
-        # `image_converter` imports this module.
-        from pyfiji.ij1 import image_converter
-
-        raise image_converter.NotTranscribed(
+        # silently missed the treatment. It is imported at module scope, which it could not
+        # be while the class lived in `image_converter` — that module imports this one, so
+        # the import had to be local to break the cycle. `shortfall` imports nothing (#118).
+        raise shortfall.NotTranscribed(
             f"ImageProcessor.process's op {op} (:1028-1100): only ADD and MULT have "
             f"callers in PyFiji — NewImage's fillNoiseByte and fillNoiseShort, and "
             f"ImageMath's mul and div arms. The other thirteen build the same 256-entry "

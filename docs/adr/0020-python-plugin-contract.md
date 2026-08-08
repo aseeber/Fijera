@@ -836,10 +836,20 @@ invariant over whatever the package binds, so a module added later is covered by
   Tier one is a rule rather than a list, so whatever #96 concedes is promised or not by the same
   test — does the name transcribe an ij1 name — and this addendum needs no amendment when it
   lands. What #96 may add is tier-two entries, and those it must enumerate.
-- **The home of the unified refusal base.** It is `image_converter.NotTranscribed`, in a module
+- **The home of the unified refusal base.** ~~It is `image_converter.NotTranscribed`, in a module
   about conversions, with a docstring about conversions, imported for the general case by 21
   others. Moving it re-points those plus `executer.py`'s two catch-by-identity sites; that is a
-  refactor with its own review and it is named here as residue rather than done.
+  refactor with its own review and it is named here as residue rather than done.~~ Done by
+  [#118](https://github.com/aseeber/PyFiji/issues/118): it is **`shortfall.NotTranscribed`**,
+  in `src/pyfiji/ij1/shortfall.py`, a module about the gap between ij1 and PyFiji that imports
+  nothing. So the line a plugin author writes above their `except` clause is
+
+      from pyfiji.ij1.shortfall import NotTranscribed
+
+  and it no longer says a refusal comes from the conversion machinery.
+  `image_converter.UnsupportedConversion` stayed put — ij1 declining rather than PyFiji
+  falling short — and [ADR 0008](0008-command-layer.md)'s #118 addendum has the naming
+  argument and what else moved with it.
 - **Publishing `pyfiji` as a package**, and any versioning policy that would come with it. §2
   decides what the promise attaches to, not how PyFiji would ship.
 - **Whether a plugin may open a *refused* arm** — `IJ.getDirectory("temp")` is #96's one-line

@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from pyfiji.ij1 import new_image, open_dialog, opener, prefs
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import Undo
 from pyfiji.ij1.window_manager import WindowManager
 

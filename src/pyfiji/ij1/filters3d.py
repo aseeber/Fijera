@@ -83,7 +83,7 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import color_processor, generic_dialog, image_converter, image_stack
+from pyfiji.ij1 import color_processor, generic_dialog, image_stack, shortfall
 from pyfiji.ij1 import prefs, rgb_stack_merge, stack_processor
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, ImagePlus
@@ -132,13 +132,13 @@ ROWS: dict[str, str] = {
 _radius = [2.0, 2.0, 2.0]
 
 
-class NotTranscribed(image_converter.NotTranscribed):
+class NotTranscribed(shortfall.NotTranscribed):
     """A branch of `Filters3D` PyFiji has not built, named rather than approximated.
 
     ADR 0008's rule: a transcription that guesses is worse than one that stops. The only
     raiser is `filter_hyperstack`.
 
-    **The base is `image_converter`'s and not `RuntimeError`** — #102's. This is the one of
+    **The base is `shortfall`'s and not `RuntimeError`** — #102's. This is the one of
     the three that a click could actually reach: the five 3D filter rows are registered, so
     on a hyperstack `filter_hyperstack` refused and `Executer.run` — which catches
     `NotTranscribed` by identity, and caught nothing here — logged a traceback instead.

@@ -202,7 +202,7 @@ def get_directory(title):
     indistinguishable at the call site.
     """
     from pyfiji.ij1 import menus, prefs
-    from pyfiji.ij1.image_converter import NotTranscribed
+    from pyfiji.ij1.shortfall import NotTranscribed
     title2 = title.lower()                                          # IJ.java:1867
     if title2 == "plugins":                                         # :1868-1869
         return add_separator(menus.plugins_path())                  # :1911
@@ -821,7 +821,7 @@ class Ij:
         (`Converter.java:144`).
         """
         if channels != 7:                                  # :1411-1412
-            from pyfiji.ij1.image_converter import NotTranscribed
+            from pyfiji.ij1.shortfall import NotTranscribed
             raise NotTranscribed(
                 f"IJ.setMinAndMax's per-channel arm (IJ.java:1412) with channels={channels} "
                 "— ImagePlus.setDisplayRange(min, max, int) rewrites an RGB image's pixels "
@@ -1009,7 +1009,7 @@ class Ij:
         slice labels of the form `"1,2,1"` **with the quotes in them**.
         """
         from pyfiji.ij1 import composite_image, new_image
-        from pyfiji.ij1.image_converter import NotTranscribed
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         labelling = "label" in type_string                            # :2336
         if labelling:

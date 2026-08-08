@@ -781,7 +781,7 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
         # the narrower of the two, not the load-bearing one.
         _read.pop()
         if scale != 1.0:
-            from pyfiji.ij1.image_converter import NotTranscribed
+            from pyfiji.ij1.shortfall import NotTranscribed
             raise NotTranscribed(
                 f"{p} sets gui.scale={scale}. ADR 0001 pins it at 1.0 and every "
                 "size in the UI is derived there, so PyFiji cannot render this "

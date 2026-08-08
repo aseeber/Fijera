@@ -95,17 +95,17 @@ import math
 import struct
 
 from pyfiji.ij1 import arrow as arrow_module
-from pyfiji.ij1 import image_converter, roi as roi_module
+from pyfiji.ij1 import roi as roi_module, shortfall
 from pyfiji.ij1 import text_roi as text_roi_module
 from pyfiji.ij1.roi import (ANGLE, FREELINE, FREEROI, LINE, OVAL, POINT, POLYGON,
                             POLYLINE, RECTANGLE, TRACED_ROI)
 
 
-class NotTranscribed(image_converter.NotTranscribed):
+class NotTranscribed(shortfall.NotTranscribed):
     """A ROI ij1 decodes and PyFiji has not been taught to.
 
     A subclass rather than a namesake for the reason `opener.NotTranscribed` records:
-    `Executer.run` catches `image_converter.NotTranscribed` by name to report a PyFiji
+    `Executer.run` catches `shortfall.NotTranscribed` by name to report a PyFiji
     shortfall in words rather than as an ij1 exception report
     (`executer.py:142,182`), and a ROI refusal is reachable from a command — every
     `File ▸ Open Samples` row that carries an overlay goes through `decode`.

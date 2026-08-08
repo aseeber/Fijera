@@ -58,7 +58,7 @@ import numpy as np
 from pyfiji.ij1 import file_info as fi_mod
 from pyfiji.ij1 import image_writer
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_converter import NotTranscribed
+from pyfiji.ij1.shortfall import NotTranscribed
 
 # TiffEncoder.java:6-9
 HDR_SIZE = 8
