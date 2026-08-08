@@ -1,0 +1,46 @@
+key	value
+java.version	1.8.0_322
+java.io.tmpdir	<tmp>/
+ij.version	1.54p99
+input	hel1.tif
+windowListener.removed	1
+commandService	org.scijava.command.DefaultCommandService
+
+stage1.command	Plugins>smFRET>smFRET Channel Mapping
+stage1.params	inputImageName=<run>/hel1.tif startSlice=1 endSlice=30
+stage1.status	ok
+stage1.result	smFRETChannelMapper
+stage1.wall_ms	1044
+stage1.log	
+stage1.error	
+stage1.dialogs	none
+stage1.new_files	5: hel1_mapping.json hel1_mapping_average_image.tif hel1_mapping_average_source.tif hel1_mapping_average_target.tif hel1_mapping_qc_image.tif
+stage1.exception_window	none
+stage2.mapping_found	<run>/hel1_mapping.json
+
+stage2.command	Plugins>smFRET>smFRET Spot Finder
+stage2.params	inputImageName=<run>/hel1.tif mappingFile=<run>/hel1_mapping.json startSlice=1 endSlice=30 spotThreshold=6 spotTolerance=10 spotProminence=1.8 spotSigma=2 cameraBlackLevel=0 cameraGain=1 spotSpacing=3 spotMargin=4 edgeMargin=5
+stage2.status	ok
+stage2.result	smFRETSpotFinder
+stage2.wall_ms	1392
+stage2.log	
+stage2.error	
+stage2.dialogs	none
+stage2.new_files	6: hel1_spotf_bg_smooth.tif hel1_spotf_fg_smooth.tif hel1_spotf_finding.json hel1_spotf_masks.tif hel1_spotf_qc_image.tif hel1_spotf_spots.csv
+stage2.exception_window	none
+stage3.spotjson_found	<run>/hel1_spotf_finding.json
+
+stage3.command	Plugins>smFRET>smFRET Time Traces
+stage3.params	spotJSONFile=<run>/hel1_spotf_finding.json backgroundAverageNFrames=30
+stage3.status	ok
+stage3.result	smFRETAnalyzer
+stage3.wall_ms	12104
+stage3.log	
+stage3.error	
+stage3.dialogs	none
+stage3.new_files	4: hel1.h5 hel1.traces hel1_fret_source_bg.tif hel1_fret_target_bg.tif
+stage3.exception_window	none
+
+final.listing	hel1.h5 hel1.tif hel1.traces hel1_fret_source_bg.tif hel1_fret_target_bg.tif hel1_mapping.json hel1_mapping_average_image.tif hel1_mapping_average_source.tif hel1_mapping_average_target.tif hel1_mapping_qc_image.tif hel1_spotf_bg_smooth.tif hel1_spotf_fg_smooth.tif hel1_spotf_finding.json hel1_spotf_masks.tif hel1_spotf_qc_image.tif hel1_spotf_spots.csv
+final.dialogs	none
+DONE	1

@@ -1,0 +1,194 @@
+"""The committed smFRET reference's own shape is part of its evidence.
+
+[#79](https://github.com/aseeber/PyFiji/issues/79) is the reference run; this asserts what
+the committed files say **about each other**, which is the only thing assertable before the
+port exists. `measuring.md`: *"the reference's own shape is part of its evidence — assert the
+counts in the suite, because a reference that has quietly lost a column still reports every
+cell agrees."*
+
+Nothing here launches Fiji, opens the specimen or needs the fixture: every input is a
+committed file, so these run on any checkout.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import pathlib
+import re
+
+import pytest
+
+REF = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder" / "smfret-reference"
+
+
+def _tsv(name):
+    rows = REF.joinpath(name).read_text(encoding="utf-8").splitlines()
+    header = rows[0].split("\t")
+    return [dict(zip(header, r.split("\t"))) for r in rows[1:] if r]
+
+
+def _keyed(name):
+    return {r["key"]: r["value"] for r in _tsv(name)}
+
+
+def test_the_manifest_holds_all_fifteen_outputs_across_the_three_stages():
+    """Five, six and four — and the seven diagnostics are counted separately.
+
+    The stage split is the load-bearing part: a manifest that lost a stage-3 row would
+    still look complete, because 15 is the only number the runbook states in prose.
+    """
+    rows = _tsv("output-manifest.tsv")
+    assert len(rows) == 15
+    per_stage = {s: sum(r["stage"] == s for r in rows) for s in ("1", "2", "3")}
+    assert per_stage == {"1": 5, "2": 6, "3": 4}
+    diagnostics = [r for r in rows if r["kept_because"] == "diagnostic_mode"]
+    assert len(diagnostics) == 7, (
+        "seven files exist only because `diagnostic_mode = true` is hard-coded")
+
+
+def test_exactly_two_digests_are_machine_specific_and_they_are_named():
+    """The `portable` column is what stops a later comparison blaming the port.
+
+    Both offenders embed absolute paths, so their bytes move with the run directory. Naming
+    them here means a red row on either one is read as a filesystem fact rather than as a
+    divergence — and if a *third* file ever starts embedding a path, this is what says so.
+    """
+    rows = _tsv("output-manifest.tsv")
+    unportable = sorted(r["suffix"] for r in rows if r["portable"] == "no")
+    assert unportable == [".h5", "_spotf_finding.json"]
+    assert sum(r["portable"] == "yes" for r in rows) == 13
+
+
+def test_every_digest_is_a_sha256_and_no_two_outputs_are_the_same_bytes():
+    """A duplicated digest would mean two stages wrote the same file, or the tool did."""
+    rows = _tsv("output-manifest.tsv")
+    for r in rows:
+        assert re.fullmatch(r"[0-9a-f]{64}", r["sha256"]), r["suffix"]
+        assert int(r["bytes"]) > 0, r["suffix"]
+    digests = [r["sha256"] for r in rows]
+    assert len(set(digests)) == len(digests)
+
+
+def test_the_traces_header_layout_agrees_with_its_own_body_length():
+    """`writeInt(nFrames)`, `writeShort(nTraces / 2)`, then `nFrames x nTraces` int16.
+
+    Two traces per molecule — donor and acceptor — so the body is
+    `frames * molecules * 2 * 2` bytes. This is the arithmetic that says the header was
+    *read* rather than transcribed from the runbook's prose.
+    """
+    h = _keyed("traces-header.tsv")
+    frames, molecules = int(h["n_frames_int32_le"]), int(h["molecules_int16_le"])
+    assert frames == 30, "the whole stack, which is also backgroundAverageNFrames' default"
+    assert int(h["traces"]) == molecules * 2
+    assert int(h["body_bytes"]) == frames * molecules * 2 * 2
+    assert int(h["body_bytes"]) == int(h["body_expected"])
+    assert h["layout_agrees"] == "true"
+
+
+def test_the_spot_count_agrees_between_the_csv_and_the_traces_header():
+    """The stage 2 -> stage 3 join, asserted across two files neither of which knows it.
+
+    `_spotf_spots.csv` is what stage 2 wrote and the `.traces` header is what stage 3
+    wrote; they agree on 199 only because the pipeline carried the count. A port that
+    finds a different number of spots diverges *here* rather than in a pixel.
+    """
+    with REF.joinpath("hel1_spotf_spots.csv").open(newline="", encoding="utf-8") as fh:
+        spots = list(csv.DictReader(fh))
+    assert list(spots[0]) == ["x", "y", "snr", "prominence"]
+    assert len(spots) == int(_keyed("traces-header.tsv")["molecules_int16_le"]) == 199
+
+
+def test_the_affine_fits_target_points_are_the_landmarks_the_dimensions_predict():
+    """The half of stage 1's output that IS derivable, so the other half is trustworthy.
+
+    The channel split is the left and right halves of a 512x512 frame, so each channel is
+    256x512; `iw = w/4`, `ih = h/4`, then `(2iw, ih)`, `(iw, 3ih)`, `(3iw, 3ih)`. Deriving
+    these from the recorded dimensions and finding them in the file is what says the fit's
+    starting point had nothing random in it — which is what makes the *source* points, the
+    one thing in this reference no reading of ij1 could predict, a reproducible measurement
+    rather than one run's luck.
+    """
+    fit = json.loads(REF.joinpath("hel1_mapping.json").read_text(encoding="utf-8"))
+    w, h = fit["image width"], fit["image height"]
+    assert (w, h) == (512, 512)
+    iw, ih = (w // 2) // 4, h // 4
+    expected = [[2 * iw, ih], [iw, 3 * ih], [3 * iw, 3 * ih]]
+    assert [[int(x), int(y)] for x, y in fit["target points"][:3]] == expected
+
+    # And the source points are a real fit: close to the targets, but not equal to them.
+    source = fit["source points"][:3]
+    assert source != fit["target points"][:3], "a fit that returned the landmarks is no fit"
+    for (sx, sy), (tx, ty) in zip(source, expected):
+        assert abs(sx - tx) < 10 and abs(sy - ty) < 10, (
+            "the fit should be a small correction, not a different image")
+
+
+def test_the_redacted_finding_json_carries_the_parameters_and_no_paths():
+    """The redacted copy is evidence of the SHAPE; the manifest holds the raw bytes' hash.
+
+    Its five path-valued keys are kept — with `<run>` in place of the directory — because
+    *which* keys carry paths is itself the finding that made two digests unportable.
+    """
+    text = REF.joinpath("hel1_spotf_finding.redacted.json").read_text(encoding="utf-8")
+    assert not re.search(r"[A-Za-z]:\\|/Users/|AppData", text), "a path survived redaction"
+    obj = json.loads(text)
+
+    # The nine numeric parameters stage 2 was given, back out of its own record.
+    assert obj["spot threshold"] == 6.0 and obj["spot tolerance"] == 10.0
+    assert obj["spot prominence"] == 1.8 and obj["spot sigma"] == 2.0
+    assert obj["camera black"] == 0 and obj["camera gain"] == 1.0
+    assert obj["spot spacing"] == 3 and obj["spot margin"] == 4 and obj["edge margin"] == 5
+    assert obj["start slice"] == 1 and obj["end slice"] == 30
+
+    pathish = ["root name", "image name", "mapping file", "masks file", "spots file"]
+    assert all(obj[k].startswith("<run>") for k in pathish), pathish
+
+
+def test_the_run_record_says_every_stage_finished_clean_and_in_seconds():
+    """Four claims the README makes, each of them a cell rather than prose.
+
+    The `log` cells being **empty** is the one worth asserting: this plugin has 44
+    `log.info` sites and none of them reaches `IJ.log`, because they go to SciJava's
+    `LogService`. An empty column that nobody asserted would read as an instrument that
+    failed rather than as a finding about where a plugin's output goes.
+    """
+    r = _keyed("run.tsv")
+    assert r["DONE"] == "1", "a partial run must not be read as a complete reference"
+    assert r["ij.version"].startswith("1.54p")
+    for n in ("1", "2", "3"):
+        assert r[f"stage{n}.status"] == "ok"
+        assert r[f"stage{n}.dialogs"] == "none", "the AFK door opened no dialog"
+        assert r[f"stage{n}.exception_window"] == "none"
+        assert r[f"stage{n}.error"] == ""
+        assert r[f"stage{n}.log"] == "", "LogService, not IJ.log — see the README"
+        assert 0 < int(r[f"stage{n}.wall_ms"]) < 60_000, "seconds, not minutes"
+    assert r["windowListener.removed"] == "1", (
+        "ij1's own listener, removed — halt(0) is no defence against it")
+
+
+def test_the_run_record_spells_all_eighteen_user_parameters():
+    """The ticket asked for every value used, *including the ones nobody changes*.
+
+    Counted off the `params` cells rather than trusted: 3 + 13 + 2, which is also what the
+    probe measured against the jar's own `CommandInfo` (25 fields, 7 injected services).
+    """
+    r = _keyed("run.tsv")
+    counts = {n: len(r[f"stage{n}.params"].split()) for n in ("1", "2", "3")}
+    assert counts == {"1": 3, "2": 13, "3": 2}
+    assert sum(counts.values()) == 18
+
+
+@pytest.mark.parametrize("name", [
+    "run.tsv", "output-manifest.tsv", "traces-header.tsv",
+    "hel1_mapping.json", "hel1_spotf_spots.csv", "hel1_spotf_finding.redacted.json",
+    "README.md",
+])
+def test_nothing_in_the_committed_reference_names_a_machine(name):
+    """`tools/redaction_sweep.py` owns the repo; this owns the directory it can name.
+
+    Cheap and deliberately redundant — the sweep's surface is everything that would go into
+    a commit, but a reference built from someone's run directory is where a leak is *most*
+    likely, so it gets its own assertion at the point the files are produced.
+    """
+    text = REF.joinpath(name).read_text(encoding="utf-8")
+    assert not re.search(r"[A-Za-z]:\\|/Users/|AppData", text), name
