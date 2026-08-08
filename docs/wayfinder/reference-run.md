@@ -193,6 +193,22 @@ The three landmark pairs are computed from the image dimensions alone —
 `iw = w/4`, `ih = h/4`, then `(2iw, ih)`, `(iw, 3ih)`, `(3iw, 3ih)`, source equal to target — so
 there is nothing random in the fit's starting point and the reference is reproducible.
 
+**Measured since, and both halves of that sentence held**
+([#84](https://github.com/aseeber/PyFiji/issues/84),
+[`affine-fit.md`](affine-fit.md)). `tools/turboreg_reference.js` rebuilds this option string
+by hand and drives the same two calls under a plain JVM, no Fiji: the refined landmarks come
+back **digit-identical** to `smfret-reference/hel1_mapping.json`, and identical again on a
+second pass in the same JVM. So the reference run is reproducible at the level of the one
+number in it that no reading could predict, and the cheap instrument reaches it —
+`java -cp "<ij jar>;<TurboReg jar>" jdk.nashorn.tools.Shell`, three seconds, with
+`IJ_Prefs.txt` never in reach of a writer.
+
+**Source is the first `-file` and target is the second**, which is the opposite of the column
+order above and of the plugin's own variable names at `:271-277`. TurboReg's page fixes it
+(`<ALIGNMENT_OPTIONS>` is source, source-crop, target, target-crop), and it is worth a
+sentence because getting it backwards produces a fit that converges to the inverse map and
+looks entirely reasonable.
+
 ## Every parameter, including the ones nobody changes
 
 25 `@Parameter` fields across the three commands; 7 are injected services, leaving **18 user

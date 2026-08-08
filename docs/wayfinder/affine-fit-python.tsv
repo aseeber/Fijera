@@ -1,0 +1,110 @@
+group	subject	key	value
+landmark	turboreg	source_points	124.19327179835233,128.10520760710716 61.19426639283195,384.0986557123156 188.78458173540307,384.03945332709793
+landmark	turboreg	target_points	128.0,128.0 64.0,384.0 192.0,384.0
+landmark	turboreg	M0	0.996799338614 0.00310996978815 -3.7951196771
+landmark	turboreg	M1	-0.000462518634513 0.999858777002 0.182486536025
+landmark	turboreg	landmark_shift_px	-3.8067,+0.1052 -2.8057,+0.0987 -3.2154,+0.0395
+landmark	turboreg	max_shift_px	3.8067
+landmark	skimage.estimate(on turboreg's output)	max_abs_diff_vs_solve	3.410e-13
+landmark	skimage.estimate(on the plugin's input)	is_identity	True
+landmark	skimage.estimate(on the plugin's input)	recovered_shift_px	0.0000
+preprocess	average	pyfiji_sha256	838085c3b4cf99e0f4e97fcfa6cde8dfab252a526949f8136863a81b8851e65c
+preprocess	average	ij1_sha256	838085c3b4cf99e0f4e97fcfa6cde8dfab252a526949f8136863a81b8851e65c
+preprocess	average	agree	yes
+preprocess	average_target	pyfiji_sha256	be7d78be440402546c58c96e254b554bd705253ed86458ffa8b8e616af6a6629
+preprocess	average_target	ij1_sha256	be7d78be440402546c58c96e254b554bd705253ed86458ffa8b8e616af6a6629
+preprocess	average_target	agree	yes
+preprocess	average_source	pyfiji_sha256	8771d9599d4d8c483d9c96b14e70ca252bb030fa2f7ac0a9260ddaeab06867c4
+preprocess	average_source	ij1_sha256	8771d9599d4d8c483d9c96b14e70ca252bb030fa2f7ac0a9260ddaeab06867c4
+preprocess	average_source	agree	yes
+warp	turboreg	mask_true_px	129531
+warp	mask rule: rint(coord) in frame	true_px	129531
+warp	mask rule: rint(coord) in frame	disagreeing_px	0
+warp	mask rule: floor(coord) in frame	true_px	129277
+warp	mask rule: floor(coord) in frame	disagreeing_px	254
+warp	mask rule: coord in frame	true_px	129041
+warp	mask rule: coord in frame	disagreeing_px	490
+warp	map_coordinates order=3 mode=reflect	in_mask.max_abs_diff	3.86149e-06
+warp	map_coordinates order=3 mode=reflect	in_mask.rms_diff	6.30772e-07
+warp	map_coordinates order=3 mode=reflect	convertToShort_mismatched_px	0
+warp	map_coordinates order=3 mode=mirror	in_mask.max_abs_diff	1.62064
+warp	map_coordinates order=3 mode=mirror	in_mask.rms_diff	0.0241605
+warp	map_coordinates order=3 mode=mirror	convertToShort_mismatched_px	127
+warp	map_coordinates order=3 mode=constant	in_mask.max_abs_diff	21.134
+warp	map_coordinates order=3 mode=constant	in_mask.rms_diff	1.01342
+warp	map_coordinates order=3 mode=constant	convertToShort_mismatched_px	584
+warp	map_coordinates order=3 prefilter=False	in_mask.max_abs_diff	5.32716
+warp	map_coordinates order=3 prefilter=False	in_mask.rms_diff	0.454996
+warp	map_coordinates order=3 prefilter=False	convertToShort_mismatched_px	37550
+warp	map_coordinates order=1	in_mask.max_abs_diff	2.7846
+warp	map_coordinates order=1	in_mask.rms_diff	0.191375
+warp	map_coordinates order=1	convertToShort_mismatched_px	12378
+warp	map_coordinates order=0	in_mask.max_abs_diff	5.66026
+warp	map_coordinates order=0	in_mask.rms_diff	0.441219
+warp	map_coordinates order=0	convertToShort_mismatched_px	18739
+warp	skimage.warp order=3 mode=constant	in_mask.max_abs_diff	9.56507
+warp	skimage.warp order=3 mode=constant	convertToShort_mismatched_px	5587
+warp	skimage.warp order=3 mode=symmetric	in_mask.max_abs_diff	1.08171
+warp	skimage.warp order=3 mode=symmetric	convertToShort_mismatched_px	4713
+warp	skimage.warp order=3 mode=reflect	in_mask.max_abs_diff	1.7766
+warp	skimage.warp order=3 mode=reflect	convertToShort_mismatched_px	4763
+warp	skimage.warp order=3 mode=edge	in_mask.max_abs_diff	1.08171
+warp	skimage.warp order=3 mode=edge	convertToShort_mismatched_px	4713
+warp	qc_blue convertToGray8	pyfiji_sha256	6d3e1df84646d1904f4b679baa363635bc0aade873de33f021124d24fc32e216
+warp	qc_blue convertToGray8	ij1_sha256	6d3e1df84646d1904f4b679baa363635bc0aade873de33f021124d24fc32e216
+warp	qc_blue convertToGray8	disagreeing_px	0
+warp	turboreg_warp()	mask_disagreeing_px	0
+warp	turboreg_warp()	float32_max_abs_diff	3.86149e-06
+warp	turboreg_warp()	convertToShort_mismatched_px	0
+warp	turboreg_warp()	plane_px	131072
+warp	turboreg_warp()	vs_ij1_convertToShort_mismatched_px	0
+overlap	8-bit	ij1_ones	123765
+overlap	8-bit	pyfiji_ones	123765
+overlap	8-bit	disagreeing_px	0
+overlap	8-bit	pyfiji_sha256	5db3e0c8deaa33fc8c68ee2b0355eedcd6d35bdd4eba5459cd7a1f2da754ac31
+overlap	8-bit	ij1_sha256	5db3e0c8deaa33fc8c68ee2b0355eedcd6d35bdd4eba5459cd7a1f2da754ac31
+overlap	16-bit	ij1_ones	121767
+overlap	16-bit	pyfiji_ones	121767
+overlap	16-bit	disagreeing_px	0
+overlap	16-bit	pyfiji_sha256	6029d3dbf311be515c1a830414fd79d50f646ccdc06cba5af4fc32b5cdf8c60f
+overlap	16-bit	ij1_sha256	6029d3dbf311be515c1a830414fd79d50f646ccdc06cba5af4fc32b5cdf8c60f
+fit	turboreg	mean_square	8.148075
+fit	identity	mean_square	15.584422
+fit	-	reference_spots	199
+fit	skimage.AffineTransform.estimate	recovered_source_points	128.000000,128.000000 64.000000,384.000000 192.000000,384.000000
+fit	skimage.AffineTransform.estimate	max_landmark_error_px	3.806728
+fit	skimage.AffineTransform.estimate	rms_landmark_error_px	2.335401
+fit	skimage.AffineTransform.estimate	mean_square	15.584422
+fit	skimage.AffineTransform.estimate	beats_turboregs_mean_square	False
+fit	skimage.AffineTransform.estimate	spot_displacement_px.max	4.352057
+fit	skimage.AffineTransform.estimate	spot_displacement_px.median	3.533988
+fit	skimage.AffineTransform.estimate	read_pixels	no
+fit	scipy.least_squares(lm)+pyramid	recovered_source_points	124.208932,128.251916 61.239422,384.349257 188.878296,384.308989
+fit	scipy.least_squares(lm)+pyramid	max_landmark_error_px	0.269536
+fit	scipy.least_squares(lm)+pyramid	rms_landmark_error_px	0.167352
+fit	scipy.least_squares(lm)+pyramid	mean_square	8.109408
+fit	scipy.least_squares(lm)+pyramid	beats_turboregs_mean_square	True
+fit	scipy.least_squares(lm)+pyramid	spot_displacement_px.max	0.343800
+fit	scipy.least_squares(lm)+pyramid	spot_displacement_px.median	0.180945
+fit	scipy.least_squares(lm)+pyramid	read_pixels	yes
+fit	scipy.least_squares(lm)+pyramid	n_residual_evals	579
+fit	scipy.least_squares(lm)+pyramid	levels	4
+fit	cv2.findTransformECC(AFFINE)	recovered_source_points	124.185611,128.107277 61.128630,384.087518 188.854529,384.053947
+fit	cv2.findTransformECC(AFFINE)	max_landmark_error_px	0.069947
+fit	cv2.findTransformECC(AFFINE)	rms_landmark_error_px	0.039995
+fit	cv2.findTransformECC(AFFINE)	mean_square	8.151893
+fit	cv2.findTransformECC(AFFINE)	beats_turboregs_mean_square	False
+fit	cv2.findTransformECC(AFFINE)	spot_displacement_px.max	0.130659
+fit	cv2.findTransformECC(AFFINE)	spot_displacement_px.median	0.060987
+fit	cv2.findTransformECC(AFFINE)	read_pixels	yes
+fit	cv2.findTransformECC(AFFINE)	ecc	0.785521
+fit	SimpleITK.MeanSquares+affine	recovered_source_points	124.155274,128.102118 61.183104,384.072348 188.729474,384.031375
+fit	SimpleITK.MeanSquares+affine	max_landmark_error_px	0.055107
+fit	SimpleITK.MeanSquares+affine	rms_landmark_error_px	0.029922
+fit	SimpleITK.MeanSquares+affine	mean_square	8.154676
+fit	SimpleITK.MeanSquares+affine	beats_turboregs_mean_square	False
+fit	SimpleITK.MeanSquares+affine	spot_displacement_px.max	0.078583
+fit	SimpleITK.MeanSquares+affine	spot_displacement_px.median	0.036594
+fit	SimpleITK.MeanSquares+affine	read_pixels	yes
+fit	SimpleITK.MeanSquares+affine	stop	RegularStepGradientDescentOptimizerv4: Step too small after 198 iterations. Current step (7.45058e-09) is less than minimum step (1e-08).
+fit	SimpleITK.MeanSquares+affine	iterations	199

@@ -60,6 +60,16 @@ channel is 256×512; `iw = 256/4 = 64` and `ih = 512/4 = 128` give `(2iw, ih) = 
 `source points` beside them are TurboReg's answer, and they are what the port has to
 reproduce.
 
+**#84 has landed, and it changed what "reproduce" means for the two halves of that file**
+([`../affine-fit.md`](../affine-fit.md)). The `source points` are *not* reproducible to their
+decimals and asserting on them would be a mistake: the criterion behind them is flat, and a
+fit written from the published paper reaches a **lower** mean square 0.27 px away. The bar
+that replaced it is how far these numbers move `hel1_spotf_spots.csv`'s 199 spots — 0.079 px
+worst case, measured. Given the file, on the other hand, the *warp* is exact: four lines of
+`scipy.ndimage` reproduce TurboReg's output bit-for-bit on all 131 072 pixels through
+`convertToShort(false)`. So this file's value is now split — its `source points` are a
+specimen of one microscope's channel map, and the affine they spell is a settled computation.
+
 ## The plugin's log never reaches `IJ.log`, and the empty column is the finding
 
 `run.tsv`'s three `log` cells are **empty**, on a plugin with 44 `log.info` call sites. They
