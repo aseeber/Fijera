@@ -44,14 +44,20 @@ one directory *without* planting is exactly the end-to-end mode. `--compare` rea
 and cannot be told which files it put there — which is the same property that lets it judge a
 port it may not import — so the discipline has to live at this end.
 
-**And the constraint costs something, named here rather than discovered at #138.** Three
-per-stage directories cannot be judged into one table: `--compare` takes one directory and
-writes one committed file. Merging them is not tedious but *wrong* — `_spotf_finding.json` and
-the `.h5` record the directory they were written into, so moving a stage's outputs elsewhere
-to be judged together breaks the canonicalisation that makes their digests comparable at all.
-So the committed table is today reachable only from the end-to-end run, which is the mode
-expected to be red. `the-bar.md` §5 has the three candidate answers and
-[#138](https://github.com/aseeber/PyFiji/issues/138) owns the choice.
+**And the constraint cost something, named here rather than discovered at #138 — now decided
+by [#139](https://github.com/aseeber/PyFiji/issues/139).** Three per-stage directories could
+not be judged into one table, because `--compare` takes one directory and writes one committed
+file, and *moving* a stage's outputs somewhere they could be judged together would break the
+canonicalisation that makes `_spotf_finding.json`'s and the `.h5`'s digests comparable at all.
+The answer is that nothing moves: **both halves of the round grow a `--per-stage` flag** over
+one root of `stage1|stage2|stage3`, and the comparator canonicalises each row against the
+subdirectory that row was written into — so the merge is of *verdicts*, not of files. The
+flag's presence is the mode here too; a comparator that sniffed the layout would be reading its
+mode off the directory contents, which is the thing the paragraph above says it must never do.
+`--per-stage` also writes a **stamp** the comparator refuses to merge across, so three
+subdirectories of different vintage cannot become one green table. The end-to-end mode keeps
+its own committed table with its predicted reds. `the-bar.md` §5 records all four parts;
+[#138](https://github.com/aseeber/PyFiji/issues/138) builds them.
 
 `run.tsv`'S `params` CELLS ARE NOT OPTION STRINGS
 =================================================
