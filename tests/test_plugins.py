@@ -902,5 +902,50 @@ def test_every_name_docs_plugins_md_tells_a_third_party_to_use_exists():
     assert not missing, f"docs/plugins.md names what does not exist: {sorted(set(missing))}"
 
 
+def test_docs_plugins_md_never_calls_a_property():
+    """**The first real customer copied the example and got `'bool' object is not callable`.**
+
+    The test above only sees `Thing.attribute(` for a `Thing` the document told the reader to
+    *import*. `dialog` is an **instance** — `dialog = GenericDialog("Count Blobs")` — so
+    `dialog.was_canceled()` was outside its reach, and `was_canceled` is a `@property` here
+    because ij1's getter has a side effect worth marking (reading it aborts the macro). The
+    document said `dialog.was_canceled()`, which returns a `bool` and then calls it.
+
+    Found by [#128](https://github.com/aseeber/PyFiji/issues/128) writing the port's dialog
+    from this page, which is the thing a contract document cannot be checked by until
+    somebody outside the repository reads it. Existing at all is the point: a name that
+    exists but is spelled with the wrong *kind* of access is a class of defect a
+    `hasattr` check cannot see, which is `CONTEXT.md`'s sixty-ninth caution — a control is
+    only a control if something checks it.
+    """
+    import importlib
+    import inspect
+    import re
+
+    text = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "plugins.md"
+            ).read_text(encoding="utf-8")
+
+    types = {}                                                # imported name -> class
+    for module_path, targets in re.findall(r"from (pyfiji[\w.]*) import ([\w, ]+)", text):
+        module = importlib.import_module(module_path)
+        for target in (t.strip() for t in targets.split(",")):
+            types[target] = getattr(module, target, None)
+
+    # `name = SomeImportedClass(...)` — the instances the document builds for the reader.
+    instances = {name: types[cls] for name, cls in
+                 re.findall(r"^\s*(\w+)\s*=\s*(\w+)\(", text, re.M)
+                 if cls in types and inspect.isclass(types[cls])}
+    assert instances, "the document should show a third party building something"
+
+    called = []
+    for owner, attribute in re.findall(r"\b([A-Za-z_]\w*)\.(\w+)\(", text):
+        cls = instances.get(owner)
+        if cls is not None and isinstance(getattr(cls, attribute, None), property):
+            called.append(f"{owner}.{attribute}()")
+    assert not called, (
+        f"docs/plugins.md calls a property, which returns its value and then calls that: "
+        f"{sorted(set(called))}")
+
+
 if __name__ == "__main__":                                   # pragma: no cover
     raise SystemExit(pytest.main([__file__, "-q"]))

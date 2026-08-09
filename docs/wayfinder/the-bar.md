@@ -225,6 +225,54 @@ Cramer's rule on a 3×3, so the bar a port is judged by is checkable with a Pyth
 to provision. Reproducing `affine-fit-python.tsv`'s `M0`/`M1` from the reference's own file is
 what says that recovery is the same arithmetic `numpy` did.
 
+### And it has been pointed at a port, which the run half now makes a two-command round
+
+[#128](https://github.com/aseeber/PyFiji/issues/128) built the other half —
+`tools/smfret_port_run.py`, the one file this repository gains for the port. It names **menu
+labels** and never a class, which is what ADR 0020's #98 addendum §1 permits, and it is what
+gives the committed table a committed way to be regenerated:
+
+```
+python tools/smfret_port_run.py  --plugins <imagej dir>/plugins --input hel1.tif \
+                                 --out <a directory> [--stage 1|2|3]
+python tools/smfret_reference.py --compare <that directory> --label "the port"
+```
+
+**`--stage`'s presence is the mode, and that is a constraint rather than a convenience.**
+With it, the reference's own input for that one stage is put in the directory first — this
+section's unit. Without it, all three run against each other's output, which is a smoke run.
+The two cannot be combined, because **a planted input is some earlier stage's output**:
+`hel1_mapping.json` is stage 1's product and stage 2's input, `hel1_spotf_finding.json` is
+stage 2's and stage 3's. Measured before the port computed anything — a directory holding the
+reference's mapping file scores stage 1's structural row `pass` and its `fit` row **199 of
+199**, three green rows out of a run that produced none. `--compare` reads a directory and
+cannot be told which files its caller put there, which is the same property that lets it judge
+a port it may not import, so the discipline lives at the writing end. One stage per directory.
+
+**And the constraint has a cost nobody had priced: there is no way to get one green table.**
+`--compare` judges one directory and writes one committed file, so three per-stage directories
+produce three tables that overwrite each other, never a single 23-row `pass`. The two path-
+bearing outputs are what make merging them hard rather than tedious — `_spotf_finding.json`
+and the `.h5` record the directory they were written into, so copying a stage's outputs
+somewhere else to be judged together breaks the canonicalisation that makes their digests
+comparable at all. So #127's *"Done is `smfret-verdict.tsv` saying `pass` on all 23 rows"* is
+today only reachable through the **end-to-end** run — the mode this section calls a smoke run
+and expects to be red on every stage-2 and stage-3 byte row. That is a real gap between the
+unit the bar is stated in and the artifact the bar is recorded in, it was surfaced by building
+#128 rather than by reading, and it belongs to
+[#138](https://github.com/aseeber/PyFiji/issues/138), which owns the end-to-end run and the
+verdict that names the port. Nothing here decides it: the candidates are a per-stage verdict
+file, a merge that re-canonicalises against each stage's own directory, or accepting that the
+committed table is the smoke run's and the per-stage tables are transient.
+
+**The first table with a port in it reads 23 rows, 0 pass** — 20 `missing` and 3 `fail`. The
+three are the per-stage `files` rows, which are a *count* and so always have an answer:
+`0 files (missing …)`. That is the deliverable #128 wanted, not a disappointment — every part
+of the host contract exercised before any analysis exists, so the first genuinely red row is
+about arithmetic and not about wiring. It is **not committed**: `smfret-verdict.tsv` still
+carries #79's all-`pass` self-comparison, because a table saying nothing works is not the
+evidence the suite is asserting.
+
 ## 6. What is measured, what is not, and what expires
 
 **Not measured: whether `_mapping_qc_image.tif` survives a re-fit.** Its blue channel is the

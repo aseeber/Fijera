@@ -269,7 +269,7 @@ class CountBlobs:
         dialog = GenericDialog("Count Blobs")
         dialog.add_numeric_field("Min_size:", 20, 0)
         dialog.show_dialog()
-        if dialog.was_canceled():
+        if dialog.was_canceled:                 # a property, not a call
             return
         minimum = dialog.get_next_number()
         IJ.show_status("Counting...")

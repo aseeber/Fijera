@@ -512,3 +512,61 @@ whether corroboration actually happens.
 - **`_mapping_qc_image.tif`.** Its blue channel is the warp, so it is downstream of the fit,
   and whether `convertToGray8` quantises the difference away is unmeasured —
   [#125](https://github.com/aseeber/PyFiji/issues/125), which needs `scipy` and no Fiji.
+
+## Addendum, #128: the first four `PORT` modules exist, so the two things #83 left open are closed
+
+[The smFRET plugin directory, the committed driver, and a verdict table that reads 23 x
+missing](https://github.com/aseeber/PyFiji/issues/128) wrote them. The #83 addendum specified
+the convention against no instances and deliberately deferred two details to *"the ticket that
+writes the first one"*; both are answered here, and one of them differs from what that record
+assumed.
+
+### 1. `<commit>` is `ced76bd`, and pinning the tip would have been wrong
+
+#83: *"`<commit>` above is the one the port was **read** at, and it is on record nowhere.
+Whoever writes the first `PORT` module records it, in the module and in `provenance.md`."*
+It is **`ced76bd60c2000b1f37997fa16d7ea18d2c8954e`** (2026-07-30T21:25:04Z) — the tip behind
+the `pushed_at` [`provenance.md`](../wayfinder/provenance.md) §1 recorded, and therefore what
+every reading in this repository was made against.
+
+**The hole was closing on itself.** Upstream merged `v1.1.0_updates` at `c7669fc` on
+2026-08-07, nine days after that reading. A pin taken as *whatever `HEAD` says* — the obvious
+way to fill a blank marked `<commit>` — would now claim the port answers to a version nobody
+has read, silently, and #79's reference run predates it. That is the version pin earning its
+place: not a citation formality, but the one field that makes *"which upstream is this a
+translation of"* a question with an answer.
+
+### 2. The ratchet could not go where this ADR was picturing
+
+#83 asked for *"a counted ratchet over the second form, so an unasserted port is visible and
+moves deliberately"*, said *"where the ratchet is built is not here"*, and left it to this
+ticket. What it took for granted is that the ratchet would sit in `tests/` beside the one
+counting `TRANSCRIPTION` modules — because when #83 was written, nobody had decided where the
+port would live.
+
+[#98](https://github.com/aseeber/PyFiji/issues/98)'s addendum to
+[ADR 0020](0020-python-plugin-contract.md) then put the port behind `PYFIJI_FIXTURE_DIR` and
+made §1 categorical: **nothing in this repository may import it, and no test here may
+reference it.** A ratchet in `tests/` cannot count modules the repository is forbidden to see,
+and a hard-coded number in `tests/` naming the port's file count would *be* a reference to it.
+
+So it lives in the port's own suite, over the port's own directory, and it starts at **3** —
+#128 wires the loop and computes nothing, so all three stage doors carry `Reference: NONE`
+while `params.py` does not, its labels and defaults being checked against two committed
+readings of the jar. #129 through #137 each take it down by one.
+
+**What this costs, said plainly.** The ratchet is now outside every gate this repository has:
+it does not run in the suite, `tracked_size --check` cannot see it, and a checkout without the
+fixture cannot tell whether it has been lowered honestly. That is the price §1 charges for the
+legal posture, already accepted at #98 — recorded here because a ratchet nobody can audit is a
+weaker instrument than the one this ADR specified, and the difference should not be discovered
+later as a surprise.
+
+### 3. What #128 does not move
+
+- **The convention itself.** `PORT — <upstream> <version> at <commit>, <what this is>` plus a
+  `Reference:` line, unchanged; four modules now carry it and their own suite asserts the shape
+  rather than trusting it.
+- **The thirty-first caution.** `docs/wayfinder/smfret-verdict.tsv` still carries #79's
+  self-comparison, because the first table with a port in it says 23 rows and 0 pass, and a
+  committed table saying nothing works is not evidence the suite should be asserting.

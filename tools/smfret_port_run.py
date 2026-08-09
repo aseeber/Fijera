@@ -1,0 +1,354 @@
+"""Drive the ported smFRET plugin's three rows display-free, into a directory `--compare` can judge.
+
+    python tools/smfret_port_run.py --plugins <imagej dir>/plugins --input <hel1.tif> \\
+                                    --out <a directory> [--stage 1|2|3]
+    python tools/smfret_reference.py --compare <that directory> --label "the port"
+
+[#128](https://github.com/aseeber/PyFiji/issues/128) is the ticket and
+[#127](https://github.com/aseeber/PyFiji/issues/127) the spec. This is the **one file this
+repository gains for the port**, and it is permitted here by
+[ADR 0020](../docs/adr/0020-python-plugin-contract.md)'s #98 addendum §1 — which forbids
+anything committed from importing the port — because it names **menu labels** and never a
+class. The port itself lives behind `PYFIJI_FIXTURE_DIR`; where, this file does not know,
+which is why `--plugins` is an argument with no default.
+
+WHY IT IS COMMITTED WHEN THE PORT IS NOT
+========================================
+`docs/wayfinder/smfret-verdict.tsv` is committed evidence, and
+[ADR 0015](../docs/adr/0015-evidence-for-another-implementation.md)'s thirty-first caution
+says a suite reading it can only confirm it says what it says. The corroboration is
+re-running the comparison — and a comparison is only re-runnable if the *run* is. So the
+driver is the committed half of a two-command round: this writes the directory,
+`smfret_reference.py --compare` judges it.
+
+THE TWO MODES, AND WHY `--stage` IS THE WHOLE OF THE DIFFERENCE
+==============================================================
+[#120](https://github.com/aseeber/PyFiji/issues/120) made the bar **bytes**, per stage:
+
+* **`--stage N`** puts the *reference's own* committed input for that one stage in the
+  directory and runs that one row. Each stage is then judged against what the Java plugin
+  actually read, which is what makes byte-equality available for 13 of 15 outputs instead of
+  3, and why stages 2 and 3 do not wait on stage 1 being right.
+* **no `--stage`** materialises nothing and runs all three: each must read what the last one
+  wrote. A **smoke** run, not a comparison — 11 of 199 spots read a different source pixel
+  under any fit anyone has, so every stage-2 and stage-3 byte row is expected red end to end.
+
+**One stage per directory, and that is a constraint rather than a convenience.** A planted
+input is also some *earlier* stage's **output**: `hel1_mapping.json` is stage 1's product and
+stage 2's input, `hel1_spotf_finding.json` is stage 2's and stage 3's. So a directory holding
+the reference's mapping file and then compared scores stage 1's structural row `pass` and its
+fit row `199 of 199` — on a fit the port never computed. Measured, before the port computed
+anything: three green rows out of a directory whose only outputs were planted. Running three
+stages per-stage into one directory is therefore not expressible here, and running them into
+one directory *without* planting is exactly the end-to-end mode. `--compare` reads a directory
+and cannot be told which files it put there — which is the same property that lets it judge a
+port it may not import — so the discipline has to live at this end.
+
+**And the constraint costs something, named here rather than discovered at #138.** Three
+per-stage directories cannot be judged into one table: `--compare` takes one directory and
+writes one committed file. Merging them is not tedious but *wrong* — `_spotf_finding.json` and
+the `.h5` record the directory they were written into, so moving a stage's outputs elsewhere
+to be judged together breaks the canonicalisation that makes their digests comparable at all.
+So the committed table is today reachable only from the end-to-end run, which is the mode
+expected to be red. `the-bar.md` §5 has the three candidate answers and
+[#138](https://github.com/aseeber/PyFiji/issues/138) owns the choice.
+
+`run.tsv`'S `params` CELLS ARE NOT OPTION STRINGS
+=================================================
+They are SciJava `@Parameter` **field names**: the reference ran through `CommandService`,
+which harvests by field name and opened no dialog. The port runs through ij1's
+`GenericDialog`, whose macro keys come from the **labels** — `Macro.trimKey` cuts at the
+first space and lower-cases. So each `Param` below carries both: `scijava` is what the
+reference recorded, `label` is what the port's dialog says, and only the **value** is shared.
+`tests/test_smfret_port_run.py` asserts the values against `run.tsv` keyed on `scijava`,
+which is the check a positional comparison would pass while two values were swapped.
+
+**Eight of stage 2's thirteen labels collide, not six.** #128 named the six beginning `Spot`;
+`Camera_black_level:` and `Camera_gain:` collide too, on `camera`, so with spaces thirteen keys
+become seven and `GenericDialog` uniquifies the duplicates positionally. ImageJ's own fix is
+the underscore — `Spot_threshold:` keys `spot_threshold` and *displays* `Spot threshold:`,
+because `addNumericField` replaces `_` with a space for display (`GenericDialog.java:156-158`)
+— and it is applied to **every** label here rather than to the ones a reading found, because
+the reading found seven of the eight.
+
+THE INPUT IMAGE IS COPIED INTO THE RUN DIRECTORY, AND THAT IS NOT TIDINESS
+==========================================================================
+The reference was handed `inputImageName=<run>/hel1.tif`, so the specimen sat *inside* the
+run directory and every path the plugin recorded is under it. `_canonicalise` replaces the
+run directory and nothing else — so an input left elsewhere would leave an absolute path in
+`_spotf_finding.json` and the `.h5` that canonicalising cannot reach, and `--compare` would
+report *"a path survived canonicalising"* on two rows for a reason that is about where the
+file was rather than about the port.
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import shutil
+import sys
+from typing import NamedTuple
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REF = ROOT / "docs" / "wayfinder" / "smfret-reference"
+
+sys.path.insert(0, str(ROOT / "src"))
+
+from pyfiji import plugins                                       # noqa: E402
+from pyfiji.ij1 import executer, macro, menus, prefs             # noqa: E402
+from pyfiji.ij1.ij import IJ                                     # noqa: E402
+
+#: The specimen's name without `.tif`, which every output is prefixed with.
+STEM = "hel1"
+
+#: The plugin directory's name, under `<imagej dir>/plugins/`. No dot — `docs/plugins.md` §2.
+PLUGIN_DIR = "smFRET"
+
+#: Where the three rows sit. `run.tsv`'s `stageN.command` cells are `<MENU>><label>`.
+MENU = "Plugins>smFRET"
+
+#: The token `run.tsv` and `hel1_spotf_finding.canonical.json` both spell the run directory as.
+PLACEHOLDER = "<run>"
+
+#: ij1's two failure markers in `IJ.logs`, and the reason the driver watches for *these*
+#: rather than for the list growing at all. `Executer.run`'s recovery writes
+#: `"Exception\n \n" + traceback` (`executer.py:85-117`) and `IJ.error` writes `<<error>> `
+#: (`ij.py:695`) — the second matters because a command that refuses politely raises nothing,
+#: so a stage that declined would otherwise exit 0 over an empty directory. Everything else a
+#: plugin logs is its own output surface: `IJ.log` is a place to say what happened, and a
+#: driver treating that as a crash would make the plugin's own reporting cost it exit 0.
+FAILED = ("Exception", "<<error>>")
+
+
+class Param(NamedTuple):
+    """One dialog field: what the reference called it, what the port calls it, what to send.
+
+    `scijava` exists only so a test can key on it. Nothing sends it, and nothing should —
+    it is the reference's `@Parameter` field name and the port has no field of that name.
+    """
+
+    scijava: str
+    label: str
+    value: str
+
+    @property
+    def displayed(self) -> str:
+        """What the dialog shows — `GenericDialog`'s own `_`-to-space substitution."""
+        return self.label.replace("_", " ")
+
+
+class Stage(NamedTuple):
+    number: int
+    label: str
+    params: tuple[Param, ...]
+
+
+#: The three rows, their labels and their values. **The labels are the reference's own**,
+#: from `reference-run.md`'s `@Parameter` table and `plugin-dialog.md`'s derived-label
+#: reading, with underscores put in for the macro keys and nothing else changed — so the
+#: dialog a user sees is the dialog SciJava built, character for character. Two wordings
+#: that look like typos are the plugin's: the mapper labels its bounds `Start Slice` (the
+#: author's, capitalised) where the spot finder leaves them to SciJava and gets
+#: `Start slice`, and `Spot Finder JSON file` is the author's spelling on stage 3.
+STAGES: tuple[Stage, ...] = (
+    Stage(1, "smFRET Channel Mapping", (
+        Param("inputImageName", "Image:", f"{PLACEHOLDER}/{STEM}.tif"),
+        Param("startSlice", "Start_Slice:", "1"),
+        Param("endSlice", "End_Slice:", "30"),
+    )),
+    Stage(2, "smFRET Spot Finder", (
+        Param("inputImageName", "Image:", f"{PLACEHOLDER}/{STEM}.tif"),
+        Param("mappingFile", "Mapping_JSON_file:", f"{PLACEHOLDER}/{STEM}_mapping.json"),
+        Param("startSlice", "Start_slice:", "1"),
+        Param("endSlice", "End_slice:", "30"),
+        # The six that key on `spot` with spaces and the two that key on `camera`, which
+        # `plugin-dialog.md`'s table shows SciJava uniquifying to `spot_0`..`spot_4` and
+        # `camera_0` — **positionally**, so reordering the dialog moves the names.
+        Param("spotThreshold", "Spot_threshold:", "6"),
+        Param("spotTolerance", "Spot_tolerance:", "10"),
+        Param("spotProminence", "Spot_prominence:", "1.8"),
+        Param("spotSigma", "Spot_sigma:", "2"),
+        Param("cameraBlackLevel", "Camera_black_level:", "0"),
+        Param("cameraGain", "Camera_gain:", "1"),
+        Param("spotSpacing", "Spot_spacing:", "3"),
+        Param("spotMargin", "Spot_margin:", "4"),
+        Param("edgeMargin", "Edge_margin:", "5"),
+    )),
+    Stage(3, "smFRET Time Traces", (
+        Param("spotJSONFile", "Spot_Finder_JSON_file:",
+              f"{PLACEHOLDER}/{STEM}_spotf_finding.json"),
+        Param("backgroundAverageNFrames", "Background_average_N_frames:", "30"),
+    )),
+)
+
+
+def resolve(value: str, run: pathlib.Path) -> str:
+    """`<run>/x` as a real path in `run`; anything else unchanged.
+
+    Through `pathlib` rather than string concatenation, so the separators are the ones this
+    machine's `open` writes into a recorded path — which is what the canonical digest is of.
+    """
+    if PLACEHOLDER not in value:
+        return value
+    return str(pathlib.Path(value.replace(PLACEHOLDER, str(run))))
+
+
+def options(stage: Stage, run: pathlib.Path) -> str:
+    """The macro option string for one stage's dialog.
+
+    `[...]` around a value holding a space, which is `Macro.getValue`'s third branch
+    (`Macro.java:132-147`) and the only thing standing between this and a run directory
+    under Program Files. Bracketing unconditionally would work too and is not done, so the
+    string a person reads in a log is `run.tsv`'s shape.
+    """
+    parts = []
+    for p in stage.params:
+        value = resolve(p.value, run)
+        parts.append(f"{macro.trim_key(p.label)}={f'[{value}]' if ' ' in value else value}")
+    return " ".join(parts)
+
+
+#: What each stage **reads** from an earlier one, by suffix — the whole of what per-stage
+#: mode can put in a directory. Stage 1 reads only the specimen, which is why `--stage 1`
+#: plants nothing and its directory is honest for free.
+#:
+#: **`_spotf_finding.json` is not sufficient for stage 3 and that is a limit rather than an
+#: oversight.** It names five files, and one of them — `_spotf_masks.tif`, 65 KB of binary —
+#: is committed nowhere, so a `--stage 3` directory carries a record pointing at a file that
+#: is not there. The reference for it is its `canonical_sha256` alone. Until the port's own
+#: stage 2 produces one, `--stage 3` runs against an incomplete input by construction, and
+#: [#137](https://github.com/aseeber/PyFiji/issues/137) is where that stops being true.
+NEEDS: dict[int, tuple[str, ...]] = {
+    1: (),
+    2: ("_mapping.json",),
+    3: ("_spotf_finding.json",),
+}
+
+#: Every suffix any stage can be handed, which is `NEEDS`' own values rather than a second
+#: list — the two went out of step once already while both were written by hand.
+MATERIALISED: tuple[str, ...] = tuple(dict.fromkeys(s for v in NEEDS.values() for s in v))
+
+
+def materialise(run: pathlib.Path, suffixes: tuple[str, ...]) -> list[str]:
+    """Put the named reference inputs in `run`, with real paths in place of `<run>`.
+
+    `_mapping.json` holds no path, so it is a copy. The finding JSON holds five, and is
+    committed with `<run>` in their place — so it cannot be used as committed, and its paths
+    are re-spelled by substituting the run directory back in **JSON-escaped**, which is the
+    same spelling `_canonicalise` removes. Canonicalising what this writes therefore
+    reproduces the manifest's `canonical_sha256` exactly, and
+    `tests/test_smfret_port_run.py` asserts that round trip rather than checking the token
+    is gone.
+    """
+    run.mkdir(parents=True, exist_ok=True)
+    for suffix in suffixes:
+        if suffix == "_mapping.json":
+            shutil.copyfile(REF / f"{STEM}{suffix}", run / f"{STEM}{suffix}")
+        elif suffix == "_spotf_finding.json":
+            canonical = (REF / f"{STEM}_spotf_finding.canonical.json").read_text(
+                encoding="utf-8")
+            (run / f"{STEM}{suffix}").write_text(
+                canonical.replace(PLACEHOLDER, str(run).replace("\\", "\\\\")),
+                encoding="utf-8", newline="")
+        else:                                                    # pragma: no cover
+            raise ValueError(f"no committed reference copy of {suffix}")
+    return [f"{STEM}{suffix}" for suffix in suffixes]
+
+
+def drive(plugins_dir, out, stage: int | None = None, input_image=None) -> int:
+    """Install the plugin, then run one row or all three. Returns an exit code.
+
+    `stage=None` is the end-to-end smoke run; `stage=N` plants what N reads and runs N alone.
+    The mode follows from the unit rather than from a second flag, so the combination that is
+    wrong — three stages, planted inputs, one directory — cannot be asked for.
+
+    The install is `ui/main_window`'s own order — `menus.menu_bar()` first, then
+    `plugins.install`, which is what lets a declared row register into a gap rather than be
+    refused. Nothing is shown: `macro.batch_mode` makes `ImagePlus.show()` register without
+    a window, and per [#101](https://github.com/aseeber/PyFiji/issues/101) macro options are
+    **thread-keyed**, so this goes through `executer.run` — the synchronous door — and never
+    through a click, which would hand the work to a worker thread with no options set.
+    """
+    plugins_dir, out = pathlib.Path(plugins_dir), pathlib.Path(out)
+    wanted = [s for s in STAGES if stage is None or s.number == stage]
+    out.mkdir(parents=True, exist_ok=True)
+
+    prefs.reset()
+    prefs.set_home_dir(str(plugins_dir.parent))
+    menus.reset_menu_bar()
+    menus.menu_bar()
+    plugins.install(menus)
+
+    absent = [s.label for s in wanted if s.label not in executer.COMMANDS]
+    if absent:
+        print(f"no such row: {', '.join(absent)}\n"
+              f"  {plugins_dir} holds no plugin declaring them. The port lives behind "
+              f"PYFIJI_FIXTURE_DIR;\n  --plugins wants the `plugins` directory holding "
+              f"`{PLUGIN_DIR}/pyfiji.config`.", file=sys.stderr)
+        return 2
+
+    if input_image is not None:
+        shutil.copyfile(input_image, out / f"{STEM}.tif")
+    elif any(PLACEHOLDER in p.value and p.value.endswith(".tif")
+             for s in wanted for p in s.params):
+        # Not fatal — the port is entitled to fail on a path that is not there, and #128's
+        # rows write nothing anyway. But ij1's recovery would file the operator's omission
+        # as the port's traceback, so it is named here where it happened.
+        print(f"no --input, so {STEM}.tif is not in the run directory and the rows that "
+              f"ask for it will be handed a path to nothing", file=sys.stderr)
+    if stage is not None:
+        materialise(out, NEEDS[stage])
+
+    # ij1's `Executer.run` catches `Throwable` and writes the traceback to `IJ.log` rather
+    # than re-raising, which is the right recovery for a **click** and the wrong one for a
+    # driver: the stage would die, the directory would stay empty, and `--compare` would
+    # report 23 `missing` rows — indistinguishable from a port that ran and wrote nothing.
+    # So the log is watched. Watching ij1's own report rather than wrapping `executer.run`
+    # in a second `try` keeps the command path byte-identical to a click's.
+    said, crashed = [], False
+    macro.batch_mode = True
+    try:
+        for row in wanted:                       # not `stage` — that is this call's mode
+            before = len(IJ.logs)
+            macro.set_options(options(row, out))
+            executer.run(row.label)
+            for line in IJ.logs[before:]:
+                said.append(f"{row.label}: {line}")
+                crashed |= line.startswith(FAILED)
+    finally:
+        macro.set_options(None)
+        macro.batch_mode = False
+
+    if said:
+        print("\n".join(said), file=sys.stderr)
+    print(out)
+    return 1 if crashed else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--plugins", required=True,
+                    help="the `plugins` directory holding the port; it has no default "
+                         "because a checkout must not know where the port lives")
+    ap.add_argument("--out", required=True, help="the run directory to write into")
+    ap.add_argument("--input", help=f"the specimen, copied in as {STEM}.tif so every path "
+                                    f"the plugin records is under the run directory")
+    ap.add_argument("--stage", type=int, choices=(1, 2, 3),
+                    help="run this one row against the reference's own input for it — #120's "
+                         "unit, one stage per directory. Omitted, all three run end to end "
+                         "against each other's output, which is a smoke run and not a "
+                         "comparison")
+    args = ap.parse_args()
+
+    plugins_dir = pathlib.Path(args.plugins)
+    if not plugins_dir.is_dir():
+        print(f"not a directory: {plugins_dir}", file=sys.stderr)
+        return 2
+    if args.input is not None and not pathlib.Path(args.input).is_file():
+        print(f"not a file: {args.input}", file=sys.stderr)
+        return 2
+    return drive(plugins_dir, pathlib.Path(args.out), stage=args.stage,
+                 input_image=args.input)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -66,6 +66,24 @@ second commit message reading `Initial commit.` on 2026-07-30 is a re-used messa
 rewritten history. The project is thirteen days old at this reading and still
 `1.0.0-SNAPSHOT`.
 
+#### The commit the port was read at, which [ADR 0015](../adr/0015-evidence-for-another-implementation.md) asked this file to record
+
+**`ced76bd60c2000b1f37997fa16d7ea18d2c8954e`, committed 2026-07-30T21:25:04Z** — the tip
+behind the `pushed_at 2026-07-30T21:25:23Z` above, and therefore what was in front of every
+reading in this file, `smfret-calls.md` and `reference-run.md`. ADR 0015's #83 addendum coined
+`PORT — smFRETanalyzer 1.0.0-SNAPSHOT at <commit>, …` and left `<commit>` open with *"whoever
+writes the first `PORT` module records it, in the module and in `provenance.md`"*;
+[#128](https://github.com/aseeber/PyFiji/issues/128) wrote the first four and this is that
+record. Every module of the port quotes the short form and its own suite asserts it.
+
+**Upstream has already moved, which is why the pin is not "the tip".** As of 2026-08-08 the
+default branch is at `c7669fc18ba78ea93e261d769654625c98f2b00f`, a merge of `v1.1.0_updates`
+pushed 2026-08-07 — nine days after the reading and eight after the reference run. Pinning
+whatever `HEAD` returns would claim the port answers to a version it has never seen, and would
+have done so silently; the 1.0.0-SNAPSHOT jar on the desktop and #79's outputs are both from
+before it. **Nothing here is a judgement about v1.1.0** — it has not been read, and whether it
+changes anything the port reproduces is unmeasured.
+
 ### The two readings, and why the choice is not ours to make
 
 - **The Unlicense governs.** It is a real public-domain dedication with a permissive fallback
