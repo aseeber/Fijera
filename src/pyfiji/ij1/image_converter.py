@@ -45,7 +45,7 @@ from __future__ import annotations
 
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, COLOR_256, COLOR_RGB
-from pyfiji.ij1.lut import grayscale
+from pyfiji.ij1.lut import grayscale, inverting
 # The general refusal, raised by four of the branches below. It lived *here* until
 # [#118](https://github.com/aseeber/PyFiji/issues/118), for the reason `shortfall.py`
 # gives: `Converter` was PyFiji's first command, so a conversion PyFiji had not built
@@ -147,15 +147,29 @@ class ImageConverter:
             imp.color_model = grayscale()
             _reset_byte_range(imp)
         elif self.type in (GRAY8, COLOR_256):
-            # :42-49, the two arms below `COLOR_RGB`. `isPseudoColorLut()` swaps the
-            # palette for a grey one and redraws; anything else rebuilds a
-            # `ColorProcessor` from `imp.getImage()` — the **displayed** 8-bit image —
-            # so it is not the no-op it looks like: with a display range of 50..200 the
-            # ramp is baked into the pixels. No transcribed click reaches either.
-            raise NotTranscribed(
-                "ImageConverter.convertToGray8's two 8-bit arms (:42-49) — note the "
-                "second is NOT a no-op for an image whose display range is not 0..255, "
-                "because ij1 rebuilds the ColorProcessor from getImage()")
+            # :42-49, the two arms below `COLOR_RGB`, and **which one runs is decided by a
+            # statistic rather than by the bit depth** — see `ImagePlus.is_pseudo_color_lut`.
+            if imp.is_pseudo_color_lut():
+                # :42-45. `setColorModel(createGrayscaleColorModel(invertedLut))` then
+                # `updateAndDraw()`: no pixel is read and none is written. An ordinary grey
+                # image lands here, because a grey ramp scores 0.0624 against the rule's 20
+                # — which is why smFRETanalyzer's QC image can hand this method an already
+                # 8-bit plane and get its own bytes back (#131).
+                #
+                # **`invertedLut` is read before the swap and handed on**, so an inverting
+                # image stays inverting; `lut.inverting()` is that palette, named for
+                # `Prefs.useInvertingLut` because that is its other caller.
+                imp.color_model = inverting() if imp.is_inverted_lut() else grayscale()
+            else:
+                # :46-48. `ip = new ColorProcessor(imp.getImage())` — the **displayed**
+                # image, so with a display range of 50..200 the ramp is baked into the
+                # pixels and this is not the no-op it looks like. It needs `createImage`
+                # and `ColorProcessor(Image)`, neither of which is transcribed.
+                raise NotTranscribed(
+                    "ImageConverter.convertToGray8's ColorProcessor arm (:46-48) — reached "
+                    "only by a palette ij1's isPseudoColorLut statistic calls real colour, "
+                    "and NOT a no-op, because ij1 rebuilds the ColorProcessor from "
+                    "getImage() and so bakes the display range into the pixels")
         else:
             raise UnsupportedConversion(f"no 8-bit conversion for type {self.type}")
 

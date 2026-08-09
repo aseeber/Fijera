@@ -126,6 +126,55 @@ class Lut:
         return bool(np.array_equal(p[:, 0], ramp) and np.array_equal(p[:, 1], ramp)
                     and np.array_equal(p[:, 2], ramp))
 
+    def is_pseudo_color(self) -> bool:
+        """The palette half of ImageProcessor.isPseudoColorLut, ImageProcessor.java:357-383.
+
+            int mapSize = icm.getMapSize();
+            if (mapSize!=256) return false;
+            ...
+            for (int i=0; i<mapSize; i++) {
+                r=reds[i]&255; g=greens[i]&255; b=blues[i]&255;
+                d=r-r2; sum+=d; sum2+=d*d;
+                d=g-g2; sum+=d; sum2+=d*d;
+                d=b-b2; sum+=d; sum2+=d*d;
+                r2=r; g2=g; b2=b;
+            }
+            double stdDev = (768*sum2-sum*sum)/768.0;
+            stdDev = stdDev>0.0 ? Math.sqrt(stdDev/767.0) : 0.0;
+            boolean isPseudoColor = stdDev<20.0;
+            if ((int)stdDev==67) isPseudoColor = true; // "3-3-2 RGB" LUT
+
+        **The name is misleading and the default LUT is the specimen that shows it.** The
+        statistic is over the 768 *successive differences* rather than over the colours, so
+        a grey ramp — 255 steps of exactly one, then a zero — scores `0.0624` and answers
+        **yes**. Anything smoothly varying does; what answers *no* is a palette that jumps
+        about. [#131](https://github.com/aseeber/PyFiji/issues/131) is where that mattered:
+        it decides which of `convertToGray8`'s two 8-bit arms runs, and the intuitive
+        reading sends an ordinary grey image down the arm that rebuilds pixels from the
+        screen.
+
+        Three details a rewrite loses. The window **wraps into the first iteration** — `r2`
+        is seeded from entry 0 and entry 0 is then compared against itself, so the first of
+        the 256 iterations contributes three zeros and the sums are over 765 real steps
+        under a divisor of 767. The variance is the population form scaled by `768*768`
+        before the divide, which is not `np.std` of the differences and is close enough to
+        be worth saying. And the `67` line is a **second** rule bolted on for one named
+        palette, not a rounding of the first.
+
+        The threshold gate at `:355-356` is *not* here: it reads processor state rather
+        than the palette, so it lives at the `ImagePlus` end with `is_pseudo_color_lut`.
+        """
+        if len(self.palette) != SIZE:
+            return False
+        p = self.palette.astype(np.int64)
+        # `r2, g2, b2` seeded from entry 0 — `np.diff` with entry 0 prepended is the same
+        # 256x3 of differences ij1 accumulates, first row included and zero.
+        d = np.diff(p, axis=0, prepend=p[:1])
+        total, squares = float(d.sum()), float((d * d).sum())
+        variance = (768.0 * squares - total * total) / 768.0
+        std_dev = np.sqrt(variance / 767.0) if variance > 0.0 else 0.0
+        return bool(std_dev < 20.0 or int(std_dev) == 67)
+
     def get_bytes(self):
         """LUT.getBytes, LUT.java:53-61 — 768 bytes, planar R then G then B.
 

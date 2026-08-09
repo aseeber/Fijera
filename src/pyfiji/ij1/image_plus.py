@@ -1955,6 +1955,33 @@ class ImagePlus:
             return False
         return cm.is_inverted()
 
+    def is_pseudo_color_lut(self):
+        """ImageProcessor.isPseudoColorLut, ImageProcessor.java:351-356 — the two gates.
+
+            IndexColorModel icm = getIndexColorModel();
+            if (icm==null) return false;
+            if (getMinThreshold()!=NO_THRESHOLD) return true;
+
+        Then the palette statistic, which is `lut.Lut.is_pseudo_color`. The split follows
+        what each half reads: the gates are processor state, the statistic is the palette,
+        and only the second is a property a `Lut` can answer alone.
+
+        **`getMinThreshold()!=NO_THRESHOLD` returns true before the palette is looked at**,
+        so a thresholded image is pseudo-colour whatever it is painted with. Nothing in
+        PyFiji sets a threshold yet — `is_threshold`'s docstring — which is the reason to
+        transcribe the gate rather than fold it away: it silently changes which arm every
+        8-bit conversion takes on the day `Image ▸ Adjust ▸ Threshold` lands.
+
+        `icm==null` is ij1's "this processor has no palette", which a PyFiji image never
+        has; the `None` arm is kept for the same reason `is_inverted_lut` keeps its own.
+        """
+        cm = self.color_model
+        if cm is None:
+            return False
+        if self.min_threshold != NO_THRESHOLD:
+            return True
+        return cm.is_pseudo_color()
+
     def is_threshold(self):
         """ImagePlus.isThreshold, ImagePlus.java:3060-3062.
 

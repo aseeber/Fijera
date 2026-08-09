@@ -404,13 +404,47 @@ points` are derivable from the image, so they are compared exactly and pass stru
 `source points` are the fit and have no bytes to compare, so they are §2's spots. Half a file
 in each tier, and the half that can be exact is.
 
+### Stage 1 is complete at 5 of 5, and the QC image answers #125 the other way round
+
+[#131](https://github.com/aseeber/PyFiji/issues/131) built `_mapping_qc_image.tif`, the fifth
+and last of stage 1's outputs. Same run, same specimen, `--stage 1` and end to end alike, and
+all five stage 1 files byte-identical between the two directories:
+
+```
+23 rows, 6 pass, 17 not
+  1 structural files                 pass: 5 files
+  1 bytes      _mapping_qc_image.tif fail: 694e7a91… against 8754795d…
+  1 fit        _mapping.json         pass: 188 of 199
+```
+
+**The red row was predicted and it is the fit's, not the image's.** Handed *TurboReg's own*
+affine — read back out of the reference's `_mapping.json`, which is the step the plugin itself
+takes — the port reproduces the reference's file **byte for byte**: 264 116 bytes,
+`8754795d…`. So the resample, the spline's boundary condition, the mask, `convertToShort`,
+`convertToGray8`, the two channel palettes and the composite writer are all settled, and the
+only free variable left in that file is the affine.
+
+**§6's caution below asked whether `convertToGray8` quantises a re-fit's difference away. It
+does the opposite, and the mechanism is one pixel.** The 8-bit cast scales by the warped
+plane's display range, which nothing in the plugin sets and `findMinAndMax` therefore decides
+— and that range's top is **52** counts under TurboReg's map and **51** under `cv2`'s. One
+count on one extreme pixel rescales every other pixel, so a 16-bit plane differing on 6% of
+its area becomes an 8-bit channel differing on 98.8% of it, at a mean of 2.1 counts.
+
+That is worth stating in the units of §4's two tiers: **the QC image is more sensitive to the
+fit than the fit's own consumer is.** 11 of 199 spots cross an `(int)` under this map, which
+is the bar; 129 529 of 131 072 pixels move in the file whose job is to be looked at. A `bytes`
+tier that treated the two as the same kind of red would be reading a display convention as an
+analysis divergence. Recorded here, and the row stays red rather than being excused.
+
 ## 6. What is measured, what is not, and what expires
 
-**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.** Its blue channel is the
-warp, so it is downstream of the fit; whether `convertToGray8` quantises the difference away
-is a real question with a yes/no answer, and `scipy` is not installed on this checkout, so
-the warp cannot be recomputed here. Filed rather than guessed —
-[#125](https://github.com/aseeber/PyFiji/issues/125).
+~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured at #131**,
+and §5's last subsection has it: it does not survive one, and the amplifier is the display
+range rather than the warp. `scipy` was the obstacle recorded here and it is the port's
+dependency rather than PyFiji's, so the measurement happened where the port runs.
+[#125](https://github.com/aseeber/PyFiji/issues/125) is the ticket that asked, and it has the
+number.
 
 **Not measured: whether the 199 itself can move.** 11 spots reading a different source pixel
 is a change to sampled values; whether it can change how many maxima survive

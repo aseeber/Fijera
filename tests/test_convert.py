@@ -37,6 +37,7 @@ from pyfiji.ij1.image_converter import (ImageConverter,           # noqa: E402
                                         UnsupportedConversion)
 from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus, java_round  # noqa: E402
+from pyfiji.ij1 import lut as lut_mod                             # noqa: E402
 from pyfiji.ij1.lut import Lut                                    # noqa: E402
 from pyfiji.ij1.stack_converter import StackConverter             # noqa: E402
 from pyfiji.ij1.type_converter import convert_short_to_byte       # noqa: E402
@@ -567,15 +568,114 @@ def test_an_rgb_image_converts_rather_than_reporting_an_unsupported_conversion()
     assert not issubclass(NotTranscribed, UnsupportedConversion)
 
 
-def test_an_eight_bit_image_still_refuses_because_ij1_rebuilds_it_from_the_screen():
-    """`:42-49`, the two arms below `COLOR_RGB`, and the refusal names why it matters.
+# -- the two 8-bit arms, `:42-49` ------------------------------------------------------
+#
+# Reached first at [#131](https://github.com/aseeber/PyFiji/issues/131): smFRETanalyzer's
+# channel mapper hands `convertToGray8` an image that is **already 8-bit** — the QC image's
+# red channel — and the whole of what that call does is decided by `isPseudoColorLut()`.
+
+
+def _random_palette(seed=0):
+    """A palette whose steps are large enough that ij1's statistic calls it real colour.
+
+    Not a made-up threshold: `isPseudoColorLut` is `stdDev < 20` over the 768 successive
+    channel differences, and a uniform random palette's differences have a standard
+    deviation near 104. Seeded, because a test that is 1-in-however-many flaky is worse
+    than one that measures nothing.
+    """
+    return np.random.default_rng(seed).integers(0, 256, size=(256, 3), dtype=np.uint8)
+
+
+def test_the_default_grey_ramp_reads_as_pseudo_colour_which_is_the_whole_surprise():
+    """`ImageProcessor.isPseudoColorLut`, `:351-383` — and the name is misleading.
+
+    The statistic is the standard deviation of the **768 successive differences** across
+    the palette's three channels, and a grey ramp's differences are 255 ones and a zero:
+    `stdDev` is 0.0624, comfortably under the rule's 20. So the plainest possible LUT
+    answers *yes*, and `convertToGray8` on an 8-bit grey image takes the arm that swaps the
+    palette rather than the arm that rebuilds pixels from the screen.
+
+    That is the fact the whole ticket turns on. Read the other way round — a grey ramp is
+    not pseudo colour, obviously — the QC image's red channel goes through
+    `new ColorProcessor(imp.getImage())` and PyFiji owes an AWT rendering layer it does not
+    have. Measured before anything was written, rather than assumed either way.
+    """
+    assert Lut().is_pseudo_color()
+    assert Lut(_random_palette()).is_pseudo_color() is False
+
+
+def test_a_palette_of_fewer_than_256_entries_is_not_pseudo_colour():
+    """`:357-359` — `mapSize!=256` returns **False** before the statistic runs.
+
+    `centipede-mivart.png`'s 2-entry palette is the specimen #57 found for short palettes,
+    and it lands here: a two-entry LUT cannot be judged by a 768-difference standard
+    deviation, so ij1 does not try.
+    """
+    assert Lut(np.array([[0, 0, 0], [255, 255, 255]], np.uint8)).is_pseudo_color() is False
+
+
+def test_a_thresholded_image_is_pseudo_colour_whatever_its_palette_says():
+    """`:355-356` — the threshold gate returns **True** before `mapSize` is even read.
+
+    So a thresholded image never reaches the `ColorProcessor` arm, whatever LUT it carries.
+    Nothing in PyFiji sets a threshold yet (`ImagePlus.is_threshold`'s docstring), which is
+    exactly why the gate is transcribed rather than folded away: the day
+    `Image ▸ Adjust ▸ Threshold` lands, an untranscribed gate would silently change which
+    arm every 8-bit conversion takes.
+    """
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
+    imp.luts = [Lut(_random_palette())]
+    imp.color_model = Lut(_random_palette())
+    assert imp.is_pseudo_color_lut() is False
+    imp.min_threshold = 10.0
+    assert imp.is_pseudo_color_lut() is True
+
+
+def test_an_eight_bit_grey_image_keeps_every_pixel_and_only_its_palette_is_replaced():
+    """`:42-45` — `setColorModel(createGrayscaleColorModel(invertedLut))`, then a redraw.
+
+    No pixel is read and none is written: the arm is a **display** change that ij1 spells
+    inside a conversion. That is why `affine-fit.md` §3 could call the QC image's red
+    channel a control that "reproduces trivially" — it is not that the arithmetic happens
+    to be the identity, it is that there is no arithmetic.
+    """
+    pixels = np.arange(16, dtype=np.uint8).reshape(4, 4)
+    imp = ImagePlus.from_array("s", pixels.copy())
+    ImageConverter(imp).convert_to_gray8()
+    assert imp.plane().tolist() == pixels.tolist()
+    assert imp.image_type == GRAY8
+    assert imp.color_model.palette.tolist() == Lut().palette.tolist()
+
+
+def test_an_inverting_lut_is_replaced_by_an_inverted_ramp_and_not_by_the_plain_one():
+    """`:43-44` — `invertedLut` is read **first** and handed to the grayscale model.
+
+    `createGrayscaleColorModel(true)` is white-to-black, so an inverting image stays
+    inverting across the conversion. Dropping the argument would give a plain ramp, which
+    displays the same pixels the other way up — a divergence no pixel digest would catch.
+    """
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
+    imp.color_model = lut_mod.inverting()
+    assert imp.is_inverted_lut()
+    ImageConverter(imp).convert_to_gray8()
+    assert imp.color_model.palette.tolist() == lut_mod.inverting().palette.tolist()
+    assert imp.is_inverted_lut()
+
+
+def test_a_real_colour_palette_still_refuses_because_ij1_rebuilds_it_from_the_screen():
+    """`:46-48`, the `else` — and the refusal names why it matters.
 
     ij1 rebuilds a `ColorProcessor` from `imp.getImage()` — the **displayed** 8-bit image
     — so with a display range of 50..200 the ramp is baked into the pixels. Splitting this
     off from the RGB arm was #57's, and the split is what stops "8-bit to 8-bit is a
     no-op" from looking true.
+
+    **The specimen changed at #131** and the refusal did not. This used to be reached by a
+    default 8-bit image, on the reading that a grey ramp is not pseudo colour; measured, it
+    is, so the arm below now needs a palette ij1 genuinely calls colour.
     """
     imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
+    imp.color_model = Lut(_random_palette())
     with pytest.raises(NotTranscribed, match="getImage"):
         ImageConverter(imp).convert_to_gray8()
 
