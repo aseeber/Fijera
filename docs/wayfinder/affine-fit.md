@@ -178,6 +178,22 @@ decides — so a port that carried the warp's pixels correctly and its range wro
 §3 and fail this. Red is a control and reproduces trivially: `convertToGray8` on an image that
 is already 8-bit returns it unchanged, digest for digest.
 
+> **Settled at [#131](https://github.com/aseeber/PyFiji/issues/131), and the display range was
+> the bigger half of that paragraph than it looked.** The port writes the whole merged file
+> and reproduces the reference's own 264 116 bytes exactly when handed TurboReg's affine. Under
+> its own `cv2` fit it does not, and the reason is entirely the range: the warped plane's
+> maximum is 52 counts under TurboReg's map and 51 under `cv2`'s, so the scale factor changes
+> and **98.8%** of the 8-bit channel moves where 6% of the 16-bit plane did. The 8-bit cast
+> amplifies a re-fit rather than quantising it away, which is the opposite of what
+> [#125](https://github.com/aseeber/PyFiji/issues/125) asked. `the-bar.md` §5 carries it.
+>
+> The "returns it unchanged" half also turned out to have a cause worth naming. It is not that
+> the arithmetic is the identity — it is that ij1's `isPseudoColorLut` statistic calls a grey
+> ramp **pseudo-colour** (stdDev 0.062 against a rule of 20), so `convertToGray8` takes the arm
+> that swaps the palette and reads no pixel at all. On the other reading of that method name
+> the arm that runs rebuilds the pixels from the rendered screen, and it is still refused by
+> name in `ij1/image_converter.py`.
+
 ## 4. The fit is validated in the units the port is judged in, because the criterion is flat
 
 Three candidates that read pixels, each returning a target-to-source matrix, scored three ways.
