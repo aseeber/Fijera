@@ -152,6 +152,23 @@ and loses the file at row 1, column 1. What decides bytes here is the formatting
 and the absent row-number column; the *window* decides nothing, which is why #96 builds
 **the format** and not the class.
 
+> **Built, and the rule has a second half this paragraph could not see**
+> ([#122](https://github.com/aseeber/PyFiji/issues/122)). *"An integral value goes through
+> `d2s(n, 0)`"* is right about `x` and `y` and **wrong about this very file's row 24**,
+> where `prominence` holds exactly 2.0 and is written `2.000`. The auto rule is a **column**
+> flag, not a per-value one: `addValue` pins a column to `precision` the first time a
+> non-integral value arrives in its first 24 rows (`:214-216`) and every later value in
+> that column — integral or not — prints at that precision. `setValue` pins with no such
+> guard (`:587-588`). So a port that took this paragraph literally loses the file 24 rows
+> later instead of at row 1, which is the harder failure to find.
+>
+> Everything else here held. `d2s` has four boundaries — the `HALF_UP` at index 0 alone,
+> the small-value arm below `1/10^places`, the `>999999999999` cutover, and `n()`'s
+> saturating Java `(int)` cast — all measured in
+> [`results-table.md`](results-table.md) and every row of `results-table.tsv`, and the
+> committed file is a **fixed point** of `open`-then-`saveAs` through both ij1 and
+> `src/pyfiji/ij1/results_table.py`.
+
 ## 5. Two hazards #78 raised that dissolve, and the reason each one does
 
 **`getValue` is not `getPixel`** — #78's sharpest warning, and rightly: on a
@@ -180,7 +197,7 @@ travel. The refusal stays, and stops being on this map's critical path.
 | to build | what a byte depends on it | non-plugin consumer refusing **today** |
 | --- | --- | --- |
 | ~~[`oval_mask`](https://github.com/aseeber/PyFiji/issues/121) (§2)~~ **built** | `_spotf_masks.tif`, and the 199-row spots CSV through it | ~~`plugin_filter_runner.mask_of`~~ — it answers, and the four reference rows it held are compared |
-| [`results_table`, the **format**](https://github.com/aseeber/PyFiji/issues/122) (§4) | `_spotf_spots.csv`, 4144 bytes | `maximum_finder` — the `LIST` and `COUNT` outputs |
+| ~~[`results_table`, the **format**](https://github.com/aseeber/PyFiji/issues/122) (§4)~~ **built** | `_spotf_spots.csv`, 4144 bytes | ~~`maximum_finder`~~ — its `LIST`/`COUNT` refusal is now `Analyzer`'s displayed table and `rt.show`, not the format |
 | [`RoiEncoder`](https://github.com/aseeber/PyFiji/issues/123) | 199 blobs in `_spotf_qc_image.tif` | `file_saver` — on the **already-built** `File ▸ Save As ▸ Tiff...` row |
 
 `RoiEncoder` is the one #78's census could not have found, because **the plugin never calls
@@ -211,7 +228,7 @@ sat blocked on #79.
 | `ImageProcessor` | "nothing" | `image_processor.py`, a **frozen** `Plane` value object; `threshold(int)`, `multiply` and `convertToShort` all built (#95) |
 | `ImageStack` | "no `image_stack.py`" | `image_stack.py`, `Stack` with `add_slice`/`size`/`get_processor` (#88, #91) |
 | `Overlay` | "no `Overlay` container" | `overlay.py` exists and **confirms** #78: an overlay *is* a plain list of `Roi`, ADR 0007 §6 |
-| `ResultsTable` | "nothing" | still nothing — 0 hits in `src/`, three docstrings naming its absence |
+| `ResultsTable` | "nothing" | nothing at #96; `results_table.py` since #122, and the three docstrings that named its absence are re-pointed |
 | `IJ.handleException` | none | still none, and it fails the test (9 sites, no bytes) |
 | `IJ.getDirectory("temp")` | refused | still refused, and no longer needed — §5 |
 | `Roi(…, cornerDiameter)` | no constructor | not needed — §3 |
@@ -233,7 +250,9 @@ here "waits" means the map's destination waits.
 
 **What a `ResultsTable` window looks like.** Out of scope by §4: the window decides no
 bytes. It stays with the log-window patch in the map's fog, which is the other host surface
-PyFiji has none of.
+PyFiji has none of. **#122 built the format and left that line exactly where it was**, and
+in doing so made it the *whole* of what `Find Maxima`'s `List` and `Count` rows are missing
+— so the fog now has a named PyFiji consumer waiting on it rather than only a plugin.
 
 **Non-square `fillOval` in a caller.** §2 swept oblong boxes so the rule is checked rather
 than extrapolated, but nothing in this repo draws one, so the rule's generality is

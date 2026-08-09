@@ -1238,8 +1238,10 @@ def _register_builtins():
     # for `setup`.
     #
     # **Two of the six output types refuse, and one of them is the dialog's default.**
-    # `Point Selection` wants an `ij.gui.PointRoi` and `Count`/`List` an
-    # `ij.measure.ResultsTable`, neither of which PyFiji has; `dialogOutputType` starts at
+    # `Point Selection` wants an `ij.gui.PointRoi` and `Count`/`List` a **displayed**
+    # `ij.measure.ResultsTable` — the format is `results_table.py` as of #122, and what
+    # is still absent is `Analyzer`'s process-wide table and `rt.show("Results")`, which
+    # ADR 0020's #96 addendum leaves in map #77's fog; `dialogOutputType` starts at
     # `POINT_SELECTION` (`MaximumFinder.java:65`), so a first click with the dialog untouched
     # asks for the one output the row cannot draw. `Segmented Particles` wants the watershed
     # half #85 named. `Single Points` and `Maxima Within Tolerance` open a maxima mask, which

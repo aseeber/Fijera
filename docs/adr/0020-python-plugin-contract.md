@@ -1253,7 +1253,7 @@ user with no plugin installed:
 | passes the test | non-plugin consumer refusing today |
 | --- | --- |
 | [`oval_mask`](https://github.com/aseeber/PyFiji/issues/121) — **built** | `plugin_filter_runner.mask_of` — Find Maxima's `SUPPORTS_MASKING`, which now answers |
-| [`results_table`, the format](https://github.com/aseeber/PyFiji/issues/122) | `maximum_finder` — the `LIST` and `COUNT` outputs |
+| [`results_table`, the format](https://github.com/aseeber/PyFiji/issues/122) — **built** | `maximum_finder` — the `LIST` and `COUNT` outputs, which now refuse on `Analyzer`'s displayed table rather than on the format |
 | [`RoiEncoder`](https://github.com/aseeber/PyFiji/issues/123) | `file_saver` — on the already-built `File ▸ Save As ▸ Tiff...` row |
 
 So the third bucket is **not a new category of work**. It is a new way of *discovering* work
@@ -1292,6 +1292,25 @@ and is not built — the same shape [`overlay.py`](../../src/pyfiji/ij1/overlay.
 three reached methods are built and the other thirty are declined by name. The honest cost of
 the word *format*: `incrementCounter`/`addValue` really are a growable table, so this is a
 small object with state and not a function pair.
+
+> **Built (#122), and the boundary held exactly where this paragraph drew it.**
+> [`results_table.py`](../../src/pyfiji/ij1/results_table.py) is the table, `d2s` and the
+> `saveAs`/`open` pair; `show`, `update`, `Analyzer` and the `TextWindow` are declined by
+> name in its header. What the word *format* bought is visible in what `Find Maxima`'s
+> `List` and `Count` rows still refuse on: not a class, but one process-wide **displayed**
+> table and `rt.show("Results")` — §6's line below, now with a PyFiji consumer waiting on
+> it.
+>
+> One thing the paragraph above understates. *"An integral value prints bare, so `35` and
+> not `35.000`"* is the rule per value, and ij1's is per **column**: `addValue` pins a
+> column to `precision` on its first non-integral value *while `counter<25`*
+> (`ResultsTable.java:214-216`) and `setValue` pins with no guard (`:587-588`), after which
+> every value in that column prints at that precision. The committed spots file shows both
+> readings in one table — `x` row 0 is `35` and `prominence` row 24 is `2.000`, and both
+> are integral. The promised names are `results_table.d2s`, `ResultsTable.add_value`,
+> `increment_counter`, `get_counter`, `get_value`, `save_as`, `open` and `open2`; the
+> `line_separator` keyword on `save_as` is PyFiji's own and is named as such, because ij1's
+> `println` has no such parameter.
 
 **`RoiEncoder` is the one that grows**, because it was on no list.
 

@@ -311,9 +311,12 @@ Three of its notes were load-bearing and worth confirming rather than quietly re
 
 - **`ij.gui.PointRoi`** for the `Point Selection` output — still the sharpest gap in this
   class, because `dialogOutputType` starts there (`:65`), so a first click with the dialog
-  untouched asks for the one output the row cannot draw. **`ij.measure.ResultsTable`** for
-  `List` and `Count`. Neither costs any arithmetic: all three share
-  `analyzeAndMarkMaxima`'s `displayOrCount` coordinates.
+  untouched asks for the one output the row cannot draw. ~~**`ij.measure.ResultsTable`** for
+  `List` and `Count`~~ — **built** as
+  [#122](https://github.com/aseeber/PyFiji/issues/122)'s `results_table.py`; those two rows
+  now refuse on `Analyzer`'s displayed process-wide table and `rt.show`, not on the class.
+  Neither costs any arithmetic: all three share `analyzeAndMarkMaxima`'s `displayOrCount`
+  coordinates.
 - **`PolygonFiller`'s float arm**, and with it `Roi.getMask()` for every non-traced subclass.
   The **oval** subclass left with [#121](https://github.com/aseeber/PyFiji/issues/121) and is
   **built** — `oval_mask.py`, and `mask_of` answers for it. What stays here is the float arm

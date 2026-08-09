@@ -254,6 +254,14 @@ which is the expensive part and is why it is written down rather than deferred s
   as `displayOrCount` (`:653`) and builds the same coordinate list, differing only in where
   it is shown. That is why the reference sweeps `POINT_SELECTION` alone and why PyFiji's
   missing `ResultsTable` costs no measured cell — checked in the source rather than assumed.
+
+  > **The `ResultsTable` half of this landed with
+  > [#122](https://github.com/aseeber/PyFiji/issues/122)**, and the gap it leaves is
+  > smaller and better named. `results_table.py` is the format; `List` and `Count` refuse
+  > on `Analyzer.getResultsTable()` — one process-wide table that must already be
+  > *displayed* — and on `rt.show("Results")`, plus `Analyzer.getMeasurements()`'s
+  > `LABELS` bit for `Count`'s slice label. So both rows now wait on the same host surface
+  > the Log window does rather than on a class, and the `PointRoi` is unchanged.
 - **`getPixelValue`'s calibrated arm.** All three processors return `cTable[sample]` when a
   calibration table exists, and PyFiji's `Calibration` carries the coefficients without ever
   building a table. So `findMaxima:492-494`'s threshold conversion is unreachable, and the

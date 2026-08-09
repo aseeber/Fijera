@@ -355,6 +355,13 @@ older cites 1.54u and so runs one release ahead until re-cited. Bumping the whol
 package to 1.54p is the right end state and is a re-checking job, not an edit to
 this docstring.
 
+**`results_table.py` cites 1.54p** (#122), and it is where the pin costs something
+rather than merely being recorded: `ResultsTable`'s formatting depends on which
+`DecimalFormat` in a ten-element array a value reaches and on a `counter<25` guard, so
+every line number in it is a line inside one method rather than a method's own. Read
+against 1.54p, and `docs/wayfinder/results-table.tsv` was measured out of the
+same jar.
+
 **`oval_mask.py` cites 1.54p** (#121), and re-citing one neighbour proved the point of
 the whole paragraph: `OvalRoi.getMask` had been cited as `:290-310` in three documents,
 which in 1.54p is `draw`'s handles and `drawPixels`. It is `:403-425`. A citation copied
