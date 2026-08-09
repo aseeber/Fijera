@@ -480,6 +480,49 @@ rows so far have been plain `sha256`; this one carries five absolute paths, has 
 digest, and passes only because `_canonicalise` replaces the run directory in both. It is also
 the corroboration §6 asked for below — see there.
 
+### Stage 2 reaches 5 of 6, and the structural tier fires before the bytes tier does
+
+[#133](https://github.com/aseeber/PyFiji/issues/133) adds the 199 spots and the two files that
+carry them. Three more rows turn green — one of them §4's *structural* tier, and it is the
+first time that tier has answered for a file at all:
+
+```
+23 rows, 8 pass, 15 not
+  2 structural files                 fail: 5 files (missing _spotf_qc_image.tif)
+  2 structural _spotf_spots.csv      pass: x,y,snr,prominence x199
+  2 bytes      _spotf_spots.csv      pass: e10ce7a2…
+  2 bytes      _spotf_masks.tif      pass: e2300aaf…
+```
+
+**804 maxima in and 199 out, through four filters none of which removes a row.** Each clears a
+keep flag in column 0 of a `double[n][…]`; the counts ij1 logs are 774, 474, 254 and 199. That
+shape is what let #132 exist: `:584` builds the background mask from the **unfiltered** list,
+so both smoothed planes are computable with none of the four filters written. It is a property
+of the plugin, not a convenience of the port.
+
+**The CSV came out byte-exact on the first probe run and the masks stack was two bytes short.**
+Both slices of `_spotf_masks.tif` matched — all 524 288 bytes of them — and the whole
+difference was `ImageDescription`: ij1 wrote `max=255.0` where the port wrote `max=1.0`, over a
+mask whose pixels are 0 and 1. The cause is [`image-math.md`](image-math.md) §5's asymmetry
+reaching a file for the first time: `ShortProcessor.threshold` ends in `findMinAndMax` and its
+`process` does not, so `multiply(1/255)` rewrites every pixel and leaves the range describing
+pixels that no longer exist; `Concatenator` takes the result's range from `images[0]`, which is
+that mask, and `FileSaver` copies it into the header. **A mechanism documented at #95 as a
+curiosity turns out to be two bytes of an output**, which is the bar working as intended — the
+port had discarded the range on its write-back and nothing but a digest would have said so.
+
+**Run end to end the CSV is `76239bf9…` at 4122 bytes and 198 rows**, and the masks stack is
+`6655d038…`. Both red, for §5's #131 reason and not for stage 2's — but the row count is a
+new fact and it closes a §6 caution; see there.
+
+**And this is the row #133 was blocked on [#122](https://github.com/aseeber/PyFiji/issues/122)
+for.** The CSV's format is `ResultsTable`'s: `x` and `y` bare on 199 of 199 rows because `d2s`
+sends an integral value through `d2s(n, 0)`, `snr` and `prominence` at exactly three decimals
+with the zeros kept because the first fractional value pinned each column. The port calls
+`save_as` and formats nothing itself, so the two ways to lose the file — `f"{v:.3f}"` writing
+`35.000` at row 1, and *"integral prints bare"* writing `2` for `2.000` thirty rows later — are
+not reachable from the port's own code at all.
+
 ## 6. What is measured, what is not, and what expires
 
 ~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured at #131**,
@@ -489,11 +532,18 @@ dependency rather than PyFiji's, so the measurement happened where the port runs
 [#125](https://github.com/aseeber/PyFiji/issues/125) is the ticket that asked, and it has the
 number.
 
-**Not measured: whether the 199 itself can move.** 11 spots reading a different source pixel
-is a change to sampled values; whether it can change how many maxima survive
-`smFRETSpotFinder`'s thresholds is a question about the plugin's internals that this ticket
-did not open. If it can, the structural tier of §4 is the thing that catches it, which is an
-argument for §4 rather than against it.
+~~**Not measured: whether the 199 itself can move.**~~ **It moves, and it moved at
+[#133](https://github.com/aseeber/PyFiji/issues/133).** Handed the reference's own map the
+port writes 199 rows; run end to end on its own `cv2` fit it writes **198**, in a 4122-byte
+file. So a fit within §2's tolerance does change how many maxima survive
+`smFRETSpotFinder`'s four thresholds, and by one spot on this specimen.
+
+That is the §4 structural tier catching exactly what it was built for, and it is worth being
+precise about which claim survives: the bar is still a bytes bar, and a 198-row file was
+always going to be red. What §4 adds is that the row **says `x,y,snr,prominence x198`
+expected 199** rather than reporting an unreadable digest mismatch — a reader learns that one
+molecule went missing rather than that a hash differs. The paragraph above guessed this would
+be an argument for §4; it is, and now with a number.
 
 ~~**Not corroborated: the two canonical digests.**~~ **One of the two is corroborated at
 [#132](https://github.com/aseeber/PyFiji/issues/132).** They were computed from the one run's

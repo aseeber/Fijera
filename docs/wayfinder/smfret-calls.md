@@ -158,6 +158,18 @@ accident.
 > is **not** built and will not be: `:1210-1213` clamps the width up to 1 and only `lineTo`
 > and `drawDot` read it, so the plugin's `setLineWidth(0)` before each fill does nothing at
 > all.
+>
+> **The `ImagePlus` pixel-surface row is confirmed rather than expired, at
+> [#133](https://github.com/aseeber/PyFiji/issues/133).** The port reaches `getPixel` at four
+> call sites — the two `spotFilterWithMask`s, the SNR loop and the prominence ring — and each
+> is a bounds-checked numpy read of the plane it already has, which is what #96's *"the 52
+> accessor sites get numpy"* decided. One line of it is arithmetic rather than plumbing:
+> `ImageProcessor.getPixel` returns **0** off the image, and the prominence ring at radius 4
+> walks off deliberately, where `Math.max(1, 0)` then makes the ratio the spot's own height. A
+> port that clamped the coordinate would compare a spot against its neighbour instead. What
+> *does* need PyFiji is what the accessor sits on: the same ticket found the overlap mask's
+> display range — set by `threshold` and left stale by `multiply` — writing two bytes of
+> `_spotf_masks.tif` (see [`image-math.md`](image-math.md) §5).
 
 Three of these carry real fidelity risk and the rest are structural:
 
