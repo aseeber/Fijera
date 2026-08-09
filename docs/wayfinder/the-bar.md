@@ -437,6 +437,49 @@ is the bar; 129 529 of 131 072 pixels move in the file whose job is to be looked
 tier that treated the two as the same kind of red would be reading a display convention as an
 analysis divergence. Recorded here, and the row stays red rather than being excused.
 
+### Stage 2's first three, and the first row judged by canonicalising rather than by bytes
+
+[#132](https://github.com/aseeber/PyFiji/issues/132) is the first ticket to use the per-stage
+unit for what §1 built it for: it is handed the **reference's own** `hel1_mapping.json` and
+never computes a fit, so nothing upstream of it is a flat optimum and every byte is reachable.
+Three rows turn green in one run — the two smoothed planes and the parameter record:
+
+```
+23 rows, 5 pass, 18 not
+  2 structural files                 fail: 3 files (missing _spotf_qc_image.tif
+                                            _spotf_masks.tif _spotf_spots.csv)
+  2 bytes      _spotf_finding.json   pass: 0c6b909d…
+  2 bytes      _spotf_fg_smooth.tif  pass: 83af3689…
+  2 bytes      _spotf_bg_smooth.tif  pass: a5d2086a…
+```
+
+**`_spotf_fg_smooth.tif` is fourteen ij1 operations deep and that is the point of the unit.**
+Between `hel1.tif` and its 131 291 bytes sit the projection, the split, the spline warp,
+`convertToShort(false)`, an 8-bit `add create`, `MaximumFinder.getMaxima` finding 804 maxima,
+two `fillRect`s, 804 `fillOval`s, `threshold(190)`, `multiply(1/255)`, two inpainting loops of
+30 and 33 Gaussian blurs apiece, a `subtract create` and two more blurs. One disagreement
+anywhere in that changes the digest. Under the end-to-end mode the same two files come back
+`b3770133…` and `d0d45b5f…` — red, for §5's #131 reason and not for one of stage 2's, since a
+fit that moves 11 spots across an `(int)` gives a different neighbourhood mask.
+
+Two things the run measured that a reading had got wrong:
+
+* **`spotFilterSNR:471` takes its background processor from `fgSmooth`.** So the foreground is
+  blurred twice at sigma 2 and the background is never blurred, despite both titles and the
+  comment above them. It is in the reference's bytes: the version a careful reader writes
+  produces two different files. The same two planes feed the SNR every spot is judged by, so
+  the typo is in the science and not only in the pictures — which is #133's to price.
+* **`threshold(190)` is a real edge, not the slack number it looks.** Two rectangles of 100
+  each suggest a sum of 0, 100 or 200 and any level in 100..199 doing the same job. The warp
+  breaks that: it resamples a step edge with a cubic spline, so the sum comes back as a full
+  ramp overshooting to **217**, and every level gives a different mask — 189 keeps three more
+  pixels than 190 and 191 five fewer.
+
+**And the finding JSON is the first row where §3's rule does work.** The other twelve green
+rows so far have been plain `sha256`; this one carries five absolute paths, has no portable
+digest, and passes only because `_canonicalise` replaces the run directory in both. It is also
+the corroboration §6 asked for below — see there.
+
 ## 6. What is measured, what is not, and what expires
 
 ~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured at #131**,
@@ -452,11 +495,19 @@ is a change to sampled values; whether it can change how many maxima survive
 did not open. If it can, the structural tier of §4 is the thing that catches it, which is an
 argument for §4 rather than against it.
 
-**Not corroborated: the two canonical digests.** They were computed from the one run's bytes,
-which is [ADR 0015](../adr/0015-evidence-for-another-implementation.md)'s thirty-first
-caution exactly. Nothing independent has agreed with them, and the corroboration is a
-re-take — two commands, per the README. If HDF5 embeds non-determinism nobody has seen with a
-single file, the canonical digest fails on re-take, and **that failure is the measurement**.
+~~**Not corroborated: the two canonical digests.**~~ **One of the two is corroborated at
+[#132](https://github.com/aseeber/PyFiji/issues/132).** They were computed from the one run's
+bytes, which is [ADR 0015](../adr/0015-evidence-for-another-implementation.md)'s thirty-first
+caution exactly. `_spotf_finding.json`'s has now been reached a second way: a different
+implementation, on a different day, writing into a **different run directory**, canonicalises
+to `0c6b909d…`. That is the strongest form the corroboration could take, because the two runs
+do not share the string being replaced — the rule is what agrees, not the path.
+
+The `.h5`'s is still uncorroborated and its corroboration is still a re-take, which
+[#137](https://github.com/aseeber/PyFiji/issues/137) — stage 3's last output, and the one with
+no committed copy — is. If HDF5 embeds
+non-determinism nobody has seen with a single file, the canonical digest fails there, and
+**that failure is the measurement**.
 
 **What expired to get here.** The `.h5` is committed nowhere, so its canonical digest was
 derivable only from #79's throwaway run directory, which survived in a session scratchpad and
