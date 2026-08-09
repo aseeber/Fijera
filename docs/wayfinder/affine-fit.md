@@ -253,6 +253,16 @@ Which of the three a port takes is the implementing ticket's call. What this one
 that all three are inside the tolerance the consumer imposes, and that the ordering the ticket
 stated does not have to be overturned to get there.
 
+> **Settled at [#130](https://github.com/aseeber/PyFiji/issues/130): the port took `cv2`, and
+> it lands on the bar exactly.** Stage 1 now runs `findTransformECC(MOTION_AFFINE)` on the two
+> averaged planes and writes `_mapping.json`; `--compare`'s `fit` row reads **188 of 199**,
+> which is the floor and not one spot above it. That is arithmetic rather than a close call —
+> [`the-bar.md`](the-bar.md) §2 measured 188 *from* this candidate — so the reading to take
+> from it is that the port has no margin, not that it nearly failed. The port's own answer is
+> the fifth `fit` candidate in [`affine-fit-python.tsv`](affine-fit-python.tsv), read off the
+> file it wrote and identical to the `cv2` row above to every printed digit, which is what
+> says the recipe travelled into the port unchanged.
+
 **The mean-square column is scored on one common objective and it is not TurboReg's.** Its own
 crop, spline basis and mask are not reachable without reading its source, so a lower number
 here says the landscape is flat and says nothing about whether TurboReg converged on its own.

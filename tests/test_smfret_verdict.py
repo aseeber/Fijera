@@ -162,7 +162,14 @@ def test_the_committed_table_is_the_reference_judged_against_itself():
 # =============================================================================================
 
 def _candidates():
-    """The four candidate fits #84 measured, as their own reported landmark triples."""
+    """The five candidate fits, as their own reported landmark triples.
+
+    Four libraries #84 measured, plus **the port's own answer** — read off the
+    `_mapping.json` a stage 1 run wrote and put in the same table by
+    [#130](https://github.com/aseeber/PyFiji/issues/130). That is what brings the port's fit
+    under this file's arithmetic on a checkout with nothing installed and no port present:
+    the row is committed, so the bar is applied to it here rather than only where it ran.
+    """
     rows = _tsv(WAY / "affine-fit-python.tsv")
     return {r["subject"]: [[float(v) for v in p.split(",")] for p in r["value"].split()]
             for r in rows if r["key"] == "recovered_source_points"}
@@ -198,6 +205,7 @@ def test_the_recovery_reproduces_turbo_regs_own_matrix():
     ("cv2.findTransformECC(AFFINE)", 11),
     ("scipy.least_squares(lm)+pyramid", 9),
     ("skimage.AffineTransform.estimate", 199),
+    ("the port's _mapping.json", 11),
 ])
 def test_the_crossing_counter_reproduces_what_120_measured(candidate, crossings):
     """The bar's arithmetic, re-derived from each candidate's own reported landmarks.
@@ -207,6 +215,11 @@ def test_the_crossing_counter_reproduces_what_120_measured(candidate, crossings)
     `SimpleITK` and `cv2` are 66% apart in px and tie exactly here, and the worst candidate
     on px is the best here. A counter that quietly measured something else would have to
     reproduce four numbers that are not ordered like anything else in the reference.
+
+    The fifth row is the port's, and its 11 is the same 11: #130 took #84's recommendation on
+    #84's own recipe, so the port sits on the `cv2` row rather than beside it. That is a
+    check and not a duplicate — the day the port's number stops matching the library's, the
+    port has drifted from the candidate it was chosen as.
     """
     reference = _reference_mapping()
     candidate_map = sr.affine_from_mapping(
@@ -217,13 +230,19 @@ def test_the_crossing_counter_reproduces_what_120_measured(candidate, crossings)
     assert len(spots) - agree == crossings
 
 
-def test_the_bar_admits_the_three_serious_candidates_and_rejects_the_fourth():
+def test_the_bar_admits_the_serious_candidates_and_the_port_and_rejects_the_fourth():
     """188 is measured and discriminating, which is the pair of properties a bar needs.
 
     Every fit that reads pixels clears it — two of them by exactly nothing, which is where
     the number came from — and `skimage.AffineTransform.estimate`, which is not a fit at all
     but the identity written back out, fails at zero. A bar no candidate could fail would
     have been a bar about nothing.
+
+    **The port clears it by nothing, and that is the shape of the answer rather than a near
+    miss.** The bar was measured from `cv2`, [#130](https://github.com/aseeber/PyFiji/issues/130)
+    took `cv2`, so 188 is arithmetic. What it costs is margin: an OpenCV whose ECC converges
+    a little differently puts stage 1 under the bar, and the finding then is about how tight
+    188 is on one specimen rather than about the port.
     """
     reference = _reference_mapping()
     spots = sr.reference_spots()
@@ -234,8 +253,9 @@ def test_the_bar_admits_the_three_serious_candidates_and_rejects_the_fourth():
         for name, pts in _candidates().items()}
     clears = {name for name, agree in scores.items() if agree >= sr.FIT_BAR}
     assert clears == {"SimpleITK.MeanSquares+affine", "cv2.findTransformECC(AFFINE)",
-                      "scipy.least_squares(lm)+pyramid"}
+                      "scipy.least_squares(lm)+pyramid", "the port's _mapping.json"}
     assert scores["skimage.AffineTransform.estimate"] == 0
+    assert scores["the port's _mapping.json"] == sr.FIT_BAR
 
 
 # =============================================================================================

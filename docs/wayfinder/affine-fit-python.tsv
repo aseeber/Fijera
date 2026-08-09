@@ -108,3 +108,11 @@ fit	SimpleITK.MeanSquares+affine	spot_displacement_px.median	0.036594
 fit	SimpleITK.MeanSquares+affine	read_pixels	yes
 fit	SimpleITK.MeanSquares+affine	stop	RegularStepGradientDescentOptimizerv4: Step too small after 198 iterations. Current step (7.45058e-09) is less than minimum step (1e-08).
 fit	SimpleITK.MeanSquares+affine	iterations	199
+fit	the port's _mapping.json	recovered_source_points	124.185611,128.107277 61.128630,384.087518 188.854529,384.053947
+fit	the port's _mapping.json	max_landmark_error_px	0.069947
+fit	the port's _mapping.json	rms_landmark_error_px	0.039995
+fit	the port's _mapping.json	mean_square	8.151893
+fit	the port's _mapping.json	beats_turboregs_mean_square	False
+fit	the port's _mapping.json	spot_displacement_px.max	0.130659
+fit	the port's _mapping.json	spot_displacement_px.median	0.060987
+fit	the port's _mapping.json	read_pixels	the port did

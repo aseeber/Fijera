@@ -360,6 +360,50 @@ deliberately: `3 files (missing _mapping.json _mapping_qc_image.tif)` names the 
 than reporting a bare count, so a stage part-way through its ticket chain says which part.
 This table is **not committed** either, for the same reason as #128's.
 
+### The fit lands on 188 exactly, and §2's one unmeasured claim is now measured
+
+[#130](https://github.com/aseeber/PyFiji/issues/130) built the affine.
+`cv2.findTransformECC(MOTION_AFFINE)` on the two averaged planes, run 2026-08-09 against
+`hel1.tif`, under `--stage 1` and end to end alike:
+
+```
+23 rows, 5 pass, 18 not
+  1 structural files   fail: 4 files (missing _mapping_qc_image.tif)
+  1 fit        _mapping.json   pass: 188 of 199
+```
+
+**This section stated the bar before anything had cleared it.** §2 measured 188 by recovering
+each candidate's affine from the landmarks it *reported* into `affine-fit-python.tsv` — the
+port had not been written, so no fit had run against the specimen end to end in Python. The
+port now runs one, and it reproduces the survey's `cv2` row **to every printed digit**: same
+recovered landmarks, same mean square, same 11 crossings. So the bar is confirmed by the
+thing it was set for, rather than by a second measurement of the same table.
+
+**Clearing it by nothing is the shape of the answer, not a near miss.** The bar was measured
+*from* this candidate and the port takes this candidate, so 188 is arithmetic — it could not
+have come out anywhere else. What that costs is margin: there is none. An OpenCV whose ECC
+converges a little differently, or a second specimen, puts stage 1 under the bar; and §2's own
+closing paragraph already says a second microscope's channel map needs the number re-measured.
+If that day comes, the finding is about how tight 188 is on one specimen and it goes back to
+[map #77](https://github.com/aseeber/PyFiji/issues/77), not into a loosened comparator.
+
+**The port's answer is now a fifth candidate in `affine-fit-python.tsv`, scored beside the
+four libraries.** It is put there by `--port-mapping`, which reads a stage 1 run directory's
+`_mapping.json` and never imports the port — ADR 0020's #98 addendum §1 forbids the second and
+says nothing about the first, which is the same door `--compare` goes through. Two consequences
+worth stating plainly. `tests/test_smfret_verdict.py` now applies the bar to the port's own fit
+on a checkout with nothing installed and no port present, because the row is committed. And
+`tools/affine_fit_survey.py` is no longer re-runnable by somebody holding only the specimen and
+the probe dumps — it needs a port run too, and says so and writes nothing when it has none.
+That is the price of the row existing, taken deliberately over a fifth row nobody could
+regenerate.
+
+`_mapping.json` is also the one output judged on **two tiers at once**, which §4's structural-
+before-bytes split did not anticipate having a third case for. Its dimensions and `target
+points` are derivable from the image, so they are compared exactly and pass structurally; its
+`source points` are the fit and have no bytes to compare, so they are §2's spots. Half a file
+in each tier, and the half that can be exact is.
+
 ## 6. What is measured, what is not, and what expires
 
 **Not measured: whether `_mapping_qc_image.tif` survives a re-fit.** Its blue channel is the

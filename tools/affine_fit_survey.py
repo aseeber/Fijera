@@ -6,9 +6,9 @@ is the other half: it drives ij1 and TurboReg itself and writes
 runs the Python candidates against those planes and writes
 `docs/wayfinder/affine-fit-python.tsv`.
 
-    python tools/affine_fit_survey.py --measure   # the jjs probe, then this survey
-    python tools/affine_fit_survey.py             # this survey only
-    python tools/affine_fit_survey.py --check     # re-run and diff the committed TSV
+    python tools/affine_fit_survey.py --measure --port-mapping <run>/hel1_mapping.json
+    python tools/affine_fit_survey.py            --port-mapping <run>/hel1_mapping.json
+    python tools/affine_fit_survey.py --check    --port-mapping <run>/hel1_mapping.json
 
 THE TICKET'S OWN CANDIDATE IS THE RIGHT ANSWER TO HALF THE QUESTION
 ==================================================================
@@ -56,15 +56,33 @@ under an interpreter that has them, and `tests/test_affine_fit.py` asserts the c
 rather than importing any of it. That split is the reason the assertions survive on a checkout
 with none of the four installed, which is every checkout that has not gone looking.
 
-TWO INPUTS ARE NOT IN THE CHECKOUT, AND THE SKIP IS A REFUSAL TO WRITE
-======================================================================
+THE FIFTH CANDIDATE IS THE PORT'S OWN ANSWER, AND IT IS READ RATHER THAN RUN
+============================================================================
+[#130](https://github.com/aseeber/PyFiji/issues/130) added `--port-mapping`: a stage 1 run
+directory's `hel1_mapping.json`, scored on the same three columns as the libraries. It is
+**read** and never imported, which is the door
+[ADR 0020](../docs/adr/0020-python-plugin-contract.md)'s #98 addendum §1 leaves open and the
+same one `tools/smfret_reference.py --compare` goes through.
+
+Its numbers are the `cv2` row's to every printed digit, and **that is the finding rather than
+a redundancy**: the port takes #84's recommendation on #84's own recipe, so the two agreeing
+says the port changed nothing it was not asked to. A fifth row that ever stops matching the
+third is a port that has drifted, and nothing else here would notice.
+
+THREE INPUTS ARE NOT IN THE CHECKOUT, AND THE SKIP IS A REFUSAL TO WRITE
+========================================================================
 `hel1.tif` is the plugin author's own test file, shared under a personal grant and not
 committed — `CONTEXT.md`'s first fixture pattern. The six raw planes under
 `build/turboreg-probe/` are the probe's output and `build/` is gitignored, so a checkout that
 **has** the specimen and has not run `--measure` is the ordinary case rather than an edge one.
+The port's mapping file is the third, and it is the same class: the port lives behind
+`PYFIJI_FIXTURE_DIR` and is committed nowhere. **The cost is real and is taken on purpose** —
+this survey used to be re-runnable by anyone holding the first two, and now it is not. That is
+what having the port's own answer in a committed table costs, and it is cheaper than a fifth
+row nobody could regenerate.
 
-Without either, this **skips and says why**, and the skip is a refusal to write *or* to diff
-rather than a short reference. Four of the five groups need those inputs, so a run that
+Without any of the three, this **skips and says why**, and the skip is a refusal to write *or*
+to diff rather than a short reference. Four of the five groups need those inputs, so a run that
 emitted the fifth would replace a hundred committed rows with eleven and then report the
 difference as a divergence — which is what the first version of this file did. `--check`
 returns 0 and says nothing was checked, because that is the one honest answer when nothing
@@ -123,7 +141,7 @@ REQUIRED_DUMPS = ("warped_source_f32.raw", "warped_source_mask_f32.raw",
                   "overlap_mask_8.raw", "overlap_mask_16.raw")
 
 
-def missing_inputs():
+def missing_inputs(port_mapping):
     """Why this cannot be measured here, or None when it can.
 
     One guard rather than four, and it returns the *sentence* rather than a boolean, for
@@ -138,6 +156,15 @@ def missing_inputs():
         return (f"{len(absent)} of {len(REQUIRED_DUMPS)} raw planes are absent under "
                 f"{DUMP.relative_to(REPO).as_posix()} ({' '.join(absent)}) — that directory "
                 f"is gitignored, so run --measure first")
+    if port_mapping is None:
+        return ("no --port-mapping, so the fifth candidate cannot be scored. It is the "
+                "ported plugin's own answer read off the file it wrote, so it needs a stage "
+                "1 run directory: tools/smfret_port_run.py --plugins <imagej dir>/plugins "
+                "--input hel1.tif --out <a directory> --stage 1, then point this at that "
+                "directory's hel1_mapping.json")
+    if not pathlib.Path(port_mapping).is_file():
+        return (f"--port-mapping names no file: {port_mapping}. It wants a stage 1 run "
+                f"directory's hel1_mapping.json, not the committed reference's")
     return None
 
 
@@ -425,6 +452,36 @@ def fit_simpleitk(source, target, initial):
                "iterations": R.GetOptimizerIteration()}
 
 
+#: The fifth candidate's name in the `fit` group. Not a library, which is the point.
+PORT_SUBJECT = "the port's _mapping.json"
+
+
+def fit_from_port_mapping(path):
+    """The ported plugin's own answer, **read off the file it wrote**.
+
+    [#130](https://github.com/aseeber/PyFiji/issues/130)'s fifth candidate, and the one that
+    is not a library. It exists so the port's fit is scored on `survey`'s own three columns
+    beside the others rather than trusted alone — a port that quietly changed the recipe, swapped
+    the two channels, or derived its landmarks from the recorded width instead of the cropped
+    one moves numbers here that nothing else in this repository would notice.
+
+    **Reading the file is what keeps this permitted.**
+    [ADR 0020](../docs/adr/0020-python-plugin-contract.md)'s #98 addendum §1 forbids anything
+    committed from importing the port; a comparison over an *output* is the same door
+    `tools/smfret_reference.py --compare` goes through, and for the same reason.
+
+    It reads no pixels — the port did, three functions up its own call chain — so
+    `read_pixels` says so rather than saying `no`, which would put it beside
+    `skimage.estimate` and mean the opposite thing.
+    """
+    def fit(source, target, initial):                        # noqa: ARG001 — one signature
+        import json
+        m = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        return matrix_through(m["source points"][:3], m["target points"][:3]), \
+            {"read_pixels": "the port did"}
+    return fit
+
+
 FIT_CANDIDATES = [
     ("skimage.AffineTransform.estimate", fit_skimage_estimate),
     ("scipy.least_squares(lm)+pyramid", fit_least_squares),
@@ -473,7 +530,7 @@ def ij1_average_and_split():
     return avg, avg[:, :hw].copy(), avg[:, hw:].copy()       # target left, source right
 
 
-def survey():
+def survey(port_mapping):
     row = Rows()
     probe = probe_rows()
     src_pts, tgt_pts, w, h = read_mapping()
@@ -642,7 +699,8 @@ def survey():
     row("fit", "-", "reference_spots", len(spots))
 
     initial = tgt_pts.copy()                               # the plugin's own start, :266-268
-    for name, fn in FIT_CANDIDATES:
+    candidates = FIT_CANDIDATES + [(PORT_SUBJECT, fit_from_port_mapping(port_mapping))]
+    for name, fn in candidates:
         try:
             M, extra = fn(source, target, initial)
         except Exception as exc:                           # noqa: BLE001 — a row, not a stop
@@ -794,6 +852,10 @@ def main(argv=None):
                     help="run tools/turboreg_reference.js first (needs the two jars)")
     ap.add_argument("--check", action="store_true",
                     help="re-run and diff against the committed TSV instead of writing it")
+    ap.add_argument("--port-mapping",
+                    help="a stage 1 run directory's hel1_mapping.json, scored as the fifth "
+                         "candidate. No default, because a checkout must not know where the "
+                         "port lives — tools/smfret_port_run.py --plugins has the same rule")
     args = ap.parse_args(argv)
 
     if args.measure and measure() != 0:
@@ -806,12 +868,12 @@ def main(argv=None):
     # reported the difference as though something had regressed. `CONTEXT.md`'s **Fixture**
     # entry says every caller skips and says why; a caller that says why *into the
     # reference* has destroyed the thing it was measuring against.
-    why = missing_inputs()
+    why = missing_inputs(args.port_mapping)
     if why:
         print(f"SKIP {OUT_TSV.name}: {why}. Nothing written, nothing checked.")
         return 0
 
-    text = survey().text()
+    text = survey(args.port_mapping).text()
     if args.check:
         if not OUT_TSV.exists():
             print(f"{OUT_TSV} is not committed", file=sys.stderr)

@@ -250,6 +250,38 @@ def test_an_intensity_registration_recovers_the_map_to_under_a_tenth_of_a_pixel(
         assert float(python[("fit", name, "max_landmark_error_px")]) < 0.5
 
 
+@pytest.mark.parametrize("key", ["recovered_source_points", "max_landmark_error_px",
+                                 "rms_landmark_error_px", "mean_square",
+                                 "spot_displacement_px.max", "spot_displacement_px.median"])
+def test_the_port_is_the_candidate_it_says_it_is(python, key):
+    """The fifth row is the port's own `_mapping.json`, and it must be the third row's twin.
+
+    [#130](https://github.com/aseeber/PyFiji/issues/130) took #84's recommendation on #84's
+    own recipe, so agreement here is the expected reading and the interesting one: it says
+    the port changed nothing along the way. A different `gaussFiltSize`, a different
+    termination, the two channels handed over the other way round, or landmarks derived from
+    the recorded 512 instead of the cropped 256 all move at least one of these six columns.
+
+    **These two rows do not have the same provenance.** The third is `cv2` called here; the
+    fifth is a file the port wrote, read back and re-solved through three correspondences. So
+    this also says the JSON round trip lost nothing — the port's `source points` spell the
+    same map to every digit the survey prints.
+    """
+    assert python[("fit", "the port's _mapping.json", key)] == \
+        python[("fit", "cv2.findTransformECC(AFFINE)", key)]
+
+
+def test_the_port_s_row_does_not_claim_to_have_read_pixels_itself(python):
+    """`read_pixels` is `the port did`, which is neither of the other two answers.
+
+    Saying `no` would file it beside `skimage.estimate` — the candidate that computes nothing
+    about the images — and mean the opposite of what is true. Saying `yes` would claim this
+    survey ran a registration when it opened a file.
+    """
+    assert python[("fit", "the port's _mapping.json", "read_pixels")] == "the port did"
+    assert python[("fit", "skimage.AffineTransform.estimate", "read_pixels")] == "no"
+
+
 def test_the_criterion_is_flat_so_matching_the_landmarks_is_the_wrong_bar(python):
     """The row that decides how #84 is closed: a hand-rolled fit beats TurboReg's own answer
     on a common mean square while sitting 0.27 px away in landmark space.
