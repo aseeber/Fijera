@@ -229,7 +229,59 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: paragraphs that asked a session to *"run the suite once more after `git add`"* have gone —
 #: a note that has been ignored six times is not documentation, and beside a working check it
 #: would be misleading about what enforces what.
-TRACKED_BYTES = 16_686_767
+#:
+#: **#128 crossed it, and the hook caught it rather than a suite one ticket later** — the first
+#: firing since #117 moved the check into a pre-commit hook, and the mechanism worked exactly as
+#: that ticket argued: the commit was refused, at the moment the index it reads *was* the commit
+#: being made, with nothing to notice afterwards. From the recorded figure to the commit that
+#: crossed:
+#:
+#:     e58ad93  15.91 MiB             the recorded figure (#83)
+#:     16c48d0  15.92 MiB     +9 KB   0.1%
+#:     40fe7d1  15.94 MiB    +14 KB   0.1%
+#:     b142020  15.95 MiB    +11 KB   0.2%
+#:     c54eb8f  15.97 MiB    +23 KB   0.4%
+#:     efdcbc3  16.07 MiB   +103 KB   1.0%   #99, the plugin arm and its fixture install
+#:     ee514f3  16.09 MiB    +18 KB   1.1%
+#:     984e093  16.09 MiB     +3 KB   1.1%
+#:     9ae34b4  16.09 MiB     +0 KB   1.1%
+#:     25532b0  16.14 MiB    +42 KB   1.4%   #79, the reference run's 15 outputs digested
+#:     548676e  16.15 MiB    +14 KB   1.5%
+#:     87c022c  16.16 MiB    +14 KB   1.6%
+#:     07f40eb  16.18 MiB    +16 KB   1.7%   #117, this check moving into the hook
+#:     4e3985a  16.23 MiB    +52 KB   2.0%
+#:     3f7f5e2  16.23 MiB     +1 KB   2.0%
+#:     6312ace  16.39 MiB   +159 KB   3.0%   #84, the affine fit measured four ways
+#:     9144468  16.42 MiB    +28 KB   3.2%
+#:     c7dff48  16.45 MiB    +34 KB   3.4%
+#:     011ce4e  16.49 MiB    +44 KB   3.6%   #126, `--compare` and the verdict table
+#:     8b27b7d  16.66 MiB   +169 KB   4.7%   the largest single move, and under the band
+#:     (#128)   16.72 MiB    +66 KB   5.1%   the driver, its tests, and four decision records
+#:
+#: **The two biggest moves are both `ResultsTable`-shaped and neither was reportable alone**:
+#: `8b27b7d`'s 169 KB is a 914-row measured reference plus the class that answers to it, and
+#: `6312ace`'s 159 KB is four candidate fits scored against one another. #128's own 66 KB is
+#: the fourth-largest of the twenty and is not why this fired — it is the twentieth commit of a
+#: cumulative band, which is the same shape #115 had and the reason this note is an attribution
+#: rather than a defence.
+#:
+#: **That figure was written 51 KB first, and the error is the one this block warns about two
+#: paragraphs up.** 51 KB was measured *before this note was staged*, and the note is part of
+#: the commit it describes — the documented one-commit offset, quoted wrongly in the act of
+#: explaining it. A review caught the stale number and read it as a *rank* error (51 KB would
+#: be fifth, behind `4e3985a`'s 52 KB); the rank was right and the measurement was not, which
+#: is the worse of the two. Fixing the review's own findings then moved it again, to 66 KB.
+#:
+#: **The general form, because a one-off correction teaches nothing:** this figure is the only
+#: number in the repository that cannot be measured before the change that sets it is complete,
+#: so it is the last thing to write and never the first. Anything measured earlier is a figure
+#: for a commit that does not exist.
+#:
+#: **What #128 bought:** `tools/smfret_port_run.py` and 39 tests that pin it to `run.tsv` before
+#: any port existed, ADR 0015's #83 addendum closed on both counts, and the eighty-second
+#: caution. **What it did not:** a byte of the port, which is committed nowhere — so the growth
+#: from here on is the port's *evidence* and never the port.
+TRACKED_BYTES = 17_536_410
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

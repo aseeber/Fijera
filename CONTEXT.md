@@ -2778,3 +2778,29 @@ specimen enters is a control nothing checks — but the mechanism here is narrow
 how many of your specimens exercise the branch that does something, and if the answer is zero,
 the branch is decoration. A mutation pass finds this in one run, which is this repository's
 argument for spending one on **tools** and not only on ported ij1.
+
+**The eighty-second caution: an instrument that reads only its subject's output cannot tell
+that output from its own input, so a fixture planted to make a run possible is scored as a
+result.** [#128](https://github.com/aseeber/PyFiji/issues/128).
+`tools/smfret_reference.py --compare` judges a **directory**, and that is deliberate — it is
+what lets it judge a port [ADR 0020](docs/adr/0020-python-plugin-contract.md)'s #98 addendum
+§1 forbids it importing. The same property means it cannot ask where a file came from.
+
+The port's stages chain, so every input after the first *is* an earlier stage's output.
+Running stage 2 against the reference's own `hel1_mapping.json` — the point of the per-stage
+unit — leaves that file in the directory, and comparing it then reads stage 1's structural row
+`pass` and its `fit` row **199 of 199**: a perfect score on a fit nothing computed. Measured
+before the port computed anything at all, on a directory whose only two outputs were both
+planted: three green rows out of twenty-three.
+
+The fix is not a smarter instrument. Nothing the comparison could read would distinguish the
+two, and a manifest of what was planted would be the driver marking its own homework. It is
+that **the writing end carries the discipline**: `--stage` takes one number, its presence *is*
+the mode, and there is no combination of arguments that plants inputs and then runs three
+stages into one directory. An illegal state made unrepresentable rather than documented as
+discouraged — which is cheaper here than anywhere downstream, because the alternative is a
+green row that nobody has a reason to doubt.
+
+The general form, which is why this is not only about that tool: when an oracle's isolation
+from its subject is the thing that makes it trustworthy, that isolation is also what stops it
+policing its own inputs. Count what the harness put in the room before reading the score.
