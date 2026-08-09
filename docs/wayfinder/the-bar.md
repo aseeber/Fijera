@@ -259,11 +259,61 @@ comparable at all. So #127's *"Done is `smfret-verdict.tsv` saying `pass` on all
 today only reachable through the **end-to-end** run — the mode this section calls a smoke run
 and expects to be red on every stage-2 and stage-3 byte row. That is a real gap between the
 unit the bar is stated in and the artifact the bar is recorded in, it was surfaced by building
-#128 rather than by reading, and it belongs to
-[#138](https://github.com/aseeber/PyFiji/issues/138), which owns the end-to-end run and the
-verdict that names the port. Nothing here decides it: the candidates are a per-stage verdict
-file, a merge that re-canonicalises against each stage's own directory, or accepting that the
-committed table is the smoke run's and the per-stage tables are transient.
+#128 rather than by reading. It is decided by
+[#139](https://github.com/aseeber/PyFiji/issues/139), below.
+
+### The verdict is two artifacts, and the round grows a `--per-stage` mode
+
+[#139](https://github.com/aseeber/PyFiji/issues/139) settled it in four parts. The tension was
+never between a good answer and a bad one: it was between the **unit** §1 fixed — the stage, so
+13 of 15 outputs are byte-reachable rather than 3 — and the **artifact** #126 fixed, one
+committed table. Neither ticket could see it, because until #128 there was no run half to see
+it with.
+
+**1. Two artifacts, not one.** `smfret-verdict.tsv` stays the per-stage bar: 23 rows, all
+`pass`, `compared` naming the port, so #127's definition of done survives verbatim and
+`tests/test_smfret_verdict.py` is unchanged. Beside it, `smfret-smoke.tsv` records the
+**end-to-end** run with its expected reds. The reason for the second file is that the first one
+makes a claim no single run ever made: a 23-row green table assembled from three per-stage runs
+says the port reproduces the reference while the pipeline was never run whole, which is exactly
+the seam failure #138 §1 exists to catch. One artifact cannot be both the bar and the witness.
+
+**2. The smoke table's reds are a prediction, so they are asserted in both directions.** Each
+row carries an `expected` verdict and the test asserts `verdict == expected`. A predicted-green
+row going red fails, and a predicted-**red** row going **green** fails too — the second is the
+half that earns its keep, because an unexpectedly-green byte row means the affine turned out
+reproducible after all, which is a real find about #84 that a one-directional assertion
+swallows. Same ratchet shape as the silent-row count and ADR 0015's `Reference: NONE`, so it
+costs no new idiom.
+
+**3. `--per-stage` is a flag on both halves, and the mode is never inferred.**
+
+```
+python tools/smfret_port_run.py  --plugins <imagej dir>/plugins --input hel1.tif \
+                                 --out <root> --per-stage
+python tools/smfret_reference.py --compare <root> --per-stage --label "the port"
+```
+
+The driver writes `<root>/stage1`, `stage2`, `stage3`, planting each stage's own reference
+input in its own directory; the comparator reads all three and canonicalises **each row against
+the subdirectory that row was written into**. So nothing is ever copied, which is what would
+have broken the two path-bearing outputs — the merge is of *verdicts*, not of files. The round
+stays two commands. And the flag's **presence** is the mode, the same idiom `--stage` already
+set: a layout-sniffing `--compare` that noticed a `stage1/` subdirectory would be reading the
+mode off the directory contents, which is the one thing this section established `--compare`
+must never do.
+
+**4. One table, one *round* — enforced, not noted.** Three subdirectories can be produced hours
+apart from different port code, and the merged table would read green for a port that never
+existed in one piece. So `--per-stage` writes a **stamp** into the root — round id and the port
+directory's digest — and `--compare --per-stage` **refuses** a root whose three stages disagree
+about it. Recording the vintage in the env file instead was declined on the evidence of
+[#124](https://github.com/aseeber/PyFiji/issues/124): the stale-reference habit was caught 2 of
+9 by luck, so a mismatch visible only to someone who opens a file is not a defence. Running all
+three stages in one process would have made three vintages unrepresentable rather than
+detected — the stronger move, and the one #128 took for the illegal `--stage` combination — but
+it costs the ability to re-run a single stage against the same root, which is the per-stage
+mode's whole convenience during a build.
 
 **The first table with a port in it reads 23 rows, 0 pass** — 20 `missing` and 3 `fail`. The
 three are the per-stage `files` rows, which are a *count* and so always have an answer:
