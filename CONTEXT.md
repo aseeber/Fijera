@@ -2753,3 +2753,28 @@ can change a sampled pixel"* covered the blur width and the sampling coordinate 
 blur half survives and the coordinate half does not. Adjacent to the twentieth caution (scope
 a measured claim to the surface it was measured on) — here the two surfaces are inside one
 clause, which is what made it hard to see.
+
+**The eighty-first caution: a rule that is the identity on most of its inputs is untested
+until a specimen where it is not — and asserting the invariant at one call site says nothing
+about a second.** [#126](https://github.com/aseeber/PyFiji/issues/126).
+`_canonicalise` replaces the reference run's directory with a token and touches nothing else,
+so on **13 of the 15** outputs it is the identity.
+[#120](https://github.com/aseeber/PyFiji/issues/120) knew that and asserted it in both
+directions — the manifest's two digest columns are equal on exactly the portable rows and
+differ on exactly the other two — which felt like enough, because the invariant is stated the
+strong way round and a tool that copied the raw digest into both columns fails it.
+
+Then #126 applied the same rule at a **second** call site, `--compare`'s bytes tier, and every
+synthetic specimen the new tests fed it was path-free. Deleting the call —
+`canonical = _canonicalise(data, port)` becoming `canonical = data` — left all nineteen tests
+green. The kill needed a file with a path really in it: the committed canonical JSON with a
+*different* directory substituted back in, JSON-escaped, which is exactly what a port running
+somewhere else writes and exactly the case the rule exists for.
+
+The habit: for any transformation with a no-op majority, the test that matters is the one on
+the minority, and it has to be fed at the call site rather than at the definition. Related to
+the sixty-ninth caution (*a control is only a control if something checks it*) — a branch no
+specimen enters is a control nothing checks — but the mechanism here is narrower: count
+how many of your specimens exercise the branch that does something, and if the answer is zero,
+the branch is decoration. A mutation pass finds this in one run, which is this repository's
+argument for spending one on **tools** and not only on ported ij1.

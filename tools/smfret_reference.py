@@ -1,4 +1,7 @@
-"""Turn a completed smFRETanalyzer reference run into the committed reference.
+"""Turn a completed smFRETanalyzer reference run into the committed reference, and judge a port against it.
+
+    python tools/smfret_reference.py --run     <a reference run directory>   # #79
+    python tools/smfret_reference.py --compare <a port's run directory>      # #126
 
 [#79](https://github.com/aseeber/PyFiji/issues/79) is the ticket: the Java plugin's own
 output on the author's own test file, as the reference
@@ -6,6 +9,13 @@ output on the author's own test file, as the reference
 itself is `tools/smfret_reference.js`, driven inside the team's Fiji; this packages what it
 produced, and the two halves are separate on purpose — a launch is expensive and this is
 re-runnable against a run directory that already exists.
+
+`--compare` is the other end of the same fact:
+[#126](https://github.com/aseeber/PyFiji/issues/126) building
+[#120](https://github.com/aseeber/PyFiji/issues/120)'s bar. It reads a directory of somebody
+else's outputs and writes `docs/wayfinder/smfret-verdict.tsv`. It **imports nothing of the
+port** — [ADR 0020](../docs/adr/0020-python-plugin-contract.md)'s #98 addendum §1 forbids
+that, and a comparison over a directory is the same fact as the bar being over outputs.
 
 WHAT MAY BE COMMITTED, AND THE ANSWER IS NOT "THE OUTPUTS"
 =========================================================
@@ -36,11 +46,40 @@ number no ij1 row could have, and therefore [#84](https://github.com/aseeber/PyF
 whole subject. Its `target points` are derivable from the image dimensions alone; its
 `source points` are the only numbers in the entire reference that no reading of ij1 could
 predict.
+
+WHAT `--compare` JUDGES, AND THE ONE FILE IT CANNOT JUDGE BY DIGEST
+===================================================================
+Two tiers per stage, structural before bytes — [#120](https://github.com/aseeber/PyFiji/issues/120)
+§4. Structural earns its place on the **failure** path and not the success path: a port
+producing 198 molecules fails two opaque digests on a 23 KB and a 65 KB file and neither says
+the word `198`. It also checks the port's outputs **against each other**, because 199 is
+recorded twice in two files neither of which knows the other, and that check still works on
+data the reference has never seen.
+
+`_mapping.json` is the one output with no bytes to compare, because everything downstream of
+the fit depends on the fit and a fit is a flat optimum (`docs/wayfinder/affine-fit.md` §4). Its
+bar is a third tier: recover each map from its own three landmark correspondences, push the
+committed reference's 199 spots through both, and require **at least 188 on the same `(int)`**.
+That is measured rather than chosen, it is stated in the unit a byte is in because the px
+reading orders the candidates backwards, and it is bound to this one specimen.
+
+THE TABLE IS THE EVIDENCE, AND IT CAN ONLY SAY WHAT IT SAYS
+===========================================================
+A port run directory and `hel1.tif` are both absent from a checkout, so this bar can never be
+green by default and a **committed verdict table** is what the suite carries — `menutree` and
+`tools/qt_origins.py`'s idiom. That is
+[ADR 0015](../docs/adr/0015-evidence-for-another-implementation.md)'s thirty-first caution:
+`tests/test_smfret_verdict.py` can confirm the table says everything passed and nothing more.
+The corroboration is re-running this arm, which unlike a reference re-take is pure Python over
+a directory rather than a Fiji launch — and `smfret-verdict-env.tsv` records **when** it was
+last produced, so an unfalsifiable table at least carries its own age.
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
+import json
 import pathlib
 import re
 import struct
@@ -48,6 +87,15 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "wayfinder" / "smfret-reference"
+VERDICT = ROOT / "docs" / "wayfinder" / "smfret-verdict.tsv"
+VERDICT_ENV = ROOT / "docs" / "wayfinder" / "smfret-verdict-env.tsv"
+
+#: The bar on the affine fit: how many of the reference's 199 spots the port's map must put
+#: on the same `(int)` as TurboReg's. #120 §2 measured 11 crossings for the two best
+#: candidates and 9 for the third, so 188 is the floor all three clear and
+#: `skimage.AffineTransform.estimate` fails at 0. Measured, discriminating, and bound to this
+#: one specimen — a second microscope's channel map needs it re-measured.
+FIT_BAR = 188
 
 #: The 15 outputs, per stage, with why each is kept. ADR-adjacent: seven exist **only**
 #: because `diagnostic_mode = true` is hard-coded in all three classes, and they are kept
@@ -201,17 +249,264 @@ def build(run: pathlib.Path, stem: str) -> int:
     return 1 if missing else 0
 
 
+# =============================================================================================
+# --compare: the bar #120 stated, over a directory
+# =============================================================================================
+
+#: The verdict table's columns. `rule` is what was compared and not how it went, so the table
+#: stays readable by somebody who has never run the tool — the reason `output-manifest.tsv`
+#: carries `kept_because` for the same cost.
+VERDICT_COLUMNS = ("stage", "tier", "subject", "verdict", "expected", "actual", "rule")
+
+
+def _tsv(path: pathlib.Path) -> list[dict[str, str]]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    head = lines[0].split("\t")
+    return [dict(zip(head, line.split("\t"))) for line in lines[1:] if line]
+
+
+def _solve3(rows: list[list[float]], rhs: list[float]) -> list[float]:
+    """Cramer's rule on a 3x3, which is the whole of the fit recovery.
+
+    Three landmark correspondences determine an affine exactly — six numbers, six degrees of
+    freedom — so recovering a candidate's map from what it reported needs no fit library and
+    no `numpy`. This module has no third-party import and that is worth keeping: the bar a
+    port is judged by should be checkable with a Python nobody had to provision.
+    """
+    def det(m):
+        return (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
+    d = det(rows)
+    out = []
+    for i in range(3):
+        m = [list(r) for r in rows]
+        for j in range(3):
+            m[j][i] = rhs[j]
+        out.append(det(m) / d)
+    return out
+
+
+def affine_from_mapping(mapping: dict) -> tuple[list[float], list[float]]:
+    """The target-to-source affine a `_mapping.json` spells, as two rows of three.
+
+    `affine-fit.md` §1: TurboReg is handed three *equal* pairs and returns where it moved the
+    source triangle, so the file's `target points` and `source points` are a correspondence
+    and `M` maps target to source. The recovery reproduces `affine-fit-python.tsv`'s committed
+    `M0`/`M1` to every digit, which is what `tests/test_smfret_verdict.py` asserts.
+    """
+    target, source = mapping["target points"][:3], mapping["source points"][:3]
+    rows = [[float(x), float(y), 1.0] for x, y in target]
+    return (_solve3(rows, [float(p[0]) for p in source]),
+            _solve3(rows, [float(p[1]) for p in source]))
+
+
+def spots_on_the_same_int(spots, a, b) -> int:
+    """How many spots two maps put on the same sampled pixel.
+
+    `smFRETSpotFinder` samples the smoothed images at `(int)` coordinates, so this is the
+    unit a byte is in — and #120 measured that displacement in px has *no* predictive power
+    over it while reading as a league table. Python's `int()` truncates toward zero, which is
+    Java's `(int)`; every coordinate here is positive, so the two agree anyway.
+    """
+    agree = 0
+    for x, y in spots:
+        ax = a[0][0] * x + a[0][1] * y + a[0][2]
+        ay = a[1][0] * x + a[1][1] * y + a[1][2]
+        bx = b[0][0] * x + b[0][1] * y + b[0][2]
+        by = b[1][0] * x + b[1][1] * y + b[1][2]
+        agree += (int(ax), int(ay)) == (int(bx), int(by))
+    return agree
+
+
+def reference_spots() -> list[tuple[int, int]]:
+    """The committed reference's own 199 spot locations, which are the bar's test points."""
+    lines = (OUT / "hel1_spotf_spots.csv").read_text(encoding="utf-8").splitlines()
+    return [(int(line.split(",")[0]), int(line.split(",")[1])) for line in lines[1:] if line]
+
+
+def _spots_shape(path: pathlib.Path) -> tuple[str, int]:
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return lines[0], len(lines) - 1
+
+
+def _traces_shape(path: pathlib.Path) -> tuple[int, int, int]:
+    data = path.read_bytes()
+    frames = struct.unpack_from("<i", data, 0)[0]
+    molecules = struct.unpack_from("<h", data, 4)[0]
+    return frames, molecules, len(data) - 6
+
+
+def compare(port: pathlib.Path, stem: str = "hel1", out=sys.stdout) -> list[tuple]:
+    """Judge a directory of outputs against the committed reference, and return the rows.
+
+    Nothing here knows what produced the directory. That is the point: ADR 0020's #98
+    addendum §1 forbids the repository importing the port, and reading files is what makes
+    this a comparison of *outputs* rather than of code.
+    """
+    manifest = {r["suffix"]: r for r in _tsv(OUT / "output-manifest.tsv")}
+    ref_fit = json.loads((OUT / "hel1_mapping.json").read_text(encoding="utf-8"))
+    ref_traces = {r["key"]: r["value"] for r in _tsv(OUT / "traces-header.tsv")}
+    ref_header, ref_spot_count = _spots_shape(OUT / "hel1_spotf_spots.csv")
+    rows: list[tuple] = []
+
+    def row(stage, tier, subject, ok, expected, actual, rule):
+        rows.append((stage, tier, subject, "pass" if ok else "fail",
+                     expected, actual, rule))
+
+    def absent(stage, tier, subject, rule):
+        rows.append((stage, tier, subject, "missing", "the file", "absent", rule))
+
+    # -- tier 1, structural, per stage ---------------------------------------------
+    for stage in (1, 2, 3):
+        want = [s for st, s, _ in MANIFEST if st == stage]
+        have = [s for s in want if (port / f"{stem}{s}").exists()]
+        gone = " ".join(s for s in want if s not in have)
+        row(stage, "structural", "files", len(have) == len(want),
+            f"{len(want)} files", f"{len(have)} files" + (f" (missing {gone})" if gone else ""),
+            "the stage's output list")
+
+    mapping_path = port / f"{stem}_mapping.json"
+    if mapping_path.exists():
+        fit = json.loads(mapping_path.read_text(encoding="utf-8"))
+        # The dimensions and the *target* landmarks, which are derivable from the dimensions
+        # alone and so must be identical. The source points are the fit and are tier 3's.
+        def shape(m):
+            pts = " ".join(f"({float(x):g},{float(y):g})" for x, y in m["target points"][:3])
+            return f'{m["image width"]}x{m["image height"]} {pts}'
+        row(1, "structural", "_mapping.json", shape(fit) == shape(ref_fit),
+            shape(ref_fit), shape(fit), "dimensions and the derived target landmarks")
+    else:
+        absent(1, "structural", "_mapping.json", "dimensions and the derived target landmarks")
+
+    spots_path = port / f"{stem}_spotf_spots.csv"
+    port_spot_count = None
+    if spots_path.exists():
+        header, port_spot_count = _spots_shape(spots_path)
+        row(2, "structural", "_spotf_spots.csv",
+            (header, port_spot_count) == (ref_header, ref_spot_count),
+            f"{ref_header} x{ref_spot_count}", f"{header} x{port_spot_count}",
+            "columns and spot count, against the reference")
+    else:
+        absent(2, "structural", "_spotf_spots.csv",
+               "columns and spot count, against the reference")
+
+    traces_path = port / f"{stem}.traces"
+    port_molecules = None
+    if traces_path.exists():
+        frames, port_molecules, body = _traces_shape(traces_path)
+        expect = (int(ref_traces["n_frames_int32_le"]), int(ref_traces["molecules_int16_le"]),
+                  int(ref_traces["body_bytes"]))
+        row(3, "structural", ".traces", (frames, port_molecules, body) == expect,
+            f"{expect[0]}/{expect[1]}/{expect[2]}b", f"{frames}/{port_molecules}/{body}b",
+            "header frames/molecules and body length, against the reference")
+        row(3, "structural", ".traces body", body == frames * port_molecules * 4,
+            f"{frames * port_molecules * 4}b", f"{body}b",
+            "the header's own arithmetic: frames x molecules x 2 traces x int16")
+    else:
+        absent(3, "structural", ".traces",
+               "header frames/molecules and body length, against the reference")
+        absent(3, "structural", ".traces body", "the header's own arithmetic")
+
+    # The check that survives data the reference has never seen: 199 is recorded twice, in
+    # two files neither of which knows the other, so this is the port against *itself*.
+    if port_spot_count is not None and port_molecules is not None:
+        row(3, "structural", "_spotf_spots.csv vs .traces", port_spot_count == port_molecules,
+            f"{port_spot_count} == {port_spot_count}", f"{port_spot_count} == {port_molecules}",
+            "the port's own two files agree on the molecule count")
+    else:
+        absent(3, "structural", "_spotf_spots.csv vs .traces",
+               "the port's own two files agree on the molecule count")
+
+    # -- tier 2, bytes -------------------------------------------------------------
+    for stage, suffix, _why in MANIFEST:
+        if suffix == "_mapping.json":
+            continue                        # no bytes to compare — tier 3 is its bar
+        expected = manifest[suffix]["canonical_sha256"]
+        path = port / f"{stem}{suffix}"
+        if not path.exists():
+            absent(stage, "bytes", suffix, "canonical_sha256")
+            continue
+        canonical = _canonicalise(path.read_bytes(), port)
+        if _PATHISH.search(canonical):
+            rows.append((stage, "bytes", suffix, "fail", expected,
+                         "a path survived canonicalising — is --compare's directory the one "
+                         "the outputs were written into?", "canonical_sha256"))
+            continue
+        got = _digest(canonical)
+        row(stage, "bytes", suffix, got == expected, expected, got, "canonical_sha256")
+
+    # -- tier 3, the fit, which has no bytes ---------------------------------------
+    spots = reference_spots()
+    rule = f"at least {FIT_BAR} of {len(spots)} spots on the same (int)"
+    if mapping_path.exists():
+        agree = spots_on_the_same_int(
+            spots, affine_from_mapping(json.loads(mapping_path.read_text(encoding="utf-8"))),
+            affine_from_mapping(ref_fit))
+        row(1, "fit", "_mapping.json", agree >= FIT_BAR,
+            f">= {FIT_BAR} of {len(spots)}", f"{agree} of {len(spots)}", rule)
+    else:
+        absent(1, "fit", "_mapping.json", rule)
+
+    order = {"structural": 0, "bytes": 1, "fit": 2}
+    rows.sort(key=lambda r: (r[0], order[r[1]]))
+    red = [r for r in rows if r[3] != "pass"]
+    print(f"{len(rows)} rows, {len(rows) - len(red)} pass, {len(red)} not", file=out)
+    for r in red:
+        print(f"  {r[0]} {r[1]:10s} {r[2]:24s} {r[3]}: {r[5]}", file=out)
+    return rows
+
+
+def write_verdict(rows: list[tuple], label: str) -> None:
+    """The table, plus the env file that says how old it is and what it was judged against.
+
+    `label` is the operator's, because the tool genuinely cannot tell: a directory of outputs
+    carries no record of what wrote it, which is the same property that lets this arm judge a
+    port without importing one. The *path* is deliberately not recorded — this file is
+    committed, and a run directory is exactly where `tools/redaction_sweep.py`'s leak comes
+    from.
+    """
+    lines = ["\t".join(VERDICT_COLUMNS)]
+    lines += ["\t".join(str(c) for c in r) for r in rows]
+    VERDICT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    tally = {}
+    for r in rows:
+        tally[r[3]] = tally.get(r[3], 0) + 1
+    VERDICT_ENV.write_text(
+        "key\tvalue\n"
+        f"produced\t{datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')}\n"
+        f"compared\t{label}\n"
+        f"reference_manifest_sha256\t{_digest((OUT / 'output-manifest.tsv').read_bytes())}\n"
+        f"fit_bar\t{FIT_BAR}\n"
+        f"rows\t{len(rows)}\n"
+        + "".join(f"{k}\t{v}\n" for k, v in sorted(tally.items())),
+        encoding="utf-8")
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--run", required=True,
-                    help="the throwaway directory tools/smfret_reference.js wrote into")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    door = ap.add_mutually_exclusive_group(required=True)
+    door.add_argument("--run",
+                      help="the throwaway directory tools/smfret_reference.js wrote into")
+    door.add_argument("--compare",
+                      help="a directory of a port's outputs, judged against the reference")
     ap.add_argument("--stem", default="hel1", help="the input's name without .tif")
+    ap.add_argument("--label", default="unlabelled",
+                    help="what --compare was pointed at, for the committed env file; the "
+                         "tool cannot tell, because a directory of outputs does not say "
+                         "what wrote it")
     args = ap.parse_args()
-    run = pathlib.Path(args.run)
-    if not run.is_dir():
-        print(f"not a directory: {run}", file=sys.stderr)
+    where = pathlib.Path(args.run or args.compare)
+    if not where.is_dir():
+        print(f"not a directory: {where}", file=sys.stderr)
         return 2
-    return build(run, args.stem)
+    if args.run:
+        return build(where, args.stem)
+    rows = compare(where, args.stem)
+    write_verdict(rows, args.label)
+    print(f"wrote {VERDICT.name} and {VERDICT_ENV.name}")
+    return 0 if all(r[3] == "pass" for r in rows) else 1
 
 
 if __name__ == "__main__":

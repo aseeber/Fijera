@@ -199,6 +199,32 @@ The hazard is the **thirty-first caution for the third time in this ticket** —
 corroboration is re-running the tool, and unlike the reference re-take that costs a Fiji
 launch, this one is pure Python over a directory.
 
+### It is built, and the self-comparison is green
+
+[#126](https://github.com/aseeber/PyFiji/issues/126) landed all of the above:
+
+```
+python tools/smfret_reference.py --compare <a directory> --label "what it is"
+```
+
+writes `docs/wayfinder/smfret-verdict.tsv` — **23 rows**, one per (stage, tier, subject) —
+plus `smfret-verdict-env.tsv`, which dates the table and pins the manifest digest it was
+judged against. `tests/test_smfret_verdict.py` asserts every row says `pass`.
+
+**Pointed at #79's own run directory, all 23 pass.** That is the arm's own unit test and it
+was available before any port existed, which is what separates *the comparison is wrong* from
+*the port is wrong* on a first red run. Its one honest limit is the `fit` row, which reads
+`199 of 199`: a map compared with itself puts every spot on its own pixel, so the third tier
+is the one thing the self-comparison cannot exercise. What exercises it instead is committed
+too — the four candidate fits of `affine-fit-python.tsv`, re-scored from their own reported
+landmarks, reproducing §2's 199 / 9 / 11 / 11 exactly, with `cv2`'s **188** run through
+`--compare` as the specimen that pins the bar's comparator at its boundary.
+
+The tool takes **no third-party import**: recovering an affine from three correspondences is
+Cramer's rule on a 3×3, so the bar a port is judged by is checkable with a Python nobody had
+to provision. Reproducing `affine-fit-python.tsv`'s `M0`/`M1` from the reference's own file is
+what says that recovery is the same arithmetic `numpy` did.
+
 ## 6. What is measured, what is not, and what expires
 
 **Not measured: whether `_mapping_qc_image.tif` survives a re-fit.** Its blue channel is the
