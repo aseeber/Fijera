@@ -323,6 +323,43 @@ about arithmetic and not about wiring. It is **not committed**: `smfret-verdict.
 carries #79's all-`pass` self-comparison, because a table saying nothing works is not the
 evidence the suite is asserting.
 
+### The first three green rows are §1's first line, and they are green under both modes
+
+[#129](https://github.com/aseeber/PyFiji/issues/129) built stage 1's averaged planes. Run
+2026-08-09 against `hel1.tif`:
+
+```
+23 rows, 3 pass, 20 not
+  1 structural files   fail: 3 files (missing _mapping.json _mapping_qc_image.tif)
+```
+
+The three are `_mapping_average_image.tif`, `_mapping_average_target.tif` and
+`_mapping_average_source.tif` — §1's *computed before the fit* row, and therefore the **3 of
+15** that survive a full run from the specimen. Every other output waits on
+[#130](https://github.com/aseeber/PyFiji/issues/130)'s fit.
+
+**They are byte-identical under `--stage 1` and end to end, and that follows from §1 rather
+than from luck.** Stage 1 reads only the specimen, so per-stage mode has nothing to plant —
+`NEEDS[1]` is empty — and the two modes hand that row the same inputs by construction. So
+stage 1 is the one stage where the unit this section spent four subsections choosing makes no
+difference at all: every row of it means the same thing in `smfret-verdict.tsv` and
+`smfret-smoke.tsv` alike, and these three are the first of them. That is why #129 was the
+ticket to take first — it is the only place a green row could not be an artefact of which
+mode produced it.
+
+**Nothing was transcribed to get it, and the prediction being right is the finding.** The
+projection is PyFiji's `ZProjector` at `AVG_METHOD`, the split is `setRoi` +
+`ImagePlus.crop()`, and the writing is `FileSaver`. [`affine-fit.md`](affine-fit.md) §7 had
+already measured all three against ij1 on this specimen — `838085c3…` for the projection —
+and concluded that *"stage 1's preprocessing is not a port question at all"*. It was checked
+there on planes and here on **files**, which is a second thing: a correct projection written
+by a wrong writer passes §7 and fails this. Both hold.
+
+The `structural / files` row is the one that reads differently from every other red row, and
+deliberately: `3 files (missing _mapping.json _mapping_qc_image.tif)` names the two rather
+than reporting a bare count, so a stage part-way through its ticket chain says which part.
+This table is **not committed** either, for the same reason as #128's.
+
 ## 6. What is measured, what is not, and what expires
 
 **Not measured: whether `_mapping_qc_image.tif` survives a re-fit.** Its blue channel is the
