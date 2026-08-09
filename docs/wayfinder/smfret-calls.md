@@ -148,6 +148,16 @@ accident.
 > an overlay is a plain list of `Roi` by ADR 0007 §6. `ResultsTable`, `handle_exception` and
 > the `"temp"` refusal are unchanged. The `cornerDiameter` cell is corrected in §3 below.
 > Findings in [`plugin-mechanisms.md`](plugin-mechanisms.md).
+>
+> **And the `ImageProcessor` row expired a second time, at
+> [#132](https://github.com/aseeber/PyFiji/issues/132).** `setColor`, `fillRect` and
+> `fillOval` are built — `image_processor.fill_color`, `fill_rect` and `fill_oval`, the last
+> composing `oval_mask`, `wand` and `polygon_filler` exactly as ij1 does. So of the eight
+> methods that cell names, six are now here and the two left are `putPixel` and `getValue`,
+> which stage 3 reads the traces with (§3's second bullet is about the pair). `setLineWidth`
+> is **not** built and will not be: `:1210-1213` clamps the width up to 1 and only `lineTo`
+> and `drawDot` read it, so the plugin's `setLineWidth(0)` before each fill does nothing at
+> all.
 
 Three of these carry real fidelity risk and the rest are structural:
 

@@ -503,6 +503,133 @@ def threshold(plane: Plane, level: int) -> Plane:
     return plane                                # FloatProcessor:1105 / ColorProcessor:1416
 
 
+# ---------------------------------------------------------------------------
+# The two fills, `:1323-1327` and `:1338-1343`. Neither writes a pixel of its own:
+# both set a ROI and delegate to `fill`, which is the only thing here that touches
+# the array ([#132](https://github.com/aseeber/PyFiji/issues/132)).
+# ---------------------------------------------------------------------------
+
+def fill_value(plane: Plane, value: float):
+    """`setValue(double)`, one override per subclass — **and the clamp is per type**.
+
+        ByteProcessor.java:335-339      `(int)value`, clamped to 0..255
+        ShortProcessor.java:1010-1014   `(int)value`, clamped to 0..65535
+        FloatProcessor.java:1040-1042   `(float)value` — neither clamped nor truncated
+        ColorProcessor.java:129-131     `(int)value`, and **no clamp at all**
+
+    ij1 keeps this on the processor as `fgColor` (or `fillColor` on the float one) and the
+    drawing methods read it later, so `setColor(int)` at `:429-431` is `setValue` and
+    nothing else. A frozen `Plane` has no such field — ADR 0007 — so the two fills below
+    take the value as an argument and this function is the whole of what the setter did.
+
+    **The truncation is not a rounding.** `(int)100.9` is 100 and `(int)-1.5` is -1, both
+    toward zero, which is Python's `int()` and not `round()`. smFRETanalyzer fills with
+    `100`, `1` and `0` and would not notice; a caller filling with a computed value would.
+    """
+    if plane.image_type == GRAY32:                      # FloatProcessor.java:1041
+        return np.float32(value)
+    v = int(value)                                      # `(int)value`, toward zero
+    if plane.image_type in (GRAY8, COLOR_256):          # ByteProcessor.java:336-338
+        return np.uint8(min(max(v, 0), 255))
+    if plane.image_type == GRAY16:                      # ShortProcessor.java:1011-1013
+        return np.uint16(min(max(v, 0), 65535))
+    return np.uint32(v & 0xFFFFFFFF)                    # ColorProcessor.java:130
+
+
+def fill(plane: Plane, rect, value: float, mask=None) -> Plane:
+    """`fill()` (`:1718-1720`) and the four `fill(ImageProcessor)` overrides, in one.
+
+    `fill()` is `process(FILL, 0.0)` over the roi **rectangle**; `fill(mask)` is the same
+    rectangle with the mask's non-zero pixels only. Both are per-subclass in ij1 and none of
+    the four differ in anything but the field they read, which `fill_value` above already
+    holds — so the four are one function here and the dispatch is in the value.
+
+    **The size guard is transcribed and is unreachable through the two callers below.** Every
+    override refuses when the mask is not the roi's size (`ByteProcessor.java:226-230` retries
+    through `getMask()` first, and the other three just return), but `set_roi_mask` has
+    already reconciled the two — that is `:878-879`'s job. Kept because this function is
+    reachable directly and a caller passing an unclipped mask should get ij1's answer, which
+    is silence rather than an exception.
+
+    Returns a new `Plane`; ij1 draws in place and PyFiji's is frozen, the same arrangement
+    `multiply` and `threshold` above have.
+    """
+    x, y, w, h = set_roi(plane, rect)                   # `:1324`, and its intersection
+    if w <= 0 or h <= 0:                                # `:860-865`, an empty roi
+        return plane
+    pixels = plane.pixels.copy()
+    region = pixels[y:y + h, x:x + w]                   # a view, so this writes through
+    if mask is None:
+        region[...] = fill_value(plane, value)
+    else:
+        mask = np.asarray(mask)
+        if mask.shape != (h, w):                        # ByteProcessor.java:226-230
+            return plane
+        region[mask != 0] = fill_value(plane, value)
+    return plane.like(pixels)
+
+
+def fill_rect(plane: Plane, x: int, y: int, width: int, height: int, value: float) -> Plane:
+    """`fillRect`, ImageProcessor.java:1323-1327 — `setRoi`, `fill`, `resetRoi`.
+
+    So the whole of it is `set_roi`'s intersection: a rectangle hanging off an edge is
+    silently clipped and one wholly outside paints nothing, neither of which raises.
+    smFRETanalyzer's `createOverlapMask` draws its two allowed regions with this and its
+    rectangles are inside the image, so the clip is transcribed rather than measured there.
+    """
+    return fill(plane, (x, y, width, height), value)
+
+
+def fill_oval(plane: Plane, x: int, y: int, width: int, height: int, value: float) -> Plane:
+    """`fillOval`, ImageProcessor.java:1338-1343 — and it is four modules composed.
+
+        fillOval          new OvalRoi(x,y,w,h).getPolygon(), then fillPolygon
+        OvalRoi:324-334   getMask(), then `Wand.autoOutline(w/2, h/2, 255, 255)`,
+                          then the vertices shifted into image coordinates
+        fillPolygon       `:1354-1358` — setRoi(Polygon); fill(getMask()); resetRoi()
+        setRoi(Polygon)   `:932-949` — PolygonFiller over the polygon's own bounds
+
+    **The round trip is a measured fixed point and not an assumed one.**
+    `docs/wayfinder/plugin-mechanisms.md` §1 compared `ByteProcessor.fillOval` against
+    `OvalRoi.getMask()` pixel for pixel over 153 boxes and found them identical, so the trace
+    and the refill give the mask back. It is spelled out anyway rather than short-cut to
+    `oval_mask.get_mask`, because the fixed point is a property of *those two modules* — both
+    of which PyFiji has, from #107 — and a rewrite of either should fail here.
+
+    **The clip keeps the part of the mask still on the image.** `setRoi(Polygon)` builds the
+    mask at the unclipped bounds and `setRoi(int,int,int,int)` then crops rectangle and mask
+    together (`:866-873`), which `set_roi_mask` is. That arm is reached in anger:
+    [#132](https://github.com/aseeber/PyFiji/issues/132) found 6 of the smFRET reference's 804
+    maxima within 4 px of an edge, and its two smoothed planes are byte-identical to the Java
+    plugin's — which they could not be if a clipped oval painted nothing, or painted shifted.
+
+    `:1339-1340` returns before drawing when the box is more than four times the image, a
+    guard that belongs to this method and that `oval_mask.get_mask` does not have.
+
+    `setLineWidth(0)` is what smFRETanalyzer calls just before each of its fills and it is
+    **not here**, because it does nothing to a fill: `:1210-1213` clamps the width up to 1 and
+    only `lineTo` and `drawDot` read it.
+    """
+    from pyfiji.ij1 import oval_mask
+    from pyfiji.ij1.polygon_filler import traced_polygon_mask
+    from pyfiji.ij1.wand import Wand
+
+    if width * height > 4 * plane.width * plane.height:         # `:1339-1340`
+        return plane
+    # `new OvalRoi(x, y, w, h)` clamps both up to 1 (`Roi.java:147-148`), so a degenerate box
+    # paints one pixel rather than nothing — and `oval_mask.get_mask` cannot do it, because a
+    # zero there is a direct caller's and its own docstring says so. smFRETanalyzer passes
+    # `2r+1` with `r >= 1` and never reaches this; it is here so the two answers agree.
+    width, height = max(int(width), 1), max(int(height), 1)
+    wand = Wand(oval_mask.get_mask(width, height))              # OvalRoi.java:325-326
+    wand.auto_outline(width // 2, height // 2, 255, 255)        # OvalRoi.java:327
+    x0, y0, polygon_mask = traced_polygon_mask(                 # `:935-942`, absolute
+        [px + x for px in wand.xpoints[:wand.npoints]],         # OvalRoi.java:328-332
+        [py + y for py in wand.ypoints[:wand.npoints]], wand.npoints)
+    rect = (x0, y0, polygon_mask.shape[1], polygon_mask.shape[0])
+    return fill(plane, rect, value, set_roi_mask(plane, rect, polygon_mask))
+
+
 def insert(dst: Plane, src: Plane, xloc: int, yloc: int) -> Plane:
     """`insert`, ImageProcessor.java:1703-1705 — `copyBits(ip, xloc, yloc, COPY)`.
 
