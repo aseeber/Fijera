@@ -184,6 +184,16 @@ on all four, because `ShortProcessor.findMinAndMax` returns early when `fixedSca
 was set. **That last clause survived a mutant** until the `range` group grew twelve threshold
 rows; see §7.
 
+> **The two together are two bytes of a real file**, measured at
+> [#133](https://github.com/aseeber/PyFiji/issues/133). smFRETanalyzer's `createOverlapMask`
+> calls `threshold(190)` and `multiply(1.0/255.0)` on consecutive lines of a 16-bit plane, so
+> the first sets the range to 0..255 and the second rewrites every pixel to 0 or 1 **without
+> touching it**. That mask is `images[0]` of a `Concatenator` call, so the range reaches the
+> result, and `FileSaver` writes it into `ImageDescription`: `_spotf_masks.tif` says
+> `max=255.0` for a mask that maxes at 1. It was the *whole* difference between the port's
+> file and ij1's on the first probe run — both 262 144-byte slices matched. The table above
+> reads like a curiosity about `multiply(0)`; it is the reason a digest moves.
+
 ## 6. `multiply` walks the roi and `threshold` ignores it, which is why one has no parameter
 
 ij1's `process` loops `roiX/roiY/roiWidth/roiHeight`. `ByteProcessor.threshold` and
