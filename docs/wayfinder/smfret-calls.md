@@ -212,6 +212,13 @@ If the port is asserted against that file, the format is part of the assertion.
 > That is `d2s`'s auto rule — integral values print through `d2s(n, 0)` — so a port reaching
 > for `f"{v:.3f}"` writes `35.000` and loses the file at row 1, column 1.
 >
+> **Built as [`results_table.py`](../../src/pyfiji/ij1/results_table.py)**
+> ([#122](https://github.com/aseeber/PyFiji/issues/122)), and the file round-trips byte for
+> byte through it. The paragraph above is right except in one word: the rule is per
+> **column**, not per value, so `prominence` row 24 holds exactly 2.0 and is written
+> `2.000`. Findings in [`results-table.md`](results-table.md); the six call sites this row
+> names are all built and `getCounter` is `get_counter`.
+>
 > **And `Overlay` does carry a byte risk after all**, which this line missed because the
 > plugin's call sites do not show it: `FileSaver` serialises the overlay into
 > `_spotf_qc_image.tif` through `ij.io.RoiEncoder`, which PyFiji **refuses by name**. The 199

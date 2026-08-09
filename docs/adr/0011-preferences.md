@@ -394,3 +394,36 @@ still does not do is persist, which is this ADR's rule: a teammate who ticks the
 `Edit ▸ Options ▸ Input/Output...` in PyFiji finds their `prefs.options` unchanged next
 launch, and `tools/tiff_writer_survey.py` writes the bit through that same door rather than
 around it.
+
+## Amendment (#122, 2026-08-08): the thirteenth read key, and the first with no PyFiji class behind it
+
+`precision` joined the registry with
+[#122](https://github.com/aseeber/PyFiji/issues/122)'s `ResultsTable`. It is
+`Analyzer.precision`'s static field initialiser (`Analyzer.java:42`,
+`Prefs.getInt("precision", 3)`), and its one reader here is `ResultsTable.init`
+(`ResultsTable.java:88-94`), which raises a **new table's** precision to it only if it is
+higher than the table's own 3. So a file saying 5 puts five decimals in every fractional
+cell of every CSV `results_table.save_as` writes, and a file saying 1 changes nothing. The
+team's file says 3, which is ij1's default and why
+`docs/wayfinder/smfret-reference/hel1_spotf_spots.csv` is at three places.
+
+Two things it adds rather than illustrates.
+
+**The key is the initialiser, because there is no class to hold it.** Every other entry
+here names a `Prefs` field or a PyFiji module that transcribes the ij1 class reading it —
+`Roi.ROIColor`, `Toolbar.foregroundColor`, `NewImage`'s five. PyFiji has no `Analyzer` and
+[ADR 0020](0020-python-plugin-contract.md)'s #96 addendum keeps it out of scope, so
+`prefs.PRECISION` stands in for the field itself and `results_table` reads the preference
+directly. That is a shape this registry did not have: an entry whose *consumer* in ij1 is a
+class PyFiji has declined. It is admissible because the value is a plain number with one
+reader and one writer, and the note says so; it would not be admissible for a key whose
+meaning depended on the declined class's own state.
+
+**Two more `Bit`s land with it, and both are write-only.** `DONT_SAVE_HEADERS` (26) and
+`DONT_SAVE_ROW_NUMBERS` (27) are *saved* by `saveOptions` (`Prefs.java:616-617`) and never
+loaded — `:578-579` are commented out — so both fields hold their declared `false` at every
+process start however `IJ_Prefs.txt` is set. They gate whether a saved CSV carries a header
+row and a row-number column, which is to say they gate the bytes of a file, and the fact
+that ij1 cannot read them back is what makes those bytes predictable. The registry already
+had this shape (`ANTIALIASED_TOOLS`, #16's trap); what is new is that it now decides an
+output rather than a widget.

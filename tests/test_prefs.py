@@ -284,8 +284,9 @@ def test_reading_the_file_needs_a_load_site_as_well_as_a_parser():
     assert not prefs.DO_SCALING.read_from_file      # load commented out in ij1
 
 
-def test_the_read_keys_are_the_twelve_the_decisions_name():
-    """ADR 0011 decision 2's list, six at first, seven with #61's `dir.image`, twelve with #93.
+def test_the_read_keys_are_the_thirteen_the_decisions_name():
+    """ADR 0011 decision 2's list, six at first, seven with #61's `dir.image`, twelve with
+    #93, thirteen with #122's `precision`.
 
     The seventh is the folder `File ▸ Open...` opens on, and it is the first read key whose
     value is **one teammate's own path** — which is why the ADR's amendment spells out that it
@@ -298,13 +299,22 @@ def test_the_read_keys_are_the_twelve_the_decisions_name():
     whose *timing* is `CLASS_LOAD` for a reason that is observable — the fields initialise once,
     so an edit to `IJ_Prefs.txt` changes nothing until the JVM restarts.
 
+    The thirteenth is `precision`, and it is the first read key that decides the **bytes of a
+    file PyFiji writes** through arithmetic rather than through a layout choice: it is
+    `Analyzer.precision`'s static initialiser (`Analyzer.java:42`), which
+    `ResultsTable.init` raises a new table to *if it is higher* than 3 — so a file saying 5
+    puts five decimals in every fractional cell of a saved CSV and a file saying 1 changes
+    nothing. It is also the first with no PyFiji class behind it: there is no `Analyzer`, so
+    the key **is** the initialiser (#122).
+
     A list rather than a count, deliberately: a build ticket that adds a read key has to name it
     here, which is how the ADR's decision stays a decision rather than a number that drifts.
     """
     read = {k.name for k in prefs.REGISTRY if k.read_from_file}
     assert read == {"roicolor", "showcolor", "fcolor", "bcolor", "menu.size",
                     "gui.scale", "dir.image",
-                    "new.type", "new.fill", "new.width", "new.height", "new.slices"}
+                    "new.type", "new.fill", "new.width", "new.height", "new.slices",
+                    "precision"}
 
 
 def test_every_persisted_key_cites_both_ends_and_a_timing():

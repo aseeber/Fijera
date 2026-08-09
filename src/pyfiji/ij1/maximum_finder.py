@@ -35,11 +35,23 @@ click can run**: `setup`, `showDialog`, `dialogItemChanged`, `setNPasses` and
 
 **Three of the six output types still refuse, and one of them is the dialog's default.**
 `dialogOutputType` starts at `POINT_SELECTION` (`:65`), whose display is an
-`ij.gui.PointRoi`, and `LIST` and `COUNT` want an `ij.measure.ResultsTable`. Each says
-which class it needs. The other three — `Single Points`, `Maxima Within Tolerance` and
-now `Segmented Particles` — open an image. All three compute the *same* coordinates
-(`displayOrCount`, `:653`), so what the missing three lack is presentation, not
-arithmetic.
+`ij.gui.PointRoi`, and `LIST` and `COUNT` want a **displayed** `ij.measure.ResultsTable`.
+Each says which class it needs. The other three — `Single Points`, `Maxima Within
+Tolerance` and now `Segmented Particles` — open an image. All three compute the *same*
+coordinates (`displayOrCount`, `:653`), so what the missing three lack is presentation,
+not arithmetic.
+
+**And *"a `ResultsTable`"* is no longer what `LIST` and `COUNT` are missing**
+([#122](https://github.com/aseeber/PyFiji/issues/122)). `results_table.py` is here, and
+`rt.incrementCounter()`/`rt.addValue("X", …)` at `:790-793` is arithmetic it can do. What
+is still absent is the *window and the accumulator around it*: `ResultsTable.getResultsTable()`
+is `Analyzer.getResultsTable()`, one process-wide table that must already be displayed
+(`ResultsTable.java:98-100`), and both arms end in `rt.show("Results")`. `COUNT` additionally wants
+`IJ.isResultsWindow()`, `Analyzer.getMeasurements()`'s `LABELS` bit and the slice label it
+builds from it (`:797-819`). ADR 0020's #96 addendum leaves that host surface in map #77's
+fog with the Log window, so the two rows refuse for a **host** reason now rather than for a
+missing format — which is a smaller gap named more exactly, and is what the named absence
+below says.
 
 NO `ImageProcessor`, SO THE ARGUMENT LIST CARRIES WHAT `ip` WAS ASKED FOR
 ========================================================================
@@ -154,7 +166,12 @@ NOT TRANSCRIBED, each named rather than dropped
     than 15 points and for exactly one; and **`LIST`/`COUNT`**' `ResultsTable` output
     (`:787-821`). All three compute the *same* coordinates — `displayOrCount` at
     `:653` — so `find_maxima` returns them for all three and only the presentation is
-    missing. That is what makes PyFiji's absent `ResultsTable` cost no arithmetic.
+    missing. **What is missing of that presentation is now the window and not the
+    table** (#122): `results_table.ResultsTable` builds and formats what these two rows
+    would fill, and `Analyzer.resetCounter`, `Analyzer.getResultsTable`,
+    `Analyzer.getMeasurements`'s `LABELS` bit, `IJ.isResultsWindow` and `rt.show` are
+    what have no stand-in. Naming the format was the shorter sentence and it stopped
+    being the true one.
   * **The static array overloads** `findMaxima(double[], ...)` and
     `findMinima(double[], ...)` (`:304`, `:401`, `:409`, `:414`). A 1-D peak finder
     that shares no code with the image path — different callers, different ticket.

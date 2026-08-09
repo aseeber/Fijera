@@ -1447,12 +1447,34 @@ NEW_SLICES = Key(
          "bad input — measured in `docs/wayfinder/new-image-dialog.tsv`'s `clamp` group.",
 )
 
+PRECISION = Key(
+    "precision", 3,
+    load="Analyzer.java:42, a static field initialiser",
+    save="Analyzer.java:990, via Prefs.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`Analyzer.precision`, and PyFiji has no `Analyzer` — so this key IS that "
+         "initialiser. Its one reader here is `ResultsTable.init` "
+         "(`ResultsTable.java:88-94`), which raises a new table's precision to it *only "
+         "if it is higher* than the table's own 3, so a file saying 1 leaves a new table "
+         "at 3 and a file saying 5 moves it. That decides how many decimals every "
+         "fractional cell of a saved CSV carries. The team's file says 3, ij1's default, "
+         "which is why `docs/wayfinder/smfret-reference/hel1_spotf_spots.csv` is at three "
+         "places — and why `tools/results_table_reference.js` sets the precision "
+         "explicitly on every table rather than inheriting it.\n"
+         "\n"
+         "`Analyze ▸ Set Measurements...` is the writer (`Analyzer.java:226`, `:1012`); "
+         "PyFiji has neither that dialog nor the `Analyzer` field, so the file's value is "
+         "the whole story here.",
+)
+
 REGISTRY: tuple[Key, ...] = (
     ROICOLOR, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
     USE_INVERTING_LUT,
     DO_SCALING, CALIBRATE_CONVERSIONS, AUTO_CONTRAST,
     OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE, DIR_IMAGE,
     NEW_TYPE, NEW_FILL, NEW_WIDTH, NEW_HEIGHT, NEW_SLICES,
+    PRECISION,
 )
 
 # ---------------------------------------------------------------------------
@@ -1574,6 +1596,28 @@ SHOW_ALL_SLICE_ONLY_BIT = Bit(
          "reason to key off `loaded` and not off agreement.",
 )
 
+DONT_SAVE_HEADERS_BIT = Bit(
+    "DONT_SAVE_HEADERS", 26, "Prefs.dontSaveHeaders", loaded=False, default=False,
+    note="Load commented at Prefs.java:578; saved at :616. `Edit ▸ Options ▸ "
+         "Input/Output...`'s *\"Save column headers\"* checkbox (`Options.java:135`, "
+         "`:162`) writes the field, and `ResultsTable.java:70` reads it once per table "
+         "into `saveColumnHeaders` — so a CSV written by `results_table.save_as` carries "
+         "a header row at every process start however `IJ_Prefs.txt` is set, which is "
+         "what `docs/wayfinder/smfret-reference/hel1_spotf_spots.csv` has. #122 measured "
+         "the field `false` under `jjs` (`results-table-env.tsv`), which says the "
+         "declaration and not the file.",
+)
+
+DONT_SAVE_ROW_NUMBERS_BIT = Bit(
+    "DONT_SAVE_ROW_NUMBERS", 27, "Prefs.dontSaveRowNumbers", loaded=False, default=False,
+    note="`DONT_SAVE_HEADERS`'s twin one bit over — load commented at Prefs.java:579, "
+         "saved at :617, written by the checkbox beside it (`Options.java:137`, `:164`). "
+         "Its reader is `ResultsTable.saveAs` at `:1376-1377`, which clears "
+         "`showRowNumbers` for the duration of the write and restores it after. So this "
+         "bit can only *remove* a row-number column the table already wanted, and being "
+         "unloaded it never does.",
+)
+
 JFILE_CHOOSER_BIT = Bit(
     "JFILE_CHOOSER", 5, "Prefs.useJFileChooser", loaded=True, default=False,
     note="Prefs.java:561. **The bit that decides which file dialog `File ▸ Open...` "
@@ -1646,6 +1690,7 @@ OPTIONS_BITS: tuple[Bit, ...] = (
     INTEL_BYTE_ORDER_BIT, BLACK_BACKGROUND_BIT,
     ANTIALIASED_TOOLS_BIT, ANTIALIASING_BIT, DOUBLE_BUFFER_BIT,
     SHOW_ALL_SLICE_ONLY_BIT, JFILE_CHOOSER_BIT,
+    DONT_SAVE_HEADERS_BIT, DONT_SAVE_ROW_NUMBERS_BIT,
 )
 
 #: **No longer empty, as of #61.** `bit()` picks the word off membership here, so a
