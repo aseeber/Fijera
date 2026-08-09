@@ -487,7 +487,12 @@ being over outputs — and since a checkout has neither a port run nor `hel1.tif
 measures where the data is and a committed verdict table is what the suite carries. That is
 the AFK-round idiom `menutree` and `tools/qt_origins.py` already use, applied to a target that
 is a program rather than a Windows API. [#126](https://github.com/aseeber/PyFiji/issues/126)
-builds it.
+built it: `tools/smfret_reference.py --compare` writes
+`docs/wayfinder/smfret-verdict.tsv`, 23 rows, and `tests/test_smfret_verdict.py` asserts they
+all say `pass`. Pointed at #79's own run directory every row passes, which is the arm's own
+unit test and was runnable before the port existed — a distinction worth the cost, because a
+first red run against a real port otherwise cannot separate *the comparison is wrong* from
+*the port is wrong*.
 
 **The thirty-first caution fires three times in one ticket, which is the pattern worth
 naming.** The two canonical digests were computed from the bytes they certify; the verdict

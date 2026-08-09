@@ -13,6 +13,18 @@ ImageJ-win64.exe -- --allow-multiple --run tools/smfret_reference.js
 python tools/smfret_reference.py --run <the RUN_DIR it printed>
 ```
 
+**Judge something against it with a third**, which needs no Fiji at all:
+
+```
+python tools/smfret_reference.py --compare <a directory of outputs> --label "what it is"
+```
+
+That is [#126](https://github.com/aseeber/PyFiji/issues/126) building
+[#120](https://github.com/aseeber/PyFiji/issues/120)'s bar — two tiers per stage, structural
+before bytes, with the affine fit judged in spots because it has no bytes to compare. It
+writes `../smfret-verdict.tsv`, and pointed at this reference's own run directory all **23
+rows pass**. See [`../the-bar.md`](../the-bar.md) §5.
+
 ## What ran
 
 All three stages through SciJava's `CommandService` with **all 18 user parameters supplied
