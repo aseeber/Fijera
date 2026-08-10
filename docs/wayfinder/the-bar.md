@@ -42,9 +42,15 @@ bytes exactly (#131), so every step below the map — resample, mask, both conve
 palettes, the composite writer — is settled and cannot be what a red row is about. #125 is
 what closed the last gap in that sentence; §2's subsection has the bar it produced.
 
-So **run the pipeline end to end from `hel1.tif` and byte-equality is available for 3 of 15,
-not 13.** Run each stage against the reference's own inputs and it is available for ~~13~~
+So **run the pipeline end to end from `hel1.tif` and byte-equality is available for ~~3~~ 4 of
+15, not 13.** Run each stage against the reference's own inputs and it is available for ~~13~~
 **12** — everything but `_mapping.json`, the QC image, and `_fret_source_bg.tif`.
+
+**The fourth is `_spotf_finding.json`**, measured at [#138](https://github.com/aseeber/PyFiji/issues/138)
+and not guessable from this paragraph's own reasoning: it records the eight thresholds, the slice
+bounds and five paths, and nothing the stage **found**, so its canonical digest cannot move with the
+fit. §5's last subsection is why that is the most useful green row of an end-to-end run rather than
+a rounding of this count.
 
 The third of those is [#135](https://github.com/aseeber/PyFiji/issues/135)'s and it is a
 different kind of unreachable from the other two, which is why it is a correction to this
@@ -141,6 +147,12 @@ is a **name for the two kinds of red**: `display_max` agrees and the difference 
 or it does not and the difference is a rescale. Both are red and only one is about the
 science. Making the comparator *say* which is [#138](https://github.com/aseeber/PyFiji/issues/138)'s
 `--per-stage` vocabulary rather than a second tolerance here.
+
+**#138 did, and the name is `display-rescale`** — the second of the two kinds above, since
+`display_max` does *not* survive the port's re-fit. It is a committed prediction on
+`1 / bytes / _mapping_qc_image.tif` in both tables. What this subsection got wrong is only the
+inference §5 drew from its title: **no bar of its own** is not **no license**, and the row needed
+the second without ever needing the first.
 
 ## 3. One rule reaches both unportable files, and it makes only one of them comparable
 
@@ -732,9 +744,13 @@ just as well if half the plane had moved.
 > inpaints has moved. The discriminator is computable from committed inputs and cannot be
 > satisfied by a wrong algorithm, which a differing-voxel *count* could.
 
-Deciding whether `--compare` should say that is [#138](https://github.com/aseeber/PyFiji/issues/138)'s,
+~~Deciding whether `--compare` should say that is [#138](https://github.com/aseeber/PyFiji/issues/138)'s,
 beside the `--per-stage` vocabulary; #125 left the same question in the same place, and it is
-now the same question twice rather than two.
+now the same question twice rather than two.~~ **It says it: `reference-noise`, a committed
+prediction on this row in both tables.** The question parked alongside it by
+[#125](https://github.com/aseeber/PyFiji/issues/125) got its own answer rather than a shared one —
+`display-rescale` — so the two were one question and two answers, which is what §5 could only find
+out by naming both.
 
 **And it is a prediction about #136 and #137.** `measureTimeTraces` samples the warped planes at
 199 spot coordinates over 30 frames in two channels — 11 940 more reads of the same noise, each
@@ -846,30 +862,44 @@ say it. The other two cannot, for measured reasons in two different places, so t
 restated as **agreement between what the comparison found and what this document predicted**:
 
 > Done is `docs/wayfinder/smfret-verdict.tsv` with 23 rows and `compared` naming the port, every
-> row's `verdict` agreeing with its committed `predicted`, and **exactly two** rows predicting
-> other than `pass`.
+> row's `verdict` agreeing with its committed `predicted`, and ~~**exactly two**~~ **exactly
+> three** rows predicting other than `pass`.
 
-**The two, and why a single word for both would have been too weak.** They are not the same kind
-of red, and that is the whole reason this needed settling rather than a column:
+**~~Two~~ Three, and why a single word for all of them would have been too weak.** They are not
+the same kind of red, and that is the whole reason this needed settling rather than a column:
 
 | row | `predicted` | what licenses it | the discriminator |
 | --- | --- | --- | --- |
+| `1 / bytes / _mapping_qc_image.tif` | `display-rescale` | #125, #131 | whether `display_max` **survives the re-fit**: 52 under TurboReg's map, 51 under the port's, and the 8-bit cast scales off that extreme |
 | `3 / bytes / .h5` | `not-comparable` | #137 | the row's own identity — the rule is length-changing and the format records its lengths, so **nothing** finer exists to check |
 | `3 / bytes / _fret_source_bg.tif` | `reference-noise` | #135 | **which** voxels differ: one of the twelve sites the boundary analysis computes from committed inputs |
 
-A bare `fail` would have been the whole story for the first and thrown the second away —
+A bare `fail` would have been the whole story for the `.h5` and thrown the other two away —
 #135's own subsection says so in as many words, *"a `!=` that would pass just as well if half
 the plane had moved"*. So the prediction records **the name of the discriminator that licenses
 the red**, and the `actual` cell keeps carrying the sentence: the digest, the site count, the
-site. Two words, and the bar for a third is the one each of these paid — a measurement and a
+site. Three words, and the bar for a fourth is the one each of these paid — a measurement and a
 citation, not a judgement that a row looks close enough.
+
+> **The third row is #138's own finding, and the both-ways assertion is what found it.** This
+> subsection was written with two, from a reading of §2's *"the QC image gets no bar of its own"*
+> that took **no tolerance** to mean **no license**. The first per-stage round the predictions were
+> pointed at reported `! 1 bytes _mapping_qc_image.tif says fail, predicted pass` — the direction
+> that reads as a bug in the port until you look, and #125 had already coined the name in the very
+> subsection the misreading came from: *"`display_max` agrees and the difference is the warp's, or
+> it does not and the difference is a rescale."* Stage 1 is where this bites because `NEEDS[1]` is
+> empty: per-stage mode has no fit to plant, so stage 1 computes its own in **either** mode and the
+> row is red in both tables. A criterion asserted one way would have shipped with the row
+> unexplained and the count wrong.
 
 **Which retires the question this document has parked three times.** #125 left it, #135 left it
 *"the same question twice rather than two"*, and #137 made it four. The answer is that there is
-**no taxonomy of reds** to write: of the four instances only two ever produce a row needing a
-license — #125's QC image has no bar of its own and #136's residue came out green — and those two
-need *different* licenses. A `kind` column with four values would have been three-quarters
-speculative and, on the one row it mattered for, weaker than what #135 already computes.
+**no taxonomy of reds** to enumerate in advance: three of the four instances produce a row needing
+a license — only #136's residue came out green — and all three need *different* licenses, checked
+by different things. A `kind` column with four fixed values would have been an enumeration written
+before the measurements it claims to sort, and on the two rows it mattered for it would have been
+weaker than what #125 and #135 already compute. What replaces it is one name per measurement, in
+code, with its citation beside it.
 
 **`predicted`, not `expected`, because this table's `expected` column is already the reference's
 own value** — the digest or the count the row is judged against, with `actual` holding what the
@@ -888,11 +918,57 @@ carrying predictions about a port cannot also be the arm's own unit test. That t
 always was — pointing `--compare` at the reference directory, which a checkout does not have —
 and this document is where its result is recorded.
 
-Where the predictions live is settled by what is already there: `_NOT_COMPARABLE` in
+~~Where the predictions live is settled by what is already there: `_NOT_COMPARABLE` in
 `tools/smfret_reference.py` holds the `.h5` sentence today, keyed by suffix, so the prediction
-table is that dictionary grown a second entry and a `predicted` value. Moving a prediction is
-then a code change under review, which is the ratchet shape the silent-row count and
-`Reference: NONE` already use. [#138](https://github.com/aseeber/PyFiji/issues/138) builds it.
+table is that dictionary grown a second entry and a `predicted` value.~~ **Building it split that
+dictionary in two, for a reason worth keeping.** `_NOT_COMPARABLE` is a sentence that replaces a
+**digest**, and it is true in *both* rounds — the `.h5`'s digest is unreachable whatever read what.
+A prediction is about a row **in a round**, and the same file is predicted red end to end for a
+second reason as well. So the `.h5` needs both entries, and the other two licensed rows need only a
+prediction, because their digests are perfectly reachable and simply differ. One dictionary would
+have had to be two things. Moving a prediction is a code change under review either way, which is
+the ratchet shape the silent-row count and `Reference: NONE` already use.
+
+### It has been pointed at the port, and both tables are committed
+
+[#138](https://github.com/aseeber/PyFiji/issues/138) built the `--per-stage` mode on both halves,
+the `predicted` column on both tables, and ran the round. 2026-08-10, against `hel1.tif`:
+
+```
+python tools/smfret_port_run.py  --plugins <imagej dir>/plugins --input hel1.tif \
+                                 --out <root> --per-stage
+python tools/smfret_reference.py --compare <root> --per-stage --label "the port, per stage"
+23 rows, 20 pass, 3 not
+  1 bytes      _mapping_qc_image.tif  fail (predicted display-rescale): 694e7a91…
+  3 bytes      .h5                    fail (predicted not-comparable): fc345088…
+  3 bytes      _fret_source_bg.tif    fail (predicted reference-noise): 615b973f…
+23 of 23 rows agree with their prediction
+```
+
+**The two digests reproduce the tickets that measured them exactly** — `694e7a91…` is #131's and
+`615b973f…` is #135's, from a different round in a different directory. The `.h5`'s does not and
+cannot, which is §3's finding rather than a discrepancy. Twenty rows are byte-exact against the
+Java plugin's own outputs, the `fit` row reads **188 of 199**, and `compared` names the port. That
+is map #77's destination, as an artifact.
+
+The end-to-end round is committed beside it as `smfret-smoke.tsv` — 23 rows, 11 `pass`, 12 licensed
+reds, 23 of 23 agreeing. Ten of the twelve are `fit-divergence`, one cause with one measurement
+behind it, and the two the bar also licenses arrive with the same names. **Its three green rows are
+the ones worth having it for**: `.traces body` and `_spotf_spots.csv vs .traces` stay green on
+**198** molecules — #133's finding, a fit inside §2's tolerance costing one spot at
+`smFRETSpotFinder`'s thresholds — because they judge the port against itself and need no reference
+at all; and `bytes / _spotf_finding.json` is **byte-exact**, so the eight thresholds and five paths
+crossed the stage-1-to-stage-2 seam unaltered while everything downstream of them moved. That is
+§1's seam failure tested rather than argued.
+
+**And that fourth green byte row is a correction to §1.** *"Byte-equality is available for 3 of 15
+outputs from `hel1.tif`"* counted stage 1's averaged planes, computed before the fit. The finding
+JSON is the fourth, and the reason is that it records what the stage was **asked** to do and
+nothing it found — which is also why #132 could corroborate that digest from a different run
+directory at all (§6). So 4 of the 14 digested outputs, not 3.
+
+[`port-divergences.md`](port-divergences.md) is where the round's three substitutions, its costs,
+and what it leaves unmeasured are written down.
 
 ## 6. What is measured, what is not, and what expires
 

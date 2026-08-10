@@ -1,7 +1,13 @@
 key	value
-produced	2026-08-09
-compared	the reference run itself (#79), which is this arm's own unit test
+produced	2026-08-10
+compared	the port, per stage
+mode	per-stage
 reference_manifest_sha256	9f8c7e6b6b078d507bad66f1b60079fa09fe6344998b1976bc6412289300070a
 fit_bar	188
 rows	23
-pass	23
+fail	3
+pass	20
+predicted_not_pass	3
+agree	23
+port_sha256	5457b4e7bd4e9e2470fa67e426e5176326b35095f4ac756ccf68d9d9d1250030
+round	20260810T160553Z-d7b877ed

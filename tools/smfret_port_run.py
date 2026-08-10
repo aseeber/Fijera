@@ -1,8 +1,12 @@
 """Drive the ported smFRET plugin's three rows display-free, into a directory `--compare` can judge.
 
     python tools/smfret_port_run.py --plugins <imagej dir>/plugins --input <hel1.tif> \\
-                                    --out <a directory> [--stage 1|2|3]
-    python tools/smfret_reference.py --compare <that directory> --label "the port"
+                                    --out <root> --per-stage                    # the bar
+    python tools/smfret_reference.py --compare <root> --per-stage --label "the port"
+
+    python tools/smfret_port_run.py --plugins <imagej dir>/plugins --input <hel1.tif> \\
+                                    --out <a directory>                         # the witness
+    python tools/smfret_reference.py --compare <that directory> --end-to-end --label "the port"
 
 [#128](https://github.com/aseeber/PyFiji/issues/128) is the ticket and
 [#127](https://github.com/aseeber/PyFiji/issues/127) the spec. This is the **one file this
@@ -21,17 +25,23 @@ re-running the comparison — and a comparison is only re-runnable if the *run* 
 driver is the committed half of a two-command round: this writes the directory,
 `smfret_reference.py --compare` judges it.
 
-THE TWO MODES, AND WHY `--stage` IS THE WHOLE OF THE DIFFERENCE
-==============================================================
+THE THREE MODES, AND WHY THE FLAG IS THE WHOLE OF THE DIFFERENCE
+===============================================================
 [#120](https://github.com/aseeber/PyFiji/issues/120) made the bar **bytes**, per stage:
 
-* **`--stage N`** puts the *reference's own* committed input for that one stage in the
-  directory and runs that one row. Each stage is then judged against what the Java plugin
-  actually read, which is what makes byte-equality available for 13 of 15 outputs instead of
-  3, and why stages 2 and 3 do not wait on stage 1 being right.
-* **no `--stage`** materialises nothing and runs all three: each must read what the last one
-  wrote. A **smoke** run, not a comparison — 11 of 199 spots read a different source pixel
-  under any fit anyone has, so every stage-2 and stage-3 byte row is expected red end to end.
+* **`--per-stage`** is the whole round: `<root>/stage1|stage2|stage3`, each holding what that
+  stage reads, all three stamped one round. This is the mode whose verdict is committed, and
+  [#139](https://github.com/aseeber/PyFiji/issues/139) is the decision.
+* **`--stage N`** is one stage of that on its own — the same planting, into `--out` itself. Its
+  use is re-running a single stage during a build; it writes no stamp, so a directory it leaves
+  in a `--per-stage` root is refused by the comparator rather than quietly merged.
+* **no flag** materialises nothing and runs all three: each must read what the last one wrote. A
+  **smoke** run, not a comparison — 11 of 199 spots read a different source pixel under any fit
+  anyone has, so 10 of the 14 byte rows are expected red end to end. Committed too, as
+  `smfret-smoke.tsv`: it is the only round that can catch an error living in the seam between two
+  stages, which every per-stage digest passes.
+
+Per stage, byte-equality is available for 12 of 15 outputs; end to end, for 4.
 
 **One stage per directory, and that is a constraint rather than a convenience.** A planted
 input is also some *earlier* stage's **output**: `hel1_mapping.json` is stage 1's product and
@@ -56,8 +66,9 @@ flag's presence is the mode here too; a comparator that sniffed the layout would
 mode off the directory contents, which is the thing the paragraph above says it must never do.
 `--per-stage` also writes a **stamp** the comparator refuses to merge across, so three
 subdirectories of different vintage cannot become one green table. The end-to-end mode keeps
-its own committed table with its predicted reds. `the-bar.md` §5 records all four parts;
-[#138](https://github.com/aseeber/PyFiji/issues/138) builds them.
+its own committed table with its predicted reds. `the-bar.md` §5 records all four parts, and
+[#138](https://github.com/aseeber/PyFiji/issues/138) built them — `drive_per_stage` below is the
+run half, and the stamp it writes is the contract this file spells and the comparator enforces.
 
 `run.tsv`'S `params` CELLS ARE NOT OPTION STRINGS
 =================================================
@@ -102,11 +113,13 @@ file was rather than about the port.
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import pathlib
 import shutil
 import sys
 import tempfile
+import uuid
 from typing import NamedTuple
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -138,6 +151,21 @@ PLACEHOLDER = "<run>"
 #: plugin logs is its own output surface: `IJ.log` is a place to say what happened, and a
 #: driver treating that as a crash would make the plugin's own reporting cost it exit 0.
 FAILED = ("Exception", "<<error>>")
+
+#: The stamp `--per-stage` writes into every stage subdirectory, and the file
+#: `smfret_reference.py --compare --per-stage` refuses a root without.
+#:
+#: **The two halves cannot import each other**, so this name and its two keys are a contract
+#: spelled twice — `tests/test_smfret_port_run.py` round-trips a stamp this file writes through
+#: the reader that enforces it, which is what keeps the two spellings one fact. The comparator
+#: takes no third-party import and this file imports `pyfiji`, so neither is free to reach the
+#: other; a shared module for two keys would be a third file to keep in step.
+STAMP = "round.tsv"
+
+#: What a port digest is **not** taken over. Both change whenever the port's own suite runs,
+#: which happens between two stages of one round routinely — a digest that noticed them would
+#: refuse sound rounds, and the refusal would be about a `.pyc`.
+NOT_THE_PORT = ("__pycache__", ".pytest_cache")
 
 
 class Param(NamedTuple):
@@ -449,6 +477,94 @@ def drive(plugins_dir, out, stage: int | None = None, input_image=None) -> int:
     return 1 if crashed else 0
 
 
+# =============================================================================================
+# --per-stage: three subdirectories of one root, and one round they all agree about
+# =============================================================================================
+
+def stage_dir(root, stage: int) -> pathlib.Path:
+    """Where stage `stage` of a `--per-stage` round writes.
+
+    A formula rather than a table of three names, because the comparator computes the same
+    string and cannot import this file — a formula is harder to let drift than three cells.
+    """
+    return pathlib.Path(root) / f"stage{stage}"
+
+
+def port_digest(plugins_dir) -> str:
+    """A digest of the port's own source, so a stamp records *which* port wrote the outputs.
+
+    The relative path is digested beside each file's contents, because renaming a module
+    changes the port and changes no file's bytes. Sorted on the POSIX spelling of that path so
+    two machines agree, and it is the whole `plugins` directory rather than one plugin — what
+    is being identified is the install the rows were resolved out of.
+    """
+    plugins_dir = pathlib.Path(plugins_dir)
+    files = []
+    for path in plugins_dir.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(plugins_dir)
+        if any(part in NOT_THE_PORT for part in rel.parts):
+            continue
+        files.append((rel.as_posix(), path))
+    whole = hashlib.sha256()
+    for rel, path in sorted(files):
+        whole.update(rel.encode("utf-8") + b"\0")
+        whole.update(hashlib.sha256(path.read_bytes()).digest())
+    return whole.hexdigest()
+
+
+def new_round_id() -> str:
+    """One round's identity: when it started, and enough randomness to make it unique.
+
+    **Per invocation and not derived from the port**, which is the case the digest beside it
+    cannot see — two runs of the same code produce two sets of outputs from two processes, and
+    mixing a subdirectory from each is exactly what #139 part 4 refuses.
+    """
+    started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"{started}-{uuid.uuid4().hex[:8]}"
+
+
+def write_stamp(directory: pathlib.Path, round_id: str, digest: str) -> None:
+    """The round this directory's outputs are from, in the shape the comparator reads."""
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / STAMP).write_text(
+        f"key\tvalue\nround\t{round_id}\nport_sha256\t{digest}\n", encoding="utf-8")
+
+
+def drive_per_stage(plugins_dir, root, input_image) -> int:
+    """Run all three rows, each into its own subdirectory of `root`, all stamped one round.
+
+    [#139](https://github.com/aseeber/PyFiji/issues/139)'s mode. Each subdirectory is exactly
+    what `--stage N` would have written alone — same planting, same one-stage-per-directory
+    rule — so nothing is ever copied between them and the comparator merges *verdicts* rather
+    than files. That is what keeps `_spotf_finding.json`'s and the `.h5`'s digests comparable,
+    since both record the directory they were written into.
+
+    **A stage that fails does not stop the other two**, because per-stage mode's whole premise
+    is that each stage reads the reference's own input: a dead stage 1 says nothing about stage
+    2, and stopping would cost two stages' evidence to report one failure. The stamp is written
+    either way — a directory with no stamp reads as a vintage problem, and a crash is not one.
+
+    `--input` is required for the round rather than only for the stage that cannot start
+    without it: all three read the specimen, and a round refused two stages in leaves behind
+    exactly the mixed-vintage directories the stamp exists to keep out of a table.
+    """
+    if input_image is None:
+        print(f"--per-stage needs --input. All three rows read {STEM}.tif — stages 1 and 2 by "
+              f"parameter, stage 3 through the `image name` in its finding JSON and again to "
+              f"derive {STEM}{DERIVED}", file=sys.stderr)
+        return 2
+    stamp = (new_round_id(), port_digest(plugins_dir))
+    worst = 0
+    for stage in sorted(NEEDS):
+        directory = stage_dir(root, stage)
+        worst = max(worst, drive(plugins_dir, directory, stage=stage,
+                                 input_image=input_image))
+        write_stamp(directory, *stamp)
+    return worst
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--plugins", required=True,
@@ -457,11 +573,19 @@ def main() -> int:
     ap.add_argument("--out", required=True, help="the run directory to write into")
     ap.add_argument("--input", help=f"the specimen, copied in as {STEM}.tif so every path "
                                     f"the plugin records is under the run directory")
-    ap.add_argument("--stage", type=int, choices=(1, 2, 3),
-                    help="run this one row against the reference's own input for it — #120's "
-                         "unit, one stage per directory. Omitted, all three run end to end "
-                         "against each other's output, which is a smoke run and not a "
-                         "comparison")
+    # Mutually exclusive because one is a *round* and the other is one stage of one, so the
+    # combination names nothing — #128's shape for the illegal three-stages-planted state, which
+    # is unrepresentable rather than discouraged.
+    unit = ap.add_mutually_exclusive_group()
+    unit.add_argument("--stage", type=int, choices=(1, 2, 3),
+                      help="run this one row against the reference's own input for it — #120's "
+                           "unit, one stage per directory. Omitted, all three run end to end "
+                           "against each other's output, which is a smoke run and not a "
+                           "comparison")
+    unit.add_argument("--per-stage", action="store_true",
+                      help="run all three rows, each into its own `stageN` subdirectory of "
+                           "--out against the reference's own input for it, and stamp the "
+                           "round. #139's mode, and the one whose verdict is committed")
     args = ap.parse_args()
 
     plugins_dir = pathlib.Path(args.plugins)
@@ -472,7 +596,10 @@ def main() -> int:
         print(f"not a file: {args.input}", file=sys.stderr)
         return 2
     out = pathlib.Path(args.out)
-    code = drive(plugins_dir, out, stage=args.stage, input_image=args.input)
+    if args.per_stage:
+        code = drive_per_stage(plugins_dir, out, args.input)
+    else:
+        code = drive(plugins_dir, out, stage=args.stage, input_image=args.input)
     # **Here rather than in `drive`**, so the nested stage-2 run `derive_masks` makes does not
     # print a scratch directory nobody can use. One run, one line, which is what makes the two
     # halves of the round compose: this prints what `--compare` is pointed at.

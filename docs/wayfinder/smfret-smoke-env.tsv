@@ -1,0 +1,11 @@
+key	value
+produced	2026-08-10
+compared	the port, end to end from hel1.tif
+mode	end-to-end
+reference_manifest_sha256	9f8c7e6b6b078d507bad66f1b60079fa09fe6344998b1976bc6412289300070a
+fit_bar	188
+rows	23
+fail	12
+pass	11
+predicted_not_pass	12
+agree	23

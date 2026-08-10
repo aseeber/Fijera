@@ -1,0 +1,24 @@
+stage	tier	subject	verdict	predicted	expected	actual	rule
+1	structural	files	pass	pass	5 files	5 files	the stage's output list
+1	structural	_mapping.json	pass	pass	512x512 (128,128) (64,384) (192,384)	512x512 (128,128) (64,384) (192,384)	dimensions and the derived target landmarks
+1	bytes	_mapping_qc_image.tif	fail	display-rescale	8754795d926e8be87e777123aaa95eee01fe5e20663e0bd96796465b41029f03	694e7a912cacfd07e6315de81c3992254f20e3ee2cc61507365eeefcc9af75e1	canonical_sha256
+1	bytes	_mapping_average_image.tif	pass	pass	409bc0629b89b40032afae837557d84af59f263f9cf41c27a81e39302b531ff2	409bc0629b89b40032afae837557d84af59f263f9cf41c27a81e39302b531ff2	canonical_sha256
+1	bytes	_mapping_average_target.tif	pass	pass	42e044e58072c8db6d87b8ab14eb0d1d8dbae9a7b82917718c9ce814d3229da5	42e044e58072c8db6d87b8ab14eb0d1d8dbae9a7b82917718c9ce814d3229da5	canonical_sha256
+1	bytes	_mapping_average_source.tif	pass	pass	9926854be78c9be41a7f839a6b0b6012c3e4c79eb01c5438224851cd37f1802e	9926854be78c9be41a7f839a6b0b6012c3e4c79eb01c5438224851cd37f1802e	canonical_sha256
+1	fit	_mapping.json	pass	pass	>= 188 of 199	188 of 199	at least 188 of 199 spots on the same (int)
+2	structural	files	pass	pass	6 files	6 files	the stage's output list
+2	structural	_spotf_spots.csv	fail	fit-divergence	x,y,snr,prominence x199	x,y,snr,prominence x198	columns and spot count, against the reference
+2	bytes	_spotf_finding.json	pass	pass	0c6b909d11cdfe8499989f7ec817cc9d0d64e70158a63d56d5b5fe7f03dfb7f5	0c6b909d11cdfe8499989f7ec817cc9d0d64e70158a63d56d5b5fe7f03dfb7f5	canonical_sha256
+2	bytes	_spotf_qc_image.tif	fail	fit-divergence	d4d1b447bed66094d1a13d42dbde2eb320beb10db2bb3429f08e126b6388b2ea	695ee6149571645231dda0cb6f7d3612aa3b6a43d6260ce0d241685896312a11	canonical_sha256
+2	bytes	_spotf_masks.tif	fail	fit-divergence	e2300aafa79137ed5c777dbc62c4e89d5dff12e947b77fae96244d570810edc9	6655d038504365bc9b840778b677a9298db3a76e571d9908c5b91ff4f2ce1b61	canonical_sha256
+2	bytes	_spotf_spots.csv	fail	fit-divergence	e10ce7a26616c53b3d56c1dd8e29f78cc431092141d2f2397c1359331cd51084	76239bf9f3a2097dae0030c71799b6effdc6903d82c1533077503e8d0aabf7f5	canonical_sha256
+2	bytes	_spotf_fg_smooth.tif	fail	fit-divergence	83af3689fe5b405c1efb540bdcce40ab55f973a1b21cb0e3f2c727103fa982e5	b3770133fd6dcf09691bf65c7072a2eda6de6eb2609052d6f59502d028b8ae0a	canonical_sha256
+2	bytes	_spotf_bg_smooth.tif	fail	fit-divergence	a5d2086acb8a34aec3e603f452884c74a13520537b94253c14cac44c110f8fe0	d0d45b5f7fdf4adb05fde8882cde79eed6b4fd20b298ec03e7534d3d1173caf5	canonical_sha256
+3	structural	files	pass	pass	4 files	4 files	the stage's output list
+3	structural	.traces	fail	fit-divergence	30/199/23880b	30/198/23760b	header frames/molecules and body length, against the reference
+3	structural	.traces body	pass	pass	23760b	23760b	the header's own arithmetic: frames x molecules x 2 traces x int16
+3	structural	_spotf_spots.csv vs .traces	pass	pass	198 == 198	198 == 198	the port's own two files agree on the molecule count
+3	bytes	.h5	fail	not-comparable	0b530e46aa500c19d4d6e5f551b56d55ed134206967e23e3217791f5b54df802	bfce42aec3ab4e6c… — not comparable: canonicalising is length-changing and an .h5 records its own offsets, so this digest is only comparable between runs whose directory paths are the same length — hdf5-writer.tsv's `canonical` group, the-bar.md §3	canonical_sha256
+3	bytes	.traces	fail	fit-divergence	6e7f0688e1102f8d8c751ead4430ef6bd852a2fc1526c5971f8e0fe772e16e6b	c04481abc40f185b85fac0143a5128763fd0175ad613ce59ee0447bba6813a29	canonical_sha256
+3	bytes	_fret_target_bg.tif	fail	fit-divergence	47e3f506f43ab0eb5718725f7b64848daa5637a9f6bce6948e500c3b6e970f34	6a5423dc1c81dc81938a88830e90ed2471f168a912476dd581e1409ef1e3595a	canonical_sha256
+3	bytes	_fret_source_bg.tif	fail	fit-divergence	e71bbe542891eb1cf4667a45e28bdff8a6a19b832848bb8db835ee52dfe0a962	e6662cadd95cfcd267543d753c7e9f32a4d5455f86cdc924f94cd199f56547bf	canonical_sha256

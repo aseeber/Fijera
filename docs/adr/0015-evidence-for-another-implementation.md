@@ -628,3 +628,69 @@ table once they exist.
   not that a red is acceptable in general.
 - **The thirty-first caution.** A committed table asserted by a test still only confirms what the
   table says, and the corroboration is still re-running `--compare`.
+
+## Addendum, #138: the claim exists, and the prediction that turned out wrong is the evidence
+
+[#138](https://github.com/aseeber/PyFiji/issues/138) closed
+[map #77](https://github.com/aseeber/PyFiji/issues/77) by running both halves of the round and
+committing both tables. Everything here is a **consequence** of the #137 addendum above rather
+than a change to it; the two things worth recording as decisions are in §2 and §3.
+
+### 1. Two committed tables, and each mode has exactly one home
+
+`docs/wayfinder/smfret-verdict.tsv` is the bar, produced by `--compare <root> --per-stage`;
+`docs/wayfinder/smfret-smoke.tsv` is the witness, produced by `--compare <dir> --end-to-end`. Each
+carries a `predicted` column and each has its own env file. Three decisions inside that:
+
+* **`--compare` now requires one of the two flags.** A directory of outputs does not say which
+  round produced it — the same fact that makes `--label` the operator's — and #128 established
+  that this tool must never read its mode off the contents it finds. A bare `--compare` is
+  refused with both flags named.
+* **`--per-stage` reads each row in the subdirectory of the stage that *wrote* it**, and
+  canonicalises it against that subdirectory. Both halves are load-bearing: canonicalising
+  against the root would leave `stage2\` in the two path-bearing outputs' bytes, and looking an
+  output up wherever it can be found would score stage 2's spots row against the **reference's**
+  planted copy, which stage 3's directory holds because its finding JSON names it.
+* **The round is stamped and the stamp is enforced.** `--per-stage` writes a round id and a digest
+  of the port's own source into each stage directory; `--compare --per-stage` refuses a root whose
+  three disagree, and refuses one where a stamp is missing at all — which is what a single stage
+  re-run with `--stage` leaves behind. #124's evidence is why this is enforced rather than
+  recorded: a mismatch visible only to someone who opens a file is not a defence.
+
+### 2. The committed self-comparison is gone, and that was the price of unconditional predictions
+
+`smfret-verdict.tsv` carried #79's own self-comparison until now — 23 rows of `pass`, the arm's
+own unit test, available before any port existed. Pointed at the reference's own directory all
+three licensed rows go green, so the both-ways assertion fires. **A table carrying predictions
+about a port cannot also be the arm's own unit test.**
+
+The test is where it always was: `--compare` pointed at the reference directory, which a checkout
+does not have. What changed is that its result is recorded in prose — `the-bar.md` §5 — rather
+than in a committed artifact. Accepted, because the alternative is a third table whose only
+content is that the tool agrees with itself.
+
+### 3. A prediction earns its place by being falsifiable, and one of three was falsified
+
+#138 committed two predictions and the first per-stage round reported a **third** row disagreeing:
+`1 / bytes / _mapping_qc_image.tif` said `fail` where `pass` was predicted. #125 and #131 had both
+measured that row red and both left naming it to this ticket; the prediction was written from a
+reading of *"the QC image gets no bar of its own"* that took **no tolerance** to mean **no
+license**. The name #125 had already coined is `display-rescale`, and the count is three.
+
+This is worth an addendum rather than a commit message because it is the argument for the #137
+addendum's whole shape. Stated as a value — *"`pass` on all 23 rows"* — that row is one more
+unreachable red in a table already carrying two, and nothing distinguishes it from them. Stated as
+agreement it is a **failing run** on the day the criterion was first met, naming the row and the
+direction. **The reason to commit a prediction is that it can be the thing that turns out wrong**,
+and a prediction nothing can falsify is a comment.
+
+### 4. What this addendum does not move
+
+* **The bar.** Still bytes, per stage, with the fit judged in spots at 188 of 199. No tolerance
+  was added and none of the three licensed rows got one.
+* **What a red row means.** Still the #120 addendum's non-decision.
+* **The thirty-first caution.** Both committed tables still only confirm what they say, and the
+  corroboration is still re-running the round — which is now two commands rather than one, both
+  committed. The discriminators behind `reference-noise` and `display-rescale` are measured in the
+  **port's** suite, which this repository may not import, so it cites them and does not check
+  them. `docs/wayfinder/port-divergences.md` §3 says so under *what is not measured*.
