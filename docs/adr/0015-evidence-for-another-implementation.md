@@ -570,3 +570,61 @@ later as a surprise.
 - **The thirty-first caution.** `docs/wayfinder/smfret-verdict.tsv` still carries #79's
   self-comparison, because the first table with a port in it says 23 rows and 0 pass, and a
   committed table saying nothing works is not evidence the suite should be asserting.
+
+## Addendum, #137: a bar with legitimate reds cannot state done as a value
+
+[Stage 3's `.h5`, the last output and the one with no committed copy](https://github.com/aseeber/PyFiji/issues/137)
+finished the port's fifteen outputs and, in doing so, found the second row that is red for a
+reason no implementation can move. Two is enough to change how the bar is *stated*. The evidence
+itself is unchanged — this addendum moves no digest and adds no tier.
+
+### 1. `canonical_sha256` is not well-posed on every format, and the #120 addendum overreached
+
+The #120 addendum above says the rule *"makes the two path-bearing outputs comparable without an
+HDF5 reader or a JSON parser"*. True of the JSON, **not** true of the `.h5`, and the difference is
+the format rather than the file: the token is shorter than the path it replaces, and HDF5 records
+its own object sizes, offsets and end-of-file address. Measured on three specimens written by the
+reference's own `jhdf5-19.04.1.jar` — two run directories of the same length canonicalise
+identically, one character longer does not — and #79's directory length is redacted, so the
+committed digest is a target nothing can aim at. `docs/wayfinder/hdf5-writer.tsv` carries the
+measurement; `CONTEXT.md`'s ninetieth caution carries the rule, which is to ask whether a format
+records its own lengths *before* applying a substitution to it.
+
+What replaces it is not a tolerance. It is the file's **datasets**, asserted by name, type and
+shape in the port's own suite, four of them against artifacts this repository already committed.
+For a `PORT` module that is the stronger evidence: a digest over a container built by a
+substituted library prices the substitution, and five of the `.h5`'s seven datasets are path-free.
+
+### 2. The verdict table's done criterion is agreement with a committed prediction
+
+[#127](https://github.com/aseeber/PyFiji/issues/127) stated done as *"`smfret-verdict.tsv` saying
+`pass` on all 23 rows"*, and the #120 addendum above records the same shape —
+*"`tests/test_smfret_verdict.py` asserts they all say `pass`"*. Twenty-one can. The two that cannot are
+`3 / bytes / .h5` (§1 here) and `3 / bytes / _fret_source_bg.tif`, whose one differing voxel of
+3 932 160 [#135](https://github.com/aseeber/PyFiji/issues/135) traced to the reference run's own
+`float32` noise at a boundary site it computes from committed inputs.
+
+So the criterion is restated: **23 rows, `compared` naming the port, every row's `verdict` equal to
+its committed `predicted`, asserted in both directions, and exactly two rows predicting other than
+`pass`.** Each of the two names the discriminator that licenses it — `not-comparable` for the
+first, `reference-noise` for the second — rather than a severity, because those two licenses are
+checked by different things and a bare `fail` would have discarded #135's. The bar for a third
+prediction is what these two paid: a measurement and a citation.
+
+This is a change to that sentence, and it lands when
+[#138](https://github.com/aseeber/PyFiji/issues/138) commits a table with a port in it. Until then
+the committed table is still #79's self-comparison and the test still asserts all-`pass`, which is
+correct for what that table is. `docs/wayfinder/the-bar.md` §5 carries the reasoning and the
+consequence — predictions are unconditional, so the self-comparison stops being a committable
+table once they exist.
+
+### 3. What this addendum does not move
+
+- **Any digest, tier or tolerance.** Fifteen outputs, three tiers, 23 rows; the `.h5` row keeps
+  its `fail` and gains a sentence naming why, which is what the *"a path survived canonicalising"*
+  arm already did.
+- **What a red row means.** Still fix the port, record a divergence, or re-take the reference —
+  the #120 addendum's own non-decision. A `predicted` cell says a red was *foreseen and cited*,
+  not that a red is acceptable in general.
+- **The thirty-first caution.** A committed table asserted by a test still only confirms what the
+  table says, and the corroboration is still re-running `--compare`.

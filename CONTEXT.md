@@ -2984,3 +2984,33 @@ because the library is substituted and a digest prices the substitution. So the 
 is the file's **datasets**, and on this file five of seven are path-free and four of those already
 had an independent committed record — which is stronger evidence than a corroborated digest, not
 weaker.
+
+**The ninety-first caution: a definition of done stated as a value cannot express a bar that has
+legitimate reds. State it as agreement with a committed prediction, and give each prediction the
+grain its discriminator has.** [#137](https://github.com/aseeber/PyFiji/issues/137), settling what
+[#135](https://github.com/aseeber/PyFiji/issues/135) and
+[#125](https://github.com/aseeber/PyFiji/issues/125) had each parked.
+
+[#127](https://github.com/aseeber/PyFiji/issues/127) stated done as *"`smfret-verdict.tsv` saying
+`pass` on all 23 rows"* — the natural form, and unfalsifiable-adjacent in the wrong direction: the
+first row that is red for a reason nobody can fix makes the criterion unreachable rather than
+unmet, and the pressure is then on the criterion instead of on the port. Two of the 23 are that
+row. Restated, done is that every row's `verdict` equals its committed `predicted`, asserted in
+**both** directions, with the non-`pass` predictions counted. A predicted-red row going green then
+fails too, which is the half that catches a stale record.
+
+**The grain is the part that is easy to get wrong.** The two reds are not one kind. The `.h5`'s
+license is the row's own identity — the format is not comparable, so nothing finer exists to
+check. `_fret_source_bg.tif`'s license is **which** voxels differ, and #135 computes the twelve
+candidate sites from committed inputs; a prediction of bare `fail` there would be satisfied just
+as well if half the plane had moved. So the prediction records the **name of the discriminator**,
+not a severity and not a taxonomy of reds — of the four times this repository asked *which kind of
+red is this*, only two ever produced a row needing a license, and those two needed different ones.
+A four-valued `kind` column would have been three-quarters speculative and weaker where it counted.
+
+**And the vocabulary half, which is the cheap tell.** The column is `predicted`, because that
+table's `expected` already holds the reference's own value with `actual` beside it. #139 had
+specified *"each row carries an `expected` verdict"* for the sibling table without noticing.
+**Before adding a column, check whether its name is already doing a job in that file** — a word
+doing two jobs one column apart is the version of this glossary's recurring problem that no
+grilling catches, because nobody re-reads a header they wrote.
