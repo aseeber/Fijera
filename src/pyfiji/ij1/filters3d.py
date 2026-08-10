@@ -116,7 +116,13 @@ ARGUMENTS: dict[str, tuple[str, int]] = {
 #: **dialog titles**, this is the props file's five lines and its strings are **menu
 #: labels**. `Mean 3D...` opens a dialog headed `3D Mean`, and deriving either from the
 #: other would be a pun on the word order.
-ROWS: dict[str, str] = {
+#:
+#: Named `ROWS` until #143, which made `MENU_ROWS` the one name `executer`'s walk reads —
+#: see `executer.ROW_DECLARATIONS`. This table was the pattern that ticket generalised: it
+#: was already here rather than in `executer._register_builtins` because, written twice, a
+#: typo in the second copy would run the *wrong statistic* under the right label, which no
+#: test of the registration itself could see.
+MENU_ROWS: dict[str, str] = {
     "Median 3D...": "median",       # filters12 — and it is declared before the mean
     "Mean 3D...": "mean",           # filters13
     "Minimum 3D...": "min",         # filters14
@@ -372,3 +378,17 @@ class Filters3D:
             # `FILTERS`. ij1 would throw a `NullPointerException` inside `setStack`.
             return
         image_stack.set_stack(imp, result)                            # :72
+
+#: The class `MENU_ROWS`' five labels run. At the end of the module because it names the class,
+#: while the labels stay up beside the props citation they were read from.
+#:
+#: `Filters3D implements PlugIn`, so ADR 0008's protocol fits and no `PlugInFilterRunner` is owed.
+#: The props values carry an argument in parentheses, so `run("")` is not the live path here —
+#: `run("mean")` is.
+#:
+#: **Not every click filters.** A hyperstack with more than one channel raises by name:
+#: `filterHyperstack` needs `ChannelSplitter.split`, whose non-RGB branch runs a
+#: `HyperStackReducer`. #88 named `RGBStackMerge.mergeHyperstacks` as the other half of that
+#: refusal and #90 built it. Every other click, and every `Filters3D.filter(stack, ...)` call, is
+#: asserted against 732 measured rows.
+MENU_COMMAND = Filters3D

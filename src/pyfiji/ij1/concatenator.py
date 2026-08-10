@@ -930,3 +930,17 @@ def _palette_of(imp: ImagePlus):
     if imp.image_type == COLOR_RGB:
         return None
     return imp.color_model.palette
+
+#: `IJ_Props.txt`'s `tools_02` (#91), and the **first row of `Image ▸ Stacks ▸ Tools `** a click
+#: can run — note the double space, which is the install's own and which `command-inventory.tsv`
+#: measured. Another `PlugIn` at a bare class name, so `run("")` is the live path and no
+#: `PlugInFilterRunner` is owed.
+#:
+#: **Nothing here raises by name.** `Concatenator`'s one unbuilt method is `itemStateChanged`,
+#: which adjusts the dialog's own `Choice` widgets — and the wiring that would call it is
+#: **omitted rather than refused**, because both of the states it maintains are ones the selection
+#: loop ignores (see `show_dialog`). So a click and a macro both reach a real concatenation, and
+#: the `concatenate(imp1, imp2, false)` call `smFRETSpotFinder` makes is asserted against 123
+#: measured rows.
+MENU_ROWS = {"Concatenate...": ""}                        # tools_02
+MENU_COMMAND = Concatenator

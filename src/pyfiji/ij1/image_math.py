@@ -264,3 +264,22 @@ class ImageMath:
             "preview checkbox wired to PlugInFilterRunner, plus IJ.setupDialog for the "
             "process-all-slices question and Analyzer.getPrecision for the digit count. "
             "image_math.DIALOGS is the title, prompt and digits per arg")
+
+#: `Process ▸ Math`'s two wired rows, and `executer.MECHANISM_GAPS`' entries for them (#143 moved
+#: them here from `executer`). Both wait on `GUI.newNonBlockingDialog`, which `showDialog` builds
+#: and refuses at; `DIALOGS` above holds what that dialog would ask.
+#:
+#: **Two of nineteen, and the narrowing is the point.** `ij.plugin.filter.ImageMath` backs
+#: nineteen `Process ▸ Math` rows and seventeen are `NotTranscribed` inside this class, so those
+#: seventeen keep answering `NotBuilt` with the class name — which is true of them, because the
+#: class is where the work would go and it has not been done. A label earns a mechanism gap when
+#: its **own arm** is built and a mechanism is the only thing left, which is `MECHANISM_GAPS`'
+#: rule from #95.
+#:
+#: `Divide...` is here because `ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind one
+#: guard: the same arithmetic, so refusing it would have been ADR 0018's lie about a class PyFiji
+#: has. #95 asked for one row and two fell out of three lines.
+MENU_GAPS = {
+    "Multiply...": "a non-blocking GenericDialog",
+    "Divide...": "a non-blocking GenericDialog",
+}

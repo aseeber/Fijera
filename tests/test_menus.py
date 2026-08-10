@@ -2948,11 +2948,11 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # `GUI.newNonBlockingDialog`. Paying a mechanism off does not empty the queue behind it —
     # the queue re-forms behind the next one, one class deeper, and the count of waiting rows
     # went 5 → 4 rather than 5 → 0.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 10 - len(filters3d.ROWS)
+    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 7 + len(filters3d.ROWS), (
+    assert counted["runs"] == RUNNING_ROWS + 7 + len(filters3d.MENU_ROWS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
         "— that one twice, on the menu bar and in the ROI popup — "
@@ -2962,24 +2962,42 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no
-    # number of its own can absorb a row from either neighbour silently. All three entries
-    # are `executer.MECHANISM_GAPS`', and that table's own docstring is the discipline —
+    # number of its own can absorb a row from either neighbour silently. Every entry is
+    # `executer.MECHANISM_GAPS`', and that table's own docstring is the discipline —
     # a label lands there when the arm behind it is transcribed and not before. #95 is what
     # narrowed that sentence from *class* to *arm*: `ImageMath` backs nineteen rows and two of
     # its arms are built, so a class-level rule would have put seventeen inert entries here.
-    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS) == 4, (
-        "Save As ▸ Tiff... (#89), Gaussian Blur... (#87) and Math ▸ Multiply.../Divide... "
-        "(#95), four rows whose own arithmetic is built. Find Maxima... was the fifth and "
-        "left in #106, which built the mechanism all five were named against")
-    # **Two mechanisms where there was one, which is what a sixth entry naming something
+    #
+    # **The count is read off the table and no longer also written here.** It said `== 4`, and
+    # #143 took the literal out: this test is about the *partition*, so what it has to hold is
+    # that the bucket and the table agree, and a ticket that adds a gap should not have to
+    # edit a menu test to say so. The equality is stronger than it looks now that the table is
+    # assembled from each module's own `MENU_GAPS` — a module naming a label Fiji's command
+    # table has not got would grow the table without growing the bucket, and this is what sees
+    # that.
+    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS), (
+        "every mechanism gap a command module names is a row of the bare tree, and every "
+        "NeedsMechanism row here is one of them — no install, so no script: entries")
+    # **Two mechanisms where there was one, which is what a further entry naming something
     # else was predicted to be: a finding.** This assertion read
     # `== {"PlugInFilterRunner"}` and called that "the measured floor under ADR 0014's claim
     # that PlugInFilterRunner is the largest unbuilt one", saying explicitly that a second
     # name would be a finding rather than a regression. #106 is that finding, arrived at from
     # the inside: the runner was built, and the four rows behind it turned out to be waiting
     # on two further mechanisms rather than on nothing.
-    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
-                                                     "ij.io.SaveDialog"}
+    #
+    # So what is asserted is the **shape of that finding** and not the roster. The roster was
+    # frozen here as a set of two, and in four other test files besides; #143 unpinned all
+    # five, because *which* mechanism a given row waits on is that row's own test's business
+    # (`test_file_saver.py` for `Tiff...`, `test_gaussian_blur.py` and `test_image_math.py` for
+    # the three dialogs) and a third name arriving is more of #106's finding rather than a
+    # break in this one.
+    assert len(set(executer.MECHANISM_GAPS.values())) > 1, (
+        "#106's finding: paying PlugInFilterRunner off left the rows behind it waiting on "
+        "more than one further mechanism, not on nothing")
+    assert all(gap and not gap.endswith(".") for gap in executer.MECHANISM_GAPS.values()), (
+        "NeedsMechanism.run reads *PyFiji has no {gap} yet*, so every value is a bare noun "
+        "phrase")
 
 
 # ---------------------------------------------------------------------------

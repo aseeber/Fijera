@@ -3026,3 +3026,26 @@ specified *"each row carries an `expected` verdict"* for the sibling table witho
 **Before adding a column, check whether its name is already doing a job in that file** — a word
 doing two jobs one column apart is the version of this glossary's recurring problem that no
 grilling catches, because nobody re-reads a header they wrote.
+
+**Sixty-ninth: where a table lives is a measurable question, and `git log -L` is the
+instrument.** [#143](https://github.com/aseeber/PyFiji/issues/143).
+`src/pyfiji/ij1/executer.py` is the most-churned file in `src + tests + tools` at 45 commits, and
+the interesting number was not the 45 but its distribution: `git log -L` put **27** inside
+`_register_builtins` and **13** inside that function's fifteen-line sorted import block, against
+7, 5, 5 and 1 spread over the four data tables beside it. So two tickets each adding a row
+conflicted in the same two hunks *by construction*, while two tickets editing two different
+tables never met. That is what decided the scope — move the 40, leave the 13 — and it decided it
+against the reading a code review would give, which is that all of it is one over-full file.
+
+**The general form is that a merge conflict is a property of a *hunk*, not of a file**, so
+"should this move?" answers to per-region churn and not to file size or to taste. Both directions
+matter: the same measurement is the argument for leaving `OPEN_SAMPLES_BUILT` where fifteen files
+already address it, because a table only its own submenu's tickets touch is not a funnel however
+badly placed it looks.
+
+**And the second half is a cost this project keeps paying**: the reason a registration comment
+went stale twice — an `ij.plugin.Duplicator` refusal #94 had built, a `SEGMENTED` refusal #107 had
+built — is that it sat beside the *registration* rather than beside the *code it described*. That
+is the thirty-second caution again, and moving the comments was what found it, because a claim
+next to its subject is one a reader checks. Generally: a comment about a class's behaviour placed
+in the file that registers it is a copied census with extra steps.

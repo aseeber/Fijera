@@ -1657,3 +1657,20 @@ class MaximumFinder:
         h, w = mask.shape
         window = wand.pixels[y0:y0 + h, x0:x0 + w]                     # `:1110-1112`
         window[mask != 0] = 0
+
+#: `Menus.java:196`, no argument — and **the first `PlugInFilter` row a click can run** (#106).
+#: Every `PlugIn` row goes through `Executer.run`'s `plugin.run(arg)` and there is nothing else to
+#: call; this one takes `IJ.runPlugIn`'s other arm and goes through `PlugInFilterRunner`, which
+#: `executer.is_filter` picks by asking for `setup`.
+#:
+#: **Which of the six output types draw, and what the rest want, is this module's own docstring.**
+#: The registration comment in `executer._register_builtins` counted them and named `SEGMENTED`
+#: among the refusals; #107 built `SEGMENTED` and the comment did not move, which is why this one
+#: points rather than counts.
+#:
+#: The whole click — the type gate, the lock, the dialog, the mask, the output's title, its LUT
+#: under `Prefs.blackBackground`, and its calibration — is asserted against
+#: `docs/wayfinder/pfr-reference.tsv`; the maxima themselves against
+#: `find-maxima-reference.tsv`'s 1472 rows (#85).
+MENU_ROWS = {"Find Maxima...": ""}                        # Menus.java:196
+MENU_COMMAND = MaximumFinder

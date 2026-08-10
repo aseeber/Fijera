@@ -1041,3 +1041,15 @@ def _is_nan(x):
     """`Double.isNaN` — the identity comparison, because `math.isnan` would reject the
     `None` a missing option could still be here."""
     return x != x
+
+#: `IJ_Props.txt`'s `import01`, and the other props value that is a bare class name. The dialog is
+#: built and answered; `run` then refuses at the opening (#40), which is `FolderOpener.run`'s own
+#: boundary and what #41 replaces.
+#:
+#: **And it is in the menu as of #41**, which measured the submenu #40 had to leave empty:
+#: `File ▸ Import` has **53** rows in Fiji, ij1's twelve and forty-one of Fiji's own
+#: (`docs/wayfinder/import-menu.tsv`). So the row is reachable by click as well as by `IJ.run` and
+#: Ctrl+L, and it is one of the two of the fifty-three that do anything — `url_opener.MENU_ROWS`'
+#: `URL...` is the other, as of #56.
+MENU_ROWS = {"Image Sequence...": ""}                     # import01
+MENU_COMMAND = FolderOpener

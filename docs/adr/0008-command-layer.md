@@ -82,6 +82,86 @@ only purpose is a side effect, both status strings, and the progress-call count.
 **Adding a command is one registry line plus one module.** Nothing in `ui/` changes,
 which is the property the next fifty rows need.
 
+*(The registry line has gone — see the #143 addendum. Adding a command is one module.)*
+
+## Addendum, #143: the registry line was the wrong half of that promise
+
+[#143](https://github.com/aseeber/PyFiji/issues/143) deleted the line. The Consequence above
+counted the cost of a new command as *one module plus one line* and read the line as the small
+half; it was the half that did not scale, because every ticket's line went in the **same two
+hunks**.
+
+Measured with `git log -L` over `src/pyfiji/ij1/executer.py`, which is the most-churned file in
+`src + tests + tools` at 45 commits:
+
+| region | commits |
+| --- | --- |
+| `_register_builtins`' body | 27 |
+| its 15-line sorted import block | 13 |
+| `OPEN_SAMPLES_GAPS` | 7 |
+| `MECHANISM_GAPS` | 5 |
+| `OPEN_SAMPLES_BUILT` | 5 |
+
+Two tickets each adding a row edited both of the top two, so git's three-way merge conflicted on
+both, every time, by construction. That is a **cap on how many agents can build rows at once**,
+and it is independent of the desktop, the reference and the tier.
+
+### The decision
+
+**A command module declares its own rows; nothing registers a module.** Three module-level
+names, `executer.ROW_DECLARATIONS`:
+
+* `MENU_ROWS` — `label -> argument`, the rows this module's command answers.
+* `MENU_COMMAND` — the class those labels run. At the end of the module, because it names the
+  class.
+* `MENU_GAPS` — `label -> mechanism`, for a row whose own arm is built and which waits on a
+  mechanism. `executer.MECHANISM_GAPS` is now **assembled** from these and typed nowhere.
+
+`executer.command_modules()` imports every module of `pyfiji.ij1` in name order and
+`_register_command_modules` reads the three names off each. So a ticket adds a **file** and
+touches no line another ticket is in.
+
+**The pattern was already in the file three times** — `converter.LABELS`, `filters3d.ROWS` (now
+`MENU_ROWS`) and `duplicator.BUILT_LABELS` — and the reason recorded there is a correctness one
+rather than a tidiness one: the argument comes out of the module that owns it, so *"a typo in the
+second copy would open a different sample under the right label"*. #143 generalised it.
+
+**A walk rather than a list of module names**, which was the alternative: a list is one more
+shared line per ticket, and two tickets appending adjacent names to a sorted list conflict again.
+The import cost is nil and measured — `import pyfiji.ij1.executer` already pulled 56 of the 78
+modules in through `Executer`'s own dependencies, and the whole package costs the same 0.23 s
+cold that `executer` alone did.
+
+### What a walk gives up, and where it is bought back
+
+A hand-written list is *readable*: registration order, one-owner-per-label, and the fact that a
+table is reached at all are visible by eye. A walk gives up all three, so each became an
+assertion in `tests/test_command_registry.py` — a declaration outside the walked package fails,
+`MENU_ROWS` without `MENU_COMMAND` raises `executer.MisdeclaredRows`, two modules claiming one
+label raises naming both, and nothing registers a label twice with a different answer.
+`_register_builtins` is asserted to name **no string at all**, which is the ratchet that keeps
+the funnel shut.
+
+### What did not move, and why
+
+`OPEN_SAMPLES_BUILT`, `OPEN_SAMPLES_GAPS`, `FIJI_SAMPLE_ROWS` and the loop over them stayed in
+`executer.py` — they are `url_opener`'s rows, and belong there on ownership. Fifteen other files
+address them as `executer.*`, and the table above prices the move at 13 commits of churn against
+the 40 in the function and the import block. The loop is now `register_open_samples`, a peer of
+`register_menu_rows`, so an `Open Samples` ticket edits a function nothing else is in.
+
+### The finding, which was not the merge property
+
+Moving each registration's comment into the module that owns the row exposed **two stale
+claims** that had been true when written and were false when moved: the `Merge Channels...`
+comment named an `ij.plugin.Duplicator` refusal that #94 built, and the `Find Maxima...` comment
+counted `SEGMENTED` among the refusals that #107 built. Both are the thirty-second caution — a
+census copied into a file that does not own it moves only when somebody remembers — and both
+were replaced with a pointer to the module's own prose rather than a corrected count. The
+mechanism-gap roster was frozen in **five** test files for the same reason, and #143 unpinned
+all five: `test_menus.py` holds the partition's number, and each row's own test holds its own
+entry.
+
 **Tests must reset the singletons.** One `autouse` fixture in
 `tests/test_convert.py` does it — the price of the decision, paid once, and
 `test_the_singletons_are_swappable_which_is_what_the_seam_is_for` pins the escape
