@@ -2843,3 +2843,42 @@ Two rules follow. **Derive a suspicious zero a second way** before recording it,
 route that shares no code with the first. And where a table's cells come from an instrument
 written for the occasion, say so in the table — the sixty-ninth caution's shape (a control is
 only a control if something checks it), applied to a decoder nobody controlled.
+
+**The eighty-fifth caution: a defect class becomes checkable at its predicate, not at its
+symptom — and if the symptom is the dominant correct idiom, checking it is worse than not
+checking.**
+[#124](https://github.com/aseeber/PyFiji/issues/124).
+The ticket asked for a check on **stale issue references**: a file pointing a reader at a
+closed ticket for an answer that has already arrived. Measured, that surface is 4633 sites
+across 132 numbers in 533 files, and nearly every one is right — because the dominant idiom
+here is *attribution*, and a closed ticket is exactly the right thing to attribute a finding
+to. A check over the symptom reports thousands of findings and gets switched off, taking the
+real ones with it.
+
+What is checkable is the **claim**: *"waits on `X`"*, *"refuses at `X`"* — thirty sites, and
+a predicate the tree can evaluate without a network, because a row cannot be waiting on a
+mechanism PyFiji has already built. That found five live defects on its first run over a tree
+two sessions had swept by hand, plus a sixth of the same family in `shortfall.py`.
+[`tools/claim_audit.py`](tools/claim_audit.py) is the tool and its docstring is where the
+three shapes are argued.
+
+The move generalises: when a proposed check's surface is mostly correct, stop tuning the
+filter and look for the **narrower sentence that asserts something falsifiable**. It will
+usually be a hundredth of the size. And say what the narrowing costs — one of the three
+defects #124 named lands in no gate at all, because it asserts no predicate any oracle can
+evaluate, `gh` included.
+
+**The eighty-sixth caution: the fix for a restatement is to delete it, not to correct
+it.**
+[#124](https://github.com/aseeber/PyFiji/issues/124).
+Every one of the six sites #124 found was prose restating what a live table already owned —
+`executer.MECHANISM_GAPS`' values, `OPEN_SAMPLES_GAPS`' emptiness, the census of modules
+that narrow `NotTranscribed`. `shortfall.py` is the clearest: it said *"Ten modules narrow
+this"* and listed ten by name, correctly, until #123 made it eleven; the list then stayed at
+ten for two tickets, because a copy moves only when somebody remembers.
+
+Correcting the copy buys one ticket. Deleting it and naming the owner buys all of them, and
+`tests/test_concatenator.py` had already found the wording — *"`MECHANISM_GAPS` is the live
+answer and this sentence deliberately does not restate it"*. This is the thirty-second
+caution's family (a pointer that no longer resolves) with the subject moved from the pointer
+to the claim, and it is why `claim_audit`'s failure message recommends deletion first.

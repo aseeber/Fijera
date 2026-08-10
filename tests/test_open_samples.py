@@ -409,11 +409,16 @@ def test_no_row_of_45s_scope_is_out_of_it_any_more():
     **Scoped to this submenu's rows, which it was not until
     [#85](https://github.com/aseeber/PyFiji/issues/85).** The comparison used to run over
     the whole of `executer.COMMANDS`, and that was equal to #45's set only by
-    coincidence — `NeedsMechanism` answered no row anywhere else. `Find Maxima...` is now
-    registered to it (`executer.MECHANISM_GAPS`, waiting on `PlugInFilterRunner`), so the
-    unscoped version failed on a row in another menu entirely, which is not what this
-    test is about. Narrowing it to `measured_leaves()` makes the assertion say what its
-    own docstring says."""
+    coincidence — `NeedsMechanism` answered no row anywhere else. #85 registered
+    `Find Maxima...` to it, so the unscoped version failed on a row in another menu
+    entirely, which is not what this test is about. Narrowing it to `measured_leaves()`
+    makes the assertion say what its own docstring says.
+
+    The scoping is still load-bearing and the row that forced it is not: #106 wired
+    `Find Maxima...` and it refuses nothing today. Which rows `NeedsMechanism` answers now
+    is `executer.MECHANISM_GAPS`, and this docstring deliberately does not restate it —
+    the restatement it used to carry is one of the five
+    [#124](https://github.com/aseeber/PyFiji/issues/124) found on its first run."""
     refusing = {l for ls in DECODERS.values() for l in ls}
     here = {r["label"] for r in measured_leaves()}
     named = {label for label, (factory, _arg) in executer.COMMANDS.items()
