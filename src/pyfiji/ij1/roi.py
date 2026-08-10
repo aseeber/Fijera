@@ -10,6 +10,7 @@ Roi, the canvas turns image coordinates into screen ones, and `draw_roi` is
 handed the result. That keeps the ~40 Roi subclasses transcribable as pure
 geometry and keeps the cycle out of the object graph.
 """
+import math
 from dataclasses import dataclass, replace
 
 from pyfiji.ij1 import prefs
@@ -151,6 +152,79 @@ class Roi:
     #: `setPosition(0,0,0)` reports Z as 0 where an untouched one reports its flat index.
     hyperstack_position: bool = False
 
+    # -- what the file format carries and #60 had no writer for (#123) ---------
+    #
+    # These five arrived with `roi_encoder`, and every one of them is a field the
+    # *decoder* was already reading past. A writer cannot round-trip what the reader
+    # discarded, so #123's "round-trip against the decoder" is what turned each of
+    # them from a byte in a blob into a field here.
+
+    #: `Roi.java:120`'s `private int cornerDiameter`, the rounded rectangle's arc size
+    #: — written at `RoiEncoder.java:202-206`, read back at `RoiDecoder.java:242-244`.
+    #:
+    #: **#96 §3 said no such field was needed and the bytes disagree.** Its table
+    #: records `roundedRectArcSize: 0` for all 199 of `_spotf_qc_image.tif`'s ROIs;
+    #: `smFRETSpotFinder.getSpotOverlay` calls `Roi.<init>(DDDDI)` with `(int)(2*size)`
+    #: as the fifth argument, so the value is **8**, and the `spotbox` row of
+    #: `roi-encoder-reference.tsv` is ij1's own answer. See `docs/wayfinder/roi-encoder.md`.
+    corner_diameter: int = 0
+    #: `Roi.getStrokeWidth`, `:2112-2114` — and **zero means no stroke at all**, not a
+    #: zero-width one: `getStroke()` returns null (`:2124-2129`) and `RoiEncoder` then
+    #: writes 0.0 into header2 rather than the width. So this one field is both of
+    #: ij1's two questions, which is why `roi_encoder` never asks a second one.
+    stroke_width: float = 0.0
+    #: `Roi.java:132`'s `private boolean scaleStrokeWidth`. Not decoration either:
+    #: `setStrokeWidth(w)` sets it for any `w>0` (`:2076-2078`) and it becomes options
+    #: bit 8192, so a blob written without it differs from ij1's in the options word
+    #: while agreeing on the width.
+    scale_stroke_width: bool = False
+    #: `Roi.getGroup`, `:1818` — one **byte** at the end of header2, and ij1 gates
+    #: reading it on `version>=228` (`RoiDecoder.java:388-389`).
+    group: int = 0
+    #: `Roi.getProperties`, `:2559` — header2's second variable-length tail, a
+    #: `Properties`-style string (`"kind: spot\n"`). Written at
+    #: `RoiEncoder.putProps` and read back at `RoiDecoder.java:530-531`.
+    properties: str | None = None
+    #: `Roi.java:121`'s `protected boolean subPixel`, reported by `subPixelResolution()`
+    #: (`:2366-2368`) — **a separate field from `bounds`, exactly as ij1 has them.**
+    #:
+    #: It was implicit until #123 and could not stay so. `bounds` carries two different
+    #: meanings keyed by type (the sub-pixel box for a rect or an oval, the endpoints for
+    #: a line), and a **polygon** can be sub-pixel with no `bounds` at all — its float
+    #: copy lives in a second coordinate array. So `bounds is not None` answers the
+    #: question for two of the three families and silently says "no" for the third, which
+    #: is how a spline-fitted polygon would have been re-encoded 32 bytes short.
+    #:
+    #: `Line` sets it in its own constructor, so every line reports `True` and no byte
+    #: depends on it: `RoiEncoder.java:162`'s gate is `subPixelResolution() && (type==rect
+    #: || type==oval)`, and a line fails the second half.
+    sub_pixel: bool = False
+    #: `RoiDecoder`'s subtype (`:93-98`), kept because two subtypes decode to an
+    #: **inherited** runtime type and are otherwise indistinguishable from plain
+    #: geometry — an `Arrow` reports `LINE` and a `TextRoi` reports `RECTANGLE`.
+    #:
+    #: Without it `roi_encoder` would re-encode a decoded arrow as a plain line and a
+    #: decoded text ROI as a plain rectangle: a confident wrong answer of exactly the
+    #: kind `roi_decoder`'s own docstring refuses to give. With it, both refuse by name.
+    subtype: int = 0
+
+    def set_stroke_width(self, width):
+        """`Roi.setStrokeWidth(float)`, Roi.java:2071-2084 — the two fields it moves.
+
+        Transcribed for the one thing a plain assignment would miss: any width above
+        zero also sets `scaleStrokeWidth`, which is options bit 8192 in the blob. ij1's
+        `setUnscalableStrokeWidth` (`:2105-2108`) is the same call followed by clearing
+        it, and is not transcribed because nothing here calls it.
+
+        NOT TRANSCRIBED: the `usingDefaultStroke` early return (`:2073-2074`), the
+        `wideLine` cap/join choice and `notifyListeners` — PyFiji has no default stroke,
+        no `BasicStroke` and no Roi listeners.
+        """
+        width = max(float(width), 0.0)
+        if width > 0.0:                                       # :2076-2078
+            self.scale_stroke_width = True
+        self.stroke_width = width
+
     def color(self):
         """Roi.getStrokeColor falling back to Roi.getColor — the per-Roi colour
         when one is set, otherwise the preference."""
@@ -189,6 +263,16 @@ class Roi:
             return False
         return (self.x <= x < self.x + self.width
                 and self.y <= y < self.y + self.height)
+
+    def is_line_or_point(self):
+        """`Roi.isLineOrPoint`, Roi.java:2317-2319 — `isLine() || type==POINT`.
+
+        `isLine()` is `LINE || POLYLINE || FREELINE` plus `ANGLE`, and the union is the
+        set that reads an integer coordinate as a **pixel centre** rather than as a
+        pixel's top-left corner. That is the half-pixel this class's docstring names, and
+        `int_bounds` is where it costs a whole pixel of width.
+        """
+        return self.type in (LINE, POLYLINE, FREELINE, ANGLE, POINT)
 
     def size(self):
         """`Roi.size()`, Roi.java:2697-2699 — `getFloatPolygon().npoints`.
@@ -332,6 +416,87 @@ class Roi:
         (`:233`) in a fourth, every one of them so that moving the copy to the origin does
         not move the selection the user can still see."""
         return replace(self)
+
+def of_doubles(x, y, width, height, corner_diameter=0):
+    """`Roi(double, double, double, double, int)`, Roi.java:183-188 — and its int parent.
+
+        public Roi(double x, double y, double width, double height, int cornerDiameter) {
+            this((int)x, (int)y, (int)Math.ceil(width), (int)Math.ceil(height),
+                 cornerDiameter);
+            bounds = new Rectangle2D.Double(x, y, width, height);
+            subPixel = true;
+        }
+
+    A **function rather than a second `Roi` signature**, because the dataclass takes the
+    integer box and this is the ij1 constructor that derives one — truncating the origin,
+    ceilinging the size, keeping the exact rectangle in `bounds` and setting `subPixel`.
+    `roi_decoder`'s sub-pixel rect arm open-codes the same four lines against the file's
+    floats; this is the door a *caller* uses.
+
+    **It is not a convenience.** The difference between this and `Roi(int,…)` is nine bytes
+    of the ROI blob, across three fields — four float32s at 18..33, the options word and
+    the arc size, most of each float being zero — and
+    `smFRETSpotFinder.getSpotOverlay` calls exactly this constructor, which is what makes
+    `_spotf_qc_image.tif` reproducible at all. See `roi_encoder`'s docstring.
+
+    The parent's **width and height floor at 1** (`:147-148`) comes with it, and is
+    reachable: a zero-width box is what `Roi(x, y, 0, 0)` asks for and 1x1 is what ij1
+    makes of it.
+
+    NOT TRANSCRIBED: the same constructor's `xMax`/`yMax` ceilings (`:149-150`). Those
+    statics (`Roi.java:88-89`) are set by `setImage` and left at `Integer.MAX_VALUE` for a
+    ROI made with no image — which is every ROI PyFiji builds, since ADR 0007's `Roi` holds
+    no reference to one. So the clamp cannot fire, and a parameter for it would be a hook
+    with no caller.
+    """
+    ix, iy = int(x), int(y)                                      # :184
+    iw, ih = math.ceil(width), math.ceil(height)                 # :184-185
+    iw = max(iw, 1)                                              # :147-148
+    ih = max(ih, 1)
+    return Roi(ix, iy, iw, ih, type=RECTANGLE,
+               corner_diameter=corner_diameter,                  # :152
+               bounds=(float(x), float(y), float(width), float(height)),   # :186
+               sub_pixel=True)                                   # :187
+
+
+def int_bounds(x, y, width, height, line_convention):
+    """`Roi.setIntBounds`, Roi.java:531-542 — the integer box under a float one.
+
+        if (useLineSubpixelConvention()) {
+            x = (int)Math.floor(bounds.x + 0.5);
+            y = (int)Math.floor(bounds.y + 0.5);
+            width  = (int)Math.floor(bounds.x + bounds.width + 1.5)  - x;
+            height = (int)Math.floor(bounds.y + bounds.height + 1.5) - y;
+        } else {
+            x = (int)Math.floor(bounds.x);
+            y = (int)Math.floor(bounds.y);
+            width  = (int)Math.ceil(bounds.x + bounds.width)  - x;
+            height = (int)Math.ceil(bounds.y + bounds.height) - y;
+        }
+
+    **The two arms are not the same rule with an offset.** The area arm *encloses* the
+    float rectangle — floor the origin, ceiling the far edge. The line arm *rounds* the
+    origin and then reaches one pixel further, because for a line an integer coordinate is
+    the centre of the pixel it names, so the pixels `draw` touches run half a pixel past
+    each end. A line from (2,3) to (20,30) is therefore **19×28** and not 18×27, which is
+    the pixel `roi_decoder` was short of until #123's round trip found it.
+
+    Takes four numbers rather than a rectangle object because PyFiji has no
+    `Rectangle2D`, and takes the convention as a parameter rather than a `Roi` because the
+    polygon family reaches it with coordinates it has already reduced — see
+    `roi_decoder`'s polygon arm, which applies `PolygonRoi.java:580-582`'s `width++`
+    instead and agrees with this on every integer input.
+    """
+    if line_convention:                                          # :532-537
+        ix = math.floor(x + 0.5)
+        iy = math.floor(y + 0.5)
+        return (ix, iy,
+                math.floor(x + width + 1.5) - ix,
+                math.floor(y + height + 1.5) - iy)
+    ix = math.floor(x)                                           # :538-542
+    iy = math.floor(y)
+    return ix, iy, math.ceil(x + width) - ix, math.ceil(y + height) - iy
+
 
 # Roi.java:1444-1486 (drawHandle) — a black square with a white square inside.
 HANDLE_OUTER = (0, 0, 0)             # Roi.java:1473 — g.setColor(Color.black)

@@ -122,10 +122,11 @@ The 199 ROI blobs were decoded straight out of `_spotf_qc_image.tif` from #79's 
 | header field | all 199 blobs |
 | --- | --- |
 | stored type | **1 — rectangle** (not 2, oval) |
-| `roundedRectArcSize` | **0** |
+| ~~`roundedRectArcSize`~~ | ~~**0**~~ — **wrong, it is 8; see the correction below** |
 | bounds | 8×8 |
 | strokeColor / fillColor | `0xff00ff00` / `0x00000000` |
 | version | 228 |
+| options | 128 |
 
 `cornerDiameter` is passed as **zero**, so the call is a plain `Roi(x,y,w,h)` — which
 PyFiji's `Roi` dataclass already is, `stroke_color` field included. **No `corner_diameter`
@@ -134,6 +135,27 @@ which is drawn into pixels and never becomes a `Roi` at all.
 
 This is the one place the two uses of "oval" in #78's table were the same word doing two
 jobs: the spots are *drawn* as ovals into a mask and *outlined* as rectangles in an overlay.
+
+> **CORRECTION ([#123](https://github.com/aseeber/PyFiji/issues/123)): the arc size is 8, the
+> constructor is the `double` one, and the paragraph above is wrong about both.**
+>
+> `getSpotOverlay` calls `ij/gui/Roi.<init>(DDDDI)` — read off `smFRETSpotFinder.class`'s
+> constant pool, since the jar ships no sources and the bundled JDK is a JRE — with
+> `(x+0.5-size, y+0.5-size, 2*size, 2*size, (int)(2*size))`. So `cornerDiameter` is **8**,
+> not zero, and the `double` constructor sets `subPixel` (`Roi.java:183-187`), which is what
+> puts four float32s at 18..33 and the **128** in the options word this table did record.
+> `Roi.corner_diameter` and `Roi.sub_pixel` both exist now, and `roi.of_doubles` is that
+> constructor.
+>
+> Nine of the 128 bytes. `roi-encoder-reference.tsv`'s `spotbox` row is ij1's own answer and
+> `rect8` is the plain-int control this paragraph describes: the two agree on stored type, on
+> bounds, on the stroke colour and on every field a reader would list. A port built from the
+> sentence above writes a blob that decodes to the right rectangle, and
+> `_spotf_qc_image.tif`'s digest is red with nothing naming why.
+>
+> **The rest of the table held**, and the shape of the miss is worth keeping: the wrong cell is
+> the one that read **zero**, which is also what a decoder reading the wrong offset returns.
+> A zero deserves more suspicion than any other value. See [`roi-encoder.md`](roi-encoder.md) §2.
 
 ## 4. The stage-2 → stage-3 contract is a number-formatting rule
 

@@ -519,10 +519,14 @@ def reference_rows():
 def compare(rows=None):
     """Every row, every cell. Returns `(checked, findings)`.
 
-    A `group=gap` row is expected to **refuse**: PyFiji has no `ij.io.RoiEncoder`, and a
-    row that quietly produced a file without the ROI would be worse than one that says so.
-    So the pairing asserted there is *ij1 wrote N bytes and PyFiji refused by name*, and a
-    gap row that started passing would be a finding too.
+    **The two `group=gap` rows are compared like any other now.** They used to be asserted
+    to *refuse* — PyFiji had #60's `RoiEncoder` reader and no writer, so a file produced
+    without its ROI would have been worse than one that said so.
+    [#123](https://github.com/aseeber/PyFiji/issues/123) built `ij1/roi_encoder.py` and
+    the group name is kept rather than renamed, because it is what
+    `tools/roi_encoder_survey.py` looks these rows up by: they are that table's
+    **independent witness**, a ROI blob measured here through `FileSaver` months earlier
+    and on a different ticket.
     """
     rows = reference_rows() if rows is None else rows
     findings = []
@@ -530,12 +534,6 @@ def compare(rows=None):
     for row in rows:
         got = run_row(row)
         label = f"{row['case']}/{row['door']}/{'le' if row['intel'] == 'true' else 'be'}"
-        if row["group"] == "gap":
-            if got.get("returned") != "REFUSED":
-                findings.append(f"{label}: expected a refusal, got "
-                                f"{got.get('returned')!r}")
-            checked += 1
-            continue
         if got.get("returned") in ("REFUSED", "REFUSED-BUILD"):
             findings.append(f"{label}: refused — {got.get('note')}")
             checked += 1

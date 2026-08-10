@@ -550,34 +550,63 @@ def test_the_no_argument_arm_refuses_at_save_dialog_and_the_dispatch_is_still_bu
         FileSaver(_image(n=3)).save_as_tiff()
 
 
-def test_an_image_with_a_selection_or_an_overlay_refuses_rather_than_losing_it(tmp_path):
-    """`fi.roi` and `fi.overlay` need `ij.io.RoiEncoder`, and #60 built only the decoder.
+def test_an_image_with_a_selection_or_an_overlay_now_carries_it_into_the_file(tmp_path):
+    """`fi.roi` and `fi.overlay`, `FileSaver.java:117-118` — what #123 turned green.
 
-    A TIFF that silently dropped its selection is the failure a writer must not have. The
-    `group=gap` rows of the reference record the 128 bytes ij1 writes for a rectangle, so
-    the gap has a size the day somebody closes it.
+    **This test used to assert a refusal**, and the refusal was right: #60 built
+    `ij.io.RoiEncoder`'s reader and PyFiji had no writer, so the alternative to raising
+    was a TIFF that looked saved and had silently dropped its selection. #123 built
+    `ij1/roi_encoder.py`, so the assertion is now the other side of the same claim — the
+    blob is in the file, and `roi_decoder` reads back what went in.
+
+    The empty-overlay case stays, because `getOverlay`'s `overlay.size()==0` early return
+    (`:163-164`) decides whether the tag exists at all and `None` and `()` write
+    different files.
     """
+    from pyfiji.ij1 import roi_decoder
     from pyfiji.ij1.roi import Roi
 
     imp = _image()
     imp.roi = Roi(x=1, y=1, width=3, height=2)
-    with pytest.raises(NotTranscribed, match="RoiEncoder"):
-        FileSaver(imp).save_as_tiff(str(tmp_path / "roi.tif"))
+    saver = FileSaver(imp)
+    assert saver.save_as_tiff(str(tmp_path / "roi.tif")) is True
+    assert len(saver.fi.roi) == 128
+    assert roi_decoder.decode(saver.fi.roi).bounds_rect() == (1, 1, 3, 2)
+
     imp2 = _image()
-    imp2.overlay = [Roi(x=0, y=0, width=1, height=1)]
-    with pytest.raises(NotTranscribed, match="RoiEncoder"):
-        FileSaver(imp2).save_as_tiff(str(tmp_path / "ov.tif"))
-    # And an *empty* overlay is one of `getOverlay`'s five early returns, so it passes.
+    imp2.overlay = [Roi(x=0, y=0, width=1, height=1), Roi(x=2, y=2, width=4, height=5)]
+    saver2 = FileSaver(imp2)
+    assert saver2.save_as_tiff(str(tmp_path / "ov.tif")) is True
+    assert [roi_decoder.decode(b).bounds_rect() for b in saver2.fi.overlay] == [
+        (0, 0, 1, 1), (2, 2, 4, 5)]
+
+    # An *empty* overlay is `getOverlay`'s reachable early return: `None`, not `()`, so
+    # `TiffEncoder` writes no overlay tag rather than an empty one.
     imp3 = _image()
     imp3.overlay = []
-    assert FileSaver(imp3).save_as_tiff(str(tmp_path / "empty.tif")) is True
+    saver3 = FileSaver(imp3)
+    assert saver3.save_as_tiff(str(tmp_path / "empty.tif")) is True
+    assert saver3.fi.overlay is None
+    assert saver3.fi.roi is None
 
 
-def test_the_gap_rows_of_the_reference_are_the_ones_pyfiji_refuses():
-    """Named as a pairing rather than left out: ij1 wrote bytes and PyFiji says why not."""
+def test_the_gap_rows_are_now_compared_and_are_the_roi_encoders_own_witness():
+    """The two rows #123 turned green, and the job they took on afterwards.
+
+    They are the only rows in this reference carrying a ROI blob, and
+    `tools/roi_encoder_survey.py` looks them up **by this group name** to check its own
+    table against a blob measured through `FileSaver` rather than through `RoiEncoder`.
+    So the group is load-bearing in a second file now, and renaming it would silently
+    leave that table agreeing only with itself.
+    """
     gaps = [r for r in survey.reference_rows() if r["group"] == "gap"]
     assert len(gaps) == 2 and {r["case"] for r in gaps} == {"withroi"}
     assert all(r["returned"] == "true" and int(r["fi_roi"]) == 128 for r in gaps)
+
+    from tools import roi_encoder_survey
+    witness = roi_encoder_survey._witness()
+    assert witness is not None, "the ROI-encoder table has lost its independent witness"
+    assert len(bytes.fromhex(witness[0])) == 128
 
 
 def test_the_other_ten_formats_refuse_by_name():

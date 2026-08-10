@@ -1,0 +1,14 @@
+key	value
+ij.version	1.54p
+RoiEncoder.VERSION	228
+rows	35
+threw	0
+ijPrefs.beforeTypes	0
+ijPrefs.afterTypes	2
+ijPrefs.beforeSweep	2
+ijPrefs.afterSweep	2
+Roi.defaultStrokeWidth	0
+Roi.defaultFillColor	-
+Roi.defaultGroup	0
+Roi.color	ffffff00
+WHAT AGREED WITH THIS TABLE	docs/wayfinder/tiff-writer-reference.tsv's two group=gap rows carry the rect1x1 blob inside a TIFF, measured at #89 through FileSaver rather than through RoiEncoder; tools/roi_encoder_survey.py --compare checks this table against them

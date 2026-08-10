@@ -35,11 +35,13 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
   `OpenDialog` does. `ij1/open_dialog.py` refuses the same fork by name for
   [#61](https://github.com/aseeber/PyFiji/issues/61); this is its sibling. The *dispatch*
   the dialog feeds is transcribed, so only the chooser is missing.
-* **`ij.io.RoiEncoder`** — `fi.roi` (`:117`) and `fi.overlay` (`:118`). PyFiji has the
-  decoder from [#60](https://github.com/aseeber/PyFiji/issues/60) and not the encoder, so
-  an image carrying a selection or an overlay is refused rather than saved without it: a
-  TIFF that silently lost its ROI is the failure a writer must not have. The `group=gap`
-  rows of the reference record the 128 bytes ij1 writes for a rectangle.
+* **`ij.io.RoiEncoder`** — `fi.roi` (`:117`) and `fi.overlay` (`:118`). **No longer
+  refused**: [#123](https://github.com/aseeber/PyFiji/issues/123) built
+  `ij1/roi_encoder.py`, and the reference's two `group=gap` rows — a rectangle's 128
+  bytes inside a TIFF — are now the *independent witness* that `roi_encoder_survey.py`
+  checks its own table against, rather than the record of a gap. What a `Roi` PyFiji
+  cannot serialise still gets a refusal, raised from `roi_encoder` and naming the ij1
+  method whose payload `roi_decoder` discarded.
 * **`ij.gui.Plot`** — `fi.plot` (`:110-116`). Nothing in PyFiji builds a plot, so the
   branch is a field that is always None; there is nothing to refuse.
 * **`ij.process.FHT`** — `setupFFTSave` (`:137-150`), reached only when the image has an
@@ -64,7 +66,8 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import composite_image, file_info as fi_mod, tiff_encoder
+from pyfiji.ij1 import (composite_image, file_info as fi_mod, roi_encoder,
+                        tiff_encoder)
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -170,7 +173,7 @@ class FileSaver:
         if label is not None:
             fi.slice_labels = (label,)
         fi.description = self.get_description_string()             # :109
-        self._refuse_roi_and_overlay()                             # :117-118
+        self._save_roi_and_overlay()                               # :117-118
         fi.properties = imp.properties_as_array()                  # :119
         try:                                                       # :121-132
             self._encode_to(path, fi)
@@ -213,7 +216,7 @@ class FileSaver:
         fi.description = self.get_description_string()             # :190
         fi.slice_labels = tuple(imp.slice_label(n)                 # :209
                                 for n in range(1, fi.n_images + 1))
-        self._refuse_roi_and_overlay()                             # :210-211
+        self._save_roi_and_overlay()                               # :210-211
         fi.properties = imp.properties_as_array()                  # :212
         if imp.composite:                                          # :213
             self.save_display_ranges_and_luts(imp, fi)
@@ -410,35 +413,45 @@ class FileSaver:
             "OpenDialog fork ij1/open_dialog.py refuses for #61. Pass a path: every one "
             "of smFRETanalyzer's twelve call sites does, and saveAsTiff(path) is built")
 
-    def _refuse_roi_and_overlay(self) -> None:
+    def _save_roi_and_overlay(self) -> None:
         """`fi.roi` and `fi.overlay`, FileSaver.java:117-118 — `ij.io.RoiEncoder`.
 
-        Refused rather than dropped. A TIFF written without its selection looks like a
-        success and is missing something the file format carries, and #60 built the
-        *decoder* — so PyFiji can read an ROI out of a file it cannot put one into, which
-        is exactly the asymmetry worth saying out loud instead of silently resolving in
-        the easy direction.
+        **This method used to be `_refuse_roi_and_overlay`**, and the sentence it raised
+        was right for as long as PyFiji had #60's decoder and no encoder: a TIFF written
+        without its selection looks like a success and is missing something the format
+        carries. [#123](https://github.com/aseeber/PyFiji/issues/123) built
+        `ij1/roi_encoder.py` and the refusal is now unnecessary rather than softened —
+        the two arms below are ij1's own two lines, and what a `Roi` PyFiji cannot
+        serialise gets is `roi_encoder`'s refusal, raised from the arm that names it.
 
         `getOverlay` (`:152-177`) has five early returns before it reaches
         `RoiEncoder.saveAsByteArray`, and PyFiji satisfies four of them by construction:
         no `hideOverlay` flag, no `ImageCanvas.getShowAllList`, no `Orthogonal_Views` and
-        no cursor ROIs. The fifth is `overlay.size()==0`. So an image with an empty or
-        absent overlay passes here and only a real one refuses.
+        no cursor ROIs. The fifth is `overlay.size()==0` and is transcribed, because it
+        decides whether the tag exists at all.
+
+        NOT TRANSCRIBED: `roi.setPrototypeOverlay(overlay)` on the first ROI (`:172-173`),
+        which hands ij1's encoder the label-drawing flags. PyFiji models no prototype
+        overlay and `roi_encoder._save_overlay_options` writes those five bits clear —
+        which is what ij1 writes for the default `Overlay` the reference measures.
         """
-        imp = self.imp
-        if imp.roi is not None:
-            raise NotTranscribed(
-                "FileSaver.java:117 serialises imp.getRoi() with ij.io.RoiEncoder, which "
-                "PyFiji does not have — ij1/roi_decoder.py is the reading half (#60). "
-                "Saving this image would silently drop its selection, so the write is "
-                "refused instead; the group=gap rows of "
-                "docs/wayfinder/tiff-writer-reference.tsv record the 128 bytes ij1 "
-                "writes for a rectangle")
-        if imp.overlay:
-            raise NotTranscribed(
-                "FileSaver.java:118 serialises every Roi of the overlay with "
-                "ij.io.RoiEncoder (FileSaver.getOverlay, :152-177), which PyFiji does "
-                f"not have; this image has {len(imp.overlay)}")
+        imp, fi = self.imp, self.fi
+        fi.roi = roi_encoder.save_as_byte_array(imp.roi)            # :117
+        fi.overlay = self.get_overlay(imp)                          # :118
+
+    @staticmethod
+    def get_overlay(imp):
+        """`FileSaver.getOverlay`, `:152-177` — the four early returns and the loop.
+
+        Returns a tuple of blobs or `None`, and `None` is load-bearing: `TiffEncoder`
+        writes no overlay tag for it, where an empty tuple would write an empty one.
+        `overlay.size()==0` (`:163-164`) is the reachable early return and the other
+        four are unreachable here, each for a reason `_save_roi_and_overlay` names.
+        """
+        overlay = imp.overlay
+        if not overlay:                                             # :156-164
+            return None
+        return tuple(roi_encoder.save_as_byte_array(roi) for roi in overlay)
 
     def _refuse_fft(self, path) -> None:
         """`:101-102` — `setupFFTSave` when the image is an FHT and the path says so.

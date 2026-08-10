@@ -248,6 +248,17 @@ If the port is asserted against that file, the format is part of the assertion.
 > `roundedRectArcSize` **0** — so `cornerDiameter` is passed as zero, there is no rounded
 > rectangle and no `OvalRoi` in the overlay at all, and the mechanism table's
 > *"no rounded-rect constructor"* names something nothing needs.
+>
+> > **Built, and the last two sentences are wrong**
+> > ([#123](https://github.com/aseeber/PyFiji/issues/123),
+> > [#134](https://github.com/aseeber/PyFiji/issues/134)). `RoiEncoder` is
+> > `ij1/roi_encoder.py` and nothing refuses. `roundedRectArcSize` is **8**:
+> > `getSpotOverlay` calls `ij/gui/Roi.<init>(DDDDI)` with `(int)(2*size)` as its fifth
+> > argument, read off the class file's constant pool. So there **is** a rounded rectangle
+> > — every one of the 199 — and the mechanism table's *"no rounded-rect constructor"* named
+> > something that was needed after all. `Roi.corner_diameter` and `roi.of_doubles` are it.
+> > What held: stored type 1, the 8×8 bounds, the colours, and that no `OvalRoi` is in the
+> > overlay. See [`roi-encoder.md`](roi-encoder.md) §2.
 
 ## Four things with no row, and no ij1 either
 
@@ -450,8 +461,8 @@ all](https://github.com/aseeber/PyFiji/issues/96).
 > so the residue joins the eleven above rather than the map. `oval_mask`
 > ([#121](https://github.com/aseeber/PyFiji/issues/121), §2's convention), `results_table`
 > as a **format** ([#122](https://github.com/aseeber/PyFiji/issues/122)), and
-> **`RoiEncoder`** ([#123](https://github.com/aseeber/PyFiji/issues/123)) — which no census of the plugin's
-> call sites could have found, because `FileSaver` calls it on the plugin's behalf. The 52
+> **`RoiEncoder`** ([#123](https://github.com/aseeber/PyFiji/issues/123), **built**) — which no census of the
+> plugin's call sites could have found, because `FileSaver` calls it on the plugin's behalf. The 52
 > accessor sites get numpy, and the `getValue`/`getPixel` trap leaves with the API it
 > belongs to. Findings in [`plugin-mechanisms.md`](plugin-mechanisms.md); the decision is
 > ADR 0020's #96 addendum.
