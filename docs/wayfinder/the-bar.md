@@ -36,7 +36,11 @@ reading of the Java, it is in the reference:
 
 `_mapping_qc_image.tif` is downstream because its blue channel *is* the warp —
 `convertToGray8(transformedSource)`, `smFRETChannelMapper:325-334`, which
-[`affine-fit.md`](affine-fit.md) §3 established.
+[`affine-fit.md`](affine-fit.md) §3 established. **It stays in that row and is downstream of
+the fit and of nothing else**: handed TurboReg's own affine the port reproduces its 264 116
+bytes exactly (#131), so every step below the map — resample, mask, both conversions, the
+palettes, the composite writer — is settled and cannot be what a red row is about. #125 is
+what closed the last gap in that sentence; §2's subsection has the bar it produced.
 
 So **run the pipeline end to end from `hel1.tif` and byte-equality is available for 3 of 15,
 not 13.** Run each stage against the reference's own inputs and it is available for 13 —
@@ -98,6 +102,29 @@ measured rather than chosen, and #84's px figures stay in `affine-fit.md` as evi
 would need it re-measured, where a px figure would have transferred unchanged. That is the
 price of stating it in the unit a byte is in, and it is the right price here because there
 is exactly one specimen and #84 already showed the px reading misleads on it.
+
+### The QC image gets no bar of its own, and [#125](https://github.com/aseeber/PyFiji/issues/125) is the measurement that says why
+
+The residue #120 left was `_mapping_qc_image.tif`: the one output nobody had priced against a
+re-fit, and the ticket's guess was that it would need its own tolerance — *"the natural
+candidate being a differing-pixel count, in the same spirit as #120's 188-of-199"*. Measured
+per candidate, it does not, and the reason is that the count has no discriminating power.
+
+**Bytes stays its bar, and its redness is `_mapping.json`'s redness passed through one
+integer.** Handed TurboReg's own affine the port reproduces the file exactly (#131), so the
+fit is the only free variable; and the 8-bit cast scales by `256/(max-min+1)` off the warped
+plane's own extreme, so whether that extreme survives the re-fit decides everything. It is a
+step rather than a slope — the two candidates that miss it by one count have 16-bit planes
+differing by a factor of nearly three and land nine pixels apart at 98.8%, while the one that
+hits it differs on exactly the 4 661 pixels its 16-bit plane already did. `affine-fit.md` §3
+has the table and the arithmetic.
+
+So a tolerance in that unit would be a number that cannot tell a good re-fit from a bad one,
+which is §2's own objection to displacement arriving on a third rule. What #125 adds instead
+is a **name for the two kinds of red**: `display_max` agrees and the difference is the warp's,
+or it does not and the difference is a rescale. Both are red and only one is about the
+science. Making the comparator *say* which is [#138](https://github.com/aseeber/PyFiji/issues/138)'s
+`--per-stage` vocabulary rather than a second tolerance here.
 
 ## 3. One rule makes the two unportable files comparable, and it needs no reader
 
@@ -431,6 +458,11 @@ plane's display range, which nothing in the plugin sets and `findMinAndMax` ther
 count on one extreme pixel rescales every other pixel, so a 16-bit plane differing on 6% of
 its area becomes an 8-bit channel differing on 98.8% of it, at a mean of 2.1 counts.
 
+> **That is `cv2`'s sentence and not the cast's**, which #125 measured afterwards by running
+> the same chain under each candidate: a fit that keeps the extreme at 52 differs on exactly
+> the pixels its 16-bit plane does, and the cast turns out to be a 4.83x *gain* that cannot
+> lose a difference at all. §2's subsection has the bar that follows from it.
+
 That is worth stating in the units of §4's two tiers: **the QC image is more sensitive to the
 fit than the fit's own consumer is.** 11 of 199 spots cross an `(int)` under this map, which
 is the bar; 129 529 of 131 072 pixels move in the file whose job is to be looked at. A `bytes`
@@ -568,12 +600,18 @@ image.
 
 ## 6. What is measured, what is not, and what expires
 
-~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured at #131**,
-and §5's last subsection has it: it does not survive one, and the amplifier is the display
-range rather than the warp. `scipy` was the obstacle recorded here and it is the port's
-dependency rather than PyFiji's, so the measurement happened where the port runs.
-[#125](https://github.com/aseeber/PyFiji/issues/125) is the ticket that asked, and it has the
-number.
+~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured, twice.**
+#131 found that it does not survive the port's own, and named the display range rather than
+the warp as the amplifier. [#125](https://github.com/aseeber/PyFiji/issues/125) then ran the
+same chain under every candidate and found the answer is **per fit**: one of the three serious
+candidates keeps the display maximum and its QC image differs on exactly the pixels its 16-bit
+plane does, while the cast itself is a gain that can lose nothing. §2's own subsection carries
+the bar that follows, and the `qc` group of `affine-fit-python.tsv` carries the rows.
+
+**What the pair of them is worth as a pattern**: #131 measured one candidate and wrote the
+finding as a property of the conversion, which is the shape a sample of one always has. The
+second candidate was what said which half of the sentence was about `convertToGray8` and which
+was about `cv2`.
 
 ~~**Not measured: whether the 199 itself can move.**~~ **It moves, and it moved at
 [#133](https://github.com/aseeber/PyFiji/issues/133).** Handed the reference's own map the

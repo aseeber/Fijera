@@ -415,3 +415,155 @@ def test_the_qc_images_blue_channel_is_the_warp_and_pyfiji_reproduces_it(python)
     assert python[("warp", "qc_blue convertToGray8", "disagreeing_px")] == "0"
     assert python[("warp", "qc_blue convertToGray8", "pyfiji_sha256")] == \
            python[("warp", "qc_blue convertToGray8", "ij1_sha256")]
+
+
+# ---------------------------------------------------------------------------------------
+# The QC image under a re-fit — #125
+# ---------------------------------------------------------------------------------------
+#
+# [#125](https://github.com/aseeber/PyFiji/issues/125) asked whether `convertToGray8`
+# quantises a re-fit's difference away, and the `qc` group is that measured per candidate.
+# The premise is wrong twice over and the two reasons are independent, so both are asserted
+# below: the cast is a GAIN rather than a compression, and on top of that a fit that moves
+# the plane's own maximum rescales every pixel in it.
+
+#: The three candidates the fit's bar admits. `skimage.AffineTransform.estimate` is the
+#: fourth and is not one of them — it reads no pixels and misses all 199 spots — so it is
+#: asserted separately rather than parametrised in beside answers that are trying.
+SERIOUS = ["scipy.least_squares(lm)+pyramid",
+           "cv2.findTransformECC(AFFINE)",
+           "SimpleITK.MeanSquares+affine"]
+
+
+def test_the_8_bit_cast_is_a_gain_and_so_cannot_quantise_any_difference_away(python):
+    """#125's premise, and the half of it nothing had checked.
+
+    The ticket reasoned that *"`convertToGray8` throws away most of the 16-bit range"*, so a
+    0.079 px map difference might vanish in the quantisation. **The range it throws away is
+    empty.** The warped source occupies 0..52 counts of a 16-bit plane, nothing in the plugin
+    sets a display range, and `findMinAndMax` therefore hands the cast `256/(52-0+1)` — a
+    scale of 4.83, which stretches 53 distinct values across 0..251 with four or five bytes
+    between each neighbouring pair.
+
+    So the map from 16-bit value to byte is strictly increasing over the whole occupied
+    range, and two pixels differing by one count *cannot* land on the same byte. A
+    difference can be amplified here and it can be rescaled; it can never be lost.
+    """
+    lo = int(python[("warp", "qc_blue convertToGray8", "display_min")])
+    hi = int(python[("warp", "qc_blue convertToGray8", "display_max")])
+    assert (lo, hi) == (0, 52)
+    assert 256 / (hi - lo + 1) > 4        # a gain, and not marginally one
+
+
+def test_the_qc_image_survives_a_re_fit_exactly_when_the_display_maximum_does(python):
+    """The mechanism, stated as the one number it turns on.
+
+    Two of the three serious candidates put the warped plane's extreme at **51** instead of
+    52, which changes the divisor from `256/53` to `256/52` and shifts every pixel in the
+    plane. The third lands on 52, and its 8-bit channel then differs only where its 16-bit
+    plane already did.
+
+    That is a step and not a slope: this file's redness is decided by one integer, so a
+    comparator able to read it could say *red by a rescale* rather than only *red*.
+    """
+    # None of the three reproduces ij1's own file, which is the ticket's first question and
+    # the reason the rows below are the interesting part of the answer.
+    ij1 = python[("warp", "qc_blue convertToGray8", "ij1_sha256")]
+    assert all(python[("qc", c, "pyfiji_sha256")] != ij1 for c in SERIOUS)
+
+    by_range = {c: int(python[("qc", c, "display_max")]) for c in SERIOUS}
+    assert by_range == {"scipy.least_squares(lm)+pyramid": 51,
+                        "cv2.findTransformECC(AFFINE)": 51,
+                        "SimpleITK.MeanSquares+affine": 52}
+
+    reference_max = int(python[("warp", "qc_blue convertToGray8", "display_max")])
+    plane = int(python[("warp", "turboreg_warp()", "plane_px")])
+    for candidate, top in by_range.items():
+        differing = int(python[("qc", candidate, "disagreeing_px")])
+        sixteen = int(python[("qc", candidate, "convertToShort_mismatched_px")])
+        if top == reference_max:
+            # Nothing added by the cast and nothing lost to it: exactly the pixels that
+            # already differed at 16 bits differ at 8, which is the gain above, measured.
+            assert differing == sixteen
+        else:
+            # Every pixel is on a different scale, so the count saturates and stops being
+            # about the warp — 5.7x the 16-bit count for one of these two and 16x for the
+            # other, which is a ratio worth nothing next to where both of them land.
+            assert differing > 0.98 * plane
+
+
+def test_the_differing_pixel_count_is_saturated_and_is_therefore_the_wrong_bar(python):
+    """Why this file gets no tolerance of its own, measured rather than argued.
+
+    #125 proposed a differing-pixel count *"in the same spirit as #120's 188-of-199"*. The
+    two candidates that miss the display maximum have 16-bit planes differing by a factor of
+    nearly three — 7 967 pixels against 22 552 — and their 8-bit counts come out within ten
+    pixels of each other, both a hair under the whole plane.
+
+    A bar in that unit cannot tell the better of those two from the worse, which is the
+    objection [`the-bar.md`](../docs/wayfinder/the-bar.md) §2 raised against pricing the fit
+    in pixels of displacement. Above the rescale threshold the count says *rescaled* and
+    nothing else.
+    """
+    cv2_16 = int(python[("qc", "cv2.findTransformECC(AFFINE)",
+                         "convertToShort_mismatched_px")])
+    scipy_16 = int(python[("qc", "scipy.least_squares(lm)+pyramid",
+                           "convertToShort_mismatched_px")])
+    assert scipy_16 > 2.5 * cv2_16
+
+    cv2_8 = int(python[("qc", "cv2.findTransformECC(AFFINE)", "disagreeing_px")])
+    scipy_8 = int(python[("qc", "scipy.least_squares(lm)+pyramid", "disagreeing_px")])
+    plane = int(python[("warp", "turboreg_warp()", "plane_px")])
+    assert abs(scipy_8 - cv2_8) < 50            # the three-fold difference is gone
+    assert min(cv2_8, scipy_8) > 0.98 * plane   # ...because both have saturated
+
+
+def test_this_rule_separates_one_candidate_and_cannot_order_the_other_two(python):
+    """What the QC image is evidence about, and what it is not.
+
+    It separates `SimpleITK` from the other two by a factor of twenty-five, and it puts the
+    other two within fifty pixels of each other. So it is a **one-bit** rule — did the
+    display maximum survive — dressed as a count, and reading it as a ranking would give the
+    third and fourth places a precision they do not have.
+
+    **The candidate the port did not take is the only one whose QC image is not saturated.**
+    That is a fact about the reference's own extreme pixel rather than about the quality of
+    anybody's registration, and it is asserted here so that it stays visible to a reader
+    weighing the port's fit against an alternative.
+    """
+    ranked = sorted(SERIOUS, key=lambda c: int(python[("qc", c, "disagreeing_px")]))
+    assert ranked[0] == "SimpleITK.MeanSquares+affine"
+    assert int(python[("qc", ranked[0], "disagreeing_px")]) * 25 < \
+        int(python[("qc", ranked[1], "disagreeing_px")])
+
+    # The port's own fit is not that candidate, which is the sentence above, measured.
+    assert python[("qc", "the port's _mapping.json", "pyfiji_sha256")] != \
+        python[("qc", ranked[0], "pyfiji_sha256")]
+
+
+def test_the_ports_qc_image_is_its_fits_and_carries_no_other_difference(python):
+    """The fifth candidate's drift detector, extended to the file the fit produces.
+
+    The `fit` group already says the port's map is `cv2`'s to every printed digit. This says
+    the **image** is too, byte for byte — so a port that changed anything below the fit, in
+    the resample or the mask or either conversion, moves this digest while leaving every
+    landmark alone. Nothing else in this repository would notice that.
+    """
+    for key in ("pyfiji_sha256", "disagreeing_px", "display_max",
+                "convertToShort_mismatched_px", "mask_disagreeing_px"):
+        assert python[("qc", "the port's _mapping.json", key)] == \
+               python[("qc", "cv2.findTransformECC(AFFINE)", key)]
+
+
+def test_the_candidate_that_reads_no_pixels_fails_this_rule_as_badly_as_the_others(python):
+    """`skimage.AffineTransform.estimate` returns the identity, and the QC image says so.
+
+    Its mask alone is out by over a thousand pixels where the serious three are out by tens,
+    and its mean 8-bit error is an order of magnitude worse than the worst of them. The rows
+    exist for the reason its `fit` rows do: the correction to #84's named candidate is
+    falsifiable rather than argued.
+    """
+    estimate = "skimage.AffineTransform.estimate"
+    assert int(python[("qc", estimate, "mask_disagreeing_px")]) > 1000
+    worst = max(float(python[("qc", c, "mean_abs_diff")]) for c in SERIOUS)
+    assert float(python[("qc", estimate, "mean_abs_diff")]) > 10 * worst
