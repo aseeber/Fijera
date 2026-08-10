@@ -278,7 +278,7 @@ def test_a_value_with_no_placeholder_is_returned_untouched(value, tmp_path):
 
 def test_materialise_writes_the_mapping_file_byte_for_byte(tmp_path):
     """`_mapping.json` holds no path, so materialising it is a copy and must stay one."""
-    pr.materialise(tmp_path, pr.MATERIALISED)
+    pr.materialise(tmp_path, pr.COPIED)
     assert ((tmp_path / "hel1_mapping.json").read_bytes()
             == (REF / "hel1_mapping.json").read_bytes())
 
@@ -292,7 +292,7 @@ def test_materialise_substitutes_the_run_directory_back_into_the_finding_json(tm
     wrote backslashes, changes those bytes and this digest catches it — where checking
     `"<run>" not in text` would not.
     """
-    pr.materialise(tmp_path, pr.MATERIALISED)
+    pr.materialise(tmp_path, pr.COPIED)
     written = (tmp_path / "hel1_spotf_finding.json").read_bytes()
     assert b"<run>" not in written
     canonical = sr._canonicalise(written, tmp_path)
@@ -301,7 +301,7 @@ def test_materialise_substitutes_the_run_directory_back_into_the_finding_json(tm
 
 
 def test_the_finding_json_the_driver_writes_is_still_json_and_names_real_files(tmp_path):
-    pr.materialise(tmp_path, pr.MATERIALISED)
+    pr.materialise(tmp_path, pr.COPIED)
     record = json.loads((tmp_path / "hel1_spotf_finding.json").read_text(encoding="utf-8"))
     for key, tail in (("mapping file", "hel1_mapping.json"), ("root name", "hel1"),
                       ("image name", "hel1.tif"), ("spots file", "hel1_spotf_spots.csv")):
@@ -309,16 +309,65 @@ def test_the_finding_json_the_driver_writes_is_still_json_and_names_real_files(t
         assert record[key].endswith(tail), key
 
 
-def test_materialise_writes_exactly_the_two_inputs_the_ticket_names(tmp_path):
-    assert sorted(pr.materialise(tmp_path, pr.MATERIALISED)) == [
-        "hel1_mapping.json", "hel1_spotf_finding.json"]
+def test_materialise_writes_exactly_the_three_inputs_the_reference_committed(tmp_path):
+    assert sorted(pr.materialise(tmp_path, pr.COPIED)) == [
+        "hel1_mapping.json", "hel1_spotf_finding.json", "hel1_spotf_spots.csv"]
+
+
+def test_stage_3_reads_four_files_where_128_listed_one():
+    """The finding JSON *names* three more files, and naming is not planting.
+
+    #128 set `NEEDS[3]` to the finding JSON alone, on the reading that it is stage 3's one
+    file parameter. `smFRETAnalyzer.java:266-268` then pulls `mapping file`, `masks file` and
+    `spots file` out of it and `smFRETSpotFinder.loadMasks` opens a path without asking whether
+    it exists — so `--stage 3` ran against a record naming three files that were not there.
+    """
+    assert set(pr.NEEDS[3]) == {"_spotf_finding.json", "_mapping.json", "_spotf_spots.csv",
+                                "_spotf_masks.tif"}
+    record = json.loads((REF / "hel1_spotf_finding.canonical.json").read_text(encoding="utf-8"))
+    named = {record[key].rsplit("\\", 1)[-1].rsplit("/", 1)[-1]
+             for key in ("mapping file", "masks file", "spots file")}
+    assert named == {f"hel1{s}" for s in pr.NEEDS[3] if s != "_spotf_finding.json"}
+
+
+def test_the_one_input_with_no_committed_copy_is_the_one_that_is_derived():
+    """`COPIED` and `DERIVED` partition `MATERIALISED`, so neither can quietly grow alone."""
+    assert set(pr.COPIED) | {pr.DERIVED} == set(pr.MATERIALISED)
+    assert pr.DERIVED not in pr.COPIED
+    for suffix in pr.COPIED:
+        source = ("hel1_spotf_finding.canonical.json" if suffix == "_spotf_finding.json"
+                  else f"hel1{suffix}")
+        assert (REF / source).is_file(), f"{suffix} is in COPIED with nothing to copy"
+    assert not (REF / f"hel1{pr.DERIVED}").exists(), (
+        "the masks file is committed now, so it should be copied rather than derived")
+
+
+def test_materialise_refuses_the_derived_input_with_no_plugin_directory(tmp_path):
+    """A caller that asked for the masks file without saying where the port lives.
+
+    Named rather than left as the `TypeError` a `None` would become three frames down inside
+    a nested `drive`.
+    """
+    with pytest.raises(ValueError, match="plugin directory"):
+        pr.materialise(tmp_path, (pr.DERIVED,))
+
+
+def test_the_derived_masks_are_checked_against_the_references_own_digest():
+    """The check is the whole justification for deriving an input, so it is asserted here.
+
+    `derive_masks` reads the expected digest out of the committed manifest rather than holding a
+    copy of it, which is what keeps the two from drifting apart.
+    """
+    assert pr.manifest_digest(pr.DERIVED) == _manifest()[pr.DERIVED]["canonical_sha256"]
+    with pytest.raises(KeyError):
+        pr.manifest_digest("_not_an_output.tif")
 
 
 def test_a_run_directory_with_a_backslash_escape_hazard_round_trips(tmp_path):
     """A directory whose name would break naive JSON escaping, digested the same way."""
     awkward = tmp_path / "run dir"
     awkward.mkdir()
-    pr.materialise(awkward, pr.MATERIALISED)
+    pr.materialise(awkward, pr.COPIED)
     canonical = sr._canonicalise((awkward / "hel1_spotf_finding.json").read_bytes(), awkward)
     assert hashlib.sha256(canonical).hexdigest() == \
         _manifest()["_spotf_finding.json"]["canonical_sha256"]
@@ -434,7 +483,8 @@ def test_batch_mode_is_put_back_when_the_run_finishes(tmp_path, monkeypatch):
 @pytest.mark.parametrize("stage,planted", [
     (1, []),
     (2, ["hel1_mapping.json"]),
-    (3, ["hel1_spotf_finding.json"]),
+    (3, ["hel1_mapping.json", "hel1_spotf_finding.json", "hel1_spotf_masks.tif",
+         "hel1_spotf_spots.csv", "hel1.tif"]),
 ])
 def test_a_stage_gets_only_the_input_it_reads(tmp_path, monkeypatch, stage, planted):
     """**A planted input is some earlier stage's output**, so planting more is scoring it.
@@ -444,12 +494,24 @@ def test_a_stage_gets_only_the_input_it_reads(tmp_path, monkeypatch, stage, plan
     reference's `hel1_mapping.json` scores stage 1's structural row `pass` and its fit row
     `199 of 199` on a fit the port never computed; measured, three green rows out of a
     directory whose only outputs were planted. This is what keeps that unreachable.
+
+    **Stage 3's derivation is stubbed and its own check is not.** The real `derive_masks` runs
+    a port's stage 2 and this file has no port — the synthetic plugin computes nothing, so it
+    would produce no masks file. What is under test here is *which* suffixes land in the
+    directory; that the derived one is the reference's own is
+    `test_the_derived_masks_are_checked_against_the_references_own_digest`'s.
     """
     plugins_dir, log = _stub_install(tmp_path)
     monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
     out = tmp_path / "run"
+    specimen = None
+    if stage == 3:
+        specimen = tmp_path / "specimen.tif"
+        specimen.write_bytes(b"not a TIFF; the stub reads nothing")
+        monkeypatch.setattr(pr, "derive_masks", lambda run, plugins, image:
+                            (run / f"{pr.STEM}{pr.DERIVED}").write_bytes(b"stub"))
 
-    pr.drive(plugins_dir, out, stage=stage)
+    pr.drive(plugins_dir, out, stage=stage, input_image=specimen)
 
     assert sorted(p.name for p in out.iterdir()) == sorted(planted)
     assert [line[0] for line in _lines(log)] == [
@@ -612,28 +674,47 @@ def test_a_stage_that_needs_the_specimen_says_so_when_it_was_not_given_one(
     assert "hel1.tif" in capsys.readouterr().err
 
 
-def test_stage_3_does_not_ask_for_the_specimen(tmp_path, monkeypatch, capsys):
-    """Its two parameters are the finding JSON and a frame count — no image path.
+def test_stage_3_reads_the_specimen_with_no_parameter_naming_it(tmp_path, monkeypatch, capsys):
+    """**The correction #135 made**, and it is a refusal rather than the warning above.
 
-    The converse of the warning above, so it is a check on the stage rather than a constant.
+    Its two dialog fields are the finding JSON and a frame count, which is why #128's driver
+    said stage 3 wanted no image and this test used to assert that. The plugin reads
+    `image name` out of the finding JSON (`smFRETAnalyzer.java:265`) and opens it — and the
+    masks file it also reads has no committed copy, so getting one means running stage 2, which
+    reads the specimen a second time. A command's inputs are not its parameters.
+
+    Fatal rather than warned, because `materialise` cannot start: there is nothing to plant.
     """
-    plugins_dir, log = _stub_install(tmp_path)
-    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
-
-    pr.drive(plugins_dir, tmp_path / "run", stage=3)
-    assert "hel1.tif" not in capsys.readouterr().err
-
-
-def test_the_run_directory_is_printed_so_the_two_halves_compose(tmp_path, monkeypatch,
-                                                                capsys):
-    """`tools/smfret_reference.js` prints its RUN_DIR; `--compare` takes one. So does this."""
     plugins_dir, log = _stub_install(tmp_path)
     monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
     out = tmp_path / "run"
 
-    pr.drive(plugins_dir, out, stage=1)
+    assert pr.drive(plugins_dir, out, stage=3) == 2
 
-    assert str(out) in capsys.readouterr().out
+    message = capsys.readouterr().err
+    assert "--input" in message and "hel1.tif" in message
+    assert not log.exists(), "the row ran, so the refusal came too late to be one"
+    assert not (out / f"{pr.STEM}_spotf_finding.json").exists(), (
+        "the refusal has to happen before anything is planted")
+
+
+def test_the_run_directory_is_printed_once_so_the_two_halves_compose(tmp_path, monkeypatch,
+                                                                     capsys):
+    """`tools/smfret_reference.js` prints its RUN_DIR; `--compare` takes one. So does this.
+
+    **Through `main` rather than `drive`**, which is where #135 moved the line: `--stage 3`
+    derives its masks file by nesting a `drive` of its own, and a `print` inside `drive` put a
+    throwaway scratch directory on stdout beside the real one. One run, one line.
+    """
+    plugins_dir, log = _stub_install(tmp_path)
+    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
+    out = tmp_path / "run"
+    monkeypatch.setattr(sys, "argv", ["smfret_port_run.py", "--plugins", str(plugins_dir),
+                                      "--out", str(out), "--stage", "1"])
+
+    assert pr.main() == 0
+
+    assert capsys.readouterr().out.splitlines() == [str(out)]
 
 
 def test_the_driver_imports_nothing_but_the_standard_library_and_pyfiji():
