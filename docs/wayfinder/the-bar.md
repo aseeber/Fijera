@@ -746,8 +746,11 @@ just as well if half the plane had moved.
 
 ~~Deciding whether `--compare` should say that is [#138](https://github.com/aseeber/PyFiji/issues/138)'s,
 beside the `--per-stage` vocabulary; #125 left the same question in the same place, and it is
-now the same question twice rather than two.~~ **It says it: `reference-noise`, a committed
-prediction on this row in both tables.** The question parked alongside it by
+now the same question twice rather than two.~~ **It says it: `reference-noise`, the committed
+prediction on this row in `smfret-verdict.tsv`.** Not in `smfret-smoke.tsv` — end to end this row
+is downstream of the port's own fit, so its prediction there is `fit-divergence` and the one-voxel
+residue is not what the digest is failing on. Which is the point: a license belongs to a row **in a
+round**. The question parked alongside it by
 [#125](https://github.com/aseeber/PyFiji/issues/125) got its own answer rather than a shared one —
 `display-rescale` — so the two were one question and two answers, which is what §5 could only find
 out by naming both.
@@ -877,9 +880,12 @@ the same kind of red, and that is the whole reason this needed settling rather t
 A bare `fail` would have been the whole story for the `.h5` and thrown the other two away —
 #135's own subsection says so in as many words, *"a `!=` that would pass just as well if half
 the plane had moved"*. So the prediction records **the name of the discriminator that licenses
-the red**, and the `actual` cell keeps carrying the sentence: the digest, the site count, the
-site. Three words, and the bar for a fourth is the one each of these paid — a measurement and a
-citation, not a judgement that a row looks close enough.
+the red**, and `actual` keeps holding what the run produced: a digest on two of the three rows, and
+on the `.h5` the sentence that replaces one, since there is no digest a writer could aim at. The
+*evidence* behind a name — the site, the count, the display maximum — lives where it was measured
+and is cited from the prediction in code, which is the thirty-first caution being obeyed rather
+than worked around. Three words, and the bar for a fourth is the one each of these paid: a
+measurement and a citation, not a judgement that a row looks close enough.
 
 > **The third row is #138's own finding, and the both-ways assertion is what found it.** This
 > subsection was written with two, from a reading of §2's *"the QC image gets no bar of its own"*

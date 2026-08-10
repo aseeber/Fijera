@@ -195,12 +195,12 @@ class Prediction(NamedTuple):
     """What a row is predicted to say, and the citation that licenses the prediction.
 
     `verdict` is `pass`, or **the name of the discriminator** that licenses a red — never a
-    severity. `the-bar.md` §5: the two licensed reds in the per-stage round are not the same
-    kind, and a bare `fail` would have been the whole story for one and thrown the other's
-    analysis away. So the name says which measurement to go and read.
+    severity. `the-bar.md` §5: the licensed reds are not one kind, and a bare `fail` would have
+    been the whole story for the `.h5` and thrown the other two analyses away. So the name says
+    which measurement to go and read.
 
-    The bar for a third prediction is the one these paid: a measurement and a citation, not a
-    judgement that a row looks close enough.
+    The bar for a further prediction is the one each of these paid: a measurement and a citation,
+    not a judgement that a row looks close enough.
     """
 
     verdict: str
@@ -312,28 +312,27 @@ _END_TO_END_PREDICTIONS.update({
 class Round(NamedTuple):
     """One of the two ways a port is judged, and the one committed home its verdict has.
 
-    #139 part 1: the per-stage round is the **bar** — 13 of 15 outputs byte-reachable, because
-    each stage reads what the Java plugin actually read — and the end-to-end round is the
-    **witness**, the only one that can catch an error living in the seam between two stages. One
-    artifact cannot be both: a 23-row green table assembled from three per-stage runs claims the
-    port reproduces the reference while the pipeline was never run whole.
+    #139 part 1: the per-stage round is the **bar**, because each stage reads what the Java plugin
+    actually read, and the end-to-end round is the **witness**, the only one that can catch an
+    error living in the seam between two stages. The module docstring is the whole argument for
+    why one artifact cannot be both.
 
-    So the round decides the layout, the predictions and the file, and **the flag's presence is
-    the mode** — never the directory's contents. #128 established that `--compare` must not read
-    its mode off what it finds, which is the same property that lets it judge a port it may not
-    import.
+    So the round decides the layout, the predictions and the file — and never the directory's
+    contents, per the module docstring's second heading.
+
+    `name` is the value written into the env file and the flag is `--<name>`; one spelling, so a
+    flag string is never mined for a data value.
     """
 
-    flag: str
+    name: str
     per_stage: bool
     table: pathlib.Path
     env: pathlib.Path
     predictions: dict[tuple[int, str, str], Prediction]
 
 
-PER_STAGE = Round("--per-stage", True, VERDICT, VERDICT_ENV, _PER_STAGE_PREDICTIONS)
-END_TO_END = Round("--end-to-end", False, SMOKE, SMOKE_ENV, _END_TO_END_PREDICTIONS)
-ROUNDS = {"per-stage": PER_STAGE, "end-to-end": END_TO_END}
+PER_STAGE = Round("per-stage", True, VERDICT, VERDICT_ENV, _PER_STAGE_PREDICTIONS)
+END_TO_END = Round("end-to-end", False, SMOKE, SMOKE_ENV, _END_TO_END_PREDICTIONS)
 
 
 def agrees(verdict: str, predicted: str) -> bool:
@@ -672,8 +671,12 @@ def compare(port: pathlib.Path, stem: str = "hel1", out=sys.stdout,
     predictions = {} if predictions is None else predictions
     wrote = {suffix: stage for stage, suffix, _why in MANIFEST}
 
-    def found(suffix: str) -> pathlib.Path:
-        """One output, in the directory of the stage that wrote it."""
+    def written(suffix: str) -> pathlib.Path:
+        """Where one output is, which is the directory of the stage that wrote it.
+
+        It may not exist — every caller checks. The name is about the *place*, because that is
+        the whole of what `per_stage` changes.
+        """
         return where[wrote[suffix]] / f"{stem}{suffix}"
 
     manifest = {r["suffix"]: r for r in _tsv(OUT / "output-manifest.tsv")}
@@ -696,13 +699,13 @@ def compare(port: pathlib.Path, stem: str = "hel1", out=sys.stdout,
     # -- tier 1, structural, per stage ---------------------------------------------
     for stage in (1, 2, 3):
         want = [s for st, s, _ in MANIFEST if st == stage]
-        have = [s for s in want if found(s).exists()]
+        have = [s for s in want if written(s).exists()]
         gone = " ".join(s for s in want if s not in have)
         row(stage, "structural", "files", len(have) == len(want),
             f"{len(want)} files", f"{len(have)} files" + (f" (missing {gone})" if gone else ""),
             "the stage's output list")
 
-    mapping_path = found("_mapping.json")
+    mapping_path = written("_mapping.json")
     if mapping_path.exists():
         fit = json.loads(mapping_path.read_text(encoding="utf-8"))
         # The dimensions and the *target* landmarks, which are derivable from the dimensions
@@ -715,7 +718,7 @@ def compare(port: pathlib.Path, stem: str = "hel1", out=sys.stdout,
     else:
         absent(1, "structural", "_mapping.json", "dimensions and the derived target landmarks")
 
-    spots_path = found("_spotf_spots.csv")
+    spots_path = written("_spotf_spots.csv")
     port_spot_count = None
     if spots_path.exists():
         header, port_spot_count = _spots_shape(spots_path)
@@ -727,7 +730,7 @@ def compare(port: pathlib.Path, stem: str = "hel1", out=sys.stdout,
         absent(2, "structural", "_spotf_spots.csv",
                "columns and spot count, against the reference")
 
-    traces_path = found(".traces")
+    traces_path = written(".traces")
     port_molecules = None
     if traces_path.exists():
         frames, port_molecules, body = _traces_shape(traces_path)
@@ -759,7 +762,7 @@ def compare(port: pathlib.Path, stem: str = "hel1", out=sys.stdout,
         if suffix == "_mapping.json":
             continue                        # no bytes to compare — tier 3 is its bar
         expected = manifest[suffix]["canonical_sha256"]
-        path = found(suffix)
+        path = written(suffix)
         if not path.exists():
             absent(stage, "bytes", suffix, "canonical_sha256")
             continue
@@ -833,7 +836,7 @@ def write_table(rows: list[Verdict], label: str, mode: Round, provenance=None) -
         # `mode` and not `round`: the stamp `provenance` carries is keyed `round`, and two
         # values under one key one line apart is `CONTEXT.md`'s ninety-first caution — which
         # this file's own predictions exist to satisfy, and which caught this on its first run.
-        f"mode\t{mode.flag.lstrip('-')}\n"
+        f"mode\t{mode.name}\n"
         f"reference_manifest_sha256\t{_digest((OUT / 'output-manifest.tsv').read_bytes())}\n"
         f"fit_bar\t{FIT_BAR}\n"
         f"rows\t{len(rows)}\n"
@@ -856,10 +859,8 @@ def main() -> int:
                     help="what --compare was pointed at, for the committed env file; the "
                          "tool cannot tell, because a directory of outputs does not say "
                          "what wrote it")
-    # **Required, and never inferred from the directory.** Each round has one committed home and
-    # its own predictions, and a directory of outputs does not say which round produced it — the
-    # same reason `--label` exists. #128 established that a `--compare` reading its mode off the
-    # contents it found would be doing the one thing this tool must not do.
+    # **Required, and never inferred from the directory** — the module docstring's second heading
+    # is the argument, and the refusal below is where it is enforced.
     which = ap.add_mutually_exclusive_group()
     which.add_argument("--per-stage", action="store_true",
                       help="the directory is a root of stage1|stage2|stage3 from one stamped "
