@@ -628,25 +628,24 @@ def test_a_stacks_slice_carries_the_images_palette_and_range():
 def test_the_row_runs_where_three_neighbouring_filters_still_refuse():
     """`RGBStackMerge implements PlugIn`, so ADR 0008's protocol fits and no runner is owed.
 
-    That is the whole difference from `Find Maxima...` (#85), `Tiff...` (#89) and
-    `Gaussian Blur...` (#87), whose arithmetic is *also* built and whose rows all still
-    refuse: those three are `PlugInFilter`s. The contrast is about an interface and not
-    about pixels.
+    That is the whole difference from `Tiff...` (#89) and `Gaussian Blur...` (#87), whose
+    arithmetic is *also* built and whose rows still refuse: both are `PlugInFilter`s. The
+    contrast is about an interface and not about pixels. It named `Find Maxima...` (#85) as a
+    third until #106 wired it — the first `PlugInFilter` row a click can run, and the reason
+    the interface is the difference rather than the whole story.
 
-    `len(MECHANISM_GAPS) == 3` was asserted here as well, and #95 broke it by adding
-    `Multiply...` and `Divide...` — a count copied into a file whose subject is something else,
-    which is `CONTEXT.md`'s thirty-second caution. The number lives in `test_menus.py`'s
-    partition, read off `len()` once.
+    **Two frozen restatements have left this docstring, both for the same reason.**
+    `len(MECHANISM_GAPS) == 3` was asserted here and #95 broke it by adding `Multiply...` and
+    `Divide...`; `set(MECHANISM_GAPS.values())` replaced it and #143 took that out too. A
+    count or a roster copied into a file whose subject is something else is `CONTEXT.md`'s
+    thirty-second caution — the number lives in `test_menus.py`'s partition, read off `len()`
+    once.
     """
     executer._register_builtins()
     factory, arg = executer.COMMANDS["Merge Channels..."]
-    assert factory is rgbm.RGBStackMerge
+    assert factory is rgbm.MENU_COMMAND is rgbm.RGBStackMerge
     assert arg == "", "the props value is a bare class name — color02"
     assert "Merge Channels..." not in executer.MECHANISM_GAPS
-    # Two mechanisms since #106 built `PlugInFilterRunner`: the four rows behind it re-formed
-    # behind `GUI.newNonBlockingDialog` and `ij.io.SaveDialog`.
-    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
-                                                     "ij.io.SaveDialog"}
 
 
 def test_one_arm_refuses_by_name_and_it_names_its_own_class():

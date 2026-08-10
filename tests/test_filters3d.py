@@ -290,21 +290,20 @@ def test_the_five_rows_run_where_three_neighbouring_filters_still_refuse():
 
     The table's *size* used to be asserted here too, and #95 broke it by adding two entries
     that have nothing to do with `Filters3D` — `CONTEXT.md`'s thirty-second caution, on a count
-    copied into a file whose subject is something else. What stays is the part this ticket owns:
-    none of these five is in the table, and every entry that *is* names the same mechanism.
-    `test_menus.py`'s partition owns the number.
+    copied into a file whose subject is something else. **The roster of mechanism names went
+    the same way in #143**, for the same reason one step further out: it was frozen here and in
+    four other files, so a row learning what it waits on broke five tests whose subject was
+    something else. What stays is the part this ticket owns — none of these five rows is in the
+    table — and the registration, which now reads the class out of `MENU_COMMAND` where it used
+    to be typed in `executer._register_builtins`.
     """
-    for label, argument in filters3d.ROWS.items():
+    for label, argument in filters3d.MENU_ROWS.items():
         factory, arg = executer.COMMANDS[label]
-        assert factory is filters3d.Filters3D, label
+        assert factory is filters3d.MENU_COMMAND is filters3d.Filters3D, label
         assert arg == argument, label
         assert label not in executer.MECHANISM_GAPS, label
-    assert set(filters3d.ROWS.values()) == set(filters3d.ARGUMENTS), (
+    assert set(filters3d.MENU_ROWS.values()) == set(filters3d.ARGUMENTS), (
         "every props argument has a dispatch arm and no arm is unreachable")
-    # Two mechanisms since #106 built `PlugInFilterRunner` and the four rows behind it
-    # re-formed behind what each one actually wants next.
-    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
-                                                     "ij.io.SaveDialog"}
 
 
 # ---------------------------------------------------------------------------
@@ -857,7 +856,7 @@ def test_the_dialog_title_is_not_the_menu_label():
     and `ROWS` carries `IJ_Props.txt`'s menu labels, and deriving either from the other
     would be a pun on the word order that `Minimum 3D...`/`3D Minimum` happens to allow.
     """
-    for label, argument in filters3d.ROWS.items():
+    for label, argument in filters3d.MENU_ROWS.items():
         title, _which = filters3d.ARGUMENTS[argument]
         assert title != label
         assert title.startswith("3D ") and label.endswith(" 3D...")

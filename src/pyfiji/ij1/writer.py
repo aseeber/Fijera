@@ -95,3 +95,13 @@ class Writer:
         if method is None:                                         # no `else` at `:42`
             return
         getattr(FileSaver(self.imp), method)()
+
+#: `File ▸ Save As ▸ Tiff...` waits on `ij.io.SaveDialog`, and this is
+#: `executer.MECHANISM_GAPS`' entry for it — declared beside the arm that is built and waiting,
+#: which is #143. It carries no `MENU_COMMAND`: the row is registered by
+#: `executer.register_menu_rows`, so a gap can only ever answer a label ij1's command table has.
+#:
+#: `Writer` is a plain `PlugInFilter`, so a click reaches `Writer.run` — and the no-argument
+#: `saveAsTiff()` needs somewhere to ask for a path. `file_saver.FileSaver.get_path` already names
+#: it; this row is where a user meets it.
+MENU_GAPS = {"Tiff...": "ij.io.SaveDialog"}

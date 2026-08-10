@@ -919,3 +919,13 @@ class GaussianBlur:
         self.pass_ += 1                                               # :316
         if self.pass_ > self.n_passes:                                # :317
             self.pass_ = 1
+
+#: `Process ▸ Filters ▸ Gaussian Blur...` waits on `GUI.newNonBlockingDialog`, and this is
+#: `executer.MECHANISM_GAPS`' entry for it (#143 moved it here from `executer`).
+#:
+#: `showDialog` builds one and refuses there — one step *earlier* than `writer.MENU_GAPS`'
+#: `Tiff...`, because an `ExtendedPlugInFilter`'s dialog comes before its `run`. `MaximumFinder`
+#: could be wired without it precisely because its dialog is an ordinary blocking `GenericDialog`
+#: (`MaximumFinder.java:129`), which is the difference that decided which row #106's tracer bullet
+#: could be.
+MENU_GAPS = {"Gaussian Blur...": "a non-blocking GenericDialog"}

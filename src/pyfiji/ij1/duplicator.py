@@ -1338,3 +1338,24 @@ def create_image_plus(imp, title, source, image_type=None):
 #: `Duplicate Image...` on a bare checkout — which is ADR 0017 §6's tiers applied to a **label**
 #: rather than to a row count, and this is where the second entry would go back.
 BUILT_LABELS = ("Duplicate...",)
+
+#: `Menus.java:183` (`Ctrl+Shift+D`), and **one label lights all three surfaces** (#94): the menu
+#: bar, the ROI popup — whose fifth `image_canvas.ROI_POPUP_ROWS` entry is `Duplicate...` with no
+#: command of its own — and Fiji's image popup, whose row carries the same label. `BUILT_LABELS`
+#: above is where that measurement and its correction are written down.
+#:
+#: `Duplicator implements PlugIn` at a bare class name, so ADR 0008's protocol fits and `run("")`
+#: is the live path.
+#:
+#: **Two clicks raise by name and neither is this class's own arithmetic.** A `RotatedRectRoi`
+#: selection wants `straightenRotatedRect` and four more classes, which ADR 0007 §6 rules out —
+#: unreachable rather than refusing, because PyFiji has no such `Roi` subclass to make. A
+#: non-rectangular selection that hangs off the **edge** does refuse, at `ShapeRoi.and` through
+#: `java.awt.geom.Area` (`:684-687`): six rows of the reference, and ij1's answer for a triangle
+#: is bounds `(-1,1,8,7)`, which is not the arithmetic intersection of anything.
+#:
+#: Every other click, and all four public doors — which is where `ImagePlus.duplicate()` and
+#: `ImagePlus.crop()` live, the two smFRETanalyzer reaches thirteen times — are asserted against
+#: 545 measured rows.
+MENU_ROWS = {label: "" for label in BUILT_LABELS}         # Menus.java:183 · popup06
+MENU_COMMAND = Duplicator

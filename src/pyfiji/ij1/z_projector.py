@@ -718,3 +718,10 @@ class ZProjector:
         """
         prefix = TITLE_PREFIXES[self.method] if 0 <= self.method < 6 else "AVG_"
         return WindowManager.make_unique_name(prefix + self.imp.title)
+
+#: `IJ_Props.txt`'s `stacks12`, and the props file gives it **no argument** — one of the two rows
+#: of the seventeen whose value is a bare class name with nothing in parentheses. So `run("")` is
+#: the live path and `arg == ""` is what gates the `show` (`ZProjector.java:179`): a non-empty
+#: argument means a caller wants the projection without a window.
+MENU_ROWS = {"Z Project...": ""}                          # stacks12
+MENU_COMMAND = ZProjector

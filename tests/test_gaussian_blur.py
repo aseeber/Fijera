@@ -670,12 +670,15 @@ def test_the_row_refuses_at_a_non_blocking_dialog_and_the_class_is_transcribed()
     `GenericDialog` (`MaximumFinder.java:129`), and that is the difference that decided which
     filter could be wired first.
 
-    The set assertion goes with it: the table names **two** mechanisms now, which is what
-    paying one off looks like — the queue re-forms behind the next one rather than emptying.
+    **The roster assertion has gone, and the gap is declared where the class is** (#143). This
+    test asserted `set(MECHANISM_GAPS.values())` — every mechanism any row waits on, in a file
+    about one row — and four others did the same, so #95 adding one entry broke three of them.
+    What this row owns is its own entry, and it now owns the *declaration* too:
+    `gb.MENU_GAPS` is what `executer.MECHANISM_GAPS` collects, so the sentence a user reads is
+    written beside the `showDialog` that refuses.
     """
+    assert gb.MENU_GAPS == {"Gaussian Blur...": "a non-blocking GenericDialog"}
     assert executer.MECHANISM_GAPS["Gaussian Blur..."] == "a non-blocking GenericDialog"
-    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
-                                                     "ij.io.SaveDialog"}
     assert gb.SETUP_FLAGS == (plugin_filter.DOES_ALL | plugin_filter.SUPPORTS_MASKING
                               | plugin_filter.KEEP_PREVIEW) == 0x1000000 | 31 | 64
     assert gb.GaussianBlur().setup("", None) == gb.SETUP_FLAGS

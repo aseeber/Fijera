@@ -134,3 +134,30 @@ class Commands:
             Undo.undo()                                  # :75
         else:
             IJ.no_image()                                # :77
+
+#: The three of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
+#: command table gives it. Registered under only those three for `converter.MENU_ROWS`' reason
+#: inverted: an argument with no branch raises rather than pretending. (The count read 31 in
+#: `executer._register_builtins` until #15 counted the `cmd.equals` chain; this module's docstring
+#: holds that correction and the two beside it.)
+#:
+#: `Undo` is `ij.plugin.Commands("undo")` — `Menus.java:140` is where ij1 says so.
+#:
+#: `Open...` is `Menus.java:112`, and measured rather than assumed: Fiji's own command table maps
+#: the label to `ij.plugin.Commands("open")` and nothing of its own
+#: (`docs/wayfinder/open-dialog-env.tsv`), so the row needs no Fiji special case the way
+#: `File ▸ Import`'s forty-one do.
+#:
+#: `Image...` is `IJ_Props.txt`'s `new01` — `"Image...[n]"` — and #93's. The label reaches
+#: `new NewImage()`, which is `openImage()`: the dialog, then `open`, which refuses at the `show`.
+#: So a click gets as far as building the image and says which line remains. **One row, two
+#: commands**: `Commands.java:19-20` sends the same label to `ij.plugin.HyperStackMaker` when Alt
+#: is held and nothing on screen says so; `Commands.new` refuses that arm by name, and
+#: `IJ.alt_key_down()` is false for every PyFiji gesture, so the fork is unreachable from here
+#: today.
+MENU_ROWS = {
+    "Undo": "undo",                                       # Menus.java:140
+    "Open...": "open",                                    # Menus.java:112 · Ctrl+O
+    "Image...": "new",                                    # new01 · Ctrl+N
+}
+MENU_COMMAND = Commands

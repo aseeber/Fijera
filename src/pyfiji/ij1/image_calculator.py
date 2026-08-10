@@ -531,3 +531,13 @@ class ImageCalculator:
             imp.reset_min_and_max()
         elif plane.dmin is not None and plane.dmax is not None:
             imp.set_display_range(plane.dmin, plane.dmax)
+
+#: `Menus.java:206`, and **the first row that computes new pixels from two images** (#86). A
+#: `PlugIn` with `run(String arg)`, so ADR 0008's protocol fits and no `PlugInFilterRunner` is
+#: needed. The props value is a bare class name, so `run("")` is the live path.
+#:
+#: A click with a **stack** in front raises by name: `calculate`'s menu arm asks `IJ.setupDialog`
+#: for the *Process all N slices?* box, which belongs to `PlugInFilter`. Every other click, and
+#: every `ImageCalculator.run(a, b, options)` call, is asserted against 1040 measured rows.
+MENU_ROWS = {"Image Calculator...": ""}                   # Menus.java:206
+MENU_COMMAND = ImageCalculator

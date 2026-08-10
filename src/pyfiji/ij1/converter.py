@@ -228,3 +228,16 @@ class Converter:
         IJ.show_time(imp, time.monotonic() - start, "")   # :143
         imp.repaint_window()                     # :144
         menus.update_menus()                  # :145
+
+#: `Image ▸ Type`'s nine rows, and **the argument is the label**: `Converter.run` switches on it
+#: (`Converter.java:40`), so the props value repeats what the menu draws.
+#:
+#: All nine are registered even though `BUILT_LABELS` is two. The other seven raise
+#: `NotTranscribed` naming the ij1 method, which is a better answer to a click than a menu row
+#: that does nothing and gives no reason — and `NotBuilt` cannot say it, because the class *is*
+#: transcribed.
+#:
+#: Derived from `LABELS` rather than typed again: a second copy of nine labels is nine places one
+#: can drift, and the drift no test of the registration itself could see.
+MENU_ROWS = {label: label for label in LABELS}
+MENU_COMMAND = Converter

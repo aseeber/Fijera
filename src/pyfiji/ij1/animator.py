@@ -219,3 +219,20 @@ class Animator:
                 # the icon from a thread that is about to be told to stop anyway.
                 return
             image_window.show_slice(imp, slice_no)         # :208
+
+#: `Animator`'s six rows, in the order `IJ_Props.txt` declares them. Two are built; the other four
+#: are registered anyway, for the reason `converter.MENU_ROWS`' seven are — a click that says
+#: *"Not built yet: Set Slice..."* in the status bar beats a menu row that does nothing and gives
+#: no reason.
+#:
+#: **The labels were read off the props file rather than guessed.** `animation_01`'s `[\\]` is a
+#: Java Properties escape, so the label on screen is `Start Animation [\]` with one backslash.
+MENU_ROWS = {
+    "Next Slice [>]": "next",                             # stacks03
+    "Previous Slice [<]": "previous",                     # stacks04
+    "Set Slice...": "set",                                # stacks05
+    "Start Animation [\\]": "start",                      # animation_01
+    "Stop Animation": "stop",                             # animation_02
+    "Animation Options...": "options",                    # animation_03
+}
+MENU_COMMAND = Animator

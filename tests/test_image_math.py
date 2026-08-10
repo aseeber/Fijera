@@ -715,12 +715,17 @@ def test_both_rows_still_refuse_at_the_dialog_where_the_arithmetic_does_not():
     Both values said `"PlugInFilterRunner"` until #106 built it. `GUI.newNonBlockingDialog`
     is what `showDialog` reaches for now, and `IJ.setupDialog`'s *Process all N slices?* box
     is behind it.
+
+    **The two entries are declared in `ij1/image_math.py` as of #143** — `MENU_GAPS` there is
+    what `executer.MECHANISM_GAPS` collects — and the roster assertion that used to follow has
+    gone. It read `set(MECHANISM_GAPS.values())`, every mechanism every row waits on, in a file
+    about two rows; #95 broke three files by adding one entry and #143 unpinned the last five.
     """
     executer._register_builtins()
+    assert image_math.MENU_GAPS == {"Multiply...": "a non-blocking GenericDialog",
+                                    "Divide...": "a non-blocking GenericDialog"}
     for label in ("Multiply...", "Divide..."):
         assert executer.MECHANISM_GAPS[label] == "a non-blocking GenericDialog"
-    assert set(executer.MECHANISM_GAPS.values()) == {"a non-blocking GenericDialog",
-                                                     "ij.io.SaveDialog"}
     # And the other seventeen are not in it, which is the half a class-level rule would break.
     for label in ("Add...", "Subtract...", "Gamma...", "Macro...", "Abs"):
         assert label not in executer.MECHANISM_GAPS, label

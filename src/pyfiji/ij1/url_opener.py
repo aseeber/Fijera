@@ -715,3 +715,23 @@ class URLOpener:
         # is ij1's own comment — *"keeps this class from being GC'd"* — and Python's module
         # object already holds this class for the process's life. A no-op with a citation
         # would be a line that cannot be wrong.
+
+#: The two rows this class answers **outside** `File ▸ Open Samples`, whose 36 are registered by
+#: `executer.register_open_samples` off the command table rather than from a list.
+#:
+#: `Cache Sample Images ` is `Menus.java:116` — the trailing space is the install's own. It is the
+#: one row of `File ▸ Open Samples` that opens no image at all: it fills the sample cache, and
+#: #48's whole difficulty is that this makes its observable empty, which this module's docstring
+#: is where to read. Declared here rather than left to the sample loop, because that loop only
+#: fills gaps; the other three arms of `URLOpener.run` still raise by name.
+#:
+#: `URL...` is `import08` and the **empty** argument — the whole other half of this class
+#: (`:64-105`), which #56 built. The default `arg` is `""`, so this says exactly what ij1's props
+#: value says: `"URL...",ij.plugin.URLOpener`, nothing after the class. It is the second of
+#: `File ▸ Import`'s fifty-three rows to do anything, and the only row anywhere that takes
+#: `Opener.openURL`'s **cold** path — see `opener.open_url`.
+MENU_ROWS = {
+    "Cache Sample Images ": "cache",                      # Menus.java:116
+    "URL...": "",                                         # import08
+}
+MENU_COMMAND = URLOpener

@@ -897,3 +897,17 @@ def _is_inverted_lut(plane) -> bool:
     if palette is None:
         return False
     return lut.Lut(palette).is_inverted()
+
+#: `IJ_Props.txt`'s `color02`, and **the first row of `Image ▸ Color`** (#90). A `PlugIn` at a bare
+#: class name, so `run("")` is the live path — and unlike `filters3d.MENU_ROWS`' five it takes ADR
+#: 0008's protocol with nothing in parentheses at all.
+#:
+#: **Which clicks refuse, and at what, is this module's own prose and not this comment's.** The
+#: registration comment in `executer._register_builtins` named three arms and one of them —
+#: `ij.plugin.Duplicator` for the same `ImagePlus` chosen twice — went live in #94 without the
+#: comment moving. A census beside the registration is a census in the wrong file.
+#:
+#: Every click that does merge, and every `RGBStackMerge.mergeChannels(images, keep)` call — which
+#: is the one smFRETanalyzer makes — is asserted against 102 measured rows.
+MENU_ROWS = {"Merge Channels...": ""}                     # color02
+MENU_COMMAND = RGBStackMerge

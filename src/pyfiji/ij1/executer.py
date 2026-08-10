@@ -98,7 +98,9 @@ rather than restating the number.
 """
 from __future__ import annotations
 
+import importlib
 import os
+import pkgutil
 import threading
 import traceback
 
@@ -905,29 +907,20 @@ REFUSALS = (NotBuilt, NeedsMechanism, NotIj1)
 #: `CONTEXT.md`'s thirty-second caution again, on a pointer rather than a count.
 OPEN_SAMPLES_GAPS: dict[str, str] = {}
 
-#: **`Find Maxima...` has left, and the other four have been re-pointed** (#106).
+#: **EMPTY HERE, AND FILLED BY THE WALK** — every entry comes out of the `MENU_GAPS` of the
+#: module that owns the row's class, and #143 is why. This dictionary was typed out in this
+#: file, so a ticket that had a mechanism to name edited a hunk every other ticket also
+#: edited; the entries now live beside the arm that is built and waiting, which is also the
+#: only place a reader can check the claim. `writer.py` names `Tiff...`'s,
+#: `gaussian_blur.py` names `Gaussian Blur...`'s, and `image_math.py` names the two
+#: `Process ▸ Math` rows'. See `MENU_ROWS` for the contract and `_register_command_modules`
+#: for the collection.
 #:
-#: `PlugInFilterRunner` is built, so *"you are waiting on PlugInFilterRunner"* stopped being
-#: true of any of the five on the same day it stopped being true of the first. What each of
-#: the four now waits on is one step further in and is a different mechanism per class,
-#: which is the shape ADR 0014 predicted for a mechanism being paid: the queue behind it
-#: does not empty, it re-forms behind the next one.
-#:
-#: * **`Tiff...`** waits on `ij.io.SaveDialog`. `Writer` is a plain `PlugInFilter`, so a
-#:   click now reaches `Writer.run` — and the no-argument `saveAsTiff()` needs somewhere to
-#:   ask for a path. `FileSaver.get_path` already names it; this row is where a user meets
-#:   it.
-#: * **`Gaussian Blur...`**, **`Multiply...`** and **`Divide...`** wait on
-#:   `GUI.newNonBlockingDialog`. All three `showDialog`s build one, and all three refuse
-#:   there — one step *earlier* than `Tiff...`, because an `ExtendedPlugInFilter`'s dialog
-#:   comes before its `run`. `MaximumFinder` could be wired without it precisely because its
-#:   dialog is an ordinary blocking `GenericDialog` (`MaximumFinder.java:129`), which is the
-#:   difference that decided which row #106's tracer bullet could be.
-#:
-#: So the table now names **two** mechanisms where it named one, and the count of rows
-#: waiting is unchanged at four. Read that as the honest arithmetic of paying a mechanism
-#: off: 105 rows were never going to work the day the runner landed, and the one that did is
-#: the one whose remaining gaps were all already built.
+#: **Read the count off `len()` and the mechanisms off `.values()`, never off a sentence.**
+#: Five test files asserted `set(MECHANISM_GAPS.values())` or `len(...) == 3`; #95 added one
+#: entry and broke three of them, and #143 unpinned the rest. That is `OPEN_SAMPLES_GAPS`'
+#: lesson on the same page — a census copied into a file that does not own it moves only
+#: when somebody remembers.
 #:
 #: WHAT THE TABLE IS FOR, WHICH HAS NOT CHANGED
 #: --------------------------------------------
@@ -947,15 +940,17 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: answering `NotBuilt` with the class name, which is true of them — the class is where the
 #: work would go and it has not been done.
 #:
-#: `Divide...` is here because `ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind
-#: one guard: the same arithmetic, so refusing it would have been ADR 0018's lie about a
-#: class PyFiji has. #95 asked for one row and two fell out of three lines.
-MECHANISM_GAPS: dict[str, str] = {
-    "Tiff...": "ij.io.SaveDialog",
-    "Gaussian Blur...": "a non-blocking GenericDialog",
-    "Multiply...": "a non-blocking GenericDialog",
-    "Divide...": "a non-blocking GenericDialog",
-}
+#: **The rows are still registered by `register_menu_rows`, not by the walk**, and that is
+#: deliberate: a mechanism gap is only ever an answer to a row ij1's command table actually
+#: has, so it goes through the same `label in COMMANDS` guard every other refusal does. The
+#: walk fills the table; the loop decides which of its labels reach a menu.
+#:
+#: `PlugInFilterRunner` is built, so *"you are waiting on PlugInFilterRunner"* stopped being
+#: true of all five of #95's rows on the same day it stopped being true of the first. What
+#: each of the four now waits on is one step further in and is a different mechanism per
+#: class, which is the shape ADR 0014 predicted for a mechanism being paid: the queue behind
+#: it does not empty, it re-forms behind the next one.
+MECHANISM_GAPS: dict[str, str] = {}
 
 #: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
 #: landed by #49 (the first), #50 (the next ten) and #52 (the five composites). Every one
@@ -1076,231 +1071,158 @@ FIJI_SAMPLE_ROWS = {
 }
 
 
-def _register_builtins():
-    """The commands PyFiji has. One line per menu row, which is the point.
+#: **The registration contract, and the whole of it.** A module of this package puts rows in
+#: the menu by declaring these names at module level; `_register_command_modules` reads them
+#: off every module there is, and nothing anywhere names a module.
+#:
+#: * `MENU_ROWS` is `label -> argument` — the rows this module's command answers, keyed by the
+#:   label ij1's command table draws and valued by the argument its `IJ_Props.txt` entry
+#:   carries in parentheses. A bare class name in the props file is an argument of `""`, which
+#:   is `run("")` being the live path and not a placeholder.
+#: * `MENU_COMMAND` is the class those labels run. A separate name rather than a third field
+#:   per row, because the class is the **module's own**: a table naming somebody else's
+#:   command is a table in the wrong file, and one name per module is what makes that visible
+#:   at a glance instead of once per row.
+#: * `MENU_GAPS` is `label -> mechanism`, and takes no class at all — see `MECHANISM_GAPS`.
+#:
+#: Held as a tuple so that `tests/test_command_registry.py` can walk the whole of `src/pyfiji`
+#: for these names and fail on one declared where the walk does not look. A contract only two
+#: files can spell is a contract that goes stale in the third.
+ROW_DECLARATIONS = ("MENU_ROWS", "MENU_COMMAND", "MENU_GAPS")
 
-    `Converter` is registered under all nine of its labels even though only
-    `8-bit` is transcribed: the other eight raise `NotTranscribed` naming the ij1
-    method, which is a better answer to a click than a menu row that does nothing
-    and gives no reason.
 
-    `Edit ▸ Undo` is `ij.plugin.Commands("undo")` — `Menus.java:140` is where ij1
-    says so. Registered under only that one of `Commands`' **eleven** arguments, for
-    the same reason: an argument with no branch raises rather than pretending. (The
-    count read 31 here until #15 counted the `cmd.equals` chain; `ij1/commands.py`
-    holds the correction and the two others beside it.)
+class MisdeclaredRows(RuntimeError):
+    """A module declared rows the walk cannot register, or a label two modules both claim.
+
+    **Not a `NotTranscribed`**: ADR 0018's three refusal classes are promises a *row* makes
+    to a user, and this is a promise a *module* broke to the registry. It is raised while
+    this module is being imported, so it fails the process rather than one click — which is
+    the point, because both shapes it catches are otherwise silent. `MENU_ROWS` without a
+    `MENU_COMMAND` registers nothing at all, and a second claim on a label used to be a
+    dictionary write that won.
     """
-    from pyfiji.ij1 import duplicator, menus, url_opener
-    from pyfiji.ij1.animator import Animator
-    from pyfiji.ij1.commands import Commands
-    from pyfiji.ij1.concatenator import Concatenator
-    from pyfiji.ij1.converter import LABELS, Converter
-    from pyfiji.ij1.duplicator import Duplicator
-    from pyfiji.ij1.filters3d import ROWS as FILTERS_3D
-    from pyfiji.ij1.filters3d import Filters3D
-    from pyfiji.ij1.folder_opener import FolderOpener
-    from pyfiji.ij1.image_calculator import ImageCalculator
-    from pyfiji.ij1.maximum_finder import MaximumFinder
-    from pyfiji.ij1.rgb_stack_merge import RGBStackMerge
-    from pyfiji.ij1.url_opener import URLOpener
-    from pyfiji.ij1.z_projector import ZProjector
 
-    for label in LABELS:
-        register(label, Converter, label)
-    register("Undo", Commands, "undo")               # Menus.java:140
-    # `Animator`'s six rows, in the order `IJ_Props.txt` declares them. Two are
-    # built. The other four are registered anyway, for the reason `Converter`'s
-    # eight are: a click that says *"Not built yet: Set Slice..."* in the status bar
-    # beats a menu row that does nothing and gives no reason. Labels taken from the
-    # props file rather than typed — `animation_01`'s `[\\]` is a Java Properties
-    # escape, so the label on screen is `Start Animation [\]` with one backslash.
-    register("Next Slice [>]", Animator, "next")           # stacks03
-    register("Previous Slice [<]", Animator, "previous")   # stacks04
-    register("Set Slice...", Animator, "set")              # stacks05
-    register("Start Animation [\\]", Animator, "start")    # animation_01
-    register("Stop Animation", Animator, "stop")           # animation_02
-    register("Animation Options...", Animator, "options")  # animation_03
-    # `stacks12`, and `IJ_Props.txt` gives it **no argument** — the one row of the
-    # seventeen whose props value is a bare class name with nothing in parentheses.
-    # So `run("")` is the live path and `arg == ""` is what gates the `show`
-    # (`ZProjector.java:179`); a non-empty argument means a caller wants the
-    # projection without a window.
-    register("Z Project...", ZProjector)                   # stacks12
-    # `import01`, and the second command whose props value is a bare class name. Its
-    # dialog is built and answered; `run` then refuses at the opening (#40), which is
-    # `FolderOpener.run`'s own boundary and what #41 replaces.
-    #
-    # **And it is in the menu as of #41**, which measured the submenu #40 had to
-    # leave empty: `File ▸ Import` has **53** rows in Fiji, ij1's twelve and
-    # forty-one of Fiji's own (`docs/wayfinder/import-menu.tsv`). So this row is now
-    # reachable by click as well as by `IJ.run` and Ctrl+L, and it is the only one of
-    # the fifty-three that does anything.
-    register("Image Sequence...", FolderOpener)            # import01
-    # `Menus.java:116`, and the third command whose props value carries an argument
-    # rather than a bare class name. It is the one row of `File ▸ Open Samples` that
-    # opens no image at all: it fills the sample cache, and #48's whole difficulty is
-    # that this makes its observable empty — see `url_opener`'s docstring.
-    #
-    # Registered here rather than falling into the refusal loop below, which is what it
-    # did after #47: the loop only fills gaps, so this line is what takes the row out of
-    # `NotBuilt`'s hands. The other three arms of `URLOpener.run` still raise by name.
-    register("Cache Sample Images ", URLOpener, "cache")   # Menus.java:116
-    # `import08`, and the **empty** argument — the whole other half of `URLOpener`
-    # (`:64-105`), which #56 built. The default `arg` is `""`, so this line says the same
-    # thing ij1's props value does: `"URL...",ij.plugin.URLOpener` with nothing after the
-    # class. It is the second of the fifty-three `File ▸ Import` rows to do anything, and
-    # the only row anywhere that takes `Opener.openURL`'s **cold** path — see
-    # `opener.open_url`.
-    register("URL...", URLOpener)                          # import08
-    # `Menus.java:112` — `File ▸ Open... ^O`, and the second of `Commands`' eleven
-    # arguments to be built. Measured rather than assumed: Fiji's own command table maps
-    # this label to `ij.plugin.Commands("open")` and nothing of its own
-    # (`docs/wayfinder/open-dialog-env.tsv`), so the row needs no Fiji special case the
-    # way `File ▸ Import`'s forty-one do.
-    register("Open...", Commands, "open")                  # Menus.java:112
-    # `IJ_Props.txt`'s `new01` — `"Image...[n]"`, `ij.plugin.Commands("new")`, `Ctrl+N` — and
-    # the **third** of `Commands`' eleven arguments to be built (#93). The label reaches
-    # `new NewImage()`, which is `openImage()`: the dialog, then `open`, which refuses at the
-    # `show`. So a click gets as far as building the image and says which line remains.
-    #
-    # **One row, two commands.** `Commands.java:19-20` sends the same label to
-    # `ij.plugin.HyperStackMaker` when Alt is held, and nothing on screen says so;
-    # `Commands.new` refuses that arm by name. `IJ.alt_key_down()` is false for every PyFiji
-    # gesture, so the fork is unreachable from here today.
-    #
-    # It is also the row whose *mechanism* three smFRET call sites already use without it:
-    # `IJ.createImage(title, "16-bit black", w, h, 1)` is a separate static onto the same
-    # class (`IJ.java:2297-2322`), which is why #93's build produced `ij.gui.NewImage` — a
-    # class no row's `klass` column names.
-    register("Image...", Commands, "new")                  # new01 · Ctrl+N
-    # `Menus.java:206`, and the **first row that computes new pixels from two images**
-    # (#86). A `PlugIn` with `run(String arg)`, so ADR 0008's protocol fits and no
-    # `PlugInFilterRunner` is needed — unlike `Find Maxima...`, whose arithmetic is built
-    # and whose row still refuses for want of one (#85, #106). The props value is a bare
-    # class name with no argument, so `run("")` is the live path.
-    #
-    # A click with a **stack** in front raises by name: `calculate`'s menu arm asks
-    # `IJ.setupDialog` for the *Process all N slices?* box, which belongs to
-    # `PlugInFilter`. Every other click, and every `ImageCalculator.run(a, b, options)`
-    # call, is asserted against 1040 measured rows.
-    register("Image Calculator...", ImageCalculator)        # Menus.java:206
-    # `IJ_Props.txt`'s `filters12` to `filters16`, and **the first rows of
-    # `Process ▸ Filters` that a click reaches end to end** (#88). One class at five
-    # arguments, and the label-to-argument table lives in `filters3d.ROWS` rather than
-    # here: written twice, a typo in the second copy would run the *wrong statistic* under
-    # the right label, which no test of the registration itself could see. Same discipline
-    # as `File ▸ Open Samples`, whose argument comes out of the command table.
-    #
-    # `Filters3D implements PlugIn`, so ADR 0008's protocol fits and no
-    # `PlugInFilterRunner` is owed: unlike `Find Maxima...`, `Tiff...` and
-    # `Gaussian Blur...`, whose arithmetic is also built and whose rows all still refuse
-    # (`MECHANISM_GAPS`). The props values carry an argument in parentheses, so `run("")`
-    # is not the live path here — `run("mean")` is.
-    #
-    # A click on a **hyperstack with more than one channel** raises by name:
-    # `filterHyperstack` needs `ChannelSplitter.split`, whose non-RGB branch runs a
-    # `HyperStackReducer`. #88 named `RGBStackMerge.mergeHyperstacks` as the other half of
-    # that refusal; #90 built it, and the row below is the same class. Every other click,
-    # and every `Filters3D.filter(stack, ...)` call, is asserted against 732 measured
-    # rows.
-    for label, argument in FILTERS_3D.items():
-        register(label, Filters3D, argument)            # filters12-filters16
-    # `IJ_Props.txt`'s `color02`, and **the first row of `Image ▸ Color`** (#90). A `PlugIn`
-    # with a bare class name and no argument, so `run("")` is the live path — and unlike the
-    # five rows above it takes ADR 0008's protocol with nothing in parentheses at all.
-    #
-    # Three clicks raise by name rather than merging, each at a class this ticket did not
-    # build: an RGB source with a channel past C3 wants `ZProjector.doRGBProjection`, four
-    # or more channels on a single plane want `ImagePlus.flatten`, and the same `ImagePlus`
-    # chosen twice wants `ij.plugin.Duplicator` (#94). A **macro** click raises too, because
-    # `mergeStacks`' macro arm rewrites its own option keys. Every other click, and every
-    # `RGBStackMerge.mergeChannels(images, keep)` call — which is the one smFRETanalyzer
-    # makes — is asserted against 102 measured rows.
-    register("Merge Channels...", RGBStackMerge)             # color02
 
-    # `IJ_Props.txt`'s `tools_02` (#91), and the **first row of `Image ▸ Stacks ▸ Tools `**
-    # a click can run — note the double space, which is the install's own and which
-    # `command-inventory.tsv` measured. Another `PlugIn` at a bare class name, so `run("")`
-    # is the live path and no `PlugInFilterRunner` is owed; `MECHANISM_GAPS` stays at three.
-    #
-    # Nothing here raises by name. `Concatenator`'s one unbuilt method is
-    # `itemStateChanged`, which adjusts the dialog's own `Choice` widgets — and the wiring
-    # that would call it is **omitted rather than refused**, because both of the states it
-    # maintains are ones the selection loop ignores (see `concatenator.show_dialog`). So a
-    # click and a macro both reach a real concatenation, and the `concatenate(imp1, imp2,
-    # false)` call `smFRETSpotFinder` makes is asserted against 123 measured rows.
-    register("Concatenate...", Concatenator)                 # tools_02
+def command_modules():
+    """Every module of `pyfiji.ij1`, imported, in name order.
 
-    # `Menus.java:196`, no argument — and **the first `PlugInFilter` row a click can run**
-    # (#106). Everything before it on this list is a `PlugIn`, so `Executer.run` called
-    # `plugin.run(arg)` and there was nothing else to call; this row takes `IJ.runPlugIn`'s
-    # other arm and goes through `PlugInFilterRunner`, which `is_filter` decides by asking
-    # for `setup`.
-    #
-    # **Two of the six output types refuse, and one of them is the dialog's default.**
-    # `Point Selection` wants an `ij.gui.PointRoi` and `Count`/`List` a **displayed**
-    # `ij.measure.ResultsTable` — the format is `results_table.py` as of #122, and what
-    # is still absent is `Analyzer`'s process-wide table and `rt.show("Results")`, which
-    # ADR 0020's #96 addendum leaves in map #77's fog; `dialogOutputType` starts at
-    # `POINT_SELECTION` (`MaximumFinder.java:65`), so a first click with the dialog untouched
-    # asks for the one output the row cannot draw. `Segmented Particles` wants the watershed
-    # half #85 named. `Single Points` and `Maxima Within Tolerance` open a maxima mask, which
-    # is what #106's tracer bullet is, and every one of the four refusals says which class it
-    # wants.
-    #
-    # The whole click — the type gate, the lock, the dialog, the mask, the output's title,
-    # its LUT under `Prefs.blackBackground`, and its calibration — is asserted against
-    # `docs/wayfinder/pfr-reference.tsv`; the maxima themselves against
-    # `find-maxima-reference.tsv`'s 1472 rows (#85).
-    register("Find Maxima...", MaximumFinder)                # Menus.java:196
+    **A walk and not a list**, which is the whole of
+    [#143](https://github.com/aseeber/PyFiji/issues/143). `_register_builtins` used to hold
+    one `register(...)` call per row above a fifteen-line sorted import block, and `git log
+    -L` priced that shape: 27 of this file's 45 commits inside that one function, 13 inside
+    that one block. Two tickets each adding a row edited the same two hunks, so git's
+    three-way merge conflicted on both, every time, by construction. Walking means a ticket
+    adds a **file** — its own — and touches no line another ticket is in.
 
-    # `Menus.java:183` (`Ctrl+Shift+D`), and **one label lights all three surfaces** (#94):
-    # the menu bar, the ROI popup — whose fifth `ROI_POPUP_ROWS` entry is `Duplicate...` with
-    # no command of its own — and Fiji's image popup, whose row carries the same label.
-    #
-    # It was two labels for an afternoon. `IJ_Props.txt`'s `popup06` is `Duplicate Image...`,
-    # so bare ij1 does draw that; Fiji's `MacroInstaller` rebuilds the popup and does not, and
-    # `command_survey.py --check` failed on the registration for exactly the right reason —
-    # a label Fiji has nowhere, on none of the three surfaces. `BUILT_LABELS` carries the
-    # measurement and the tier the second entry would come back at.
-    #
-    # `Duplicator implements PlugIn` at a bare class name, so ADR 0008's protocol fits and
-    # `run("")` is the live path; `MECHANISM_GAPS` stays at three.
-    #
-    # **Two clicks raise by name and neither is `Duplicator`'s own arithmetic.** A
-    # `RotatedRectRoi` selection wants `straightenRotatedRect` and four more classes, which
-    # ADR 0007 §6 rules out — unreachable rather than refusing, because PyFiji has no such
-    # `Roi` subclass to make. A non-rectangular selection that hangs off the **edge** does
-    # refuse, at `ShapeRoi.and` through `java.awt.geom.Area` (`:684-687`): six rows of the
-    # reference, and ij1's answer for a triangle is bounds `(-1,1,8,7)`, which is not the
-    # arithmetic intersection of anything.
-    #
-    # Every other click, and all four public doors — which is where `ImagePlus.duplicate()`
-    # and `ImagePlus.crop()` live, the two smFRETanalyzer reaches thirteen times — are
-    # asserted against 545 measured rows.
-    for label in duplicator.BUILT_LABELS:
-        register(label, Duplicator)                          # Menus.java:183 · popup06
+    The shape is `tests/test_provenance.py`'s, which walks the same tree to read every
+    module's provenance declaration. The difference is that this one **imports** rather than
+    parsing, because what it reads is a value and not a docstring.
 
+    **The imports are already paid**, which is measured and not assumed: importing this module
+    alone pulled 56 of the 78 in through `Executer`'s own dependencies before the walk
+    existed, and cold, the whole package costs the same 0.23 s that `executer` alone did. So
+    the merge property is not bought with start-up time.
+
+    Sorted by name, so registration order is the same on every filesystem. Order is not
+    supposed to matter — a label has one owner and `_claim` is what says so — and sorting is
+    what makes the error message reproducible when it does not.
+    """
+    from pyfiji import ij1
+    found = sorted(pkgutil.iter_modules(ij1.__path__), key=lambda entry: entry.name)
+    return [importlib.import_module("pyfiji.ij1." + entry.name) for entry in found]
+
+
+def _claim(claimed, label, module):
+    """One label, one owning module — or `MisdeclaredRows` naming both.
+
+    `register` is a dictionary write and always was, so two modules claiming one label used
+    to be a silent last-one-wins whose outcome depended on `command_modules`' sort. Nothing
+    claims a label twice today; this is what makes that a fact rather than a habit.
+    """
+    owner = claimed.get(label)
+    if owner is not None:
+        raise MisdeclaredRows(
+            f"{module.__name__} and {owner} both declare {label!r}; a label has one owner")
+    claimed[label] = module.__name__
+
+
+def _register_module(module, claimed):
+    """Read one module's `ROW_DECLARATIONS` and register what they say.
+
+    Gaps first, then rows, which costs nothing: no module declares a label in both, and
+    `_claim` is what would catch it if one did.
+    """
+    for label, mechanism in (getattr(module, "MENU_GAPS", None) or {}).items():
+        _claim(claimed, label, module)
+        MECHANISM_GAPS[label] = mechanism
+    rows = getattr(module, "MENU_ROWS", None)
+    if rows is None:
+        return
+    command = getattr(module, "MENU_COMMAND", None)
+    if command is None:
+        raise MisdeclaredRows(
+            f"{module.__name__} declares MENU_ROWS and no MENU_COMMAND, so the walk would "
+            f"discover its rows and register none of them")
+    for label, argument in rows.items():
+        _claim(claimed, label, module)
+        register(label, command, argument)
+
+
+def _register_command_modules():
+    """Every row a module claims, and every mechanism gap a module names.
+
+    Returns the `label -> module` map it built, which is the only report of *who* registered
+    what: `COMMANDS` records the class and the argument, and a refusal class like `NotBuilt`
+    answers hundreds of rows out of one module, so the class cannot say where a row came
+    from. `tests/test_command_registry.py` reads this.
+    """
+    claimed: dict[str, str] = {}
+    for module in command_modules():
+        _register_module(module, claimed)
+    return claimed
+
+
+def register_open_samples():
+    """`File ▸ Open Samples` — one class at one argument per row, read off the command table.
+
+    A function of its own rather than a block inside `_register_builtins`, and **callable more
+    than once** for `register_menu_rows`' reason and by its rule: every branch below is guarded
+    by `label in COMMANDS`, so a second call over a table an install has grown adds the new
+    rows and touches none of the old. What splitting it out buys is that the funnel closed —
+    see `_register_builtins` — and that an `Open Samples` ticket edits this function and the
+    two tables above it, which is nowhere another ticket goes.
+
+    It stays here, and not in `url_opener` where the rows belong, because
+    `OPEN_SAMPLES_BUILT` and `OPEN_SAMPLES_GAPS` are addressed as `executer.*` by fifteen
+    other files. #143 measured that move at 13 commits of churn against the 40 in the
+    function and the import block, and took the 40.
+    """
     # `File ▸ Open Samples` — 37 of its 42 leaves, and the submenu that needed a
     # second refusal (#47). Every one of the 37 is `ij.plugin.URLOpener` at a
     # different argument, and **after #50 this one loop decides all three outcomes**:
-    # the eleven rows of `OPEN_SAMPLES_BUILT` open an image, the 25 in
-    # `OPEN_SAMPLES_GAPS` name PyFiji's own missing decoder, and nothing is left over.
+    # `OPEN_SAMPLES_BUILT`'s rows open an image, `OPEN_SAMPLES_GAPS`' name PyFiji's own
+    # missing decoder, and nothing is left over. The counts were written here as eleven and
+    # 25 and were 36 and 0 by the time #143 moved the block — read them off `len()`, which
+    # is what both tables' own docstrings say and what `CONTEXT.md`'s thirty-second caution
+    # is about.
     # `NotBuilt` is now unreachable *through this submenu*, which is #45's whole shape —
     # it stays in the loop because the loop is what says so, and because a row Fiji adds
     # tomorrow would land there rather than silently opening nothing.
     #
     # Two sources, because the submenu has two: thirty rows from the props loop and six
-    # measured off the running Fiji (`FIJI_SAMPLE_ROWS` below). `Cache Sample Images ` is
-    # in neither — it is `Menus.java:116` and registered by name above. The five `.ijm`
-    # macro rows are in neither either: their command-table entry names a macro file
-    # rather than a class, so they are labelled, enabled and silent.
+    # measured off the running Fiji (`FIJI_SAMPLE_ROWS` above). `Cache Sample Images ` is
+    # in neither — it is `Menus.java:116`, and `url_opener.MENU_ROWS` is where it is
+    # registered, which the guard below is what makes safe. The five `.ijm` macro rows are
+    # in neither either: their command-table entry names a macro file rather than a class,
+    # so they are labelled, enabled and silent.
     #
     # The argument comes out of the command table through `sample_name`, not out of a
     # list written here. That is the point of doing it in the loop: the eleven arguments
     # would otherwise be transcribed twice, and a typo in the second copy would open a
     # *different sample* under the right label — the one kind of drift no test of the
     # registration itself could see.
+    from pyfiji.ij1 import menus, url_opener
+    from pyfiji.ij1.url_opener import URLOpener
     open_samples = dict(menus.props_commands("Open Samples"))
     open_samples.update(FIJI_SAMPLE_ROWS)
     for label, ij1_class in open_samples.items():
@@ -1315,36 +1237,24 @@ def _register_builtins():
         else:
             register(label, NeedsMechanism, gap)
 
-    # Every remaining row of the `Image ▸ Stacks` tree and of `File ▸ Import` that
-    # ij1 names a class for, refused **by that name** — see `NotBuilt` for why this
-    # rather than ten modules or thirty silent rows. Registered **last and only into
-    # gaps**, so the six `Animator` rows, `Z Project...` and `Image Sequence...`
-    # above keep their own registrations: theirs name the unbuilt *branch*
-    # (`Animator.run`'s `set` arm) where this can only name the class, which is the
-    # more useful of the two messages.
-    #
-    # **Every row of the whole tree, as of #68** — `menus.get_commands()` is
-    # `Menus.getCommands()`, the flat label-keyed table `addMenuBar` fills, so this loop
-    # is *"refuse by name whatever ij1 names a class for and PyFiji has not built"* with
-    # no list of submenus in it. It used to name four (`Import`, `Stacks`, `Animation_`,
-    # `Tools_`) and reach them through `menus.props_commands`, which meant a row in any
-    # other submenu was labelled, enabled and **silent** — the shape #39 found
-    # `Edit ▸ Undo` in and the reason the sweep test exists. That class of gap is now
-    # closed by construction rather than one submenu at a time.
-    #
-    # A row ij1 names no class for is **not** silent, and `else_branch` is why: the LUTs, the
-    # recent paths, the examples and the macro rows are answered by four rungs of
-    # `Executer.runCommand`'s own ladder, none of which needs a table entry. What was left
-    # was `Process ▸ Repeat Command`, added with `addItem` — and as of #113 nothing is: it is
-    # answered *earlier* than this loop or that ladder, in the click constructor, so it is
-    # the one row neither of them has to have an opinion about. See `Executer.start`.
-    #
-    # **The jar rows branch here as of #69.** `menus.get_jar_file_for_menu_entry` is
-    # `Menus.getJarFileForMenuEntry` — the same oracle `command-inventory.tsv`'s `jar`
-    # column was measured through — and a row it names a jar for whose class is **not**
-    # `ij.*` gets `NotIj1` and the jar's base name. A row it names a jar for whose class
-    # *is* `ij.*` stays `NotBuilt`, because six of the 383 are exactly that and four of
-    # them already run. See `NotIj1` on why the branch is on the namespace.
+
+def _register_builtins():
+    """The commands PyFiji has — and **not one of them is named here**, which is #143.
+
+    Three calls, in an order that is load-bearing:
+
+    1. `_register_command_modules`, every row a module claims and every gap one names.
+    2. `register_open_samples`, which needs step 1 to have claimed `Cache Sample Images `
+       already: that row is `Menus.java:116` and fills the sample cache rather than opening a
+       sample, so the loop's `label in COMMANDS` guard is what keeps it out of the sample arm.
+    3. `register_menu_rows`, refusing by name everything left — including the labels step 1
+       put in `MECHANISM_GAPS`, which is where those rows get registered.
+
+    **A row added after this is a row nothing reaches**, so nothing may be added after it:
+    `tests/test_command_registry.py` asserts this function's body holds no label at all.
+    """
+    _register_command_modules()
+    register_open_samples()
     register_menu_rows()
 
 
