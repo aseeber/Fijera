@@ -94,8 +94,13 @@ def test_the_base_is_not_a_bare_runtime_error():
     assert BASE is not RuntimeError and BASE is not NotImplementedError
 
 
-def test_the_base_is_defined_in_shortfall_and_the_ten_narrowings_are_the_only_others():
-    """#118: one class, defined once, and ten subclasses that each narrow the sentence.
+def test_the_base_is_defined_in_shortfall_and_the_eleven_narrowings_are_the_only_others():
+    """#118: one class, defined once, and eleven subclasses that each narrow the sentence.
+
+    Ten until #123, whose `roi_encoder` is the eleventh — and it is the one pair where
+    both halves of a format narrow it separately, because *reading a file PyFiji cannot
+    represent* and *writing a `Roi` PyFiji cannot serialise* are different problems with
+    different fixes.
 
     That the module it lives in is *about* the shortfall is two other tests' —
     `test_the_home_imports_nothing_from_the_package` below, and `test_provenance.py`'s
@@ -114,8 +119,9 @@ def test_the_base_is_defined_in_shortfall_and_the_ten_narrowings_are_the_only_ot
                 if cls.__module__ == f"pyfiji.ij1.{m}" and cls is not BASE]
     assert sorted(defining) == [
         "concatenator", "dicom", "filters3d", "gaussian_blur", "maximum_finder",
-        "opener", "pgm_reader", "rgb_stack_merge", "roi_decoder", "text_roi"], (
-        "the only modules that may define a `NotTranscribed` of their own are the ten "
+        "opener", "pgm_reader", "rgb_stack_merge", "roi_decoder", "roi_encoder",
+        "text_roi"], (
+        "the only modules that may define a `NotTranscribed` of their own are the eleven "
         "that narrow the sentence; everything else binds the base")
 
 

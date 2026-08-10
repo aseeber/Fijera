@@ -2804,3 +2804,42 @@ green row that nobody has a reason to doubt.
 The general form, which is why this is not only about that tool: when an oracle's isolation
 from its subject is the thing that makes it trustworthy, that isolation is also what stops it
 policing its own inputs. Count what the harness put in the room before reading the score.
+
+**The eighty-third caution: a census of a program's own calls cannot see what its host calls
+on its behalf, and the invisible one can block a whole stage.**
+[#123](https://github.com/aseeber/PyFiji/issues/123).
+[#78](https://github.com/aseeber/PyFiji/issues/78) enumerated every ij1 class smFRETanalyzer
+names — 159 call sites, 44 APIs — and `ij.io.RoiEncoder` is in **none** of them, because the
+plugin never names it. `FileSaver` calls it, at `FileSaver.java:117-118`. It nonetheless
+decides 199 ROI blobs of `_spotf_qc_image.tif`, which is why
+[#96](https://github.com/aseeber/PyFiji/issues/96)'s test had to be about the output byte
+rather than the call site, and why one item of that residue blocked a stage where the others
+degraded a file.
+
+`FileSaver` alone reaches four such classes — `RoiEncoder`, `TiffEncoder`, `ImageWriter` and
+`Plot.toByteArray` — and the plugin names not one of them. So the census is not wrong, it is
+answering a different question: *what does this program say* rather than *what runs when it
+says it*. Ask of every framework entry point what it does for the caller, and expect the
+answer to be where the surprises are. The twentieth caution is its neighbour (scope stated in
+the caller's terms); this one is about scope stated in the **callee's**.
+
+**The eighty-fourth caution: a zero in a decoded table deserves more suspicion than any other
+value, because zero is what a bug returns.**
+[#123](https://github.com/aseeber/PyFiji/issues/123).
+[`plugin-mechanisms.md`](docs/wayfinder/plugin-mechanisms.md) §3 decoded all 199 of
+`_spotf_qc_image.tif`'s ROI blobs and tabulated six header fields. Five were right. The sixth,
+`roundedRectArcSize`, read **0** and is **8** — and the two failure modes are
+indistinguishable in the artifact: a field that is genuinely zero and a field read at the
+wrong offset both produce a zero, and only one of them is a measurement.
+
+What made it findable was not re-reading the table. It was that the *value* is reachable a
+second way — `getSpotOverlay` calls `ij/gui/Roi.<init>(DDDDI)` with `(int)(2*size)` as its
+fifth argument, which the class file's constant pool settles without any decoder at all — and
+that the cost of being wrong was a digest. Nine of 128 bytes; the blob still decodes to the
+right rectangle at the right place in the right colour, so every *structural* check passes and
+only the bytes tier can see it.
+
+Two rules follow. **Derive a suspicious zero a second way** before recording it, preferring a
+route that shares no code with the first. And where a table's cells come from an instrument
+written for the occasion, say so in the table — the sixty-ninth caution's shape (a control is
+only a control if something checks it), applied to a decoder nobody controlled.

@@ -166,6 +166,9 @@ SIZE = 18
 #: first with a different meaning per subtype.
 ARROW_STYLE = 52
 ARROW_HEAD_SIZE = 53
+#: `:73` — a short at 54, and the field #96 §3 read as zero on all 199 of
+#: `_spotf_qc_image.tif`'s ROIs. It is 8; see `roi_encoder` and `docs/wayfinder/roi-encoder.md`.
+ROUNDED_RECT_ARC_SIZE = 54
 STROKE_WIDTH = 34
 SHAPE_ROI_SIZE = 36
 STROKE_COLOR = 40
@@ -185,8 +188,15 @@ Z_POSITION = 8
 T_POSITION = 12
 NAME_OFFSET = 16
 NAME_LENGTH = 20
+OVERLAY_LABEL_COLOR = 24
+OVERLAY_FONT_SIZE = 28
+#: `:85` — one **byte**, not a short, and the only field ij1 gates on `version>=228`.
+GROUP = 30
 IMAGE_SIZE = 32
 FLOAT_STROKE_WIDTH = 36
+ROI_PROPS_OFFSET = 40
+ROI_PROPS_LENGTH = 44
+COUNTERS_OFFSET = 48
 
 # --- RoiDecoder.java:93-98 — subtypes. ----------------------------------------------
 SUBTYPE_TEXT = 1
@@ -199,7 +209,20 @@ SUBTYPE_ROTATED_RECT = 5
 SPLINE_FIT = 1
 DOUBLE_HEADED = 2
 OUTLINE = 4
+OVERLAY_LABELS = 8
+OVERLAY_NAMES = 16
+OVERLAY_BACKGROUNDS = 32
+OVERLAY_BOLD = 64
 SUB_PIXEL_RESOLUTION = 128
+DRAW_OFFSET = 256
+ZERO_TRANSPARENT = 512
+SHOW_LABELS = 1024
+SCALE_LABELS = 2048
+PROMPT_BEFORE_DELETING = 4096
+#: `:114` — and its **default when absent is `true`**, not false: `RoiDecoder.java:189-191`
+#: seeds `scaleStrokeWidth = true` and only a `version>=228` blob may clear it. So a ROI
+#: read out of an older file scales its stroke where the bit would have said not to.
+SCALE_STROKE_WIDTH = 8192
 
 #: What each refused subtype is refused *as*, so the message names ij1's own class.
 _REFUSED_SUBTYPE = {
@@ -333,7 +356,8 @@ def _stroke_width(data: bytes, hdr2: int, default: float) -> float:
     return width if width > 0.0 else default
 
 
-def _text_roi(data, base, version, name, hdr2, channel, slice_, frame):
+def _text_roi(data, base, version, name, hdr2, options, position,
+              channel, slice_, frame):
     """`RoiDecoder.getTextRoi`, `:461-492` — the payload, then `TextRoi`'s own remeasure.
 
     The payload starts at `RoiEncoder.HEADER_SIZE`, **not** at `COORDINATES`, and the two
@@ -398,13 +422,17 @@ def _text_roi(data, base, version, name, hdr2, channel, slice_, frame):
         family=font_name,
         justification=justification,
     )
-    out = roi_module.Roi(*box, type=RECTANGLE)
+    # `subtype` is kept because the runtime type is **inherited**: a `TextRoi` reports
+    # `RECTANGLE` and nothing else here distinguishes it from a plain box. Without the
+    # mark, `roi_encoder` would re-encode this as a rectangle and silently drop the
+    # font, the text and the justification — a confident wrong answer of exactly the
+    # kind this module refuses to give. With it, the encoder refuses by name.
+    out = roi_module.Roi(*box, type=RECTANGLE, subtype=SUBTYPE_TEXT)
     out.name = _roi_name(data, hdr2, name)
     if version >= 218:
         out.stroke_color = _rgb(_get_int(data, STROKE_COLOR))
         out.fill_color = _rgb(_get_int(data, FILL_COLOR))
-    if channel > 0 or slice_ > 0 or frame > 0:
-        out.channel, out.slice, out.frame = channel, slice_, frame
+    _finish(data, out, version, options, hdr2, position, channel, slice_, frame)
     return out
 
 
@@ -451,6 +479,7 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
     if n == 0:                                              # :176-177
         n = _get_int(data, SIZE)
     options = _get_short(data, OPTIONS)
+    position = _get_int(data, POSITION)                                      # :379
     hdr2 = _get_int(data, HEADER2_OFFSET)
     sub_pixel = bool(options & SUB_PIXEL_RESOLUTION) and version >= 222      # :187
 
@@ -490,15 +519,22 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
             out = roi_module.Roi(
                 int(xd), int(yd), math.ceil(wd), math.ceil(hd),
                 type=RECTANGLE if stored_type == STORED_RECT else OVAL,
-                bounds=(xd, yd, wd, hd),
+                bounds=(xd, yd, wd, hd), sub_pixel=True,
             )
         else:
             out = roi_module.Roi(
                 left, top, right - left, bottom - top,
                 type=RECTANGLE if stored_type == STORED_RECT else OVAL,
             )
+        if stored_type == STORED_RECT:                                      # :242-244
+            # **Only the rect arm reads it, and only when positive** — an oval carrying
+            # a stale arc size keeps zero, exactly as ij1 leaves it.
+            arc_size = _get_short(data, ROUNDED_RECT_ARC_SIZE)
+            if arc_size > 0:
+                out.corner_diameter = arc_size
         if subtype == SUBTYPE_TEXT:                                         # :367-368
-            return _text_roi(data, out, version, name, hdr2, channel, slice_, frame)
+            return _text_roi(data, out, version, name, hdr2, options, position,
+                             channel, slice_, frame)
 
     elif stored_type == STORED_LINE:                                        # :252-270
         x1 = _get_float(data, X1)
@@ -541,14 +577,32 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
             # `getType`. `bounds` keeps the endpoints, which is what `getFloatBounds`
             # still reports — measured, and it disagrees with `getBounds` on all four
             # arrows in evidence.
-            out = roi_module.Roi(*box, type=LINE, bounds=(x1, y1, x2, y2))
+            # `subtype` for the same reason `_text_roi` carries it: the runtime type is
+            # `LINE` either way, so an unmarked arrow re-encodes as a plain line and
+            # drops the style, the head size and both option bits.
+            out = roi_module.Roi(*box, type=LINE, bounds=(x1, y1, x2, y2),
+                                 sub_pixel=True, subtype=SUBTYPE_ARROW)
         else:
             # `Line`'s bounds are the endpoints' envelope, **not** the header's box, which
             # is why `left`/`top` are not consulted on this arm. `single.tif` has no line,
             # so the test builds one whose header box deliberately disagrees.
             lx, ly = int(min(x1, x2)), int(min(y1, y2))
-            out = roi_module.Roi(lx, ly, int(max(x1, x2)) - lx, int(max(y1, y2)) - ly,
-                                type=LINE, bounds=(x1, y1, x2, y2))
+            # `Line.updateCoordinates` (`Line.java:350-364`) puts the endpoints'
+            # envelope in `bounds` and then calls `setIntBounds`, which for a line
+            # **rounds the origin and reaches one pixel further** — because an
+            # integer line coordinate is a pixel's *centre*, so `draw` touches half
+            # a pixel past each end. (2,3)→(20,30) is 19×28, not the 18×27 the bare
+            # min/max gives. #123's round trip is what found the missing pixel.
+            #
+            # `Line`'s constructor also sets `subPixel` unconditionally, and no byte
+            # depends on it: the writer's sub-pixel arm is gated on
+            # `type==rect||type==oval`. Set anyway, because `subPixelResolution()`
+            # is a question a caller can ask.
+            box = roi_module.int_bounds(min(x1, x2), min(y1, y2),
+                                        abs(x2 - x1), abs(y2 - y1),
+                                        line_convention=True)
+            out = roi_module.Roi(*box, type=LINE, bounds=(x1, y1, x2, y2),
+                                 sub_pixel=True)
 
     elif stored_type in _POLYGON_FAMILY:                                    # :272-348
         if n <= 0:
@@ -578,8 +632,28 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
         # what the encoder wrote and the points are what ij1 re-derives, and only the
         # points are what Fiji ends up showing.
         x0, y0 = min(xs), min(ys)
-        out = roi_module.Roi(x0, y0, max(xs) - x0, max(ys) - y0,
-                            type=_RUNTIME_TYPE[stored_type],
+        w, h = max(xs) - x0, max(ys) - y0
+        # `PolygonRoi.java:580-582` — **one extra pixel each way for the open types.**
+        #
+        #     if (useLineSubpixelConvention()) {
+        #         width++; height++;   //for open polylines & PointRois, include the
+        #                              //pixels affected by 'draw'
+        #     }
+        #
+        # `useLineSubpixelConvention()` is `isLineOrPoint()`, so `POLYLINE`, `FREELINE`,
+        # `ANGLE` and `POINT` get it and `POLYGON`, `FREEROI` and `TRACED_ROI` do not —
+        # the same half-pixel that makes a `Line` 19 wide where min/max says 18, applied
+        # here as ij1 applies it rather than through `int_bounds`, because the
+        # coordinates are already integers and the two agree on every such input.
+        #
+        # Measured: the reference's `polyline`, `freeline` and `angle` rows are 21×21
+        # over points spanning 20, and `polygon`, `traced` and `freehand` are 20×20 over
+        # the same points. A single `point1` is **1×1** rather than 0×0, which is what
+        # makes a one-click PointRoi have an area at all.
+        runtime = _RUNTIME_TYPE[stored_type]
+        if runtime in (POLYLINE, FREELINE, ANGLE, POINT):
+            w, h = w + 1, h + 1
+        out = roi_module.Roi(x0, y0, w, h, type=runtime,
                             xs=tuple(xs), ys=tuple(ys))
 
     else:
@@ -610,9 +684,70 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
     if version >= 218:                                                      # :356-361
         out.stroke_color = _rgb(_get_int(data, STROKE_COLOR))
         out.fill_color = _rgb(_get_int(data, FILL_COLOR))
-    if channel > 0 or slice_ > 0 or frame > 0:                              # :380-381
-        out.channel, out.slice, out.frame = channel, slice_, frame
+    _finish(data, out, version, options, hdr2, position, channel, slice_, frame)
     return out
+
+
+def _finish(data, out, version, options, hdr2, position, channel, slice_, frame):
+    """`RoiDecoder.getRoi`'s tail — `:356-392`, minus the two arms built above.
+
+    Five fields that #60 read *past*, and every one of them is a byte `roi_encoder` has
+    to put back. A writer cannot round-trip what the reader discarded, which is the
+    whole reason they arrived together (#123).
+
+    `scaleStrokeWidth` is the one with a surprise in it. `:189-191`:
+
+        boolean scaleStrokeWidth = true;
+        if (version>=228)
+            scaleStrokeWidth = (options&SCALE_STROKE_WIDTH)!=0;
+
+    so the **absence** of the bit means `true` on an older blob and `false` on a current
+    one. It is not decoration: `getStrokeWidthAndColor` routes through
+    `setUnscalableStrokeWidth` when it is false (`:420-423`), and the flag is options bit
+    8192 on the way back out.
+
+    `position` is read here rather than beside the header because ij1 applies it *after*
+    the switch (`:379-381`) and applies the (c,z,t) triple over the top of it — the two
+    setters erase each other (`roi.set_position`), so the order is the meaning.
+
+    NOT TRANSCRIBED: `decodeOverlayOptions` (`:394-411`), which builds a prototype
+    `Overlay` out of options bits 8/16/32/64/2048 and the two header2 label fields.
+    PyFiji draws no overlay labels, so there is nothing to put them on; `roi_encoder`
+    therefore writes those five bits as zero and says so.
+    """
+    if version >= 218:                                                      # :356-359
+        # `getStrokeWidthAndColor`, `:412-424`. Zero is ij1's "leave the ROI's own",
+        # and a PyFiji Roi's own is zero, so the default *is* the absence.
+        out.stroke_width = _stroke_width(data, hdr2, default=0.0)
+        out.scale_stroke_width = (bool(options & SCALE_STROKE_WIDTH)      # :189-191
+                                  if version >= 228 else True)
+    if version >= 224 and hdr2 > 0:                                          # :373-377
+        props = _hdr2_string(data, hdr2, ROI_PROPS_OFFSET, ROI_PROPS_LENGTH)
+        if props is not None:
+            out.properties = props
+    out.set_position(position)                                               # :379
+    if channel > 0 or slice_ > 0 or frame > 0:                               # :380-381
+        out.set_position(channel, slice_, frame)
+    if version >= 228 and hdr2 > 0:                                          # :388-389
+        group = _get_byte(data, hdr2 + GROUP)
+        if group > 0:
+            out.group = group
+
+
+def _hdr2_string(data: bytes, hdr2: int, offset_field: int, length_field: int):
+    """`getRoiProps`, `:529-537` — the same three declines `_roi_name` makes.
+
+    A second function rather than a parameter on `_roi_name`, because that one's
+    `fallback` is the file *name* and has no meaning here: ij1's `getRoiProps` returns
+    null where `getRoiName` returns the name it was constructed with.
+    """
+    offset = _get_int(data, hdr2 + offset_field)
+    length = _get_int(data, hdr2 + length_field)
+    if offset == 0 or length == 0:
+        return None
+    if offset + length * 2 > len(data):
+        return None
+    return _utf16(data, offset, length)
 
 
 def decode_and_set_roi(imp, header) -> None:

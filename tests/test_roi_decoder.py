@@ -414,15 +414,24 @@ def _line_bytes(x1, y1, x2, y2, *, header_box=(700, 800, 9, 9)) -> bytes:
 
 def test_a_lines_bounds_come_from_its_endpoints_not_its_header_box():
     """`:252-270` builds `new Line(x1, y1, x2, y2)` from the floats and never looks at
-    `left`/`top`, so `Line`'s bounds are the endpoints' envelope.
+    `left`/`top`, so `Line`'s bounds are derived from the endpoints.
 
     `single.tif` has no line and neither sample row's lines are plain (all four are
     `Arrow`), so without this the whole arm was unexercised — and reading the header box
     instead would have passed every other test in this file.
+
+    **This test used to expect `(528, 110, 132, 4)`, the bare min/max envelope, and that
+    was one pixel short each way.** `Line.updateCoordinates` ends in `setIntBounds`
+    (`Line.java:359`), which for a line **rounds** the origin and reaches to
+    `floor(far + 1.5)` — because an integer line coordinate is a pixel's *centre*, so the
+    pixels `draw` touches run half a pixel past each end. The expectation here was
+    hand-derived from the endpoints and nothing measured it until #123's round trip
+    disagreed; `docs/wayfinder/roi-encoder-reference.tsv`'s `line` and `linefrac` rows are
+    ij1's own answer, 19×28 and 19×29.
     """
     line = roi_decoder.decode(_line_bytes(660.0, 110.0, 528.0, 114.0))
     assert line.type == roi.LINE
-    assert (line.x, line.y, line.width, line.height) == (528, 110, 132, 4)
+    assert (line.x, line.y, line.width, line.height) == (528, 110, 133, 5)
     assert line.bounds == (660.0, 110.0, 528.0, 114.0)   # the endpoints, in file order
     # ...and emphatically not the header's box, which said (700, 800, 9, 9).
     assert (line.x, line.y) != (700, 800)

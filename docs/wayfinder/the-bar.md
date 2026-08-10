@@ -482,6 +482,9 @@ the corroboration §6 asked for below — see there.
 
 ### Stage 2 reaches 5 of 6, and the structural tier fires before the bytes tier does
 
+> **Six of six now** — [#134](https://github.com/aseeber/PyFiji/issues/134) writes the
+> QC image and the subsection below this one has it.
+
 [#133](https://github.com/aseeber/PyFiji/issues/133) adds the 199 spots and the two files that
 carry them. Three more rows turn green — one of them §4's *structural* tier, and it is the
 first time that tier has answered for a file at all:
@@ -522,6 +525,46 @@ with the zeros kept because the first fractional value pinned each column. The p
 `save_as` and formats nothing itself, so the two ways to lose the file — `f"{v:.3f}"` writing
 `35.000` at row 1, and *"integral prints bare"* writing `2` for `2.000` thirty rows later — are
 not reachable from the port's own code at all.
+
+### Stage 2 is complete, and the last file was blocked on a class no census could find
+
+[#134](https://github.com/aseeber/PyFiji/issues/134) writes `_spotf_qc_image.tif` — the sum
+image under 199 green boxes — and **every stage-2 row is green**:
+
+```
+23 rows, 10 pass, 13 not
+  2 structural files                 pass: 6 files
+  2 structural _spotf_spots.csv      pass: x,y,snr,prominence x199
+  2 bytes      _spotf_qc_image.tif   pass: d4d1b447…
+  ...and the four #132 and #133 turned
+```
+
+It cost [#123](https://github.com/aseeber/PyFiji/issues/123) first, and that is the whole
+interest of the ticket. `ij.io.RoiEncoder` appears in **none** of #78's 159 call sites,
+because the plugin never names it — `FileSaver` calls it on the plugin's behalf at
+`:117-118`. A census of a program's own calls cannot see what its host does *for* it, and
+here the invisible thing decided 199 blobs and blocked a whole stage.
+[`roi-encoder.md`](roi-encoder.md) is the findings doc.
+
+**One number in the evidence was wrong and the digest is what said so.**
+[`plugin-mechanisms.md`](plugin-mechanisms.md) §3 decoded all 199 blobs at #96 and tabulated
+six header fields; five were right and `roundedRectArcSize` read **0** where it is **8**.
+`getSpotOverlay` calls the `double` five-argument `Roi` constructor with `(int)(2*size)` as
+the corner diameter — read off the class file's constant pool, because the jar ships no
+sources — and that constructor also sets `subPixel`, which is where the `options: 128` the
+same table *did* record comes from. Building the plain `Roi(x,y,w,h)` §3 describes gives a
+blob differing in **nine of 128 bytes** that decodes to the right rectangle at the right
+place in the right colour. §4's structural tier would have said nothing; only the bytes tier
+could.
+
+The general form, and it is the sharper half: **the cell that was wrong is the one that read
+zero**, which is also what a decoder reading the wrong offset returns. A zero in a decoded
+table deserves more suspicion than any other value, because it is the value a bug produces.
+
+**The QC image came out byte-exact on the first run** — 157 599 bytes, `d4d1b447…` — which
+makes one digest a statement about `RoiEncoder`, `FileSaver.getOverlay`, `getSpotOverlay`,
+the four filters' surviving 199 and every one of the fourteen ij1 operations under the sum
+image.
 
 ## 6. What is measured, what is not, and what expires
 
