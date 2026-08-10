@@ -51,33 +51,108 @@ def _tsv(path):
     return [dict(zip(head, line.split("\t"))) for line in lines[1:] if line]
 
 
-def _env():
-    return {r["key"]: r["value"] for r in _tsv(WAY / "smfret-verdict-env.tsv")}
+def _env(name="smfret-verdict-env.tsv"):
+    return {r["key"]: r["value"] for r in _tsv(WAY / name)}
 
 
-def _verdict():
-    return _tsv(WAY / "smfret-verdict.tsv")
+def _verdict(name="smfret-verdict.tsv"):
+    return _tsv(WAY / name)
 
 
 # =============================================================================================
-# The committed table — what it says, and the shape that makes "it says pass" mean something
+# The committed tables — every row against the prediction committed before the round was run
 # =============================================================================================
 
-def test_the_verdict_table_says_every_row_passed():
-    """The claim map #77's destination makes, in the one artifact this repository holds.
+@pytest.mark.parametrize("table,env", [
+    ("smfret-verdict.tsv", "smfret-verdict-env.tsv"),
+    ("smfret-smoke.tsv", "smfret-smoke-env.tsv"),
+])
+def test_every_row_agrees_with_its_committed_prediction(table, env):
+    """#127's definition of done, restated — and it is what both committed tables carry.
 
-    The destination is *"with its outputs compared against the Java plugin's"*. That is a
-    claim, and without a committed verdict the map would end with nothing here showing it was
-    ever true. This assertion is the whole of what the suite can carry — see the module
-    docstring on why that is a caution rather than a proof.
+    The old form was *"`pass` on all 23 rows"*, which two rows of the bar and twelve of the
+    witness can never satisfy. Stated as a value, a criterion like that makes those rows
+    **unreachable rather than unmet**, and the pressure then lands on the criterion instead of on
+    the port. Stated as agreement it stays falsifiable in both directions, which is `sr.agrees`.
+
+    The destination map #77 named is *"with its outputs compared against the Java plugin's"*.
+    That is a claim, and without a committed table the map would end with nothing here showing it
+    was ever true. What the suite can carry is still only that the table says what it says —
+    ADR 0015's thirty-first caution, for the fourth time in this effort — and the corroboration
+    is re-running both halves of the round, which is what `smfret_port_run.py` is committed for.
+    """
+    rows = _verdict(table)
+    assert rows, f"{table} is empty"
+    off = [r for r in rows if not sr.agrees(r["verdict"], r["predicted"])]
+    assert not off, [f"{r['stage']} {r['tier']} {r['subject']}: says {r['verdict']}, "
+                     f"predicted {r['predicted']}" for r in off]
+    assert int(_env(env)["agree"]) == len(rows)
+
+
+def test_the_verdicts_three_licensed_reds_are_the_measured_ones_and_the_count_is_a_ratchet():
+    """21 of 23 was the sentence #138 specified; 20 of 23 is what the measurement says.
+
+    Pinned against `sr.PER_STAGE.predictions` rather than restated, so the table and the code
+    cannot drift — and pinned at **three**, so closing one of them is a deliberate commit and
+    opening a fourth needs the measurement and the citation these three paid.
     """
     rows = _verdict()
-    assert rows, "the verdict table is empty"
-    bad = [r for r in rows if r["verdict"] != "pass"]
-    assert not bad, [f"{r['stage']} {r['tier']} {r['subject']}: {r['actual']}" for r in bad]
+    licensed = {(int(r["stage"]), r["tier"], r["subject"]): r["predicted"]
+                for r in rows if r["predicted"] != "pass"}
+    assert licensed == {key: p.verdict for key, p in sr.PER_STAGE.predictions.items()}
+    assert len(licensed) == 3
+    assert int(_env()["predicted_not_pass"]) == 3
+    assert sum(r["verdict"] == "pass" for r in rows) == 20
 
 
-def test_the_table_holds_both_tiers_for_every_stage_and_the_fit_tier_once():
+def test_the_smoke_tables_twelve_reds_are_the_witness_and_two_carry_the_bars_licenses():
+    """The second artifact #139 asked for, and the reason it cannot be the first one.
+
+    A 23-row table assembled from three per-stage runs claims the port reproduces the reference
+    while the pipeline was never run whole. This table is the run that was: every stage read what
+    the last one wrote, from `hel1.tif`. Ten of its `bytes` rows are red for one measured cause,
+    and the two the bar also licenses arrive with the same names.
+    """
+    rows = _verdict("smfret-smoke.tsv")
+    assert len(rows) == 23
+    kinds = {}
+    for r in rows:
+        if r["predicted"] != "pass":
+            kinds.setdefault(r["predicted"], []).append(r["subject"])
+    assert sorted(kinds) == ["display-rescale", "fit-divergence", "not-comparable"]
+    assert len(kinds["fit-divergence"]) == 10
+    assert kinds["display-rescale"] == ["_mapping_qc_image.tif"]
+    assert kinds["not-comparable"] == [".h5"]
+    assert int(_env("smfret-smoke-env.tsv")["predicted_not_pass"]) == 12
+
+
+def test_the_smoke_run_carried_198_molecules_through_every_seam_it_crossed():
+    """What the end-to-end round is *for*, and the rows that say it in words rather than digests.
+
+    §1's argument: an error living only in the seam between two stages — a port writing a mapping
+    file the next stage misreads, but writing it self-consistently — passes every per-stage
+    digest. The two rows that judge the port against **itself** are what catch that, and they
+    have to stay green on a count the reference never produced. 198 is #133's finding: a fit
+    inside §2's tolerance changes how many maxima survive four thresholds, by one spot.
+
+    And `_spotf_finding.json` byte-exact is the third half of it: stage 2's record of the eight
+    thresholds and five paths it was handed reproduces the reference's digest, so the parameters
+    crossed the seam unaltered while the data downstream of them moved.
+    """
+    rows = {(r["tier"], r["subject"]): r for r in _verdict("smfret-smoke.tsv")}
+    assert rows[("structural", "_spotf_spots.csv")]["actual"].endswith("x198")
+    assert rows[("structural", ".traces")]["actual"] == "30/198/23760b"
+    body = rows[("structural", ".traces body")]
+    assert (body["verdict"], body["actual"]) == ("pass", "23760b"), (
+        "the header's own arithmetic is the port against itself, so 198 is self-consistent")
+    cross = rows[("structural", "_spotf_spots.csv vs .traces")]
+    assert (cross["verdict"], cross["actual"]) == ("pass", "198 == 198"), (
+        "one file's count reached the other, which is the seam this round exists to test")
+    assert rows[("bytes", "_spotf_finding.json")]["verdict"] == "pass"
+
+
+@pytest.mark.parametrize("table", ["smfret-verdict.tsv", "smfret-smoke.tsv"])
+def test_the_table_holds_both_tiers_for_every_stage_and_the_fit_tier_once(table):
     """A table that quietly lost a tier would still report every row it kept agreeing.
 
     `measuring.md`'s rule from #86, applied to a verdict rather than to a reference: the
@@ -85,7 +160,7 @@ def test_the_table_holds_both_tiers_for_every_stage_and_the_fit_tier_once():
     the `.traces` header's own arithmetic and the cross-file count, and `fit` is exactly one
     because `_mapping.json` is the only output with no bytes to compare.
     """
-    rows = _verdict()
+    rows = _verdict(table)
     assert len(rows) == 23
     per_stage_tier = {}
     for r in rows:
@@ -100,61 +175,97 @@ def test_the_table_holds_both_tiers_for_every_stage_and_the_fit_tier_once():
         "fourteen of the fifteen outputs are judged by digest; the fit is the fifteenth")
 
 
-def test_structural_comes_before_bytes_within_every_stage():
+@pytest.mark.parametrize("table", ["smfret-verdict.tsv", "smfret-smoke.tsv"])
+def test_structural_comes_before_bytes_within_every_stage(table):
     """#120 §4's order, which is about the failure path and not about correctness.
 
     A port producing 198 molecules fails two opaque digests on a 23 KB and a 65 KB file and
-    neither says the word `198`. Reading structural first is what turns that into a sentence.
+    neither says the word `198`. Reading structural first is what turns that into a sentence —
+    and `smfret-smoke.tsv` is where that stopped being hypothetical: its stage 2 reads
+    `x,y,snr,prominence x198` two rows above six digests nobody could have read.
     """
     order = {"structural": 0, "bytes": 1, "fit": 2}
-    seen = [(int(r["stage"]), order[r["tier"]]) for r in _verdict()]
+    seen = [(int(r["stage"]), order[r["tier"]]) for r in _verdict(table)]
     assert seen == sorted(seen)
 
 
-def test_every_bytes_row_expects_the_manifest_s_own_canonical_digest():
+@pytest.mark.parametrize("table", ["smfret-verdict.tsv", "smfret-smoke.tsv"])
+def test_every_bytes_row_expects_the_manifest_s_own_canonical_digest(table):
     """The verdict cannot drift from the reference it claims to be a verdict against.
 
     Each `expected` cell is copied from `output-manifest.tsv` at compare time, so this pairs
     the two files back up: a manifest re-taken without re-running `--compare` leaves a table
     asserting digests that are no longer the reference's, and this is what says so.
+
+    `actual` is only required to equal it on the rows predicted `pass`. On the other three the
+    two cells differ by construction, and `agrees` is what judges them — asserting equality here
+    would be re-stating the bar as a value, which is the thing #138 restated away from.
     """
     manifest = {r["suffix"]: r["canonical_sha256"] for r in _tsv(REF / "output-manifest.tsv")}
-    byte_rows = [r for r in _verdict() if r["tier"] == "bytes"]
+    byte_rows = [r for r in _verdict(table) if r["tier"] == "bytes"]
     assert sorted(r["subject"] for r in byte_rows) == sorted(
         s for s in manifest if s != "_mapping.json")
     for r in byte_rows:
         assert r["expected"] == manifest[r["subject"]], r["subject"]
-        assert r["actual"] == r["expected"], r["subject"]
+        if r["predicted"] == "pass":
+            assert r["actual"] == r["expected"], r["subject"]
+        else:
+            assert r["actual"] != r["expected"], (
+                f"{r['subject']} is predicted {r['predicted']} and its digest matched")
 
 
-def test_the_env_file_pins_the_manifest_and_dates_the_table():
+@pytest.mark.parametrize("env", ["smfret-verdict-env.tsv", "smfret-smoke-env.tsv"])
+def test_the_env_file_pins_the_manifest_and_dates_the_table(env):
     """An unfalsifiable table should at least carry its own age and its own subject.
 
     `reference_manifest_sha256` is the stronger half: it makes an edited manifest visible
     here even if every digest in the verdict still happens to line up.
     """
-    env = _env()
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", env["produced"]), env["produced"]
-    assert env["reference_manifest_sha256"] == hashlib.sha256(
+    values = _env(env)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", values["produced"]), values["produced"]
+    assert values["reference_manifest_sha256"] == hashlib.sha256(
         (REF / "output-manifest.tsv").read_bytes()).hexdigest()
-    assert int(env["fit_bar"]) == sr.FIT_BAR == 188
-    assert int(env["rows"]) == len(_verdict()) == int(env["pass"])
-    assert env["compared"] != "unlabelled", (
+    assert int(values["fit_bar"]) == sr.FIT_BAR == 188
+    assert int(values["rows"]) == 23 == int(values["agree"])
+    assert values["compared"] != "unlabelled", (
         "the tool cannot tell what wrote a directory of outputs, so the operator says")
+    assert "port" in values["compared"], (
+        "map #77's destination is the port's outputs compared against the Java plugin's, so "
+        "the committed tables are the port's and not the reference judged against itself")
 
 
-def test_the_committed_table_is_the_reference_judged_against_itself():
-    """Which is the arm's own unit test, and the reason it was runnable before the port.
+def test_the_committed_verdict_is_the_port_over_a_stamped_per_stage_round():
+    """Which is the change #138 made, and it costs the table that used to be here.
 
-    Pointing `--compare` at the reference run separates *the comparison is wrong* from *the
-    port is wrong* — a distinction a first red run against a real port would not otherwise
-    have. It also marks the table's limit honestly: the `fit` row reads **199 of 199**,
-    because a map compared with itself puts every spot on its own pixel. That row is a
-    tautology here and the crossing tests below are what actually exercise it.
+    `smfret-verdict.tsv` carried #79's own self-comparison until now — 23 rows of `pass`, the
+    arm's own unit test, available before any port existed. The predictions are **unconditional**,
+    so that table can no longer be committed: pointed at the reference's own directory all three
+    licensed rows go green and the both-ways assertion fires. The self-comparison stays the arm's
+    own test, run where the reference directory exists, and `the-bar.md` §5 records its result in
+    prose. What is committed is the claim the map actually made.
+
+    The `fit` row reading **188 of 199** rather than `199 of 199` is the visible edge of that: a
+    map compared with itself puts every spot on its own pixel, and this one is a real fit sitting
+    exactly on the bar.
     """
+    env = _env()
+    assert env["mode"] == "per-stage"
+    assert re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", env["round"]), (
+        "the round id is the stamp `--compare --per-stage` refused to merge across")
+    assert re.fullmatch(r"[0-9a-f]{64}", env["port_sha256"])
     fit = next(r for r in _verdict() if r["tier"] == "fit")
-    assert fit["actual"] == "199 of 199"
-    assert "the reference run" in _env()["compared"]
+    assert fit["actual"] == f"{sr.FIT_BAR} of 199"
+
+
+def test_the_smoke_env_records_no_round_stamp_because_one_run_cannot_be_mixed():
+    """The stamp answers a question the end-to-end mode does not have.
+
+    Three subdirectories can be of three vintages; one directory written by one invocation
+    cannot. So the enforcement lives where the hazard is, and its absence here is the design
+    rather than an omission.
+    """
+    assert set(_env("smfret-smoke-env.tsv")) & {"round", "port_sha256"} == set()
+    assert _env("smfret-smoke-env.tsv")["mode"] == "end-to-end"
 
 
 # =============================================================================================
@@ -273,7 +384,7 @@ def _one(rows, tier, subject):
     Three stages each have a `files` row, so a lookup keyed on (tier, subject) alone would
     silently return one of them. Asserting uniqueness is cheaper than remembering that.
     """
-    found = [r for r in rows if (r[1], r[2]) == (tier, subject)]
+    found = [r for r in rows if (r.tier, r.subject) == (tier, subject)]
     assert len(found) == 1, (tier, subject, len(found))
     return found[0]
 
@@ -298,16 +409,16 @@ def test_an_empty_directory_is_missing_rather_than_passing(tmp_path):
     """
     rows = _rows(tmp_path)
     assert len(rows) == 23
-    assert not [r for r in rows if r[3] == "pass"]
-    assert sum(r[3] == "fail" for r in rows) == 3
-    assert all(r[2] == "files" for r in rows if r[3] == "fail")
+    assert not [r for r in rows if r.verdict == "pass"]
+    assert sum(r.verdict == "fail" for r in rows) == 3
+    assert all(r.subject == "files" for r in rows if r.verdict == "fail")
     for r in rows:
-        if r[2] == "files":
-            assert r[5].startswith("0 files (missing "), r
+        if r.subject == "files":
+            assert r.actual.startswith("0 files (missing "), r
     # The tier order is `compare`'s and not the committed table's, so assert it here too:
     # a table that was written in the right order by luck is not the same fact.
     order = {"structural": 0, "bytes": 1, "fit": 2}
-    seen = [(r[0], order[r[1]]) for r in rows]
+    seen = [(r.stage, order[r.tier]) for r in rows]
     assert seen == sorted(seen)
 
 
@@ -321,20 +432,20 @@ def test_a_wrong_molecule_count_is_caught_structurally_and_by_the_port_s_own_two
     _write_spots(tmp_path / "hel1_spotf_spots.csv", 198)
     _write_traces(tmp_path / "hel1.traces", molecules=199)
     rows = _rows(tmp_path)
-    assert _one(rows, "structural", "_spotf_spots.csv")[3] == "fail"
-    assert "x198" in _one(rows, "structural", "_spotf_spots.csv")[5]
+    assert _one(rows, "structural", "_spotf_spots.csv").verdict == "fail"
+    assert "x198" in _one(rows, "structural", "_spotf_spots.csv").actual
     cross = _one(rows, "structural", "_spotf_spots.csv vs .traces")
-    assert cross[3] == "fail" and cross[5] == "198 == 199"
+    assert cross.verdict == "fail" and cross.actual == "198 == 199"
     # And the reverse: the reference's count in the CSV, a short `.traces`, still caught.
     _write_spots(tmp_path / "hel1_spotf_spots.csv", 199)
     _write_traces(tmp_path / "hel1.traces", molecules=198)
     again = _rows(tmp_path)
-    assert _one(again, "structural", ".traces")[3] == "fail"
+    assert _one(again, "structural", ".traces").verdict == "fail"
     reverse = _one(again, "structural", "_spotf_spots.csv vs .traces")
-    assert (reverse[3], reverse[5]) == ("fail", "199 == 198"), (
+    assert (reverse.verdict, reverse.actual) == ("fail", "199 == 198"), (
         "the row compares the port's two files to each other; a check that compared either "
         "of them to the reference's 199 would call this pass")
-    assert _one(again, "structural", ".traces body")[3] == "pass", (
+    assert _one(again, "structural", ".traces body").verdict == "pass", (
         "a self-consistent 198 passes its own arithmetic — which is why the reference "
         "comparison is a separate row from the file's internal one")
 
@@ -347,10 +458,10 @@ def test_bytes_are_judged_even_where_the_structure_is_right(tmp_path):
     """
     _write_traces(tmp_path / "hel1.traces")
     rows = _rows(tmp_path)
-    assert _one(rows, "structural", ".traces")[3] == "pass"
-    assert _one(rows, "structural", ".traces body")[3] == "pass"
+    assert _one(rows, "structural", ".traces").verdict == "pass"
+    assert _one(rows, "structural", ".traces body").verdict == "pass"
     digest = _one(rows, "bytes", ".traces")
-    assert digest[3] == "fail" and digest[5] != digest[4]
+    assert digest.verdict == "fail" and digest.actual != digest.expected
 
 
 def test_a_shifted_fit_fails_the_spot_bar_while_its_structure_stays_clean(tmp_path):
@@ -363,10 +474,10 @@ def test_a_shifted_fit_fails_the_spot_bar_while_its_structure_stays_clean(tmp_pa
     mapping["source points"] = [[x + 1.0, y] for x, y in mapping["source points"]]
     (tmp_path / "hel1_mapping.json").write_text(json.dumps(mapping), encoding="utf-8")
     rows = _rows(tmp_path)
-    assert _one(rows, "structural", "_mapping.json")[3] == "pass"
+    assert _one(rows, "structural", "_mapping.json").verdict == "pass"
     fit = _one(rows, "fit", "_mapping.json")
-    assert fit[3] == "fail"
-    assert int(fit[5].split()[0]) < sr.FIT_BAR
+    assert fit.verdict == "fail"
+    assert int(fit.actual.split()[0]) < sr.FIT_BAR
 
 
 def test_a_candidate_sitting_exactly_on_the_bar_passes(tmp_path):
@@ -382,8 +493,8 @@ def test_a_candidate_sitting_exactly_on_the_bar_passes(tmp_path):
     mapping["source points"] = _candidates()["cv2.findTransformECC(AFFINE)"]
     (tmp_path / "hel1_mapping.json").write_text(json.dumps(mapping), encoding="utf-8")
     fit = _one(_rows(tmp_path), "fit", "_mapping.json")
-    assert fit[5] == f"{sr.FIT_BAR} of 199", "the specimen must sit exactly on the bar"
-    assert fit[3] == "pass"
+    assert fit.actual == f"{sr.FIT_BAR} of 199", "the specimen must sit exactly on the bar"
+    assert fit.verdict == "pass"
 
 
 def test_wrong_dimensions_fail_the_structural_row_the_landmarks_share(tmp_path):
@@ -398,8 +509,9 @@ def test_wrong_dimensions_fail_the_structural_row_the_landmarks_share(tmp_path):
     mapping["image width"], mapping["image height"] = 256, 256
     (tmp_path / "hel1_mapping.json").write_text(json.dumps(mapping), encoding="utf-8")
     row = _one(_rows(tmp_path), "structural", "_mapping.json")
-    assert row[3] == "fail"
-    assert row[4].startswith("512x512") and row[5].startswith("256x256")
+    assert row.verdict == "fail"
+    assert row.expected.startswith("512x512")
+    assert row.actual.startswith("256x256")
 
 
 def test_an_unportable_output_passes_once_its_own_run_directory_is_canonicalised(tmp_path):
@@ -417,8 +529,8 @@ def test_an_unportable_output_passes_once_its_own_run_directory_is_canonicalised
     assert elsewhere != canonical, "tmp_path must supply a directory to put back"
     (tmp_path / "hel1_spotf_finding.json").write_text(elsewhere, encoding="utf-8")
     row = _one(_rows(tmp_path), "bytes", "_spotf_finding.json")
-    assert row[3] == "pass", row
-    assert row[4] == {r["suffix"]: r["canonical_sha256"]
+    assert row.verdict == "pass", row
+    assert row.expected == {r["suffix"]: r["canonical_sha256"]
                       for r in _tsv(REF / "output-manifest.tsv")}["_spotf_finding.json"]
 
 
@@ -432,12 +544,255 @@ def test_a_directory_the_outputs_were_not_written_into_is_named_as_such(tmp_path
     (tmp_path / "hel1_spotf_finding.json").write_bytes(
         b'{"masks file":"C:\\\\somewhere\\\\else\\\\hel1_spotf_masks.tif"}')
     row = _one(_rows(tmp_path), "bytes", "_spotf_finding.json")
-    assert row[3] == "fail"
-    assert "path survived canonicalising" in row[5]
+    assert row.verdict == "fail"
+    assert "path survived canonicalising" in row.actual
+
+
+# =============================================================================================
+# Agreement with a prediction, which is what #127's definition of done was restated as
+# =============================================================================================
+
+def test_a_prediction_of_pass_is_agreement_with_pass_and_nothing_else():
+    """The half that was already there, kept explicit so the other half is visibly the change."""
+    assert sr.agrees("pass", "pass")
+    assert not sr.agrees("fail", "pass")
+    assert not sr.agrees("missing", "pass")
+
+
+@pytest.mark.parametrize("predicted", ["not-comparable", "reference-noise"])
+def test_a_licensed_red_is_a_fail_and_not_a_missing_file(predicted):
+    """`predicted` names a discriminator, so agreement is not string equality.
+
+    Two directions matter and a third must not be allowed. A predicted-red row going **green**
+    fails, which is the half that earns its keep — a green `.h5` row means somebody's run
+    directory happened to be the same length as #79's and the digest is not the evidence it
+    looks like. And `missing` is a file that was never written, which no prediction here
+    licenses: a port that stopped writing the `.h5` would otherwise satisfy the prediction that
+    its digest is unreachable.
+    """
+    assert sr.agrees("fail", predicted)
+    assert not sr.agrees("pass", predicted)
+    assert not sr.agrees("missing", predicted)
+
+
+def test_exactly_three_rows_are_predicted_to_say_something_other_than_pass():
+    """The count is a ratchet: down when a ticket closes one, up only with a measurement.
+
+    Asserted on the predictions themselves rather than on the committed table, so closing one
+    of them is a code change under review — the shape the silent-row count and ADR 0015's
+    `Reference: NONE` already use.
+
+    **Three, and #138 specified two.** The QC image is the third, and the both-ways assertion is
+    what found it: the prediction was written from a reading of `the-bar.md` §2's *"the QC image
+    gets no bar of its own"* that took **no tolerance** to mean **no license**. #125 measured
+    that row red and coined its discriminator in the same subsection.
+    """
+    licensed = {key: p.verdict for key, p in sr.PER_STAGE.predictions.items()
+                if p.verdict != "pass"}
+    assert licensed == {
+        (1, "bytes", "_mapping_qc_image.tif"): "display-rescale",
+        (3, "bytes", ".h5"): "not-comparable",
+        (3, "bytes", "_fret_source_bg.tif"): "reference-noise",
+    }
+
+
+def test_each_licensed_red_cites_the_ticket_that_measured_it():
+    """A prediction's bar is a measurement and a citation, so the citation is not optional.
+
+    The three are licensed by **different** things — the QC image by whether `display_max`
+    survived the re-fit, the `.h5` by the row's own identity, the background plane by *which*
+    voxels differ. That is why there is no taxonomy of reds to write: each name is one
+    measurement, and a bare `fail` would have thrown two of the three analyses away.
+    """
+    for key, ticket in (((1, "bytes", "_mapping_qc_image.tif"), "125"),
+                        ((3, "bytes", ".h5"), "137"),
+                        ((3, "bytes", "_fret_source_bg.tif"), "135")):
+        why = sr.PER_STAGE.predictions[key].why
+        assert f"#{ticket}" in why, key
+        assert "the-bar.md" in why, key
+
+
+def test_the_two_rounds_share_two_licenses_and_disagree_about_ten_rows():
+    """One artifact cannot be both the bar and the witness, and the predictions are why.
+
+    The `.h5`'s digest is unreachable and the QC image's display range is rescaled in **either**
+    round — the first is a property of the format and the second of stage 1 having no fit to
+    plant. Everything else downstream of the fit is red end to end and green per stage, which is
+    the whole reason #139 split the table in two.
+    """
+    per_stage = sr.PER_STAGE.predictions
+    smoke = sr.END_TO_END.predictions
+    for key in ((3, "bytes", ".h5"), (1, "bytes", "_mapping_qc_image.tif")):
+        assert per_stage[key] == smoke[key], key
+    red = {key for key, p in smoke.items() if p.verdict != "pass"}
+    assert len(red) == 12
+    assert sum(key[1] == "bytes" for key in red) == 10, (
+        "byte-equality end to end is available for 4 of the 14 digested outputs")
+    assert {key for key, p in per_stage.items() if p.verdict != "pass"} <= red
+
+
+def test_the_finding_json_is_the_fourth_fit_independent_output_and_1_said_three():
+    """Measured at #138, and the reason is what makes it worth a row rather than a footnote.
+
+    §1 counted three — stage 1's averaged planes, computed *before* the fit. The finding JSON
+    records the eight thresholds, the slice bounds and five paths and **nothing the stage
+    found**, so its canonical digest cannot move with the fit. Which is the same property that
+    let #132 corroborate that digest from a different run directory, and it makes this the one
+    byte-exact row of an end-to-end run saying the parameters crossed the seam intact.
+    """
+    record = json.loads((REF / "hel1_spotf_finding.canonical.json").read_text(encoding="utf-8"))
+    assert "_spotf_finding.json" in sr._FIT_INDEPENDENT
+    assert (2, "bytes", "_spotf_finding.json") not in sr.END_TO_END.predictions
+    assert not {key for key in record if "spot" in key and "count" in key}, (
+        "the finding JSON records something the stage found, so its digest can move")
+    assert len(sr._FIT_INDEPENDENT) == 4
+
+
+# =============================================================================================
+# `--per-stage`: one root, three subdirectories, and the merge that is of verdicts
+# =============================================================================================
+
+def _stamped(root, round_id="r1", digest="d1", stages=(1, 2, 3)):
+    for stage in stages:
+        directory = sr.stage_dir(root, stage)
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / sr.STAMP).write_text(
+            f"key\tvalue\nround\t{round_id}\nport_sha256\t{digest}\n", encoding="utf-8")
+    return root
+
+
+def test_each_row_is_read_from_the_subdirectory_of_the_stage_that_wrote_it(tmp_path):
+    """The load-bearing property of the mode, and the hazard it has to avoid.
+
+    Stage 3's directory holds a **planted** `hel1_spotf_spots.csv` — the reference's own copy,
+    because the finding JSON names it and the plugin opens it. So a comparator that looked for
+    each output wherever it could find it would score `_spotf_spots.csv` against a file the
+    port never wrote, and `_spotf_spots.csv vs .traces` — the one row that judges the port
+    against *itself* — would compare the reference's count with the port's.
+
+    Here the port wrote 198 spots and the planted reference copy has 199. Both structural rows
+    must read 198.
+    """
+    _stamped(tmp_path)
+    _write_spots(sr.stage_dir(tmp_path, 2) / "hel1_spotf_spots.csv", 198)
+    _write_spots(sr.stage_dir(tmp_path, 3) / "hel1_spotf_spots.csv", 199)
+    _write_traces(sr.stage_dir(tmp_path, 3) / "hel1.traces", molecules=198)
+
+    rows = sr.compare(tmp_path, out=io.StringIO(), per_stage=True)
+
+    spots = _one(rows, "structural", "_spotf_spots.csv")
+    assert spots.verdict == "fail" and "x198" in spots.actual
+    cross = _one(rows, "structural", "_spotf_spots.csv vs .traces")
+    assert (cross.verdict, cross.actual) == ("pass", "198 == 198"), (
+        "the cross-file row read stage 3's planted copy rather than stage 2's own output")
+
+
+def test_the_files_row_of_each_stage_counts_only_its_own_subdirectory(tmp_path):
+    """A stage's output list is per stage, so putting stage 2's outputs in stage 1 changes both."""
+    _stamped(tmp_path)
+    for suffix in ("_mapping_average_image.tif", "_mapping_average_target.tif"):
+        (sr.stage_dir(tmp_path, 1) / f"hel1{suffix}").write_bytes(b"x")
+    rows = sr.compare(tmp_path, out=io.StringIO(), per_stage=True)
+    counts = {r.stage: r.actual for r in rows if r.subject == "files"}
+    assert counts[1].startswith("2 files (missing ")
+    assert counts[2].startswith("0 files (missing ") and counts[3].startswith("0 files (missing ")
+
+
+def test_an_unportable_output_is_canonicalised_against_its_own_subdirectory(tmp_path):
+    """Nothing is ever copied, and this is the row that would break if anything were.
+
+    `_spotf_finding.json` records the directory it was written into. Under `--per-stage` that
+    directory is `stage2`, not the root — so the digest only lands on the manifest's
+    `canonical_sha256` if each row is canonicalised against the subdirectory that wrote it.
+    Canonicalising against the root leaves `stage2\\` behind in the bytes.
+    """
+    _stamped(tmp_path)
+    where = sr.stage_dir(tmp_path, 2)
+    canonical = (REF / "hel1_spotf_finding.canonical.json").read_text(encoding="utf-8")
+    (where / "hel1_spotf_finding.json").write_text(
+        canonical.replace("<run>", str(where).replace("\\", "\\\\")), encoding="utf-8")
+
+    row = _one(sr.compare(tmp_path, out=io.StringIO(), per_stage=True),
+               "bytes", "_spotf_finding.json")
+
+    assert row.verdict == "pass", row
+
+
+def test_a_root_whose_three_stages_disagree_about_the_round_is_refused(tmp_path):
+    """#139 part 4: three subdirectories of different vintage would merge into one green table.
+
+    Recording the vintage without enforcing it was declined on #124's evidence — the
+    stale-reference habit was caught 2 of 9 by luck, so a mismatch visible only to someone who
+    opens a file is not a defence.
+    """
+    _stamped(tmp_path, stages=(1, 2))
+    _stamped(tmp_path, round_id="r2", stages=(3,))
+    with pytest.raises(ValueError, match="one round"):
+        sr.round_stamp(tmp_path)
+
+
+def test_a_stage_re_run_on_its_own_leaves_no_stamp_and_is_refused(tmp_path):
+    """`--stage N --out <root>/stageN` is how a stage gets re-run, and it writes no stamp.
+
+    So the absence is the signal, and it has to be refused rather than defaulted — a root
+    missing one stamp is exactly the mixed-vintage case, seen from the other side.
+    """
+    _stamped(tmp_path, stages=(1, 3))
+    sr.stage_dir(tmp_path, 2).mkdir(parents=True, exist_ok=True)
+    with pytest.raises(ValueError, match="stage2"):
+        sr.round_stamp(tmp_path)
+
+
+def test_three_agreeing_stages_are_one_round_and_it_is_reported(tmp_path):
+    """The converse, so the two refusals above are checks rather than constants."""
+    _stamped(tmp_path, round_id="20260810T000000Z-abcd1234", digest="c0ffee")
+    assert sr.round_stamp(tmp_path) == {"round": "20260810T000000Z-abcd1234",
+                                        "port_sha256": "c0ffee"}
+
+
+def test_comparing_per_stage_reads_the_stamp_before_it_reads_an_output(tmp_path):
+    """The refusal cannot be somewhere a caller might skip, so it is inside `compare`.
+
+    A table is the thing that must never be written from a mixed round, and `write_table` is
+    not the only door to one — `compare` is.
+    """
+    sr.stage_dir(tmp_path, 1).mkdir(parents=True)
+    with pytest.raises(ValueError):
+        sr.compare(tmp_path, out=io.StringIO(), per_stage=True)
+
+
+def test_the_two_halves_of_the_round_spell_the_stamp_the_same_way():
+    """The contract the two files cannot share a module for, checked across the seam.
+
+    `smfret_reference.py` takes no third-party import and `smfret_port_run.py` imports
+    `pyfiji`, so neither may import the other and the stamp's name, layout and keys are
+    spelled twice. This is what keeps the two spellings one fact: the driver writes a stamp,
+    the comparator's own reader accepts it, and both agree where a stage's directory is.
+    """
+    sys.path.insert(0, str(ROOT / "tools"))
+    import smfret_port_run as pr
+
+    assert pr.STAMP == sr.STAMP
+    root = pathlib.Path(__file__).parent            # any directory; nothing is written here
+    assert pr.stage_dir(root, 2) == sr.stage_dir(root, 2)
+
+
+def test_a_stamp_the_driver_wrote_is_one_the_comparator_accepts(tmp_path):
+    """The round trip, rather than two lists of keys that happen to match today."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import smfret_port_run as pr
+
+    digest = pr.port_digest(ROOT / "docs" / "wayfinder" / "smfret-reference")
+    round_id = pr.new_round_id()
+    for stage in (1, 2, 3):
+        pr.write_stamp(pr.stage_dir(tmp_path, stage), round_id, digest)
+
+    assert sr.round_stamp(tmp_path) == {"round": round_id, "port_sha256": digest}
 
 
 def test_nothing_in_the_committed_verdict_names_a_machine():
     """A verdict is built from somebody's run directory, so it gets the sweep's rule too."""
-    for name in ("smfret-verdict.tsv", "smfret-verdict-env.tsv"):
+    for name in ("smfret-verdict.tsv", "smfret-verdict-env.tsv",
+                 "smfret-smoke.tsv", "smfret-smoke-env.tsv"):
         text = WAY.joinpath(name).read_text(encoding="utf-8")
         assert not re.search(r"[A-Za-z]:\\|/Users/|AppData", text), name

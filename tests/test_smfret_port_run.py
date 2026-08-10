@@ -717,6 +717,202 @@ def test_the_run_directory_is_printed_once_so_the_two_halves_compose(tmp_path, m
     assert capsys.readouterr().out.splitlines() == [str(out)]
 
 
+# =============================================================================================
+# `--per-stage`: three subdirectories of one root, and one round they all agree about
+# =============================================================================================
+
+def test_per_stage_writes_one_subdirectory_per_stage_holding_that_stages_own_input(
+        tmp_path, monkeypatch):
+    """#139's layout, which is the whole of the mode: nothing is ever copied between stages.
+
+    Each subdirectory is what `--stage N` would have written on its own, so the planting rule
+    `test_a_stage_gets_only_the_input_it_reads` pins is the rule here too — and the merge the
+    comparator does is of *verdicts*, not of files, which is what keeps the two path-bearing
+    outputs comparable.
+    """
+    plugins_dir, log = _stub_install(tmp_path)
+    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
+    specimen = tmp_path / "hel1.tif"
+    specimen.write_bytes(b"II*\0")
+    monkeypatch.setattr(pr, "derive_masks", lambda run, plugins, image:
+                        (run / f"{pr.STEM}{pr.DERIVED}").write_bytes(b"stub"))
+    root = tmp_path / "round"
+
+    assert pr.drive_per_stage(plugins_dir, root, specimen) == 0
+
+    assert sorted(p.name for p in root.iterdir()) == ["stage1", "stage2", "stage3"]
+    planted = {n: sorted(p.name for p in (root / f"stage{n}").iterdir()
+                         if p.name != pr.STAMP) for n in (1, 2, 3)}
+    assert planted == {
+        1: ["hel1.tif"],
+        2: ["hel1.tif", "hel1_mapping.json"],
+        3: ["hel1.tif", "hel1_mapping.json", "hel1_spotf_finding.json",
+            "hel1_spotf_masks.tif", "hel1_spotf_spots.csv"],
+    }
+
+
+def test_per_stage_runs_each_row_once_and_in_order(tmp_path, monkeypatch):
+    plugins_dir, log = _stub_install(tmp_path)
+    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
+    specimen = tmp_path / "hel1.tif"
+    specimen.write_bytes(b"II*\0")
+    monkeypatch.setattr(pr, "derive_masks", lambda run, plugins, image:
+                        (run / f"{pr.STEM}{pr.DERIVED}").write_bytes(b"stub"))
+
+    pr.drive_per_stage(plugins_dir, tmp_path / "round", specimen)
+
+    assert [line[0] for line in _lines(log)] == [s.label for s in pr.STAGES]
+
+
+def test_all_three_stages_carry_the_same_stamp(tmp_path, monkeypatch):
+    """#139 part 4: one table, one *round*, and the stamp is what makes that checkable.
+
+    Three subdirectories produced hours apart from different port code would merge into one
+    green table for a port that never existed in one piece. The stamp is written by the mode
+    that produces the layout, so a stage re-run on its own — `--stage N` into the same root —
+    lands with no stamp at all and the comparator refuses.
+    """
+    plugins_dir, log = _stub_install(tmp_path)
+    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
+    specimen = tmp_path / "hel1.tif"
+    specimen.write_bytes(b"II*\0")
+    monkeypatch.setattr(pr, "derive_masks", lambda run, plugins, image:
+                        (run / f"{pr.STEM}{pr.DERIVED}").write_bytes(b"stub"))
+    root = tmp_path / "round"
+
+    pr.drive_per_stage(plugins_dir, root, specimen)
+
+    stamps = [(root / f"stage{n}" / pr.STAMP).read_text(encoding="utf-8") for n in (1, 2, 3)]
+    assert len(set(stamps)) == 1, "the three stages disagree about the round they are from"
+    recorded = dict(line.split("\t") for line in stamps[0].splitlines()[1:] if line)
+    assert set(recorded) == {"round", "port_sha256"}
+    assert recorded["port_sha256"] == pr.port_digest(plugins_dir)
+
+
+def test_two_rounds_of_the_same_port_get_different_round_ids(tmp_path, monkeypatch):
+    """The digest alone cannot see this, and it is the case the stamp exists for.
+
+    An operator who ran `--per-stage` twice and then mixed a subdirectory from each has two
+    directories whose port digests agree — same code, two runs — and whose outputs are from
+    two different processes. So the round id is per invocation and not derived from the port.
+    """
+    plugins_dir, log = _stub_install(tmp_path)
+    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
+    specimen = tmp_path / "hel1.tif"
+    specimen.write_bytes(b"II*\0")
+    monkeypatch.setattr(pr, "derive_masks", lambda run, plugins, image:
+                        (run / f"{pr.STEM}{pr.DERIVED}").write_bytes(b"stub"))
+
+    pr.drive_per_stage(plugins_dir, tmp_path / "a", specimen)
+    pr.drive_per_stage(plugins_dir, tmp_path / "b", specimen)
+
+    def rid(root):
+        return dict(line.split("\t") for line in
+                    (root / "stage1" / pr.STAMP).read_text(encoding="utf-8")
+                    .splitlines()[1:] if line)["round"]
+
+    assert rid(tmp_path / "a") != rid(tmp_path / "b")
+
+
+def test_the_port_digest_moves_with_the_ports_source_and_not_with_its_caches(tmp_path):
+    """What the digest is *of*, asserted from both sides — it has to move and it has to not.
+
+    Bytecode and `pytest`'s cache change whenever the port's own suite runs, which happens
+    between two stages of one round routinely. A digest that noticed them would refuse
+    perfectly good rounds, and the refusal would be about a `.pyc`.
+    """
+    plugins_dir = tmp_path / "plugins"
+    (plugins_dir / pr.PLUGIN_DIR).mkdir(parents=True)
+    source = plugins_dir / pr.PLUGIN_DIR / "analyzer.py"
+    source.write_text("x = 1\n", encoding="utf-8")
+
+    before = pr.port_digest(plugins_dir)
+
+    cache = plugins_dir / pr.PLUGIN_DIR / "__pycache__"
+    cache.mkdir()
+    (cache / "analyzer.cpython-310.pyc").write_bytes(b"\0\1\2\3")
+    (plugins_dir / pr.PLUGIN_DIR / ".pytest_cache").mkdir()
+    (plugins_dir / pr.PLUGIN_DIR / ".pytest_cache" / "lastfailed").write_text("{}", "utf-8")
+    assert pr.port_digest(plugins_dir) == before, "a cache moved the port's identity"
+
+    source.write_text("x = 2\n", encoding="utf-8")
+    assert pr.port_digest(plugins_dir) != before, "an edit to the port did not move it"
+
+
+def test_the_port_digest_notices_a_file_that_only_moved(tmp_path):
+    """Renaming a module changes the port and changes nothing about any file's bytes.
+
+    So the relative path is digested beside the contents. Without it a port whose two modules
+    swapped names would stamp identically to the port before the swap.
+    """
+    plugins_dir = tmp_path / "plugins"
+    (plugins_dir / pr.PLUGIN_DIR).mkdir(parents=True)
+    (plugins_dir / pr.PLUGIN_DIR / "a.py").write_text("pass\n", encoding="utf-8")
+    before = pr.port_digest(plugins_dir)
+
+    (plugins_dir / pr.PLUGIN_DIR / "a.py").rename(plugins_dir / pr.PLUGIN_DIR / "b.py")
+
+    assert pr.port_digest(plugins_dir) != before
+
+
+def test_per_stage_without_the_specimen_is_refused_before_anything_runs(tmp_path, monkeypatch,
+                                                                        capsys):
+    """All three stages read `hel1.tif`, so this is `--stage 3`'s refusal for the whole round.
+
+    Refused up front rather than two stages in, because the two directories a partial round
+    leaves behind are exactly the ones the stamp exists to keep out of a table.
+    """
+    plugins_dir, log = _stub_install(tmp_path)
+    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
+    root = tmp_path / "round"
+
+    assert pr.drive_per_stage(plugins_dir, root, None) == 2
+
+    assert "--input" in capsys.readouterr().err
+    assert not log.exists(), "a row ran, so the refusal came too late to be one"
+    assert not root.exists() or list(root.iterdir()) == []
+
+
+def test_a_stage_that_fails_does_not_stop_the_other_two(tmp_path, monkeypatch):
+    """Which is per-stage mode's whole point: each stage reads the reference's own input.
+
+    A stage 1 that died says nothing about stage 2, so stopping the round there would cost two
+    stages' evidence to report one failure. The stamp is written either way — a directory with
+    no stamp reads as a vintage problem, and this is not one.
+    """
+    plugins_dir, log = _stub_install(tmp_path)
+    monkeypatch.setenv("SMFRET_STUB_LOG", str(log))
+    (plugins_dir / pr.PLUGIN_DIR / "stub.py").write_text(
+        _STUB_MODULE.replace('_record("smFRET Channel Mapping")',
+                             '_record("smFRET Channel Mapping"); raise ValueError("no stack")'),
+        encoding="utf-8")
+    specimen = tmp_path / "hel1.tif"
+    specimen.write_bytes(b"II*\0")
+    monkeypatch.setattr(pr, "derive_masks", lambda run, plugins, image:
+                        (run / f"{pr.STEM}{pr.DERIVED}").write_bytes(b"stub"))
+    root = tmp_path / "round"
+
+    assert pr.drive_per_stage(plugins_dir, root, specimen) == 1
+
+    assert [line[0] for line in _lines(log)] == [s.label for s in pr.STAGES]
+    for n in (1, 2, 3):
+        assert (root / f"stage{n}" / pr.STAMP).is_file()
+
+
+def test_per_stage_and_stage_cannot_both_be_asked_for(tmp_path, monkeypatch):
+    """One is a round and the other is one stage of one, so the combination means nothing.
+
+    `argparse`'s own refusal, which exits 2 with a message naming both flags — the same shape
+    #128 used to make three-stages-with-planted-inputs unrepresentable rather than discouraged.
+    """
+    monkeypatch.setattr(sys, "argv", ["smfret_port_run.py", "--plugins", str(tmp_path),
+                                      "--out", str(tmp_path / "r"), "--per-stage",
+                                      "--stage", "1"])
+    with pytest.raises(SystemExit) as exit_code:
+        pr.main()
+    assert exit_code.value.code == 2
+
+
 def test_the_driver_imports_nothing_but_the_standard_library_and_pyfiji():
     """ADR 0020's #98 addendum §1, asserted rather than promised in a docstring.
 

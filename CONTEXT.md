@@ -2989,24 +2989,36 @@ weaker.
 legitimate reds. State it as agreement with a committed prediction, and give each prediction the
 grain its discriminator has.** [#137](https://github.com/aseeber/PyFiji/issues/137), settling what
 [#135](https://github.com/aseeber/PyFiji/issues/135) and
-[#125](https://github.com/aseeber/PyFiji/issues/125) had each parked.
+[#125](https://github.com/aseeber/PyFiji/issues/125) had each parked, and
+[#138](https://github.com/aseeber/PyFiji/issues/138) building it — where the assertion caught the
+prediction rather than the port.
 
 [#127](https://github.com/aseeber/PyFiji/issues/127) stated done as *"`smfret-verdict.tsv` saying
 `pass` on all 23 rows"* — the natural form, and unfalsifiable-adjacent in the wrong direction: the
 first row that is red for a reason nobody can fix makes the criterion unreachable rather than
-unmet, and the pressure is then on the criterion instead of on the port. Two of the 23 are that
+unmet, and the pressure is then on the criterion instead of on the port. Three of the 23 are that
 row. Restated, done is that every row's `verdict` equals its committed `predicted`, asserted in
 **both** directions, with the non-`pass` predictions counted. A predicted-red row going green then
 fails too, which is the half that catches a stale record.
 
-**The grain is the part that is easy to get wrong.** The two reds are not one kind. The `.h5`'s
+**The grain is the part that is easy to get wrong.** The three reds are three kinds. The `.h5`'s
 license is the row's own identity — the format is not comparable, so nothing finer exists to
 check. `_fret_source_bg.tif`'s license is **which** voxels differ, and #135 computes the twelve
 candidate sites from committed inputs; a prediction of bare `fail` there would be satisfied just
-as well if half the plane had moved. So the prediction records the **name of the discriminator**,
-not a severity and not a taxonomy of reds — of the four times this repository asked *which kind of
-red is this*, only two ever produced a row needing a license, and those two needed different ones.
-A four-valued `kind` column would have been three-quarters speculative and weaker where it counted.
+as well if half the plane had moved. `_mapping_qc_image.tif`'s is whether one integer —
+`display_max` — survived the re-fit. So the prediction records the **name of the discriminator**,
+not a severity and not a taxonomy of reds: a fixed `kind` column would have been an enumeration
+written before the measurements it claims to sort, and on the two rows it mattered for it would
+have been weaker than what #125 and #135 already compute. One name per measurement, in code, with
+its citation beside it.
+
+**And the third red was found by the assertion, which is the caution's own best evidence.** #138
+committed two predictions and the first round reported *"says fail, predicted pass"* on the QC
+image — the direction that reads as a bug in the port until you look. The prediction had been
+written from a reading of the phrase *"gets no bar of its own"*, which is true and means **no
+tolerance**, not **no license**. Stated as a value the criterion would have shipped with that row
+unexplained and the count wrong; stated as agreement it failed loudly on the run that produced it.
+**A prediction is worth committing precisely because it can be the thing that turns out wrong.**
 
 **And the vocabulary half, which is the cheap tell.** The column is `predicted`, because that
 table's `expected` already holds the reference's own value with `actual` beside it. #139 had
