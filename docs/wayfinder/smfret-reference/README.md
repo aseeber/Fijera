@@ -84,16 +84,34 @@ digest**. On a path-free file that is the identity, so the two columns are equal
 the 13 portable rows — asserted both ways in `tests/test_smfret_reference.py` rather than
 trusted.
 
-The `.h5`'s unportability is **two fields**, measured rather than assumed: `spot-json-file`
-and `spot-json-file-contents`, the latter being the finding JSON's verbatim text. That is
-why one rule covers both files, and why `target-traces`, `source-traces`, `spots-fields` and
-`background-average-n-frames` need no special handling.
+The `.h5`'s unportability is **two of its seven datasets**, measured rather than assumed:
+`spot-json-file` and `spot-json-file-contents`, the latter being the finding JSON's verbatim
+text. That is why one rule reaches both files, and why `spots`, `spots-fields`,
+`background-average-n-frames`, `target-traces` and `source-traces` need no special handling.
 
 The canonical form is a **digest input, not a file**: the token is shorter than the path it
 replaces, so an `.h5`'s internal offsets stop describing its contents. Nothing opens it.
 `hel1_spotf_finding.canonical.json` is committed because it is 383 bytes and its own
 `sha256` *is* its manifest row's `canonical_sha256`, which a reader can check with any
 digest tool; the `.h5` is 66 KB of binary and carries its digest alone.
+
+### And on the `.h5` that digest turned out not to be a bar
+
+[#137](https://github.com/aseeber/PyFiji/issues/137) measured what the paragraph above only
+described. Being shorter than the path is not just a reason nothing opens the canonical form —
+it is a reason the digest **moves with the run directory's length**, because an `.h5` records
+its own object sizes and offsets and the substitution corrects only the text. Two runs in
+same-length directories agree; one character longer and they do not. This run's directory is
+redacted, so its length is not on record and `0b530e46…` is a target nothing can aim at.
+
+So the `.h5` row of `--compare` stays red and now says why in the cell where a digest used to
+be. What judges the file instead is its **seven datasets**, and four of the five path-free ones
+already have an independent record right here: `spots` is `hel1_spotf_spots.csv`'s own 199x4,
+`spots-fields` is that file's header in Java's list spelling, `background-average-n-frames` is
+`run.tsv`'s `30`, and the two trace matrices are the `.traces`' numbers through `(float)`. What
+the writer does with those seven calls is measured separately, in
+[`../hdf5-writer.tsv`](../hdf5-writer.tsv) — taken by running `jhdf5-19.04.1.jar` itself, because
+two of the dataset properties are h5py defaults away from wrong.
 
 ## `hel1_mapping.json` is the most valuable file here
 
