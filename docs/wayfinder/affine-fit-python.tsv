@@ -53,6 +53,8 @@ warp	skimage.warp order=3 mode=edge	convertToShort_mismatched_px	4713
 warp	qc_blue convertToGray8	pyfiji_sha256	6d3e1df84646d1904f4b679baa363635bc0aade873de33f021124d24fc32e216
 warp	qc_blue convertToGray8	ij1_sha256	6d3e1df84646d1904f4b679baa363635bc0aade873de33f021124d24fc32e216
 warp	qc_blue convertToGray8	disagreeing_px	0
+warp	qc_blue convertToGray8	display_min	0
+warp	qc_blue convertToGray8	display_max	52
 warp	turboreg_warp()	mask_disagreeing_px	0
 warp	turboreg_warp()	float32_max_abs_diff	3.86149e-06
 warp	turboreg_warp()	convertToShort_mismatched_px	0
@@ -116,3 +118,48 @@ fit	the port's _mapping.json	beats_turboregs_mean_square	False
 fit	the port's _mapping.json	spot_displacement_px.max	0.130659
 fit	the port's _mapping.json	spot_displacement_px.median	0.060987
 fit	the port's _mapping.json	read_pixels	the port did
+qc	skimage.AffineTransform.estimate	mask_disagreeing_px	1541
+qc	skimage.AffineTransform.estimate	float32_max_abs_diff	30.7979
+qc	skimage.AffineTransform.estimate	convertToShort_mismatched_px	92976
+qc	skimage.AffineTransform.estimate	display_min	10
+qc	skimage.AffineTransform.estimate	display_max	54
+qc	skimage.AffineTransform.estimate	pyfiji_sha256	9cd70a0c7cb6d2050866b4237a92f75ad75e4a9a96a9651139a8a90f3b3a2dc0
+qc	skimage.AffineTransform.estimate	disagreeing_px	130994
+qc	skimage.AffineTransform.estimate	max_abs_diff	186
+qc	skimage.AffineTransform.estimate	mean_abs_diff	42.9215
+qc	scipy.least_squares(lm)+pyramid	mask_disagreeing_px	21
+qc	scipy.least_squares(lm)+pyramid	float32_max_abs_diff	20.0557
+qc	scipy.least_squares(lm)+pyramid	convertToShort_mismatched_px	22552
+qc	scipy.least_squares(lm)+pyramid	display_min	0
+qc	scipy.least_squares(lm)+pyramid	display_max	51
+qc	scipy.least_squares(lm)+pyramid	pyfiji_sha256	ef41234ab41ec7273399e2439dbaf71cf75a8c4f98b32bf2e75c713a688f365e
+qc	scipy.least_squares(lm)+pyramid	disagreeing_px	129538
+qc	scipy.least_squares(lm)+pyramid	max_abs_diff	97
+qc	scipy.least_squares(lm)+pyramid	mean_abs_diff	2.45943
+qc	cv2.findTransformECC(AFFINE)	mask_disagreeing_px	86
+qc	cv2.findTransformECC(AFFINE)	float32_max_abs_diff	20.0557
+qc	cv2.findTransformECC(AFFINE)	convertToShort_mismatched_px	7967
+qc	cv2.findTransformECC(AFFINE)	display_min	0
+qc	cv2.findTransformECC(AFFINE)	display_max	51
+qc	cv2.findTransformECC(AFFINE)	pyfiji_sha256	fb5cacddde766a4c23840f6e06219d0692866e248e696dbf0b5b1ed0c2ccce93
+qc	cv2.findTransformECC(AFFINE)	disagreeing_px	129529
+qc	cv2.findTransformECC(AFFINE)	max_abs_diff	97
+qc	cv2.findTransformECC(AFFINE)	mean_abs_diff	2.14954
+qc	SimpleITK.MeanSquares+affine	mask_disagreeing_px	4
+qc	SimpleITK.MeanSquares+affine	float32_max_abs_diff	19.302
+qc	SimpleITK.MeanSquares+affine	convertToShort_mismatched_px	4661
+qc	SimpleITK.MeanSquares+affine	display_min	0
+qc	SimpleITK.MeanSquares+affine	display_max	52
+qc	SimpleITK.MeanSquares+affine	pyfiji_sha256	512b5d3c333cd0cc17514bc909ab810b945624afa46c8de3578a377129e2777c
+qc	SimpleITK.MeanSquares+affine	disagreeing_px	4661
+qc	SimpleITK.MeanSquares+affine	max_abs_diff	92
+qc	SimpleITK.MeanSquares+affine	mean_abs_diff	0.175148
+qc	the port's _mapping.json	mask_disagreeing_px	86
+qc	the port's _mapping.json	float32_max_abs_diff	20.0557
+qc	the port's _mapping.json	convertToShort_mismatched_px	7967
+qc	the port's _mapping.json	display_min	0
+qc	the port's _mapping.json	display_max	51
+qc	the port's _mapping.json	pyfiji_sha256	fb5cacddde766a4c23840f6e06219d0692866e248e696dbf0b5b1ed0c2ccce93
+qc	the port's _mapping.json	disagreeing_px	129529
+qc	the port's _mapping.json	max_abs_diff	97
+qc	the port's _mapping.json	mean_abs_diff	2.14954

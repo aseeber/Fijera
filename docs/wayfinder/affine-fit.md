@@ -171,8 +171,10 @@ eye"*. By eye is not a column, but the merge's channels are: red is
 (`smFRETChannelMapper:325-334`), so the blue channel *is* the warp, one 8-bit conversion later.
 PyFiji reproduces it **byte-for-byte** — `6d3e1df8…`, ij1's own digest, 0 disagreeing pixels.
 
-Weaker in the ticket's sense, since the conversion throws away most of the range. Stronger in
-one the ticket did not claim: it is the only row here that exercises the **display range**
+Weaker in the ticket's sense, because a conversion stands between the warp and the file.
+*Which* is not what it sounds like — see #125's addendum below, where the conversion turns out
+to be a gain rather than a discard. Stronger in one the ticket did not claim: it is the only
+row here that exercises the **display range**
 `convertToGray8` scales by, which nothing in the plugin sets and `findMinAndMax` therefore
 decides — so a port that carried the warp's pixels correctly and its range wrongly would pass
 §3 and fail this. Red is a control and reproduces trivially: `convertToGray8` on an image that
@@ -184,8 +186,9 @@ is already 8-bit returns it unchanged, digest for digest.
 > its own `cv2` fit it does not, and the reason is entirely the range: the warped plane's
 > maximum is 52 counts under TurboReg's map and 51 under `cv2`'s, so the scale factor changes
 > and **98.8%** of the 8-bit channel moves where 6% of the 16-bit plane did. The 8-bit cast
-> amplifies a re-fit rather than quantising it away, which is the opposite of what
-> [#125](https://github.com/aseeber/PyFiji/issues/125) asked. `the-bar.md` §5 carries it.
+> amplifies *this* re-fit rather than quantising it away, which is the opposite of what
+> [#125](https://github.com/aseeber/PyFiji/issues/125) asked. `the-bar.md` §5 carries it, and
+> the addendum below says how much of that sentence is about the cast and how much about `cv2`.
 >
 > The "returns it unchanged" half also turned out to have a cause worth naming. It is not that
 > the arithmetic is the identity — it is that ij1's `isPseudoColorLut` statistic calls a grey
@@ -193,6 +196,51 @@ is already 8-bit returns it unchanged, digest for digest.
 > that swaps the palette and reads no pixel at all. On the other reading of that method name
 > the arm that runs rebuilds the pixels from the rendered screen, and it is still refused by
 > name in `ij1/image_converter.py`.
+
+### The cast is a gain, and the re-fit's damage is one integer wide
+
+[#125](https://github.com/aseeber/PyFiji/issues/125) asked whether `convertToGray8` quantises
+a re-fit's difference away, on the reading that an 8-bit cast *"throws away most of the 16-bit
+range"*. Run per candidate — the `qc` group of `affine-fit-python.tsv`, one row set per fit,
+each one warped through its own affine — the premise is wrong twice over, and the two reasons
+are independent of each other.
+
+**The range it throws away is empty.** The warped source occupies 0 to 52 counts of a 16-bit
+plane, nothing in the plugin sets a display range, and `findMinAndMax` therefore hands the
+cast `256/(52-0+1)` — a scale of **4.83**. Read the reference's own two planes against each
+other and consecutive 16-bit values sit four or five bytes apart, never zero: the map is
+strictly increasing across the whole occupied range, so two pixels differing by one count
+cannot land on the same byte. **This conversion is a gain rather than a compression**, which
+is why the 8-bit count below can equal the 16-bit one and can never come in under it.
+
+**What does move the file is one integer.** The scale is `256/(hi-lo+1)`, so a fit that shifts
+the plane's own extreme changes the divisor and every pixel with it. Of 131 072 pixels:
+
+| candidate | `display_max` | 16-bit plane | 8-bit channel | mean, 8-bit |
+| --- | --- | --- | --- | --- |
+| TurboReg — the reference | 52 | — | — | — |
+| `SimpleITK.MeanSquares+affine` | **52** | 4 661 | **4 661** | 0.18 |
+| `cv2.findTransformECC(AFFINE)` | 51 | 7 967 | 129 529 | 2.15 |
+| `scipy.least_squares(lm)+pyramid` | 51 | 22 552 | 129 538 | 2.46 |
+
+`SimpleITK` lands on the reference's own maximum and its 8-bit channel then differs on
+**exactly** the pixels its 16-bit plane does — not one difference added by the cast and not
+one lost to it, which is the gain above showing up as an equality. The other two miss by one
+count and saturate.
+
+**So the count is the wrong unit for a bar, and the table is what says so.** Those two
+saturated candidates have 16-bit planes differing by a factor of nearly three, and their
+8-bit counts come out nine pixels apart. Above the rescale threshold `disagreeing_px` reports
+*rescaled* and carries no information about the warp underneath it — the same objection
+[`the-bar.md`](the-bar.md) §2 made to pricing the fit in pixels of displacement, arriving at
+a third rule. §5 of that document is where the bar itself is written down.
+
+One consequence is not about measurement at all: **the candidate the port did not take is the
+only one whose QC image is not saturated.** That is a fact about the reference's own extreme
+pixel and not about anybody's registration — `SimpleITK` is no more correct here than `cv2`,
+it is luckier — but it is the kind of fact that should be visible when the port's fit is next
+weighed against an alternative, which is why `tests/test_affine_fit.py` asserts it rather than
+leaving it in this paragraph.
 
 ## 4. The fit is validated in the units the port is judged in, because the criterion is flat
 

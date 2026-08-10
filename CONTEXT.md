@@ -2882,3 +2882,24 @@ Correcting the copy buys one ticket. Deleting it and naming the owner buys all o
 answer and this sentence deliberately does not restate it"*. This is the thirty-second
 caution's family (a pointer that no longer resolves) with the subject moved from the pointer
 to the claim, and it is why `claim_audit`'s failure message recommends deletion first.
+
+**The eighty-seventh caution: a mechanism measured against one alternative is a fact about
+the pair, and only a second alternative says which half belongs to the mechanism.**
+[#125](https://github.com/aseeber/PyFiji/issues/125).
+[#131](https://github.com/aseeber/PyFiji/issues/131) ran the QC image's blue channel under
+the port's `cv2` fit, found 98.8% of the pixels moved where 6% of the 16-bit plane had, and
+wrote it down as a property of `convertToGray8` — *"the 8-bit cast amplifies a re-fit rather
+than quantising it away"*. Every number in that sentence is right.
+
+Run the same chain under the other two candidates and the sentence splits in half. One of
+them keeps the warped plane's maximum at 52, and its 8-bit channel then differs on **exactly**
+the pixels its 16-bit plane does — no amplification at all. The cast is a 4.83x *gain*, so it
+can never lose a difference; the amplification was `cv2`'s fit moving one extreme pixel and
+changing the divisor. A single comparison cannot tell a property of the transform from a
+property of the input it happened to be handed, because with one input those are the same
+column.
+
+The cheap form of the check is the one #125 used: the second alternative was already
+committed, in a table measured for a different purpose, and recovering its matrix cost four
+lines. This is the eighty-second caution's neighbour — there an instrument could not see past
+its own subject's output; here it could see, and had only been pointed at one thing.

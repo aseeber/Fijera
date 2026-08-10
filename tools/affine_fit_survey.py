@@ -82,9 +82,10 @@ what having the port's own answer in a committed table costs, and it is cheaper 
 row nobody could regenerate.
 
 Without any of the three, this **skips and says why**, and the skip is a refusal to write *or*
-to diff rather than a short reference. Four of the five groups need those inputs, so a run that
-emitted the fifth would replace a hundred committed rows with eleven and then report the
-difference as a divergence — which is what the first version of this file did. `--check`
+to diff rather than a short reference. Every group but `landmark` needs those inputs — that one
+reads the committed mapping and nothing else — so a run that emitted it alone would replace a
+hundred committed rows with eleven and then report the difference as a divergence, which is
+what the first version of this file did. `--check`
 returns 0 and says nothing was checked, because that is the one honest answer when nothing
 was measured. `missing_inputs()` is the whole guard and `main()` is the only caller;
 `survey()` assumes both inputs and would raise rather than degrade.
@@ -302,6 +303,30 @@ def turboreg_warp(source, M, shape):
     warped, _ = resample(source, M, shape, order=3, prefilter=True, mode="reflect")
     mask = turboreg_mask(M, shape)
     return np.where(mask, warped, 0.0), mask
+
+
+def gray8_of(plane16):
+    """`convertToGray8` on a 16-bit plane, with the display range it scaled by.
+
+    `smFRETChannelMapper:325-334` hands `transformedSource` straight to
+    `ImageConverter.convertToGray8`, and **nothing in the plugin sets a display range** — so
+    `findMinAndMax` reads it off this plane's own extremes and the cast scales by
+    `256/(hi-lo+1)`.
+
+    **The range is returned rather than left inside, because it is the whole mechanism
+    [#125](https://github.com/aseeber/PyFiji/issues/125) measures.** One count of movement in
+    one extreme pixel changes the divisor and therefore every pixel of the output — which
+    makes the 8-bit channel *more* sensitive to the fit than the 16-bit plane it came from,
+    and not less. A caller that only digested the output would see the amplification and have
+    no way to say where it came from.
+    """
+    pyfiji()
+    from pyfiji.ij1 import image_converter, image_plus
+
+    imp = image_plus.ImagePlus("qc blue", plane16)
+    lo, hi = imp.display_range()                           # before the cast reads it too
+    image_converter.ImageConverter(imp).convert_to_gray8()
+    return imp.plane(), lo, hi
 
 
 # ---------------------------------------------------------------------------------------
@@ -641,20 +666,25 @@ def survey(port_mapping):
     # visible by eye."* By eye is not a column, but the merge's two channels are: red is
     # `convertToGray8(averageImageTarget)` and blue is `convertToGray8(transformedSource)`
     # (`smFRETChannelMapper:325-334`), and the probe dumped ij1's own blue. Weaker than
-    # §3's comparison in the ticket's sense — it goes through an 8-bit conversion that
-    # discards most of the range — and stronger in one: it is the only row here that
-    # exercises the display range `convertToGray8` scales by, which nothing upstream sets
-    # and `findMinAndMax` therefore decides.
-    pyfiji()
-    from pyfiji.ij1 import image_converter, image_plus
-    warped, _ = turboreg_warp(source, M_ref, shape)
-    imp = image_plus.ImagePlus("qc blue", as_short_false(warped))
-    image_converter.ImageConverter(imp).convert_to_gray8()
-    theirs = np.fromfile(DUMP / "qc_blue.raw", dtype="<u1").reshape(shape)
-    row("warp", "qc_blue convertToGray8", "pyfiji_sha256", sha256(imp.plane()))
-    row("warp", "qc_blue convertToGray8", "ij1_sha256", sha256(theirs))
-    row("warp", "qc_blue convertToGray8", "disagreeing_px",
-        int((imp.plane() != theirs).sum()))
+    # §3's comparison in the ticket's sense, because a conversion stands between the warp
+    # and the file — though NOT because that conversion discards range, which is what this
+    # comment used to say and what the `qc` group below measured as false. Stronger in one
+    # sense the ticket did not claim: it is the only row here that exercises the display
+    # range `convertToGray8` scales by, which nothing upstream sets and `findMinAndMax`
+    # therefore decides.
+    mine, lo, hi = gray8_of(as_short_false(turboreg_warp(source, M_ref, shape)[0]))
+    # `ij8` rather than `theirs`: the loop above already binds a `theirs` for a digest
+    # string, and the `qc` group at the bottom reads this one long after that loop has
+    # ended. Two spellings for two kinds of thing, so the shadowing cannot be misread.
+    ij8 = np.fromfile(DUMP / "qc_blue.raw", dtype="<u1").reshape(shape)
+    row("warp", "qc_blue convertToGray8", "pyfiji_sha256", sha256(mine))
+    row("warp", "qc_blue convertToGray8", "ij1_sha256", sha256(ij8))
+    row("warp", "qc_blue convertToGray8", "disagreeing_px", int((mine != ij8).sum()))
+    # The divisor, under the map that produced ij1's own file — the control every `qc` row
+    # below is read against. It is committed here rather than recomputed by a reader,
+    # because "52" is the number the whole finding turns on.
+    row("warp", "qc_blue convertToGray8", "display_min", int(lo))
+    row("warp", "qc_blue convertToGray8", "display_max", int(hi))
 
     # -- the recipe, end to end ------------------------------------------------------
     got, got_mask = turboreg_warp(source, M_ref, shape)
@@ -700,12 +730,14 @@ def survey(port_mapping):
 
     initial = tgt_pts.copy()                               # the plugin's own start, :266-268
     candidates = FIT_CANDIDATES + [(PORT_SUBJECT, fit_from_port_mapping(port_mapping))]
+    fits = []                                              # (name, M), for the `qc` group
     for name, fn in candidates:
         try:
             M, extra = fn(source, target, initial)
         except Exception as exc:                           # noqa: BLE001 — a row, not a stop
             row("fit", name, "THREW", f"{type(exc).__name__}: {exc}")
             continue
+        fits.append((name, M))
         got = landmarks_of(M, tgt_pts)
         err = np.abs(got - src_pts)
         row("fit", name, "recovered_source_points",
@@ -719,6 +751,45 @@ def survey(port_mapping):
         row("fit", name, "spot_displacement_px.median", f"{np.median(moved):.6f}")
         for k, v in extra.items():
             row("fit", name, k, v)
+
+    # -- qc: the same blue channel again, under each candidate's own map ------------------
+    #
+    # [#125](https://github.com/aseeber/PyFiji/issues/125) asked whether `convertToGray8`
+    # quantises a re-fit's difference away, on the reading that an 8-bit cast throws away
+    # most of a 16-bit range. It cannot: the plane occupies 0..52 counts, so the cast is a
+    # 4.83x gain and consecutive values land four or five bytes apart.
+    #
+    # **What the ladder measures instead is `display_max`, and the answer is per candidate
+    # rather than per conversion.** Read it downwards. The mask moves by a handful of
+    # pixels and the float32 warp by a fraction of a count for every candidate; the 16-bit
+    # plane moves by a few per cent of its area. Then the last two rows either agree with
+    # the 16-bit count exactly — the candidate kept the plane's maximum, so the divisor is
+    # unchanged and the cast passed the difference straight through — or saturate, because
+    # a maximum one count lower makes `256/(hi-lo+1)` a different number for every pixel.
+    # Whether a given candidate does the first or the second is what these rows are for,
+    # and assuming it from any one of them is the mistake this group exists to prevent.
+    #
+    # **This is the QC image's own row and not a restatement of `fit`'s.** The two are in
+    # different units: `spot_displacement_px` prices what stage 2 consumes, `disagreeing_px`
+    # what somebody looking at the picture sees. #120 §2 already found the fit's own two
+    # rules ranking the candidates in opposite orders, so whether a third rule agrees with
+    # either is a thing to read off the table rather than to assume.
+    for name, M in fits:
+        warped, wmask = turboreg_warp(source, M, shape)
+        short16 = as_short_false(warped)
+        mine, lo, hi = gray8_of(short16)
+        # `int16` rather than the two `uint8`s: `a - b` on unsigned wraps, and a 2-count
+        # difference would come back as 254 without ever raising anything.
+        d = np.abs(mine.astype(np.int16) - ij8.astype(np.int16))
+        row("qc", name, "mask_disagreeing_px", int((wmask != mask).sum()))
+        row("qc", name, "float32_max_abs_diff", f"{np.abs(warped - turbo).max():.6g}")
+        row("qc", name, "convertToShort_mismatched_px", int((short16 != ij16).sum()))
+        row("qc", name, "display_min", int(lo))
+        row("qc", name, "display_max", int(hi))
+        row("qc", name, "pyfiji_sha256", sha256(mine))
+        row("qc", name, "disagreeing_px", int((mine != ij8).sum()))
+        row("qc", name, "max_abs_diff", int(d.max()))
+        row("qc", name, "mean_abs_diff", f"{d.mean():.6g}")
 
     return row
 
