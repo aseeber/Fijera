@@ -54,13 +54,19 @@ from __future__ import annotations
 class NotTranscribed(NotImplementedError):
     """Something ij1 does that PyFiji has not built yet.
 
-    **Ten modules narrow this by subclassing it** — `dicom`, `opener`, `pgm_reader`,
-    `gaussian_blur`, `maximum_finder`, `roi_decoder`, `text_roi`, `concatenator`,
-    `filters3d` and `rgb_stack_merge` — so that a reader of the traceback learns which
-    part of PyFiji fell short. `except NotTranscribed` catches all ten and the base,
-    which is the invariant `tests/test_refusal_hierarchy.py` holds over *whatever* the
-    package binds, because the failure it pins is one a module added later reintroduces
-    for free by typing `class NotTranscribed(RuntimeError)` (#102).
+    **Several modules narrow this by subclassing it**, so that a reader of the traceback
+    learns which part of PyFiji fell short. `except NotTranscribed` catches every one of
+    them and the base, which is the invariant `tests/test_refusal_hierarchy.py` holds over
+    *whatever* the package binds, because the failure it pins is one a module added later
+    reintroduces for free by typing `class NotTranscribed(RuntimeError)` (#102).
+
+    **Which modules, and how many, is that test's list and not this docstring's.** This
+    sentence used to name ten of them; #123 made it eleven and the list stayed at ten for
+    two tickets, because a census copied into a file that does not own it moves only when
+    somebody remembers. That is `CONTEXT.md`'s caution about copied counts and the defect
+    [#124](https://github.com/aseeber/PyFiji/issues/124) exists to catch — and the fix for
+    a restatement is to delete it, not to correct it, which is the only version that
+    cannot go stale again.
 
     **Two sites catch it by identity, and neither treats it as a command failing.**
     `Executer.run` catches it only to `raise` again (`executer.py:364`), one clause

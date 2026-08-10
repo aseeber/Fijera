@@ -229,9 +229,13 @@ Both now have a direct test on a synthetic input, which is the caution's own rem
   > [ADR 0016](../adr/0016-jpeg-chroma-upsampling.md). None of the sixteen rows is 4:4:0
   > either way, and a test asserts that from their SOF markers so the day one becomes 4:4:0 it
   > is that assertion which fails rather than a digest.
-- **The two rows still refusing.** `HeLa Cells (48-bit RGB)` and `Image with Overlay` wait on
-  `TextRoi.updateBounds` re-measuring through `g.getFontMetrics`
+- **The two rows that were still refusing.** `HeLa Cells (48-bit RGB)` and `Image with
+  Overlay` waited on `TextRoi.updateBounds` re-measuring through `g.getFontMetrics`
   ([#60](https://github.com/aseeber/PyFiji/issues/60)) — an AWT surface, not a reader.
+  #60 measured it and both rows are built; `executer.OPEN_SAMPLES_GAPS` is the live answer
+  and is empty, which this sentence deliberately does not restate.
+  (Corrected at [#124](https://github.com/aseeber/PyFiji/issues/124), which found it
+  mechanically: `ij1/text_roi.py` transcribes `update_bounds` and no live table names it.)
 - **`File ▸ Import ▸ URL...`** ([#56](https://github.com/aseeber/PyFiji/issues/56)), which
   this unblocks: `URLOpener`'s empty-argument arm is a dialog and five extension arms, two of
   which launch a browser.

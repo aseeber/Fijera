@@ -1101,6 +1101,34 @@ Four things that make the sweep work, three of them learned by getting it wrong:
   from halves (`"And" + "rew"`), the sweep is inside its own surface, there is no
   exemption list, and each pattern has a test that plants a line for it.
 
+## Claims about PyFiji's own refusals
+
+**No committed file may say a row waits on a mechanism PyFiji has already built**, and
+[`tools/claim_audit.py`](../../tools/claim_audit.py) is the check —
+`python tools/claim_audit.py --check`, also run by `tests/test_claim_audit.py`. Same
+surface as the redaction sweep, and the same three habits that make that one work: the
+tool is inside its own surface, its triggers are assembled from halves, and every rule is
+fired at planted prose in both directions.
+
+It exists because [#96](https://github.com/aseeber/PyFiji/issues/96)'s closing sweep found
+seven files pointing a reader at an answer that had already moved, and **nothing enforced
+it** — what caught two of the nine was a test that happened to assert on a refusal string.
+Three things that shaped it, and the first is the one worth carrying to the next check:
+
+- **Check the predicate, not the symptom.** *"names a closed ticket"* is 4633 sites and
+  nearly all correct, because attribution is the dominant idiom here. *"waits on `X`"* is
+  thirty, and the tree can evaluate it. `CONTEXT.md`'s eighty-fifth caution.
+- **The live table is the owner; prose is a copy.** `executer.MECHANISM_GAPS` and
+  `OPEN_SAMPLES_GAPS` are asked first and the transcription index second, so the rule needs
+  no allowlist — the day a row genuinely waits on a built class, the table says so and the
+  rule falls silent by itself. **The fix for a finding is usually to delete the
+  restatement**, not to correct it (the eighty-sixth caution).
+- **What it cannot see is printed every run.** It never consults issue state at all — the
+  three shapes are argued in the tool's own docstring — and the deferrals no offline rule
+  can resolve are counted against `TRIAGE_CEILING` rather than dropped, so a widening shows
+  in a diff. One of the three defects the ticket named lands in that pane and in no gate,
+  which the tool says out loud rather than rounding up to a pass.
+
 ## Environment
 
 **The fixture:** `PYFIJI_FIXTURE_DIR` or `fixture.local` — see Redaction above and

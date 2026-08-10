@@ -329,9 +329,10 @@ waits on them or does not, which is
 80 reference rows carrying every byte of every file. So the twelve call sites that write 12
 of the 15 files a full run produces have their method, and **PyFiji can write a file**,
 which it could not before. The *row* still refuses: `Writer` is a `PlugInFilter`, so a click
-waits on `PlugInFilterRunner` and, behind it, on `ij.io.SaveDialog` — which is this page's
+waited on `PlugInFilterRunner` and, behind it, on `ij.io.SaveDialog` — which is this page's
 own reading, *"the port needs the path arm without the dialog"*, landing exactly as
-predicted. Findings in `docs/wayfinder/tiff-writer.md`; the biggest of them is that the
+predicted. [#106](https://github.com/aseeber/PyFiji/issues/106) has since built the runner,
+so what is behind it is all that is left; `executer.MECHANISM_GAPS` is the live answer. Findings in `docs/wayfinder/tiff-writer.md`; the biggest of them is that the
 byte order is a **preference** whose loaded default is big-endian, so a port that assumed
 little-endian would have written 12 files nothing agreed with.
 
@@ -342,9 +343,10 @@ assertion: `ip.blurGaussian(sigma)`, the two- and four-argument `blurGaussian` a
 row's own `run(ip)` return the same digest on the same pixels at every sigma and every
 pixel type. So the seven blur calls **have their implementation**, and this page's claim
 that the port *"should not reach for `scipy.ndimage.gaussian_filter` here"* is now backed by
-6504 agreeing cells rather than by a reading of two expressions. The row refuses at
-`PlugInFilterRunner` for the third time, which is the same mechanism all three built
-filters wait on. Findings in `docs/wayfinder/gaussian-blur.md`; the largest of them is that
+6504 agreeing cells rather than by a reading of two expressions. The row refused at
+`PlugInFilterRunner` for the third time, which was the same mechanism all three built
+filters waited on — until #106 built it and re-pointed all five rows at what is one step
+further in, a different mechanism per class. Findings in `docs/wayfinder/gaussian-blur.md`; the largest of them is that
 `snapshot()` is not read-only, so whether a blurred 32-bit image reports its pre- or
 post-blur display range depends on whether the user had a selection.
 
@@ -436,11 +438,16 @@ of `Duplicator`'s public doors against 545 measured rows, so the **thirteen** ca
 the row runs on a click, from the menu bar and from both popups. Findings in
 [`duplicate.md`](duplicate.md).
 
-Three are open tickets — [#93](https://github.com/aseeber/PyFiji/issues/93)
+Three were open tickets when this was written — [#93](https://github.com/aseeber/PyFiji/issues/93)
 `File ▸ New ▸ Image...`, [#95](https://github.com/aseeber/PyFiji/issues/95)
 `Process ▸ Math ▸ Multiply...` — plus
-[#85](https://github.com/aseeber/PyFiji/issues/85)'s `Process ▸ Find Maxima...`, whose class is
-transcribed and whose row still waits on a `PlugInFilterRunner`.
+[#85](https://github.com/aseeber/PyFiji/issues/85)'s `Process ▸ Find Maxima...`, whose class was
+transcribed and whose row waited on a `PlugInFilterRunner`. All three have since landed, and
+`Find Maxima...` runs on a click ([#106](https://github.com/aseeber/PyFiji/issues/106)). What
+any of these rows waits on **now** is `executer.MECHANISM_GAPS`, which is the live answer and
+which this page deliberately does not restate — the habit
+[#124](https://github.com/aseeber/PyFiji/issues/124) exists to make mechanical, and this
+sentence was one of the five it found on its first run.
 
 Two more the port needs. **The call empties both masks' stacks**, third instance of the
 caution #88 raised and #90 sharpened — and `getStackSize()` again answers 1 rather than 0.
