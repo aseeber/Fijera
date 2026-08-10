@@ -2954,3 +2954,33 @@ the thirteen measured ties disagree, the six whose nearest even integer is the w
 `floor(a + 0.5)`, and the `(short)` cast after it is a **narrowing** conversion that wraps rather
 than a clamp. `docs/wayfinder/traces-quantiser.tsv` measures all of it, because a rounding rule
 taken from memory is how 23 880 bytes go quietly wrong.
+
+**The ninetieth caution: a byte comparison prices the writer as well as the computation, and a
+canonicalisation that changes length cannot make a self-describing container comparable.**
+[#137](https://github.com/aseeber/PyFiji/issues/137). Two findings that arrived together on the
+one output of fifteen whose bytes come out of a third-party library rather than out of a format
+the port implements.
+
+**The rule first, because it is the sharper one.** #120's answer to an output that embeds
+absolute paths is to replace the run directory with `<run>` and digest — sound on text, and the
+finding JSON's canonical digest has since been reached a second way from a different directory.
+On an `.h5` it is not, and not by a little: the token is five characters and the path is not, so
+the substitution fixes the *text* of every path and leaves behind the object sizes, offsets and
+end-of-file address the original lengths produced. Measured on three specimens written by the
+reference's own `jhdf5-19.04.1.jar`: two run directories of the same length canonicalise
+identically, one character longer does not. The reference run's directory is redacted, so its
+length is not on record and its canonical digest is a target nothing can aim at — including a
+byte-perfect writer. **Before applying a substitution rule to a format, ask whether the format
+records its own lengths.**
+
+**The writer second.** An HDF5 file's container is the writing library's: the same one-`int32`
+dataset is 2 552 bytes from JHDF5 and 2 052 from h5py, 500 of the difference being a
+`__DATA_TYPES__` group JHDF5 writes into every file and the plugin never asks for. Replicating it
+by hand closes most of the gap, which is the honest reading — the bytes are closable, and closing
+them would be fidelity to JHDF5 rather than to the plugin. The distinction worth keeping: a
+format with a **specification the port implements** (`TiffEncoder` at #89, six bytes and `struct`
+at #136) can be judged in bytes for free; a format with a **library the port calls** cannot,
+because the library is substituted and a digest prices the substitution. So the replacement bar
+is the file's **datasets**, and on this file five of seven are path-free and four of those already
+had an independent committed record — which is stronger evidence than a corroborated digest, not
+weaker.

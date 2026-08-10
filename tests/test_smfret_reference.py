@@ -7,7 +7,9 @@ counts in the suite, because a reference that has quietly lost a column still re
 cell agrees."*
 
 Nothing here launches Fiji, opens the specimen or needs the fixture: every input is a
-committed file, so these run on any checkout.
+committed file, so these run on any checkout. `tools/smfret_reference.py` is imported for
+`_NOT_COMPARABLE` alone and pulls in nothing outside the standard library — the comparator is
+deliberately reader-free, which is the same property that keeps this module portable.
 """
 from __future__ import annotations
 
@@ -15,10 +17,14 @@ import csv
 import json
 import pathlib
 import re
+import sys
 
 import pytest
 
 REF = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder" / "smfret-reference"
+
+sys.path.insert(0, str(REF.parent.parent.parent / "tools"))
+import smfret_reference as sr                                   # noqa: E402  the comparator
 
 
 def _read_tsv(path):
@@ -48,6 +54,25 @@ def _quantiser_rows():
 def _quantiser_env():
     return {r["key"]: r["value"]
             for r in _read_tsv(REF.parent / "traces-quantiser-env.tsv")}
+
+
+def _manifest():
+    """The manifest keyed by suffix, which is how every test that wants one row reads it."""
+    return {r["suffix"]: r for r in _tsv("output-manifest.tsv")}
+
+
+def _hdf5_rows():
+    """`hdf5-writer.tsv` — beside `traces-quantiser.tsv` and for its reason.
+
+    It is a reading of JHDF5 rather than a product of #79's run: the specimens
+    `tools/hdf5_writer_reference.js` writes carry synthetic data and synthetic run directories,
+    so what the table records is what the *writer* does with the plugin's seven calls.
+    """
+    return _read_tsv(REF.parent / "hdf5-writer.tsv")
+
+
+def _hdf5_env():
+    return {r["key"]: r["value"] for r in _read_tsv(REF.parent / "hdf5-writer-env.tsv")}
 
 
 def test_the_manifest_holds_all_fifteen_outputs_across_the_three_stages():
@@ -203,6 +228,91 @@ def test_the_quantisers_accessor_rows_are_the_same_on_all_four_processors():
     assert all(a == answers[0] for a in answers[1:]), per_type
     assert answers[0] == {"inside/1,1": "12.0", "left/-1,1": "nan", "above/1,-1": "nan",
                           "right/3,1": "nan", "below/1,2": "nan"}
+
+
+def test_the_hdf5_writer_reference_names_all_seven_datasets_and_the_writers_own_group():
+    """`hdf5-writer.tsv`'s shape — and `spots` is the dataset every document before #137 missed.
+
+    [#120](https://github.com/aseeber/PyFiji/issues/120) read the `.h5`'s bytes looking for the
+    fields that carry a path and described the rest as *"everything else"*, so `spots` — the
+    199x4 double matrix, the same numbers `hel1_spotf_spots.csv` holds — was never named. Seven
+    datasets, plus a `__DATA_TYPES__` group that JHDF5 writes into every file it opens and
+    `saveToHDF5File` never asks for.
+
+    The two matrix families are checked here because they are the two properties h5py's defaults
+    would get wrong: chunking on the matrices, and a `spots` that is `double` where both trace
+    matrices are `float`.
+    """
+    rows = _hdf5_rows()
+    env = _hdf5_env()
+    assert len(rows) == int(env["rows"])
+    assert {r["group"] for r in rows} == {"dataset", "committed", "container", "canonical"}
+
+    entries = {r["subject"] for r in rows if r["group"] == "dataset" and r["property"] == "order"}
+    assert entries == {"__DATA_TYPES__", "spot-json-file", "background-average-n-frames",
+                       "spot-json-file-contents", "spots-fields", "spots",
+                       "target-traces", "source-traces"}
+    assert len(entries) == int(env["specimen_entries"]) == 8
+
+    props = {}
+    for r in rows:
+        if r["group"] == "dataset":
+            props.setdefault(r["subject"], {})[r["property"]] = r["value"]
+    assert props["spots"]["dtype"] == "<f8"
+    assert props["target-traces"]["dtype"] == props["source-traces"]["dtype"] == "<f4"
+    for name in ("spots", "target-traces", "source-traces"):
+        assert props[name]["layout"] == "chunked" and props[name]["chunk"] == "3x4"
+    for name in ("spot-json-file", "spot-json-file-contents", "spots-fields"):
+        assert props[name]["strpad"] == "nullpad" and props[name]["cset"] == "ascii"
+
+
+def test_the_h5s_canonical_digest_is_only_comparable_at_one_path_length():
+    """The measurement that took a bar away, and the two specimens that separate the cases.
+
+    `the-bar.md` §3's rule replaces the run directory with `<run>`, which is **shorter than what
+    it replaces**. That is sound on the finding JSON and not on the `.h5`, because an `.h5`
+    records its own object sizes and offsets: `pathlen_a` and `pathlen_c` hold different
+    directories of the same length and canonicalise identically, and `pathlen_b` is one character
+    longer and does not. #79's run directory is redacted, so the manifest's row for this file is
+    a digest nothing can aim at.
+
+    Asserted from the digests as well as from the env's two verdicts, so a survey that wrote the
+    verdicts by hand could not pass this on its own summary.
+    """
+    digests = {}
+    lengths = {}
+    for r in _hdf5_rows():
+        if r["group"] != "canonical":
+            continue
+        if r["property"] == "canonical_sha256":
+            digests[r["subject"]] = r["value"]
+        if r["property"] == "run_chars":
+            lengths[r["subject"]] = int(r["value"])
+
+    assert lengths == {"pathlen_a": 10, "pathlen_c": 10, "pathlen_b": 11}
+    assert digests["pathlen_a"] == digests["pathlen_c"], (
+        "same-length run directories must agree, or the rule is not even that")
+    assert digests["pathlen_a"] != digests["pathlen_b"]
+
+    env = _hdf5_env()
+    assert env["canonical_survives_same_length"] == "yes"
+    assert env["canonical_survives_one_more_char"] == "no"
+
+
+def test_the_comparator_names_the_h5s_kind_of_red_rather_than_showing_a_digest():
+    """`_NOT_COMPARABLE` — the one row where a bare digest would be a bar nobody can clear.
+
+    `the-bar.md` §4 puts the structural tier's whole value on the **failure** path: a row that
+    says `fail` and shows two digests is unreadable, and here it would also be misleading, since
+    no writer can match it. Kept as a `fail` rather than dropped — a row nobody sees is worse
+    than a row that explains itself — and it is the `.h5` alone, because the other unportable
+    output is text.
+    """
+    assert set(sr._NOT_COMPARABLE) == {".h5"}
+    reason = sr._NOT_COMPARABLE[".h5"]
+    assert "length-changing" in reason and "hdf5-writer.tsv" in reason
+    assert ".h5" in {suffix for _stage, suffix, _why in sr.MANIFEST}
+    assert _manifest()[".h5"]["portable"] == "no"
 
 
 def test_the_affine_fits_target_points_are_the_landmarks_the_dimensions_predict():

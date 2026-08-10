@@ -142,7 +142,13 @@ or it does not and the difference is a rescale. Both are red and only one is abo
 science. Making the comparator *say* which is [#138](https://github.com/aseeber/PyFiji/issues/138)'s
 `--per-stage` vocabulary rather than a second tolerance here.
 
-## 3. One rule makes the two unportable files comparable, and it needs no reader
+## 3. One rule reaches both unportable files, and it makes only one of them comparable
+
+> **Corrected by [#137](https://github.com/aseeber/PyFiji/issues/137).** This section
+> originally read *"One rule makes the two unportable files comparable, and it needs no
+> reader."* The rule does reach both files and does need no reader. On the `.h5` it does not
+> make the digest a **bar**, for a reason that is a property of the format and was measurable
+> the whole time — see [the subsection below](#the-rule-is-length-changing-and-an-h5-records-its-own-lengths).
 
 `_spotf_finding.json` (938 bytes) and the `.h5` (67 440 bytes) embed absolute paths, so
 neither has a portable digest and the `.h5` is not committed in any form. Reading the `.h5`'s
@@ -153,8 +159,12 @@ bytes directly shows the damage is small and structured:
 | 2348 | `spot-json-file` | the absolute path to the finding JSON |
 | 3036 | `spot-json-file-contents` | **the finding JSON's verbatim text**, carrying its five paths |
 
-Everything else — `target-traces`, `source-traces`, `spots-fields`,
-`background-average-n-frames` — is path-free. So **one** rule covers both files:
+Everything else — `spots`, `spots-fields`, `background-average-n-frames`, `target-traces`,
+`source-traces` — is path-free. (**Five**, not four. This paragraph read *"everything else"*
+and then listed four; the fifth is `spots`, the 199x4 double matrix at `smFRETAnalyzer.java:206`,
+and #137's port docstring is the first place in the repository it is named. Reading a file's
+bytes for the fields that carry paths finds every field that carries a path and is not a census.)
+So **one** rule covers both files:
 
 > Replace the run directory with `<run>`, in its plain, forward-slash and JSON-escaped
 > spellings. Touch nothing else. Digest.
@@ -174,6 +184,65 @@ Two properties worth naming. The canonical form is a **digest input and not a fi
 token is shorter than the path, so an `.h5`'s internal offsets stop describing its contents,
 and nothing opens it. And it needs **no HDF5 reader and no JSON parser**, so `tools/` takes
 no `h5py` dependency for a file only the *port* reads.
+
+### The rule is length-changing, and an `.h5` records its own lengths
+
+That first property was written down as a fact about *reading* the canonical form. It is also a
+fact about **comparing** it, and [#137](https://github.com/aseeber/PyFiji/issues/137) is where
+that came due.
+
+`<run>` is five characters and the path it replaces is not. The substitution therefore corrects
+the *text* of every path and leaves behind the object sizes, offsets and end-of-file address the
+original lengths produced — because HDF5 is a self-describing container and records all three.
+So two runs of the same plugin over the same data, in directories of different lengths,
+canonicalise to **different** digests.
+
+Measured on three specimens written by `jhdf5-19.04.1.jar` itself
+(`tools/hdf5_writer_reference.js`, table in
+[`hdf5-writer.tsv`](hdf5-writer.tsv)'s `canonical` group):
+
+| specimen | run directory | chars | canonical bytes | digest |
+| --- | --- | --- | --- | --- |
+| `pathlen_a` | `C:/aaa/bbb` | 10 | 14 377 | `4c11a29530e02450…` |
+| `pathlen_c` | `C:/aaa/ccc` | 10 | 14 377 | `4c11a29530e02450…` — **same** |
+| `pathlen_b` | `C:/aaa/bbbb` | 11 | 14 374 | `8b9d966338f41d0a…` — **different** |
+
+Two same-length directories agree, so the rule is not simply broken; one character longer and it
+is. **#79's run directory is redacted**, so its length is not on record and the manifest's
+`0b530e46aa500c19…` is a target nothing can aim at — including a byte-perfect writer.
+
+**And the writer is not byte-perfect either, which is the second reason and the smaller one.**
+An HDF5 file's container is the writing library's. Measured on the minimal specimen — one
+`int32` dataset, same name, nothing else:
+
+| writer | bytes | first difference | differing runs |
+| --- | --- | --- | --- |
+| `jhdf5-19.04.1` (twice, to check) | 2 552 | — | 0 |
+| `h5py` 3.16 / HDF5 2.0.0 | 2 052 | offset 40 | 62 |
+| `h5py`, with JHDF5's `__DATA_TYPES__` replicated by hand | 2 548 | offset 40 | 46 |
+
+500 of those bytes are `__DATA_TYPES__`, a group holding a committed `Enum_Boolean` and a
+committed variable-length string type that JHDF5 writes into every file it opens and
+`saveToHDF5File` never asks for. Replicating it closes most of the gap, which is the honest
+reading: the bytes are **close and closable with more work**, and the work would be fidelity to
+JHDF5 rather than to smFRETanalyzer. Every other row of this reference is fidelity to ij1 or to
+the plugin's own arithmetic.
+
+**So this row's bar is its datasets, and they need no new artifact.** Five of the seven are
+path-free and four of those are already committed in another form — `spots` is
+`hel1_spotf_spots.csv`'s own 199x4, `spots-fields` is that file's header in Java's list spelling,
+`background-average-n-frames` is `run.tsv`'s `30`, and the two trace matrices are the `.traces`'
+own numbers through `(float)` instead of `(short) Math.round`. The two that are not path-free are
+the finding JSON's name and its verbatim text, and the second is *already* judged by the finding
+JSON's own row. `tools/smfret_reference.py`'s `_NOT_COMPARABLE` is where the comparator says this
+in the cell a digest used to occupy, and the port's own suite is where the seven datasets are
+asserted — which is also where the acceptance criterion asked for them.
+
+**What this cost and what it bought.** The rule stays exactly as it was for
+`_spotf_finding.json`, where it is sound, and `tools/` still takes no `h5py` dependency: the one
+reader in the repository is `tools/hdf5_writer_survey.py`, which reads a *specimen* to produce a
+table rather than reading an output to judge it. What was lost is a row that was never winnable.
+What was bought is knowing which.
 
 ### The committed copy stopped being sorted, and that is a real change
 
@@ -724,6 +793,46 @@ recorded in a stage 2 file and again in a stage 3 header, in two files neither o
 other, so the row needs no reference at all — it needs the pipeline to have carried the count.
 It read `missing` from #126 until now.
 
+### Stage 3's `.h5`, where the row was written and the bar had to be taken away
+
+[#137](https://github.com/aseeber/PyFiji/issues/137) writes `<stem>.h5` and the stage moves from
+11 rows to 12:
+
+```
+23 rows, 12 pass, 11 not
+  3 bytes      .h5     fail: 9a1491084410b0ea… — not comparable: canonicalising is
+                             length-changing and an .h5 records its own offsets, so this
+                             digest is only comparable between runs whose directory paths
+                             are the same length — hdf5-writer.tsv's `canonical` group,
+                             the-bar.md §3
+```
+
+`structural / files` reads **4 of 4** — it prints nothing here because only the red rows are
+listed, and that row went green. `bytes / .h5`
+cannot go green, and §3's subsection above is the measurement that says so — the digest is
+length-sensitive, #79's directory length is redacted, and the container is JHDF5's rather than the
+data's. The row keeps its `fail` and gains a sentence, which is the same choice the
+*"a path survived canonicalising"* arm already made in that function: a red row that says which
+kind of red it is costs one cell and saves the next reader the measurement.
+
+**So stage 3 is complete in outputs and one row short of green**, and the shortfall is a property
+of the format rather than of the port. The seven datasets are asserted in the port's own suite
+against four artifacts that were already committed; the `.h5` is the only one of the fifteen with
+no copy in the repository, and it turns out to need none.
+
+The two files are **67 336 bytes and 67 440** — 104 apart on 66 KB, which is worth stating so the
+gap is not read as larger than it is, and worth not over-reading either: the comparison is not
+clean, because the embedded finding JSON is 953 bytes in this run and 938 in #79's and the
+`spot-json-file` string differs in length with it. Two writers, two path lengths, one set of
+numbers. Only the datasets are comparable, which is the point.
+
+**The unmeasured thing #136 left, measured.** #136 predicted this file would inherit the
+one-pixel margin, since the `.h5` carries the same traces through `(float)`. It does inherit the
+values and **not** the margin: `float32` has no half-count to hide a residue in, so the two files
+have different error budgets over one set of numbers. On this specimen the flipped voxel
+contributes exactly `0.0` and both budgets are satisfied by the same zero — but the general claim
+is `CONTEXT.md`'s ninetieth caution rather than a property of `float32` being generous.
+
 ## 6. What is measured, what is not, and what expires
 
 ~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured, twice.**
@@ -760,11 +869,20 @@ implementation, on a different day, writing into a **different run directory**, 
 to `0c6b909d…`. That is the strongest form the corroboration could take, because the two runs
 do not share the string being replaced — the rule is what agrees, not the path.
 
-The `.h5`'s is still uncorroborated and its corroboration is still a re-take, which
-[#137](https://github.com/aseeber/PyFiji/issues/137) — stage 3's last output, and the one with
-no committed copy — is. If HDF5 embeds
-non-determinism nobody has seen with a single file, the canonical digest fails there, and
-**that failure is the measurement**.
+**The `.h5`'s is uncorroborated and will stay that way, and #137 is where that stopped being a
+deadline.** This paragraph expected #137 to corroborate it or to find non-determinism, with
+*"that failure is the measurement"*. The failure arrived and it is neither: JHDF5 **is**
+deterministic — the same one-`int32` file twice is byte-identical — and the digest is still
+unreachable, because the canonicalisation is length-changing on a self-describing format and #79's
+directory length is redacted. So there is nothing to corroborate the digest *against*: a re-take
+in a different directory would produce a different canonical digest from the same data, which is
+the property §3's subsection measures rather than a fault in either run.
+
+What replaces it is better evidence than a corroborated digest would have been. Five of the seven
+datasets are path-free and four of those already have a second committed record — the spots CSV,
+its header, `run.tsv`'s frame count, and the `.traces`' own numbers — so the file is judged
+against artifacts that were taken independently of it. The digest stays in the manifest as the
+record of what #79 wrote, which is what a manifest is for.
 
 ~~**Not measured: whether a bytes bar is reachable at all where a computation was
 substituted.**~~ **It is not, and [#135](https://github.com/aseeber/PyFiji/issues/135) is where
@@ -787,6 +905,17 @@ integer, half a count for a `.traces` that writes an `int16` of a blurred differ
 warp, over the same thirty planes, is unreachable in one output and byte-exact in another, and
 the difference is not in the arithmetic. Measure the margin rather than the digest: #136's is
 **one pixel** of blur kernel, which is green today and is not a property of the port.
+
+~~**Not measured: whether a bytes bar is the right bar for every format.**~~ **It is not, and
+[#137](https://github.com/aseeber/PyFiji/issues/137) is the file that shows why.** §1 chose bytes
+as the unit and that choice has been right fourteen times. On the fifteenth the unit is wrong for
+a reason that has nothing to do with the science in the file: HDF5 is a **container**, so its
+bytes are a joint product of the data and the library that wrote it, and no amount of care in the
+port makes h5py into JHDF5. The general form: *a bytes bar prices the writer as well as the
+computation, and that is free only where the port owns the writer.* It did for the `.tif` (#89
+transcribed `TiffEncoder`) and for the `.traces` (six bytes of header and `struct`), and it does
+not here. The tell is asking whether the format has a **specification the port implements** or a
+**library the port calls** — and the second one cannot be transcribed, only substituted.
 
 **What expired to get here.** The `.h5` is committed nowhere, so its canonical digest was
 derivable only from #79's throwaway run directory, which survived in a session scratchpad and

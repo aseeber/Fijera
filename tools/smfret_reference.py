@@ -38,6 +38,14 @@ text, which is why **one** rule covers both files. Three consequences:
   the 13 portable rows have the two columns equal, which is the invariant
   `tests/test_smfret_reference.py` asserts rather than trusting the column.
 
+**And on one of the two the second digest turned out not to be a bar.**
+[#137](https://github.com/aseeber/PyFiji/issues/137) measured it: the substitution is
+length-changing, and an `.h5` records its own object sizes and offsets, so identical data
+written under run directories of different lengths canonicalises to different digests.
+`_NOT_COMPARABLE` names the row and the reason; `docs/wayfinder/hdf5-writer.tsv` has the
+specimens. The finding JSON is unaffected — it is text and describes none of its own
+lengths — which is the distinction the one-rule claim was hiding.
+
 WHAT IS WORTH MOST HERE
 =======================
 `_mapping.json` is 253 bytes, holds no path, and is **TurboReg's affine fit** — the one
@@ -124,6 +132,27 @@ MANIFEST: list[tuple[int, str, str]] = [
 #: the run directory is not portable even where the path names nobody.
 _PATHISH = re.compile(rb"[A-Za-z]:\\|/Users/|AppData", re.I)
 
+#: The one output whose `canonical_sha256` is **not a bar**, and the sentence that says why in
+#: the cell where a bare digest would otherwise be.
+#:
+#: [#137](https://github.com/aseeber/PyFiji/issues/137) measured what
+#: [#120](https://github.com/aseeber/PyFiji/issues/120) assumed. `_canonicalise` is
+#: length-changing — `<run>` is shorter than the path it replaces — and an `.h5` records its own
+#: object sizes and offsets, so the substitution fixes the *text* of the path and leaves the
+#: lengths of the original behind. `docs/wayfinder/hdf5-writer.tsv`'s `canonical` group has the
+#: two specimens: same-length run directories agree, one character longer disagrees. #79's run
+#: directory is redacted, so nothing can aim at this row.
+#:
+#: The row is kept and still reports `fail`, because a row that vanished would be a row nobody
+#: reads. What it stops doing is presenting a digest as though matching it were possible.
+#: `the-bar.md` §3 carries the finding and the replacement bar, which is the port's own suite
+#: opening the file and asserting its seven datasets.
+_NOT_COMPARABLE = {
+    ".h5": "not comparable: canonicalising is length-changing and an .h5 records its own "
+           "offsets, so this digest is only comparable between runs whose directory paths "
+           "are the same length — hdf5-writer.tsv's `canonical` group, the-bar.md §3",
+}
+
 
 def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -159,10 +188,18 @@ def _canonicalise(data: bytes, run: pathlib.Path) -> bytes:
     shorter than the path it replaces, so an `.h5`'s internal offsets no longer describe
     its contents. Nothing is meant to open it.
 
-    Measured on the `.h5` #79 produced: **two** fields carry paths, `spot-json-file` and
-    `spot-json-file-contents` — the latter being the finding JSON's verbatim text, which is
-    why one rule covers both files. Everything else in it (`target-traces`,
-    `source-traces`, `spots-fields`, `background-average-n-frames`) is path-free.
+    Measured on the `.h5` #79 produced: **two** of its seven datasets carry paths,
+    `spot-json-file` and `spot-json-file-contents` — the latter being the finding JSON's
+    verbatim text, which is why one rule reaches both files. The other five (`spots`,
+    `spots-fields`, `background-average-n-frames`, `target-traces`, `source-traces`) are
+    path-free.
+
+    **Reaching both files is not the same as making both comparable, and #137 measured the
+    difference.** Being length-changing is fatal on a format that records its own object
+    sizes: two runs whose directory paths differ by one character produce different canonical
+    digests from identical data. On the finding JSON — plain text, no self-description — the
+    rule is sound and its digest is a bar. On the `.h5` it is not, and `_NOT_COMPARABLE` is
+    where `compare` says so instead of showing a digest.
 
     On a path-free file this is the identity, so `canonical_sha256 == sha256` for the 13
     portable outputs and a test asserts exactly that rather than trusting the column.
@@ -434,6 +471,10 @@ def compare(port: pathlib.Path, stem: str = "hel1", out=sys.stdout) -> list[tupl
                          "the outputs were written into?", "canonical_sha256"))
             continue
         got = _digest(canonical)
+        if got != expected and suffix in _NOT_COMPARABLE:
+            rows.append((stage, "bytes", suffix, "fail", expected,
+                         f"{got[:16]}… — {_NOT_COMPARABLE[suffix]}", "canonical_sha256"))
+            continue
         row(stage, "bytes", suffix, got == expected, expected, got, "canonical_sha256")
 
     # -- tier 3, the fit, which has no bytes ---------------------------------------
