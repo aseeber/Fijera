@@ -47,6 +47,13 @@ minutes, which is a fact map #77's progress-bar fog was waiting on.
 | `hel1_spotf_finding.canonical.json` | stage 2's parameter record, **paths replaced by `<run>`**, key order kept |
 | `traces-header.tsv` | the `.traces` header parsed: 30 frames, 199 molecules, 398 traces |
 
+The `.traces` body has no committed copy either — 23 880 bytes of `int16` would be a fourth large
+file — but it needs none: the whole 23 886 is one `canonical_sha256` row above, and
+[#136](https://github.com/aseeber/PyFiji/issues/136) matched it on the first run. The two Java
+behaviours its bytes depend on that no reading could settle are measured separately, in
+[`../traces-quantiser.tsv`](../traces-quantiser.tsv) — `(short) Math.round`, and
+`ImageProcessor.getValue` returning `NaN` off the image where `getPixel` returns `0`.
+
 ## Two of the fifteen digests are not portable, and that is measured
 
 `_spotf_finding.json` embeds five absolute paths and the `.h5` embeds them too. So **those

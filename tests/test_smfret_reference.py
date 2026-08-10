@@ -21,14 +21,33 @@ import pytest
 REF = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder" / "smfret-reference"
 
 
-def _tsv(name):
-    rows = REF.joinpath(name).read_text(encoding="utf-8").splitlines()
+def _read_tsv(path):
+    rows = path.read_text(encoding="utf-8").splitlines()
     header = rows[0].split("\t")
     return [dict(zip(header, r.split("\t"))) for r in rows[1:] if r]
 
 
+def _tsv(name):
+    return _read_tsv(REF / name)
+
+
 def _keyed(name):
     return {r["key"]: r["value"] for r in _tsv(name)}
+
+
+def _quantiser_rows():
+    """`traces-quantiser.tsv` — one level up, in `docs/wayfinder/` rather than in the run.
+
+    It is a reading of ij1 and `java.lang.Math` rather than a product of #79's run, so it sits
+    with the other measured references and not with the plugin's own outputs — the same split
+    every `*-reference.tsv` in that directory is on.
+    """
+    return _read_tsv(REF.parent / "traces-quantiser.tsv")
+
+
+def _quantiser_env():
+    return {r["key"]: r["value"]
+            for r in _read_tsv(REF.parent / "traces-quantiser-env.tsv")}
 
 
 def test_the_manifest_holds_all_fifteen_outputs_across_the_three_stages():
@@ -132,6 +151,58 @@ def test_the_spot_count_agrees_between_the_csv_and_the_traces_header():
         spots = list(csv.DictReader(fh))
     assert list(spots[0]) == ["x", "y", "snr", "prominence"]
     assert len(spots) == int(_keyed("traces-header.tsv")["molecules_int16_le"]) == 199
+
+
+def test_the_quantiser_reference_covers_both_boundaries_it_was_taken_for():
+    """`traces-quantiser.tsv`'s own shape — the file the port's `.traces` bytes are judged by.
+
+    [#136](https://github.com/aseeber/PyFiji/issues/136) took it under `jjs` because
+    `measureTimeTraces` reaches two Java behaviours nothing else in this reference had measured:
+    `ImageProcessor.getValue`'s bounds rule and `(short) Math.round`'s. Neither is PyFiji's to
+    implement — the consumer is the port — so what this suite can assert is that the file still
+    separates the readings it was taken to separate. A reference that quietly lost its tie rows
+    would still report that every cell agrees.
+    """
+    rows = _quantiser_rows()
+    assert {r["group"] for r in rows} == {"round", "short", "getvalue", "getpixel"}
+    env = _quantiser_env()
+    assert env["getValue.declaredBy"] == "ij.process.ImageProcessor"
+    assert env["getValue.overriddenByFloatProcessor"] == "false", (
+        "one declaring class is what licenses the port's single bounds arm")
+    assert len(rows) == int(env["rows"])
+
+    by_group = {}
+    for r in rows:
+        by_group.setdefault(r["group"], {})[r["input"]] = r["output"]
+
+    # Half-up, both sides of zero: a half-to-even reading answers 0 and -2 here.
+    assert by_group["round"]["-0.5"] == "0" and by_group["round"]["-1.5"] == "-1"
+    # Java 7's fix. `floor(a + 0.5)` answers 1.
+    assert by_group["round"]["0.49999999999999994"] == "0"
+    # The `(short)` narrowing wraps: a clamping reading answers 32767.
+    assert by_group["short"]["32767.5"] == "-32768"
+    # The two accessors' bounds rules, which are the whole reason `getpixel` is in the file.
+    assert by_group["getvalue"]["right/3,1"] == "nan"
+    assert by_group["getpixel"]["right/3,1"] == "0"
+
+
+def test_the_quantisers_accessor_rows_are_the_same_on_all_four_processors():
+    """One declared method, so the bounds rule cannot vary by type — asserted, not assumed.
+
+    The `getvalue` group repeats every coordinate across `byte`, `short`, `float` and `rgb`
+    precisely so that the claim above is checkable from the rows and not only from the env
+    file's reflection. `12` was chosen because it is exactly representable in all four,
+    luminance included.
+    """
+    rows = [r for r in _quantiser_rows() if r["group"] == "getvalue"]
+    per_type = {}
+    for r in rows:
+        per_type.setdefault(r["subject"], {})[r["input"]] = r["output"]
+    assert set(per_type) == {"byte", "short", "float", "rgb"}
+    answers = list(per_type.values())
+    assert all(a == answers[0] for a in answers[1:]), per_type
+    assert answers[0] == {"inside/1,1": "12.0", "left/-1,1": "nan", "above/1,-1": "nan",
+                          "right/3,1": "nan", "below/1,2": "nan"}
 
 
 def test_the_affine_fits_target_points_are_the_landmarks_the_dimensions_predict():

@@ -1,0 +1,10 @@
+key	value
+jar	ij-1.54p.jar
+java.version	1.8.0_322
+getValue.declaredBy	ij.process.ImageProcessor
+getValue.returns	double
+getValue.overriddenByFloatProcessor	false
+values	29
+processors	4
+coords	5
+rows	86
