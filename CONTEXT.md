@@ -3027,7 +3027,7 @@ specified *"each row carries an `expected` verdict"* for the sibling table witho
 doing two jobs one column apart is the version of this glossary's recurring problem that no
 grilling catches, because nobody re-reads a header they wrote.
 
-**Sixty-ninth: where a table lives is a measurable question, and `git log -L` is the
+**Eightieth: where a table lives is a measurable question, and `git log -L` is the
 instrument.** [#143](https://github.com/aseeber/PyFiji/issues/143).
 `src/pyfiji/ij1/executer.py` is the most-churned file in `src + tests + tools` at 45 commits, and
 the interesting number was not the 45 but its distribution: `git log -L` put **27** inside
@@ -3049,3 +3049,36 @@ built — is that it sat beside the *registration* rather than beside the *code 
 is the thirty-second caution again, and moving the comments was what found it, because a claim
 next to its subject is one a reader checks. Generally: a comment about a class's behaviour placed
 in the file that registers it is a copied census with extra steps.
+
+**Eighty-first: the class a menu row names is not necessarily the class that does the work,
+and 121 of the 424 rows sit on one that hands off.**
+[#146](https://github.com/aseeber/PyFiji/issues/146). `Apply LUT` was chosen as a tracer
+bullet on four properties read off `command-inventory.tsv`'s `klass` column — one class, one
+row, a `PlugInFilter` the built runner already serves, and a rich measured cell. Three of the
+four hold. The fourth is the whole ticket: `LutApplier.java:28-32` is
+`if (ip.isThreshold()) { imp.unlock(); IJ.runPlugIn("ij.plugin.Thresholder", "skip"); return; }`
+and ADR 0014's fixed precondition **sets a threshold**, so both recorded cells are
+`ij.plugin.Thresholder`'s output and `LutApplier`'s own table loop (`:55-102`) has zero
+reference rows. No launch was needed to prove it: `Apply LUT`'s two cells are byte-identical
+to `Make Binary`'s and `Convert to Mask`'s — the same class at `arg=""` and `arg="mask"` —
+save one term each.
+
+**The general form is that `klass` is what the *menu* names**, which is a fact about
+`IJ_Props.txt` and not about where the work happens. `IJ.runPlugIn(`, `IJ.run("` and
+`IJ.doCommand(` occur at **131 sites across 41 ij1 classes**, and those classes back **121 of
+the 424** effect rows — so a ticket scoped from `klass` alone is scoped to the wrong file for
+29% of the backlog, and the largest instances are the ones already assumed cheap
+(`URLOpener` 38 rows, `SimpleCommands` 24, `Selection` 20, `Commands` 10). One grep is the
+entire instrument and it belongs in the backlog query rather than in a reviewer's memory.
+
+**And the half a reading would not have reached: a delegated row's observable can turn on
+object identity across the hand-off.** `Apply LUT`'s two cells differ in exactly one term —
+`img.thr` is `none` on the 8-bit specimen and `255-255` on the 16-bit one — because
+`PlugInFilterRunner.java:122-123` calls `ip.resetBinaryThreshold()` on the processor it
+captured *before* the filter ran, and `Thresholder`'s 16-bit arm replaces the whole stack
+(`:317`) where its 8-bit arm edits in place (`:241`). Same threshold value, same call, opposite
+outcome, and the only difference is whether the object the runner still holds is still the
+image's. [ADR 0007](docs/adr/0007-image-data-model.md) chose value planes with no threshold on
+them, which is why `plugin_filter_runner.py:122-125` records that line as a named absence — so
+a cell can be blocked by a data-structure decision three files away from the row it is about,
+and *"zero shared-class edges"* is not the same claim as *"nothing shared."*
