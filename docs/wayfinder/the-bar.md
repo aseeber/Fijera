@@ -58,6 +58,13 @@ it does not: §5's subsection has the one voxel it costs.
 exactness is available at all — and #135 adds that the *number of planes* is a second thing
 that decides it, for any output a substituted computation touches more than once.
 
+**12 survives #136, and the reason it does is a third thing.** `.traces` is downstream of the
+same warp, thirty times over, and it is byte-exact — because what a substitution's residue has
+to clear before it moves a byte is the **quantiser** at the end of the chain, not zero. The
+`.tif` writes a warped integer straight out and one ULP decides it; the `.traces` writes an
+`int16` of a blurred difference and needs half a count. Same substitution, two budgets, and
+§5's subsection measures the second one at exactly one pixel of margin.
+
 ### What the stage unit cannot catch, stated rather than discovered later
 
 Every stage is handed correct input, so an error that lives **only** in the seam between two
@@ -661,6 +668,62 @@ rounded to an `int16` by `Math.round` — so the `.traces` and the `.h5` should 
 carry the same kind of residue, and their tickets should measure it rather than be surprised by
 it.
 
+### Stage 3's traces, where the prediction came true and the quantiser absorbed it by one pixel
+
+[#136](https://github.com/aseeber/PyFiji/issues/136) writes `<stem>.traces` and the stage moves
+from 7 rows to 11:
+
+```
+23 rows, 11 pass, 12 not
+  3 structural files                        fail: 3 files (missing .h5)
+  3 structural .traces                      pass: 30/199/23880b
+  3 structural .traces body                 pass: 23880b
+  3 structural _spotf_spots.csv vs .traces  pass: 199 == 199
+  3 bytes      .traces                      pass: 6e7f0688…
+```
+
+**All 23 886 bytes, on the first run, off a background plane that is one count wrong.** The
+prediction above was right about the mechanism and wrong about the outcome, and the reason is
+worth more than either: `blurGaussian(2.0)` on a **float32** plane builds a kernel of radius
+`ceil(2*sqrt(-2*ln(0.0002))) + 1 = 10`, so offsets 0..9 carry weight and offset 10 carries none;
+the blur is separable; and the nearest of the 199 spots sits at a Chebyshev distance of
+**exactly 10** from `(232, 110)`. Measured, the flipped count moves all 398 traces by `0.0` —
+not by a small number, by zero.
+
+So the row is green **and** the margin is one pixel wide. Those are different facts and only
+measuring separates them: a digest that matched would not distinguish *this residue cannot reach
+a trace* from *this residue happened to round away*, and the two behave differently on the next
+specimen. The port's own suite asserts the distance and the kernel radius side by side rather
+than resting on the digest.
+
+**The eighty-ninth caution generalises it**: a quantiser is part of the fidelity budget, and a
+byte-exact output can sit on a value that is not. The 8-bit accuracy would have given radius 9
+and the same voxel would have been two pixels clear; a wider sigma, or one spot placed a pixel
+differently, and this row is red for a reason nothing in `analyzer.py` did wrong.
+
+**Two Java behaviours had to be measured for this row, and neither had a reference.**
+`docs/wayfinder/traces-quantiser.tsv` (86 rows, `tools/traces_quantiser_reference.js` under
+`jjs`) prices both:
+
+| behaviour | the reading a port would take | what ij1 and `java.lang.Math` do |
+| --- | --- | --- |
+| `Math.round(double)` on a tie | Python's `round`, half-to-even | **half-up** toward +∞ — six of the thirteen measured ties disagree |
+| `Math.round(0.49999999999999994)` | `floor(a + 0.5)` gives 1 | **0** — Java 7 replaced that implementation |
+| `(short)` after it | a clamp to 32767 | a **narrowing** conversion: low 16 bits, wrapping, so `32767.5` is `-32768` |
+| `getValue` off the image | `getPixel`'s `0` | **`Double.NaN`**, from one arm declared on `ImageProcessor` and overridden by none of the four processors |
+
+The last row is a hazard whose blast radius here is **zero**, and that too is a measurement
+rather than a hope: signal and background are the same size, so off-image both reads are NaN,
+`NaN - NaN` is NaN, and `Math.round(NaN)` is `0` — the same byte a 0-returning port writes. The
+plugin uses *both* accessors, in two classes, on coordinates out of the same spots file, so a
+port that gave them one bounds rule is wrong in one of the two places and gets away with it on
+this specimen only.
+
+**`_spotf_spots.csv vs .traces` is the first row that judges the port against itself.** 199 is
+recorded in a stage 2 file and again in a stage 3 header, in two files neither of which knows the
+other, so the row needs no reference at all — it needs the pipeline to have carried the count.
+It read `missing` from #126 until now.
+
 ## 6. What is measured, what is not, and what expires
 
 ~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured, twice.**
@@ -716,6 +779,14 @@ buys twelve candidates and spends one. So *"exact on the reference's own input"*
 a **sample size** as much as about an implementation, and a port that reaches a digest once has
 not shown it reaches that digest thirty times. Nothing here was wrong; the number of planes was
 the variable nobody had varied.
+
+**And the sentence needs one more clause, which [#136](https://github.com/aseeber/PyFiji/issues/136)
+supplied.** A substitution's residue does not have to clear zero. It has to clear whatever the
+**quantiser** at the end of the chain rounds away — one ULP for a `.tif` that writes a warped
+integer, half a count for a `.traces` that writes an `int16` of a blurred difference. So the same
+warp, over the same thirty planes, is unreachable in one output and byte-exact in another, and
+the difference is not in the arithmetic. Measure the margin rather than the digest: #136's is
+**one pixel** of blur kernel, which is green today and is not a property of the port.
 
 **What expired to get here.** The `.h5` is committed nowhere, so its canonical digest was
 derivable only from #79's throwaway run directory, which survived in a session scratchpad and

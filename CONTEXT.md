@@ -2926,3 +2926,31 @@ digest: **how many samples was the exactness measured over, and how many does th
 have?** Where the two differ by a factor, the residue is computable in advance — #135's twelve
 candidate sites were predicted from the specimen and the committed affine, before the reference
 was consulted at all, which is what turned a red row into a located one-voxel fact.
+
+**The eighty-ninth caution: the quantiser at the end of a chain is part of the fidelity budget,
+so a byte-exact output can sit on a value that is not — and the margin is the measurement, not
+the digest.** [#136](https://github.com/aseeber/PyFiji/issues/136). The eighty-eighth caution's
+one wrong voxel is *inside* the data stage 3's traces sample, so the prediction was that
+`<stem>.traces` would carry the same residue. All 23 886 bytes agree — and the reason is neither
+that the port is exact nor that the difference is small.
+
+`blurGaussian(2.0)` on a **float32** plane builds a kernel of radius
+`ceil(2*sqrt(-2*ln(0.0002))) + 1 = 10`, so offsets 0..9 carry weight and 10 carries none; the
+blur is separable; and the nearest of the 199 spots sits at a Chebyshev distance of **exactly
+10** from the flipped voxel. So the wrong count reaches all 398 traces with weight `0.0`. One
+pixel closer, or the 8-bit accuracy of 0.002 with its radius of 9, and the row is red for
+something nothing in the port did.
+
+Two things follow, and the second is the reusable one. A residue has to clear the **quantiser**,
+not zero: the same warp is unreachable in a `.tif` that writes a warped integer (one ULP decides
+it) and byte-exact in a `.traces` that writes an `int16` of a blurred difference (half a count).
+And *the digest matched* is a weaker claim than *the digest matched for a reason that survives a
+different input* — only the second is worth asserting, and telling them apart means measuring the
+margin. Assert the margin beside the digest, or the next specimen finds out for you.
+
+**The corollary about quantisers is that they have to be transcribed, not approximated.** Java's
+`Math.round` is half-up towards positive infinity where Python's `round` is half-to-even — six of
+the thirteen measured ties disagree, the six whose nearest even integer is the wrong way — `Math.round(0.49999999999999994)` is `0` because Java 7 replaced
+`floor(a + 0.5)`, and the `(short)` cast after it is a **narrowing** conversion that wraps rather
+than a clamp. `docs/wayfinder/traces-quantiser.tsv` measures all of it, because a rounding rule
+taken from memory is how 23 880 bytes go quietly wrong.
