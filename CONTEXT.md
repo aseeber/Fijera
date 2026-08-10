@@ -2903,3 +2903,26 @@ The cheap form of the check is the one #125 used: the second alternative was alr
 committed, in a table measured for a different purpose, and recovering its matrix cost four
 lines. This is the eighty-second caution's neighbour — there an instrument could not see past
 its own subject's output; here it could see, and had only been pointed at one thing.
+
+**The eighty-eighth caution: a substitution's error budget is per sample and a digest is over
+all of them, so *exact* on one plane is a claim about a sample size.**
+[#135](https://github.com/aseeber/PyFiji/issues/135).
+[#84](https://github.com/aseeber/PyFiji/issues/84) replaced TurboReg's spline warp with four
+lines of `scipy.ndimage` and priced the substitution properly: 3.86149e-06 counts of worst
+float32 disagreement, an rms of 6.30772e-07, and **0** pixels differing after
+`convertToShort(false)`. Every figure is right, and two stages of byte-exact output rest on
+them.
+
+Stage 3 warps the same channel thirty times. Compute which held pixels sit within that same
+3.86149e-06 of the cast's rounding boundary and there are **twelve** across the thirty planes,
+each one or two `float32` steps from a `.5`; one of them came out on the far side of it in the
+Java run, and `_fret_source_bg.tif` differs from the reference in exactly that one voxel of
+3 932 160. Nothing regressed and no number was wrong: the *number of planes* was the variable
+nobody had varied, and 0 of 131 072 does not extrapolate to 0 of 3 932 160 when the budget is
+one ULP wide.
+
+The practical form is a question to ask of any measured-exact substitution before promising a
+digest: **how many samples was the exactness measured over, and how many does the artifact
+have?** Where the two differ by a factor, the residue is computable in advance — #135's twelve
+candidate sites were predicted from the specimen and the committed affine, before the reference
+was consulted at all, which is what turned a red row into a located one-voxel fact.

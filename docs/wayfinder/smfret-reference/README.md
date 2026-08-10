@@ -58,6 +58,16 @@ about the filesystem and not about the port.
 
 The other **13 are path-free**, so their digests travel to any machine.
 
+### One of those 13 has no committed copy and stage 3 reads it
+
+`_spotf_masks.tif` is 524 633 bytes and is kept out of this directory on size, which was free
+until [#135](https://github.com/aseeber/PyFiji/issues/135) ran stage 3: the finding JSON names it
+and `smFRETSpotFinder.loadMasks` opens it. So `tools/smfret_port_run.py --stage 3` **derives** it
+— it runs stage 2 into a throwaway directory and copies the result — and checks it against the
+`canonical_sha256` above before letting stage 3 read it. The digest is what makes deriving an
+input sound rather than a way of grading a stage on its predecessor's homework; measured, the
+port's stage 2 reproduces `e2300aaf…` byte for byte on the reference's own mapping file.
+
 ### And every row now carries a second digest, so all 15 are comparable
 
 [#120](https://github.com/aseeber/PyFiji/issues/120) made the bar the port clears **bytes**,

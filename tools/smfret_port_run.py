@@ -77,6 +77,19 @@ because `addNumericField` replaces `_` with a space for display (`GenericDialog.
 — and it is applied to **every** label here rather than to the ones a reading found, because
 the reading found seven of the eight.
 
+A COMMAND'S INPUTS ARE NOT ITS PARAMETERS, AND STAGE 3 IS WHERE THAT BITES
+==========================================================================
+#128 read stage 3's dialog — a finding JSON and a frame count — and concluded the stage wants
+no image. [#135](https://github.com/aseeber/PyFiji/issues/135) ran the row and found it reads
+**five** files: the finding JSON names the mapping file, the masks file, the spots file and
+`image name` (`smFRETAnalyzer.java:265-268`), and the plugin opens all of them. So `--stage 3`
+needs `--input` as much as the other two do, and there is no parameter that says so.
+
+Two consequences live in the code below rather than in this paragraph: `NEEDS[3]` names four
+suffixes where #128 named one, and a `--stage 3` run with no `--input` is **refused** rather
+than warned about, because `_spotf_masks.tif` has to be computed and computing it reads the
+specimen too.
+
 THE INPUT IMAGE IS COPIED INTO THE RUN DIRECTORY, AND THAT IS NOT TIDINESS
 ==========================================================================
 The reference was handed `inputImageName=<run>/hel1.tif`, so the specimen sat *inside* the
@@ -89,9 +102,11 @@ file was rather than about the port.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import pathlib
 import shutil
 import sys
+import tempfile
 from typing import NamedTuple
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -217,37 +232,127 @@ def options(stage: Stage, run: pathlib.Path) -> str:
 #: mode can put in a directory. Stage 1 reads only the specimen, which is why `--stage 1`
 #: plants nothing and its directory is honest for free.
 #:
-#: **`_spotf_finding.json` is not sufficient for stage 3 and that is a limit rather than an
-#: oversight.** It names five files, and one of them — `_spotf_masks.tif`, 65 KB of binary —
-#: is committed nowhere, so a `--stage 3` directory carries a record pointing at a file that
-#: is not there. The reference for it is its `canonical_sha256` alone. Until the port's own
-#: stage 2 produces one, `--stage 3` runs against an incomplete input by construction, and
-#: [#137](https://github.com/aseeber/PyFiji/issues/137) is where that stops being true.
+#: **Stage 3 needs four files and #128 listed one**, which
+#: [#135](https://github.com/aseeber/PyFiji/issues/135) found by being the first ticket to run
+#: the row. `_spotf_finding.json` is the entry point and it *names* the other three
+#: (`smFRETAnalyzer.java:266-268`); naming them is not putting them in the directory, and
+#: `smFRETSpotFinder.loadMasks` opens a path rather than asking whether it exists. Three of
+#: the four have committed copies and the fourth does not — see `DERIVED` below.
 NEEDS: dict[int, tuple[str, ...]] = {
     1: (),
     2: ("_mapping.json",),
-    3: ("_spotf_finding.json",),
+    3: ("_spotf_finding.json", "_mapping.json", "_spotf_spots.csv", "_spotf_masks.tif"),
 }
+
+#: The one input with no committed copy — 524 633 bytes of binary, which
+#: `docs/wayfinder/smfret-reference/README.md` keeps out of the repository on size. So it is
+#: **derived** rather than planted: `--stage 3` runs the port's own stage 2 into a throwaway
+#: directory first and copies this out of it.
+#:
+#: **What makes that sound is the digest and not the argument.** The reference's
+#: `output-manifest.tsv` carries this file's `canonical_sha256`, so the derived copy is checked
+#: against the Java plugin's own before stage 3 is allowed to read it — and if it ever
+#: disagrees the driver refuses instead of running stage 3 against an input nobody has priced.
+#: A planted input is an earlier stage's output (`drive`'s docstring), and here that hazard is
+#: converted into an equality that either holds or stops the run. #135 measured it holding:
+#: `e2300aaf…`, byte for byte, on the reference's own mapping file.
+DERIVED = "_spotf_masks.tif"
 
 #: Every suffix any stage can be handed, which is `NEEDS`' own values rather than a second
 #: list — the two went out of step once already while both were written by hand.
 MATERIALISED: tuple[str, ...] = tuple(dict.fromkeys(s for v in NEEDS.values() for s in v))
 
+#: The three of those with a committed copy in the reference, so planting them is a file read
+#: and needs no port. `DERIVED` is the complement of one and `derive_masks` is why.
+COPIED: tuple[str, ...] = tuple(s for s in MATERIALISED if s != DERIVED)
 
-def materialise(run: pathlib.Path, suffixes: tuple[str, ...]) -> list[str]:
+
+def manifest_digest(suffix: str) -> str:
+    """One output's `canonical_sha256` from the committed manifest.
+
+    The reference's own digest of that file after the run directory is replaced by `<run>` —
+    the identity on a path-free file, which `_spotf_masks.tif` is. Read rather than restated,
+    so `derive_masks` cannot hold a stale copy of a number the reference owns.
+    """
+    lines = (REF / "output-manifest.tsv").read_text(encoding="utf-8").splitlines()
+    head = lines[0].split("\t")
+    for line in lines[1:]:
+        row = dict(zip(head, line.split("\t")))
+        if row["suffix"] == suffix:
+            return row["canonical_sha256"]
+    raise KeyError(f"{suffix} is not in the reference manifest")
+
+
+def derive_masks(run: pathlib.Path, plugins_dir: pathlib.Path,
+                 input_image: str | None) -> pathlib.Path:
+    """Produce a `_spotf_masks.tif` for `--stage 3`, by running `--stage 2` in a throwaway.
+
+    The one thing stage 3 reads that has no committed copy, so this is the only place the
+    driver *computes* an input instead of copying one. Three properties make that acceptable
+    and none of them is "it is convenient":
+
+    * **It is checked.** The result is digested against the reference manifest's
+      `canonical_sha256` before it is copied in, so what stage 3 reads is the Java plugin's own
+      masks file or the run stops. The check is the whole justification — remove it and this
+      becomes stage 3 being graded on stage 2's homework.
+    * **It happens outside the run directory and is deleted.** A stage-2 directory *inside* the
+      stage-3 one would put five more of stage 2's outputs where a reader would have to know
+      they do not count — and `--compare` looks each output up by exact name, so it would not
+      see them, which is precisely why they must not be there. The discipline lives at the
+      writing end (see `drive`), so only the one file stage 3 reads is copied across.
+    * **It runs per-stage itself**, on the reference's own `_mapping.json`, so the masks are the
+      ones the Java plugin's fit produced rather than the ones this port's fit would. End to end
+      that difference is 11 spots and one molecule; here it is the difference between a
+      comparable input and an incomparable one.
+
+    The nesting is one level and cannot deepen: `NEEDS[2]` holds no derived suffix.
+    """
+    if input_image is None:
+        raise ValueError(
+            f"--stage 3 needs --input: {STEM}{DERIVED} is committed nowhere, so it is derived "
+            f"by running stage 2, and stage 2 reads the specimen. Stage 3 reads it too")
+    scratch = pathlib.Path(tempfile.mkdtemp(prefix="smfret-stage2-"))
+    try:
+        if drive(plugins_dir, scratch, stage=2, input_image=input_image) != 0:
+            raise RuntimeError(
+                f"stage 2 failed while deriving {STEM}{DERIVED} for --stage 3; its log is "
+                f"above. Stage 3 reads a masks file that is committed nowhere, so it has to "
+                f"be computed — fix stage 2 first")
+        got = hashlib.sha256((scratch / f"{STEM}{DERIVED}").read_bytes()).hexdigest()
+        want = manifest_digest(DERIVED)
+        if got != want:
+            raise RuntimeError(
+                f"the derived {STEM}{DERIVED} is not the one the reference run wrote.\n"
+                f"  got  {got}\n  want {want}\n"
+                f"Stage 3 would then be judged against a plane the Java "
+                f"plugin never saw. This is the check that makes deriving an input honest, "
+                f"so it refuses rather than warns")
+        shutil.copyfile(scratch / f"{STEM}{DERIVED}", run / f"{STEM}{DERIVED}")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    return run / f"{STEM}{DERIVED}"
+
+
+def materialise(run: pathlib.Path, suffixes: tuple[str, ...],
+                plugins_dir: pathlib.Path | None = None,
+                input_image: str | None = None) -> list[str]:
     """Put the named reference inputs in `run`, with real paths in place of `<run>`.
 
-    `_mapping.json` holds no path, so it is a copy. The finding JSON holds five, and is
-    committed with `<run>` in their place — so it cannot be used as committed, and its paths
-    are re-spelled by substituting the run directory back in **JSON-escaped**, which is the
-    same spelling `_canonicalise` removes. Canonicalising what this writes therefore
-    reproduces the manifest's `canonical_sha256` exactly, and
-    `tests/test_smfret_port_run.py` asserts that round trip rather than checking the token
-    is gone.
+    Three shapes, and the difference between them is what the reference could commit:
+
+    * `_mapping.json` and `_spotf_spots.csv` hold no path, so they are copies.
+    * The finding JSON holds five, and is committed with `<run>` in their place — so it cannot
+      be used as committed, and its paths are re-spelled by substituting the run directory back
+      in **JSON-escaped**, which is the same spelling `_canonicalise` removes. Canonicalising
+      what this writes therefore reproduces the manifest's `canonical_sha256` exactly, and
+      `tests/test_smfret_port_run.py` asserts that round trip rather than checking the token is
+      gone.
+    * `_spotf_masks.tif` has no committed copy at all and is `derive_masks`', which needs the
+      plugin directory and the specimen — hence the two arguments, which only `--stage 3` uses.
     """
     run.mkdir(parents=True, exist_ok=True)
     for suffix in suffixes:
-        if suffix == "_mapping.json":
+        if suffix in ("_mapping.json", "_spotf_spots.csv"):
             shutil.copyfile(REF / f"{STEM}{suffix}", run / f"{STEM}{suffix}")
         elif suffix == "_spotf_finding.json":
             canonical = (REF / f"{STEM}_spotf_finding.canonical.json").read_text(
@@ -255,6 +360,10 @@ def materialise(run: pathlib.Path, suffixes: tuple[str, ...]) -> list[str]:
             (run / f"{STEM}{suffix}").write_text(
                 canonical.replace(PLACEHOLDER, str(run).replace("\\", "\\\\")),
                 encoding="utf-8", newline="")
+        elif suffix == DERIVED:
+            if plugins_dir is None:
+                raise ValueError(f"{suffix} has to be derived and needs the plugin directory")
+            derive_masks(run, plugins_dir, input_image)
         else:                                                    # pragma: no cover
             raise ValueError(f"no committed reference copy of {suffix}")
     return [f"{STEM}{suffix}" for suffix in suffixes]
@@ -294,15 +403,26 @@ def drive(plugins_dir, out, stage: int | None = None, input_image=None) -> int:
 
     if input_image is not None:
         shutil.copyfile(input_image, out / f"{STEM}.tif")
+    elif stage == 3:
+        # **Fatal for this one stage**, because `materialise` cannot even start without it:
+        # `_spotf_masks.tif` is derived by running stage 2, and stage 2 reads the specimen.
+        print(f"--stage 3 needs --input. It reads {STEM}.tif twice over — once through the "
+              f"`image name` its finding JSON records, and once to derive "
+              f"{STEM}{DERIVED}, which is committed nowhere", file=sys.stderr)
+        return 2
     elif any(PLACEHOLDER in p.value and p.value.endswith(".tif")
              for s in wanted for p in s.params):
         # Not fatal — the port is entitled to fail on a path that is not there, and #128's
         # rows write nothing anyway. But ij1's recovery would file the operator's omission
         # as the port's traceback, so it is named here where it happened.
+        #
+        # **This condition reads the dialog, and the dialog is not the stage's input list.**
+        # Stage 3 opens the specimen with no parameter naming it — see the module docstring —
+        # which is why it needs the branch above rather than this one.
         print(f"no --input, so {STEM}.tif is not in the run directory and the rows that "
               f"ask for it will be handed a path to nothing", file=sys.stderr)
     if stage is not None:
-        materialise(out, NEEDS[stage])
+        materialise(out, NEEDS[stage], plugins_dir=plugins_dir, input_image=input_image)
 
     # ij1's `Executer.run` catches `Throwable` and writes the traceback to `IJ.log` rather
     # than re-raising, which is the right recovery for a **click** and the wrong one for a
@@ -326,7 +446,6 @@ def drive(plugins_dir, out, stage: int | None = None, input_image=None) -> int:
 
     if said:
         print("\n".join(said), file=sys.stderr)
-    print(out)
     return 1 if crashed else 0
 
 
@@ -352,8 +471,19 @@ def main() -> int:
     if args.input is not None and not pathlib.Path(args.input).is_file():
         print(f"not a file: {args.input}", file=sys.stderr)
         return 2
-    return drive(plugins_dir, pathlib.Path(args.out), stage=args.stage,
-                 input_image=args.input)
+    out = pathlib.Path(args.out)
+    code = drive(plugins_dir, out, stage=args.stage, input_image=args.input)
+    # **Here rather than in `drive`**, so the nested stage-2 run `derive_masks` makes does not
+    # print a scratch directory nobody can use. One run, one line, which is what makes the two
+    # halves of the round compose: this prints what `--compare` is pointed at.
+    #
+    # `2` is the usage-error code the two checks above already return, and gating on it also
+    # silences the line for `drive`'s own two — a plugin directory with no rows, and `--stage 3`
+    # with no specimen. Both leave a directory `--compare` should not be pointed at, so not
+    # printing it is the change rather than a side effect of moving the call.
+    if code != 2:
+        print(out)
+    return code
 
 
 if __name__ == "__main__":

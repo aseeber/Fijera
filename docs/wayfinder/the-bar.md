@@ -43,11 +43,20 @@ palettes, the composite writer — is settled and cannot be what a red row is ab
 what closed the last gap in that sentence; §2's subsection has the bar it produced.
 
 So **run the pipeline end to end from `hel1.tif` and byte-equality is available for 3 of 15,
-not 13.** Run each stage against the reference's own inputs and it is available for 13 —
-everything but `_mapping.json` and the QC image, both of which depend on stage 1's own fit.
+not 13.** Run each stage against the reference's own inputs and it is available for ~~13~~
+**12** — everything but `_mapping.json`, the QC image, and `_fret_source_bg.tif`.
+
+The third of those is [#135](https://github.com/aseeber/PyFiji/issues/135)'s and it is a
+different kind of unreachable from the other two, which is why it is a correction to this
+sentence rather than a footnote to it. The first two depend on stage 1's own **fit**, so the
+per-stage unit fixes them; `_fret_source_bg.tif` is downstream of the **warp**, and the warp
+is a *substitution* — `scipy.ndimage` where TurboReg was — that agrees to 3.86149e-06 counts
+and not to zero. On one plane that rounds away and #84 measured it doing so. On thirty planes
+it does not: §5's subsection has the one voxel it costs.
 
 **That is why the unit and the bar are one question.** The unit is what decides whether
-exactness is available at all.
+exactness is available at all — and #135 adds that the *number of planes* is a second thing
+that decides it, for any output a substituted computation touches more than once.
 
 ### What the stage unit cannot catch, stated rather than discovered later
 
@@ -598,6 +607,60 @@ makes one digest a statement about `RoiEncoder`, `FileSaver.getOverlay`, `getSpo
 the four filters' surviving 199 and every one of the fourteen ij1 operations under the sum
 image.
 
+### Stage 3's background planes, and the first output a bytes bar cannot reach
+
+[#135](https://github.com/aseeber/PyFiji/issues/135) writes the two largest outputs in the
+reference — 3.9 MB and 7.9 MB of 30-frame background estimate — and they split:
+
+```
+23 rows, 7 pass, 16 not
+  3 structural files                 fail: 2 files (missing .h5 .traces)
+  3 bytes      _fret_target_bg.tif   pass: 47e3f506…
+  3 bytes      _fret_source_bg.tif   fail: 615b973f…
+```
+
+`_fret_target_bg.tif` is **byte-exact on the first run**, and that one digest answers for
+`Filters3D.MEAN` over the whole movie, thirty channel crops, and sixty warm-started inpainting
+loops of up to 200 Gaussian blurs each. **`_fret_source_bg.tif` differs in exactly one 16-bit
+voxel of 3 932 160** — frame 7 at `(232, 110)`, where the reference is one count higher — and
+the rest of its 7 868 530 bytes are the reference's.
+
+**That one voxel is the substituted spline's last ULP, and it was predicted before it was
+found.** `affine-fit-python.tsv`'s `warp` group prices the port's `map_coordinates` against
+TurboReg's own output at `float32_max_abs_diff` = **3.86149e-06** counts, rms 6.30772e-07, and
+`convertToShort_mismatched_px` = **0** — on the one averaged plane #84 had. Stage 3 warps thirty
+planes. Compute, from the specimen and the committed affine alone, every pixel the inpaint holds
+exactly whose warped `float32` sits within that 3.86149e-06 of `convertToShort(false)`'s `.5`,
+and there are **twelve**: five one float32 step from the boundary and seven two steps. One of
+the twelve came out on the other side of it in Java. The rms, which describes the typical pixel
+rather than the worst, predicts **zero** — so one flip in thirty planes is where the answer
+should sit, and #84's single plane coming out exact was the same fact seen once.
+
+**The claim is checkable because a flip stays one voxel wide.** `maskInpaint` resets every
+`mask == 1` pixel to its input after each blur, so a doubly-held pixel's estimate *is* the
+warped integer and a one-count change is one byte-pair of output; measured, a `+1` at one site
+moves exactly 1 of 3 932 160 voxels. That is what lets the port's own suite assert *"raise this
+one voxel by one count and the digest is the reference's"* rather than a `!=` that would pass
+just as well if half the plane had moved.
+
+> **No tolerance, and no bar of its own — but the row's redness now has a name.** Bytes stays
+> the bar. What #135 adds is the same move [#125](https://github.com/aseeber/PyFiji/issues/125)
+> made for the QC image: a **name for the two kinds of red.** A differing voxel is either one of
+> the twelve the boundary analysis predicts — in which case it is the reference's float noise
+> and nothing about the port — or it is not, in which case something in thirty warps or sixty
+> inpaints has moved. The discriminator is computable from committed inputs and cannot be
+> satisfied by a wrong algorithm, which a differing-voxel *count* could.
+
+Deciding whether `--compare` should say that is [#138](https://github.com/aseeber/PyFiji/issues/138)'s,
+beside the `--per-stage` vocabulary; #125 left the same question in the same place, and it is
+now the same question twice rather than two.
+
+**And it is a prediction about #136 and #137.** `measureTimeTraces` samples the warped planes at
+199 spot coordinates over 30 frames in two channels — 11 940 more reads of the same noise, each
+rounded to an `int16` by `Math.round` — so the `.traces` and the `.h5` should be expected to
+carry the same kind of residue, and their tickets should measure it rather than be surprised by
+it.
+
 ## 6. What is measured, what is not, and what expires
 
 ~~**Not measured: whether `_mapping_qc_image.tif` survives a re-fit.**~~ **Measured, twice.**
@@ -639,6 +702,20 @@ The `.h5`'s is still uncorroborated and its corroboration is still a re-take, wh
 no committed copy — is. If HDF5 embeds
 non-determinism nobody has seen with a single file, the canonical digest fails there, and
 **that failure is the measurement**.
+
+~~**Not measured: whether a bytes bar is reachable at all where a computation was
+substituted.**~~ **It is not, and [#135](https://github.com/aseeber/PyFiji/issues/135) is where
+that stopped being a question.** §1 said byte-equality was available for 13 of 15 per stage;
+the true count is 12, because `_fret_source_bg.tif` is thirty warps deep and the warp is
+`scipy.ndimage` standing in for TurboReg. §5's subsection has the voxel and the arithmetic.
+
+The general form is worth more than the file: **a substitution's error budget is per sample, and
+a digest is over all of them.** #84 priced the warp at 3.86149e-06 counts against a rounding
+boundary and measured zero mismatched pixels — on 131 072 samples. At 3 932 160 the same budget
+buys twelve candidates and spends one. So *"exact on the reference's own input"* is a claim about
+a **sample size** as much as about an implementation, and a port that reaches a digest once has
+not shown it reaches that digest thirty times. Nothing here was wrong; the number of planes was
+the variable nobody had varied.
 
 **What expired to get here.** The `.h5` is committed nowhere, so its canonical digest was
 derivable only from #79's throwaway run directory, which survived in a session scratchpad and
