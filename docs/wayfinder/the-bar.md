@@ -382,9 +382,14 @@ never between a good answer and a bad one: it was between the **unit** §1 fixed
 committed table. Neither ticket could see it, because until #128 there was no run half to see
 it with.
 
-**1. Two artifacts, not one.** `smfret-verdict.tsv` stays the per-stage bar: 23 rows, all
-`pass`, `compared` naming the port, so #127's definition of done survives verbatim and
-`tests/test_smfret_verdict.py` is unchanged. Beside it, `smfret-smoke.tsv` records the
+**1. Two artifacts, not one.** `smfret-verdict.tsv` stays the per-stage bar: 23 rows,
+~~all `pass`, `compared` naming the port, so #127's definition of done survives verbatim and
+`tests/test_smfret_verdict.py` is unchanged~~ — **and that half of the sentence is what
+[#137](https://github.com/aseeber/PyFiji/issues/137) broke.** Two of the 23 rows cannot say
+`pass` for reasons neither the port nor a better writer can move, so the criterion is restated
+in *The done criterion is agreement with a prediction* at the end of this section and the test
+gains a column. The rest holds: 23 rows, one table, `compared` naming the port.
+Beside it, `smfret-smoke.tsv` records the
 **end-to-end** run with its expected reds. The reason for the second file is that the first one
 makes a claim no single run ever made: a 23-row green table assembled from three per-stage runs
 says the port reproduces the reference while the pipeline was never run whole, which is exactly
@@ -832,6 +837,62 @@ values and **not** the margin: `float32` has no half-count to hide a residue in,
 have different error budgets over one set of numbers. On this specimen the flipped voxel
 contributes exactly `0.0` and both budgets are satisfied by the same zero — but the general claim
 is `CONTEXT.md`'s ninetieth caution rather than a property of `float32` being generous.
+
+### The done criterion is agreement with a prediction, and `expected` was already taken
+
+#137's row is the second red the port cannot own, and two is enough to break the sentence #127
+stated done in: *"`smfret-verdict.tsv` saying `pass` on all 23 rows"*. Twenty-one of the 23 can
+say it. The other two cannot, for measured reasons in two different places, so the criterion is
+restated as **agreement between what the comparison found and what this document predicted**:
+
+> Done is `docs/wayfinder/smfret-verdict.tsv` with 23 rows and `compared` naming the port, every
+> row's `verdict` agreeing with its committed `predicted`, and **exactly two** rows predicting
+> other than `pass`.
+
+**The two, and why a single word for both would have been too weak.** They are not the same kind
+of red, and that is the whole reason this needed settling rather than a column:
+
+| row | `predicted` | what licenses it | the discriminator |
+| --- | --- | --- | --- |
+| `3 / bytes / .h5` | `not-comparable` | #137 | the row's own identity — the rule is length-changing and the format records its lengths, so **nothing** finer exists to check |
+| `3 / bytes / _fret_source_bg.tif` | `reference-noise` | #135 | **which** voxels differ: one of the twelve sites the boundary analysis computes from committed inputs |
+
+A bare `fail` would have been the whole story for the first and thrown the second away —
+#135's own subsection says so in as many words, *"a `!=` that would pass just as well if half
+the plane had moved"*. So the prediction records **the name of the discriminator that licenses
+the red**, and the `actual` cell keeps carrying the sentence: the digest, the site count, the
+site. Two words, and the bar for a third is the one each of these paid — a measurement and a
+citation, not a judgement that a row looks close enough.
+
+**Which retires the question this document has parked three times.** #125 left it, #135 left it
+*"the same question twice rather than two"*, and #137 made it four. The answer is that there is
+**no taxonomy of reds** to write: of the four instances only two ever produce a row needing a
+license — #125's QC image has no bar of its own and #136's residue came out green — and those two
+need *different* licenses. A `kind` column with four values would have been three-quarters
+speculative and, on the one row it mattered for, weaker than what #135 already computes.
+
+**`predicted`, not `expected`, because this table's `expected` column is already the reference's
+own value** — the digest or the count the row is judged against, with `actual` holding what the
+run produced. #139's §2 wording, *"each row carries an `expected` verdict"*, was written for
+`smfret-smoke.tsv` and would collide here; `predicted` is #139's own prose word for the same
+thing (*"the smoke table's reds are a prediction"*), so both tables can use it and neither word
+does two jobs. `CONTEXT.md`'s ninety-first caution is the general form.
+
+**Asserted in both directions, and it costs the committed self-comparison.** A predicted-`pass`
+row going red fails, and a predicted-red row going **green** fails too — the half that earns its
+keep, because a green `.h5` row would mean somebody's run had a path the same length as #79's and
+the digest is not the evidence it looks like. The predictions are unconditional, which has a
+consequence worth stating before it is discovered: **the reference's self-comparison stops being
+a committable table.** Pointed at #79's own directory both of these rows pass, so a table
+carrying predictions about a port cannot also be the arm's own unit test. That test is where it
+always was — pointing `--compare` at the reference directory, which a checkout does not have —
+and this document is where its result is recorded.
+
+Where the predictions live is settled by what is already there: `_NOT_COMPARABLE` in
+`tools/smfret_reference.py` holds the `.h5` sentence today, keyed by suffix, so the prediction
+table is that dictionary grown a second entry and a `predicted` value. Moving a prediction is
+then a code change under review, which is the ratchet shape the silent-row count and
+`Reference: NONE` already use. [#138](https://github.com/aseeber/PyFiji/issues/138) builds it.
 
 ## 6. What is measured, what is not, and what expires
 

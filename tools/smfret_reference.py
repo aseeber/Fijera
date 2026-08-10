@@ -147,6 +147,15 @@ _PATHISH = re.compile(rb"[A-Za-z]:\\|/Users/|AppData", re.I)
 #: reads. What it stops doing is presenting a digest as though matching it were possible.
 #: `the-bar.md` §3 carries the finding and the replacement bar, which is the port's own suite
 #: opening the file and asserting its seven datasets.
+#:
+#: **This dictionary is where the `predicted` column will come from**, which is
+#: [#138](https://github.com/aseeber/PyFiji/issues/138)'s and not built here. `the-bar.md` §5
+#: restates #127's definition of done as *every row's verdict equals its committed prediction*,
+#: because two rows cannot say `pass` and a criterion stated as a value cannot express that.
+#: The second is `3 / bytes / _fret_source_bg.tif`, whose license is a different one —
+#: [#135](https://github.com/aseeber/PyFiji/issues/135)'s boundary sites rather than a format
+#: that records its own lengths — so a prediction names its discriminator and the keys grow past
+#: the suffix this one is keyed by.
 _NOT_COMPARABLE = {
     ".h5": "not comparable: canonicalising is length-changing and an .h5 records its own "
            "offsets, so this digest is only comparable between runs whose directory paths "
