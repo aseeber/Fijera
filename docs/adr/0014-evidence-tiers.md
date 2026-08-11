@@ -423,3 +423,82 @@ nothing in the reference said which.
 `tools/macro_fork.py --check` is the instrument; `docs/wayfinder/macro-fork.tsv` is the per-row
 table with the reachability **basis** printed per site, so the file-level bound is a column rather
 than a caveat.
+
+## What the ticket unit cost, measured against the backlog it was chosen for (#142)
+
+*Added by [#142](https://github.com/aseeber/PyFiji/issues/142). **The decision at :141-149 above
+stands as the record of what was argued and why, and it is not edited.** Its own prescription is
+what overturned part of it: line 148 says the ticket's scope should be a query rather than a list
+somebody typed, and once #141 built that query the unit could be scored instead of reasoned about.
+Three of the four candidate answers turned out to have counts nobody had.*
+
+**The argument at :141-149 was right about the mechanism critical path and had not been checked
+against the file.** *"`Select All` need not wait behind `Fit Ellipse`"* is true, and it is a claim
+about which mechanism a ticket waits on. What it does not address is that
+`src/pyfiji/ij1/__init__.py:3-4` puts one module per ij1 source file, so a class appearing in two
+groups is two tickets editing one file. Measured on the live backlog: **61 of 77 groups share an
+ij1 class with another, 30 classes span more than one group, and they generate 147 distinct group
+pairs** — 91 of them `ij.plugin.SimpleCommands` alone, which backs 24 rows across 12 submenu paths.
+
+**#142's own recommended answer was the one option that makes it worse.** It proposed class × tier
+for the spanning classes, and the `× tier` is the error: **20 of the 30 spanning classes hold rows
+at more than one tier**, so splitting by tier re-fragments the class it was meant to keep whole.
+Scored on tickets and residual pairs:
+
+| unit | tickets | largest | median | residual pairs |
+| --- | --- | --- | --- | --- |
+| one submenu at one tier, as decided at :141 | 77 | 21 | 4 | **147** |
+| class × tier for spanning classes (#142's recommendation) | **96** | 21 | 3 | 22 |
+| pure class × tier | 169 | 21 | 1 | 22 |
+| **the rule adopted, below** | **106** | 24 | 2 | **0** |
+
+**The rule.** A **class** gets one ticket, covering all its rows at every tier, when either holds;
+everything else is one submenu at one tier.
+
+* it appears in more than one `(submenu, tier)` group — 30 classes, and between them the source of
+  every one of the 147 pairs;
+* **any of its rows is specimen-dependent** — because :141 already conceded *"at the
+  specimen-dependent tier a reference is per class"*, and that concession turned out to be the
+  clause that sizes the queue. Without it, eleven tickets owe between two and eight purpose-built
+  references while reading as a handful of rows: `Image ▸ Stacks @ specimen-dependent` is **10 rows
+  and 8 references**, against the one-class-one-reference shape every reference ticket that has
+  actually landed (#86–#95) had, each of them a full session of 6–9 sub-tasks.
+
+**A ticket's size is the evidence it owes, not the rows it names.** That is the finding, and it is
+what moved the answer from 75 tickets to 106. The row count said the coarser unit was fine and the
+reference count said eleven of its tickets were up to eight sessions each. 51 of the 106 are a
+single row, which is not fragmentation — it is what one purpose-built reference costs.
+
+**Two evidence bars in one ticket is not a problem, because the bar was never per ticket.** :135's
+assertion is per row — *"PyFiji's observable on specimen A equals the reference's value for A, and
+likewise B"* — and the tier is a **measured property of a row**, so a class ticket holds each of its
+rows to that row's own tier. What differs between the tiers is which reference a row is asserted
+against and whether a findings doc and mutation pass are owed (:124), both per row as well. The
+ticket says which by printing the tier per row, which the query already does.
+
+**A class ticket refuses by name against a mechanism ticket; it does not build one.** This ADR's
+own projection already separates them — *"~60 command tickets plus ~20 mechanisms"* — and
+`MECHANISM_GAPS` is the mechanism, down to one entry since #145. So the 106 above are command
+tickets and mechanism tickets are counted separately.
+
+**Three things the hand-off graph settled, since #146 raised it and left it here.** The class the
+*menu* names is not always the class that does the work, so "the class that does the work" was a
+third candidate unit. It is not a unit: **70 of the 370 backlog rows hand off, reaching 31 distinct
+classes, and only three of those are wanted by more than one ticket** — `ij.plugin.frame.Editor`,
+`ij.plugin.BrowserLauncher` and `ij.plugin.frame.RoiManager`. All three are *mechanisms* this map
+already tracks. Resolving the label-named half of the graph (`IJ.run("Select None")` names a menu
+label, not a class, and resolves through the command table) added exactly one of the three.
+
+**And a shared file is not a shared line, which is worth stating because the fear was the other
+way.** 606 cross-group row pairs sit on a shared class; **42** of them reach a common
+argument-gated method. It rises to 312 once rows whose whole body is unguarded are counted, which
+is the honest number — but `SimpleCommands`, the worst tangle in the graph, is **entirely
+disjoint**: 251 cross-group pairs, none sharing a method, because each row is its own `else if`
+branch calling its own helper. Separately, shared-module editing is already this repo's norm and
+has never conflicted: `executer.py` has been touched by 23 tickets, `image_plus.py` by 12,
+`url_opener.py` by 11. #143 fixed the one case that was a genuine conflict, and it was a shared
+*line*.
+
+`tools/command_survey.py --pane tickets` is the instrument, and `--check` asserts the two
+invariants the unit was chosen for: no ij1 class split across two tickets, and no ticket owing more
+than one purpose-built reference. `docs/wayfinder/the-ticket-unit.md` holds the full census.

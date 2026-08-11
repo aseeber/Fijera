@@ -281,7 +281,41 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: any port existed, ADR 0015's #83 addendum closed on both counts, and the eighty-second
 #: caution. **What it did not:** a byte of the port, which is committed nowhere — so the growth
 #: from here on is the port's *evidence* and never the port.
-TRACKED_BYTES = 17_536_410
+#:
+#: ---------------------------------------------------------------------------------------
+#:
+#: **Re-measured at 18,420,897 by [#142](https://github.com/aseeber/PyFiji/issues/142), which is
+#: the commit that crossed the band and not the commit that caused it.** +884,487 bytes over
+#: `da856cb`'s figure — **5.04%** of it — across **21** commits. The hook's own prescription is
+#: that what is owed here is the attribution, so: which commits moved it, and by how much.
+#:
+#: | bytes | commit | what bought them |
+#: | --- | --- | --- |
+#: | +226,549 | `4e567ea` | #144's `macro-fork.tsv`, a **424-row** derived table with a per-site basis column, plus a ten-arm `jjs` probe and a ten-section findings doc |
+#: | +131,261 | `87085de` | the class the census could not see, and the arc size that was not zero |
+#: | +88,238 | `1dd63fb` | #145's three lifted filter rows and the `newNonBlockingDialog` reading |
+#: | +80,909 | `70681c7` | the claim census, and the third prediction that was wrong |
+#: | +56,061 | `df28187` | #141's backlog query and the eleven rows that were counted as working |
+#: | +48,652 | `3df2ba5` | the claim rather than the reference made checkable |
+#: | +46,080 | `2901391` | the `.h5` writer and the digest that was never a bar |
+#: | +41,875 | **this commit** | #142's `--pane tickets`, `the-ticket-unit.md`, three tests, ADR 0014's addendum |
+#: | +27,744 | `fe19cdc` | #143's de-funnelled registry |
+#: | 12 more | | between 3.9 KB and 23.8 KB each; everything above 3 KB accounts for 879,313 of the 884,487 |
+#:
+#: **The shape is the one the band exists to show, and it is the third time.** No commit here is
+#: extravagant — the largest is a 424-row measured reference, which is exactly the artifact this
+#: project trades bytes for — and the ninth-largest is the one that failed the check. That is the
+#: same shape #115 and #128 had, and it is why the band is cumulative: a per-commit gate would
+#: have passed all 21 of these and never asked the question.
+#:
+#: **What the attribution actually shows, which a total cannot.** Four of the top five are
+#: *derived tables* — `macro-fork.tsv` alone is a quarter of the growth — and a derived table is
+#: re-derivable from its tool by construction. So the honest reading is not "the repo grew 5%"
+#: but "the repo committed five percent more **measurement**, most of it regenerable". Whether a
+#: derived asset should be tracked at all is a real question and it is *not* this note's to
+#: answer; it is the question the next crossing should be made to ask, with this table as the
+#: prior.
+TRACKED_BYTES = 18_420_897
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
