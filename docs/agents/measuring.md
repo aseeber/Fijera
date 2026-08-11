@@ -23,27 +23,30 @@ per-run output directory in `PYFIJI_RUN_DIR`. Use it rather than the launcher di
 *Two locks* below for why, and `--dry-run` on the launcher still prints the java command.
 Property names must be **dotless** — the launcher mangles `-Da.b=1`.
 
-> **CORRECTION (#149): this section used to record
+> **CORRECTION (#160), and it corrects #149's correction as well as the line #149 corrected.**
+> This section used to record
 > `ImageJ-win64.exe -Dfoo=bar -- --allow-multiple --run <script.js>`  <!-- QUOTED-LAUNCH-LINE -->
-> and that command does not
-> run the script on this install.** Both `--allow-multiple` and `--run` are the **launcher's**
-> options, so they must come *before* any `--`; after it they go to `net.imagej.Main`, which
-> ignores `--allow-multiple` silently and answers
-> `[WARNING] Ignoring invalid argument: --run`. What you get is an ordinary interactive Fiji that
-> runs nothing and never exits — from outside, a launch that took four minutes and left an empty
-> output directory, which is the same shape as a measurement that ran and found nothing. Twenty-six
-> instrument headers carried the wrong form; `tools/fiji_locks.py --check` now fails on any raw
-> launch line in the repo, so the correct one cannot be un-learned.
+> and #149 replaced it, on the reading that the `--` sent both flags to `net.imagej.Main` and the
+> script therefore never ran. **Measured, that reading is wrong: the separator changes nothing.**
+> `tools/launch_forms.py --parse` asks the launcher itself, through its own `--dry-run`, and the
+> five forms that name a script — with the separator, without it, before or after the flag — all
+> produce the **same** java command line, `net.imagej.Main --run <script>`. `--live` then launched
+> the old form and the new one at the same probe: both ran it, both produced a 17-cell reading, and
+> neither printed the warning. The old line worked. Use the launcher above anyway — it takes the
+> lock and hands over `PYFIJI_RUN_DIR`, which a raw launch does not.
 >
-> Silently ignoring `--allow-multiple` has a second consequence, and it is why the failure looked
-> like a hang rather than an error. ImageJ2's `SingleInstance` writes
-> `%TEMP%\ImageJ-<user>-<n>.stub` holding a serialised RMI proxy, and without the flag a launch
-> tries to hand its arguments to whatever that proxy points at. **The stub is written even when
-> the flag IS passed**, and every instrument here exits through `Runtime.halt(0)`, which skips the
-> shutdown that would remove it — so each Fiji-side run leaves a stale stub for the next launch
-> that forgets the flag. `fiji_locks.py --check` reports the stubs and never deletes one: a stub
-> holds a host and a port, not a pid, so nothing can tell whether its owner is alive, and deleting
-> a live one is the mistake the pid lock below exists because somebody made.
+> **Two things the launcher does are worth knowing, and both are why #149's four launches failed.**
+> `--allow-multiple` never reaches the JVM in *any* form — the launcher's help says it means *do
+> not reuse existing ImageJ instance*, and the java command line has no trace of it. So
+> `net.imagej.legacy.SingleInstanceArgument` runs regardless, and it is a `ConsoleArgument` whose
+> `supports()` call **sends the arguments away over RMI** before deciding: with a reachable
+> instance at the other end, this JVM starts an interactive Fiji that runs nothing while the other
+> one gets the work. The address comes from `%TEMP%\ImageJ-<user>-<n>.stub`, which every
+> `Runtime.halt(0)` leaves behind. A stub whose owner is *dead* is harmless — both #160 launches
+> were taken with one present, both printed
+> `[ERROR] Could not connect to existing ImageJ instance` and ran anyway — so **that sentence is
+> not a launch that failed.** `fiji_locks.py --check` reports stubs and never deletes one: a stub
+> holds a host and a port, not a pid.
 
 Stock ij1 for comparison:
 `java -cp jars/ij-1.54p.jar -Dplugins.dir=<empty tree> -Duser.home=<throwaway> ij.ImageJ -macro <m.ijm>`,

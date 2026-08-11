@@ -54,6 +54,8 @@ unreadable config is not an absent one — and `lost` is reported separately for
 import argparse
 import collections
 import csv
+import glob
+import hashlib
 import io
 import os
 import sys
@@ -65,6 +67,11 @@ sys.path.insert(0, HERE)
 
 INVENTORY = os.path.join(ROOT, "docs", "wayfinder", "command-inventory.tsv")
 LUTS = os.path.join(ROOT, "docs", "wayfinder", "luts-listing.tsv")
+
+#: The launcher's committed identity, owned by `tools/launch_forms.py` -- which is the instrument
+#: that measured what the launcher does with an argument, so it is the one that has to be re-run
+#: if the launcher moves. Not retyped here: one owner per fact.
+LAUNCHER_ENV = os.path.join(ROOT, "docs", "wayfinder", "launch-forms-env.tsv")
 
 #: One drifted row. `where` is the mechanism (`jar` or `lut`), `source` the file that adds
 #: it, and `label` the row's own label — with its trailing space, if it has one, because
@@ -205,6 +212,58 @@ def drift(ijpath, inventory=INVENTORY, listing=LUTS):
     return Drift(tuple(gained), tuple(lost))
 
 
+def launcher_identity(ijpath):
+    """The live launcher's identity: the bytes that decide what a recorded launch line does."""
+    exe = os.path.join(ijpath, "ImageJ-win64.exe")
+    if not os.path.isfile(exe):
+        return {"launcher": "<absent>"}
+    with open(exe, "rb") as fh:
+        digest = hashlib.sha256(fh.read()).hexdigest()
+    jars = sorted(glob.glob(os.path.join(ijpath, "jars", "imagej-launcher-*.jar")))
+    return {
+        "launcher": os.path.basename(exe),
+        "launcher_bytes": str(os.path.getsize(exe)),
+        "launcher_sha256_12": digest[:12],
+        "launcher_jar": os.path.basename(jars[0]) if jars else "<none>",
+    }
+
+
+def launcher_drift(ijpath, manifest=LAUNCHER_ENV):
+    """Whether the launcher is still the one the committed launch measurement was taken against.
+
+    THE THIRD MECHANISM, AND THE ONE THAT WAS MISSING
+    -------------------------------------------------
+    [#160](https://github.com/aseeber/PyFiji/issues/160) asked when a recorded launch command line
+    stopped working, on the reading that the install had drifted under it. It had not: the
+    launcher on this desktop was built four years before the repo's first commit. But the *only*
+    reason that question has a dated answer is that a file modification time happened to survive
+    -- nothing here recorded the launcher at all, so a swap under 27 instruments' feet would have
+    been invisible, and every launch-produced table would have silently changed meaning.
+
+    Unlike the jar and LUT mechanisms this is not a row gain or loss: a launcher does not add
+    menu rows, it decides whether a script runs at all. So it reports as its own finding list and
+    names the instrument to re-run, which is `tools/launch_forms.py` -- the owner of the manifest.
+    """
+    if not os.path.isfile(manifest):
+        # `basename`, not `relpath`: a test hands this a manifest under `tmp_path`, which on this
+        # desktop is a different drive, and `os.path.relpath` raises across drives on Windows.
+        return [f"no committed launcher identity at {os.path.basename(manifest)} -- "
+                f"run tools/launch_forms.py --parse"]
+    was = {}
+    with io.open(manifest, encoding="utf-8") as fh:
+        for line in fh.read().splitlines()[1:]:
+            if line:
+                key, _, value = line.partition("\t")
+                was[key] = value
+    now = launcher_identity(ijpath)
+    findings = []
+    for key in sorted(now):
+        if key in was and was[key] != now[key]:
+            findings.append(f"  launcher {key}: measured against {was[key]!r}, "
+                            f"the install has {now[key]!r}")
+    return findings
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--ijpath", required=True, metavar="DIR",
@@ -214,6 +273,16 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if not os.path.isdir(args.ijpath):
         ap.error(f"no install at {args.ijpath}")
+
+    launcher = launcher_drift(args.ijpath)
+    if launcher:
+        print("the launcher is not the one the committed launch measurement was taken against:")
+        for line in launcher:
+            print(line)
+        print("\nEvery launch-produced reference table was read through it. Re-measure with:\n"
+              "  .venv/Scripts/python.exe tools/launch_forms.py --parse\n"
+              "  .venv/Scripts/python.exe tools/launch_forms.py --live\n"
+              "and read docs/wayfinder/fiji-locks.md's #160 section before trusting a launch.")
 
     d = drift(args.ijpath)
     if not d:

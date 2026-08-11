@@ -1,0 +1,9 @@
+key	value
+fiji	<fiji>
+launcher	ImageJ-win64.exe
+launcher_bytes	150016
+launcher_sha256_12	bea83b927c3b
+launcher_jar	imagej-launcher-6.0.2.jar
+probe	tools/prefs_isolation.js
+technique	launcher --dry-run (parse) + a real launch (live)
+ticket	#160

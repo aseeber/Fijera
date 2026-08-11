@@ -46,7 +46,18 @@ Two design choices worth keeping:
 rungs 1 and 2 (`:418`, `:427`), so `null` is not an omission — it *is* "the home directory won".
 An instrument that depends on preferences can say which file it used in one call.
 
-## 2. The launch line 26 instrument headers recorded does not run the script
+## 2. ~~The launch line 26 instrument headers recorded does not run the script~~ — WRONG, see #160
+
+> **CORRECTION.** [Twenty-five launch-produced references, and a launch line that ran
+> nothing](https://github.com/aseeber/PyFiji/issues/160) went to measure this section's
+> consequence and found the section itself is wrong. **The separator changes nothing**: the
+> launcher's own `--dry-run` gives the *same* java command line for five spellings of the form, and
+> both the old line and the new one launch the probe and produce its reading. The four launches
+> below were spent on three real bugs that were fixed in the same sequence — a `ReferenceError` on
+> line one, an empty `PYFIJI_RUN_DIR`, and a live-looking single-instance stub — and removing the
+> `--` got the credit. `docs/wayfinder/launch-provenance.md` is the measurement; the rest of this
+> section is left as written, because what it got wrong is instructive and the ratchet it built
+> survives on a better reason.
 
 This is the ticket's most consequential finding and it was not on its list. Four launches were
 spent on it.

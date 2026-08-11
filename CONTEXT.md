@@ -3328,3 +3328,34 @@ under `jjs` and under a real launch, so a Fiji-side agent gets its own `IJ_Prefs
 from its own directory and `Prefs.getCustomPrefsPath()` is the one-call witness. The same mechanism
 is a footgun — `F:\PyFiji` is every tool run's cwd, so a stray `IJ_Prefs.txt` at the repo root
 would silently become the file every instrument reads.
+
+> **CORRECTED by [#160](https://github.com/aseeber/PyFiji/issues/160): the middle paragraph above
+> is wrong, and the ninety-sixth caution is why it survived a whole ticket.** The `--` changes
+> nothing — the launcher discards it and keeps parsing, so five spellings of that command line
+> produce one identical `javaw` invocation, and both the condemned form and its replacement launch
+> the script and produce the reading. `--allow-multiple` is decoration in *every* form: it never
+> reaches the JVM at all, so `SingleInstanceArgument` always tries the RMI handoff, and a stub whose
+> owner is dead costs a stack trace and nothing else. What is left standing is the first half (the
+> lock model is a set), the third serialisation as a *named* mechanism, and the rule about copyable
+> command lines — which keeps `--check` for the better reason that a raw launch bypasses the pid
+> lock however its arguments are spelled.
+
+**Ninety-sixth: a fix that lands beside three others is not a measurement, and the tool you are
+measuring will usually answer for free if you ask it instead of running it.**
+[#160](https://github.com/aseeber/PyFiji/issues/160). Four launches, three real causes — a
+`ReferenceError` on line one, an empty environment variable that made an output path
+drive-relative, and a single-instance stub — plus a fourth edit that changed nothing. All four went
+in together, the sequence ended green, and **the edit with the tidiest story took the credit**,
+became a correction in `measuring.md`, was propagated to 26 instrument headers, and was written into
+this file as a caution. Nothing distinguished which change mattered because nothing was varied one
+at a time. When several fixes land together, the causal claim is a *hypothesis*, and it wants the
+same one-variable discipline as any other reading — ADR 0014's deliberately-disagreeing specimens,
+applied to your own debugging.
+
+The cheap half is the more useful half. `ImageJ-win64.exe --dry-run` prints the java command line it
+*would* run and exits: two seconds, no JVM, no lock, and it settles the entire question. Two tickets
+spent six Fiji launches on an argument-parsing question the parser answers directly, because a
+launcher looks like something you run rather than something you interrogate. **Before measuring what
+a tool does, check whether it will simply tell you** — and note that this is the thirty-second
+caution's shape moved one level out: not *a number nothing reads*, but *a behaviour nobody asked
+about*.
