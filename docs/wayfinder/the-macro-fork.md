@@ -1,0 +1,266 @@
+# What an invariant cell proves: the macro-options fork, measured
+
+[#144](https://github.com/aseeber/PyFiji/issues/144). The claim 36 invariant tickets rest on is
+that `docs/wayfinder/command-effects.tsv` records **the arm a user actually reaches**. It records
+one arm of a fork, and this says which one, per row, and what that costs.
+
+The instruments are `tools/macro_fork.py` (a derived table over all 424 rows,
+`docs/wayfinder/macro-fork.tsv`) and `tools/macro_fork_arms.js` (`IJ.setupDialog`'s every arm,
+measured under `jjs` in seconds, `docs/wayfinder/macro-fork-arms.tsv`).
+
+## 1. The ruling
+
+> **An invariant cell proves the row's behaviour under a click that accepts every dialog default,
+> leaves every checkbox as the macro layer reads it — which is _unticked_, not defaulted — and
+> answers "No" to "Process Stack?". It proves nothing about the other arm of any of those three.**
+
+The three clauses are not equally severe and separating them is the whole of the work. The first
+is free: five of `GenericDialog`'s seven readers pass the widget's own text as the default, so an
+absent key **is** a click on OK. The second is not free and applies to nearly every dialog. The
+third applies to 78 rows and puts **seven** of them in doubt.
+
+## 2. Why the fork exists at all
+
+`tools/command_effects.js:245` drives every row as `IJ.run(label, "path=<tmp>/o.tif")`. Under
+`IJ.run` the thread is renamed `Run$_*` and an options entry is set (`IJ.java:325-338`), so
+`Macro.getOptions()` returns a string. Under a click, `Executer` names its thread after the command
+(`Executer.java:47`, `new Thread(this, cmd)`) and `Macro.getOptions` returns **null**, because it
+gates on the thread's name (`Macro.java:86-95`).
+
+So the harness makes two deviations from a click, not one: `Macro.getOptions()` non-null, and
+`IJ.macroRunning()` true. Both are published as families below; only the first is ruled on.
+
+## 3. Five readers of seven are not a fork, and this is the load-bearing half
+
+`GenericDialog` latches `macro = Macro.getOptions()!=null` in its constructor (`:120-121`) and
+`showDialog()` then calls `dispose()` instead of `setVisible(true)` (`:1509-1512`). But **how**
+each `getNext*` reads decides whether there is a fork:
+
+| reader | line | under macro options | forks? |
+| --- | --- | --- | --- |
+| `getNextNumber` | :1197 | `Macro.getValue(opts, label, tf.getText())` | no |
+| `getNextString` | :1316 | `Macro.getValue(opts, label, tf.getText())` | no |
+| `getNextChoice` | :1391 | `Macro.getValue(opts, label, item)` | no |
+| `getNextChoiceIndex` | :1411 | `Macro.getValue(opts, label, oldItem)` | no |
+| `getNextRadioButton` | :1450 | `Macro.getValue(opts, label, item)` | no |
+| `getNextText` | :1482,1486 | `Macro.getValue(opts, "text1"/"text2", text)` | no |
+| **`getNextBoolean`** | **:1340-1354** | **`isMatch(opts, key+" ")`** | **yes** |
+
+Six pass the widget's own text as `Macro.getValue`'s default, so an absent key yields the value a
+click would have found in the field. `getNextBoolean` reads `cb.getState()` and then **throws it
+away**:
+
+```java
+boolean state = cb.getState();            // the click's answer
+if (macro) {
+    String key = Macro.trimKey(label);
+    state = isMatch(macroOptions, key+" ");   // false unless the key is PRESENT
+}
+```
+
+And `isMatch` (`:1357-1372`) skips any position whose preceding character is `=`, so no key of
+`path=<tmp>/o.tif` can match. **Every checkbox of every dialog in the whole run read false.**
+
+That is the general form of one of the two instances #144 already knew about — `Set Measurements...`
+recording all 24 checkboxes false — found once and never generalised. The tree has **261**
+`addCheckbox` sites and **8** `addCheckboxGroup`; 16 of the 261 pass a literal `false` and are not a
+fork; **8** pass a literal `true`; the remaining **226** pass an expression, mostly a `Prefs.*` or a
+field, so *whether* a given row's cell diverges depends on the install's own preferences. A static
+reading cannot settle those, which is §8's follow-up.
+
+## 4. `IJ.setupDialog`, measured
+
+`IJ.java:1247-1285` forks before it can reach its `YesNoCancelDialog`, and `PlugInFilterRunner:95`
+consumes the result as `doStack = slices>1 && (flags&DOES_STACKS)!=0`. Ten arms driven under `jjs`,
+each **predicted before it was run**, zero disagreements, `ijPrefs` empty before and after:
+
+| case | options | returned | `DOES_STACKS` |
+| --- | --- | --- | --- |
+| null image | `path=<tmp>/o.tif` | 15 | false |
+| single slice | `path=<tmp>/o.tif` | 15 | false |
+| **17-slice stack** | **`path=<tmp>/o.tif`** | **15** | **false — the reference's arm** |
+| 17-slice stack | `path=… stack` | 47 | **true** |
+| 17-slice stack | `path=… slice` | 15 | false |
+| 17-slice stack, `hideProcessStackDialog` | *(null)* | 15 | false |
+| **composite, COMPOSITE mode** | **`path=<tmp>/o.tif`** | **47** | **true** |
+| composite, COMPOSITE mode | `path=… slice` | 15 | false |
+| composite, COMPOSITE mode | `path=… stack` | 47 | true |
+| single slice | *(null)* | 15 | false |
+
+Four things a reading of the five quoted lines gets wrong, and each changes what the ruling can
+say.
+
+**The `flags` arm is not a macro artefact — it is the "No" answer, exactly.** Three conditions
+reach it and all three `return flags`, the same statement: options present without `stack `,
+`IJ.hideProcessStackDialog` true, and a user clicking **No**. So the reference's cells are not
+*"half a behaviour"*. They are one of the two answers a click has, and ij1 itself takes that
+answer under a preference the user owns (`Options.java:38,74`, Edit ▸ Options ▸ Misc...). This is
+why #144's answer is a **ruling** and not a re-measurement.
+
+**`hideProcessStackDialog` therefore does not buy the missing arm.** #144 asked whether it
+*"removes the launch entirely"*. Measured: it removes the *dialog* and lands on the arm the
+reference already has. It is a control, not an instrument.
+
+**The fork is three-way, and the third arm goes the other way.** For a **composite** image in
+`COMPOSITE` mode the harness's own options string returns `flags|DOES_STACKS` — the composite test
+sits *above* the `macroOptions!=null` test and asks for `"slice"`, which this string has no more
+than it has `"stack "`. Neither specimen is composite, so the reference recorded the non-composite
+reading of a fork with three arms.
+
+**The Yes arm needs no dialog.** `setupDialog` records a Yes answer as
+`Recorder.recordOption("stack")` (`:1280-1281`), so `stack` in the options string **is** the Yes
+arm by ij1's own construction — and it matches `indexOf("stack ")` because `Macro.getOptions`
+appends a trailing space (`Macro.java:93`), measured as `[stack ]:indexOf('stack ')=0`. That is
+what makes a re-measurement of the missing arm one options-string change rather than a new
+instrument.
+
+## 5. The class-level bound against the per-arm answer
+
+#144's own body names the defect it was filed to fix: *"file-level upper bound — the class names
+the facility, the row's arm may not reach it; the per-arm pass is the missing instrument."*
+
+| | rows |
+| --- | --- |
+| rows on a class holding an `IJ.setupDialog` site | **90** |
+| rows whose **own argument** reaches one | **78** |
+
+The twelve are all `ij.plugin.OverlayCommands` and all twelve are **invariant**. Its site is in
+`flatten()` (`:327`), reached only by `arg=flatten`; `Hide Overlay`, `Show Overlay`,
+`From ROI Manager`, `To ROI Manager`, `Remove Overlay`, `Toggle Overlay`, `List Elements`,
+`Measure Overlay`, `Overlay Options...`, `Add Selection...`, `Add Image...` and
+`Image to Selection...` never call it. So the invariant `setup-dialog` count is **14**, not 26.
+
+`tools/macro_fork.py`'s `arg_reach` is what draws that line: ij1 dispatches a command's argument as
+a chain of `else if (arg.equals("x")) doThing();`, so the connection between an argument and the
+code that runs is the **helper name in that branch**. It attributes each self-call to the guard
+above it, closes over self-calls so a helper's helper inherits the gate, and keeps the entry
+methods' unguarded edges separate — `PlugInFilterRunner` calls `setup` (`:48`) and, for an
+`ExtendedPlugInFilter`, `showDialog` (`:61-63`) unconditionally, which is why 20 of the 24 sites are
+reached by every row their class backs.
+
+## 6. Seven rows, named
+
+Of the 78, the rows that are **invariant and ran** are the entire population whose evidence the
+`DOES_STACKS` question can put in doubt:
+
+| row | class | does a single-slice specimen settle it? |
+| --- | --- | --- |
+| `Remove Outliers...` | `RankFilters` | no — also reads a checkbox |
+| `Options...` | `Binary` | no — also reads a checkbox |
+| `Reciprocal` | `ImageMath` | **yes** |
+| `Abs` | `ImageMath` | **yes** |
+| `Show Circular Masks...` | `RankFilters` | no — also reads a checkbox |
+| `Image Calculator...` | `ImageCalculator` | no — also reads a checkbox |
+| `Analyze Particles...` | `ParticleAnalyzer` | no — checkbox and checkbox group |
+
+**Seven.** #144 feared *"204 rows move back behind several Fiji launches on the one serialised
+resource — inverting the schedule everything else depends on."* The schedule is not inverted. The
+other 64 of the 78 are already specimen-dependent, so they owe a purpose-built reference either
+way and ADR 0014 never let them lean on the effect reference alone; 16 refused, so they are not
+evidence about any arm.
+
+## 7. The witness the reference already held, and the control that made it evidence
+
+`command_effects.js` runs an always-on dismisser that writes every showing `Dialog` into the
+observable as `dlg=<class>[<title>]`. **Nine of the 424 rows carry one, and not one is a "Process
+Stack?" dialog.**
+
+By itself that is an absence, and `docs/agents/measuring.md` is explicit that a claim which is an
+absence needs an asset that could have shown the presence. One row carries that load: `Open Next`
+recorded `dlg=YesNoCancelDialog[(Fiji Is Just) ImageJ]`, because `NextImageOpener`'s
+`YesNoCancelDialog` has no macro escape at all. So the dismisser demonstrably sees a
+`YesNoCancelDialog` when one appears, and it saw none for the 78. **The committed reference already
+contained the measurement that every one of them took the macro arm; what it lacked was the control
+beside it.**
+
+A second unread column does the same job for a family the source scan cannot see. `Save As ▸ Tiff...`
+is `ij.plugin.filter.Writer`, which constructs no `SaveDialog` — `FileSaver` does, one ordinary Java
+call away — so the scan finds no site and **the observable names `<tmp>/o.tif`**. `SaveDialog.isMacro()`
+takes the `path=` key (`SaveDialog.java:63`), so a row that wrote there took an arm a click cannot.
+**24 rows** are witnessed that way, which is #144's other already-known instance, generalised, and
+cheaper than widening the scan to every call between two ij1 classes.
+
+## 8. The census, and the bound printed as a column
+
+Ten families, each ruled once with a citation rather than per row:
+
+| family | sites | rows | arms |
+| --- | --- | --- | --- |
+| `setup-dialog` | 24 | 78 | differ |
+| `checkbox` | 245 | 149 | differ |
+| `checkbox-group` | 8 | 15 | differ |
+| `preview-checkbox` | 14 | 39 | coincide (`addCheckbox(label, false, true)`) |
+| `save-dialog` | 25 | 20 | differ |
+| `open-dialog` | 33 | 27 | differ |
+| `directory-chooser` | 1 | 0 | differ |
+| `yes-no-cancel` | 11 | 22 | differ |
+| `get-options` | 74 | 97 | **unruled** |
+| `macro-running` | 43 | 37 | **unruled** |
+
+| verdict | rows |
+| --- | --- |
+| **one arm of two** | **174** |
+| needs a reading | 37 |
+| no fork site | 140 |
+| arms coincide | 0 |
+| refused | 54 |
+| not measured | 19 |
+| | **424** |
+
+`arms coincide` is legitimately zero — the one coinciding family is `preview-checkbox` and every
+row that has one also builds an ordinary checkbox — and a zero that is explained is evidence, while
+the same zero unexplained is what hid a bug in `arg_reach` for one draft.
+
+**The bound is a column, not a caveat.** Every site carries the basis on which this row reaches it:
+
+| basis | sites | what it means |
+| --- | --- | --- |
+| `structural` | 585 | in a method the entry protocol always calls |
+| `arg` | 81 | under a guard that admits this row's argument |
+| `class-level` | 27 | in the class, reachability unresolved |
+| `via` | 125 | behind one hop of `IJ.runPlugIn`/`run`/`doCommand` |
+
+`one arm of two` is claimed only on `structural`, `arg` or an observable witness. A `class-level` or
+`via` site is a **lead**, and a lead lands in `needs a reading`. That distinction is the difference
+between this table and the bound it replaces: the first draft attributed one `SimpleCommands` branch's
+checkbox to all 24 of its rows, which is precisely the failure #144 was filed about, reproduced by
+the tool written to fix it.
+
+## 9. What is owed, and what is not
+
+**A re-measurement is owed, and its scope is a row list rather than the reference.** #144's fourth
+criterion is explicit: *do not re-run the whole reference to cover a subset.* The scope is the
+**seven** rows of §6 plus the checkbox family's expression-defaulted sites, and the instrument for
+both is the same and is one launch: **drive each row with the `Recorder` on and read back the macro
+it writes.** `getNextBoolean` calls `recordCheckboxOption(cb)` with the checkbox's *current* state
+(`:1344-1345`), and `setupDialog` records `stack` or `slice` (`:1280,1284`) — so the recorded option
+string **is** the arguments a default-accepting click supplies, per row, measured. Then re-drive
+those rows with that string and diff. Filed as
+[#155](https://github.com/aseeber/PyFiji/issues/155).
+
+**Two families are published unruled on purpose.** 74 `Macro.getOptions()` sites and 43
+`IJ.macroRunning()` sites, each its own reading. Folding them into either verdict would claim a
+completeness this pass has not earned — `CONTEXT.md`'s caution that a count beside a claim is only
+coverage if something reads the count, which [#141](https://github.com/aseeber/PyFiji/issues/141)
+wrote and this ticket is downstream of.
+
+**What this does not decide.** Which unit a long-tail ticket takes — that is
+[#142](https://github.com/aseeber/PyFiji/issues/142). Whether the hand-off targets behind the 125
+`via` sites really are reached — that needs the arg gate of the *edge* as well as of the site, and
+is #142's hand-off resolution. And nothing here changes ADR 0014's tiering: a tier is a property of
+the observable across two specimens, and both specimens were driven through the same arm, so the
+**tier** is unaffected even where the **arm** is one of two.
+
+## 10. Verification
+
+* `python tools/macro_fork.py --check` → 0 findings. Offline: shape, row identity with
+  `command-effects.tsv`, the verdict partition, the asset digest, the seven pinned arms and the
+  probe's own env row. Where a source tree is present it also re-derives and diffs, and pins the
+  per-family site counts so an ij1 version that grew a caller fails loudly rather than widening
+  the table in silence.
+* `tests/test_macro_fork.py` — 23 tests at three tiers: the assets agree with themselves, the
+  instrument discriminates (the arg gate, the basis ladder and the family ruling each fired at a
+  planted case), and the unresolved bound is counted.
+* `IJ_Prefs.txt` byte-identical across the probe (`build/IJ_Prefs.144.bak`, md5
+  `6b4b5abc…`), and the probe reports `ijPrefs` empty before and after, so the arms are ij1's and
+  not this install's.

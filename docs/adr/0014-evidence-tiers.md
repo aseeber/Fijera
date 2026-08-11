@@ -75,6 +75,15 @@ macro options `GenericDialog.show` calls `dispose()` and every `getNext*` reads 
 options string ([`generic_dialog.py:1070`](../../src/pyfiji/ij1/generic_dialog.py),
 citing `GenericDialog.java:1509-1512`).
 
+> **CORRECTED by [#144](https://github.com/aseeber/PyFiji/issues/144): "reads out of the options
+> string" is true of all seven readers and lossless for only six of them.** Six pass the widget's
+> own text as `Macro.getValue`'s default, so an absent key yields what a click on OK would have
+> found. `getNextBoolean` (`GenericDialog.java:1340-1354`) reads `cb.getState()` and then
+> **discards it**, answering `isMatch(macroOptions, key+" ")` instead — and no key of
+> `path=<tmp>/o.tif` can match, so **every checkbox of every dialog in the run read false**. The
+> sentence above describes the suppression as if it were free; it is free for the values and not
+> for the booleans. See the #144 addendum below, and `docs/wayfinder/the-macro-fork.md`.
+
 **Two specimens, chosen to disagree.** One specimen cannot separate a fact from a value, and
 `CONTEXT.md`'s sixteenth caution has **eight instances** of exactly that: `ZProjector`'s
 round-half-up is invisible on 17 slices, `StandardDeviation`'s double-widening below 2²⁴,
@@ -365,3 +374,52 @@ which is [#147](https://github.com/aseeber/PyFiji/issues/147)'s justification ar
 The pane prints, for every group, which other groups hold one of its classes;
 [#142](https://github.com/aseeber/PyFiji/issues/142) is where the unit is decided, and it now has
 a computed table to decide against instead of a reading.
+
+## What an invariant cell proves, and what it does not (#144)
+
+[#144](https://github.com/aseeber/PyFiji/issues/144) asked whether the effect reference records
+**the arm a user actually reaches**. It records one arm of a fork in ij1's own code, because
+`IJ.run` renames the thread `Run$_*` and sets an options entry while `Executer` names its thread
+after the command (`Executer.java:47`) and `Macro.getOptions` gates on that name
+(`Macro.java:86-95`). The ruling, and the line a ticket author needs:
+
+> **An invariant cell proves the row's behaviour under a click that accepts every dialog default,
+> leaves every checkbox as the macro layer reads it — which is *unticked*, not defaulted — and
+> answers "No" to "Process Stack?". It proves nothing about the other arm of any of those three.**
+
+**This does not move a single tier, and saying why is the point.** A tier is a property of the
+observable across two specimens, and both specimens were driven through the *same* arm — so a row
+whose cell is one of two is still correctly tiered. What the fork changes is what the **cell**
+covers, which is a different claim from what the **tier** asserts, and the two had been read as one.
+
+**The `flags` arm is not a macro artefact.** Three conditions reach it and all three `return
+flags`, the same statement: options present without `stack `, `IJ.hideProcessStackDialog` true, and
+a user clicking **No** (`IJ.java:1268-1285`, and `Options.java:38,74` for the preference the user
+owns). So the reference's cells are not half a behaviour — they are the No answer, exactly. That is
+why #144 produced a ruling rather than a re-measurement, and it is the single most load-bearing
+correction in it.
+
+**The per-arm pass moved the number this ADR's own arithmetic rests on.** #144's body says 90 rows
+sit on a class holding an `IJ.setupDialog` site, and says in the same breath that 90 is a
+file-level bound. Per arm it is **78**: the twelve that drop out are all `ij.plugin.OverlayCommands`,
+whose site is in `flatten()` and whose other twelve arguments never call it. All twelve are
+invariant, so the invariant count is **14** and not 26. And of those 14, **seven** both ran and are
+invariant — the whole population whose evidence the `DOES_STACKS` question can put in doubt, named
+row by row in `docs/wayfinder/the-macro-fork.md` §6 and owed to
+[#155](https://github.com/aseeber/PyFiji/issues/155). #144 feared 204 rows moving back behind
+several Fiji launches. Seven.
+
+**So the scheduling assumption this ADR's projection depends on holds.** The invariant tier still
+fans out to agents with no Fiji access, because 174 of the 424 rows record one arm of two and the
+arm they record is a real click's — and the exceptions are a named list of seven plus a checkbox
+family whose *rows* are already listed by a query.
+
+**And the generalisable rule is about the shape of the instrument, not about macros.** A harness
+that suppresses a prompt has taken the prompt's answer on the user's behalf. Ask, once, **which
+answer** — and write it beside the reference, because the next reader will assume the suppression
+was free. It was free for six of `GenericDialog`'s seven readers and not for the seventh, and
+nothing in the reference said which.
+
+`tools/macro_fork.py --check` is the instrument; `docs/wayfinder/macro-fork.tsv` is the per-row
+table with the reachability **basis** printed per site, so the file-level bound is a column rather
+than a caveat.

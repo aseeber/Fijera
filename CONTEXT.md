@@ -3163,3 +3163,55 @@ needs a class nobody has read; one of these needs one more branch of a class alr
 tests and its measured cells. Folding them would make the backlog's total right and its **shape**
 invisible, which is the error being corrected rather than a nicety.
 `docs/wayfinder/the-backlog.md`.
+
+**Eighty-seventh: a harness that suppresses a prompt has answered it on the user's behalf. Ask
+which answer, and write it beside the reference.**
+[#144](https://github.com/aseeber/PyFiji/issues/144). `tools/command_effects.js` drives all 424
+rows as `IJ.run(label, "path=<tmp>/o.tif")`, and its own header calls that *"the whole dialog
+suppression"* — correctly, and that suppression is a **fork in ij1's own code**.
+`Macro.getOptions()` answers a string under `IJ.run` and **null** under a click, because `Executer`
+names its thread after the command (`Executer.java:47`) and `Macro.getOptions` gates on the thread's
+name (`Macro.java:86-95`). So an invariant cell is evidence about one arm, and **174 of the 424
+rows** record one arm of two.
+
+The suppression is free for six of `GenericDialog`'s seven readers and not for the seventh, and
+that asymmetry is the finding. `getNextNumber`, `getNextString`, `getNextChoice`,
+`getNextChoiceIndex`, `getNextRadioButton` and `getNextText` all pass the widget's own text as
+`Macro.getValue`'s default, so an absent key yields exactly what a click on OK yields — no fork.
+`getNextBoolean` (`GenericDialog.java:1340-1354`) reads `cb.getState()` and then **throws it away**,
+answering `isMatch(macroOptions, key+" ")`; `isMatch` skips any position preceded by `=`, so no key
+of `path=<tmp>/o.tif` can match and **every checkbox of every dialog in the run read false**. That
+is the general form of an instance found once and never generalised — `Set Measurements...`
+recording all 24 of its checkboxes false. ADR 0014's own description of its instrument says *"every
+`getNext*` reads out of the options string"*, which is true and reads as lossless.
+
+**And the arm the reference took is a real click, which is why this is a ruling and not a
+re-measurement.** `IJ.setupDialog`'s three conditions for `return flags` — options without
+`stack `, `IJ.hideProcessStackDialog` true, and a user clicking **No** — are the same statement
+(`IJ.java:1268-1285`). So the cells are the No answer, exactly, not half a behaviour. Measured
+under `jjs` in seconds across ten arms with every arm predicted before it was driven: the reference's
+arm returns `flags`, `stack` in the options returns `flags|DOES_STACKS` (which is what
+`setupDialog` itself records when a user answers Yes, `:1280-1281`), and a **composite** image in
+COMPOSITE mode returns `flags|DOES_STACKS` under the harness's own string — so the fork is
+three-way and the third arm goes the other way.
+
+**The reference already held the witness, and one row is what made it evidence.** Nine of the 424
+rows record a `dlg=` from the dismisser and none is a "Process Stack?" dialog — an absence, until
+`Open Next`'s `dlg=YesNoCancelDialog[…]` proves the dismisser can see one. The eleventh caution's
+shape (*a control is only a control if something checks it*), met from the other end: the
+measurement was committed and the control was missing.
+
+**And the per-arm pass moved the count the worry rested on.** 90 rows sit on a class holding an
+`IJ.setupDialog` site; **78** reach one with their own argument, the twelve that drop out are all
+`ij.plugin.OverlayCommands` — whose site is in `flatten()` — and all twelve are invariant. Of the
+78, **seven** are both invariant and ran, which is the entire population the `DOES_STACKS` question
+can cost. The ticket feared 204. `docs/wayfinder/the-macro-fork.md`, and
+`tools/macro_fork.py --check`, whose per-site **basis** column (`structural`/`arg`/`class-level`/`via`)
+exists so the file-level bound is a column rather than a caveat — the first draft of that tool
+attributed one `SimpleCommands` branch's checkbox to all 24 of its rows, which is the exact failure
+it was written to fix.
+
+> **The numbering above is not contiguous with the numbers in use.** This file numbers four
+> ordinals twice — eightieth through eighty-third are each defined in two places, in two different
+> heading spellings — so the highest number genuinely in use is *eighty-sixth* and this is
+> eighty-seventh. Renumbering the duplicated block and its cross-references is its own job.

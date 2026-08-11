@@ -403,6 +403,32 @@ jar — so a difference is Fiji's doing and nothing else's.
   **precondition of driving any ij1 dialog from `jjs`**, not a quirk of one. It generalises past
   dialogs: `OpenDialog`, `DirectoryChooser` and every `Macro.getValue` caller read through the
   same gate, so a script that expects macro options to be in force has to earn them by name.
+- **A harness that suppresses a prompt has answered it on the user's behalf. Ask which answer,
+  and record it beside the reference** ([#144](https://github.com/aseeber/PyFiji/issues/144)).
+  Macro options are the *right* way to suppress ij1's dialogs — it is ij1's own mechanism — and
+  they are also a **fork in ij1's own code**, so a reference taken that way is evidence about one
+  arm. Which arm is not uniform: six of `GenericDialog`'s seven readers pass the widget's own text
+  as `Macro.getValue`'s default, so an absent key yields exactly what a click on OK yields, while
+  `getNextBoolean` (`:1340-1354`) reads the checkbox's state and **discards it**, so every checkbox
+  of every dialog in a run reads **false**. `IJ.setupDialog` (`IJ.java:1268-1285`) is the sharpest
+  case and the friendliest: its `return flags` arm is reached three ways — options without
+  `stack `, `IJ.hideProcessStackDialog` true, and a user clicking **No** — so the cells *are* the
+  No answer rather than half a behaviour. The habit is one question asked once per suppression
+  mechanism, and the answer belongs in the asset the cells live in, not in the harness's header:
+  **174 of `command-effects.tsv`'s 424 rows record one arm of two** and nothing in the file said so
+  for four tickets. `docs/wayfinder/the-macro-fork.md`; `tools/macro_fork.py --check` is the
+  instrument.
+- **A five-line method with three branches is worth a probe, and the probe should predict before
+  it drives.** `IJ.setupDialog` is public, static, and needs no ij1 session, so
+  `tools/macro_fork_arms.js` measures all ten of its arms under `jjs` in seconds with no Fiji and
+  no dialog — including the arm nobody expected, where a **composite** image in COMPOSITE mode
+  takes `DOES_STACKS` under the same options string a plain stack does not, because the composite
+  test sits *above* the `macroOptions!=null` test and asks for a different token. Each case carries
+  a `predicted` column filled in from the reading **before** the run and an `agrees` column
+  computed after; a table whose two columns were both filled in afterwards has tested nothing.
+  The one arm it cannot reach is the modal `YesNoCancelDialog`, and it does not need to: ij1
+  records a Yes answer as `Recorder.recordOption("stack")` (`:1280-1281`), so `stack` in the
+  options string **is** that arm by ij1's own construction.
 - **A specimen built to make something *fail* has to fail on both sides of the port.**
   #93's `CHECK_AVAILABLE_MEMORY` arm needs a request that will not fit, and two shapes were
   wrong in opposite directions. 20000×20000×40 **succeeded** for 8-bit and allocated 16 GB doing

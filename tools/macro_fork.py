@@ -1,0 +1,1001 @@
+"""What an invariant cell in `command-effects.tsv` proves, per row, and what it does not.
+
+`tools/command_effects.js:245` drives every row as `IJ.run(label, "path=<tmp>/o.tif")`, and
+the harness's own comment calls that *"the whole dialog suppression"*. It is also a **fork in
+ij1's own code**, and the reference recorded one side of it: `Macro.getOptions()` answers
+`"path=… "` under `IJ.run` and **null** under a click, because `Executer` names its thread
+after the command (`Executer.java:47`, `new Thread(this, cmd)`) and `Macro.getOptions` returns
+null unless the thread name starts with `Run$_` (`Macro.java:86-95`).
+
+So an invariant cell is evidence about **one arm**. This tool says which arm, per row, by
+scanning the ij1 tree for every place that arm can diverge and joining the sites to the 424
+rows of the effect reference.
+
+    python tools/macro_fork.py              # the report: families, the census, the 78
+    python tools/macro_fork.py --rows       # the per-row table
+    python tools/macro_fork.py --sites      # the fork-site catalogue, with methods
+    python tools/macro_fork.py --check      # digest + shape, and re-derive where the tree is
+    python tools/macro_fork.py --write      # re-derive from build/ij1src
+
+`--check` needs no ij1 source and no Fiji: it verifies the committed asset's shape and digest.
+Where a source tree *is* present it also re-derives and diffs, which is the only thing that
+can catch an asset edited by hand or a tree that has moved. Same split as
+`tools/dicom_dictionary.py`, and for the same reason.
+
+THE RULING, IN ONE SENTENCE
+===========================
+> **An invariant cell proves the row's behaviour under a click that accepts every dialog
+> default, leaves every checkbox as the macro layer reads it — which is *unticked*, not
+> defaulted — and answers "No" to "Process Stack?". It proves nothing about the other arm of
+> any of those three.**
+
+The three clauses are not equally severe, and separating them is the whole of this tool.
+
+WHY FIVE OF THE SEVEN DIALOG READERS ARE NOT A FORK
+====================================================
+`GenericDialog` latches `macro = Macro.getOptions()!=null` in its constructor (`:120-121`),
+and `showDialog()` then does `dispose()` instead of `setVisible(true)` (`:1509-1512`). Every
+`getNext*` reads the options string instead of the widget. But **how** it reads decides
+whether there is a fork at all:
+
+* `getNextNumber` (`:1197`), `getNextString` (`:1316`), `getNextChoice` (`:1391`),
+  `getNextChoiceIndex` (`:1411`), `getNextRadioButton` (`:1450`) and `getNextText`
+  (`:1482,1486`) all call `Macro.getValue(macroOptions, label, <the widget's own text>)`.
+  An absent key yields **the widget's default**, which is exactly what a click on OK yields.
+  **No fork.** Five readers, and they are why ~200 suppressed dialogs are not ~200 open
+  questions.
+* `getNextBoolean` (`:1340-1354`) is the exception, and it is not a rounding error:
+
+      boolean state = cb.getState();            // the click's answer
+      if (macro) {
+          String key = Macro.trimKey(label);
+          state = isMatch(macroOptions, key+" ");   // false unless the key is PRESENT
+      }
+
+  The widget's default is **read and then thrown away**. A checkbox ij1 ships checked reads
+  `false` under any options string that does not name it. And `isMatch` (`:1357-1372`) skips a
+  position whose preceding character is `=`, so no key of `path=<tmp>/o.tif` can match:
+  **every checkbox of every dialog in the run read false.** That is the general form of the
+  `Set Measurements...` instance — all 24 of its checkboxes recorded false — which was found
+  once and not generalised.
+
+WHY THE `setupDialog` ARM IS THE SHARPEST CASE
+===============================================
+`IJ.setupDialog` (`IJ.java:1247-1285`) forks **before** it can reach its `YesNoCancelDialog`:
+
+    int stackSize = imp.getStackSize();
+    if (stackSize>1) {
+        String macroOptions = Macro.getOptions();
+        if (imp.isComposite() && ((CompositeImage)imp).getMode()==IJ.COMPOSITE) {
+            if (macroOptions==null || !macroOptions.contains("slice"))
+                return flags | PlugInFilter.DOES_STACKS;
+        }
+        if (macroOptions!=null) {
+            if (macroOptions.indexOf("stack ")>=0)
+                return flags | PlugInFilter.DOES_STACKS;
+            else
+                return flags;
+        }
+        if (hideProcessStackDialog)
+            return flags;
+        ... YesNoCancelDialog ...
+
+`PlugInFilterRunner:95` then does `doStack = slices>1 && (flags&DOES_STACKS)!=0`. The
+reference's options string contains no `stack ` and both specimens are stacks (17 and 16
+slices), so every row that reaches it was measured processing **one plane of a stack** and the
+`DOES_STACKS` arm has zero reference rows out of 424.
+
+**How many rows is that? 78, and not the 90 #144 asked about — which is the ticket's own point.**
+90 rows sit on one of the 20 classes holding a site; the twelve that drop out are all
+`ij.plugin.OverlayCommands`, whose site is in `flatten()` (`:327`) and whose other twelve
+arguments never call it. All twelve are invariant, so the invariant count is **14**, not 26 — and
+of those, **seven** both ran and are invariant, which is the entire population the `DOES_STACKS`
+question can cost. `arg_reach` below is what draws that line, and `--check` pins both numbers so
+this paragraph cannot go stale the way the count it replaces did.
+
+Four things about that fork which a reading of the quoted five lines alone gets wrong, and
+each changes what the ruling can say:
+
+1. **The `flags` arm is not a macro artefact.** Three conditions reach it — options present
+   without `stack `, `IJ.hideProcessStackDialog` true, and a user clicking **No** — and all
+   three `return flags`, the same statement. So the reference's cells are not *"half a
+   behaviour"*: they are the No arm, exactly, and ij1 itself takes that arm under a
+   preference the user owns (`Options.java:38,74`, Edit ▸ Options ▸ Misc...). This is the
+   single most load-bearing correction here, and it is why the answer is a ruling rather than
+   a re-measurement.
+2. **`hideProcessStackDialog` therefore does not buy the missing arm.** The ticket asked
+   whether it *"removes the launch entirely"*. It removes the *dialog*, and lands on the arm
+   the reference already has. It is a control, not an instrument.
+3. **The fork has three arms, and the third goes the other way.** For a **composite** image in
+   `COMPOSITE` mode the same options string returns `flags|DOES_STACKS`, because the composite
+   test is above the `macroOptions!=null` test and asks for `"slice"`, which this string has
+   no more than it has `"stack "`. Neither specimen is composite, so the reference recorded the
+   non-composite reading of a two-way fork that is three-way.
+4. **The `stackSize==1` control is real and was not used.** Below 2 slices the whole block is
+   skipped and a click and a macro cannot differ. A single-slice specimen makes a `setupDialog`
+   row's cell unconditional, at the cost of measuring nothing about stacks.
+
+WHAT THE REFERENCE ALREADY WITNESSES, AND THE CONTROL THAT MAKES IT EVIDENCE
+============================================================================
+`command_effects.js` runs an always-on dismisser that records every showing `Dialog` into the
+observable as `dlg=<class>[<title>]`. **Nine of the 424 rows carry a `dlg=` and not one of
+them is a "Process Stack?" dialog.** By itself that is an absence, and `measuring.md` is
+explicit that an absence needs an asset that could have shown the presence — so the load is
+carried by one row: `Open Next` recorded `dlg=YesNoCancelDialog[(Fiji Is Just) ImageJ]`,
+because `NextImageOpener`'s `YesNoCancelDialog` has no macro escape at all. The dismisser
+demonstrably sees a `YesNoCancelDialog` when one appears, and it saw none for the 78. The
+committed reference therefore *already contained* the measurement that all 78 took the macro
+arm; what it lacked was the control beside it.
+
+WHAT THIS TOOL DOES NOT DECIDE
+===============================
+`get-options` and `macro-running` are published as families with their sites and **no
+ruling**, because each site is its own reading and there are 74 and 43 of them. Rows land in
+the `needs a reading` bucket rather than being folded into either verdict. A count that
+implies completeness it does not have is `CONTEXT.md`'s eighty-third caution, and this file is
+downstream of the ticket that wrote it.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import hashlib
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
+ASSET = ROOT / "docs" / "wayfinder" / "macro-fork.tsv"
+
+#: Wherever an unpacked `ij-1.54p` source tree happens to be. Not committed — 5.9 MB, and
+#: `docs/agents/measuring.md` §2 says how to fetch it. `--write` needs it; `--check` degrades
+#: to the digest without it. `tools/dicom_dictionary.py` set this precedent.
+TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+
+#: `tools/macro_fork_arms.js`'s output: `IJ.setupDialog`'s return value across every arm it has,
+#: measured under `jjs` in seconds with no Fiji and no dialog. The `setup-dialog` family's ruling
+#: is the only one in `FAMILIES` that is a *measurement* rather than a reading, and this is it.
+ARMS = ROOT / "docs" / "wayfinder" / "macro-fork-arms.tsv"
+
+#: What the arms reference has to say, or the ruling above it has lost its evidence. Keyed on the
+#: case name so a re-run that renames a case fails loudly; the values are the two integers ij1
+#: returned, which is what a reading of five lines cannot supply.
+ARMS_EXPECTED = {
+    "stack-harness": ("15", "false"),        # the arm every one of the 78 rows recorded
+    "stack-opt-stack": ("47", "true"),       # the Yes arm, through the same door
+    "stack-hide": ("15", "false"),           # hideProcessStackDialog lands where the reference is
+    "composite-harness": ("47", "true"),     # the third arm, and it goes the other way
+    "composite-slice": ("15", "false"),      # …unless the options name `slice`
+    "single-slice": ("15", "false"),         # the free control
+    "single-no-options": ("15", "false"),    # and it holds with no options at all
+}
+
+# ---------------------------------------------------------------- the families
+#: One entry per way the harness's options string can change what ij1 does.
+#:
+#: `arms` is the ruling and it is a **reading**, made once per family and cited, never per
+#: row — a per-row ruling is a typed list, and ADR 0014:147 is what that costs. `differ`
+#: means a click can reach a state the reference did not record; `coincide` means the two
+#: paths provably end on the same statement; `unruled` means nobody has read the sites yet
+#: and the rows say so.
+#:
+#: `sites` is derived from the tree, so a caller ij1 adds in a later version appears here
+#: without anybody remembering to add it — and `--check` pins the count, so it appears as a
+#: red check demanding the reading rather than as a silently wider table.
+FAMILIES: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "setup-dialog", r"IJ\.setupDialog\s*\(", "differ",
+        "IJ.java:1247-1285 forks on Macro.getOptions() before its YesNoCancelDialog; "
+        "the reference took `return flags` (one plane), a click can answer Yes "
+        "(flags|DOES_STACKS, the whole stack)",
+    ),
+    (
+        "checkbox", r"\.addCheckbox\s*\(", "differ",
+        "GenericDialog.java:1340-1354 — getNextBoolean reads cb.getState() and then "
+        "discards it under macro options, answering isMatch(options, key) instead; no key "
+        "of `path=<tmp>/o.tif` can match, so every checkbox read false",
+    ),
+    (
+        "checkbox-group", r"\.addCheckboxGroup\s*\(", "differ",
+        "addCheckboxGroup fills the same `checkbox` vector getNextBoolean reads "
+        "(GenericDialog.java:620-660), so its members fork identically",
+    ),
+    (
+        "preview-checkbox", r"\.addPreviewCheckbox\s*\(", "coincide",
+        "GenericDialog.java:606-612 is addCheckbox(label, false, true) — the default is "
+        "false, which is also what the macro arm reads, so the two agree",
+    ),
+    (
+        "save-dialog", r"new\s+SaveDialog\s*\(", "differ",
+        "SaveDialog.java:63 isMacro() takes the `path=` key, so the reference wrote to the "
+        "harness's own file with no dialog; a click gets a save dialog",
+    ),
+    (
+        "open-dialog", r"new\s+OpenDialog\s*\(", "differ",
+        "OpenDialog.java:64-77 checks only a *title*-keyed option and has no `path=` "
+        "fallback, so the dialog showed and the dismisser cancelled it; a click picks a file",
+    ),
+    (
+        "directory-chooser", r"new\s+DirectoryChooser\s*\(", "differ",
+        "DirectoryChooser has the same title-keyed-only escape as OpenDialog, so the "
+        "dismisser cancelled; a click picks a folder",
+    ),
+    (
+        "yes-no-cancel", r"new\s+YesNoCancelDialog\s*\(", "differ",
+        "YesNoCancelDialog has no macro escape at all, so it showed and the dismisser "
+        "cancelled — which is one of three answers a click has",
+    ),
+    (
+        "get-options", r"Macro\.getOptions\s*\(\s*\)", "unruled",
+        "74 sites, each its own reading; published with the sites and no verdict rather "
+        "than folded into one",
+    ),
+    (
+        "macro-running", r"IJ\.macroRunning\s*\(\s*\)", "unruled",
+        "IJ.run sets macroRunning and a click does not (IJ.java:325-326), so this is the "
+        "same instrument artefact reached through a different flag; 43 sites, unread",
+    ),
+)
+
+#: Families whose arms provably coincide, and so are not a fork. Derived from FAMILIES so the
+#: two cannot disagree.
+COINCIDE = frozenset(name for name, _, arms, _ in FAMILIES if arms == "coincide")
+DIFFER = frozenset(name for name, _, arms, _ in FAMILIES if arms == "differ")
+UNRULED = frozenset(name for name, _, arms, _ in FAMILIES if arms == "unruled")
+
+# There was a `NOT_A_ROWS_CLASS` guard here, excluding `GenericDialog`, `NonBlockingGenericDialog`,
+# `PlugInFilterRunner`, `Macro` and `IJ` from the row join — on the argument that they are the
+# *mechanism* and would put every row in every family. **A mutation pass deleting it survived**, and
+# measuring said why: **no row's `klass` is any of the five** (0 each, over 156 distinct row
+# classes) and **no class hands off to one** (0 edges). A menu row is never backed by a dialog. So
+# the guard suppressed nothing and was decoration — `docs/agents/measuring.md`: *count how many of
+# your specimens exercise the branch that does something, and if the answer is zero, the branch is
+# decoration.* Deleting it leaves the asset byte-identical, which is the proof.
+
+#: A row whose outcome is one of these never reached its own body, so it is not evidence
+#: about any arm. `command-effects.md` owns the outcome vocabulary.
+NOT_MEASURED = frozenset({"CONTROL", "NOT RUN", "NO INSTRUMENT", "TIMED OUT"})
+
+#: The verdict buckets. A partition of the 424 rows; `--check` asserts the sum.
+VERDICTS = (
+    "one arm of two",
+    "needs a reading",
+    "no fork site",
+    "arms coincide",
+    "refused",
+    "not measured",
+)
+
+#: SHA-256 of the committed asset, so `--check` is offline. Regenerate with `--write`.
+DIGEST = "1e14c3be3b0808823ae946382deeb9665cb6a034affa7cf2bb03d6f14480b333"
+
+#: The site counts this tree produced, per family. Pinned so a re-fetched or bumped ij1 tree
+#: that has grown a caller fails loudly instead of widening the table in silence — which is
+#: the failure `is_built`'s docstring had and nothing read.
+#: `checkbox` is 245 and not the tree's 261 `addCheckbox` calls: 16 pass a literal `false`,
+#: which is what the macro arm reads too, so `scan_sites` drops them.
+SITE_COUNTS = {
+    "setup-dialog": 24, "checkbox": 245, "checkbox-group": 8, "preview-checkbox": 14,
+    "save-dialog": 25, "open-dialog": 33, "directory-chooser": 1, "yes-no-cancel": 11,
+    "get-options": 74, "macro-running": 43,
+}
+
+COLUMNS = (
+    "label", "paths", "klass", "arg", "outcome", "tier",
+    "families", "sites", "reference_arm", "click_arm", "stack1", "dlg", "wrote", "verdict",
+)
+
+# ---------------------------------------------------------------- the tree scan
+
+#: A Java method signature at the start of a line, opening its body on the same line. Used to
+#: name the *enclosing method* of a site, which is what decides reachability for the
+#: `setup-dialog` family: `PlugInFilterRunner` calls `setup` unconditionally (`:48`) and
+#: `showDialog` unconditionally for an `ExtendedPlugInFilter` (`:61-63`), so a site in either
+#: is reached by every row the class backs — while a site in an ordinary method is not.
+#:
+#: The return type is `[\w<>\[\].,]+` with **no space in the class** and at most one further
+#: word after it. Allowing a space there made the pattern ambiguous with the `\s+` that follows
+#: — both could match the same character — and a long non-matching line then backtracked
+#: exponentially: the first draft of this tool did not finish in two minutes. `_signature`
+#: pre-filters on the cheap facts (ends in `{`, contains `(`), which is what keeps the scan
+#: linear.
+_SIGNATURE = re.compile(
+    r"^\s*(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?(?:synchronized\s+)?"
+    r"(?:[\w<>\[\].,]+ )+(?P<name>\w+)\s*\((?P<args>[^)]*)\)\s*(?:throws [\w, ]+)?\{\s*$"
+)
+
+
+def _signature(line: str):
+    """`_SIGNATURE` behind a cheap guard, so a 6000-line file is scanned once and quickly."""
+    stripped = line.rstrip()
+    if not stripped.endswith("{") or "(" not in stripped or ";" in stripped:
+        return None
+    return _SIGNATURE.match(line)
+_NOT_A_METHOD = frozenset({"if", "for", "while", "switch", "catch", "return", "new", "else", "do"})
+
+#: The three ways one ij1 class hands a row to another. #146 measured 131 such sites in 41
+#: classes backing 121 of the 424 rows, so a fork site behind a hand-off is exactly the
+#: per-arm gap this ticket exists to close, and ignoring it would rebuild the file-level
+#: bound the ticket is complaining about.
+_HANDOFF = re.compile(
+    r"""IJ\.(?:runPlugIn|run|doCommand)\s*\(\s*"(?P<target>[^"]+)"""
+)
+
+#: How a row's own `arg` is tested inside `run(String arg)` / `setup(String arg, …)`. ij1's
+#: dispatch is a chain of these, and the branch body is usually a single unbraced call, so the
+#: literal is what connects an arg to the helper method that holds the fork site.
+#: The **kind** of test is captured, not only the literal: `arg.equals("image")` does not admit
+#: `image-roi` and `arg.startsWith("showdir")` does admit `showdir0`. Matching every literal as
+#: a prefix would have widened `SimpleCommands`' `showdir` branch correctly and `OverlayCommands`'
+#: `image` branch wrongly — and `image`/`image-roi` happen to have a branch each, so the wrong
+#: rule produced the right answer here and would not elsewhere.
+_ARG_TEST = re.compile(r'\barg\s*\.\s*(?P<kind>equals|equalsIgnoreCase|startsWith|contains)'
+                       r'\s*\(\s*"(?P<lit>[^"]*)"')
+
+#: A call to a method of *this* class: a bare name followed by `(`, not preceded by a `.`.
+#: Deliberately loose — an over-wide edge makes an arg's reach larger, which widens the
+#: `one arm of two` bucket rather than shrinking it, so the error is in the direction that
+#: does not let a fork hide. `--sites` prints the reach so the looseness is inspectable.
+_SELF_CALL = re.compile(r"(?<![\w.])(?P<name>[a-z]\w*)\s*\(")
+
+#: The entry points `Executer` and `PlugInFilterRunner` call unconditionally. A site in one of
+#: these, or in a method reachable from one with no `arg` test in the way, is reached by every
+#: row the class backs — `PlugInFilterRunner:48` calls `setup` and `:61-63` calls `showDialog`
+#: for any `ExtendedPlugInFilter`, both before any of the row's own logic can intervene.
+_ENTRY_METHODS = frozenset({"run", "setup", "showDialog"})
+
+
+def _class_name(path: pathlib.Path) -> str:
+    return "ij." + path.relative_to(TREE).with_suffix("").as_posix().replace("/", ".")
+
+
+def _enclosing(lines: list[str], index: int) -> tuple[str, int]:
+    """The name and line of the method containing `lines[index]`, or `("?", 0)`.
+
+    A backward scan for the nearest signature, which is wrong for a site inside an anonymous
+    inner class and right for all 24 `setup-dialog` sites — checked by eye against the list
+    `--sites` prints. The name is used only to report *which* method holds a site; no verdict
+    is computed from it, so a miss shows up as a `?` in a column rather than as a wrong arm.
+    """
+    for j in range(index, -1, -1):
+        m = _signature(lines[j])
+        if m and m.group("name") not in _NOT_A_METHOD:
+            return m.group("name"), j + 1
+    return "?", 0
+
+
+def _methods(lines: list[str]) -> dict[str, tuple[int, int]]:
+    """`name -> (first line, last line)` for every method whose body opens on its own line.
+
+    Overloads collapse onto one name, widening that name's body to the union — which again
+    errs towards a larger reach. A method whose signature wraps across lines is missed and its
+    sites then attribute to the enclosing name, so `_enclosing` and this agree by construction:
+    both anchor on `_SIGNATURE`.
+    """
+    spans: dict[str, tuple[int, int]] = {}
+    i = 0
+    while i < len(lines):
+        m = _signature(lines[i])
+        if not m or m.group("name") in _NOT_A_METHOD:
+            i += 1
+            continue
+        name, depth, j = m.group("name"), 0, i
+        while j < len(lines):
+            depth += lines[j].count("{") - lines[j].count("}")
+            if depth == 0 and j > i:
+                break
+            j += 1
+        lo, hi = spans.get(name, (i + 1, j + 1))
+        spans[name] = (min(lo, i + 1), max(hi, j + 1))
+        i = j + 1
+    return spans
+
+
+def arg_reach(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
+    """`arg literal -> the methods that literal can reach`, and the methods every arg reaches.
+
+    ij1 dispatches a command's `arg` as a chain of `else if (arg.equals("x")) doThing();`, so
+    the connection between an argument and the code that runs is the **helper name in that
+    branch**, not a brace. This walks the entry methods, attributes each self-call to whichever
+    `arg` literal guards it, then closes over self-calls so a helper's helper is attributed too.
+
+    A site in a method that no arg literal guards is reached by every row the class backs, and
+    those methods come back as the second element. That is the `structural` basis: it is what
+    makes the 90 `setup-dialog` rows exact rather than a class-level bound, because every one
+    of the 24 sites is in `setup`, `showDialog` or a method reached from one with no arg test
+    between.
+    """
+    spans = _methods(lines)
+    names = set(spans)
+    calls: dict[str, set[str]] = {name: set() for name in spans}
+    guarded: dict[str, set[str]] = collections.defaultdict(set)
+    free: set[str] = set()
+
+    for owner, (lo, hi) in spans.items():
+        guard: str | None = None
+        guard_depth = 0
+        depth = 0
+        for k in range(lo, min(hi, len(lines))):
+            line = lines[k]
+            test = _ARG_TEST.search(line)
+            if test:
+                guard = f"{test.group('kind')}:{test.group('lit')}"
+                guard_depth = depth
+            called = ({m.group("name") for m in _SELF_CALL.finditer(line)} & names) - {owner}
+            calls[owner] |= called
+            if called and owner in _ENTRY_METHODS:
+                (guarded[guard] if guard is not None else free).__ior__(called)
+            after = depth + line.count("{") - line.count("}")
+            if guard is not None and after <= guard_depth and not test:
+                guard = None
+            depth = after
+
+    # An entry method's own edges are split, so the closure must not walk the guarded ones out
+    # of it — the first draft seeded `close` with `run` and followed `calls["run"]`, which
+    # holds every branch's helper, so the structural set swallowed the whole class and the
+    # `arg` basis never fired once in 424 rows. A zero in a column that should not be zero is
+    # the only reason that was visible; `--check` now pins it.
+    def edges(name: str) -> set[str]:
+        return free & calls[name] if name in _ENTRY_METHODS else calls[name]
+
+    def close(seed: set[str]) -> set[str]:
+        seen, stack = set(seed), list(seed)
+        while stack:
+            for nxt in edges(stack.pop()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+        return seen
+
+    return ({lit: close(items) for lit, items in guarded.items()},
+            close(_ENTRY_METHODS & names))
+
+
+def scan_sites(tree: pathlib.Path = TREE) -> dict[str, list[tuple[str, int, str]]]:
+    """Every fork site in the tree, as `family -> [(class, line, method), ...]`.
+
+    A `checkbox` site whose default argument is the literal `false` is dropped: the macro arm
+    reads false too, so those two paths end on the same value and the row is not forked by it.
+    That is the one place the scan reads an *argument* rather than a call, and it is worth it —
+    16 of the 261 sites are literal `false`, and counting them would put rows in the fork
+    bucket for a checkbox whose answer nobody can disagree about.
+    """
+    patterns = [(name, re.compile(pat)) for name, pat, _, _ in FAMILIES]
+    found: dict[str, list[tuple[str, int, str]]] = {name: [] for name, _, _, _ in FAMILIES}
+    for path in sorted(tree.rglob("*.java")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        klass = _class_name(path)
+        for name, pat in patterns:
+            if not pat.search(text):
+                continue
+            for i, line in enumerate(lines):
+                for match in pat.finditer(line):
+                    if name == "checkbox" and _checkbox_default(lines, i, match.end()) == "false":
+                        continue
+                    method, _ = _enclosing(lines, i)
+                    found[name].append((klass, i + 1, method))
+    return found
+
+
+def _checkbox_default(lines: list[str], index: int, after: int) -> str:
+    """The second argument of an `addCheckbox(` call, as source text.
+
+    One continuation line is joined, because ij1 wraps long `addCheckbox` calls. Bracket
+    depth is tracked rather than splitting on `,`, so `addCheckbox(l, (f & M)!=0)` is not cut
+    inside its own parentheses.
+    """
+    rest = lines[index][after:]
+    if rest.count("(") + 1 > rest.count(")") and index + 1 < len(lines):
+        rest += " " + lines[index + 1].strip()
+    depth, args, current = 1, [], ""
+    for ch in rest:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+            if depth == 0:
+                break
+        if depth == 1 and ch == ",":
+            args.append(current.strip())
+            current = ""
+            continue
+        current += ch
+    args.append(current.strip())
+    return args[1] if len(args) > 1 else "?"
+
+
+def scan_handoffs(tree: pathlib.Path = TREE) -> dict[str, set[str]]:
+    """`class -> the ij1 classes it names in an IJ.runPlugIn/run/doCommand`.
+
+    Only a fully-qualified `ij.…` target is kept, and only where that class exists in the
+    tree: `IJ.run("Select None")` names a *label*, which needs the command table to resolve
+    and is #142's hand-off resolution, not this tool's.
+    """
+    classes = {_class_name(p) for p in tree.rglob("*.java")}
+    edges: dict[str, set[str]] = {}
+    for path in sorted(tree.rglob("*.java")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        targets = {m.group("target") for m in _HANDOFF.finditer(text)} & classes
+        if targets:
+            edges[_class_name(path)] = targets - {_class_name(path)}
+    return {k: v for k, v in edges.items() if v}
+
+
+# ---------------------------------------------------------------- the per-row join
+
+
+#: How a site's reachability from *this* row was decided. Printed per site, because the
+#: difference between them is the whole difference between this table and the file-level bound
+#: the ticket is complaining about — #141's lesson, applied to a reachability claim instead of
+#: a count: a bound that is not a column is a bound nobody reads.
+BASES = ("structural", "arg", "class-level", "via")
+
+
+def _admits(guard: str, arg: str) -> bool:
+    """Whether a `kind:literal` guard from `arg_reach` lets a row with argument `arg` through.
+
+    Java semantics, per kind, and nothing looser: `equals` is equality,
+    `equalsIgnoreCase` is case-folded equality, `startsWith` is a prefix and `contains` is a
+    substring. The empty literal is `equals("")`, which is how ij1 spells *no argument*.
+    """
+    kind, _, literal = guard.partition(":")
+    if kind == "equals":
+        return arg == literal
+    if kind == "equalsIgnoreCase":
+        return arg.lower() == literal.lower()
+    if kind == "startsWith":
+        return arg.startswith(literal)
+    return literal in arg
+
+
+def _basis(arg: str, method: str, per_arg: dict[str, set[str]], structural: set[str]) -> str:
+    """Which of `BASES` covers a site in `method`, for a row whose argument is `arg`.
+
+    Returns `""` when this row provably does **not** reach the site — the method is guarded by
+    some other command's argument. That is the case that makes the table per-arm: all 24
+    `SimpleCommands` rows share a class, and the first draft attributed one branch's checkbox
+    to every one of them.
+    """
+    if method in structural:
+        return "structural"
+    if any(method in names and _admits(guard, arg) for guard, names in per_arg.items()):
+        return "arg"
+    if any(method in names for names in per_arg.values()):
+        return ""
+    return "class-level"
+
+
+def build(
+    effects: pathlib.Path = EFFECTS, tree: pathlib.Path = TREE
+) -> list[dict[str, str]]:
+    """The asset: one row per effect row, with the fork sites *that row's argument* reaches.
+
+    Three joins, in order of how much they prove:
+
+    1. The row's own class, with `arg_reach` deciding whether the site is `structural` (every
+       row of the class reaches it) or gated by an argument that is or is not this row's.
+    2. One hop of hand-off, marked `via:` and never better than `class-level`, because
+       resolving it needs the arg-gate of the *edge* as well as of the site. #142 owns that.
+    3. The reference's own observables, which witness two arms directly — see `_wrote`.
+
+    One hop and not a closure: the depth is in the `sites` column, so a reader follows `via:`
+    rather than trusting a number.
+    """
+    sites = scan_sites(tree)
+    handoffs = scan_handoffs(tree)
+    by_class: dict[str, list[tuple[str, str, int, str]]] = collections.defaultdict(list)
+    for family, entries in sites.items():
+        for klass, line, method in entries:
+            by_class[klass].append((family, klass, line, method))
+
+    reach: dict[str, tuple[dict[str, set[str]], set[str]]] = {}
+    for klass in by_class:
+        path = TREE / (klass[len("ij."):].replace(".", "/") + ".java")
+        reach[klass] = (arg_reach(path.read_text(encoding="utf-8", errors="replace").splitlines())
+                        if path.exists() else ({}, set()))
+
+    rows = []
+    for row in _read_tsv(effects):
+        klass, arg = row["klass"], row["arg"]
+        per_arg, structural = reach.get(klass, ({}, set()))
+        reached = []
+        for family, owner, line, method in by_class.get(klass, ()):
+            basis = _basis(arg, method, per_arg, structural)
+            if basis:
+                reached.append((family, owner, line, method, basis))
+        for target in sorted(handoffs.get(klass, ())):
+            for family, owner, line, method in by_class.get(target, ()):
+                reached.append((family, owner, line, method, "via"))
+        wrote = _wrote(row)
+        families = sorted({f for f, _, _, _, _ in reached})
+        rows.append({
+            "label": row["label"],
+            "paths": row["paths"],
+            "klass": klass,
+            "arg": arg,
+            "outcome": row["outcome"],
+            "tier": row["tier"],
+            "families": "+".join(families) or "-",
+            "sites": _sites_column(reached),
+            "reference_arm": _arm(families, "reference", wrote),
+            "click_arm": _arm(families, "click", wrote),
+            "stack1": _stack1(families, reached),
+            "dlg": _dlg(row),
+            "wrote": wrote,
+            "verdict": verdict(row["outcome"], reached, wrote),
+        })
+    return rows
+
+
+def _wrote(row: dict[str, str]) -> str:
+    """Whether the reference's observable names the harness's own `o.tif`.
+
+    A **measured** witness of the `path=` arm, and it is what catches the family a source scan
+    misses: `Save As ▸ Tiff...` is `ij.plugin.filter.Writer`, which constructs no `SaveDialog`
+    itself — `FileSaver` does, one ordinary Java call away — so the scan reports no site and
+    the observable reports the file. `SaveDialog.isMacro()` takes the `path=` key
+    (`SaveDialog.java:63`), so a row that wrote there took an arm a click cannot: a click gets
+    a save dialog and a filename of its own. Cheaper than widening the scan to every call
+    between two ij1 classes, and stronger, because it is a reading of what happened.
+    """
+    return "o.tif" if "o.tif" in row["obs_a"] or "o.tif" in row["obs_b"] else "-"
+
+
+def _sites_column(reached: list[tuple[str, str, int, str, str]]) -> str:
+    """`basis:family@Class.method:line` per site, `|`-joined.
+
+    One function so `--rows | grep 'structural:setup-dialog@'` and the asset agree on the
+    spelling; a key spelled one way in a summary and another beside the rows is what #141's
+    group key was made single-valued to prevent.
+    """
+    if not reached:
+        return "-"
+    parts = []
+    for family, klass, line, method, basis in sorted(reached):
+        short = klass.rsplit(".", 1)[-1]
+        parts.append(f"{basis}:{family}@{short}.{method}:{line}")
+    return "|".join(parts)
+
+
+def _arm(families: list[str], side: str, wrote: str) -> str:
+    """What each side of the fork did, as a `;`-joined sentence per family.
+
+    Terse on purpose: the citation lives in `FAMILIES` and the module docstring, once, and a
+    column that restated it would be a second place for it to go stale. The `o.tif` witness
+    adds its own term, because a row can take the `path=` arm with no site in its own class.
+    """
+    said = []
+    for family in families:
+        if family in COINCIDE:
+            said.append(f"{family}=same")
+        elif family in UNRULED:
+            said.append(f"{family}=unread")
+        elif side == "reference":
+            said.append(f"{family}={_REFERENCE_ARM[family]}")
+        else:
+            said.append(f"{family}={_CLICK_ARM[family]}")
+    if wrote != "-":
+        said.append("path=wrote <tmp>/o.tif" if side == "reference" else "path=a chosen file")
+    return ";".join(said) or "-"
+
+
+#: The two sides, per differing family, in the fewest words that stay unambiguous.
+_REFERENCE_ARM = {
+    "setup-dialog": "one plane",
+    "checkbox": "all unticked",
+    "checkbox-group": "all unticked",
+    "save-dialog": "wrote path=",
+    "open-dialog": "cancelled",
+    "directory-chooser": "cancelled",
+    "yes-no-cancel": "cancelled",
+}
+_CLICK_ARM = {
+    "setup-dialog": "whole stack, or one plane",
+    "checkbox": "the shipped defaults",
+    "checkbox-group": "the shipped defaults",
+    "save-dialog": "a save dialog",
+    "open-dialog": "a chosen file",
+    "directory-chooser": "a chosen folder",
+    "yes-no-cancel": "yes, no or cancel",
+}
+
+
+def _stack1(families: list[str], reached: list[tuple[str, str, int, str, str]]) -> str:
+    """Whether the free `stackSize==1` control removes this row's fork.
+
+    It removes exactly one family's. `IJ.setupDialog`'s whole block is under `if (stackSize>1)`
+    (`IJ.java:1256`), so below two slices a click and a macro cannot differ — at the cost of
+    measuring nothing about stacks, which is why it is a control and not the answer. The
+    control is only worth naming where the `setup-dialog` site is *decided*: behind a `via:` or
+    a `class-level` basis the row may not reach `setupDialog` at all, and promising a control
+    for a fork nobody has confirmed is the shape of claim this ticket exists to stop.
+    """
+    decided = {f for f, _, _, _, b in reached if b in ("structural", "arg")}
+    if "setup-dialog" not in decided:
+        return "n/a"
+    others = sorted(f for f in decided if f in DIFFER and f != "setup-dialog")
+    return "removes the fork" if not others else "leaves " + "+".join(others)
+
+
+def _dlg(row: dict[str, str]) -> str:
+    """The dismisser's own witness for this row, from the effect reference's observables.
+
+    A measured column, not a derived one: it is what makes the absence of a "Process Stack?"
+    dialog across the 90 into evidence rather than silence. See the module docstring.
+    """
+    seen = re.findall(r"dlg=([^;]+)", row["obs_a"]) + re.findall(r"dlg=([^;]+)", row["obs_b"])
+    return seen[0].strip() if seen else "-"
+
+
+def verdict(
+    outcome: str, reached: list[tuple[str, str, int, str, str]], wrote: str
+) -> str:
+    """Which of `VERDICTS` this row is in. The order of the tests is the ruling.
+
+    Outcome first, because a row that never reached its own body is not evidence about any arm
+    and folding it in would inflate whichever bucket it landed in.
+
+    Then the **basis** gate, which is the point of the whole table: `one arm of two` is claimed
+    only where a differing family was reached on a `structural` or `arg` basis, or where an
+    observable witnesses the arm. A `class-level` or `via:` site is a lead and lands in
+    `needs a reading` — it is the file-level bound the ticket calls out, and putting it in its
+    own bucket is the difference between a measurement and the bound wearing a measurement's
+    clothes.
+    """
+    if outcome in NOT_MEASURED:
+        return "not measured"
+    if outcome == "THREW":
+        return "refused"
+    decided = {f for f, _, _, _, b in reached if b in ("structural", "arg")}
+    if any(f in DIFFER for f in decided) or wrote != "-":
+        return "one arm of two"
+    if reached:
+        return "needs a reading" if not decided or any(
+            f in UNRULED for f in decided) else "arms coincide"
+    return "no fork site"
+
+
+# ---------------------------------------------------------------- asset I/O
+
+
+def _read_tsv(path: pathlib.Path) -> list[dict[str, str]]:
+    text = path.read_text(encoding="utf-8").lstrip("﻿")
+    return list(csv.DictReader(text.splitlines(), delimiter="\t"))
+
+
+def load(path: pathlib.Path = ASSET) -> list[dict[str, str]]:
+    """The committed asset. No source tree needed."""
+    return _read_tsv(path)
+
+
+def load_arms(path: pathlib.Path = ARMS) -> dict[str, dict[str, str]]:
+    """`tools/macro_fork_arms.js`'s measured arms, keyed on case name.
+
+    The trailing `#` row is the environment line — `ijPrefs` before and after, the thread name,
+    and `Macro.getOptions`' trailing space — and it is dropped from the mapping and checked
+    separately, because it is a statement about the *instrument* and not about an arm.
+    """
+    return {r["case"]: r for r in _read_tsv(path) if not r["case"].startswith("#")}
+
+
+def render(rows: list[dict[str, str]]) -> str:
+    out = ["\t".join(COLUMNS)]
+    for row in rows:
+        out.append("\t".join(row[c] for c in COLUMNS))
+    return "\n".join(out) + "\n"
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------- panes
+
+
+def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
+    out = [f"macro-fork: {len(rows)} rows of docs/wayfinder/command-effects.tsv", ""]
+    counts = collections.Counter(r["verdict"] for r in rows)
+    out.append("verdict".ljust(20) + "rows")
+    for v in VERDICTS:
+        out.append(f"{v:20s}{counts[v]:4d}")
+    out.append(f"{'':20s}{'----':>4}")
+    out.append(f"{'':20s}{sum(counts.values()):4d}")
+
+    out.append("\nfamilies reached, by row (a row can be in several)")
+    fam = collections.Counter()
+    for row in rows:
+        if row["families"] != "-":
+            for f in row["families"].split("+"):
+                fam[f] += 1
+    for name, _, arms, _ in FAMILIES:
+        out.append(f"  {name:20s} {fam[name]:4d} rows   arms {arms}")
+
+    out.append("\nreachability basis, by site (the bound this table refuses to hide)")
+    basis = collections.Counter()
+    for row in rows:
+        if row["sites"] != "-":
+            for part in row["sites"].split("|"):
+                basis[part.split(":", 1)[0]] += 1
+    for name in BASES:
+        out.append(f"  {name:14s} {basis[name]:5d} sites")
+
+    setup = [r for r in rows if "setup-dialog" in r["families"].split("+")]
+    tiers = collections.Counter(r["tier"] or "(not measured)" for r in setup)
+    outs = collections.Counter(r["outcome"] for r in setup)
+    owners = {r["klass"] for r in setup}
+    bound = [r for r in rows if r["klass"] in owners and r not in setup]
+    out.append(f"\nthe class-level bound against the per-arm answer")
+    out.append(f"  rows on a class that holds an IJ.setupDialog site: {len(setup) + len(bound)}")
+    out.append(f"  rows whose own argument reaches one:                {len(setup)}")
+    out.append("  the difference, per row (all the bound holds):")
+    for row in bound:
+        out.append(f"    {row['label'][:26]:26s} arg={row['arg']:12s} "
+                   f"{row['klass'].rsplit('.', 1)[-1]:18s} {row['tier'] or '(not measured)'}")
+
+    out.append(f"\nsetup-dialog: {len(setup)} rows on {len(owners)} classes")
+    out.append(f"  tiers    {dict(tiers)}")
+    out.append(f"  outcomes {dict(outs)}")
+    out.append(f"  rows whose stackSize==1 control removes the fork outright: "
+               f"{sum(1 for r in setup if r['stack1'] == 'removes the fork')}")
+    at_risk = [r for r in setup if r["tier"] == "invariant" and r["outcome"] == "OK"]
+    out.append(f"\n  THE POPULATION AT RISK: {len(at_risk)} rows are invariant, ran, and recorded")
+    out.append("  the `flags` arm. That is the whole of what the DOES_STACKS question can cost the")
+    out.append("  invariant tier, and it is the number a scheduling decision needs.")
+    for row in at_risk:
+        out.append(f"    {row['label'][:26]:26s} {row['klass'].rsplit('.', 1)[-1]:20s} "
+                   f"{row['stack1']}")
+    out.append(f"\nthe path= arm, witnessed by the observable rather than by the scan: "
+               f"{sum(1 for r in rows if r['wrote'] != '-')} rows")
+
+    out.append("\nIJ.setupDialog's arms, measured (tools/macro_fork_arms.js, jjs, no Fiji)")
+    out.append(f"  {'case':20s}{'options':30s}{'returned':>9s}  DOES_STACKS")
+    for case, row in load_arms().items():
+        mark = "  <- the reference's arm" if case == "stack-harness" else ""
+        out.append(f"  {case:20s}{row['options'][:29]:30s}{row['returned']:>9s}  "
+                   f"{row['does_stacks']:5s}{mark}")
+
+    dlg = [r for r in rows if r["dlg"] != "-"]
+    out.append(f"\nthe dismisser's witness: {len(dlg)} rows recorded a dialog")
+    for row in dlg:
+        out.append(f"  {row['label'][:30]:30s} {row['dlg'][:56]}")
+    out.append("  none of them is a \"Process Stack?\" dialog, and `Open Next` is the control "
+               "that makes that an\n  observation: a YesNoCancelDialog IS visible to this "
+               "instrument when one appears.")
+
+    if sites is not None:
+        out.append("\nsite counts, this tree")
+        for name, _, _, _ in FAMILIES:
+            n = len(sites[name])
+            pin = SITE_COUNTS[name]
+            flag = "" if n == pin else f"  <-- pinned {pin}"
+            out.append(f"  {name:20s} {n:4d}{flag}")
+    return "\n".join(out)
+
+
+def report_sites(sites: dict[str, list[tuple[str, int, str]]]) -> str:
+    out = []
+    for name, _, arms, why in FAMILIES:
+        entries = sites[name]
+        out.append(f"=== {name}  ({len(entries)} sites, arms {arms})")
+        out.append(f"    {why}")
+        if name in UNRULED or len(entries) > 40:
+            classes = collections.Counter(k for k, _, _ in entries)
+            out.append(f"    {len(classes)} classes; the ten with the most sites:")
+            for klass, n in classes.most_common(10):
+                out.append(f"      {n:3d}  {klass}")
+        else:
+            for klass, line, method in entries:
+                out.append(f"      {klass}.{method}:{line}")
+        out.append("")
+    return "\n".join(out)
+
+
+def report_rows(rows: list[dict[str, str]]) -> str:
+    out = ["\t".join(COLUMNS)]
+    for row in rows:
+        out.append("\t".join(row[c] for c in COLUMNS))
+    return "\n".join(out)
+
+
+def check(argv_quiet: bool = False) -> int:
+    """Shape and digest off the committed asset; re-derive and diff where the tree is here."""
+    findings = []
+    rows = load()
+    effects = _read_tsv(EFFECTS)
+    if len(rows) != len(effects):
+        findings.append(f"asset has {len(rows)} rows, command-effects.tsv has {len(effects)}")
+    if [r["label"] for r in rows] != [r["label"] for r in effects]:
+        findings.append("asset labels are not command-effects.tsv's labels, in order")
+    bad = [r["verdict"] for r in rows if r["verdict"] not in VERDICTS]
+    if bad:
+        findings.append(f"verdicts outside the partition: {sorted(set(bad))}")
+    counts = collections.Counter(r["verdict"] for r in rows)
+    if sum(counts[v] for v in VERDICTS) != len(rows):
+        findings.append("the verdict buckets do not partition the rows")
+
+    arms = load_arms()
+    for case, (returned, does_stacks) in ARMS_EXPECTED.items():
+        got = arms.get(case)
+        if got is None:
+            findings.append(f"macro-fork-arms.tsv has no case {case!r}; re-run "
+                            f"tools/macro_fork_arms.js under jjs")
+        elif (got["returned"], got["does_stacks"]) != (returned, does_stacks):
+            findings.append(f"arm {case}: measured returned={got['returned']} "
+                            f"does_stacks={got['does_stacks']}, expected {returned}/{does_stacks}")
+    # Read as raw text, not through the DictReader: the env row is deliberately narrower than
+    # the header (it is `key=value` pairs, not an arm), so `csv` pads it with `None` and joining
+    # those raises. The row is the probe's own self-report and belongs to the instrument.
+    env = [ln for ln in ARMS.read_text(encoding="utf-8").splitlines() if ln.startswith("#")]
+    if not env or "disagreements=0" not in env[0]:
+        findings.append("macro-fork-arms.tsv's env row does not say disagreements=0 — the probe "
+                        "predicted each arm before running it and the predictions no longer hold")
+    if env and "prefs_ijPrefs_before=0\tprefs_ijPrefs_after=0" not in env[0]:
+        findings.append("macro-fork-arms.tsv's env row no longer reports ijPrefs empty on both "
+                        "sides, so the arms were measured against some install's preferences")
+
+    text = ASSET.read_text(encoding="utf-8")
+    if digest(text) != DIGEST:
+        findings.append(f"asset digest {digest(text)} != pinned {DIGEST}; "
+                        f"re-run tools/macro_fork.py --write and commit both")
+
+    if TREE.exists():
+        sites = scan_sites()
+        for name, _, _, _ in FAMILIES:
+            if len(sites[name]) != SITE_COUNTS[name]:
+                findings.append(
+                    f"{name}: tree has {len(sites[name])} sites, SITE_COUNTS pins "
+                    f"{SITE_COUNTS[name]} — read the new ones and rule on them")
+        fresh = render(build())
+        if fresh != text:
+            findings.append("re-deriving from build/ij1src does not reproduce the asset")
+    else:
+        findings.append(f"NOTE no source tree at {TREE.relative_to(ROOT).as_posix()}; "
+                        f"checked the digest and the shape only")
+
+    hard = [f for f in findings if not f.startswith("NOTE")]
+    if not argv_quiet:
+        for f in findings:
+            print(f)
+        print(f"\n{len(hard)} finding(s)")
+    return 1 if hard else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--rows", action="store_true", help="the per-row table")
+    ap.add_argument("--sites", action="store_true", help="the fork-site catalogue")
+    ap.add_argument("--check", action="store_true", help="shape, digest, and re-derive")
+    ap.add_argument("--write", action="store_true", help="re-derive from build/ij1src")
+    args = ap.parse_args(argv)
+
+    if args.check:
+        return check()
+    if args.write:
+        if not TREE.exists():
+            print(f"no source tree at {TREE}; see docs/agents/measuring.md §2")
+            return 1
+        rows = build()
+        text = render(rows)
+        ASSET.write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {ASSET.relative_to(ROOT).as_posix()}: {len(rows)} rows")
+        print(f"digest {digest(text)}")
+        print(f"site counts {{{', '.join(f'{k!r}: {len(v)}' for k, v in scan_sites().items())}}}")
+        return 0
+    if args.sites:
+        if not TREE.exists():
+            print(f"no source tree at {TREE}; see docs/agents/measuring.md §2")
+            return 1
+        print(report_sites(scan_sites()))
+        return 0
+    if args.rows:
+        print(report_rows(load()))
+        return 0
+    print(report(load(), scan_sites() if TREE.exists() else None))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
