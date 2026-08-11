@@ -1,0 +1,12 @@
+case	stack_size	composite	mode	options	hide	flags_in	returned	does_stacks	predicted	agrees
+null-image	-	-	-	path=<tmp>/o.tif	false	15	15	false	flags	yes
+single-slice	1	false	-	path=<tmp>/o.tif	false	15	15	false	flags	yes
+stack-harness	17	false	-	path=<tmp>/o.tif	false	15	15	false	flags	yes
+stack-opt-stack	17	false	-	path=<tmp>/o.tif stack	false	15	47	true	flags|DOES_STACKS	yes
+stack-opt-slice	17	false	-	path=<tmp>/o.tif slice	false	15	15	false	flags	yes
+stack-hide	17	false	-	(null)	true	15	15	false	flags	yes
+composite-harness	6	true	1	path=<tmp>/o.tif	false	15	47	true	flags|DOES_STACKS	yes
+composite-slice	6	true	1	path=<tmp>/o.tif slice	false	15	15	false	flags	yes
+composite-stack	6	true	1	path=<tmp>/o.tif stack	false	15	47	true	flags|DOES_STACKS	yes
+single-no-options	1	false	-	(null)	false	15	15	false	flags	yes
+#	prefs_ijPrefs_before=0	prefs_ijPrefs_after=0	thread=Run$_arms	getOptions_trailing_space=[stack ]:indexOf('stack ')=0	disagreements=0

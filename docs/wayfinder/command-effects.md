@@ -312,6 +312,23 @@ Install...` records exactly that.
 The gap is **native OS dialogs**, which are not `java.awt.Window`s at all. `File ▸ Print...`
 is the only row in the tree that reaches one, and it is excluded.
 
+**And the dismisser's `dlg=` column turned out to be the evidence for a claim nobody had made**
+([#144](https://github.com/aseeber/PyFiji/issues/144)). Nine of these 424 rows carry a `dlg=` and
+**none is a "Process Stack?" dialog** — which by itself is an absence, until you notice that
+`Open Next` recorded `dlg=YesNoCancelDialog[(Fiji Is Just) ImageJ]`. `NextImageOpener`'s
+`YesNoCancelDialog` has no macro escape, so the dismisser demonstrably sees one when it appears,
+and it saw none for the 78 rows that reach `IJ.setupDialog`. That is the control which turns *"no
+Process Stack dialog is recorded"* into *"every one of those rows took the macro arm"* — and both
+halves were already committed here, unread, for four tickets.
+
+**So the sentence at the top of this section is true and incomplete, and the difference is
+per-reader.** *"Every `getNext*` reads the options string"* holds for all seven, and six of them
+pass the widget's own text as the default — so an absent key yields what a click on OK yields.
+`getNextBoolean` (`:1340-1354`) reads the checkbox's state and **discards** it, so **every checkbox
+of every dialog in this run read false**. `docs/wayfinder/the-macro-fork.md` has the ruling and
+`tools/macro_fork.py --check` the instrument: **174 of these 424 rows record one arm of two**, and
+which arm is now a column rather than an assumption.
+
 ## Rows that do not return, and ij1's own switch for them
 
 `Image ▸ Stacks ▸ Animation ▸ Start Animation [\]` never returns:

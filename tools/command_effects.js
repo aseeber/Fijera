@@ -242,6 +242,29 @@ var SETTLE_MS = 60;                     // after a command, before the snapshot
 // include `"z"`, `"1"`, `"no"`, `"row"`, `"open"` and `"save"`, so most paths trip
 // something. `F:/PyFiji/build/cef/w/o.tif` trips **none of the 123**. Do not make
 // this directory more readable without re-running that check.
+//
+// AND IT IS A FORK, NOT ONLY A SUPPRESSION (#144)
+// ----------------------------------------------
+// Non-empty options is what makes `Macro.getOptions()` answer, and a **click** gets null there
+// (`Executer.java:47` names its thread after the command; `Macro.java:86-95` gates on that name).
+// So every cell in `command-effects.tsv` is evidence about **one arm**, and `docs/wayfinder/
+// macro-fork.tsv` says which arm per row: **174 of the 424 rows record one arm of two.**
+//
+// The arm is a real click's, which is why this door is still the right one. Six of
+// `GenericDialog`'s seven readers pass the widget's own text as `Macro.getValue`'s default, so an
+// absent key *is* a click on OK. Two things it is not free for, and both are named here rather
+// than only in the findings doc, because this is the line a reader arrives at:
+//
+//   * `getNextBoolean` (`GenericDialog.java:1340-1354`) reads `cb.getState()` and **discards it**,
+//     answering `isMatch(options, key+" ")`. `isMatch` skips a position preceded by `=`, so no key
+//     of this string can match: **every checkbox of every dialog in this run read false.**
+//   * `IJ.setupDialog` (`IJ.java:1268-1285`) returns `flags` without `DOES_STACKS`, so all 78 rows
+//     that reach it were measured processing **one plane of a stack**. That is the "No" answer
+//     exactly — the same `return flags` a user clicking No reaches — and adding `stack` to this
+//     string is the "Yes" answer, because ij1 records a Yes as `Recorder.recordOption("stack")`.
+//
+// Anything measuring the other arms re-drives a **named row list** and appends; it does not re-run
+// these 424. That is #155.
 var OPTIONS = "path=" + W + "/o.tif";
 
 // Keyed on class and argument rather than on label, because the labels are generic:
