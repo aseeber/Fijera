@@ -216,7 +216,11 @@ def test_all_eleven_rows_are_registered_from_the_command_table():
     for label in executer.OPEN_SAMPLES_BUILT:
         factory, arg = executer.COMMANDS[label]
         assert factory is URLOpener, label
-        assert cs.is_built(factory), label
+        # Per label as of #141. These 36 are the case that keeps `BUILT_LABELS` scoped to
+        # `MENU_ROWS`: they are registered by `executer.register_open_samples`' loop over the
+        # command table, so naming them in a tuple would be the typed list ADR 0014:147 forbids,
+        # and `is_built`'s `label not in rows` fallthrough is where that is written down.
+        assert cs.is_built(factory, label), label
         assert arg == ROWS[label]["arg"], label
 
 

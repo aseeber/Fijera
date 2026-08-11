@@ -472,6 +472,14 @@ class ImageMath:
 #:
 #: What is still refused is `IJ.setupDialog` **with a stack in front** (`ij.setup_dialog`), which
 #: `IJ.java:1256`'s `stackSize>1` guard keeps out of a single-plane click entirely.
+#:
+#: `BUILT_LABELS` below is both of them, and it is declared rather than defaulted because
+#: [#141](https://github.com/aseeber/PyFiji/issues/141) requires it of every module registered
+#: under more than one label — the seventeen `Process ▸ Math` rows this class does *not* claim are
+#: registered by `executer.register_menu_rows` under `NotBuilt`, so they are outside `MENU_ROWS`
+#: and outside this tuple for the same reason.
+BUILT_LABELS = ("Multiply...", "Divide...")
+
 MENU_ROWS = {
     "Multiply...": "mul",                     # IJ_Props.txt math03
     "Divide...": "div",                       # IJ_Props.txt math04

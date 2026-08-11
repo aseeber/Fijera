@@ -316,6 +316,14 @@ class Declared:
     the metaclass, so `Declared().__name__` would be an `AttributeError` without this
     line. A declared row is **built** — it runs — which is what §5 means by the first
     entry shape that does.
+
+    `is_built` also reads `factory.__module__` since
+    [#141](https://github.com/aseeber/PyFiji/issues/141), to ask the owning module's
+    `BUILT_LABELS`. An instance *does* inherit that one, and it names the plugin's own module,
+    which declares no `MENU_ROWS` — so the lookup falls through to **built**, which is right and
+    is the arm this line's `__name__` was already relying on. A third-party plugin declaring one
+    label per entry has no arms to distinguish; if the contract ever grows a multi-label entry
+    shape, this is where the per-arm question arrives.
     """
 
     __name__ = "Declared"

@@ -319,3 +319,49 @@ justification.
   attempted.
 - **The periodic sweep's period.** "Per batch" is the shape; which batch is the first ticket
   that has plumbing worth sweeping.
+
+## What the promise at line 147 cost, and the query that keeps it (#141)
+
+*"The ticket's scope is then a **query against the reference** rather than a list somebody
+typed"* was written in July and was not built until
+[#141](https://github.com/aseeber/PyFiji/issues/141). It reads as a description of the ticket
+unit and it is a claim about a **tool**, and the difference showed the moment map #140 was
+charted: four independent reconstructions of the same backlog from the same two TSVs came back
+**72, 74, 75 and 78 groups**. #141's own body predicted 75. The measured answer is **77**, so
+nobody was going to get it right by reading — which is the argument for the query rather than a
+complaint about the readers.
+
+`tools/command_survey.py --pane backlog` is that query. It emits every row PyFiji shows that
+does not do its job, keyed by `(parent submenu, measured tier)` — this ADR's unit, with the tier
+read off `command-effects.tsv`'s own column rather than from a list in the tool — and `--check`
+asserts the groups partition the backlog. Measured on the vendored floor: **370 rows in 77
+groups**, 210 invariant, 151 specimen-dependent, 5 with no reference row and 4 the sweep drove
+and could not tier. 78 of the 370 moved nothing the reference can see on either specimen.
+
+**Two things the query says that this ADR did not.**
+
+**A count claim has no auditor.** `tools/claim_audit.py` checks 390 files for a row claiming to
+wait on a mechanism PyFiji has built. Nothing checks a *count*, so `command_survey.is_built`
+counted eleven rows as running that raise `NotTranscribed` when clicked, through four tickets,
+while its own docstring said the overstatement was *"for one class, by seven rows"* and pointed
+at a tuple nothing read. The class was the whole test and two ij1 classes dispatch on the
+argument — `Converter` under nine `Image ▸ Type` labels and `Animator` under six
+`Image ▸ Stacks` ones. So the fifteenth caution's *inert entry that looks like coverage* has a
+sibling: **a count beside a claim is only coverage if something reads the count.** The fix is
+that every command module registered under more than one label declares `BUILT_LABELS` and
+`is_built` asks it — which this ADR's predecessor rejected as *"every registration declaring
+which arguments it honours"*, and it costs six declarations.
+
+**The backlog has two shapes, and folding them hides the cheaper one.** `an unbuilt arm` is the
+survey's tenth partition bucket and deliberately not a fourth refusal class: a `NotBuilt` row
+needs a class nobody has read, and one of these needs one more branch of a class that is already
+here with its tests and its measured cells. Same user-visible refusal, different work.
+
+**And the third candidate ticket unit is now computable.** Line 144 says `SimpleCommands`' 26
+rows lie in 13 submenus, which the inventory confirms; of those, **24 are backlog rows in 12
+submenus and 14 groups**, and no class is close to it — the next spans 5. So the largest group in
+the queue is 21 rows and the largest *class* in the queue is scattered across fourteen of them,
+which is [#147](https://github.com/aseeber/PyFiji/issues/147)'s justification arriving as data.
+The pane prints, for every group, which other groups hold one of its classes;
+[#142](https://github.com/aseeber/PyFiji/issues/142) is where the unit is decided, and it now has
+a computed table to decide against instead of a reading.

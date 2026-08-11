@@ -3119,3 +3119,47 @@ runner skipped `showDialog` entirely, and a 17-slice stack was filtered on one p
 whole planes where the precondition sets `roi=32,32,16,16`. An empty method is what ij1 has; a
 missing one changes the interface, and a cell that matches is not proof that the path to it did.
 `docs/wayfinder/non-blocking-dialogs.md`.
+
+**Eighty-third: a count printed beside a claim is only coverage if something reads the count.
+Nothing audits a number.** [#141](https://github.com/aseeber/PyFiji/issues/141).
+`tools/command_survey.py`'s `is_built` answered *"does this registration run?"* by asking the
+**class** — `factory.__name__ not in REFUSALS` — and two ij1 classes dispatch on the argument:
+`ij.plugin.Converter` is registered under nine `Image ▸ Type` labels and reaches the pixels on
+two, `ij.plugin.Animator` under six `Image ▸ Stacks` labels and runs two. So **eleven rows read
+as running and raise `NotTranscribed` when clicked**, measured by clicking each one, through four
+tickets.
+
+The docstring knew. It said, in capitals, *"AND IT OVERSTATES, FOR ONE CLASS, BY SEVEN ROWS"*,
+cited `converter.BUILT_LABELS` as counting the overstatement, and called that
+`measuring.md`'s rule — *say what was dropped where the output is consumed*. Which is the right
+rule and the wrong application: the count sat in a docstring pointing at a tuple **no code read**,
+in a file the reader of the count never opens, and `Animator` then arrived and did the same thing
+under six more labels without anyone editing the sentence.
+
+The general form is the asymmetry between the two kinds of claim this repository makes.
+`claim_audit --check` walks 390 files and catches a **refusal** claim that names a mechanism
+PyFiji has built — the eighty-second caution's shape. It cannot catch a **count** claim, because a
+count is not a sentence with a subject it can resolve. So the sibling of ADR 0014's fifteenth
+caution (*an inert entry that looks like coverage*) is: a number written down beside the thing it
+qualifies is documentation, not an instrument, and the only fix is to put it in the path something
+executes. `is_built` now takes the label and asks the owning module's `BUILT_LABELS`, every module
+registered under more than one label declares it, and
+`tests/test_command_registry.py::test_every_label_outside_built_labels_refuses_by_name` **clicks**
+every label outside it.
+
+**And the declaration is required rather than defaulted, which is the part worth copying.** A
+default of *"all of `MENU_ROWS`"* would read a newly added label as built until somebody
+remembered otherwise — silent, and the exact failure that happened. Required, a new label is
+outside the tuple until its author puts it there and the test then demands a refusal from it. Four
+of the six modules declare every label they register, so four of the tuples look inert; the pair
+with the clicking test is what makes them claims. **Choose the spelling whose failure is loud, not
+the one whose common case is shorter.**
+
+**And what the fix made visible: the backlog has two shapes.** `an unbuilt arm` is the survey's
+tenth partition bucket and deliberately not a fourth refusal class beside `NotBuilt`,
+`NeedsMechanism` and `NotIj1` — those name classes in `executer`, and this names a row whose class
+is registered, transcribed, and raising from inside its own argument's branch. A `NotBuilt` row
+needs a class nobody has read; one of these needs one more branch of a class already here with its
+tests and its measured cells. Folding them would make the backlog's total right and its **shape**
+invisible, which is the error being corrected rather than a nicety.
+`docs/wayfinder/the-backlog.md`.

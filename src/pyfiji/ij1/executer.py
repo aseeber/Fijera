@@ -409,7 +409,12 @@ def report_shortfall(command, exc):
     (the #100 addendum §4's interleaving).
 
     **The discriminator is the factory, and it is the same test `command_survey.is_built`
-    uses**, so the two cannot disagree — `REFUSALS` above is that set spelled as classes.
+    makes first**, so the two cannot disagree about it — `REFUSALS` above is that set spelled
+    as classes. What the tool has and this does not is the *second* half, added by
+    [#141](https://github.com/aseeber/PyFiji/issues/141): a per-label `BUILT_LABELS` lookup, so
+    the survey can call a row unbuilt whose class is transcribed. That asymmetry is correct
+    rather than drift — this function runs *after* a `NotTranscribed` has been raised and the
+    sentence it writes already names the arm, so it needs no table to predict which arms raise.
     A label with **no table entry** counts as *the row is the gap*: `ui/main_window`'s
     `<popup>` caller reaches here with a label `COMMANDS` has never held, and that row's own
     mechanism really is what is missing.
@@ -708,7 +713,7 @@ class NotIj1:
     [#69](https://github.com/aseeber/PyFiji/issues/69) is where it finally has rows: the
     383 that `Menus.installJarPlugin` installs from the plugin jars' own `plugins.config`.
     It was deliberately **not** added ahead of them — `command_survey.py`'s `is_built` tests
-    `factory.__name__ not in REFUSALS`, so a third entry with no rows behind it would have
+    `factory.__name__ in REFUSALS` first, so a third entry with no rows behind it would have
     been inert rather than wrong, and an inert entry that looks like coverage is ADR 0014's
     fifteenth caution.
 
@@ -849,8 +854,9 @@ class NeedsMechanism:
 #: The three classes of [ADR 0018](../../../docs/adr/0018-refusal-classes.md), as classes —
 #: *"a registration that does not run"*, which is the complement of every factory that does.
 #:
-#: **Here because `report_shortfall` needs the same test `command_survey.is_built` makes**,
-#: and [#99](https://github.com/aseeber/PyFiji/issues/99) is where the two had to agree: the
+#: **Here because `report_shortfall` needs the same test `command_survey.is_built` makes
+#: first**, and [#99](https://github.com/aseeber/PyFiji/issues/99) is where the two had to
+#: agree: the
 #: shortfall sentence turns on whether the clicked row *is* the gap or merely reached one,
 #: which is exactly the built/refuses split. The tool keeps its own tuple **of names**
 #: because it reports on a registry it did not build and a name is all a report needs; two
@@ -1085,6 +1091,17 @@ FIJI_SAMPLE_ROWS = {
 #:   command is a table in the wrong file, and one name per module is what makes that visible
 #:   at a glance instead of once per row.
 #: * `MENU_GAPS` is `label -> mechanism`, and takes no class at all — see `MECHANISM_GAPS`.
+#:
+#: **And one name the walk does not read, required of some modules anyway**: a module whose
+#: `MENU_ROWS` holds more than one label must also declare `BUILT_LABELS`, the subset of them a
+#: click actually runs. Not read here because it changes no registration — every label is
+#: registered either way, which is ADR 0018's rule that a row says why rather than doing nothing.
+#: It is read by `tools/command_survey.py`'s `is_built`, which counted a class registered under
+#: many labels as built for all of them and so reported **eleven rows running that raise**
+#: ([#141](https://github.com/aseeber/PyFiji/issues/141)). Kept out of `ROW_DECLARATIONS` on
+#: purpose: that tuple is what the walk reads, and a name in it that the walk ignores would be a
+#: contract nothing enforces. `tests/test_command_registry.py` is what enforces this one, in both
+#: directions — the declaration is required, and every label outside it is clicked.
 #:
 #: Held as a tuple so that `tests/test_command_registry.py` can walk the whole of `src/pyfiji`
 #: for these names and fail on one declared where the walk does not look. A contract only two

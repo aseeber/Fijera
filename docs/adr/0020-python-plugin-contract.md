@@ -1022,9 +1022,12 @@ exception>`"*. The false clause was *"Not built yet"* applied to the row, not th
 row, so both halves stay — a reader needs which click *and* which gap, the more so now that
 three long plugin commands can be running at once.
 
-**The discriminator is `executer.REFUSALS`, the same set `command_survey.is_built` tests**, so
-the two cannot disagree; it is added here as classes while the tool keeps its own tuple of
-names, and a test asserts they name the same three. A label with **no** table entry counts as
+**The discriminator is `executer.REFUSALS`, the same set `command_survey.is_built` tests
+first**, so the two cannot disagree about it; it is added here as classes while the tool keeps
+its own tuple of names, and a test asserts they name the same three. (The tool grew a *second*
+half in [#141](https://github.com/aseeber/PyFiji/issues/141) — a per-label `BUILT_LABELS`
+lookup — which `report_shortfall` deliberately does not have: it runs after the arm has already
+raised and its sentence names the arm, so it needs no table to predict which arms will.) A label with **no** table entry counts as
 *the row is the gap*, which is what `ui/main_window`'s `<popup>` caller needs.
 
 ### 8. Two things the arm made reachable that were latent

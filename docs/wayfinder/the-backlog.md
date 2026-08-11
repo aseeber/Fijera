@@ -1,0 +1,237 @@
+# The backlog is 370 rows in 77 groups, and eleven of them were counted as working
+
+Findings from [The backlog as a query, and the two counts it rests on](https://github.com/aseeber/PyFiji/issues/141),
+the first ticket of [map #140](https://github.com/aseeber/PyFiji/issues/140)'s long tail.
+
+[ADR 0014](../adr/0014-evidence-tiers.md):147 promised in July that a command ticket's scope
+would be *"a query against the reference rather than a list somebody typed"*. No such query
+existed. What the promise cost is measurable: while map #140 was being charted, **four
+independent reconstructions of the same backlog from the same two committed TSVs produced 72, 74,
+75 and 78 groups.** #141's own body predicted 75.
+
+The measured answer is **77**.
+
+---
+
+## 1. The query, and where it lives
+
+`tools/command_survey.py --pane backlog`, the eighth pane. It walks PyFiji's own `QMenuBar` the
+way every other pane does, keeps the rows whose click does not do their job, and keys each one on
+ADR 0014's ticket unit — **`(parent submenu, measured tier)`**, with the tier read off
+`command-effects.tsv`'s own `tier` column rather than from any list inside the tool.
+
+| | |
+| --- | --- |
+| backlog rows | **370** |
+| groups | **77** |
+| largest group | 21 (`Edit ▸ Selection @ invariant`) |
+| distinct ij1 classes | 148 |
+| rows whose observable is empty on both specimens | 78 |
+
+The tier split, and the two names that are not tiers:
+
+| tier | rows |
+| --- | --- |
+| `invariant` | 210 |
+| `specimen-dependent` | 151 |
+| `(no reference row)` | 5 |
+| `(not measured)` | 4 |
+
+Those last two are separate strings on purpose. A row with no reference line was never driven by
+the sweep; a row with a line and an empty `tier` was driven and could not be tiered, and
+`command-effects.tsv`'s `outcome` column says which. A blank in column two would have read as a
+submenu called nothing and sorted to the top of the queue.
+
+`--check` asserts the groups **partition** the backlog, in `report_partition`'s shape. That is not
+a tautology: the rows come from `classify_row` walking a widget tree and the keys come from the
+effect reference's `tier` column, so the two sides are built by different walks over different
+references. A label the reference spells differently — a trailing space dropped, which ij1 uses to
+disambiguate nine commands — would tier that row `(no reference row)` and land it in a group of
+one, which the sum cannot see and the key comparison can.
+
+Column one is the group key, printed by one function (`group_key`) so that
+`--pane backlog | grep 'Image > Type @'` is how a ticket gets its own rows out. A key printed one
+way in the group table and another beside the rows would make that grep miss, which is the shape
+of failure this pane exists to remove.
+
+## 2. Eleven rows read as running and raise when clicked
+
+`command_survey.is_built` took a factory and returned `factory.__name__ not in REFUSALS`. A
+refusal *is* registered exactly like a command — that is the point of [ADR
+0008](../adr/0008-command-layer.md)'s registry — so the class was the natural discriminator, and
+it is the wrong one for a class registered under several labels.
+
+Two ij1 classes dispatch a menu argument into a branch PyFiji has not transcribed:
+
+| class | labels | built | raises |
+| --- | --- | --- | --- |
+| `ij.plugin.Converter` (`Converter.java:38-41`) | 9 `Image ▸ Type` | `8-bit` (#59), `32-bit` (#92) | **7** |
+| `ij.plugin.Animator` (`Animator.java:44-81`) | 6 `Image ▸ Stacks` | `start`, `stop` | **4** |
+
+**Measured by clicking, not by reading.** All eleven were driven through `executer.run` with an
+image in front and all eleven raised `NotTranscribed` naming the ij1 method. The reason that
+matters is that the eleven were *created* by a confident reading of a class name, so a second
+reading is not evidence.
+
+Each of the eleven is exactly one row, so:
+
+| | before | after |
+| --- | --- | --- |
+| `runs` (rows) | 66 | **55** |
+| `Image`, running | 19 | **8** |
+| the backlog | 359 | **370** |
+
+The `Image` column is the whole of the movement: all eleven rows are `Image ▸ Type` and
+`Image ▸ Stacks`. #141's body predicted `runs` 63 → 52 and `Image` 19 → 8, written before
+[#145](https://github.com/aseeber/PyFiji/issues/145) lifted three `Process` rows — so the
+**arithmetic** was right and both absolute numbers were three low, which is the thirty-second
+caution's shape and the reason this table is measured here rather than retyped from the ticket.
+
+## 3. Why nothing caught it, which is the finding
+
+The docstring knew. It said, in capitals, *"AND IT OVERSTATES, FOR ONE CLASS, BY SEVEN ROWS"*,
+named `converter.BUILT_LABELS` as counting the overstatement, and invoked
+[`measuring.md`](../agents/measuring.md)'s rule about a walk that drops something: **say what was
+dropped where the output is consumed.**
+
+That is the right rule and the wrong application of it. The count sat in a docstring pointing at
+a tuple **no code read**, in a file the reader of the count never opens. `Animator` then landed
+and did the same thing under six more labels, and nobody edited the sentence — so the claim was
+stale as well as under-scoped, and the survey went on reporting rows as working for four tickets.
+
+`tools/claim_audit.py` could not help. It walks 390 files for a **refusal** claim that names a
+mechanism PyFiji has built — [#145](https://github.com/aseeber/PyFiji/issues/145)'s
+eighty-second caution — and a **count** is not a sentence with a subject it can resolve. So:
+
+> **A count printed beside a claim is only coverage if something reads the count.** Nothing audits
+> a number. `CONTEXT.md`'s eighty-third caution, and the sibling of ADR 0014's fifteenth (*an
+> inert entry that looks like coverage*).
+
+## 4. The fix, and why the declaration is required rather than defaulted
+
+Every module of `pyfiji.ij1` whose `MENU_ROWS` holds more than one label declares
+`BUILT_LABELS` — the subset a click actually runs — and `is_built` asks it, keyed on the label
+the lookup succeeded on. Six modules, two of which already had the tuple:
+
+| module | labels | `BUILT_LABELS` |
+| --- | --- | --- |
+| `converter` | 9 | 2 |
+| `animator` | 6 | 2 |
+| `filters3d` | 5 | 5 |
+| `commands` | 3 | 3 |
+| `image_math` | 2 | 2 |
+| `url_opener` | 2 | 2 |
+
+`executer.ROW_DECLARATIONS`' fourth bullet is the contract. It is deliberately **not** in that
+tuple: `ROW_DECLARATIONS` is what the registration walk reads, and `BUILT_LABELS` changes no
+registration — every label is registered either way, which is ADR 0018's rule that a row says why
+rather than doing nothing.
+
+**Required, not defaulted, and the failure direction is the whole argument.** A default of *"all
+of `MENU_ROWS`"* would read a newly added label as built until somebody remembered otherwise —
+silent, and exactly what happened. Required, a new label is outside the tuple until its author
+puts it there, and `test_every_label_outside_built_labels_refuses_by_name` then **clicks** it and
+demands a refusal. Four of the six tuples name every label their module registers and so look
+inert; the pair with the clicking test is what makes them claims rather than decoration. *Choose
+the spelling whose failure is loud, not the one whose common case is shorter.*
+
+Clicking the complement is safe precisely because it is the **refusing** set: an arm that raises
+cannot open a dialog, start ij1's animation loop the way `Start Animation [\]` does, or reach the
+network the way `Cache Sample Images ` does. The built complement is asserted by each module's own
+ticket, against measured cells.
+
+### Two scope decisions inside it
+
+**`BUILT_LABELS` governs `MENU_ROWS` and nothing else.** `url_opener` registers two labels that
+way and **36** more through `executer.register_open_samples`' loop over the command table. All 36
+run, and naming them here would be a typed list of 36 where ADR 0014:147 asks for a query — the
+loop *is* the query. `is_built`'s `label not in rows` fallthrough is where that is written down,
+and a mutant that drops it puts all 36 in the backlog.
+
+**A per-label declaration is not a per-arm one, and `commands` is where that shows.**
+`Commands.new` refuses `ij.plugin.HyperStackMaker` when Alt is held and `Commands.open` refuses
+`openMultiple` under `Prefs.useJFileChooser`, both under labels this tuple names as built. Neither
+is reachable from a PyFiji click — `IJ.alt_key_down()` is false for every gesture there is and the
+preference reads false — so nothing is hidden. What is true is that a mechanism whose queue is
+arms of *that* shape would need a different instrument, and `url_opener`'s four `URL...` arms (a
+`/`-terminated URL, a web page, a text file, a jar) are the same case.
+
+## 5. The backlog has two shapes
+
+`an unbuilt arm` is the survey's **tenth** partition bucket, and deliberately not a fourth refusal
+class beside `NotBuilt`, `NeedsMechanism` and `NotIj1`. Those three name classes in `executer`;
+this names a row whose class is registered, transcribed, and raising from inside its own
+argument's branch — which no class name can express, because the class name is the name of
+something PyFiji *has*.
+
+| bucket | rows | what the work is |
+| --- | --- | --- |
+| `NotBuilt` | 358 | a class nobody has read |
+| `an unbuilt arm` | 11 | one more branch of a class already here, with its tests and its cells |
+| `NeedsMechanism` | 1 | `Tiff...` on `ij.io.SaveDialog` |
+| `NotIj1` | 0 | — |
+
+Folding the eleven into `NotBuilt` would make the total right and the **shape** invisible, which
+is the error being corrected rather than a nicety: the two are different amounts of work, and the
+cheaper one is the one a queue should be able to see.
+
+## 6. What the query says that a reading did not: one class spans fourteen groups
+
+`ij.plugin.SimpleCommands` backs **24 backlog rows in 12 submenus and 14 groups**. No other class
+is close — the next spans 5. The largest *group* in the queue is 21 rows; the largest *class* is
+scattered across fourteen of them, so a ticket that took the biggest group would transcribe a
+fraction of one file and leave thirteen groups holding the rest.
+
+ADR 0014:144 already recorded *"`SimpleCommands`' 26 rows lie in 13 submenus"* and the inventory
+confirms it exactly; the difference between 13 submenus and 14 groups is the tier split, and
+between 26 rows and 24 is two rows that already run.
+
+That is [SimpleCommands as one owned module, ahead of any submenu ticket](https://github.com/aseeber/PyFiji/issues/147)'s
+justification arriving as data rather than as a memory. The pane prints, for every group, which
+other groups hold one of its classes: **61 of the 77 groups share a class with another**, and the
+list is not truncated — a cap here would read as *"these are the overlaps"* when it meant *"these
+are the first few"*, and the whole pane exists because a partial reading of this data was believed
+four times.
+
+Two hub-shaped clusters are worth naming because a ticket will hit them:
+
+- **The `SimpleCommands` cluster**: `Edit ▸ Options`, `File ▸ Import`, `File ▸ Show Folder`,
+  `Help ▸ Examples`, `Help ▸ About Plugins`, `Image`, `Image ▸ Color`, `Image ▸ Stacks`,
+  `Image ▸ Stacks ▸ Tools `, `Image ▸ Transform`, `Plugins ▸ Macros`, `Plugins ▸ Utilities` —
+  thirteen or fourteen groups that appear unrelated on the submenu graph and share one file.
+- **The selection cluster**: `Edit ▸ Selection` at both tiers, `Image ▸ Overlay` at both, and the
+  ROI popup, on `ij.plugin.Selection` and `ij.plugin.OverlayCommands`.
+
+And this is only the **`klass`** graph. [#146](https://github.com/aseeber/PyFiji/issues/146)
+measured that `klass` is the class the *menu* names and that 121 of the 424 rows hand the work to
+another one, so resolving hand-off targets may merge groups this table still shows as distinct.
+That resolution is [The ticket unit: one submenu at one tier, or one
+class](https://github.com/aseeber/PyFiji/issues/142)'s, which now has a computed table to decide
+against.
+
+## 7. Verification
+
+- **4231 passed, 5 skipped**, up from 4227: two new tests in `tests/test_command_registry.py`
+  and two in `tests/test_menus.py`, plus the ratchets that moved.
+- **14 mutants over the new decisions: 13 killed, 1 survivor triaged as equivalent.** The
+  survivor is `is_built(entry[0], command)` versus `row["label"]`: 103 of the 527 rows draw a
+  label that is not their action command — the 15 `Open Recent` paths and the 85
+  `Help ▸ Examples` rungs among them — and not one of the 103 is in the command table at all, so
+  both spellings produce identical output. `command` is kept because it is the key `register` was
+  given; the equivalence is named in the code rather than asserted, which is `CONTEXT.md`'s
+  thirty-ninth caution.
+  - The mutation pass is also what **corrected** that line: it was `row["label"]` first, and
+    tracing why the mutant survived is what showed that `command` is the right key.
+- `claim_audit`, `command_survey`, `redaction_sweep`, `tracked_size` all `--check` exit 0.
+
+## 8. What this does not decide
+
+- **Which unit the long tail is ticketed in.** 77 groups is what the submenu-at-a-tier unit
+  yields; whether that is the unit is [#142](https://github.com/aseeber/PyFiji/issues/142)'s, and
+  §6 is the evidence it was missing.
+- **Which group is first.** The queue is ranked by size, which is not the same as ranked by value.
+- **The 78 rows the reference saw move nothing.** Each is either a true no-op or a gap in the
+  instrument, and `pane_tier` has said so since #43. The backlog pane carries the flag per row so
+  a group can be seen to be cheaper than its size suggests; it does not resolve one of them.
+- **Whether a per-*gesture* arm is ever a ticket's subject.** §4 names the four that exist and
+  shows the instrument cannot key on them. Nothing needs it yet.
