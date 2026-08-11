@@ -390,6 +390,82 @@ def free_memory(in_use=None, max_bytes=None):
     return f"{in_use_str} of {max_bytes // 1048576}MB ({percent_str}%)"
 
 
+def setup_dialog(imp, flags):
+    """`IJ.setupDialog(ImagePlus, int)`, IJ.java:1250-1295 — *"Process all N images?"*.
+
+    Every `PlugInFilter` whose `showDialog` ends `return IJ.setupDialog(imp, flags)` asks
+    this, and the answer is what puts `DOES_STACKS` in the flags the runner then reads.
+    Five ways out, and **only one of them is a dialog**:
+
+        if (imp==null || (ij!=null&&ij.hotkey)) { ij.hotkey=false; return flags; }
+        int stackSize = imp.getStackSize();
+        if (stackSize>1) {
+            String macroOptions = Macro.getOptions();
+            if (imp.isComposite() && ...) ...
+            if (macroOptions!=null) {
+                if (macroOptions.indexOf("stack ")>=0) return flags|DOES_STACKS;
+                else return flags;
+            }
+            if (hideProcessStackDialog) return flags;
+            ... YesNoCancelDialog("Process Stack?", ...) ...
+        }
+        return flags;
+
+    **A single-plane image never reaches the dialog**, which is what makes three of #145's
+    rows clickable: the `stackSize>1` test at `:1256` is the whole guard, so
+    `Gaussian Blur...`, `Multiply...` and `Divide...` run end to end on one image with no
+    mechanism owed at all.
+
+    **And a macro string decides it without a dialog either**, which is
+    [#144](https://github.com/aseeber/PyFiji/issues/144)'s subject arriving here: the
+    `macroOptions!=null` test at `:1262` comes *before* the `YesNoCancelDialog`, and
+    `tools/command_effects.js`'s options string carries `path=` and no `stack `, so all 90
+    of the reference's `setupDialog` rows were recorded on the `return flags` arm at
+    `:1266` — one plane of a 17-slice stack. That arm is transcribed, so PyFiji reproduces
+    the recorded cells exactly; the arm a **click** on a stack takes is the refusal below.
+    Two of #144's 19 candidate classes get their answer from this transcription rather
+    than from a probe: `GaussianBlur` and `ImageMath` both end `showDialog` here.
+
+    `hotkey` (`:1251-1253`) is `ImageJ`'s one-shot *"this command came from a keystroke, do
+    not ask"* flag, set by `ImageJ.keyPressed` and cleared here. PyFiji's accelerators go
+    through `ui/`, which has no equivalent, so the flag is `False` and named rather than
+    stubbed — a stub would be a second place for the answer to live.
+
+    The composite arm at `:1258-1261` **is** reachable — `imp.composite` is a real PyFiji
+    field and #52 built five composite samples — but only in `COMPOSITE` display mode, and
+    `image_plus.display_mode` is `COLOR` for every one of them (`composite_image.wrap` is
+    the only writer). So the arm is transcribed with the mode test intact rather than
+    named, because the test is the part that decides it and PyFiji can evaluate the test.
+    """
+    from pyfiji.ij1 import composite_image, macro, plugin_filter
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    if imp is None:                                                  # :1251-1254
+        # `ij.hotkey` is the second disjunct and is the named absence above.
+        return flags
+    stack_size = imp.stack_size()                                    # :1255
+    if stack_size > 1:                                               # :1256
+        macro_options = macro.get_options()                          # :1257
+        if imp.composite and imp.display_mode == composite_image.COMPOSITE:  # :1258
+            if macro_options is None or "slice" not in macro_options:   # :1259-1260
+                return flags | plugin_filter.DOES_STACKS
+        if macro_options is not None:                                # :1262-1267
+            if "stack " in macro_options:
+                return flags | plugin_filter.DOES_STACKS
+            return flags
+        # `:1268-1269`'s `hideProcessStackDialog` is a public static with no preference
+        # bit and no setter inside ij1 — `Batch`/`BatchProcessor` set it around a run and
+        # macros reach it through `setOption`. False in every session ij1 itself starts.
+        raise NotTranscribed(                                        # :1271-1292
+            f"a click with a {stack_size}-slice stack in front reaches "
+            f"IJ.setupDialog's YesNoCancelDialog (IJ.java:1271-1272), 'Process all "
+            f"{stack_size} images?' — a modal three-button message box PyFiji has no host "
+            f"for. It also decides Undo (the note at :1270), refuses a virtual stack "
+            f"with a size estimate (:1276-1285) and records the `stack` and `slice` "
+            f"options (:1286-1291). A single-plane image takes the :1293 return instead")
+    return flags                                                     # :1293
+
+
 class Ij:
     """The bits of `ij.IJ` a command reaches for.
 

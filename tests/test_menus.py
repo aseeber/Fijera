@@ -2942,23 +2942,36 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # picks by asking for `setup`. So the term is `- 1` and the mechanism behind it is the one
     # ADR 0014 measured at 105 rows.
     #
-    # **The mechanism bucket did not shrink by the same one, and that is the finding.** Four
-    # rows still refuse, and none of them says `PlugInFilterRunner` any more: `Tiff...` waits
-    # on `ij.io.SaveDialog` and the three `ExtendedPlugInFilter` rows on
+    # **The mechanism bucket did not shrink by the same one, and that was the finding.** Four
+    # rows still refused, and none of them said `PlugInFilterRunner` any more: `Tiff...` on
+    # `ij.io.SaveDialog` and the three `ExtendedPlugInFilter` rows on
     # `GUI.newNonBlockingDialog`. Paying a mechanism off does not empty the queue behind it —
     # the queue re-forms behind the next one, one class deeper, and the count of waiting rows
     # went 5 → 4 rather than 5 → 0.
+    #
+    # **`- 19` as of #145, and the three it moves go to `runs` — off the mechanism bucket and
+    # not off `NotBuilt`.** So this term is `- 0` here and `+ 3` below, which is the *first*
+    # time a ticket has moved rows from `NeedsMechanism` to `runs`: every earlier subtraction
+    # took rows out of `NotBuilt`, in one direction or the other. `Gaussian Blur...`,
+    # `Multiply...` and `Divide...` are the three rows whose gap named
+    # `GUI.newNonBlockingDialog`, and the reading that put them there stopped at the factory's
+    # `if` without reading its `else` — `GUI.java:291-292` returns the plain `GenericDialog`
+    # PyFiji has, and `Prefs.nonBlockingFilterDialogs` is clear on this install and by ij1's
+    # own default. So the mechanism bucket went 4 → 1 without a mechanism being built, which
+    # is the opposite shape from #106's and the reason both are recorded here rather than
+    # folded into one number.
     assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 7 + len(filters3d.MENU_ROWS), (
+    assert counted["runs"] == RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
         "— that one twice, on the menu bar and in the ROI popup — "
-        "File ▸ New ▸ Image... as of #93, and Find Maxima... as of #106, which is the "
-        "first PlugInFilter row here rather than a PlugIn; every other running row "
-        "predates them")
+        "File ▸ New ▸ Image... as of #93, Find Maxima... as of #106, which is the "
+        "first PlugInFilter row here rather than a PlugIn, and Gaussian Blur..., "
+        "Multiply... and Divide... as of #145, which came off the mechanism bucket "
+        "rather than off NotBuilt; every other running row predates them")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no
@@ -2992,9 +3005,22 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     # (`test_file_saver.py` for `Tiff...`, `test_gaussian_blur.py` and `test_image_math.py` for
     # the three dialogs) and a third name arriving is more of #106's finding rather than a
     # break in this one.
-    assert len(set(executer.MECHANISM_GAPS.values())) > 1, (
-        "#106's finding: paying PlugInFilterRunner off left the rows behind it waiting on "
-        "more than one further mechanism, not on nothing")
+    # **And #145 is the converse finding, which is why this assertion changed rather than
+    # being deleted.** It read `len(set(...)) > 1` — #106's *"the queue re-forms behind the
+    # next mechanism"*. #145 read the second half of `GUI.newNonBlockingDialog` and found
+    # that three of the four rows in the re-formed queue were waiting on **nothing**: the
+    # factory's else-arm returns the dialog PyFiji already had. So the bucket went 4 → 1 with
+    # no mechanism built, and `> 1` is no longer true of a healthy tree.
+    #
+    # What survives is the part that discriminates: the bucket is **not empty**, so the
+    # partition still has eight live outcomes and a mutation that emptied the table would be
+    # caught here rather than only by the sum. When the last entry goes — `Tiff...` on
+    # `ij.io.SaveDialog` — this becomes `== 0` and the outcome leaves the partition, which is
+    # a deliberate edit and not a silent one.
+    assert len(executer.MECHANISM_GAPS) >= 1, (
+        "#106's finding was that paying PlugInFilterRunner off left a queue behind it; "
+        "#145's is that three of those four rows were waiting on a mechanism that already "
+        "existed as GUI.newNonBlockingDialog's else-arm. One row is left")
     assert all(gap and not gap.endswith(".") for gap in executer.MECHANISM_GAPS.values()), (
         "NeedsMechanism.run reads *PyFiji has no {gap} yet*, so every value is a bare noun "
         "phrase")

@@ -51,6 +51,14 @@ than this class.** `image_math.NOT_TRANSCRIBED` is that table, and
 
 ## 2. `MECHANISM_GAPS`' unit had to narrow from the class to the arm
 
+> **The first paragraph is superseded by
+> [#145](https://github.com/aseeber/PyFiji/issues/145); the rest of the section is not.**
+> `GUI.newNonBlockingDialog`'s **else-arm** returns the plain `GenericDialog` PyFiji has, and
+> `Prefs.nonBlockingFilterDialogs` is clear here and by ij1's default — so both rows run, and
+> what they refuse is `IJ.setupDialog` with a stack in front. The *narrowing* argument below is
+> what made that legal: `MENU_ROWS` is per label, so two of nineteen arms could be lifted and
+> seventeen kept refusing by class. See `docs/wayfinder/non-blocking-dialogs.md`.
+
 `ImageMath implements ExtendedPlugInFilter`, so a click needs `PlugInFilterRunner` and, behind
 it, a non-blocking `GenericDialog` with a preview checkbox — the same two-mechanisms-in-one
 `Gaussian Blur...` waits on. `Multiply...` and `Divide...` are `executer.MECHANISM_GAPS`'

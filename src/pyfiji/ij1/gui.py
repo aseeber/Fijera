@@ -59,12 +59,17 @@ toolkit reports. Which screen is `target`'s is likewise the caller's: ij1 reads
 `component.getGraphicsConfiguration()` and falls back to the default screen device
 when `target` is null (`:84`), and `ui/generic_dialog.py` makes that branch.
 
+`newNonBlockingDialog(String, ImagePlus)` is the second thing here, added by
+[#145](https://github.com/aseeber/PyFiji/issues/145) — a three-term guard whose
+else-arm is the dialog PyFiji already builds. See its own docstring.
+
 NOT TRANSCRIBED, and each for its own reason: `scale`/`scalePopupMenu` (a
 `Prefs.getGuiScale()` of 1 on this install makes every one of them an early
-return), `fixScrollbar` (Windows-8 workaround), `newNonBlockingDialog` (nothing
-builds a `NonBlockingGenericDialog` yet), `showCompositeAdvisory` (needs composite
-images), `createBlankImage` (marked *Obsolete* in ij1 itself) and the
-`getScreenBounds` family (the composite above).
+return), `fixScrollbar` (Windows-8 workaround), `newNonBlockingDialog(String)` —
+the one-argument overload, whose test is `GraphicsEnvironment.isHeadless()` and
+whose five callers are all tool-options dialogs PyFiji has no tools for —
+`showCompositeAdvisory` (needs composite images), `createBlankImage` (marked
+*Obsolete* in ij1 itself) and the `getScreenBounds` family (the composite above).
 """
 
 
@@ -97,3 +102,91 @@ def center(window_size, bounds):
     # x=2560 and moving the ImageJ frame onto it moves the dialog to 3709.
     top = by + max(0, (bh - h) // 4)                                 # :32
     return left, top
+
+
+def new_non_blocking_dialog(title, imp):
+    """`newNonBlockingDialog(String, ImagePlus)`, GUI.java:286-293 — a **three-term** guard.
+
+        if (Prefs.nonBlockingFilterDialogs && imp!=null && imp.getWindow()!=null) {
+            NonBlockingGenericDialog gd = new NonBlockingGenericDialog(title);
+            gd.imp = imp;
+            return gd;
+        } else
+            return new GenericDialog(title);
+
+    Three conjuncts, and only the first is a preference: an `ImagePlus` with **no window**
+    takes the else-arm however the bit is set, which is the term ij1's own javadoc states
+    (*"if … and 'imp' is displayed"*) and the one a reading of the preference alone would
+    miss. All three are transcribed because all three decide the arm, and #145's assertion
+    is over the arm *and* the resulting object's class rather than over the bit.
+
+    **The else-arm is the arm this desktop takes, and the arm PyFiji has.**
+    `prefs.NON_BLOCKING_DIALOGS_BIT` is bit 12 of `options2`, ij1's own `defaultOptions`
+    sets bit 1 alone (`Prefs.java:584`), and the team's file says `prefs.options2=2` —
+    so a fresh install, the team's install and the field's declaration all read false, and
+    `docs/wayfinder/prefs-reference.txt:46` records it read off the running Fiji.
+
+    WHAT THE TWO ARMS DIFFER BY, AND WHY NONE OF IT REACHES A CELL
+    ==============================================================
+    Six differences, all of them **on the non-blocking arm** — so the else-arm is not an
+    approximation of the subclass, it is the superclass ij1 itself hands back:
+
+      1. `setModal(false)` (`NonBlockingGenericDialog.java:17`), replaced by an explicit
+         `wait()`/`notify()` monitor (`:47`, `:59`, `:65`, `:71`). **Both arms block the
+         calling thread until OK or Cancel**, which is what makes the swap safe at all: a
+         filter's `showDialog` resumes at the same statement with the same fields read.
+      2. `WindowManager.addWindow(this)` on the event queue (`:26-33`), so the dialog gets
+         a Window-menu row. PyFiji has no non-image window registry at all — it is the
+         mechanism 84 rows wait on — and this arm never asks for one.
+      3. A `WindowListener` on the image window so closing the image cancels the dialog
+         (`:34-45`), removed in `dispose` (`:77-81`).
+      4. `windowActivated` → `toFront()` + `WindowManager.setWindow(this)` (`:96-100`).
+      5. `IJ.protectStatusBar(false)` in the constructor (`:18`).
+      6. `notifyListeners` calls `Recorder.resetCommandOptions()` **for this subclass
+         only** (`GenericDialog.java:1855-1856`), so a preview's repeated
+         `dialogItemChanged` does not append duplicate options to a recording.
+
+    **Numbers 2, 3 and 5 are structurally unreachable from a filter**, which is stronger
+    than "no cell records them": `imp` and `windowListener` are package-private fields of
+    `ij.gui.NonBlockingGenericDialog` (`:12-13`) and all four caller classes are in
+    `ij.plugin.filter`, so no filter can read either. `gd.imp = imp` at `:289` is written
+    by this factory and read only by `NonBlockingGenericDialog` itself.
+
+    Number 6 is the only one that could move a reference key — `log` is one of the 41 —
+    and it moves it on the arm this returns *nothing* on: the reset is guarded by
+    `this instanceof NonBlockingGenericDialog`, so the plain dialog never calls it. PyFiji
+    has no `Recorder` either (98 rows wait on it).
+
+    The seventh candidate is `showHelp`'s modal-versus-not `HTMLDialog`
+    (`GenericDialog.java:1918-1923`), and it is **conditional on the URL**: only a helpURL
+    starting with `<html>` reaches it. Of the four callers only `RankFilters` calls
+    `addHelp` at all, with `IJ.URL2+"/docs/menus/process.html#outliers"`, so every one of
+    the 27 rows takes the `MacroRunner`/`BrowserLauncher` else-branch that is identical on
+    both arms.
+
+    And the construction difference is one line, not two: `NonBlockingGenericDialog`'s
+    constructor is `super(title, null)` (`:16`) and `GenericDialog(String)` is
+    `this(title, null)` (`:96-98`), so both reach `Dialog(null, title, true)` and the
+    subclass then clears the modality. `instance = this` (`:19`) is set by both arms
+    during `showDialog` (`GenericDialog.java:1854`); the subclass merely claims it
+    earlier, and nothing here calls `getInstance()` in between.
+
+    Returns the dialog. **The non-blocking arm raises**, because a session that turns the
+    preference on has to be told that the row moved rather than get the wrong dialog
+    quietly — see `docs/wayfinder/non-blocking-dialogs.md`.
+    """
+    from pyfiji.ij1 import generic_dialog, prefs
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    if (prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT)                    # :287
+            and imp is not None
+            and imp.win is not None):
+        raise NotTranscribed(                                        # :288-290
+            "Prefs.nonBlockingFilterDialogs is set, so GUI.newNonBlockingDialog returns "
+            "an ij.gui.NonBlockingGenericDialog (GUI.java:288-290) — a non-modal dialog "
+            "that substitutes a wait()/notify() monitor for AWT modality, registers "
+            "itself in the Window menu, and closes with the image. PyFiji builds the "
+            "else-arm's plain GenericDialog, which is what this install's "
+            "prefs.options2=2 selects; clear Edit > Options > Misc > "
+            "'Non-blocking filter dialogs' to take it")
+    return generic_dialog.GenericDialog(title)                       # :292

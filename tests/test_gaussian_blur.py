@@ -635,16 +635,47 @@ def test_the_progress_fractions_are_deterministic_even_though_the_sampling_is_no
 # ---------------------------------------------------------------------------
 # 3. the named absences
 # ---------------------------------------------------------------------------
-def test_show_dialog_refuses_by_name_and_names_one_class():
-    """The refusal a reader follows, rather than a branch that is missing.
+def test_show_dialog_asks_the_factory_and_gets_the_plain_dialog():
+    """The three-term guard, and the arm this install takes — #145's criterion 3.
 
-    `Converter`'s precedent (`executer._register_builtins`): a class whose *method* is not
-    built is better served by a refusal naming the mechanism than by silence.
+    This test asserted `show_dialog`'s refusal until #145. What replaces it asserts the
+    thing the refusal was standing in for: the **pref**, the **arm** and the resulting
+    object's **class**. Asserting the pref alone would be the reading that produced the
+    wrong gap in the first place, and asserting only the arm would not say that the arm
+    hands back a `GenericDialog` rather than a subclass of one.
+
+    The third conjunct is the one no reading of the preference reaches: `imp.getWindow()`.
+    An `ImagePlus` nobody showed takes the else-arm however the bit is set, which is why the
+    non-blocking arm needs a *displayed* image to reach at all.
     """
-    with pytest.raises(gb.NotTranscribed) as exc:
-        gb.GaussianBlur().show_dialog(None, "Gaussian Blur...", None)
-    assert "GenericDialog" in str(exc.value)
-    assert "PlugInFilterRunner" in str(exc.value)
+    from pyfiji.ij1 import generic_dialog, gui, prefs
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    imp = image_plus.ImagePlus("x", gbs.build("plain8"), image_type=image_plus.GRAY8)
+    assert prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT) is False, "term 1: the preference"
+    assert prefs.NON_BLOCKING_DIALOGS_BIT.position == 12
+    assert prefs.NON_BLOCKING_DIALOGS_BIT in prefs.OPTIONS2_BITS, "bit 12 of options2"
+    assert prefs.get(prefs.OPTIONS2) & prefs.NON_BLOCKING_DIALOGS_BIT.mask == 0
+
+    gd = gui.new_non_blocking_dialog("Gaussian Blur...", imp)
+    assert type(gd) is generic_dialog.GenericDialog, "term 3: the class, not a subclass"
+    assert gd.title == "Gaussian Blur..."
+
+    # Term 2, from the other side: with the bit set and the image displayed, the arm PyFiji
+    # does not have is named rather than silently swapped for this one.
+    prefs.set(prefs.OPTIONS2, prefs.get(prefs.OPTIONS2)
+              | prefs.NON_BLOCKING_DIALOGS_BIT.mask)
+    try:
+        assert prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT) is True
+        # Still the else-arm, because this image has no window — the third conjunct.
+        assert type(gui.new_non_blocking_dialog("x", imp)) is generic_dialog.GenericDialog
+        assert type(gui.new_non_blocking_dialog("x", None)) is generic_dialog.GenericDialog
+        imp.win = object()
+        with pytest.raises(NotTranscribed, match="NonBlockingGenericDialog"):
+            gui.new_non_blocking_dialog("x", imp)
+    finally:
+        prefs._session.pop(prefs.OPTIONS2.name, None)
+    assert prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT) is False
 
 
 def test_a_scaled_sigma_refuses_without_an_imageplus_rather_than_guessing():
@@ -659,26 +690,30 @@ def test_a_scaled_sigma_refuses_without_an_imageplus_rather_than_guessing():
     assert "pixelWidth" in str(exc.value) and "setup" in str(exc.value)
 
 
-def test_the_row_refuses_at_a_non_blocking_dialog_and_the_class_is_transcribed():
-    """`Process ▸ Filters ▸ Gaussian Blur...` still refuses, one step further in than #87.
+def test_the_row_is_registered_and_no_longer_refuses():
+    """`Process ▸ Filters ▸ Gaussian Blur...` runs, as of #145 — and the gap was never real.
 
-    The discipline that table states: a label lands there when its ij1 class exists.
-    `ij1/gaussian_blur.py` is that class and `setup` returns ij1's own flags. This test
-    asserted `"PlugInFilterRunner"` for both values until #106 built the runner; the gap now
-    is `GUI.newNonBlockingDialog`, which `showDialog` wants and which
-    `Process ▸ Find Maxima...` did **not** — its dialog is an ordinary blocking
-    `GenericDialog` (`MaximumFinder.java:129`), and that is the difference that decided which
-    filter could be wired first.
+    This test asserted a refusal twice and both sentences were wrong about the mechanism
+    rather than about the row. It said `"PlugInFilterRunner"` until #106 built the runner,
+    then `"a non-blocking GenericDialog"` until #145 read the **second half** of the factory
+    the reading stopped at: `GUI.newNonBlockingDialog`'s else-arm (`GUI.java:291-292`) returns
+    the plain `GenericDialog` this project has built since #86, and
+    `Prefs.nonBlockingFilterDialogs` is clear on this install and in ij1's own
+    `defaultOptions`. So the row waited two tickets for a mechanism that already existed.
 
-    **The roster assertion has gone, and the gap is declared where the class is** (#143). This
-    test asserted `set(MECHANISM_GAPS.values())` — every mechanism any row waits on, in a file
-    about one row — and four others did the same, so #95 adding one entry broke three of them.
-    What this row owns is its own entry, and it now owns the *declaration* too:
-    `gb.MENU_GAPS` is what `executer.MECHANISM_GAPS` collects, so the sentence a user reads is
-    written beside the `showDialog` that refuses.
+    That is `CONTEXT.md`'s *prefer measuring to reading* with a two-line subject: a gap
+    asserted from an `if` whose `else` nobody read.
+
+    `MENU_ROWS`/`MENU_COMMAND` are #143's contract, so the declaration lives beside the class
+    and `executer` names nothing.
     """
-    assert gb.MENU_GAPS == {"Gaussian Blur...": "a non-blocking GenericDialog"}
-    assert executer.MECHANISM_GAPS["Gaussian Blur..."] == "a non-blocking GenericDialog"
+    assert gb.MENU_ROWS == {"Gaussian Blur...": ""}
+    assert gb.MENU_COMMAND is gb.GaussianBlur
+    assert not hasattr(gb, "MENU_GAPS")
+    assert "Gaussian Blur..." not in executer.MECHANISM_GAPS
+    factory, arg = executer.COMMANDS["Gaussian Blur..."]
+    assert (factory, arg) == (gb.GaussianBlur, "")
+    assert executer.is_filter(factory), "an ExtendedPlugInFilter, so IJ.runPlugIn's else-arm"
     assert gb.SETUP_FLAGS == (plugin_filter.DOES_ALL | plugin_filter.SUPPORTS_MASKING
                               | plugin_filter.KEEP_PREVIEW) == 0x1000000 | 31 | 64
     assert gb.GaussianBlur().setup("", None) == gb.SETUP_FLAGS
@@ -769,13 +804,25 @@ def test_the_progress_sampling_and_the_mask_are_absent_by_name():
     The 110 ms progress sampling is timing-dependent and is named in the module docstring.
     The **mask** is the runner's: `setup` returns `SUPPORTS_MASKING` and `GaussianBlur`
     never looks at a mask, so there is no mask parameter here — which is worth an assertion
-    because a future `PlugInFilterRunner` will need to know the masking is entirely its own
-    job.
+    because the `PlugInFilterRunner` needs to know the masking is entirely its own job.
+
+    **`run` is now the exception and it is a signature, not a use** (#145): the runner's
+    contract is `run(plane, *, roi, mask, snapshot)`, so a row that could be clicked had to
+    accept the keyword. It is accepted and never read, which is exactly ij1's own
+    arrangement — `blurGaussian:176-193` names `getRoi()` three times and `getMask()` never —
+    so the assertion moved from *"no parameter"* to *"the parameter appears in the signature
+    and nowhere in the body"*, which is the stronger claim of the two.
     """
+    import inspect
+
     assert "110 ms" in gb.__doc__ or "110 ms sampling" in gb.__doc__
-    for name in ("blur_gaussian", "blur_float", "blur_1_direction", "run"):
+    for name in ("blur_gaussian", "blur_float", "blur_1_direction"):
         method = getattr(gb.GaussianBlur, name)
         assert "mask" not in method.__code__.co_varnames, name
+    run_source = inspect.getsource(gb.GaussianBlur.run)
+    body = run_source.split('"""')[2]
+    assert "mask" in gb.GaussianBlur.run.__code__.co_varnames, "the runner's contract"
+    assert "mask" not in body, "accepted, and never read"
     assert gb.SETUP_FLAGS & plugin_filter.SUPPORTS_MASKING
 
 

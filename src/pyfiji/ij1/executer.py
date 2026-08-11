@@ -911,10 +911,11 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: module that owns the row's class, and #143 is why. This dictionary was typed out in this
 #: file, so a ticket that had a mechanism to name edited a hunk every other ticket also
 #: edited; the entries now live beside the arm that is built and waiting, which is also the
-#: only place a reader can check the claim. `writer.py` names `Tiff...`'s,
-#: `gaussian_blur.py` names `Gaussian Blur...`'s, and `image_math.py` names the two
-#: `Process ▸ Math` rows'. See `MENU_ROWS` for the contract and `_register_command_modules`
-#: for the collection.
+#: only place a reader can check the claim. **`writer.py` names the one entry there is** —
+#: `Tiff...` on `ij.io.SaveDialog`. `gaussian_blur.py` and `image_math.py` named the other
+#: three until #145, which read `GUI.newNonBlockingDialog`'s else-arm and found the mechanism
+#: already built; all three declare `MENU_ROWS` now. See `MENU_ROWS` for the contract and
+#: `_register_command_modules` for the collection.
 #:
 #: **Read the count off `len()` and the mechanisms off `.values()`, never off a sentence.**
 #: Five test files asserted `set(MECHANISM_GAPS.values())` or `len(...) == 3`; #95 added one

@@ -49,7 +49,18 @@ can be Fiji's.
 accuracy ten times coarser than anything the modern doors compute. Two differences at
 once, and the `deprec` group records both.
 
-## 2. The row still refuses, and all three gaps are now one mechanism
+## 2. The row refuses, and all three gaps are now one mechanism — **superseded by #145**
+
+> **This section is history.** The row **runs** as of
+> [#145](https://github.com/aseeber/PyFiji/issues/145). `GUI.newNonBlockingDialog(title, imp)`
+> is a two-line factory and this page, like the ticket that wrote it, stopped at the first
+> line: its **else-arm** (`GUI.java:291-292`) returns the plain `GenericDialog` PyFiji has
+> built since #86, and `Prefs.nonBlockingFilterDialogs` is bit 12 of `options2` — clear in
+> ij1's own `defaultOptions` and clear in the team's `prefs.options2=2`. So the mechanism
+> below was never owed by this row. What *is* owed is `IJ.setupDialog`'s *Process all N
+> images?* box, and only with a stack in front (`ij.setup_dialog`). Kept as written because
+> the reasoning it records is the reasoning #145 corrected, and
+> `docs/wayfinder/non-blocking-dialogs.md` is the correction.
 
 `GaussianBlur implements ExtendedPlugInFilter`, so a click needs `PlugInFilterRunner` and,
 behind it, `GUI.newNonBlockingDialog` with a preview checkbox wired back to the runner.

@@ -132,7 +132,7 @@ import numpy as np
 
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.shortfall import NotTranscribed as _CommandNotTranscribed
-from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, NO_THRESHOLD
 
 #: `Double.MAX_VALUE`, `makeGaussianKernel`'s seed for the edge-correction slope
 #: (`:527`). A sentinel rather than a bound: the first candidate always beats it.
@@ -596,6 +596,10 @@ class GaussianBlur:
         self.sigma = SIGMA_S if sigma is None else sigma
         self.sigma_scaled = SIGMA_SCALED_S if sigma_scaled is None else sigma_scaled
         self.imp = imp
+        #: `:47` — a **field** in ij1, and `setup` mutates it rather than returning a
+        #: local, which is why `showDialog:105` can hand `IJ.setupDialog` a conditional
+        #: `SNAPSHOT` it never computed itself. #145 needed the field for that one line.
+        self.flags = SETUP_FLAGS
         self.has_scale = False                                       # :49
         self.n_passes = 2                                            # :50
         self.n_channels = 1                                          # :51
@@ -625,7 +629,7 @@ class GaussianBlur:
         ij1, and transcribed as the height for the same reason: they are the same number.
         """
         self.imp = imp
-        flags = SETUP_FLAGS
+        self.flags = flags = SETUP_FLAGS
         if imp is not None and imp.roi is not None:
             # `getBoundingRect()` is the **integer** rectangle, so `roi.y`/`roi.height`
             # and not `roi.bounds`, which is the subpixel form and is `None` for a
@@ -633,20 +637,105 @@ class GaussianBlur:
             roi = imp.roi
             if roi.y > 0 or roi.y + roi.height < imp.dimensions()[1]:
                 flags |= plugin_filter.SNAPSHOT
+        self.flags = flags
         return flags
 
     def show_dialog(self, imp, command, pfr):
-        """`showDialog`, GaussianBlur.java:75-108 — `NotTranscribed`, one class named.
+        """`showDialog`, GaussianBlur.java:75-104 — **built by #145**, and the guard is why.
 
-        A `GUI.newNonBlockingDialog` with a numeric field, a conditional Scaled Units
-        checkbox, a preview checkbox wired to the `PlugInFilterRunner`, and a
-        `DialogListener`. It also rewrites `radius=` to `sigma=` for macros written
-        before 1.38u and then divides by 2.5, which is the only place that compatibility
-        lives.
+        This refused until #145 and named `GUI.newNonBlockingDialog`. What the reading
+        missed is that the factory has an **else-arm**: `Prefs.nonBlockingFilterDialogs`
+        is bit 12 of `options2`, ij1's own default sets bit 1 alone, and the team's file
+        says `prefs.options2=2` — so `GUI.newNonBlockingDialog(command, imp)` returns
+        `new GenericDialog(title)`, which is the dialog PyFiji has built since #86.
+        `gui.new_non_blocking_dialog` is the guard, with all three of its conjuncts and
+        the non-blocking arm as a named absence; its docstring lists the six behavioural
+        differences between the arms and why none of them can reach a cell.
+
+        Two things happen before the dialog and both are macro compatibility:
+
+          * **`nChannels` comes off the processor, not the ImagePlus** (`:79`), so an RGB
+            image reports 3 and `setNPasses(1)` (`:80`) turns into `n_passes == 6`.
+          * **`radius=` is rewritten to `sigma=`** (`:81-86`) and `sigma` is then divided
+            by 2.5 on the way out (`:100`). A pre-1.38u macro said `radius`, meaning 2.5
+            sigma, so the two halves are one rule split across the method — and the
+            division is guarded by `oldMacro`, not by the presence of `sigma=`.
+
+        Then `:96-99`: `sigmaS`/`sigmaScaledS` are updated **only when `options` is
+        `None`**, which is ij1's own "interactive use" test — a macro leaves the remembered
+        defaults alone. `IJ.register` (`:102`) has nothing to do here for the reason
+        `image_math.ImageMath.setup` gives.
+
+        The return is `IJ.setupDialog(imp, flags)` (`:103`), so a click with a stack in
+        front refuses by name at the *Process all N images?* box and a single image runs —
+        see `ij.setup_dialog`, which is also the arm the reference recorded.
         """
-        raise NotTranscribed(
-            "GaussianBlur.showDialog needs ij.gui.GenericDialog's non-blocking form and "
-            "a PlugInFilterRunner for the preview checkbox")
+        from pyfiji.ij1 import gui, image_processor, macro
+        from pyfiji.ij1.ij import setup_dialog
+
+        global SIGMA_S, SIGMA_SCALED_S
+
+        self.called_as_plugin = True                                  # :76
+        options = macro.get_options()                                 # :77
+        old_macro = False                                             # :78
+        self.n_channels = image_processor.get_n_channels(imp.processor())   # :79
+        self.set_n_passes(1)                                          # :80
+        if options is not None and "radius=" in options:              # :81-86
+            old_macro = True
+            macro.set_options(options.replace("radius=", "sigma="))
+        gd = gui.new_non_blocking_dialog(command, imp)                 # :86
+        self.sigma = abs(self.sigma)                                   # :87
+        gd.add_numeric_field("Sigma (Radius):", self.sigma, 2)         # :88
+        # `:89-94`. The test is on the **plural** form, so an uncalibrated image — whose
+        # `unit` is the singular `"pixel"` — reads `"pixels"` and gets no checkbox. That is
+        # what both of ADR 0014's specimens are, so `hasScale` is false in every recorded
+        # cell and `sigmaScaled` is force-cleared at `:93`.
+        if imp.calibration is not None and imp.calibration.get_units() != "pixels":
+            self.has_scale = True
+            gd.add_checkbox(f"Scaled Units ({imp.calibration.get_units()})",
+                            self.sigma_scaled)
+        else:
+            self.sigma_scaled = False                                 # :93
+        gd.add_preview_checkbox(pfr)                                  # :95
+        gd.add_dialog_listener(self)                                   # :96
+        gd.show_dialog()                                               # :97
+        if gd.was_canceled:                                            # :98
+            return plugin_filter.DONE
+        if options is None:                                            # :99-102
+            SIGMA_S = self.sigma
+            SIGMA_SCALED_S = self.sigma_scaled
+        if old_macro:                                                  # :103
+            self.sigma /= 2.5
+        # `IJ.register(this.getClass())` at `:104` protects the two statics above from the
+        # garbage collector; module state outlives the process here.
+        return setup_dialog(imp, self.flags)                           # :105
+
+    def dialog_item_changed(self, gd, event):
+        """`dialogItemChanged`, GaussianBlur.java:107-115 — and it **vetoes**.
+
+            sigma = gd.getNextNumber();
+            if (sigma < 0 || gd.invalidNumber()) return false;
+            if (hasScale) sigmaScaled = gd.getNextBoolean();
+            return true;
+
+        Returning false is what `notifyListeners` walks: it disables the OK button and the
+        preview checkbox and skips every later listener, the runner included
+        (`GenericDialog.java:1852-1857`). So a negative sigma is not clamped the way
+        `MaximumFinder`'s tolerance is (`:160`) — it stops the dialog being OK-able at all,
+        and `:87`'s `Math.abs` is therefore only ever reached by a *macro* value or by the
+        remembered static.
+
+        **`hasScale` and not `imp.calibration`**, because the field records whether the
+        checkbox was added: reading a boolean the dialog does not hold would take the next
+        checkbox's value or raise, and the two disagree exactly when the calibration
+        changed under a live dialog.
+        """
+        self.sigma = gd.get_next_number()                              # :108
+        if self.sigma < 0 or gd.invalid_number:                        # :109-110
+            return False
+        if self.has_scale:                                             # :111-112
+            self.sigma_scaled = gd.get_next_boolean()
+        return True                                                    # :114
 
     def set_n_passes(self, n_passes: int) -> None:
         """`setNPasses`, GaussianBlur.java:117-120 — `2 * nChannels * nPasses`.
@@ -678,8 +767,15 @@ class GaussianBlur:
         self.progress.append((self.pass_ + percent) / self.n_passes)
 
     # -------------------------------------------------------------- the doors
-    def run(self, plane, roi=None, snapshot=None):
+    def run(self, plane, roi=None, mask=None, snapshot=None):
         """`run(ImageProcessor)`, GaussianBlur.java:128-137 — the menu row's own arm.
+
+        `mask` is `plugin_filter_runner`'s keyword and is **unread**, which is ij1's own
+        arrangement: `blurGaussian:176-193` names `getRoi()` three times and `getMask()`
+        never, and `SUPPORTS_MASKING` in `SETUP_FLAGS` makes the *runner* put the pixels
+        outside an irregular shape back afterwards (`processOneImage:271-275`). Accepted
+        rather than omitted because the contract is the runner's and a filter that refused
+        the keyword could not be clicked — #145 is where that stopped being hypothetical.
 
             double sigmaX = sigmaScaled ? sigma/imp.getCalibration().pixelWidth : sigma;
             double sigmaY = sigmaScaled ? sigma/imp.getCalibration().pixelHeight : sigma;
@@ -694,6 +790,37 @@ class GaussianBlur:
 
         `sigmaScaled` divides by the calibration, so a scaled sigma on an anisotropic
         image is the one way the two axes differ without a caller asking for it.
+
+        **AND IT CLEARS THE IMAGE'S THRESHOLD, WHICH IS HALF THIS ROW'S RECORDED CELL.**
+        `img.thr=none` is one of the two keys in `command-effects.tsv`'s `Gaussian Blur...`
+        cell, on **both** specimens, and it does not come from the runner: the precondition
+        sets `thr=51-199` on A and `61259-62009` on B, min never equals max, so
+        `PlugInFilterRunner:123`'s `resetBinaryThreshold` is a no-op (its guard is
+        `minThreshold==maxThreshold && lutUpdateMode==NO_LUT_UPDATE`,
+        `ImageProcessor.java:835-838`). It comes from **`setPixels(int, FloatProcessor)`**,
+        which `blurGaussian:187` calls once per channel and which ends `setMinAndMax(...)`
+        in three of its four overrides — and each of those three clears the threshold:
+
+            ByteProcessor.java:471    `minThreshold = NO_THRESHOLD;`  inline, last line
+            ShortProcessor.java:276   `resetThreshold();`
+            FloatProcessor.java:132   `resetThreshold();`  (and `:141`, via resetMinAndMax)
+            ColorProcessor            **no setMinAndMax at all** — see `set_pixels`
+
+        `Multiply...` and `Divide...` are the control, and it is a controlled comparison
+        already sitting inside the committed reference: same runner, same precondition,
+        flags differing only in `PARALLELIZE_STACKS`, `ip.multiply()` writing in place
+        instead of through `setPixels` — and their cells carry **no `img.thr` term**. So
+        the mechanism is `setPixels`' trailing `setMinAndMax` and nothing else.
+
+        **It lands on the `ImagePlus` because ADR 0007 put the threshold there.** `Plane`
+        is frozen and carries no threshold ([ADR 0007](docs/adr/0007-image-data-model.md)),
+        so the assignment cannot live in `image_processor.set_pixels` where ij1's is; it
+        lives here, in the method that holds the `ImagePlus`. `plugin_filter_runner.py:447`
+        already records `:123` as a named absence and that stays true — the two are
+        different lines with the same effect, and only one of them fires on this data.
+        A `blur_gaussian` called with a bare `Plane` and no `ImagePlus` cannot do it, which
+        is the one case this seam cannot cover and `ImageProcessor.blurGaussian`'s own
+        callers are all of them.
         """
         if self.sigma_scaled:
             if self.imp is None:
@@ -706,8 +833,15 @@ class GaussianBlur:
         else:
             sigma_x = sigma_y = self.sigma
         accuracy = accuracy_for(plane.image_type)                    # :135-136
-        return self.blur_gaussian(plane, sigma_x, sigma_y, accuracy, roi=roi,
-                                  snapshot=snapshot)
+        out = self.blur_gaussian(plane, sigma_x, sigma_y, accuracy, roi=roi,
+                                 snapshot=snapshot)                  # :137
+        if self.imp is not None and plane.image_type != COLOR_RGB:
+            # ByteProcessor.java:471 / ShortProcessor.java:276 / FloatProcessor.java:132,
+            # reached from blurGaussian:187's `ip.setPixels(i, fp)`. `maxThreshold` is
+            # deliberately left alone: both spellings clear the *minimum* only, and
+            # `isThreshold()` reads the minimum, which is what makes the cell `none`.
+            self.imp.min_threshold = NO_THRESHOLD
+        return out
 
     def blur(self, plane, radius: float, roi=None, snapshot=None):
         """`blur(ip, radius)`, GaussianBlur.java:145-152 — `@Deprecated`, and still live.
@@ -920,12 +1054,21 @@ class GaussianBlur:
         if self.pass_ > self.n_passes:                                # :317
             self.pass_ = 1
 
-#: `Process ▸ Filters ▸ Gaussian Blur...` waits on `GUI.newNonBlockingDialog`, and this is
-#: `executer.MECHANISM_GAPS`' entry for it (#143 moved it here from `executer`).
+#: `Menus.java:214`, no argument — and **`MENU_GAPS` until #145**, where it said
+#: *"a non-blocking GenericDialog"* and was wrong about the mechanism rather than about the row.
 #:
-#: `showDialog` builds one and refuses there — one step *earlier* than `writer.MENU_GAPS`'
-#: `Tiff...`, because an `ExtendedPlugInFilter`'s dialog comes before its `run`. `MaximumFinder`
-#: could be wired without it precisely because its dialog is an ordinary blocking `GenericDialog`
-#: (`MaximumFinder.java:129`), which is the difference that decided which row #106's tracer bullet
-#: could be.
-MENU_GAPS = {"Gaussian Blur...": "a non-blocking GenericDialog"}
+#: `showDialog` does build a `GUI.newNonBlockingDialog`, and that factory has an **else-arm**
+#: (`GUI.java:291-292`) returning the plain `GenericDialog` PyFiji has had since #86. Three
+#: conjuncts pick it — `Prefs.nonBlockingFilterDialogs`, a non-null image, a *displayed* image —
+#: and the first is bit 12 of `options2`, which ij1's own `defaultOptions` leaves clear and the
+#: team's `prefs.options2=2` leaves clear. So the mechanism was never owed; what was owed was
+#: reading the second half of a two-line factory. `gui.new_non_blocking_dialog` holds the guard
+#: and the six behavioural differences between the arms.
+#:
+#: **What the row still refuses is `IJ.setupDialog`, and only with a stack in front**
+#: (`ij.setup_dialog`) — the *Process all N images?* box, which `IJ.java:1256`'s `stackSize>1`
+#: guard keeps out of a single-plane click entirely. That is `image_calculator`'s shape exactly:
+#: a working row with one arm named. The reference's own cells were recorded on the macro arm at
+#: `IJ.java:1266`, which is transcribed, so the committed digests are reproducible either way.
+MENU_ROWS = {"Gaussian Blur...": ""}                      # IJ_Props.txt filters02
+MENU_COMMAND = GaussianBlur

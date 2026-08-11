@@ -3082,3 +3082,40 @@ image's. [ADR 0007](docs/adr/0007-image-data-model.md) chose value planes with n
 them, which is why `plugin_filter_runner.py:122-125` records that line as a named absence — so
 a cell can be blocked by a data-structure decision three files away from the row it is about,
 and *"zero shared-class edges"* is not the same claim as *"nothing shared."*
+
+**Eighty-second: a refusal is a claim, and until a ticket tries to lift the row nothing tests
+it — three rows waited two tickets each for a mechanism that already existed.**
+[#145](https://github.com/aseeber/PyFiji/issues/145). `Gaussian Blur...`, `Multiply...` and
+`Divide...` had their arithmetic asserted against thousands of committed reference cells and
+then sat in `executer.MECHANISM_GAPS`, first naming `PlugInFilterRunner` and then, after #106
+built it, *"a non-blocking GenericDialog"*. `GUI.newNonBlockingDialog(title, imp)` is a
+**two-line body** and both readings stopped at the first line:
+
+    if (Prefs.nonBlockingFilterDialogs && imp!=null && imp.getWindow()!=null) { … }
+    else
+        return new GenericDialog(title);                              // GUI.java:292
+
+The else-arm returns the dialog PyFiji has built since #86, and its first conjunct is bit 12 of
+`options2` — clear in the field's declaration, clear in ij1's own `defaultOptions`
+(`Prefs.java:584` sets bit 1 alone), clear in the team's `prefs.options2=2`, and recorded clear
+off the running Fiji. **All three rows now run and no mechanism was built.**
+
+The general form is about the *asymmetry of the two errors*. `tools/claim_audit.py` catches a
+gap that names something PyFiji has already built — 390 files, every ticket. Nothing catches a
+gap that names a branch **ij1 never takes**, because the claim is about the fidelity target and
+not about this repository. So the thirty-second caution has a partner: a census copied into a
+file that does not own it goes stale, and *a refusal written from a reading of one branch is
+never checked at all* until somebody tries to pay it. ADR 0014's *"the queue re-forms one class
+deeper"* (#106's finding) therefore has a third case beside *works* and *re-forms*: **the queue
+can hold rows that were never blocked**, and the only instrument that finds them is lifting the
+row.
+
+Two transcription gaps only the lift could find, both of which passed every test while wrong.
+`ImageMath` had **no `set_n_passes`** — ij1's is empty (`ImageMath.java:512-513`), so it read as
+nothing to transcribe, but `plugin_filter_runner._is_extended` asks for `show_dialog` *and*
+`set_n_passes` because Python cannot see `implements ExtendedPlugInFilter`. Without it the
+runner skipped `showDialog` entirely, and a 17-slice stack was filtered on one plane with the
+**right digest for the wrong reason**. And `ImageMath.run` ignored the roi, so it multiplied
+whole planes where the precondition sets `roi=32,32,16,16`. An empty method is what ij1 has; a
+missing one changes the interface, and a cell that matches is not proof that the path to it did.
+`docs/wayfinder/non-blocking-dialogs.md`.

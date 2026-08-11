@@ -246,6 +246,10 @@ which is the expensive part and is why it is written down rather than deferred s
   named against that mechanism did **not** start working with it: they re-formed behind
   `ij.io.SaveDialog` and `GUI.newNonBlockingDialog`. This row was the one that could be wired
   because its dialog is an ordinary blocking `GenericDialog`.
+  **And #145 is the other half of that finding**: three of the four had re-formed behind a
+  mechanism that already existed — `GUI.newNonBlockingDialog`'s else-arm returns the dialog
+  this row uses — so the queue went 4 → 1 with nothing built. The difference that made this
+  row first was real; the two tickets it bought the other three was not.
 - **A `ResultsTable`** for the `List` and `Count` output types, and a **`PointRoi`** for
   `Point Selection` — still absent after #106, and the `PointRoi` is now the sharpest of the
   gaps here rather than the mildest: `dialogOutputType` starts at `POINT_SELECTION` (`:65`), so
