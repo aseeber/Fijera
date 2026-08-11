@@ -3224,6 +3224,22 @@ it was written to fix.
 > cross-references is still its own job; what changed is that the note pointing at it is now
 > right, which it was not.
 >
+> **RE-MEASURED by [#147](https://github.com/aseeber/PyFiji/issues/147), and the figures above had
+> already moved — by the very act that produced them.** Live: **80 definitions, 76 distinct
+> ordinals, spanning 9 to 94**, four ordinals defined twice (eightieth through eighty-third — the
+> eighty-seventh duplicate really was fixed by the renumber, so the *"five, not four"* above
+> describes the state before it and is a fifth spelling of this note's own defect), and the same
+> ten gaps. #142's own addition took the range to 93 the moment it was written, so the *"9 to 92"*
+> above was stale on the commit that introduced it.
+>
+> **The two parsers disagree on the count and neither is committed**, which is the actual finding:
+> 73 against 80, because the bare `**Nth:` spelling is capitalised and a parser that lowercases
+> before matching sees `Eightieth` and `eightieth` as one definition rather than two. So the
+> question *"how many cautions does this file define"* has had three answers from three sessions
+> and no instrument. That is
+> [#159](https://github.com/aseeber/PyFiji/issues/159)'s subject; do not re-measure it by hand a
+> fourth time.
+>
 > **And the caution in it is about a hand count of the very thing it was numbering.** A file that
 > numbers its own entries needs a check that reads the numbers, for the same reason
 > [#141](https://github.com/aseeber/PyFiji/issues/141) gave: a count nothing reads drifts silently,
@@ -3252,3 +3268,35 @@ the 77 it was replacing, because 20 of the 30 classes it wanted to isolate hold 
 one tier — splitting by tier re-fragments them. The thirty-second caution's shape, one level up: a
 number that was reasonable when it was written goes on being quoted after the reasoning behind it
 has been checked and failed.
+
+**Ninety-fourth: a class ticket's cost is the number of subsystems its arms reach, not its rows
+and not its lines.** [#147](https://github.com/aseeber/PyFiji/issues/147). `ij.plugin.SimpleCommands`
+was the largest ticket in #142's queue and the worst tangle in the backlog: **24 rows, twelve
+submenu paths, both tiers, 91 of the 147 shared-class group pairs.** It is 276 lines. Its longest
+arm is 44 lines and most are under ten, so on rows and on lines it reads as a large-but-ordinary
+transcription. **Four of the 24 rows landed.** The other twenty stop the moment they leave the
+class, at eight different subsystems — a detached-process launcher, the macro interpreter, a live
+`ResultsTable`, a non-image window, a modal message box, `ControlPanel`, the toolbar's macro-tool
+slots, and the Script Editor — every one of which ADR 0014 counts as a mechanism and none of which
+a command ticket may build.
+
+The four that ran are exactly the four whose whole behaviour stays inside an `ImagePlus`. So the
+predictor is neither size nor complexity: **it is whether the arm's last call is still in the
+class.** That is readable in about ten minutes from an `else if` chain and is invisible from the
+menu, from the row count and from `--pane tickets`. A ticket author sizing one of the 79 class
+tickets should count the *distinct destinations* of the arms before anything else.
+
+The ninety-third caution's shape again with a different input, and the pair is the useful form:
+rows are inputs, references are output, and **reach is the third axis** — how far out of the module
+the work has to go before it can finish. A count of any one of the three can be right while the
+other two are off by a factor of five.
+
+Two corollaries this ticket had to state because its own acceptance criteria assumed otherwise.
+**A refused row stays in the backlog** — `command_survey.is_built` is `False` for all three of ADR
+0018's refusal classes, so lifting a row from `NotBuilt` to `NeedsMechanism` changes its bucket
+inside the backlog rather than removing it, and the class's queue line shrinks instead of
+disappearing. So *"one owned module"* and *"one fewer ticket in the queue"* are different
+deliverables, and a class ticket should be asked for the first: **no row answering with the class
+name.** And **paying the biggest mechanism does not empty the queue behind it** — #158 serves seven
+of these twenty rows and thirteen stay exactly where they are, which is ADR 0014's own #106
+prediction measured on one class instead of across a map.

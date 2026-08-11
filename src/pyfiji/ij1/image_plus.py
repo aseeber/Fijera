@@ -1203,6 +1203,35 @@ class ImagePlus:
             return labels[n - 1] if n - 1 < len(labels) else None
         return self.derived_slice_label()
 
+    def set_slice_label(self, label, n):
+        """`ImageStack.setSliceLabel(String, int)`, ImageStack.java:253-256 — and it is
+        **silent**.
+
+            if (n>=1 && n<=nSlices) label[n-1] = sliceLabel;
+
+        A guard, not a raise, unlike `getSliceLabel`'s — the pair `slice_label` reads for is
+        two spellings of one bounds check four lines apart in ij1, and a caller that writes
+        past the end gets no complaint. `image_stack.Stack` carries the same method for the
+        adapter's side of ADR 0007; this is the door on the canonical store, beside the getter,
+        and the two agree because `stack_of` and `set_stack` are the bridge.
+
+        **A written `None` is stored, and that is not the same as no labels.** `slice_labels`
+        being `None` means *this image has no label store*, which sends `slice_label` to
+        `derived_slice_label` — so writing `None` into every slot by clearing the attribute
+        would let a one-slice image's `Info` **re-derive** the label the caller just removed.
+        `SimpleCommands.removeStackLabels` is the caller that makes it observable
+        (`simple_commands.py`), and ij1 has the same distinction for the same reason: its array
+        holds an explicit `null`, and only a null *array* means there is nothing to read.
+
+        The store materialises on first write for a stack that had no labels at all, since
+        that is what ij1's array already is — allocated with the stack, all entries null.
+        """
+        if not 1 <= n <= self.stack_size():                     # :254
+            return
+        labels = list(self.slice_labels or [None] * self.stack_size())
+        labels[n - 1] = label
+        self.slice_labels = labels
+
     def derived_slice_label(self):
         """The label `getStack()`'s `stack==null` arm invents, ImagePlus.java:1776-1780.
 
