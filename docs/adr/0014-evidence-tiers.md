@@ -502,3 +502,50 @@ has never conflicted: `executer.py` has been touched by 23 tickets, `image_plus.
 `tools/command_survey.py --pane tickets` is the instrument, and `--check` asserts the two
 invariants the unit was chosen for: no ij1 class split across two tickets, and no ticket owing more
 than one purpose-built reference. `docs/wayfinder/the-ticket-unit.md` holds the full census.
+
+## What the first class ticket cost, measured (#147)
+
+**The decision above stands and is not edited.** This records what happened when the largest ticket
+the unit produced was actually worked, because two of the projections in this ADR turn out to be
+sized on the wrong axis.
+
+[SimpleCommands as one owned module](https://github.com/aseeber/PyFiji/issues/147) was the extreme
+case of the unit's first clause: **24 rows, twelve submenu paths, both tiers, 91 of the 147
+shared-class group pairs.** Outcome: **four rows run, twenty refuse by naming a mechanism.**
+
+**A class ticket's cost is the number of subsystems its arms reach.** Not its rows, and not its
+lines: the class is 276 lines, its longest arm is 44 and most are under ten. The twenty rows that
+did not land stop the moment they leave the class, at **eight** different mechanisms — a
+detached-process launcher, `ij.macro.Interpreter`, a live `ResultsTable`, a non-image top-level
+window, a modal message box, `ij.plugin.ControlPanel`, the toolbar's macro-tool slots, and the
+Script Editor. The four that landed are exactly the four whose whole behaviour stays inside an
+`ImagePlus`. So the predictor is **whether the arm's last call is still in the class**, which is
+readable in ten minutes from an `else if` chain and invisible from `--pane tickets`.
+
+This is a **third axis** beside the two :141-149 settled. Rows are inputs, purpose-built references
+are output, and *reach* is how far out of the module the work must go before it can finish. Any one
+of the three can be right while the other two are off by a factor of five. `--pane tickets` prints
+`rows` and `ref`; reach is not a column and probably cannot be one — the hand-off table
+(`command-inventory.tsv`'s hand-off column) names the class an arm reaches, not whether PyFiji has
+what that class needs.
+
+**A refused row stays in the backlog, so "owned" and "out of the queue" are different
+deliverables.** `command_survey.is_built` is `False` for all three of ADR 0018's refusal classes, so
+a row lifted from `NotBuilt` to `NeedsMechanism` changes bucket *inside* `BACKLOG`. #147's own
+acceptance criteria asked for the class's queue line to disappear and its 91 pairs to go, which
+cannot happen while the same ticket says — correctly — that mechanisms are refused and never built.
+Measured: the line went 24 rows to 20, the class's pairs 91 to 66, the whole graph's 147 to 123, and
+the group count did not move at all. **What a class ticket should be asked for is that no row
+answers with the class name**, which #147 delivered for all 24. Map #140's Destination is the
+reason the survey is right to keep the twenty: *"refuses with a named, cited ruling that says why no
+faithful form exists"* is not what `NeedsMechanism` says.
+
+**And the #106 addendum's finding reproduces inside one class.** Paying the largest mechanism here —
+[#158](https://github.com/aseeber/PyFiji/issues/158), which serves seven of the twenty — would leave
+**thirteen** rows exactly where they are, on six other mechanisms. `PlugInFilterRunner` unblocked
+105 rows across the map and produced one working row; this is the same shape at 1/5th the scale, and
+it is the argument for ranking a mechanism by the rows it *finishes* rather than the rows it touches
+([#150](https://github.com/aseeber/PyFiji/issues/150)).
+
+`docs/wayfinder/simple-commands.md` holds the per-row table, the five distinct reasons an empty cell
+is empty, and two claims that only measuring settled.

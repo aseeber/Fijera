@@ -175,15 +175,24 @@ TRIAGE = (
 #: These are **candidates**, not defects. The right way to bring the ceiling down is to
 #: name the ticket in the sentence, which turns an unresolvable deferral into one the next
 #: reader can look up — not to loosen a pattern.
+#:
+#: **`#N's question` went 7 -> 8 with #147, and that advice does not apply to this pattern.**
+#: The regex *requires* a `#\d`, so every candidate it finds has already named its ticket;
+#: naming one harder cannot bring the count down. #147's addition is
+#: `tests/test_simple_commands.py` recording that the empty-cell question
+#: [#148](https://github.com/aseeber/PyFiji/issues/148) asks needs five answers rather than
+#: one, which is a sibling decision ticket being fed evidence and is the shape this repository
+#: wants. So the bound moves and the reason is here — which is the whole point of keeping the
+#: census beside the number, and the first time it has been exercised.
 TRIAGE_ADMITS = {
     _DEFER: 33,
     "waits on #N": 7,
-    "#N's question": 7,
+    "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 51
+TRIAGE_CEILING = 52
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

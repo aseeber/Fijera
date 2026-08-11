@@ -69,7 +69,7 @@ import sys
 
 import pytest
 
-from pyfiji.ij1 import executer, filters3d, menus, prefs
+from pyfiji.ij1 import executer, filters3d, menus, prefs, simple_commands
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2633,6 +2633,16 @@ RUNNING_ROWS = 51
 #: which builds one of the eleven — or adds a twelfth — has to come here and say so.
 UNBUILT_ARMS = 11
 
+#: Every row `ij.plugin.SimpleCommands` backs — the whole of
+#: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
+#: ticket has moved off `NotBuilt` at once.
+#:
+#: **Derived from the module's own two declarations and not typed**, so the term in the partition
+#: says *"this class's rows, all of them"* rather than a literal that would go on being right for
+#: the wrong reason if a row were quietly dropped from one table into neither.
+#: `tests/test_simple_commands.py` is what holds the 24 against the inventory.
+SIMPLE_COMMANDS_ROWS = (len(simple_commands.MENU_ROWS) + len(simple_commands.MENU_GAPS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -2972,7 +2982,16 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
     # own default. So the mechanism bucket went 4 → 1 without a mechanism being built, which
     # is the opposite shape from #106's and the reason both are recorded here rather than
     # folded into one number.
-    assert counted["NotBuilt"] == 365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
+    # **`- SIMPLE_COMMANDS_ROWS` as of #147, and it is the largest single subtraction here
+    # while adding the fewest running rows.** All 24 of `ij.plugin.SimpleCommands`' rows left
+    # `NotBuilt` — four onto `runs` and **twenty** onto `NeedsMechanism` — because the class is
+    # transcribed and *"ij1 answers this row with ij.plugin.SimpleCommands"* stopped being true
+    # of every one of them on the same commit. So this term and the `runs` term below move by
+    # 24 and 4, and the difference between them is the whole shape of a class whose arms leave
+    # the class: eight distinct mechanisms behind twenty rows. See
+    # `docs/wayfinder/simple-commands.md` and the ninety-fourth caution.
+    assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
+                                  - SIMPLE_COMMANDS_ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
@@ -2987,6 +3006,7 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
     # a correction is neither. It is its own term so that the day an arm is built it comes off
     # this subtraction and goes onto the additions, which is where a reader can see it.
     assert counted["runs"] == (RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS)
+                               + len(simple_commands.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -3057,10 +3077,18 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
     # caught here rather than only by the sum. When the last entry goes — `Tiff...` on
     # `ij.io.SaveDialog` — this becomes `== 0` and the outcome leaves the partition, which is
     # a deliberate edit and not a silent one.
+    # **And #147 took the bucket from one row to twenty-one, which is the first time this
+    # table has been used at the scale ADR 0014 predicted for it.** Twenty of
+    # `SimpleCommands`' 24 rows land here on **eight** distinct mechanisms, and the largest of
+    # them serves seven — so paying it would leave thirteen. That is #106's *"the queue
+    # re-forms behind the next one"* measured inside a single class instead of across a map,
+    # and it is why the assertion below is still a floor rather than a roster: the count is
+    # `len()`'s to answer, and the day `Tiff...` was the only entry is over.
     assert len(executer.MECHANISM_GAPS) >= 1, (
         "#106's finding was that paying PlugInFilterRunner off left a queue behind it; "
         "#145's is that three of those four rows were waiting on a mechanism that already "
-        "existed as GUI.newNonBlockingDialog's else-arm. One row is left")
+        "existed as GUI.newNonBlockingDialog's else-arm; #147's twenty are the other "
+        "direction again, on eight mechanisms at once")
     assert all(gap and not gap.endswith(".") for gap in executer.MECHANISM_GAPS.values()), (
         "NeedsMechanism.run reads *PyFiji has no {gap} yet*, so every value is a bare noun "
         "phrase")
@@ -3077,7 +3105,12 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
 #: split across tiers, or when the reference gains a row for a label it had none for. All three
 #: are deliberate edits.
 BACKLOG_GROUPS = 77
-BACKLOG_ROWS = 370
+#: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
+#: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
+#: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
+#: under a different bucket. Only the four that *run* left, and none of them was the last row of
+#: its group. See the ninety-fourth caution — a refused row stays in the backlog.
+BACKLOG_ROWS = 366
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -3114,18 +3147,29 @@ def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
     assert all(submenu and tier for submenu, tier in groups)
 
 
-def test_one_ij1_class_spans_fourteen_of_the_groups(app):
+def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     """Why the submenu cannot be the only ticket unit, measured rather than argued.
 
     ADR 0014 chose *one submenu at one tier* and `pane_tier` already shows the converse — 21
     classes span more than one tier. This is the third fact, and it is the one that decides
-    whether a group is a **ticket**: `ij.plugin.SimpleCommands` backs 24 backlog rows scattered
+    whether a group is a **ticket**: `ij.plugin.SimpleCommands` backed 24 backlog rows scattered
     across 14 groups, so a ticket that took the biggest group would transcribe a fraction of one
     file and leave thirteen groups holding the rest.
-    [#147](https://github.com/aseeber/PyFiji/issues/147) is that class as its own ticket, and
-    this is its justification computed rather than remembered.
+    [#147](https://github.com/aseeber/PyFiji/issues/147) was that class as its own ticket.
 
-    The number is pinned and the *name* is asserted, because the two fail differently: a
+    **This test was called `..._spans_fourteen_of_the_groups` and #147 landed**, which is the
+    cheapest possible demonstration of the thirty-second caution: a count in a *name* cannot be
+    read off anything, so it goes stale silently and a grep for the old number finds a test that
+    asserts a different one. Renamed to the claim that survives — the hub is still the hub —
+    with the figures where they can be checked.
+
+    **And the class is still here after being built, which is the whole of the ninety-fourth
+    caution.** 20 of its 24 rows refuse by naming a mechanism, and `command_survey.is_built`
+    calls a refusal unbuilt, so they are the same rows in the same groups under a different
+    bucket. Only the four that *run* left: 14 groups became 12 and 24 rows became 20. A class
+    ticket delivers *one owned module*, not *one fewer ticket in the queue*.
+
+    The numbers are pinned and the *name* is asserted, because the two fail differently: a
     refactor that split the hub would move the count, and a class overtaking it is a finding
     about the backlog rather than a break here.
     """
@@ -3136,8 +3180,12 @@ def test_one_ij1_class_spans_fourteen_of_the_groups(app):
         spanned[row["klass"]].add((row["submenu"], row["tier"]))
     hub, groups = max(spanned.items(), key=lambda kv: len(kv[1]))
     assert hub == "ij.plugin.SimpleCommands"
-    assert len(groups) == 14
-    assert sum(1 for r in backlog if r["klass"] == hub) == 24
+    assert len(groups) == 12, "14 before #147; the four that run took two groups with them"
+    assert sum(1 for r in backlog if r["klass"] == hub) == 20 == len(simple_commands.MENU_GAPS)
+    # The other four are registered and running, which is the half the backlog cannot show —
+    # asserted here so the pair of numbers above is a partition of the 24 and not a shrinkage.
+    assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)
+            == 24)
     # And that the sharing is symmetric, which is what makes `shares_with` usable as a queue:
     # if A shares a class with B then B shares one with A, so a ticket reading either row of the
     # pair sees the other.
@@ -3277,11 +3325,11 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     def score(assign):
         """Tickets, and the **distinct** ticket pairs a shared class couples.
 
-        Distinct and not the per-class sum: three of the 147 pairs are generated by two classes
-        each, so summing `nC2` per class gives 150. That is the same number `--pane backlog`
-        prints for the groups, and the two disagreeing would mean the tool and the test were
-        scoring different things — which is the whole failure `group_key` and `ticket_name`
-        exist to prevent, one level up.
+        Distinct and not the per-class sum: pairs generated by two classes each would be
+        double-counted otherwise. That is the same number `--pane backlog` prints for the
+        groups, and the two disagreeing would mean the tool and the test were scoring different
+        things — which is the whole failure `group_key` and `ticket_name` exist to prevent, one
+        level up.
         """
         keyed = collections.defaultdict(set)
         for row in backlog:
@@ -3293,7 +3341,14 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
         return len({assign(r) for r in backlog}), len(pairs)
 
     # ADR 0014 as it stood, the ticket's own recommendation, and the chosen rule.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (77, 147)
+    #
+    # **147 -> 123 with #147, and the middle row did not move**, which is the finding this test
+    # was built to be able to see. Building `SimpleCommands` took 24 of the 147 pairs out — the
+    # hub's own 91 fell to 66 — while the rival that isolated spanning classes by tier stayed at
+    # 96 tickets and 22 residual pairs, because those 22 were never this class's. So the ranking
+    # is unchanged and the margin narrowed, which is exactly the kind of movement a resolved
+    # decision needs a test to notice rather than a memory.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (77, 123)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
                  else (r["submenu"], r["tier"])) == (96, 22)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)

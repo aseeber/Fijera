@@ -1,0 +1,597 @@
+"""One class, 24 rows, and three of the four working cells are empty — #147.
+
+`ij.plugin.SimpleCommands` is the largest ticket in #142's queue and was the worst tangle in
+the backlog: 24 unbuilt rows across twelve submenu paths and both tiers, generating **91 of the
+147 shared-class group pairs** in the whole graph. Four of the 24 run from today and twenty
+refuse by naming a mechanism.
+
+WHY THE EMPTY CELLS ARE ASSERTED TWICE AND WHY THAT IS NOT BELT AND BRACES
+=========================================================================
+`Rename...`, `Set Label...` and `Reset...` recorded **no observable at all** on either
+specimen. An assertion that PyFiji also produces nothing would pass with the module deleted,
+which is `CONTEXT.md`'s twenty-ninth caution — an expectation moving with its subject. So each
+of the three is asserted from **two sides**:
+
+* **The cell**, over all 28 keys `command_survey.PRODUCED` can answer rather than over the
+  empty string. Nothing moved *and the instrument was watching 28 things* is a claim; nothing
+  moved is not.
+* **The other arm**, off ij1's source. Every one of the three is empty because the dialog's
+  default is the value already there ([#144](https://github.com/aseeber/PyFiji/issues/144)'s
+  fork: an invariant cell is one arm of two, and here the measured arm is the *identity*). So
+  the non-identity arm — a title actually typed, a label actually changed, a choice actually
+  moved — is asserted against the Java, which is the only evidence there is for it.
+
+That pairing is this file's answer to [#148](https://github.com/aseeber/PyFiji/issues/148),
+offered as a worked example rather than as a ruling: **#148 is still open and the rule is its
+to make.** What is recorded here is that the three rows have three *different* reasons for
+an empty cell, which is the fact a per-ticket rule would flatten — and a fourth and fifth
+reason are in the twenty that refuse (`show_fonts`, a sampling race against a `Thread`;
+`search`, two seconds of work inside a subsystem the instrument does not watch).
+
+`Remove Slice Labels` is the fourth built row and the only one with a digest to hit. It is
+specimen-dependent, so it gets the ordinary whole-cell treatment on both specimens.
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+import threading
+
+import numpy as np
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                        # noqa: E402
+
+from pyfiji.ij1 import executer, image_plus, macro, simple_commands, undo  # noqa: E402
+from pyfiji.ij1.ij import IJ                                       # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+
+ROWS = {r["label"]: r for r in cs.effects()}
+
+#: The four rows a click runs, with the tier the reference measured **for that row** — which
+#: is ADR 0014:135's unit and the reason this ticket holds two tiers without holding two bars.
+BUILT = (("Rename...", "rename", "invariant"),
+         ("Set Label...", "set", "invariant"),
+         ("Remove Slice Labels", "remove", "specimen-dependent"),
+         ("Reset...", "reset", "invariant"))
+
+#: The three whose cell is empty on both specimens. Not a subset typed by hand — asserted
+#: against the reference in `test_the_three_empty_cells_really_are_empty`, so a re-measured
+#: reference that filled one of them fails here rather than silently weakening a test.
+IDENTITY_ARM = ("Rename...", "Set Label...", "Reset...")
+
+JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+        / "ImageJ-1.54p" / "ij" / "plugin" / "SimpleCommands.java").read_text(encoding="utf-8")
+
+#: `run`'s body alone, `SimpleCommands.java:20-62`. Sliced rather than searched whole — see
+#: `test_the_dispatch_answers_every_argument_ij1s_own_chain_does` for what the whole file
+#: gets wrong.
+RUN_BODY = JAVA.split("public void run(String arg)")[1].split("private synchronized")[0]
+
+#: This module's own source, for the same reason: the arms it handles are read back rather
+#: than listed, so the two chains are compared and neither is transcribed into a test.
+PORT = pathlib.Path(simple_commands.__file__).read_text(encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def _clean(sample_row_state):
+    """`conftest.sample_row_state`, made automatic for this file — see it for what it puts
+    back. Macro options and `choice_index` as well, because both are process-wide statics that
+    `Reset...` writes and a leaked value changes what the *next* dialog in the suite reads."""
+    yield
+    macro.set_options(None)
+    simple_commands.choice_index = 0
+
+
+@pytest.fixture
+def staged(request, tmp_path):
+    """One specimen's precondition, with no row run yet. Returns `(letter, directory)`.
+
+    Separate from a `clicked` fixture because three of the four rows here need the
+    *before* snapshot as well as the after — an empty cell can only be asserted as a
+    difference of two readings.
+    """
+    which = getattr(request, "param", "a")
+    directory = tmp_path / which
+    directory.mkdir(parents=True, exist_ok=True)
+    cs.precondition(which, directory)
+    return which, directory
+
+
+def whole_state():
+    """Every key `command_survey.PRODUCED` can answer, serialised — the 28-key snapshot.
+
+    `sorted` so two readings are comparable as strings, which `observable` does not promise
+    for an arbitrary key order.
+    """
+    return cs.observable(sorted(cs.PRODUCED))
+
+
+# ---------------------------------------------------------------------------
+# 1. The 24 rows are one module's, and none of them answers with a class name
+# ---------------------------------------------------------------------------
+
+def test_this_class_owns_all_twenty_four_rows_and_none_answers_notbuilt():
+    """**The ticket, at the level the survey can see it.**
+
+    Before this ticket all 24 rows answered `NotBuilt` — *"ij1 answers this row with
+    ij.plugin.SimpleCommands"* — which was true and is now a lie, because the class is
+    transcribed and what each row lacks is underneath it. That is `MECHANISM_GAPS`' #95
+    narrowing applied twenty times at once.
+
+    Counted off the inventory rather than off `MENU_ROWS`, so the class's own declaration
+    cannot be the thing that decides how many rows it has.
+    """
+    ours = {r["label"] for r in cs.leaves()
+            if r["klass"] == "ij.plugin.SimpleCommands"}
+    declared = set(simple_commands.MENU_ROWS) | set(simple_commands.MENU_GAPS)
+    assert len(ours) == 24, "the inventory's own count of this class's rows"
+    assert declared == ours, "every row this class backs is declared by this module"
+    for label in sorted(ours):
+        factory, _ = executer.COMMANDS[label]
+        assert factory.__name__ != "NotBuilt", f"{label} still names the class"
+
+
+def test_the_counts_are_derived_and_the_biggest_mechanism_leaves_thirteen_behind():
+    """The three figures the module docstring quotes, computed here so it cannot go stale.
+
+    The last one is ADR 0014's own prediction about mechanisms, measurable for the first time
+    on a class this size: **paying the largest gap does not empty the queue.** #158 serves
+    seven of these twenty rows and thirteen stay exactly where they are, on six other
+    mechanisms — which is why a mechanism ticket is counted apart from a command ticket
+    rather than credited with the rows behind it.
+    """
+    gaps = simple_commands.MENU_GAPS
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (4, 20)
+    assert len(set(gaps.values())) == 14, "distinct mechanism sentences"
+    launcher = [l for l, m in gaps.items() if m == simple_commands.SHOW_DIRECTORY_GAP]
+    assert len(launcher) == 7
+    assert len(gaps) - len(launcher) == 13
+
+
+def test_every_gap_names_a_mechanism_a_line_and_never_this_class():
+    """`NeedsMechanism`'s contract, per row.
+
+    Three things each sentence owes, and the third is the one a class ticket gets wrong:
+    a citation so the claim is checkable, a mechanism rather than a class the reader is
+    already looking at, and **not this class** — `PyFiji has no ij.plugin.SimpleCommands`
+    would be the exact falsehood the twenty rows were lifted out of `NotBuilt` to stop
+    telling.
+    """
+    for label, mechanism in sorted(simple_commands.MENU_GAPS.items()):
+        assert re.search(r"SimpleCommands\.java:\d", mechanism), label
+        assert not mechanism.startswith("ij.plugin.SimpleCommands"), label
+        factory, arg = executer.COMMANDS[label]
+        assert factory.__name__ == "NeedsMechanism"
+        assert arg == mechanism
+        # The sentence a user reads, assembled the way `NeedsMechanism.run` does.
+        with pytest.raises(NotTranscribed, match=re.escape(mechanism)):
+            factory().run(arg)
+
+
+def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
+    """A ratchet against the failure a twenty-arm `else if` invites: a dropped arm.
+
+    ij1's arguments are read out of the Java rather than listed here, so an ij1 upgrade that
+    adds one fails this test instead of leaving a silent hole. `showdir` is the one arm that
+    is a prefix and not an equality (`:55-56`), and it is asserted through all seven of its
+    live labels below.
+    """
+    equals = set(re.findall(r'arg\.equals\("([^"]+)"\)', RUN_BODY))
+    assert len(equals) == 19, "ij1's own count of equality arms"
+    # **Scoped to `run` on purpose, and the first draft of this test was not.** Over the whole
+    # file the same regex finds twenty, because `showDirectory` tests `arg.equals("image")`
+    # twice (`:224`, `:238`) — and there `arg` is the *stripped* `showdir` suffix, not the
+    # dispatch argument. One parameter name, two meanings inside one class, which is
+    # [#157](https://github.com/aseeber/PyFiji/issues/157)'s defect from the other side.
+    assert "image" not in equals
+    handled = set(re.findall(r'arg == "([^"]+)"', PORT))
+    assert equals <= handled, f"unhandled ij1 arguments: {sorted(equals - handled)}"
+    assert 'arg.startsWith("showdir")' in JAVA
+    # And two of the nineteen reach no menu row, which is why they are transcribed as
+    # refusals rather than dropped — see the module docstring's last section.
+    rows = {arg for _, arg in executer.COMMANDS.values() if isinstance(arg, str)}
+    assert {"install", "missing"} & rows == set(), "neither is a registered argument"
+
+
+# ---------------------------------------------------------------------------
+# 2. Remove Slice Labels — the one built row with a digest to hit
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_remove_slice_labels_reproduces_both_of_fijis_cells(staged):
+    """**Every key the reference recorded, in its own order, as one string** — the same
+    comparison #145 made for its three rows.
+
+    One key on each specimen and it is `img.labels`, so this row's whole observable is the
+    label store. The two digests differ (`fd546989` / `a1a43b6f`) because the specimens have
+    17 and 16 slices, which is the *reason* the reference calls the row
+    specimen-dependent — and it is also `labels_digest`' null rule confirmed from the write
+    side: the after-values are `dstr` over `"|null"` repeated 17 and 16 times.
+    """
+    which, _ = staged
+    cell = ROWS["Remove Slice Labels"]["after_a" if which == "a" else "after_b"]
+    keys = [key for key, _ in cs.cell_keys(cell)]
+    assert keys == ["img.labels"], "the whole of this row's observable"
+    assert set(keys) <= set(cs.PRODUCED)
+    executer.run("Remove Slice Labels")
+    assert cs.observable(keys) == cell
+
+
+def test_the_null_rule_is_what_the_digest_confirms():
+    """The digest, derived rather than only matched — so a coincidence cannot pass.
+
+    `labels_digest` joins the labels with `|` and a Java `null` contributes the four
+    characters `null`. #57 confirmed that reading `Bat Cochlea Volume`'s committed value;
+    this is the same rule from the other end, on a stack whose labels were cleared by a row.
+    """
+    for which, n in (("a", 17), ("b", 16)):
+        cell = ROWS["Remove Slice Labels"][f"after_{which}"]
+        assert cell == f"img.labels={cs.dstr('|null' * n)}"
+
+
+def test_a_one_slice_image_clears_the_prop_and_a_stack_does_not(staged):
+    """`:166-167`'s `size==1` guard, which is the whole subtlety of a nine-line method.
+
+    A one-slice image's label is **derived** from the `Slice_Label` prop or from `Info`
+    (`ImagePlus.slice_label`), so clearing the array alone would let the derivation put it
+    straight back. Both directions are asserted, because a transcription that cleared the
+    prop unconditionally would pass a test that only looked at the single-plane case — and
+    on a stack the prop is not where the labels come from at all.
+    """
+    stack = IJ.get_image()
+    assert stack.stack_size() > 1, "the specimen, and it must be read before the substitution"
+    stack.set_prop("Slice_Label", "untouched")
+    simple_commands.SimpleCommands().remove_stack_labels()
+    assert stack.get_prop("Slice_Label") == "untouched", ":166 guards on size==1"
+    assert all(stack.slice_label(i) is None for i in range(1, stack.stack_size() + 1))
+
+    single = image_plus.ImagePlus.from_array("one.tif", np.array([[1, 2], [3, 4]], np.uint8))
+    single.set_prop("Slice_Label", "kept")
+    single.materialise_stack()
+    WindowManager.set_temp_current_image(single)
+    simple_commands.SimpleCommands().remove_stack_labels()
+    assert single.slice_label(1) is None, "and not re-derived from the prop"
+    assert single.get_prop("Slice_Label") is None                  # :167
+
+
+def test_a_written_none_is_not_the_same_as_no_label_store():
+    """`ImagePlus.set_slice_label`'s finding, and it is the reason the setter exists at all.
+
+    `slice_labels is None` means *this image has no store*, which sends `slice_label` to
+    `derived_slice_label`. So clearing the attribute instead of writing `None` into it would
+    let an `Info` string re-derive the label the caller just removed — asserted directly,
+    because the row-level test above would also pass on an image with no `Info`.
+    """
+    imp = image_plus.ImagePlus.from_array("info.tif", np.array([[1, 2], [3, 4]], np.uint8))
+    imp.info = "a DICOM tag dump"
+    imp.materialise_stack()
+    assert imp.slice_label(1) is not None, "derived from Info, ImagePlus.java:1778-1779"
+    imp.set_slice_label(None, 1)
+    assert imp.slice_labels == [None], "an explicit null, not an absent store"
+    assert imp.slice_label(1) is None
+    # And the silent bounds guard, `ImageStack.java:254` — a write past the end is ignored.
+    imp.set_slice_label("x", 2)
+    imp.set_slice_label("x", 0)
+    assert imp.slice_labels == [None]
+
+
+# ---------------------------------------------------------------------------
+# 3. The three empty cells, from both sides
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("label", IDENTITY_ARM)
+def test_the_three_empty_cells_really_are_empty(label):
+    """Read off the reference, so `IDENTITY_ARM` above is checked rather than trusted.
+
+    A re-measured reference that filled one of these — which is exactly what #148's option
+    (c) would do — fails here, and the failure points at the row whose evidence changed
+    rather than at a test that quietly stopped asserting anything.
+    """
+    row = ROWS[label]
+    assert (row["obs_a"], row["obs_b"]) == ("-", "-")
+    assert (row["after_a"], row["after_b"]) == ("-", "-")
+    assert row["outcome_a"] == row["outcome_b"] == "OK", "recorded as having run"
+    assert row["tier"] == "invariant"
+
+
+@pytest.mark.parametrize("label", IDENTITY_ARM)
+def test_accepting_every_default_moves_none_of_the_twenty_eight_keys(label, staged):
+    """The cell, asserted as a **difference of two 28-key readings** and not as `"-" == "-"`.
+
+    Under macro options `showDialog` disposes without showing and each `getNext*` reads its
+    default back (`generic_dialog.show_dialog`, `:1509-1512`) — which is the arm
+    `tools/command_effects.js` drove every row on, so this is the reference's own arm and not
+    a test convenience.
+
+    The pre-reading is asserted non-empty first. Without that, a precondition that failed to
+    build anything would make the comparison `"" == ""` and the test would pass having
+    watched nothing.
+    """
+    macro.set_options("")
+    before = whole_state()
+    assert len(before) > 200, "the precondition put real state in front of the row"
+    executer.run(label)
+    assert whole_state() == before
+
+
+def test_rename_writes_the_title_when_one_is_actually_typed(staged):
+    """`Rename...`'s other arm, and `img.title` is one of the 28 keys — so the identity above
+    is a real negative and not an unwatched one.
+
+    Two facts in one assertion, both from `:109` and `:112`: the field's default **is** the
+    current title, which is why the cell is empty, and `setNextString`'s value is what lands.
+    """
+    imp = IJ.get_image()
+    assert "img.title=" in cs.observable(["img.title"])
+    macro.set_options("title=[a new name]")
+    executer.run("Rename...")
+    assert imp.title == "a new name"
+    assert cs.observable(["img.title"]) == "img.title=a new name"
+
+
+def test_set_label_writes_clears_and_declines_on_three_different_inputs(staged):
+    """`:150-152`, all three arms, because the middle one is why the cell is empty.
+
+        if (label2!=null && !label2.equals(label)) {   // unchanged -> nothing happens
+            if (label2.length()==0) label2 = null;     // cleared  -> an explicit null
+            ...
+
+    The unchanged case is *not* the dialog being cancelled: the dialog was accepted and the
+    value was the same, which is a different arm reaching the same empty cell. And the empty
+    string is the one place `Set Label...` does `Remove Slice Labels`' job — through a
+    different path, which is the only overlap between two rows of this class.
+    """
+    imp = IJ.get_image()
+    n = imp.current_slice
+    imp.set_slice_label("original", n)
+
+    macro.set_options("label=changed")
+    executer.run("Set Label...")
+    assert (imp.slice_label(n), imp.get_prop("Slice_Label")) == ("changed", "changed")
+
+    macro.set_options("label=changed")                             # the same value again
+    imp.set_prop("Slice_Label", "sentinel")
+    executer.run("Set Label...")
+    assert imp.get_prop("Slice_Label") == "sentinel", ":150 declined the write"
+
+    # **`label=[]` and not `""`.** An empty options string does not clear the field: with no
+    # `label=` key at all `Macro.getValue` returns the *default*, which is the current label,
+    # and the write is declined again. `[...]` quoting is counted rather than matched
+    # (`macro.get_value` rule 3), so an empty bracket pair is the only spelling of an empty
+    # value — and getting this wrong is how the third arm silently became a second copy of
+    # the second.
+    macro.set_options("label=[]")                                  # the field cleared
+    executer.run("Set Label...")
+    assert (imp.slice_label(n), imp.get_prop("Slice_Label")) == (None, None)   # :151-152
+
+
+def test_resets_default_choice_is_the_one_the_reference_measured(staged):
+    """`Reset...`'s three-way switch, and the static that decides which one opens.
+
+    `choices[choiceIndex]` (`:73`) with `choiceIndex` starting at 0 is `Locked Image`, so the
+    arm the reference recorded is `unlock()` on an unlocked image — the quiet path, whose
+    only effect is a status line the instrument does not watch. And `:76` writes the static,
+    so the dialog reopens on the last choice: asserted, because a per-instance copy would
+    make every click default to `Locked Image` and nothing about the cell would say so.
+    """
+    assert simple_commands.CHOICES[0] == "Locked Image"
+    assert simple_commands.choice_index == 0
+    macro.set_options("reset=[Undo Buffer]")
+    executer.run("Reset...")
+    assert simple_commands.choice_index == 2, ":76 is a write to a static"
+    assert undo.Undo.what == undo.NOTHING, ":102 emptied the slot"
+    assert IJ.statuses[-1] == "Undo reset"
+
+
+def test_unlock_beeps_only_when_a_lock_was_really_broken(staged):
+    """`:86-92`, and the naming is inverted from what it looks like.
+
+    `lockSilently` **takes** the lock and returns whether it got it, so `wasUnlocked == true`
+    means *the image was free and there was nothing to unlock* — the quiet arm, and the one
+    the reference measured. The beep fires on the **failure** to poll, i.e. when a lock
+    really was broken, and that arm needs a lock held by another thread to reach.
+
+    `imp.unlock()` at `:93` runs either way, which is what makes the row work: on the loud arm
+    it releases somebody else's lock, and `ImagePlus.unlock`'s wrong-thread rule allows that
+    on purpose.
+    """
+    imp = IJ.get_image()
+    before = IJ.beeps
+    macro.set_options("reset=[Locked Image]")
+    executer.run("Reset...")
+    assert IJ.beeps == before, "the quiet arm: nothing was locked"
+    assert IJ.statuses[-1].endswith('is not locked')               # :88
+
+    held = threading.Thread(target=imp.lock_silently)
+    held.start()
+    held.join()
+    assert imp.locked, "locked by a thread that has gone away"
+    macro.set_options("reset=[Locked Image]")
+    executer.run("Reset...")
+    assert IJ.beeps == before + 1                                  # :91
+    assert IJ.statuses[-1].endswith('is now unlocked')             # :90
+    assert not imp.locked, ":93 released it"
+
+
+def test_the_clipboard_choice_refuses_by_name_inside_a_working_row(staged):
+    """One of three dialog choices refuses, which is `image_math.py`'s shape one level down.
+
+    `ImagePlus.resetClipboard` has nothing to reset: `Edit ▸ Copy` and `Edit ▸ Paste` are
+    unbuilt and `clip` is one of the thirteen keys `PRODUCED` deliberately cannot answer. The
+    row is still in `BUILT_LABELS` because a click runs and the *default* choice works —
+    ADR 0018's rule is that a refusal is named, not that a row is all or nothing.
+    """
+    macro.set_options("reset=Clipboard")
+    with pytest.raises(NotTranscribed, match="PyFiji has no clipboard"):
+        simple_commands.SimpleCommands().run("reset")
+    assert "clip" not in cs.PRODUCED, "so the arm could not be asserted even if built"
+
+
+# ---------------------------------------------------------------------------
+# 4. The twenty that refuse, and the two that are not identity arms
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("label", sorted(
+    l for l, m in simple_commands.MENU_GAPS.items()
+    if m == simple_commands.SHOW_DIRECTORY_GAP))
+def test_all_seven_show_folder_rows_stop_at_the_launcher(label):
+    """The one method in this class that more than one row reaches.
+
+    #142 measured `SimpleCommands`' other 251 cross-group row pairs and **none** shares a
+    method: every other arm is its own `else if` calling its own helper. So the class that
+    looked like the worst tangle in the backlog is, at the level of the code, seven rows and
+    one 44-line method — and they share a mechanism ticket because they share an arm.
+    """
+    factory, mechanism = executer.COMMANDS[label]
+    assert mechanism == simple_commands.SHOW_DIRECTORY_GAP
+    assert "issues/158" in mechanism, "the mechanism ticket, by name"
+    with pytest.raises(NotTranscribed, match="Desktop.open"):
+        factory().run(mechanism)
+
+
+@pytest.mark.parametrize("arm,extra", [("home", "'home'"), ("image", "unsaved image"),
+                                       ("temp", "'temp'")])
+def test_the_three_unbuilt_directory_arms_name_both_gaps(arm, extra):
+    """A row waiting on two mechanisms that names one has told the reader a true thing and a
+    misleading one.
+
+    `arg.toLowerCase()` at `:221` is applied to the **stripped** argument, so `showdirImageJ`
+    asks `IJ.getDir("imagej")` — an arm #46 built — and `showdirHome` asks for `"home"`, one
+    of the ten `ij.get_directory` refuses. Both halves stop in the same place, so all seven
+    rows name the launcher and these three name the directory arm as well.
+    """
+    with pytest.raises(NotTranscribed) as raised:
+        simple_commands.SimpleCommands().run("showdir" + arm.capitalize())
+    assert "IJ.getDirectory" in str(raised.value)
+    assert arm in str(raised.value)
+
+
+@pytest.mark.parametrize("arm,outcome", [("imagej", "launcher"), ("luts", "no folder"),
+                                         ("macros", "no name"), ("plugins", "no name")])
+def test_the_four_built_directory_arms_have_three_different_outcomes(arm, outcome):
+    """The other half of the split, and measuring it found something a reading would not.
+
+    **A built `IJ.getDirectory` arm is not the same as a folder that exists**, and these four
+    give *three* answers in PyFiji's own tree:
+
+    * `imagej` names `F:/PyFiji/`, which exists, so the row reaches the launcher — the only
+      one of the seven that gets that far today.
+    * `luts` names `<imagej>/luts/`, which does not exist, so it stops at `:233-236`.
+    * `macros` and `plugins` return **`None`** — `Menus.getPlugInsPath()` found no tree — so
+      they stop at `:229-231`, a *different* `IJ.error("Folder not found: ")` line four lines
+      up. Two spellings of one message that a reader merges and a caller cannot.
+
+    That is why `MENU_GAPS` names the launcher for all seven rather than trying to be clever
+    per row: which of the three a row hits depends on the installation in front of it, and
+    naming the folder would make the refusal a statement about this machine.
+
+    The claim the test actually holds is the invariant one: **no built arm ever names
+    `IJ.getDirectory`**, because for these four it really is built.
+    """
+    commands = simple_commands.SimpleCommands()
+    if outcome == "launcher":
+        with pytest.raises(NotTranscribed) as raised:
+            commands.run("showdir" + arm)
+        assert "Desktop.open" in str(raised.value)
+        assert "IJ.getDirectory" not in str(raised.value)
+        return
+    before = len(IJ.logs)
+    commands.run("showdir" + arm)                       # :231 or :236 — returns, no raise
+    assert IJ.logs[before:] == [f"<<error>> Folder not found: {arm}"]
+
+
+def test_measure_stack_has_one_built_arm_and_refuses_at_the_other(staged):
+    """`:268-272`, and the built arm is the row's own failure notice — which is why the row
+    still refuses.
+
+    A row whose only working path is *"Image is locked"* is not a working row, so
+    `Measure Stack...` is in `MENU_GAPS`. The locked arm is transcribed and asserted anyway,
+    so that the day the interpreter lands it is already here.
+    """
+    imp = IJ.get_image()
+    with pytest.raises(NotTranscribed, match="ij.macro.Interpreter"):
+        simple_commands.SimpleCommands().run("measure")             # :272
+    held = threading.Thread(target=imp.lock_silently)
+    held.start()
+    held.join()
+    before = IJ.beeps
+    simple_commands.SimpleCommands().run("measure")                 # :269-270, no raise
+    assert IJ.beeps == before + 1
+    assert IJ.statuses[-1].startswith("Image is locked")
+    imp.unlock()
+
+
+def test_two_arms_are_reachable_from_a_macro_and_from_no_menu_row():
+    """`install` and `missing` — transcribed because dropping them would make `run`'s chain
+    disagree with ij1's for an argument a script can still pass.
+
+    `install` is `Help ▸ Installation...` in stock ImageJ and Fiji's `IJ_Props.txt` does not
+    carry it; `missing` is a macOS notice `ImageJ.java` raises by hand. Neither is one of the
+    24 rows, and both answer.
+    """
+    for arg, mechanism in (("install", "BrowserLauncher"), ("missing", "modal message box")):
+        with pytest.raises(NotTranscribed, match=re.escape(mechanism)):
+            simple_commands.SimpleCommands().run(arg)
+    assert simple_commands.ABOUT_PLUGINS_MESSAGE.endswith("/plugins/jar-demo.html")
+    # `"\n \n"` is ij1's paragraph spacing in an AWT message box (`:133`), kept verbatim.
+    assert "\n \n" in simple_commands.ABOUT_PLUGINS_MESSAGE
+
+
+def test_an_unknown_argument_does_nothing_and_does_not_raise(staged):
+    """`:61` — ij1's chain has no `else`, so an argument outside the table falls off the end.
+
+    Transcribed as that rather than as an error, which is `image_math.run`'s precedent:
+    `Executer` reaching this class with an argument outside the table would mean the command
+    table was wrong, and a silent no-op is what ij1 would do with it.
+    """
+    before = whole_state()
+    simple_commands.SimpleCommands().run("not-an-argument")
+    assert whole_state() == before
+
+
+def test_open_as_panel_is_the_trap_the_reference_caught(staged):
+    """Two of three lines are one `prefs.set` call each, and writing them would be **wrong**.
+
+    `:189` writes `Control_Panel.@Main` as `"51 22 92 426"` and the reference recorded the
+    pref ending at `51 22 136 426` — width **136**. The Control Panel window opened, resized
+    itself and wrote the value back, so reproducing the cell means reproducing the window and
+    the two visible cheap lines produce a value Fiji never leaves behind.
+
+    Asserted off the reference cell, because this is the kind of claim that reads as a review
+    opinion until a measurement decides it.
+    """
+    cell = ROWS["Open as Panel"]["obs_a"]
+    assert "51 22 92 426" in JAVA                                  # what the method writes
+    assert "51 22 136 426" in cell                                 # what Fiji leaves behind
+    assert "51 22 92 426" not in cell
+    with pytest.raises(NotTranscribed, match="ControlPanel"):
+        simple_commands.SimpleCommands().run("opencp")
+
+
+def test_the_empty_cells_of_the_refusing_rows_have_two_more_reasons(staged):
+    """#148's question needs five reasons, not one, and this class has all five.
+
+    Three are the identity arms above. The other two are in rows that refuse, and both are
+    **instrument gaps** rather than inertness:
+
+    * `Fonts...` starts a `Thread` (`:65-68`) and returns, so the reference sampled before
+      the new thread registered a window. The instrument *can* see non-image windows — `wins`
+      is one of its keys and `Table...` and `Interactive Interpreter...` both record one
+      appearing — so the empty cell is the race and not the blindness.
+    * `Search...` ran a macro for 1755 ms and 1885 ms, by far the slowest of the 24, and left
+      nothing any watched key can see.
+
+    Held as an assertion rather than a paragraph because the *contrast* is the evidence: two
+    rows of this class do put a window in `wins` and two do not.
+    """
+    assert ROWS["Fonts..."]["obs_a"] == "-"
+    assert "Thread" in JAVA.split("private synchronized void showFonts")[1][:200]
+    assert "wins=" in ROWS["Table... "]["obs_a"]
+    assert "wins=" in ROWS["Interactive Interpreter..."]["obs_a"]
+    assert int(ROWS["Search..."]["ms_a"]) > 1000
+    assert ROWS["Search..."]["obs_a"] == "-"

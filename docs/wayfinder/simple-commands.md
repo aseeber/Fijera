@@ -1,0 +1,207 @@
+# `SimpleCommands`: one class, 24 rows, and four that could run — #147
+
+**[SimpleCommands as one owned module: 24 rows, 12 submenus, both tiers](https://github.com/aseeber/PyFiji/issues/147)**,
+the largest ticket in [#142](https://github.com/aseeber/PyFiji/issues/142)'s 106-ticket queue and
+the worst tangle in the backlog: 24 unbuilt rows across twelve submenu paths and both evidence
+tiers, tying 14 backlog groups together and generating **91 of the 147 shared-class group pairs**
+in the whole graph.
+
+Read `src/pyfiji/ij1/simple_commands.py` and `tests/test_simple_commands.py`; this is the part
+that does not belong in either.
+
+## 1. The answer, and the size of it
+
+**Four rows run. Twenty refuse by naming a mechanism. The class stays in the backlog.**
+
+| | before | after |
+| --- | --- | --- |
+| rows that run (`--pane pyfiji`) | 55 | **59** |
+| `NotBuilt` | 358 | 334 |
+| `NeedsMechanism` | **1** | **21** |
+| the backlog | 370 | 366 |
+| total shared-class group pairs | 147 | **123** |
+| pairs `SimpleCommands` generates | **91** | **66** |
+| groups it spans | 14 | 12 |
+
+The four are `Image ▸ Rename...` (and the ROI popup's row), `Image ▸ Stacks ▸ Tools  ▸ Set
+Label...`, `Image ▸ Stacks ▸ Tools  ▸ Remove Slice Labels`, and `Plugins ▸ Utilities ▸ Reset...`.
+
+## 2. Two of this ticket's six acceptance criteria could not be met, and not because of a choice made here
+
+The ticket asked that `--pane tickets --check` still exit 0 **and the ticket's own line disappear
+from the queue**, and that `--pane backlog` show the 91 group pairs gone. Neither is achievable,
+and the reason is structural rather than a judgement:
+
+> **A refused row stays in the backlog.** `command_survey.is_built` returns `False` for every one
+> of ADR 0018's three refusal classes, so a row lifted from `NotBuilt` to `NeedsMechanism` has
+> changed *bucket* inside `BACKLOG`, not left it. `--pane tickets`' line for a class is its
+> backlog rows, and the pairs are edges between groups holding a backlog row.
+
+So the line would only disappear if all 24 rows **ran**, which needs eight mechanisms — and the
+same ticket says, correctly, *"Mechanisms are refused, never built."* The two criteria are
+therefore in contradiction with the ticket's own scope, and the honest reading is that they
+conflated two different things:
+
+* **owned** — no row answers `NotBuilt` with this class's name; the module is the single place
+  every one of the 24 is accounted for. **Delivered, for all 24.**
+* **out of the backlog** — the row does its job. **Delivered for four.**
+
+And the survey is right to keep the twenty. Map #140's Destination is *"each row either works, or
+refuses with a named, cited ruling that says why no faithful form exists"* — and
+`NeedsMechanism` says *not built yet*, which is not that ruling. A `NeedsMechanism` row is
+honest, useful, and still owed.
+
+The generalisation is worth stating because the next 78 class tickets will hit it: **on a class
+whose arms reach out of the class, "one owned module" and "one fewer ticket in the queue" are
+different deliverables, and the ticket template should ask for the first.**
+
+## 3. What decides whether a row runs is not the arm — it is what the arm reaches for
+
+Every arm in this file is short. The longest is 44 lines and most are under ten; the whole class
+is 276 lines for 24 rows. Line count predicts nothing here:
+
+| rows | reaches | arms |
+| --: | --- | --- |
+| 4 | nothing PyFiji lacks | `rename`, `set`, `remove`, `reset` |
+| 7 | `Desktop.open` on a directory | `showdir*` |
+| 4 | `IJ.runMacroFile` — the macro language | `display`, `invert`, `search`, `measure` |
+| 4 | a live `ResultsTable` and its window | `import`, `table`, `itor`, `rtoi` |
+| 2 | a non-image top-level window | `fonts`, `interactive` |
+| 1 | `IJ.showMessage` — a modal message box | `about` |
+| 1 | `ij.plugin.ControlPanel`'s tree window | `opencp` |
+| 1 | the toolbar's macro-tool slots | `magic` |
+
+**`SimpleCommands` is not a command, it is a lobby.** Its javadoc claims three commands; it is a
+dispatch table whose twenty arms belong to eight different subsystems, four of which PyFiji has
+and four of which it does not. The four rows that run are exactly the four whose whole behaviour
+stays inside an `ImagePlus`.
+
+That is the finding a ticket author most needs from this session, because it inverts the obvious
+sizing heuristic. **A class ticket's cost is not its line count and not its row count — it is the
+number of distinct subsystems its arms touch**, which is invisible from the menu, invisible from
+the backlog table, and readable in about ten minutes from the `else if` chain.
+
+## 4. Paying the biggest mechanism leaves thirteen of twenty rows where they are
+
+The twenty gaps carry **fourteen distinct sentences** across **eight** mechanisms.
+[#158](https://github.com/aseeber/PyFiji/issues/158) — the detached-process launcher — is the
+largest single one at seven rows. Paying it leaves **thirteen** of the twenty exactly as they are.
+
+This is ADR 0014's own prediction, measurable for the first time on a class this size:
+*"the queue behind a mechanism does not empty, it re-forms behind the next one."* Its #106
+addendum measured `PlugInFilterRunner` unblocking 105 rows and producing **one** working row. The
+same shape, on one class: 20 rows, one mechanism paid, 13 still waiting. It is the argument for
+[#150](https://github.com/aseeber/PyFiji/issues/150)'s framing — a mechanism is worth ranking by
+the rows it *finishes*, not by the rows it touches.
+
+## 5. Five reasons an empty cell is empty, all five in this one class
+
+Three of the four working rows recorded **no observable at all** on either specimen. They are
+three of the 65 rows [#148](https://github.com/aseeber/PyFiji/issues/148) is about, and this class
+turns out to hold five distinct causes — which is the fact a single per-ticket rule would flatten.
+
+1. **`Rename...` — the identity arm, accepted.** The title field defaults to `imp.getTitle()`
+   (`:109`), so accepting it writes the title onto itself. `img.title` **is** one of the 28 keys
+   the instrument watches, so the empty cell is a real negative.
+2. **`Set Label...` — the identity arm, declined.** `:150`'s `!label2.equals(label)` fails, so
+   *none* of the three writes happens. Not the dialog being cancelled: the dialog was accepted
+   and the value was unchanged. Same empty cell, different arm.
+3. **`Reset...` — the identity arm, in a different shape.** `choices[0]` is `Locked Image`, and
+   `unlock()` on an image that was not locked is `showStatus` and nothing else. The status bar is
+   not a watched key.
+4. **`Fonts...` — a sampling race.** `showFonts` starts a `Thread` and returns (`:65-68`), so the
+   reference sampled before the new thread registered a window. The instrument *can* see
+   non-image windows — `Table...` and `Interactive Interpreter...` both record one appearing in
+   `wins` — so this is the race, not blindness. **An instrument gap.**
+5. **`Search...` — work inside an unwatched subsystem.** 1755 ms and 1885 ms, by far the slowest
+   of the 24, and nothing any watched key can see. **A second instrument gap, with a different
+   cause from the fourth.**
+
+Reasons 1–3 are #144's fork arriving from the other direction: an invariant cell is one arm of
+two, and here the arm it proves is the *identity*. Reasons 4 and 5 are the fifteenth caution
+exactly — absence of evidence, not evidence of inertness.
+
+**What this suggests for #148, offered as evidence and not as a ruling:** the triage line has to
+distinguish *identity arm* from *instrument gap*, because the discharge is different. An identity
+arm needs the **other** arm asserted (against the source, since no cell exists for it), which is
+cheap and is what this ticket did. An instrument gap needs the instrument, which is #156's
+territory. A rule that asked for "a named second instrument" per row would over-charge the first
+three and under-specify the last two.
+
+## 6. Two things that only measuring found
+
+**A built `IJ.getDirectory` arm is not the same as a folder that exists.** `showDirectory`
+lowercases the *stripped* argument (`:221`), so `showdirImageJ` asks for `"imagej"` — an arm #46
+built — and `showdirHome` asks for `"home"`, one of the ten `ij.get_directory` refuses. Four of
+the seven land on built arms, and those four give **three** different outcomes in PyFiji's own
+tree:
+
+| arm | `ij.get_directory` | outcome |
+| --- | --- | --- |
+| `imagej` | `F:/PyFiji/` | exists → reaches the launcher |
+| `luts` | `F:/PyFiji/luts/` | no such folder → stops at `:233-236` |
+| `macros` | **`None`** | no such name → stops at `:229-231` |
+| `plugins` | **`None`** | no such name → stops at `:229-231` |
+
+So exactly **one** of the seven rows gets as far as the mechanism today, and which one depends on
+the installation in front of it. `showDirectory` has *two* `IJ.error("Folder not found: ")` lines
+four apart, which a reader merges and a caller cannot. That is why all seven name the launcher
+rather than trying to be per-row clever about a folder: a refusal that named the folder would be
+a statement about this machine.
+
+**`Open as Panel` looks half-built for free and the two visible lines are wrong.** `:189-190` are
+two `Prefs.set` calls and `prefs.set` is built, so two of the arm's three lines are one call each.
+The reference is what says no: the cell records `Control_Panel.@Main` ending at `51 22 136 426` —
+width **136** — where the method writes `"51 22 92 426"`. The Control Panel window opened, resized
+itself and wrote the pref back. Reproducing the *cell* means reproducing the window, and writing
+the two literals would leave a value Fiji never leaves behind.
+
+That is `CONTEXT.md`'s caution about a line credited with a mechanism it does not implement,
+arriving as a **measurement** rather than as a review comment — which is the version that
+settles it. Asserted in `test_open_as_panel_is_the_trap_the_reference_caught`, off both the Java
+and the cell.
+
+## 7. `arg` means two different things inside one class
+
+`showDirectory`'s parameter is also called `arg`, and it holds the **stripped** `showdir` suffix.
+So `arg.equals("image")` appears three times in this file with two meanings: once in `run`'s
+dispatch chain for no row at all, and twice inside `showDirectory` (`:224`, `:238`) for
+`File ▸ Show Folder ▸ Image`.
+
+The first draft of `test_the_dispatch_answers_every_argument_ij1s_own_chain_does` searched the
+whole file and found **twenty** equality arms where `run` has nineteen. The test now slices `run`'s
+body and asserts `"image" not in equals`, so the confusion is pinned rather than avoided.
+
+This is [#157](https://github.com/aseeber/PyFiji/issues/157) from the other side.
+`tools/macro_fork.py`'s `_ARG_TEST` hardcodes the dispatch parameter's *name* as `arg`, and
+`ij/plugin/Commands.java` calls its `cmd` — so that class read as having no argument gate. Here
+the name is right and the *meaning* is not. Two failure modes of the same assumption, in two
+classes, found two tickets apart.
+
+## 8. Also in this ticket
+
+* **`ImagePlus.set_slice_label(label, n)`** — the setter beside `slice_label`, transcribing
+  `ImageStack.java:253-256`'s **silent** bounds guard (the getter four lines away raises; the
+  setter does not). Its finding: **a written `None` is stored, and that is not the same as no
+  label store.** `slice_labels is None` sends `slice_label` to `derived_slice_label`, so clearing
+  the attribute instead of writing `None` into it would let a one-slice image's `Info` re-derive
+  the label `Remove Slice Labels` just removed.
+* **`claim_audit`'s deferral ceiling, 51 → 52.** Its own advice — *"name the ticket in the
+  sentence"* — cannot lower the `#N's question` category, because the regex requires a `#\d` and
+  so every candidate has already named one. The bound moved with the reason recorded beside it,
+  which is the first time that census has been exercised.
+* **A ten-mutant hand pass, 10/10 killed**, over `:150`, `:151-152`, `:166`, `:87`, `:93`, `:76`,
+  `:221`, `:55`, the bounds guard and the written-`None` rule.
+
+## 9. Verification
+
+```
+python tools/command_survey.py --pane tickets --check
+python -m pytest tests/test_simple_commands.py
+```
+
+39 tests. The whole-cell comparison for `Remove Slice Labels` runs on both specimens and matches
+the committed digests exactly; the digests are also **derived** (`dstr("|null" * 17)` and
+`* 16`) so a coincidence cannot pass. The three empty cells are asserted as a difference of two
+28-key readings, with the pre-reading asserted non-empty first — without that the comparison
+would be `"" == ""` and would have watched nothing.
