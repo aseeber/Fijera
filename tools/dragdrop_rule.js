@@ -24,8 +24,7 @@
 // the boundary comes out at the same `loc.x` for both, the width term cannot be the
 // component's own.
 //
-// Run:  ImageJ-win64.exe -- --allow-multiple --run tools/dragdrop_rule.js
-
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/dragdrop_rule.js
 var IJ      = Java.type("ij.IJ");
 var Toolbar = Java.type("ij.gui.Toolbar");
 var DropTarget = Java.type("java.awt.dnd.DropTarget");

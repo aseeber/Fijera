@@ -1,8 +1,7 @@
 // What the team's own Fiji makes of the slice's own files.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/slice_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/slice_reference.js
 //
 // Writes `build/slice-reference/slice-reference.tsv`, which `tools/slice_survey.py`
 // reads back and compares against every importable pure-Python reader. Findings in

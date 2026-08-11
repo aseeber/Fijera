@@ -12,8 +12,7 @@
 // own bar does, then an ij1 command is not a task in Fiji's sense, and PyFiji
 // lighting the monitor for one would be invention rather than fidelity.
 //
-// Run:  ImageJ-win64.exe -- --allow-multiple --run tools/taskmonitor.js
-
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/taskmonitor.js
 var IJ         = Java.type("ij.IJ");
 var WindowManager = Java.type("ij.WindowManager");
 var Window     = Java.type("java.awt.Window");

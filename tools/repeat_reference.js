@@ -1,6 +1,6 @@
 // What a click on `Process > Repeat Command` actually resolves to, in the team's own Fiji.
 //
-//     ImageJ-win64.exe -- --allow-multiple --run F:/PyFiji/tools/repeat_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/repeat_reference.js
 //
 // Written for PyFiji issue #113 -- the map's one silent row. The claim under test is a
 // *source read* this repo has stated three times and, on this reading, stated wrongly:

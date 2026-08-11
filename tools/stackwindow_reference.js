@@ -4,8 +4,7 @@
 // source can give -- what Fiji injects into `Image > Stacks`.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/stackwindow_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/stackwindow_reference.js
 //
 // Writes into `build/stackwin-reference/`. Findings in
 // `docs/wayfinder/stack-window.md` (#36).

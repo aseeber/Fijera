@@ -2,8 +2,7 @@
 // eight rows — and which image a click on one of them acts on.
 //
 // Run inside Fiji (docs/agents/measuring.md technique 1):
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//       --run F:/PyFiji/tools/roi_popup_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/roi_popup_reference.js
 //
 // WHY THIS IS NOT AN ARM OF `command_inventory.js`
 //

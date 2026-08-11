@@ -2,8 +2,7 @@
 // *sequence*, not the format, and the submenu the row lives in.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/import_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/import_reference.js
 //
 // Writes five files into `build/import-reference/`, which
 // `tools/import_survey.py` reads back. Findings in

@@ -1,7 +1,6 @@
 """Reads back what Fiji recorded about the import and the six projections.
 
-    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-        --run tools/zproject_reference.js
+    .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/zproject_reference.js
     python tools/zproject_survey.py --check
 
 `tools/zproject_reference.js` records what the team's Fiji makes of importing the

@@ -19,8 +19,7 @@
 // The experiment separates them: write a NON-empty string and re-read it after a
 // delay. Under A it survives; under B it is overwritten too.
 //
-// Run:  ImageJ-win64.exe -- --allow-multiple --run tools/dragdrop_status.js
-
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/dragdrop_status.js
 var IJ      = Java.type("ij.IJ");
 var ImageJClass = Java.type("ij.ImageJ");
 var Thread  = Java.type("java.lang.Thread");

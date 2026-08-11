@@ -1,7 +1,6 @@
 """What the team's Fiji has, what backs each row, and where PyFiji stands against it.
 
-    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-        --run tools/command_inventory.js
+    .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/command_inventory.js
     python tools/command_survey.py
     python tools/command_survey.py --check
 

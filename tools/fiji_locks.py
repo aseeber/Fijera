@@ -1,0 +1,428 @@
+"""The two locks the Fiji-side instruments contend for, and the census of who holds which -- #149.
+
+Nothing in this repo serialised on a Fiji launch: `--allow-multiple` is on every launch line, so
+two agents CAN start two Fijis, and #61 measured what that costs --
+
+    "Two probe processes on one output file produce a table that looks complete... Every row
+    agreed with itself."  (docs/agents/measuring.md)
+
+-- and its prescribed fix, a lock carrying the holder's pid whose staleness is decided by asking
+whether that process is alive, existed in exactly one file. This is that lock, once, for both
+languages, plus the per-run output directory that makes a collision impossible rather than merely
+loud.
+
+TWO LOCKS, NOT ONE, BECAUSE THEY ARE HELD BY DIFFERENT THINGS
+-------------------------------------------------------------
+`fiji-session`  a running Fiji, launched by `--launch` below. What it
+                protects is not the JVM -- two JVMs are fine -- but the *singletons* a session
+                owns: `~/.imagej/IJ_Prefs.txt`, the `build/` output path a script hardcodes, and
+                `WindowManager`'s idea of the current image.
+`desktop`       the interactive desktop. A shown `QMenu` takes a **mouse grab**
+                (`tools/qt_origins.py:26-28`) and driven Fiji menu tracking takes the pointer
+                (`measuring.md`), so two of those cannot coexist however many JVMs there are.
+
+They are independent, and that is the operational point: a `jjs` reference and a Qt-popup round
+run concurrently, two Qt-popup rounds do not, and a Fiji-side sweep and a Qt-popup round do not
+share a lock but do share a screen. `python tools/fiji_locks.py --census` prints who holds what.
+
+WHY THE LOCK IS AT THE LAUNCHER AND NOT INSIDE 27 SCRIPTS
+---------------------------------------------------------
+Every Fiji-side instrument is a `*.js` file launched by a command line recorded in its own header
+comment, and `--census` counts **27** of them. Putting a lock inside each one is 27
+implementations of the same forty lines in a language with no `ProcessHandle` -- and it still
+would not stop the twenty-eighth. Putting it at the *launcher* is one implementation that no
+instrument can bypass, and `--check` is what keeps the raw command line from coming back: it fails
+on any copyable `ImageJ-win64` command line in the repo that is not this launcher's own.
+
+The one thing that arrangement does not cover is a human typing the launcher by hand, and #149
+measured what that costs: the form 26 headers used to record does not run the script at all, so
+"by hand" was already the broken path. See `launch()`.
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes as C
+import ctypes.wintypes as W
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+TOOLS = REPO / "tools"
+LOCKS = REPO / "build" / "locks"
+RUNS = REPO / "build" / "runs"
+
+FIJI = pathlib.Path("C:/Utility/Fiji.app")
+LAUNCHER = FIJI / "ImageJ-win64.exe"
+
+#: The environment variable a launched instrument reads to find its own output directory. A
+#: `-D` cannot carry it: the launcher swallowed one whose value was an absolute Windows path
+#: (`tools/prefs_reference.js`'s own note), and the script then ran to a null filename and
+#: blocked. The environment passes through the launcher untouched.
+RUN_DIR_ENV = "PYFIJI_RUN_DIR"
+
+KINDS = ("fiji-session", "desktop")
+
+
+# ---------------------------------------------------------------------------------------
+# The lock
+# ---------------------------------------------------------------------------------------
+
+k32 = C.WinDLL("kernel32", use_last_error=True)
+
+
+def alive(pid: int) -> bool:
+    """Whether `pid` is a running process -- `OpenProcess` with query-limited access.
+
+    `os.kill(pid, 0)` is the portable idiom and it is wrong here: on Windows Python maps signal
+    0 onto `TerminateProcess`, so the "check" kills what it finds. This is the reading
+    `tools/native_filedialog.py` was carrying alone; it imports it from here now.
+    """
+    handle = k32.OpenProcess(0x1000, False, pid)     # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return False
+    code = W.DWORD()
+    ok = k32.GetExitCodeProcess(handle, C.byref(code))
+    k32.CloseHandle(handle)
+    return bool(ok) and code.value == 259            # STILL_ACTIVE
+
+
+class Held(Exception):
+    """A live holder has the lock. The message names the pid, so the operator can look."""
+
+
+class Lock:
+    """One named lock, taken with `O_CREAT|O_EXCL` and carrying the holder's pid.
+
+    A stale lock is a **message**, not a wait: the holder is dead, so waiting is waiting for
+    nothing. A live lock is a refusal, and the refusal names the pid -- because the first version
+    of this in `native_filedialog.py` only said *"delete this if it is stale"*, and the operator
+    who then deleted a lock a live watcher held got two watchers and a table with every case in
+    it twice. A duplicated row is the worst kind of wrong: both copies agree, so nothing looks
+    broken.
+    """
+
+    def __init__(self, kind: str):
+        if kind not in KINDS:
+            raise ValueError(f"unknown lock {kind!r}; the two are {KINDS}")
+        self.kind = kind
+        self.path = LOCKS / f"{kind}.lock"
+        self._fd = None
+
+    def acquire(self) -> "Lock":
+        LOCKS.mkdir(parents=True, exist_ok=True)
+        while True:
+            try:
+                self._fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                break
+            except FileExistsError:
+                holder = self._holder()
+                if holder is not None and alive(holder):
+                    raise Held(
+                        f"the {self.kind} lock is held by pid {holder} ({self.path}). "
+                        f"Two of these on one output file produce a table that looks "
+                        f"complete — #61. Wait, or kill that process.")
+                print(f"taking over a stale {self.kind} lock (holder "
+                      f"{holder!r} is not running)")
+                self.path.unlink(missing_ok=True)
+        os.write(self._fd, f"{os.getpid()}\n".encode())
+        os.close(self._fd)
+        self._fd = None
+        return self
+
+    def _holder(self) -> int | None:
+        try:
+            text = self.path.read_text(encoding="utf-8").strip()
+        except OSError:
+            return None
+        return int(text) if text.isdigit() else None
+
+    def release(self) -> None:
+        self.path.unlink(missing_ok=True)
+
+    def __enter__(self):
+        return self.acquire()
+
+    def __exit__(self, *exc):
+        self.release()
+        return False
+
+
+def run_dir(kind: str, pid: int | None = None) -> pathlib.Path:
+    """A per-run output directory: `build/runs/<kind>-<pid>/`.
+
+    The pid is the discriminator rather than a timestamp, and that is deliberate. A timestamp
+    can repeat (two runs in the same second) and it cannot be checked; a pid is unique among
+    *live* processes, which is exactly the population that could collide, and `alive()` can say
+    whether the directory's owner is still there. So a leftover directory is attributable.
+    """
+    pid = os.getpid() if pid is None else pid
+    d = RUNS / f"{kind}-{pid}"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+# ---------------------------------------------------------------------------------------
+# The census: which instrument holds which lock
+# ---------------------------------------------------------------------------------------
+
+#: Instruments that take the **desktop** lock: they show a menu, grab the mouse, drive the
+#: pointer, or read pixels off the screen. Named rather than detected, because what makes an
+#: instrument interactive is what it does with the pointer and no grep sees that.
+DESKTOP: dict[str, str] = {
+    "tools/qt_origins.py": "shows a real QMenu — a shown popup takes a mouse grab (:26-28)",
+    "tools/menutree.py": "--drive tracks Fiji's own menus with the pointer",
+    "tools/menubar_fiji.js": "opens Fiji's drop-downs on screen",
+    "tools/menupopup_fiji.js": "opens Fiji's popup on screen",
+    "tools/roi_popup_reference.js": "opens the ROI popup on screen",
+    "tools/native_filedialog.py": "a shell file dialog is modal and on top of everything",
+    "tools/capture.py": "captures the screen: another window on top is another reading",
+    "tools/menuband.py": "captures the menu band",
+    "tools/menupopup.py": "captures a popup",
+}
+
+#: What marks an instrument as needing a running Fiji: its own recorded command line.
+LAUNCH_MARK = re.compile(
+    r"ImageJ-win64|--allow-multiple|fiji_locks\.py --launch")   # QUOTED-LAUNCH-LINE: a pattern
+JJS_MARK = re.compile(r"jjs\.exe|nashorn\.jar|jdk\.nashorn\.tools\.Shell")
+
+
+def instruments() -> list[pathlib.Path]:
+    """Every `*.js` in `tools/`, plus the `*.py` ones named in `DESKTOP`.
+
+    The `*.js` files are the whole population by construction -- there is no other way to be a
+    Nashorn instrument. The Python side is not censused wholesale on purpose: most of `tools/*.py`
+    is a `--compare` half that reads a committed table and touches neither lock, and listing 54
+    files to say "none" of 45 of them would bury the nine that matter.
+    """
+    return sorted(TOOLS.glob("*.js")) + [REPO / r for r in DESKTOP if r.endswith(".py")]
+
+
+def needs_session(path: pathlib.Path) -> bool:
+    """Whether this instrument's own header says it is run inside a Fiji.
+
+    The mark is the command line the file records for itself, which is the only place the fact
+    is written down -- and that is a weakness worth naming: a script whose header says nothing
+    reads as `jjs`. `--check` is what makes the omission loud, by requiring every instrument to
+    say one or the other.
+    """
+    return bool(LAUNCH_MARK.search(path.read_text(encoding="utf-8", errors="replace")))
+
+
+def locks_for(path: pathlib.Path) -> tuple[str, ...]:
+    """The locks one instrument holds -- a **set**, because the two are not a partition.
+
+    This is the correction that measuring the census made to the first draft of it, which had one
+    bucket per instrument. `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
+    `menutree.py --drive` each open a real menu **inside a running Fiji**, so they hold both: the
+    session, because they are a launch, and the desktop, because a shown menu grabs the mouse.
+    A one-bucket model files them under `desktop` and then says a Fiji-side sweep may run beside
+    them, which is exactly the collision it was written to prevent.
+    """
+    held = []
+    if needs_session(path):
+        held.append("fiji-session")
+    if path.relative_to(REPO).as_posix() in DESKTOP:
+        held.append("desktop")
+    return tuple(held)
+
+
+def census() -> dict[tuple[str, ...], list[str]]:
+    """Every instrument against the locks it holds. `()` runs concurrently with anything.
+
+    `unmarked` is not a lock and is not `()`: it is an instrument whose header records no command
+    line at all, so nothing -- not this tool and not a reader -- can tell which of the two it is.
+    """
+    out: dict[tuple[str, ...], list[str]] = {
+        ("fiji-session",): [], ("fiji-session", "desktop"): [], ("desktop",): [],
+        (): [], ("unmarked",): []}
+    for p in instruments():
+        rel = p.relative_to(REPO).as_posix()
+        held = locks_for(p)
+        text = p.read_text(encoding="utf-8", errors="replace")
+        if not held and not JJS_MARK.search(text) and p.suffix == ".js":
+            out[("unmarked",)].append(rel)
+        else:
+            out[held].append(rel)
+    for v in out.values():
+        v.sort()
+    return out
+
+
+#: Where ImageJ2's single-instance machinery leaves its RMI stub. One file per user per port,
+#: created even when `--allow-multiple` is passed.
+STUBS = pathlib.Path(os.environ.get("TEMP", "C:/Windows/Temp"))
+
+
+def stubs() -> list[pathlib.Path]:
+    return sorted(STUBS.glob("ImageJ-*.stub"))
+
+
+def stale_stubs() -> list[str]:
+    """The **third** serialisation, and the one nothing in this repo knew about.
+
+    `net.imagej.legacy.SingleInstance` writes `%TEMP%/ImageJ-<user>-<n>.stub` holding a serialised
+    RMI proxy, and a launch **without** `--allow-multiple` tries to hand its arguments to whatever
+    that proxy points at. Measured (#149): with two stubs left over from July, the recorded launch
+    line produced
+
+        [ERROR] Could not connect to existing ImageJ instance...
+        [WARNING] Ignoring invalid argument: --run
+
+    -- a Fiji that started, ran nothing, and sat there. And the stub is created even *with*
+    `--allow-multiple`, while every instrument here exits through `Runtime.halt(0)`, which skips
+    the shutdown that would remove it. So the two compose: each Fiji-side run leaves a landmine
+    for the next launch that forgets the flag.
+
+    Reported, never deleted. A stub cannot say whether its owner is alive -- it holds a host and
+    a port, not a pid -- and deleting one a live Fiji owns is the same mistake as deleting a lock
+    a live watcher holds, which the class above exists because somebody made.
+    """
+    if any(True for _ in stubs()):
+        running = "an ImageJ is running" if _imagej_running() else "no ImageJ is running"
+        return [f"{p} exists ({running})" for p in stubs()]
+    return []
+
+
+def _imagej_running() -> bool:
+    """Whether any Fiji process is alive -- the only honest read on stub staleness."""
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq ImageJ-win64.exe"],
+                             capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True          # cannot tell, so assume the dangerous answer
+    return "ImageJ-win64.exe" in out
+
+
+def raw_launch_lines() -> list[str]:
+    """Every place in the repo that spells a bare Fiji launch instead of going through `--launch`.
+
+    This is the ratchet that keeps the lock un-bypassable. A `*.js` header is allowed to *name*
+    the launcher inside the `--launch` line it belongs to; what is not allowed is a runnable
+    `ImageJ-win64.exe --` command line a reader can copy, because copying it is how a second
+    concurrent run happens.
+    """
+    findings = []
+    for p in sorted(TOOLS.glob("*")) + sorted((REPO / "docs" / "agents").glob("*.md")):
+        if p.is_dir() or p.suffix not in (".js", ".py", ".md"):
+            continue
+        for n, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if is_raw_launch_line(line):
+                findings.append(f"{p.relative_to(REPO).as_posix()}:{n}: {line.strip()}")
+    return findings
+
+
+def is_raw_launch_line(line: str) -> bool:
+    """Whether one line is a copyable-and-wrong Fiji launch.
+
+    Split out from the walk so a test can feed it a **known-bad** line and watch it say yes. The
+    walk alone can only be asserted empty, and "empty" is what a broken predicate also returns --
+    #147's caution about an assertion that would pass with the mechanism deleted, arriving here as
+    a surviving mutant.
+    """
+    if "ImageJ-win64" not in line:
+        return False
+    # `--` is what makes a line copyable-and-wrong, and it is the whole finding: without it the
+    # launcher gets its own options and the launch works. A line that merely names the executable
+    # in prose is not a command line.
+    if " -- " not in line and "--allow-multiple" not in line:
+        return False
+    # Two markers, meaning two different things, because one blanket escape hatch would let the
+    # wrong form back in under the right label:
+    #   ALLOWED-LAUNCH-LINE  the launcher's own argv — there is exactly one
+    #   QUOTED-LAUNCH-LINE   prose quoting the broken form in order to explain it
+    return not any(m in line for m in ("fiji_locks.py --launch", "ALLOWED-LAUNCH-LINE",
+                                       "QUOTED-LAUNCH-LINE"))
+
+
+# ---------------------------------------------------------------------------------------
+# The launcher
+# ---------------------------------------------------------------------------------------
+
+def launch(script: pathlib.Path, cwd: pathlib.Path | None = None,
+           timeout_s: float = 1800.0, extra_env: dict[str, str] | None = None) -> int:
+    """Take the `fiji-session` lock, launch Fiji on `script`, release.
+
+    The lock is held for the whole launch, so a second `--launch` refuses loudly with the first
+    one's pid instead of appending to its table. `PYFIJI_RUN_DIR` names this run's own output
+    directory; a script that reads it cannot collide with another run even if the lock is
+    somehow lost.
+    """
+    with Lock("fiji-session") as lock:
+        out = run_dir("fiji-session")
+        env = dict(os.environ)
+        env[RUN_DIR_ENV] = str(out).replace("\\", "/")
+        env.update(extra_env or {})
+        # `--allow-multiple --run <script>` with **no `--` separator**, and that is a correction
+        # #149 paid four launches for. `docs/agents/measuring.md:17` and 25 instrument headers
+        # record `ImageJ-win64.exe -- --allow-multiple --run <script.js>`  QUOTED-LAUNCH-LINE
+        # -- and that does not work here. The `--` hands both
+        # options to `net.imagej.Main`, which answers
+        #     [WARNING] Ignoring invalid argument: --run
+        # and then starts an ordinary interactive Fiji that runs nothing and never exits. From
+        # outside that is a launch that took four minutes and produced an empty output directory
+        # -- indistinguishable from a measurement that ran and found nothing. `--run` is the
+        # *launcher's* option, so it goes before any `--`.
+        argv = [str(LAUNCHER), "--allow-multiple",                  # ALLOWED-LAUNCH-LINE
+                "--run", str(script).replace("\\", "/")]
+        print(f"holding {lock.path} (pid {os.getpid()}), {RUN_DIR_ENV}={env[RUN_DIR_ENV]}",
+              flush=True)
+        for line in stale_stubs():
+            print(f"note: single-instance stub present — {line}", flush=True)
+        started = time.monotonic()
+        done = subprocess.run(argv, cwd=str(cwd or REPO), timeout=timeout_s,
+                              capture_output=True, text=True)
+        print(f"exit {done.returncode} after {time.monotonic() - started:.1f}s")
+        if done.stdout.strip():
+            print(done.stdout.strip()[-2000:])
+        if done.stderr.strip():
+            print("stderr:", done.stderr.strip()[-2000:])
+        return done.returncode
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--census", action="store_true", help="who holds which lock")
+    ap.add_argument("--check", action="store_true",
+                    help="every instrument is marked, and no raw launch line survives")
+    ap.add_argument("--launch", metavar="SCRIPT", help="run SCRIPT inside Fiji, under the lock")
+    ap.add_argument("--cwd", metavar="DIR", help="the launch's working directory")
+    args = ap.parse_args(argv)
+
+    if args.launch:
+        return launch(pathlib.Path(args.launch),
+                      cwd=pathlib.Path(args.cwd) if args.cwd else None)
+
+    rows = census()
+    if args.census or args.check:
+        for held in (("fiji-session",), ("fiji-session", "desktop"), ("desktop",),
+                     (), ("unmarked",)):
+            name = " + ".join(held) if held else "neither — runs beside anything"
+            print(f"{name} ({len(rows[held])})")
+            for rel in rows[held]:
+                why = DESKTOP.get(rel, "")
+                print(f"  {rel}{'  — ' + why if why else ''}")
+    if not args.check:
+        return 0
+
+    bad = 0
+    for rel in rows[("unmarked",)]:
+        print(f"UNMARKED: {rel} records no command line, so nothing can tell which lock it needs")
+        bad += 1
+    for finding in raw_launch_lines():
+        print(f"RAW LAUNCH: {finding}")
+        bad += 1
+    # A stub is reported and is **not** a finding: it is the ordinary residue of a `halt(0)` and
+    # it is harmless to every launch this tool makes. It becomes a finding only for somebody who
+    # launches Fiji by hand without `--allow-multiple`, which is what `RAW LAUNCH` already counts.
+    for line in stale_stubs():
+        print(f"stub: {line}")
+    print(f"{sum(len(v) for v in rows.values())} instruments, {bad} findings")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

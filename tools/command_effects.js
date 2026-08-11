@@ -1,9 +1,10 @@
 // What every one of Fiji's ij1-backed menu rows actually changes, against two
 // specimens chosen to disagree. The effect reference of ADR 0014.
 //
-// Run inside Fiji (docs/agents/measuring.md technique 1):
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//       --run F:/PyFiji/tools/command_effects.js
+// Run inside Fiji (docs/agents/measuring.md technique 1), through the launcher that holds the
+// `fiji-session` lock -- two of these on one output file produce a table that looks complete
+// (#61), and the lock is what makes the second one refuse instead:
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/command_effects.js
 //
 // Sibling of `command_inventory.js`, which it extends: the inventory says what the
 // rows *are*, this says what they *do*. Every row runs against an 8-bit odd-count
@@ -218,7 +219,25 @@ var FileSaver = Java.type("ij.io.FileSaver");
 
 // ---------------------------------------------------------------- configuration
 var REPO = "F:/PyFiji";
-var OUT = REPO + "/build/cef";          // deliberately dull: see OPTIONS below
+
+// THE OUTPUT DIRECTORY IS PER RUN, AND THAT IS #61's FIX RATHER THAN A TIDINESS CHANGE.
+// `OUT` used to be the constant `REPO + "/build/cef"`, so two runs shared one TSV, one working
+// directory and one pristine copy -- and #61 measured what that costs: both truncate at start,
+// both append, and the committed file ends up with the new header above the *previous* run's
+// rows. Every row agreed with itself.
+//
+// `PYFIJI_RUN_DIR` comes from `tools/fiji_locks.py --launch`, which also holds the `fiji-session`
+// lock. Two defences, deliberately, because they fail differently: the lock makes a second run
+// **refuse**, and the per-run directory makes a second run that somehow started **harmless**.
+// A `-D` cannot carry this path (the launcher swallowed one whose value was absolute, see
+// `prefs_reference.js`); the environment goes through untouched.
+//
+// The fallback is the old constant, so a hand-run still works -- and it is the only path two runs
+// can collide on, which is why the launcher is now what every docstring here names.
+var RUN_DIR = System.getenv("PYFIJI_RUN_DIR");
+var OUT = (RUN_DIR !== null && String(RUN_DIR).length > 0)
+        ? String(RUN_DIR) + "/cef"      // per run: build/runs/fiji-session-<pid>/cef
+        : REPO + "/build/cef";          // deliberately dull: see OPTIONS below
 var W = OUT + "/w";                     // the working directory, redacted to <tmp>
 var PRIS = OUT + "/pristine";           // written once, never touched by a command
 var TSV = OUT + "/command-effects.tsv";

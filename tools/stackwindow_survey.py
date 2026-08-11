@@ -1,7 +1,6 @@
 """Reads back what Fiji recorded about the stack window, the icon and the two dialogs.
 
-    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-        --run tools/stackwindow_reference.js
+    .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/stackwindow_reference.js
     python tools/stackwindow_survey.py --check
 
 `tools/stackwindow_reference.js` measures the four surfaces milestone 2 puts on

@@ -3,8 +3,7 @@
 Three commands, in this order:
 
     python tools/convert_survey.py --write-synth
-    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-        --run tools/convert_reference.js
+    .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/convert_reference.js
     python tools/convert_survey.py --compare
 
 The middle one is Fiji measuring itself; see `tools/convert_reference.js`. This

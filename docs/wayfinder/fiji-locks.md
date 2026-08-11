@@ -1,0 +1,191 @@
+# Two agents, two Fiji launches: the isolation door, measured — #149
+
+**[Two agents, two Fiji launches: the isolation door, measured](https://github.com/aseeber/PyFiji/issues/149)**
+asked one question — *is the running Fiji a queue of one, or can it fan out?* — and pointed at an
+undocumented door in `ij/Prefs.java` that would remove the biggest shared file if it held.
+
+Read `tools/fiji_locks.py`, `tools/prefs_isolation.py` and `tools/prefs_isolation.js`; the census
+lives in the first and the reading in `docs/wayfinder/prefs-isolation.tsv`. This is the part that
+belongs in none of them.
+
+## 1. The door holds, under `jjs` and under a real Fiji
+
+`ij/Prefs.java:411-419` reads `System.getProperty("user.dir")` and, if `cwd/IJ_Prefs.txt` exists,
+makes that **the** preferences file — reaching the ImageJ directory (`:421-428`) and then
+`~/.imagej` (`:431-437`) only when it does not. That was a source reading. Measured, three
+conditions × three arms:
+
+| condition | arm | `prefs_dir` | keys | marker |
+| --- | --- | --- | --: | --- |
+| planted | `jjs` early / late | the planted cwd | 2 | `isolated` |
+| planted | **launch** | the planted cwd | 5 | `isolated` |
+| bare | `jjs` early / late | `<home>\.imagej` | 196 | absent |
+| repo | `jjs` early / late, **launch** | `<home>\.imagej` | 196 | absent |
+
+**The launch arm is the one that decides whether any of this is useful.** `jjs` answering *"the cwd
+rung works"* is worth little on its own: every Fiji-side instrument goes through
+`ImageJ-win64.exe`, and nothing in ij1's source says whether that launcher preserves the caller's
+working directory. It does.
+
+So **a Fiji-side agent gets its own preferences by running from its own directory** — three lines,
+no new mechanism, and `~/.imagej/IJ_Prefs.txt` was verified byte-identical (md5) across all eight
+launches this ticket took.
+
+Two design choices worth keeping:
+
+* **The instrument is a launcher, not a script.** Every other `jjs` tool records its command line
+  in a comment and is run by hand. This one cannot: `cwd` *is* the subject, so a hand-run from the
+  wrong directory measures a different condition while looking identical.
+* **Three witnesses, disagreeing in both directions.** The planted specimen sets bit 13 of
+  `prefs.options`, which this desktop's file leaves clear, and *clears* bit 4, which it sets — so
+  `intel_byte_order` and `black_background` move in opposite directions and a marker key appears.
+  One witness could be a default; three cannot. ADR 0014's deliberately-disagreeing specimens,
+  applied to a preferences file rather than to an image.
+
+**`Prefs.getCustomPrefsPath()` is the one-call witness.** `preferencesPath` is assigned only on
+rungs 1 and 2 (`:418`, `:427`), so `null` is not an omission — it *is* "the home directory won".
+An instrument that depends on preferences can say which file it used in one call.
+
+## 2. The launch line 26 instrument headers recorded does not run the script
+
+This is the ticket's most consequential finding and it was not on its list. Four launches were
+spent on it.
+
+```
+ImageJ-win64.exe -- --allow-multiple --run <script.js>      # does nothing
+```
+
+Both `--allow-multiple` and `--run` are the **launcher's** options. After a `--` they go to
+`net.imagej.Main`, which ignores the first silently and answers
+`[WARNING] Ignoring invalid argument: --run`. What you get is an ordinary interactive Fiji that
+runs nothing and never exits — from outside, **a launch that took four minutes and left an empty
+output directory**, which is the same shape as a measurement that ran and found nothing.
+
+`docs/agents/measuring.md:17` recorded that form, and so did 26 instrument headers. All are now the
+launcher form, and `tools/fiji_locks.py --check` fails on any copyable `ImageJ-win64` command line
+left in the repo — because a form that does not work is worse than no form, and the only way to
+keep the correct one is to make the wrong one fail.
+
+**Silently ignoring `--allow-multiple` has a second consequence, and it is a third serialisation
+nothing here knew about.** `net.imagej.legacy.SingleInstance` writes
+`%TEMP%\ImageJ-<user>-<n>.stub` holding a serialised RMI proxy, and a launch without the flag tries
+to hand its arguments to whatever that proxy points at. The first failure said so:
+
+```
+[ERROR] Could not connect to existing ImageJ instance... please delete file: ...ImageJ-<user>-7.stub
+```
+
+— against a stub dated **29 July**. And the stub is written *even when the flag is passed*, while
+every instrument here exits through `Runtime.halt(0)`, which skips the shutdown that would remove
+it. So the two hazards compose: each Fiji-side run leaves a landmine for the next launch that
+forgets the flag. `--check` reports stubs and never deletes one — a stub holds a host and a port,
+not a pid, so nothing can tell whether its owner is alive, and deleting a live one is the mistake
+the pid lock exists because somebody made.
+
+## 3. The locks are two, and they are a set rather than a partition
+
+| lock | protects | instruments |
+| --- | --- | --: |
+| `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 27 |
+| `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 9 |
+| neither | nothing shared | 27 |
+
+**Four instruments hold both** — `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js`
+and `menutree.py --drive` — because they open a real menu *inside* a running Fiji. That is the
+correction measuring the census made to the first draft of it, which had one bucket per instrument:
+a one-bucket model files those four under `desktop`, and then a reader asks *"may a Fiji-side sweep
+run beside a `desktop` instrument?"*, answers yes, and gets exactly the collision the lock was
+written to prevent. **A lock model has to be a set the moment one resource can be held with
+another.**
+
+The ticket's own figures were one low: `tools/` holds **52** pre-existing `*.js` instruments, not
+51, and **25** of them needed a launch, not 24. Both are `--census`' output now, so neither can go
+stale again — `CONTEXT.md`'s thirty-second caution.
+
+## 4. The lock is at the launcher, and that is the whole reason it is one implementation
+
+#61's prescription — *"take a lock, put the holder's pid in it, and check whether that process is
+alive"* — existed in `tools/native_filedialog.py` and nowhere else. Twenty-seven instruments needed
+it. Putting it inside each is 27 copies of the same forty lines in a language with **no
+`ProcessHandle`**, and it still would not stop the twenty-eighth.
+
+At the launcher it is one implementation no instrument can bypass. What that leaves uncovered is a
+human typing the launcher by hand — and §2 is why that was already the broken path.
+
+**Two defences, deliberately, because they fail differently.** The lock makes a second run
+**refuse**, naming the holder's pid. `PYFIJI_RUN_DIR` — a per-run directory at
+`build/runs/<lock>-<pid>/` — makes a second run that somehow started **harmless**. `command_effects.js`
+reads it, so its TSV, its working directory and its pristine copy are per run; the fallback is the
+old constant, which is now the only path two runs could collide on and no docstring names it.
+
+The pid is the discriminator rather than a timestamp on purpose: a timestamp can repeat and cannot
+be checked, while a pid is unique among *live* processes — exactly the population that could
+collide — and `alive()` can say whether a leftover directory's owner is still there.
+
+A `-D` cannot carry that path: the launcher swallowed one whose value was absolute
+(`prefs_reference.js`'s own note) and the script ran to a null filename and blocked. The
+environment passes through untouched.
+
+## 5. The same door is a footgun, by the same mechanism
+
+`F:\PyFiji` is the working directory of every `python tools/…` line in this repo and of every
+`jjs` line in a docstring. A stray `IJ_Prefs.txt` at the repo root would therefore become the file
+**every** instrument reads — and #89's byte-order finding (`intelByteOrder` is bit 13, and a JVM
+that never loaded the preferences writes little-endian where a running Fiji writes big-endian)
+would move under it with nothing to see. `prefs_isolation.py --check` fails if one appears there.
+
+And **never plant one in the Fiji directory**: that is rung 2, and `loadPreferences()`
+(`Prefs.java:463-476`) *deletes* `<ImageJDir>/IJ_Prefs.txt` after reading it whenever the rung that
+won was a different directory. A file planted there is a file ij1 may remove.
+
+## 6. Three failures that were mine, and each left a rule
+
+* **`arguments` does not exist under Fiji's `--run`.** Under `jjs` the identifier is defined; through
+  the SciJava script framework it is not, so `arguments.length` is a `ReferenceError` on line one —
+  before the output file is opened. Guarded with `typeof`. This cost a launch and taught the next
+  rule.
+* **A thrown error must be a row, not a hang.** A Fiji launched with `--run` does not exit when its
+  script dies: it sits there with a window nobody asked for and an empty output directory. The
+  probe's body is now inside a `try` whose `catch` writes the message as a cell and whose `finally`
+  writes the file regardless — `measuring.md`'s rule that a partial table naming where it died
+  beats no table.
+* **An empty environment variable is not an unset one.** `RUN_DIR !== null` was true for `""`, so
+  the output path became `/prefs-isolation.tsv` — drive-relative — and a complete reading landed at
+  `F:\prefs-isolation.tsv` where nothing was looking for it. Truthiness of the *length*.
+
+## 7. The mutation pass found the defect #147 named, three times over
+
+Ten mutants died at once; **three survived, all of the same shape**: `assert findings == []` passes
+when the function returns `[]` unconditionally. The raw-launch ratchet, the footgun check and the
+carry-forward branch were each asserted only by their negative, and the repo being clean is what a
+broken check also reports.
+
+The fix in each case was a **positive control**: `is_raw_launch_line` split out of the walk so a
+test can feed it the exact line 26 headers used to carry; a planted file in a `tmp_path` the
+footgun check is told to look at; a two-write round trip for the arm carry-forward. Final pass
+**14/14 killed**.
+
+This is #147's caution — *an assertion that would pass with the module deleted* — recurring in a
+tool rather than a command module, and it is worth saying that a mutation pass is what found it
+both times. Reading the tests would not have.
+
+## 8. Verification
+
+```
+python tools/fiji_locks.py --check
+python tools/prefs_isolation.py --check
+python -m pytest tests/test_fiji_locks.py
+```
+
+29 tests at ADR 0017's three tiers: **derived** (the census and both ratchets read the repo, so a
+new `*.js` file with no recorded command line fails on the day it is added), **fixture** (the lock
+against this process's pid and against one that cannot be alive — no Fiji, no desktop), and
+**reference** (the committed table; `--compare` re-takes the six `jjs` cells in four seconds, and
+the two `launch` cells are asserted rather than re-taken because they cost two Fijis).
+
+Full suite **4322 passed, 5 skipped**. All five check tools exit 0.
+
+What is deliberately **not** tested: that two concurrent Fijis produce a corrupted table. That was
+#61's measurement, it took a corrupted committed reference to find, and reproducing it means
+launching two Fijis at a shared output path on purpose. The lock's *refusal* is testable without
+any of that, and it is what stands between the two.

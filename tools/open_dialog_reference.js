@@ -1,7 +1,6 @@
 // Which file dialog `File > Open...` actually shows, measured through the click path.
 //
-//     "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//         --run tools/open_dialog_reference.js
+//     .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/open_dialog_reference.js
 //
 // Writes three panes under `docs/wayfinder/`:
 //

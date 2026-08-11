@@ -18,8 +18,7 @@
 // counts, a guard round every read, and a flush after every row: a five-minute
 // launch that writes 0 bytes is the worst possible outcome of a measurement.
 //
-// Run:  ImageJ-win64.exe -- --allow-multiple --run tools/startup_line.js
-
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/startup_line.js
 var IJ     = Java.type("ij.IJ");
 var Menus  = Java.type("ij.Menus");
 var ImageJ = Java.type("ij.ImageJ");

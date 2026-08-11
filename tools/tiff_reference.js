@@ -1,8 +1,7 @@
 // What an ImageJ TIFF *is*, written and read back by the team's own Fiji.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/tiff_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/tiff_reference.js
 //
 // Writes `build/tiff-reference/`: four specimens Fiji itself saved, plus
 // `tiff-reference.tsv` recording what Fiji recovers from each one. Findings in

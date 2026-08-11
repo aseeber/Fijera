@@ -1,6 +1,6 @@
 // Measure what `Edit > Undo` actually does in the team's own Fiji.
 //
-//     ImageJ-win64.exe -- --allow-multiple --run F:/PyFiji/tools/undo_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/undo_reference.js
 //
 // Written for PyFiji issue #33. The claim under test is a *source read*: that
 // `Undo.setup(Undo.TYPE_CONVERSION, imp)` sits only on `Converter`'s

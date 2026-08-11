@@ -1,0 +1,9 @@
+key	value
+fiji	C:\Utility\Fiji.app
+ij_jar	ij-1.54p.jar
+jre	zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64
+instrument	tools/prefs_isolation.js + tools/prefs_isolation.py --measure
+technique	3 (jjs, no Fiji launch) -- docs/agents/measuring.md
+planted_options	549609472
+planted_keys	2
+ticket	#149

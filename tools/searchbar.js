@@ -6,7 +6,7 @@
 // own font and frame, the results popup it opens, the Tasks window the monitor
 // button opens, and whether Fiji's `Find Commands...` still carries ij1's Ctrl+L.
 //
-// Run:  ImageJ-win64.exe -- --allow-multiple --run tools/searchbar.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/searchbar.js
 // Reads docs/agents/measuring.md's rules: Java.type rather than importClass,
 // a hardcoded output path, pack() before believing any geometry, and halt(0) so
 // ij1 never rewrites IJ_Prefs.txt.

@@ -1,7 +1,6 @@
 """Reads back what Fiji recorded about `File ▸ Import ▸ Image Sequence…` (#41).
 
-    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-        --run tools/import_reference.js
+    .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/import_reference.js
     python tools/import_survey.py --check
 
 `tools/import_reference.js` records the submenu's 53 rows, `getFilteredList`'s three
