@@ -3157,6 +3157,148 @@ def test_one_ij1_class_spans_fourteen_of_the_groups(app):
         "`ImageMath` backs both, and #145 built the two arms that left")
 
 
+#: The queue under the unit #142 measured and chose, and the split between its two kinds.
+#: Pinned for the same reason `BACKLOG_GROUPS` is — the number was not going to be got right by
+#: reading. #142's own body recommended `class × tier`, which computes to **96** tickets with 22
+#: shared-class pairs still standing; the answer it argued *against* keeping computes to 77 with
+#: **147**; and the rule below computes to 106 with none. Three of those four numbers were
+#: invisible until something computed them.
+#:
+#: It moves when a row leaves the backlog, when a class stops spanning (because the rows either
+#: side of it were built), or when a re-probe promotes a row to specimen-dependent and its class
+#: earns a ticket it did not have. All three are deliberate edits.
+TICKETS = 106
+TICKETS_BY_CLASS = 79
+TICKETS_BY_SUBMENU = 27
+
+
+def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
+    """#142's decision, asserted rather than described — and the invariants are the point.
+
+    Tier 1, no install. The unit exists to buy exactly two properties, so those are what is
+    asserted: **no ij1 class is split across two tickets** (ADR 0008's one-module-per-source-file
+    means a split class is two tickets editing one file) and **no ticket owes two purpose-built
+    references** (ADR 0014:141 — at the specimen-dependent tier a reference is per class).
+
+    Both are pinned here as well as in `--pane tickets --check` because #141's lesson was that a
+    claim nothing reads is not coverage: `is_built`'s docstring named a tuple no code read and
+    eleven rows sat wrong behind it. A property stated in a docstring and asserted nowhere is the
+    same shape.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
+    queue = command_survey.tickets(backlog)
+
+    assert len(queue) == TICKETS
+    kinds = collections.Counter(key[0] for key in queue)
+    assert kinds[command_survey.TICKET_CLASS] == TICKETS_BY_CLASS
+    assert kinds[command_survey.TICKET_SUBMENU] == TICKETS_BY_SUBMENU
+    # The partition, keyed rather than counted — same argument as the groups' one above.
+    assert sum(len(t["rows"]) for t in queue.values()) == len(backlog)
+    assert ({r["path"] for r in backlog}
+            == {r["path"] for t in queue.values() for r in t["rows"]})
+
+    # Invariant one: no class in two tickets.
+    by_class = collections.defaultdict(set)
+    for key, ticket in queue.items():
+        for klass in ticket["klasses"]:
+            by_class[klass].add(key)
+    split = {k: v for k, v in by_class.items() if len(v) > 1}
+    assert split == {}, f"a class in two tickets is two tickets editing one module: {split}"
+
+    # Invariant two: no ticket owes two purpose-built references.
+    over = {command_survey.ticket_name(k): t["references"]
+            for k, t in queue.items() if t["references"] > 1}
+    assert over == {}, f"a ticket owing N references is N sessions, not one: {over}"
+
+    # And that a class ticket really does carry every tier, which is the half of the rule that
+    # `class × tier` got wrong. `ij.plugin.Commands` holds rows at **three** — the strongest
+    # specimen available, since a two-tier class would also pass a rule that dropped only one.
+    commands_ticket = queue[(command_survey.TICKET_CLASS, "ij.plugin.Commands")]
+    assert len(commands_ticket["tiers"]) == 3, sorted(commands_ticket["tiers"])
+    assert command_survey.SPECIMEN_DEPENDENT in commands_ticket["tiers"]
+
+
+def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
+    """Each clause of #142's rule earns tickets the other does not — measured, not asserted.
+
+    The rule is *spans more than one group* **or** *owes a reference*, and a two-clause rule
+    invites exactly one bug: a clause that never fires. So this drops each in turn and checks
+    the count moves, then names one class the dropped clause was the only reason for.
+
+    Without `measures`, eleven tickets go back to owing between 2 and 8 references each — which
+    is the finding that moved #142's answer from 75 tickets to 106 and is the whole reason the
+    second clause exists.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
+    spanning, measuring = command_survey.ticket_rule(backlog)
+    assert spanning and measuring
+
+    def count(span, meas):
+        keys = {command_survey.ticket_key(r, span, meas) for r in backlog}
+        return len(keys)
+
+    assert count(spanning, measuring) == TICKETS
+    # Drop `measures`: back to the 75-ticket answer, and eleven tickets owe more than one
+    # reference again. Both halves, because the count alone would survive a clause that moved
+    # rows between tickets without changing how many there are.
+    span_only = {command_survey.ticket_key(r, spanning, set()): None for r in backlog}
+    assert len(span_only) == 75
+    owed = collections.defaultdict(set)
+    for row in backlog:
+        if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
+            owed[command_survey.ticket_key(row, spanning, set())].add(row["klass"])
+    assert sum(1 for v in owed.values() if len(v) > 1) == 11
+    assert max(len(v) for v in owed.values()) == 8, (
+        "`Image > Stacks @ specimen-dependent` is 10 rows and eight references")
+    # Drop `spans`: `LutLoader` and `NewPlugin` lose the only clause that gave them a ticket,
+    # because neither has a specimen-dependent row — 14 and 9 invariant rows across two
+    # submenus each. Named, so a rule change that quietly re-covered them is still visible.
+    assert count(set(), measuring) < TICKETS
+    for klass in ("ij.plugin.LutLoader", "ij.plugin.NewPlugin"):
+        assert klass in spanning and klass not in measuring
+        assert not any(r["tier"] == command_survey.SPECIMEN_DEPENDENT
+                       for r in backlog if r["klass"] == klass)
+
+
+def test_the_unit_beats_the_three_it_was_chosen_over(app):
+    """The comparison #142 turned on, kept as a test so the decision stays checkable.
+
+    Not a re-derivation of the answer — a guard on the *reason* for it. Each rival is scored on
+    the two axes the decision used, tickets and residual shared-class pairs, so a future change
+    to the backlog that made a rival better would show up here rather than in a memory of a
+    resolved ticket.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
+    spanning, measuring = command_survey.ticket_rule(backlog)
+
+    def score(assign):
+        """Tickets, and the **distinct** ticket pairs a shared class couples.
+
+        Distinct and not the per-class sum: three of the 147 pairs are generated by two classes
+        each, so summing `nC2` per class gives 150. That is the same number `--pane backlog`
+        prints for the groups, and the two disagreeing would mean the tool and the test were
+        scoring different things — which is the whole failure `group_key` and `ticket_name`
+        exist to prevent, one level up.
+        """
+        keyed = collections.defaultdict(set)
+        for row in backlog:
+            keyed[row["klass"]].add(assign(row))
+        pairs = set()
+        for keys in keyed.values():
+            ordered = sorted(map(str, keys))
+            pairs |= {(a, b) for i, a in enumerate(ordered) for b in ordered[i + 1:]}
+        return len({assign(r) for r in backlog}), len(pairs)
+
+    # ADR 0014 as it stood, the ticket's own recommendation, and the chosen rule.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (77, 147)
+    assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
+                 else (r["submenu"], r["tier"])) == (96, 22)
+    assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
+
+
 # ---------------------------------------------------------------------------
 # 8b. What #74's mutation pass found missing
 # ---------------------------------------------------------------------------

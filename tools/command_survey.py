@@ -44,8 +44,8 @@ reference, because every command ticket's scope is a query against it. So the pa
 fails when the two controls disagree with themselves, and when a row that writes pixels
 by contract comes back invariant. See [ADR 0014](../docs/adr/0014-evidence-tiers.md).
 
-EIGHT PANES
-===========
+NINE PANES
+==========
   counts      the inventory's own decomposition -- leaves, submenus, orphans
   origin      rows by the jar their class lives in: `ij-1.54p.jar` is transcribable,
               anything else is a Fiji plugin with no ij1 source to transcribe
@@ -61,6 +61,11 @@ EIGHT PANES
   backlog     every row PyFiji shows that does not do its job, grouped by submenu and
               measured tier -- the query ADR 0014:147 promised and #141 built. One
               grep on column one is one ticket's scope
+  tickets     the same rows re-keyed under the unit #142 measured and chose: a class
+              that spans two groups or owes a reference gets one ticket at every tier,
+              everything else is one submenu at one tier. Asserts the two invariants
+              the unit was chosen for -- no class split across two tickets, no ticket
+              owing two purpose-built references
   keys        Fiji's shortcut table against PyFiji's accelerators
 
 `--pane` limits it. Exit status is 0 when PyFiji invents nothing and the effect
@@ -1555,6 +1560,13 @@ def pane_pyfiji(report):
 NO_REFERENCE_ROW = "(no reference row)"
 NOT_MEASURED = "(not measured)"
 
+#: ADR 0014's two measured tiers, spelled once. `invariant` has no constant because nothing
+#: below branches on it — every gate here asks *"does this row owe a purpose-built
+#: reference?"*, which is the specimen-dependent side. #142's `ticket_rule` is the caller that
+#: made the literal worth naming, since a typo there would silently drop the clause that
+#: sizes the queue rather than raising.
+SPECIMEN_DEPENDENT = "specimen-dependent"
+
 #: The inventory column values a backlog row falls back to when `command-inventory.tsv` has no
 #: leaf for its label. The eight `<roipopup>` rows are the case: `roi-popup.tsv` carries no
 #: `klass`, `arg` or `iface` because those rows are literal `addPopupItem` calls with nothing
@@ -1710,6 +1722,193 @@ def report_backlog(report, ours, commands):
 def pane_backlog(report):
     ours, commands = pyfiji_rows()
     report_backlog(report, ours, commands)
+
+
+# ===========================================================================
+# The ticket unit: #142's decision, computed rather than typed
+# ===========================================================================
+# ADR 0014 chose *one submenu at one tier* and argued it keeps a ticket off the critical
+# path of a mechanism it does not use. [#142](https://github.com/aseeber/PyFiji/issues/142)
+# measured that against the real backlog and corrected it twice over — see ADR 0014's #142
+# addendum and `docs/wayfinder/the-ticket-unit.md`. The rule below is the correction, and it
+# lives here rather than in a document because ADR 0014:148 already asked for exactly that:
+# *"the ticket's scope is then a **query** against the reference rather than a list somebody
+# typed, which is the direct answer to a ticket carrying the assumptions of the session that
+# wrote it."* A unit stated only in prose is a unit each ticket author re-derives.
+
+#: A ticket is one **class** when either of these holds, and one submenu at one tier
+#: otherwise. Two clauses, two separate measurements, and neither subsumes the other:
+#:
+#:   spans      the class appears in more than one `(submenu, tier)` group, so under the
+#:              submenu unit two or more tickets would edit one module. 30 classes, and they
+#:              generated **all 147** of the shared-class group pairs — 91 of them
+#:              `SimpleCommands` alone.
+#:   measures   any of the class's rows is specimen-dependent, because ADR 0014:141 already
+#:              conceded *"at the specimen-dependent tier a reference is per class"*. Without
+#:              this clause eleven tickets owe more than one purpose-built reference while
+#:              looking like a handful of rows — worst is `Image ▸ Stacks @
+#:              specimen-dependent`, 10 rows and **8** references, against the one-class
+#:              one-reference shape every landed reference ticket (#86–#95) actually had.
+#:
+#: The class ticket deliberately carries **every tier**. `class × tier` was #142's own
+#: recommendation and it is the one option that makes things worse: 20 of the 30 spanning
+#: classes hold rows at two tiers, so splitting by tier re-fragments them — 96 tickets against
+#: 77, with 22 pairs still standing. The tier is not lost, because ADR 0014:135's assertion is
+#: per row: *"PyFiji's observable on specimen A equals the reference's value for A, and
+#: likewise B."* A ticket holds each of its rows to that row's own measured tier, and `tiers`
+#: below prints which.
+TICKET_CLASS = "class"
+TICKET_SUBMENU = "submenu"
+
+#: The four tier values abbreviated for the `tiers` column, which a class ticket can hold
+#: three of at once (`ij.plugin.Commands` does). Spelled out they overflow any sane column
+#: width and a truncated `(not meas+invariant+specimen-` hides the third one entirely — which
+#: is the same failure mode as a capped list reading like a complete one.
+TIER_SHORT = {"invariant": "inv", SPECIMEN_DEPENDENT: "spec",
+              NOT_MEASURED: "unmeasured", NO_REFERENCE_ROW: "no-ref"}
+
+
+def ticket_rule(rows):
+    """`(spanning, measuring)` — the two sets of classes that earn a ticket of their own.
+
+    Derived from the backlog itself on every run, so a row moving between submenus or a
+    re-probe promoting a tier re-shapes the queue without anybody editing a list. That is the
+    whole point of computing the unit: #141 found four hand reconstructions of this backlog
+    that produced 72, 74, 75 and 78 groups, none of them right.
+    """
+    groups = backlog_groups(rows)
+    by_class = collections.defaultdict(set)
+    for key, group in groups.items():
+        for klass in group["klasses"]:
+            by_class[klass].add(key)
+    spanning = {k for k, keys in by_class.items() if len(keys) > 1}
+    measuring = {r["klass"] for r in rows if r["tier"] == SPECIMEN_DEPENDENT}
+    return spanning, measuring
+
+
+def ticket_key(row, spanning, measuring):
+    """Which ticket a backlog row belongs to. The single owner of #142's rule."""
+    if row["klass"] in spanning or row["klass"] in measuring:
+        return (TICKET_CLASS, row["klass"])
+    return (TICKET_SUBMENU, row["submenu"], row["tier"])
+
+
+def ticket_name(key):
+    """One printable string per ticket, and — as with `group_key` — a function for a reason.
+
+    Column one of the per-row block is this, so `--pane tickets | grep 'SimpleCommands'` is
+    how a ticket gets its own rows out. The same failure `group_key` exists to prevent.
+    """
+    if key[0] == TICKET_CLASS:
+        return f"{key[1]} @ all tiers"
+    return f"{key[1]} @ {key[2]}"
+
+
+def tickets(rows):
+    """`{key: {...}}` — the queue, with what decides each ticket's size beside it.
+
+    `references` is the count ADR 0014:141 makes the real unit of work: distinct classes
+    holding a specimen-dependent row, each owing its own purpose-built reference. It is
+    reported per ticket because #142's answer moved on it — the row count alone said 75
+    tickets were enough and the reference count said eleven of them were secretly up to eight
+    sessions each.
+    """
+    spanning, measuring = ticket_rule(rows)
+    out = {}
+    for row in rows:
+        key = ticket_key(row, spanning, measuring)
+        got = out.setdefault(key, {"rows": [], "klasses": set(), "tiers": set(),
+                                   "submenus": set()})
+        got["rows"].append(row)
+        got["klasses"].add(row["klass"])
+        got["tiers"].add(row["tier"])
+        got["submenus"].add(row["submenu"])
+    for key, got in out.items():
+        got["references"] = len({r["klass"] for r in got["rows"]
+                                 if r["tier"] == SPECIMEN_DEPENDENT})
+        got["why"] = ("spans" if key[0] == TICKET_CLASS and key[1] in spanning
+                      else "measures" if key[0] == TICKET_CLASS else "-")
+    return out
+
+
+def report_tickets(report, ours, commands):
+    print()
+    print("== tickets: the backlog under #142's unit, computed ==")
+    rows = backlog_rows(ours, commands)
+    queue = tickets(rows)
+    kinds = collections.Counter(k[0] for k in queue)
+    sizes = sorted((len(t["rows"]) for t in queue.values()), reverse=True)
+    print(f"  {len(rows)} rows in {len(queue)} tickets "
+          f"({kinds[TICKET_CLASS]} class, {kinds[TICKET_SUBMENU]} submenu x tier)")
+    report.note(f"largest {sizes[0]} rows, median {sizes[len(sizes) // 2]}, "
+                f"{sum(1 for s in sizes if s == 1)} of one row")
+
+    # The partition assertion, the same shape as `report_backlog`'s (`:1663`) and for the same
+    # reason: the two sides are built by different walks, so a label the reference spells
+    # differently would drop a row from every ticket while leaving it in the backlog.
+    placed = sum(len(t["rows"]) for t in queue.values())
+    keyed = {r["path"] for r in rows}
+    from_queue = {r["path"] for t in queue.values() for r in t["rows"]}
+    if placed == len(rows) and keyed == from_queue:
+        report.ok(f"the {len(queue)} tickets partition all {len(rows)} backlog rows")
+    else:
+        report.fail(f"{placed} rows across the tickets for a backlog of {len(rows)}",
+                    f"{len(keyed ^ from_queue)} row(s) in one and not the other")
+
+    # **The two invariants the unit was chosen for, and they are assertions rather than
+    # notes on purpose.** #141's lesson was that a count beside a claim is only coverage if
+    # something reads the count: `is_built`'s docstring named a tuple no code read, and eleven
+    # rows sat wrong behind it for months. These two are exactly that shape — the whole reason
+    # #142 rejected three other units — so they set the exit status.
+    by_class = collections.defaultdict(set)
+    for key, ticket in queue.items():
+        for klass in ticket["klasses"]:
+            by_class[klass].add(key)
+    split = {k: keys for k, keys in by_class.items() if len(keys) > 1}
+    if split:
+        report.fail(f"{len(split)} ij1 class(es) split across more than one ticket",
+                    ", ".join(f"{k} in {len(v)}" for k, v in sorted(split.items())))
+    else:
+        report.ok(f"no ij1 class is split across two tickets, so no two tickets edit one "
+                  f"module: the 147 shared-class group pairs are gone")
+
+    over = {k: t for k, t in queue.items() if t["references"] > 1}
+    if over:
+        report.fail(f"{len(over)} ticket(s) owe more than one purpose-built reference",
+                    ", ".join(f"{ticket_name(k)} owes {t['references']}"
+                              for k, t in sorted(over.items(), key=lambda kv: -kv[1]["references"])))
+    else:
+        report.ok(f"no ticket owes more than one purpose-built reference (ADR 0014:141 — "
+                  f"at the specimen-dependent tier a reference is per class)")
+
+    print("\n  the queue, ranked by rows -- one line is one ticket:")
+    head = ("rows", "ref", "why", "cls", "sub", "tiers", "ticket")
+    table([head], [5, 4, 9, 4, 4, 24, 60])
+    for key, ticket in sorted(queue.items(),
+                              key=lambda kv: (-len(kv[1]["rows"]), ticket_name(kv[0]))):
+        table([(len(ticket["rows"]), ticket["references"], ticket["why"],
+                len(ticket["klasses"]), len(ticket["submenus"]),
+                "+".join(sorted(TIER_SHORT[t] for t in ticket["tiers"])),
+                ticket_name(key))], [5, 4, 9, 4, 4, 24, 60])
+    report.note()
+    report.note("`ref` is purpose-built references owed -- distinct classes with a "
+                "specimen-dependent row, which is what sizes the ticket. `why` is which "
+                "clause of the rule earned a class its own ticket.")
+
+    print("\n  every backlog row, `ticket` first so one grep is one ticket's scope:")
+    cols = ("ticket", "label", "submenu", "tier", "arg", "bucket")
+    table([cols], [46, 30, 30, 20, 16, 16])
+    spanning, measuring = ticket_rule(rows)
+    for row in sorted(rows, key=lambda r: (ticket_name(ticket_key(r, spanning, measuring)),
+                                           r["path"])):
+        table([(ticket_name(ticket_key(row, spanning, measuring)), row["label"],
+                row["submenu"], row["tier"], row["arg"], row["bucket"])],
+              [46, 30, 30, 20, 16, 16])
+
+
+def pane_tickets(report):
+    ours, commands = pyfiji_rows()
+    report_tickets(report, ours, commands)
 
 
 def pane_keys(report):
@@ -2550,11 +2749,14 @@ def _reopen(path):
 
 PANES = {"counts": pane_counts, "origin": pane_origin, "mechanism": pane_mechanism,
          "dead": pane_dead, "tier": pane_tier, "pyfiji": pane_pyfiji,
-         "backlog": pane_backlog, "keys": pane_keys}
+         "backlog": pane_backlog, "tickets": pane_tickets, "keys": pane_keys}
 #: `backlog` after `pyfiji`, because it is a slice of that pane's partition and reads better
 #: below the totals it decomposes. Both boot PyFiji and `pyfiji_tree` is memoised, so the
-#: second one costs nothing.
-ORDER = ["counts", "origin", "mechanism", "dead", "tier", "pyfiji", "backlog", "keys"]
+#: second one costs nothing. `tickets` then re-keys `backlog`'s own rows under #142's unit, so
+#: it sits directly below the groups it replaces — a reader sees the 77 groups and the 106
+#: tickets in one scroll, which is the comparison #142's answer turns on.
+ORDER = ["counts", "origin", "mechanism", "dead", "tier", "pyfiji", "backlog", "tickets",
+         "keys"]
 
 
 def main(argv=None):

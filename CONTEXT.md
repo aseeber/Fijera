@@ -3164,7 +3164,7 @@ tests and its measured cells. Folding them would make the backlog's total right 
 invisible, which is the error being corrected rather than a nicety.
 `docs/wayfinder/the-backlog.md`.
 
-**Eighty-seventh: a harness that suppresses a prompt has answered it on the user's behalf. Ask
+**Ninety-second: a harness that suppresses a prompt has answered it on the user's behalf. Ask
 which answer, and write it beside the reference.**
 [#144](https://github.com/aseeber/PyFiji/issues/144). `tools/command_effects.js` drives all 424
 rows as `IJ.run(label, "path=<tmp>/o.tif")`, and its own header calls that *"the whole dialog
@@ -3211,7 +3211,44 @@ exists so the file-level bound is a column rather than a caveat — the first dr
 attributed one `SimpleCommands` branch's checkbox to all 24 of its rows, which is the exact failure
 it was written to fix.
 
-> **The numbering above is not contiguous with the numbers in use.** This file numbers four
-> ordinals twice — eightieth through eighty-third are each defined in two places, in two different
-> heading spellings — so the highest number genuinely in use is *eighty-sixth* and this is
-> eighty-seventh. Renumbering the duplicated block and its cross-references is its own job.
+> **CORRECTED by [#142](https://github.com/aseeber/PyFiji/issues/142): this note was wrong twice
+> over, and #142 found out by trying to add the next number.** It claimed *"the highest number
+> genuinely in use is eighty-sixth"* — `ninety-first` is defined at the *Consequences* of the
+> [#138](https://github.com/aseeber/PyFiji/issues/138) block — and it then took `eighty-seventh`,
+> which was **already defined** as *a mechanism measured against one alternative is a fact about
+> the pair*. So the caution above was renumbered to **ninety-second**, and this file numbers
+> **five** ordinals twice, not four: eightieth through eighty-third, plus the eighty-seventh that
+> note created. Measured rather than counted by hand — 73 definitions across the two heading
+> spellings (`**The Nth caution:` and the older bare `**Nth:`), spanning 9 to 92, with ten ordinals
+> in that range defined nowhere (17, 18, 23–27, 39–41). Renumbering the block and its
+> cross-references is still its own job; what changed is that the note pointing at it is now
+> right, which it was not.
+>
+> **And the caution in it is about a hand count of the very thing it was numbering.** A file that
+> numbers its own entries needs a check that reads the numbers, for the same reason
+> [#141](https://github.com/aseeber/PyFiji/issues/141) gave: a count nothing reads drifts silently,
+> and this one drifted five times before anything looked.
+
+**Ninety-third: a ticket's size is the evidence it owes, not the rows it names.**
+[#142](https://github.com/aseeber/PyFiji/issues/142). The backlog's ticket unit was chosen on rows
+and shared files, and on those two axes a 75-ticket answer looked right — median four rows, no two
+tickets editing one module. The axis nobody scored was the one [ADR
+0014](docs/adr/0014-evidence-tiers.md):141 had already named in passing: *"at the specimen-dependent
+tier a reference is per class."* Scored on it, **eleven of those 75 tickets owed between two and
+eight purpose-built references each** — `Image ▸ Stacks @ specimen-dependent` reads as ten rows and
+is eight references, against a landed precedent (#86–#95) of one class, one reference, one session
+of six to nine sub-tasks. So eleven tickets were up to eight sessions and said so nowhere.
+
+The generalisable form is not about tickets. **A unit of work is sized by the thing it must
+produce, and a count of the work's *inputs* can be off by a factor of eight without looking odd.**
+Rows are inputs; a measured reference is output. When the two disagree, the output wins — and if
+the output is not a column somewhere, nobody will notice they disagreed. `tools/command_survey.py
+--pane tickets` prints `ref` beside `rows` for exactly that reason, and `--check` fails when any
+ticket owes more than one.
+
+This is also the second time in three tickets that a *recommendation inside a ticket body* was the
+thing that measured worst. #142 recommended `class × tier`, which computes to 96 tickets against
+the 77 it was replacing, because 20 of the 30 classes it wanted to isolate hold rows at more than
+one tier — splitting by tier re-fragments them. The thirty-second caution's shape, one level up: a
+number that was reasonable when it was written goes on being quoted after the reasoning behind it
+has been checked and failed.

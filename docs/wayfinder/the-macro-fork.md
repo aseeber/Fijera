@@ -15,7 +15,7 @@ measured under `jjs` in seconds, `docs/wayfinder/macro-fork-arms.tsv`).
 > answers "No" to "Process Stack?". It proves nothing about the other arm of any of those three.**
 
 The three clauses are not equally severe and separating them is the whole of the work. The first
-is free: five of `GenericDialog`'s seven readers pass the widget's own text as the default, so an
+is free: six of `GenericDialog`'s seven readers pass the widget's own text as the default, so an
 absent key **is** a click on OK. The second is not free and applies to nearly every dialog. The
 third applies to 78 rows and puts **seven** of them in doubt.
 
@@ -30,7 +30,7 @@ gates on the thread's name (`Macro.java:86-95`).
 So the harness makes two deviations from a click, not one: `Macro.getOptions()` non-null, and
 `IJ.macroRunning()` true. Both are published as families below; only the first is ruled on.
 
-## 3. Five readers of seven are not a fork, and this is the load-bearing half
+## 3. Six readers of seven are not a fork, and this is the load-bearing half
 
 `GenericDialog` latches `macro = Macro.getOptions()!=null` in its constructor (`:120-121`) and
 `showDialog()` then calls `dispose()` instead of `setVisible(true)` (`:1509-1512`). But **how**
