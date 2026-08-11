@@ -20,6 +20,8 @@ import-labels.tsv	session-source	menubar	tools/import_reference.js
 import-menu.tsv	session-source	menubar	tools/import_reference.js
 import-quirks.tsv	session-source	menubar	tools/import_reference.js
 import-sequence.tsv	session-source	menubar	tools/import_reference.js
+launch-forms-env.tsv	outside-the-jvm	no-jvm-wrote-it	tools/launch_forms.py
+launch-forms.tsv	session-cell	ij_instance	tools/launch_forms.py
 menu-geometry-bar.tsv	session-source	robot	tools/menutree.py
 menu-geometry-driven-bar.tsv	session-source	robot	tools/menutree.py
 menu-geometry-driven-rows.tsv	session-source	robot	tools/menutree.py
@@ -33,7 +35,8 @@ open-dialog-arm.tsv	session-source	ij_instance_read,menus_jar_lookup,on_screen	t
 open-dialog-env.tsv	session-source	ij_instance_read,menus_jar_lookup,on_screen	tools/open_dialog_reference.js
 open-samples-menu.tsv	session-source	menubar,menus_jar_lookup	tools/open_samples_reference.js
 open-samples-quirks.tsv	session-source	menubar,menus_jar_lookup	tools/open_samples_reference.js
-prefs-isolation.tsv	records-both	ij_instance,not:null_instance	tools/prefs_isolation.js
+prefs-isolation-env.tsv	outside-the-jvm	no-jvm-wrote-it	tools/prefs_isolation.py
+prefs-isolation.tsv	records-both	ij_instance,not:null_instance	tools/launch_forms.py,tools/prefs_isolation.js,tools/prefs_isolation.py
 prefs-reference.txt	session-cell	combined_version	tools/prefs_reference.js
 repeat-command-env-fiji.tsv	session-source	foreign_class:fiji.util.Recent_Commands,ij_instance_read,menus_jar_lookup,window_manager	tools/repeat_reference.js
 repeat-command-fiji.tsv	session-source	foreign_class:fiji.util.Recent_Commands,ij_instance_read,menus_jar_lookup,window_manager	tools/repeat_reference.js

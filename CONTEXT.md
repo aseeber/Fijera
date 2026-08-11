@@ -3359,3 +3359,29 @@ launcher looks like something you run rather than something you interrogate. **B
 a tool does, check whether it will simply tell you** — and note that this is the thirty-second
 caution's shape moved one level out: not *a number nothing reads*, but *a behaviour nobody asked
 about*.
+
+**Ninety-seventh: a measurement that can only come out one way is not a measurement, and a
+population rule written by hand will omit whatever was added last.**
+[#161](https://github.com/aseeber/PyFiji/issues/161) asked which of the Fiji-side instruments need the
+session they book, ran all of them without it, and answered **three** — so the queue is shorter by
+three and the hoped-for fan-out is not there. Both halves of the caution are about how nearly it
+answered something else.
+
+The sweep leaves `build/` alone and searches it for what the run produced, and `build/` holds the
+*last launch's* output, which of course matches the committed table. Without a modification-time
+filter every instrument would have read `reproduced` — not a wrong number in a suspicious direction
+but **exactly the result the ticket was hoping for**, and it would have been written up rather than
+checked. The test to apply is not *is this plausible* but **what would this look like if the thing
+under test did nothing at all**; if the answer is "the same", the instrument is measuring itself. Two
+sibling errors in the same sweep were caught the same way: a guard that read header comments refused
+eleven instruments on the strength of a sentence, and re-pointing a `build/` path that turned out to
+hold *input specimens* took the inputs away and made a reproducing instrument read as differing. **A
+path an instrument names is not necessarily a path it writes.**
+
+And the population: `fiji_locks.instruments()` was *every `*.js`, plus the `*.py` files named in
+`DESKTOP`* — so `prefs_isolation.py` and `launch_forms.py`, which each take `Lock("fiji-session")` and
+launch Fiji, were **not in the census at all**. Both were written by the two tickets that built the
+lock, which is how a hand-written population ends up excluding exactly what it was written to
+describe: each ticket added a launcher and neither asked whether the census it had just extended could
+see it. Derived now, off the lock the file takes. **When a rule enumerates its own subjects, the newest
+subject is the one it is missing.**

@@ -58,6 +58,11 @@ RUNS = REPO / "build" / "runs"
 FIJI = pathlib.Path("C:/Utility/Fiji.app")
 LAUNCHER = FIJI / "ImageJ-win64.exe"
 
+#: The measured half of the census, written by `tools/session_witness.py --sweep` -- what each
+#: instrument does when it is run *without* the session its header books. Read as a file so this
+#: module stays importable by the one that writes it.
+SESSION_NEED = REPO / "docs" / "wayfinder" / "session-need.tsv"
+
 #: The environment variable a launched instrument reads to find its own output directory. A
 #: `-D` cannot carry it: the launcher swallowed one whose value was an absolute Windows path
 #: (`tools/prefs_reference.js`'s own note), and the script then ran to a null filename and
@@ -189,27 +194,73 @@ LAUNCH_MARK = re.compile(
     r"ImageJ-win64|--allow-multiple|fiji_locks\.py --launch")   # QUOTED-LAUNCH-LINE: a pattern
 JJS_MARK = re.compile(r"jjs\.exe|nashorn\.jar|jdk\.nashorn\.tools\.Shell")
 
+#: A Python file that takes one of these locks or launches Fiji through this module. Derived rather
+#: than listed, because a list of lock-takers written by hand omitted two of them -- see
+#: `instruments()`. `def launch` and `def acquire` are this module's own definitions, not uses.
+HOLDS_LOCK = re.compile(r"fiji_locks\.Lock\(|fiji_locks\.launch\(|Lock\(\"(fiji-session|desktop)\"")
+
 
 def instruments() -> list[pathlib.Path]:
-    """Every `*.js` in `tools/`, plus the `*.py` ones named in `DESKTOP`.
+    """Every `*.js` in `tools/`, plus the `*.py` ones that name a lock or drive the desktop.
 
     The `*.js` files are the whole population by construction -- there is no other way to be a
     Nashorn instrument. The Python side is not censused wholesale on purpose: most of `tools/*.py`
     is a `--compare` half that reads a committed table and touches neither lock, and listing 54
-    files to say "none" of 45 of them would bury the nine that matter.
+    files to say "none" of 45 of them would bury the ones that matter.
+
+    **The `.py` half used to be `DESKTOP`'s keys alone, and that missed two of its own launchers.**
+    `prefs_isolation.py` and `launch_forms.py` each take `Lock("fiji-session")` and launch Fiji --
+    they are the *most* session-bound things in `tools/` -- and neither appeared in the census,
+    because the rule listed the files somebody had typed into `DESKTOP` rather than asking which
+    files take a lock. Both were added by the two tickets that built the lock
+    ([#149](https://github.com/aseeber/PyFiji/issues/149),
+    [#160](https://github.com/aseeber/PyFiji/issues/160)), which is how a population rule ends up
+    excluding exactly the thing it was written to describe. Derived now: a `.py` that says
+    `Lock(` or `launch(` is in, whoever wrote it.
     """
-    return sorted(TOOLS.glob("*.js")) + [REPO / r for r in DESKTOP if r.endswith(".py")]
+    python = {REPO / r for r in DESKTOP if r.endswith(".py")}
+    for path in sorted(TOOLS.glob("*.py")):
+        # This module is not a holder of the lock; it *is* the lock, and it names both by
+        # definition. Excluded by name because there is only one of it.
+        if path.name == pathlib.Path(__file__).name:
+            continue
+        if HOLDS_LOCK.search(path.read_text(encoding="utf-8", errors="replace")):
+            python.add(path)
+    return sorted(TOOLS.glob("*.js")) + sorted(python)
 
 
 def needs_session(path: pathlib.Path) -> bool:
     """Whether this instrument's own header says it is run inside a Fiji.
 
-    The mark is the command line the file records for itself, which is the only place the fact
-    is written down -- and that is a weakness worth naming: a script whose header says nothing
-    reads as `jjs`. `--check` is what makes the omission loud, by requiring every instrument to
-    say one or the other.
+    The mark is the command line the file records for itself, and that used to be the only place
+    the fact was written down -- a weakness this docstring named before anything measured it: a
+    script whose header says nothing reads as `jjs`. `--check` makes the omission loud by requiring
+    every instrument to say one or the other.
+
+    **This is still the declared reading, on purpose.** `measured_need()` below is the second
+    source, and the two are kept apart rather than merged: this one is what the author wrote, that
+    one is what a JVM found, and a census that quietly preferred either would hide the disagreement
+    that is worth reading ([#161](https://github.com/aseeber/PyFiji/issues/161)).
     """
     return bool(LAUNCH_MARK.search(path.read_text(encoding="utf-8", errors="replace")))
+
+
+def measured_need() -> dict[str, str]:
+    """Instrument -> what running it *without* a Fiji actually did. `{}` if nobody has measured.
+
+    Read from `docs/wayfinder/session-need.tsv` as a file rather than by importing the module that
+    writes it, because that module imports this one. One outcome means the session was not needed:
+    `reproduced`. Every other outcome -- `threw`, `differs`, `partial`, `timed-out` -- is the
+    instrument saying it was.
+    """
+    if not SESSION_NEED.exists():
+        return {}
+    out = {}
+    for line in SESSION_NEED.read_text(encoding="utf-8").splitlines()[1:]:
+        if line:
+            rel, outcome, _, _ = (line.split("\t") + ["", ""])[:4]
+            out[rel] = outcome
+    return out
 
 
 def locks_for(path: pathlib.Path) -> tuple[str, ...]:
@@ -228,6 +279,31 @@ def locks_for(path: pathlib.Path) -> tuple[str, ...]:
     if path.relative_to(REPO).as_posix() in DESKTOP:
         held.append("desktop")
     return tuple(held)
+
+
+def declared_but_not_needed() -> list[str]:
+    """Instruments whose header books a session and whose reading did not need one.
+
+    Three, measured ([#161](https://github.com/aseeber/PyFiji/issues/161)). They keep the lock: the
+    committed table was taken under a launch, and moving the header to `jjs` would re-attribute
+    committed evidence to a technique it was not taken with, which is ADR 0015's business and not a
+    scheduler's. What this list is *for* is the other direction -- a queue can skip them.
+    """
+    measured = measured_need()
+    return sorted(rel for rel, outcome in measured.items()
+                  if outcome == "reproduced" and needs_session(REPO / rel))
+
+
+def unmeasured_sessions() -> list[str]:
+    """Session instruments the sweep has never run. The ratchet that keeps the two censuses level.
+
+    A new Fiji-side instrument is declared by its header and measured by nobody, so it lands here
+    the day it is added -- which is the same shape as `--check`'s existing requirement that every
+    instrument record a command line at all.
+    """
+    measured = measured_need()
+    return [rel for locks, paths in census().items() if "fiji-session" in locks
+            for rel in paths if rel not in measured]
 
 
 def census() -> dict[tuple[str, ...], list[str]]:
@@ -405,9 +481,18 @@ def main(argv=None) -> int:
                      (), ("unmarked",)):
             name = " + ".join(held) if held else "neither — runs beside anything"
             print(f"{name} ({len(rows[held])})")
+            measured = measured_need()
             for rel in rows[held]:
                 why = DESKTOP.get(rel, "")
-                print(f"  {rel}{'  — ' + why if why else ''}")
+                outcome = measured.get(rel, "") if "fiji-session" in held else ""
+                mark = f"  [{outcome}]" if outcome else ""
+                print(f"  {rel}{mark}{'  — ' + why if why else ''}")
+        skippable = declared_but_not_needed()
+        if skippable:
+            print(f"\nbooks a session and did not need one ({len(skippable)}) — "
+                  f"a queue may skip these; the header stays, see fiji_locks.declared_but_not_needed")
+            for rel in skippable:
+                print(f"  {rel}")
     if not args.check:
         return 0
 
@@ -417,6 +502,10 @@ def main(argv=None) -> int:
         bad += 1
     for finding in raw_launch_lines():
         print(f"RAW LAUNCH: {finding}")
+        bad += 1
+    for rel in unmeasured_sessions():
+        print(f"UNMEASURED: {rel} books a session and nobody has run it without one — "
+              f"session_witness.py --sweep")
         bad += 1
     # A stub is reported and is **not** a finding: it is the ordinary residue of a `halt(0)` and
     # it is harmless to every launch this tool makes. It becomes a finding only for somebody who

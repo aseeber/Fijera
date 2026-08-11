@@ -1082,9 +1082,24 @@ bucket. `python tools/fiji_locks.py --census` is the live answer; the shape is:
 
 | lock | what it protects | who holds it |
 | --- | --- | --- |
-| `fiji-session` | a running Fiji's own singletons: `IJ_Prefs.txt`, the `build/` path a script hardcodes, `WindowManager`'s current image | every `--launch`: **27** instruments |
+| `fiji-session` | a running Fiji's own singletons: `IJ_Prefs.txt`, the `build/` path a script hardcodes, `WindowManager`'s current image | every `--launch`: **29** instruments |
 | `desktop` | the pointer and the screen. A shown `QMenu` takes a **mouse grab**; a driven Fiji menu takes the pointer; a capture reads whatever is on top | **9** instruments |
-| neither | nothing shared. `jjs` references, offline surveys | **27** instruments |
+| neither | nothing shared. `jjs` references, offline surveys | the rest |
+
+**Read the counts off `--census`, not off this table.** It grew by two the moment
+[#161](https://github.com/aseeber/PyFiji/issues/161) made the population derived: the rule used to be
+*every `*.js` plus the `*.py` files named in `DESKTOP`*, which left out `prefs_isolation.py` and
+`launch_forms.py` — the two Python files that take `Lock("fiji-session")` and launch Fiji.
+
+**And the census now carries a second reading beside the declared one.** `needs_session()` is what an
+instrument's header says; `measured_need()` is what happened when it was run *without* a session
+(`session_witness.py --sweep`, committed to `docs/wayfinder/session-need.tsv`). `--census` prints the
+measured outcome in brackets. **Three instruments book a session their committed reading did not
+need** — `convert_reference.js`, `slice_reference.js`, `tiff_reference.js`, all `reproduced` — and
+`fiji_locks.declared_but_not_needed()` lists them so a queue can skip them. Their headers stay:
+moving one to `jjs` would re-attribute a committed table to a technique it was not taken with. Two
+more are `partial`, which is the interesting shape — part of what they measure is ij1's and part is
+Fiji's, in one file, and a lock is per process.
 
 **Four instruments hold both** — `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js`
 and `menutree.py --drive` — because they open a real menu *inside* a running Fiji. That is the
