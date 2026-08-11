@@ -657,19 +657,25 @@ def test_setup_returns_ij1s_flags_and_the_commented_branch_is_absent():
     assert math.arg == "mul" and math.imp is None
 
 
-def test_show_dialog_refuses_by_name_and_names_one_mechanism():
-    """The dialog is `PlugInFilterRunner`'s, as `GaussianBlur`'s is — one mechanism twice over.
+def test_show_dialog_builds_the_two_arms_and_refuses_the_seventeen_by_name():
+    """The two built arms reach a dialog; the seventeen refuse **one step earlier than `run`**.
 
-    What is here instead is `DIALOGS`, the title, prompt and digit count per arg, which is data
-    and therefore assertable. `mul` and `div` pass 2 where `add` passes 0, and `getValue` then
-    overrides both from `Analyzer.getPrecision()` — so the literal is recorded and the
-    derivation stays in the docstring.
+    This asserted `show_dialog`'s own refusal until #145. What replaces it is the split the
+    method now makes: an arg in `DIALOGS` builds, an arg in `NOT_TRANSCRIBED` raises with
+    that table's sentence *plus* the dialog arm — so a click on `Add...` says which
+    `ImageProcessor` method it wants before it says the dialog is not built, which is the
+    order a reader needs and the order ij1 itself has (`showDialog` runs before `run`).
+
+    `DIALOGS` is still asserted here because it is data: `mul` and `div` pass 2 where `add`
+    passes 0, and `getValue` then overrides both from `Analyzer.getPrecision()` — so the
+    literal is recorded and the derivation stays in the docstring.
     """
     math = image_math.ImageMath()
-    math.setup("mul", None)
+    math.setup("add", None)
     with pytest.raises(NotTranscribed) as excinfo:
-        math.show_dialog(None, "Multiply...", None)
-    assert "PlugInFilterRunner" in str(excinfo.value)
+        math.show_dialog(None, "Add...", None)
+    assert "ImageProcessor.add(double)" in str(excinfo.value), "run's own sentence, first"
+    assert "image_math.DIALOGS" in str(excinfo.value), "then the dialog arm"
     assert image_math.DIALOGS["mul"] == ("Multiply", "Value: ", 2)
     assert image_math.DIALOGS["div"] == ("Divide", "Value: ", 2)
     # **Only the built args**, which is #87's caution applied to strings: a title for an arm
@@ -703,32 +709,35 @@ def test_the_default_multiplier_is_measured_and_not_read_off_the_source():
     assert measured[0]["out_md5"] == explicit[0]["out_md5"]
 
 
-def test_both_rows_still_refuse_at_the_dialog_where_the_arithmetic_does_not():
-    """`ImageMath` is an `ExtendedPlugInFilter`, and its `showDialog` wants a non-blocking one.
+def test_both_rows_run_and_the_other_seventeen_still_name_the_class():
+    """Two of nineteen are clickable as of #145 — and the narrowing is what makes that legal.
 
-    `MECHANISM_GAPS`' two remaining `ImageMath` entries, and the **first pair whose class
-    backs more than one row** — which is why that table's discipline had to narrow from
-    *class* to *arm*. Nineteen `Process ▸ Math` rows share `ij.plugin.filter.ImageMath`; two
-    of its arms are built, so the other seventeen stay `NotBuilt` and naming the class is
-    true of them.
+    `MECHANISM_GAPS` held both labels and said *"a non-blocking GenericDialog"*; the value
+    said `"PlugInFilterRunner"` before #106 built it. **Neither mechanism was ever owed.**
+    `GUI.newNonBlockingDialog`'s else-arm (`GUI.java:291-292`) returns the plain
+    `GenericDialog` this project has had since #86, and `Prefs.nonBlockingFilterDialogs` is
+    clear on this install and in ij1's own `defaultOptions` — so the gap came from reading a
+    factory's `if` and not its `else`.
 
-    Both values said `"PlugInFilterRunner"` until #106 built it. `GUI.newNonBlockingDialog`
-    is what `showDialog` reaches for now, and `IJ.setupDialog`'s *Process all N slices?* box
-    is behind it.
-
-    **The two entries are declared in `ij1/image_math.py` as of #143** — `MENU_GAPS` there is
-    what `executer.MECHANISM_GAPS` collects — and the roster assertion that used to follow has
-    gone. It read `set(MECHANISM_GAPS.values())`, every mechanism every row waits on, in a file
-    about two rows; #95 broke three files by adding one entry and #143 unpinned the last five.
+    The half that has not changed is the one this pair exists to show: nineteen
+    `Process ▸ Math` rows share `ij.plugin.filter.ImageMath`, **two** of its arms are built,
+    and the other seventeen keep answering `NotBuilt` with the class name, which is true of
+    them. A class-level rule would have made all nineteen clickable and seventeen of them
+    lie; `MENU_ROWS` is per label, so it cannot.
     """
     executer._register_builtins()
-    assert image_math.MENU_GAPS == {"Multiply...": "a non-blocking GenericDialog",
-                                    "Divide...": "a non-blocking GenericDialog"}
-    for label in ("Multiply...", "Divide..."):
-        assert executer.MECHANISM_GAPS[label] == "a non-blocking GenericDialog"
-    # And the other seventeen are not in it, which is the half a class-level rule would break.
+    assert image_math.MENU_ROWS == {"Multiply...": "mul", "Divide...": "div"}
+    assert image_math.MENU_COMMAND is image_math.ImageMath
+    assert not hasattr(image_math, "MENU_GAPS")
+    for label, arg in (("Multiply...", "mul"), ("Divide...", "div")):
+        assert label not in executer.MECHANISM_GAPS
+        assert executer.COMMANDS[label] == (image_math.ImageMath, arg)
+    # And the other seventeen are in neither table, which is the half a class-level rule
+    # would break: they still refuse, by class, through `register_menu_rows`.
     for label in ("Add...", "Subtract...", "Gamma...", "Macro...", "Abs"):
         assert label not in executer.MECHANISM_GAPS, label
+        factory, entry = executer.COMMANDS[label]
+        assert factory is executer.NotBuilt and "ImageMath" in entry, label
 
 
 def test_the_process_table_still_refuses_the_thirteen_ops_with_no_caller():

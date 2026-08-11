@@ -152,6 +152,31 @@ class Calibration:
         """Calibration.setZUnit, Calibration.java:120-126 — `setYUnit`'s twin."""
         self.z_unit = None if unit is None or unit == "" else sanitize_unit(unit)
 
+    def get_units(self) -> str:
+        """Calibration.getUnits, Calibration.java:173-175 — `pluralForm(getUnit())`.
+
+        Three irregular plurals hard-coded and everything else returned unchanged
+        (`pluralForm`, `:159-170`): `pixel`→`pixels`, `micron`→`microns`,
+        `inch`→`inches`. So `mm` stays `mm` and the µm a `setUnit("um")` rewrite produces
+        stays `µm` — which is why the caller below tests against the string `"pixels"`
+        rather than against `scaled()`.
+
+        **Read by exactly one thing PyFiji has**: `GaussianBlur.showDialog:88` asks
+        `!getUnits().equals("pixels")` to decide whether to offer *Scaled Units*, and
+        that comparison is the reason the plural form exists at all — an uncalibrated
+        image's `unit` is the *singular* `"pixel"`, so comparing the raw field would
+        offer the checkbox on every image. `getUnit()` itself is `:140`'s plain field
+        read, inlined here because `unit` can never be null (`setUnit` sends `""` and
+        `None` through `sanitizeUnit`, which returns `"pixel"`).
+        """
+        if self.unit == "pixel":                                   # :161-162
+            return "pixels"
+        if self.unit == "micron":                                  # :163-164
+            return "microns"
+        if self.unit == "inch":                                    # :165-166
+            return "inches"
+        return self.unit                                           # :167-168
+
     def scaled(self) -> bool:
         """Calibration.scaled — whether a spatial calibration is in force."""
         return (self.pixel_width != 1.0 or self.pixel_height != 1.0

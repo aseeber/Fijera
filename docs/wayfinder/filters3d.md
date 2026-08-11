@@ -26,7 +26,11 @@ with three numeric fields, and a call — so ADR 0008's protocol fits and no
 arithmetic is also transcribed and whose rows all still refuse: `Find Maxima...` (#85),
 `Save As ▸ Tiff...` (#89) and `Gaussian Blur...` (#87) are `PlugInFilter`s, and this one is
 not. The contrast is about an interface and not about the pixels, and
-`executer.MECHANISM_GAPS` stays at three entries.
+`executer.MECHANISM_GAPS` stays at three entries. (It is **one** entry as of
+[#145](https://github.com/aseeber/PyFiji/issues/145), which found that
+`GUI.newNonBlockingDialog`'s else-arm was the dialog PyFiji already had and lifted the three
+`PlugInFilter` rows. The contrast this paragraph draws — an interface, not the pixels — is
+unchanged; what moved is which of the two sides is still waiting.)
 
 A click on a **multi-channel hyperstack** still refuses, by name — but for **one** class
 rather than two. This page used to say `filterHyperstack`'s multi-channel arm needs

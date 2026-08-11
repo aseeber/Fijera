@@ -268,7 +268,7 @@ It is a finding, arrived at from the inside. One row left the table; the other f
 | row | waits on |
 | --- | --- |
 | `Tiff...` | `ij.io.SaveDialog` — `Writer` is a plain `PlugInFilter`, so a click reaches `Writer.run` and the no-argument `saveAsTiff()` has nowhere to ask for a path |
-| `Gaussian Blur...`, `Multiply...`, `Divide...` | `GUI.newNonBlockingDialog` — all three `showDialog`s build one, and refuse one step *earlier* than `Tiff...` |
+| `Gaussian Blur...`, `Multiply...`, `Divide...` | `GUI.newNonBlockingDialog` — all three `showDialog`s build one, and refuse one step *earlier* than `Tiff...`. **Wrong, and [#145](https://github.com/aseeber/PyFiji/issues/145) is the correction**: the factory's else-arm returns the plain `GenericDialog` PyFiji has, so all three run. What they refuse now is `IJ.setupDialog`, and only with a stack in front |
 
 **That difference is why `Find Maxima...` was the tracer bullet.** Its dialog is an ordinary
 blocking `GenericDialog` (`MaximumFinder.java:129`), which PyFiji already shows.

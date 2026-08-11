@@ -80,6 +80,18 @@ FLAGS = DOES_ALL | SUPPORTS_MASKING | KEEP_PREVIEW | PARALLELIZE_STACKS
 #: worth knowing and belonging to the method that is refused.
 DEFAULT_MUL_VALUE = 1.25
 
+#: `lastMulValue`, `:31` — **the one of the seven `last*` statics with a built arm**, added by
+#: #145 when `showDialog` arrived. `showDialog` copies it into the instance at `:430` and back
+#: out at `:469`, both under `interactive` (`Macro.getOptions()==null`), so:
+#:
+#:   * a **macro** invocation neither reads nor writes it, which is why #95's reference — driven
+#:     entirely through `IJ.run(label, options)` — measures `DEFAULT_MUL_VALUE`'s 1.25; and
+#:   * two **clicks** in a row see the first one's value, per JVM and not per image.
+#:
+#: `mul` and `div` share it (`:442-445` hand the same field to both), so *Divide* opens at
+#: whatever *Multiply* was last set to. That reads as a defect and is ij1's.
+LAST_MUL_VALUE = DEFAULT_MUL_VALUE
+
 #: `showDialog`'s two built arms, `:442-445` — `(title, prompt, digits)`.
 #:
 #: **`digits` is not the number of decimals shown**, it is `getValue`'s third argument, and
@@ -181,6 +193,12 @@ class ImageMath:
         #: `:38` is `private double mulValue = defaultMulValue`, so an `ImageMath` nobody
         #: configures multiplies by 1.25 — which #95's reference measures rather than assumes.
         self.mul_value = DEFAULT_MUL_VALUE
+        #: `:20` and `:21` — the dialog and the runner, both set by `showDialog` and read by
+        #: `previewing()` and `dialogItemChanged`. `None` until then, which is the state
+        #: `:462`'s `gd!=null` test is about: an arg in neither table leaves it null and
+        #: `showDialog` returns `IJ.setupDialog` rather than `DONE`.
+        self.gd = None
+        self.pfr = None
 
     def setup(self, arg: str, imp) -> int:
         """`setup`, ImageMath.java:45-52 — three assignments and a constant.
@@ -201,8 +219,26 @@ class ImageMath:
         self.imp = imp                                        # :47
         return FLAGS                                          # :51
 
-    def run(self, plane):
+    def run(self, plane, *, roi=None, mask=None, snapshot=None):
         """`run(ImageProcessor)`, ImageMath.java:54-140 — nineteen arms, two of them built.
+
+        **The keyword contract is `plugin_filter_runner`'s**, added by #145 when the row
+        became clickable: ij1's processor carries its own roi, mask and snapshot, and
+        PyFiji's frozen `Plane` carries none of them, so the runner hands them in. `mask`
+        and `snapshot` are unread here and that is ij1's own arrangement rather than a
+        shortfall — `SUPPORTS_MASKING` is in `FLAGS`, so the **runner** puts the pixels
+        outside an irregular shape back (`processOneImage:271-275`), and no arm of this
+        class asks for a snapshot.
+
+        **`roi` is read, and it is the difference between this row's recorded cell and the
+        whole-plane arithmetic #95 asserted.** ij1's `process(op, value)` walks
+        `roiX/roiY/roiWidth/roiHeight`, and ADR 0014's precondition sets `roi=32,32,16,16`,
+        so `img.px=9f5dbc3b` is a multiply over 256 of 4096 pixels per slice. The slicing
+        is `tools/image_math_survey.py`'s `roi` group verbatim, including the part a first
+        attempt gets wrong: **the display range is the whole plane's, not the slice's**,
+        because ij1 reads `getMin()`/`getMax()` before the switch. `image_processor.multiply`
+        has no roi parameter on purpose and its docstring says why that is exact for MULT
+        and would not be for `INVERT`/`GAMMA`/`LOG`/`EXP`.
 
         `canceled` is read before the dispatch and returns the plane untouched, which is not
         only the cancel button: the `gamma`, `abs` and `reciprocal` arms each set it as their
@@ -235,13 +271,13 @@ class ImageMath:
         if self.canceled:                                     # :55-56
             return plane
         if self.arg == "mul":                                 # :57
-            return image_processor.multiply(plane, self.mul_value)          # :62
+            return self._multiply(plane, self.mul_value, roi)               # :62
         if self.arg == "div":                                 # :63
             if self.mul_value == 0.0 and self.imp.bit_depth() != 32:        # :64
                 return plane                                                # :65
             with np.errstate(divide="ignore"):
                 reciprocal = float(np.float64(1.0) / np.float64(self.mul_value))
-            return image_processor.multiply(plane, reciprocal)               # :67
+            return self._multiply(plane, reciprocal, roi)                   # :67
         if self.arg in NOT_TRANSCRIBED:
             raise NotTranscribed(NOT_TRANSCRIBED[self.arg])
         # ij1's chain has no `else`: an unknown arg falls off the end of `run` and the
@@ -250,36 +286,194 @@ class ImageMath:
         # mean the *command table* was wrong and a silent no-op is what ij1 would do.
         return plane
 
-    def show_dialog(self, imp, command, pfr):
-        """`showDialog`, ImageMath.java:424-477 — refused, and the mechanism is one.
+    @staticmethod
+    def _multiply(plane, value, roi):
+        """`ip.multiply(value)` **through the processor's roi** — `process`' loop bounds.
 
-        Every arm ends in a `GUI.newNonBlockingDialog` with `addPreviewCheckbox(pfr)` and
-        `addDialogListener(this)`, then `IJ.setupDialog(imp, flags)` — so the dialog, the
-        preview and the stack question are all `PlugInFilterRunner`'s, which is
-        `executer.MECHANISM_GAPS`' single entry. `DIALOGS` above holds what the dialog would
-        *say*; this is what would say it.
+        `roi is None` is the whole plane, which is both `run`'s direct callers (#95's own
+        survey groups) and the runner's answer for an image with no area selection
+        (`prepareProcessor:212-213` sets a null roi for a line, and `set_roi` returns the
+        whole plane for `None`).
+
+        The two `multiply` calls are not a duplicate: the first computes the roi's new
+        pixels and the second is called **for its display range only**, over the untouched
+        plane, because ij1 read `getMin()`/`getMax()` before the switch. Splitting them is
+        `tools/image_math_survey.py`'s `roi` group and its comment.
         """
-        raise NotTranscribed(
-            "ImageMath.showDialog (:424-477) needs a non-blocking GenericDialog with a "
-            "preview checkbox wired to PlugInFilterRunner, plus IJ.setupDialog for the "
-            "process-all-slices question and Analyzer.getPrecision for the digit count. "
-            "image_math.DIALOGS is the title, prompt and digits per arg")
+        if roi is None:
+            return image_processor.multiply(plane, value)
+        x, y, w, h = roi
+        done = image_processor.multiply(plane.like(plane.pixels[y:y + h, x:x + w]), value)
+        pixels = plane.pixels.copy()
+        pixels[y:y + h, x:x + w] = done.pixels
+        return image_processor.multiply(plane, value).like(pixels)
 
-#: `Process ▸ Math`'s two wired rows, and `executer.MECHANISM_GAPS`' entries for them (#143 moved
-#: them here from `executer`). Both wait on `GUI.newNonBlockingDialog`, which `showDialog` builds
-#: and refuses at; `DIALOGS` above holds what that dialog would ask.
+    def _get_value(self, title, prompt, default_value, digits, imp, pfr):
+        """`getValue`, ImageMath.java:146-157 — and **the digits argument is a flag**.
+
+            int places = Analyzer.getPrecision();
+            if (places>7) places=7;
+            if (digits>0 || (int)defaultValue!=defaultValue)
+                digits = Math.max(places, 1);
+            gd = GUI.newNonBlockingDialog(title, imp);
+            gd.addNumericField(prompt, defaultValue, digits, 12, null);
+
+        `DIALOGS`' 2 for `mul`/`div` never reaches a field: it only makes the
+        `digits>0` test true, and then `Analyzer.getPrecision()` decides. PyFiji has no
+        `Analyzer`, so `prefs.PRECISION` is read directly — the same standing-in
+        `results_table._init` does for the same static initialiser, and named there.
+
+        The **12** is the column count and it is the one `addNumericField` overload with
+        an explicit one; on Windows `GenericDialog` then subtracts two (`:184`), which
+        `add_numeric_field`'s docstring pins.
+
+        `gd` is stored on the instance, not returned, because `previewing()` (`:141-143`)
+        and `dialogItemChanged` both read it and ij1 keeps it as a field.
+        """
+        from pyfiji.ij1 import gui, prefs
+
+        places = prefs.get(prefs.PRECISION)                   # :147
+        if places > 7:                                        # :148
+            places = 7
+        if digits > 0 or int(default_value) != default_value:  # :149-150
+            digits = max(places, 1)
+        self.gd = gui.new_non_blocking_dialog(title, imp)      # :151
+        self.gd.add_numeric_field(prompt, default_value, digits, 12, None)   # :152
+        self.gd.add_preview_checkbox(pfr)                     # :153
+        self.gd.add_dialog_listener(self)                     # :154
+        self.gd.show_dialog()                                 # :155
+
+    def show_dialog(self, imp, command, pfr):
+        """`showDialog`, ImageMath.java:424-477 — **the two built arms, built by #145**.
+
+        This refused until #145 and named *"a non-blocking GenericDialog"*.
+        `GUI.newNonBlockingDialog`'s **else-arm** returns the plain `GenericDialog` PyFiji
+        has, and `Prefs.nonBlockingFilterDialogs` is clear on this install and by ij1's own
+        default — see `gui.new_non_blocking_dialog`, which holds the guard's three
+        conjuncts and the six differences between the arms.
+
+        Three things about the method's shape, in the order they bite:
+
+          * **`interactive` is `Macro.getOptions()==null`, and it is read twice** (`:426`,
+            `:466`): once to load the seven `last*` statics into the instance and once to
+            write them back. So a *macro* invocation neither reads nor updates the
+            remembered value, which is why `DEFAULT_MUL_VALUE`'s 1.25 is what #95's
+            reference measured.
+          * **The eleven-way `if`/`else if` chain on `arg`** (`:436-465`) is transcribed as
+            a two-entry lookup plus the refusal table, because seventeen of the nineteen
+            arms end in a `getValue`/`getBinaryValue`/`getGammaValue`/`getMacro` this class
+            does not build. An arg outside both tables falls through with `gd` still
+            `None`, which is ij1's own behaviour and reaches `:462`'s null test.
+          * **`gd!=null && gd.wasCanceled()`** (`:462`) — the null half is what makes the
+            fall-through above return `IJ.setupDialog` rather than `DONE`.
+
+        `lastMacro = macro2` at `:472` is ij1's one asymmetry in the write-back — the
+        *rewritten* macro text goes back, not the entered one — and it belongs to the
+        `macro` arm, which is refused.
+
+        The return is `IJ.setupDialog(imp, flags)` (`:475`), so a click with a stack in
+        front refuses by name at the *Process all N images?* box and a single image runs;
+        see `ij.setup_dialog`.
+        """
+        from pyfiji.ij1 import macro
+        from pyfiji.ij1.ij import setup_dialog
+
+        global LAST_MUL_VALUE
+
+        self.pfr = pfr                                        # :425
+        interactive = macro.get_options() is None             # :426
+
+        if interactive:                                       # :427-435
+            # Only `mul_value` of the seven; the other six belong to refused arms and are
+            # absent for `DEFAULT_MUL_VALUE`'s stated reason.
+            self.mul_value = LAST_MUL_VALUE
+        if self.arg in DIALOGS:                               # :442-445
+            title, prompt, digits = DIALOGS[self.arg]
+            self._get_value(title, prompt, self.mul_value, digits, imp, pfr)
+        elif self.arg in NOT_TRANSCRIBED:
+            raise NotTranscribed(
+                f"{NOT_TRANSCRIBED[self.arg]}. Its dialog would be "
+                f"ImageMath.showDialog's {self.arg!r} arm, which is built for mul and div "
+                f"only — see image_math.DIALOGS")
+        if self.gd is not None and self.gd.was_canceled:       # :462-463
+            return plugin_filter.DONE
+        if interactive:                                       # :465-474
+            LAST_MUL_VALUE = self.mul_value
+        return setup_dialog(imp, FLAGS)                       # :475
+
+    def set_n_passes(self, n_passes):
+        """`setNPasses`, ImageMath.java:512-513 — **empty in ij1, and load-bearing anyway**.
+
+            public void setNPasses(int nPasses) {
+            }
+
+        Transcribed as `pass` rather than omitted, and #145 is where the difference showed:
+        `plugin_filter_runner._is_extended` tests for `show_dialog` **and** `set_n_passes`,
+        because Python cannot see `implements ExtendedPlugInFilter` and a filter with one of
+        the two methods is not one. Without this the runner skipped `showDialog` entirely and
+        ran `run(ip)` straight off `setup`'s flags — no dialog, no `IJ.setupDialog`, and a
+        17-slice stack quietly filtered on one plane with the right answer for the wrong
+        reason. An empty method is what ij1 has; a missing one changes the interface.
+        """
+
+    def dialog_item_changed(self, gd, event):
+        """`dialogItemChanged`, ImageMath.java:479-510 — **and the veto is conditional**.
+
+        `mul` and `div` share one line (`:487-488`), which is the same sharing
+        `LAST_MUL_VALUE` documents: *Divide* opens at whatever *Multiply* was last set to.
+
+        The tail is the part worth transcribing exactly, because it is not the shape
+        `GaussianBlur`'s listener has:
+
+            canceled = gd.invalidNumber();
+            if (gd.wasOKed() && canceled) { IJ.error("Value is invalid."); return false; }
+            return true;
+
+        So an invalid number **does not disable OK** — the listener returns true and lets it
+        stay enabled, and the refusal happens only on the way out, once. And it sets
+        `canceled`, which `run` reads first (`:55-56`) and which is therefore how an invalid
+        value reaches the pixels: not as a veto, but as a filter that returns the plane
+        untouched. `GaussianBlur.dialog_item_changed` returns false immediately instead, so
+        the two built filters take opposite sides of `notify_listeners`' veto and both are
+        transcribed as they are.
+
+        There is no range test at all here, so a zero multiplier is accepted and `run`'s
+        `div` guard is what deals with it — including the 32-bit arm that lets it through
+        to `multiply(1.0/0.0)`.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        if self.arg in DIALOGS:                               # :487-488
+            self.mul_value = gd.get_next_number()
+        self.canceled = gd.invalid_number                     # :505
+        if gd.was_oked and self.canceled:                     # :506-509
+            IJ.error("Value is invalid.")
+            return False
+        return True                                           # :510
+
+#: `Process ▸ Math`'s two **clickable** rows, `IJ_Props.txt`'s `math03` and `math04` — and
+#: `MENU_GAPS` until #145, where both said *"a non-blocking GenericDialog"*.
 #:
-#: **Two of nineteen, and the narrowing is the point.** `ij.plugin.filter.ImageMath` backs
-#: nineteen `Process ▸ Math` rows and seventeen are `NotTranscribed` inside this class, so those
-#: seventeen keep answering `NotBuilt` with the class name — which is true of them, because the
-#: class is where the work would go and it has not been done. A label earns a mechanism gap when
-#: its **own arm** is built and a mechanism is the only thing left, which is `MECHANISM_GAPS`'
-#: rule from #95.
+#: The mechanism was never owed. `GUI.newNonBlockingDialog`'s **else-arm** (`GUI.java:291-292`)
+#: returns the plain `GenericDialog` this project has built since #86, and the three conjuncts
+#: that pick it start with bit 12 of `options2` — clear in ij1's own `defaultOptions` and clear
+#: in the team's `prefs.options2=2`. `gui.new_non_blocking_dialog` is the guard.
+#:
+#: **Two of nineteen, and the narrowing is still the point.** `ij.plugin.filter.ImageMath` backs
+#: nineteen `Process ▸ Math` rows; the other seventeen are `NotTranscribed` inside this class and
+#: keep answering `NotBuilt` with the class name, which is true of them — the class is where the
+#: work would go and it has not been done. `showDialog` raises for them one step earlier than
+#: `run` does, naming the same `NOT_TRANSCRIBED` sentence plus the dialog arm, so a click on
+#: `Add...` says what it wants before it says the dialog does not exist.
 #:
 #: `Divide...` is here because `ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind one
 #: guard: the same arithmetic, so refusing it would have been ADR 0018's lie about a class PyFiji
-#: has. #95 asked for one row and two fell out of three lines.
-MENU_GAPS = {
-    "Multiply...": "a non-blocking GenericDialog",
-    "Divide...": "a non-blocking GenericDialog",
+#: has. #95 asked for one row and two fell out of three lines; #145 made both of them clickable.
+#:
+#: What is still refused is `IJ.setupDialog` **with a stack in front** (`ij.setup_dialog`), which
+#: `IJ.java:1256`'s `stackSize>1` guard keeps out of a single-plane click entirely.
+MENU_ROWS = {
+    "Multiply...": "mul",                     # IJ_Props.txt math03
+    "Divide...": "div",                       # IJ_Props.txt math04
 }
+MENU_COMMAND = ImageMath

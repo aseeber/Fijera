@@ -1685,6 +1685,32 @@ AUTO_RUN_EXAMPLES_BIT = Bit(
          "`bit(AUTO_RUN_EXAMPLES_BIT)` for #70.",
 )
 
+NON_BLOCKING_DIALOGS_BIT = Bit(
+    "NON_BLOCKING_DIALOGS", 12, "Prefs.nonBlockingFilterDialogs", loaded=True,
+    default=False,
+    note="Prefs.java:61 for the constant, `:191` for the field, `:598` for the load, in "
+         "`options2`. **The one bit on this map that decides whether a menu row can be "
+         "clicked at all**, which is [#145](https://github.com/aseeber/PyFiji/issues/145).\n"
+         "\n"
+         "`GUI.newNonBlockingDialog(title, imp)` (`GUI.java:286-293`) returns a "
+         "`NonBlockingGenericDialog` when this is set and a plain `GenericDialog` "
+         "otherwise, and four `ij/plugin/filter/` classes build their dialog through it — "
+         "`Convolver`, `GaussianBlur`, `ImageMath`, `RankFilters`, 27 menu rows between "
+         "them. PyFiji builds the plain form and not the subclass, so the else-arm is the "
+         "arm those rows can take and this bit is what says they take it.\n"
+         "\n"
+         "It reads **false** on the team's install and by ij1's own default, and the two "
+         "agree for once: `defaultOptions` on a non-Mac platform is `USE_FILE_CHOOSER` "
+         "alone (`:584`), which is bit 1, and the team's `prefs.options2=2` is exactly "
+         "that bit. `docs/wayfinder/prefs-reference.txt:46` records "
+         "`Prefs.nonBlockingFilterDialogs: false` read off the running Fiji. So a fresh "
+         "install, the team's install and the declaration all say false — which is why "
+         "#145 could lift three rows without building the subclass, and why a session "
+         "that sets `Edit ▸ Options ▸ Misc ▸ Non-blocking filter dialogs` moves them back "
+         "behind `gui.new_non_blocking_dialog`'s named absence rather than silently "
+         "changing behaviour.",
+)
+
 OPTIONS_BITS: tuple[Bit, ...] = (
     MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
     INTEL_BYTE_ORDER_BIT, BLACK_BACKGROUND_BIT,
@@ -1697,7 +1723,8 @@ OPTIONS_BITS: tuple[Bit, ...] = (
 #: bit of `options2` that was not in this tuple would be masked against `options` —
 #: silently, and with an answer that is sometimes right. `USE_FILE_CHOOSER` at
 #: position 1 would have read `ANTIALIASING`'s bit out of the wrong word.
-OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT, AUTO_RUN_EXAMPLES_BIT)
+OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT, AUTO_RUN_EXAMPLES_BIT,
+                                  NON_BLOCKING_DIALOGS_BIT)
 
 #: The four bits of the team's `prefs.options` that differ from ij1's default,
 #: none of which is loaded. Their arithmetic is asserted in the test suite:

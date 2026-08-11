@@ -229,6 +229,27 @@ this record's terms move.
   (`MaximumFinder.java:129`) where the other three build `GUI.newNonBlockingDialog`. Nothing
   in the inventory or in this ADR's tiering could have predicted that: it is a property of one
   method in each class.
+
+  **AND THE SECOND HALF OF BOTH BULLETS WAS WRONG, WHICH
+  [#145](https://github.com/aseeber/PyFiji/issues/145) MEASURED.** The three
+  `ExtendedPlugInFilter` rows did not re-form behind a further mechanism: they re-formed
+  behind **nothing**. `GUI.newNonBlockingDialog(title, imp)` is a two-line factory whose
+  else-arm (`GUI.java:291-292`) returns `new GenericDialog(title)` — the dialog PyFiji has
+  built since #86 — and its first conjunct is `Prefs.nonBlockingFilterDialogs`, bit 12 of
+  `options2`, which ij1's own `defaultOptions` leaves clear (`Prefs.java:584` sets bit 1
+  alone) and the team's `prefs.options2=2` leaves clear. So `Gaussian Blur...`,
+  `Multiply...` and `Divide...` all run, the queue went 4 → 1 with **no mechanism built**,
+  and the arithmetic of paying a mechanism has a third case beside *works* and *re-forms*:
+  **the queue can contain rows that were never blocked.** A row's `MENU_GAPS` sentence is a
+  claim, and until a ticket tries to lift the row nothing tests it — which is why
+  `tools/claim_audit.py` can only catch a gap naming something already built, not a gap
+  naming a branch that is never taken.
+
+  What survives of the second bullet is its *shape*: which row goes first is decided by the
+  rows' dialogs. `MaximumFinder` really is the only one of the four whose `showDialog`
+  returns `flags` directly rather than `IJ.setupDialog(imp, flags)` (`:154`), so it is still
+  the only one a click can run with a **stack** in front. Full detail in
+  [`non-blocking-dialogs.md`](../wayfinder/non-blocking-dialogs.md).
 - **The interface floor's exemption list has a third kind of entry.** This record already
   narrowed *"105 rows write pixels by contract"* to the interface minus a cited exemption
   list, on the strength of `Printer.setup` returning `DONE` and `LutViewer.setup` returning

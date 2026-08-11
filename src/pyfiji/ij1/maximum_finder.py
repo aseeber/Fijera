@@ -551,9 +551,13 @@ class MaximumFinder:
         spelling.
 
         The dialog is a plain `GenericDialog`, **not** `GUI.newNonBlockingDialog` — which
-        is why this row could be wired when `Gaussian Blur...` and `Multiply...` could not.
-        Their `showDialog`s want the non-blocking form; this one blocks like every dialog
-        PyFiji already shows.
+        is why this row could be wired first, when `Gaussian Blur...` and `Multiply...` had
+        not been. **The rest of that sentence was wrong and #145 corrected it**: the factory's
+        else-arm (`GUI.java:291-292`) returns exactly the dialog this method builds, so what
+        the other three `showDialog`s wanted was already here and all three now run. What is
+        left is `IJ.setupDialog`, which this row does **not** call — `MaximumFinder.java:154`
+        returns `flags` directly — so this is still the only one of the four that a click can
+        run with a stack in front.
 
         `messageArea` is a four-space `addMessage` used purely as somewhere to write
         *"nnn Maxima"* during a preview (`:141-142`), and `getMessage` returns the last one

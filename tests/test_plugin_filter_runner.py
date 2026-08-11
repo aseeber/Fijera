@@ -333,9 +333,10 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
                if executer.is_filter(factory())}
-    assert filters == {"Find Maxima..."}, (
-        "the only PlugInFilter a click can reach today; the other three transcribed "
-        "filters are not registered, and MECHANISM_GAPS says what each waits on")
+    assert filters == {"Find Maxima...", "Gaussian Blur...", "Multiply...", "Divide..."}, (
+        "the four PlugInFilter rows a click can reach: Find Maxima... as of #106, and the "
+        "three that came off MECHANISM_GAPS as of #145 when GUI.newNonBlockingDialog's "
+        "else-arm turned out to be the dialog PyFiji already had")
     assert pfr.REACHABLE_FILTERS == ("pyfiji.ij1.maximum_finder.MaximumFinder",)
 
 
