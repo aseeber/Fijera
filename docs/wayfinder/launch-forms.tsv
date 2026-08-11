@@ -1,0 +1,39 @@
+arm	form	key	value
+live	corrected	ij_instance	true
+live	corrected	prefs_dir	<home>\.imagej
+live	corrected	ran	true
+live	corrected	reading_cells	17
+live	corrected	said_lines	44
+live	corrected	stub_error	true
+live	corrected	stubs_after	1
+live	corrected	stubs_before	1
+live	corrected	timed_out	false
+live	corrected	warned_invalid_run	false
+live	recorded	ij_instance	true
+live	recorded	prefs_dir	<home>\.imagej
+live	recorded	ran	true
+live	recorded	reading_cells	17
+live	recorded	said_lines	44
+live	recorded	stub_error	true
+live	recorded	stubs_after	1
+live	recorded	stubs_before	1
+live	recorded	timed_out	false
+live	recorded	warned_invalid_run	false
+parse	corrected	allow_multiple_survives	false
+parse	corrected	launcher_tail	-ijjarpath jars -ijjarpath plugins net.imagej.Main --run <repo>/tools/prefs_isolation.js
+parse	corrected	main_args	--run <repo>/tools/prefs_isolation.js
+parse	no-flag	allow_multiple_survives	false
+parse	no-flag	launcher_tail	-ijjarpath jars -ijjarpath plugins net.imagej.Main --run <repo>/tools/prefs_isolation.js
+parse	no-flag	main_args	--run <repo>/tools/prefs_isolation.js
+parse	no-script	allow_multiple_survives	false
+parse	no-script	launcher_tail	-ijjarpath jars -ijjarpath plugins net.imagej.Main
+parse	no-script	main_args	
+parse	recorded	allow_multiple_survives	false
+parse	recorded	launcher_tail	-ijjarpath jars -ijjarpath plugins net.imagej.Main --run <repo>/tools/prefs_isolation.js
+parse	recorded	main_args	--run <repo>/tools/prefs_isolation.js
+parse	sep-inside	allow_multiple_survives	false
+parse	sep-inside	launcher_tail	-ijjarpath jars -ijjarpath plugins net.imagej.Main --run <repo>/tools/prefs_isolation.js
+parse	sep-inside	main_args	--run <repo>/tools/prefs_isolation.js
+parse	sep-only	allow_multiple_survives	false
+parse	sep-only	launcher_tail	-ijjarpath jars -ijjarpath plugins net.imagej.Main --run <repo>/tools/prefs_isolation.js
+parse	sep-only	main_args	--run <repo>/tools/prefs_isolation.js

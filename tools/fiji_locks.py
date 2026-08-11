@@ -265,17 +265,20 @@ def stale_stubs() -> list[str]:
     """The **third** serialisation, and the one nothing in this repo knew about.
 
     `net.imagej.legacy.SingleInstance` writes `%TEMP%/ImageJ-<user>-<n>.stub` holding a serialised
-    RMI proxy, and a launch **without** `--allow-multiple` tries to hand its arguments to whatever
-    that proxy points at. Measured (#149): with two stubs left over from July, the recorded launch
-    line produced
+    RMI proxy, and **every** launch hands its arguments to whatever that proxy points at before
+    deciding whether to run them here: `SingleInstanceArgument.supports()` (`:99`, `:208`) *sends*
+    them, and only a failed send lets the next handler have them. #149 read `--allow-multiple` as
+    the switch that turns this off. It is not -- #160's parse arm shows the flag never reaching the
+    JVM in any form, and both of its launches printed
 
         [ERROR] Could not connect to existing ImageJ instance...
-        [WARNING] Ignoring invalid argument: --run
 
-    -- a Fiji that started, ran nothing, and sat there. And the stub is created even *with*
-    `--allow-multiple`, while every instrument here exits through `Runtime.halt(0)`, which skips
-    the shutdown that would remove it. So the two compose: each Fiji-side run leaves a landmine
-    for the next launch that forgets the flag.
+    and ran the script anyway. So a stub whose owner is **dead** costs a stack trace and nothing
+    else, and the hazard is a stub whose owner is **alive**: that launch's arguments leave for the
+    other Fiji and this one sits there with a window nobody asked for. The stub is created on every
+    run, and every instrument here exits through `Runtime.halt(0)`, which skips the shutdown that
+    would remove it -- so the landmine is laid for a launch taken while another Fiji is up, which
+    is what the pid lock above refuses to let happen.
 
     Reported, never deleted. A stub cannot say whether its owner is alive -- it holds a host and
     a port, not a pid -- and deleting one a live Fiji owns is the same mistake as deleting a lock
@@ -325,9 +328,11 @@ def is_raw_launch_line(line: str) -> bool:
     """
     if "ImageJ-win64" not in line:
         return False
-    # `--` is what makes a line copyable-and-wrong, and it is the whole finding: without it the
-    # launcher gets its own options and the launch works. A line that merely names the executable
-    # in prose is not a command line.
+    # What makes a line matter here is that it is *runnable*, not that it is wrong. #149 read the
+    # `--` as the defect; #160 measured that the separator changes nothing (`launch_forms.py
+    # --parse`: five spellings, one java command line) and the ratchet survives with the better
+    # reason -- a raw launch bypasses the pid lock and the per-run output directory, whichever way
+    # its arguments are spelled. A line that merely names the executable in prose is not a command.
     if " -- " not in line and "--allow-multiple" not in line:
         return False
     # Two markers, meaning two different things, because one blanket escape hatch would let the
@@ -356,16 +361,14 @@ def launch(script: pathlib.Path, cwd: pathlib.Path | None = None,
         env = dict(os.environ)
         env[RUN_DIR_ENV] = str(out).replace("\\", "/")
         env.update(extra_env or {})
-        # `--allow-multiple --run <script>` with **no `--` separator**, and that is a correction
-        # #149 paid four launches for. `docs/agents/measuring.md:17` and 25 instrument headers
-        # record `ImageJ-win64.exe -- --allow-multiple --run <script.js>`  QUOTED-LAUNCH-LINE
-        # -- and that does not work here. The `--` hands both
-        # options to `net.imagej.Main`, which answers
-        #     [WARNING] Ignoring invalid argument: --run
-        # and then starts an ordinary interactive Fiji that runs nothing and never exits. From
-        # outside that is a launch that took four minutes and produced an empty output directory
-        # -- indistinguishable from a measurement that ran and found nothing. `--run` is the
-        # *launcher's* option, so it goes before any `--`.
+        # `--allow-multiple --run <script>`, the launcher's options with nothing between them.
+        # #149 arrived at this form after four launches and reported that the separator was the
+        # defect; #160 measured the launcher directly (`launch_forms.py --parse`, its own
+        # `--dry-run`) and **five spellings produce one java command line**, so this form is not
+        # more correct than the one it replaced -- it is just the one with nothing decorative in
+        # it. The flag is decorative too: it never reaches the JVM in any form, so what keeps a
+        # second Fiji off this output path is the lock above and not the launcher.
+        # See docs/wayfinder/launch-provenance.md for what the four launches were really spent on.
         argv = [str(LAUNCHER), "--allow-multiple",                  # ALLOWED-LAUNCH-LINE
                 "--run", str(script).replace("\\", "/")]
         print(f"holding {lock.path} (pid {os.getpid()}), {RUN_DIR_ENV}={env[RUN_DIR_ENV]}",

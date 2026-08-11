@@ -146,9 +146,10 @@ def probe_launch(condition: str) -> dict[str, str]:
                        capture_output=True, text=True)
         if not target.exists():
             raise SystemExit(
-                f"launch/{condition}: nothing at {target}. If the launcher said "
-                f"'Ignoring invalid argument: --run', the `--` separator is back — see "
-                f"fiji_locks.launch()'s note.")
+                f"launch/{condition}: nothing at {target}. Read the launcher's own output before "
+                f"blaming the command line — #160 measured that five spellings of it are one java "
+                f"command line. The likelier causes are a script that threw before opening the "
+                f"file, an empty PYFIJI_RUN_DIR, or another Fiji up and taking the arguments.")
         rows = {}
         for line in target.read_text(encoding="utf-8").splitlines():
             if line:
