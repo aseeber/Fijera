@@ -259,6 +259,15 @@ containing "Open" or "Reader".
 
 ## 11. `command_survey`'s `runs` bucket overstates by seven, and it is counted now
 
+> **Superseded by [#141](https://github.com/aseeber/PyFiji/issues/141), and the paragraph
+> below is why it took four tickets.** The overstatement was seven here and eleven by the time
+> anybody looked, because `ij.plugin.Animator` arrived after this was written and did the same
+> thing under six more labels. `is_built` now takes the label as well as the class and asks the
+> owning module's `BUILT_LABELS`; the eleven rows are the survey's own `an unbuilt arm` bucket
+> and `--pane backlog` prints them. Kept rather than rewritten because the reasoning below is
+> the reasoning that was corrected — *"counted where the output is consumed"* is the right rule
+> and the wrong application of it, and the difference is worth being able to read.
+
 `is_built` asks the **class**, because a refusal is registered exactly like a command (ADR
 0008). `ij.plugin.Converter` is registered under all nine `Image ▸ Type` labels and dispatches
 on the argument, so `runs` counts nine where a click reaches the pixels on **two** — `8-bit`
@@ -270,6 +279,13 @@ which arguments it honours. So the overstatement is counted where the output is 
 `test_every_type_row_is_registered_even_where_it_is_not_transcribed` asserts that every other
 label raises. `measuring.md`'s rule about a walk that drops something, and about giving any
 claim that is an **absence** an asset that could have shown the presence.
+
+**Where that went wrong**: nothing *read* the tuple. Counting an absence beside the claim only
+works if the count is in the path the reader takes, and this one was in a docstring pointing at
+a test in another file. #141's version is that every multi-label module declares the tuple and
+`is_built` itself asks — *"widening it would mean every registration declaring which arguments
+it honours"* turned out to be the answer rather than the objection, and it costs six
+declarations.
 
 ## 12. What the mutation pass asked for
 

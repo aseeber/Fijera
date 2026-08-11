@@ -44,7 +44,7 @@ reference, because every command ticket's scope is a query against it. So the pa
 fails when the two controls disagree with themselves, and when a row that writes pixels
 by contract comes back invariant. See [ADR 0014](../docs/adr/0014-evidence-tiers.md).
 
-SEVEN PANES
+EIGHT PANES
 ===========
   counts      the inventory's own decomposition -- leaves, submenus, orphans
   origin      rows by the jar their class lives in: `ij-1.54p.jar` is transcribable,
@@ -58,6 +58,9 @@ SEVEN PANES
               the five outcomes, and the submenus ranked as ticket candidates
   pyfiji      PyFiji's QMenuBar against Fiji's MenuBar, and its registry against
               Fiji's command table
+  backlog     every row PyFiji shows that does not do its job, grouped by submenu and
+              measured tier -- the query ADR 0014:147 promised and #141 built. One
+              grep on column one is one ticket's scope
   keys        Fiji's shortcut table against PyFiji's accelerators
 
 `--pane` limits it. Exit status is 0 when PyFiji invents nothing and the effect
@@ -183,8 +186,9 @@ GATED_WITHOUT_AN_INSTALL = (
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
 #: rather than tested for one at a time. There are two here and **three in the
 #: vocabulary** as of ADR 0018 — `NotIj1` joins them in #69, with the first rows read out
-#: of a plugin jar. Not added ahead of that, because `is_built` below tests
-#: `factory.__name__ not in REFUSALS`: a third name would be **inert** rather than wrong,
+#: of a plugin jar. Not added ahead of that, because `is_built` below tests this tuple first
+#: (`factory.__name__ in REFUSALS` — its per-arm half came later, in #141): a third name would
+#: be **inert** rather than wrong,
 #: and an inert entry that looks like coverage is ADR 0014's fifteenth caution. The tuple
 #: is the classes `executer` defines, not the classes it is going to.
 #: `NotBuilt` names the ij1 class a row would have reached, and
@@ -211,29 +215,51 @@ GATED_WITHOUT_AN_INSTALL = (
 REFUSALS = ("NotBuilt", "NeedsMechanism", "NotIj1")
 
 
-def is_built(factory):
-    """Does this registration actually run something?
+def is_built(factory, label):
+    """Does a click on **this label** actually run something?
 
     A refusal is registered exactly like a command and differs only in what it does
-    when clicked, which is the point of ADR 0008's registry — so the distinction has
-    to be drawn on the class, and it is drawn in one place.
+    when clicked, which is the point of ADR 0008's registry — so the first half of the
+    distinction has to be drawn on the class, and it is drawn in one place.
 
-    **AND IT OVERSTATES, FOR ONE CLASS, BY SEVEN ROWS.** `ij.plugin.Converter` is registered
-    under all nine `Image ▸ Type` labels and dispatches on the argument
-    (`Converter.java:38-41`), so `runs` counts nine where a click reaches the pixels on
-    **two** — `8-bit` (#59) and `32-bit` (#92) — and the other seven raise `NotTranscribed`
-    from inside `Converter.convert`. A class-level test cannot see that, and widening it to
-    ask about the argument would mean every registration declaring which arguments it
-    honours.
+    **THE CLASS WAS THE WHOLE TEST UNTIL #141, AND IT OVERSTATED BY ELEVEN ROWS.** This
+    function took a factory alone and returned `factory.__name__ not in REFUSALS`, so a class
+    registered under many labels counted as built for all of them. Two classes dispatch on the
+    argument: `ij.plugin.Converter` under nine `Image ▸ Type` labels
+    (`Converter.java:38-41`), of which `8-bit` (#59) and `32-bit` (#92) reach the pixels, and
+    `ij.plugin.Animator` under six `Image ▸ Stacks` labels (`Animator.java:44-81`), of which
+    `start` and `stop` do. **Eleven rows read as running and raise `NotTranscribed` when
+    clicked**, measured by clicking each one.
 
-    The overstatement is therefore *counted elsewhere* rather than left implicit:
-    `converter.BUILT_LABELS` names the two, and
-    `tests/test_convert.py::test_every_type_row_is_registered_even_where_it_is_not_transcribed`
-    asserts that every other label raises. That is `measuring.md`'s rule about a walk that
-    drops something — say what was dropped where the output is *consumed*, and give any claim
-    that is an **absence** an asset that could have shown the presence.
+    Its own docstring said *"for one class, by seven rows"* and cited
+    `converter.BUILT_LABELS` as counting the overstatement elsewhere — which is
+    `measuring.md`'s rule about a walk that drops something, correctly applied and then
+    outgrown: `Animator` landed after it was written, nothing here reads the tuple it points
+    at, and `claim_audit --check` audits refusal claims rather than count claims, so no
+    instrument in the repository could see it. That asymmetry is why #141 is the first ticket
+    of the map's long tail.
+
+    So the second half is drawn on the **module**: every module registering more than one label
+    declares `BUILT_LABELS` (`executer.ROW_DECLARATIONS`' fourth bullet), and this asks it.
+
+    Read off `factory.__module__` rather than passed in, so the tool needs no map of its own —
+    but read **here** rather than from `executer`, which could answer the whole question and
+    must not: a survey that asks the registry whether the registry is right is a tautology, and
+    `REFUSALS` above is deliberately the tool's own statement of the same fact.
+
+    The declaration governs `MENU_ROWS` and nothing else, which is what the `label not in rows`
+    fallthrough is: `url_opener` registers two labels that way and **36** more through
+    `executer.register_open_samples`' loop over the command table, and those 36 are built. A
+    `BUILT_LABELS` naming them would be a typed list of 36 where ADR 0014:147 asks for a query.
     """
-    return factory.__name__ not in REFUSALS
+    if factory.__name__ in REFUSALS:
+        return False
+    module = sys.modules.get(factory.__module__)
+    rows = getattr(module, "MENU_ROWS", None) or {}
+    built = getattr(module, "BUILT_LABELS", None)
+    if built is None or label not in rows:
+        return True
+    return label in built
 
 
 def read_tsv(name):
@@ -1244,8 +1270,26 @@ def report_converse(report, ours, drifted):
 #: is answered **before** the table and so cannot be a kind of table hit. The ADR's
 #: sentence — *"every leaf is built, or refuses through one of the three classes, or is
 #: silent"* — is still the shape; what moved is how many ways there are to not be a command.
-PARTITION = ("runs", "NotBuilt", "NeedsMechanism", "NotIj1", "the repeat slot",
-             "the ladder", "item-state-only", "the popup installer's", "silent")
+#:
+#: **The tenth is `an unbuilt arm`, and it is not a fourth refusal class** (#141). ADR 0018's
+#: three name *classes in `executer`*; this names a row whose class is registered, transcribed
+#: and dispatching on the argument, whose own branch raises `NotTranscribed` from inside. Eleven
+#: rows, and they were counted under `runs` until #141 measured them.
+#:
+#: Kept separate from `NotBuilt` rather than folded in, because the two are different work: a
+#: `NotBuilt` row needs a class nobody has read, and one of these needs one more branch of a
+#: class already here with its tests and its measured cells. Folding them would make the
+#: backlog's total right and its *shape* invisible, which is the error being corrected.
+UNBUILT_ARM = "an unbuilt arm"
+
+PARTITION = ("runs", "NotBuilt", "NeedsMechanism", "NotIj1", UNBUILT_ARM,
+             "the repeat slot", "the ladder", "item-state-only",
+             "the popup installer's", "silent")
+
+#: The three buckets of `PARTITION` that are the map's **backlog** — a row PyFiji shows that
+#: does not do its job. Named here rather than spelled at each of the four sites that want it,
+#: because #141's whole finding is that the backlog had a member nothing counted.
+BACKLOG = ("NotBuilt", "NeedsMechanism", "NotIj1", UNBUILT_ARM)
 
 
 def classify_row(row, commands):
@@ -1279,7 +1323,24 @@ def classify_row(row, commands):
         return "the repeat slot"
     entry = commands.get(command)
     if entry is not None:
-        return "runs" if is_built(entry[0]) else entry[0].__name__
+        # **Three answers from one entry, not two** (#141). A refusal class names itself; a
+        # transcribed class whose *argument's* branch is unbuilt cannot, because the class name
+        # is the name of something PyFiji has — which is exactly what made those eleven rows
+        # read as running.
+        #
+        # **`command`, not `row["label"]`, and the mutation pass is why.** The lookup above
+        # succeeded on `command`, so `command` *is* the key `register` was given — which is the
+        # label a module's `MENU_ROWS` declares, and therefore the key `BUILT_LABELS` uses. The
+        # drawn label is a different fact and it is the one that can drift. **The two agree on
+        # every row that finds an entry**, measured: 103 of the 527 rows draw a label that is
+        # not their action command — the 15 `Open Recent` paths and the 85 `Help ▸ Examples`
+        # rungs among them — and not one of the 103 is in the table at all. So this line and its
+        # mutant produce identical output today, which `CONTEXT.md`'s thirty-ninth caution says
+        # to *name* rather than assert: the reason to write `command` is that it is the right
+        # key, not that a test can tell.
+        if is_built(entry[0], command):
+            return "runs"
+        return entry[0].__name__ if entry[0].__name__ in REFUSALS else UNBUILT_ARM
     if imagej.is_item_state_only(command):
         return "item-state-only"
     return "the ladder" if row["registered"] else "silent"
@@ -1398,7 +1459,7 @@ def pane_pyfiji(report):
         report.ok(f"no `{PLACEHOLDER}` row anywhere: every submenu is built, not stood in for")
 
     # Not a failure -- this is the plan, and the number is the point.
-    built = [l for l, (f, _a) in commands.items() if is_built(f)]
+    built = [l for l, (f, _a) in commands.items() if is_built(f, l)]
     # **Paths, not labels** — corrected by #70, which is the first ticket where a label
     # appears more than once in the tree: `Sphere` is five `Help ▸ Examples` rows and
     # `Example Plot` three, so a set of labels undercounted the tree by 31. `paths_and_labels`
@@ -1484,6 +1545,173 @@ def pane_pyfiji(report):
                   f"the {len(quiet)} macro rows ij1 answers with a script path")
 
 
+# ------------------------------------------------------------------ the backlog pane
+#: The tier of a row whose label the effect reference has no line for at all, and of one it
+#: has a line for with an empty `tier` column. Two different facts, so two different strings:
+#: the first is a row the sweep never drove, the second one it drove and could not tier
+#: (`command-effects.tsv`'s `outcome` says which). Spelled here because they are group keys
+#: like any other and a ticket writing itself against `(not measured)` needs to see it named
+#: rather than find a blank in column two.
+NO_REFERENCE_ROW = "(no reference row)"
+NOT_MEASURED = "(not measured)"
+
+#: The inventory column values a backlog row falls back to when `command-inventory.tsv` has no
+#: leaf for its label. The eight `<roipopup>` rows are the case: `roi-popup.tsv` carries no
+#: `klass`, `arg` or `iface` because those rows are literal `addPopupItem` calls with nothing
+#: behind them to ask — see `leaves()`. A blank would read as *"asked and got nothing"*.
+NO_INVENTORY = "(not in the inventory)"
+
+
+def backlog_rows(ours, commands):
+    """Every row PyFiji shows that does not do its job, one dict each, with its group key.
+
+    **The query ADR 0014:147 promised and nothing had** — *"a query against the reference
+    rather than a list somebody typed"*. Four independent reconstructions of this same set from
+    these same two TSVs produced 72, 74, 75 and 78 groups while charting map #140, which is what
+    a list somebody typed costs.
+
+    `bucket` is `classify_row`'s, restricted to `BACKLOG`, so the backlog is a *slice of the
+    partition* rather than a second opinion about it: `report_backlog` asserts the two agree, and
+    a row that stopped being either is caught by `report_partition` one pane up.
+
+    The group key is `(submenu, tier)` — ADR 0014's ticket unit, one submenu at one tier. The
+    submenu is the row's own parent path and the tier is **measured**, read off
+    `command-effects.tsv`'s `tier` column, which is the half a list cannot fake: a group is not a
+    submenu, it is the part of a submenu whose rows owe the same kind of evidence.
+    """
+    by_label = {r["label"]: r for r in effects()}
+    inventory = {r["label"]: r for r in leaves()}
+    rows = []
+    for row in ours:
+        bucket = classify_row(row, commands)
+        if bucket not in BACKLOG:
+            continue
+        eff = by_label.get(row["label"])
+        tier = NO_REFERENCE_ROW if eff is None else (eff["tier"] or NOT_MEASURED)
+        inv = inventory.get(row["label"])
+        rows.append({
+            "path": row["path"],
+            "label": row["label"],
+            "submenu": row["path"].rsplit(" > ", 1)[0],
+            "tier": tier,
+            "bucket": bucket,
+            "klass": inv["klass"] if inv else NO_INVENTORY,
+            # The argument comes from the **inventory**, not from `COMMANDS`: the question a
+            # ticket asks is what ij1's props file hands the class, and PyFiji's registered
+            # argument is a transcription of that which this tool must not take on trust.
+            "arg": (inv["arg"] if inv else NO_INVENTORY) or "",
+            "iface": (inv["iface"] if inv else NO_INVENTORY) or "(no entry)",
+            # Whether the reference saw the row move anything at all, on **both** specimens —
+            # `pane_tier`'s `silent` predicate, carried per row because it is the one column
+            # that says a group may be cheaper than its size suggests. `None` where there is
+            # no reference row to ask, which is not the same as `False`.
+            "moved_nothing": None if eff is None
+            else (eff["after_a"] == "-" and eff["after_b"] == "-"),
+        })
+    return rows
+
+
+def backlog_groups(rows):
+    """`{(submenu, tier): {...}}` — the ticket candidates, with what each shares.
+
+    `shares_with` is the third candidate ticket unit arriving as data. #146 measured that
+    `klass` is the class the **menu** names and that 121 of the 424 rows hand the work to
+    another one, so two groups the submenu graph shows as unrelated can be one class's rows —
+    and a ticket that took one without the other would transcribe half a file. The
+    hand-off resolution itself is [#142](https://github.com/aseeber/PyFiji/issues/142)'s to
+    decide; this is the part that is computable now, from the column the inventory already has.
+    """
+    groups = {}
+    for row in rows:
+        key = (row["submenu"], row["tier"])
+        g = groups.setdefault(key, {"rows": [], "klasses": set()})
+        g["rows"].append(row)
+        g["klasses"].add(row["klass"])
+    for key, g in groups.items():
+        g["shares_with"] = sorted(
+            other for other, og in groups.items()
+            if other != key and (g["klasses"] & og["klasses"]))
+    return groups
+
+
+def group_key(key):
+    """One printable string for a `(submenu, tier)` pair, and the reason it is a function.
+
+    Column one of the per-row block is this, so `--pane backlog | grep 'Image > Type @'` is how
+    a ticket gets its own rows out. A key printed one way in the group table and another way
+    beside the rows would make that grep miss — which is the shape of failure this whole pane
+    exists to remove.
+    """
+    submenu, tier = key
+    return f"{submenu} @ {tier}"
+
+
+def report_backlog(report, ours, commands):
+    print()
+    print("== backlog: every row PyFiji shows that does not do its job ==")
+    rows = backlog_rows(ours, commands)
+    groups = backlog_groups(rows)
+    counted = collections.Counter(r["bucket"] for r in rows)
+    print(f"  {len(rows)} rows in {len(groups)} groups, one submenu at one measured tier")
+    table([(counted.get(b, 0), b) for b in BACKLOG], [6, 24])
+
+    # **The assertion, and it is the same shape as `report_partition`'s** (`:1288`): the groups
+    # must partition the backlog exactly. Not a tautology, because the two sides are built by
+    # different walks — the rows come from `classify_row` over PyFiji's tree and the keys from
+    # the reference's `tier` column — so a label the reference spells differently would drop a
+    # row from every group while leaving it in the backlog.
+    grouped = sum(len(g["rows"]) for g in groups.values())
+    keyed = {r["path"] for r in rows}
+    from_groups = {r["path"] for g in groups.values() for r in g["rows"]}
+    if grouped == len(rows) and keyed == from_groups:
+        report.ok(f"the {len(groups)} groups partition all {len(rows)} backlog rows: every one "
+                  f"has exactly one submenu and one measured tier")
+    else:
+        report.fail(f"{grouped} rows across the groups for a backlog of {len(rows)}",
+                    f"{len(keyed ^ from_groups)} row(s) in one and not the other")
+
+    print("\n  groups ranked by rows -- this table is the ticket queue:")
+    table([("rows", "cls", "shares", "nothing", "group")], [6, 5, 7, 8, 60])
+    ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]["rows"]), group_key(kv[0])))
+    for key, g in ranked:
+        table([(len(g["rows"]), len(g["klasses"]), len(g["shares_with"]),
+                sum(1 for r in g["rows"] if r["moved_nothing"]), group_key(key))],
+              [6, 5, 7, 8, 60])
+    report.note()
+    report.note(f"`cls` is distinct ij1 classes in the group and `shares` is how many other "
+                f"groups hold one of them; `nothing` is rows the reference saw move nothing on "
+                f"either specimen.")
+
+    # Every group that shares a class, written out — the pairs a ticket has to look at before
+    # claiming a group is self-contained. Ranked, and **not truncated**: a cap here would read
+    # as "these are the overlaps" when it meant "these are the first few", and the whole pane
+    # exists because a partial reading of this data was believed four times.
+    print("\n  groups that share an ij1 class, and with which:")
+    shared = [(group_key(k), [group_key(o) for o in g["shares_with"]])
+              for k, g in ranked if g["shares_with"]]
+    for name, others in shared:
+        table([(name, "->", ", ".join(others))], [46, 2, 90])
+    report.note()
+    report.note(f"{len(shared)} of {len(groups)} groups share a class with another. #146 "
+                f"measured a second reason two groups can be one ticket — 121 of the 424 rows "
+                f"are handed off to a class the menu does not name — and that one is #142's.")
+
+    print("\n  every backlog row, `group` first so one grep is one ticket's scope:")
+    table([("group", "label", "class", "arg", "iface", "bucket", "nil")],
+          [46, 30, 30, 16, 22, 16, 3])
+    for row in sorted(rows, key=lambda r: (group_key((r["submenu"], r["tier"])), r["path"])):
+        table([(group_key((row["submenu"], row["tier"])), row["label"],
+                row["klass"].replace("ij.plugin.", "").replace("ij.", ""),
+                row["arg"], row["iface"], row["bucket"],
+                {True: "yes", False: "no", None: "-"}[row["moved_nothing"]])],
+              [46, 30, 30, 16, 22, 16, 3])
+
+
+def pane_backlog(report):
+    ours, commands = pyfiji_rows()
+    report_backlog(report, ours, commands)
+
+
 def pane_keys(report):
     print("\n== keys: Fiji's shortcut table against PyFiji's ==")
     keys = [r for r in read_tsv("command-inventory-keys.tsv")
@@ -1498,7 +1726,7 @@ def pane_keys(report):
     # naming the decoder PyFiji has not got. An accelerator that reaches one of those
     # has a *different* kind of gap behind it from one bound to a row with nothing
     # registered at all.
-    built = {l for l, (f, _a) in commands.items() if is_built(f)}
+    built = {l for l, (f, _a) in commands.items() if is_built(f, l)}
     with_accel = [r for r in ours if r["accel"]]
     runs = [r for r in with_accel if r["label"] in built]
     refuses = [r for r in with_accel if r["registered"] and r["label"] not in built]
@@ -2321,8 +2549,12 @@ def _reopen(path):
 
 
 PANES = {"counts": pane_counts, "origin": pane_origin, "mechanism": pane_mechanism,
-         "dead": pane_dead, "tier": pane_tier, "pyfiji": pane_pyfiji, "keys": pane_keys}
-ORDER = ["counts", "origin", "mechanism", "dead", "tier", "pyfiji", "keys"]
+         "dead": pane_dead, "tier": pane_tier, "pyfiji": pane_pyfiji,
+         "backlog": pane_backlog, "keys": pane_keys}
+#: `backlog` after `pyfiji`, because it is a slice of that pane's partition and reads better
+#: below the totals it decomposes. Both boot PyFiji and `pyfiji_tree` is memoised, so the
+#: second one costs nothing.
+ORDER = ["counts", "origin", "mechanism", "dead", "tier", "pyfiji", "backlog", "keys"]
 
 
 def main(argv=None):

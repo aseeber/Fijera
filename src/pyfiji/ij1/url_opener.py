@@ -730,6 +730,20 @@ class URLOpener:
 #: value says: `"URL...",ij.plugin.URLOpener`, nothing after the class. It is the second of
 #: `File ▸ Import`'s fifty-three rows to do anything, and the only row anywhere that takes
 #: `Opener.openURL`'s **cold** path — see `opener.open_url`.
+#: Both of `MENU_ROWS`' labels run. Declared under
+#: [#141](https://github.com/aseeber/PyFiji/issues/141)'s contract, and this module is where the
+#: contract's **scope** matters: it covers `MENU_ROWS` and nothing else, so the 36
+#: `File ▸ Open Samples` rows `executer.register_open_samples` registers off the command table are
+#: not in it. Widening it to name them would put a typed list of 36 labels here, which is the
+#: shape ADR 0014:147 forbids — *"a query against the reference rather than a list somebody
+#: typed"* — and the loop that registers them is the query.
+#:
+#: The other three arms of `run` still raise by name, and they are arms of the **empty** argument
+#: rather than labels of their own: a `/`-terminated URL, a web page, a text file and a jar are
+#: four things `URL...` can be handed, and no label-keyed declaration can distinguish them. See
+#: `commands.BUILT_LABELS` for that limit stated once.
+BUILT_LABELS = ("Cache Sample Images ", "URL...")
+
 MENU_ROWS = {
     "Cache Sample Images ": "cache",                      # Menus.java:116
     "URL...": "",                                         # import08

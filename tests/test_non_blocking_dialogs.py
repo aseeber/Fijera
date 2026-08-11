@@ -227,7 +227,11 @@ def test_each_row_is_registered_and_no_longer_refuses(label, arg):
     """
     factory, argument = executer.COMMANDS[label]
     assert argument == arg
-    assert cs.is_built(factory)
+    # **Per label as of #141**, and `ImageMath` is one of the two classes that made the
+    # difference matter: it is registered under `Multiply...` and `Divide...`, and its
+    # `BUILT_LABELS` is both of them. The other seventeen `Process ▸ Math` rows are registered
+    # under `NotBuilt` and are not this class's labels at all.
+    assert cs.is_built(factory, label)
     assert executer.is_filter(factory)
     assert label not in executer.MECHANISM_GAPS
 

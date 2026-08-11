@@ -265,6 +265,13 @@ honest: two panes computed "built" as `f.__name__ != "NotBuilt"`, which would ha
 reported 43 commands running where 18 do. It is one `is_built` helper over a
 `REFUSALS` tuple now, so a third refusal cannot silently inflate the count.
 
+**And a fourth way to inflate it survived until [#141](https://github.com/aseeber/PyFiji/issues/141)**,
+which is worth reading beside the sentence above: a class registered under many labels counted
+as built for all of them, so eleven rows read as running and raise. This submenu is where the
+fix's *scope* is decided — `is_built` asks the owning module's `BUILT_LABELS` only for labels
+that module's `MENU_ROWS` declares, and these 36 come from `register_open_samples`' loop over
+the command table instead. Naming them in a tuple would be the typed list ADR 0014:147 forbids.
+
 ## `Cache Sample Images ` — 36 files, and the row with no observable (#48)
 
 The one row here that opens no image. It fills the cache every other row then reads

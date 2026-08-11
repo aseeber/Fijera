@@ -2623,6 +2623,16 @@ ROWS_WITH_INSTALL = 1274 + ROI_POPUP_LEAVES
 #: that was registered and left refusing keeps the sum right and both halves wrong.
 RUNNING_ROWS = 51
 
+#: Rows whose class is registered, transcribed and dispatching on the argument, and whose own
+#: branch raises — the tenth bucket [#141](https://github.com/aseeber/PyFiji/issues/141) added to
+#: `command_survey.PARTITION`. Seven `Image ▸ Type` labels on `ij.plugin.Converter` and four
+#: `Image ▸ Stacks` ones on `ij.plugin.Animator`.
+#:
+#: A literal here for `SILENT_ROW_RATCHET`'s reason, and a derivation beside it at the assertion:
+#: read off the declarations alone it would be a tautology, and the whole point is that a ticket
+#: which builds one of the eleven — or adds a twelfth — has to come here and say so.
+UNBUILT_ARMS = 11
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -2856,15 +2866,17 @@ def test_the_accelerator_comparison_rebuilds_fijis_own_key_code(app):
         assert got.count("Shift+") == (1 if row["accel_shift"] == "yes" else 0), row["path"]
 
 
-def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
+def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
     """ADR 0018 §5's ratchet, tree-wide — `File ▸ Open Samples`' partition generalised.
 
     The ADR asked for three outcomes: built, refused through one of the three classes, or
-    silent. The tree has **eight**, and the five extra are three later tickets rather than
+    silent. The tree has **ten**, and the extras are four later tickets rather than
     scope creep — #70's ladder answers 100 rows with no command-table entry at all and would
     otherwise read as silent, #70's `Autorun Examples` is answered by
-    `ImageJ.itemStateChanged` and is neither a command nor a refusal, and #72's popup rows
-    answer through `MacroInstaller` whatever the table says.
+    `ImageJ.itemStateChanged` and is neither a command nor a refusal, #72's popup rows
+    answer through `MacroInstaller` whatever the table says, and #141's `an unbuilt arm` is
+    a row whose class is here and whose *argument's* branch is not — the one outcome no
+    refusal class can name, because the class name is the name of something PyFiji has.
 
     Tier 1, so the numbers are the vendored floor's. What makes the sum an assertion rather
     than a tautology is that `classify_row` returns exactly one bucket per row and `silent`
@@ -2964,14 +2976,42 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
-    assert counted["runs"] == RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS), (
+    # **`- UNBUILT_ARMS` as of #141, and it is the first term here that takes rows *off*
+    # `runs` without building or breaking anything.** Eleven rows read as running and raise
+    # `NotTranscribed` when clicked, because `command_survey.is_built` asked the **class** and
+    # two classes dispatch on the argument. Nothing moved; the count was wrong, in the one
+    # direction ADR 0018 §5 cares about — a row claiming to work.
+    #
+    # Not folded into `RUNNING_ROWS`, for the reason every term above is spelled out: 51 is
+    # what the bare tree ran before any of this, each `+` is a ticket that built something, and
+    # a correction is neither. It is its own term so that the day an arm is built it comes off
+    # this subtraction and goes onto the additions, which is where a reader can see it.
+    assert counted["runs"] == (RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS)
+                               - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
         "— that one twice, on the menu bar and in the ROI popup — "
         "File ▸ New ▸ Image... as of #93, Find Maxima... as of #106, which is the "
         "first PlugInFilter row here rather than a PlugIn, and Gaussian Blur..., "
         "Multiply... and Divide... as of #145, which came off the mechanism bucket "
-        "rather than off NotBuilt; every other running row predates them")
+        "rather than off NotBuilt; every other running row predates them — less #141's "
+        "eleven, which never ran and were counted")
+    # **The tenth bucket, and asserted three ways because one would be a tautology.** The
+    # count, the two classes by name, and the number derived from the declarations themselves.
+    #
+    # The derivation is what says `classify_row` plumbs `BUILT_LABELS` through to the *rows*
+    # rather than merely reading it: eleven labels have to be eleven rows, and a label backing
+    # two rows or none would break the equality while leaving both sides individually right.
+    # The names are what makes a third class arriving a deliberate edit — `Converter` and
+    # `Animator` are the only two ij1 classes PyFiji has transcribed that dispatch a menu
+    # argument into an unbuilt branch, and a fourth `BUILT_LABELS` shrinking is a finding.
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 11
+    per_module = {m.__name__.rsplit(".", 1)[-1]:
+                  len(m.MENU_ROWS) - len(m.BUILT_LABELS)
+                  for m in executer.command_modules()
+                  if len(getattr(m, "MENU_ROWS", None) or {}) > 1}
+    assert {k: v for k, v in per_module.items() if v} == {"animator": 4, "converter": 7}
+    assert sum(per_module.values()) == UNBUILT_ARMS
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no
@@ -3024,6 +3064,97 @@ def test_the_eight_outcomes_partition_every_row_pyfiji_shows(app):
     assert all(gap and not gap.endswith(".") for gap in executer.MECHANISM_GAPS.values()), (
         "NeedsMechanism.run reads *PyFiji has no {gap} yet*, so every value is a bare noun "
         "phrase")
+
+
+#: The backlog's groups, as of #141 — `(parent submenu, measured tier)` pairs over the 370 rows
+#: PyFiji shows that do not do their job. **A literal, and it is the ratchet the ticket asked
+#: for**: four independent hand reconstructions of this same set from these same two TSVs came
+#: back 72, 74, 75 and 78 while map #140 was being charted, and #141's own body predicted 75. The
+#: measured answer is 77, so the number was never going to be got right by reading — which is the
+#: argument for the query and the reason its output is pinned rather than described.
+#:
+#: It moves when a row leaves the backlog (a group shrinks, and empties), when a submenu's rows
+#: split across tiers, or when the reference gains a row for a label it had none for. All three
+#: are deliberate edits.
+BACKLOG_GROUPS = 77
+BACKLOG_ROWS = 370
+
+
+def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
+    """ADR 0014:147's *"a query against the reference rather than a list somebody typed"*.
+
+    Tier 1 — the vendored floor's own tree, no install — and the subject is
+    `command_survey.backlog_rows`, the same function `--pane backlog` prints. Asserted here as
+    well as in the tool because `--check` and the suite fail for different readers.
+
+    **The partition is not a tautology**, and this is the half worth stating: the rows come from
+    `classify_row` walking PyFiji's widget tree and the keys come from `command-effects.tsv`'s
+    `tier` column, so the two sides are built by different walks over different references. A
+    label the effect reference spells differently — a trailing space dropped, say, which ij1 uses
+    to disambiguate nine commands — would tier that row `(no reference row)` and land it in a
+    group of one, which the sum cannot see and the key comparison can.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
+    counted = partition_of(rows)
+    assert len(backlog) == BACKLOG_ROWS
+    # The backlog **is** a slice of the partition, so it is asserted as one rather than counted
+    # twice. A row in one and not the other would mean `BACKLOG` and `PARTITION` had drifted.
+    assert len(backlog) == sum(counted[b] for b in command_survey.BACKLOG)
+    assert {r["bucket"] for r in backlog} <= set(command_survey.BACKLOG)
+
+    groups = command_survey.backlog_groups(backlog)
+    assert len(groups) == BACKLOG_GROUPS
+    assert sum(len(g["rows"]) for g in groups.values()) == len(backlog)
+    assert ({r["path"] for r in backlog}
+            == {r["path"] for g in groups.values() for r in g["rows"]})
+    # Every group key is a real submenu at a real tier — no blanks, which is what
+    # `NO_REFERENCE_ROW` and `NOT_MEASURED` exist to prevent. A group keyed on `""` would read
+    # as a submenu called nothing and sort to the top of the queue.
+    assert all(submenu and tier for submenu, tier in groups)
+
+
+def test_one_ij1_class_spans_fourteen_of_the_groups(app):
+    """Why the submenu cannot be the only ticket unit, measured rather than argued.
+
+    ADR 0014 chose *one submenu at one tier* and `pane_tier` already shows the converse — 21
+    classes span more than one tier. This is the third fact, and it is the one that decides
+    whether a group is a **ticket**: `ij.plugin.SimpleCommands` backs 24 backlog rows scattered
+    across 14 groups, so a ticket that took the biggest group would transcribe a fraction of one
+    file and leave thirteen groups holding the rest.
+    [#147](https://github.com/aseeber/PyFiji/issues/147) is that class as its own ticket, and
+    this is its justification computed rather than remembered.
+
+    The number is pinned and the *name* is asserted, because the two fail differently: a
+    refactor that split the hub would move the count, and a class overtaking it is a finding
+    about the backlog rather than a break here.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
+    spanned = collections.defaultdict(set)
+    for row in backlog:
+        spanned[row["klass"]].add((row["submenu"], row["tier"]))
+    hub, groups = max(spanned.items(), key=lambda kv: len(kv[1]))
+    assert hub == "ij.plugin.SimpleCommands"
+    assert len(groups) == 14
+    assert sum(1 for r in backlog if r["klass"] == hub) == 24
+    # And that the sharing is symmetric, which is what makes `shares_with` usable as a queue:
+    # if A shares a class with B then B shares one with A, so a ticket reading either row of the
+    # pair sees the other.
+    computed = command_survey.backlog_groups(backlog)
+    for key, g in computed.items():
+        for other in g["shares_with"]:
+            assert key in computed[other]["shares_with"], (key, other)
+    # **And that it is not everything, which symmetry alone cannot say.** The mutation pass
+    # found that `other != key and (klasses & klasses)` mutates to `or` — every group sharing
+    # with every other — and symmetry survives it untouched, because "all pairs" is symmetric.
+    # So the discriminating claims are one group that shares with **nothing** and one whose
+    # partner is exactly one named group.
+    assert computed[("File > Save As", "specimen-dependent")]["shares_with"] == [], (
+        "the eleven `Writer` rows and four others are that submenu's alone at that tier")
+    assert (computed[("Process > Math", "specimen-dependent")]["shares_with"]
+            == [("Process > Math", "invariant")]), (
+        "`ImageMath` backs both, and #145 built the two arms that left")
 
 
 # ---------------------------------------------------------------------------

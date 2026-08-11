@@ -135,6 +135,21 @@ class Commands:
         else:
             IJ.no_image()                                # :77
 
+#: All three labels this module registers run, and the declaration says so because
+#: [#141](https://github.com/aseeber/PyFiji/issues/141)'s contract requires it of every
+#: multi-label module rather than defaulting to *"all of `MENU_ROWS`"*. A default would have read
+#: the eleven arms that turned out unbuilt as built, silently; required, a label added tomorrow is
+#: outside this tuple until somebody says otherwise, and the registry's own test then clicks it.
+#:
+#: **And this module is where that instrument's limit shows.** `BUILT_LABELS` is keyed on the
+#: label, so it can say nothing about an arm a *gesture* selects: `Commands.new` refuses
+#: `ij.plugin.HyperStackMaker` when Alt is held and `Commands.open` refuses `openMultiple` under
+#: `Prefs.useJFileChooser`, both under labels named here. Neither is reachable from a PyFiji click
+#: — `IJ.alt_key_down()` is false for every gesture there is and the preference reads false — so
+#: nothing is being hidden; what is true is that a per-label declaration is not a per-arm one, and
+#: a mechanism whose queue is arms of this shape would need a different instrument.
+BUILT_LABELS = ("Undo", "Open...", "Image...")
+
 #: The three of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
 #: command table gives it. Registered under only those three for `converter.MENU_ROWS`' reason
 #: inverted: an argument with no branch raises rather than pretending. (The count read 31 in

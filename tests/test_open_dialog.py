@@ -221,7 +221,9 @@ def test_the_row_is_registered_and_no_longer_refuses():
     """
     factory, arg = executer.COMMANDS[LABEL]
     assert (factory, arg) == (commands.Commands, ARGUMENT)
-    assert cs.is_built(factory)
+    # Per label as of #141: `Commands` answers three, and `commands.BUILT_LABELS` names all
+    # three. Passing the label is what makes this assertion about *this row*.
+    assert cs.is_built(factory, LABEL)
 
 
 @pytest.mark.parametrize("ran", ["a"], indirect=True)

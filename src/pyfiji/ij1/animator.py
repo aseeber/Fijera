@@ -220,6 +220,17 @@ class Animator:
                 return
             image_window.show_slice(imp, slice_no)         # :208
 
+#: The two labels a click actually runs, of the six this class is registered under — the
+#: declaration `executer.ROW_DECLARATIONS`' contract requires of every multi-label module, added
+#: by [#141](https://github.com/aseeber/PyFiji/issues/141). Its absence is what let
+#: `tools/command_survey.py` report all six as running for four tickets: `is_built` asked the
+#: **class**, and `Animator.run` dispatches on the argument (`Animator.java:44-81`), so a class
+#: name cannot say which arm a row takes. The other four are measured, not read — the survey's
+#: `an unbuilt arm` bucket counts them and
+#: `tests/test_command_registry.py::test_every_label_outside_built_labels_refuses_by_name`
+#: clicks each one.
+BUILT_LABELS = ("Start Animation [\\]", "Stop Animation")
+
 #: `Animator`'s six rows, in the order `IJ_Props.txt` declares them. Two are built; the other four
 #: are registered anyway, for the reason `converter.MENU_ROWS`' seven are — a click that says
 #: *"Not built yet: Set Slice..."* in the status bar beats a menu row that does nothing and gives

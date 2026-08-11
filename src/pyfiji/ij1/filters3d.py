@@ -122,6 +122,15 @@ ARGUMENTS: dict[str, tuple[str, int]] = {
 #: was already here rather than in `executer._register_builtins` because, written twice, a
 #: typo in the second copy would run the *wrong statistic* under the right label, which no
 #: test of the registration itself could see.
+#: All five labels run — the whole of `ARGUMENTS`, which is why #88 could close on one ticket.
+#: Declared because [#141](https://github.com/aseeber/PyFiji/issues/141) requires it of every
+#: module registered under more than one label, and the reason it is required even where nothing
+#: is missing is the failure direction: a sixth label added to `MENU_ROWS` and not to this tuple
+#: lands in the set `tests/test_command_registry.py` clicks and demands a refusal from, so an
+#: unbuilt arm cannot arrive silently. A default of *"all of `MENU_ROWS`"* is what did.
+BUILT_LABELS = ("Median 3D...", "Mean 3D...", "Minimum 3D...", "Maximum 3D...",
+                "Variance 3D...")
+
 MENU_ROWS: dict[str, str] = {
     "Median 3D...": "median",       # filters12 — and it is declared before the mean
     "Mean 3D...": "mean",           # filters13

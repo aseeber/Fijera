@@ -90,7 +90,14 @@ LABELS = ("8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color", "RGB Stack",
 
 #: The labels a click can actually run, as of #92 — two of the nine. Named rather than left
 #: implicit because `tests/test_menus.py`'s ratchets count them and `LABELS` above counts the
-#: rows the class is *registered* for; the difference is what `NotBuilt` measures.
+#: rows the class is *registered* for.
+#:
+#: **The difference is not what `NotBuilt` measures**, which this comment said until
+#: [#141](https://github.com/aseeber/PyFiji/issues/141) and which was the reading that made the
+#: overstatement invisible: a `Converter` row is registered under `Converter`, so it never reaches
+#: `NotBuilt` and never appeared in the backlog at all. The seven are the survey's
+#: `an unbuilt arm` bucket, and this tuple is now one of six such declarations rather than a
+#: special case — see `executer.ROW_DECLARATIONS`.
 BUILT_LABELS = ("8-bit", "32-bit")
 
 #: `Converter.unsupportedConversion`'s dialog text, `Converter.java:149-172` —

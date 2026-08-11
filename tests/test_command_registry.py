@@ -28,6 +28,7 @@ import ast
 import pathlib
 import types
 
+import numpy as np
 import pytest
 
 from pyfiji.ij1 import executer
@@ -267,3 +268,68 @@ def test_registering_twice_changes_nothing():
     before = dict(executer.COMMANDS), dict(executer.MECHANISM_GAPS)
     executer._register_builtins()
     assert (dict(executer.COMMANDS), dict(executer.MECHANISM_GAPS)) == before
+
+
+# ---------------------------------------------------------------------------
+# 5. one label is not one arm — #141
+# ---------------------------------------------------------------------------
+def _multi_label_modules():
+    """Every walked module whose `MENU_ROWS` holds more than one label.
+
+    The set `BUILT_LABELS` is *for*: a module registered under one label answers a click or
+    does not, and the class name says which. A module registered under several dispatches on
+    the argument, so the class name says nothing about any one row —
+    [#141](https://github.com/aseeber/PyFiji/issues/141).
+    """
+    return [m for m in executer.command_modules()
+            if len(getattr(m, "MENU_ROWS", None) or {}) > 1]
+
+
+def test_every_multi_label_module_declares_which_of_its_arms_are_built():
+    """The declaration is **required**, not defaulted, and the failure direction is why.
+
+    A default of *"all of `MENU_ROWS`"* would read a newly-added label as built until somebody
+    remembered to say otherwise — silent, and exactly the error `tools/command_survey.py`'s
+    `is_built` made for eleven rows across two tickets. Required, a new label is outside
+    `BUILT_LABELS` until its author puts it there, and the test below then clicks it and demands
+    a refusal. Loud in the direction that matters.
+
+    Four of the six modules declare **every** label they register, and that is not an inert
+    entry (ADR 0014's fifteenth caution): the pair with the test below is what makes it a claim,
+    because the complement is the set that must raise.
+    """
+    modules = _multi_label_modules()
+    assert len(modules) > 1, "the walk found no multi-label module, so nothing here is checked"
+    for module in modules:
+        built = getattr(module, "BUILT_LABELS", None)
+        assert built is not None, (
+            f"{module.__name__} registers {len(module.MENU_ROWS)} labels under one class and "
+            f"declares no BUILT_LABELS, so nothing can tell a built arm from an unbuilt one")
+        assert set(built) <= set(module.MENU_ROWS), (
+            f"{module.__name__}.BUILT_LABELS names "
+            f"{sorted(set(built) - set(module.MENU_ROWS))}, which its MENU_ROWS does not")
+
+
+def test_every_label_outside_built_labels_refuses_by_name():
+    """`tests/test_convert.py`'s shape, over every multi-label module rather than one.
+
+    **Clicking, not reading.** A per-arm claim about PyFiji is a claim about what happens on the
+    click, and the eleven rows this ticket found were eleven confident readings of a class name.
+    Safe to click precisely because the subject is the *refusing* set: an arm that raises cannot
+    open a dialog, start ij1's animation loop the way `Start Animation [\\]` does, or reach the
+    network the way `Cache Sample Images ` does. The built complement is asserted by each
+    module's own ticket, against measured cells.
+    """
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1.window_manager import WindowManager
+
+    refusing = [(m.__name__, label) for m in _multi_label_modules()
+                for label in m.MENU_ROWS if label not in m.BUILT_LABELS]
+    assert len(refusing) == 11, f"the per-arm backlog moved: {sorted(refusing)}"
+    for name, label in refusing:
+        imp = ImagePlus.from_array("s", np.zeros((3, 8, 8), np.uint8))
+        WindowManager.set_current_image(imp)
+        with pytest.raises(NotTranscribed):
+            executer.run(label)
+        del name

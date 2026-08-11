@@ -140,7 +140,10 @@ def test_the_row_is_registered_and_no_longer_refuses():
 
     factory, arg = executer.COMMANDS[LABEL]
     assert (factory, arg) == (URLOpener, ARGUMENT)
-    assert cs.is_built(factory)
+    # **The label, not only the class** — `is_built` grew a second parameter in #141, because
+    # `URLOpener` answers 38 labels and a class-level answer said all 38 ran. It does run all
+    # 38; the point is that nothing here could have said so before.
+    assert cs.is_built(factory, LABEL)
 
 
 @pytest.mark.parametrize("ran", ["a"], indirect=True)
