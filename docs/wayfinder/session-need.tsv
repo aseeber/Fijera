@@ -1,0 +1,30 @@
+instrument	outcome	detail
+tools/command_effects.js	differs	2 file(s) written, none of 2 committed matched: substantive(22), not-written
+tools/command_inventory.js	differs	6 file(s) written, none of 5 committed matched: substantive(50), substantive(58), stamp-only(2), substantive(378)
+tools/convert_reference.js	reproduced	all 1 identical
+tools/dialog_position_reference.js	differs	5 file(s) written, none of 4 committed matched: substantive(76), substantive(21), substantive(2), substantive(10)
+tools/dicom_reference.js	differs	3 file(s) written, none of 1 committed matched: substantive(20)
+tools/dragdrop_reference.js	differs	1 file(s) written, none of 1 committed matched: not-written
+tools/dragdrop_rule.js	threw	F:\PyFiji\build\session-need\dragdrop_rule.js:52 TypeError: null has no such function "getStatusBar"
+tools/dragdrop_status.js	threw	Exception in thread "main" java.lang.NullPointerException
+tools/import_reference.js	partial	2 of 5 reproduced; import-menu.tsv substantive(41), import-quirks.tsv substantive(8), import-sequence.tsv substantive(20)
+tools/launch_forms.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM
+tools/menubar_fiji.js	threw	F:\PyFiji\build\session-need\menubar_fiji.js:48 TypeError: null has no such function "pack"
+tools/menupopup_fiji.js	threw	F:\PyFiji\build\session-need\menupopup_fiji.js:44 TypeError: null has no such function "pack"
+tools/menutree.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM
+tools/open_dialog_reference.js	differs	3 file(s) written, none of 2 committed matched: substantive(4), substantive(50)
+tools/open_samples_reference.js	differs	2 file(s) written, none of 2 committed matched: not-written, substantive(45)
+tools/prefs_isolation.js	records-both	#149's own two-technique probe -- its launcher stages its output
+tools/prefs_isolation.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM
+tools/prefs_reference.js	differs	1 file(s) written, none of 1 committed matched: substantive(55)
+tools/repeat_reference.js	differs	3 file(s) written, none of 2 committed matched: not-written, not-written
+tools/roi_popup_reference.js	differs	2 file(s) written, none of 3 committed matched: substantive(39), not-written, not-written
+tools/searchbar.js	threw	Exception in thread "main" java.lang.RuntimeException: java.lang.reflect.InvocationTargetException
+tools/slice_reference.js	reproduced	all 3 identical
+tools/smfret_reference.js	threw	exit 1
+tools/stackwindow_reference.js	differs	1 file(s) written, none of 4 committed matched: not-written, not-written, not-written, not-written
+tools/startup_line.js	differs	1 file(s) written, none of 2 committed matched: not-written, not-written
+tools/taskmonitor.js	threw	F:\PyFiji\build\session-need\taskmonitor.js:43 TypeError: null has no such function "getComponents"
+tools/tiff_reference.js	reproduced	all 2 identical
+tools/undo_reference.js	differs	2 file(s) written, none of 1 committed matched: stamp-only(2)
+tools/zproject_reference.js	partial	1 of 4 reproduced; zproject-probes.tsv substantive(16), zproject-quirks.tsv substantive(20), zproject-reference.tsv substantive(16)

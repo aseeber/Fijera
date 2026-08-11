@@ -178,18 +178,25 @@ def test_redact_removes_the_three_absolute_paths():
     assert str(REPO) not in out and str(pathlib.Path.home()) not in out
 
 
-@pytest.mark.parametrize("cell,bare,source,base,expected", [
-    (["ij_instance"], [], [], "x.tsv", "session-cell"),
-    ([], ["null_instance"], [], "x.tsv", "bare-cell"),
-    ([], [], ["menubar"], "x.tsv", "session-source"),
-    ([], [], [], "x.tsv", "unclassified"),
-    (["ij_instance"], ["null_instance"], [], "x.tsv", "conflict"),
-    (["ij_instance"], ["null_instance"], [], "prefs-isolation.tsv", "records-both"),
-    ([], [], [], "tiff-reference.tsv", "technique-free"),
+@pytest.mark.parametrize("cell,bare,source,base,py,expected", [
+    (["ij_instance"], [], [], "x.tsv", False, "session-cell"),
+    ([], ["null_instance"], [], "x.tsv", False, "bare-cell"),
+    ([], [], ["menubar"], "x.tsv", False, "session-source"),
+    ([], [], [], "x.tsv", False, "unclassified"),
+    (["ij_instance"], ["null_instance"], [], "x.tsv", False, "conflict"),
+    (["ij_instance"], ["null_instance"], [], "prefs-isolation.tsv", False, "records-both"),
+    ([], [], [], "tiff-reference.tsv", False, "technique-free"),
+    # #161's fourth kind: a manifest no JVM wrote...
+    ([], [], [], "x-env.tsv", True, "outside-the-jvm"),
+    # ...and the three controls that keep it from swallowing a real reading. The third is the one
+    # that mattered: `menutree.py` writes its geometry tables from Python and they *are* a session's.
+    (["ij_instance"], [], [], "x-env.tsv", True, "session-cell"),
+    ([], ["null_instance"], [], "x-env.tsv", True, "bare-cell"),
+    ([], [], ["robot"], "menu-geometry.tsv", True, "session-source"),
 ])
-def test_every_branch_of_the_verdict(cell, bare, source, base, expected):
+def test_every_branch_of_the_verdict(cell, bare, source, base, py, expected):
     """Including `conflict`, which no committed table reaches — so only a fixture can reach it."""
-    assert sw.verdict(base, cell, bare, source) == expected
+    assert sw.verdict(base, cell, bare, source, py) == expected
 
 
 def test_the_re_take_comparison_says_no_to_a_table_that_differs():
