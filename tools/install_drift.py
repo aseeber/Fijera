@@ -226,8 +226,8 @@ def main(argv=None):
     for line in d.report():
         print(line)
     print("\nNothing here is PyFiji's doing. Re-measure with:\n"
-          '  "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \\\n'
-          "      --run F:/PyFiji/tools/command_inventory.js\n"
+          "  .venv/Scripts/python.exe tools/fiji_locks.py --launch "
+          "tools/command_inventory.js\n"
           "then copy build/command-inventory/*.tsv into docs/wayfinder/ and run\n"
           f"  python tools/jar_plugins.py --ijpath {args.ijpath}\n"
           "docs/agents/measuring.md's IJ_Prefs.txt discipline applies to that launch.")

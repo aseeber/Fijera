@@ -1,8 +1,7 @@
 // What the team's own Fiji makes of `Image > Type > 8-bit` on the milestone-1 fixture.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/convert_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/convert_reference.js
 //
 // Writes `build/convert-reference/convert-reference.tsv`, which
 // `tests/test_convert.py` reads back and compares element-for-element against

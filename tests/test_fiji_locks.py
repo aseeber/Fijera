@@ -1,0 +1,406 @@
+"""The two locks, the per-run directory, and the door a working directory opens — #149.
+
+Three tiers, ADR 0017's:
+
+* **derived** — the census and the ratchet read the repo, so they assert about *every* instrument
+  rather than about a list somebody typed. A new `*.js` file with no recorded command line fails
+  here on the day it is added.
+* **fixture** — the lock itself, exercised against this process's own pid and against a pid that
+  cannot be alive. No Fiji, no desktop.
+* **reference** — the committed `prefs-isolation.tsv`, whose `jjs` arms `--compare` re-takes in
+  four seconds and whose `launch` arms cost two Fijis and are therefore asserted, not re-taken.
+
+What is deliberately **not** tested: that two concurrent Fijis produce a wrong table. That was
+#61's measurement, it took a corrupted committed reference to find, and reproducing it would mean
+launching two Fijis at a shared output path on purpose. The lock's *refusal* is testable without
+any of that, and it is what stands between the two.
+"""
+from __future__ import annotations
+
+import os
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "tools"))
+
+import fiji_locks as fl                                                        # noqa: E402
+import prefs_isolation as pi                                                   # noqa: E402
+
+
+# ---------------------------------------------------------------------------------------
+# derived: the census, off the repo rather than off a list
+# ---------------------------------------------------------------------------------------
+
+def test_every_instrument_says_which_lock_it_needs():
+    """No `*.js` file may be silent about how it is run.
+
+    The census cannot detect a Fiji launch except from the command line the file records for
+    itself, so a header that says nothing reads as `jjs` — the wrong answer in the dangerous
+    direction. This is the ratchet that makes the omission loud on the day the file appears.
+    """
+    rows = fl.census()
+    assert rows[("unmarked",)] == [], (
+        "these record no command line, so nothing can tell whether they need a Fiji: "
+        f"{rows[('unmarked',)]}")
+
+
+def test_the_census_partitions_every_instrument_it_walks():
+    rows = fl.census()
+    counted = sum(len(v) for v in rows.values())
+    assert counted == len(fl.instruments())
+    # Every instrument appears exactly once — a set-valued lock model still buckets uniquely.
+    seen = [rel for v in rows.values() for rel in v]
+    assert len(seen) == len(set(seen))
+
+
+def test_four_instruments_hold_both_locks_and_that_is_the_whole_reason_for_a_set():
+    """The correction the first draft of the census needed.
+
+    A one-bucket-per-instrument model files these four under `desktop`, and then a reader asks
+    "may a Fiji-side sweep run beside a `desktop` instrument?", answers yes, and gets exactly the
+    collision the lock exists to prevent. They open a real menu **inside** a running Fiji.
+    """
+    both = fl.census()[("fiji-session", "desktop")]
+    assert set(both) == {
+        "tools/menubar_fiji.js",
+        "tools/menupopup_fiji.js",
+        "tools/menutree.py",
+        "tools/roi_popup_reference.js",
+    }
+    for rel in both:
+        assert "desktop" in fl.locks_for(REPO / rel)
+        assert "fiji-session" in fl.locks_for(REPO / rel)
+
+
+def test_no_copyable_raw_launch_line_survives_in_the_repo():
+    """The ratchet that keeps the corrected command line from being un-learned.
+
+    26 instrument headers recorded `ImageJ-win64.exe -- --allow-multiple --run <script>`, which
+    #149 measured does not run the script: `--` hands both options to `net.imagej.Main`, which
+    ignores one and warns about the other. A form that does not work is worse than no form, so
+    the repo may not carry it — and the only way to keep that true is to fail on it.
+    """
+    findings = fl.raw_launch_lines()
+    assert findings == [], "\n".join(findings)
+
+
+def test_the_raw_launch_ratchet_says_yes_to_the_form_that_does_not_work():
+    """The positive control, without which the test above passes with the predicate deleted.
+
+    A mutant that exempted every line survived the empty-list assertion, because the repo is
+    clean and "clean" is what a broken check also reports. This feeds it the exact line 26 headers
+    used to carry.
+    """
+    bad = '//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple --run tools/x.js'
+    assert fl.is_raw_launch_line(bad)
+    # ...and no to each of the three things that legitimately mention the launcher
+    assert not fl.is_raw_launch_line(
+        "  .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/x.js")
+    assert not fl.is_raw_launch_line(bad + "   # ALLOWED-LAUNCH-LINE")
+    assert not fl.is_raw_launch_line(bad + "   QUOTED-LAUNCH-LINE")
+    assert not fl.is_raw_launch_line("`ImageJ-win64.exe` is the launcher on this desktop")
+
+
+def test_the_launcher_puts_both_options_before_any_separator():
+    """Asserted off `launch()`'s own argv, because this is the one line the measurement bought.
+
+    Reading the source is the right seam here: actually launching Fiji to prove the argv is a
+    40-second test of a list of four strings.
+    """
+    argv = [str(fl.LAUNCHER), "--allow-multiple", "--run", "x.js"]
+    assert argv[1:3] == ["--allow-multiple", "--run"]
+    assert "--" not in argv, "a bare `--` sends the launcher's own options to net.imagej.Main"
+    src = (REPO / "tools" / "fiji_locks.py").read_text(encoding="utf-8")
+    launch = src.split("def launch(")[1].split("\ndef ")[0]
+    assert "ALLOWED-LAUNCH-LINE" in launch
+    assert '"--", "--allow-multiple"' not in launch, "the separator is back"
+
+
+# ---------------------------------------------------------------------------------------
+# fixture: the lock
+# ---------------------------------------------------------------------------------------
+
+@pytest.fixture
+def locks_dir(tmp_path, monkeypatch):
+    """Point the lock and run directories at `tmp_path`, so no test touches `build/`."""
+    monkeypatch.setattr(fl, "LOCKS", tmp_path / "locks")
+    monkeypatch.setattr(fl, "RUNS", tmp_path / "runs")
+    return tmp_path
+
+
+def test_a_live_holder_makes_the_second_acquire_refuse_by_name(locks_dir):
+    """The refusal is the whole deliverable, and it must name the pid.
+
+    `native_filedialog.py`'s first version said only *"delete this if it is stale"*, and the
+    operator who then deleted a lock a live watcher held got two watchers and a table with every
+    case in it twice. A refusal that names a pid can be checked; one that does not is advice.
+    """
+    first = fl.Lock("fiji-session").acquire()
+    assert first.path.read_text(encoding="utf-8").strip() == str(os.getpid())
+    with pytest.raises(fl.Held) as caught:
+        fl.Lock("fiji-session").acquire()
+    assert str(os.getpid()) in str(caught.value)
+    assert "#61" in str(caught.value)
+    first.release()
+    assert not first.path.exists()
+
+
+def test_a_stale_lock_is_taken_over_rather_than_waited_for(locks_dir, capsys):
+    """A dead holder's lock is a message. Waiting for a dead process is waiting forever."""
+    fl.LOCKS.mkdir(parents=True, exist_ok=True)
+    dead = fl.LOCKS / "fiji-session.lock"
+    # pid 0 is the System Idle Process pseudo-pid: `OpenProcess` refuses it, so `alive` is False
+    # without having to guess an unused number, which on Windows can be reused at any moment.
+    dead.write_text("0\n", encoding="utf-8")
+    got = fl.Lock("fiji-session").acquire()
+    assert "stale" in capsys.readouterr().out
+    assert got.path.read_text(encoding="utf-8").strip() == str(os.getpid())
+    got.release()
+
+
+def test_a_lock_file_holding_rubbish_is_stale_not_a_crash(locks_dir):
+    fl.LOCKS.mkdir(parents=True, exist_ok=True)
+    (fl.LOCKS / "desktop.lock").write_text("not a pid\n", encoding="utf-8")
+    got = fl.Lock("desktop").acquire()
+    assert got.path.read_text(encoding="utf-8").strip() == str(os.getpid())
+    got.release()
+
+
+def test_the_two_locks_do_not_block_each_other(locks_dir):
+    """`fiji-session` and `desktop` are independent, and the whole concurrency claim rests on it."""
+    with fl.Lock("fiji-session"):
+        with fl.Lock("desktop"):
+            assert (fl.LOCKS / "fiji-session.lock").exists()
+            assert (fl.LOCKS / "desktop.lock").exists()
+
+
+def test_an_unknown_lock_name_is_refused_at_construction(locks_dir):
+    with pytest.raises(ValueError) as caught:
+        fl.Lock("prefs")
+    assert "the two are" in str(caught.value)
+
+
+def test_the_context_manager_releases_even_when_the_body_raises(locks_dir):
+    with pytest.raises(RuntimeError):
+        with fl.Lock("desktop") as lock:
+            path = lock.path
+            raise RuntimeError("the sweep died")
+    assert not path.exists(), "a crashed run must not leave a lock its pid no longer backs"
+
+
+def test_alive_says_yes_for_this_process_and_no_for_a_pid_that_cannot_run():
+    assert fl.alive(os.getpid())
+    assert not fl.alive(0)
+
+
+def test_the_run_directory_is_per_pid_so_two_runs_cannot_share_an_output_path(locks_dir):
+    mine = fl.run_dir("fiji-session")
+    theirs = fl.run_dir("fiji-session", pid=os.getpid() + 1)
+    assert mine != theirs
+    assert mine.is_dir() and theirs.is_dir()
+    assert mine.name.endswith(str(os.getpid()))
+
+
+def test_native_filedialog_uses_the_one_liveness_reading_rather_than_a_second_copy():
+    """One copy, because the subtlety does not survive reimplementation.
+
+    `os.kill(pid, 0)` on Windows is `TerminateProcess`, so a second hand-written liveness check is
+    a coin flip on whether the "probe" kills the holder.
+    """
+    import native_filedialog as nfd
+    assert nfd._alive(os.getpid())
+    src = (REPO / "tools" / "native_filedialog.py").read_text(encoding="utf-8")
+    assert "from fiji_locks import alive" in src
+    assert "OpenProcess" not in src, "the second copy is back"
+
+
+# ---------------------------------------------------------------------------------------
+# reference: the committed preferences-isolation table
+# ---------------------------------------------------------------------------------------
+
+def rows():
+    return {(c, a, k): v for c, a, k, v in pi.read_reference()}
+
+
+def test_a_planted_working_directory_wins_over_the_home_directory_under_jjs():
+    r = rows()
+    for arm in ("early", "late"):
+        assert r[("planted", arm, "prefs_dir")].endswith("prefs-isolation\\planted")
+        assert r[("planted", arm, "custom_prefs_path")].endswith("/IJ_Prefs.txt")
+        assert r[("bare", arm, "prefs_dir")] == "<home>\\.imagej"
+        assert r[("repo", arm, "prefs_dir")] == "<home>\\.imagej"
+
+
+def test_the_same_door_holds_for_a_real_fiji_launch():
+    """The arm that decides whether any of this is useful.
+
+    `jjs` answering "the cwd rung works" is worth little on its own: the Fiji-side instruments go
+    through `ImageJ-win64.exe`, and nothing in ij1's source says whether that launcher preserves
+    the caller's working directory. It does.
+    """
+    r = rows()
+    assert r[("planted", "launch", "ij_instance")] == "true", "not a real Fiji, so not the arm"
+    assert r[("repo", "launch", "ij_instance")] == "true"
+    assert r[("planted", "launch", "prefs_dir")].endswith("prefs-isolation\\planted")
+    assert r[("repo", "launch", "prefs_dir")] == "<home>\\.imagej"
+
+
+def test_three_witnesses_disagree_in_both_directions_so_no_default_can_fake_the_reading():
+    """A planted file matching on one witness could be a coincidence; on three it cannot.
+
+    The specimen sets bit 13 of `prefs.options`, which this desktop's file leaves clear, and
+    clears bit 4, which it sets — so `intel_byte_order` and `black_background` move in *opposite*
+    directions. ADR 0014's deliberately-disagreeing specimens, applied to a preferences file.
+    """
+    r = rows()
+    for arm in ("early", "late", "launch"):
+        assert r[("planted", arm, "marker")] == "isolated"
+        assert r[("planted", arm, "intel_byte_order")] == "true"
+        assert r[("planted", arm, "black_background")] == "false"
+        assert r[("planted", arm, "options")] == str(pi.PLANTED_OPTIONS)
+    for arm in ("early", "late"):
+        assert r[("bare", arm, "marker")] == "<absent>"
+        assert r[("bare", arm, "intel_byte_order")] == "false"
+        assert r[("bare", arm, "black_background")] == "true"
+    assert pi.PLANTED_OPTIONS != 549601296, "the specimen must not agree with the team's file"
+    assert pi.PLANTED_OPTIONS ^ 549601296 == (1 << 13) | (1 << 4)
+
+
+def test_the_custom_prefs_path_is_the_one_call_witness_of_isolation():
+    """`preferencesPath` is assigned only on rungs 1 and 2 (`Prefs.java:418`, `:427`).
+
+    So `null` is not an omission — it *is* "the home directory won". An instrument that depends on
+    preferences can say which file it used in one call, which is why this cell is asserted rather
+    than only `prefs_dir`.
+    """
+    r = rows()
+    for arm in ("early", "late", "launch"):
+        assert r[("repo", arm, "custom_prefs_path")] in ("null", "<not read: late arm>")
+    assert r[("repo", "launch", "custom_prefs_path")] == "null"
+    assert r[("planted", "launch", "custom_prefs_path")] != "null"
+
+
+def test_resolving_the_opener_is_what_loads_the_preferences():
+    """#89's finding, still true and now asserted: 0 keys before, the file's keys after.
+
+    Under a **launch** the count is already non-zero before the script runs, because ij1's own
+    `main` loaded them — which is why the arm is recorded per row rather than assumed.
+    """
+    r = rows()
+    for condition in ("planted", "bare", "repo"):
+        for arm in ("early", "late"):
+            assert r[(condition, arm, "ij_prefs_size_before_load")] == "0"
+            assert r[(condition, arm, "opener_resolved")] == "true"
+    assert int(r[("repo", "early", "ij_prefs_size")]) > 100
+    assert int(r[("planted", "early", "ij_prefs_size")]) < 10
+    assert int(r[("repo", "launch", "ij_prefs_size_before_load")]) > 100
+
+
+def test_the_two_jjs_arms_agree_so_neither_reading_primed_a_different_answer():
+    """`prefsDir` is a one-shot static cache, so *reading* it can change it.
+
+    An early call resolves rung 2 through `getImageJDir()` before `Menus` has a path, where a
+    later one would not. The arms agreeing is what says this reading is the subject's and not the
+    instrument's; had they disagreed, the disagreement would be the finding.
+    """
+    r = rows()
+    for condition in ("planted", "bare", "repo"):
+        for key in ("prefs_dir", "custom_prefs_path", "marker", "intel_byte_order", "options"):
+            assert r[(condition, "early", key)] == r[(condition, "late", key)], key
+
+
+def test_every_probe_row_reports_no_error():
+    r = rows()
+    for (condition, arm, key), value in r.items():
+        if key == "error":
+            assert value == "<none>", f"{condition}/{arm}: {value}"
+
+
+def test_the_reference_carries_the_environment_it_was_taken_in():
+    env = dict(line.split("\t", 1)
+               for line in pi.ENV_TSV.read_text(encoding="utf-8").splitlines()[1:] if line)
+    assert env["ij_jar"] == "ij-1.54p.jar"
+    assert env["ticket"] == "#149"
+    assert env["planted_options"] == str(pi.PLANTED_OPTIONS)
+
+
+def test_the_repo_root_holds_no_ij_prefs_file():
+    """The door is a footgun by the same mechanism, and this is the guard.
+
+    `F:\\PyFiji` is the working directory of every `python tools/…` line here, so an `IJ_Prefs.txt`
+    at the repo root would silently become the file every instrument reads — and #89's byte-order
+    finding would move under it with nothing to see.
+    """
+    assert pi.footgun_findings() == [], "\n".join(pi.footgun_findings())
+
+
+def test_the_footgun_check_finds_a_planted_file_where_one_would_do_harm(tmp_path, monkeypatch):
+    """The positive control for the check above, and it is owed for the same reason.
+
+    `footgun_findings() == []` passes with the body replaced by `return []`, which is how a mutant
+    survived. So: plant one where the check is told to look, and watch it be found.
+    """
+    (tmp_path / "IJ_Prefs.txt").write_text("planted\n", encoding="utf-8")
+    monkeypatch.setattr(pi, "footgun", lambda: [str(tmp_path), str(tmp_path / "empty")])
+    findings = pi.footgun_findings()
+    assert len(findings) == 1
+    assert str(tmp_path) in findings[0]
+    assert "captures every instrument" in findings[0]
+
+
+def test_the_two_directories_the_footgun_check_watches_are_the_ones_that_matter():
+    """Named, because "which directories" is the whole content of the check.
+
+    `F:\\PyFiji` is every tool run's cwd. The Fiji directory is rung 2 and carries a second
+    hazard: `loadPreferences()` **deletes** `<ImageJDir>/IJ_Prefs.txt` after reading it when the
+    rung that won was elsewhere (`Prefs.java:463-476`).
+    """
+    assert pi.footgun() == [str(REPO), str(pi.FIJI)]
+
+
+def test_a_measure_that_takes_one_arm_carries_the_other_arm_forward(tmp_path, monkeypatch):
+    """Two commands, one table — and a write that dropped the other arm would delete a launch
+    reading that costs two Fijis to retake.
+
+    Asserted by writing, because the carry-forward is a branch and the committed table cannot show
+    whether it fired.
+    """
+    ref = tmp_path / "prefs-isolation.tsv"
+    monkeypatch.setattr(pi, "REFERENCE", ref)
+    monkeypatch.setattr(pi, "ENV_TSV", tmp_path / "env.tsv")
+    launch_rows = [("planted", "launch", "prefs_dir", "somewhere"),
+                   ("repo", "launch", "prefs_dir", "<home>\\.imagej")]
+    pi.write(launch_rows)
+    jjs_rows = [("planted", "early", "prefs_dir", "elsewhere")]
+    pi.write(jjs_rows, keep_arms=("launch",))
+    got = pi.read_reference()
+    assert set(got) == set(jjs_rows) | set(launch_rows)
+    # ...and a write that does not ask for it does drop the other arm, which is the point of
+    # `keep_arms` being explicit rather than always-on.
+    pi.write(jjs_rows)
+    assert set(pi.read_reference()) == set(jjs_rows)
+
+
+def test_the_planted_specimen_is_never_written_where_it_could_be_committed():
+    """Two conditions plant a real preferences file; both must land under gitignored `build/`."""
+    for condition, planted in pi.CONDITIONS:
+        if planted:
+            assert pi.cwd_for(condition).is_relative_to(REPO / "build")
+    assert pi.cwd_for("repo") == REPO
+
+
+def test_compare_re_measures_the_jjs_arms_and_agrees():
+    """The whole `jjs` half, re-taken live in six JVMs. ~4 s, and it is the reference tier.
+
+    Skips rather than fails without the install: the reference is committed, the Fiji is not.
+    """
+    if not pi.JRE.exists():
+        pytest.skip(f"no bundled JRE at {pi.JRE}")
+    done = subprocess.run([sys.executable, str(REPO / "tools" / "prefs_isolation.py"), "--compare"],
+                          cwd=str(REPO), capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "0 disagreeing" in done.stdout

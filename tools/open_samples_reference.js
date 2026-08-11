@@ -2,8 +2,7 @@
 // **separators included**, which is the one thing no committed asset can tell us.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/open_samples_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/open_samples_reference.js
 //
 // Writes two files into `build/open-samples-reference/`, committed as
 // `docs/wayfinder/open-samples-menu.tsv` and `open-samples-quirks.tsv`. Findings

@@ -14,9 +14,36 @@ with a running Fiji, Fiji wins: correct the document in place.
 
 ### 1. Run the real thing
 
-`ImageJ-win64.exe -Dfoo=bar -- --allow-multiple --run <script.js>` runs a Nashorn
-script inside Fiji. `--dry-run` prints the java command. Property names must be
-**dotless** — the launcher mangles `-Da.b=1`.
+```
+.venv/Scripts/python.exe tools/fiji_locks.py --launch tools/<script>.js
+```
+
+runs a Nashorn script inside Fiji, holding the **`fiji-session` lock** and handing the script a
+per-run output directory in `PYFIJI_RUN_DIR`. Use it rather than the launcher directly; see
+*Two locks* below for why, and `--dry-run` on the launcher still prints the java command.
+Property names must be **dotless** — the launcher mangles `-Da.b=1`.
+
+> **CORRECTION (#149): this section used to record
+> `ImageJ-win64.exe -Dfoo=bar -- --allow-multiple --run <script.js>`  <!-- QUOTED-LAUNCH-LINE -->
+> and that command does not
+> run the script on this install.** Both `--allow-multiple` and `--run` are the **launcher's**
+> options, so they must come *before* any `--`; after it they go to `net.imagej.Main`, which
+> ignores `--allow-multiple` silently and answers
+> `[WARNING] Ignoring invalid argument: --run`. What you get is an ordinary interactive Fiji that
+> runs nothing and never exits — from outside, a launch that took four minutes and left an empty
+> output directory, which is the same shape as a measurement that ran and found nothing. Twenty-six
+> instrument headers carried the wrong form; `tools/fiji_locks.py --check` now fails on any raw
+> launch line in the repo, so the correct one cannot be un-learned.
+>
+> Silently ignoring `--allow-multiple` has a second consequence, and it is why the failure looked
+> like a hang rather than an error. ImageJ2's `SingleInstance` writes
+> `%TEMP%\ImageJ-<user>-<n>.stub` holding a serialised RMI proxy, and without the flag a launch
+> tries to hand its arguments to whatever that proxy points at. **The stub is written even when
+> the flag IS passed**, and every instrument here exits through `Runtime.halt(0)`, which skips the
+> shutdown that would remove it — so each Fiji-side run leaves a stale stub for the next launch
+> that forgets the flag. `fiji_locks.py --check` reports the stubs and never deletes one: a stub
+> holds a host and a port, not a pid, so nothing can tell whether its owner is alive, and deleting
+> a live one is the mistake the pid lock below exists because somebody made.
 
 Stock ij1 for comparison:
 `java -cp jars/ij-1.54p.jar -Dplugins.dir=<empty tree> -Duser.home=<throwaway> ij.ImageJ -macro <m.ijm>`,
@@ -1043,6 +1070,73 @@ Two limits. The interface's methods have to be implementable from JS — a metho
 Java array or an inner class is awkward — and a package-private static (`MaximumFinder`'s
 `outputTypeNames`) is unreadable as a property and needs `getDeclaredField` +
 `setAccessible`. Both are cheaper than the alternative.
+
+## Two locks, and what may run beside what
+
+Two agents can measure at once. What they cannot do is share a **singleton**, and there are
+exactly two of those — held by different things, so they are a *set* per instrument rather than a
+bucket. `python tools/fiji_locks.py --census` is the live answer; the shape is:
+
+| lock | what it protects | who holds it |
+| --- | --- | --- |
+| `fiji-session` | a running Fiji's own singletons: `IJ_Prefs.txt`, the `build/` path a script hardcodes, `WindowManager`'s current image | every `--launch`: **27** instruments |
+| `desktop` | the pointer and the screen. A shown `QMenu` takes a **mouse grab**; a driven Fiji menu takes the pointer; a capture reads whatever is on top | **9** instruments |
+| neither | nothing shared. `jjs` references, offline surveys | **27** instruments |
+
+**Four instruments hold both** — `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js`
+and `menutree.py --drive` — because they open a real menu *inside* a running Fiji. That is the
+whole reason the model is a set: a one-bucket census files them under `desktop` and then says a
+Fiji-side sweep may run beside them, which is the collision it was written to prevent.
+
+So, concretely: a `jjs` reference runs beside anything. A `jjs` reference and a Qt-popup round run
+together. Two Qt-popup rounds do not. Two Fiji-side sweeps do not. A Fiji-side sweep and a
+Qt-popup round share no lock but do share a screen, so treat a capture as desktop work whatever
+produced it.
+
+`tools/fiji_locks.py` is the implementation and it is one implementation, not twenty-seven: the
+lock lives at the **launcher**, which no instrument can bypass, and `--check` fails on any raw
+`ImageJ-win64.exe` command line left in the repo so the bypass cannot be re-introduced by
+copy-paste. The lock is `O_CREAT|O_EXCL` carrying the holder's **pid**, and a stale one is a
+message rather than a wait — #61's prescription, which until #149 existed in
+`tools/native_filedialog.py` and nowhere else.
+
+Two defences, deliberately, because they fail differently: the lock makes a second run **refuse**,
+and `PYFIJI_RUN_DIR` — a per-run output directory under `build/runs/<lock>-<pid>/` — makes a second
+run that somehow started **harmless**. A `-D` cannot carry that path (the launcher swallows one
+whose value is absolute), so it travels in the environment, which passes through untouched.
+
+### A working directory chooses the preferences file (#149)
+
+`ij/Prefs.java:411-419` opens `getPrefsDir()` with `// look in current directory`: if
+`cwd/IJ_Prefs.txt` exists it becomes **the** preferences file, and the ImageJ directory
+(`:421-428`) and `~/.imagej` (`:431-437`) are only reached when it does not.
+**Measured, under `jjs` and under a real launch, both arms:** the door holds, and the launcher
+preserves the caller's working directory. `docs/wayfinder/prefs-isolation.tsv`;
+`python tools/prefs_isolation.py --compare` re-takes the six `jjs` cells in four seconds.
+
+So a Fiji-side agent gets its own preferences by **running from its own directory**:
+
+```
+mkdir build/agent-<name> && cp ~/.imagej/IJ_Prefs.txt build/agent-<name>/
+.venv/Scripts/python.exe tools/fiji_locks.py --launch tools/<script>.js --cwd build/agent-<name>
+```
+
+`Prefs.getCustomPrefsPath()` is the one-call witness that it worked: it is assigned only on the
+cwd and ImageJ-directory rungs (`:418`, `:427`) and stays **null** on the home rung. An instrument
+that depends on preferences should read it and say which file it used.
+
+Three cautions, all of them measured rather than reasoned:
+
+- **The same mechanism is a footgun.** `F:\PyFiji` is the working directory of every `python
+  tools/…` line in this repo, so a stray `IJ_Prefs.txt` at the repo root would silently become the
+  file every instrument reads — and #89's byte-order finding would move under it with nothing to
+  see. `prefs_isolation.py --check` fails if one appears there or in the Fiji directory.
+- **Never plant one in the Fiji directory.** That is rung 2, and `loadPreferences()`
+  (`Prefs.java:463-476`) **deletes** `<ImageJDir>/IJ_Prefs.txt` after reading it whenever the rung
+  that won was a different directory. A file planted there is a file ij1 may remove.
+- **This does not make the Fiji-side queue parallel by itself.** Preferences were one of the
+  session's shared singletons; `PYFIJI_RUN_DIR` is another; `WindowManager` is per JVM and never
+  was shared. What is left is the desktop, and that is the second lock.
 
 ## Reference pixels
 

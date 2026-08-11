@@ -1,6 +1,6 @@
 // The reference run for #79: smFRETanalyzer's three stages, inside the team's Fiji, AFK.
 //
-//     ImageJ-win64.exe -- --allow-multiple --run tools/smfret_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/smfret_reference.js
 //
 // then `python tools/smfret_reference.py --run <the directory this printed>`.
 //

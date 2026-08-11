@@ -1,6 +1,6 @@
 // Where Fiji puts a GenericDialog -- measured, not inferred.
 //
-//     ImageJ-win64.exe -- --allow-multiple --run tools/dialog_position_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/dialog_position_reference.js
 //
 // Writes five files to F:/PyFiji/build/dialogpos-reference. Exits through
 // `Runtime.getRuntime().halt(0)` so `IJ_Prefs.txt` is never rewritten

@@ -1,7 +1,6 @@
 """Reads back where Fiji puts a `GenericDialog` (#42).
 
-    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-        --run tools/dialog_position_reference.js
+    .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/dialog_position_reference.js
     python tools/dialogpos_survey.py --check
 
 `tools/dialog_position_reference.js` pushes 40 window sizes through `GUI.center`

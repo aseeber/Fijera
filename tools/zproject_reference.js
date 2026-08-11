@@ -2,8 +2,7 @@
 // and projecting it, for every one of `ZProjector`'s six methods.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/zproject_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/zproject_reference.js
 //
 // Writes four files into `build/zproject-reference/`, which
 // `tools/zproject_survey.py` reads back. Findings in

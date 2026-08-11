@@ -3300,3 +3300,31 @@ deliverables, and a class ticket should be asked for the first: **no row answeri
 name.** And **paying the biggest mechanism does not empty the queue behind it** — #158 serves seven
 of these twenty rows and thirteen stay exactly where they are, which is ADR 0014's own #106
 prediction measured on one class instead of across a map.
+
+**Ninety-fifth: a shared resource is a set, not a bucket, and a serialisation you have not named
+is one you are relying on by luck.** [#149](https://github.com/aseeber/PyFiji/issues/149). This
+desktop has **two** locks — a running Fiji's singletons and the interactive desktop — and the first
+draft of the census gave each instrument one of them. Four instruments hold **both**
+(`menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js`, `menutree.py --drive`: they open
+a real menu *inside* a running Fiji), and a one-bucket model files them under `desktop`, after which
+a reader correctly concludes that a Fiji-side sweep may run beside them — which is exactly the
+collision the lock was written to prevent. **The moment one resource can be held together with
+another, the model has to be a set.**
+
+The second half cost four launches. A **third** serialisation existed and nothing here had named
+it: ImageJ2's `SingleInstance` writes `%TEMP%\ImageJ-<user>-<n>.stub`, and a launch without
+`--allow-multiple` hands its arguments to whatever that proxy points at. It was only visible
+because the recorded launch line put `--allow-multiple` and `--run` *after* a `--`, where
+`net.imagej.Main` ignores one and warns about the other — so the command in `measuring.md:17` and
+in **26** instrument headers started an interactive Fiji that ran nothing and never exited. From
+outside: a launch that took four minutes and left an empty output directory, indistinguishable from
+a measurement that ran and found nothing. **A recorded command line that does not work is worse
+than none, because it is copied.** The general rule is the reason `tools/fiji_locks.py --check`
+exists: put the launch behind one launcher, then fail on every copyable command line in the repo,
+because a correct incantation kept only in prose is one paste away from being wrong again.
+
+The cheerful half: `ij/Prefs.java:411-419`'s `// look in current directory` **holds**, measured
+under `jjs` and under a real launch, so a Fiji-side agent gets its own `IJ_Prefs.txt` by running
+from its own directory and `Prefs.getCustomPrefsPath()` is the one-call witness. The same mechanism
+is a footgun — `F:\PyFiji` is every tool run's cwd, so a stray `IJ_Prefs.txt` at the repo root
+would silently become the file every instrument reads.

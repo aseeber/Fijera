@@ -24,7 +24,7 @@
 // OS drag cannot be synthesised from in-process Nashorn, so what is measurable here
 // is the *installation* and the *terms*, and the rule itself stays a transcription.
 //
-// Run:  ImageJ-win64.exe -- --allow-multiple --run tools/dragdrop_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/dragdrop_reference.js
 // Back up ~/.imagej/IJ_Prefs.txt first; this exits through halt(0), which bypasses
 // ij1's quit() and so never rewrites it.
 

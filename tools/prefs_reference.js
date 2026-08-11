@@ -1,7 +1,7 @@
 // What the team's IJ_Prefs.txt actually DOES to a running Fiji.
 //
 // Run inside Fiji (docs/agents/measuring.md technique 1):
-//   ImageJ-win64.exe -- --allow-multiple --run F:/PyFiji/tools/prefs_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/prefs_reference.js
 //
 // The output path is hardcoded rather than passed as -Dkey=value: the launcher
 // swallowed a -D whose value was an absolute Windows path, and the script then

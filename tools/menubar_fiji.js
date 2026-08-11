@@ -1,8 +1,7 @@
 // Keep Fiji up, with its real native menu bar, while `tools/menupopup.py --dropdown`
 // measures a drop-down that a PERSON opens. Runs in Fiji's own script interpreter:
 //
-//     PYFIJI_FIJI_AT=1552,1137 ImageJ-win64.exe -- --allow-multiple \
-//         --run tools/menubar_fiji.js
+//     PYFIJI_FIJI_AT=1552,1137 .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/menubar_fiji.js
 //
 // WHY A PERSON -- AND AS OF #108's SECOND PASS, ONLY FOR THE CLICK
 // `menupopup.py --dropdown-drive` opens every drop-down on this bar by message, with

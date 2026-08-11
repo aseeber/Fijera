@@ -1,7 +1,6 @@
 """What pure-Python readers make of the team's *own* files, against Fiji's own read.
 
-    "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-        --run tools/slice_reference.js
+    .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/slice_reference.js
     python tools/slice_survey.py
 
 `tools/slice_reference.js` records what the team's Fiji makes of every file in the

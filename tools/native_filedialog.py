@@ -235,19 +235,16 @@ def rows_for(case: str, pid: int, java_class: str) -> list[tuple]:
 
 
 def _alive(pid: int) -> bool:
-    """Whether `pid` is a running process — `OpenProcess` with query-limited access.
+    """Whether `pid` is a running process — now `tools/fiji_locks.py`'s, not a second copy.
 
-    `os.kill(pid, 0)` is the portable idiom and it is wrong here: on Windows Python maps
-    signal 0 to `TerminateProcess`, so the "harmless liveness probe" kills the holder.
+    This reading (and the `O_CREAT|O_EXCL` lock below it) was written here for #61 and lived here
+    alone until #149 needed the same thing for 27 Fiji-side instruments. One copy, because the
+    subtlety is not obvious enough to survive being reimplemented: `os.kill(pid, 0)` is the
+    portable idiom and it is wrong on Windows, where Python maps signal 0 to `TerminateProcess`
+    and the "harmless liveness probe" kills the holder.
     """
-    k32 = C.WinDLL("kernel32", use_last_error=True)
-    handle = k32.OpenProcess(0x1000, False, pid)     # PROCESS_QUERY_LIMITED_INFORMATION
-    if not handle:
-        return False
-    code = W.DWORD()
-    ok = k32.GetExitCodeProcess(handle, C.byref(code))
-    k32.CloseHandle(handle)
-    return bool(ok) and code.value == 259            # STILL_ACTIVE
+    from fiji_locks import alive
+    return alive(pid)
 
 
 def watch(deadline_s: float = 240.0, poll_s: float = 0.25) -> int:

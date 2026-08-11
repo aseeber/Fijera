@@ -1,8 +1,7 @@
 // Where a one-slice stack's label comes from, and what a DICOM's Info string is.
 //
 // Run:
-//   "C:/Utility/Fiji.app/ImageJ-win64.exe" -- --allow-multiple \
-//        --run tools/dicom_reference.js
+//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/dicom_reference.js
 //
 // Writes `build/dicom-reference/dicom-reference.tsv`, committed as
 // `docs/wayfinder/dicom-reference.tsv`. Findings in `docs/wayfinder/dicom.md` (#55).

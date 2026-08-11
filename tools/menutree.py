@@ -750,8 +750,8 @@ def await_frame(out=sys.stdout, timeout=CLICK_TIMEOUT):
     that position in `command_survey`'s reporting.
     """
     print(f"waiting for {DROPDOWN_MARKER}\n  "
-          f"PYFIJI_FIJI_AT=1552,1137 ImageJ-win64.exe -- --allow-multiple "
-          f"--run tools/menubar_fiji.js", file=out, flush=True)
+          f"PYFIJI_FIJI_AT=1552,1137 .venv/Scripts/python.exe "
+          f"tools/fiji_locks.py --launch tools/menubar_fiji.js", file=out, flush=True)
     deadline = time.time() + timeout
     while not os.path.exists(DROPDOWN_MARKER):
         if time.time() > deadline:
