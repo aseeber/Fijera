@@ -2565,7 +2565,7 @@ def precondition(which, directory):
     needing a control, aimed at one field.
     """
     on_path()
-    from pyfiji.ij1 import image_plus, image_window, prefs
+    from pyfiji.ij1 import image_plus, image_processor, image_window, prefs
     from pyfiji.ij1.image_plus import ImagePlus, java_round
     from pyfiji.ij1.roi import Roi
     from pyfiji.ij1.undo import FILTER, Undo
@@ -2659,7 +2659,14 @@ def precondition(which, directory):
 
     imp.roi = Roi(ROI_X, ROI_Y, ROI_W, ROI_H)              # :1281
     imp.overlay = [Roi(4, 4, 8, 8)]                        # :1282-1284
-    imp.min_threshold, imp.max_threshold = float(lo), float(hi)          # :1285
+    # `:1328`, and **through `set_threshold` rather than by assigning the pair**, which is
+    # #154's one change to this function: the reference's call carries `NO_LUT_UPDATE`, and
+    # that third argument is what `ImageProcessor.resetBinaryThreshold` reads. Assigning the
+    # two fields left `lut_update_mode` at its `RED_LUT` default, which is a state ij1's own
+    # `setThreshold` cannot leave behind — and it is exactly the term that decides whether a
+    # later reset fires. No cell moves: `min != max` on both specimens, so the first reset
+    # declines either way.
+    imp.set_threshold(float(lo), float(hi), image_processor.NO_LUT_UPDATE)   # :1328
 
     # An undoable edit just performed: the slot set the way a filter sets it, *then* a
     # pixel actually changed (:1289-1294). Order matters — `Undo.setup` copies the

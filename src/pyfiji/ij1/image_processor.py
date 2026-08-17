@@ -968,6 +968,18 @@ def _reseed():
 INVERT, FILL, ADD, MULT, AND, OR, XOR = 0, 1, 2, 3, 4, 5, 6
 GAMMA, LOG, EXP, SQR, SQRT, ABS, MINIMUM, MAXIMUM = 7, 8, 9, 10, 11, 12, 13, 14
 
+#: `setThreshold`'s fourth argument, `:59` — and **the order is not the obvious one**:
+#: `NO_LUT_UPDATE` is 2 rather than the last, so a reader who assumed a sentinel at the end
+#: would get `OVER_UNDER_LUT`'s value for *no update at all*.
+#:
+#: They are here rather than on the `ImagePlus` because `ImageProcessor.java` is where ij1
+#: declares them, even though ADR 0007 put the threshold itself on the image — see
+#: `image_plus.ImagePlus.set_threshold`, which is the only reader of three of the four and
+#: refuses them by name. **`RED_LUT` being 0 is load-bearing**: `lutUpdateMode` is an
+#: uninitialised Java `int` (`:107`), so every processor ij1 ever built starts in `RED_LUT`
+#: and `resetBinaryThreshold` therefore does nothing to one nobody has thresholded.
+RED_LUT, BLACK_AND_WHITE_LUT, NO_LUT_UPDATE, OVER_UNDER_LUT = 0, 1, 2, 3
+
 
 def process_table(op: int, value: float) -> np.ndarray:
     """`ImageProcessor.process(int,double)`, :1028-1100 — **256 entries and a clamp**.

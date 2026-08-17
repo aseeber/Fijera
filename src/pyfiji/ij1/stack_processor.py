@@ -169,23 +169,107 @@ def neighborhood(volume: np.ndarray, offsets: np.ndarray, z: int,
 
 
 class StackProcessor:
-    """`new StackProcessor(stack)`, StackProcessor.java:25-27 — the one-argument form.
+    """`new StackProcessor(stack, ip)`, StackProcessor.java:30-38 — **both forms, two methods**.
 
-    `Filters3D` builds one per thread and passes no processor (`Filters3D.java:107`), so
-    the `ip` field and everything that reads it — `process`, `crop`, `scale`, `rotate`,
-    `flip`, `invert`, `applyTable` — are absent rather than stubbed. This class is
-    `filter3D` and nothing else.
+    `Filters3D` builds one per thread and passes no processor (`Filters3D.java:107`), which
+    is ij1's one-argument constructor delegating with `null`. `Thresholder.applyThreshold:241`
+    passes one, and `applyTable` is why: `process` reads the caller's processor for its roi
+    and its interpolation setting before touching a slice.
+
+    Still two methods of ij1's twelve. `crop`, `scale`, `rotate`, `flip` and `invert` are
+    absent rather than stubbed; `process` exists only as much as `apply_table` needs it.
     """
 
-    def __init__(self, stack: image_stack.Stack):
+    def __init__(self, stack: image_stack.Stack, ip=None):
         self.stack = stack
+        #: `:33`, and it is a `Plane` here — see `apply_table` for the two lines of `process`
+        #: that read it and why neither survives ADR 0007's value object.
+        self.ip = ip
         self.n_slices = stack.size()                         # :35
-        # **The input as one 3-D array, once per processor.** ij1 reads the live stack
-        # per voxel through `getVoxel`; nothing writes the input during a filter, so one
-        # snapshot is the same data. Cached here rather than in `filter3D` because
-        # `Filters3D.filter` calls that once per chunk — `Prefs.getThreads()` times — and
-        # rebuilding it each time would copy the whole movie on every chunk.
-        self._volume = stack.volume()
+        # `:36-37`'s `ip.setProgressBar(null)` under `nSlices>1 && ip!=null` is a named
+        # absence: PyFiji's progress bar is `IJ.show_progress` and a `Plane` has none to
+        # silence. Its effect in ij1 is that the *processor's* own per-slice progress does
+        # not fight the stack's, which is a thing only a bar can do.
+        self._volume_cache = None
+
+    @property
+    def _volume(self) -> np.ndarray:
+        """The input as one 3-D array, once per processor.
+
+        ij1 reads the live stack per voxel through `getVoxel`; nothing writes the input
+        during a filter, so one snapshot is the same data. Cached because `Filters3D.filter`
+        calls `filter3D` once per chunk — `Prefs.getThreads()` times — and rebuilding it each
+        time would copy the whole movie on every chunk.
+
+        **Built on first ask rather than in the constructor**, which is #154's one change to
+        this class and is not a performance tidy-up: `Stack.volume()` *copies* a multi-slice
+        stack, and `apply_table` has to write through to the image's own planes. A snapshot
+        taken before it ran would be a second copy of the pixels it is about to change, paid
+        for on a path that never reads it. Nothing writes the stack between construction and
+        the first `filter3D`, so the snapshot is the same one either way.
+        """
+        if self._volume_cache is None:
+            self._volume_cache = self.stack.volume()
+        return self._volume_cache
+
+    def apply_table(self, table) -> None:
+        """applyTable, `:85-88` into `process(APPLY_TABLE)`, `:41-70` — every slice, in place.
+
+            ip2 = stack.getProcessor(1);
+            …
+            for (int i=1; i<=nSlices; i++) {
+                showStatus(s,i,nSlices);
+                ip2.setPixels(stack.getPixels(i));
+                case APPLY_TABLE: ip2.applyTable(table); break;
+                IJ.showProgress((double)i/nSlices);
+            }
+            IJ.showProgress(1.0);
+
+        **One processor for the whole stack, with the pixel array swapped underneath it.**
+        That is what makes the loop cheap in ij1 and it is also what makes `ip2`'s *state*
+        — its roi, its palette, its display range — slice 1's for every slice. Nothing here
+        depends on that, because the two fields `process` sets on `ip2` before the loop are
+        both absent:
+
+        * `ip2.setRoi(this.ip.getRoi())` (`:53`) — PyFiji has no processor-level roi
+          (`image_plus.processor`'s own note), and `applyTable` is the one operation that
+          would see it. Its caller `Thresholder.applyThreshold` calls `imp.deleteRoi()`
+          nine lines earlier (`:152`), so ij1's own roi here is the full plane and the
+          absence costs the transcription nothing **on this path**. Named rather than
+          waved past: a future caller that thresholds inside a selection would need it.
+        * `ip2.setInterpolate(this.ip.getInterpolate())` (`:54`) — `scale` and `rotate`
+          read it and neither is here.
+
+        `self.ip` is therefore recorded and not read, which is the honest shape: the
+        argument exists in ij1's signature and decides nothing PyFiji can currently see.
+
+        **8-bit only, and the other three processors are a different table.**
+        `ByteProcessor.applyTable` indexes 256 entries by `pixels[i]&0xff`;
+        `ShortProcessor`'s takes 65536 and `ColorProcessor`'s applies one table to three
+        channels. `Thresholder` reaches this method only on its GRAY8 arm, so the rest
+        refuse by name.
+        """
+        from pyfiji.ij1.image_plus import COLOR_256, GRAY8
+        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1 import byte_processor
+
+        if self.stack.image_type not in (GRAY8, COLOR_256):
+            raise NotTranscribed(
+                f"StackProcessor.applyTable over a {self.stack.bit_depth}-bit stack — "
+                f"ij1 dispatches to the slice processor's own applyTable, and "
+                f"ShortProcessor's (65536 entries) and ColorProcessor's (one table over "
+                f"three channels) are different methods from ByteProcessor's :504-512. "
+                f"Thresholder reaches this only on its GRAY8 arm.")
+        for i in range(1, self.n_slices + 1):                # :55
+            IJ.show_status(f"Apply: {i}/{self.n_slices}")     # :56, showStatus(:208-210)
+            # `ip2.setPixels(stack.getPixels(i))` then the table. `get_pixels` hands back
+            # the slice's own array — a view into the image's plane source when the stack
+            # came through `image_stack.stack_of` — so the write lands in the image exactly
+            # as ij1's does through the shared `byte[]`.
+            pixels = self.stack.get_pixels(i)                # :57
+            pixels[...] = byte_processor.apply_table(pixels, table)      # :63
+            IJ.show_progress(i / self.n_slices)              # :66
+        IJ.show_progress(1.0)                                # :68
 
     def filter3D(self, out: image_stack.Stack, radx, rady, radz,
                  zmin: int, zmax: int, which: int) -> None:

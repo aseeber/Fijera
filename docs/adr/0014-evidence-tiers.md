@@ -549,3 +549,42 @@ it is the argument for ranking a mechanism by the rows it *finishes* rather than
 
 `docs/wayfinder/simple-commands.md` holds the per-row table, the five distinct reasons an empty cell
 is empty, and two claims that only measuring settled.
+
+## What the discount is worth, measured on a row whose cells were recorded (#154)
+
+The Decision's fan-out argument is that *"an invariant row needs no new measurement at all; its
+evidence is already committed"*, and the discount that follows is a whole reference not owed.
+[#146](https://github.com/aseeber/PyFiji/issues/146) was the ticket meant to price it and could not:
+its subject turned out to be another class, so any number it produced would have been a class
+ticket's wearing a one-row ticket's label. It moved the question to
+[#154](https://github.com/aseeber/PyFiji/issues/154), which is three rows and six committed cells.
+
+**38 mutants. The six cells alone kill 25. The whole test file kills 35. Three survive.**
+
+So a measured-but-already-committed cell is worth about **two thirds** of a mutation pass, and the
+third it does not reach is not random. Every one of the 13 the cells missed is a **click-path or
+mechanism** behaviour, which is exactly the population the #144 addendum describes: an invariant cell
+records one arm of two, and the arm it records is the one that accepts every dialog default. In this
+class that arm and the user's arm differ by more than a default — `Thresholder`'s
+`Calculate threshold for each image` checkbox is *ticked* by default for a click and forced false for
+every macro, so the arm a user reaches is one PyFiji **refuses**.
+
+Three consequences for a ticket author quoting the discount:
+
+* **The discount is real and it is not a whole bar.** Two thirds is a good trade for a reference not
+  taken; it is not the same as an assertion. A row whose ticket rests on it should expect to write
+  tests for the mechanism layer and the click fork regardless, and to budget for them.
+* **Two of the 13 were tests that could not fail**, and the pass is what found them:
+  `reset_binary_threshold`'s mode term was asserted on an image whose threshold pair was already
+  `NO_THRESHOLD`, so resetting and not resetting looked identical; and an argument written by one
+  module was asserted by calling another. Both are the twenty-ninth caution's shape — an expectation
+  that moves with its subject — and neither is visible without mutating.
+* **A cell comparison can also be the thing that finds dead code.** One mutant survived because an
+  explicit display-range reset was a second spelling of `ByteProcessor`'s own field initialiser; the
+  fix was to delete the line, not to test it.
+
+The three survivors are named in `docs/wayfinder/thresholder.md` §6 rather than chased. Each is
+unobservable by construction on every path PyFiji can reach — a dialog default that
+`getNextBoolean` discards, a `resetThreshold` four lines above an unconditional `setThreshold`, and a
+nested single-threaded unlock. *A mutant no test can reach is a gap to write down, not a test to
+invent.*

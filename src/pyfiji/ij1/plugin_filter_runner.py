@@ -120,9 +120,12 @@ NOT TRANSCRIBED, each named rather than stubbed:
     as well as the rectangle, which `_prepare_processor` had no reason to notice while every
     roi carrying a mask was refused.
   * **`prepareProcessor`'s threshold carry** (`:214-222`) — a stack slice inherits the
-    displayed slice's min/max threshold. PyFiji models a threshold as a flag on the
-    `ImagePlus` (`is_threshold`) and not as a per-slice pair, so there is nothing to
-    carry; and `resetBinaryThreshold` (`:123`) has nothing to reset for the same reason.
+    displayed slice's min/max threshold. PyFiji keeps one threshold on the `ImagePlus`
+    (ADR 0007) and not a pair per slice, so there is nothing to carry between slices.
+    **`resetBinaryThreshold` (`:123`) was named here as absent for the same reason and is
+    not**: [#154](https://github.com/aseeber/PyFiji/issues/154) found a row whose two cells
+    disagree on exactly that call — see `_one_slice`, which is where the one threshold does
+    have somewhere to go and where the aliasing ij1 depends on is expressed as a rule.
   * **`ip.setLineWidth(Line.getWidth())`** (`:190`) — drawing, and ij1's own comment says
     it exists only because `stack.getProcessor` skips what `imp.getProcessor` does.
   * **`roi.endPaste()`** (`:56`) — the clipboard, which PyFiji has none of.
@@ -280,6 +283,47 @@ def mask_of(imp):
         "are unmeasured. The rectangular case is null in ij1 too and the oval one is built")
 
 
+def resets_binary_threshold(flags, store_at_capture, imp):
+    """`:122-123`'s guard, plus the rule that stands in for ij1's aliasing.
+
+        if ((flags&PlugInFilter.NO_CHANGES)==0 && (flags&PlugInFilter.KEEP_THRESHOLD)==0)
+            ip.resetBinaryThreshold();
+
+    **The one call in this file whose outcome differs between two specimens of one row**, and
+    [#154](https://github.com/aseeber/PyFiji/issues/154) is where it stopped being a named
+    absence. ij1 calls the method on the processor captured at `:99`, and the call reaches the
+    *image* only while that processor is still the image's. PyFiji's `processor()` hands back a
+    fresh frozen `Plane` every time, so that identity does not exist here at any level — what
+    does exist is the plane **store**, and `set_stack`/`set_processor` are the only two methods
+    that swap it, which is exactly when ij1's `ip` goes detached.
+
+    `Apply LUT` is the row that separates the two answers, through `Thresholder`: on the 8-bit
+    specimen the mask is written into the existing planes, so the store is the same object, the
+    reset lands, and the recorded cell reads `img.thr=none`. On the 16-bit one
+    `Thresholder.applyShortOrFloatThreshold:317` calls `imp.setStack`, so the store is a
+    different object, ij1 is holding a detached `ShortProcessor`, and the cell keeps
+    `img.thr=255-255`. **Same value, same call, opposite outcome, and the only difference is
+    which object is still being held.**
+
+    **It is a rule standing in for an identity, and that is worth stating plainly.** A filter
+    that detached ij1's processor by any other means is covered, because
+    `ImagePlus.setProcessor` swaps the store too; a filter that somehow kept the store while
+    replacing the processor would not be, and no such path exists in ij1 — `ip` is rebuilt
+    *from* the store rather than held beside it. That asymmetry is what makes the rule sound
+    rather than merely convenient, and `CONTEXT.md`'s ninety-ninth caution is the general form.
+
+    A function rather than three lines inside `_one_slice` so that a test can hand it a store
+    that moved, a store that did not, and each of the two flags — the case a whole-cell
+    comparison cannot reach, because the reference has one row at each answer and none at the
+    two flag combinations.
+    """
+    if flags & plugin_filter.NO_CHANGES:                              # :122
+        return False
+    if flags & plugin_filter.KEEP_THRESHOLD:                          # :122
+        return False
+    return imp.planes is store_at_capture
+
+
 class PlugInFilterRunner:
     """`PlugInFilterRunner`, `:12-633`. **Constructing it runs the filter.**
 
@@ -424,6 +468,17 @@ class PlugInFilterRunner:
         `write no undo` pair separates (undo slot 1 against 0).
         """
         plane = self.imp.processor()                                  # :99
+        # **What stands in for `ip == imp.getProcessor()`, and #154's whole ADR 0007 answer.**
+        # ij1's `ip` above is a live reference; `:122-123` then calls a method on it, and
+        # whether that call reaches the image depends on whether the filter *replaced* the
+        # image's pixel store in between. PyFiji's `processor()` builds a fresh frozen `Plane`
+        # on every call, so the identity ij1 relies on does not exist at any level here — see
+        # `docs/wayfinder/thresholder.md` §1 on why giving the threshold a per-slice home
+        # would not have created it either. The plane **store** is an object PyFiji does keep,
+        # and `set_stack`/`set_processor` are the two methods that swap it, which is exactly
+        # when ij1's `ip` goes detached. Captured here rather than asked for later, because the
+        # question is about *this* moment; `resets_binary_threshold` is the rule.
+        store_at_capture = self.imp.planes
         roi_rect, mask = self._prepare_processor(plane)               # :103
         self._announce_slice_number(self.imp.current_slice)           # :104
         if self._is_extended():                                      # :105-106
@@ -444,8 +499,8 @@ class PlugInFilterRunner:
                 undo.Undo.setup(undo.FILTER, self.imp)                # :118
             else:
                 undo.Undo.reset()                                     # :120
-        # `:122-123`'s `ip.resetBinaryThreshold()` under `!NO_CHANGES && !KEEP_THRESHOLD`
-        # is a named absence: PyFiji has no per-processor binary threshold to reset.
+        if resets_binary_threshold(self.flags, store_at_capture, self.imp):   # :122
+            self.imp.reset_binary_threshold()                          # :123
 
     def _whole_stack(self, slices):
         """`:124-159` — one `run` per slice, optionally across threads.
@@ -613,12 +668,26 @@ class PlugInFilterRunner:
         `None` is a contract error rather than a silent no-op: the runner would set
         `ipChanged`, mark the image dirty and have nothing to write. Raised as
         `NotTranscribed` because that is what it is — a filter PyFiji has not finished.
+
+        **`changes_the_image_itself` is the one exemption, and it is ij1's shape rather than a
+        loophole** ([#154](https://github.com/aseeber/PyFiji/issues/154)). `LutApplier` on a
+        thresholded image hands the work to `Thresholder`, which edits the `ImagePlus`
+        directly — in place on the 8-bit arm, by `setStack` on the 16-bit one. So the pixels
+        are already in the image and there is no `Plane` worth returning; on the 16-bit
+        specimen returning the captured one would push 16-bit samples into the 8-bit store the
+        conversion just installed. In ij1 the distinction does not arise, because its `run(ip)`
+        is `void` either way and the processor *is* the image's — this flag is where ADR 0007's
+        value object shows through the contract.
+
+        A **declaration on the filter** rather than a class-name test here, so that the reason
+        lives with the filter that has it and a second such filter needs no edit to this file.
         """
         returned = self.the_filter.run(plane, roi=roi_rect, mask=mask,
                                       snapshot=snapshot_pixels)
         self.trace.append(("run", trace_detail(plane, self.get_slice_number(),
                                               roi_rect, mask, snapshot_pixels)))
-        writes = (self.flags & plugin_filter.NO_CHANGES) == 0
+        writes = ((self.flags & plugin_filter.NO_CHANGES) == 0
+                  and not getattr(self.the_filter, "changes_the_image_itself", False))
         if writes and returned is None:
             raise NotTranscribed(
                 f"{type(self.the_filter).__name__}.run returned nothing but its setup "

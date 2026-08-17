@@ -69,7 +69,8 @@ import sys
 
 import pytest
 
-from pyfiji.ij1 import executer, filters3d, menus, prefs, simple_commands
+from pyfiji.ij1 import (executer, filters3d, lut_applier, menus, prefs, simple_commands,
+                        thresholder)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2643,6 +2644,18 @@ UNBUILT_ARMS = 11
 #: `tests/test_simple_commands.py` is what holds the 24 against the inventory.
 SIMPLE_COMMANDS_ROWS = (len(simple_commands.MENU_ROWS) + len(simple_commands.MENU_GAPS))
 
+#: [#154](https://github.com/aseeber/PyFiji/issues/154)'s three rows — `Make Binary`,
+#: `Convert to Mask` and `Apply LUT` — and **two modules for one observable**, which is why the
+#: term is a sum rather than one `len`. `thresholder` owns the two `Process ▸ Binary` labels and
+#: `lut_applier` owns the `Image ▸ Lookup Tables` one, because a module declares the rows whose
+#: label names *its* class; that the third then hands its work to the first is #146's finding
+#: and not a registration (`CONTEXT.md`'s eighty-first caution).
+#:
+#: Derived for `SIMPLE_COMMANDS_ROWS`' reason. All three go to `runs` and none to
+#: `NeedsMechanism`, so the same term appears in both assertions below — unlike
+#: `SIMPLE_COMMANDS_ROWS`, whose two are 24 and 4.
+THRESHOLDER_ROWS = len(thresholder.MENU_ROWS) + len(lut_applier.MENU_ROWS)
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -2990,8 +3003,11 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
     # 24 and 4, and the difference between them is the whole shape of a class whose arms leave
     # the class: eight distinct mechanisms behind twenty rows. See
     # `docs/wayfinder/simple-commands.md` and the ninety-fourth caution.
+    # **`- THRESHOLDER_ROWS` as of #154**, and it is the first subtraction here where the three
+    # rows are *one observable*: two menus, two modules, and six recorded cells of which five
+    # are byte-identical. See that constant.
     assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
-                                  - SIMPLE_COMMANDS_ROWS)
+                                  - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS)
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
@@ -3007,6 +3023,7 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
     # this subtraction and goes onto the additions, which is where a reader can see it.
     assert counted["runs"] == (RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS)
                                + len(simple_commands.BUILT_LABELS)
+                               + THRESHOLDER_ROWS
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -3014,8 +3031,9 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
         "File ▸ New ▸ Image... as of #93, Find Maxima... as of #106, which is the "
         "first PlugInFilter row here rather than a PlugIn, and Gaussian Blur..., "
         "Multiply... and Divide... as of #145, which came off the mechanism bucket "
-        "rather than off NotBuilt; every other running row predates them — less #141's "
-        "eleven, which never ran and were counted")
+        "rather than off NotBuilt; Make Binary, Convert to Mask and Apply LUT as of #154, "
+        "which are three rows and one observable; every other running row predates them "
+        "— less #141's eleven, which never ran and were counted")
     # **The tenth bucket, and asserted three ways because one would be a tautology.** The
     # count, the two classes by name, and the number derived from the declarations themselves.
     #
@@ -3104,13 +3122,21 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
 #: It moves when a row leaves the backlog (a group shrinks, and empties), when a submenu's rows
 #: split across tiers, or when the reference gains a row for a label it had none for. All three
 #: are deliberate edits.
-BACKLOG_GROUPS = 77
+#:
+#: **77 → 76 with [#154](https://github.com/aseeber/PyFiji/issues/154), and the one that emptied
+#: is the reason to keep this number.** Three rows left; `Image ▸ Lookup Tables @
+#: specimen-dependent` was one of them and had no others, so a group disappeared. That is the
+#: first of the three ways above to fire since the count was pinned, and #147 — which took eight
+#: times as many rows out — did not fire any of them.
+BACKLOG_GROUPS = 76
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
 #: under a different bucket. Only the four that *run* left, and none of them was the last row of
 #: its group. See the ninety-fourth caution — a refused row stays in the backlog.
-BACKLOG_ROWS = 366
+#:
+#: 366 → 363 with #154, whose three rows all run and so all leave.
+BACKLOG_ROWS = 363
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -3215,8 +3241,14 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: It moves when a row leaves the backlog, when a class stops spanning (because the rows either
 #: side of it were built), or when a re-probe promotes a row to specimen-dependent and its class
 #: earns a ticket it did not have. All three are deliberate edits.
-TICKETS = 106
-TICKETS_BY_CLASS = 79
+#:
+#: **106 → 104 with [#154](https://github.com/aseeber/PyFiji/issues/154), and both were class
+#: tickets**: `ij.plugin.Thresholder` and `ij.plugin.filter.LutApplier` each earned one by
+#: holding a specimen-dependent row, and both are gone because both rows run. Three rows, two
+#: tickets — which is the third of the three ways this number moves, and the queue's own answer
+#: to #146's *"one row, zero edges"*: the ticket that looked like one row was two classes.
+TICKETS = 104
+TICKETS_BY_CLASS = 77
 TICKETS_BY_SUBMENU = 27
 
 
@@ -3292,7 +3324,11 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # reference again. Both halves, because the count alone would survive a clause that moved
     # rows between tickets without changing how many there are.
     span_only = {command_survey.ticket_key(r, spanning, set()): None for r in backlog}
-    assert len(span_only) == 75
+    # 75 until #154 took two classes out, both of which the `measures` clause was the *only*
+    # reason for — neither `Thresholder` nor `LutApplier` spanned two groups. So the gap between
+    # the two answers is unchanged at 29 and both ends moved by two, which is what says the
+    # clause is still doing the same work rather than covering fewer rows.
+    assert len(span_only) == 73
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -3348,9 +3384,13 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # 96 tickets and 22 residual pairs, because those 22 were never this class's. So the ranking
     # is unchanged and the margin narrowed, which is exactly the kind of movement a resolved
     # decision needs a test to notice rather than a memory.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (77, 123)
+    # **76 and 123 with #154, so the residual pairs did not move at all.** Both classes it
+    # built held rows in a single group, so taking them out cost one group and no pair — where
+    # #147 cost 24 pairs and no group. Two tickets, two opposite readings of the same table, and
+    # the margin over the rival is unchanged for the second time running.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (76, 123)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (96, 22)
+                 else (r["submenu"], r["tier"])) == (94, 22)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
