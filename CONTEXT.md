@@ -3385,3 +3385,33 @@ lock, which is how a hand-written population ends up excluding exactly what it w
 describe: each ticket added a launcher and neither asked whether the census it had just extended could
 see it. Derived now, off the lock the file takes. **When a rule enumerates its own subjects, the newest
 subject is the one it is missing.**
+
+**Ninety-eighth: the machinery around a measurement is not the measurement, and when it fails it
+fails as if the measurement had.** [#162](https://github.com/aseeber/PyFiji/issues/162). Two ways one
+instrument nearly ate its own answer, neither of them about Fiji.
+
+A **precondition built on a guess**: the arm polled for a new single-instance stub as its
+readiness signal and gave up after 240 s, because an interactive Fiji does not write one. The failure
+arrived as a *timeout* — which reads like *this cannot be measured* rather than *the readiness signal
+was wrong* — and it arrived with a tidy explanation to hand: the stale stub is marked read-only, so
+surely a new Fiji could not overwrite it. **That explanation turned out to be true and still wrong.**
+The read-only bit does block a rewrite — measured, `stubs_from_launch` 0 with the stub present and 1
+with it shelved — but the holder was never going to write one either way, so it explained a fact that
+was not the question. *A true statement that answers the wrong question is the most expensive mistake
+available*, because nothing contradicts it. What dislodged it was a second condition asking what the
+reading looks like with the read-only bit gone. Make the guess an *observation* and the arm still runs;
+make it a precondition and a wrong guess looks like a wall.
+
+A **cleanup that can raise**: the same arm shelved the stubs and restored them in a `finally`, which
+hit a read-only file and threw — discarding a reading that had already cost two Fijis and had already
+succeeded. **A `finally` that can fail will throw away the result it was protecting.** Cleanup
+reports; it does not raise.
+
+The cheerful half, and it closes a gap rather than opening one: **an operator's own Fiji does not
+steal a launch's arguments.** `SingleInstanceArgument.supports()` really does send them before
+deciding, but an interactive Fiji never registers the stub that names an address, so there is nothing
+to reach — measured with a stale stub present and with every stub shelved. The stub is written by a
+`--run` launch, and a `--run` launch is exactly what the pid lock already serialises, so the gap #162
+named is empty. `--launch` and `--check` therefore **note** a running Fiji rather than refusing:
+refusing would block a legitimate launch on a `tasklist` reading, for a hazard this configuration does
+not have.

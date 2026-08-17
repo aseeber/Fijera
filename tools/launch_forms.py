@@ -48,8 +48,10 @@ import argparse
 import hashlib
 import os
 import pathlib
+import stat
 import subprocess
 import sys
+import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -190,6 +192,218 @@ def live(form: str) -> dict[str, str]:
     }
 
 
+#: Where the held-instance arm stages its two working directories.
+HELD_WORK = REPO / "build" / "launch-forms"
+
+#: Where `prefs_isolation.js` writes when `PYFIJI_RUN_DIR` is *not* in its environment
+#: (`tools/prefs_isolation.js:65-67`). That fallback is the whole discriminator for the arm below:
+#: our launch always sets the variable, so a reading that lands here was written by a JVM that never
+#: had it -- which is to say, by somebody else's Fiji.
+HELD_FALLBACK = REPO / "build" / "prefs-isolation" / "launch-no-run-dir.tsv"
+
+#: How long to let the held Fiji settle before the launch is taken.
+#:
+#: A fixed wait, and the first draft's cleverer signal is the reason. It polled for a **new** stub as
+#: the readiness condition and gave up after 240 s -- because an interactive Fiji does not write one.
+#: Measured: two Fijis ran for 75 s and `%TEMP%` still held exactly the stub an earlier `--run`
+#: launch had left, at its original mtime, and marked read-only. So the guess was wrong *and* it was
+#: load-bearing: making it a precondition turned a finding into a timeout. It is an observation now
+#: (`stubs_from_holder`), and 75 s is what the diagnostic showed a full UI takes.
+HELD_SETTLE_S = 75.0
+
+
+def planted(marker: str) -> str:
+    """A minimal `IJ_Prefs.txt` whose marker names the directory it sits in.
+
+    `prefs_isolation.js:143` reads `Prefs.get("pyfiji.probe149", ...)` and reports it as `marker`,
+    so planting a different value in each of the two working directories makes the probe's own
+    committed cell say **which JVM's preferences the reading came from** -- with no change to the
+    instrument. #149 built the door; this arm only needs to walk through it twice.
+    """
+    return ("#ImageJ 1.54p Preferences\n"
+            "#planted by tools/launch_forms.py -- #162\n"
+            f".pyfiji.probe149={marker}\n")
+
+
+def stage_held() -> tuple[pathlib.Path, pathlib.Path]:
+    """Two isolated working directories, so neither Fiji can touch `~/.imagej/IJ_Prefs.txt`."""
+    made = []
+    for name in ("holder", "launcher"):
+        d = HELD_WORK / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "IJ_Prefs.txt").write_text(planted(name), encoding="utf-8")
+        made.append(d)
+    return made[0], made[1]
+
+
+def hold_a_fiji(cwd: pathlib.Path) -> tuple[subprocess.Popen, list[str]]:
+    """Start an ordinary interactive Fiji and wait until it has registered itself.
+
+    **No `--run`**: this is standing in for the Fiji an operator opened from the desktop, which is
+    the case the pid lock cannot see. It is started from its own directory with its own planted
+    preferences, and `held()` **kills** it rather than letting it quit -- an interactive Fiji
+    rewrites `IJ_Prefs.txt` on a clean exit, and the whole point of the arm is that nothing of the
+    operator's is touched.
+    """
+    before = {p: p.stat().st_mtime for p in fiji_locks.stubs()}
+    proc = subprocess.Popen([str(LAUNCHER)], cwd=str(cwd),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    deadline = time.monotonic() + HELD_SETTLE_S
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise SystemExit("the held Fiji exited on its own before the launch was taken")
+        time.sleep(2.0)
+    touched = [str(p.name) for p in fiji_locks.stubs()
+               if p not in before or p.stat().st_mtime != before[p]]
+    return proc, touched
+
+
+def kill_tree(proc: subprocess.Popen) -> None:
+    """`taskkill /T /F`: the launcher spawns `javaw`, so killing the child leaves the JVM."""
+    subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                   capture_output=True, text=True)
+
+
+def read_reading(here: pathlib.Path,
+                 fallback: pathlib.Path) -> tuple[dict[str, str], str]:
+    """The probe's table and which of the two paths held it -- **our** run directory checked first.
+
+    Split out of `held()` because it is the arm's whole discriminator and inside the walk it was
+    reachable only by a four-minute run with two Fijis. A test can hand it both files, or the wrong
+    one, or neither, in microseconds. The order matters and is asserted: our run directory is the one
+    a correct launch writes, and reading the fallback first would report a leftover from some earlier
+    run as though this launch had been robbed.
+    """
+    for path, name in ((here, "our run directory"), (fallback, "the no-run-dir fallback")):
+        if not path.exists():
+            continue
+        rows = {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line:
+                key, _, value = line.partition("\t")
+                rows[key] = value
+        return rows, name
+    return {}, "<none>"
+
+
+def without_stubs():
+    """Move every stub aside for the duration, and put it back. A context manager.
+
+    #149 declined to delete a stub and that ruling stands: a stub holds a host and a port rather
+    than a pid, so nothing can tell whether its owner is alive, and deleting a live one is the
+    mistake the pid lock exists because somebody made. This **moves** rather than deletes, restores
+    in a `finally`, and refuses to run at all unless no Fiji is alive -- which makes the staleness a
+    checked fact instead of an assumption.
+    """
+    import contextlib
+
+    @contextlib.contextmanager
+    def _moved():
+        if fiji_locks._imagej_running():
+            raise SystemExit("a Fiji is alive, so no stub here is provably stale -- not touching it")
+        # Shelved *beside* itself, because `%TEMP%` is on `C:` and this repo is on `F:`, and Windows
+        # will not rename across drives. The suffix keeps it out of `stubs()`' `ImageJ-*.stub` glob.
+        moved = []
+        for stub in fiji_locks.stubs():
+            target = stub.with_name(stub.name + ".aside-162")
+            stub.replace(target)
+            moved.append((stub, target))
+        try:
+            yield [str(s.name) for s, _ in moved]
+        finally:
+            # **Never raises.** The first draft's restore did, and it cost the reading it was
+            # protecting: a fresh stub had appeared under the original name -- which *is* the
+            # finding -- so `replace` hit a read-only file, the `finally` raised, and the measurement
+            # died before it could be written. A cleanup step that can throw will eat the result.
+            for original, target in moved:
+                try:
+                    if not target.exists():
+                        continue
+                    if original.exists():
+                        # The name was re-occupied while the shelf was in place, by a Fiji that
+                        # registered itself because this shelf let it. Equivalent artifact, both
+                        # stale, so the shelf copy is redundant -- drop it and say so.
+                        os.chmod(target, stat.S_IWRITE)
+                        target.unlink()
+                        print(f"note: {original.name} was re-registered while shelved; "
+                              f"dropped the shelved copy", flush=True)
+                    else:
+                        os.chmod(target, stat.S_IWRITE)
+                        target.replace(original)
+                except OSError as exc:                                   # noqa: PERF203
+                    print(f"note: could not tidy {target.name}: {exc}", flush=True)
+    return _moved()
+
+
+def held(clear_stubs: bool = False) -> dict[str, str]:
+    """One launch taken while another Fiji is up -- the case #160 declined to reproduce.
+
+    **This is not #61's experiment.** #61 corrupted a committed table by running two Fijis at a
+    *shared output path*; here the launch has its own `PYFIJI_RUN_DIR`, the holder has no such
+    variable at all, and the two live in separate working directories with separate preferences. What
+    is shared is the thing under test -- the single-instance endpoint in `%TEMP%` -- and nothing else.
+    `fiji-locks.md` §8 declines the corrupted-table measurement and that ruling stands.
+
+    The reading is *where the output lands*: `PYFIJI_RUN_DIR` means our JVM ran the script, and
+    `HELD_FALLBACK` means a JVM that never had the variable did -- with the `marker` cell naming
+    whose preferences it used.
+    """
+    holder_dir, launcher_dir = stage_held()
+    before = digest(HOME_PREFS)
+    stubs_at_start = {p: p.stat().st_mtime for p in fiji_locks.stubs()}
+    out = fiji_locks.run_dir("fiji-session") / "held"
+    out.mkdir(parents=True, exist_ok=True)
+    here = out / "prefs-isolation.tsv"
+    here.unlink(missing_ok=True)
+    HELD_FALLBACK.parent.mkdir(parents=True, exist_ok=True)
+    HELD_FALLBACK.unlink(missing_ok=True)
+
+    proc, fresh = hold_a_fiji(holder_dir)
+    timed_out = False
+    try:
+        env = dict(os.environ)
+        env[fiji_locks.RUN_DIR_ENV] = str(out).replace("\\", "/")
+        started = time.monotonic()
+        launch = subprocess.Popen(argv_for("corrected", PROBE), cwd=str(launcher_dir), env=env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            said, _ = launch.communicate(timeout=240)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            kill_tree(launch)
+            said, _ = launch.communicate()
+        elapsed = time.monotonic() - started
+    finally:
+        kill_tree(proc)
+    if digest(HOME_PREFS) != before:
+        raise SystemExit(f"held: {HOME_PREFS} changed -- stop and read it before rerunning")
+
+    said = said or ""
+    (out / "launcher.log").write_text(said, encoding="utf-8")
+    reading, whose = read_reading(here, HELD_FALLBACK)
+    return {
+        "ran_here": str(here.exists()).lower(),
+        "ran_there": str(HELD_FALLBACK.exists()).lower(),
+        "reading_from": whose,
+        "marker": reading.get("marker", "<none>"),
+        "cwd": redact(reading.get("cwd", "<none>")),
+        "run_dir_env": reading.get("run_dir_env", "<none>"),
+        "ij_instance": reading.get("ij_instance", "<none>"),
+        "stubs_from_holder": str(len(fresh)),
+        # The pivot of the whole answer, and it must not be an inference from mtimes read by hand:
+        # the holder writes no stub and the *launch* does, so the only thing that can advertise
+        # itself as a single-instance listener is a `--run` launch -- which is exactly the
+        # population the pid lock already serialises.
+        "stubs_from_launch": str(len([p for p in fiji_locks.stubs()
+                                      if p not in stubs_at_start
+                                      or p.stat().st_mtime != stubs_at_start[p]])),
+        "stub_error": str(STUB_ERROR in said).lower(),
+        "warned_invalid_run": str(WARNING in said).lower(),
+        "elapsed_s": f"{elapsed:.0f}",
+        "timed_out": str(timed_out).lower(),
+    }
+
+
 def env_rows() -> list[tuple[str, str]]:
     """What this reading is a reading of -- and the launcher's identity is the point.
 
@@ -245,6 +459,27 @@ def measure_parse() -> list[tuple[str, str, str, str]]:
     return rows
 
 
+def measure_held() -> list[tuple[str, str, str, str]]:
+    """The held arm, under **both** locks: two Fiji windows are on screen for the duration."""
+    with fiji_locks.Lock("desktop"):
+        with fiji_locks.Lock("fiji-session"):
+            reading = held()
+    rows = [("held", "corrected", key, value) for key, value in sorted(reading.items())]
+    print(f"held/corrected: ran_here={reading['ran_here']} ran_there={reading['ran_there']} "
+          f"marker={reading['marker']} in {reading['elapsed_s']}s", flush=True)
+    # The second condition, and it is the one that says whether the first is luck: with every stub
+    # moved aside, is the held Fiji able to advertise itself after all?
+    with fiji_locks.Lock("desktop"):
+        with fiji_locks.Lock("fiji-session"):
+            with without_stubs() as aside:
+                second = held(clear_stubs=True)
+    second["stubs_moved_aside"] = str(len(aside))
+    rows += [("held", "no-stub", key, value) for key, value in sorted(second.items())]
+    print(f"held/no-stub: ran_here={second['ran_here']} ran_there={second['ran_there']} "
+          f"marker={second['marker']} stubs_from_holder={second['stubs_from_holder']}", flush=True)
+    return rows
+
+
 def measure_live() -> list[tuple[str, str, str, str]]:
     """Both live forms inside one lock, because two Fijis at one output path is what it prevents."""
     rows = []
@@ -283,15 +518,21 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--parse", action="store_true", help="six forms through --dry-run, no Fiji")
     ap.add_argument("--live", action="store_true", help="launch the recorded and corrected forms")
+    ap.add_argument("--held", action="store_true",
+                    help="one launch taken while another Fiji is up (#162)")
     ap.add_argument("--check", action="store_true", help="--parse against the committed table")
     args = ap.parse_args(argv)
 
     if args.parse:
-        write(measure_parse(), keep_arms=("live",))
+        write(measure_parse(), keep_arms=("live", "held"))
         print(f"wrote {REFERENCE.relative_to(REPO).as_posix()}")
         return 0
     if args.live:
-        write(measure_live(), keep_arms=("parse",))
+        write(measure_live(), keep_arms=("parse", "held"))
+        print(f"wrote {REFERENCE.relative_to(REPO).as_posix()}")
+        return 0
+    if args.held:
+        write(measure_held(), keep_arms=("parse", "live"))
         print(f"wrote {REFERENCE.relative_to(REPO).as_posix()}")
         return 0
     if args.check:

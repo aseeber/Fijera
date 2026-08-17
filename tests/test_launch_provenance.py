@@ -345,6 +345,136 @@ def test_the_re_taken_tables_still_have_the_digests_the_re_take_reproduced():
     assert sw.digests() == [r for r in sw.read_reference() if r[1] == "digest"]
 
 
+# ---------------------------------------------------------------------------------------
+# #162: a launch taken while another Fiji is up
+# ---------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("condition", ["corrected", "no-stub"])
+def test_a_launch_beside_another_fiji_keeps_its_own_arguments(condition):
+    """The measurement #160 declined and #162 took: nothing is stolen, in either condition."""
+    rows = committed_rows()
+    assert rows[("held", condition, "ran_here")] == "true"
+    assert rows[("held", condition, "ran_there")] == "false"
+    assert rows[("held", condition, "reading_from")] == "our run directory"
+    assert rows[("held", condition, "timed_out")] == "false"
+
+
+@pytest.mark.parametrize("condition", ["corrected", "no-stub"])
+def test_the_reading_used_our_directory_and_our_preferences(condition):
+    """`marker` is the planted value from the *launcher* directory, so the reading is ours: had the
+    held Fiji run the script, it would have carried `holder` and its own cwd."""
+    rows = committed_rows()
+    assert rows[("held", condition, "marker")] == "launcher"
+    assert rows[("held", condition, "cwd")].endswith("launcher")
+    assert rows[("held", condition, "run_dir_env")] == "true"
+    assert rows[("held", condition, "ij_instance")] == "true"
+
+
+def test_only_a_run_launch_registers_itself_and_an_interactive_fiji_never_does():
+    """The pivot, and the second condition is what makes it evidence rather than coincidence.
+
+    With every stub shelved the name was free for 75 s: the interactive holder still wrote none, and
+    the `--run` launch wrote one. So the population that can be the other end of the handoff is
+    exactly the population the pid lock serialises.
+    """
+    rows = committed_rows()
+    assert rows[("held", "corrected", "stubs_from_holder")] == "0"
+    assert rows[("held", "no-stub", "stubs_from_holder")] == "0"
+    assert rows[("held", "no-stub", "stubs_moved_aside")] == "1"
+    assert rows[("held", "no-stub", "stubs_from_launch")] == "1"
+
+
+def test_the_connect_error_names_a_stale_file_and_not_a_rival_process():
+    """A Fiji was up in both conditions and only the one with a leftover stub printed it. So the
+    sentence #149 read as *another Fiji is interfering* has never meant that."""
+    rows = committed_rows()
+    assert rows[("held", "corrected", "stub_error")] == "true"
+    assert rows[("held", "no-stub", "stub_error")] == "false"
+
+
+def test_a_running_fiji_is_noted_rather_than_refused():
+    """The decision. `other_fiji()` is a note whose text names the mechanism and the measurement —
+    not a refusal, because refusing would block a legitimate launch on a `tasklist` reading."""
+    said = fl.other_fiji()
+    assert said == [] or (len(said) == 1 and "registers no single-instance stub" in said[0])
+    # And the shape of the note is asserted whether or not a Fiji happens to be up right now.
+    source = (REPO / "tools" / "fiji_locks.py").read_text(encoding="utf-8")
+    assert "another Fiji is already running" in source
+    assert "argument-theft.md" in source
+
+
+def test_the_note_fires_exactly_when_a_fiji_is_running(monkeypatch):
+    """Both directions, since the live answer depends on what is on the desktop right now."""
+    monkeypatch.setattr(fl, "_imagej_running", lambda: True)
+    assert len(fl.other_fiji()) == 1
+    monkeypatch.setattr(fl, "_imagej_running", lambda: False)
+    assert fl.other_fiji() == []
+
+
+def test_the_held_arm_plants_a_different_marker_in_each_directory():
+    """The whole provenance discriminator, and it is one line of a preferences file."""
+    assert "launcher" in lfm.planted("launcher")
+    assert "holder" in lfm.planted("holder")
+    assert lfm.planted("holder") != lfm.planted("launcher")
+    # `prefs_isolation.js:143` reads this key; a rename there would silently stop the arm working.
+    probe = (REPO / "tools" / "prefs_isolation.js").read_text(encoding="utf-8")
+    assert 'Prefs.get("pyfiji.probe149"' in probe
+    assert ".pyfiji.probe149=" in lfm.planted("x")
+
+
+def test_shelving_the_stubs_refuses_to_run_while_a_fiji_is_alive(monkeypatch):
+    """#149's ruling, kept: a stub holds a host and a port rather than a pid, so it may only be
+    touched when nothing could own it. The check is the precondition, not a comment."""
+    monkeypatch.setattr(fl, "_imagej_running", lambda: True)
+    with pytest.raises(SystemExit, match="provably stale"):
+        with lfm.without_stubs():
+            pass
+
+
+def test_the_stub_shelf_restores_and_never_raises(tmp_path, monkeypatch):
+    """The positive control for the cleanup that ate a reading. Both endings: a free name is
+    restored, and a name re-occupied while shelved is reported rather than thrown."""
+    monkeypatch.setattr(fl, "_imagej_running", lambda: False)
+    monkeypatch.setattr(fl, "STUBS", tmp_path)
+    stub = tmp_path / "ImageJ-someone-1.stub"
+    stub.write_bytes(b"proxy")
+    with lfm.without_stubs() as aside:
+        assert aside == ["ImageJ-someone-1.stub"]
+        assert not stub.exists(), "the stub should be out of the way inside the block"
+    assert stub.read_bytes() == b"proxy", "and back afterwards"
+
+    # Re-occupied while shelved, by a read-only file — the exact case whose restore threw.
+    import os
+    import stat as stat_mod
+    with lfm.without_stubs():
+        stub.write_bytes(b"fresh")
+        os.chmod(stub, stat_mod.S_IREAD)
+    assert stub.exists(), "the newer stub stays; the cleanup must not raise"
+    assert stub.read_bytes() == b"fresh", "and the newer one wins — it is the live registration"
+    assert not list(tmp_path.glob("*.aside-162")), "the shelved copy is dropped, not left as litter"
+    os.chmod(stub, stat_mod.S_IWRITE)
+
+
+def test_the_reading_is_read_from_our_run_directory_first(tmp_path):
+    """The arm's whole discriminator, with a control for each way it could lie.
+
+    Reading the fallback first would report a leftover from an earlier run as though this launch had
+    been robbed — so the order is asserted by handing it *both* files with different contents.
+    """
+    here, fallback = tmp_path / "here.tsv", tmp_path / "there.tsv"
+    here.write_text("marker\tlauncher\n", encoding="utf-8")
+    fallback.write_text("marker\tholder\n", encoding="utf-8")
+    rows, whose = lfm.read_reading(here, fallback)
+    assert (rows["marker"], whose) == ("launcher", "our run directory")
+
+    here.unlink()
+    rows, whose = lfm.read_reading(here, fallback)
+    assert (rows["marker"], whose) == ("holder", "the no-run-dir fallback")
+
+    fallback.unlink()
+    assert lfm.read_reading(here, fallback) == ({}, "<none>")
+
+
 def test_the_re_take_still_reproduces_every_technique_free_table():
     """Three JVMs, ~13 s, and it is the assertion the whole `technique-free` verdict rests on.
 
