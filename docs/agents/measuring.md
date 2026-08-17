@@ -1250,6 +1250,18 @@ Four things that make the sweep work, three of them learned by getting it wrong:
   is being green because the regex never matches anything — so the terms are assembled
   from halves (`"And" + "rew"`), the sweep is inside its own surface, there is no
   exemption list, and each pattern has a test that plants a line for it.
+- **Redact *inside* a structured value's fields, not across its whole line** (#155).
+  `command_effects.js`'s `path()` collapses a `<home>` subpath, or anything still absolute
+  after the known roots are named, **to the end of its line** — which is the right rule for
+  a Log line and the wrong one for a value with syntax. Committing recorded ij1 macros
+  turned `//setThreshold(51, 199);` into a bare `<elsewhere>`, because `//s` matches the
+  UNC pattern at the start of a line: the method name and the closing `");` went with the
+  path that was not there. `redactMacroLine` splits on `"`, redacts the odd parts, and falls
+  back to redacting the whole line when the quotes do not balance — the same `path()` over
+  the same argument text, with the collapse confined to the literal it belongs in. The
+  general rule: a redaction that eats to a line boundary needs the *field* boundary instead
+  as soon as the line has one, and failing towards more redaction (the unbalanced case) is
+  the direction to fail in.
 
 ## Claims about PyFiji's own refusals
 

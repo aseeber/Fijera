@@ -168,6 +168,32 @@
 // Labels are never redacted: `Start Animation [\]` contains a backslash and
 // normalising slashes across every column would corrupt it into `[/]`. Nothing is
 // trimmed either — ij1 disambiguates duplicate labels with a *trailing space*.
+//
+// A SECOND ENTRY, FOR THE OTHER ARM OF THE FORK (#155)
+// ----------------------------------------------------
+// This file has two entries and takes whichever one the run directory asks for. Without
+// `redrive.txt` it is the reference generator it has always been: 424 rows, two controls,
+// `command-effects.tsv`. **With `redrive.txt` present it re-drives a named row list into
+// `recorded-defaults.tsv` and then `halt`s**, so not one statement of the reference walk runs
+// and `command-effects.tsv` — opened in append mode above — never gains a row.
+//
+// The reason for a second entry here rather than a second script is that the two tables have to
+// be **diffable**. What #155 asks is whether a row's committed cell also describes a click, and
+// the answer is a comparison between two observables; a copy of `snapshot`, `compare` and
+// `reset` in another file would make that comparison a diff between two implementations of the
+// observable rather than between two measurements. `tools/command_survey.py` reimplements
+// `snapshot()` in Python for its `--compare` and is explicit about paying that price; here it
+// need not be paid at all.
+//
+// What the second entry adds is two passes per row. `recordPass` runs the row with a real
+// `Recorder` and reads back the macro ij1 wrote, which *is* the arguments a default-accepting
+// click supplies — see that function for the three things it takes to get the answer out and for
+// the one clause of #155's premise that turns out to be wrong. `measure` then re-drives with
+// `OPTIONS` plus those arguments, so exactly one variable moves against the committed cell.
+//
+// `tools/recorded_defaults.py` is the other half: it writes the plan (a query, never a hand-typed
+// list), reads the table back, rules per row, and re-derives every recorded options string
+// offline so the extraction has two implementations rather than one.
 
 var System = Java.type("java.lang.System");
 var Runtime = Java.type("java.lang.Runtime");
@@ -216,6 +242,12 @@ var TextWindow = Java.type("ij.text.TextWindow");
 var ResultsTable = Java.type("ij.measure.ResultsTable");
 var Analyzer = Java.type("ij.plugin.filter.Analyzer");
 var FileSaver = Java.type("ij.io.FileSaver");
+// #155's instrument. A `PlugInFrame`, which is the whole reason that ticket is a launch and
+// not a `jjs` round -- and it has to be a real instance rather than the two public statics,
+// because `Recorder.saveCommand` nulls `commandOptions` on its way out (`Recorder.java:684`,
+// outside the `recordingEnabled()` guard) and the *textArea* is the only place the answer
+// survives the call. See `recordPass`.
+var Recorder = Java.type("ij.plugin.frame.Recorder");
 
 // ---------------------------------------------------------------- configuration
 var REPO = "F:/PyFiji";
@@ -1413,7 +1445,16 @@ function quiesce() {
     return stopped.length === 0 ? null : stopped.join(",");
 }
 
-function runCommand(label) {
+// `options` is a parameter and not the constant `OPTIONS` because of #155: the same door has
+// to be driveable with the string the `Recorder` says a click supplies. Every caller on the
+// reference path passes nothing and gets `OPTIONS`, so the 424 rows are driven by the same
+// statement they always were. `|| OPTIONS` and not a `=== undefined` test would be wrong if a
+// caller ever passed `""` -- which no caller may, because an empty string makes
+// `Macro.setOptions` remove the thread's entry (`Macro.java:99-100`) and every dialog show.
+function runCommand(label, options) {
+    if (options === undefined || options === null) options = OPTIONS;
+    if (options === "")
+        throw new java.lang.RuntimeException("empty options would un-suppress every dialog");
     var res = { outcome: "OK", ms: 0, err: null, stopped: null };
     var body = new java.lang.Runnable(function () {
         try {
@@ -1424,7 +1465,7 @@ function runCommand(label) {
             // RuntimeException("Macro canceled") out of testAbort() — so a command
             // that *refuses* arrives here as a throw, with its message in the Log.
             IJ.redirectErrorMessages(true);
-            IJ.run(label, OPTIONS);
+            IJ.run(label, options);
         } catch (e) {
             res.outcome = "THREW";
             // The exception's own string, not the stack: a Nashorn stack trace names
@@ -1460,11 +1501,11 @@ function dialogsSeen() {
     return out.join(";");
 }
 
-function measure(label, which) {
+function measure(label, which, options) {
     var pre = reset(which);
     dialogs.clear();
     var before = snapshot();
-    var res = runCommand(label);
+    var res = runCommand(label, options);
     drainEdt();
     try { Thread.sleep(SETTLE_MS); } catch (e) {}
     drainEdt();
@@ -1488,6 +1529,208 @@ function measure(label, which) {
     m.alive = res.alive;
     return m;
 }
+
+// ------------------------------------------------- #155: what a click's dialogs would answer
+// `GenericDialog.getNextBoolean` (`:1343-1345`) records the checkbox's **current state** and
+// only then throws it away for the macro answer:
+//
+//     Checkbox cb = (Checkbox)(checkbox.elementAt(cbIndex));
+//     if (recorderOn) recordCheckboxOption(cb);      // cb.getState(): the click's answer
+//     boolean state = cb.getState();
+//     if (macro) state = isMatch(macroOptions, key+" ");   // false unless the key is present
+//
+// So with the Recorder on, one run of a row under the *harness's* options string writes down
+// the arguments a **default-accepting click** would have supplied — measured, per row, rather
+// than read off 226 `Prefs.*` and field expressions the scan cannot evaluate. That is #155's
+// whole instrument and it costs one command per row.
+//
+// THREE THINGS IT TAKES TO GET THE ANSWER OUT, EACH FOUND BY READING RATHER THAN BY RUNNING
+// ------------------------------------------------------------------------------------------
+// **`recordInMacros` is the gate, not `record`.** `showDialog()` under macro options sets
+// `recorderOn = Recorder.record && Recorder.recordInMacros` (`GenericDialog.java:1511`), and
+// the `Recorder` constructor sets `recordInMacros = false` (`Recorder.java:59`). Both statics
+// have to be true or every `getNext*` records nothing and the pass is silently empty.
+//
+// **The instance is required even though `recordOption` does not check for one.**
+// `Recorder.recordOption` appends to a static (`:472-482, :521-534`) with no `recordingEnabled()`
+// test, so the options *accumulate* without a window -- but `Executer.run:66-68` wraps the
+// command in `setCommand`/`saveCommand` whenever `IJ.recording()`, and `saveCommand` ends with
+// `commandName = null; commandOptions = null;` **outside** its `recordingEnabled()` guard
+// (`Recorder.java:683-684`). So by the time the command returns the static is already cleared,
+// and the textArea -- which needs the instance -- is the only surviving copy.
+//
+// **The window is created after the before-snapshot and closed before the command's effect is
+// read, because it is not measured here at all.** This pass takes no snapshots: its output is a
+// string, and mixing the two would put `wins=Recorder` in an observable that has to be diffable
+// against a committed cell. The measuring pass is `measure()` with a different options string.
+//
+// AND ONE THING THE TICKET'S OWN PREMISE GOT WRONG, WHICH THIS CANNOT FIX
+// -----------------------------------------------------------------------
+// #155 and `the-macro-fork.md` §9 both say `IJ.setupDialog` records `stack` or `slice`
+// (`IJ.java:1287,1291`) and that the recorded string therefore answers *Process Stack?* too.
+// **Both recording sites sit below the `macroOptions!=null` early return** (`:1263-1268`), so
+// under this door -- the only door the reference has -- `setupDialog` returns before it can
+// record anything. The Recorder cannot say which arm a click takes there, and nothing can,
+// because that dialog has no default to accept: it has three buttons and the user picks one.
+// What it *does* have is a focused button, and it is **Yes** (`YesNoCancelDialog.java:63,124`),
+// which is the arm the reference does not hold. Hence `STACK_PASS` below.
+function recorderText() {
+    var r = Recorder.getInstance();
+    if (r === null) return null;
+    var t = null;
+    try { t = String(r.getText()); } catch (e) {}
+    return t;
+}
+
+// ij1's own four renames, transcribed from `Recorder.saveCommand` (`:565-583`) so a recorded
+// line can be matched back to the label that produced it. `Make Binary` only becomes
+// `Convert to Mask` for a single-slice image and both specimens are stacks, so that arm is
+// unreachable here -- transcribed anyway, because a reader matching by label needs to know the
+// set is four rather than three.
+function recordedAs(label) {
+    if (label === "Duplicate Image...") return "Duplicate...";
+    if (label === "Add Shortcut by Name... ") return "Add Shortcut... ";
+    return label;
+}
+
+var RUN_LINE = /^run\("((?:[^"\\]|\\.)*)"(?:,\s*"((?:[^"\\]|\\.)*)")?\);$/;
+
+// The options out of a recorded macro, or `null` when the row recorded no `run(...)` line.
+// `null` is a *finding* rather than a failure: `saveCommand` rewrites four families into
+// something other than a `run` call -- `open(path)` for `Open...`/`URL...`, `saveAs(fmt, path)`
+// for every Save As row (`isSaveAs()`), `newImage(...)` for `Image...`, and a bare
+// `//run("...")` comment for the four window-toggling rows -- and a row whose own code calls
+// `IJ.run` loses its line altogether, because the nested `setCommand` overwrites `commandName`
+// and the nested `saveCommand` nulls it before the outer one looks.
+//
+// Last match wins: `Executer.run` calls `saveCommand` after `runCommand` returns (`:66-68`), so
+// the outer row's own line is the last one a nested command could not have written.
+// `tools/recorded_defaults.py` holds the second implementation of this function and `--check`
+// re-derives every committed `rec_*` from the committed macro lines, which is the assertion that
+// the extraction is not doing something only one reader believes.
+function recordedOptions(lines, label) {
+    if (lines === null) return null;
+    var want = recordedAs(label);
+    for (var i = lines.length - 1; i >= 0; i--) {
+        var m = RUN_LINE.exec(String(lines[i]).replace(/^\s+|\s+$/g, ""));
+        if (m === null) continue;
+        if (String(m[1]) !== want) continue;
+        return m[2] === undefined ? "" : String(m[2]);
+    }
+    return null;
+}
+
+// **Redaction inside the string literals only**, which is where a path in a recorded macro can
+// be. `path()` collapses a `<home>` subpath or a still-absolute path *to the end of its line*, and
+// that rule is right for a Log line and wrong for a macro line: the first smoke launch collapsed
+// one of `Make Binary`'s two recorded lines to a bare `<elsewhere>`, taking the method name and
+// the closing `");` with it. Confining the collapse to the literal it belongs in loses nothing a
+// reader is entitled to -- the same `path()` runs over the same argument text -- and it keeps the
+// redacted line parseable, so the parse committed and the parse driven cannot disagree.
+//
+// The balance check is not decoration. Splitting on `"` assigns literals to the odd indices only
+// while the quotes are balanced; an escaped `\"` would flip that assignment and send a path
+// through unredacted, so an even part count falls back to redacting the whole line. Failing
+// towards *more* redaction is the direction `path()`'s own docstring argues for.
+function redactMacroLine(line) {
+    var parts = String(line).split("\"");
+    if (parts.length % 2 === 0) return path(line);
+    for (var i = 1; i < parts.length; i += 2) parts[i] = path(parts[i]);
+    return parts.join("\"");
+}
+
+// Extraction runs twice, once over the raw lines and once over the redacted ones: the raw parse is
+// what gets driven, the redacted parse is what gets committed, and `--check` re-derives the second
+// offline. With `redactMacroLine` above they agree by construction; `redactionMoved` is kept as
+// the assertion of that rather than as a hedge against it.
+function recordPass(label, which) {
+    var out = { pre: "-", outcome: "OK", ms: 0, lines: [], shown: [],
+                rec: null, recShown: null, err: null };
+    out.pre = reset(which);
+    dialogs.clear();
+    var rec = null;
+    try {
+        rec = new Recorder(false);           // :48 -- no `show()`, so no window on screen
+        Recorder.record = true;              // :56 sets it, restated because `close()` clears it
+        Recorder.recordInMacros = true;      // :59 sets it FALSE; this is the gate
+        var res = runCommand(label);
+        out.outcome = res.outcome;
+        out.ms = res.ms;
+        if (res.err !== null) out.err = res.err;
+        var text = recorderText();
+        if (text !== null && text.length > 0) {
+            var raw = text.split("\n");
+            for (var i = 0; i < raw.length; i++) {
+                if (String(raw[i]).replace(/^\s+|\s+$/g, "").length === 0) continue;
+                out.lines.push(String(raw[i]));
+                out.shown.push(redactMacroLine(raw[i]));
+            }
+        }
+        out.rec = recordedOptions(out.lines, label);
+        out.recShown = recordedOptions(out.shown, label);
+    } catch (e) {
+        out.outcome = "THREW";
+        out.err = path(excMsg(e));
+    } finally {
+        try { if (rec !== null) rec.close(); } catch (e2) {}
+        Recorder.record = false;
+        Recorder.recordInMacros = false;
+    }
+    var dlg = dialogsSeen();
+    if (dlg.length > 0) out.dlg = dlg;
+    return out;
+}
+
+// The string the drive pass gets: the reference's own options with the click's answers added,
+// which changes **one** variable. Driving `rec` alone would change two -- it would also drop
+// the `path=` stand-in the reference gives every row for the file a user would have chosen --
+// and a cell that differed then would not say which change moved it.
+//
+// A duplicate `path=` is harmless and is left in rather than filtered: `Macro.getValue` takes
+// the first match (`Macro.java:120-124`), and a row that recorded its own path recorded the
+// same file this string already names.
+function driveString(rec) {
+    if (rec === null) return OPTIONS;
+    var extra = String(rec).replace(/^\s+|\s+$/g, "");
+    return extra.length === 0 ? OPTIONS : OPTIONS + " " + extra;
+}
+
+// The same string for the `drive_*` column, built from the **already redacted** parts rather than
+// by redacting the joined one. `path()` on the join would collapse at the first absolute path and
+// eat the recorded half, and `tools/recorded_defaults.py:drive_string` -- which `--check` runs over
+// the committed `rec_*` -- composes the redacted parts in exactly this order.
+function driveShown(recShown) {
+    if (recShown === null) return path(OPTIONS);
+    var extra = String(recShown).replace(/^\s+|\s+$/g, "");
+    return extra.length === 0 ? path(OPTIONS) : path(OPTIONS) + " " + extra;
+}
+
+// **`""` and `" "` are different measurements and the column has to say so.** A row whose dialog
+// was read with every box clear records `" "` (`recordCheckboxOption`'s else arm, which sets
+// `commandOptions` to a single space); a row where *nothing at all* was recorded leaves
+// `commandOptions` null and `saveCommand` writes `run("Label");`. The first is an answer -- the
+// click ticks nothing -- and the second is the absence of one.
+//
+// The absence has a cause worth naming, because it is a whole family of this scope. An
+// `ExtendedPlugInFilter` that reads its dialog only through `dialogItemChanged` records nothing
+// under this door: `showDialog()` calls `dispose()` **before** it assigns `recorderOn`
+// (`GenericDialog.java:1509-1512`), `dispose()` calls `finalizeRecording()`
+// (`:1943-1951, :1573-1590`), and that is where the listener runs -- with `recorderOn` still
+// false. Under a click the order is the other way round, which is why a click *does* record one.
+// The first smoke launch found it on `Remove Outliers...`, whose radius and threshold fields are
+// read only in `dialogItemChanged`.
+function differsOf(ra, rb, driveA, driveB) {
+    if (ra.rec === null && rb.rec === null) return "no run line";
+    if (isBlank(ra.rec) && isBlank(rb.rec)) return "nothing recorded";
+    var addedA = driveA !== OPTIONS, addedB = driveB !== OPTIONS;
+    if (addedA && addedB) return "both";
+    if (addedA) return "a only";
+    if (addedB) return "b only";
+    return "neither";
+}
+
+// `""` -- nothing recorded -- as against `" "`, which is a dialog read with every box clear.
+function isBlank(rec) { return rec !== null && String(rec).length === 0; }
 
 // ---------------------------------------------------------------- the walk
 // Same walk and the same classification as command_inventory.js, so the two files
@@ -1582,6 +1825,366 @@ env("window location pinned at", calibrateWindowLoc() +
 env("specimen a", SPEC.a.w + "x" + SPEC.a.h + "x" + SPEC.a.n + " " + SPEC.a.bd + "-bit  sha256/8=" + SPEC.a.digest);
 env("specimen b", SPEC.b.w + "x" + SPEC.b.h + "x" + SPEC.b.n + " " + SPEC.b.bd + "-bit  sha256/8=" + SPEC.b.digest);
 env("options string", OPTIONS.split(W).join("<tmp>"));
+
+// ---------------------------------------------------------------- #155: the re-drive
+// **A branch that never returns**, which is the point: if `redrive.txt` is present this launch
+// re-drives a named row list and halts, so not one statement of the reference path below can run.
+// #155's fourth criterion is that `command-effects.tsv` comes back byte-identical, and the cheapest
+// way to be sure of that is for the file never to be written -- `tsvw` is opened above in append
+// mode, so the halt is what keeps it empty of new rows rather than an argument about which loop was
+// skipped.
+//
+// TWO PHASES, IN TWO JVMs, AND THE CONTROL IS WHAT SAID SO
+// --------------------------------------------------------
+// The obvious shape is one loop that records a row's click arguments and then immediately drives
+// them. It was the first shape, it ran 33 rows, and **its own control refused it**: four rows whose
+// drive string was the reference's own options did not reproduce the reference's cell, and all four
+// came back with an *empty* observable where the reference had a real one.
+//
+// The cause is the row count, not the row. `reset()` restores the preferences map, the window
+// cascade and the specimen -- but a row's **first invocation in a JVM** can do things a later one
+// cannot: create a preference key that was absent, open a singleton window that is now already
+// open, populate a static cache. `Point Tool...` reads `prefs=(+.point.size=1,+.point.type=0)` in
+// the reference and nothing at all on a second run; the three `ContrastAdjuster` rows read
+// `wins=…|B&C` and then nothing. So a drive pass that follows two record passes of the same row is
+// that row's **third** invocation, and the committed cell it is being diffed against is a **first**.
+//
+// **The reference has the same asymmetry inside itself, which is the finding worth carrying.** Its
+// pass a is a row's first invocation and its pass b is the second, so for a row whose observable
+// includes a first-time-only effect the two passes differ *for that reason* -- and the row is then
+// tiered `specimen-dependent` on an artefact of run order rather than on the specimens. All four
+// rows above are tiered that way. See `docs/wayfinder/recorded-defaults.md`.
+//
+// Hence: **phase `record` writes strings and takes no snapshots; phase `drive` runs in a fresh JVM
+// and is each row's first invocation there.** The plan file names the phase. The strings cross the
+// gap through `build/rd155/recorded-strings.tsv`, which is a working file under a gitignored
+// directory and holds the **raw** options -- the committed columns are the redacted ones, and they
+// are redacted by the launch that recorded them so the drive launch never has to re-derive them.
+//
+// The plan is `label \t passes`, written by `tools/recorded_defaults.py --plan`: `record,drive` for
+// every row, plus `stack` for the seven that reach `IJ.setupDialog`. The row list lives on the
+// Python side because it is a *query* over `macro-fork.tsv` and `command-effects.tsv` -- #142's rule
+// that a scope is derived and never hand-typed.
+//
+// **The re-drive's plan, strings and tables live in a stable directory, and `OUT` stays per run.**
+// The two halves of #61's fix do different jobs and only one applies here. A per-run *working
+// directory* is what stops two launches sharing a specimen and a pristine copy, and that is still
+// `OUT`. A per-run *table* would make resume impossible -- `PYFIJI_RUN_DIR` is keyed on the
+// launching process's pid (`fiji_locks.run_dir`) -- and resume across launches is now structural
+// rather than a convenience, because the two phases are two launches by design. What keeps a second
+// run off these tables is the `fiji-session` lock plus append-with-resume-by-label.
+//
+// `tools/recorded_defaults.py:PLAN_DIR` is the same path on the Python side, and
+// `tests/test_recorded_defaults.py` asserts the two agree -- a contract between two files spelt
+// twice is a contract that drifts.
+var RD_DIR = REPO + "/build/rd155";
+var REDRIVE_PLAN = RD_DIR + "/redrive.txt";
+var RD_STRINGS = RD_DIR + "/recorded-strings.tsv";
+var RD_TSV = RD_DIR + "/recorded-defaults.tsv";
+var RD_MACROS = RD_DIR + "/recorded-macros.tsv";
+// A single space, **built rather than typed.** A whitespace-only string literal here was silently
+// written into this file as a NUL byte, and `tsv()`'s C0 collapse then hid it by mapping the NUL
+// back to a space on disk -- so the data was right, the source was not, and `grep -I` stopped
+// reading this file at all (which `docs/agents/measuring.md` already names as the hazard that
+// blinded a redaction sweep). `tests/test_recorded_defaults.py` asserts no instrument holds a NUL.
+//
+// It is the on-disk spelling of `null` for a recorded options string, because a *blank* recorded
+// string is a different measurement from no recorded line at all and TSV cannot tell an empty field
+// from an absent one.
+var NO_LINE = String.fromCharCode(32);
+var RD_STRINGS_HEADER = ["label", "outcome_a", "ms_a", "raw_a", "rec_a",
+                         "outcome_b", "ms_b", "raw_b", "rec_b", "differs", "note"];
+var RD_HEADER = ["label", "paths", "klass", "arg", "outcome", "tier", "differs",
+                 "rec_a", "drive_a", "pre_a", "outcome_a", "ms_a", "after_a", "obs_a",
+                 "rec_b", "drive_b", "pre_b", "outcome_b", "ms_b", "after_b", "obs_b",
+                 "stack_outcome_a", "stack_after_a", "stack_obs_a",
+                 "stack_outcome_b", "stack_after_b", "stack_obs_b",
+                 "again_outcome", "again_after", "again_obs", "note"];
+
+// `{phase: "record"|"drive", rows: [{label, passes}]}`, or null when there is no plan.
+function readPlan() {
+    var f = new File(REDRIVE_PLAN);
+    if (!f.exists()) return null;
+    try { new File(RD_DIR).mkdirs(); } catch (e) {}
+    var rows = [], seen = {}, phase = null;
+    var br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+    var line = br.readLine();
+    while (line !== null) {
+        var s = String(line);
+        if (s.indexOf("#phase ") === 0) phase = s.substring(7).replace(/\s+$/, "");
+        else if (s.length > 0 && s.charAt(0) !== "#") {
+            var tab = s.indexOf("\t");
+            var label = tab < 0 ? s : s.substring(0, tab);
+            // A label twice in the plan would be measured twice and appear twice, which is #61's
+            // failure in a new file. Refuse rather than de-duplicate: a duplicated label means the
+            // query that produced the plan is wrong, and collapsing it silently hides that.
+            if (seen[label] === true)
+                throw new java.lang.RuntimeException("redrive.txt names " + label + " twice");
+            seen[label] = true;
+            rows.push({ label: label, passes: tab < 0 ? "record,drive" : s.substring(tab + 1) });
+        }
+        line = br.readLine();
+    }
+    br.close();
+    if (phase !== "record" && phase !== "drive")
+        throw new java.lang.RuntimeException("redrive.txt has no `#phase record` or `#phase drive`");
+    return { phase: phase, rows: rows };
+}
+
+// The labels already in a table, so a halt costs one row rather than the launch.
+function doneLabels(path) {
+    var out = {}, n = 0;
+    var f = new File(path);
+    if (!f.exists()) return { done: out, count: 0 };
+    var br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+    var line = br.readLine();                      // header
+    line = br.readLine();
+    while (line !== null) {
+        var s = String(line);
+        if (s.length > 0) {
+            var tab = s.indexOf("\t");
+            out[tab < 0 ? s : s.substring(0, tab)] = true;
+            n++;
+        }
+        line = br.readLine();
+    }
+    br.close();
+    return { done: out, count: n };
+}
+
+var plan = readPlan();
+if (plan !== null) {
+    say("re-drive mode, phase " + plan.phase + ": " + plan.rows.length +
+        " row(s) planned; the reference walk will not run");
+    env("mode", "re-drive (#155), phase " + plan.phase +
+        " -- command-effects.tsv is not written in either phase");
+    env("rows planned", plan.rows.length);
+
+    var rdHalted = false, rdRan = 0, rdSkipped = 0;
+
+    if (plan.phase === "record") {
+        // ---------------------------------------------------------------- phase: record
+        // No snapshots at all. The output is a string per row per specimen, and mixing the
+        // measurement in would put `wins=Recorder` into an observable that has to be diffable
+        // against a committed cell.
+        var seen0 = doneLabels(RD_STRINGS);
+        say("record resuming: " + seen0.count + " row(s) already recorded");
+        var strw = new OutputStreamWriter(new FileOutputStream(RD_STRINGS, true), "UTF-8");
+        if (seen0.count === 0) { strw.write(tsv(RD_STRINGS_HEADER) + "\n"); strw.flush(); }
+        var macw = new OutputStreamWriter(new FileOutputStream(RD_MACROS, true), "UTF-8");
+        if (seen0.count === 0) {
+            macw.write(tsv(["label", "which", "n", "line"]) + "\n");
+            macw.flush();
+        }
+        // One row per recorded macro *line*, not one joined cell: a bracketed option value can hold
+        // any separator a join would use, and the offline re-derivation of `rec_*` has to see the
+        // lines exactly as the Recorder wrote them. A pass that recorded nothing gets a single row
+        // at `n=0` with an empty line, so "recorded nothing" and "the rows went missing" are
+        // different readings rather than the same absence.
+        for (var ri = 0; ri < plan.rows.length; ri++) {
+            var rlabel = plan.rows[ri].label;
+            if (seen0.done[rlabel] === true) { rdSkipped++; continue; }
+            stepLabel = rlabel;
+            var ra, rb;
+            say("  " + (ri + 1) + "/" + plan.rows.length + " " + rlabel + ": record a");
+            try { ra = recordPass(rlabel, "a"); } catch (e) { ra = recordFailed(e); }
+            say("  " + (ri + 1) + "/" + plan.rows.length + " " + rlabel + ": record b");
+            try { rb = recordPass(rlabel, "b"); } catch (e) { rb = recordFailed(e); }
+            for (var w = 0; w < 2; w++) {
+                var pass = w === 0 ? ra : rb, which = w === 0 ? "a" : "b";
+                if (pass.shown.length === 0) macw.write(tsv([rlabel, which, 0, ""]) + "\n");
+                else for (var li = 0; li < pass.shown.length; li++)
+                    macw.write(tsv([rlabel, which, li + 1, pass.shown[li]]) + "\n");
+            }
+            macw.flush();
+
+            var notes = [];
+            if (ra.err !== null) notes.push("record a: " + ra.err);
+            if (rb.err !== null) notes.push("record b: " + rb.err);
+            if (ra.rec === null) notes.push("a recorded no run(...) line");
+            if (rb.rec === null) notes.push("b recorded no run(...) line");
+            // The one case where the committed `rec_*` is not what will be driven. Named per row
+            // rather than argued once in a docstring, because a reader diffing the columns needs it.
+            if (redactionMoved(ra)) notes.push("a: redaction changed the recorded parse");
+            if (redactionMoved(rb)) notes.push("b: redaction changed the recorded parse");
+
+            strw.write(tsv([rlabel,
+                            ra.outcome, ra.ms, ra.rec === null ? NO_LINE : ra.rec,
+                            ra.recShown === null ? "-" : ra.recShown,
+                            rb.outcome, rb.ms, rb.rec === null ? NO_LINE : rb.rec,
+                            rb.recShown === null ? "-" : rb.recShown,
+                            differsOf(ra, rb, driveString(ra.rec), driveString(rb.rec)),
+                            notes.join("; ")]) + "\n");
+            strw.flush();
+            rdRan++;
+            say((ri + 1) + "/" + plan.rows.length + "  " + rlabel + "  recorded  a=" +
+                (ra.rec === null ? "<no run line>" : "[" + ra.recShown + "]") + "  b=" +
+                (rb.rec === null ? "<no run line>" : "[" + rb.recShown + "]"));
+        }
+        env("phase record: rows written this launch", rdRan);
+        env("phase record: rows skipped (already recorded)", rdSkipped);
+        env("next", "python tools/recorded_defaults.py --plan --phase drive, then relaunch: the " +
+            "drive pass must be each row's FIRST invocation in its JVM, which is what the " +
+            "reference's own pass a is");
+        strw.close();
+        macw.close();
+    } else {
+        // ---------------------------------------------------------------- phase: drive
+        var strings = {};
+        (function () {
+            var f = new File(RD_STRINGS);
+            if (!f.exists())
+                throw new java.lang.RuntimeException(
+                    "phase drive needs " + RD_STRINGS + "; run phase record first");
+            var br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            var line = br.readLine();              // header
+            line = br.readLine();
+            while (line !== null) {
+                var c = String(line).split("\t");
+                if (c.length >= 10)
+                    // ` ` is the on-disk spelling of `null`, because a *blank* recorded string
+                    // is a different measurement from no recorded line at all and TSV cannot tell
+                    // an empty field from an absent one. `tsv()` strips C0 controls on write, so
+                    // this sentinel can only have come from the writer below.
+                    strings[c[0]] = { rawA: c[3] === NO_LINE ? null : c[3], recA: c[4],
+                                      rawB: c[7] === NO_LINE ? null : c[7], recB: c[8],
+                                      differs: c[9], note: c[10] === undefined ? "" : c[10] };
+                line = br.readLine();
+            }
+            br.close();
+        })();
+        say("phase drive: " + Object.keys(strings).length + " recorded row(s) read back");
+
+        var seen1 = doneLabels(RD_TSV);
+        say("drive resuming: " + seen1.count + " row(s) already driven");
+        var rdw = new OutputStreamWriter(new FileOutputStream(RD_TSV, true), "UTF-8");
+        if (seen1.count === 0) { rdw.write(tsv(RD_HEADER) + "\n"); rdw.flush(); }
+
+        for (var pi = 0; pi < plan.rows.length; pi++) {
+            var label = plan.rows[pi].label;
+            var passes = plan.rows[pi].passes;
+            if (seen1.done[label] === true) { rdSkipped++; continue; }
+            stepLabel = label;
+            var row = rowsByLabel[label];
+            var got = strings[label];
+            if (row === undefined || got === undefined) {
+                // The plan named a label this menu bar does not back with an `ij.` class, or one the
+                // record phase never reached. A row rather than a throw, because one stale label
+                // must not cost the other 91 -- and `recorded_defaults.py --check` fails on this
+                // outcome, so it cannot pass unread.
+                rdw.write(tsv([label, "-", "-", "-",
+                               row === undefined ? "NOT A ROW" : "NOT RECORDED", "", "",
+                               "-", "-", "-", "NOT RUN", 0, "-", "-",
+                               "-", "-", "-", "NOT RUN", 0, "-", "-",
+                               "-", "-", "-", "-", "-", "-", "-", "-", "-",
+                               row === undefined
+                                 ? "the plan names a label Menus.getCommands() has no ij1 class for"
+                                 : "phase record has no strings for this label"]) + "\n");
+                rdw.flush();
+                say("  " + label + (row === undefined ? "  NOT A ROW" : "  NOT RECORDED"));
+                rdRan++;
+                continue;
+            }
+
+            // **A line per pass, not a line per row.** A row here costs two or four passes, so a
+            // row that never returns looks exactly like a row that is merely slow -- the hazard
+            // this script's own header names -- and with only a per-row line the log cannot say
+            // which pass stopped. `Animation Options...` is why: its click arguments carry `start`,
+            // so each of its drive passes spends the full per-command timeout before `quiesce`
+            // stops the animation, and the previous log shape could not tell that from a hang.
+            var driveA = driveString(got.rawA), driveB = driveString(got.rawB);
+            var da, db, sa, sb;
+            say("  " + (pi + 1) + "/" + plan.rows.length + " " + label + ": drive a  " + path(driveA));
+            try { da = measure(label, "a", driveA); } catch (e) { da = resetFailed(e); }
+            say("  " + (pi + 1) + "/" + plan.rows.length + " " + label + ": drive b  " + path(driveB));
+            try { db = measure(label, "b", driveB); } catch (e) { db = resetFailed(e); }
+
+            var union = unionOf(da.changed, db.changed);
+            var ea = afterSide(da, union), eb = afterSide(db, union);
+            var tier = "";
+            if (measured(da.outcome) && measured(db.outcome))
+                tier = (ea === eb) ? "invariant" : "specimen-dependent";
+
+            // The seven of `the-macro-fork.md` §6, and the *only* arm the Recorder cannot supply:
+            // `IJ.setupDialog`'s two recording sites are below its `macroOptions!=null` return, and
+            // its dialog has no default to accept. `stack ` is the Yes answer by ij1's own
+            // construction (`IJ.java:1287`), so this pass is the cell the reference does not hold.
+            sa = null; sb = null;
+            if (passes.indexOf("stack") >= 0) {
+                say("  " + (pi + 1) + "/" + plan.rows.length + " " + label + ": stack a/b");
+                try { sa = measure(label, "a", OPTIONS + " stack"); } catch (e) { sa = resetFailed(e); }
+                try { sb = measure(label, "b", OPTIONS + " stack"); } catch (e) { sb = resetFailed(e); }
+            }
+            var su = sa === null ? [] : unionOf(sa.changed, sb.changed);
+            var sea = sa === null ? "-" : afterSide(sa, su);
+            var seb = sb === null ? "-" : afterSide(sb, su);
+
+            // **The control that isolates invocation order from the specimens**, for the four rows
+            // whose committed cells look like a first-invocation/second-invocation pair. Everything
+            // else here varies the specimen between passes, so a difference has two candidate
+            // causes; this drives specimen **a** a second time with the same string, so the only
+            // thing that has changed is that the row has run before. If `again_after` differs from
+            // `after_a`, invocation order changes the observable and the reference's own a/b
+            // asymmetry has its cause -- and if it does not, the asymmetry is the specimens after
+            // all and this ticket's reading of it is wrong. Either answer is worth one pass.
+            var ag = null;
+            if (passes.indexOf("again") >= 0) {
+                say("  " + (pi + 1) + "/" + plan.rows.length + " " + label + ": again a");
+                try { ag = measure(label, "a", driveA); } catch (e) { ag = resetFailed(e); }
+            }
+            var agAfter = ag === null ? "-" : afterSide(ag, unionOf(da.changed, ag.changed));
+
+            rdw.write(tsv([label, row.paths.join(" | "), row.klass, row.arg,
+                           worst(da.outcome, db.outcome), tier, got.differs,
+                           got.recA, driveShown(got.recA === "-" ? null : got.recA),
+                           da.pre, da.outcome, da.ms, ea, da.obs,
+                           got.recB, driveShown(got.recB === "-" ? null : got.recB),
+                           db.pre, db.outcome, db.ms, eb, db.obs,
+                           sa === null ? "-" : sa.outcome, sea, sa === null ? "-" : sa.obs,
+                           sb === null ? "-" : sb.outcome, seb, sb === null ? "-" : sb.obs,
+                           ag === null ? "-" : ag.outcome, agAfter, ag === null ? "-" : ag.obs,
+                           got.note]) + "\n");
+            rdw.flush();
+            rdRan++;
+            say((pi + 1) + "/" + plan.rows.length + "  " + label + "  differs=" + got.differs +
+                "  " + da.outcome + "/" + db.outcome + (tier === "" ? "" : "  " + tier) +
+                (ag === null ? "" : "  again " + (agAfter === ea ? "SAME" : "DIFFERS")));
+
+            if (da.alive || db.alive || (sa !== null && sa.alive) || (sb !== null && sb.alive)
+                    || (ag !== null && ag.alive)) {
+                say("HALTING: " + label + " did not return");
+                env("halted on", label);
+                rdHalted = true;
+                break;
+            }
+        }
+        env("phase drive: rows written this launch", rdRan);
+        env("phase drive: rows skipped (already driven)", rdSkipped);
+        env("phase drive: rows in the table", (seen1.count + rdRan) + " of " + plan.rows.length);
+        env("the drive string", "OPTIONS + the Recorder's own options, so exactly one variable " +
+            "moves against the committed cell; `rec_*` is what ij1 recorded and `drive_*` is what " +
+            "was run");
+        env("each drive pass is its row's first invocation in this JVM", "which is what the " +
+            "reference's own pass a is -- see this block's header for the control that forced it");
+        rdw.close();
+    }
+
+    env("EDT drains that timed out", edtStalls);
+    watchOn = false;
+    try { closeEverything(); } catch (e) { say("final close failed: " + trace(e)); }
+    // The two names are **literals**, not `"…env." + plan.phase + ".tsv"`. `tools/session_witness.py`
+    // finds a table by scanning an instrument for the string it writes, so a composed filename is
+    // invisible to that census -- and a committed table no instrument names is a table the witness
+    // classification cannot reach. Spelling both costs one line and keeps the census total.
+    var rdenv = new OutputStreamWriter(new FileOutputStream(plan.phase === "record"
+        ? RD_DIR + "/recorded-defaults-env.record.tsv"
+        : RD_DIR + "/recorded-defaults-env.drive.tsv"), "UTF-8");
+    rdenv.write(tsv(["what", "value"]) + "\n");
+    if (envRows.length > 0) rdenv.write(envRows.join("\n") + "\n");
+    rdenv.close();
+    logw.close();
+    Runtime.getRuntime().halt(rdHalted ? 4 : 0);
+}
 
 // Two controls. measuring.md: sample a change with a control, or the reading says
 // nothing — and read the thing you expect to move beside the thing you expect not to.
@@ -1715,6 +2318,23 @@ env("excluded rows", "4 of " + order.length + ": Quit (ends the JVM); " +
 function resetFailed(e) {
     return { pre: "-", outcome: "THREW", ms: 0, obs: "reset=" + path(excMsg(e)),
              changed: [], extras: {}, pdelta: "", alive: false };
+}
+
+// #155's counterpart to `resetFailed`, for the recording pass -- which takes no snapshots, so
+// it has a different shape and cannot borrow that one's fields.
+function recordFailed(e) {
+    return { pre: "-", outcome: "THREW", ms: 0, lines: [], shown: [],
+             rec: null, recShown: null, err: path(excMsg(e)) };
+}
+
+// Whether `path()` changed what the recorded macro parses as. `recordPass` extracts twice on
+// purpose: the raw parse is what gets driven and the redacted parse is what gets committed, and
+// they agree unless a recorded line held a path outside every named root, in which case the
+// redaction collapsed the line to its end and the closing `");` went with it.
+function redactionMoved(pass) {
+    if (pass.rec === null && pass.recShown === null) return false;
+    if (pass.rec === null || pass.recShown === null) return true;
+    return path(pass.rec) !== pass.recShown;
 }
 
 function worst(x, y) {

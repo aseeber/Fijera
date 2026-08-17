@@ -226,19 +226,62 @@ between this table and the bound it replaces: the first draft attributed one `Si
 checkbox to all 24 of its rows, which is precisely the failure #144 was filed about, reproduced by
 the tool written to fix it.
 
-## 9. What is owed, and what is not
+## 9. What was owed, and what the re-measurement found (#155)
 
-**A re-measurement is owed, and its scope is a row list rather than the reference.** #144's fourth
-criterion is explicit: *do not re-run the whole reference to cover a subset.* The scope is the
-**seven** rows of §6 plus the checkbox family's expression-defaulted sites, and the instrument for
-both is the same and is one launch: **drive each row with the `Recorder` on and read back the macro
-it writes.** `getNextBoolean` calls `recordCheckboxOption(cb)` with the checkbox's *current* state
-(`:1344-1345`), and `setupDialog` records `stack` or `slice` (`:1280,1284`) — so the recorded option
-string **is** the arguments a default-accepting click supplies, per row, measured. Then re-drive
-those rows with that string and diff. Filed as
-[#155](https://github.com/aseeber/PyFiji/issues/155).
+**The re-measurement is done, and its scope was the row list this section named.** 92 rows — the
+`checkbox` and `checkbox-group` families at `verdict=one arm of two, outcome=OK`, plus §6's seven —
+re-driven with ij1's own `Recorder` open, so `getNextBoolean` writes down the checkbox state it is
+about to discard (`GenericDialog.java:1343-1345`). Then each row is driven with `OPTIONS` plus those
+arguments — one variable moved — and the observable diffed against the committed cell.
+`docs/wayfinder/recorded-defaults.md`, `recorded-defaults.tsv`, `recorded-macros.tsv`,
+`tools/recorded_defaults.py`.
 
-**Two families are published unruled on purpose.** 74 `Macro.getOptions()` sites and 43
+| verdict | rows |
+| --- | --- |
+| `covers the click arm` | **28** |
+| `diverges` | **12** |
+| `no fork after all` | 3 |
+| `the Recorder is silent` | **44** |
+| `recorded another shape` | 4 |
+| `not measured` | 1 |
+
+**So 31 of the 92 are settled in the reference's favour and 12 against it**, and the twelve are named
+in `recorded-defaults.md` §2 with the key each is attributed to. Three of them are one finding:
+`Make Binary`, `Convert to Mask` and `Apply LUT` all lose their `img.lut` term, because a click
+supplies `black` and `Thresholder:246`'s guard then fails on both disjuncts — the reference records a
+LUT inversion a click does not perform on this install.
+
+**And the ruling in §1 needs one correction, on the clause about `setupDialog`.** This section used
+to say it records `stack` or `slice` *"so the recorded option string is the arguments a
+default-accepting click supplies, per row"*. Both recording sites sit **below** the
+`macroOptions!=null` early return, so under the door the reference uses neither can run: the Recorder
+is silent about that fork by construction. Nor could anything have answered it — a
+`YesNoCancelDialog` has no default to accept. What it has is a focused button, and it is **Yes**
+(`YesNoCancelDialog.java:63,122-128`; `VK_ENTER` falls through to `yesPressed` at `:91-101`), so the
+arm this reference does not hold is the one a keyboard dismissal reaches. #155 measured it for the
+seven by appending `stack`; **five of the seven differ from the No arm and two do not**, and
+`Options...` and `Show Circular Masks...` being the same either way is worth as much as the five that
+move — for those two the `DOES_STACKS` question turns out not to matter.
+
+**Three further limits, all facts about ij1's recording order rather than about any row**, and each
+one narrows what an instrument of this shape can ever see. A filter that reads its dialog only in the
+`finalizeRecording` pass records nothing, because `dispose()` runs that pass before `showDialog`
+assigns `recorderOn` — but a filter that re-invokes its own listener *afterwards* records anyway
+(`MaximumFinder:147,151`, `Binary:71,77`, both measured). A row can clear its own default before the
+widget is built, which is what `Thresholder:69` does to the very checkbox #144 calls the sharpest
+case. And what the Recorder writes is the **`addCheckbox` default**, not a click: on the macro arm the
+dialog is disposed unshown, so no click occurs. All three are in `recorded-defaults.md` §3 with
+citations.
+
+**The `one arm of two` count in §8 does not move, and that is the right answer rather than a
+shortfall against #155's own criterion.** That column is a *source* fact — what a cell is evidence
+*for* — derived from the scan and consumed by the scope query #155 itself runs on. Folding a
+measurement into it would make the asset a hybrid of reading and measurement and would make the scope
+query circular. The figure a ticket author wants is the one above, and
+`tools/macro_fork.py --rows` now prints it per row beside the verdict, read from
+`recorded-defaults.tsv` when that file is present.
+
+**Two families are still published unruled on purpose.** 74 `Macro.getOptions()` sites and 43
 `IJ.macroRunning()` sites, each its own reading. Folding them into either verdict would claim a
 completeness this pass has not earned — `CONTEXT.md`'s caution that a count beside a claim is only
 coverage if something reads the count, which [#141](https://github.com/aseeber/PyFiji/issues/141)
@@ -246,10 +289,11 @@ wrote and this ticket is downstream of.
 
 **What this does not decide.** Which unit a long-tail ticket takes — that is
 [#142](https://github.com/aseeber/PyFiji/issues/142). Whether the hand-off targets behind the 125
-`via` sites really are reached — that needs the arg gate of the *edge* as well as of the site, and
-is #142's hand-off resolution. And nothing here changes ADR 0014's tiering: a tier is a property of
-the observable across two specimens, and both specimens were driven through the same arm, so the
-**tier** is unaffected even where the **arm** is one of two.
+`via` sites really are reached — that needs the arg gate of the *edge* as well as of the site, and is
+#142's hand-off resolution. And nothing here changes ADR 0014's tiering **as a rule** — a tier is a
+property of the observable across two specimens, and both specimens were driven through the same arm.
+What #155 did find is that for **10 rows the observable is not a property of the specimens at all**
+but of run order, which is a different objection to the same column and has its own ticket.
 
 ## 10. Verification
 
