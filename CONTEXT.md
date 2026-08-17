@@ -3415,3 +3415,35 @@ to reach — measured with a stale stub present and with every stub shelved. The
 named is empty. `--launch` and `--check` therefore **note** a running Fiji rather than refusing:
 refusing would block a legitimate launch on a `tasklist` reading, for a hazard this configuration does
 not have.
+
+**Ninety-ninth: when a transcription cannot express an identity, name the rule that stands in for
+it — at the line, not in a doc.** [#154](https://github.com/aseeber/PyFiji/issues/154).
+`PlugInFilterRunner:122-123` calls `resetBinaryThreshold` on the processor it captured before the
+filter ran, and whether that call reaches the *image* depends on whether the two are still the same
+object. ADR 0007 gave PyFiji no such object: `ImagePlus.processor()` builds a fresh frozen `Plane` on
+every call, so ij1's identity does not exist here at any level. What does exist is the plane **store**,
+whose only two mutators are the only two ways ij1's processor goes detached — so
+`imp.planes is store_at_capture` is the aliasing expressed as a rule.
+
+Two things follow, and both are the caution rather than the mechanism. **The rule's soundness is an
+argument, so it gets written where a reader of the line will find it**: a filter that detached ij1's
+processor any other way is covered, one that kept the store while replacing the processor would not
+be, and no such path exists in ij1 because `ip` is rebuilt *from* the store rather than held beside it.
+And **a rule standing in for an identity needs a control**, or it can be replaced by a constant and
+nothing notices: hardcoding *always reset* passes one of the two specimens and hardcoding *never
+reset* passes the other, and Fiji recorded one of each. Five of that row's six cells survive either
+literal.
+
+The ticket's own two candidate answers were *a guard* or *a per-slice threshold home, which is an ADR
+0007 amendment*, and it leaned to the second as possibly cheapest-in-the-end. **The second could not
+have worked** — it relocates the pair and leaves the identity exactly as unexpressible — which is the
+general shape worth keeping: *before pricing an amendment against a workaround, check the amendment
+buys the thing.*
+
+The cheerful half: **ADR 0014's discount was finally priced on a row whose cells were measured**, which
+is [#146](https://github.com/aseeber/PyFiji/issues/146)'s unanswered second question. 38 mutants, and
+the six committed cells alone kill **25**. The other 13 are click-path and mechanism behaviour — the
+population #144 said an invariant cell does not cover — and two of them were tests that could not
+fail. One more deleted code instead: an explicit display-range reset that a fresh `Lut` already
+produces through `ByteProcessor`'s own field initialiser. *Two spellings of one rule, and the redundant
+one was the one that looked load-bearing.*

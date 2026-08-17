@@ -115,3 +115,57 @@ The image holds one active `roi` and one `overlay`. `overlay` is a list of `Roi`
 **A fourth and fifth session-scoped setting were found on the way**, both looking like preferences and neither persisted: `Prefs.autoContrast` (declared `Prefs.java:154`, read and written by the Appearance dialog, settable from macros, and never loaded or saved anywhere) and the "16-bit range" choice (`ContrastAdjuster.set16bitRange`, `:1005-1013`, which touches no `Prefs` at all). Both move the display range and therefore what a conversion exports. So the count of *persisted* preferences known to reach milestone 1's pixel values stays at **one**, `useInvertingLut`, and it is absent from the team's file.
 
 **What this does not decide.** Whether a preferences file is read at all; how much of ij1's density calibration is needed; `CompositeImage`'s blending modes; the ~40 `Roi` subclasses beyond the rectangle already drawn; and whether a lazy `PlaneSource` is ever built, which waits on someone ticking the checkbox.
+
+## Addendum, #154: the threshold has a home; **processor identity does not, and cannot**
+
+[Thresholder: Apply LUT, Make Binary and Convert to Mask are one
+row](https://github.com/aseeber/PyFiji/issues/154) is the first ticket whose *observable* turns on
+what §5's value object gives up, and it is worth recording because the ticket expected to have to
+amend this ADR and did not.
+
+**The row.** `ij.plugin.Thresholder` marks a binary image with an invisible degenerate threshold —
+`setThreshold(255, 255, NO_LUT_UPDATE)`. `PlugInFilterRunner:122-123` then calls
+`resetBinaryThreshold()` on the processor it captured at `:99`, *before* the filter ran. On the
+8-bit specimen that object is still the image's, so the reset lands and the recorded cell reads
+`img.thr=none`; on the 16-bit one `Thresholder.applyShortOrFloatThreshold:317` replaced the stack, so
+ij1 is holding a detached `ShortProcessor` and the cell keeps `img.thr=255-255`. **Same value, same
+call, opposite outcome, and the only difference is which object is still being held.**
+
+**Two things were added, and neither amends anything.** `ImageProcessor`'s third threshold field —
+`lutUpdateMode` (`:107`) — plus `set_threshold`, `reset_binary_threshold` and `is_color_lut`, all on
+the `ImagePlus`, where §5 and §7 already keep the pair. The sentence in `image_processor.Plane`'s
+docstring that says *"no threshold"* is a sentence about **`Plane`**, and none of this is on `Plane`.
+`set_threshold`'s three painting modes refuse by name: they build a second palette and install it,
+which is the threshold *display* layer and a mechanism of its own.
+
+**And the aliasing has no home to be given one.** The ticket offered a per-slice threshold as the
+alternative to a guard, on the grounds that it might be the cheaper answer in the end. It is not an
+answer at all: `processor()` (`image_plus.py:1483`) builds a **fresh frozen `Plane` on every call**, so
+`ip == imp.getProcessor()` has no counterpart here at any level. Storing the threshold per slice
+relocates the pair and leaves the identity exactly as unexpressible — the alias is *identity*, not
+storage, and this ADR gave that up deliberately in exchange for `replace()`, `like()` and a value
+object no caller can mutate behind another's back.
+
+**So the rule, and the rule is what the aliasing is a proxy for.** ij1's captured processor is
+detached from the image precisely when the work replaced the image's **plane store** — and the store
+*is* an object PyFiji keeps, with `set_stack` and `set_processor` as its only mutators, which are the
+only two ways ij1's `ip` goes detached. `plugin_filter_runner.resets_binary_threshold` is that rule,
+and its soundness is an argument rather than a definition: a filter that kept the store while
+replacing the processor would escape it, and no such path exists in ij1 because `ip` is rebuilt *from*
+the store. The argument is written at the line, and the control that stops the rule collapsing into a
+constant is `test_hardcoding_either_answer_breaks_exactly_one_cell` — hardcode either literal and one
+of the two specimens fails.
+
+**One extension to a contract, for the same reason.** PyFiji's `PlugInFilter.run` returns a `Plane`
+because `Plane` is frozen, and returning `None` with `NO_CHANGES` clear is a contract error.
+`LutApplier` on a thresholded image is the exception: the work is `Thresholder`'s, against the
+`ImagePlus`, so the pixels are already there — and on the 16-bit specimen handing the captured plane
+back would push 16-bit samples into the 8-bit store the conversion just installed.
+`changes_the_image_itself` is a declaration on the filter rather than a special case in the runner,
+so the reason lives with the filter that has it. In ij1 the distinction does not arise, because
+`run(ImageProcessor)` is `void` and the processor *is* the image's — which is this ADR showing through
+a contract rather than through a field.
+
+`docs/wayfinder/thresholder.md` is the working. `CONTEXT.md`'s ninety-ninth caution is the general
+rule: when a transcription cannot express an identity, name the rule that stands in for it at the
+line, and give it a control.

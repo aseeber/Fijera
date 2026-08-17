@@ -104,6 +104,31 @@ class Lut:
         p = self.palette
         return bool(np.all(p[:, 0] == p[:, 1]) and np.all(p[:, 1] == p[:, 2]))
 
+    def is_color(self) -> bool:
+        """The palette half of ImageProcessor.isColorLut, ImageProcessor.java:328-347.
+
+            int mapSize = icm.getMapSize();
+            ...
+            boolean isColor = false;
+            for (int i=0; i<mapSize; i++) {
+                if ((reds[i] != greens[i]) || (greens[i] != blues[i]))
+                    isColor = true;
+            }
+            return isColor;
+
+        **This is not `not is_grayscale()`**, and the difference is one line of each: this
+        loop runs over `mapSize` whatever it is, where `isGrayscale` returns `false` for
+        `mapSize < 256` before looking at an entry. So a two-entry grey palette —
+        `centipede-mivart.png`'s, #57's specimen — is *neither* grayscale nor colour, and a
+        transcription that spelled one as the negation of the other would call it colour.
+        The two are complements on 256 entries and on nothing else.
+
+        Its one caller so far is `Thresholder.applyThreshold:227`, where a true answer
+        replaces the palette with the default ramp before the mask is written.
+        """
+        p = self.palette
+        return bool(np.any(p[:, 0] != p[:, 1]) or np.any(p[:, 1] != p[:, 2]))
+
     def is_default(self) -> bool:
         """ImageProcessor.isDefaultLut, ImageProcessor.java:387-410.
 

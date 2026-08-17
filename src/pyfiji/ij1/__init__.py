@@ -80,6 +80,22 @@ exactly one module here:
                                             six; ij1 reaches it by
                                             IJ.runPlugIn, not by a method)
     converter.py         ij/plugin/Converter.java
+    thresholder.py       ij/plugin/Thresholder.java  (the two `Process ▸ Binary` rows, and the
+                                            class `Apply LUT` hands its work to — #146's
+                                            finding, and `CONTEXT.md`'s eighty-first caution.
+                                            `convertStack`, `applyThreshold`'s 8-bit arm and
+                                            `applyShortOrFloatThreshold`; the seven arms a
+                                            click reaches and a macro does not refuse by name)
+    lut_applier.py       ij/plugin/filter/LutApplier.java  (**five lines of it** — the
+                                            `ip.isThreshold()` branch at `:27-32`, which is
+                                            the whole of what this row's two recorded cells
+                                            cover. `:33-102` has zero reference rows out of
+                                            424 and refuses in eight named pieces)
+    auto_thresholder.py  ij/process/AutoThresholder.java  (its seventeen **method names**,
+                                            which `Thresholder` draws in a dialog, and
+                                            nothing else: the seventeen algorithms behind
+                                            them refuse, because every arm that would call
+                                            `setAutoThreshold` is itself refused)
     image_converter.py   ij/process/ImageConverter.java
     stack_converter.py   ij/process/StackConverter.java
     type_converter.py    ij/process/TypeConverter.java  (all eight per-pair conversions

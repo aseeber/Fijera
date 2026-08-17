@@ -913,6 +913,44 @@ BLACK_BACKGROUND_BIT = Bit(
          "only place a PyFiji observable turns on it so far.",
 )
 
+#: `Prefs.blackBackground`'s in-memory override, and it has **three** writers rather than
+#: the checkbox one would expect: `Process ▸ Binary ▸ Options...`, and — the pair #154
+#: needed — `Thresholder.convertStack:100` and `:139`, which set it from the dialog's fifth
+#: checkbox and put the old value back nine lines later.
+#:
+#: That bracket is why an override slot exists at all. `bit()` answers the *file*, which is
+#: `true` on the team's install, and `Thresholder` runs its whole conversion with the field
+#: at whatever the checkbox said — `false` under macro options, because `getNextBoolean`
+#: discards a checkbox's default ([#144](https://github.com/aseeber/PyFiji/issues/144)). The
+#: reference's LUT digest is the *inverting* ramp precisely because of that, so a reader that
+#: went to `bit()` directly would take the other arm of `applyThreshold:246` and produce a
+#: grey ramp with nothing to say it had.
+#:
+#: **So every reader goes through `black_background()`**, `MaximumFinder` included. A second
+#: spelling of one field is how the two drift, and here they would drift *inside one click*.
+_black_background: bool | None = None
+
+
+def set_black_background(value: bool) -> None:
+    """`Prefs.blackBackground = …`, the assignments at `Thresholder.java:100` and `:139`.
+
+    In memory only, for `set_auto_run_examples`' reason: ij1 would carry it into
+    `IJ_Prefs.txt` on quit and PyFiji never writes that file (ADR 0011)."""
+    global _black_background
+    _black_background = bool(value)
+
+
+def black_background() -> bool:
+    """`Prefs.blackBackground` — the override if something assigned one, else the file.
+
+    Same shape as `auto_run_examples`, and the same reason: `bit()` is a read of
+    `IJ_Prefs.txt` and this is a field a command writes.
+    """
+    if _black_background is not None:
+        return _black_background
+    return bit(BLACK_BACKGROUND_BIT)
+
+
 #: `Prefs.autoRunExamples`'s in-memory override, set by `ImageJ.itemStateChanged`
 #: (`ImageJ.java:347`). `None` means *nobody has toggled it*, so `bit()`'s answer stands.
 #: A separate slot rather than editing the loaded word, because `options2` is a **read** of
@@ -990,12 +1028,17 @@ def reset() -> None:
     _file.clear()
     _read.clear()
     global _loaded_path, _imagej_dir, _props_loaded, _properties_path, _images_url
-    global _auto_run_examples
+    global _auto_run_examples, _black_background
     _loaded_path = None
     _imagej_dir = None
     # The checkbox's in-memory override, for the same reason as everything else here: a
     # toggle in one test would otherwise decide how `Help ▸ Examples` renders in the next.
     _auto_run_examples = None
+    # And `Prefs.blackBackground`'s, which is the one an *unfinished command* can leave
+    # behind: `Thresholder.convertStack` restores it at `:139`, and a cancel or a refusal
+    # between `:100` and there does not. So this line is not only test hygiene — it is what
+    # keeps one row's abandoned bracket out of the next launch's masks.
+    _black_background = None
     # **`IJ_Props.txt` goes too, and for the same reason the capture does**: which of
     # its two rungs answers depends on `--ijpath`, so a props table left behind by a
     # test that pointed at an install would be the *install's* menu rows in a test that

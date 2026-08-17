@@ -649,9 +649,19 @@ class ImagePlus:
         self._locking_thread = None
         self._lock_mutex = threading.RLock()
         # ImageProcessor.java:47-48 — the threshold lives on the processor in ij1.
-        # See `is_threshold`: nothing sets these yet, and `Converter` asks.
+        # See `is_threshold` for what asks, and `set_threshold` for the writer.
         self.min_threshold = NO_THRESHOLD
         self.max_threshold = NO_THRESHOLD
+        #: `ImageProcessor.java:107`'s `protected int lutUpdateMode`, and **the value is
+        #: Java's default for an `int` rather than a choice ij1 makes** — the field has no
+        #: initialiser, so it is 0, which is `RED_LUT`. That is not decoration:
+        #: `reset_binary_threshold` fires only in `NO_LUT_UPDATE`, so an image nobody has
+        #: thresholded is protected from it by an accident of the language.
+        #:
+        #: Imported locally because `image_processor` imports this module — the same cycle
+        #: `processor()` breaks the same way.
+        from pyfiji.ij1.image_processor import RED_LUT
+        self.lut_update_mode = RED_LUT
         #: Set by the UI to whatever should redraw when a command finishes;
         #: `repaint_window` calls it. `ImagePlus.repaintWindow` is a no-op when
         #: `win==null` (`ImagePlus.java:1466-1469`), and so is this.
@@ -2022,10 +2032,118 @@ class ImagePlus:
         """
         return self.min_threshold != NO_THRESHOLD
 
+    def is_color_lut(self):
+        """ImageProcessor.isColorLut, ImageProcessor.java:328-347 — the gate, then the palette.
+
+            IndexColorModel icm = getIndexColorModel();
+            if (icm==null) return false;
+            … return isColor;
+
+        Split the way `is_pseudo_color_lut` above is split, and for the same reason: the
+        `icm==null` half is processor state and the loop is a statistic a `Lut` can answer —
+        `lut.Lut.is_color`, which says why it is **not** the negation of `is_grayscale`.
+
+        One caller, `Thresholder.applyThreshold:227`: `convertToMask && ip.isColorLut()`
+        replaces the palette with the default grey ramp before the mask's table is applied.
+        Both of #154's specimens answer `False` there, which is why the reference's LUT digest
+        is the *inverting* ramp `:247` installs and not the default one.
+        """
+        cm = self.color_model
+        if cm is None:
+            return False
+        return cm.is_color()
+
+    def set_threshold(self, min_threshold, max_threshold, lut_update):
+        """ImageProcessor.setThreshold, ImageProcessor.java:510-580 — **the writer, and one arm**.
+
+            if (this instanceof ColorProcessor) return;
+            this.minThreshold = minThreshold;
+            this.maxThreshold = maxThreshold;
+            lutUpdateMode = lutUpdate;
+            if (minThreshold==NO_THRESHOLD) { resetThreshold(); return; }
+            if (lutUpdate==NO_LUT_UPDATE) return;
+
+        `:510-521`, which is the whole of what any caller in PyFiji reaches. The other three
+        modes then *paint* — `:522-579` builds `rLUT2` from `rLUT1` and installs a new
+        `IndexColorModel`, which is the threshold **display** layer and the mechanism the map
+        ranks at 76 rows. Refused by name below rather than approximated, because a red
+        overlay that is nearly right is worse than one that is absent and says so.
+
+        `lut_update` is required rather than defaulted, even though ij1's two-argument
+        overload (`:503-505`) passes `NO_LUT_UPDATE`. A default would let the one argument
+        that decides whether the palette changes be omitted by accident, and the overload has
+        no caller here.
+
+        **The `ColorProcessor` early return is transcribed and is not dead.** ij1 silently
+        declines to threshold an RGB image, so `Apply LUT` on one keeps whatever threshold it
+        had — `Thresholder.applyThreshold:204-213` is the arm that would reach it, and that
+        arm is refused. The guard is here so that the refusal is the thing a reader finds.
+        """
+        from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if self.image_type == COLOR_RGB:                     # :511-512
+            return
+        self.min_threshold = float(min_threshold)            # :513
+        self.max_threshold = float(max_threshold)            # :514
+        self.lut_update_mode = lut_update                    # :516
+        if self.min_threshold == NO_THRESHOLD:               # :517-520
+            self.reset_threshold()
+            return
+        if lut_update == NO_LUT_UPDATE:                      # :521-522
+            return
+        raise NotTranscribed(
+            f"ImageProcessor.setThreshold's painting arms (:523-579) — lutUpdate="
+            f"{lut_update} builds a second 256-entry palette and installs it as the "
+            f"processor's colour model. That is the threshold display layer, which no "
+            f"PyFiji row reaches: every call here passes NO_LUT_UPDATE.")
+
     def reset_threshold(self):
-        """ImageProcessor.resetThreshold, ImageProcessor.java:598-602."""
+        """ImageProcessor.resetThreshold, ImageProcessor.java:598-602.
+
+        **ij1 clears `minThreshold` alone**, and `maxThreshold` keeps whatever it held —
+        which is invisible because `isThreshold()` reads only the minimum, so the pair is
+        never read again while it is stale. Both are cleared here, and saying that is the
+        honest version: the divergence is one field nothing can observe, and leaving a live
+        maximum behind a dead minimum would be a state PyFiji has no `getMaxThreshold`
+        caller to justify.
+
+        The `cm = baseCM` revert on the same lines belongs to the painting arms
+        `set_threshold` refuses — `baseCM` is only ever set by one of them — so there is
+        nothing here to put back.
+        """
         self.min_threshold = NO_THRESHOLD
         self.max_threshold = NO_THRESHOLD
+
+    def reset_binary_threshold(self):
+        """ImageProcessor.resetBinaryThreshold, ImageProcessor.java:831-838.
+
+            if (minThreshold==maxThreshold && lutUpdateMode==NO_LUT_UPDATE)
+                resetThreshold();
+
+        ij1's own comment calls what it removes *"the invisible threshold set by the
+        MakeBinary and Convert to Mask commands"* — `Thresholder`'s `setThreshold(fcolor,
+        fcolor, NO_LUT_UPDATE)` (`:254`, `:327`), a degenerate range at the mask's
+        foreground value that marks a binary image without painting anything.
+
+        **Both terms are needed and each has a case.** `min==max` is false for an ordinary
+        threshold, so a user's own `51-199` survives; `NO_LUT_UPDATE` is false for a
+        processor nobody thresholded, whose pair is `NO_THRESHOLD`/`NO_THRESHOLD` and so
+        *equal* — see `lut_update_mode` in `__init__` for why the second term is what saves
+        that case.
+
+        Two callers, and they disagree on one specimen: `Thresholder.applyThreshold:154`
+        clears a leftover mask threshold before making a new one, and
+        `PlugInFilterRunner:122-123` clears the one the filter just set — but only when the
+        processor it is holding is still the image's. See
+        `plugin_filter_runner.PlugInFilterRunner._one_slice` for how that identity is
+        expressed here and `docs/wayfinder/thresholder.md` for the cell it decides.
+        """
+        from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+
+        if (self.min_threshold == self.max_threshold
+                and self.lut_update_mode == NO_LUT_UPDATE):
+            self.reset_threshold()
 
     # -- calibration -------------------------------------------------------
     def set_calibration(self, cal):

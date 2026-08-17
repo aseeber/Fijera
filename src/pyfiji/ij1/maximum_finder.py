@@ -733,7 +733,12 @@ class MaximumFinder:
         # the model off it — so in PyFiji the image has to exist first. Both stores are
         # written, because `is_inverted_lut` reads `color_model` and a saved TIFF reads
         # `luts`, and ij1's one processor is behind both (ADR 0007 §2).
-        if not prefs.bit(prefs.BLACK_BACKGROUND_BIT):                 # :229
+        # `prefs.black_background()` and not `prefs.bit(BLACK_BACKGROUND_BIT)`, which is what
+        # this read used to be: #154 gave the field an override slot, because `Thresholder`
+        # assigns it for the length of one conversion. Two spellings of one static is how they
+        # come apart, and here they would come apart inside a single click — see
+        # `prefs._black_background`.
+        if not prefs.black_background():                               # :229
             inverted = image_processor.invert_lut(max_imp.luts[0])     # :230
             max_imp.luts[0] = inverted
             max_imp.color_model = inverted
