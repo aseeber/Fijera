@@ -1091,6 +1091,18 @@ bucket. `python tools/fiji_locks.py --census` is the live answer; the shape is:
 *every `*.js` plus the `*.py` files named in `DESKTOP`*, which left out `prefs_isolation.py` and
 `launch_forms.py` — the two Python files that take `Lock("fiji-session")` and launch Fiji.
 
+**If you already have a Fiji open, the launch is still yours.**
+[#162](https://github.com/aseeber/PyFiji/issues/162) measured the case the mechanism above makes you
+worry about: `SingleInstanceArgument.supports()` really does send a launch's arguments over RMI before
+deciding whether it supports them, and `--allow-multiple` really does not stop it — but an
+**interactive** Fiji, one started with no `--run`, never registers the stub that names an address, so
+there is nothing for the send to reach. Two conditions, one with a stale stub present and one with
+every stub shelved: the launch ran in its own JVM, from its own directory, with its own preferences,
+both times. The stub is written by a `--run` launch, and a `--run` launch is what the pid lock already
+serialises — so `--launch` **notes** a running Fiji and does not refuse. What the note is really for is
+the screen: two Fiji windows will be up, so treat anything that captures as desktop work whatever
+produced it.
+
 **And the census now carries a second reading beside the declared one.** `needs_session()` is what an
 instrument's header says; `measured_need()` is what happened when it was run *without* a session
 (`session_witness.py --sweep`, committed to `docs/wayfinder/session-need.tsv`). `--census` prints the

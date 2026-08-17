@@ -366,6 +366,31 @@ def stale_stubs() -> list[str]:
     return []
 
 
+def other_fiji() -> list[str]:
+    """A note when a Fiji is already up, and deliberately **not** a refusal.
+
+    [#162](https://github.com/aseeber/PyFiji/issues/162) asked whether `--launch` should refuse here,
+    on the reading that `SingleInstanceArgument.supports()` sends a launch's arguments to whatever
+    `%TEMP%\\ImageJ-<user>-<n>.stub` points at and so an operator's own Fiji could take them. Measured
+    (`launch-forms.tsv`'s `held` arm, both with a stale stub present and with every stub shelved):
+    **it does not.** An interactive Fiji -- one started with no `--run` -- never registers a stub at
+    all, so there is nothing for the handoff to reach; the launch ran in our own JVM, from our own
+    directory, with our own preferences, both times. The stub is written by a `--run` launch, and a
+    `--run` launch is exactly what the pid lock above already serialises.
+
+    So refusing would block a legitimate launch for a hazard this configuration does not have, and it
+    would do so on a `tasklist` reading rather than on a pid this repo wrote -- a false positive with
+    no recourse. A note names the mechanism and what was measured, and leaves the operator able to
+    read an odd outcome. This is the same treatment `stale_stubs()` gets, for the same reason.
+    """
+    if not _imagej_running():
+        return []
+    return ["another Fiji is already running. Measured (#162): an interactive Fiji registers no "
+            "single-instance stub, so this launch keeps its own arguments, run directory and "
+            "preferences — see docs/wayfinder/argument-theft.md. Two Fiji windows will be on screen, "
+            "so treat anything that captures the screen as desktop work."]
+
+
 def _imagej_running() -> bool:
     """Whether any Fiji process is alive -- the only honest read on stub staleness."""
     try:
@@ -451,6 +476,8 @@ def launch(script: pathlib.Path, cwd: pathlib.Path | None = None,
               flush=True)
         for line in stale_stubs():
             print(f"note: single-instance stub present — {line}", flush=True)
+        for line in other_fiji():
+            print(f"note: {line}", flush=True)
         started = time.monotonic()
         done = subprocess.run(argv, cwd=str(cwd or REPO), timeout=timeout_s,
                               capture_output=True, text=True)
@@ -512,6 +539,10 @@ def main(argv=None) -> int:
     # launches Fiji by hand without `--allow-multiple`, which is what `RAW LAUNCH` already counts.
     for line in stale_stubs():
         print(f"stub: {line}")
+    # Reported the same way a stub is, and not a finding for the same reason a stub is not one:
+    # #162 measured that a running Fiji does not take a launch's arguments.
+    for line in other_fiji():
+        print(f"fiji: {line}")
     print(f"{sum(len(v) for v in rows.values())} instruments, {bad} findings")
     return 1 if bad else 0
 
