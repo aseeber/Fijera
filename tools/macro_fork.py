@@ -893,10 +893,50 @@ def report_sites(sites: dict[str, list[tuple[str, int, str]]]) -> str:
     return "\n".join(out)
 
 
+#: [#155](https://github.com/aseeber/PyFiji/issues/155)'s measured answer for the rows it re-drove.
+#: Read as a **file** rather than by importing the module that writes it, because that module imports
+#: this one -- the same reason `fiji_locks.measured_need` reads `session-need.tsv` by hand.
+REDRIVEN = ROOT / "docs" / "wayfinder" / "recorded-defaults.tsv"
+
+
+def settled() -> dict[str, str]:
+    """`label -> #155's verdict`, or `{}` when the re-drive has not been taken in this tree.
+
+    **This does not touch the `verdict` column and must not.** That column is a *source* fact --
+    what a committed cell is evidence *for* -- and `tools/recorded_defaults.py:scope()` derives its
+    92-row population from it. Folding a measurement in would make the asset a hybrid of reading and
+    measurement, and would make that scope query circular: the rows measured would change the rows
+    to measure. So the measurement rides beside the verdict in `--rows`, where a ticket author
+    reading the queue sees both, and `the-macro-fork.md` §9 says why the count does not move.
+    """
+    if not REDRIVEN.exists():
+        return {}
+    out = {}
+    lines = REDRIVEN.read_text(encoding="utf-8").splitlines()
+    if not lines:
+        return {}
+    head = lines[0].split("\t")
+    for line in lines[1:]:
+        cells = dict(zip(head, line.split("\t")))
+        label = cells.get("label")
+        if label is None:
+            continue
+        # The verdict is `recorded_defaults`'s to compute, so what is carried here is the raw
+        # `differs` reading plus whether the observable moved -- enough for a queue reader, and it
+        # cannot drift out of step with a ruling this module does not own.
+        out[label] = cells.get("differs", "?")
+    return out
+
+
 def report_rows(rows: list[dict[str, str]]) -> str:
-    out = ["\t".join(COLUMNS)]
+    measured = settled()
+    extra = ("redriven",) if measured else ()
+    out = ["\t".join(tuple(COLUMNS) + extra)]
     for row in rows:
-        out.append("\t".join(row[c] for c in COLUMNS))
+        cells = [row[c] for c in COLUMNS]
+        if measured:
+            cells.append(measured.get(row["label"], "-"))
+        out.append("\t".join(cells))
     return "\n".join(out)
 
 

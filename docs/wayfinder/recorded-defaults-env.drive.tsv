@@ -1,0 +1,21 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+Menus.getCommands().size()	917
+menu leaves walked	1069
+ij1-backed rows	436
+distinct labels	422
+quit guard	1 ij1 listener(s) removed, one logging listener added
+preferences restored before every pass	196 keys snapshotted at startup; ij1's *static* caches of preference values are NOT restored, so a row that sets one (Fresh Start sets Prefs.blackBackground) still reaches the pass after it
+window location pinned at	1552,121 (derived by ij1 itself with `image.loc` removed, then frozen)
+specimen a	64x64x17 8-bit  sha256/8=249b9eb4
+specimen b	96x64x16 16-bit  sha256/8=2a05a415
+options string	path=<tmp>/o.tif
+mode	re-drive (#155), phase drive -- command-effects.tsv is not written in either phase
+rows planned	92
+phase drive: rows written this launch	92
+phase drive: rows skipped (already driven)	0
+phase drive: rows in the table	92 of 92
+the drive string	OPTIONS + the Recorder's own options, so exactly one variable moves against the committed cell; `rec_*` is what ij1 recorded and `drive_*` is what was run
+each drive pass is its row's first invocation in this JVM	which is what the reference's own pass a is -- see this block's header for the control that forced it
+EDT drains that timed out	0

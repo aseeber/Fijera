@@ -1,0 +1,19 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+Menus.getCommands().size()	917
+menu leaves walked	1069
+ij1-backed rows	436
+distinct labels	422
+quit guard	1 ij1 listener(s) removed, one logging listener added
+preferences restored before every pass	196 keys snapshotted at startup; ij1's *static* caches of preference values are NOT restored, so a row that sets one (Fresh Start sets Prefs.blackBackground) still reaches the pass after it
+window location pinned at	1552,121 (derived by ij1 itself with `image.loc` removed, then frozen)
+specimen a	64x64x17 8-bit  sha256/8=249b9eb4
+specimen b	96x64x16 16-bit  sha256/8=2a05a415
+options string	path=<tmp>/o.tif
+mode	re-drive (#155), phase record -- command-effects.tsv is not written in either phase
+rows planned	92
+phase record: rows written this launch	92
+phase record: rows skipped (already recorded)	0
+next	python tools/recorded_defaults.py --plan --phase drive, then relaunch: the drive pass must be each row's FIRST invocation in its JVM, which is what the reference's own pass a is
+EDT drains that timed out	0

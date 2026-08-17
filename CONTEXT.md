@@ -3447,3 +3447,50 @@ population #144 said an invariant cell does not cover — and two of them were t
 fail. One more deleted code instead: an explicit display-range reset that a fresh `Lut` already
 produces through `ByteProcessor`'s own field initialiser. *Two spellings of one rule, and the redundant
 one was the one that looked load-bearing.*
+
+**An instrument that reads a default by running the code that consumes it can only see the defaults
+that code has not already overwritten.** [#155](https://github.com/aseeber/PyFiji/issues/155). The
+question was *what does a click's dialog answer*, and ij1 has an instrument for exactly that: with
+the `Recorder` open, `GenericDialog.getNextBoolean` writes down the checkbox's state before
+discarding it for the macro answer (`GenericDialog.java:1343-1345`), so the macro it produces **is**
+the default each widget carries. It works, and 92 rows were re-driven with it. **What it reads is the
+`addCheckbox` default and not "what a click would have found"** — on the macro arm the dialog is
+disposed unshown (`setVisible(true)` is `!macro`-only, `:1568`), so no click occurs and
+`recordCheckboxOption` reads `cb.getState()`, which is still whatever `addCheckbox` stamped (`:562`).
+The two coincide unless the plugin seeds the widget differently on the two arms. It is also blind in
+three places, and none of the three is a property of a row:
+
+* **The answer can be recorded below the branch that returns.** `IJ.setupDialog`'s two
+  `Recorder.recordOption` sites (`IJ.java:1287,1291`) are *after* its `macroOptions!=null` early
+  return (`:1263-1268`), so under the door every reference cell was measured through, neither can
+  run.
+* **The recording can be gated by a flag set after the read happens.** `showDialog()` under macro
+  options calls `dispose()` and only then assigns `recorderOn` (`:1509-1512`); `dispose()` runs
+  `finalizeRecording()`, which is where a filter's `dialogItemChanged` is invoked (`:1943-1951`,
+  `:1573-1590`). So a filter that reads its input only there records nothing — under a click the
+  order reverses. **Narrower than the family, and the measurement is what said so:** a plugin that
+  re-invokes its own listener *after* `showDialog` records anyway, from `:1511` with the counters
+  already reset (`MaximumFinder:147,151`, `Binary:71,77`), and only the ones that do not re-read
+  lose their options (`RankFilters`, `GaussianBlur`, `Grid`).
+* **The row can clear the default before the widget is built.** `Thresholder:69` forces
+  `useLocal = false` on its `IJ.isMacro()` arm and `:76` then builds the checkbox from it, while the
+  `!IJ.isMacro()` arm at `:60` seeds the same widget from `staticUseLocal` (declared `true`). So the
+  sharpest fork in #144's population is invisible to the one thing that could have read it — and
+  the instrument would report `false` there *even if the options string said `calculate`*, silently,
+  because `:91-96` have already made `commandOptions` non-null and the placeholder arm at `:1266` is
+  skipped.
+
+So the rule is a question to ask of any recorder, before believing it: **where is this default
+*assigned*, relative to where the widget is *built* and where the value is *read*?** Three different
+answers, three different blindnesses, and all three were readable in the source once the measurement
+said the instrument was quiet.
+
+**And the same launch measured the cell that made it worth doing.** `Make Binary`'s click supplies
+`black`, so `Prefs.blackBackground` is true for the length of the conversion and
+`Thresholder:246`'s guard fails on both disjuncts — `ip.invertLut()` is never called. The committed
+invariant cell records a LUT inversion **a click does not perform on this install**, which is
+[#154](https://github.com/aseeber/PyFiji/issues/154)'s reading turned into a measurement from the
+other side.
+
+*(No ordinal. The numbering above is [#159](https://github.com/aseeber/PyFiji/issues/159)'s subject
+and its own note says not to hand-count it a fourth time.)*

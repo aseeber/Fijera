@@ -588,3 +588,64 @@ unobservable by construction on every path PyFiji can reach — a dialog default
 `getNextBoolean` discards, a `resetThreshold` four lines above an unconditional `setThreshold`, and a
 nested single-threaded unlock. *A mutant no test can reach is a gap to write down, not a test to
 invent.*
+
+## What the other arm cost, and the tier that turned out not to be about the specimens (#155)
+
+[#155](https://github.com/aseeber/PyFiji/issues/155) is the re-measurement the #144 addendum owed:
+92 named rows, two launches, and ij1's own `Recorder` as the instrument. With a `Recorder` open and
+`recordInMacros` set, `GenericDialog.getNextBoolean` writes down `cb.getState()` *before* discarding
+it for the macro answer (`GenericDialog.java:1343-1345`), so the recorded `run("Label", "...")` line
+carries **the default the plugin passed to `addCheckbox`**. Re-drive with it and the difference from
+the committed cell is the fork, measured.
+
+**The scheduling answer holds and gets a number.** 41 of the 92 record arguments the reference's own
+options string does not carry; **28 rows' cells cover the click arm and 12 do not**, with 3 more where
+the click's options *are* the harness's. So the invariant tier still fans out — and a ticket author
+quoting a cell for one of the 12 is quoting a behaviour a click does not produce. The 12 are named in
+`docs/wayfinder/recorded-defaults.md` §2, each with the key it is attributed to; three of them are one
+finding, because `Make Binary`, `Convert to Mask` and `Apply LUT` all lose their `img.lut` term once a
+click supplies `black`.
+
+**The instrument's own limits are the durable part, and there are three.** `IJ.setupDialog`'s two
+recording sites sit below its `macroOptions!=null` return, so the Recorder is silent about *Process
+Stack?* — and nothing could answer it, because a `YesNoCancelDialog` has no default to accept. It has
+a *focused* button, and it is **Yes** (`YesNoCancelDialog.java:63,122-128`), so the arm the reference
+does not hold is the one a keyboard dismissal reaches; #155 measured it for the seven by appending
+`stack`, and five of the seven differ from the No arm. A filter that reads its dialog only in the
+`finalizeRecording` pass records nothing, because `dispose()` runs that pass before `showDialog`
+assigns `recorderOn` — though one that re-invokes its own listener afterwards records anyway. And a
+row can clear its own default before the widget is built, which is what `Thresholder:69` does to the
+sharpest fork in #144's population. **The rule worth carrying: an instrument that reads a default by
+running the code that consumes it can only see defaults that code has not already overwritten. Ask
+where the default is assigned, relative to where the widget is built and where the value is read.**
+
+**AND A TIER THIS ADR RELIES ON TURNS OUT NOT TO BE ABOUT THE SPECIMENS, FOR TEN ROWS.**
+This is the finding #155 did not go looking for, and it is the more consequential one. A tier is
+supposed to be a property of the observable *across two specimens*. The re-drive's own control — rows
+driven with the reference's own options string, which must therefore land on the reference's own cell
+— refused the instrument's first shape and, once the shape was fixed, still missed on eight rows. Add
+the four rows where driving **the same specimen twice** moves the observable, and **10 distinct rows
+of `command-effects.tsv` carry a cell that depends on run history the precondition does not reset**:
+a preference key created only on a first invocation, a singleton window already open, a plugin's own
+statics, a window list in a different order.
+
+Four of those ten are tiered **`specimen-dependent` because of it** — `Point Tool...`,
+`Brightness/Contrast...`, `Window/Level...`, `Color Balance...` — and the proof is one pass: their
+`again` cell reproduces the reference's own pass-b *shape* on the same specimen. Under this ADR a
+`specimen-dependent` row owes a purpose-built reference, so those four are being charged evidence
+they may not owe.
+
+**What follows for this ADR is a caveat on the tier, not a change to it.** The tiering *rule* stands:
+both specimens are driven through the same arm, and the observable is compared after-side to
+after-side. What #155 shows is that the rule's input can be contaminated by run order, and that the
+contamination is invisible from the table — there is no column for *is this row's cell a function of
+its neighbours*. Fixing it means resetting a plugin's statics and its singleton windows in
+`reset()`, and `reset()` is the function that produced all 424 cells, so it cannot change without
+re-running them. That is a ticket rather than an addendum, and it is filed.
+
+`tools/recorded_defaults.py --check` is the gate: the scope is a query over `macro-fork.tsv`, every
+recorded options string is re-derived offline from the committed macro lines (a second
+implementation of the extraction the JVM performed), and it fails on any control miss not named with
+what differs. `tools/macro_fork.py --rows` carries the measurement in a `redriven` column beside the
+source-derived verdict — the `one arm of two` count deliberately does not move, because that column
+is what #155's own scope query reads and folding a measurement into it would make the query circular.

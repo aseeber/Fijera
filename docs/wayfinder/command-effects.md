@@ -4,6 +4,14 @@ Regenerate with `tools/command_effects.js` inside Fiji, read back with
 `tools/command_survey.py --pane tier`. The two TSVs beside this file are the
 measurement; everything below is read off them.
 
+**That script has a second entry, and this file is not its output.** With
+`build/rd155/redrive.txt` present it re-drives a named row list with ij1's `Recorder` open and
+halts before the reference walk — [#155](https://github.com/aseeber/PyFiji/issues/155)'s
+measurement of the *other* arm of the fork §"the dismisser's `dlg=` column" describes. Its tables
+are `recorded-defaults.tsv` and `recorded-macros.tsv`, and it is in that file rather than a new one
+so both observables come from the same `snapshot`, `compare` and `reset`. See
+[`recorded-defaults.md`](recorded-defaults.md).
+
 [ADR 0014](../adr/0014-evidence-tiers.md) decided that a command's evidence tier is
 **measured, not assigned**: run every row against two specimens chosen to disagree, and
 an observable identical on both is *invariant* — its evidence is this file — while one

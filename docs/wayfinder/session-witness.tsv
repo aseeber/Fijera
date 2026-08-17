@@ -38,6 +38,10 @@ open-samples-quirks.tsv	session-source	menubar,menus_jar_lookup	tools/open_sampl
 prefs-isolation-env.tsv	outside-the-jvm	no-jvm-wrote-it	tools/prefs_isolation.py
 prefs-isolation.tsv	records-both	ij_instance,not:null_instance	tools/launch_forms.py,tools/prefs_isolation.js,tools/prefs_isolation.py
 prefs-reference.txt	session-cell	combined_version	tools/prefs_reference.js
+recorded-defaults-env.drive.tsv	session-cell	combined_version	tools/command_effects.js
+recorded-defaults-env.record.tsv	session-cell	combined_version	tools/command_effects.js
+recorded-defaults.tsv	session-cell	awt_component	tools/command_effects.js
+recorded-macros.tsv	session-source	ij_instance_read,menus_jar_lookup,on_screen,toolbar,window_manager	tools/command_effects.js
 repeat-command-env-fiji.tsv	session-source	foreign_class:fiji.util.Recent_Commands,ij_instance_read,menus_jar_lookup,window_manager	tools/repeat_reference.js
 repeat-command-fiji.tsv	session-source	foreign_class:fiji.util.Recent_Commands,ij_instance_read,menus_jar_lookup,window_manager	tools/repeat_reference.js
 roi-popup-env.tsv	session-cell	combined_version	tools/roi_popup_reference.js
