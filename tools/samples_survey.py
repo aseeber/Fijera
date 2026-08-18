@@ -315,7 +315,37 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: derived asset should be tracked at all is a real question and it is *not* this note's to
 #: answer; it is the question the next crossing should be made to ask, with this table as the
 #: prior.
-TRACKED_BYTES = 18_420_897
+#: **The fourth crossing (#148), and the previous note asked it a question it now has to answer.**
+#: 19,442,498 bytes against the 18,420,897 above — +1,021,601, 5.5%. Eight commits, and the
+#: attribution:
+#:
+#: | bytes | commit | what bought them |
+#: | --- | --- | --- |
+#: | +266,174 | `da3a21e` | #155's re-drive: a 92-row table, its macro lines long-format, two env tables and 52 tests |
+#: | +230,603 | **this commit** | #148's 81 authored rulings, the derived table, 34 tests, ADR 0014's addendum |
+#: | +155,869 | `292b864` | #154's three `Thresholder` rows and the ADR 0007 term |
+#: | +105,690 | `beded33` | #147's `SimpleCommands` — four rows run, twenty refused by name |
+#: | +89,267 | `485bcfd` | #149's preferences isolation and the 26 headers |
+#: | +81,931 | `c434602` | #160's launch forms |
+#: | +57,055 | `617f978` | #161's session-need census |
+#: | +35,012 | `923718f` | #162's argument theft |
+#:
+#: **The question, and it is answerable with a measurement rather than a preference.** The note
+#: below asked whether a *derived* asset should be tracked at all, and #148 is the case that makes
+#: it concrete: of this commit's 230,603 bytes, **112,433 are `tools/empty_cells.py`** — which holds
+#: the 81 hand-authored rulings and must be tracked, because they are the ticket's whole product —
+#: and **82,020 are `docs/wayfinder/empty-cells.tsv`**, which `--write` regenerates from that module
+#: and whose digest `--check` pins. So the marginal cost of the derived table is 82 KB, or 0.42% of
+#: the repository, and it is *duplicated prose*: the `why` and `discharge` columns are the same
+#: strings the module carries.
+#:
+#: **It stays, and the alternative is priced rather than dismissed.** A table of `label, kind, sub,
+#: citation` pointing at the module for the prose would be ~12 KB and save 70 KB. What it would cost
+#: is the property #141 built the backlog query for: a ticket author gets their row's *discharge*
+#: with one grep instead of a tool invocation, and a discharge nobody reads is #141's own finding
+#: about a caveat that drifts. 82 KB is the honest price of that, it is written down here, and the
+#: **fifth** crossing should re-ask it with this measurement as the prior rather than re-deriving it.
+TRACKED_BYTES = 19_442_498
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

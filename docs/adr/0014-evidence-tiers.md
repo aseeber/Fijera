@@ -649,3 +649,46 @@ implementation of the extraction the JVM performed), and it fails on any control
 what differs. `tools/macro_fork.py --rows` carries the measurement in a `redriven` column beside the
 source-derived verdict — the `one arm of two` count deliberately does not move, because that column
 is what #155's own scope query reads and folding a measurement into it would make the query circular.
+
+## What an empty cell closes on, and the flag that was short by two (#148)
+
+*Added by [#148](https://github.com/aseeber/PyFiji/issues/148). The Decision above stands; what it
+leaves open is the case where the evidence it points at **does not exist**.*
+
+:152-155 says an invariant row's evidence *is* the effect reference. For **81 of the 424 rows**
+there is no cell to be evidence: the observable is empty on both specimens. `CONTEXT.md`'s
+fifteenth caution is that an empty cell is absence of evidence rather than evidence of inertness,
+and this reference has already been caught by that shape once. The ruling:
+
+> **A row whose reference cell is empty closes on a per-row `kind` naming *why* it is empty, drawn
+> from a closed vocabulary in precedence order, because the discharge differs by kind — and the
+> kind is authored from ij1's source, never derived from the cell.**
+
+**The measured split is the part that changes what this ADR can assume.** 39 of the 81 are
+`instrument gap` — ij1 did real work no watched key can see — against **29** `identity arm`, 5
+`run-order artefact`, 4 `the fork's other arm`, 4 `never measured`, and **0** `true no-op`. So the
+cheap option the ticket offered, *a citation plus an asserted-inert argument*, would have closed 39
+rows on nothing, and there is no row in the population that does nothing on every input. An
+invariant row with an empty cell is **more** likely to be an unmeasured effect than an inert one.
+
+**`NO INSTRUMENT` is short by two, and this is the correction.** :180-183 above calls it *"the one
+place a tier is still assigned by reading"* and reads it onto 12 rows. Measured against the same
+standard, 14 rows are `outside the JVM`: `Edit ▸ Copy to System` writes the **OS** clipboard
+(`Clipboard.java:106` — the watched `clip` key is ij1's internal one) and
+`File ▸ Open Samples ▸ Cache Sample Images ` downloads every sample and writes it to disk
+(`URLOpener.java:152-183`, 5870 ms and 5270 ms), and both are flagged `OK`. The generalisable half
+is the same shape as #144's, one level up: **a flag assigned by reading is short by however many
+rows the reader did not think of** — so the flag needs a query beside it, not a re-read.
+
+**And the enforcement is deliberately partial, in the direction that keeps it honest.**
+`tools/empty_cells.py --check` asserts presence, vocabulary and population — every row carries a
+kind with a citation and a discharge, every kind and sub is in the closed vocabulary, the
+population is a derived query with a free control on it, and the asset re-derives. It **cannot**
+assert a kind is right, and it prints that on every run. #147 measured why: `Fonts...` and
+`Rename...` have identical cells and different kinds, and separating them took reading
+`SimpleCommands:65-68` against `:109`. A green check that read as a verified ruling would be the
+fifteenth caution committed inside the tool written to enforce it.
+
+`docs/wayfinder/the-empty-cell.md` is the findings doc; `docs/wayfinder/empty-cells.tsv` is the
+per-row table with the citation and the discharge in it, so a ticket author meets the kind where
+they meet the row.
