@@ -155,8 +155,7 @@ class LutApplier:
             raise NotTranscribed(                            # :36-42
                 "LutApplier.apply's display-range gate (:36-42) — IJ.error(\"Apply LUT\", "
                 "\"The display range must first be updated…\"). A click-only path (the "
-                "guard is `!IJ.isMacro()`), and PyFiji has no modal message box: that is the "
-                "map's largest mechanism, 263 rows.")
+                "guard is `!IJ.isMacro()`), and PyFiji has no modal message box.")
         if imp.image_type == COLOR_RGB:                      # :43-54
             raise NotTranscribed(
                 "LutApplier.apply's COLOR_RGB arm (:43-54) — ip.reset()/setMinAndMax for a "
@@ -181,8 +180,16 @@ class LutApplier:
 
         `IJ.showMessageWithCancel("Update Entire Stack?", …)` and, if accepted,
         `setMinAndMax(min, max)` on every slice but the current one. Two mechanisms: the modal
-        message box (the map's largest, 263 rows) and the RGB display-range rule
-        `color_processor.set_min_and_max` has but nothing here calls.
+        message box and the RGB display-range rule `color_processor.set_min_and_max` has but
+        nothing here calls.
+
+        **This refusal used to call the modal box "the map's largest, 263 rows" and
+        [#150](https://github.com/aseeber/PyFiji/issues/150) measured that it is not.** 276
+        backlog rows name the family; 250 of them name only `IJ.error`/`IJ.showMessage`, which
+        `ij.Ij.error` already answers by storing `lastErrorMessage` and logging. Of the 26 that
+        ask a *question*, exactly one — `Edit ▸ Options ▸ Reset... ` — reaches it
+        unconditionally on the row's own click arm. The two refusals here are on *arms* of rows
+        that already run, which is the honest way to count them.
 
         Named as its own method rather than folded into `apply`'s RGB refusal because the
         *cancel* path is what writes `self.canceled`, and that field would otherwise look

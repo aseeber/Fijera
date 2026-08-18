@@ -692,3 +692,57 @@ fifteenth caution committed inside the tool written to enforce it.
 `docs/wayfinder/the-empty-cell.md` is the findings doc; `docs/wayfinder/empty-cells.tsv` is the
 per-row table with the citation and the discharge in it, so a ticket author meets the kind where
 they meet the row.
+
+## What a mechanism's row count is worth, and the landing rule (#150)
+
+[#150](https://github.com/aseeber/PyFiji/issues/150) asked which of map
+[#140](https://github.com/aseeber/PyFiji/issues/140)'s 38 mechanisms is paid first, and answered
+**`ij.io.SaveDialog`**. Two of this record's terms move, and one of its own earlier addenda gets
+its generalisation.
+
+**The ~20-mechanism projection is not the number that was wrong; the *row counts beside each
+mechanism* were.** The #106 addendum above already says *"a mechanism's row count is an upper
+bound on what building it makes work, not an estimate of it."* #150 measured how loose that bound
+is, and found **three separate ways** a per-class name scan miscounts — in different directions,
+so they do not cancel:
+
+* **It is blind through a helper.** `Writer.java` contains no mention of `SaveDialog`; its eleven
+  `File ▸ Save As` rows reach it at `FileSaver.java:73`. The mechanism gating map #140's own
+  *"no image can be saved"* was invisible to a scan for its name.
+* **A mention is not a gate.** 276 backlog rows name the modal-message family and **250** name
+  only `IJ.error`/`IJ.showMessage` — a notice on a *failure* arm, which `ij.Ij.error` already
+  answers by storing `lastErrorMessage` and logging.
+* **A class over-counts the arm.** `Options` backs seven rows and one reaches its
+  `showMessageWithCancel`; `ContrastAdjuster` backs three and none do.
+
+So the table's largest entry, **263 rows**, is one unconditional click arm — `Edit ▸ Options ▸
+Reset... `, the row #148 caught recording an empty cell while arming `Prefs.resetPreferences()` —
+and six conditional ones. The 38-row table is therefore ruled a **sketch**: a mechanism's row
+count is measured inside that mechanism's own ticket before it is quoted anywhere, and
+[#166](https://github.com/aseeber/PyFiji/issues/166) owns the derived table that would make it a
+query. `IJ.setupDialog` comes off the list entirely — `ij.setup_dialog` is already transcribed and
+**does** set `DOES_STACKS`; its residue is the `YesNoCancelDialog`, so its 85 rows are the modal
+box's customers and not a mechanism of their own.
+
+**THE LANDING RULE, and it is an acceptance criterion rather than advice.** *A mechanism ticket
+is not done until at least one row that refused before it now runs, with its cell asserted.* The
+#106 addendum is the evidence: `PlugInFilterRunner` landed alone, reported 105 rows unblocked and
+produced **one** working row, and the other 104 read as done in the queue. One green row is the
+cheapest requirement that a mechanism ticket cannot satisfy by overstating itself. Where the
+mechanism genuinely unblocks no row today, that is a finding to state in the ticket, not a reason
+to drop the criterion.
+
+**What ranks the queue instead.** `tools/command_survey.py --pane mechanism` prints the
+**mechanism queue** — mechanisms ranked by the rows that are transcribed and refuse *today*, read
+off `executer.MECHANISM_GAPS` rather than scanned out of ij1, because a row that refuses by name
+has already had its arm read once by whoever transcribed it. Seven mechanisms over 21 rows, with a
+**closed vocabulary** that goes red on a refusal naming a mechanism nobody declared: the mechanism
+a refusal names is free text, and a regex-only ranking would drop a newly-named one *silently*.
+The queue cannot see the 331 `NotBuilt` rows, and that hole is #166's, not the reading's.
+
+`docs/wayfinder/the-mechanism-queue.md` is the findings doc. It also carries the one **silent**
+divergence the sweep found — `maximum_finder.py` clears `use_min_threshold` where ij1 first asks,
+and ij1's `thresholdWarningShown` static is untranscribed, so PyFiji always behaves as ij1 does
+*after* the first warning ([#167](https://github.com/aseeber/PyFiji/issues/167)). Every other gap
+in the 27 rows #150 read is a refusal that names its mechanism; a silent divergence is invisible
+to `claim_audit` and to every refusal ratchet, because there is no refusal to audit.

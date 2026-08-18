@@ -465,6 +465,126 @@ def pane_mechanism(report):
     report.note()
     report.note(f"{len(per)} distinct ij1 classes back {sum(per.values())} rows; "
                 f"{multi} of those rows sit on a class that backs more than one")
+    report_mechanism_queue(report)
+
+
+#: The mechanism queue's closed vocabulary — canonical name, then a pattern that
+#: recognises that mechanism in a refusal's sentence.
+#:
+#: **The patterns are disjoint over all 21 of today's refusals, and that is asserted
+#: rather than assumed** (`tests/test_command_registry.py`). So the tuple's order is
+#: *inert* right now — said here because the first draft of this comment claimed
+#: `Interactive Interpreter...` needed the precedence, and it does not: its sentence
+#: names a Script Editor window and never `ij.macro.Interpreter`. First match wins is
+#: the declared tie-break for when they stop being disjoint, and a synthetic sentence
+#: naming two mechanisms is what keeps that branch tested while nothing real reaches it.
+#:
+#: A refusal whose sentence matches nothing here makes this pane **red**. That is the
+#: point of the vocabulary and it is [#148](https://github.com/aseeber/PyFiji/issues/148)'s
+#: `SUBS` shape one level up: the mechanism a refusal names is free text written by
+#: whoever wrote the refusal, so a ranking that grouped it by regex alone would drop a
+#: newly-named mechanism out of the queue *silently* — the row would still refuse, the
+#: queue would just stop mentioning why. Declaring the name is one line; discovering
+#: the omission six tickets later is not.
+MECHANISM_NAMES = (
+    ("a detached-process launcher", r"detached-process launcher"),
+    ("the toolbar's macro-tool slots", r"macro-tool slots"),
+    ("ij.io.SaveDialog", r"ij\.io\.SaveDialog"),
+    ("a modal message box", r"modal message box"),
+    ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
+    ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
+    ("a displayed ResultsTable", r"ResultsTable"),
+)
+
+
+def mechanism_named(sentence):
+    """Which mechanism a refusal's sentence names, or `None` for one nothing declares."""
+    for name, pattern in MECHANISM_NAMES:
+        if re.search(pattern, sentence):
+            return name
+    return None
+
+
+def live_refusals():
+    """`label -> sentence` for every row that is **transcribed and still refuses**.
+
+    The two live tables, which `tools/claim_audit.py:323` reads for the same reason: they
+    are the owners, and anything else naming a mechanism is a copy. `OPEN_SAMPLES_GAPS` is
+    empty today and is read anyway — an empty table is not evidence that it will stay
+    empty, and reading it is what puts a future entry in front of the vocabulary check
+    instead of outside the queue.
+
+    **`pyfiji_rows()` first, and it is not decoration.** Importing `pyfiji.ij1.executer`
+    imports every module it walks, and several read a preference at import; `prefs.load()`
+    raises `PrefsLoadedTooLate` once a key has been served from its default. So an import
+    here without the boot makes `pane_pyfiji` — which runs *after* this one under `--check`
+    — die on ij1's ordering guarantee (`ImageJ.java:160`). #150 shipped that bug for one
+    commit's worth of minutes and `--check` caught it. `pyfiji_rows` memoises, so this is
+    one boot per process however the panes are ordered.
+    """
+    src = str(ROOT / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    pyfiji_rows()
+    from pyfiji.ij1 import executer
+
+    return {**executer.MECHANISM_GAPS, **executer.OPEN_SAMPLES_GAPS}
+
+
+def report_mechanism_queue(report):
+    """The mechanism queue: mechanisms ranked by rows that refuse **today**.
+
+    **This is a different question from "rows a mechanism gates", and
+    [#150](https://github.com/aseeber/PyFiji/issues/150) is why the difference is worth a
+    reading.** That ticket ranked 38 mechanisms by rows gated — a file-level scan of ij1's
+    source for the mechanism's name — and the top three entries were all wrong in a
+    different way:
+
+    * **blind through a helper.** `Writer.java` contains *no* mention of `SaveDialog`; its
+      eleven `File ▸ Save As` rows reach it at `FileSaver.java:73`. So the map's own
+      *"no image can be saved"* was invisible to a scan of the mechanism that gates it.
+    * **a mention is not a gate.** 276 backlog rows named the modal-message family and 250
+      of them named only `IJ.error`/`IJ.showMessage` — a notice on a *failure* arm, which
+      `ij.Ij.error` already answers by storing `lastErrorMessage` and logging.
+    * **a class over-counts the arm.** `Options` backs seven rows and one of them
+      (`arg=="reset"`) reaches the `showMessageWithCancel`; `ContrastAdjuster` backs three
+      and *none* of them do — both its sites are `case APPLY`, a button inside a window
+      that has to exist first.
+
+    So ADR 0014's #150 addendum rules the 38-row table a **sketch**. What is not a sketch
+    is this: a row that is transcribed and refuses by name has already had its arm read,
+    once, by whoever transcribed it, and the mechanism it waits on is recorded where the
+    row lives. Ranking *those* needs no scan and no judgement — which is why it is a
+    reading and the reach table is a ticket.
+
+    The count is small on purpose. It is the number of rows a mechanism turns green **the
+    day it lands**, and ADR 0014's #106 addendum is the reason to publish it beside nothing
+    else: `PlugInFilterRunner` was *"the single largest mechanism at 105 rows"* and landing
+    it produced **one** working row.
+    """
+    live = live_refusals()
+    print(f"\n  the mechanism queue -- {len(live)} rows are transcribed and still refuse, "
+          f"by the mechanism named:")
+    per = collections.Counter()
+    unknown = {}
+    for label, sentence in live.items():
+        name = mechanism_named(sentence)
+        if name is None:
+            unknown[label] = sentence
+        else:
+            per[name] += 1
+    table([(n, name) for name, n in per.most_common()], [6, 40])
+    report.note()
+    report.note("one row here is one row that runs the day that mechanism lands, which is "
+                "not the same as the rows it gates -- see this function's docstring and "
+                "ADR 0014's #150 addendum for the three ways those differ.")
+    if unknown:
+        report.fail(f"{len(unknown)} refusal(s) name a mechanism `MECHANISM_NAMES` does not",
+                    "; ".join(f"{label}: {sentence[:60]}" for label, sentence
+                              in sorted(unknown.items())))
+    else:
+        report.ok(f"every one of the {len(live)} refusals names one of "
+                  f"`MECHANISM_NAMES`' {len(MECHANISM_NAMES)} mechanisms")
 
 
 def pane_dead(report):
