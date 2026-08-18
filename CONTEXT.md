@@ -3517,3 +3517,41 @@ spends 5.9 s downloading every sample. And **a planted `--check` case that asser
 is not a test of the guard it names**: five of this ticket's mutants survived because a *second*
 guard produced the same exit code, which is [#155](https://github.com/aseeber/PyFiji/issues/155)'s
 isolation lesson arriving at five times the scale. Assert the sentence.
+
+**A row's class naming a mechanism is not the row waiting on it, and there are three separate
+ways that goes wrong.** [#150](https://github.com/aseeber/PyFiji/issues/150), which ranked map
+[#140](https://github.com/aseeber/PyFiji/issues/140)'s remaining mechanisms by scanning ij1's
+source per class, then measured the scan. It is **blind through a helper** — `Writer.java` has no
+mention of `SaveDialog` and its eleven `File ▸ Save As` rows reach it at `FileSaver.java:73`, so
+the mechanism gating *"no image can be saved"* was invisible to a scan for its name. **A mention
+is not a gate** — 276 backlog rows name the modal-message family and 250 of them name only
+`IJ.error`/`IJ.showMessage`, a notice on a *failure* arm that `ij.Ij.error` already answers by
+storing `lastErrorMessage` and logging. **And a class over-counts the arm** — `Options` backs
+seven rows and one reaches its `showMessageWithCancel`; `ContrastAdjuster` backs three and *none*
+do, because both its sites are `case APPLY`, a button inside a window that has to exist first. The
+table's largest entry read 263 rows and is one unconditional click arm. The three failures pull in
+different directions, so they do not cancel and an average of them is not a number either.
+
+**A refusal that names a mechanism is a measurement; a scan that finds a mechanism is a guess.**
+The same ticket, stated as the thing to do instead. A row that refuses by name has had its arm
+read *once*, by whoever transcribed it, and what it waits on is recorded where the row lives — so
+ranking those needs no scan and no judgement. `tools/command_survey.py --pane mechanism` prints
+that ranking. What it cannot see is every row nobody has transcribed, which is most of them, and
+saying so is the reading's job rather than a caveat somebody adds later.
+
+**A silent divergence is invisible to every ratchet this repo has, because there is no refusal to
+audit.** #150 again, and the instance is `maximum_finder.py:604-616`: the condition is
+transcribed, `IJ.showMessageWithCancel` is a declared absence, and the row *proceeds* with
+`use_min_threshold` cleared — where ij1, on the first invocation of a session, asks and takes a
+Cancel as a veto. `claim_audit`, `MECHANISM_GAPS` and the per-arm ratchets all look at refusals;
+none of them can see a row that quietly does something else. Twenty-seven rows' arms were read for
+this ticket and exactly one was this shape
+([#167](https://github.com/aseeber/PyFiji/issues/167)) — which is a count of one out of
+twenty-seven, not a count of one in the tree.
+
+**A mutant that survives because a test asserts the code is order-independent is the assertion
+holding, not a gap — but only if the equivalence is declared and re-checked.** #150's mutation
+script separates `EQUIVALENT` from `MUTANTS` and fails if a declared-equivalent mutant is ever
+*killed*, which is the direction that wants noticing: it means the two vocabulary patterns have
+started to compete and the order has become load-bearing while nobody was looking. Deleting the
+mutant instead would have lost that alarm.

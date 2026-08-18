@@ -168,11 +168,20 @@ each one names:
 | `convert_stack_to_binary`, `auto_threshold_of`, `update_threshold`, the 16-bit auto arm | `AutoThresholder`'s 17 algorithms + `setAutoThreshold` |
 | `set_threshold`'s `RED_LUT`/`B&W`/`over-under` arms, the `Create new stack` branch | the threshold **display** layer (the map's 76-row mechanism) |
 | the legacy `Make Binary` dialog | the toolbar's colour state + `drawPixel` |
-| `LutApplier`'s display-range gate, `applyRGBStack` | the modal message-box host (263 rows) |
+| `LutApplier`'s display-range gate, `applyRGBStack` | the modal message-box host (**not** 263 rows — see below) |
 | `LutApplier`'s table (`:55-102`) | `ContrastAdjuster`, `IJ.setupDialog`'s stack branch, `ip.reset(mask)` |
 | `update_color_thresholded_image`, the RGB arm | ij1's Color Threshold plugin's two image properties |
 | `create_mask` | `ImageProcessor.createMask` |
 | `convert_to_byte` | nothing — it is ij1's own dead branch on every live path here |
+
+**CORRECTION (#150).** The row above used to price the modal message-box host at **263 rows**,
+map #140's largest mechanism. Measured per arm, it is not:
+[#150](https://github.com/aseeber/PyFiji/issues/150) found that 250 of the 276 backlog rows
+naming the family name only `IJ.error`/`IJ.showMessage` — a notice on a *failure* arm, which
+`ij.Ij.error` already answers by storing `lastErrorMessage` and logging — and that of the 26
+which ask a *question*, exactly one reaches it unconditionally on the row's own click arm. Both
+refusals in this table are on **arms of rows that already run**, so neither is waiting on 263
+rows' worth of anything. `docs/wayfinder/the-mechanism-queue.md` has the measurement.
 
 ## 8. What moved
 

@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import re
+import sys
 import types
 
 import numpy as np
@@ -333,3 +335,138 @@ def test_every_label_outside_built_labels_refuses_by_name():
         with pytest.raises(NotTranscribed):
             executer.run(label)
         del name
+
+
+# ===========================================================================
+# The mechanism queue (#150)
+# ===========================================================================
+# `command_survey.report_mechanism_queue` ranks the mechanisms map #140 has left to pay by
+# the rows that refuse **today** rather than by the rows each would eventually gate.
+# [#150](https://github.com/aseeber/PyFiji/issues/150) chose that metric after finding all
+# three of its own candidates' gated-row counts wrong, and the queue's input is
+# `MECHANISM_GAPS` — which is why the assertions live here rather than beside a pane.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                        # noqa: E402
+
+
+def _queue_findings(monkeypatch, **attrs):
+    """Run the queue under a planted defect and return `(failures, what it printed)`.
+
+    **The failure count alone does not isolate the guard**, which is
+    [#155](https://github.com/aseeber/PyFiji/issues/155)'s lesson and then
+    [#148](https://github.com/aseeber/PyFiji/issues/148)'s at five times the scale: a test
+    that asserts only `failures == 1` passes while the sentence it means to exercise is
+    deleted, because some *other* guard in the same pane also fails. Each caller names the
+    words it expects.
+    """
+    for name, value in attrs.items():
+        monkeypatch.setattr(cs, name, value)
+    printed: list[str] = []
+    monkeypatch.setattr("builtins.print", lambda *a, **k: printed.append(" ".join(map(str, a))))
+    report = cs.Report()
+    cs.report_mechanism_queue(report)
+    return report.failures, "\n".join(printed)
+
+
+def test_every_live_refusal_names_a_declared_mechanism():
+    """The queue's vocabulary is closed, and this is the assertion that keeps it honest.
+
+    A ranking built by matching free text with regexes drops an unmatched sentence
+    *silently*: the row goes on refusing, the queue simply stops saying what it waits for.
+    So `mechanism_named` returning `None` is a finding rather than a skip, and this asserts
+    there is none — over the live tables, not over a copy.
+    """
+    live = cs.live_refusals()
+    assert live, "no live refusal table, so this asserts nothing"
+    unnamed = {label: s for label, s in live.items() if cs.mechanism_named(s) is None}
+    assert not unnamed, f"{len(unnamed)} refusal(s) name no declared mechanism: {unnamed}"
+
+
+def test_no_declared_mechanism_is_dead_vocabulary():
+    """Every name in `MECHANISM_NAMES` is named by at least one live refusal.
+
+    ADR 0014's fifteenth caution, applied to this vocabulary: an entry nothing matches is an
+    entry that could be spelled any way at all and never be contradicted. It also makes the
+    queue *track* the queue — when a mechanism is finally paid and its last row leaves
+    `MECHANISM_GAPS`, this goes red and the fix is to delete the entry, which is the only
+    moment anybody would think to.
+    """
+    live = cs.live_refusals().values()
+    used = {cs.mechanism_named(s) for s in live}
+    dead = [name for name, _pattern in cs.MECHANISM_NAMES if name not in used]
+    assert not dead, f"{dead} is declared and no live refusal names it"
+
+
+def test_the_patterns_are_disjoint_over_every_live_refusal():
+    """Exactly one pattern matches each refusal, so today's ranking cannot depend on order.
+
+    Written because the first draft of `MECHANISM_NAMES`' comment claimed the opposite —
+    that `Interactive Interpreter...` needed first-match-wins to land on the window rather
+    than on `ij.macro.Interpreter`. It does not: its sentence names *"the Script Editor —
+    `ij.plugin.frame.Editor`'s `INTERACTIVE_NAME` window"* and never the interpreter, and
+    this test is what said so. The tie-break is still declared and still tested, one test
+    down, against a sentence that really does name two.
+    """
+    live = cs.live_refusals()
+    ambiguous = {label: [name for name, pattern in cs.MECHANISM_NAMES
+                         if re.search(pattern, sentence)]
+                 for label, sentence in live.items()}
+    assert all(len(names) == 1 for names in ambiguous.values()), \
+        {k: v for k, v in ambiguous.items() if len(v) != 1}
+    assert cs.mechanism_named(live["Interactive Interpreter..."]) \
+        == "a non-image top-level window"
+
+
+def test_first_match_wins_when_two_patterns_do_compete():
+    """The tie-break, exercised by a synthetic sentence because no real one reaches it.
+
+    #148's precedent for an inert branch: plant the case rather than leave the branch
+    untested, and pin *why* it was inert in the test above. Reordering the tuple has to
+    change the answer, or `mechanism_named` is a dictionary lookup wearing a loop.
+    """
+    both = ("a modal message box for IJ.showMessage, hosted in a "
+            "non-image top-level window")
+    assert cs.mechanism_named(both) == "a modal message box"
+    order = [name for name, _pattern in cs.MECHANISM_NAMES]
+    assert order.index("a modal message box") \
+        < order.index("a non-image top-level window")
+    flipped = tuple(sorted(cs.MECHANISM_NAMES,
+                           key=lambda nb: nb[0] != "a non-image top-level window"))
+    assert next(name for name, pattern in flipped if re.search(pattern, both)) \
+        == "a non-image top-level window"
+
+
+def test_an_undeclared_mechanism_makes_the_pane_red_and_names_the_row(monkeypatch):
+    """The guard's own sentence, not just the exit status — see `_queue_findings`."""
+    failures, printed = _queue_findings(
+        monkeypatch, MECHANISM_NAMES=(("ij.io.SaveDialog", r"ij\.io\.SaveDialog"),))
+    assert failures == 1
+    assert "does not" in printed and "About This Submenu..." in printed
+
+
+def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch):
+    """`OPEN_SAMPLES_GAPS` holds nothing, so reading it is currently inert — and must be.
+
+    An empty table is not evidence that it will stay empty, and the failure of *not* reading
+    it would be quiet: a sample-image row that started waiting on a mechanism would refuse
+    on the click and never appear in the queue. Planted rather than asserted, because the
+    only honest way to test an inert branch is to make it non-inert.
+    """
+    from pyfiji.ij1 import executer as ex
+
+    assert ex.OPEN_SAMPLES_GAPS == {}, "no longer empty; this test's premise needs re-reading"
+    monkeypatch.setattr(ex, "OPEN_SAMPLES_GAPS", {"Blobs (25K)": "ij.io.SaveDialog"})
+    live = cs.live_refusals()
+    assert live.get("Blobs (25K)") == "ij.io.SaveDialog"
+    assert sum(1 for s in live.values() if cs.mechanism_named(s) == "ij.io.SaveDialog") == 2
+
+
+def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
+    """The partition, which is what makes the ranking a count rather than a sample."""
+    failures, printed = _queue_findings(monkeypatch)
+    assert failures == 0
+    live = cs.live_refusals()
+    counts = [int(line.split()[0]) for line in printed.splitlines()
+              if line.strip()[:1].isdigit()]
+    assert sum(counts) == len(live) == 21, (
+        f"{sum(counts)} rows across the queue for {len(live)} live refusals")
