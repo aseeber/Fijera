@@ -3494,3 +3494,26 @@ other side.
 
 *(No ordinal. The numbering above is [#159](https://github.com/aseeber/PyFiji/issues/159)'s subject
 and its own note says not to hand-count it a fourth time.)*
+
+**Before concluding an instrument is blind, look for a run of it that was not blind.**
+[#148](https://github.com/aseeber/PyFiji/issues/148). Six rows of `command-effects.tsv` whose code
+path is `IJ.showMessage` recorded no `dlg=` term, and the obvious reading was that the harness's
+dismisser has false negatives for `MessageDialog` — which would have weakened
+`tools/macro_fork.py`'s load-bearing claim that *"the dismisser demonstrably sees a
+`YesNoCancelDialog` when one appears, and it saw none for the 78"*. It does not. `build/cef/` holds
+the effect reference's **own earlier runs**, and `About This Submenu...` reads
+`dlg=MessageDialog["About Plugins" Submenu]` in *both* `smoke2.tsv` and `smoke3.tsv`, at 202/104 ms
+and 169/189 ms, where the committed cell is empty at 2155/1083 ms. `Fonts...` reads
+`wins=Results>Results|Fonts` in `run2-prefsdrift.tsv` on pass **b** only. The term works; the
+committed cells are run-order artefacts. Three tables, already in the tree, and nothing had ever
+diffed them against the committed one — **the instrument's own discarded runs are a control, and a
+control nobody joins is the sixty-ninth caution in a new place.**
+
+Two smaller ones from the same ticket, both about a check rather than a measurement. **A flag
+assigned by reading is short by however many rows the reader did not think of**: ADR 0014's
+`NO INSTRUMENT` names 12 rows and the same standard measured over the whole reference finds 14 — the
+two it missed are `Copy to System`, which writes the OS clipboard, and `Cache Sample Images `, which
+spends 5.9 s downloading every sample. And **a planted `--check` case that asserts only an exit code
+is not a test of the guard it names**: five of this ticket's mutants survived because a *second*
+guard produced the same exit code, which is [#155](https://github.com/aseeber/PyFiji/issues/155)'s
+isolation lesson arriving at five times the scale. Assert the sentence.
