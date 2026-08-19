@@ -123,8 +123,8 @@ COMMANDS: dict[str, tuple] = {}
 #: **This is the smallest thing that makes the registry a function of the table rather than
 #: of when it was read.** Keyed only by the labels *that loop* refused, because those are the
 #: only ones whose answer is derived from an entry: a built row's factory comes from a
-#: module's `MENU_ROWS`, and re-deriving it from the table would replace `URLOpener` on the
-#: sixteen `File ▸ Open Samples` rows that work. So absence from this record is what protects
+#: module's `MENU_ROWS`, and re-deriving it from the table would replace `URLOpener` on every
+#: `File ▸ Open Samples` row that works. So absence from this record is what protects
 #: a built row, and `register_menu_rows`' guard reads it as *"equal, so skip"*.
 REFUSED_FROM: dict[str, str] = {}
 
@@ -827,14 +827,18 @@ class NeedsMechanism:
     `NotBuilt` above says *"ij1 answers this row with `<class>`"*, which is the right
     message while PyFiji has no transcription of that class. `File ▸ Open Samples`
     is the first submenu where it would be a lie (#47): all 36 image rows are
-    `ij.plugin.URLOpener`, one 25-line arm that #45's later tickets transcribe, and
-    what is actually missing for 18 of them is a **mechanism** several levels below it.
+    `ij.plugin.URLOpener`, one 25-line arm that #45's later tickets transcribe, and what
+    was actually missing for most of them was a **mechanism** several levels below it.
     A user told *"ij1 answers this row with ij.plugin.URLOpener"* learns nothing
     about which ticket they are waiting on.
 
-    (25 when #47 coined this, 18 now — `OPEN_SAMPLES_GAPS` is the count and this sentence
-    is not, so read it there. The number moving is the whole subject of the paragraph
-    below.)
+    (25 rows when #47 coined this and none now — `OPEN_SAMPLES_GAPS` is the count and this
+    sentence is not, so read it there. The number moving is the whole subject of the
+    paragraph below, and this parenthesis is where it moved without being read: it said
+    *"18 now"* through the **29 commits to this very file** that followed #60 emptying the
+    table, inside the clause telling the reader not to trust it.
+    [#152](https://github.com/aseeber/PyFiji/issues/152) — disclaiming a number is not the
+    same as not writing one down.)
 
     So the argument is what **PyFiji** lacks rather than what ij1 uses, and every
     future gap-naming ticket reuses it. `Executer._run_reporting` supplies the label, so
@@ -1074,10 +1078,17 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: it does not empty, it re-forms behind the next one.
 MECHANISM_GAPS: dict[str, str] = {}
 
-#: The sixteen rows of `File ▸ Open Samples` that **open an image** — #45's whole scope,
-#: landed by #49 (the first), #50 (the next ten) and #52 (the five composites). Every one
-#: is `ij.plugin.URLOpener` at a sample name or an absolute URL, and every one's full
-#: observable is asserted against both of Fiji's recorded cells in `tests/`.
+#: The rows of `File ▸ Open Samples` that **open an image** — #45's whole scope, and by #60
+#: all of them. Every one is `ij.plugin.URLOpener` at a sample name or an absolute URL, and
+#: every one's full observable is asserted against both of Fiji's recorded cells in `tests/`.
+#:
+#: **Read the count off `len()`.** This comment said *"the sixteen rows"* and *"landed by #49
+#: (the first), #50 (the next ten) and #52 (the five composites)"* through four further
+#: tickets ([#152](https://github.com/aseeber/PyFiji/issues/152)) — a count that was right at
+#: #52 and a provenance list that stopped there, three lines above a sentence saying *"together
+#: they are all 36"*. Both halves of one comment block, disagreeing, for four tickets. The
+#: per-ticket comments inside the set are the provenance and they were kept current: #49 one,
+#: #50 ten, #52 five, #55 two, #57 sixteen, #60 two.
 #:
 #: A set of labels and not of arguments, deliberately: the argument comes out of the
 #: command table where the refusals' class name does, so this decides only *which* rows

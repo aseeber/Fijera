@@ -15,7 +15,7 @@ named after a **method**. That is deliberate and ADR 0020's #96 addendum picked 
 
   * The class is a `Roi` subclass, and [ADR 0007](../../../docs/adr/0007-image-data-model.md)
     declined the subclass tree — `roi.py` is a value object carrying a `type`, with the
-    ~40 subclasses named as absent. Inventing a partial `OvalRoi` for one method is the
+    eleven subclasses named as absent. Inventing a partial `OvalRoi` for one method is the
     shape `polygon_filler.py` declined for `PolygonRoi` one ticket earlier, for the same
     reason.
   * `getMask` is the *only* method of `OvalRoi` anything here reaches. The other

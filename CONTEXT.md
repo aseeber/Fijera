@@ -3599,3 +3599,48 @@ lifetime.** `conftest._fresh_menu_bar` restores `REFUSED_FROM` beside `COMMANDS`
 the record that outlived the registry claims rows the registry no longer holds — found as the
 invariant *"every recorded label is a live refusal"* failing in the full suite while every module
 passed alone, which is the same way #71 and #74 found their three resets.
+
+**One hundred and first: a count in prose is unfalsifiable by construction, so do not write one —
+and where you must, make it the output of something.**
+[#152](https://github.com/aseeber/PyFiji/issues/152) asked for a check on stale prose counts. The
+answer is that there cannot be one, and it is measured rather than argued. The tightest honest rule
+available — a number inside the `#:` block that **owns** a module-level sized collection, against
+that collection's live `len()` — finds **710 disagreements over 132 blocks, of which 2 are real**.
+The other 708 are numbers that count nothing: `(237,237,237)`, `609` px, `ADR 0001`, and the
+ordinary English *"one tuple"*, *"all three"*. That is `claim_audit.py`'s stated failure mode with a
+figure attached: a check that flags them all gets switched off, which is worse than none.
+
+**And the rule cannot be sharpened into correctness.** `fiji_hooks.py:137` says *"three
+label-to-class pairs"* over a block binding `PLUG_IN_INSTALLER` (one pair) **and** `OVERRIDES`
+(two). The count is right, it is the count of their union, and no `len()` in the file equals it. A
+rule that keeps that one has to read which noun the number counts — which is the whole problem, not
+an edge of it. Every escape (a curated name list, a per-site allowlist, a magic comment) is an
+authored table saying *"this number means that value"*, which is the claim restated in a second
+place: `claim_audit.py`'s shape 2, refused there for the same recursion.
+
+**The habit, in two sentences.** *Do not write a count next to a value that can be read* — say
+"read it off `len()`" and stop. *Where a number must be written, make it the output of something*,
+because a count in a `--check` report is re-derived every run and a count in a docstring is
+re-derived never.
+
+**Disclaiming a number is not the same as not writing one down**, and this is the caution's sharp
+end. `executer.OPEN_SAMPLES_GAPS`' comment says in capitals to read the count off `len()` and lists
+the five times it had already drifted — and a parenthesis three paragraphs above it said *"18 now"*
+through the **29 commits to that same file** after #60 emptied the table. The most careful prose in
+the repository about this failure contained it.
+
+**What *can* have a check is a count with an oracle, and the kind that has none is the kind about
+ij1.** *"ij1 has ~40 `Roi` subclasses"* stood in **eight** files for a year because no expression in
+this repository evaluates to 11 — the eighty-second caution's asymmetry (a claim about the fidelity
+target is not a claim about this repository) applied to numbers instead of refusals. It has 11.
+`tools/class_census.py` reads the jar's own bytes for the hierarchy, in pure Python and with no JVM,
+and its rule is the one shape that survives the 710: **do not scan prose for numbers — pin the
+number, and check the sites you authored for it.** An authored `CLAIMS` table, both directions
+asserted, exactly as ADR 0018 §2 did for `NO_FAITHFUL_FORM`. The cost is that a ninth site quoting
+the number is unchecked until somebody adds a line, and the benefit is no false positives at all.
+
+A last corollary, from a query written *while* fixing this one: **a count is also a claim about the
+population it counted over**, and that half is the half nobody writes down. The frame-row split here
+read 427 rows where the document said 436, which looked like a document disagreeing with a tool and
+was `kind == "item"` silently dropping nine `checkbox:*` leaves. `docs/wayfinder/the-stale-count.md`
+is the working.

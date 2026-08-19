@@ -186,13 +186,80 @@ And one seam sits under a quarter of it:
 | | rows | classes |
 | --- | --- | --- |
 | behind `PlugInFilterRunner` (`PlugInFilter` + `ExtendedPlugInFilter`) | **105** | 33 |
-| plain `PlugIn` | 319 | — |
-| a `PlugInFrame`, i.e. a window rather than a command | 12 | — |
+| plain `PlugIn` | 313 | — |
+| a window rather than a command — `PlugInFrame` 12, `PlugInDialog` **6** | **18** | — |
+
+That last row said *"a `PlugInFrame`, i.e. a window rather than a command | 12"*, and the
+six were inside the 319 ([#152](https://github.com/aseeber/PyFiji/issues/152)). The next
+section is why, and it is a property of the `iface` column rather than of these rows.
 
 PyFiji has no `PlugInFilterRunner`. It is one mechanism — the flags, the preview, the
 per-slice loop — and 105 rows across 33 files wait behind it. `ij.plugin.filter.Writer`
 alone is 11 rows and every one of them is a save, which is why two of the team's four
 hand-bound hotkeys point at nothing.
+
+## What `iface` answers, and the frame row it cannot identify
+
+`iface` is **not** "the base type of this class". It is *the first of five names this class is
+assignable to*, and the five are a list in the generator
+(`command_inventory.js`'s `IFACE_NAMES`). The order is load-bearing, because `classify` takes
+the first `isAssignableFrom` match and stops — `ExtendedPlugInFilter` ahead of `PlugInFilter`
+is what keeps the 50 extended rows from collapsing into the 55:
+
+    ij.plugin.filter.ExtendedPlugInFilter
+    ij.plugin.filter.PlugInFilter
+    ij.plugin.frame.PlugInFrame
+    ij.plugin.PlugIn
+    ij.plugin.tool.PlugInTool          <- unreachable: every tool is a PlugIn
+
+**The fifth name can never be reported**, and no row of the 1274 has ever carried it: every
+`PlugInTool` implements `PlugIn`, and `PlugIn` is checked first. So the column's vocabulary is
+four names wide, not five. Nothing is misfiled by it *today* — ij1's six tool classes install
+on the toolbar and back no menu row — but a tool that ever reached the menu would read `PlugIn`
+for the same reason the six rows below do.
+
+**`ij.plugin.frame.PlugInDialog` is not on that list, and it is a second frame base class.**
+Measured out of `ij-1.54p.jar` by `tools/class_census.py`, the two are twins: `PlugInFrame`
+extends `java.awt.Frame`, `PlugInDialog` extends `java.awt.Dialog`, and they declare an
+**identical** interface list — `ij.plugin.PlugIn`, `WindowListener`, `FocusListener`. So
+`PlugInDialog` is genuinely assignable to `PlugIn`, the list's fourth entry catches it, and
+all four subclasses file as plain `PlugIn`.
+
+`PlugInDialog` has four subclasses in ij1, backing six menu rows:
+
+| class | rows |
+| --- | --- |
+| `ij.plugin.frame.ContrastAdjuster` | `Brightness/Contrast...`, `Window/Level...`, `Color Balance...` |
+| `ij.plugin.frame.ThresholdAdjuster` | `Threshold...` |
+| `ij.plugin.frame.Channels` | `Channels Tool...` |
+| `ij.plugin.frame.ColorPicker` | `Color Picker...` |
+
+**The column is not lying, and that is what makes it dangerous.** Every one of those rows
+really is a `PlugIn`; the answer is true and narrower than it reads, and a reader who takes
+`PlugIn` to mean *"not a window"* has over-read a five-name vocabulary as a taxonomy. The same
+trap is live for anything else outside the five: a class assignable to none of them reads
+`OTHER`, which is a fact about the list.
+
+**And `super` is not the fix, though it looks like one.** `super` is `getSuperclass()` — one
+level, no walk. Two rows prove it: `Sync Measure 3D` and `Sync Measure 3D...` are frame rows
+whose `super` is `Sync_Windows`, so a rule *"count frame rows by `super`"* files them as
+neither. `iface` **is** transitive and catches them; the defect is the list's contents, not
+its mechanism.
+
+So, per question:
+
+* **"is this row a window?"** — ask `super` **and** `iface`, or ask `class_census.assignable`
+  against both frame base classes, which is the transitive predicate offline.
+* **"which of ij1's five plugin contracts does this class implement?"** — `iface`, as it
+  stands, is exactly that and needs nothing.
+
+Moving `PlugInDialog` and `PlugInTool` ahead of `PlugIn` in `IFACE_NAMES` is a one-line change
+to the generator and would make the column answer the first question too — the correct order is
+`ExtendedPlugInFilter, PlugInFilter, PlugInFrame, PlugInDialog, PlugInTool, PlugIn`. It is not
+made here because it needs a Fiji session to regenerate all 1274 rows, and this file's job is to
+say what the committed column means. `tools/class_census.py --check` pins the four and the six
+so the correction above cannot quietly go stale the way the claim it fixes did, and
+`tests/test_class_census.py` pins the ordering property that found the second defect.
 
 ## The right-click popup is declared in a macro file, not in `IJ_Props.txt`
 

@@ -1291,6 +1291,52 @@ Three things that shaped it, and the first is the one worth carrying to the next
   in a diff. One of the three defects the ticket named lands in that pane and in no gate,
   which the tool says out loud rather than rounding up to a pass.
 
+## Claims about ij1's shape, and why a count in prose is not one of them
+
+**A number written about ij1 has no oracle inside this repository**, and
+[#152](https://github.com/aseeber/PyFiji/issues/152) is what that costs: *"ij1 has ~40 `Roi`
+subclasses"* stood in **eight** files for a year. It has eleven. Nothing was red, because nothing
+here evaluates to 11 — the same asymmetry the claim audit above hits for refusals, applied to
+counts (`CONTEXT.md`'s eighty-second caution).
+
+[`tools/class_census.py`](../../tools/class_census.py) closes it for the class hierarchy:
+
+    python tools/class_census.py                          # the report
+    python tools/class_census.py --check                   # offline: the pinned claims
+    python tools/class_census.py --check --ijpath <inst>   # and the provenance proof
+    python tools/class_census.py --write --ijpath <inst>   # regenerate the census
+
+It parses `ij-1.54p.jar`'s class files in **pure Python** — `super_class` and `interfaces` are
+two `u2` arrays behind the constant pool — and commits 469 rows. So the two questions
+`Class.isAssignableFrom` answers under a running Fiji are answerable offline, and reaching for
+`command_inventory.js` for a hierarchy question is now booking a session for something free.
+**Prefer it to reading source, too**: five of `Roi`'s eleven subclasses reach it *indirectly*, so
+a grep for `extends Roi` answers six and would have replaced one wrong number with another.
+
+**The general check #152 asked for does not exist, and the reason is measured rather than
+argued.** The tightest honest rule — a number inside the `#:` block that *owns* a module-level
+sized collection, against its live `len()` — finds **710 disagreements over 132 blocks, of which
+2 are real**. The 708 are colour components, pixel widths, ADR numbers and the English *"one
+tuple"*. `claim_audit`'s "check the predicate, not the symptom" habit has no predicate available
+here: the rule cannot tell which noun a number counts, and one of the 710 proves it cannot be
+taught — `fiji_hooks.py:137`'s *"three label-to-class pairs"* is right and is the count of **two**
+bindings' union.
+
+**So the rule for anyone writing a count, in two sentences.** *Do not write a count next to a
+value that can be read* — say "read it off `len()`" and stop. *Where a number must be written,
+make it the output of something*, because a count in a `--check` report is re-derived every run
+and a count in a docstring is re-derived never. Note that disclaiming a number does not help:
+`OPEN_SAMPLES_GAPS`' comment says exactly this, in capitals, and a parenthesis above it said
+*"18 now"* for 29 commits after the table emptied.
+
+**And the one shape that does work, if you need a number checked:** pin it and check the sites you
+authored for it. `class_census.CLAIMS` holds a value, the expression that answers it, and every
+site quoting it; `--check` asserts both directions and each site against a pattern that requires
+the number **beside the noun it counts** — a bare search for `11` passed on a file that cited a
+line `:117` while its sentence still said *"~40"*. No scanning, so no false positives, and the
+cost is that a ninth site is unchecked until somebody adds a line.
+`docs/wayfinder/the-stale-count.md` is the working.
+
 ## Environment
 
 **The fixture:** `PYFIJI_FIXTURE_DIR` or `fixture.local` — see Redaction above and

@@ -114,7 +114,7 @@ coordinate disappears — `(9,31)`, which is inside the bounding box (`r² = 1.3
 the ellipse. That is the whole of the difference, and it is why those 8 rows are the
 reference's only `NOT RUN`: `Roi.contains` is a **bounding-box** test in ij1's base class
 (`Roi.java:1525-1527`) and `OvalRoi` overrides it, so PyFiji — which has the base class and
-none of the ~40 subclasses — cannot build the row's precondition, let alone answer it.
+none of the eleven subclasses — cannot build the row's precondition, let alone answer it.
 
 `Roi.contains` is new in `ij1/roi.py` for this, with `cornerDiameter`'s rounded-rectangle
 refinement named as absent.

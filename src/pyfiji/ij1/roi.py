@@ -7,8 +7,24 @@ canvas does with it.
 `imp`, `imageID` and `ic` (`Roi.java:91-94`) — because ij1's Roi draws itself and
 reads `mag` and the canvas offset off itself to do it. Here the image owns the
 Roi, the canvas turns image coordinates into screen ones, and `draw_roi` is
-handed the result. That keeps the ~40 Roi subclasses transcribable as pure
+handed the result. That keeps the eleven Roi subclasses transcribable as pure
 geometry and keeps the cycle out of the object graph.
+
+**Eleven subclasses and eleven type constants are two different elevens, and
+they agree by coincidence.** The constants are the `int` a `Roi` carries,
+transcribed from `Roi.java:51-52` a few lines below; the subclasses are the
+class hierarchy, six extending `Roi` directly and five through `PolygonRoi` or
+`Line`. Neither count implies the other, and this file already records a case
+where they do not line up: `is_area` below notes that `COMPOSITE` was *"bolted
+on at 9 because `ShapeRoi` arrived later"* — a constant added after its class,
+which is only possible because the two are maintained apart. So do not read one
+number as evidence for the other.
+
+The subclass figure said *"~40"* here and in seven other places until
+[#152](https://github.com/aseeber/PyFiji/issues/152) counted it out of the jar.
+Read it off `tools/class_census.py`, which is the census that owns it; this
+sentence names it only because that tool lists this file as a site quoting it,
+and goes red if the number moves and this line does not.
 """
 import math
 from dataclasses import dataclass, replace
