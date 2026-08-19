@@ -825,11 +825,12 @@ with no reference to geometry at all. Generalise past menus: whenever a sweep's 
 identity and a measurement, ask whether the identity was derived from the measurement — a wrong
 attribution reads as a finding where a missing row reads as a gap.
 
-Eighty-six standing cautions. A line can be redundant in the original and still worth
-transcribing, and mutation testing is how you find out which — and #92 adds the sharper
-form: a line can be redundant because the **host language** already does it, which makes
-the survivor evidence about numpy rather than about the transcription. A reference asset nobody
-diffs against is not evidence.
+The standing cautions, summarised — their count is `tools/caution_numbers.py`'s and is not
+retyped here ([#159](https://github.com/aseeber/PyFiji/issues/159)). A line can be redundant
+in the original and still worth transcribing, and mutation testing is how you find out which
+— and #92 adds the sharper form: a line can be redundant because the **host language**
+already does it, which makes the survivor evidence about numpy rather than about the
+transcription. A reference asset nobody diffs against is not evidence.
 Reference pixels can contain artefacts of the capture (909 of the toolbar file's are
 unpainted background, not ij1) as well as one install's configuration. A reference
 only constrains what it actually captures: a glyph's ink extent depends on the
@@ -3228,29 +3229,33 @@ it was written to fix.
 > genuinely in use is eighty-sixth"* — `ninety-first` is defined at the *Consequences* of the
 > [#138](https://github.com/aseeber/PyFiji/issues/138) block — and it then took `eighty-seventh`,
 > which was **already defined** as *a mechanism measured against one alternative is a fact about
-> the pair*. So the caution above was renumbered to **ninety-second**, and this file numbers
-> **five** ordinals twice, not four: eightieth through eighty-third, plus the eighty-seventh that
-> note created. Measured rather than counted by hand — 73 definitions across the two heading
-> spellings (`**The Nth caution:` and the older bare `**Nth:`), spanning 9 to 92, with ten ordinals
-> in that range defined nowhere (17, 18, 23–27, 39–41). Renumbering the block and its
-> cross-references is still its own job; what changed is that the note pointing at it is now
-> right, which it was not.
+> the pair*. So the caution above was renumbered to **ninety-second**. Renumbering the
+> eightieth-through-eighty-third block and its cross-references is still its own job.
 >
-> **RE-MEASURED by [#147](https://github.com/aseeber/PyFiji/issues/147), and the figures above had
-> already moved — by the very act that produced them.** Live: **80 definitions, 76 distinct
-> ordinals, spanning 9 to 94**, four ordinals defined twice (eightieth through eighty-third — the
-> eighty-seventh duplicate really was fixed by the renumber, so the *"five, not four"* above
-> describes the state before it and is a fifth spelling of this note's own defect), and the same
-> ten gaps. #142's own addition took the range to 93 the moment it was written, so the *"9 to 92"*
-> above was stale on the commit that introduced it.
+> **ANSWERED by [#159](https://github.com/aseeber/PyFiji/issues/159), and every count this note
+> used to carry is deleted rather than corrected** — the eighty-sixth caution applied to the note
+> that documents it, and the hundred-and-first's *make the number the output of something*. Run
+> `python tools/caution_numbers.py`: it reads every heading spelling, prints the definitions, the
+> distinct ordinals, the span, the duplicates and the **reserved** gaps, and `--check` goes red on
+> a new one of any of them. **Use `--next` before writing a caution.** That single operation is
+> what #142 got wrong, and it is the one every future caution performs.
 >
-> **The two parsers disagree on the count and neither is committed**, which is the actual finding:
-> 73 against 80, because the bare `**Nth:` spelling is capitalised and a parser that lowercases
-> before matching sees `Eightieth` and `eightieth` as one definition rather than two. So the
-> question *"how many cautions does this file define"* has had three answers from three sessions
-> and no instrument. That is
-> [#159](https://github.com/aseeber/PyFiji/issues/159)'s subject; do not re-measure it by hand a
-> fourth time.
+> Two things the tool will not do, both on purpose. It will not **fill a gap**: five of them are
+> already cited, so numbering a caution into one would retarget those citations onto something they
+> do not describe, and a pointer that resolves to the wrong thing is worse than one that dangles
+> ([#183](https://github.com/aseeber/PyFiji/issues/183)). And it will not do the **renumber**
+> above; what it does is list every citation that resolves to two cautions, which is that job's
+> oracle ([#184](https://github.com/aseeber/PyFiji/issues/184)).
+>
+> **The count was never the finding.** Three sessions read this file and got three answers — #142
+> read 73 and #147 read 80 — and the gap between them is a parser lowercasing before matching,
+> which sees `Eightieth` and `eightieth` as one definition rather than two. Those two figures
+> survive the deletion above because each names a session and a reading, and the past cannot drift.
+> What #159 measured is one layer out: **the numbers have readers, most of them in other files, and
+> citations of five ordinals this file defines nowhere sit in dozens of them.** The worst is the
+> *thirty-ninth*, which several modules, tests, findings docs and an ADR all cite and whose ordinal
+> is a string this file does not contain once. A count of the definitions could not have seen any
+> of it. `docs/wayfinder/the-numbers-and-their-readers.md`, and the hundred-and-seventh caution.
 >
 > **And the caution in it is about a hand count of the very thing it was numbering.** A file that
 > numbers its own entries needs a check that reads the numbers, for the same reason
@@ -3773,3 +3778,26 @@ names a line **and** a value in the same statement is the exception: `add_plug_i
 mis-anchored line propagated forward through a hand-maintained sequence.
 [#182](https://github.com/aseeber/PyFiji/issues/182) owns it. Write the check where the claim
 carries its own oracle.
+
+**One hundred and seventh: a number's readers are its cross-references, and counting the definitions
+says nothing about whether they resolve.**
+[#159](https://github.com/aseeber/PyFiji/issues/159). This file numbers its own cautions, three
+sessions had counted them and each got a different answer, and the argument about *which count is
+right* ran for three tickets. What none of the counts could see is that the numbering is a
+**repo-wide index** — most of its citations are in other files — and that citations of five
+ordinals this file defines nowhere sit in dozens of them. The *thirty-ninth* is cited by modules,
+tests, findings docs and an ADR, and its ordinal is a string this file does not contain once. A
+count audits the **definitions**; the defect was in the **pointers**, one layer out, and the two
+disagree without either being stale.
+
+Generalise past cautions: wherever something here is identified by a number a human assigns — an
+ADR, a caution, a `# :NNN` line citation — the check worth writing is *does every use resolve to
+exactly one definition*, and it is never the check anybody writes first. The exception above is the
+same rule on the other numbering scheme: 55 of `menus.py`'s 58 line citations resolve to the wrong
+line. And a weaker half worth one sentence, because it caught this ticket: **a hand-written spec for
+the instrument that replaces a hand count goes stale exactly like the count did.** #159's body asked
+for a parser over *"both heading spellings"* and the file had three, the third one holding every
+entry from the hundredth on — including two written the week the ticket was read.
+`tools/caution_numbers.py` answers both sides, and pins the figures in its own docstring whose
+movement would be a finding rather than all of them, which is the same rule one turn down.
+`docs/wayfinder/the-numbers-and-their-readers.md` is the working.

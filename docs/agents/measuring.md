@@ -1337,6 +1337,35 @@ line `:117` while its sentence still said *"~40"*. No scanning, so no false posi
 cost is that a ninth site is unchecked until somebody adds a line.
 `docs/wayfinder/the-stale-count.md` is the working.
 
+## Claims about this repository's own numbering
+
+**Before writing a numbered caution in `CONTEXT.md`, run
+`python tools/caution_numbers.py --next`.** That one operation is what
+[#142](https://github.com/aseeber/PyFiji/issues/142) got wrong by hand — it took an ordinal that
+was already defined — and it is what every future caution performs. The full report is
+`python tools/caution_numbers.py`; `--check` runs offline and is also run by
+`tests/test_caution_numbers.py`.
+
+Two rulings travel with it, both from [#159](https://github.com/aseeber/PyFiji/issues/159):
+
+- **The gaps are reserved, not free.** Ten ordinals inside the span are defined nowhere and five of
+  them are already cited. Numbering a caution into one would retarget those citations onto something
+  they do not describe, and a pointer that resolves to the wrong thing is worse than one that
+  dangles. `--next` is `max + 1` for that reason.
+- **The pointers are the population that matters, not the definitions.** The numbering has hundreds
+  of citations across a hundred and fifty files and more — most of them nowhere near `CONTEXT.md` —
+  and 45 of them name an ordinal the file has never defined, one of them 23 times. Three sessions
+  had counted the *definitions* and disagreed; none had asked whether a citation resolves. Generalise
+  it: wherever something here is identified by a number a human assigns — an ADR, a caution, a
+  `# :NNN` line citation — the check worth writing is *does every use resolve to exactly one
+  definition*.
+
+And the pinning rule this tool sharpened, which applies to any `CLAIMS`-style table:
+**pin the figures whose movement is a finding, and print the rest.** Pinning the citation totals
+made `--check` red the moment the tool's own test and findings doc quoted a citation as an example —
+a total that moves because somebody wrote a sentence is not a finding, and a check that is red for
+that reason gets switched off. `docs/wayfinder/the-numbers-and-their-readers.md` is the working.
+
 ## Environment
 
 **The fixture:** `PYFIJI_FIXTURE_DIR` or `fixture.local` — see Redaction above and

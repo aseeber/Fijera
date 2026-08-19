@@ -1,0 +1,337 @@
+"""`CONTEXT.md`'s caution numbers, and the gate that reads them.
+
+[#159](https://github.com/aseeber/PyFiji/issues/159). `tools/caution_numbers.py` is the mechanism;
+this is what runs it. `tests/test_claim_audit.py`'s three tiers, because the two tools share a
+failure mode and it is not the obvious one: **a sweep whose pattern matches nothing passes tier 1
+for the wrong reason and stays green forever.**
+
+1. **The tree agrees with itself** — the census matches the file, every citation resolves or is
+   admitted with a reason, and the figures this tool's own docstring states are the tool's output.
+2. **The instrument works** — the parser is fired at every spelling the file uses *and* at the two
+   that broke the hand counts, and `findings()` is fired at planted defects in both directions: a
+   new duplicate, a new gap, a new dangling citation, and a census entry that has gone dead.
+3. **Nothing dropped out of the walk** — the headings the tool declines to read as definitions, the
+   phrases it declines to read as citations, and the files it cannot decode are each *counted*
+   rather than silently omitted (`docs/agents/measuring.md`'s rule that a filter in the walk
+   becomes a silence in the output).
+
+The sharpest test here is `test_case_is_not_the_axis`. The recorded diagnosis for the 73-against-80
+disagreement is case, so the assertion is that folding the case of the whole file changes **no**
+number this tool prints — which is only true because nothing is keyed by an ordinal's spelling.
+"""
+from __future__ import annotations
+
+import dataclasses
+import pathlib
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import caution_numbers as cnum                                    # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(scope="module")
+def audit() -> cnum.Audit:
+    return cnum.audit()
+
+
+# --------------------------------------------------- 1. the tree agrees with itself
+def test_the_check_is_green_and_the_census_is_why(audit: cnum.Audit):
+    """Every duplicate, gap and dangling citation is admitted with a reason beside it.
+
+    The message is the report, because *"caution_numbers failed"* would send the next person to
+    read this test rather than the sentence that dangles.
+    """
+    assert not cnum.findings(audit), "\n" + cnum.report(audit)
+
+
+def test_the_censuses_are_alive(audit: cnum.Audit):
+    """A census entry that no longer describes the file is the defect one level up.
+
+    `command_survey.MECHANISM_NAMES` had both of its ratchets fire on one commit, which is the
+    precedent: a paid mechanism could not be quietly kept and a new one could not be quietly
+    introduced. Same here, and the direction that matters is the one nobody remembers to check.
+    """
+    assert set(audit.duplicates) == set(cnum.KNOWN_DUPLICATES)
+    assert set(audit.gaps) == set(cnum.KNOWN_GAPS)
+    assert set(audit.unresolvable) == set(cnum.CITED_GAPS)
+    for ordinal, admitted in cnum.CITED_GAPS.items():
+        assert len(audit.unresolvable[ordinal]) == admitted, (
+            f"the {ordinal} caution is cited {len(audit.unresolvable[ordinal])} times and "
+            f"CITED_GAPS admits {admitted}")
+
+
+def test_every_figure_this_tool_writes_down_is_its_own_output(audit: cnum.Audit):
+    """`CONTEXT.md`'s hundred-and-first caution, applied to the tool that serves it.
+
+    Both directions. A pinned value that has moved is caught by `--check`; a pinned value whose
+    sentence has gone is caught here, because a pin nobody has to edit when the prose changes is a
+    count nothing reads wearing a different hat.
+
+    **The pin is the phrase, not the number**, which is #152's exception applied to this file: a
+    bare `str(value) in docstring` passes for the wrong reason, and did — `88` was satisfied by the
+    `caution #88` two sections away, so the pin was green while the docstring said nothing about 88
+    distinct ordinals at all. A claim naming a value *inside its own sentence* carries its own
+    oracle; a loose number in a long docstring does not.
+    """
+    prose = re.sub(r"\s+", " ", cnum.__doc__ or "")
+    for name, claim in cnum.CLAIMS.items():
+        live = claim["of"](audit)
+        assert live == claim["value"], (
+            f"{name} ({claim['says']}) is {live}, pinned {claim['value']}")
+        assert str(claim["value"]) in claim["in_prose"], f"{name}'s phrase omits its own number"
+        assert claim["in_prose"] in prose, (
+            f"{name} is pinned at {claim['value']} and the docstring no longer says "
+            f"*{claim['in_prose']}* — delete the pin or restore the sentence")
+
+
+def test_the_three_frames_account_for_every_definition(audit: cnum.Audit):
+    """No definition uses a frame the docstring does not name.
+
+    This is the assertion the ticket's *"both heading spellings"* would have failed: the spaced
+    `**One hundred and Nth:` frame holds every caution from the hundredth on, and a reader who
+    trusted a two-frame spec would have counted 85 and stopped at the ninety-ninth.
+    """
+    lowercase = [d for d in audit.definitions if d.spelling.islower()]
+    spaced = [d for d in audit.definitions if " " in d.spelling]
+    bare = [d for d in audit.definitions if not d.spelling.islower() and " " not in d.spelling]
+    assert len(lowercase) + len(spaced) + len(bare) == len(audit.definitions)
+    assert lowercase and spaced and bare, "a frame has emptied out; the docstring names three"
+    assert max(d.ordinal for d in spaced) == audit.span[1], (
+        "the highest caution is no longer in the spaced frame — check which frame a new one used")
+
+
+def test_the_gaps_are_reserved_and_next_is_the_only_free_ordinal(audit: cnum.Audit):
+    """`--next` answers with one number, and it is not one of the gaps.
+
+    Five of the ten gaps are cited — `CITED_GAPS` has the counts — so filling one would retarget
+    those citations onto a caution that has nothing to do with what they describe. A dangling
+    pointer is loud; one that resolves to the wrong thing is not.
+    """
+    assert audit.next_ordinal == audit.span[1] + 1
+    assert audit.next_ordinal not in audit.gaps
+    assert set(cnum.CITED_GAPS) <= set(audit.gaps)
+    assert all(cnum.KNOWN_GAPS[g] for g in audit.gaps), (
+        "a reserved ordinal with no reason beside it")
+
+
+def test_every_ambiguous_citation_names_a_known_duplicate(audit: cnum.Audit):
+    """The renumber job's oracle has to be complete, or it is not an oracle.
+
+    #159 rules renumbering the 80-83 block out of scope and asks this tool to be what tells anybody
+    doing it whether they succeeded. That only holds if every citation the renumber must revisit is
+    on this list — so the list is asserted to be exactly the citations of the duplicated ordinals.
+    """
+    assert set(audit.ambiguous) <= set(cnum.KNOWN_DUPLICATES)
+    on_the_list = {(c.path, c.line) for cs in audit.ambiguous.values() for c in cs}
+    dupes = set(cnum.KNOWN_DUPLICATES)
+    assert on_the_list == {(c.path, c.line) for c in audit.citations if c.ordinal in dupes}
+
+
+# --------------------------------------------------- 2. the instrument works
+@pytest.mark.parametrize("phrase,expected", [
+    ("Ninth", 9),                              # the bare capitalised frame's first
+    ("Twelfth", 12),
+    ("Twenty-first", 21),
+    ("eighty-sixth", 86),                      # `**The Nth caution:`, lowercase
+    ("ninetieth", 90),
+    ("Ninety-ninth", 99),
+    ("One hundredth", 100),                    # the spaced frame
+    ("One hundred and first", 101),
+    ("One hundred and sixth", 106),
+    ("hundred-and-sixth", 106),                # the same ordinal, hyphenated, as prose spells it
+    ("The sixteenth", 16),                     # the article is peeled by the frame, not the parser
+    ("Eightieth", 80),                         # and its lowercase twin parses to the same value
+    ("eightieth", 80),
+])
+def test_the_parser_reads_every_spelling_the_file_uses(phrase: str, expected: int):
+    assert cnum.parse_ordinal(phrase) == expected
+
+
+@pytest.mark.parametrize("phrase", ["So the habit is", "And the honest half", "hundred", "one",
+                                    "the", "third instance answers a second question", "Sample",
+                                    "twenty", "ninety", "One hundred hundredth"])
+def test_the_parser_refuses_what_is_not_one_ordinal(phrase: str):
+    """The last three were added by the mutation pass, and each is a real distinction.
+
+    `twenty` and `ninety` are in `_PREFIX` and not in `_STANDALONE` on purpose: *the twentieth
+    caution* is English and the same phrase without its `-eth` is not, so a tens word standing
+    alone is not an ordinal.
+    And `One hundred hundredth` is the guard that stops a base of 100 from being added to a
+    value of 100 — the answer would be 200, which is worse than a refusal.
+    """
+    assert cnum.parse_ordinal(phrase) is None
+
+
+def test_the_conjoined_citation_yields_two_ordinals_and_the_plural_is_why_it_hid():
+    """*"`CONTEXT.md`'s twelfth and forty-second cautions"* is two readers, not one.
+
+    Four sites in the tree spell it this way, and the word is **plural**. A pattern anchored on
+    `caution\\b` misses them outright — this tool's own first draft did, and reported 392 citations
+    where there are 400 — and one anchored on a bare `caution` sees only the second ordinal. Both
+    readings are wrong in different directions, which is why the plural is asserted here and not
+    left to the tree.
+    """
+    assert cnum.parse_ordinals("twelfth and forty-second") == [12, 42]
+    assert cnum.parse_ordinals("twenty-sixth and twenty-eighth") == [26, 28]
+    assert cnum.parse_ordinals("One hundred and first") == [101], "the joiner is inside this one"
+    assert cnum.parse_ordinals("second and Fiji") == []
+
+    planted = REPO / "docs" / "wayfinder" / "duplicate.md"          # a real conjoined site
+    a = cnum.audit([str(planted.relative_to(REPO)).replace("\\", "/")])
+    conjoined = [c for c in a.citations if c.form == "conjoined"]
+    assert sorted(c.ordinal for c in conjoined) == [12, 42]
+
+
+def test_the_definition_reader_is_line_anchored_and_reads_a_blockquote():
+    """The numbering note's own corrections are quoted, and a correction can define a caution.
+
+    The `>` prefix is therefore part of the frame. And the anchor is the start of a line, because
+    every reference in this file's prose — *"the sixteenth caution says"* — would otherwise be read
+    as a definition.
+    """
+    text = ("**Ninth: a definition.**\n"
+            "> **The tenth caution: quoted, and still a definition.**\n"
+            "The eleventh caution says something, which is a reference and not a heading.\n"
+            "**One hundred and twelfth: the spaced frame.**\n"
+            "**So the habit is: not an ordinal at all.**\n")
+    defs, rejected = cnum.definitions(text)
+    assert [d.ordinal for d in defs] == [9, 10, 112]
+    assert [phrase for _line, phrase in rejected] == ["So the habit is"]
+
+
+def _planted(a: cnum.Audit, **changes) -> cnum.Audit:
+    return dataclasses.replace(a, **changes)
+
+
+def test_a_new_duplicate_is_a_finding(audit: cnum.Audit):
+    extra = cnum.Definition(95, "Ninety-fifth", 9999)
+    problems = cnum.findings(_planted(audit, definitions=audit.definitions + [extra]))
+    assert any("NEW DUPLICATE: 95" in p for p in problems)
+    assert any(f"{audit.next_ordinal} is next" in p for p in problems), (
+        "the finding has to say where to go instead")
+
+
+def test_a_new_gap_is_a_finding(audit: cnum.Audit):
+    kept = [d for d in audit.definitions if d.ordinal != 95]
+    problems = cnum.findings(_planted(audit, definitions=kept))
+    assert any("NEW GAP: nothing defines 95" in p for p in problems)
+
+
+def test_a_new_dangling_citation_is_a_finding(audit: cnum.Audit):
+    planted = cnum.Citation(38, "docs/invented.md", 1, "thirty-eighth", "words")
+    kept = [d for d in audit.definitions if d.ordinal != 38]
+    problems = cnum.findings(_planted(audit, definitions=kept,
+                                      citations=audit.citations + [planted]))
+    assert any("CITATION TO NOTHING" in p and "38" in p for p in problems)
+
+
+def test_a_citation_count_that_moves_is_a_finding(audit: cnum.Audit):
+    planted = cnum.Citation(39, "docs/invented.md", 1, "thirty-ninth", "words")
+    problems = cnum.findings(_planted(audit, citations=audit.citations + [planted]))
+    assert any("CITATION COUNT MOVED" in p and "39 is cited 24" in p for p in problems)
+
+
+def test_a_dead_census_entry_is_a_finding_too(audit: cnum.Audit):
+    """The direction a ratchet usually forgets: the file was fixed and the list was not."""
+    filled = audit.definitions + [cnum.Definition(39, "Thirty-ninth", 9999)]
+    problems = cnum.findings(_planted(audit, definitions=filled))
+    assert any("DEAD CENSUS" in p and "KNOWN_GAPS still reserves 39" in p for p in problems)
+    assert any("23 citation(s) of it now" in p for p in problems), (
+        "filling a reserved ordinal has to warn about what its citations start resolving to")
+
+    deduped = [d for d in audit.definitions if not (d.ordinal == 80 and d.spelling.islower())]
+    problems = cnum.findings(_planted(audit, definitions=deduped))
+    assert any("DEAD CENSUS" in p and "KNOWN_DUPLICATES still admits 80" in p for p in problems)
+
+
+def test_a_moved_claim_is_a_finding(audit: cnum.Audit, monkeypatch: pytest.MonkeyPatch):
+    """Added by the mutation pass, and it was the only real hole it found in the ratchets.
+
+    `test_every_figure_this_tool_writes_down_is_its_own_output` reads `CLAIMS` directly, so
+    deleting the `CLAIM MOVED` branch from `findings()` left the suite green — `--check` would
+    have stopped reporting a stale docstring while the test that reads the same table kept
+    passing. Two readers of one table is not two checks of it.
+    """
+    moved = dict(cnum.CLAIMS)
+    moved["definitions"] = {**moved["definitions"], "value": moved["definitions"]["value"] + 1}
+    monkeypatch.setattr(cnum, "CLAIMS", moved)
+    problems = cnum.findings(audit)
+    assert any("CLAIM MOVED: definitions" in p for p in problems)
+    assert any("Correct both, or delete the sentence" in p for p in problems)
+
+
+def test_a_forward_citation_is_a_finding(audit: cnum.Audit):
+    planted = cnum.Citation(199, "docs/invented.md", 1, "hundred and ninety-ninth", "words")
+    problems = cnum.findings(_planted(audit, citations=audit.citations + [planted]))
+    assert any("FORWARD CITATION" in p for p in problems)
+
+
+def test_case_is_not_the_axis(audit: cnum.Audit):
+    """Fold the case of the whole file and not one number moves.
+
+    The recorded diagnosis for the 73-against-80 disagreement is that a parser lowercased before
+    matching. That is true and it is half of it: the defect is a set **keyed by the ordinal's
+    spelling**, and case was only the spelling difference that happened to be there. Nothing here
+    is keyed by spelling, so this holds — and it is the property that makes the count reproducible
+    rather than the case-sensitivity the ticket asked for.
+    """
+    text = (REPO / "CONTEXT.md").read_text(encoding="utf-8")
+    for fold in (str.lower, str.upper):
+        defs, _rejected = cnum.definitions(fold(text))
+        assert len(defs) == len(audit.definitions)
+        assert sorted(d.ordinal for d in defs) == sorted(d.ordinal for d in audit.definitions)
+
+
+# --------------------------------------------------- 3. nothing dropped out of the walk
+def test_every_heading_the_tool_declines_is_counted_and_none_of_them_is_an_ordinal(
+        audit: cnum.Audit):
+    """A dropped candidate must be a number in the output, not an omission.
+
+    And the stronger half: each rejected heading is re-offered to the parser here, so a definition
+    the frame reads and the parser refuses cannot hide inside the rejected pile.
+    """
+    assert audit.rejected, "no heading was rejected at all — has the frame stopped matching?"
+    for line, phrase in audit.rejected:
+        assert cnum.parse_ordinal(phrase) is None, f"CONTEXT.md:{line} `{phrase}` is an ordinal"
+
+
+def test_every_phrase_the_citation_reader_declines_is_counted_and_is_not_a_citation(
+        audit: cnum.Audit):
+    for phrase in audit.unparsed:
+        assert cnum.parse_ordinals(phrase) == [], f"`{phrase}` resolves and was counted as noise"
+    assert set(audit.unparsed) <= {"the", "one", "and the"}, (
+        f"a new shape of unresolvable phrase: {sorted(set(audit.unparsed))} — read it before "
+        f"widening this set, because a phrase counted as noise is a reader nobody sees")
+
+
+def test_the_files_that_will_not_decode_are_reported_rather_than_dropped(audit: cnum.Audit):
+    """Binary assets, and the count is in the report.
+
+    `claim_audit` reads three suffixes and measured that as enough for a *claim*; the numbering's
+    readers are wherever somebody wrote a sentence, including one inside a committed `.tsv`, so
+    this walk has no suffix filter and the undecodable files are a number instead of a silence.
+    """
+    assert audit.files_read > 500, (
+        f"only {audit.files_read} files read — is `git ls-files` working?")
+    assert audit.undecodable, "no binary asset failed to decode — is the walk still unfiltered?"
+    assert f"{len(audit.undecodable)} tracked file(s) would not decode" in cnum.report(audit)
+    assert all(not (REPO / rel).suffix == ".md" for rel in audit.undecodable)
+
+
+def test_the_ticket_form_is_counted_and_never_resolved(audit: cnum.Audit):
+    """`cautions #88` names the ticket that produced a caution, which is the other namespace.
+
+    It is one site, and it is the file's own early convention read back out: the unnumbered
+    cautions carry a `(#N)` tag and three of the five dangling ordinals have one. Resolving it
+    would mean deciding which namespace the writer meant, so the tool counts it and stops.
+    """
+    assert audit.ticket_form
+    for path, _line, verbatim in audit.ticket_form:
+        assert "#" in verbatim
+        assert not any(c.path == path and c.verbatim == verbatim for c in audit.citations)
+    assert "name a ticket instead" in cnum.report(audit)
