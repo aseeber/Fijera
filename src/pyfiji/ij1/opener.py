@@ -93,13 +93,24 @@ NOT TRANSCRIBED
 ===============
 
 The other 17 formats and `HandleExtraFileTypes`; the density-calibration function
-(`cf`/`c0..c4`, which needs `Calibration.setFunction` to mean something and no file
-in evidence carries); `order=zct` shuffling; the five ROI subtypes `roi_decoder`
+(`cf`/`c0..c4`, which no file in evidence carries); `order=zct` shuffling; the five ROI
+subtypes `roi_decoder`
 refuses by name, whose bounds ij1 recomputes after decoding (#54 — this list used to
 say ROI decoding whole, and to price it at a "700-line class" that is 603 lines);
-`checkForCalibrationConflict`, which shows a `GenericDialog` PyFiji has not got;
+`checkForCalibrationConflict`, whose dialog nothing here wires up;
 and `Prefs.convertToMicrons`, whose two branches rewrite `cm` to `um` below a
 threshold and cannot fire on any unit in evidence.
+
+**Two reasons were struck from that list by #153, both of them mechanisms that had since
+been built.** ~~*"which needs `Calibration.setFunction` to mean something"*~~ — `set_function`
+landed six days after this paragraph was written, so the reason left standing is the one that
+is still true: no file in evidence carries the coefficients. And ~~*"shows a `GenericDialog`
+PyFiji has not got"*~~ — [#37](https://github.com/aseeber/PyFiji/issues/37) built it the day
+before. That is the **fifth** copy of the same false sentence about `GenericDialog`; the other
+four were in `animator.py`, `calibration.py`, `ui/stack_window.py` and
+`tests/test_stack_window.py`, and `tools/claim_audit.py`'s row gate found those and not this
+one, because *"shows"* is not a verb it reads. Naming a class as absent is a claim; naming it
+as unwired is a fact about this file.
 
 Two ij1 defects met on the way and deliberately **not** reproduced, each for a
 stated reason rather than by omission:

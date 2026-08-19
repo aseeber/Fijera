@@ -22,12 +22,20 @@ its kernel is not this kernel, its edge rule is not this edge rule, and it does 
 accumulate in float32. The `door` group of the reference is what turns that from a source
 reading into an assertion — five entry points, one answer.
 
-**The row itself still refuses.** `GaussianBlur implements ExtendedPlugInFilter`, so a
-click needs `PlugInFilterRunner` and, behind it, the non-blocking `GenericDialog` with a
-preview checkbox. `executer.MECHANISM_GAPS` carries the label for exactly that reason:
-the class is here, so `NotBuilt`'s *"ij1 answers this row with
-ij.plugin.filter.GaussianBlur"* would send a reader looking for something that already
-exists.
+**The row runs, and one arm of it is named.** `GaussianBlur implements
+ExtendedPlugInFilter`, so a click goes through `PlugInFilterRunner` — built at #106 — and
+`showDialog`'s `GUI.newNonBlockingDialog` resolves to the plain `GenericDialog` this repo
+has had since #86, which [#145](https://github.com/aseeber/PyFiji/issues/145) measured
+rather than assumed. What the row still refuses is `IJ.setupDialog`, and only with a stack
+in front of it; `MENU_ROWS` below carries the whole of that reasoning.
+
+~~*"The row itself still refuses ... `executer.MECHANISM_GAPS` carries the label"*~~ until
+#153. Three false sentences at `:25-30`, and **the file's own correction was already at
+`:1057`**, in the `#:` block above `MENU_ROWS` — a thousand lines down, and the same file.
+That is the shape this docstring is now the specimen for: `MECHANISM_GAPS`
+is the live answer, a second copy of it is prose, and the two moved apart at #145 without
+anything going red. `tools/claim_audit.py`'s row gate is what goes red now, and it found
+this sentence through `MENU_ROWS` rather than through any label the sentence names.
 
 FLOAT32 IS THE WHOLE OF THE FIDELITY PROBLEM
 ============================================

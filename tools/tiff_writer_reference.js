@@ -529,14 +529,23 @@ var SPECIMENS = [
      why: "a 3-channel 16-bit composite labelled Red/Green/Blue is RGB48, whose interleaved writer takes its three planes from the stack — and TiffEncoder divides fi.nImages by 3 in its constructor"}
 ];
 
-// The one specimen PyFiji is expected to REFUSE, kept in its own group so a gap can
-// never be mistaken for a pass. `fi.roi = RoiEncoder.saveAsByteArray(imp.getRoi())`
-// (`FileSaver.java:117`) needs `ij.io.RoiEncoder`, which this repo has only the
-// reading half of (`ij1/roi_decoder.py`, #60). Recorded rather than skipped so the
-// gap has bytes, a size and a metadata layout the day somebody closes it.
+// The specimen that was expected to REFUSE, kept in its own group so a gap could never be
+// mistaken for a pass. `fi.roi = RoiEncoder.saveAsByteArray(imp.getRoi())`
+// (`FileSaver.java:117`) wanted `ij.io.RoiEncoder`, which this repo had only the reading
+// half of (`ij1/roi_decoder.py`, #60). Recorded rather than skipped so the gap had bytes,
+// a size and a metadata layout the day somebody closed it — and #123 did.
+//
+// **The gap is closed and the group name is not renamed**, which `tools/tiff_writer_survey.py`
+// explains where it matters: these two rows are `tools/roi_encoder_survey.py`'s independent
+// witness, looked up by this group name, and they are compared like every other row now.
+// (~~"the one specimen PyFiji is expected to REFUSE ... has only the reading half"~~ until
+// #153, which found it in the generator while the survey that reads it had said so since
+// #123. The `note` column of the committed reference still carries the old sentence twice;
+// it is a record of what was measured and is deliberately not retyped — `claim_audit`
+// reads no `.tsv` for exactly that reason, and that exclusion is measured, not assumed.)
 var GAP_SPECIMENS = [
     {name: "withroi", kind: "8", w: W, h: H, roi: [1, 1, 3, 2],
-     why: "a rectangular ROI becomes the roi metadata type, through ij.io.RoiEncoder — PyFiji has the decoder and not the encoder"}
+     why: "a rectangular ROI becomes the roi metadata type, through ij.io.RoiEncoder — refused until #123 built ij1/roi_encoder.py, compared like any other row since"}
 ];
 
 // ---------------------------------------------------------------------------

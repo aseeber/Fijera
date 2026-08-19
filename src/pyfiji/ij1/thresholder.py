@@ -24,7 +24,7 @@ one:
                       -> apply_short_or_float_threshold     (specimen B, 16-bit)
 
 Everything else refuses by name: `convert_stack_to_binary` (the `Calculate threshold for each
-image` checkbox, which wants `AutoThresholder` and `setAutoThreshold`),
+image` checkbox, which wants `AutoThresholder.getThreshold` and `setAutoThreshold`),
 `update_color_thresholded_image` (the RGB arm), `auto_threshold`, `create_mask`,
 `item_state_changed`/`update_threshold` (the two dialog listeners), the `Create new stack`
 branch, and the legacy `Make Binary` dialog that only a *click on a single image* reaches.

@@ -59,7 +59,12 @@ _animation_rate: float | None = None
 
 #: `firstFrame`, `lastFrame`, `Animator.java:13` — 0 until `Animation Options...`
 #: sets them, and `startAnimation` treats out-of-range as "the whole stack" (`:91-92`).
-#: They stay 0 here because that dialog needs `GenericDialog`.
+#: They stay 0 here because `run`'s `options` branch raises (`:113-114`), which is the
+#: whole of what that row waits on. (~~*"that dialog needs `GenericDialog`"*~~ until #153:
+#: `GenericDialog` landed at [#37](https://github.com/aseeber/PyFiji/issues/37) and the
+#: dialog stopped being the gap that day. Three more copies of this sentence were in
+#: `calibration.py`, `ui/stack_window.py` and `tests/test_stack_window.py` — one of them
+#: eleven lines above an assertion that already named `Animator.run`.)
 _first_frame = _last_frame = 0
 
 

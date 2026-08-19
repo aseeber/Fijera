@@ -101,6 +101,69 @@ which is the shape #124 predicted was achievable and the shape `command_survey -
 already uses. `TRIAGE_CEILING` and `TRIAGE_ADMITS` below record the bound *and* what it
 currently admits, so a silent widening shows up in a diff.
 
+#153: THREE SUB-SHAPES, AND THE ONE THAT IS MECHANISABLE
+=======================================================
+[#153](https://github.com/aseeber/PyFiji/issues/153) restored five prose claims that were
+true when written and false when found, and asked whether the shape is checkable. It named
+three sub-shapes in falling order of hope. **The order was right and the middle one lands.**
+
+**1. A prose count beside a table that has a `len()` — refused, and the refusal is a
+measurement.** [#152](https://github.com/aseeber/PyFiji/issues/152) measured the loose form:
+132 comment blocks owning a sized collection, 710 numbers disagreeing with `len()`, 2 real.
+#153 asks for a tighter one — a number *within a few tokens of the table's name* — so it was
+measured at three widths over this tree, each a strict narrowing of the one above it:
+
+    within 40 chars of the name, in any file            198 sites   140 disagree
+    ... and in the file that defines the collection      52 sites    40 disagree   0 real
+    ... and inside the `#:` block that defines it        16 sites    13 disagree   0 real
+
+The two tighter rows were read line by line; **fifty-three disagreements, not one of them a
+defect.** Tightening the scope twelve-fold cuts the noise eleven-fold and moves the true
+positives from zero to zero, because the false positives are not distant — they are
+*adjacent*. `generic_dialog.PEER_ROW_HEIGHTS` disagrees with `len()` **on its own definition
+line** (`{10: 21, ...}`); `animator.BUILT_LABELS`' own block says *"clicks each one"*;
+`rgb_stack_merge.MENU_ROWS`' says *"`filters3d.MENU_ROWS`' five"*, which is a different
+module's collection of the same name; `simple_commands.NOT_TRANSCRIBED`' says *"the eleven
+sites"*, counting call sites and not entries. Locality is not the axis. The number's
+**noun** is, and no rule reads nouns — which is `fiji_hooks.py:137`'s union case from #152
+generalised, and #152's replacement stands: write *"read it off `len()`"* and stop, and where
+a number must be written pin it and check the sites (`tools/class_census.py`'s `CLAIMS`).
+
+So sub-shape 1 does not land, and #153's *"if it lands, point it at `OPEN_SAMPLES_GAPS`
+first"* is therefore unspent — correctly, because #152 answered that table by **deleting**
+the counts rather than checking them, and a pin is only worth authoring where a number must
+be written at all. Both those tables are in `executer.py` beside their own `len()`.
+
+**2. A comment naming the class a row refuses at — this lands, and the pivot is the row.**
+#153 proposed reading each module's own `NotTranscribed` messages and flagging a comment
+naming a class those messages do not. **That locality does not hold, and #143 is why**: it
+moved the reasoning out of `executer.py` and into the modules, and the live cluster this rule
+actually found is one row's claim in **five files** — `animator.py`, `calibration.py`,
+`opener.py`, `ui/stack_window.py` and `tests/test_stack_window.py` — only one of which raises
+anything at all. What holds is the rule above, with the **row** supplying its second half
+instead of the class:
+
+> A named row cannot need a mechanism unless a live refusal table says so.
+
+`WANT` is the widened verb, `rows_in_view` finds the row three ways — each a convention this
+repo already has rather than a guess about English — and `gapped_rows` is the oracle. Every
+step is derived: `MECHANISM_GAPS` is filled from the modules' own `MENU_GAPS` at registration
+time, so nothing here is edited when a gap opens or closes.
+
+**3. A superlative over a measured set — refused as prose, and the finding is that the
+superlative was never the false half.** *"the only one of the fifty-three that does
+anything"* has two halves and only one of them can go stale by counting. #143 already fixed
+the ordinal — it reads *"one of the two"* now, and two is what `is_built` says over the
+submenu. What was still wrong in three files was the **denominator**: `import-menu.tsv`'s 53
+rows are 49 items, three separators and one submenu, so *"of the fifty-three that do
+anything"* quantified over a set four of whose members were never eligible. That is the
+**third** instance of the same shape in two tickets — #152 found `469` to be 468 classes plus
+a module descriptor, and its own first query read 427 rows where the document said 436
+because `kind == "item"` dropped nine checkbox leaves. **A count is also a claim about the
+population it counted over, and that is the half nobody writes down.** No rule proposed here
+can read a denominator out of English, and a rule that could would still need to be told
+which set the sentence meant.
+
 WHAT THIS CANNOT SEE, SAID OUT LOUD
 ===================================
 **One of #96's three false statements does not land in the gate**, and it is not a gap that
@@ -119,6 +182,54 @@ for, not an oversight, and the report says so every run.
 
 **It reads the tree, not the history.** A claim that was true when written and is false now
 is caught; a claim that was never true is caught only if it names a built class.
+
+**The widened rule's own residue, counted.** In its loosest first form — articles and
+possessives allowed, `asks for` in the verb list — `WANT` reached 137 sites and **25 passed
+the class filters**. All 25 were read by hand, and that read is where the two guards on
+`WANT` and the `CORRECTED` condition came from, so it is the measurement rather than a
+sample: **7 real defects and 18 in six shapes.**
+
+- **Names no row** (6). *"`rt=2` needs a `ResultsTable`"*, *"which needs
+  `ij.plugin.MacroInstaller` and an interpreter"*. The gate's whole precision is here: it
+  judges nothing it cannot attach to a row.
+- **A part of the class, not the class** (4). *"`CompositeImage`'s display modes"*,
+  *"`AutoThresholder`'s seventeen algorithms"*, *"`Opener.openURL`'s **cold** path"* — the
+  class/arm gap `MECHANISM_GAPS`' #95 narrowing is about, one level finer than
+  `transcribed_classes` answers. Three are excluded by the possessive; the fourth said
+  *"wants `AutoThresholder`"* with no possessive at all, and #153 **sharpened the sentence
+  instead of the rule** — it names `AutoThresholder.getThreshold` now, which
+  `refusing_functions` then answers correctly. That is the trade this file wants: a claim
+  that is answerable at the granularity it is written at.
+- **Standing under its own correction** (3). See `CORRECTED`. Two are findings documents with
+  a `>` addendum; the third corrects itself in the next line.
+- **Wrong subject** (2). `tools/*_reference.js` saying *"a `GenericDialog` **this script**
+  will not build"* — true of the jjs harness, which owes nothing.
+- **An instance, not a mechanism** (1). *"needs **an** `ImagePlus` for its calibration"* is
+  an argument at call time. Excluded by the indefinite article.
+- **A wrapped sentence boundary** (2). *"the two integers the mask needs"* ending a heading,
+  with the next paragraph's first backtick read as its object. `_joined` wraps on purpose —
+  two of the original five findings only exist wrapped — so this is the cost of that, not a
+  bug in it.
+
+**Five of the seven were gate findings and two were hand reads of that list.** The shipped
+regex, with both guards, reaches **90 sites** over this tree: 2 table rows, 1 named by a live
+table, 54 not an ij1 class name and 21 naming an untranscribed class, leaving **12 past the
+class filters** — 5 standing under their own correction, 7 naming no row, and none a finding,
+because #153 fixed them. Three of those twelve are *in this file*, quoting the examples
+above, which is the fifteen-findings note at `_DEFER` holding for a third time.
+
+**And the verb is where the residue really is.** `image_math.py`'s docstring carried three
+sentences #145 made false and the gate did not see them, because it says *"a click goes
+through `PlugInFilterRunner`"* and this rule reads *"wants"* and *"needs"*. What found it was
+`docs/wayfinder/image-math.md`'s copy of the same claim, which does say *"needs"* — so the
+finding arrived, one file away, in the direction that is useful. Widening to *"goes through"*
+was measured and refused: it is how this repo describes **ij1's** control flow, which is
+description and not owed work, the same reason the deferral rule below is triaged and not
+gated. Two more of #153's defects came the same way — `opener.py`'s *"shows a `GenericDialog`
+PyFiji has not got"* and `tiff_writer_reference.js`'s *"is expected to REFUSE"* — both read by
+hand off this residue list. **The rule is unusable as a gate at those verbs and was productive
+as a one-off sweep**, which is [#152]'s split arriving a second time and is worth stating
+rather than glossing.
 """
 from __future__ import annotations
 
@@ -149,9 +260,46 @@ _OPEN_ON = "is open" + " on"
 #: every one of #96's seven and must pass. An optional article, because a row is written
 #: as waiting both on a mechanism and on *a* mechanism — and the backtick is required so
 #: that ordinary prose about waiting is not read as a claim about a class.
+#:
+#: **No possessive, added by #153 and measured on that ticket's own corrected text.** *"refuses
+#: at `Animator.run`'s `options` branch"* is true and this rule called it false: the object of
+#: the sentence is a **branch**, and `transcribed_classes` answers for classes and
+#: `refusing_functions` for whole functions. Nothing here can see inside one. It is the same
+#: narrowing `WANT` below carries for the same reason, so the two now agree on granularity.
 CLAIM = re.compile(
     r"\b(?:wait|waits|waiting|refuses|refusing)\s+(?:on|at)\s+"
-    r"(?:a\s+|an\s+|the\s+)?`([^`\n]{2,60})`")
+    r"(?:a\s+|an\s+|the\s+)?`([^`'\n]{2,60})`(?!')")
+
+#: The verb `CLAIM` does not have, and the one this repo actually writes refusals with.
+#: `wants`/`needs` matches **137** sites against `CLAIM`'s thirty, and #153's own specimen
+#: is one of them — *"the same `ImagePlus` chosen twice wants `ij.plugin.Duplicator`"*,
+#: invisible to `CLAIM` because there is no `on` or `at` after the verb.
+#:
+#: **No indefinite article, and no possessive**, both measured rather than assumed. The
+#: widened verb reaches 25 sites that pass this file's other two filters, and every one of
+#: the three the row gate below cannot exclude is one of these two shapes: *"needs **an**
+#: `ImagePlus` for its calibration"* is an argument at call time and not a mechanism, and
+#: *"`CompositeImage`'s display modes"* asks for a **part** of a class that
+#: `transcribed_classes` can only answer for whole. So they are excluded here, where the
+#: reason is one clause each, rather than in an allowlist where it would be a name.
+WANT = re.compile(
+    r"\b(?:want|wants|wanting|need|needs|needing)\s+(?:the\s+)?`([^`'\n]{2,60})`(?!')")
+
+#: How far from the verb a backticked menu label still names the row the claim is about.
+#: 300 characters is about four wrapped lines of comment, and it is the measured span of
+#: #153's live cluster rather than a round number: the widest gap between label and verb
+#: is `animator.py`'s two lines, and widening it to a whole docstring starts collecting
+#: the labels a module merely mentions — which is how `transcribed_classes` would have
+#: gone wrong for the same reason (see its *"only the module named after it"* rule).
+ROW_WINDOW = 300
+
+#: The pre-#143 idiom, and the reason it is worth a second source: a comment block sitting
+#: directly above the `register(...)` call for the row it describes. **All five of #153's
+#: specimens have this shape and no other** — they were all in `_register_builtins`, which
+#: is exactly the arrangement [#143](https://github.com/aseeber/PyFiji/issues/143) moved
+#: apart. Kept because the specimens are the historical text and a check that cannot read
+#: them is a check tested against nothing.
+REGISTER = re.compile(r'^\s*register\(\s*"([^"]*)"')
 
 #: Deferral framing no offline rule can resolve — the triage list, not the gate. Each
 #: entry is `(idiom, pattern)`; see the docstring for the 74-sentence measurement that
@@ -230,9 +378,16 @@ class Site:
 
 @dataclasses.dataclass(frozen=True)
 class Finding(Site):
-    """A sentence the tree contradicts. `module` is the file that makes it false."""
+    """A sentence the tree contradicts. `module` is the file that makes it false.
+
+    `rows` and `via` are empty for a `CLAIM` finding, where the class alone settles it, and
+    filled for a `WANT` finding, where the row does — so the report can say *which* row and
+    *which* convention identified it, and a reader can disagree with that step on its own.
+    """
     target: str
     module: str
+    rows: tuple[str, ...] = ()
+    via: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -317,7 +472,42 @@ def transcribes(cls: str, method: str | None) -> bool:
     if method is None:
         return True
     body = (SRC / module).read_text(encoding="utf-8")
-    return re.search(rf"^\s*def\s+{re.escape(_snake(method))}\b", body, re.M) is not None
+    if re.search(rf"^\s*def\s+{re.escape(_snake(method))}\b", body, re.M) is None:
+        return False
+    return _snake(method) not in refusing_functions(module)
+
+
+@functools.lru_cache(maxsize=None)
+def refusing_functions(module: str) -> frozenset[str]:
+    """The functions in a module whose whole body is a refusal — a `def` that is an address.
+
+    **A `def` is not a transcription when all it does is raise**, and this repo writes that
+    deliberately: `auto_thresholder.get_threshold` exists so *"that a citation into
+    `AutoThresholder` lands somewhere true, and so that the mechanism a threshold row waits
+    on has one address"*. Without this, `transcribes` reads the `def` and credits seventeen
+    histogram algorithms nobody wrote — which is the *"names transcribed, arithmetic
+    refused"* asymmetry `auto_thresholder`'s docstring calls *"the module"*.
+
+    Measured on #153's widened verb: this is what lets *"wants `AutoThresholder`"* be
+    answered by naming the method it wants (`AutoThresholder.getThreshold`) rather than by
+    an exemption. The granularity lesson is `transcribes`' own, one level down — its
+    `TextRoi.updateBounds` case says a class can be transcribed with the method a row waits
+    on missing; this says the method can be there and still be the wait.
+    """
+    try:
+        tree = ast.parse((SRC / module).read_text(encoding="utf-8"))
+    except (SyntaxError, UnicodeDecodeError, OSError):
+        return frozenset()
+    bare: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        stmts = [s for s in node.body
+                 if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
+                         and isinstance(s.value.value, str))]
+        if len(stmts) == 1 and isinstance(stmts[0], ast.Raise):
+            bare.add(node.name)
+    return frozenset(bare)
 
 
 def live_mechanisms() -> set[str]:
@@ -329,6 +519,22 @@ def live_mechanisms() -> set[str]:
 
     The raw names go in beside the dotted ones — `MECHANISM_GAPS` says `ij.io.SaveDialog`
     and `file_saver.py`'s prose says `SaveDialog`, and those are the same mechanism.
+
+    **The last-dot split is skipped for a value with a space in it, added by #153.** That
+    split was written when every value was a dotted class name; #147 made twenty of the
+    twenty-one **sentences** (*"a modal message box for IJ.showMessage
+    (SimpleCommands.java:131-134)"*), so it was putting fourteen tokens like `java:131-134)`
+    into an *exemption* set — the direction where junk silences a finding rather than raising
+    one. A dotted class name has no space and a sentence does, so this needs no parsing.
+
+    It does **not** make the class names inside those sentences exempt, and that is a live
+    hole rather than a limitation: a true *"refuses at ResultsTable"* is still reported (the
+    backticks are dropped here on purpose — with them this paragraph is its own fourth
+    finding, which is the note at `_DEFER` holding again),
+    because `MECHANISM_GAPS`' value is prose and nothing can read a class out of prose
+    without guessing. The row gate covers it for a claim that names a row.
+    [#171](https://github.com/aseeber/PyFiji/issues/171) owns the question, which is whether
+    `MENU_GAPS` should carry a mechanism *and* a sentence rather than a sentence alone.
     """
     # Imported here and not at module scope: the path has to be set up first, and a
     # tool that fails to load because the package does not import is a tool that cannot
@@ -342,8 +548,158 @@ def live_mechanisms() -> set[str]:
     for table in (executer.MECHANISM_GAPS, executer.OPEN_SAMPLES_GAPS):
         for mechanism in table.values():
             live.add(mechanism)
-            live.add(mechanism.rsplit(".", 1)[-1])
+            if " " not in mechanism:
+                live.add(mechanism.rsplit(".", 1)[-1])
     return live
+
+
+@functools.lru_cache(maxsize=1)
+def registered_rows() -> frozenset[str]:
+    """Every menu label PyFiji registers, asked of the running package.
+
+    `executer.COMMANDS` is the whole surface — built rows, refusing rows and the ladder
+    alike — because the question here is *"does this sentence name a row"*, not *"does
+    that row work"*. The second question is `gapped_rows`', and asking them separately is
+    what keeps the gate from needing `tools/command_survey.py` and its inventory.
+    """
+    return frozenset(_executer().COMMANDS)
+
+
+@functools.lru_cache(maxsize=1)
+def gapped_rows() -> frozenset[str]:
+    """The rows a live refusal table says are waiting on a mechanism.
+
+    The keys of the same two tables `live_mechanisms` reads the values of, and the pair is
+    the whole of the row gate: **a named row cannot need a mechanism unless one of these
+    says so.** `MECHANISM_GAPS` is filled during registration from each command module's
+    own `MENU_GAPS` (`executer.ROW_DECLARATIONS`), so this is derived from the modules
+    rather than from a list here — which is what #143's de-funnelling bought and what a
+    copy of it would throw away.
+    """
+    ex = _executer()
+    return frozenset(ex.MECHANISM_GAPS) | frozenset(ex.OPEN_SAMPLES_GAPS)
+
+
+@functools.lru_cache(maxsize=1)
+def module_rows() -> dict[str, frozenset[str]]:
+    """Module stem → the labels that module declares, off `MENU_ROWS`.
+
+    **This is the source #153 exists for.** #143 moved each row's reasoning into the module
+    that owns the row, so from that ticket onward a claim about a row usually names no
+    label at all — it is simply *in* the file whose `MENU_ROWS` names one. `gaussian_blur`'s
+    docstring is the case: three false sentences about a mechanism, and the label
+    `Gaussian Blur...` is at `:1073`, a thousand lines below the sentence at `:25`.
+
+    Derived, not recorded, for the reason `transcribed_classes` is: a module that adds a row
+    tomorrow is covered without an edit here.
+
+    **`MENU_GAPS` is unioned in, and leaving it out was a measured mistake.** A module's
+    refusing rows are deliberately *outside* `MENU_ROWS` — `simple_commands` says so at its
+    own declaration: *"The rows that this class does not run are not in `MENU_ROWS` at all
+    — they are `MENU_GAPS`"*. Without the union, the eight sentences in that file that
+    discuss its twenty gaps read as a module with no gapped row, and the gate would judge
+    every one of them. With it, they exempt themselves, which is the right bias: this
+    file's whole thesis is that a false positive switches a check off and a false negative
+    only leaves it where it was.
+    """
+    out: dict[str, frozenset[str]] = {}
+    for mod in _executer().command_modules():
+        rows: set[str] = set()
+        for attr in ("MENU_ROWS", "MENU_GAPS"):
+            declared = getattr(mod, attr, None)
+            if isinstance(declared, (dict, tuple, list, set, frozenset)):
+                rows |= set(declared)
+        if rows:
+            out[mod.__name__.rsplit(".", 1)[-1]] = frozenset(rows)
+    return out
+
+
+def rows_in_view(path: pathlib.Path, lines: list[str], flat: str, start: int, end: int,
+                 lineno: int) -> tuple[frozenset[str], str]:
+    """Which registered rows this sentence is about, and which convention said so.
+
+    Three sources, in falling order of how directly the text names the row. Each is a
+    convention this repo already has, so none of them is a heuristic about English:
+
+    - **`label`** — a backticked menu label within `ROW_WINDOW` of the verb. The prose
+      idiom, and the one four of #153's five live findings use.
+    - **`register`** — the `register("...", ...)` call the comment block sits directly
+      above. The pre-#143 idiom, and the shape all five *specimens* have.
+    - **`MENU_ROWS`** — the enclosing command module's own declared rows. The post-#143
+      idiom, and the reason this ticket says *"the cost is about to multiply"*.
+
+    Returns an empty set when no source finds a row, which is the gate's whole precision:
+    a sentence that names no row is not judged here at all.
+    """
+    labels = registered_rows()
+    window = flat[max(0, start - ROW_WINDOW):end + ROW_WINDOW]
+    named = frozenset(l for l in re.findall(r"`([^`\n]{2,60})`", window) if l in labels)
+    if named:
+        return named, "label"
+
+    # The next code line below the comment block. Stopping at the first line that is
+    # neither blank nor comment nor docstring continuation, because a `register` call
+    # further down than that belongs to a different row.
+    for k in range(lineno - 1, min(len(lines), lineno + 30)):
+        hit = REGISTER.match(lines[k])
+        if hit:
+            return (frozenset({hit.group(1)}) if hit.group(1) in labels
+                    else frozenset()), "register"
+        stripped = lines[k].strip()
+        if stripped and not stripped.startswith(("#", '"', "'", "*", ">", ")")):
+            break
+
+    own = module_rows().get(path.stem, frozenset()) if path.suffix == ".py" else frozenset()
+    return (own & labels), "MENU_ROWS"
+
+
+#: This repo's *correction idiom*, and the reason the gate has to read it: a findings
+#: document is a **record of a moment**, so its stale paragraph is kept and an addendum is
+#: put above it. `docs/wayfinder/gaussian-blur.md` says so in as many words — *"Kept as
+#: written because the reasoning it records is the reasoning #145 corrected"* — and both it
+#: and `docs/wayfinder/image-math.md` were findings of the row gate's first run, which is
+#: how this condition got measured rather than guessed. **A check that demanded those be
+#: current would be demanding the record be destroyed.** Three markers, all live in the
+#: tree: a `>` blockquote (`gaussian-blur.md`), a `~~…~~` strike (ADR 0007 since #152), and
+#: a parenthesis naming the ticket (`filters3d.md`). A ticket number is required in all
+#: three, so an ordinary quotation is not an exemption.
+CORRECTED = re.compile(r"^\s*(?:>|.*~~)")
+CORRECTED_LOOKBACK = 8
+
+
+def corrected_above(lines: list[str], lineno: int) -> bool:
+    """Is this claim standing under an addendum, or inside one, that names a newer ticket?
+
+    (*"names a lat" "er ticket"* is what this line said first, and it put a thirty-fourth
+    candidate in the triage pane against a ceiling of 52 that summed to 52. That is this
+    file's own fifteen-findings note arriving for the third time, so the word is changed
+    rather than spelled in halves: `_DEFER`'s split is for the pattern, not for prose.)
+
+    Raw lines rather than the joined text, because `_joined` strips the `>` that is the
+    whole signal — the same reason the table-row exclusion above reads `source` and not
+    `flat`.
+
+    **The claim's own line is checked too, and that is not a convenience.** A strike quotes
+    the sentence it retires — ADR 0007's `~~"~40"~~` is the house form — so a correction
+    written in this repo's own style *contains* the false claim verbatim. Every one of #153's
+    own four fixes tripped the gate on its own strike before this line existed, which is as
+    clean a demonstration as the condition could ask for: the alternative is a correction
+    idiom that may not quote what it corrects.
+    """
+    for k in range(max(0, lineno - 1 - CORRECTED_LOOKBACK), lineno):
+        line = lines[k]
+        if CORRECTED.match(line) and re.search(r"#\d{1,4}", line):
+            return True
+    return False
+
+
+def _executer():
+    """`pyfiji.ij1.executer`, with the path set up. See `live_mechanisms`' own note."""
+    src = str(REPO / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from pyfiji.ij1 import executer
+    return executer
 
 
 def _split_target(target: str) -> tuple[str, str | None] | None:
@@ -452,6 +808,32 @@ def audit(paths: list[pathlib.Path] | None = None) -> Audit:
             findings.append(Finding(path=path, lineno=lineno, line=source,
                                     target=target, module=transcribed_classes()[cls]))
 
+        # The widened verb, gated on the row rather than on the class. Same two filters as
+        # above and then one more, which is the whole of #153's answer: the claim has to
+        # name a row, and a live refusal table has to be silent about that row.
+        for match in WANT.finditer(flat):
+            lineno = owner[match.start()]
+            source = lines[lineno - 1]
+            if source.lstrip().startswith("|"):
+                continue
+            target = match.group(1)
+            if target in live:
+                continue
+            split = _split_target(target)
+            if split is None:
+                continue
+            cls, method = split
+            if not transcribes(cls, method):
+                continue
+            if corrected_above(lines, lineno):
+                continue
+            rows, via = rows_in_view(path, lines, flat, match.start(), match.end(), lineno)
+            if not rows or rows & gapped_rows():
+                continue
+            findings.append(Finding(path=path, lineno=lineno, line=source, target=target,
+                                    module=transcribed_classes()[cls],
+                                    rows=tuple(sorted(rows)), via=via))
+
         for n, line in enumerate(lines, 1):
             for idiom, pattern in TRIAGE:
                 if pattern.search(line):
@@ -477,6 +859,11 @@ def report(result: Audit) -> str:
             out.append(f"  {f.where()}  claims a wait on `{f.target}`")
             out.append(f"      but {f.module} transcribes it, and no live refusal table "
                        f"names it")
+            if f.rows:
+                shown = ", ".join(f"'{r}'" for r in f.rows[:3])
+                more = f" (+{len(f.rows) - 3})" if len(f.rows) > 3 else ""
+                out.append(f"      the row is {shown}{more}, found by {f.via} — and "
+                           f"MECHANISM_GAPS does not carry it")
             out.append(f"      {f.line.strip()[:110]}")
         out.append("  Fix by re-pointing the claim at what the row waits on now — or, "
                    "usually better,\n  by deleting the restatement: "

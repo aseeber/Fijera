@@ -2,8 +2,11 @@
 
 `Menus.java` registers it as `ij.plugin.RGBStackMerge` with no argument, so this is a
 `PlugIn` and ADR 0008's command protocol fits: **no `PlugInFilterRunner` is needed**,
-unlike `Find Maxima...`, `Tiff...` and `Gaussian Blur...`, whose arithmetic is also built
-and whose rows all still refuse (`executer.MECHANISM_GAPS`).
+unlike `Find Maxima...`, `Save As ▸ Tiff...` and `Gaussian Blur...`, whose arithmetic is
+also built. (~~*"and whose rows all still refuse"*~~ until #153: the second copy of
+`filters3d.py`'s sentence, false since #106 built the runner and #145 lifted the two
+dialogs. Only `Save As ▸ Tiff...` still refuses, and `executer.MECHANISM_GAPS` is where to
+read that rather than here.)
 
 Read `docs/wayfinder/rgb-stack-merge.md` before changing anything here. 102 rows of
 ij1 1.54p were measured before a line of this was written, and five behaviours a reading

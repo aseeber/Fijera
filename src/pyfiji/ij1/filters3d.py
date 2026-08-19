@@ -15,8 +15,11 @@ THE ROW RUNS, AND THAT IS THE FIRST TIME FOR A `Process ▸ Filters` ROW
 
 `Filters3D implements PlugIn` and its `run(String arg)` is `IJ.getImage`, a
 `GenericDialog` with three numeric fields, and a call. No `PlugInFilter`, so no
-`PlugInFilterRunner` — which is what `Find Maxima...`, `Tiff...` and `Gaussian Blur...`
-all still wait on (`executer.MECHANISM_GAPS`). ADR 0008's protocol fits as it fits
+`PlugInFilterRunner`. (#153 struck ~~*"which is what `Find Maxima...`, `Tiff...` and
+`Gaussian Blur...` all still wait on"*~~: `PlugInFilterRunner` was built at #106 and of those
+three rows only `Save As ▸ Tiff...` still waits, at `ij.io.SaveDialog`. Read the live answer off
+`executer.MECHANISM_GAPS` — this sentence named the table and then restated it, which is
+the one thing the table's own comment asks nobody to do.) ADR 0008's protocol fits as it fits
 `Image Calculator...`, and these five rows are the first filters in PyFiji a click
 reaches end to end.
 
