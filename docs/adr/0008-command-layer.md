@@ -263,8 +263,10 @@ three modules had opted out of the hierarchy the rule is about.
 conversions, with a docstring about conversions, imported for the general case by 21 others;
 moving it re-points those plus `executer.py`'s two catch-by-identity sites, which is a refactor
 with its own review. And `executer.NotIj1` is **not** in this hierarchy and should not be — its
-base is `object`, because ADR 0018's three classes are promises a *row* makes and
-`NotTranscribed` is the exception all three raise.
+base is `object`, because ADR 0018's classes are promises a *row* makes and `NotTranscribed` is
+the exception all of them raise. (Three when this was written; four since
+[#151](https://github.com/aseeber/PyFiji/issues/151) added `NoFaithfulForm`, which is outside the
+hierarchy for the same reason and raises `NotTranscribed` like the rest.)
 
 ## Addendum, #118: the refusal has an address of its own
 

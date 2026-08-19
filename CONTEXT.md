@@ -119,11 +119,22 @@ passing the test with no PyFiji consumer, which none of the 26 is (ADR 0020's #9
 `docs/wayfinder/plugin-mechanisms.md`).
 
 **Refusal** — what a menu row answers a click with when PyFiji does not run it. There are
-**three**, and the axis is the *promise* the sentence makes rather than the shape of the
+**four**, and the axis is the *promise* the sentence makes rather than the shape of the
 row ([ADR 0018](docs/adr/0018-refusal-classes.md)): `NotBuilt` — wait for a ticket,
-`NotIj1` — stop waiting, `NeedsMechanism` — wait for a mechanism. All three raise
+`NotIj1` — stop waiting, `NeedsMechanism` — wait for a mechanism, `NoFaithfulForm` — stop
+waiting, and the class is ours. All four raise
 `NotTranscribed`, which `Executer.run` re-raises by identity so PyFiji's own shortfall is
 never filed as an ij1 exception report.
+
+**`NoFaithfulForm` is the fourth and the only one whose membership is *authored***
+([#151](https://github.com/aseeber/PyFiji/issues/151)). The other three are decided by a
+property something can be asked at run time; nothing PyFiji can check distinguishes
+`Help ▸ Update ImageJ...` from the other 435 ij1-backed leaves, so its population is
+`executer.NO_FAITHFUL_FORM` — a table an author writes, and therefore the one refusal whose
+population `command_survey --check` asserts in **both** directions. It is also the only
+refusal that **leaves the backlog**: `PARTITION` keeps it and `BACKLOG` does not, so the
+Destination reads *435 to build, 436 to answer*. `report_shortfall` gives it its own two
+sentences, because *"Not built yet"* would promise a ticket that is never coming.
 
 **That sentence was true of eight of the eleven classes bound to that name, and
 [#102](https://github.com/aseeber/PyFiji/issues/102) measured which three it was not.**
@@ -3155,9 +3166,10 @@ of the six modules declare every label they register, so four of the tuples look
 with the clicking test is what makes them claims. **Choose the spelling whose failure is loud, not
 the one whose common case is shorter.**
 
-**And what the fix made visible: the backlog has two shapes.** `an unbuilt arm` is the survey's
-tenth partition bucket and deliberately not a fourth refusal class beside `NotBuilt`,
-`NeedsMechanism` and `NotIj1` — those name classes in `executer`, and this names a row whose class
+**And what the fix made visible: the backlog has two shapes.** `an unbuilt arm` is a partition
+bucket and deliberately **not** a refusal class beside `NotBuilt`, `NeedsMechanism`, `NotIj1` and
+`NoFaithfulForm` (which is the fourth, and #151's — this bucket was the *tenth* when #141 added it
+and is not the fourth of anything) — those name classes in `executer`, and this names a row whose class
 is registered, transcribed, and raising from inside its own argument's branch. A `NotBuilt` row
 needs a class nobody has read; one of these needs one more branch of a class already here with its
 tests and its measured cells. Folding them would make the backlog's total right and its **shape**
@@ -3555,3 +3567,35 @@ script separates `EQUIVALENT` from `MUTANTS` and fails if a declared-equivalent 
 *killed*, which is the direction that wants noticing: it means the two vocabulary patterns have
 started to compete and the order has become load-bearing while nobody was looking. Deleting the
 mutant instead would have lost that alarm.
+
+**One hundredth: a cache keyed on *"have I answered this"* cannot notice the question changed.**
+[#151](https://github.com/aseeber/PyFiji/issues/151). ij1 asks `Menus.getCommands()` at **click**
+time, so a mechanism that retargets an entry is followed for free. PyFiji keeps a second structure —
+`executer.COMMANDS`, read at click time but **written** at registration time — and
+`register_menu_rows`' guard was `label in COMMANDS`, which answers *"has anything registered this
+label"*. That is the right question for a row that **runs** and the wrong one for a row this loop
+refused: `MenuRefresher.overrideCommands` retargets two entries at `sc.fiji.compat` *after* the
+refusals were written, and both went on naming ij1's class for fifty-odd tickets. ADR 0018's #76
+addendum says those rows *"changed a class rather than adding one"* — true of the menu tree, false
+of the registry, and nothing compared the two.
+
+**The premise the guard rested on was a sentence nobody re-read.** `ui/main_window._build_menus`
+says the registration is needed because *"the command table was empty at import"*. It is empty of
+what an **install** adds and holds ij1's own **416** entries, so 416 refusals are already written
+before the first mechanism runs. A comment that explains why a stale value is safe is the
+seventy-fourth caution's shape again: it gets quoted rather than checked.
+
+The fix is one predicate, not two `put`s — `REFUSED_FROM` records the entry each refusal was read
+from, so the registry becomes a function of the table rather than of when it was read. **And that
+is the caution's real payload: it corrected a third row nobody had looked at.**
+`Plugins ▸ wrmtrck ▸ Stack Deflicker` enters as `wrmtrck.Stack_Deflicker` and Fiji's script service
+then replaces the entry with `script:wrmtrck/Stack_Deflicker.java`; PyFiji had been naming a class
+the running Fiji does not use for that row, and the inventory had said so since #65. A two-row
+patch would have shipped with it still wrong. *When two structures can disagree, fix the thing that
+lets them, not the instances you found.*
+
+The corollary for the tests: **a record that describes another structure has that structure's
+lifetime.** `conftest._fresh_menu_bar` restores `REFUSED_FROM` beside `COMMANDS` because a copy of
+the record that outlived the registry claims rows the registry no longer holds — found as the
+invariant *"every recorded label is a live refusal"* failing in the full suite while every module
+passed alone, which is the same way #71 and #74 found their three resets.

@@ -44,9 +44,16 @@ stay uncatchable together: one is a `NotImplementedError` and the other a `Value
 because catching both would report Fiji's own supported conversions as unsupported,
 which is a fidelity lie that looks like faithfulness.
 
-`executer.NotIj1` is not here either, and ADR 0018 §1 is why: the three refusal classes
-are promises a **row** makes — wait for a ticket, stop waiting, wait for a mechanism —
-and `NotTranscribed` is the exception all three raise. Its base is `object` deliberately.
+`executer.NotIj1` is not here either, and ADR 0018 §1 is why: the refusal classes are promises
+a **row** makes — wait for a ticket, stop waiting, wait for a mechanism, and (since
+[#151](https://github.com/aseeber/PyFiji/issues/151)) *stop waiting, and the class is ours* — and
+`NotTranscribed` is the exception all of them raise. Their bases are `object` deliberately.
+
+**#151 asked for its fourth class, `NoFaithfulForm`, to live here, and this paragraph is why it
+does not.** It went beside the other three in `executer.py`, inside `REFUSALS`. The criterion was
+measured against the module it named and the module said no: a promise a row makes is not the
+exception those promises raise, and putting one here would also break
+`test_the_home_imports_nothing_from_the_package`.
 """
 from __future__ import annotations
 

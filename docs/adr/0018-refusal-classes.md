@@ -352,7 +352,10 @@ nothing here is going to transcribe `fiji.plugin.trackmate.TrackMateRunner`.
 item-state-only / 12 popup / 1 silent`. Two of the seven new rows changed a *class* rather
 than adding one, because `MenuRefresher.overrideCommands` retargets `Compile and Run...` and
 `Memory & Threads...` at `sc.fiji.compat` — measured in `command-inventory.tsv` since #65 and
-unconnected to a mechanism until now. And **one of the seven runs**:
+unconnected to a mechanism until now. (**That sentence was true of the menu tree and false of
+the registry for fifty-odd tickets** — both rows went on refusing in ij1's name because the
+retarget happened after `register_menu_rows` had read the entry. The #151 addendum below has the
+measurement and the fix.) And **one of the seven runs**:
 `Tracks for TrackMate (807K)` is `ij.plugin.URLOpener("…")`, so the run count went 56 → 57 for
 a row nobody had to build.
 
@@ -385,3 +388,117 @@ keeps it too, and `IJ.run("Repeat a Recent Command")` reaches the class on both.
 promises through the macro door is still *"stop waiting"*; what it does through the click door
 is repeat. **A refusal class describes a target, not a surface** — so a row can carry an honest
 `NotIj1` that one of its two doors never consults.
+
+## Addendum, #151: a fourth class, and it is the first whose membership is authored
+
+[The scope floor, and the refusal class two ij1 rows
+need](https://github.com/aseeber/PyFiji/issues/151) adds `NoFaithfulForm` — the class §4 and
+the #69 and #81 addenda each declined to add early, arriving under the same rule they set: it
+joins with its row already behind it, so `is_built`'s first test is never inert.
+
+**The ticket's own premise was false, and measuring inverted it.** #151 asked for the class for
+`Edit ▸ Options ▸ Compiler...` and `Plugins ▸ Macros ▸ Edit...`, on the grounds that both want
+`javax.tools` at run time. `ij.plugin.Compiler.run` has **three** arms (`Compiler.java:31-41`)
+and only the third reaches javac: `arg=="options"` is a `GenericDialog` and two statics — its
+cell is already committed at the invariant tier, observable `+.javac.target=8` — and
+`arg=="edit"` is an `OpenDialog` PyFiji has, then the Script Editor, which is `NeedsMechanism`.
+The arm that compiles belongs to `Plugins ▸ Compile and Run...`, and on the team's install that
+row is not ij1's at all. So neither named row is ruled; both are re-scoped.
+
+**The row that has no faithful form is `Help ▸ Update ImageJ...`, and it was in no ticket.** A
+scan of the whole of `ij/` for `javax.tools|javax.script|ScriptEngine|PrinterJob` and of
+`ij/plugin/` for `System.exit|halt|.exec(` gives six classes; tracing each to its menu rows
+leaves one that is ij1's, reached on the click arm, and impossible rather than awkward.
+`ij.plugin.ImageJ_Updater("")` locates the running jar through
+`getClass().getResource("/ij/IJ.class")` (`ImageJ_Updater.java:23`), reads `jars/list.txt` off
+`wsr.imagej.net`, and saves the chosen build over it (`:77-78`). **PyFiji has no `ij.jar` and
+the whole project is the transcription that replaces it**, so there is nothing for a faithful
+form of this row to overwrite. `NotIj1` would be false — the class is ij1's — and `NotBuilt`
+would promise a ticket nobody can write, which is the #76 addendum's defect shape.
+
+`Help ▸ Refresh Menus` is the **same class** at `arg="menus"` and stays `NotBuilt`: it calls
+`Menus.updateImageJMenus()` and touches no jar. That pair is why the ruling is per **row**.
+
+### §2's naming rule bends here, and the bend is the decision
+
+§2 says `NotIj1` *"is called `NotIj1` because that is a property of the target PyFiji can check
+at run time"*. **No run-time-checkable property distinguishes this row from the other 435** —
+*"PyFiji is not a JVM"* is true of every one of them. So membership is a table an author writes
+(`executer.NO_FAITHFUL_FORM`), which is the shape #148 chose for `kind`, and the name says
+**ruling** rather than property because a ruling is what is being written down. §2's argument
+against *Out of scope* still holds and is why this is not called that: the class outlives the map.
+
+An authored set can grow by accident, so it is the one refusal class this project asserts the
+**population** of, in both directions — `command_survey.report_ruled_rows` fails if a row reaches
+the class with no ruling **or** if a ruling classifies no row (ADR 0014's fifteenth caution). The
+other three need no such guard because no author decides them.
+
+**And it is the first refusal that leaves the backlog.** #147's precedent is that a refused row
+changes bucket *inside* the backlog — true of the two refusals that are still **waiting** for
+something. `PARTITION` keeps this one, `BACKLOG` does not, and the Destination therefore reads
+**435 to build, 436 to answer**. `report_shortfall` gains the matching pair of sentences: every
+other refusal says *"Not built yet"* in the status bar, which would contradict this class in four
+words — #99's own finding, applied to *yet* rather than to *which*.
+
+### The #76 addendum's claim was true of the tree and false of the registry
+
+That addendum says two of its seven rows *"changed a class rather than adding one"*, because
+`MenuRefresher.overrideCommands` retargets `Compile and Run...` and `Memory & Threads...` at
+`sc.fiji.compat`. It retargets the **command table**; PyFiji's registry never heard. The
+vendored props table is not empty at import — it holds ij1's own **416** entries — so all 416
+are refused before `ui/main_window._build_menus` runs a single mechanism, and
+`register_menu_rows`' guard was `label in COMMANDS` alone, which asks *"has anything registered
+this label"* and cannot notice that the entry it read has since changed. Measured with
+`--ijpath`: both rows answered `NotBuilt` naming `ij.plugin.Compiler` and `ij.plugin.Memory`.
+
+`executer.REFUSED_FROM` closes it — the entry each refusal was read from, keyed only by the
+labels *that loop* refused, so a built row is absent from the record and still untouchable. The
+guard becomes `label in COMMANDS and REFUSED_FROM.get(label, entry) == entry`, and the registry
+is a function of the table rather than of when it was read.
+
+**It corrects three rows, not two, and the third was in nobody's ticket.**
+`Plugins ▸ wrmtrck ▸ Stack Deflicker` enters the table as `wrmtrck.Stack_Deflicker` — ij1's
+`installUserPlugin` reading a loose file — and Fiji's script service then replaces the entry with
+`script:wrmtrck/Stack_Deflicker.java`. It had been answering `NotIj1` naming a class the running
+Fiji does not use for that row; it now answers `NeedsMechanism` naming the Java compiler, which
+is what `command-inventory.tsv` measured (`generator=scijava`, `origin=NO_CLASS`). Its sibling
+`wrMTrck ` — the row *this* addendum's #76 entry is about — really is a loose class and is
+unchanged. That a two-row fix corrected a third row nobody had looked at is the argument for
+fixing the guard rather than the two `put`s.
+
+**Both sentences name the target alone**, because `overrideCommands` is a bare `put` and
+`Menus.getJarFileForMenuEntry` returns null for both — the `jar is None` shape §4 anticipated
+for the 49 SciJava names.
+
+### The scope floor, which is #151's other half
+
+Two rows sat in `--pane backlog` that map #140 had already delegated to the plugin arm. The
+query asked PyFiji's registry what a click reaches and never asked the inventory **whose row it
+is**: `pane_origin` has counted both as `Fiji plugin class` since #72. The floor is now
+`kind_of`'s answer, asked only of a row the inventory *has* — the three `<roipopup>` rows have no
+inventory entry at all, which is #165's label-join defect and not a scope ruling.
+
+**A consequence worth stating rather than hiding: the backlog is no longer a strict slice of the
+partition.** At the vendored floor `BACKLOG` buckets hold 362 rows and the backlog is 360,
+because the partition asks PyFiji's **own** tree — where these two rows are ij1's `Compiler` and
+`Memory` — and the inventory asks the running Fiji, which answers both from `sc.fiji.compat`.
+That disagreement *is* the finding, so `tests/test_menus.py` asserts the difference as a **set**
+rather than the sum: a difference of two would also be produced by `BACKLOG` and `PARTITION`
+drifting apart on any other pair of rows.
+
+`NotIj1` stays in `BACKLOG` and the floor is what keeps its rows out. Two axes kept separate: the
+tuple says which *classifications* count as unbuilt work, the floor says which *rows* are this
+map's at all.
+
+**The partition is eleven buckets.** On the team's install:
+`68 runs / 329 NotBuilt / 75 NeedsMechanism / 435 NotIj1 / 1 NoFaithfulForm / 11 an unbuilt arm /
+2 the repeat slot / 140 ladder / 1 item-state-only / 12 popup / 0 silent` over 1074 rows. At the
+vendored floor the backlog is **360 rows in 73 groups**, down from 363 in 76 — the first time
+rows have left it without being built, and the largest group move yet, because each of the three
+was the only member of its group.
+
+`docs/wayfinder/the-scope-floor.md` has the measurements: the six classes the two greps found and
+why five of them are not ruled, the fuzzy boundary (`JavaProperties` and `ThreadLister` print JVM
+state, which is a fidelity question rather than an impossibility), and the attribution for every
+figure that moved. **Read it before adding an entry to `NO_FAITHFUL_FORM`** — this ADR says what
+the class means, that doc says how the one row in it was found and what was ruled out on the way.

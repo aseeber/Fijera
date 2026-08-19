@@ -110,6 +110,24 @@ from pyfiji.ij1.window_manager import WindowManager
 #: label -> (factory, argument). Populated by `register`; see `_register_builtins`.
 COMMANDS: dict[str, tuple] = {}
 
+#: label -> the command-table entry `register_menu_rows` read to refuse that label, and
+#: **nothing else is in here** ([#151](https://github.com/aseeber/PyFiji/issues/151)).
+#:
+#: PyFiji keeps two structures where ij1 keeps one. ij1's `Executer` asks
+#: `Menus.getCommands()` at *click* time, so a mechanism that retargets an entry is followed
+#: for free; `COMMANDS` above is read at click time too but *written* at registration time,
+#: so it can hold an answer the table has since contradicted. That is not hypothetical —
+#: `MenuRefresher.overrideCommands` retargets two rows after `register_menu_rows` has already
+#: refused them, and both went on naming ij1's class.
+#:
+#: **This is the smallest thing that makes the registry a function of the table rather than
+#: of when it was read.** Keyed only by the labels *that loop* refused, because those are the
+#: only ones whose answer is derived from an entry: a built row's factory comes from a
+#: module's `MENU_ROWS`, and re-deriving it from the table would replace `URLOpener` on the
+#: sixteen `File ▸ Open Samples` rows that work. So absence from this record is what protects
+#: a built row, and `register_menu_rows`' guard reads it as *"equal, so skip"*.
+REFUSED_FROM: dict[str, str] = {}
+
 #: `Executer.previousCommand`, `Executer.java:19` — a private static, and the whole of the
 #: state behind `Process ▸ Repeat Command`.
 #:
@@ -423,6 +441,15 @@ def report_shortfall(command, exc):
     nothing to hand back should give.
     """
     entry = COMMANDS.get(command)
+    # **The one refusal whose two sentences are different ones**, and #99's own finding is why:
+    # *"the wrong clause was `Not built yet`"*. There it was wrong about **which** thing was
+    # unbuilt; here it would be wrong about *yet* — a row `NoFaithfulForm` answers has no
+    # ticket coming, so a status line promising one contradicts the class in four words. The
+    # log line drops *"is not transcribed"* for the same reason: the row is not waiting to be.
+    if entry is not None and entry[0] is NoFaithfulForm:
+        IJ.show_status(f"No faithful form: {command}")
+        IJ.log(f"<<PyFiji: {command} — {exc}>>")
+        return None
     if entry is None or entry[0] in REFUSALS:
         IJ.show_status(f"Not built yet: {command}")
         IJ.log(f"<<PyFiji: {command} is not transcribed — {exc}>>")
@@ -851,7 +878,67 @@ class NeedsMechanism:
         raise NotTranscribed(f"PyFiji has no {arg} yet")
 
 
-#: The three classes of [ADR 0018](../../../docs/adr/0018-refusal-classes.md), as classes —
+class NoFaithfulForm:
+    """NOT a transcription — what a row answers when **no faithful form of it exists** in
+    PyFiji, and the reason is the row's own rather than a gap in the schedule.
+
+    [ADR 0018](../../../docs/adr/0018-refusal-classes.md)'s fourth class and
+    [#151](https://github.com/aseeber/PyFiji/issues/151)'s, and the **first whose membership
+    is authored rather than derived** — which is the whole of what is new about it. The other
+    three are decided by a property something can be asked at run time: has PyFiji
+    transcribed the class, is the entry's namespace `ij.`, is a mechanism the honest name.
+    That is §2's naming rule, and it is why `NotIj1` is called what it is — *"a property of
+    the target PyFiji can check"*. Nothing PyFiji can check separates this row from the other
+    435 ij1-backed leaves; *"PyFiji is not a JVM"* is true of all 436. So the population is
+    `NO_FAITHFUL_FORM` below, and the name says **ruling** rather than property because a
+    ruling is what an author writes.
+
+    **The promise is the axis, and this one's is the only *never* that is also ij1's row.**
+    `NotBuilt` says *"wait for a ticket"*; `NeedsMechanism` says *"wait for a mechanism"* and
+    its sentence ends in `yet`; `NotIj1` says *"stop waiting"* about a class in somebody
+    else's jar. This says *"stop waiting, and the class is ours"* — so `NotIj1` would be
+    false by its own definition and `NotBuilt` would promise a ticket nobody can write, which
+    is the [#76](https://github.com/aseeber/PyFiji/issues/76) defect shape.
+
+    **One row, and it is `Help ▸ Update ImageJ...`.** `ij.plugin.ImageJ_Updater("")` finds the
+    running jar through `getClass().getResource("/ij/IJ.class")` (`ImageJ_Updater.java:23`),
+    reads `jars/list.txt` off `wsr.imagej.net`, then saves the chosen build over it
+    (`:77-78`). PyFiji has no `ij.jar` and will not grow one — the whole project is the
+    transcription that replaces it — so there is nothing for a faithful form of this row to
+    overwrite. `Help ▸ Refresh Menus` is the **same class** at `arg="menus"` and is ordinary
+    `NotBuilt`: it calls `Menus.updateImageJMenus()` and touches no jar. That pair is why the
+    ruling is per row and not per class.
+
+    **The instrument declined it too, independently**, which is the corroboration rather than
+    the argument: `command-effects.tsv` marks the row `NOT RUN` — *"excluded: rewrites
+    IJ_Prefs.txt, overwrites the running ij-1.54p.jar, then System.exit(0)"* — so it is also
+    one of [ADR 0014](../../../docs/adr/0014-evidence-tiers.md)'s four rows that are
+    irreducible *for the instrument*. Those are different notions and the overlap here is
+    one row: `File ▸ Print...` is irreducible for the instrument and perfectly buildable
+    (`QPrinter` exists), and `ij.plugin.JavaProperties` prints JVM state that has a Python
+    analogue with different values — a fidelity question, not an impossibility.
+
+    **A ruled row leaves the backlog**, which no other refusal does. `command_survey.is_built`
+    calls all four unbuilt, so #147's precedent is that a refused row changes bucket *inside*
+    the backlog; #151 decided this one leaves, because the backlog means *rows still to build*
+    and nothing will ever build this. `PARTITION` keeps it — a click still reaches something —
+    and `BACKLOG` does not, so the Destination reads **435 to build, 436 to answer**.
+    """
+
+    def run(self, arg):
+        # Imported here for the reason `NotBuilt.run` gives above: `Executer.run`
+        # re-raises this class by identity.
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        # **No `yet`, and that is the whole sentence design.** The other three refusals all
+        # carry a schedule — two say *wait* and `NeedsMechanism` says the word outright — so
+        # the one thing this sentence must not do is read like one of them. `report_shortfall`
+        # below has the matching half: its status line says *"Not built yet"* for every other
+        # refusal and would contradict this in four words.
+        raise NotTranscribed(f"no faithful form of this row exists: {arg}")
+
+
+#: The four classes of [ADR 0018](../../../docs/adr/0018-refusal-classes.md), as classes —
 #: *"a registration that does not run"*, which is the complement of every factory that does.
 #:
 #: **Here because `report_shortfall` needs the same test `command_survey.is_built` makes
@@ -861,8 +948,36 @@ class NeedsMechanism:
 #: which is exactly the built/refuses split. The tool keeps its own tuple **of names**
 #: because it reports on a registry it did not build and a name is all a report needs; two
 #: spellings of one set is the drift `CONTEXT.md` argues against, so
-#: `tests/test_plugins.py` asserts they name the same three.
-REFUSALS = (NotBuilt, NeedsMechanism, NotIj1)
+#: `tests/test_plugins.py` asserts they name the same four.
+#:
+#: **`NoFaithfulForm` joins with rows already behind it**, which is the rule §4 set and #69
+#: followed for `NotIj1`: a fourth entry with no rows would be inert rather than wrong,
+#: because `is_built` tests this set first — and an inert entry that looks like coverage is
+#: ADR 0014's fifteenth caution.
+REFUSALS = (NotBuilt, NeedsMechanism, NotIj1, NoFaithfulForm)
+
+
+#: PyFiji's OWN JUDGEMENT, and the **only** table here whose entries no property decides —
+#: label to the ruling its refusal states. `MECHANISM_GAPS` is authored too but its rows are
+#: *waiting*; a row here is not, so nothing upstream will ever remove an entry and nothing
+#: downstream will ever add one. That makes it the one table in this module that can only
+#: grow by somebody typing in it, which is why both directions are asserted:
+#: `command_survey.report_ruled_rows` fails if a row reaches `NoFaithfulForm` without an
+#: entry **or** if an entry classifies no row.
+#:
+#: **The ruling names ij1's class and the thing PyFiji has not got**, in that order, because
+#: the reader's question is *why never* and the answer is a missing artefact rather than a
+#: missing transcription. Read the count off `len()` — one, and #151's finding is that
+#: the ticket which asked for the class named two *different* rows, neither of which belongs
+#: here: `Edit ▸ Options ▸ Compiler...` is an ordinary invariant-tier build whose cell is
+#: already committed, and `Plugins ▸ Macros ▸ Edit...` waits on the Script Editor.
+NO_FAITHFUL_FORM: dict[str, str] = {
+    # `ImageJ_Updater.java:23` locates the jar, `:60-66` reads `jars/list.txt` off
+    # `wsr.imagej.net`, `:77-78` calls `Prefs.savePreferences()` then `saveJar(file, jar)`
+    # over the running file. Every step is faithful except the one that cannot be: the file.
+    "Update ImageJ...": "ij.plugin.ImageJ_Updater overwrites the running ij.jar, "
+                        "and PyFiji has none to overwrite",
+}
 
 
 #: PyFiji's OWN JUDGEMENT — a fourth kind of table beside `menus.py`'s transcriptions
@@ -1286,10 +1401,39 @@ def register_menu_rows():
     runs after this module has been imported and its entries would otherwise never be
     seen. Registering **only into gaps** is what makes a second call safe: every branch
     below is guarded by `label in COMMANDS`.
+
+    **The guard follows the table now, and until
+    [#151](https://github.com/aseeber/PyFiji/issues/151) it followed the clock.** `label in
+    COMMANDS` alone answers *"has anything registered this label"*, which is right for a row
+    that **runs** and wrong for a row this loop refused: a mechanism that *changes* an entry
+    could never be followed, because the refusal it invalidated was already in `COMMANDS`.
+    Two rows were living in that gap. The vendored props table is not empty at import — it
+    holds ij1's own 416 entries — so all 416 are registered before `ui/main_window._build_menus`
+    runs a single mechanism, and `MenuRefresher.overrideCommands` retargets two of them
+    (`Compile and Run...` and `Memory & Threads...`) to `sc.fiji.compat` classes. Both went on
+    refusing in **ij1's** name, so PyFiji promised a ticket for two rows this project had
+    delegated to the plugin arm — and ADR 0018's #76 addendum, which says those rows *"changed
+    a class rather than adding one"*, was true of the tree and false of the registry.
+
+    `REFUSED_FROM` is what closes it: a label this loop refused is re-registered when the entry
+    it was read from changes, and a label anything **else** registered is not in that record at
+    all, so it is still untouchable. One predicate, and it fixes the whole class rather than
+    the two rows — the next mechanism to retarget an entry needs no code here.
     """
     from pyfiji.ij1 import menus
     for label, entry in menus.get_commands().items():
-        if label in COMMANDS:
+        # `REFUSED_FROM.get(label, entry)` defaults to *equal*, which is the built-row case:
+        # a label registered by a module, by `register_open_samples` or by a plugin is absent
+        # from the record and must be left alone. Only a refusal this loop wrote can differ.
+        if label in COMMANDS and REFUSED_FROM.get(label, entry) == entry:
+            continue
+        REFUSED_FROM[label] = entry
+        # **PyFiji's own ruling comes first, because it is the only branch that is a
+        # judgement about the row rather than a reading of its entry.** `NO_FAITHFUL_FORM`
+        # holds `Help ▸ Update ImageJ...`, whose entry is an ordinary `ij.plugin.*` name — so
+        # every branch below would answer it, and answer it with a promise that is false.
+        if label in NO_FAITHFUL_FORM:
+            register(label, NoFaithfulForm, NO_FAITHFUL_FORM[label])
             continue
         # **The bridge's two entry shapes, and they take different classes** —
         # ADR 0018's table assigns both, and #71 is where they get rows.
