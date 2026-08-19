@@ -312,3 +312,312 @@ def test_the_report_says_what_it_cannot_see():
     out = ca.report(ca.audit())
     assert "cannot" in out.lower()
     assert "issue state" in out.lower()
+
+
+# ---------------------------------------------------------------------------
+# #153's five specimens, and the row gate they measure
+# ---------------------------------------------------------------------------
+#: The five prose claims [#153](https://github.com/aseeber/PyFiji/issues/153) restored, from
+#: `fe19cdc^`'s `executer._register_builtins` — every one true when written and false when
+#: found. They are kept **verbatim in shape** and assembled from halves for the reason the
+#: block above assembles its own: written longhand, three of them would land in the real
+#: tree's panes from inside this file.
+#:
+#: **The criterion asked that each go red on the historical text, and two sub-shapes are
+#: refused by measurement, so three of the five cannot.** That is not a gap left quiet — it
+#: is the answer, and it is asserted here rather than argued in a paragraph, which is the
+#: precedent `REINTRODUCED` set for #96's three: hold all of them and assert *which pane*
+#: each lands in, so the split is a measurement.
+_DUP = "ij.plugin." + "Duplicator"
+_GD = "Generic" + "Dialog"
+_ANIM = "Animation Opt" + "ions..."
+
+SPECIMENS = {
+    # sub-shape 2, and the only one the gate can judge: a class, and a row below it.
+    "merge_channels": (
+        "    # Three clicks raise by name rather than merging, each at a class this ticket\n"
+        "    # did not build: an RGB source with a channel past C3 wants\n"
+        "    # `ZProjector.doRGBProjection`, and the same `ImagePlus` chosen twice wants\n"
+        f"    # `{_DUP}` (#94).\n"
+        '    register("Merge Channels...", RGBStackMerge)             # color02\n'),
+    # sub-shape 2 with no symbol at all: the object of the need is a ticket.
+    "find_maxima": (
+        "    # `Segmented Particles` wants the watershed half #85 named. `Single Points`\n"
+        "    # and `Maxima Within Tolerance` open a maxima mask.\n"
+        '    register("Find Maxima...", MaximumFinder)                # Menus.java:196\n'),
+    # sub-shape 1, both counts, in the shape they actually had.
+    "open_samples_counts": (
+        "    # after #50 this one loop decides all three outcomes: the eleven rows of\n"
+        "    # `OPEN_SAMPLES_BUILT` open an image, the 25 in `OPEN_SAMPLES_GAPS` name\n"
+        "    # PyFiji's own missing decoder, and nothing is left over.\n"
+        "    for label in OPEN_SAMPLES_BUILT:\n        register(label, URLOpener, label)\n"),
+    # sub-shape 3, the superlative over a measured set.
+    "image_sequence": (
+        "    # `File > Import` has 53 rows in Fiji, ij1's twelve and forty-one of Fiji's\n"
+        "    # own. So this row is now reachable by click as well, and it is the only one\n"
+        "    # of the fifty-three that does anything.\n"
+        '    register("Image Sequence...", FolderOpener)              # import01\n'),
+}
+
+
+def _plant(tmp_path, name, text):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_the_merge_channels_specimen_goes_red_through_the_register_call(tmp_path):
+    """#153's one gate-able specimen, and the source that finds its row.
+
+    The claim names no menu label — the label is a bare string on the `register` line below
+    the comment, which is the pre-#143 idiom every one of the five specimens has. So this is
+    the test that `rows_in_view`'s second source earns its place: without it the specimen is
+    invisible and the check is tested against nothing.
+    """
+    planted = _plant(tmp_path, "planted.py", SPECIMENS["merge_channels"])
+    result = ca.audit([planted])
+    assert [f.target for f in result.findings] == [_DUP]
+    assert result.findings[0].via == "register"
+    assert result.findings[0].rows == ("Merge Channels...",)
+
+
+def test_the_watershed_specimen_names_a_ticket_and_lands_in_no_pane(tmp_path):
+    """The sharpest instance of the gap this tool already documents, one turn worse.
+
+    `menus.py`'s sentence named no mechanism, no symbol and no number. This one names a
+    **number** — and it is an issue number, so #124's rejected shape 1 *would* have flagged
+    it. For a reason that is not why it is false: #85 closed without building the watershed,
+    which #107 did. So an issue-state check would have been right here by accident, and that
+    is the honest cost of choosing shape 3 rather than an argument against the choice.
+    """
+    planted = _plant(tmp_path, "planted.py", SPECIMENS["find_maxima"])
+    result = ca.audit([planted])
+    assert not result.findings
+    assert not result.triage
+
+
+def test_the_two_count_specimens_land_in_no_pane_which_is_sub_shape_one_refused(tmp_path):
+    """Sub-shape 1's answer, asserted rather than described.
+
+    Both numbers are false — `OPEN_SAMPLES_BUILT` was 36 by #57 and `OPEN_SAMPLES_GAPS` 0 by
+    #60 — and both sit within a few tokens of the table's own backticked name, which is the
+    tightest form #153 proposed. Nothing here fires, because the rule that would fire was
+    measured over this tree at three widths and found 53 disagreements and no defects. See
+    `claim_audit`'s `#153` docstring section for the table.
+    """
+    planted = _plant(tmp_path, "planted.py", SPECIMENS["open_samples_counts"])
+    result = ca.audit([planted])
+    assert not result.findings
+
+
+def test_the_superlative_specimen_lands_in_no_pane_and_its_denominator_was_the_defect(
+        tmp_path):
+    """Sub-shape 3, and the half that was actually wrong.
+
+    *"the only one"* is the ordinal and #143 corrected it to *"one of the two"*. What three
+    files still had wrong in #153 was **53** as the population a row can do anything in: it
+    is 49 items, three separators and one submenu. Nothing fires here either, and no rule
+    proposed on this ticket could read a denominator out of English.
+    """
+    planted = _plant(tmp_path, "planted.py", SPECIMENS["image_sequence"])
+    result = ca.audit([planted])
+    assert not result.findings
+
+
+def test_a_def_that_only_raises_is_not_a_transcription():
+    """`refusing_functions`, and the case that forced it into existence.
+
+    `auto_thresholder.get_threshold` exists so a citation lands somewhere true, and its whole
+    body is one `raise`. Without this, *"wants `AutoThresholder.getThreshold`"* reads as a
+    claim about seventeen histogram algorithms somebody wrote, and the gate calls it false.
+    `get_methods` is the control: the names *are* transcribed, so the same module answers
+    both ways and the split is at the method.
+    """
+    assert "get_threshold" in ca.refusing_functions("ij1/auto_thresholder.py")
+    assert "get_methods" not in ca.refusing_functions("ij1/auto_thresholder.py")
+    assert not ca.transcribes("AutoThresholder", "getThreshold")
+    assert ca.transcribes("AutoThresholder", "getMethods")
+
+
+def test_the_module_labels_include_the_rows_that_refuse():
+    """`module_rows` unions `MENU_GAPS`, and leaving it out was a measured mistake.
+
+    `simple_commands` puts its refusing rows **outside** `MENU_ROWS` on purpose, so a claim
+    about one of its twenty gaps sat in a module that read as having none — and the gate
+    would have judged eight sentences about a table that does carry those rows.
+    """
+    rows = ca.module_rows()["simple_commands"]
+    assert rows & ca.gapped_rows()
+    assert "Fonts..." in rows                          # a MENU_GAPS row, not a MENU_ROWS one
+
+
+def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path):
+    """The gate's off switch, and the reason there is no allowlist.
+
+    `Fonts...` is in `MECHANISM_GAPS`, so a sentence saying that row needs something stands
+    however transcribed that something is — and the day the table stops naming the row, this
+    falls silent by itself rather than being edited.
+    """
+    text = f'"""A note.\n\n`Fonts...` needs `{_GD}` before it can draw.\n"""\n'
+    planted = _plant(tmp_path, "planted.py", text)
+    assert not ca.audit([planted]).findings
+
+
+def test_the_module_that_owns_the_row_is_the_third_way_to_find_it(tmp_path):
+    """`rows_in_view`'s `MENU_ROWS` source — the post-#143 shape this ticket exists for.
+
+    `gaussian_blur.py`'s docstring named no label: it said *"the row itself still refuses"*
+    and the label was at `:1073` against that sentence's `:25`. Planted here under that module's own
+    stem, because the source is keyed on the file name the way `transcribed_classes` is.
+    """
+    text = f'"""A note.\n\nThe row itself still refuses: a click needs `{_GD}`.\n"""\n'
+    planted = _plant(tmp_path, "gaussian_blur.py", text)
+    findings = ca.audit([planted]).findings
+    assert [f.via for f in findings] == ["MENU_ROWS"]
+    assert findings[0].rows == ("Gaussian Blur...",)
+
+
+@pytest.mark.parametrize("marker", ["> {}", "~~{}~~"])
+def test_a_claim_standing_under_its_own_correction_is_not_a_finding(tmp_path, marker):
+    """`CORRECTED`, and why a check that ignored it would demand a record be destroyed.
+
+    `docs/wayfinder/gaussian-blur.md` keeps the paragraph #145 falsified and says so above
+    it: *"Kept as written because the reasoning it records is the reasoning #145 corrected"*.
+    Both markers are live in the tree — the blockquote there, the strike in ADR 0007 since
+    #152 — and both were findings of the row gate's first run.
+    """
+    note = marker.format("Corrected by #145: the mechanism was never owed.")
+    text = f'"""A note.\n\n{note}\n\n`{_ANIM}` needs `{_GD}` first.\n"""\n'
+    assert not ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+
+
+def test_the_correction_on_the_claims_own_line_counts_too(tmp_path):
+    """Because a strike quotes the sentence it retires, which is the house form.
+
+    Every one of #153's own four fixes tripped the gate on its own strike before the
+    lookback included the claim's line. The alternative is a correction idiom that may not
+    quote what it corrects, which is worse prose for the sake of an easier rule.
+    """
+    text = f'"""A note.\n\n~~*"`{_ANIM}` needs `{_GD}`"*~~ until #153.\n"""\n'
+    assert not ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+
+
+def test_a_correction_marker_without_a_ticket_is_not_an_exemption(tmp_path):
+    """Otherwise every blockquote in the tree would be a place to hide a stale claim."""
+    text = f'"""A note.\n\n> A quotation with no ticket.\n\n`{_ANIM}` needs `{_GD}`.\n"""\n'
+    findings = ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+    assert [f.target for f in findings] == [_GD]
+
+
+@pytest.mark.parametrize("phrasing, why", [
+    ("needs an `{cls}` for its calibration", "an instance, not a mechanism"),
+    ("needs `{cls}`'s display modes", "a part of the class, not the class"),
+])
+def test_the_two_guards_on_the_widened_verb(tmp_path, phrasing, why):
+    """Both measured on the 25, and both excluded where the reason is one clause.
+
+    An indefinite article makes the object an argument at call time; a possessive makes it a
+    part of a class, which is one level finer than `transcribed_classes` answers — the same
+    class/arm gap `MECHANISM_GAPS`' #95 narrowing is about.
+    """
+    text = f'"""A note.\n\n`{_ANIM}` {phrasing.format(cls=_GD)}.\n"""\n'
+    assert not ca.audit([_plant(tmp_path, "planted.py", text)]).findings, why
+
+
+def test_the_narrow_rule_gained_the_possessive_guard_too(tmp_path):
+    """#153's own corrected sentence, which the *old* `CLAIM` called false.
+
+    *"refuses at `Animator.run`'s `options` branch"* is true: the class is transcribed, the
+    function is not a bare refusal, and what raises is one branch inside it. The two regexes
+    now agree on granularity, which they did not before this ticket.
+    """
+    run = "Animator." + "run"
+    text = f'"""A note.\n\nThe row refuses at `{run}`{chr(39)}s `options` branch.\n"""\n'
+    assert not ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+
+
+def test_the_docstring_states_all_three_sub_shape_answers():
+    """A negative result is a resolution, and a resolution nobody can find is not one.
+
+    #153 asked for a check or a cited reason **per sub-shape**. Two of three are refusals, so
+    the docstring is where they live — and this asserts they are actually there rather than
+    remembered.
+    """
+    doc = ca.__doc__
+    assert "#153" in doc
+    assert "710" in doc and "13 disagree" in doc            # sub-shape 1's measurement
+    assert "the row" in doc and "gapped_rows" in doc        # sub-shape 2's rule
+    assert "denominator" in doc                             # sub-shape 3's finding
+
+
+def test_the_register_scan_stops_at_the_first_code_line(tmp_path):
+    """A comment block owns the `register` call **directly** below it and no other.
+
+    From the mutation pass, which found nothing asserting the `break`: without it the scan
+    walks up to thirty lines and can attach a claim to a row further down the file. That is
+    the pre-#143 hazard in miniature — `_register_builtins` was comment/`register` pairs
+    stacked one after another, so the row a block describes is the next one and never the one
+    after that. The plant puts a code line between, so with the `break` there is no row in
+    view and no finding, and without it `Merge Channels...` is judged for a sentence that was
+    never about it.
+    """
+    text = (f"# A note: this row needs `{_GD}` before it can draw.\n"
+            "x = compute_something()\n"
+            '    register("Merge Channels...", RGBStackMerge)\n')
+    assert not ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+
+
+def test_the_open_samples_table_is_part_of_the_gates_oracle_even_while_empty(
+        tmp_path, monkeypatch):
+    """`gapped_rows` is the **union** of both tables, asserted against a planted entry.
+
+    `OPEN_SAMPLES_GAPS` is empty as of #60, so dropping it from the union changes nothing
+    today and the mutation pass survived on that. Declaring the mutant equivalent would be
+    declaring that table permanently empty — and its own comment records its count moving six
+    times. So the entry is planted instead: the union is what is asserted, not the contents.
+    """
+    ex = ca._executer()
+    monkeypatch.setitem(ex.OPEN_SAMPLES_GAPS, "Merge Channels...", "a planted decoder")
+    ca.gapped_rows.cache_clear()
+    ca.live_mechanisms.cache_clear() if hasattr(ca.live_mechanisms, "cache_clear") else None
+    try:
+        assert "Merge Channels..." in ca.gapped_rows()
+        text = f'"""A note.\n\n`Merge Channels...` needs `{_GD}` first.\n"""\n'
+        assert not ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+    finally:
+        ca.gapped_rows.cache_clear()
+
+
+def test_a_prose_mechanism_puts_no_junk_in_the_exemption_set():
+    """`live_mechanisms` splits on the last dot, and #147 made most values sentences.
+
+    The split was written when every `MECHANISM_GAPS` value was a dotted class name. After
+    #147 twenty of the twenty-one are prose, so it was adding fourteen tokens of the shape
+    `java:131-134)` to an **exemption** set — the direction where junk silences a finding
+    rather than raising one. A dotted class name has no space and a sentence does, which is
+    why this needs no parsing.
+
+    `SaveDialog` is the control: the one value that is still a dotted class name must keep
+    its bare form, because `file_saver.py`'s prose says `SaveDialog` and
+    `MECHANISM_GAPS` says `ij.io.SaveDialog`.
+    """
+    live = ca.live_mechanisms()
+    assert not [m for m in live if m.startswith("java:")]
+    assert not [m for m in live if m.endswith(")") and ":" in m and " " not in m]
+    assert "SaveDialog" in live and "ij.io.SaveDialog" in live
+
+
+def test_a_class_named_inside_a_prose_mechanism_is_not_exempt_and_that_is_recorded(tmp_path):
+    """The half #153 did **not** fix, asserted so it cannot be discovered twice.
+
+    `MECHANISM_GAPS` says *"Opener.openResultsTable and a displayed ResultsTable
+    (SimpleCommands.java:24)"*, so `ResultsTable` is genuinely owed and a sentence saying so
+    is true — and the narrow rule reports it, because nothing can read a class out of prose
+    without guessing. The **row** gate covers it whenever the claim names a row, which is why
+    this is a hole and not a failure. #171 is where the decision behind it lives.
+    """
+    rt = "Results" + "Table"
+    text = f'"""A note.\n\nThe row refuses at `{rt}`.\n"""\n'
+    findings = ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+    assert [f.target for f in findings] == [rt], (
+        "if this ever passes empty, #171 has landed — delete the test rather than the fix")

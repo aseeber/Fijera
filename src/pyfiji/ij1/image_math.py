@@ -17,16 +17,23 @@ rather than naming this class.
 WHY THE ROWS STILL DO NOT CLICK
 ==============================
 
-`ImageMath` is an `ExtendedPlugInFilter`, so a click goes through `PlugInFilterRunner` —
-`executer.MECHANISM_GAPS`' one entry for the fourth time. `showDialog` wants a *non-blocking*
-`GenericDialog` with a preview checkbox wired back to that runner, exactly as `GaussianBlur`'s
-does, so the two mechanisms are one mechanism twice over rather than two in series. What the
-`Multiply...` and `Divide...` labels answer today is `NeedsMechanism`, and what
-`ip.multiply(v)` answers is arithmetic asserted against 419 measured rows.
+`ImageMath` is an `ExtendedPlugInFilter`, so a click goes through `PlugInFilterRunner`,
+built at #106. `showDialog` asks `GUI.newNonBlockingDialog` for a preview checkbox and gets
+the plain `GenericDialog` this repo already had, exactly as `GaussianBlur`'s does — the
+else-arm [#145](https://github.com/aseeber/PyFiji/issues/145) measured. So **both labels
+run**, and what `ip.multiply(v)` answers is arithmetic asserted against 419 measured rows.
+
+~~*"`executer.MECHANISM_GAPS`' one entry for the fourth time ... what the `Multiply...` and
+`Divide...` labels answer today is `NeedsMechanism` ... The `GenericDialog` it would be
+poured into is not here"*~~ until #153. Three false sentences that #145 made false, in the
+file #145 rewrote — its own corrections are at `showDialog`, at `DIALOGS` and at `MENU_ROWS`
+below, four hundred lines down. `tools/claim_audit.py` did not find this one: the verb here
+is *"goes through"* and its row gate reads *"wants"* and *"needs"*, so what found it was
+`docs/wayfinder/image-math.md`'s copy of the same claim, which does say *"needs"*. That is
+the residue this file's docstring names, arriving once, in the direction that is useful.
 
 `DIALOGS` below is the dialog's *data* — title, prompt and digit count per arg — because that
-much is a table and a table can be asserted. The `GenericDialog` it would be poured into is
-not here.
+much is a table and a table can be asserted.
 
 THE STATIC IT READS BEFORE ANYTHING RUNS
 =======================================

@@ -327,7 +327,11 @@ def test_clicking_the_play_pause_icon_runs_start_animation(app):
 
 
 def test_the_modifier_click_asks_for_animation_options_and_is_refused_by_name(app):
-    """`Animation Options...` needs `GenericDialog`, so it refuses rather than lying.
+    """`Animation Options...` refuses at `Animator.run`'s `options` branch, not lying.
+
+    ~~*"needs `GenericDialog`"*~~ until #153, which is the sharpest of that sentence's four
+    copies: the assertion eleven lines down has said `match="Animator.run"` the whole time,
+    so this docstring disagreed with its own test rather than with a table somewhere else.
 
     The refusal path is `executer`'s: a status line saying *"Not built yet"* and a log
     line naming the ij1 method. Registered rather than absent, because an unregistered

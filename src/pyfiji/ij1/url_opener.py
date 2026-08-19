@@ -728,7 +728,9 @@ class URLOpener:
 #: `URL...` is `import08` and the **empty** argument — the whole other half of this class
 #: (`:64-105`), which #56 built. The default `arg` is `""`, so this says exactly what ij1's props
 #: value says: `"URL...",ij.plugin.URLOpener`, nothing after the class. It is the second of
-#: `File ▸ Import`'s fifty-three rows to do anything, and the only row anywhere that takes
+#: `File ▸ Import`'s **49 clickable leaves** to do anything (~~*"fifty-three rows"*~~ until
+#: #153 — 53 is the row count and four of those are three separators and a submenu; see
+#: `folder_opener.MENU_ROWS`, which owns the reasoning), and the only row anywhere that takes
 #: `Opener.openURL`'s **cold** path — see `opener.open_url`.
 #: Both of `MENU_ROWS`' labels run. Declared under
 #: [#141](https://github.com/aseeber/PyFiji/issues/141)'s contract, and this module is where the

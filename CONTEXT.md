@@ -3644,3 +3644,36 @@ population it counted over**, and that half is the half nobody writes down. The 
 read 427 rows where the document said 436, which looked like a document disagreeing with a tool and
 was `kind == "item"` silently dropping nine `checkbox:*` leaves. `docs/wayfinder/the-stale-count.md`
 is the working.
+
+**One hundred and second: a comment saying what a row waits on is a copy of a table, and the
+table is one import away.** [#153](https://github.com/aseeber/PyFiji/issues/153) restored five
+prose claims that were true when written and false when found, and swept for their live
+siblings. **Fourteen defects, and five of them were one sentence.** *"needs `GenericDialog`"*
+stood in `animator.py`, `calibration.py`, `opener.py`, `ui/stack_window.py` and
+`tests/test_stack_window.py` for three weeks after
+[#37](https://github.com/aseeber/PyFiji/issues/37) built it — five files, one menu row, and one
+of the five sat **eleven lines above an assertion that already named `Animator.run`**. This is
+the sixty-ninth caution's mechanism with a count on it: a comment about a class's behaviour,
+placed anywhere but where the behaviour is, is a copy, and copies move apart.
+
+**The checkable form is the row, not the module, and not the class.** #153 expected each module's
+own refusal messages to be the oracle; they are not, because #143 moved the *reasoning* into the
+modules and left each claim wherever a reader would want it. What is checkable is one sentence —
+**a named row cannot need a mechanism unless a live refusal table says so** — and
+`tools/claim_audit.py`'s row gate is that sentence, with `MECHANISM_GAPS` derived from the
+modules' own `MENU_GAPS` so nothing is edited when a gap opens or closes.
+
+**Two things a reader of this caution owes the tree.** *Name the part you mean*: **a `def` whose
+whole body is a `raise` is not a transcription**, so *"wants `AutoThresholder`"* reads as a claim
+about seventeen algorithms nobody wrote and *"wants `AutoThresholder.getThreshold`"* is answerable.
+And *strike rather than retype*: a correction quotes what it retires, and a findings document is a
+**record of a moment** — `docs/wayfinder/gaussian-blur.md` keeps the paragraph #145 falsified and
+says so above it. A check that demanded those be current would be demanding the record be
+destroyed, which is why the gate reads the `~~…~~`, the `>` and the parenthesis before it judges.
+
+**And the honest half: the verb is where this leaks.** *"goes through"*, *"shows"* and *"is
+expected to"* each carried a defect here and none is gated, because they are how this repository
+describes **ij1's** control flow rather than PyFiji's owed work. Three of the fourteen came from
+one-off sweeps instead — a rule can be unusable as a gate and productive as a single human read,
+which is the hundred-and-first caution's split arriving a second time.
+`docs/wayfinder/the-claim-and-the-row.md` is the working.

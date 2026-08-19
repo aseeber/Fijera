@@ -1049,7 +1049,16 @@ def _is_nan(x):
 #: **And it is in the menu as of #41**, which measured the submenu #40 had to leave empty:
 #: `File ▸ Import` has **53** rows in Fiji, ij1's twelve and forty-one of Fiji's own
 #: (`docs/wayfinder/import-menu.tsv`). So the row is reachable by click as well as by `IJ.run` and
-#: Ctrl+L, and it is one of the two of the fifty-three that do anything — `url_opener.MENU_ROWS`'
-#: `URL...` is the other, as of #56.
+#: Ctrl+L, and it is one of the two **clickable leaves** that do anything.
+#: `url_opener.MENU_ROWS`' `URL...` is the other, as of #56.
+#:
+#: **The denominator is 49 and not 53**, corrected by #153, which is the third instance of a
+#: count being right about its arithmetic and wrong about the population it counted over.
+#: `import-menu.tsv`'s 53 rows are **49 items, three separators and one submenu**
+#: (`QuickPALM`, whose own three leaves are a level down and not among the 49) — and
+#: `command-inventory.tsv` splits the same submenu the same way, which is two references
+#: agreeing rather than one being quoted. A separator cannot do anything, so *"two of the
+#: fifty-three"* quantified over a set four of whose members were never eligible. Fifty-three
+#: is still the right number for *rows in the menu*, which is what #41 measured and said.
 MENU_ROWS = {"Image Sequence...": ""}                     # import01
 MENU_COMMAND = FolderOpener

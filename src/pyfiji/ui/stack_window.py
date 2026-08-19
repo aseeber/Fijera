@@ -101,9 +101,12 @@ class PlayPauseIcon(QWidget):
         """Icon.mousePressed, ScrollbarWithLabel.java:217-224.
 
         A letter icon swallows the click entirely (`:218`). The modifier branch runs
-        `Animation Options...`, which needs `GenericDialog`; until
-        [#37](https://github.com/aseeber/PyFiji/issues/37) lands it refuses by name
-        through the same path every unbuilt command takes.
+        `Animation Options...`, whose `options` branch of `Animator.run` raises, so it
+        refuses by name through the same path every unbuilt command takes.
+        (~~*"needs `GenericDialog`; until #37 lands"*~~ until #153: #37 landed on
+        2026-07-28 and this sentence went on naming it as pending — the stale-issue-
+        reference shape [#124](https://github.com/aseeber/PyFiji/issues/124) asked for,
+        in the same clause as the stale mechanism.)
         """
         if self.type != "t":                               # :218
             return

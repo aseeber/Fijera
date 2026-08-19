@@ -96,8 +96,9 @@ class Calibration:
     fps: float = 0.0
     #: Calibration.java:32 — `public boolean loop = loopBackAndForth`, seeded from a
     #: **static** (`:31`) whose only setter is `setLoopBackAndForth` (`:518-520`),
-    #: called from `Animation Options...` alone (`Animator.java:255`). That dialog
-    #: needs `GenericDialog`, so the static can never be anything but false yet and
+    #: called from `Animation Options...` alone (`Animator.java:255`). That row's
+    #: `options` branch of `animator.Animator.run` raises, so the static can never be
+    #: anything but false yet and
     #: is not transcribed; this field is here because `Animator`'s loop reads it
     #: (`:126,158,199`) and a branch with no field is a branch that cannot be tested.
     loop: bool = False

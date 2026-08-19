@@ -368,7 +368,9 @@ def test_the_command_is_registered_against_folder_opener():
     """`import01`, and the second row whose props value is a bare class name.
 
     **And it is in the menu as of #41**, which measured the submenu #40 had to leave
-    empty. The row is first of fifty-three; **`URL...` is the second that does anything**,
+    empty. The row is first of fifty-three rows and of the 49 clickable leaves among them
+    (~~*"first of fifty-three"*~~ read as a denominator until #153 — see
+    `folder_opener.MENU_ROWS`); **`URL...` is the second that does anything**,
     as of #56, so ten of ij1's twelve are registered against a named refusal and Fiji's
     forty-one are registered against nothing at all, because no props value names their
     classes.
