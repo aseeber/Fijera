@@ -295,16 +295,131 @@ property of the observable across two specimens, and both specimens were driven 
 What #155 did find is that for **10 rows the observable is not a property of the specimens at all**
 but of run order, which is a different objection to the same column and has its own ticket.
 
-## 10. Verification
+## 10. The dispatch variable has eight names, and one of them is not a parameter (#157)
+
+[#157](https://github.com/aseeber/PyFiji/issues/157) was filed *off* this tool by
+[#142](https://github.com/aseeber/PyFiji/issues/142), which used `arg_reach` for a coupling
+question and found `ij.plugin.Commands` reading as ungated. The gate was
+`re.compile(r'\barg\s*\.\s*(equals|…)')` — the dispatch variable's **name**, hardcoded.
+
+**ij1 does not agree with itself about the name.** Over the 155 classes backing a row:
+
+| spelling | classes |
+| --- | --- |
+| `run(String arg)` | 102 |
+| `setup(String arg, ImagePlus imp)` | 33 |
+| `run(String path)` | 2 |
+| `run(String cmd)` · `theURL` · `args` · `name` · `urlOrName` · `initialSearch` · `operation` | 1 each |
+
+`Commands.java:17` is `run(String cmd)`, so a hardcoded `arg` found **no gate at all** there: eight
+methods `structural`, an **empty** per-arg map, every one of the class's ten rows reaching every one
+of its sites.
+
+**The fix is two rules, not one, and the second is the load-bearing half.** Reading the name off the
+signature being scanned is the obvious rule and on its own it is a *regression*:
+`ij.plugin.filter.ImageMath` takes the argument in `setup(String arg, ImagePlus imp)`, stores it with
+`this.arg = arg` (`:45-46`), and dispatches on the **field** in `showDialog` (`:436-458`). Signature
+only, and that gate disappears and nineteen rows widen — the opposite of this ticket's direction.
+So a `String` **field** the parameter is assigned to counts as a dispatch name too. A **local** of
+the same shape does not, and the asymmetry has a reason: a spurious gate *narrows* reach, and
+narrowing is the direction that can hide a fork.
+
+`showDialog` stays an entry point and contributes **no** dispatch name.
+`ExtendedPlugInFilter.showDialog(imp, command, pfr)` is handed the command **label** — a separate
+constructor parameter from `arg` in `PlugInFilterRunner` (`:44-46`), passed at `:63`. A gate read
+off `command` would test a menu label against the `arg` column and admit nothing.
+
+**The blast radius, measured before the asset was touched, because #157's own body asked for that.**
+**10 `(class, row)` pairs**, all `ij.plugin.Commands`, over **one** site: `IJ.macroRunning()` at
+`Commands.java:103`, inside `closeAll()`. It becomes `arg:` for `Close All` and drops from the other
+nine. Nothing else in the tree moves — the field rule is why. Every pinned count that could have
+moved did not: the verdict partition is identical row for row, `SETUP_DIALOG_ROWS` is still **78**,
+the bound above it still **90**, and the population at risk still the same **seven** labels, so
+[#155](https://github.com/aseeber/PyFiji/issues/155)'s named row list is untouched.
+
+### And that is the finding: nothing this check asserted could see it
+
+Ten rows changed basis and **not one verdict changed**. The six-bucket partition `--check` asserts
+is over *rows*; the defect lives in a column those rows carry. The only clause that noticed was the
+asset digest, and a digest says that *something* moved, never what. So the reachability basis is now
+pinned per attribution:
+
+```
+structural  575 sites      (585 before)
+arg          82 sites      ( 81 before)
+class-level  27 sites
+via         125 sites
+```
+
+`BASIS_COUNTS` in the tool and `test_the_unresolved_bound_is_counted_rather_than_implied` read the
+same dict, so the two cannot drift. **The granularity of a ratchet has to match the granularity of
+the claim** — `CONTEXT.md`'s hundred-and-fourth caution.
+
+### The mutation pass, and it moved five of the ten tests
+
+18 mutants over the new code, first run **11 killed**. The seven survivors are the reason this
+section exists rather than a green tick:
+
+* **Three were the parameter parser**, which nothing exercised directly. Accepting the *last*
+  parameter instead of the first dies against the tree; accepting one of *any type*, or failing to
+  strip a leading `final`, changes no committed cell today — 33 classes declare
+  `run(ImageProcessor ip)` and `ip.equals("…")` never appears — so both survived a full suite.
+* **One was `showDialog`'s exclusion from `_DISPATCH_ENTRIES`**, and the reason is worth having:
+  every `ExtendedPlugInFilter.showDialog` takes `ImagePlus` first, so the first-parameter rule
+  already excludes that form and the exclusion looked redundant. It is not — `ij.plugin.Filters3D`
+  declares `showDialog(String name)` (`:51`). The test now plants that shape.
+* **One was the `\b` in the gate**, so `myarg.equals("a")` would have read as a gate on `arg`.
+* **One was `--check`'s new clause deleted outright**, and it survived because the suite asserts the
+  same four numbers *off the asset*. That proves the numbers and not that `--check` would ever say
+  so — [#156](https://github.com/aseeber/PyFiji/issues/156)'s finding arriving one ticket later.
+  The clause now has a test that perturbs `BASIS_COUNTS` and reads the finding's text back.
+* **One is equivalent and was recorded as such rather than killed.** Reversing the alternation's
+  order cannot change an answer, because `re` backtracks out of a short alternative when the tail
+  fails — the docstring had claimed the ordering stopped `arg` shadowing an `argument`, and that
+  claim was simply wrong. So is the second equivalent: giving *every* method a guard pattern
+  instead of only the entry methods, since the walk discards a guard computed anywhere else.
+
+Second run: **18 mutants, 16 killed, 2 equivalent.**
+
+### What is still over-wide, measured and not fixed here
+
+`_basis` decides per **method**, so a site written directly in the entry method's own guarded branch
+is `structural` for every row of the class. **36 `(row, site)` attributions over 7 sites in 5
+classes** are wrong that way, and it is not cosmetic — four of the seven are `setup-dialog`:
+
+| site | family | attributions |
+| --- | --- | --- |
+| `Filler:39,41,48` | setup-dialog | 12 |
+| `Commands:24` | macro-running | 9 |
+| `NewPlugin:55` | get-options | 9 |
+| `Analyzer:102` | macro-running | 3 |
+| `Transformer:22` | setup-dialog | 3 |
+
+A statement-level basis would take `SETUP_DIALOG_ROWS` from 78 to **76**: `Rotate 90 Degrees Right`
+and `Left` never reach `IJ.setupDialog`, because `Transformer.setup:21-22` gates it on
+`arg.equals("fliph") || arg.equals("flipv")`. That same line carries the **second** defect, and it
+is why the naive figure is 75 rather than 76: a guard line holding a *disjunction* of literals keeps
+only the first, so `Flip Vertically` reads as excluded when ij1 admits it. The two have to be fixed
+together, which is why they are one ticket
+([#179](https://github.com/aseeber/PyFiji/issues/179)) and not this one. `AT_RISK` does not move
+either way — all three candidates are `specimen-dependent`.
+
+## 11. Verification
 
 * `python tools/macro_fork.py --check` → 0 findings. Offline: shape, row identity with
   `command-effects.tsv`, the verdict partition, the asset digest, the seven pinned arms and the
   probe's own env row. Where a source tree is present it also re-derives and diffs, and pins the
   per-family site counts so an ij1 version that grew a caller fails loudly rather than widening
   the table in silence.
-* `tests/test_macro_fork.py` — 23 tests at three tiers: the assets agree with themselves, the
+* `tests/test_macro_fork.py` — **33** tests at three tiers: the assets agree with themselves, the
   instrument discriminates (the arg gate, the basis ladder and the family ruling each fired at a
-  planted case), and the unresolved bound is counted.
+  planted case), and the unresolved bound is counted. #157 added **ten**, four of them named by the
+  mutation pass above: the dispatch chain planted under two parameter names, the `ImageMath` field
+  shape, a local that must **not** become a gate, `showDialog`'s label parameter, two entry methods
+  spelling it differently, `Commands` read off the real tree, the parameter parser per shape,
+  `showDialog(String name)`, the word boundary, and `--check`'s basis clause fired at a fault only
+  it catches. 23 was this line's previous figure and it was right — the count is *collected*, not
+  `def`-counted, which for this file are now 33 and 27. Read it off the collection either way.
 * `IJ_Prefs.txt` byte-identical across the probe (`build/IJ_Prefs.144.bak`, md5
   `6b4b5abc…`), and the probe reports `ijPrefs` empty before and after, so the arms are ij1's and
   not this install's.

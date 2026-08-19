@@ -21,6 +21,8 @@ THREE TIERS, AND THE THIRD IS THE ONE THIS TICKET IS ABOUT
 from __future__ import annotations
 
 import collections
+import contextlib
+import io
 import pathlib
 import sys
 
@@ -207,6 +209,241 @@ def test_arg_reach_separates_a_branchs_helper_from_the_whole_class():
     assert mfk._basis("a", "nowhere", per_arg, structural) == "class-level"
 
 
+def test_the_arg_gate_reads_the_dispatch_parameters_own_name():
+    """The same dispatch chain under two parameter names must produce the same gate.
+
+    `ij.plugin.Commands` spells it `run(String cmd)` (`Commands.java:17`), and a hardcoded
+    `arg` finds no gate there at all — the specimen [#157](https://github.com/aseeber/PyFiji/issues/157)
+    was filed on. Planted in both spellings, so the assertion is that the *name* does not
+    matter rather than that one particular name works.
+    """
+    def chain(var):
+        return [f"public void run(String {var}) {{",
+                f"    if ({var}.equals(\"close\"))",
+                "        close();",
+                f"    else if ({var}.equals(\"save\"))",
+                "        save();",
+                "}",
+                "void close() {", "}",
+                "void save() {", "}"]
+
+    assert mfk.arg_reach(chain("cmd")) == mfk.arg_reach(chain("arg"))
+    per_arg, structural = mfk.arg_reach(chain("cmd"))
+    assert structural == {"run"}
+    assert per_arg == {"equals:close": {"close"}, "equals:save": {"save"}}
+
+
+def test_the_dispatch_name_follows_the_string_field_the_parameter_is_stored_in():
+    """The `ImageMath` shape: taken in `setup`, stored in a field, dispatched in `showDialog`.
+
+    Reading only the scanned method's own signature would drop this gate and widen nineteen
+    rows — the opposite of the direction #157 exists to close, and the reason the fix is two
+    rules rather than one.
+    """
+    lines = [
+        "public class X implements ExtendedPlugInFilter {",
+        "    private String arg;",
+        "    public int setup(String arg, ImagePlus imp) {",
+        "        this.arg = arg;",
+        "        return flags;",
+        "    }",
+        "    public int showDialog(ImagePlus imp, String command, PlugInFilterRunner pfr) {",
+        "        if (arg.equals(\"add\"))",
+        "            getValue();",
+        "        else if (arg.equals(\"and\"))",
+        "            getBinaryValue();",
+        "        return DONE;",
+        "    }",
+        "    void getValue() {",
+        "    }",
+        "    void getBinaryValue() {",
+        "    }",
+        "}",
+    ]
+    params, stored = mfk.dispatch_names(lines)
+    assert params == {"setup": {"arg"}}
+    assert stored == {"arg"}, "the field the parameter is stored in is a dispatch name too"
+    per_arg, structural = mfk.arg_reach(lines)
+    assert per_arg["equals:add"] == {"getValue"}
+    assert per_arg["equals:and"] == {"getBinaryValue"}
+    assert "getValue" not in structural
+
+
+def test_a_local_of_the_same_shape_is_not_a_dispatch_name():
+    """A spurious gate *narrows* reach, which is the direction that can hide a fork.
+
+    So the stored-in rule requires a `String` **field** declared at class level. `String path =
+    arg;` inside a method body is a local and must not become a gate for the whole class.
+    """
+    lines = [
+        "public class X implements PlugIn {",
+        "    public void run(String arg) {",
+        "        String path = arg;",
+        "        common();",
+        "    }",
+        "    void common() {",
+        "    }",
+        "}",
+    ]
+    params, stored = mfk.dispatch_names(lines)
+    assert params == {"run": {"arg"}}
+    assert stored == set()
+
+
+def test_show_dialogs_string_parameter_is_the_command_label_and_never_the_argument():
+    """`PlugInFilterRunner` keeps `command` and `arg` as two constructor parameters (`:44-46`)
+    and hands `showDialog` the **label** (`:63`), so a gate read off it would test a menu label
+    against the `arg` column and admit nothing at all. `showDialog` stays an entry point and
+    contributes no dispatch name.
+    """
+    lines = [
+        "public int showDialog(ImagePlus imp, String command, PlugInFilterRunner pfr) {",
+        "    if (command.equals(\"Smooth\"))",
+        "        smooth();",
+        "    return flags;",
+        "}",
+        "void smooth() {",
+        "}",
+    ]
+    params, stored = mfk.dispatch_names(lines)
+    assert (params, stored) == ({}, set())
+    per_arg, structural = mfk.arg_reach(lines)
+    assert per_arg == {}
+    assert structural == {"showDialog", "smooth"}
+
+
+def test_two_entry_methods_with_different_parameter_names_both_gate():
+    """The acceptance criterion's awkward case, and ij1 has it.
+
+    `ij.plugin.ImageCalculator` declares both `run(String arg)` and `run(String operation)`, so
+    one name per class is not enough — and a class can take the argument in `run` and in
+    `setup` under two spellings.
+    """
+    lines = [
+        "public void run(String cmd) {",
+        "    if (cmd.equals(\"a\"))",
+        "        only_a();",
+        "}",
+        "public int setup(String arg, ImagePlus imp) {",
+        "    if (arg.equals(\"b\"))",
+        "        only_b();",
+        "    return 0;",
+        "}",
+        "void only_a() {",
+        "}",
+        "void only_b() {",
+        "}",
+    ]
+    params, _ = mfk.dispatch_names(lines)
+    assert params == {"run": {"cmd"}, "setup": {"arg"}}
+    per_arg, structural = mfk.arg_reach(lines)
+    assert per_arg == {"equals:a": {"only_a"}, "equals:b": {"only_b"}}
+    assert structural == {"run", "setup"}
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_commands_is_gated_against_the_real_tree():
+    """#157's specimen read off ij1 rather than planted, which is the assertion that counts.
+
+    Before the fix `arg_reach` returned **eight** structural methods and an **empty** per-arg
+    map for this class — the whole of it reached by all ten of its rows. `closeAll` is the one
+    of the eight that holds a fork site, which is why the asset moved on ten rows and one site.
+    """
+    lines = (mfk.TREE / "plugin" / "Commands.java").read_text(encoding="utf-8").splitlines()
+    per_arg, structural = mfk.arg_reach(lines)
+    assert structural == {"run"}, (
+        "run() is the only method no argument gates; the other eight are each in one branch")
+    assert per_arg["equals:close-all"] == {"closeAll"}
+    assert mfk._basis("close-all", "closeAll", per_arg, structural) == "arg"
+    assert mfk._basis("save", "closeAll", per_arg, structural) == "", (
+        "the other nine rows must be dropped from closeAll's site, not called class-level")
+
+
+def test_the_first_string_parameter_is_the_only_one_that_can_be_the_argument():
+    """`_first_string_param`, per shape ij1 actually writes. Each line is a survived mutant.
+
+    33 classes declare `run(ImageProcessor ip)` and one declares `showDialog(String[] versions)`;
+    accepting the first parameter whatever its type, or the last instead of the first, changes no
+    committed cell today and would the moment ij1 grew one call.
+    """
+    assert mfk._first_string_param("String arg") == "arg"
+    assert mfk._first_string_param("String cmd, ImagePlus imp") == "cmd"
+    assert mfk._first_string_param("final String arg") == "arg", "final says nothing about type"
+    assert mfk._first_string_param("ImageProcessor ip") is None
+    assert mfk._first_string_param("String[] versions") is None
+    assert mfk._first_string_param("ImagePlus... args") is None
+    assert mfk._first_string_param("") is None
+    assert mfk._first_string_param("ImagePlus imp, String command") is None, (
+        "only the first parameter can be the plugin argument, and this one is the label")
+
+
+def test_show_dialog_contributes_no_dispatch_name_even_when_its_first_parameter_is_a_string():
+    """`ij.plugin.Filters3D` declares `showDialog(String name)` (`:51`), so the exclusion of
+    `showDialog` from `_DISPATCH_ENTRIES` is not made redundant by the first-parameter rule.
+
+    Planted because the mutation pass put `showDialog` back into `_DISPATCH_ENTRIES` and nothing
+    noticed: every `ExtendedPlugInFilter.showDialog` takes `ImagePlus` first, so that form alone
+    cannot separate the two rules.
+    """
+    lines = [
+        "public void run(String arg) {",
+        "    showDialog(arg);",
+        "}",
+        "boolean showDialog(String name) {",
+        "    if (name.equals(\"only-here\"))",
+        "        planted();",
+        "    return true;",
+        "}",
+        "void planted() {",
+        "}",
+    ]
+    params, stored = mfk.dispatch_names(lines)
+    assert params == {"run": {"arg"}}, "showDialog's own parameter is not the plugin argument"
+    assert stored == set()
+    per_arg, structural = mfk.arg_reach(lines)
+    assert per_arg == {}, "a gate read off showDialog's parameter would narrow on the wrong name"
+    assert "planted" in structural
+
+
+def test_a_variable_whose_name_merely_ends_in_the_dispatch_name_is_not_a_gate():
+    """The `\\b` in `_arg_test`. A spurious gate *narrows* reach, and narrowing hides forks."""
+    lines = [
+        "public void run(String arg) {",
+        "    String myarg = arg + \"x\";",
+        "    if (myarg.equals(\"a\"))",
+        "        only_a();",
+        "    common();",
+        "}",
+        "void only_a() {",
+        "}",
+        "void common() {",
+        "}",
+    ]
+    per_arg, structural = mfk.arg_reach(lines)
+    assert per_arg == {}, "`myarg` is not `arg`"
+    assert structural == {"run", "only_a", "common"}
+
+
+def test_check_reports_the_basis_counts_moving_and_not_only_the_digest():
+    """The clause #157 added, fired at a fault only it can catch.
+
+    The mutation pass deleted this clause and every test stayed green, because the suite asserts
+    the same four numbers off the asset directly — which proves the *numbers*, not that `--check`
+    would ever say so. `CONTEXT.md`'s hundred-and-fourth caution is about exactly this gap.
+    """
+    original = dict(mfk.BASIS_COUNTS)
+    try:
+        mfk.BASIS_COUNTS = original | {"structural": original["structural"] + 1}
+        assert mfk.check(argv_quiet=True) == 1
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            mfk.check()
+        assert "BASIS_COUNTS pins" in printed.getvalue()
+    finally:
+        mfk.BASIS_COUNTS = original
+    assert mfk.check(argv_quiet=True) == 0
+
+
 def test_the_verdict_claims_one_arm_only_on_a_decided_basis():
     """A `class-level` or `via:` site is a lead, and a lead is not a measurement.
 
@@ -347,6 +584,12 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
     measuring.md: a filter in the walk becomes a silence in the output, and a later reader takes
     it for a measurement. So the two undecidable bases are printed per site and the rows they
     leave undecided are their own verdict. Pinned here so the bound cannot grow quietly.
+
+    The figures are `mfk.BASIS_COUNTS` rather than literals, because [#157](https://github.com/aseeber/PyFiji/issues/157)
+    made `--check` assert the same four numbers: two copies of a count is how the count in prose
+    stops matching the count in code, which is `CONTEXT.md`'s hundred-and-first caution.
+    `structural` was 585 and `arg` 81 until #157 read the dispatch variable's name off the
+    signature; the ten `ij.plugin.Commands` rows that moved are the whole of the difference.
     """
     rows = mfk.load()
     basis = collections.Counter()
@@ -355,10 +598,10 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
             for part in row["sites"].split("|"):
                 basis[part.split(":", 1)[0]] += 1
     assert set(basis) <= set(mfk.BASES)
-    assert basis["structural"] == 585
-    assert basis["arg"] == 81, "a zero here is how the first draft's closure bug stayed invisible"
-    assert basis["class-level"] == 27
-    assert basis["via"] == 125
+    assert dict(basis) == mfk.BASIS_COUNTS == {
+        "structural": 575, "arg": 82, "class-level": 27, "via": 125}, (
+        "a zero in `arg` is how the first draft's closure bug stayed invisible, and 585/81 is "
+        "what a dispatch gate hardcoded to the name `arg` produced")
     unread = [r for r in rows if r["verdict"] == "needs a reading"]
     assert len(unread) == VERDICT_ROWS["needs a reading"]
     assert all(r["sites"] != "-" for r in unread), (

@@ -161,25 +161,31 @@ Measured from git, `executer.py` has been touched by 23 resolving tickets, `imag
 `url_opener.py` by 11, `prefs.py` by 10. #143 fixed the one case that was a genuine conflict, and
 it was a shared *line* — the registry funnel — not a shared file.
 
-## 8. A bug in `macro_fork.py`, found by using it
+## 8. A bug in `macro_fork.py`, found by using it — closed by #157
 
-`tools/macro_fork.py`'s `_ARG_TEST` hardcodes the dispatch parameter's **name**:
+`tools/macro_fork.py`'s dispatch gate hardcoded the parameter's **name**:
 
 ```python
 _ARG_TEST = re.compile(r'\barg\s*\.\s*(?P<kind>equals|equalsIgnoreCase|startsWith|contains)'
                        r'\s*\(\s*"(?P<lit>[^"]*)"')
 ```
 
-`ij/plugin/Commands.java:18` opens `if (cmd.equals("new"))`, so the class reads as having **no
-argument gate at all** and all eight of its methods become `structural`. For #144's purpose that
+`ij/plugin/Commands.java:18` opens `if (cmd.equals("new"))`, so the class read as having **no
+argument gate at all** and all eight of its methods became `structural`. For #144's purpose that
 erred safe, and its docstring says why: a wider reach widens the `one arm of two` bucket rather
 than letting a fork hide. For a coupling question it errs the other way — it says "these two
 tickets share these lines" where they are disjoint. One of the 30 spanning classes here; the count
-across all 424 rows is unmeasured. Filed as its own ticket rather than fixed in a grilling ticket,
-because re-deriving `macro-fork.tsv` moves a pinned digest and two pinned counts.
+across all 424 rows was unmeasured, and this section's *"filed as its own ticket, because
+re-deriving `macro-fork.tsv` moves a pinned digest and two pinned counts"* is the reason it was not
+fixed in place.
 
-The §7 figures above use a corrected local reading that takes the parameter name off the entry
-method's signature.
+**[#157](https://github.com/aseeber/PyFiji/issues/157) measured that count and it is 10 `(class,
+row)` pairs, all of them this class, over one site.** The gate now reads the name off the signature
+being scanned *and* off any `String` field the parameter is stored in — the second rule is not
+optional, because `ij.plugin.filter.ImageMath` dispatches on the field from another method and a
+signature-only fix would have widened nineteen rows. Nothing this section relies on moved: the
+verdict partition is identical row for row and no other class's coupling changed. The §7 figures
+above were computed with exactly that corrected reading and stand as written.
 
 ## 9. Verification
 

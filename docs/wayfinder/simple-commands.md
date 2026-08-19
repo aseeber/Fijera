@@ -173,10 +173,16 @@ whole file and found **twenty** equality arms where `run` has nineteen. The test
 body and asserts `"image" not in equals`, so the confusion is pinned rather than avoided.
 
 This is [#157](https://github.com/aseeber/PyFiji/issues/157) from the other side.
-`tools/macro_fork.py`'s `_ARG_TEST` hardcodes the dispatch parameter's *name* as `arg`, and
+`tools/macro_fork.py`'s dispatch gate hardcoded the parameter's *name* as `arg`, and
 `ij/plugin/Commands.java` calls its `cmd` — so that class read as having no argument gate. Here
 the name is right and the *meaning* is not. Two failure modes of the same assumption, in two
 classes, found two tickets apart.
+
+**#157 closed its half**, and the fix needed a rule this section's confusion predicts: the name is
+read off the signature *and* off the `String` field the parameter is stored in, because
+`ij.plugin.filter.ImageMath` dispatches on the field from a different method entirely. The
+`showDirectory` case here stays open on purpose — a parameter that is named right and holds a
+*stripped* suffix is not something a signature can see.
 
 ## 8. Also in this ticket
 
