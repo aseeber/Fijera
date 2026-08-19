@@ -96,13 +96,12 @@ from __future__ import annotations
 import os
 import threading
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import (QColor, QDesktopServices, QFontMetrics, QGuiApplication,
-                           QPalette)
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPalette
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabel,
                                QLineEdit, QPushButton, QWidget)
 
-from pyfiji.ij1 import generic_dialog, gui, open_dialog
+from pyfiji.ij1 import browser_launcher, generic_dialog, gui, open_dialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
@@ -381,12 +380,22 @@ class Ij1Dialog(QDialog):
         ij1 runs `call('ij.plugin.BrowserLauncher.open', url)` on a `MacroRunner`
         thread, and `BrowserLauncher.openURL` hands the URL to the OS shell. So neither
         ij1 nor PyFiji makes a request: the user's default browser does, if they have
-        one. `QDesktopServices.openUrl` is the same handoff.
+        one.
 
-        This is the first thing in PyFiji that reaches outside the machine, which is
-        why it is spelled out here rather than left as one line. The `<html>` branch —
-        a URL starting `<html>` builds an `HTMLDialog` instead of launching anything
-        (`:1918-1923`) — is refused by name; no built dialog passes one.
+        **This called `QDesktopServices.openUrl` until
+        [#158](https://github.com/aseeber/PyFiji/issues/158), which was a stand-in for a
+        class PyFiji did not have.** It has it now, so the call is ij1's own — the
+        transcription of `BrowserLauncher.open`, whose Windows arm is
+        `rundll32 url.dll,FileProtocolHandler <url>` rather than whatever Qt would have
+        chosen. Two spellings of one handoff was the thing #158 existed to stop; this was
+        the third caller and the only one that predated the door.
+
+        `open` returns a message on failure and `""` on success (`BrowserLauncher.java:73-80`),
+        and ij1's caller ignores it — `call(...)` discards its result. Ignored here too, and
+        `ij1/outside.HANDOFFS` is where the request is visible either way.
+
+        The `<html>` branch — a URL starting `<html>` builds an `HTMLDialog` instead of
+        launching anything (`:1918-1923`) — is refused by name; no built dialog passes one.
         """
         url = self.gd.help_url
         if url is None or url == "":
@@ -396,7 +405,7 @@ class Ij1Dialog(QDialog):
                 "GenericDialog.showHelp's <html> branch (GenericDialog.java:1918-1923) "
                 "renders the string in an ij.gui.HTMLDialog rather than launching a "
                 "browser; PyFiji has no HTMLDialog")
-        QDesktopServices.openUrl(QUrl(url))
+        browser_launcher.BrowserLauncher.open(url)
 
     # -- actionPerformed, GenericDialog.java:1702-1723 ----------------------
     def _ok_clicked(self):

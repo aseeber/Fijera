@@ -33,7 +33,7 @@ import types
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import executer
+from pyfiji.ij1 import executer, menus
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji"
 
@@ -462,11 +462,75 @@ def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch
 
 
 def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
-    """The partition, which is what makes the ranking a count rather than a sample."""
+    """The partition, which is what makes the ranking a count rather than a sample.
+
+    **17 where #147 left 21**, and the four that went are `File ▸ Show Folder`'s `ImageJ`,
+    `LUTs`, `Macros` and `Plugins` — [#158](https://github.com/aseeber/PyFiji/issues/158) built
+    the door they were behind. The other three `Show Folder` rows are still counted: they name
+    `IJ.getDirectory`'s unbuilt arms now, which is a different queue and the same row.
+    """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 21, (
+    assert sum(counts) == len(live) == 17, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
+
+
+# ---------------------------------------------------------------------------
+# The argument, against the measured menu — #158
+# ---------------------------------------------------------------------------
+
+#: The two rows the install deliberately retargets, and the only two entries PyFiji's vendored
+#: command table is *expected* to disagree with the measured inventory on.
+#:
+#: `MenuRefresher.overrideCommands` points both at `sc.fiji.compat` classes, which is recorded in
+#: `executer.register_menu_rows`' docstring and is why PyFiji holds ij1's own value: the vendored
+#: table is what a launch with no install builds. Named here rather than tolerated as a count, so
+#: a third retarget is a finding instead of a number going up.
+RETARGETED_BY_THE_INSTALL = {
+    "Compile and Run...": ("ij.plugin.Compiler", "sc.fiji.compat.Compile_and_Run"),
+    "Memory & Threads...": ("ij.plugin.Memory", "sc.fiji.compat.Memory"),
+}
+
+
+def test_pyfijis_command_table_is_the_measured_menus_entry_for_entry():
+    """Every entry PyFiji builds, against `command-inventory.tsv`'s own — 416 of them.
+
+    **This is the check that was missing, and one entry was wrong the whole time.**
+    `Help ▸ Dev. Resources...` was registered on `https://wsr.imagej.net/developer/index.html`
+    where ij1 builds `IJ.URL2+"/developer/index.html"` (`Menus.java:245`) and `IJ.URL2` is
+    `http://imagej.net/ij` (`IJ.java:48`) — and `ij1/ij.py` had the constant right all along.
+    Nothing was red because the row was **unbuilt**: no code read its argument, and the label,
+    the path and the class were all correct, so every existing assertion passed.
+
+    That is the general shape and it is why this test is per **entry** rather than per count:
+    #156's rule for a row that leaves the JVM is that *the argument is the whole of the
+    observable*, and an argument nothing reads is an argument nothing checks. Four of these rows
+    are exactly that kind ([#158](https://github.com/aseeber/PyFiji/issues/158)), and 412 others
+    got the check for free.
+
+    Tier 1 — the vendored floor, no install — so `RETARGETED_BY_THE_INSTALL` is the expected
+    disagreement rather than a skip.
+    """
+    measured = {}
+    for row in cs.leaves():
+        if row["entry"]:
+            measured.setdefault(row["label"], set()).add(row["entry"])
+    table = menus.get_commands()
+    assert len(table) == 416, "the vendored table's own size, off `IJ_Props.txt` plus the source"
+
+    disagree, absent = {}, []
+    for label, entry in sorted(table.items()):
+        if label not in measured:
+            absent.append(label)
+            continue
+        if measured[label] != {entry}:
+            disagree[label] = (entry, sorted(measured[label]))
+    # `Lena (68K)` and `Bridge (174K)` are `Menus.java:275-277`'s two commands with no row at all
+    # — ij1 keeps them in the table so a macro can still name them — so the inventory has no
+    # leaf for either. `add_menu_bar`'s docstring is where that is recorded.
+    assert absent == ["Bridge (174K)", "Lena (68K)"], absent
+    assert {l: (ours, theirs[0]) for l, (ours, theirs) in disagree.items()} == \
+        RETARGETED_BY_THE_INSTALL, "an entry PyFiji builds that Fiji's own menu does not carry"

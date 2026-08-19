@@ -87,6 +87,13 @@ The twenty gaps carry **fourteen distinct sentences** across **eight** mechanism
 [#158](https://github.com/aseeber/PyFiji/issues/158) — the detached-process launcher — is the
 largest single one at seven rows. Paying it leaves **thirteen** of the twenty exactly as they are.
 
+> **#158 landed and the sentence above is true and misleading at once**, which is worth keeping
+> because the reason is general. Thirteen did stay. Only **four** of the other seven left: three
+> were behind the launcher *and* an `IJ.getDirectory` arm, and a table keyed by label counts a row
+> once, so they changed queue instead. A mechanism's rows-gated figure is an **upper bound** on
+> what paying it frees — and it is the metric #150 ranked all 38 by.
+> `docs/wayfinder/two-doors.md` §4.
+
 This is ADR 0014's own prediction, measurable for the first time on a class this size:
 *"the queue behind a mechanism does not empty, it re-forms behind the next one."* Its #106
 addendum measured `PlugInFilterRunner` unblocking 105 rows and producing **one** working row. The

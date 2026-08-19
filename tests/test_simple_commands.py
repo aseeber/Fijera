@@ -2,8 +2,9 @@
 
 `ij.plugin.SimpleCommands` is the largest ticket in #142's queue and was the worst tangle in
 the backlog: 24 unbuilt rows across twelve submenu paths and both tiers, generating **91 of the
-147 shared-class group pairs** in the whole graph. Four of the 24 run from today and twenty
-refuse by naming a mechanism.
+147 shared-class group pairs** in the whole graph. Four of the 24 ran from #147 and twenty
+refused by naming a mechanism; [#158](https://github.com/aseeber/PyFiji/issues/158) built one of
+those mechanisms and the split is **eight and sixteen**.
 
 WHY THE EMPTY CELLS ARE ASSERTED TWICE AND WHY THAT IS NOT BELT AND BRACES
 =========================================================================
@@ -45,8 +46,9 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import executer, image_plus, macro, simple_commands, undo  # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
+from pyfiji.ij1 import (executer, image_plus, macro, outside,      # noqa: E402
+                        simple_commands, undo)
+from pyfiji.ij1.ij import IJ, get_directory, unbuilt_directory_arm  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 
@@ -136,21 +138,28 @@ def test_this_class_owns_all_twenty_four_rows_and_none_answers_notbuilt():
         assert factory.__name__ != "NotBuilt", f"{label} still names the class"
 
 
-def test_the_counts_are_derived_and_the_biggest_mechanism_leaves_thirteen_behind():
-    """The three figures the module docstring quotes, computed here so it cannot go stale.
+def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it():
+    """The figures the module docstring quotes, computed here so they cannot go stale — and
+    #147's prediction, now that the mechanism has been paid and it can be graded.
 
-    The last one is ADR 0014's own prediction about mechanisms, measurable for the first time
-    on a class this size: **paying the largest gap does not empty the queue.** #158 serves
-    seven of these twenty rows and thirteen stay exactly where they are, on six other
-    mechanisms — which is why a mechanism ticket is counted apart from a command ticket
-    rather than credited with the rows behind it.
+    ADR 0014's prediction holds: **paying the largest gap does not empty the queue**, and the
+    thirteen rows on six other mechanisms are exactly where they were. #147's own sentence was
+    that *"paying #158 — the largest single mechanism here, seven rows — would leave thirteen of
+    these twenty exactly where they are"*, and **that sentence is true and it is not the
+    number a reader takes from it**: thirteen did stay, and the other seven did not all go. Four
+    rows left the table. Three changed queue, from the launcher to an `IJ.getDirectory` arm,
+    because they were behind two mechanisms and a table keyed by label counts a row once.
+
+    So a mechanism's rows-gated figure is an **upper** bound on what paying it frees. That
+    matters past this class, because it is the metric #150 ranked all 38 mechanisms by.
     """
     gaps = simple_commands.MENU_GAPS
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (4, 20)
-    assert len(set(gaps.values())) == 14, "distinct mechanism sentences"
-    launcher = [l for l, m in gaps.items() if m == simple_commands.SHOW_DIRECTORY_GAP]
-    assert len(launcher) == 7
-    assert len(gaps) - len(launcher) == 13
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (8, 16)
+    assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
+    on_the_directory_arm = [l for l, m in gaps.items()
+                            if m in simple_commands.DIRECTORY_ARM_GAPS.values()]
+    assert len(on_the_directory_arm) == 3, "of the seven that were behind the launcher"
+    assert len(gaps) - len(on_the_directory_arm) == 13, "#147's thirteen, and they did not move"
 
 
 def test_every_gap_names_a_mechanism_a_line_and_never_this_class():
@@ -161,9 +170,14 @@ def test_every_gap_names_a_mechanism_a_line_and_never_this_class():
     already looking at, and **not this class** — `PyFiji has no ij.plugin.SimpleCommands`
     would be the exact falsehood the twenty rows were lifted out of `NotBuilt` to stop
     telling.
+
+    **The citation was `SimpleCommands.java` for all twenty and is any `.java` file now**, which
+    #158 is the reason for: three of these rows stop at an `IJ.getDirectory` arm, so the line
+    that decides is `IJ.java`'s. Requiring this class's own file would have made the honest
+    sentence fail the test and the misleading one pass it.
     """
     for label, mechanism in sorted(simple_commands.MENU_GAPS.items()):
-        assert re.search(r"SimpleCommands\.java:\d", mechanism), label
+        assert re.search(r"\w+\.java:\d", mechanism), label
         assert not mechanism.startswith("ij.plugin.SimpleCommands"), label
         factory, arg = executer.COMMANDS[label]
         assert factory.__name__ == "NeedsMechanism"
@@ -436,42 +450,52 @@ def test_the_clipboard_choice_refuses_by_name_inside_a_working_row(staged):
 # 4. The twenty that refuse, and the two that are not identity arms
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("label", sorted(
-    l for l, m in simple_commands.MENU_GAPS.items()
-    if m == simple_commands.SHOW_DIRECTORY_GAP))
-def test_all_seven_show_folder_rows_stop_at_the_launcher(label):
-    """The one method in this class that more than one row reaches.
+@pytest.mark.parametrize("label,arm", sorted(
+    (l, a) for a in simple_commands.UNBUILT_DIRECTORY_ARMS
+    for l, m in simple_commands.MENU_GAPS.items()
+    if m == simple_commands.DIRECTORY_ARM_GAPS[a]))
+def test_the_three_show_folder_rows_left_name_the_directory_arm_and_only_it(label, arm):
+    """#158 built the door, so the seven rows that shared one gap are three rows and one gap.
 
     #142 measured `SimpleCommands`' other 251 cross-group row pairs and **none** shares a
     method: every other arm is its own `else if` calling its own helper. So the class that
     looked like the worst tangle in the backlog is, at the level of the code, seven rows and
-    one 44-line method — and they share a mechanism ticket because they share an arm.
+    one 44-line method — and *sharing* an arm is why they shared a mechanism ticket. What
+    #147's own prediction got wrong is what happened when the ticket was paid: it said seven
+    rows would leave the table and four did, because these three were behind **two**
+    mechanisms and a table keyed by label counts a row once.
+
+    The assertion is the pair: the launcher is no longer named, and the arm is — so a reader
+    who clicks `Home` is told the one thing PyFiji is actually short of.
     """
     factory, mechanism = executer.COMMANDS[label]
-    assert mechanism == simple_commands.SHOW_DIRECTORY_GAP
-    assert "issues/158" in mechanism, "the mechanism ticket, by name"
-    with pytest.raises(NotTranscribed, match="Desktop.open"):
+    assert mechanism == simple_commands.DIRECTORY_ARM_GAPS[arm]
+    assert "IJ.getDirectory" in mechanism and arm in mechanism
+    assert "Desktop.open" not in mechanism, "the door is built; naming it would be a lie"
+    assert "issues/158" not in mechanism
+    with pytest.raises(NotTranscribed, match="IJ.getDirectory"):
         factory().run(mechanism)
 
 
-@pytest.mark.parametrize("arm,extra", [("home", "'home'"), ("image", "unsaved image"),
-                                       ("temp", "'temp'")])
-def test_the_three_unbuilt_directory_arms_name_both_gaps(arm, extra):
-    """A row waiting on two mechanisms that names one has told the reader a true thing and a
-    misleading one.
-
-    `arg.toLowerCase()` at `:221` is applied to the **stripped** argument, so `showdirImageJ`
+@pytest.mark.parametrize("arm", sorted(simple_commands.UNBUILT_DIRECTORY_ARMS))
+def test_the_unbuilt_arms_sentence_is_ijs_own_and_not_a_copy(arm):
+    """`arg.toLowerCase()` at `:221` is applied to the **stripped** argument, so `showdirImageJ`
     asks `IJ.getDir("imagej")` — an arm #46 built — and `showdirHome` asks for `"home"`, one
-    of the ten `ij.get_directory` refuses. Both halves stop in the same place, so all seven
-    rows name the launcher and these three name the directory arm as well.
+    of the ten `ij.get_directory` refuses.
+
+    The arm now raises `ij1/ij.py`'s **own** sentence rather than one this module composes,
+    which is why `show_directory` has no guard on the unbuilt arms any more. The second
+    assertion is the one that matters: what an `IJ.getDirectory` arm needs is stated in
+    `_UNBUILT_ARMS` and read from there, so this module cannot drift from it.
     """
     with pytest.raises(NotTranscribed) as raised:
         simple_commands.SimpleCommands().run("showdir" + arm.capitalize())
     assert "IJ.getDirectory" in str(raised.value)
     assert arm in str(raised.value)
+    assert unbuilt_directory_arm(arm) in simple_commands.DIRECTORY_ARM_GAPS[arm]
 
 
-@pytest.mark.parametrize("arm,outcome", [("imagej", "launcher"), ("luts", "no folder"),
+@pytest.mark.parametrize("arm,outcome", [("imagej", "launches"), ("luts", "no folder"),
                                          ("macros", "no name"), ("plugins", "no name")])
 def test_the_four_built_directory_arms_have_three_different_outcomes(arm, outcome):
     """The other half of the split, and measuring it found something a reading would not.
@@ -479,30 +503,32 @@ def test_the_four_built_directory_arms_have_three_different_outcomes(arm, outcom
     **A built `IJ.getDirectory` arm is not the same as a folder that exists**, and these four
     give *three* answers in PyFiji's own tree:
 
-    * `imagej` names `F:/PyFiji/`, which exists, so the row reaches the launcher — the only
-      one of the seven that gets that far today.
+    * `imagej` names `F:/PyFiji/`, which exists, so the row reaches the door — the only one of
+      the seven that gets that far on a launch with no `-ijpath`.
     * `luts` names `<imagej>/luts/`, which does not exist, so it stops at `:233-236`.
     * `macros` and `plugins` return **`None`** — `Menus.getPlugInsPath()` found no tree — so
       they stop at `:229-231`, a *different* `IJ.error("Folder not found: ")` line four lines
       up. Two spellings of one message that a reader merges and a caller cannot.
 
-    That is why `MENU_GAPS` names the launcher for all seven rather than trying to be clever
-    per row: which of the three a row hits depends on the installation in front of it, and
-    naming the folder would make the refusal a statement about this machine.
-
-    The claim the test actually holds is the invariant one: **no built arm ever names
-    `IJ.getDirectory`**, because for these four it really is built.
+    All four **run** either way, which is what `BUILT_LABELS` says and what changed with #158:
+    an error ij1 would also produce on the same directory is a faithful outcome, and the row
+    that reaches the door hands it the folder rather than raising.
     """
     commands = simple_commands.SimpleCommands()
-    if outcome == "launcher":
-        with pytest.raises(NotTranscribed) as raised:
-            commands.run("showdir" + arm)
-        assert "Desktop.open" in str(raised.value)
-        assert "IJ.getDirectory" not in str(raised.value)
+    if outcome == "launches":
+        before = len(outside.HANDOFFS)
+        commands.run("showdir" + arm)                   # :256-257 — no raise, a handoff
+        assert IJ.logs[-1:] != [f"<<error>> Folder not found: {arm}"]
+        handoff, = outside.HANDOFFS[before:]
+        assert handoff.door == "desktop"
+        assert handoff.waits is False
+        assert handoff.cite == "SimpleCommands.java:256-257"
+        assert pathlib.Path(handoff.argv[0]) == pathlib.Path(get_directory(arm))
         return
     before = len(IJ.logs)
     commands.run("showdir" + arm)                       # :231 or :236 — returns, no raise
     assert IJ.logs[before:] == [f"<<error>> Folder not found: {arm}"]
+    assert outside.HANDOFFS == [], "a row that stopped early asked the machine for nothing"
 
 
 def test_measure_stack_has_one_built_arm_and_refuses_at_the_other(staged):
@@ -595,3 +621,47 @@ def test_the_empty_cells_of_the_refusing_rows_have_two_more_reasons(staged):
     assert "wins=" in ROWS["Interactive Interpreter..."]["obs_a"]
     assert int(ROWS["Search..."]["ms_a"]) > 1000
     assert ROWS["Search..."]["obs_a"] == "-"
+
+
+def test_the_linux_arm_hands_xdg_open_the_path_and_then_returns(monkeypatch):
+    """`:247-253`, the arm this desktop never takes — and two mutants lived in it.
+
+    **Named by the mutation pass**, which planted `str(dir_)` for `path` and dropped the
+    `return` at `:250`, and both survived every other assertion here because nothing drove the
+    Linux branch through `show_directory`. `ij1/outside.py`'s own test plants a vector directly
+    and so cannot see which vector *this* arm builds.
+
+    Two things ij1 does one line apart, and the difference is the whole assertion:
+
+    * `xdg-open` is handed **`path`**, the string, which still carries the trailing separator
+      `IJ.getDirectory` put on it; `Desktop.open` is handed **`dir`**, the `File`, whose
+      `toString` drops it. Two spellings of one folder, and for these rows the argument is the
+      entire observable.
+    * a successful `exec` **returns** (`:250`), so the desktop door is not also tried. Without
+      the return, one click asks the machine twice.
+    """
+    monkeypatch.setattr(IJ, "is_linux", lambda: True)
+    simple_commands.SimpleCommands().run("showdirImageJ")
+    handoff, = outside.HANDOFFS
+    assert handoff.argv == ("xdg-open", get_directory("imagej"))
+    assert handoff.argv[1].endswith(("/", "\\")), "ij1 passes the string, separator and all"
+    assert handoff.cite == "SimpleCommands.java:249"
+    assert handoff.door == "process", "the one row-arm in this class that is not the desktop"
+
+
+def test_the_image_rows_gap_names_its_own_two_error_arms_and_the_others_do_not():
+    """`:224-228` is two arms and neither is about the folder, so `image`'s sentence says so.
+
+    **Named by the mutation pass**, which dropped the clause and survived: the sentence still
+    named `IJ.getDirectory` and the arm, which is what the other assertions ask for. What the
+    clause carries is the *reason the arm matters here* — with no image at all the row is
+    `IJ.noImage()`, and with an image never saved it is *"No file is associated with front
+    image"*, and telling those two apart is exactly what the missing arm decides. A refusal that
+    said only *"no `IJ.getDirectory('image')` arm"* would read as a missing folder.
+    """
+    gaps = simple_commands.DIRECTORY_ARM_GAPS
+    assert "unsaved image" in gaps["image"]
+    assert "SimpleCommands.java:224-228" in gaps["image"]
+    for arm in ("home", "temp"):
+        assert "unsaved" not in gaps[arm], f"{arm} has no image arm to explain"
+        assert "SimpleCommands.java" not in gaps[arm], "its whole gap is in ij1/ij.py"

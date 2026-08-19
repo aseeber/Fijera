@@ -3311,7 +3311,9 @@ disappearing. So *"one owned module"* and *"one fewer ticket in the queue"* are 
 deliverables, and a class ticket should be asked for the first: **no row answering with the class
 name.** And **paying the biggest mechanism does not empty the queue behind it** — #158 serves seven
 of these twenty rows and thirteen stay exactly where they are, which is ADR 0014's own #106
-prediction measured on one class instead of across a map.
+prediction measured on one class instead of across a map. (#158 landed and thirteen did stay; only
+**four** of the seven left, because three were behind two mechanisms at once. See the
+hundred-and-sixth caution — rows-gated is an upper bound.)
 
 **Ninety-fifth: a shared resource is a set, not a bucket, and a serialisation you have not named
 is one you are relying on by luck.** [#149](https://github.com/aseeber/PyFiji/issues/149). This
@@ -3731,3 +3733,43 @@ and dispatches on `this.arg` from `showDialog`, so the obvious fix — read the 
 method you are scanning — would have *widened* nineteen rows, the direction the tool exists to
 narrow. A **local** of the same shape is deliberately not a dispatch name, because a spurious gate
 narrows reach and narrowing is what lets a fork hide. `docs/wayfinder/the-macro-fork.md` §10.
+
+**One hundred and fifth: one cell can hold a finding and a prescription that contradict it, and the
+prescription is what gets read.** [#158](https://github.com/aseeber/PyFiji/issues/158). Its own body
+asked for *"one mechanism that spawns a detached process and does not wait"*, and every clause of
+that is wrong on the platform this project targets: the seven `File ▸ Show Folder` rows leave
+through `Desktop.open` and spawn nothing — the `Runtime.exec` beside it is inside
+`if (IJ.isLinux())` — while the five `BrowserLauncher` rows **block** on `process.waitFor()` with
+ij1's own reason in a comment above the line. The wording came from `empty-cells.tsv`, whose
+discharge for those five asks PyFiji to assert *"the no-wait property"* four fields away from an
+evidence column that says *"blocks on it (:98-100)"*. **A cell is not one claim.** When an asset's
+prescription and its evidence disagree, the evidence is the half that was measured — and a ticket
+written from the other half inherits the error with a citation attached, which is what makes it hard
+to see. `docs/wayfinder/two-doors.md` §2.
+
+**And an unbuilt row's argument is checked by nothing, which is where the one wrong URL lived.**
+`Help ▸ Dev. Resources...` was registered on a host ij1 does not use, with a citation to a line
+that says nothing of the kind — while `ij1/ij.py`'s constant, `command-inventory.tsv` and
+`empty-cells.tsv`'s own margin all had it right. Nothing was red because the label, the path and
+the class were correct and **no code read the argument**: for a row whose effect leaves the JVM the
+argument *is* the whole observable, so the one fact it has was unasserted and wrong at once. The
+check is PyFiji's command table against the measured inventory **entry for entry** — 416 labels,
+two expected disagreements named — and 412 other rows got it for free.
+
+**One hundred and sixth: a mechanism's rows-gated count is an upper bound on what paying it frees.**
+A row can be behind two mechanisms and a table keyed by label counts it once, so it changes queue
+instead of leaving. #158 freed **four** of the seven rows its gap named; the other three needed a
+second thing as well, and their refusal had named only the launcher — true, and misleading, which
+is the shape a single-mechanism gap sentence has whenever a row waits on two. What each of them
+waits on now is `executer.MECHANISM_GAPS`, and this sentence deliberately does not copy it:
+`tools/claim_audit.py` reported the first draft of this paragraph, which did.
+[#150](https://github.com/aseeber/PyFiji/issues/150) ranked all 38 mechanisms by this figure.
+
+**A related exception to the hundred-and-first, and it is worth the sentence.** #152's lesson is
+that a count written in prose is unfalsifiable, so *"there is no general check"*. A citation that
+names a line **and** a value in the same statement is the exception: `add_plug_in_item(menu,
+"Close", …)  # :131` can be checked by asking whether `Menus.java:131` contains `"Close"`, and
+**55 of `menus.py`'s 58 such comments fail it** — 39 off by one, 16 by two, all of it one
+mis-anchored line propagated forward through a hand-maintained sequence.
+[#182](https://github.com/aseeber/PyFiji/issues/182) owns it. Write the check where the claim
+carries its own oracle.

@@ -3167,6 +3167,11 @@ def add_menu_bar():
     `error`/`pluginError`/`jarError` accumulation (`:279-282`) are AWT and #69's; the font
     is applied by `ui/main_window` from `menu_font_size`.
     """
+    # Imported here rather than at module scope, as every other reader of `ij` in this file is:
+    # `ij1/ij.py` imports `menus` for `IJ.getDirectory`'s plugins and macros arms. One entry —
+    # `IJ.URL2`, for the `Help ▸ Dev. Resources...` argument ij1 concatenates at `:245`.
+    from pyfiji.ij1 import ij
+
     global _menu_separators
     reset_menu_bar()                                                 # :99-107
     setup_plugins_and_macros_paths()                                 # :109
@@ -3378,11 +3383,17 @@ def add_menu_bar():
     add_plug_in_item(help_menu, "ImageJ Website...",
                      "ij.plugin.BrowserLauncher", 0, False)           # :245
     help_menu.add_separator()                                         # :246
-    # `IJ.URL2` is `https://wsr.imagej.net` (`IJ.java:99`), so the argument is the
-    # concatenation ij1 builds rather than a literal in the source line.
+    # **`IJ.URL2` is `http://imagej.net/ij` (`IJ.java:48`), and this line said
+    # `https://wsr.imagej.net` at `IJ.java:99` until
+    # [#158](https://github.com/aseeber/PyFiji/issues/158).** Wrong host, wrong scheme, wrong
+    # path, wrong citation — and `ij1/ij.py`'s `URL2` had every one of them right the whole time.
+    # So the argument is now the concatenation ij1 builds, out of the constant ij1 builds it
+    # from, which is what the comment already claimed to be doing. What let it stand is that the
+    # row was unbuilt: #156's rule for a row that leaves the JVM is that the argument *is* the
+    # observable, and this one was never read by anything.
     add_plug_in_item(help_menu, "Dev. Resources...",
                      'ij.plugin.BrowserLauncher'
-                     '("https://wsr.imagej.net/developer/index.html")',
+                     f'("{ij.URL2}/developer/index.html")',
                      0, False)                                        # :247
     add_plug_in_item(help_menu, "Macro Functions...",
                      'ij.plugin.BrowserLauncher'

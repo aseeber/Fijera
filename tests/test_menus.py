@@ -69,8 +69,8 @@ import sys
 
 import pytest
 
-from pyfiji.ij1 import (executer, filters3d, lut_applier, menus, prefs, simple_commands,
-                        thresholder)
+from pyfiji.ij1 import (browser_launcher, executer, filters3d, lut_applier, menus, prefs,
+                        simple_commands, thresholder)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -3012,8 +3012,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # not because PyFiji gained a line: `ij.plugin.ImageJ_Updater` overwrites the running
     # `ij.jar` and PyFiji has none, so `NotBuilt`'s promise of a ticket was false. Read off
     # `len()` and not typed, because the table is the population and this is the count of it.
+    # **`- len(browser_launcher.MENU_ROWS)` as of [#158](https://github.com/aseeber/PyFiji/issues/158)**,
+    # and it is the first term here whose four rows are one *method*: all four `Help` rows are
+    # `BrowserLauncher.openURL`, so the module is 200 lines for four rows and the door underneath
+    # it serves eleven more. Unlike `SIMPLE_COMMANDS_ROWS` this subtraction adds four running
+    # rows and leaves nothing on `NeedsMechanism` — the class's fifth row is a jar's and needs a
+    # registry rule rather than a mechanism.
     assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
                                   - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS
+                                  - len(browser_launcher.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -3035,6 +3042,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     assert counted["runs"] == (RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS)
                                + len(simple_commands.BUILT_LABELS)
                                + THRESHOLDER_ROWS
+                               + len(browser_launcher.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -3164,7 +3172,16 @@ BACKLOG_GROUPS = 73
 #: `NoFaithfulForm`: it is still in `PARTITION` and no longer in `BACKLOG`, which is the whole
 #: of *435 to build, 436 to answer*. So the ninety-fourth caution above still holds — a
 #: **refused** row stays in the backlog — and this is the one refusal it does not hold for.
-BACKLOG_ROWS = 360
+#:
+#: **360 → 352 with [#158](https://github.com/aseeber/PyFiji/issues/158), and eight is the largest
+#: drop this constant has recorded.** Not because it built the most: it built one door,
+#: `ij1/outside.py`, and the eight rows are on **two** classes that had nothing else in common —
+#: four `File ▸ Show Folder` rows whose folder `IJ.getDirectory` can name, and all four `Help`
+#: rows of `ij.plugin.BrowserLauncher`. That is the mechanism-versus-class distinction ADR 0014
+#: draws, measured for the first time from the backlog's side: a class ticket takes its own rows
+#: out of `NotBuilt` and leaves most of them refusing, and a mechanism ticket takes rows out of
+#: the backlog across every class that was queued behind it.
+BACKLOG_ROWS = 352
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -3240,6 +3257,14 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     bucket. Only the four that *run* left: 14 groups became 12 and 24 rows became 20. A class
     ticket delivers *one owned module*, not *one fewer ticket in the queue*.
 
+    **And 20 became 16 with a ticket that touched neither the class nor its groups.**
+    [#158](https://github.com/aseeber/PyFiji/issues/158) built `Desktop.open`, four
+    `File ▸ Show Folder` rows ran, and this hub shrank by four without losing a group — the
+    `File ▸ Show Folder @ invariant` group still holds the three rows whose folder
+    `IJ.getDirectory` cannot name. So the two numbers here move independently, which is the
+    argument for pinning both: a mechanism drains rows out of a class's groups and a class
+    ticket drains classes out of the backlog's groups.
+
     The numbers are pinned and the *name* is asserted, because the two fail differently: a
     refactor that split the hub would move the count, and a class overtaking it is a finding
     about the backlog rather than a break here.
@@ -3252,7 +3277,7 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     hub, groups = max(spanned.items(), key=lambda kv: len(kv[1]))
     assert hub == "ij.plugin.SimpleCommands"
     assert len(groups) == 12, "14 before #147; the four that run took two groups with them"
-    assert sum(1 for r in backlog if r["klass"] == hub) == 20 == len(simple_commands.MENU_GAPS)
+    assert sum(1 for r in backlog if r["klass"] == hub) == 16 == len(simple_commands.MENU_GAPS)
     # The other four are registered and running, which is the half the backlog cannot show —
     # asserted here so the pair of numbers above is a partition of the 24 and not a shrinkage.
     assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)

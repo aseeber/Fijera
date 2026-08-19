@@ -31,6 +31,13 @@ detached-process launcher, at 7 — and it is already
 decision whose answer is *"do the thing anybody could already grab"* has decided nothing, so
 #158 is second rather than first: it needs no ruling to be takeable.
 
+> **#158 landed, and it lit up 4 of the 7 plus 4 more on another class.** Its name here is wrong
+> twice over: it is not one launcher and not a detached process — the seven `Show Folder` rows
+> leave through `Desktop.open` and the five `BrowserLauncher` rows *wait* on their child. Three of
+> the seven were behind two mechanisms and changed queue rather than leaving, which makes the
+> `rows` column below an **upper bound** on what paying a mechanism frees.
+> `docs/wayfinder/two-doors.md`.
+
 ## 2. The metric changed, because the old one could not be trusted
 
 `tools/command_survey.py --pane mechanism` now prints **the mechanism queue**: mechanisms
@@ -39,13 +46,18 @@ rather than scanned out of ij1.
 
 | rows | mechanism | discharge |
 | --: | --- | --- |
-| 7 | a detached-process launcher | [#158](https://github.com/aseeber/PyFiji/issues/158) |
+| ~~7~~ | ~~a detached-process launcher~~ | **paid** — [#158](https://github.com/aseeber/PyFiji/issues/158) |
 | 4 | `ij.macro.Interpreter` | — |
 | 4 | a displayed `ResultsTable` | — |
+| 3 | `IJ.getDirectory`'s unbuilt arms | — (#158's own leftover: three rows, two mechanisms) |
 | 3 | a non-image top-level window | — |
 | 1 | a modal message box | — |
 | 1 | the toolbar's macro-tool slots | — |
 | 1 | `ij.io.SaveDialog` | **this map's next mechanism** |
+
+Read the live table off `--pane mechanism`, never off this one: the vocabulary is closed and
+enforced, so a mechanism paid and a mechanism created both go red on the commit that does it, and
+#158's commit did both.
 
 **Why this and not rows-gated: a row that refuses by name has already had its arm read**, once,
 by whoever transcribed it, and the mechanism it waits on is recorded where the row lives. So the
