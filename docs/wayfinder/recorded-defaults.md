@@ -9,10 +9,18 @@ re-measurement: 92 rows, two launches, and it has two results rather than one.
 produce, 31 are settled in the reference's favour, and 48 the instrument cannot reach — with the
 reason named per row (§2, §3).
 
-**The one it did not:** 10 rows carry a cell that depends on **run history** the precondition does
-not reset, and four of those are tiered `specimen-dependent` because of it. That came out of the
+**The one it did not:** rows carry a cell that depends on **run history** the precondition does
+not reset, and some of those are tiered `specimen-dependent` because of it. That came out of the
 control refusing the first shape of the instrument, and it is the more consequential of the two,
 because a tier is what ADR 0014 uses to decide what evidence a row owes (§4).
+
+> **The counts this section used to give (10 rows, four of them tiered) are deleted rather than
+> corrected, by [#163](https://github.com/aseeber/PyFiji/issues/163).** They were right about this
+> instrument's 92-row scope and wrong about the reference, and the population is now the output of
+> something: run `python tools/run_order_tiers.py`, which screens all 424 rows offline, or read it
+> off `command_survey.py --pane tier`. #163 also ruled the four's *cause* — it is one missing branch
+> in the harness rather than a limit on what a precondition can know — and attributed
+> `Image Calculator...`. See §4's correction block.
 
 The instruments are `tools/command_effects.js`'s second entry (the re-drive, taken when
 `build/rd155/redrive.txt` is present) and `tools/recorded_defaults.py` (the plan, the ruling and
@@ -289,8 +297,44 @@ which is this table's `again` cell with the 16-bit specimen's threshold numbers.
 pass-a/pass-b difference for these rows is **invocation order**, measured, and their
 `specimen-dependent` tier is a reading of the harness rather than of the specimens.
 
-Taken with the eight control misses (`CONTROL_MISSES`), **10 distinct rows of `command-effects.tsv`
-carry a cell that depends on run history the precondition does not reset.**
+Taken with the eight control misses (`CONTROL_MISSES`), a set of distinct rows of
+`command-effects.tsv` carry a cell that depends on run history the precondition does not reset. **The
+size of that set is `tools/run_order_tiers.py`'s output and is not retyped here (#163).**
+
+### The correction, from #163: the four were this instrument's scope, and the cause is one branch
+
+Everything above is right about the rows it drove and wrong about the population, and both halves
+matter.
+
+**The number was four because the re-drive's plan was 92 rows of 424.** Screening the committed
+reference offline — no launch — finds more, and the five it adds (`Threshold...`,
+`Channels Tool...`, `Color Picker...`, `New Hyperstack...`, `Measure...`, plus `Make Composite`
+whose tier stands over a contaminated cell) all sit outside those 92. `tools/run_order_tiers.py` is
+the screen and its `KNOWN` census is the population; the predicate is that a differing term names a
+window, a preference key or a dialog, is on the **first-invocation** side, and nothing else the two
+passes disagree about was moved by a pass that moved anything at all.
+
+**`New Hyperstack...` is the measured confirmation, and it was already committed.** Its tier is
+`specimen-dependent` in `command-effects.tsv` and `invariant` in `recorded-defaults.tsv` — the same
+row, two launches, two tiers, and the specimens never changed. This document recorded its `wins=`
+term as a control miss and never noticed the tier had moved with it.
+
+**And the `again` control proves the cause but cannot supply the tier.** The two axes are the
+specimen and the invocation count; `after_a` is (a, first), `after_b` is (b, second) and
+`again_after` is (a, second). The cell the tier needs is **(b, first)**, and no launch has taken it.
+So "their `specimen-dependent` tier is a reading of the harness" is right, and the corrected tier is
+*unmeasured* rather than known to be `invariant`.
+
+**The cause is one missing branch, not a limit on the precondition.** `closeEverything` tests
+`w instanceof PlugInFrame` (`command_effects.js:1311`), and `ContrastAdjuster`, `ThresholdAdjuster`,
+`Channels` and `ColorPicker` all extend **`PlugInDialog extends java.awt.Dialog`**
+(`ij/plugin/frame/PlugInDialog.java:9`) — so they take the `else` branch and are `dispose()`d without
+ij1's own `close()`, which is the only writer of `instance = null`
+(`ContrastAdjuster.java:1160-1162`). The next invocation then takes `instance.toFront(); return;`
+(`:83-84`) and moves nothing. §7's claim that re-tiering "needs the precondition to reset a plugin's
+own statics" is therefore wrong in the half that matters: calling the class's own `close()` clears
+the static, so nothing has to know which statics exist. `Point Tool...` is the exception and it is
+the *other* mechanism — ij1's static caches of preference values, which no bounded reset reaches.
 
 ## 5. What the smoke launch found before the sweep, and what it changed
 
@@ -369,14 +413,27 @@ evidence.
 
 ## 7. What is owed after this
 
-* **Four rows are tiered `specimen-dependent` on run order, and one of them is one of the seven.**
-  Under ADR 0014 a `specimen-dependent` row owes a purpose-built reference, so those four are being
-  charged evidence they may not owe. Re-tiering them needs the precondition to reset a plugin's own
-  statics and the singleton windows, which is a change to `reset()` — and `reset()` is what produced
-  every committed cell, so it cannot be changed without re-running the 424. That is a ticket, not a
-  footnote, and it is the one this ticket most wants filed after itself.
-* **`Image Calculator...`'s control miss is unattributed**, and it is one of the seven. Its
-  `stack_after_*` cell is reported rather than relied on until that is understood.
+* ~~**Four rows are tiered `specimen-dependent` on run order.**~~ **Filed and answered by
+  [#163](https://github.com/aseeber/PyFiji/issues/163)**, which found more of them than four, ruled
+  the cause to be one missing branch rather than a limit on the precondition, and left the re-take
+  itself to [#185](https://github.com/aseeber/PyFiji/issues/185). The half of this bullet that
+  survives is the last sentence: `reset()` is what produced every committed cell, so it cannot
+  change without re-running the 424, and that is the whole cost of the repair. See §4's correction.
+* ~~**`Image Calculator...`'s control miss is unattributed.**~~ **Attributed by #163, and the
+  interesting half is that this bullet's own premise was wrong.** The reference recorded no
+  calculation: `5341e6b2` is the *untouched* digest of the 16×16 `second` window — `Close` and
+  `Put Behind [tab]` front it without touching a pixel and report the same value — and this row's
+  cell agrees with `Put Behind [tab]`'s on all 17 shared fields on both passes while Put Behind
+  carries one field *more*. The whole committed observable is one call,
+  `WindowManager.setCurrentWindow` at `ImageCalculator.java:249-251`, reached only when
+  `createWindow` is false; both operands default to `second`, which is all-zero, so `Add` is a no-op.
+  So the re-drive's `obs_a` of `-` means the front did not change, not that a calculation failed.
+  Four of the five decision variables (`title1`, `title2`, `operator`, `createWindow`, `:23-27`) are
+  private statics rewritten on every run, so the row is run-history-dependent by a named mechanism —
+  and the *pass* that flipped stays unpinned, because those statics are private and no column holds
+  them. What would pin it is exactly `docs/agents/measuring.md`'s existing rule arriving from the
+  other side: a row whose plugin keeps its decision in a static needs that static as a column, per
+  pass. Its `stack_after_*` cell is still reported rather than relied on.
 * **44 rows the Recorder cannot answer.** §3.2 explains most of them and §3.1 the seven, so the
   residue is small and named — but it is 44 rows whose other arm is still unmeasured, and the
   instrument that would reach them is a click, not a macro.

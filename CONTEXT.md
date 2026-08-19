@@ -3801,3 +3801,42 @@ entry from the hundredth on — including two written the week the ticket was re
 `tools/caution_numbers.py` answers both sides, and pins the figures in its own docstring whose
 movement would be a finding rather than all of them, which is the same rule one turn down.
 `docs/wayfinder/the-numbers-and-their-readers.md` is the working.
+**One hundred and eighth: a comparison is a reading of the variable you meant only if the two
+sides differ in nothing else, and "nothing else" includes how many times the code has already
+run.** [#163](https://github.com/aseeber/PyFiji/issues/163). ADR 0014's evidence tier is
+*measured*: drive a command against two deliberately-disagreeing specimens and ask whether the
+observable differs. The harness drives pass a then pass b in one JVM, so pass a is a row's **first**
+invocation there and pass b is its **second** — and a command whose first invocation opens a
+singleton dialog, creates a preference key or fills a static cache therefore differs between the
+passes for a reason that has nothing to do with the specimens. Rows of the committed reference are
+tiered `specimen-dependent` on that, and a tier is what decides whether a ticket owes a
+purpose-built reference, so the reading was being *charged* as well as believed.
+
+Three things generalise past the tier, and the third is the one that keeps catching people:
+
+* **A control that isolates the cause does not supply the corrected reading.** The four rows'
+  `again` pass drives the same specimen twice, which proves the invocation count is the cause — and
+  it holds that count at *second*, a state a click on a fresh install never has. Three of the 2×2's
+  four cells exist and the missing one is the one the answer needs. So the honest verdict is
+  **unlicensed**, not *known to be the other value*: naming a defect in a measurement does not hand
+  you the measurement.
+* **A machine built to remove one false difference can re-admit it from a third place.** The
+  harness compares the after-value of every field *either* pass touched, precisely so that "did not
+  move" and "moved to the value it already held" stop reading as a difference. A field then enters
+  that union because some pass moved it, and its value is read on a pass that did not — so the
+  comparison shows each specimen's own precondition on a field neither compared pass wrote. The
+  rule was being broken by the machinery built to keep it.
+* **"The precondition cannot know every plugin's internals" was a description of a bug, not of a
+  limit.** The reset closes a window by testing `instanceof PlugInFrame` and these dialogs are
+  `PlugInDialog`s, so they were disposed behind ij1's back and their own `close()` — the only thing
+  that clears the singleton — never ran. One branch, calling the class's own teardown, fixes every
+  such class there will ever be. Before pricing a repair as unbounded, check whether the thing you
+  need already has a method for it.
+
+Both directions are live and only one is visible: a row whose first-invocation effect an *earlier*
+row had already spent shows nothing on either pass, agrees with itself, and is tiered `invariant`
+over a cell that understates what a click does. One invocation order is one reading.
+`tools/run_order_tiers.py` is the screen, it prints beside the tier in
+`command_survey --pane tier`, and `docs/wayfinder/the-tier-and-the-second-invocation.md` is the
+working.
+

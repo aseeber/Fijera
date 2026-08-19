@@ -1366,6 +1366,58 @@ made `--check` red the moment the tool's own test and findings doc quoted a cita
 a total that moves because somebody wrote a sentence is not a finding, and a check that is red for
 that reason gets switched off. `docs/wayfinder/the-numbers-and-their-readers.md` is the working.
 
+## Comparing two arms in one JVM, and why the second arm is a second invocation
+
+**Give each arm of a comparison its own JVM, or the comparison is partly a reading of the order.**
+This cost `command-effects.tsv` a set of its measured evidence tiers — the live count is
+`tools/run_order_tiers.py`'s — and it is the cheapest mistake in this document to make: `command_effects.js` drives specimen a then specimen b in one launch, so pass
+a is a row's **first** invocation there and pass b is its **second**. A command whose first
+invocation opens a singleton dialog, creates a preference key or fills a static cache therefore
+differs between the passes for a reason that is not the variable under test — and ADR 0014 then reads
+`specimen-dependent` off it and charges the row a purpose-built reference.
+[#163](https://github.com/aseeber/PyFiji/issues/163) measured the population;
+[#185](https://github.com/aseeber/PyFiji/issues/185) re-takes the reference one specimen per launch,
+which makes every pass a first invocation *by construction* and needs to know nothing about any
+plugin. Four rules came out of it and none is specific to this reference:
+
+- **Read the tier's own provenance before quoting it.** `python tools/run_order_tiers.py` screens all
+  424 rows offline and prints beside the tier in `command_survey.py --pane tier`. A tier in its census
+  is *unlicensed*, which is not the same as wrong: the cell a corrected tier needs — the other
+  specimen on the row's **first** invocation — has never been measured, so do not read one as
+  `invariant` either.
+- **A control that isolates a cause does not supply the corrected reading.** #155's `again` pass
+  drives the same specimen twice and proves the invocation count is the cause. It holds that count at
+  *second*, which is a state a click on a fresh install never has. Naming a defect in a measurement
+  is not the measurement.
+- **A machine built to remove one false difference can re-admit it from a third place.** The harness
+  compares the after-value of every field *either* pass touched, precisely so that "did not move" and
+  "moved to the value it already held" stop reading as a difference. A field then enters that union
+  because some pass moved it and its value is read on a pass that did not — so the comparison shows
+  each specimen's own precondition on a field neither compared pass wrote. Ask which pass contributed
+  the field before believing the difference.
+- **Check whether the thing you need already has a method for it before pricing the repair as
+  unbounded.** *"The precondition cannot know every plugin's statics"* was a description of a bug:
+  the reset closes a window by testing `instanceof PlugInFrame` and these dialogs are `PlugInDialog`s
+  (`ij/plugin/frame/PlugInDialog.java:9`), so they were disposed behind ij1's back and their own
+  `close()` — the only thing that clears the singleton — never ran.
+
+**And a reference row whose plugin keeps its decision in a private static needs that static as a
+column, per pass.** This is the *"ambient state needs a column"* rule above with "ambient state"
+reading a field of the class under test. `ij.plugin.ImageCalculator` decides which image it operates
+on from `title1`, and `title1` is a private static rewritten at the end of every run
+(`ImageCalculator.java:23-27,68-73`) — so no committed column can say what the dialog resolved
+`Image1:` to on any given pass, and the row's control miss is attributable to a mechanism and not to
+a pass. Reflection reaches these (see *Read the source* above); a column costs one line and ends the
+argument.
+
+**One last check on any cell before quoting it as evidence of work done.** `Image Calculator...`'s
+committed cell agrees with `Put Behind [tab]`'s on all 17 shared fields, because both operands
+defaulted to a 16×16 all-zero window and `Add` on zeros is a no-op — so the cell records a *front
+change* and no arithmetic at all, and #155's own note described it as a full calculation for a
+ticket and a half. **Diff a cell against the cheapest row that could have produced it.** If they
+agree, the cell is evidence of the cheap thing.
+`docs/wayfinder/the-tier-and-the-second-invocation.md` is the working.
+
 ## Environment
 
 **The fixture:** `PYFIJI_FIXTURE_DIR` or `fixture.local` — see Redaction above and
