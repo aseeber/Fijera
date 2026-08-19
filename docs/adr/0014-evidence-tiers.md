@@ -470,7 +470,7 @@ what moved the answer from 75 tickets to 106. The row count said the coarser uni
 reference count said eleven of its tickets were up to eight sessions each. 51 of the 106 are a
 single row, which is not fragmentation — it is what one purpose-built reference costs.
 
-**Two evidence bars in one ticket is not a problem, because the bar was never per ticket.** :135's
+**Two evidence bars in one ticket is not a problem, because the bar was never per ticket.** :144-145's
 assertion is per row — *"PyFiji's observable on specimen A equals the reference's value for A, and
 likewise B"* — and the tier is a **measured property of a row**, so a class ticket holds each of its
 rows to that row's own tier. What differs between the tiers is which reference a row is asserted
@@ -672,7 +672,7 @@ cheap option the ticket offered, *a citation plus an asserted-inert argument*, w
 rows on nothing, and there is no row in the population that does nothing on every input. An
 invariant row with an empty cell is **more** likely to be an unmeasured effect than an inert one.
 
-**`NO INSTRUMENT` is short by two, and this is the correction.** :180-183 above calls it *"the one
+**`NO INSTRUMENT` is short by two, and this is the correction.** :117-123 above calls it *"the one
 place a tier is still assigned by reading"* and reads it onto 12 rows. Measured against the same
 standard, 14 rows are `outside the JVM`: `Edit ▸ Copy to System` writes the **OS** clipboard
 (`Clipboard.java:106` — the watched `clip` key is ij1's internal one) and
@@ -747,3 +747,99 @@ and ij1's `thresholdWarningShown` static is untranscribed, so PyFiji always beha
 *after* the first warning ([#167](https://github.com/aseeber/PyFiji/issues/167)). Every other gap
 in the 27 rows #150 read is a refusal that names its mechanism; a silent divergence is invisible
 to `claim_audit` and to every refusal ratchet, because there is no refusal to audit.
+
+## What an effect outside the JVM closes on, and the flag that was short by three (#156)
+
+[#156](https://github.com/aseeber/PyFiji/issues/156) asked whether the 12 `NO INSTRUMENT` rows can
+be measured at all and what the instrument costs. **The instrument every discharge in
+`empty-cells.tsv` asked for — sample the process table, or shim `ProcessBuilder`/`Desktop`, and
+publish the child's argument vector — cannot be built, and the reason is the JDK's own API rather
+than this machine's toolchain.**
+
+A real `SecurityManager` *is* buildable without a `javac`: Javassist generates and loads one, so
+:477's "the bundled JDK is a JRE" is not the obstacle it looks like. Armed over the two calls these
+rows make, it records this:
+
+```
+checkExec(cmd=rundll32)
+checkPermission(java.awt.AWTPermission | name=showWindowWithoutWarningBanner)
+checkPermission(java.awt.AWTPermission | name=accessClipboard)
+```
+
+**The URL is absent and so is the folder.** `Runtime.exec(String)` hands `checkExec` only
+`cmdarray[0]`, and `Desktop.open` throws on an AWT permission naming no file — it does not even
+reach the `FilePermission("<<ALL FILES>>","execute")` check. **The JVM's only hook is a detector,
+not an identifier: it sees that the process left, never where it went.** A process census cannot
+beat it either — `rundll32` lives ~150 ms with `process.waitFor()` blocking the JVM through it
+(`BrowserLauncher.java:95-100`), and `Desktop.open` on a folder Explorer already shows **focuses
+the existing window and spawns nothing at all**, so the row with the census's best case is also the
+row it silently misses.
+
+**And recording the resolved argument as a cell would be worse than a rule.** `IJ.getDir("plugins")`,
+`"luts"` and `"imagej"` are constants of *this install* and `"temp"`/`"home"` of *this machine*
+(`IJ.java:1868-1892`). A committed cell holding them is `menu-geometry.tsv`'s drift hazard again: it
+expires when the install moves and blames PyFiji for it. So the ruling is:
+
+> **A row whose effect leaves the JVM closes on the argument it hands the boundary, resolved at
+> build time from the accessor the row itself calls, plus a citation for the handoff call. The
+> reference records that the row crossed and by which door; it does not record where to, because
+> the JVM cannot see where to and the answer would be a property of this machine. The vector is
+> asserted on PyFiji's side, under [#158](https://github.com/aseeber/PyFiji/issues/158).**
+
+**The tier column moves, and not on any of the 12.** `showdirImage` is `invariant` only because
+both specimens were saved to the same `<tmp>/s.tif` — `IJ.getDir("image")` reads the front image's
+`FileInfo.directory` (`IJ.java:1893-1898`), so the row's argument is state-dependent and its two
+other arms (`IJ.noImage()`, `IJ.error("No file is associated with front image")`) are unmeasured.
+The other eleven resolve to install constants and stay invariant.
+
+**The flag is short by three, and the third one is the finding.** :675 above corrected 12 to 14.
+The third is `File ▸ New ▸ System Clipboard`, which **reads the operating system's clipboard**
+(`Clipboard.java:99,112-133`) while `Edit ▸ Copy to System` writes it (`:102-110`), and `reset()`
+clears only ij1's *internal* clipboard (`ImagePlus.resetClipboard()`). Both cells record
+`img.px=…>ef51ed10`, a digest appearing nowhere else in the 424 rows. Reproducing
+`getTransferData` (`:157-173`) through `showSystemClipboard`'s `TYPE_INT_RGB` path (`:126-133`)
+and the harness's own `stackDigest`, touching no clipboard: specimen A's crop gives `3cbc0a77`,
+specimen B's at display range 60000..65535 gives **`ef51ed10` exactly**. **Specimen A's cell holds
+specimen B's pixels**, and B's reading reproduces bit for bit, which is the control that makes A's
+`3cbc0a77` a reading rather than a guess. The row is `invariant` *because of* the contamination;
+corrected it is **specimen-dependent**, and `invariant` is precisely the tier that says no new
+measurement is needed. A correct PyFiji would fail it.
+
+**Both existing audits were blind to it, and for the same reason.** `empty_cells.py`'s population
+is rows with an *empty* cell and this cell is **full**; `noInstrument` names two classes by hand
+and `Clipboard` is not one. **A populated cell is what an audit trusts**, so this is the fifteenth
+caution's sharpest instance the reference has produced — one level past :675's, which was about a
+cell that was empty.
+
+**The query :675 demanded exists, and the useful finding is that it disagrees with the reading in
+both directions.** `tools/outside_jvm.py --check` derives the candidate population by reading
+**ij1** rather than the rows — four device doors and the network, each one named API — and narrows
+it with a recorded per-arm ruling: **93 candidate rows over 9 classes to 16, of which 2 are
+`excluded()`, leaving 14.** Against `empty-cells.tsv`'s authored 14:
+
+| | the query | the reading |
+| --- | --- | --- |
+| `File ▸ New ▸ System Clipboard` | **has it** | never flagged |
+| `Cache Sample Images ` | cannot see it | **has it** |
+
+The second is not a defect in either: that row's door is a **write outside the working directory**,
+and a filesystem destination is a runtime value, so every writer in ij1 greps alike. The fifth door
+is therefore declared out of reach and its instance named, rather than left implied. `--check` pins
+both disagreements, so a third one goes red. **A flag needs a query beside it and the query needs
+the flag beside it** — which is the honest form of :675's lesson, and stronger than it.
+
+**And two of this record's own line citations were stale, one of them in four places.**
+The paragraph above used to open *":180-183 above calls it…"* and :180-183 is **blank** —
+`NO INSTRUMENT` is defined at :117-123. And *"ADR 0014:135's bar"* pointed at the periodic
+plumbing sweep; the bar — *"PyFiji's observable on specimen A equals the reference's value
+for A"* — is at **:144-145**. That second one was quoted from :473, from
+`tools/command_survey.py`, from `tests/test_simple_commands.py`, from
+`docs/wayfinder/the-ticket-unit.md` and from #156's own body: **five sites, one wrong
+number**, which is #152's `Roi` finding in a self-citation. All are corrected, and the
+:117-123 swap was chosen to be the same width as what it replaced so that nothing below it
+moved — because this addendum cites :675 by number, and a correction that shifts the line it
+is quoted by is the defect it is fixing.
+
+`docs/wayfinder/outside-the-jvm.tsv` is the per-row table,
+`docs/wayfinder/the-door-and-the-argument.md` the findings doc, and `CONTEXT.md`'s
+hundred-and-third caution the general form.

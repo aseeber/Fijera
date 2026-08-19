@@ -99,7 +99,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "7d8ebed6f6ed48191a270db7fb24625594f5adfa567ec6bede0682da61918b87"
+DIGEST = "b99bbc4dd9742eb0b56814693e895cd5ca587ff5b5eee5f287254b3485817454"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -201,8 +201,11 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "SimpleCommands.java:55-56, SimpleCommands.java:220-222, SimpleCommands.java:254-257",
-        "#156: add a sixth term to tools/command_effects.js that samples the process table (or a "
-        "ProcessBuilder-level shim) around the row and records the child's argument vector, so the "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"image\") "
+        "resolved at build time (IJ.java:1893-1898) plus SimpleCommands.java:257, and it is the "
+        "one of the seven whose argument is state-dependent: the tier reads invariant only "
+        "because both specimens were saved to the same <tmp>/s.tif, and the IJ.noImage() and "
+        "\"No file is associated with front image\" arms (:224-231) are unmeasured. "
         "cell carries the resolved directory instead of nothing. PyFiji's side then asserts that "
         "vector and the no-wait property under #158 (one...",
         "run() routes every showdir* arg to showDirectory (:55-56), which resolves IJ.getDir(\"image\") "
@@ -215,7 +218,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "SimpleCommands.java:55-56, IJ.java:1868-1869, SimpleCommands.java:254-257",
-        "#156: record the child process's argument vector around the row so the cell names the "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"plugins\") "
         "plugins directory. PyFiji asserts the same vector under #158's launcher; until then the "
         "row's evidence is IJ.java:1868-1869 plus SimpleCommands.java:257, and empty_cells.py must "
         "carry the reason rather than the blank.",
@@ -229,7 +232,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "SimpleCommands.java:55-56, IJ.java:1870-1871, SimpleCommands.java:254-257",
-        "#156: instrument the spawn (process argument vector) so the cell carries the macros "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"macros\") "
         "directory; #158 owns the port-side launcher whose assertion is the vector and the no-wait "
         "property, not a screenshot. Record the exclusion-free-but-blind status in "
         "tools/empty_cells.py.",
@@ -242,7 +245,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "SimpleCommands.java:55-56, IJ.java:1872-1877, SimpleCommands.java:254-257",
-        "#156: record the spawned process and its argument vector so the cell names the luts "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"luts\") "
         "directory. #158's launcher is where PyFiji asserts it. empty_cells.py must state that this "
         "cell is absence of evidence, not a no-op.",
         "The \"luts\" arm builds Prefs.getImageJDir()+\"luts\"+sep (IJ.java:1872-1877); the folder exists "
@@ -254,8 +257,8 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "SimpleCommands.java:55-56, IJ.java:1884-1885, SimpleCommands.java:254-257",
-        "#156: sample the process table (or shim ProcessBuilder/Desktop) around the row and publish "
-        "the argument vector as the cell. #158 builds the port's launcher and asserts the vector plus "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"imagej\") "
+        "resolved at build time plus SimpleCommands.java:257. #158 asserts the vector plus "
         "no-wait. Until then the row closes on IJ.java:1884-1885 and SimpleCommands.java:257.",
         "\"imagej\" resolves to Prefs.getImageJDir() (IJ.java:1884-1885) and Desktop.open (:257) opens "
         "the install folder in Explorer — a process, not a JVM object, so none of the 41 keys can see "
@@ -266,7 +269,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "SimpleCommands.java:55-56, IJ.java:1890-1892, SimpleCommands.java:254-257",
-        "#156: record the spawned process's argument vector as the row's cell (the resolved temp "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"temp\") "
         "directory). #158 owns PyFiji's detached launcher and the vector/no-wait assertions. "
         "empty_cells.py records kind and reason so the blank is never read as inert.",
         "\"temp\" returns java.io.tmpdir (IJ.java:1890-1892, the isMacintosh override not taken on "
@@ -278,7 +281,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "SimpleCommands.java:55-56, IJ.java:1878-1879, SimpleCommands.java:254-257",
-        "#156: instrument the spawn so the cell names the home directory; #158 asserts the same "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"home\"); #158 asserts the same "
         "argument vector in PyFiji's launcher without opening a window. Record the kind in "
         "tools/empty_cells.py rather than leaving the cell blank.",
         "\"home\" returns System.getProperty(\"user.home\") (IJ.java:1878-1879), which exists, so "
@@ -1265,7 +1268,8 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "BrowserLauncher.java:60-65, BrowserLauncher.java:91-95, BrowserLauncher.java:98-100",
-        "#156: record the child process and its argument vector (rundll32 + the URL) as this row's "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the fidelity claim and it is the arg "
+        "column already (BrowserLauncher.java:92), asserted port-side under #158, not this row's "
         "cell — the URL string is the fidelity claim worth asserting. #158 builds PyFiji's one "
         "detached-process launcher for these 5 plus Show Folder's 7, whose tests assert the argument "
         "vector and the no-wait property, not a browser window...",
@@ -1293,7 +1297,8 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "BrowserLauncher.java:62-63, BrowserLauncher.java:91-95",
-        "#156: the instrument must record the argument vector, which for this row is the point — it "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The IJ.URL2 substitution at :62-63 is what this row "
+        "turns on, and it is read from source rather than from a spawn — it "
         "proves the default IJ.URL2 substitution at :62-63 happened. #158's launcher asserts that "
         "same vector in PyFiji. Until then the row closes on source, with the kind recorded in "
         "tools/empty_cells.py.",
@@ -1307,7 +1312,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "BrowserLauncher.java:60-65, BrowserLauncher.java:91-100",
-        "#156: publish the child process's argument vector as the cell. #158 asserts the vector and "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the arg column. #158 asserts the vector and "
         "no-wait for PyFiji's launcher. Record the kind and the reason in tools/empty_cells.py so "
         "this row is not closed on a blank.",
         "The URL argument is non-empty so :62-63 is skipped and openURL's Windows arm execs rundll32 "
@@ -1319,7 +1324,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "BrowserLauncher.java:60-65, BrowserLauncher.java:91-100",
-        "#156: instrument the spawn and record the argument vector as the cell. #158 owns the port- "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the arg column. #158 owns the port- "
         "side launcher and asserts the vector without launching a browser. empty_cells.py carries the "
         "kind.",
         "Same door as the other four: run() -> openURL -> Runtime.getRuntime().exec of rundll32 with "
@@ -1344,7 +1349,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "BrowserLauncher.java:60-65, BrowserLauncher.java:91-100",
-        "#156: record the child process's argument vector as the cell. #158's one detached-process "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the arg column. #158's one detached-process "
         "launcher is where PyFiji asserts it (argument vector plus no-wait). tools/empty_cells.py "
         "records the kind so the blank is never taken as evidence of inertness.",
         "run() forwards the URL to openURL, whose Windows arm spawns rundll32 (:91-95) and blocks on "
