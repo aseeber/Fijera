@@ -134,6 +134,13 @@ ruling**, because each site is its own reading and there are 74 and 43 of them. 
 the `needs a reading` bucket rather than being folded into either verdict. A count that
 implies completeness it does not have is `CONTEXT.md`'s eighty-third caution, and this file is
 downstream of the ticket that wrote it.
+
+And the reach is decided per **method**, not per statement, so a fork site written directly
+into the dispatch chain is `structural` for every row of the class even where the branch is
+gated. #157 measured that at **36 `(row, site)` attributions over 7 sites in 5 classes** and
+left it to #179, which also owns the guard model's blindness to `a.equals("x") || a.equals("y")`.
+`report()` prints both numbers under the basis table, because a limit nobody reads is the same
+as no limit.
 """
 from __future__ import annotations
 
@@ -269,7 +276,7 @@ VERDICTS = (
 )
 
 #: SHA-256 of the committed asset, so `--check` is offline. Regenerate with `--write`.
-DIGEST = "1e14c3be3b0808823ae946382deeb9665cb6a034affa7cf2bb03d6f14480b333"
+DIGEST = "0e53d58138232281694dd6d97dc7a78d6485afbc28cae5b5f938207c4545f45a"
 
 #: The site counts this tree produced, per family. Pinned so a re-fetched or bumped ij1 tree
 #: that has grown a caller fails loudly instead of widening the table in silence — which is
@@ -281,6 +288,13 @@ SITE_COUNTS = {
     "save-dialog": 25, "open-dialog": 33, "directory-chooser": 1, "yes-no-cancel": 11,
     "get-options": 74, "macro-running": 43,
 }
+
+#: Site attributions per basis, pinned. The ratchet #157 needed and did not have: the defect it
+#: fixed moved ten rows and one site from `structural` to `arg` or to nothing at all, and a
+#: partition of *rows* cannot see that — every one of the ten kept its verdict. Read off the
+#: committed asset, so this clause runs with no ij1 source tree.
+#: `structural` shrinking is the direction the tool wants; it growing means a gate stopped firing.
+BASIS_COUNTS = {"structural": 575, "arg": 82, "class-level": 27, "via": 125}
 
 COLUMNS = (
     "label", "paths", "klass", "arg", "outcome", "tier",
@@ -323,16 +337,55 @@ _HANDOFF = re.compile(
     r"""IJ\.(?:runPlugIn|run|doCommand)\s*\(\s*"(?P<target>[^"]+)"""
 )
 
-#: How a row's own `arg` is tested inside `run(String arg)` / `setup(String arg, …)`. ij1's
-#: dispatch is a chain of these, and the branch body is usually a single unbraced call, so the
-#: literal is what connects an arg to the helper method that holds the fork site.
+#: How a row's own argument is tested inside an entry method. ij1's dispatch is a chain of
+#: these, and the branch body is usually a single unbraced call, so the literal is what connects
+#: an arg to the helper method that holds the fork site.
 #: The **kind** of test is captured, not only the literal: `arg.equals("image")` does not admit
 #: `image-roi` and `arg.startsWith("showdir")` does admit `showdir0`. Matching every literal as
 #: a prefix would have widened `SimpleCommands`' `showdir` branch correctly and `OverlayCommands`'
 #: `image` branch wrongly — and `image`/`image-roi` happen to have a branch each, so the wrong
 #: rule produced the right answer here and would not elsewhere.
-_ARG_TEST = re.compile(r'\barg\s*\.\s*(?P<kind>equals|equalsIgnoreCase|startsWith|contains)'
-                       r'\s*\(\s*"(?P<lit>[^"]*)"')
+#:
+#: The **variable** is not part of the pattern. It is read off the signature being scanned, by
+#: `dispatch_names`, and spliced in by `_arg_test`. Hardcoding it as `arg` is what #157 was filed
+#: on: `ij.plugin.Commands` is `run(String cmd)` (`Commands.java:17`), so the class read as
+#: having no gate at all and all eight of its methods as reached by all ten of its rows.
+_ARG_TEST_TAIL = (r'\s*\.\s*(?P<kind>equals|equalsIgnoreCase|startsWith|contains)'
+                  r'\s*\(\s*"(?P<lit>[^"]*)"')
+
+#: The entry methods that receive the row's **plugin argument**, and therefore name the variable
+#: a dispatch chain tests: `PlugIn.run(String)` and `PlugInFilter.setup(String, ImagePlus)`.
+#: `showDialog` is deliberately absent although it is an entry point below —
+#: `ExtendedPlugInFilter.showDialog(imp, command, pfr)` is handed the **command label**, which
+#: `PlugInFilterRunner` keeps as a constructor parameter separate from `arg` (`:44-46`) and passes
+#: at `:63`. A gate read off `command` would test a menu label against the `arg` column and admit
+#: nothing at all, which is a *narrowing* error and so the direction that can hide a fork.
+_DISPATCH_ENTRIES = frozenset({"run", "setup"})
+
+#: A `String` field declared at class level. Needed because a class can take the argument in one
+#: entry method and dispatch on it in another: `ij.plugin.filter.ImageMath` does `this.arg = arg`
+#: in `setup` (`:45-46`) and reads the field in `showDialog` (`:436-458`), and dropping that gate
+#: would widen nineteen rows.
+_STRING_FIELD = re.compile(r"^\s*(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?"
+                           r"String\s+(?P<name>\w+)\s*[=;,]")
+
+#: `<field> = <param>;` or `this.<field> = <param>;` — how the argument reaches such a field.
+_STORED_IN = r"(?:this\s*\.\s*)?(?P<field>\w+)\s*=\s*%s\s*;"
+
+
+def _arg_test(names: set[str]) -> re.Pattern | None:
+    """The dispatch-chain pattern for a set of variable names, or `None` for no names.
+
+    The word boundary is the load-bearing half: without it `myarg.equals("x")` reads as a
+    gate on `arg`, and a spurious gate narrows reach. The alternation is sorted for a stable
+    pattern and nothing more — a first draft claimed the order stopped `arg` shadowing an
+    `argument` that shares its prefix, and that is not true, because `re` backtracks out of
+    the short alternative when the tail fails. The mutation pass is what said so.
+    """
+    if not names:
+        return None
+    alternation = "|".join(sorted(re.escape(n) for n in names))
+    return re.compile(r"\b(?:" + alternation + r")" + _ARG_TEST_TAIL)
 
 #: A call to a method of *this* class: a bare name followed by `(`, not preceded by a `.`.
 #: Deliberately loose — an over-wide edge makes an arg's reach larger, which widens the
@@ -366,6 +419,32 @@ def _enclosing(lines: list[str], index: int) -> tuple[str, int]:
     return "?", 0
 
 
+def _method_spans(lines: list[str]) -> list[tuple[str, str, int, int]]:
+    """`(name, parameter list, first line, last line)` per method **occurrence**, 1-based.
+
+    One entry per signature rather than per name, which is what separates this from `_methods`
+    below: the reach walk wants one span per name, while `dispatch_names` needs the individual
+    signature — `run(String cmd)` and `run(ImageProcessor ip)` are one span and two different
+    answers to *what is this method's argument called*.
+    """
+    out: list[tuple[str, str, int, int]] = []
+    i = 0
+    while i < len(lines):
+        m = _signature(lines[i])
+        if not m or m.group("name") in _NOT_A_METHOD:
+            i += 1
+            continue
+        depth, j = 0, i
+        while j < len(lines):
+            depth += lines[j].count("{") - lines[j].count("}")
+            if depth == 0 and j > i:
+                break
+            j += 1
+        out.append((m.group("name"), m.group("args"), i + 1, j + 1))
+        i = j + 1
+    return out
+
+
 def _methods(lines: list[str]) -> dict[str, tuple[int, int]]:
     """`name -> (first line, last line)` for every method whose body opens on its own line.
 
@@ -375,31 +454,74 @@ def _methods(lines: list[str]) -> dict[str, tuple[int, int]]:
     both anchor on `_SIGNATURE`.
     """
     spans: dict[str, tuple[int, int]] = {}
-    i = 0
-    while i < len(lines):
-        m = _signature(lines[i])
-        if not m or m.group("name") in _NOT_A_METHOD:
-            i += 1
-            continue
-        name, depth, j = m.group("name"), 0, i
-        while j < len(lines):
-            depth += lines[j].count("{") - lines[j].count("}")
-            if depth == 0 and j > i:
-                break
-            j += 1
-        lo, hi = spans.get(name, (i + 1, j + 1))
-        spans[name] = (min(lo, i + 1), max(hi, j + 1))
-        i = j + 1
+    for name, _, lo, hi in _method_spans(lines):
+        was_lo, was_hi = spans.get(name, (lo, hi))
+        spans[name] = (min(was_lo, lo), max(was_hi, hi))
     return spans
+
+
+def _first_string_param(params: str) -> str | None:
+    """The name of a parameter list's first parameter, when its type is exactly `String`.
+
+    `String[] versions` and `ImagePlus... args` are not the plugin argument and come back
+    `None`; a leading `final` is dropped, since it says nothing about the type.
+    """
+    first = params.split(",")[0].strip()
+    words = [w for w in first.split() if w != "final"]
+    return words[1] if len(words) == 2 and words[0] == "String" else None
+
+
+def dispatch_names(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
+    """What *this* class calls the plugin argument: per entry method, and as a stored-in field.
+
+    ij1 does not agree with itself about the name. Of the 155 classes backing a row, 102 spell
+    `run(String arg)`, and **nine** spell it something else — eight names, `path` twice:
+    `cmd`, `path`, `theURL`, `args`, `name`, `urlOrName`, `initialSearch`, `operation`.
+    `ij.plugin.Commands` is `run(String cmd)`, which is the specimen #157 was filed on.
+
+    The second element is not an embellishment. `ij.plugin.filter.ImageMath` takes the argument
+    in `setup(String arg, ImagePlus imp)`, stores it with `this.arg = arg` (`:45-46`), and
+    dispatches on the **field** in `showDialog` (`:436-458`); reading only the signature of the
+    method being scanned would drop that gate and widen nineteen rows, which is the opposite of
+    this ticket's direction. So a `String` field the parameter is assigned to counts too — and a
+    **local** of the same shape does not, because a spurious gate narrows reach and narrowing is
+    what lets a fork hide.
+    """
+    spans = _method_spans(lines)
+    inside: set[int] = set()
+    for _, _, lo, hi in spans:
+        inside.update(range(lo, hi + 1))
+    fields = {m.group("name")
+              for n, line in enumerate(lines, start=1) if n not in inside
+              for m in (_STRING_FIELD.match(line),) if m}
+
+    params: dict[str, set[str]] = collections.defaultdict(set)
+    for name, args, _, _ in spans:
+        if name in _DISPATCH_ENTRIES:
+            var = _first_string_param(args)
+            if var:
+                params[name].add(var)
+
+    stored: set[str] = set()
+    for name, _, lo, hi in spans:
+        for var in params.get(name, ()):
+            pattern = re.compile(_STORED_IN % re.escape(var))
+            for k in range(lo, min(hi, len(lines))):
+                m = pattern.search(lines[k])
+                if m and m.group("field") in fields:
+                    stored.add(m.group("field"))
+    return dict(params), stored
 
 
 def arg_reach(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     """`arg literal -> the methods that literal can reach`, and the methods every arg reaches.
 
-    ij1 dispatches a command's `arg` as a chain of `else if (arg.equals("x")) doThing();`, so
-    the connection between an argument and the code that runs is the **helper name in that
+    ij1 dispatches a command's argument as a chain of `else if (arg.equals("x")) doThing();`,
+    so the connection between an argument and the code that runs is the **helper name in that
     branch**, not a brace. This walks the entry methods, attributes each self-call to whichever
-    `arg` literal guards it, then closes over self-calls so a helper's helper is attributed too.
+    literal guards it, then closes over self-calls so a helper's helper is attributed too. The
+    variable the chain tests comes from `dispatch_names` — the signature, per class — because
+    ij1 spells it nine different ways and a hardcoded `arg` finds no gate in `Commands` at all.
 
     A site in a method that no arg literal guards is reached by every row the class backs, and
     those methods come back as the second element. That is the `structural` basis: it is what
@@ -409,17 +531,24 @@ def arg_reach(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     """
     spans = _methods(lines)
     names = set(spans)
+    params, stored = dispatch_names(lines)
+    # One pattern per entry method, from that method's own parameter plus any field the argument
+    # is stored in. Non-entry methods get none: the loop below already discarded their guards,
+    # since `guarded`/`free` are only written for an owner in `_ENTRY_METHODS`.
+    tests = {owner: _arg_test(params.get(owner, set()) | stored)
+             for owner in _ENTRY_METHODS & names}
     calls: dict[str, set[str]] = {name: set() for name in spans}
     guarded: dict[str, set[str]] = collections.defaultdict(set)
     free: set[str] = set()
 
     for owner, (lo, hi) in spans.items():
+        pattern = tests.get(owner)
         guard: str | None = None
         guard_depth = 0
         depth = 0
         for k in range(lo, min(hi, len(lines))):
             line = lines[k]
-            test = _ARG_TEST.search(line)
+            test = pattern.search(line) if pattern else None
             if test:
                 guard = f"{test.group('kind')}:{test.group('lit')}"
                 guard_depth = depth
@@ -820,7 +949,13 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
             for part in row["sites"].split("|"):
                 basis[part.split(":", 1)[0]] += 1
     for name in BASES:
-        out.append(f"  {name:14s} {basis[name]:5d} sites")
+        pin = BASIS_COUNTS.get(name)
+        flag = "" if basis[name] == pin else f"  <-- pinned {pin}"
+        out.append(f"  {name:14s} {basis[name]:5d} sites{flag}")
+    out.append("  THE LIMIT: `structural` is decided per METHOD. A site written straight into the")
+    out.append("  dispatch chain is structural for every row of the class even where its branch is")
+    out.append("  gated — 36 attributions over 7 sites in 5 classes, four of them setup-dialog, and")
+    out.append("  a guard line's disjunction keeps only its first literal. Both are #179.")
 
     setup = [r for r in rows if "setup-dialog" in r["families"].split("+")]
     tiers = collections.Counter(r["tier"] or "(not measured)" for r in setup)
@@ -955,6 +1090,15 @@ def check(argv_quiet: bool = False) -> int:
     counts = collections.Counter(r["verdict"] for r in rows)
     if sum(counts[v] for v in VERDICTS) != len(rows):
         findings.append("the verdict buckets do not partition the rows")
+
+    basis = collections.Counter(part.split(":", 1)[0]
+                                for r in rows if r["sites"] != "-"
+                                for part in r["sites"].split("|"))
+    if dict(basis) != BASIS_COUNTS:
+        findings.append(
+            f"reachability basis counts are {dict(basis)}, BASIS_COUNTS pins {BASIS_COUNTS} — a "
+            f"row can change basis without changing verdict, which is how #157's defect stayed "
+            f"green; read what moved and say why")
 
     arms = load_arms()
     for case, (returned, does_stacks) in ARMS_EXPECTED.items():

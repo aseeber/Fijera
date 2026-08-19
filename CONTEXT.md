@@ -3714,3 +3714,20 @@ covered. `docs/wayfinder/the-door-and-the-argument.md` is the working.
 number written into an asset as a discharge is an assignment nobody reviewed: #156's body asks about
 twelve rows and `empty-cells.tsv` had made it the owner of **thirty-nine**, across fifteen instrument
 groups and several launches. Check what an asset has assigned to a ticket before sizing it.
+
+**One hundred and fourth: a check that pins a partition cannot see a row change basis inside it.**
+[#157](https://github.com/aseeber/PyFiji/issues/157) fixed a scan whose dispatch gate hardcoded the
+variable's name as `arg`, so `ij.plugin.Commands` — which spells it `run(String cmd)` — read as
+having no argument gate at all, and all eight of its methods as reached by all ten of its rows.
+**Ten `(class, row)` pairs moved and not one verdict changed.** The six-bucket partition the check
+asserts is over *rows*; the defect lives in a column those rows carry. The only clause that noticed
+was the asset digest, and a digest says that *something* moved, never what — so the reachability
+basis is now pinned per attribution, one dict read by both the tool and the test. **Match the
+granularity of a ratchet to the granularity of the claim**, or the ratchet is a re-pinning ritual.
+
+**And reading a name off a signature turned out to be two rules rather than one.** ij1 also stores
+the argument in a field: `ij.plugin.filter.ImageMath` takes it in `setup(String arg, ImagePlus imp)`
+and dispatches on `this.arg` from `showDialog`, so the obvious fix — read the signature of the
+method you are scanning — would have *widened* nineteen rows, the direction the tool exists to
+narrow. A **local** of the same shape is deliberately not a dispatch name, because a spurious gate
+narrows reach and narrowing is what lets a fork hide. `docs/wayfinder/the-macro-fork.md` §10.
