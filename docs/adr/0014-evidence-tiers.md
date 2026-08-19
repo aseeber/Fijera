@@ -855,3 +855,116 @@ is quoted by is the defect it is fixing.
 `docs/wayfinder/outside-the-jvm.tsv` is the per-row table,
 `docs/wayfinder/the-door-and-the-argument.md` the findings doc, and `CONTEXT.md`'s
 hundred-and-third caution the general form.
+
+## What makes a tier a reading of the specimens, and the arm not taken (#163)
+
+*Added by [#163](https://github.com/aseeber/PyFiji/issues/163). The Decision above stands unchanged;
+what changes is what a **measurement** of it requires. The #155 addendum said the four contaminated
+tiers were a caveat and not a change to this ADR. Measured, that is half right: the rule needs no
+change and the harness does, and the harness's defect is smaller and its blast radius larger than
+#155 priced.*
+
+**The ruling, in one line: a tier is a reading of the specimens only if the two passes differ in
+nothing but the specimen, and the reference's two passes differ in two things.** Pass a is a row's
+first invocation in the JVM and pass b is its second, so a row with any first-time-only effect —
+a singleton dialog opened, a preference key created, a static cache populated — is tiered on the
+invocation count. That sentence reads as a tautology and was not being done, which is the whole of
+this addendum.
+
+**The population is bigger than four, and finding it needs no launch.** #155's number was the size
+of its own re-drive plan (92 rows of 424). `tools/run_order_tiers.py` screens the committed reference
+offline: a differing term is a first-invocation one when it names a window, a preference key or a
+dialog (none of which can hold a pixel, a dimension or a range) **and** sits on the a side, and a
+tier is unlicensed when nothing else the two passes disagree about was moved by a pass that moved
+anything at all. Its `KNOWN` census is the population and no count is written here — read it off the
+tool, or off `command_survey.py --pane tier`, where it now prints beside the tier it is about.
+`pane_tier` already carried a **floor** (a row that rewrote the same image's pixels cannot be
+invariant, so the check may promote a row and never demote one); this is the **ceiling** on the same
+axis, and it may say a `specimen-dependent` tier is unlicensed and never that an `invariant` one is
+wrong.
+
+**One row's corrected tier is already measured and was sitting unread.** `New Hyperstack...` is
+`specimen-dependent` in `command-effects.tsv` and `invariant` in `recorded-defaults.tsv` — the same
+row, two launches, two tiers, and the specimens never changed. #155 recorded its `wins=` term as a
+control miss and did not notice the tier had moved with it.
+
+**And the `again` control proves the cause without supplying the tier.** The axes are the specimen and
+the invocation count; `after_a` is (a, first), `after_b` is (b, second), `again_after` is (a, second).
+The cell a tier needs is **(b, first)** and no launch has taken it. So the four are *unlicensed*, not
+*known to be invariant*, and any correction that writes `invariant` into the table without that cell
+is an assignment — which is precisely what this ADR was written to stop.
+
+### The two mechanisms, and only one of them is what #155 described
+
+1. **The singleton dialog — one missing branch.** `closeEverything` tests
+   `w instanceof PlugInFrame` (`tools/command_effects.js:1311`), and `ContrastAdjuster`,
+   `ThresholdAdjuster`, `Channels` and `ColorPicker` all extend **`PlugInDialog extends
+   java.awt.Dialog`** (`ij/plugin/frame/PlugInDialog.java:9`). They take the `else` branch and are
+   `dispose()`d, which never runs ij1's own `close()` — `PlugInDialog.windowClosed` is empty (`:56`)
+   and only `windowClosing` calls `close()` (`:32-38`), which `dispose()` does not fire. The class's
+   `close()` is the only writer of `instance = null` (`ContrastAdjuster.java:1160-1162`,
+   `Channels.java:303-305`), so the singleton survives the precondition and the next invocation takes
+   `instance.toFront(); return;` (`:83-84`) and moves nothing. **So it is not true that re-tiering
+   needs the precondition to know a plugin's statics**: calling the class's own `close()` clears them,
+   and one branch does it for every `PlugInDialog` there will ever be. Two details fall out of the
+   same source and both are visible in the table: the three `ContrastAdjuster` rows are three *modes*
+   of one singleton, each opening only because the `!instance.getTitle().equals(getTitle())` arm
+   closes the stale one first (`:78-82`); and `Channels` reappears across rows because ij1 itself
+   tears it down when the channel count changes (`Channels.java:132-143`).
+2. **The static preference cache — no bounded fix exists.** `restorePrefs` removes every key the
+   startup snapshot lacks and rewrites the ones it has, so the preference *map* is restored and ij1's
+   static copies of those values are not — which `command-effects-env.tsv` already said out loud.
+   `Point Tool...` writes `.point.size` and `.point.type` on its first invocation and on its second
+   finds its own statics already holding what the dialog would set. There is no general way to reset
+   every plugin's cached copy of a preference, and `Image Calculator...` is the same family: four of
+   its five decision variables are private statics rewritten on every run
+   (`ij/plugin/ImageCalculator.java:23-27`).
+
+A third cause is in the census and is not run order at all: the dismisser sweeps every 120 ms, so
+`Measure...`'s folder chooser was caught on one pass and not the other. Named separately, because a
+census that merged the three would price the repair wrong.
+
+### The decision: one specimen per JVM, and what the arms cost
+
+**Ruled: the confound is structural, and the harness changes to match.** Each specimen gets its own
+launch with an identical row order. Every pass is then its row's first invocation *by construction*,
+so no branch and no list of statics is needed for the general case; cross-row contamination lands
+identically on both passes and cancels in the comparison; and the two rows no bounded reset can reach
+are fixed by the same stroke. The `PlugInDialog` branch goes in anyway — it is a defect on its own
+terms, and it keeps a single launch honest for anyone re-driving a subset. The `again` pass becomes
+unnecessary. The tier moves **out of `command_effects.js` and into a Python reader** joining the two
+tables, which makes it a second implementation of nothing rather than the only implementation of
+something — the shape `recorded_defaults.recorded_options` already has.
+
+**What it costs, said plainly: all 424 cells are re-measured.** Two launches, and
+`docs/wayfinder/command-effects.tsv` is replaced rather than amended. That is the price and it buys
+something the census cannot: **the diff against the current table is itself the measurement of the
+population at risk**, over all 424 rows and not the 92 or the 10, which is the only honest answer to
+*"are these all of them"*. [#185](https://github.com/aseeber/PyFiji/issues/185) owns it.
+
+**The arms not taken, and what each would have cost.**
+
+* **The branch alone, one launch.** Smallest possible change and a citable bug fix. It leaves
+  `Point Tool...` and `Image Calculator...` contaminated with no bounded repair available, and it
+  leaves `command-effects.tsv` with two provenances — most rows measured under the old precondition
+  and a handful under the new — which is the condition every ratchet in this repo exists to prevent.
+* **No change at all.** No launch, no re-take, and the ceiling instrument alone. The cost is that the
+  table keeps tiers that are measured wrong and every other row on which this control has never
+  been run, and that every ticket author must read a caveat before quoting a tier — the arrangement
+  [#141](https://github.com/aseeber/PyFiji/issues/141) ruled against, because a caveat nothing reads
+  drifts. The instrument is kept in either case; it is the arm that stops being enough.
+
+### The limit this cannot see, and it is the other direction
+
+The screen and the table share one blind spot: a row whose first-invocation effect an **earlier** row
+had already spent shows nothing on either pass, so its two cells agree and the tier reads
+`invariant`. That is a cell which *understates* the effect a click produces, and it is invisible from
+one invocation order however carefully the order is read. `recorded_defaults.CONTROL_MISSES` holds
+four measured instances of exactly that shape — the `GelAnalyzer` rows, whose cells are empty in the
+reference and carry a `MessageDialog` in a JVM where a different set of rows ran first. One
+invocation order is one reading, and #185's two launches do not fix this either: they make the
+contamination *symmetric*, which is what a tier needs, and leave the cell as understated as it was.
+
+`docs/wayfinder/the-tier-and-the-second-invocation.md` is the findings doc,
+`python tools/run_order_tiers.py --check` the gate, and `CONTEXT.md`'s hundred-and-eighth caution the
+general form.

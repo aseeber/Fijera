@@ -100,6 +100,9 @@ import sys
 
 import numpy as np
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import run_order_tiers as rot                                                   # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
 
@@ -706,6 +709,52 @@ def pane_tier(report):
     else:
         report.ok(f"all {len(wrote)} rows that rewrote the same image's pixels are "
                   f"specimen-dependent")
+
+    # ---- the ceiling, the other side of the same axis (#163)
+    #
+    # The floor above can promote a row to specimen-dependent and never demote one. This can say a
+    # specimen-dependent tier is **not licensed by the specimens** and never that an invariant one
+    # is wrong. It prints here rather than in a document because #141's rule is that a caveat
+    # nothing reads drifts, and the tier is what a ticket author reads.
+    #
+    # The reference's pass a is a row's first invocation in the JVM and its pass b is the second,
+    # so a row whose observable includes a first-time-only effect differs between the passes for a
+    # reason that is not the specimens. `tools/run_order_tiers.py` is the argument and the census;
+    # this is where the answer lands beside the tier it is about.
+    report.note()
+    ceiling = None
+    try:
+        ceiling = rot.audit()
+    except AssertionError as exc:
+        # `precondition()` raises when two readings of a field disagree, which means the reference
+        # itself is inconsistent. A `fail` rather than a traceback, so the rest of this pane still
+        # runs and the message is the one worth reading.
+        report.fail("the reference's own precondition reads two ways", str(exc)[:200])
+    if ceiling is not None:
+        bad = rot.findings(ceiling)
+        if bad:
+            report.fail(f"{len(bad)} finding(s) against run_order_tiers' census")
+            table([(b[:150],) for b in bad], [150])
+        else:
+            report.ok(f"{len(ceiling.unlicensed)} tier(s) not licensed by the specimens and "
+                      f"{len(ceiling.contaminated_cell)} clean tier(s) over a contaminated cell, "
+                      f"all named")
+        report.note("a tier below reads specimen-dependent because the row's FIRST invocation did "
+                    "something its second could not. Do not commission a purpose-built reference "
+                    "off one without reading #163 -- and do not read it as invariant either, "
+                    "because (specimen b, first invocation) has never been measured.")
+        flagged = ceiling.unlicensed + ceiling.contaminated_cell
+        # `.get`, not `[...]`: a row that is flagged and *not* in the census is precisely what the
+        # finding above reports, and this pane must not die on the condition it exists to name.
+        cause_of = {v.label: rot.KNOWN.get(v.label, {}).get("cause", "NOT IN THE CENSUS")
+                    for v in flagged}
+        table([(v.label, cause_of[v.label],
+                "cell only" if v.licensed else "tier unlicensed") for v in flagged], [26, 30, 18])
+        for cause in sorted(set(cause_of.values())):
+            report.note(f"  {cause}: {rot.CAUSES.get(cause, 'named by no mechanism')}")
+        report.note("and one invocation order is one reading: a row whose first-invocation effect "
+                    "an EARLIER row had already spent reads invariant here, which is the direction "
+                    "this cannot see (#185).")
 
     # And what ADR 0014 asked for, kept as a *report* because asserting it is asserting
     # something false. `PlugInFilter` does not mean "writes pixels": `setup()`'s returned

@@ -143,8 +143,14 @@ SCOPE_FAMILIES = frozenset({"checkbox", "checkbox-group"})
 #: does not restore a plugin's own statics or the singleton windows other rows have already opened.
 #:
 #: Read with `AGAIN` below, which proves the mechanism on four rows by varying only run order, this
-#: is #155's second result: **10 distinct rows of `command-effects.tsv` carry a cell that depends on
-#: run history**, and four of them are tiered `specimen-dependent` because of it.
+#: is #155's second result: distinct rows of `command-effects.tsv` carry a cell that depends on
+#: run history, and some of them are tiered `specimen-dependent` because of it.
+#:
+#: **The counts this comment used to give are deleted rather than corrected (#163).** They were the
+#: 92 rows this instrument drove, and the reference has 424: `tools/run_order_tiers.py` screens all
+#: of them offline and its `KNOWN` census is the population. #163 also ruled the cause — one missing
+#: branch in `command_effects.js:1311`, which tests `PlugInFrame` where these classes are
+#: `PlugInDialog`s — and the ceiling now prints beside the tier in `command_survey --pane tier`.
 CONTROL_MISSES = {
     "Brightness/Contrast...":
         "the `dlg=` term alone, gained here. `ContrastAdjuster`'s dialog is opened and disposed "
@@ -167,11 +173,19 @@ CONTROL_MISSES = {
         "and this run does not. That window is a singleton frame, so whether a row opens it depends "
         "on whether something earlier already did.",
     "Image Calculator...":
-        "the row moved **nothing** here (`obs_a` is `-`) where the reference recorded a full "
-        "calculation into `second`. Unattributed: the precondition strings are identical and the "
-        "drive string is the reference's own, so what differs is upstream of both. It is one of "
-        "the seven, so its `stack_after_*` cell inherits the same doubt and is reported rather "
-        "than relied on.",
+        "the row moved **nothing** here (`obs_a` is `-`) where the reference's cell shows the front "
+        "window becoming `second`. **This reason used to say the reference recorded a full "
+        "calculation, and #163 measured that it does not**: `5341e6b2` is `second`'s *untouched* "
+        "digest (`Close` and `Put Behind [tab]` front the same window without touching a pixel and "
+        "report it), and this row's cell agrees with `Put Behind [tab]`'s on all 17 shared fields "
+        "on both passes while Put Behind carries one field more. The whole observable is "
+        "`WindowManager.setCurrentWindow` at `ImageCalculator.java:249-251`, reached only when "
+        "`createWindow` is false, and both operands default to the all-zero `second`, so `Add` is a "
+        "no-op. So what differs here is the *front*, not an arithmetic result. Attributed to a named "
+        "mechanism and not to a pass: `title1`, `title2`, `operator` and `createWindow` are private "
+        "statics rewritten on every run (`:23-27`), so the row is run-history-dependent, and which "
+        "pass flipped is unpinned because no column holds those statics. It is one of the seven, so "
+        "its `stack_after_*` cell inherits the same doubt and is reported rather than relied on.",
 }
 
 #: The four rows that get a third drive pass on the **same** specimen, which is the control that
