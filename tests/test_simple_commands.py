@@ -53,7 +53,7 @@ from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 ROWS = {r["label"]: r for r in cs.effects()}
 
 #: The four rows a click runs, with the tier the reference measured **for that row** — which
-#: is ADR 0014:135's unit and the reason this ticket holds two tiers without holding two bars.
+#: is ADR 0014:144-145's unit and the reason this ticket holds two tiers without holding two bars.
 BUILT = (("Rename...", "rename", "invariant"),
          ("Set Label...", "set", "invariant"),
          ("Remove Slice Labels", "remove", "specimen-dependent"),

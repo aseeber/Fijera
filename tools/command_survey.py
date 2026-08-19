@@ -1954,7 +1954,7 @@ def pane_backlog(report):
 #: The class ticket deliberately carries **every tier**. `class × tier` was #142's own
 #: recommendation and it is the one option that makes things worse: 20 of the 30 spanning
 #: classes hold rows at two tiers, so splitting by tier re-fragments them — 96 tickets against
-#: 77, with 22 pairs still standing. The tier is not lost, because ADR 0014:135's assertion is
+#: 77, with 22 pairs still standing. The tier is not lost, because ADR 0014:144-145's assertion is
 #: per row: *"PyFiji's observable on specimen A equals the reference's value for A, and
 #: likewise B."* A ticket holds each of its rows to that row's own measured tier, and `tiers`
 #: below prints which.
@@ -2159,7 +2159,7 @@ def pane_keys(report):
 #
 #   the precondition   ADR 0014's fixed rich pre-state, reproduced in PyFiji so a row
 #                      runs against what Fiji's rows ran against — `precondition`
-#   the serialiser     the reference's own 41 keys, in its own order, so a comparison
+#   the serialiser     the reference's own 42 keys, in its own order, so a comparison
 #                      is against the *whole cell* — `snapshot` and `observable`
 #
 # WHY HERE AND NOT IN A TEST FILE
@@ -2172,28 +2172,32 @@ def pane_keys(report):
 #
 # WHAT THE SERIALISER DOES *NOT* DO, AND WHY THAT IS THE POINT
 # -----------------------------------------------------------
-# `PRODUCED` names the 27 of 41 keys PyFiji has state for. Asking for one of the other
-# 14 raises `Unmeasured`. That is the whole reason the serialiser exists rather than a
-# test comparing the handful of fields it happens to think of: a cell naming a key
-# nobody taught this to emit must **fail**, not quietly compare 20 fields out of 21.
+# `PRODUCED` names the 28 of 42 keys PyFiji has state for. Asking for one of the other
+# 14 raises `Unmeasured`.  (It read "27 of 41 ... other 14" until #156, one out against
+# `len(PRODUCED)` since #50 added `img.prop`; the test below has always asserted 28.)
+# That is the whole reason the serialiser exists rather than a test comparing the handful
+# of fields it happens to think of: a cell naming a key nobody taught this to emit must
+# **fail**, not quietly compare 20 fields out of 21.
 
 #: `command_effects.js`'s `KEYS`, verbatim and in order. The reference's `obs`
 #: columns are this order filtered to the fields either specimen moved, so a cell can
 #: be re-serialised only by walking it.
 OBSERVABLE_KEYS = (
     "nimg", "titles", "front", "nwin", "wins", "log", "rtn", "rthead", "rt",
-    "clip", "fg", "bg", "tool", "undo", "roiman", "prefs", "props", "files",
+    "clip", "sysclip", "fg", "bg", "tool", "undo", "roiman", "prefs", "props", "files",
     "img.w", "img.h", "img.bd", "img.n", "img.dims", "img.slice", "img.pos",
     "img.title", "img.chg", "img.lock", "img.dmin", "img.dmax", "img.lut",
     "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
     "img.prop", "img.fi", "img.mag", "img.win")
 
-#: The keys `snapshot` can answer. The other 13 name state PyFiji has not built:
+#: The keys `snapshot` can answer. The other 14 name state PyFiji has not built:
 #: `wins`/`roiman` (no non-image window list), `log` — which PyFiji *does* have as
 #: `IJ.logs` and which is deliberately left out because the reference caps and folds
 #: it in a shape nothing has needed yet — `rtn`/`rthead`/`rt` (no `ResultsTable`),
-#: `clip` (no clipboard), `fg`/`bg`/`tool` (the toolbar's colours are not read
-#: anywhere), and `prefs`/`props`/`files`.
+#: `clip` (no clipboard) and `sysclip` — the OS clipboard, which #156 added to the
+#: reference read-only and which no committed row carries yet, so the first cell that
+#: names it will raise here rather than compare 20 fields out of 21 — `fg`/`bg`/`tool`
+#: (the toolbar's colours are not read anywhere), and `prefs`/`props`/`files`.
 #:
 #: **`img.prop` joined the list in #50**, which is worth saying because it was named
 #: here as unproduced for one ticket: three of that ticket's ten rows carry an `Info`
@@ -2641,7 +2645,7 @@ def observable(keys):
     parts = []
     for key in keys:
         if key not in OBSERVABLE_KEYS:
-            raise Unmeasured(f"{key!r} is not one of the reference's 41 keys")
+            raise Unmeasured(f"{key!r} is not one of the reference's 42 keys")
         if key not in s:
             raise Unmeasured(
                 f"the reference's cell names {key!r} and PyFiji has no state for it. "

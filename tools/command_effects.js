@@ -222,6 +222,10 @@ var EventQueue = Java.type("java.awt.EventQueue");
 var ActionEvent = Java.type("java.awt.event.ActionEvent");
 var Color = Java.type("java.awt.Color");
 var IndexColorModel = Java.type("java.awt.image.IndexColorModel");
+// #156's `sysclip` key. Read-only: the OS clipboard is never written, because setting a known
+// value here would clobber whatever the operator had copied, every run.
+var Toolkit = Java.type("java.awt.Toolkit");
+var BufferedImage = Java.type("java.awt.image.BufferedImage");
 
 var IJ = Java.type("ij.IJ");
 var Menus = Java.type("ij.Menus");
@@ -834,7 +838,7 @@ function prefsDump() {
 // accessor must cost a cell, not the row (measuring.md — a FileWriter that only
 // flushes on close() once left a five-minute launch having written 0 bytes).
 var KEYS = ["nimg", "titles", "front", "nwin", "wins", "log", "rtn", "rthead", "rt",
-            "clip", "fg", "bg", "tool", "undo", "roiman", "prefs", "props", "files",
+            "clip", "sysclip", "fg", "bg", "tool", "undo", "roiman", "prefs", "props", "files",
             "img.w", "img.h", "img.bd", "img.n", "img.dims", "img.slice", "img.pos",
             "img.title", "img.chg", "img.lock", "img.dmin", "img.dmax", "img.lut",
             "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
@@ -970,6 +974,38 @@ function snapshot() {
         var c = ImagePlus.getClipboard();
         if (c === null) return "none";
         return c.getWidth() + "x" + c.getHeight() + ":" + c.getBitDepth() + ":" + stackDigest(c);
+    });
+    // `clip` above is ij1's INTERNAL clipboard, and `reset()` clears it. `sysclip` is the
+    // operating system's, which `reset()` cannot clear -- and #156 measured what that costs:
+    // `Edit > Copy to System` writes it (Clipboard.java:106) and `File > New > System
+    // Clipboard` reads it back (:116), so one row of the run feeds another through a channel
+    // outside the JVM. Both of that row's cells recorded `img.px=...>ef51ed10` and specimen A's
+    // is specimen B's 16x16 crop at display range 60000..65535 -- so its `invariant` tier is
+    // the contamination and not the row. This key does not make the row reproducible; it makes
+    // the leak VISIBLE, which is what let it survive inside a cell that was full rather than
+    // empty. **It is read-only on purpose**: setting a known image here would clobber whatever
+    // the operator had copied, on every run, on the one Windows desktop. ADR 0014's #156
+    // addendum; `tools/outside_jvm.py` is the population.
+    //
+    // Unexercised until the re-drive: no committed row carries this key, so `--compare` cannot
+    // see it yet and the first drive that does will differ from the asset for this reason.
+    s["sysclip"] = g(function () {
+        var t = Toolkit.getDefaultToolkit().getSystemClipboard().getContents(null);
+        if (t === null) return "none";
+        var DataFlavor = Java.type("java.awt.datatransfer.DataFlavor");
+        if (t.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+            var img = t.getTransferData(DataFlavor.imageFlavor);
+            if (img === null) return "image:null";
+            var w = img.getWidth(null), h = img.getHeight(null);
+            var bi = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            var gr = bi.createGraphics();
+            gr.drawImage(img, 0, 0, null);
+            gr.dispose();
+            return "image:" + w + "x" + h + ":" + stackDigest(new ImagePlus("sysclip", bi));
+        }
+        if (t.isDataFlavorSupported(DataFlavor.stringFlavor))
+            return "text:" + dstr(path(String(t.getTransferData(DataFlavor.stringFlavor))));
+        return "other";
     });
     s["fg"] = g(function () { return Toolbar.getForegroundColor().getRGB(); });
     s["bg"] = g(function () { return Toolbar.getBackgroundColor().getRGB(); });

@@ -205,19 +205,24 @@ def test_a_key_the_serialiser_cannot_produce_refuses():
     """
     with pytest.raises(cs.Unmeasured, match="rt"):
         cs.observable(["nimg", "rt"])
-    with pytest.raises(cs.Unmeasured, match="not one of the reference's 41 keys"):
+    with pytest.raises(cs.Unmeasured, match="not one of the reference's 42 keys"):
         cs.observable(["img.nonesuch"])
 
 
-def test_the_serialiser_answers_twentyeight_of_the_references_fortyone_keys():
+def test_the_serialiser_answers_twentyeight_of_the_references_fortytwo_keys():
     """`PRODUCED` against `OBSERVABLE_KEYS`, so the gap is counted rather than felt.
 
     27 at #49 and 28 since #50, which added `img.prop`. The number is asserted rather than
-    derived so that producing a key is a deliberate act with a ticket behind it — the 13
+    derived so that producing a key is a deliberate act with a ticket behind it — the 14
     that remain each name state PyFiji has not built, and `PRODUCED`'s own comment says
     which.
+
+    **42 keys since #156, not 41**, and the new one is deliberately unproduced: `sysclip`
+    reads the *operating system's* clipboard, which is the channel that let one reference
+    row feed another (ADR 0014's #156 addendum). No committed row carries it yet, so the
+    first cell that names it raises here — which is the property this test exists for.
     """
-    assert len(cs.OBSERVABLE_KEYS) == 41
+    assert len(cs.OBSERVABLE_KEYS) == 42
     assert len(cs.PRODUCED) == 28
     assert cs.PRODUCED <= set(cs.OBSERVABLE_KEYS)
     # And the 21 this row needs are all inside it, which is what makes the comparison

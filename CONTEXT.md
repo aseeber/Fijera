@@ -3677,3 +3677,40 @@ describes **ij1's** control flow rather than PyFiji's owed work. Three of the fo
 one-off sweeps instead — a rule can be unusable as a gate and productive as a single human read,
 which is the hundred-and-first caution's split arriving a second time.
 `docs/wayfinder/the-claim-and-the-row.md` is the working.
+
+**One hundred and third: a populated cell is what an audit trusts, so the reference's worst cell is
+a full one.** [#156](https://github.com/aseeber/PyFiji/issues/156) asked whether the twelve rows
+whose effect leaves the JVM can be measured, and the instrument is refused by the JDK rather than by
+this desktop: a real `SecurityManager` — Javassist builds one, so the missing `javac` is not the
+obstacle — records `checkExec(cmd=rundll32)` and `AWTPermission showWindowWithoutWarningBanner`.
+**The hook sees that the process left and never where it went.** A census cannot help either:
+`Desktop.open` on a folder Explorer already shows spawns nothing at all, so the seven rows a census
+would be built for are invisible to it. The rule is therefore that **a row whose effect leaves the
+JVM closes on the argument it hands the boundary, resolved at build time from the accessor the row
+itself calls** — never recorded as a cell, because `IJ.getDir("plugins")` and `"temp"` are constants
+of this install and this machine, and a committed cell holding them expires when the install moves
+and blames PyFiji for it.
+
+**The finding is a row the flag never had, and it was hiding inside a cell that was full.**
+`File ▸ New ▸ System Clipboard` reads the **operating system's** clipboard and `Edit ▸ Copy to
+System` writes it, while `reset()` clears only ij1's internal one — so one row of the run fed
+another through a channel nothing watched. Both cells record `img.px=…>ef51ed10`, and reproducing
+`getTransferData` through the harness's own digest shows **specimen A's cell holds specimen B's
+pixels**; B's reading reproduces bit for bit, which is the control that makes A's `3cbc0a77` a
+reading rather than a guess. Its `invariant` tier *is* the contamination, and `invariant` is the
+tier that says no new measurement is needed. Both audits were blind for the same reason:
+`empty_cells.py` looks only at empty cells, and `noInstrument` names two classes by hand.
+
+**And the general form is that a flag needs a query beside it and the query needs the flag beside
+it.** ADR 0014:675 asked for the query; `tools/outside_jvm.py` is it, reading **ij1** for the four
+device doors rather than re-reading the rows — 93 candidate rows over 9 classes narrowed to 14.
+Against the authored ruling it **disagrees in both directions**: the query has the clipboard row
+nobody flagged, and it cannot see `Cache Sample Images `, whose door is a write outside the working
+directory and therefore has no pattern at all. Each caught what the other missed, so neither
+replaces the other, and the fifth door is declared with a standing instance rather than left looking
+covered. `docs/wayfinder/the-door-and-the-argument.md` is the working.
+
+**One more thing a reader owes this tree, and it is about tickets rather than cells.** A ticket
+number written into an asset as a discharge is an assignment nobody reviewed: #156's body asks about
+twelve rows and `empty-cells.tsv` had made it the owner of **thirty-nine**, across fifteen instrument
+groups and several launches. Check what an asset has assigned to a ticket before sizing it.

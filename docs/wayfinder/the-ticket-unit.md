@@ -107,7 +107,7 @@ asserted rather than promised, because a property stated in a docstring and chec
 a tuple no code read and eleven rows sat wrong behind it.
 
 **"Whether a class ticket spanning two tiers carries two evidence bars."** It carries as many bars
-as it has rows, because the bar was never per ticket. ADR 0014:135 is per row — *"PyFiji's
+as it has rows, because the bar was never per ticket. ADR 0014:144-145 is per row — *"PyFiji's
 observable on specimen A equals the reference's value for A, and likewise B"* — and the tier is a
 **measured property of a row**. What differs by tier is which reference a row is asserted against,
 and whether a findings doc and a mutation pass are owed (:124); both per row too. `--pane tickets`
