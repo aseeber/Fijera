@@ -24,7 +24,7 @@ import zipfile
 import pytest
 
 from pyfiji import fiji_hooks
-from pyfiji.ij1 import menus, prefs
+from pyfiji.ij1 import executer, menus, prefs
 
 
 # --------------------------------------------------------------- 1. the class-path scan
@@ -321,6 +321,40 @@ def test_override_commands_retargets_the_two_rows_ij1_already_drew(tree):
     fiji_hooks.override_commands(tree)
     assert tree.get_commands()["Compile and Run..."] == "sc.fiji.compat.Compile_and_Run"
     assert tree.get_commands()["Memory & Threads..."] == "sc.fiji.compat.Memory"
+
+
+def test_the_registry_follows_the_two_retargeted_rows_and_not_only_the_tree(tree):
+    """The other other half, and it was missing until
+    [#151](https://github.com/aseeber/PyFiji/issues/151): `overrideCommands` wrote the
+    **table** and PyFiji's registry went on answering both rows in **ij1's** name.
+
+    The test above asserts the two `put`s land. That is the tree, and ADR 0018's #76 addendum
+    says of these rows that they *"changed a class rather than adding one"* — true of the tree
+    and false of the registry, because `executer.register_menu_rows` had already refused all
+    416 of ij1's vendored props entries at import and its guard was `label in COMMANDS` alone.
+    So a click on `Plugins ▸ Compile and Run...` said *"ij1 answers this row with
+    ij.plugin.Compiler"* about a row this install answers from `fiji-2.14.0.jar` — a promise
+    of a ticket for a row map #140 delegates to the plugin arm.
+
+    **`NotIj1` with the jar named is the right answer**, and it is the answer the namespace
+    branch already gives: the entry no longer starts with `ij.`. Nothing was needed but for
+    the guard to notice the entry had changed.
+
+    At the vendored floor because both labels are ij1's own — the retarget is what needs an
+    install, and `override_commands` is being called directly here, so the tier is ADR 0017's
+    cheapest.
+    """
+    for label in ("Compile and Run...", "Memory & Threads..."):
+        assert executer.COMMANDS[label][0] is executer.NotBuilt
+        assert executer.COMMANDS[label][1].startswith("ij.plugin.")
+    fiji_hooks.override_commands(tree)
+    executer.register_menu_rows()
+    for label, klass in (("Compile and Run...", "sc.fiji.compat.Compile_and_Run"),
+                         ("Memory & Threads...", "sc.fiji.compat.Memory")):
+        factory, arg = executer.COMMANDS[label]
+        assert factory is executer.NotIj1, label
+        assert arg[0] == klass, label
+    prefs.reset()
 
 
 def test_override_commands_twice_leaves_one_row(fixture_tree):

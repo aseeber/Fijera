@@ -2889,7 +2889,7 @@ def test_the_accelerator_comparison_rebuilds_fijis_own_key_code(app):
         assert got.count("Shift+") == (1 if row["accel_shift"] == "yes" else 0), row["path"]
 
 
-def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
+def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     """ADR 0018 §5's ratchet, tree-wide — `File ▸ Open Samples`' partition generalised.
 
     The ADR asked for three outcomes: built, refused through one of the three classes, or
@@ -3006,9 +3006,20 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
     # **`- THRESHOLDER_ROWS` as of #154**, and it is the first subtraction here where the three
     # rows are *one observable*: two menus, two modules, and six recorded cells of which five
     # are byte-identical. See that constant.
+    # **`- len(NO_FAITHFUL_FORM)` as of [#151](https://github.com/aseeber/PyFiji/issues/151),
+    # and it is the only term here that subtracts without anything being built or re-read.**
+    # `Help ▸ Update ImageJ...` moves to the eleventh bucket because a *ruling* was written,
+    # not because PyFiji gained a line: `ij.plugin.ImageJ_Updater` overwrites the running
+    # `ij.jar` and PyFiji has none, so `NotBuilt`'s promise of a ticket was false. Read off
+    # `len()` and not typed, because the table is the population and this is the count of it.
     assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
-                                  - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS)
+                                  - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS
+                                  - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
+    # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
+    # is the **same class** at `arg="menus"` and stays `NotBuilt`, so a ruling that had been
+    # written per class rather than per row would show up here as 2.
+    assert counted["NoFaithfulForm"] == len(executer.NO_FAITHFUL_FORM) == 1
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
     # **`- UNBUILT_ARMS` as of #141, and it is the first term here that takes rows *off*
@@ -3128,7 +3139,15 @@ def test_the_ten_outcomes_partition_every_row_pyfiji_shows(app):
 #: specimen-dependent` was one of them and had no others, so a group disappeared. That is the
 #: first of the three ways above to fire since the count was pinned, and #147 — which took eight
 #: times as many rows out — did not fire any of them.
-BACKLOG_GROUPS = 76
+#:
+#: **76 → 73 with [#151](https://github.com/aseeber/PyFiji/issues/151), the largest move yet and
+#: the only one that took three at once** — because each of the three rows it removed was the
+#: sole member of its group: `Edit > Options @ (no reference row)` held only
+#: `Memory & Threads...`, `Plugins @ (no reference row)` only `Compile and Run...`, and
+#: `Help @ (not measured)` only `Update ImageJ...`. Two of them are the scope floor and one is
+#: the ruled row, so this number moving by exactly three is the arithmetic of that decision
+#: checked from the group side rather than the row side.
+BACKLOG_GROUPS = 73
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -3136,7 +3155,16 @@ BACKLOG_GROUPS = 76
 #: its group. See the ninety-fourth caution — a refused row stays in the backlog.
 #:
 #: 366 → 363 with #154, whose three rows all run and so all leave.
-BACKLOG_ROWS = 363
+#:
+#: **363 → 360 with [#151](https://github.com/aseeber/PyFiji/issues/151), and it is the first
+#: time rows left without being built.** Two are the scope floor — `Plugins ▸ Compile and Run...`
+#: and `Edit ▸ Options ▸ Memory & Threads...`, which `IJ_Props.txt` gives `ij.plugin.*` classes
+#: and the install retargets to `sc.fiji.compat`, so `kind_of` calls them Fiji's and map #140
+#: delegates them to the plugin arm. The third is `Help ▸ Update ImageJ...`, ruled
+#: `NoFaithfulForm`: it is still in `PARTITION` and no longer in `BACKLOG`, which is the whole
+#: of *435 to build, 436 to answer*. So the ninety-fourth caution above still holds — a
+#: **refused** row stays in the backlog — and this is the one refusal it does not hold for.
+BACKLOG_ROWS = 360
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -3157,9 +3185,26 @@ def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
     backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
     counted = partition_of(rows)
     assert len(backlog) == BACKLOG_ROWS
-    # The backlog **is** a slice of the partition, so it is asserted as one rather than counted
-    # twice. A row in one and not the other would mean `BACKLOG` and `PARTITION` had drifted.
-    assert len(backlog) == sum(counted[b] for b in command_survey.BACKLOG)
+    # **The backlog is a slice of the partition minus the scope floor, and the difference is
+    # named rather than subtracted** ([#151](https://github.com/aseeber/PyFiji/issues/151)).
+    # It used to be a strict slice and the equality was the drift guard between `BACKLOG` and
+    # `PARTITION`. It is not one any more, and the reason is a real disagreement rather than a
+    # bookkeeping choice: the partition asks PyFiji's **own** tree what a click reaches, and at
+    # the vendored floor these two rows are ij1's `Compiler` and `Memory`, so they classify
+    # `NotBuilt`. The *inventory* asks the running Fiji, which answers both from
+    # `sc.fiji.compat` — so they are the plugin arm's rows and not this map's.
+    #
+    # Asserting the set rather than a count is what keeps the guard: a difference of two would
+    # also be produced by `BACKLOG` and `PARTITION` drifting apart on any other pair of rows.
+    floor = {r["label"] for r in command_survey.leaves()
+             if command_survey.kind_of(r) not in command_survey.IJ1_KINDS}
+    in_buckets = {r["label"] for r in rows
+                  if r["kind"] not in command_survey.STRUCTURAL
+                  and command_survey.classify_row(r, executer.COMMANDS)
+                  in command_survey.BACKLOG}
+    assert in_buckets - {r["label"] for r in backlog} == in_buckets & floor
+    assert len(backlog) == sum(counted[b] for b in command_survey.BACKLOG) - len(
+        in_buckets & floor)
     assert {r["bucket"] for r in backlog} <= set(command_survey.BACKLOG)
 
     groups = command_survey.backlog_groups(backlog)
@@ -3247,9 +3292,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: holding a specimen-dependent row, and both are gone because both rows run. Three rows, two
 #: tickets — which is the third of the three ways this number moves, and the queue's own answer
 #: to #146's *"one row, zero edges"*: the ticket that looked like one row was two classes.
-TICKETS = 104
-TICKETS_BY_CLASS = 77
-TICKETS_BY_SUBMENU = 27
+#: **104 → 101 with [#151](https://github.com/aseeber/PyFiji/issues/151), and it is the *first*
+#: of the three ways to fire on rows that were never built.** One class ticket goes
+#: (`ij.plugin.Compiler` — `Compile and Run...` was its only backlog row once
+#: `Edit ▸ Options ▸ Compiler...`'s group is read, so the class stops earning one) and two
+#: submenu×tier tickets go with the two groups that emptied. The three rows left the backlog
+#: without a line of transcription being written: two are the scope floor and one is ruled
+#: `NoFaithfulForm`. So a ticket can now disappear because a row turned out not to be this map's
+#: — which is a fourth way this number moves, and the reason to say so beside it.
+TICKETS = 101
+TICKETS_BY_CLASS = 76
+TICKETS_BY_SUBMENU = 25
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -3325,10 +3378,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # rows between tickets without changing how many there are.
     span_only = {command_survey.ticket_key(r, spanning, set()): None for r in backlog}
     # 75 until #154 took two classes out, both of which the `measures` clause was the *only*
-    # reason for — neither `Thresholder` nor `LutApplier` spanned two groups. So the gap between
-    # the two answers is unchanged at 29 and both ends moved by two, which is what says the
-    # clause is still doing the same work rather than covering fewer rows.
-    assert len(span_only) == 73
+    # reason for — neither `Thresholder` nor `LutApplier` spanned two groups; then 73 until
+    # [#151](https://github.com/aseeber/PyFiji/issues/151) took three rows out of the backlog
+    # without building any of them. **The gap between the two answers is 31 and has never
+    # moved** — 106/75, 104/73, 101/70 — which is what says the clause is still doing the same
+    # work rather than covering fewer rows, and is the whole reason both ends are asserted.
+    # (This comment said 29 through two tickets. 106 − 75 is 31, and it was 31 then too:
+    # `CONTEXT.md`'s thirty-second caution, in a sentence written to guard against it.)
+    assert len(span_only) == 70
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -3388,9 +3445,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # built held rows in a single group, so taking them out cost one group and no pair — where
     # #147 cost 24 pairs and no group. Two tickets, two opposite readings of the same table, and
     # the margin over the rival is unchanged for the second time running.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (76, 123)
+    # **73/122 and 90/21 with [#151](https://github.com/aseeber/PyFiji/issues/151), from three
+    # rows nobody built — and the rival moved further than the chosen unit did.** Three groups
+    # went because each held exactly one of the removed rows, so the first rival lost 3 tickets;
+    # the second lost **4**, because two of the three rows belong to classes that *span*
+    # (`ij.plugin.ImageJ_Updater` also backs `Refresh Menus`, `ij.plugin.Compiler` also backs
+    # `Compiler...` and `Edit...`), so removing a row can both delete a key and stop a class
+    # spanning, which re-keys its survivors onto a submenu key that already exists.
+    #
+    # **The axis the decision actually turned on has not moved at all: residual pairs.** The
+    # chosen rule is still 0 and both rivals are still not — 122 and 21. That is the ranking, and
+    # it is unchanged for the third time running, which is what this test exists to notice.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (73, 122)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (94, 22)
+                 else (r["submenu"], r["tier"])) == (90, 21)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

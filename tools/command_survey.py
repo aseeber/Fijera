@@ -216,7 +216,12 @@ GATED_WITHOUT_AN_INSTALL = (
 #: Two panes below count "registered but not built" and both used to spell it
 #: `f.__name__ != "NotBuilt"`, which would have counted every one of those 25 as a
 #: working command — a survey that reported 43 commands running where 18 do.
-REFUSALS = ("NotBuilt", "NeedsMechanism", "NotIj1")
+#:
+#: **`NoFaithfulForm` is the fourth and joins on #69's rule, with its row already behind it**
+#: ([#151](https://github.com/aseeber/PyFiji/issues/151)). It is the only one whose membership
+#: no property decides — `executer.NO_FAITHFUL_FORM` is a table an author writes — so it is
+#: also the only one this tool asserts the *population* of, in `report_ruled_rows` below.
+REFUSALS = ("NotBuilt", "NeedsMechanism", "NotIj1", "NoFaithfulForm")
 
 
 def is_built(factory, label):
@@ -1406,13 +1411,22 @@ def report_converse(report, ours, drifted):
 #: backlog's total right and its *shape* invisible, which is the error being corrected.
 UNBUILT_ARM = "an unbuilt arm"
 
-PARTITION = ("runs", "NotBuilt", "NeedsMechanism", "NotIj1", UNBUILT_ARM,
-             "the repeat slot", "the ladder", "item-state-only",
+PARTITION = ("runs", "NotBuilt", "NeedsMechanism", "NotIj1", "NoFaithfulForm",
+             UNBUILT_ARM, "the repeat slot", "the ladder", "item-state-only",
              "the popup installer's", "silent")
 
-#: The three buckets of `PARTITION` that are the map's **backlog** — a row PyFiji shows that
-#: does not do its job. Named here rather than spelled at each of the four sites that want it,
-#: because #141's whole finding is that the backlog had a member nothing counted.
+#: The buckets of `PARTITION` that are the map's **backlog** — a row PyFiji shows that does
+#: not do its job *and that somebody could still build*. Named here rather than spelled at each
+#: of the four sites that want it, because #141's whole finding is that the backlog had a member
+#: nothing counted.
+#:
+#: **`NoFaithfulForm` is in `PARTITION` and deliberately not here**, which is
+#: [#151](https://github.com/aseeber/PyFiji/issues/151)'s decision and the first time the two
+#: tuples differ by a refusal. #147's precedent is that a refused row changes bucket *inside*
+#: the backlog — true of the two refusals that are **waiting** for something. A row nothing
+#: will ever build is not a queue item: leaving it here would put a line in `--pane tickets`
+#: that no ticket can take, which is the shape #142's unit exists to prevent. So the backlog
+#: reads *435 to build* where the partition reads *436 to answer*.
 BACKLOG = ("NotBuilt", "NeedsMechanism", "NotIj1", UNBUILT_ARM)
 
 
@@ -1494,6 +1508,50 @@ def report_partition(report, ours, commands):
     else:
         report.fail(f"{sorted(set(counted) - set(PARTITION))} is outside the partition, or "
                     f"{sum(counted.values())} classifications for {len(ours)} rows")
+
+
+def report_ruled_rows(report, ours, commands):
+    """`executer.NO_FAITHFUL_FORM` and the rows that classify as `NoFaithfulForm` are the
+    **same set** — the one ratchet the fourth refusal class needs.
+
+    The other three refusals need no such assertion because no author decides their
+    membership: `report_partition` counting every row is enough, since a row can only reach
+    `NotIj1` by having a non-`ij.` entry and `NeedsMechanism` by being in a gap table something
+    else already ratchets. `NoFaithfulForm` is different in kind — ADR 0018 §2's naming rule
+    bends for it precisely because nothing PyFiji can check at run time decides who is in it —
+    so the set is a dictionary somebody typed, and a dictionary somebody typed needs a guard in
+    **both** directions:
+
+    * a row classified and not in the table is a row that acquired a *never* promise from code
+      rather than from an author, which is the failure the authored table exists to prevent;
+    * an entry that classifies no row is a ruling about nothing — ADR 0014's fifteenth caution,
+      and the direction that rots on its own when a label changes upstream.
+
+    Printed as well as asserted, because a permanently out-of-scope row is the one class of row
+    that never appears in `--pane backlog` or `--pane tickets` again: this is the only place a
+    reader meets it.
+    """
+    print()
+    print("== ruled: rows no faithful form of exists, and why ==")
+    from pyfiji.ij1 import executer
+
+    table = executer.NO_FAITHFUL_FORM
+    classified = {r["label"] for r in ours
+                  if classify_row(r, commands) == "NoFaithfulForm"}
+    for label in sorted(classified | set(table)):
+        print(f"        {label:<32} {table.get(label, '(no ruling)')}")
+    ruled_by_code = sorted(classified - set(table))
+    if ruled_by_code:
+        report.fail(f"{ruled_by_code} reaches NoFaithfulForm with no ruling in "
+                    f"executer.NO_FAITHFUL_FORM, so a row is permanently out of scope and "
+                    f"nobody wrote it down")
+    else:
+        report.ok(f"every one of the {len(classified)} ruled rows names its ruling, and "
+                  f"nothing reaches the class without one")
+    about_nothing = sorted(set(table) - classified)
+    if about_nothing:
+        report.fail(f"{about_nothing} has a ruling in executer.NO_FAITHFUL_FORM and no row "
+                    f"classifies as NoFaithfulForm, so the ruling is about nothing")
 
 
 def pane_pyfiji(report):
@@ -1645,6 +1703,11 @@ def pane_pyfiji(report):
     all_rows, _commands = pyfiji_tree()
     report_converse(report, all_rows, drifted)
     report_partition(report, ours, commands)
+    # **After the partition and not inside it**, for the reason the comment above gives: the
+    # partition says every row reached a branch, and this says the one branch nobody can derive
+    # holds exactly the rows an author put in it. Two failures in one pane could not be told
+    # apart, and the second is the only guard on a permanent scope ruling.
+    report_ruled_rows(report, ours, commands)
 
     # `File ▸ Open Samples` counted on its own, because #45 is the one milestone whose
     # scope is a whole submenu and the global `runs 30` cannot show whether it is finished.
@@ -1709,6 +1772,23 @@ def backlog_rows(ours, commands):
     submenu is the row's own parent path and the tier is **measured**, read off
     `command-effects.tsv`'s `tier` column, which is the half a list cannot fake: a group is not a
     submenu, it is the part of a submenu whose rows owe the same kind of evidence.
+
+    **THE SCOPE FLOOR IS THE SECOND FILTER, AND IT IS `kind_of`'s** — the half
+    [#151](https://github.com/aseeber/PyFiji/issues/151)'s title is about. Map #140's
+    Destination is the **436 leaves ij1's own classes back**; Fiji's other ~620 are delegated to
+    [ADR 0020](../docs/adr/0020-python-plugin-contract.md)'s plugin arm. Two
+    rows were inside the backlog anyway, because this query asked PyFiji's registry what a
+    click reaches and never asked the inventory whose row it is: `IJ_Props.txt` gives
+    `Plugins ▸ Compile and Run...` and `Edit ▸ Options ▸ Memory & Threads...` `ij.plugin.*`
+    classes and the install retargets both to `sc.fiji.compat`, so `pane_origin` has counted
+    them as `Fiji plugin class` since #72 while this pane counted them as work — one number in
+    this tool contradicting another.
+
+    **Derived, and asked only of a row the inventory has**, which is not the same predicate and
+    the difference is three live rows: the `<roipopup>` rows join on label, a popup item's label
+    is not its command's, so `inventory.get` returns `None` for all three. That is
+    [#165](https://github.com/aseeber/PyFiji/issues/165)'s defect and not a scope ruling — a
+    floor spelled *"keep only what the inventory calls ij1's"* would swallow them silently.
     """
     by_label = {r["label"]: r for r in effects()}
     inventory = {r["label"]: r for r in leaves()}
@@ -1717,9 +1797,11 @@ def backlog_rows(ours, commands):
         bucket = classify_row(row, commands)
         if bucket not in BACKLOG:
             continue
+        inv = inventory.get(row["label"])
+        if inv is not None and kind_of(inv) not in IJ1_KINDS:
+            continue
         eff = by_label.get(row["label"])
         tier = NO_REFERENCE_ROW if eff is None else (eff["tier"] or NOT_MEASURED)
-        inv = inventory.get(row["label"])
         rows.append({
             "path": row["path"],
             "label": row["label"],

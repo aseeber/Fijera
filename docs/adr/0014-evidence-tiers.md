@@ -362,7 +362,8 @@ that every command module registered under more than one label declares `BUILT_L
 which arguments it honours"*, and it costs six declarations.
 
 **The backlog has two shapes, and folding them hides the cheaper one.** `an unbuilt arm` is the
-survey's tenth partition bucket and deliberately not a fourth refusal class: a `NotBuilt` row
+survey's tenth partition bucket and deliberately not a refusal class at all (the fourth of *those*
+arrived with [#151](https://github.com/aseeber/PyFiji/issues/151), and is `NoFaithfulForm`): a `NotBuilt` row
 needs a class nobody has read, and one of these needs one more branch of a class that is already
 here with its tests and its measured cells. Same user-visible refusal, different work.
 
