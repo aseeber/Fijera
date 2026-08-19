@@ -1,0 +1,470 @@
+class	super	interfaces
+ij.CommandListener	java.lang.Object	
+ij.CompositeImage	ij.ImagePlus	
+ij.Executer	java.lang.Object	java.lang.Runnable
+ij.IJ	java.lang.Object	
+ij.IJ$ExceptionHandler	java.lang.Object	
+ij.IJEventListener	java.lang.Object	
+ij.ImageJ	java.awt.Frame	java.awt.event.ActionListener,java.awt.event.MouseListener,java.awt.event.KeyListener,java.awt.event.WindowListener,java.awt.event.ItemListener,java.lang.Runnable
+ij.ImageJ$ExceptionHandler	java.lang.Object	java.lang.Thread$UncaughtExceptionHandler
+ij.ImageJApplet	java.applet.Applet	
+ij.ImageListener	java.lang.Object	
+ij.ImageListenerAdapter	java.lang.Object	ij.ImageListener
+ij.ImagePlus	java.lang.Object	java.awt.image.ImageObserver,ij.measure.Measurements,java.lang.Cloneable
+ij.ImagePlus$1	java.lang.Object	java.lang.Runnable
+ij.ImageStack	java.lang.Object	
+ij.LookUpTable	java.lang.Object	
+ij.Macro	java.lang.Object	
+ij.Menus	java.lang.Object	
+ij.OtherInstance	java.lang.Object	
+ij.OtherInstance$ImageJInstance	java.lang.Object	java.rmi.Remote
+ij.OtherInstance$Implementation	java.lang.Object	ij.OtherInstance$ImageJInstance
+ij.Prefs	java.lang.Object	
+ij.RecentOpener	java.lang.Object	java.lang.Runnable
+ij.Undo	java.lang.Object	
+ij.VirtualStack	ij.ImageStack	
+ij.WindowManager	java.lang.Object	
+ij.gui.Arrow	ij.gui.Line	
+ij.gui.ColorChooser	java.lang.Object	java.awt.event.TextListener,java.awt.event.AdjustmentListener
+ij.gui.ColorPanel	java.awt.Panel	
+ij.gui.DialogListener	java.lang.Object	
+ij.gui.EllipseRoi	ij.gui.PolygonRoi	
+ij.gui.FreehandRoi	ij.gui.PolygonRoi	
+ij.gui.GUI	java.lang.Object	
+ij.gui.GenericDialog	java.awt.Dialog	java.awt.event.ActionListener,java.awt.event.TextListener,java.awt.event.FocusListener,java.awt.event.ItemListener,java.awt.event.KeyListener,java.awt.event.AdjustmentListener,java.awt.event.WindowListener
+ij.gui.GenericDialog$1	java.lang.Object	java.awt.event.MouseWheelListener
+ij.gui.GenericDialog$2	java.lang.Object	java.lang.Runnable
+ij.gui.GenericDialog$BrowseButtonListener	java.lang.Object	java.awt.event.ActionListener
+ij.gui.GenericDialog$TextDropTarget	java.awt.dnd.DropTargetAdapter	
+ij.gui.GenericDialog$TrimmedTextField	java.awt.TextField	
+ij.gui.HTMLDialog	javax.swing.JDialog	java.awt.event.ActionListener,java.awt.event.KeyListener,javax.swing.event.HyperlinkListener,java.awt.event.WindowListener
+ij.gui.HTMLDialog$1	javax.swing.AbstractAction	
+ij.gui.HTMLDialog$2	java.lang.Object	java.lang.Runnable
+ij.gui.HistogramPlot	ij.ImagePlus	
+ij.gui.HistogramWindow	ij.gui.ImageWindow	ij.measure.Measurements,java.awt.event.ActionListener,java.awt.datatransfer.ClipboardOwner,ij.ImageListener,ij.gui.RoiListener,java.lang.Runnable
+ij.gui.ImageCanvas	java.awt.Canvas	java.awt.event.MouseListener,java.awt.event.MouseMotionListener,java.lang.Cloneable
+ij.gui.ImageCanvas$1	java.util.TimerTask	
+ij.gui.ImageLayout	java.lang.Object	java.awt.LayoutManager
+ij.gui.ImagePanel	java.awt.Panel	
+ij.gui.ImageRoi	ij.gui.Roi	
+ij.gui.ImageWindow	java.awt.Frame	java.awt.event.FocusListener,java.awt.event.WindowListener,java.awt.event.WindowStateListener,java.awt.event.MouseWheelListener
+ij.gui.Line	ij.gui.Roi	
+ij.gui.Line$PointIterator	java.lang.Object	java.util.Iterator
+ij.gui.MessageDialog	java.awt.Dialog	java.awt.event.ActionListener,java.awt.event.KeyListener,java.awt.event.WindowListener
+ij.gui.MultiLineLabel	java.awt.Canvas	
+ij.gui.NewImage	java.lang.Object	
+ij.gui.NonBlockingGenericDialog	ij.gui.GenericDialog	
+ij.gui.NonBlockingGenericDialog$1	java.lang.Object	java.lang.Runnable
+ij.gui.NonBlockingGenericDialog$2	java.awt.event.WindowAdapter	
+ij.gui.OvalRoi	ij.gui.Roi	
+ij.gui.Overlay	java.lang.Object	java.lang.Iterable
+ij.gui.Overlay$1	java.lang.Object	java.util.Iterator
+ij.gui.Plot	java.lang.Object	java.lang.Cloneable
+ij.gui.PlotCanvas	ij.gui.ImageCanvas	
+ij.gui.PlotContentsDialog	java.lang.Object	ij.gui.DialogListener
+ij.gui.PlotDialog	java.lang.Object	ij.gui.DialogListener
+ij.gui.PlotDialog$1	java.lang.Object	java.lang.Runnable
+ij.gui.PlotMaker	java.lang.Object	
+ij.gui.PlotObject	java.lang.Object	java.lang.Cloneable,java.io.Serializable
+ij.gui.PlotProperties	java.lang.Object	java.lang.Cloneable,java.io.Serializable
+ij.gui.PlotVirtualStack	ij.VirtualStack	
+ij.gui.PlotWindow	ij.gui.ImageWindow	java.awt.event.ActionListener,java.awt.event.ItemListener,java.awt.datatransfer.ClipboardOwner,ij.ImageListener,ij.gui.RoiListener,java.lang.Runnable
+ij.gui.PlotWindow$1	java.lang.Object	java.lang.Runnable
+ij.gui.PointRoi	ij.gui.PolygonRoi	
+ij.gui.PointRoi$1	java.lang.Object	java.util.Iterator
+ij.gui.PolygonRoi	ij.gui.Roi	
+ij.gui.ProfilePlot	java.lang.Object	
+ij.gui.ProgressBar	java.awt.Canvas	
+ij.gui.Roi	java.lang.Object	java.lang.Cloneable,java.io.Serializable,java.lang.Iterable
+ij.gui.Roi$RoiPointsIteratorMask	java.lang.Object	java.util.Iterator
+ij.gui.RoiBrush	java.lang.Object	java.lang.Runnable
+ij.gui.RoiDefaultsDialog	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.gui.RoiListener	java.lang.Object	
+ij.gui.RoiProperties	java.lang.Object	java.awt.event.TextListener,java.awt.event.WindowListener
+ij.gui.RotatedRectRoi	ij.gui.PolygonRoi	
+ij.gui.SaveChangesDialog	java.awt.Dialog	java.awt.event.ActionListener,java.awt.event.KeyListener
+ij.gui.ScrollbarWithLabel	java.awt.Panel	java.awt.Adjustable,java.awt.event.AdjustmentListener
+ij.gui.ScrollbarWithLabel$Icon	java.awt.Canvas	java.awt.event.MouseListener
+ij.gui.ShapeRoi	ij.gui.Roi	
+ij.gui.StackWindow	ij.gui.ImageWindow	java.lang.Runnable,java.awt.event.AdjustmentListener,java.awt.event.ActionListener,java.awt.event.MouseWheelListener
+ij.gui.StackWindow$1	java.lang.Object	java.lang.Runnable
+ij.gui.StackWindow$2	java.lang.Object	java.lang.Runnable
+ij.gui.TextRoi	ij.gui.Roi	
+ij.gui.Toolbar	java.awt.Canvas	java.awt.event.MouseListener,java.awt.event.MouseMotionListener,java.awt.event.ItemListener,java.awt.event.ActionListener
+ij.gui.Toolbar$1	java.util.TimerTask	
+ij.gui.TrimmedButton	java.awt.Button	
+ij.gui.WaitForUserDialog	java.awt.Dialog	java.awt.event.ActionListener,java.awt.event.KeyListener
+ij.gui.Wand	java.lang.Object	
+ij.gui.YesNoCancelDialog	java.awt.Dialog	java.awt.event.ActionListener,java.awt.event.KeyListener,java.awt.event.WindowListener
+ij.io.BitBuffer	java.lang.Object	
+ij.io.ByteVector	java.lang.Object	
+ij.io.DirectoryChooser	java.lang.Object	
+ij.io.DirectoryChooser$1	java.lang.Object	java.lang.Runnable
+ij.io.DragAndDropHandler	javax.swing.TransferHandler	
+ij.io.FileInfo	java.lang.Object	java.lang.Cloneable
+ij.io.FileOpener	java.lang.Object	
+ij.io.FileSaver	java.lang.Object	
+ij.io.ImageReader	java.lang.Object	
+ij.io.ImageWriter	java.lang.Object	
+ij.io.ImportDialog	java.lang.Object	
+ij.io.LogStream	java.io.PrintStream	
+ij.io.OpenDialog	java.lang.Object	
+ij.io.OpenDialog$1	java.lang.Object	java.lang.Runnable
+ij.io.Opener	java.lang.Object	
+ij.io.Opener$1	java.lang.Object	java.lang.Runnable
+ij.io.PluginClassLoader	java.net.URLClassLoader	
+ij.io.RandomAccessStream	java.io.InputStream	
+ij.io.RoiDecoder	java.lang.Object	
+ij.io.RoiEncoder	java.lang.Object	
+ij.io.SaveDialog	java.lang.Object	
+ij.io.SaveDialog$1	java.lang.Object	java.lang.Runnable
+ij.io.TextEncoder	java.lang.Object	
+ij.io.TiffDecoder	java.lang.Object	
+ij.io.TiffEncoder	java.lang.Object	
+ij.macro.Debugger	java.lang.Object	
+ij.macro.ExtensionDescriptor	java.lang.Object	
+ij.macro.FunctionFinder	java.lang.Object	java.awt.event.TextListener,java.awt.event.WindowListener,java.awt.event.KeyListener,java.awt.event.ItemListener,java.awt.event.ActionListener
+ij.macro.Functions	java.lang.Object	ij.macro.MacroConstants,ij.measure.Measurements
+ij.macro.Functions$1	java.lang.Object	java.lang.Runnable
+ij.macro.Interpreter	java.lang.Object	ij.macro.MacroConstants
+ij.macro.MacroConstants	java.lang.Object	
+ij.macro.MacroException	java.lang.RuntimeException	
+ij.macro.MacroExtension	java.lang.Object	
+ij.macro.MacroRunner	java.lang.Object	java.lang.Runnable
+ij.macro.Program	java.lang.Object	ij.macro.MacroConstants
+ij.macro.ReturnException	java.lang.RuntimeException	
+ij.macro.StartupRunner	java.lang.Object	java.lang.Runnable
+ij.macro.Symbol	java.lang.Object	ij.macro.MacroConstants
+ij.macro.Tokenizer	java.lang.Object	ij.macro.MacroConstants
+ij.macro.Variable	java.lang.Object	ij.macro.MacroConstants,java.lang.Cloneable
+ij.measure.Calibration	java.lang.Object	java.lang.Cloneable
+ij.measure.CurveFitter	java.lang.Object	ij.measure.UserFunction
+ij.measure.Measurements	java.lang.Object	
+ij.measure.Minimizer	java.lang.Object	
+ij.measure.Minimizer$1	java.lang.Object	java.lang.Runnable
+ij.measure.ResultsTable	java.lang.Object	java.lang.Cloneable
+ij.measure.ResultsTable$ComparableEntry	java.lang.Object	java.lang.Comparable
+ij.measure.ResultsTableMacros	java.lang.Object	java.lang.Runnable,ij.gui.DialogListener,java.awt.event.ActionListener,java.awt.event.KeyListener
+ij.measure.ResultsTableMacros$1	java.lang.Object	java.lang.Runnable
+ij.measure.SplineFitter	java.lang.Object	
+ij.measure.UserFunction	java.lang.Object	
+ij.plugin.AVI_Reader	ij.VirtualStack	ij.plugin.PlugIn
+ij.plugin.AVI_Reader$raInputStream	java.io.InputStream	
+ij.plugin.AboutBox	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.AnimatedGifEncoder2	java.lang.Object	
+ij.plugin.Animator	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.AppearanceOptions	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.ArrowToolOptions	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.BMPDecoder	java.lang.Object	
+ij.plugin.BMP_Reader	ij.ImagePlus	ij.plugin.PlugIn
+ij.plugin.BMP_Writer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.BatchConverter	java.lang.Object	ij.plugin.PlugIn,java.awt.event.ActionListener
+ij.plugin.BatchMeasure	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.BatchProcessor	java.lang.Object	ij.plugin.PlugIn,java.awt.event.ActionListener,java.awt.event.ItemListener,java.lang.Runnable
+ij.plugin.Benchmark	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Binner	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.BrowserLauncher	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.CalibrationBar	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.CalibrationBar$LiveDialog	ij.gui.GenericDialog	
+ij.plugin.CanvasResizer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ChannelArranger	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener
+ij.plugin.ChannelSplitter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.CircularRoiMaker	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.ClassChecker	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Clipboard	java.lang.Object	ij.plugin.PlugIn,java.awt.datatransfer.Transferable
+ij.plugin.ColorPanel	java.awt.Panel	java.awt.event.MouseListener,java.awt.event.MouseMotionListener
+ij.plugin.Colors	java.lang.Object	ij.plugin.PlugIn,java.awt.event.ItemListener
+ij.plugin.CommandFinder	java.lang.Object	ij.plugin.PlugIn,java.awt.event.ActionListener,java.awt.event.WindowListener,java.awt.event.KeyListener,java.awt.event.ItemListener,java.awt.event.MouseListener
+ij.plugin.CommandFinder$1	javax.swing.JFrame	
+ij.plugin.CommandFinder$2	java.awt.event.KeyAdapter	
+ij.plugin.CommandFinder$CommandAction	java.lang.Object	
+ij.plugin.CommandFinder$PromptDocumentListener	java.lang.Object	javax.swing.event.DocumentListener
+ij.plugin.CommandFinder$TableModel	javax.swing.table.AbstractTableModel	
+ij.plugin.CommandLister	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Commands	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Compiler	java.lang.Object	ij.plugin.PlugIn,java.io.FilenameFilter
+ij.plugin.CompilerTool	java.lang.Object	
+ij.plugin.CompilerTool$JavaxCompilerTool	ij.plugin.CompilerTool	
+ij.plugin.CompilerTool$LegacyCompilerTool	ij.plugin.CompilerTool	
+ij.plugin.CompositeConverter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Concatenator	java.lang.Object	ij.plugin.PlugIn,java.awt.event.ItemListener
+ij.plugin.ContrastEnhancer	java.lang.Object	ij.plugin.PlugIn,ij.measure.Measurements
+ij.plugin.ControlPanel	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Converter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Coordinates	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.DICOM	ij.ImagePlus	ij.plugin.PlugIn
+ij.plugin.DicomDecoder	java.lang.Object	
+ij.plugin.DicomDictionary	java.lang.Object	
+ij.plugin.Distribution	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener
+ij.plugin.DragAndDrop	java.lang.Object	ij.plugin.PlugIn,java.awt.dnd.DropTargetListener,java.lang.Runnable
+ij.plugin.Duplicator	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener,java.awt.event.ItemListener
+ij.plugin.EventListener	java.lang.Object	ij.plugin.PlugIn,ij.IJEventListener,ij.ImageListener,ij.gui.RoiListener,ij.CommandListener
+ij.plugin.FFT	java.lang.Object	ij.plugin.PlugIn,ij.measure.Measurements
+ij.plugin.FFTMath	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.FITS_Reader	ij.ImagePlus	ij.plugin.PlugIn
+ij.plugin.FITS_Writer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.FileInfoVirtualStack	ij.VirtualStack	ij.plugin.PlugIn
+ij.plugin.Filters3D	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Filters3D$1	java.lang.Thread	
+ij.plugin.FitsDecoder	java.lang.Object	
+ij.plugin.FolderOpener	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener
+ij.plugin.GIF_Reader	ij.ImagePlus	ij.plugin.PlugIn
+ij.plugin.GaussianBlur3D	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.GelAnalyzer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.GifDecoder	java.lang.Object	
+ij.plugin.GifFrame	java.lang.Object	
+ij.plugin.GifWriter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Grid	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.GroupedZProjector	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Histogram	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener
+ij.plugin.Hotkeys	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.HyperStackConverter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.HyperStackMaker	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.HyperStackReducer	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.ImageCalculator	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ImageInfo	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ImageJ_Updater	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ImagesToStack	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.JavaProperties	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.JavaScriptEvaluator	java.lang.Object	ij.plugin.PlugIn,java.lang.Runnable
+ij.plugin.JpegWriter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.LUT_Editor	java.lang.Object	ij.plugin.PlugIn,java.awt.event.ActionListener
+ij.plugin.LZWEncoder	java.lang.Object	
+ij.plugin.LZWEncoder2	java.lang.Object	
+ij.plugin.ListVirtualStack	ij.VirtualStack	ij.plugin.PlugIn
+ij.plugin.LutLoader	ij.ImagePlus	ij.plugin.PlugIn
+ij.plugin.MacAdapter	java.lang.Object	ij.plugin.PlugIn,com.apple.eawt.ApplicationListener,java.lang.Runnable
+ij.plugin.MacAdapter9	java.lang.Object	ij.plugin.PlugIn,java.awt.desktop.AboutHandler,java.awt.desktop.OpenFilesHandler,java.awt.desktop.QuitHandler,java.lang.Runnable
+ij.plugin.MacroInstaller	java.lang.Object	ij.plugin.PlugIn,ij.macro.MacroConstants,java.awt.event.ActionListener
+ij.plugin.Macro_Runner	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.MeasurementsWriter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Memory	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.MontageMaker	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.NeuQuant	java.lang.Object	
+ij.plugin.NewPlugin	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.NextImageOpener	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Options	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Orthogonal_Views	java.lang.Object	ij.plugin.PlugIn,java.awt.event.MouseListener,java.awt.event.MouseMotionListener,java.awt.event.KeyListener,java.awt.event.ActionListener,ij.ImageListener,java.awt.event.WindowListener,java.awt.event.AdjustmentListener,java.awt.event.MouseWheelListener,java.awt.event.FocusListener,ij.CommandListener,java.lang.Runnable
+ij.plugin.OverlayCommands	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.OverlayLabels	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.PGM_Reader	ij.ImagePlus	ij.plugin.PlugIn
+ij.plugin.PNG_Writer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.PNM_Writer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Plots	ij.ImagePlus	
+ij.plugin.PlotsCanvas	ij.gui.ImageCanvas	
+ij.plugin.PlugIn	java.lang.Object	
+ij.plugin.PlugInExecuter	java.lang.Object	java.lang.Runnable
+ij.plugin.PlugInInterpreter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.PluginInstaller	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.PointToolOptions	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.Profiler	java.lang.Object	ij.plugin.PlugIn,ij.gui.PlotMaker
+ij.plugin.Projector	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ProxySettings	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.RGBStackConverter	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.RGBStackMerge	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Raw	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.RectToolOptions	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.Resizer	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener,java.awt.event.ItemListener
+ij.plugin.RoiEnlarger	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.RoiInterpolator	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.RoiReader	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.RoiRotator	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.RoiScaler	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ScaleBar	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ScaleBar$BarDialog	ij.gui.GenericDialog	
+ij.plugin.ScaleBar$BarDialogListener	java.lang.Object	ij.gui.DialogListener
+ij.plugin.ScaleBar$MissingRoiException	java.lang.Exception	
+ij.plugin.ScaleBar$ScaleBarConfiguration	java.lang.Object	
+ij.plugin.ScaleBar$Utils	java.lang.Object	
+ij.plugin.Scaler	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener,java.awt.event.FocusListener
+ij.plugin.ScreenGrabber	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Selection	java.lang.Object	ij.plugin.PlugIn,ij.measure.Measurements
+ij.plugin.SimpleCommands	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.SimpleCommands$1	java.lang.Object	java.lang.Runnable
+ij.plugin.Slicer	java.lang.Object	ij.plugin.PlugIn,java.awt.event.TextListener,java.awt.event.ItemListener
+ij.plugin.SpecifyROI	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.StackCombiner	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.StackEditor	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.StackInserter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.StackMaker	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.StackPlotter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.StackReducer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.StackReverser	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.StackWriter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Stack_Statistics	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Startup	java.lang.Object	ij.plugin.PlugIn,java.awt.event.ItemListener
+ij.plugin.Straightener	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.SubHyperstackMaker	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.SubstackMaker	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.SurfacePlotter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.Text	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.TextFileReader	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.TextReader	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.TextWriter	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ThreadLister	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ThreadLister$1	java.lang.Object	java.lang.Runnable
+ij.plugin.Thresholder	java.lang.Object	ij.plugin.PlugIn,ij.measure.Measurements,java.awt.event.ItemListener
+ij.plugin.ThumbnailsCanvas	java.awt.Canvas	java.awt.event.MouseListener,java.awt.event.MouseMotionListener,java.awt.event.ActionListener
+ij.plugin.TreePanel	java.lang.Object	java.awt.event.ActionListener,java.awt.event.WindowListener,javax.swing.event.TreeExpansionListener,javax.swing.event.TreeWillExpandListener
+ij.plugin.TreePanel$1	java.awt.event.ComponentAdapter	
+ij.plugin.TreePanel$2	java.awt.event.MouseAdapter	
+ij.plugin.TreePanel$3	java.awt.event.MouseMotionAdapter	
+ij.plugin.URLOpener	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.WandToolOptions	java.lang.Object	ij.plugin.PlugIn,ij.gui.DialogListener
+ij.plugin.WindowOrganizer	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.XYCoordinates	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.XY_Reader	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ZAxisProfiler	java.lang.Object	ij.plugin.PlugIn,ij.measure.Measurements,ij.gui.PlotMaker
+ij.plugin.ZProjector	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.ZProjector$AverageIntensity	ij.plugin.ZProjector$RayFunction	
+ij.plugin.ZProjector$MaxIntensity	ij.plugin.ZProjector$RayFunction	
+ij.plugin.ZProjector$MinIntensity	ij.plugin.ZProjector$RayFunction	
+ij.plugin.ZProjector$RayFunction	java.lang.Object	
+ij.plugin.ZProjector$StandardDeviation	ij.plugin.ZProjector$RayFunction	
+ij.plugin.Zoom	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.filter.AVI_Writer	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.AVI_Writer$RaOutputStream	java.io.OutputStream	
+ij.plugin.filter.Analyzer	java.lang.Object	ij.plugin.filter.PlugInFilter,ij.measure.Measurements
+ij.plugin.filter.BackgroundSubtracter	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.Benchmark	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.Binary	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.Calibrator	java.lang.Object	ij.plugin.filter.PlugInFilter,ij.measure.Measurements,java.awt.event.ActionListener
+ij.plugin.filter.Convolver	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener,java.awt.event.ActionListener
+ij.plugin.filter.Duplicater	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.EDM	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter
+ij.plugin.filter.ExtendedPlugInFilter	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.FFTCustomFilter	java.lang.Object	ij.plugin.filter.PlugInFilter,ij.measure.Measurements
+ij.plugin.filter.FFTFilter	java.lang.Object	ij.plugin.filter.PlugInFilter,ij.measure.Measurements
+ij.plugin.filter.Filler	java.lang.Object	ij.plugin.filter.PlugInFilter,ij.measure.Measurements
+ij.plugin.filter.Filters	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.FractalBoxCounter	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.GaussianBlur	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.GaussianBlur$1	java.lang.Object	java.util.concurrent.Callable
+ij.plugin.filter.ImageMath	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.ImageProperties	java.lang.Object	ij.plugin.filter.PlugInFilter,java.awt.event.TextListener
+ij.plugin.filter.Info	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.LineGraphAnalyzer	java.lang.Object	ij.plugin.filter.PlugInFilter,ij.measure.Measurements
+ij.plugin.filter.LineGraphAnalyzer$Extrapolator	java.lang.Object	
+ij.plugin.filter.LutApplier	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.LutViewer	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.LutWindow	ij.gui.ImageWindow	java.awt.event.ActionListener
+ij.plugin.filter.MaximumFinder	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.ParticleAnalyzer	java.lang.Object	ij.plugin.filter.PlugInFilter,ij.measure.Measurements
+ij.plugin.filter.PlugInFilter	java.lang.Object	
+ij.plugin.filter.PlugInFilterRunner	java.lang.Object	java.lang.Runnable,ij.gui.DialogListener
+ij.plugin.filter.Printer	java.lang.Object	ij.plugin.filter.PlugInFilter,java.awt.print.Printable
+ij.plugin.filter.RGBStackSplitter	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.RankFilters	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.RankFilters$1	java.lang.Object	java.util.concurrent.Callable
+ij.plugin.filter.RoiWriter	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.RollingBall	java.lang.Object	
+ij.plugin.filter.Rotator	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.SaltAndPepper	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.ScaleDialog	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.SetScaleDialog	ij.gui.GenericDialog	
+ij.plugin.filter.Shadows	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.StackLabeler	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.ThresholdToSelection	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.ThresholdToSelection$Outline	java.lang.Object	
+ij.plugin.filter.Transformer	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.Translator	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.UnsharpMask	java.lang.Object	ij.plugin.filter.ExtendedPlugInFilter,ij.gui.DialogListener
+ij.plugin.filter.Writer	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.filter.XYWriter	java.lang.Object	ij.plugin.filter.PlugInFilter
+ij.plugin.frame.Channels	ij.plugin.frame.PlugInDialog	ij.plugin.PlugIn,java.awt.event.ItemListener,java.awt.event.ActionListener
+ij.plugin.frame.ColorCanvas	java.awt.Canvas	java.awt.event.MouseListener,java.awt.event.MouseMotionListener
+ij.plugin.frame.ColorGenerator	ij.process.ColorProcessor	
+ij.plugin.frame.ColorPicker	ij.plugin.frame.PlugInDialog	
+ij.plugin.frame.ColorThresholder	ij.plugin.frame.PlugInFrame	ij.plugin.PlugIn,ij.measure.Measurements,java.awt.event.ActionListener,java.awt.event.AdjustmentListener,java.awt.event.FocusListener,java.awt.event.ItemListener,java.lang.Runnable
+ij.plugin.frame.ColorThresholder$BandPlot	java.awt.Canvas	ij.measure.Measurements,java.awt.event.MouseListener
+ij.plugin.frame.Commands	ij.plugin.frame.PlugInFrame	java.awt.event.ActionListener,java.awt.event.ItemListener,ij.CommandListener
+ij.plugin.frame.ContrastAdjuster	ij.plugin.frame.PlugInDialog	java.lang.Runnable,java.awt.event.ActionListener,java.awt.event.AdjustmentListener,java.awt.event.ItemListener
+ij.plugin.frame.ContrastPlot	java.awt.Canvas	java.awt.event.MouseListener
+ij.plugin.frame.DisplayChangeEvent	java.util.EventObject	
+ij.plugin.frame.DisplayChangeListener	java.lang.Object	java.util.EventListener
+ij.plugin.frame.Editor	ij.plugin.frame.PlugInFrame	java.awt.event.ActionListener,java.awt.event.ItemListener,java.awt.event.TextListener,java.awt.event.KeyListener,java.awt.event.MouseListener,java.awt.datatransfer.ClipboardOwner,ij.macro.MacroConstants,java.lang.Runnable,ij.macro.Debugger
+ij.plugin.frame.Fitter	ij.plugin.frame.PlugInFrame	ij.plugin.PlugIn,java.awt.event.ItemListener,java.awt.event.ActionListener,java.awt.event.KeyListener,java.awt.datatransfer.ClipboardOwner
+ij.plugin.frame.Fitter$1	java.lang.Object	java.lang.Runnable
+ij.plugin.frame.IJEventMulticaster	java.awt.AWTEventMulticaster	ij.plugin.frame.DisplayChangeListener
+ij.plugin.frame.LineWidthAdjuster	ij.plugin.frame.PlugInFrame	ij.plugin.PlugIn,java.lang.Runnable,java.awt.event.AdjustmentListener,java.awt.event.TextListener,java.awt.event.ItemListener
+ij.plugin.frame.MemoryMonitor	ij.plugin.frame.PlugInFrame	
+ij.plugin.frame.MemoryMonitor$PlotCanvas	java.awt.Canvas	
+ij.plugin.frame.PasteController	ij.plugin.frame.PlugInFrame	ij.plugin.PlugIn,java.awt.event.ItemListener
+ij.plugin.frame.PlugInDialog	java.awt.Dialog	ij.plugin.PlugIn,java.awt.event.WindowListener,java.awt.event.FocusListener
+ij.plugin.frame.PlugInFrame	java.awt.Frame	ij.plugin.PlugIn,java.awt.event.WindowListener,java.awt.event.FocusListener
+ij.plugin.frame.Recorder	ij.plugin.frame.PlugInFrame	ij.plugin.PlugIn,java.awt.event.ActionListener,ij.ImageListener,java.awt.event.ItemListener
+ij.plugin.frame.Recorder$1	java.awt.event.KeyAdapter	
+ij.plugin.frame.RoiManager	ij.plugin.frame.PlugInFrame	java.awt.event.ActionListener,java.awt.event.ItemListener,java.awt.event.MouseListener,java.awt.event.MouseWheelListener,javax.swing.event.ListSelectionListener,java.lang.Iterable
+ij.plugin.frame.RoiManager$1	java.lang.Object	java.lang.Runnable
+ij.plugin.frame.RoiManager$2	java.lang.Object	java.lang.Runnable
+ij.plugin.frame.RoiManager$3	java.lang.Object	java.lang.Runnable
+ij.plugin.frame.RoiManager$4	java.lang.Object	java.util.Iterator
+ij.plugin.frame.RoiManager$MultiMeasureRunner	java.lang.Object	java.lang.Runnable
+ij.plugin.frame.SyncWindows	ij.plugin.frame.PlugInFrame	java.awt.event.ActionListener,java.awt.event.MouseMotionListener,java.awt.event.MouseListener,ij.plugin.frame.DisplayChangeListener,java.awt.event.ItemListener,ij.ImageListener,ij.CommandListener
+ij.plugin.frame.ThresholdAdjuster	ij.plugin.frame.PlugInDialog	ij.plugin.PlugIn,ij.measure.Measurements,java.lang.Runnable,java.awt.event.ActionListener,java.awt.event.AdjustmentListener,java.awt.event.ItemListener,java.awt.event.FocusListener,java.awt.event.KeyListener,java.awt.event.MouseWheelListener,ij.ImageListener
+ij.plugin.frame.ThresholdPlot	java.awt.Canvas	ij.measure.Measurements,java.awt.event.MouseListener
+ij.plugin.frame.TrimmedLabel	java.awt.Label	
+ij.plugin.tool.ArrowTool	ij.plugin.tool.PlugInTool	
+ij.plugin.tool.BrushTool	ij.plugin.tool.PlugInTool	java.lang.Runnable
+ij.plugin.tool.BrushTool$Options	java.lang.Object	ij.gui.DialogListener
+ij.plugin.tool.MacroToolRunner	ij.plugin.tool.PlugInTool	
+ij.plugin.tool.OverlayBrushTool	ij.plugin.tool.PlugInTool	java.lang.Runnable
+ij.plugin.tool.OverlayBrushTool$Options	java.lang.Object	ij.gui.DialogListener
+ij.plugin.tool.PixelInspectionTool	ij.plugin.tool.PlugInTool	
+ij.plugin.tool.PixelInspector	ij.plugin.frame.PlugInFrame	ij.ImageListener,java.awt.event.KeyListener,java.awt.event.MouseListener,java.lang.Runnable
+ij.plugin.tool.PlugInTool	java.lang.Object	ij.plugin.PlugIn
+ij.plugin.tool.RoiRotationTool	ij.plugin.tool.PlugInTool	
+ij.process.AutoThresholder	java.lang.Object	
+ij.process.AutoThresholder$1	java.lang.Object	
+ij.process.AutoThresholder$Method	java.lang.Enum	
+ij.process.BinaryInterpolator	java.lang.Object	
+ij.process.BinaryInterpolator$IDT	java.lang.Object	
+ij.process.BinaryProcessor	ij.process.ByteProcessor	
+ij.process.Blitter	java.lang.Object	
+ij.process.ByteBlitter	java.lang.Object	ij.process.Blitter
+ij.process.ByteProcessor	ij.process.ImageProcessor	
+ij.process.ByteStatistics	ij.process.ImageStatistics	
+ij.process.ColorBlitter	java.lang.Object	ij.process.Blitter
+ij.process.ColorProcessor	ij.process.ImageProcessor	
+ij.process.ColorSpaceConverter	java.lang.Object	
+ij.process.ColorStatistics	ij.process.ImageStatistics	
+ij.process.Cube	java.lang.Object	
+ij.process.DownsizeTable	java.lang.Object	
+ij.process.EllipseFitter	java.lang.Object	
+ij.process.FHT	ij.process.FloatProcessor	
+ij.process.FloatBlitter	java.lang.Object	ij.process.Blitter
+ij.process.FloatPolygon	java.lang.Object	
+ij.process.FloatProcessor	ij.process.ImageProcessor	
+ij.process.FloatStatistics	ij.process.ImageStatistics	
+ij.process.FloodFiller	java.lang.Object	
+ij.process.ImageConverter	java.lang.Object	
+ij.process.ImageProcessor	java.lang.Object	java.lang.Cloneable
+ij.process.ImageStatistics	java.lang.Object	ij.measure.Measurements
+ij.process.IntProcessor	ij.process.ColorProcessor	
+ij.process.LUT	java.awt.image.IndexColorModel	java.lang.Cloneable
+ij.process.MedianCut	java.lang.Object	
+ij.process.PolygonFiller	java.lang.Object	
+ij.process.ShortBlitter	java.lang.Object	ij.process.Blitter
+ij.process.ShortProcessor	ij.process.ImageProcessor	
+ij.process.ShortStatistics	ij.process.ImageStatistics	
+ij.process.StackConverter	java.lang.Object	
+ij.process.StackProcessor	java.lang.Object	
+ij.process.StackStatistics	ij.process.ImageStatistics	
+ij.process.TypeConverter	java.lang.Object	
+ij.text.TextCanvas	java.awt.Canvas	
+ij.text.TextPanel	java.awt.Panel	java.awt.event.AdjustmentListener,java.awt.event.MouseListener,java.awt.event.MouseMotionListener,java.awt.event.KeyListener,java.awt.datatransfer.ClipboardOwner,java.awt.event.ActionListener,java.awt.event.MouseWheelListener,java.lang.Runnable
+ij.text.TextWindow	java.awt.Frame	java.awt.event.ActionListener,java.awt.event.FocusListener,java.awt.event.ItemListener
+ij.util.ArrayUtil	java.lang.Object	
+ij.util.DicomTools	java.lang.Object	
+ij.util.FloatArray	java.lang.Object	
+ij.util.FontUtil	java.lang.Object	
+ij.util.IJMath	java.lang.Object	
+ij.util.Java2	java.lang.Object	
+ij.util.StringSorter	java.lang.Object	
+ij.util.ThreadUtil	java.lang.Object	
+ij.util.ThreadUtil$1	java.lang.Object	java.util.concurrent.Future
+ij.util.Tools	java.lang.Object	
+ij.util.Tools$1	java.lang.Object	java.util.Comparator
+ij.util.Tools$2	java.lang.Object	java.util.Comparator
+ij.util.WildcardMatch	java.lang.Object	
+module-info		

@@ -256,7 +256,9 @@ def _entry_names(cd):
         at += 46 + name_len + extra_len + comment_len
 
 
-#: Every class this module gates a mechanism on, so one pass answers all three.
+#: Every class this module gates a mechanism on, so one pass answers all of them.
+#: (Said *"all three"* while the tuple held four, which is #152's class of defect found by
+#: #152's own failed probe rather than by its ticket body.)
 WANTED_CLASSES = (MENU_REFRESHER_CLASS, LEGACY_HOOKS_CLASS, RECENT_COMMANDS_CLASS,
                   SEARCH_BAR_HACKER_CLASS)
 

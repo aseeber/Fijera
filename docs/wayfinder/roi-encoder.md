@@ -61,7 +61,7 @@ anything else**, because zero is what a bug returns.
 
 ## 3. What is refused, and the line it is drawn on
 
-PyFiji's `Roi` is one flat value object where ij1 has forty subclasses, and #60 kept only what
+PyFiji's `Roi` is one flat value object where ij1 has eleven subclasses, and #60 kept only what
 decides type and bounds. So the arms `roi_encoder` refuses are exactly the ones whose payload
 the *decoder* threw away — **a writer cannot round-trip what the reader discarded**:
 

@@ -47,9 +47,13 @@ rulings for those 26 cite the measurement in their `why` instead.
 
 THE POPULATION IS A QUERY, IN THREE PARTS
 ==========================================
-1. **The 81 rows of `command-effects.tsv` whose cell is empty on both specimens**, less the
+1. **The 82 rows of `command-effects.tsv` whose cell is empty on both specimens**, less the
    one `CONTROL` row (`<no command>`, which is the precondition measuring itself and not a
-   menu row). 65 are `OK`, 12 are `NO INSTRUMENT` and 4 are `NOT RUN`.
+   menu row), so **81**. 65 are `OK`, 12 are `NO INSTRUMENT` and 4 are `NOT RUN`, and those
+   three plus the control are the 82. (Said *"the 81 rows ... less the one CONTROL row"*,
+   which computes 80 and contradicted line 3 of this docstring and the 65+12+4 on this one
+   — #152, and it is the only residue of that ticket's fifth claim: the breakdown itself was
+   already published by #148 and 77 and 79 are out of circulation.)
 2. **Nothing from the ROI popup**, and that is a correction. `command_survey --pane backlog`
    reports three `<roipopup>` rows under the tier `(no reference row)` — and all three
    *have* a reference row. `backlog_rows` joins the reference on **label**, and a popup row's

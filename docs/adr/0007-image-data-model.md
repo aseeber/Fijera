@@ -114,7 +114,7 @@ The image holds one active `roi` and one `overlay`. `overlay` is a list of `Roi`
 
 **A fourth and fifth session-scoped setting were found on the way**, both looking like preferences and neither persisted: `Prefs.autoContrast` (declared `Prefs.java:154`, read and written by the Appearance dialog, settable from macros, and never loaded or saved anywhere) and the "16-bit range" choice (`ContrastAdjuster.set16bitRange`, `:1005-1013`, which touches no `Prefs` at all). Both move the display range and therefore what a conversion exports. So the count of *persisted* preferences known to reach milestone 1's pixel values stays at **one**, `useInvertingLut`, and it is absent from the team's file.
 
-**What this does not decide.** Whether a preferences file is read at all; how much of ij1's density calibration is needed; `CompositeImage`'s blending modes; the ~40 `Roi` subclasses beyond the rectangle already drawn; and whether a lazy `PlaneSource` is ever built, which waits on someone ticking the checkbox.
+**What this does not decide.** Whether a preferences file is read at all; how much of ij1's density calibration is needed; `CompositeImage`'s blending modes; the **eleven** `Roi` subclasses beyond the rectangle already drawn (~~"~40"~~ until [#152](https://github.com/aseeber/PyFiji/issues/152) counted them — see the addendum below); and whether a lazy `PlaneSource` is ever built, which waits on someone ticking the checkbox.
 
 ## Addendum, #154: the threshold has a home; **processor identity does not, and cannot**
 
@@ -169,3 +169,36 @@ a contract rather than through a field.
 `docs/wayfinder/thresholder.md` is the working. `CONTEXT.md`'s ninety-ninth caution is the general
 rule: when a transcription cannot express an identity, name the rule that stands in for it at the
 line, and give it a control.
+
+## Addendum, #152: the subclass count was **eleven**, and this ADR was where the four copies came from
+
+[Six committed claims the frontier survey found
+wrong](https://github.com/aseeber/PyFiji/issues/152). §"What this does not decide" above said
+*"the ~40 `Roi` subclasses"*. A `super_class` walk over `ij-1.54p.jar` finds **eleven** —
+`ImageRoi`, `Line`, `OvalRoi`, `PolygonRoi`, `ShapeRoi` and `TextRoi` extending `Roi`, plus
+`Arrow` through `Line` and `EllipseRoi`, `FreehandRoi`, `PointRoi` and `RotatedRectRoi` through
+`PolygonRoi`. `tools/class_census.py` is the census; the number is not restated here.
+
+**The number is not the finding. The spread is.** The ticket named four documents. The sweep
+found **eight**: this ADR, `roi.py`, `oval_mask.py`, `polygon_filler.py`, `roi_encoder.py`,
+`docs/wayfinder/find-maxima.md`, `docs/wayfinder/roi-encoder.md` and
+`tools/find_maxima_survey.py` — and every one of the seven is downstream of this line, because
+each cites this ADR's refusal of the subclass tree in the same breath. So the defect is
+`CONTEXT.md`'s thirty-second caution running the *other* way from its usual shape: not a census
+copied into a file that does not own it, but **a decision's supporting figure copied along with
+the decision it supports**. The decision was right and needed no number at all. Declining the
+subclass tree does not depend on how many there are; the estimate rode along, was never load
+bearing anywhere, and was therefore never checked by anything for a year.
+
+**Which is why the count is worth an oracle even though nothing computed on it.** A figure that
+decides nothing is a figure no assertion will ever catch, and a plan built on 40 over-scopes the
+ROI work by 3.6x the moment somebody does try to compute on it. `tools/class_census.py --check`
+holds it now, and the sites above are listed in that tool's `CLAIMS` table so a move takes them
+all red at once. `docs/wayfinder/the-stale-count.md` is the working, including the measured
+argument for why the general form of this check cannot exist.
+
+**A trap this addendum has to name, because two elevens are now in play.** `Roi` has eleven
+subclasses *and* eleven type constants (`Roi.java:51-52`), and they are unrelated counts that
+agree by accident — the ADR's §5 value object carries the constant, not the class. `roi.py`'s
+docstring spells the distinction out at the one place both are in view, and cites this file's own
+note that `COMPOSITE` was added after `ShapeRoi` as the proof they move independently.

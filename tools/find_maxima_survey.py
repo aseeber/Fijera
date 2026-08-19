@@ -349,7 +349,7 @@ def pyfiji_row(row, plane):
     # `analyzeAndMarkMaxima:764` asks `imp.getRoi().contains(x,y)`, and ij1's
     # `OvalRoi` overrides `contains` where the base `Roi` answers for the bounding
     # box. PyFiji has only the base — `roi.py` carries the rectangle and names the
-    # ~40 subclasses as absent — so there is no object to hand the finder that would
+    # eleven subclasses as absent — so there is no object to hand the finder that would
     # make this row's question meaningful. Published and counted per ADR 0014, which
     # refuses to let a gap that removes rows read as agreement.
     if row["setup"] == "oval":

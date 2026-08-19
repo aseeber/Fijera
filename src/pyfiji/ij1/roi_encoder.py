@@ -49,7 +49,7 @@ make impossible: a blob that decodes to the right rectangle and is not the right
 
 The rule is `roi_decoder`'s: a refusal where returning something would be confidently
 wrong. Here the line falls in a particular place, because **PyFiji's `Roi` is one flat
-value object where ij1 has forty subclasses**, and #60 kept only what decides type and
+value object where ij1 has eleven subclasses**, and #60 kept only what decides type and
 bounds. So the arms this refuses are exactly the ones whose payload the *decoder* threw
 away — a writer cannot round-trip what the reader discarded:
 

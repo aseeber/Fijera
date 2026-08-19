@@ -311,7 +311,7 @@ def traced_polygon_mask(xpoints, ypoints, npoints):
     `(height, width)` uint8 mask of 0 and 255, where `width`/`height` are the
     rectangle's. **The whole of `PolygonRoi` this needs is three lines**, and this is why
     it lives here rather than as a `PolygonRoi` class in `roi.py`: PyFiji's `Roi` is a
-    value object with no mask, `roi.py` names the ~40 subclasses as absent, and inventing
+    value object with no mask, `roi.py` names the eleven subclasses as absent, and inventing
     a partial `PolygonRoi` for one caller would be the shape
     [ADR 0007](../../../docs/adr/0007-image-data-model.md) declined for
     `ImageProcessor`.
