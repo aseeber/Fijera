@@ -99,7 +99,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "b99bbc4dd9742eb0b56814693e895cd5ca587ff5b5eee5f287254b3485817454"
+DIGEST = "46ee4bb547dd716d93ce019228fd3ab2e43c2a8c853956748a55ef238fafef07"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -1270,9 +1270,11 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "BrowserLauncher.java:60-65, BrowserLauncher.java:91-95, BrowserLauncher.java:98-100",
         "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the fidelity claim and it is the arg "
         "column already (BrowserLauncher.java:92), asserted port-side under #158, not this row's "
-        "cell — the URL string is the fidelity claim worth asserting. #158 builds PyFiji's one "
-        "detached-process launcher for these 5 plus Show Folder's 7, whose tests assert the argument "
-        "vector and the no-wait property, not a browser window...",
+        "cell — the URL string is the fidelity claim worth asserting. #158 BUILT IT AND THE DOOR IS "
+        "NOT ONE: these 5 leave through Runtime.exec and Show Folder's 7 through Desktop.open, "
+        "and this row WAITS — :98-100 blocks, ~150 ms measured, which is this cell's own ms_b. So "
+        "the no-wait property asked for here is this row's opposite; the vector is the assertion "
+        "and the wait discipline is read off the arm (ij1/outside.py).",
         "run() passes the non-empty URL straight to openURL (:64), whose Windows arm builds \"rundll32 "
         "url.dll,FileProtocolHandler <url>\" and calls Runtime.getRuntime().exec (:91-95), then "
         "waitFor/exitValue (:98-100) — the whole effect is a child process and the browser it starts. "
@@ -1312,9 +1314,10 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "BrowserLauncher.java:60-65, BrowserLauncher.java:91-100",
-        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the arg column. #158 asserts the vector and "
-        "no-wait for PyFiji's launcher. Record the kind and the reason in tools/empty_cells.py so "
-        "this row is not closed on a blank.",
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the arg column. #158 BUILT IT: PyFiji asserts "
+        "that vector, and the wait is ij1's own (:98-100) rather than the no-wait this line asked "
+        "for — the evidence column below said so already. Record the kind and the reason in "
+        "tools/empty_cells.py so this row is not closed on a blank.",
         "The URL argument is non-empty so :62-63 is skipped and openURL's Windows arm execs rundll32 "
         "and waits for it (:91-100); the browser it opens is outside the JVM and outside the 41 keys. "
         "The only keys within reach are dlg/log on the Linux and error arms, none of which runs on "
@@ -1349,8 +1352,9 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "BrowserLauncher.java:60-65, BrowserLauncher.java:91-100",
-        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the arg column. #158's one detached-process "
-        "launcher is where PyFiji asserts it (argument vector plus no-wait). tools/empty_cells.py "
+        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. The URL is the arg column. #158 BUILT IT, as two doors "
+        "rather than one launcher: PyFiji asserts the argument vector plus the wait ij1 actually "
+        "takes (:98-100), not the no-wait this line asked for. tools/empty_cells.py "
         "records the kind so the blank is never taken as evidence of inertness.",
         "run() forwards the URL to openURL, whose Windows arm spawns rundll32 (:91-95) and blocks on "
         "it (:98-100); the browser window that results is outside the JVM entirely. dlg/log would "

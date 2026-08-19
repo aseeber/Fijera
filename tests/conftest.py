@@ -167,6 +167,40 @@ def _no_leaked_dialog_door():
     generic_dialog.measurer = None
 
 
+@pytest.fixture(autouse=True)
+def _no_launch_off_this_suite():
+    """Nothing in this suite opens an Explorer window or a browser tab.
+
+    The module docstring's rule is that nothing here takes a mouse grab or paints on anybody's
+    desktop, and `ij1/outside.py` is the one module whose whole job is to paint on it — the seven
+    `File ▸ Show Folder` rows hand a folder to the shell and the four `Help` rows hand it a URL
+    ([#158](https://github.com/aseeber/PyFiji/issues/158)). So `PERFORM` is replaced for every
+    test, and the *record* is what a test reads: `outside.HANDOFFS` holds the door, the resolved
+    argument vector, ij1's wait discipline and the line that asked.
+
+    **Autouse and unconditional, because the failure mode is not a red test.** A file that forgot
+    to swap it would pass while opening 33 windows on whoever ran it, and by the time anybody
+    noticed, the suite would be the thing that did it. The same argument as
+    `_no_leaked_dialog_door` above, one door further out.
+
+    The status is `0` because that is what the one caller reading a status expects: `openURL`'s
+    Linux arm keeps the first browser whose `which` answers `0` (`BrowserLauncher.java:114`).
+    A stand-in returning `None` would make that loop find no browser on a platform PyFiji does
+    not run on anyway, which is a silently different transcription rather than a test failure.
+
+    `HANDOFFS` is cleared **before** as well as after: a test asserting *the* handoff a row made
+    should not have to know what the file before it did.
+    """
+    from pyfiji.ij1 import outside
+
+    real = outside.PERFORM
+    outside.PERFORM = lambda handoff: 0
+    outside.HANDOFFS.clear()
+    yield
+    outside.PERFORM = real
+    outside.HANDOFFS.clear()
+
+
 @contextlib.contextmanager
 def lock_held_elsewhere(imp):
     """Hold `imp`'s lock on another thread for the body of the `with`.

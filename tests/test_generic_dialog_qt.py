@@ -647,26 +647,29 @@ def test_browse_leaves_the_field_alone_when_the_chooser_is_cancelled(
     assert dlg._widgets[id(d.string_field[0])].text() == import_dir()
 
 
-def test_help_hands_the_url_to_the_shell_and_makes_no_request(app, real_arial,
-                                                              monkeypatch):
+def test_help_hands_the_url_to_the_shell_and_makes_no_request(app, real_arial):
     """`showHelp` (`:1917-1929`) runs `BrowserLauncher.open`, which asks the OS to open
     the user's default browser. Neither ij1 nor PyFiji opens a socket.
 
-    `QDesktopServices.openUrl` is substituted here, so the test asserts the handoff and
-    nothing leaves the machine — which is also the only way this can be a test.
+    **This asserted `QDesktopServices.openUrl`'s argument until
+    [#158](https://github.com/aseeber/PyFiji/issues/158)**, which built the class ij1 actually
+    calls. So what is asserted now is ij1's own command line — `rundll32
+    url.dll,FileProtocolHandler <url>` (`BrowserLauncher.java:92`) — and the URL is one field of
+    it rather than the whole claim. Nothing leaves the machine because
+    `conftest._no_launch_off_this_suite` replaces the performer for the whole suite; that is
+    also the only way this can be a test.
     """
-    from pyfiji.ij1 import folder_opener
+    from pyfiji.ij1 import folder_opener, outside
 
-    opened = []
-    monkeypatch.setattr(gdui.QDesktopServices, "openUrl",
-                        staticmethod(lambda url: opened.append(url.toString())))
     d, dlg = import_qt(app)
     help_button = [w for c in _every(d.cells)
                    if c.kind == "Button" and c.text == gd.HELP_LABEL
                    for w in [dlg._widgets[id(c)]]][0]
     help_button.click()
-    assert opened == [folder_opener.HELP_URL]
-    assert opened[0] == "http://imagej.net/ij/docs/menus/file.html#seq1"
+    handoff, = outside.HANDOFFS
+    assert handoff.argv == ("rundll32", "url.dll,FileProtocolHandler", folder_opener.HELP_URL)
+    assert handoff.argv[-1] == "http://imagej.net/ij/docs/menus/file.html#seq1"
+    assert handoff.waits is True, "ij1 waits here too, and on a MacroRunner thread"
     # And it neither accepts nor cancels the dialog, unlike the other three buttons.
     assert d.was_oked is False and d.was_canceled is False
 

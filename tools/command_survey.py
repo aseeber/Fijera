@@ -476,7 +476,7 @@ def pane_mechanism(report):
 #: The mechanism queue's closed vocabulary — canonical name, then a pattern that
 #: recognises that mechanism in a refusal's sentence.
 #:
-#: **The patterns are disjoint over all 21 of today's refusals, and that is asserted
+#: **The patterns are disjoint over all of today's refusals, and that is asserted
 #: rather than assumed** (`tests/test_command_registry.py`). So the tuple's order is
 #: *inert* right now — said here because the first draft of this comment claimed
 #: `Interactive Interpreter...` needed the precedence, and it does not: its sentence
@@ -491,8 +491,16 @@ def pane_mechanism(report):
 #: newly-named mechanism out of the queue *silently* — the row would still refuse, the
 #: queue would just stop mentioning why. Declaring the name is one line; discovering
 #: the omission six tickets later is not.
+#:
+#: **`a detached-process launcher` was the first entry here and is gone**, which is this
+#: table's own retirement rule working as designed:
+#: [#158](https://github.com/aseeber/PyFiji/issues/158) built the door, its last row left
+#: `MECHANISM_GAPS`, and `test_no_declared_mechanism_is_dead_vocabulary` went red on the
+#: same commit. Its three surviving rows stop one call earlier and named a mechanism nothing
+#: here declared, so the *other* assertion went red too — which is the pair working: a paid
+#: mechanism cannot be quietly kept and a new one cannot be quietly introduced.
 MECHANISM_NAMES = (
-    ("a detached-process launcher", r"detached-process launcher"),
+    ("IJ.getDirectory's unbuilt arms", r"IJ\.getDirectory\("),
     ("the toolbar's macro-tool slots", r"macro-tool slots"),
     ("ij.io.SaveDialog", r"ij\.io\.SaveDialog"),
     ("a modal message box", r"modal message box"),

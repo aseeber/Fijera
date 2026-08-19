@@ -543,7 +543,10 @@ faithful form exists"* is not what `NeedsMechanism` says.
 
 **And the #106 addendum's finding reproduces inside one class.** Paying the largest mechanism here —
 [#158](https://github.com/aseeber/PyFiji/issues/158), which serves seven of the twenty — would leave
-**thirteen** rows exactly where they are, on six other mechanisms. `PlugInFilterRunner` unblocked
+**thirteen** rows exactly where they are, on six other mechanisms. (#158 landed: thirteen stayed and
+only **four** of the seven left, because three were behind two mechanisms at once and a table keyed
+by label counts a row once. So rows-gated is an **upper** bound on what paying a mechanism frees —
+the same direction of error this paragraph is about, one level in.) `PlugInFilterRunner` unblocked
 105 rows across the map and produced one working row; this is the same shape at 1/5th the scale, and
 it is the argument for ranking a mechanism by the rows it *finishes* rather than the rows it touches
 ([#150](https://github.com/aseeber/PyFiji/issues/150)).
@@ -785,6 +788,15 @@ expires when the install moves and blames PyFiji for it. So the ruling is:
 > reference records that the row crossed and by which door; it does not record where to, because
 > the JVM cannot see where to and the answer would be a property of this machine. The vector is
 > asserted on PyFiji's side, under [#158](https://github.com/aseeber/PyFiji/issues/158).**
+
+**#158 built it, and the ruling above needs one word changed: *door*, singular, is two.** The seven
+`Show Folder` rows leave through `java.awt.Desktop.open` and the five `BrowserLauncher` rows through
+`Runtime.exec` — and the second **waits**, `BrowserLauncher.java:98-100`, ~150 ms, which is what
+those five cells record as `ms_b`. `empty-cells.tsv`'s discharge for them asked PyFiji to assert
+*"the no-wait property"* while the evidence column of the same cell said it blocks; the discharges
+are corrected and `docs/wayfinder/two-doors.md` §2 is the working. The rest of the ruling holds
+exactly as written: `ij1/outside.py` records door, resolved argument vector, ij1's own wait
+discipline and the line that asks, and asserts them without launching anything.
 
 **The tier column moves, and not on any of the 12.** `showdirImage` is `invariant` only because
 both specimens were saved to the same `<tmp>/s.tif` — `IJ.getDir("image")` reads the front image's

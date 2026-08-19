@@ -51,9 +51,16 @@ The six candidates that are **not** ruled, and why — this is the part a future
   ADR 0014's four rows that are irreducible *for the instrument*, which is a different notion
   entirely — see §5.
 * **`BrowserLauncher`'s five rows need a mechanism, not a ruling**, and part of it is already
-  built: `ui/generic_dialog._help_clicked` calls `QDesktopServices.openUrl(QUrl(url))`.
+  built: `ui/generic_dialog._help_clicked` calls `QDesktopServices.openUrl(QUrl(url))`. **Four of
+  the five run as of [#158](https://github.com/aseeber/PyFiji/issues/158)**, and that stand-in is
+  gone with them — the Help button now calls the class ij1 calls. The fifth row is a jar's and
+  needs a registry rule ([#181](https://github.com/aseeber/PyFiji/issues/181)), not a mechanism.
 * **`SimpleCommands`' `.exec(` arms** are the seven `showdir*` rows — a detached-process launcher,
-  which is [#158](https://github.com/aseeber/PyFiji/issues/158)'s mechanism.
+  which is [#158](https://github.com/aseeber/PyFiji/issues/158)'s mechanism. **And the scan is
+  right about the class and wrong about the row**: that `.exec(` is `SimpleCommands.java:249`,
+  inside `if (IJ.isLinux())`, so these seven leave through `Desktop.open` and spawn nothing here.
+  A class-shaped scan finds the door the class *contains*; which door a row *takes* is an arm
+  ruling. `docs/wayfinder/two-doors.md` §2.
 * **`Help ▸ Refresh Menus` is `ImageJ_Updater` at `arg="menus"`** → `Menus.updateImageJMenus()`,
   touching no jar. **Buildable, and the reason the ruling is per row.**
 * **The fuzzy boundary, named rather than ruled**: `ij.plugin.JavaProperties`

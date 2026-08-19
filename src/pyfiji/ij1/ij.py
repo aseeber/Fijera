@@ -121,6 +121,23 @@ _UNBUILT_ARMS = {
 }
 
 
+def unbuilt_directory_arm(title):
+    """What `IJ.getDirectory(title)` would need, for a caller that has to name the arm as a
+    mechanism rather than call it — or `None` for an arm that is built.
+
+    One reader today: `simple_commands.DIRECTORY_ARM_GAPS`, the three `File ▸ Show Folder` rows
+    whose folder cannot be named. It exists so that the sentence saying what an arm needs lives
+    in `_UNBUILT_ARMS` and nowhere else. A second copy in the module that *refuses* would be a
+    claim about this module's shortfall that nothing keeps in step — which is
+    [#152](https://github.com/aseeber/PyFiji/issues/152)'s finding, and this is cheaper than
+    finding it again.
+
+    `title.lower()` for the reason `get_directory` lowercases: `:1867`'s dispatch is
+    case-insensitive, so a caller naming the arm has to be able to spell it the way the row does.
+    """
+    return _UNBUILT_ARMS.get(title.lower())
+
+
 def get_directory(title):
     """IJ.getDirectory, IJ.java:1865-1913 — the `"imagej"`, `"plugins"`, `"macros"` and
     `"luts"` arms.
@@ -733,6 +750,39 @@ class Ij:
         where ij1's would not, which is the opposite of fidelity.
         """
         return sys.platform == "win32"
+
+    # -- IJ.isMacintosh, IJ.java:1165-1167 --------------------------------
+    def is_macintosh(self):
+        """`return isMac`, IJ.java:1165-1167, off `os.name` at class load (`:92`).
+
+            isMac = !isWin && osname.startsWith("Mac");
+
+        The `!isWin` is ij1's and is kept in the sentence rather than in the code: `sys.platform`
+        is one value where `os.name` is a string three prefixes are tested against, so the
+        mutual exclusion Java has to write is Python's by construction.
+        """
+        return sys.platform == "darwin"
+
+    # -- IJ.isMacOSX, IJ.java:1170-1172 -----------------------------------
+    def is_mac_osx(self):
+        """`return isMacintosh()`, IJ.java:1170-1172 — the same answer, and 1.54p says so.
+
+        Two names for one flag, kept as two because `BrowserLauncher.openURL` tests this one
+        (`:89`) and a reader following that line wants to arrive at a method with its name.
+        """
+        return self.is_macintosh()
+
+    # -- IJ.isLinux, IJ.java:1220-1222 ------------------------------------
+    def is_linux(self):
+        """`return isLinux`, IJ.java:1220-1222, off `os.name` at class load (`:93`).
+
+            isLinux = osname.startsWith("Linux");
+
+        Read by `SimpleCommands.showDirectory` (`:247`) to decide whether the `xdg-open` arm is
+        tried before `Desktop.open`, which is the one place in PyFiji where a platform test picks
+        between two doors rather than between two spellings of one.
+        """
+        return sys.platform.startswith("linux")
 
     # -- IJ.log, IJ.java:405 ----------------------------------------------
     def log(self, s):
