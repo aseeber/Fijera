@@ -1,0 +1,43 @@
+mechanism	reading	reaches	ruled_out	of_rows
+IJ.getDirectory's unbuilt arms	name	405	17	422
+IJ.getDirectory's unbuilt arms	class	422	0	422
+IJ.getDirectory's unbuilt arms	method	421	1	422
+IJ.getDirectory's unbuilt arms	guarded	420	2	422
+IJ.getDirectory's unbuilt arms	partial	371	51	422
+IJ.getDirectory's unbuilt arms	sealed	137	285	422
+a displayed ResultsTable	name	274	148	422
+a displayed ResultsTable	class	422	0	422
+a displayed ResultsTable	method	421	1	422
+a displayed ResultsTable	guarded	420	2	422
+a displayed ResultsTable	partial	412	10	422
+a displayed ResultsTable	sealed	233	189	422
+a modal message box	name	405	17	422
+a modal message box	class	422	0	422
+a modal message box	method	421	1	422
+a modal message box	guarded	420	2	422
+a modal message box	partial	402	20	422
+a modal message box	sealed	178	244	422
+a non-image top-level window	name	111	311	422
+a non-image top-level window	class	422	0	422
+a non-image top-level window	method	421	1	422
+a non-image top-level window	guarded	420	2	422
+a non-image top-level window	partial	367	55	422
+a non-image top-level window	sealed	127	295	422
+ij.io.SaveDialog	name	18	404	422
+ij.io.SaveDialog	class	422	0	422
+ij.io.SaveDialog	method	421	1	422
+ij.io.SaveDialog	guarded	420	2	422
+ij.io.SaveDialog	partial	368	54	422
+ij.io.SaveDialog	sealed	141	281	422
+ij.macro.Interpreter	name	416	6	422
+ij.macro.Interpreter	class	422	0	422
+ij.macro.Interpreter	method	421	1	422
+ij.macro.Interpreter	guarded	420	2	422
+ij.macro.Interpreter	partial	367	55	422
+ij.macro.Interpreter	sealed	124	298	422
+the toolbar's macro-tool slots	name	92	330	422
+the toolbar's macro-tool slots	class	422	0	422
+the toolbar's macro-tool slots	method	421	1	422
+the toolbar's macro-tool slots	guarded	420	2	422
+the toolbar's macro-tool slots	partial	367	55	422
+the toolbar's macro-tool slots	sealed	0	422	422

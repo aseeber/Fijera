@@ -1,0 +1,1095 @@
+"""Whether a row's own arm reaches a mechanism, and the measurement that says no query can tell.
+
+[#166](https://github.com/aseeber/PyFiji/issues/166). Map
+[#140](https://github.com/aseeber/PyFiji/issues/140)'s 38-mechanism table ranked mechanisms by
+**rows gated**, and [#150](https://github.com/aseeber/PyFiji/issues/150) ruled it a *sketch*: a
+per-class scan of ij1's source for a mechanism's name is blind through a helper, counts a
+mention as a gate, and over-counts the arm. #166 asked for the derived table that would turn
+that ranking into a query, in two halves — a mechanical *transitive* half and an authored
+*gating* half.
+
+**There is no transitive half.** "Can this row reach that mechanism" is a **constant function**
+over ij1, at every granularity and every depth this tool can measure, and the readings below
+are what say so. What survives is the other thing a walk produces: not the verdict but the
+**citation** — the shortest call path from the row's own guarded arm to the mechanism's site.
+
+    python tools/mechanism_reach.py                      # the six readings, side by side
+    python tools/mechanism_reach.py --witness "Tiff..."  # candidate citations for one row
+    python tools/mechanism_reach.py --check              # the calibration, and its refusals
+    python tools/mechanism_reach.py --write              # re-derive the calibration
+
+`--check` needs no Fiji and no JVM. With no ij1 source tree at `build/ij1src` it verifies the
+committed calibration's shape and digest and says the re-derivation was skipped; with a tree it
+re-derives and diffs. Same split as `tools/macro_fork.py`, and for the same reason.
+
+THE RULING, IN ONE SENTENCE
+===========================
+> **Reachability is a constant, so the gate is authored per row inside the mechanism's own
+> ticket; what a query derives is the *citation*, not the verdict.**
+
+WHY THERE IS NO TRANSITIVE HALF: SIX READINGS OF ONE QUESTION
+==============================================================
+Six instruments, same population — the effect reference's 424 rows, less the two control rows
+whose class is `-`, so **422** — and the same seven mechanisms. What each is asked for is how
+many rows it can **rule out**, because a reading that rules nothing out has answered nothing:
+
+| instrument | what it walks |
+| --- | --- |
+| `name` | the row's own class file names the mechanism at all — *this is the sketch* |
+| `class` | class-to-class mention graph, transitive |
+| `method` | per-method call graph from the class's entry methods |
+| `guarded` | the same, admitting only the edges this row's argument admits |
+| `partial` | `guarded` with this walk's own three completions removed — see below |
+| `sealed` | `guarded`, stopping at any ij1 method PyFiji has already transcribed |
+
+**There are no numbers in that table on purpose** — they are the asset, `docs/wayfinder/
+mechanism-reach.tsv`, and the default report prints them. Three facts about it are the ruling:
+
+1. **`class` rules out nothing at all — 0 of 422, for every one of the seven.**
+2. **`method` rules out 1 and `guarded` rules out 2**, so per-method precision and per-statement
+   argument guards together buy two rows out of 422. That is the constant function, measured.
+3. **`name` and `guarded` disagree on `ij.io.SaveDialog` by a factor of twenty**, which is #150's
+   *"84 and 242 are the same method with two regexes"* reproduced by better instruments.
+
+The cause is structural and it is one number: **ij1's 352 classes hold one strongly-connected
+component of 288 with `ij.IJ` inside it**, and all 64 others are singletons. So the class-level
+closure of almost any class is almost the whole tree, and a transitive answer is a tautology.
+`--check` pins the component's size: if ij1 ever stops being a blob, this ruling is worth
+re-reading, and nothing else in the repo would notice. It pins it **twice**, off a component
+walk and off `ij.IJ`'s own mutual reachability, because the first draft of that walk answered
+193 and only the second reading said so — the same free-control shape `empty_cells` uses, and
+the reason it is here is that it fired.
+
+THE `partial` COLUMN, WHICH IS THE FINDING WORTH TAKING AWAY
+=============================================================
+An earlier draft of this walk had no constructor spans, no one-line method bodies and no
+inherited entry methods. It ruled out **up to 55 rows of 422** and read like a working
+instrument. Adding those three — 147 constructors, 62 one-line bodies with a call in them, and
+the twelve `ij.plugin.frame.*` classes that declare no `run` — took it to **2**.
+
+`partial` is that draft, kept as a reading rather than a paragraph, and what it prices is
+general:
+
+> **A static walk's apparent discrimination is a measure of its own incompleteness, not of the
+> program's structure.** The more nearly complete the graph, the more exactly constant the
+> answer — so a reachability table that *does* discriminate is evidence about the tool.
+
+That is why no amount of further engineering rescues the transitive half, and it is the reason
+this tool exists as a measurement rather than as the table #166 asked for.
+
+
+THE TWO CASES THAT DECIDE IT
+=============================
+**`File ▸ Save As ▸ Tiff...` is the case the sketch got wrong, and the `guarded` reading gets
+it exactly right.** `Writer.java` contains no mention of `SaveDialog`; the walk derives
+
+    Writer.run:22 > FileSaver.saveAsTiff > FileSaver.getPath:87 > SaveDialog:73
+
+and `FileSaver.java:73` is the citation #150 wrote by hand. Four of #150's five hand-authored
+citations come back the same way (`Options.reset`, `Hotkeys.removeHotkey`,
+`StackEditor.convertStackToImages`). **So the path is derivable.**
+
+**`Image ▸ Adjust ▸ Brightness/Contrast...` is the case no reading can get right.** #150's
+authored answer for `ContrastAdjuster` is a flat **zero of three rows**, because both of its
+`showMessageWithCancel` sites are `case APPLY` — a button inside a window that has to exist
+first. Every instrument here reports a path, at depth 3, and no depth cap separates it from a
+real gate: the site is guarded by *state*, not by the argument, and a call graph cannot see
+state. **So the verdict is not derivable.** `GROUND_TRUTH` pins both halves of that sentence.
+
+WHY `sealed` IS THE MOST TEMPTING READING AND STILL WRONG
+==========================================================
+A call into code PyFiji has already transcribed cannot gate a row — which is #150's *"a mention
+is not a gate"* as a derived rule rather than an authored one, and `claim_audit.transcribes`
+already answers it. It cuts the pairs with a path by about four fifths, and it **deletes the
+`Tiff...` witness**: `FileSaver.saveAsTiff` *is* transcribed, and PyFiji's transcription still
+needs `SaveDialog` one call further down. Sealing a boundary that is not sealed loses the one
+gap this map leads with.
+
+That is the trade, and with the `partial` column beside it the pattern is complete: **every
+narrowing that makes the reading useful also makes it wrong, and the one that keeps it right
+makes it a constant.** `sealed` is wrong about a named row; `partial` and `name` are wrong
+because they cannot see; `class`, `method` and `guarded` are right and say nothing.
+
+`--check` asserts the shape of the `sealed` failure rather than its size: the `Tiff...` witness
+must exist under `guarded` and must vanish under `sealed`. A count would drift as the port
+advances; the two named rows will not.
+
+WHY THE PER-ROW COLUMN IS NOT COMMITTED
+========================================
+Because it is a constant, and **a committed table of 2,000 yes cells reads as coverage.** The
+calibration is what goes in the asset — the instrument's own numbers, so the ruling above is a
+reading and not a sentence (`CONTEXT.md`'s hundred-and-first caution). The per-row witness is a
+**query**, `--witness`, because a citation is only wanted by whoever is authoring that row, and
+it is labelled a *candidate* every time it prints.
+
+WHAT THIS BORROWS FROM `macro_fork`, AND WHAT IT DOES NOT
+=========================================================
+It borrows the **guard vocabulary** — `dispatch_names`, `_arg_test`, `_GUARD_OWNERS` — so the
+two tools cannot disagree about what a guard on a row's argument *is*. It does not borrow
+`arg_reach`'s walk, which is intra-class by construction (self-calls only) and therefore cannot
+see `Writer` reach `FileSaver`: that is the blindness-through-a-helper failure inside the tool
+written to answer it, and it is why #166 asked whether `arg_reach` was the engine. It is
+neither the engine nor a cautionary tale — it is the vocabulary.
+
+Two open findings against `arg_reach` are **not** reproduced here, and both are recorded rather
+than fixed, because fixing another tool's asset from inside this one would mix two causes in one
+accounting — #163's, #185's and #190's own reason:
+
+* [#190](https://github.com/aseeber/PyFiji/issues/190) — a method *declaration* matches an
+  unguarded self-call. Avoided here by construction: the walk never reads a span's own
+  signature line (`ln != lo` below), so a declaration cannot be an edge.
+* [#179](https://github.com/aseeber/PyFiji/issues/179) — the basis is decided per *method*, so a
+  site in a guarded branch reads as structural. Avoided here by construction too: guards are
+  tracked **per statement** on a brace stack, which is what makes `Options ▸ Conversions...`
+  stop reaching `Options.reset`. This tool does not therefore resolve #179 — that ticket owns
+  `macro-fork.tsv`'s pinned figures, and none of them move here.
+
+WHAT `--check` ASSERTS, AND WHAT IT CANNOT
+===========================================
+It asserts **the vocabulary, the calibration and the two ground truths**:
+
+* every mechanism in `command_survey.MECHANISM_NAMES` has a site set here and no site set is
+  orphaned, so a mechanism paid or created cannot be quietly missing from this reading;
+* every site names a class and method the tree really holds, and ij1's only two ambiguous simple
+  names are still the two `_resolve` takes a coin on;
+* the giant strongly-connected component is still the size the ruling rests on — twice, once off
+  a component walk and once off `ij.IJ`'s own mutual reachability;
+* the three completions are still the sizes the `partial` story rests on, and **no row-backing
+  class is left without an arm**, because a walk with no seed reads exactly like an answer;
+* `class` still rules out nothing and `partial` still rules out more than `guarded`, per
+  mechanism — the two headline facts, as assertions rather than as rows in a table;
+* the four derivable citations still derive, through the hop each turns on, and
+  `ContrastAdjuster` still **disagrees** with its authored zero;
+* `sealed` still loses the `Tiff...` witness, which is the measured reason it is not the answer;
+* the label is still a key in `command-effects.tsv`, since every join here is on it — one line
+  of arithmetic, and [#165](https://github.com/aseeber/PyFiji/issues/165) is why it is not
+  assumed;
+* the calibration reproduces, so the six readings' numbers are the tool's output and not prose.
+
+It **cannot** assert that a row is gated. Every run says so. There is no query that can: the
+`ContrastAdjuster` case is the proof, and it is asserted rather than described so that the day
+some future walk *does* reproduce the authored zero, this check goes red and someone reads why.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import hashlib
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import macro_fork as mf                                                          # noqa: E402
+
+TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
+ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
+DIGEST = "443a7468dab04398452a66b2256be5e74e665c90ed8075483a15d9f28093172b"
+
+#: Where a click enters the class, and it is `macro_fork.entry_methods`' **signature** test, not
+#: a name match — the distinction [#164](https://github.com/aseeber/PyFiji/issues/164) is about.
+#: A plain `PlugIn` with a private `showDialog` helper would otherwise get an arm the framework
+#: never calls, which is #164's own defect reproduced in the tool written after it.
+#:
+#: `ENTRY_FALLBACK` is what a class with no matching signature gets: a class can inherit its
+#: entry (`extends PlugInFrame` and override nothing that matches), and seeding nothing at all
+#: would drop the arm entirely — a **narrowing**, and narrowing is the direction that hides a
+#: gate. The fallback is counted rather than silent: `--check` pins how many classes take it.
+ENTRY_FALLBACK = ("run", "setup")
+
+#: Where each mechanism of `command_survey.MECHANISM_NAMES` lives in ij1, as `(class, method)`.
+#: `<init>` is a constructor — a real node here rather than a sink, which is one of the three
+#: completions the `partial` column prices. It does not matter for these entries, because each of
+#: them *is* the mechanism and the walk is only ever asked whether it was reached; it matters a
+#: great deal for the classes on the way there.
+#:
+#: The keys are checked against `MECHANISM_NAMES` in both directions, which is that table's own
+#: retirement rule one tool over: a mechanism paid and a mechanism created both go red here.
+SITES: dict[str, frozenset[tuple[str, str]]] = {
+    "ij.io.SaveDialog": frozenset({
+        ("ij.io.SaveDialog", "<init>"),                       # SaveDialog.java:25,45
+    }),
+    "a modal message box": frozenset({
+        ("ij.IJ", "showMessageWithCancel"),                   # IJ.java:876
+        ("ij.gui.MessageDialog", "<init>"),                   # MessageDialog.java:13
+        ("ij.gui.YesNoCancelDialog", "<init>"),               # YesNoCancelDialog.java:13,17
+    }),
+    "ij.macro.Interpreter": frozenset({
+        ("ij.macro.Interpreter", "<init>"),
+        ("ij.macro.Interpreter", "run"),                      # Interpreter.java:80,145,167
+    }),
+    "a displayed ResultsTable": frozenset({
+        ("ij.measure.ResultsTable", "show"),                  # ResultsTable.java:1065
+        ("ij.text.TextWindow", "<init>"),                     # TextWindow.java:44,56
+    }),
+    "IJ.getDirectory's unbuilt arms": frozenset({
+        ("ij.IJ", "getDirectory"),                            # IJ.java:1865
+    }),
+    "the toolbar's macro-tool slots": frozenset({
+        ("ij.gui.Toolbar", "addTool"),                        # Toolbar.java:1743
+        ("ij.plugin.tool.PlugInTool", "<init>"),
+    }),
+    "a non-image top-level window": frozenset({
+        ("ij.plugin.frame.PlugInFrame", "<init>"),            # PlugInFrame.java:12
+        ("ij.plugin.frame.PlugInDialog", "<init>"),           # PlugInDialog.java:11
+        ("ij.plugin.frame.Editor", "<init>"),                 # Editor.java:125,129
+    }),
+}
+
+#: The two site classes #150 read by hand when it measured *"a class over-counts the arm"* — a
+#: modal **question**, as against the `IJ.error`/`IJ.showMessage` notice its second failure mode
+#: is about. Kept separate from `SITES["a modal message box"]` so `GROUND_TRUTH` compares against
+#: the same site set #150 did, rather than against a wider one that would make the comparison
+#: unfalsifiable by construction.
+QUESTION_SITES = frozenset({("ij.IJ", "showMessageWithCancel"), ("ij.gui.MessageDialog", "<init>")})
+
+#: `class -> (rows it backs, rows #150's authored per-arm reading says reach a modal question)`,
+#: transcribed from `docs/wayfinder/the-mechanism-queue.md` §3. This is the only authored
+#: judgement in this tool and it is **not** this tool's judgement: it is the calibration, and the
+#: interesting entry is the zero.
+GROUND_TRUTH: dict[str, tuple[int, int]] = {
+    "ij.plugin.Options": (7, 1),                     # only reset(), arg=="reset"
+    "ij.plugin.Hotkeys": (7, 1),                     # removeHotkey, and only if *Remove all*
+    "ij.plugin.frame.ContrastAdjuster": (3, 0),      # both sites are `case APPLY`
+    "ij.plugin.StackEditor": (3, 1),                 # convertStackToImages, above 30 slices
+    "ij.plugin.frame.Commands": (1, 0),              # a PlugInFrame; the question is in the window
+}
+
+#: The witnesses that must keep deriving, `label -> (mechanism, the hop the citation turns on)`.
+#: Four of #150's five hand-written citations, re-derived. `--check` asserts the *hop*, not the
+#: whole path, because BFS may legitimately route round a tie and the hop is what the citation is.
+DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
+    "Tiff...": ("ij.io.SaveDialog", ("ij.io.FileSaver", "getPath")),
+    "Reset... ": ("a modal message box", ("ij.plugin.Options", "reset")),
+    "Remove Shortcut...": ("a modal message box", ("ij.plugin.Hotkeys", "removeHotkey")),
+    "Stack to Images": ("a modal message box", ("ij.plugin.StackEditor", "convertStackToImages")),
+}
+
+#: The row whose witness the `sealed` reading deletes, and the mechanism it deletes it for. Named
+#: rather than counted: the count drifts with every module the port lands, and this pair does not.
+SEALED_LOSES = ("Tiff...", "ij.io.SaveDialog")
+
+#: The size of ij1's giant strongly-connected component, and the class whose membership in it is
+#: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob
+#: makes this ruling worth re-reading — and checked against a **free control**, `ij.IJ`'s own
+#: forward-and-backward reachability, which is the same set by definition and needs none of the
+#: component walk's machinery. The control is here because it fired: the first walk answered 193.
+SCC_SIZE = 288
+SCC_MEMBER = "ij.IJ"
+
+#: The two class simple names ij1 uses twice. `_resolve` takes the first in sorted order, which
+#: is a coin — and it is inert for this reading because both members of both pairs are in the
+#: giant component and neither is a mechanism site. Asserted, so a third collision is a finding
+#: rather than a silent coin.
+AMBIGUOUS = ("Benchmark", "Commands")
+
+READINGS = ("name", "class", "method", "guarded", "partial", "sealed")
+
+#: The three completions the `partial` reading removes, sized. They are what took the walk's
+#: apparent discrimination from 55 rows of 422 to 2, and pinning them is what makes that story
+#: a reading rather than an anecdote: a tree that grew a fourth kind of invisible edge source
+#: would move `partial` and nobody would know which of the two numbers had changed.
+CONSTRUCTORS = 147          # classes with a constructor span, which `_SIGNATURE` alone misnames
+ONE_LINERS = 62             # methods whose whole body is on the signature line *and* call out
+ENTRY_INEXACT = 12          # row-backing classes with no signature-matching entry, all PlugInFrames
+ENTRY_FROM_BASE = 8         # of those, the ones declaring no `run`/`setup` at all -- the silent set
+
+
+# --------------------------------------------------------------------------- the tree
+
+def _classes(tree: pathlib.Path = TREE) -> dict[str, pathlib.Path]:
+    return {"ij." + p.relative_to(tree).with_suffix("").as_posix().replace("/", "."): p
+            for p in sorted(tree.rglob("*.java"))}
+
+
+class Tree:
+    """ij1's source, indexed three ways: by class, by simple name, and as two call graphs.
+
+    Built once and passed around, because every reading below wants a different projection of
+    the same scan and re-reading 352 files per reading was the first draft's whole runtime.
+    """
+
+    _NEWCALL = re.compile(r"\bnew\s+([A-Z]\w*)\s*\([^;]*?\)\s*\.\s*(\w+)\s*\(")
+    _NEW = re.compile(r"\bnew\s+([A-Z]\w*)\s*\(")
+    _STATIC = re.compile(r"\b([A-Z]\w*)\s*\.\s*(\w+)\s*\(")
+    _SELF = re.compile(r"(?<![\w.])([a-z]\w*)\s*\(")
+    _DECL = re.compile(r"\b([A-Z]\w*)\s+([a-z]\w*)\s*[=;,)]")
+    _VARCALL = re.compile(r"\b([a-z]\w*)\s*\.\s*(\w+)\s*\(")
+    _WORD = re.compile(r"\b[A-Z]\w*\b")
+    #: A method whose whole body is on its signature line. `macro_fork._signature` requires the
+    #: line to **end** in `{` and so matches none of them — 258 in the tree, 62 with a call in
+    #: the body. Missing them loses an edge *source*, which narrows reach, and narrowing is the
+    #: direction that hides a gate, so they are spans here rather than a documented gap.
+    _ONE_LINE = re.compile(
+        r"^\s*(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?(?:synchronized\s+)?"
+        r"(?:[\w<>\[\].,]+ )+(?P<name>\w+)\s*\((?P<args>[^)]*)\)\s*(?:throws [\w, ]+)?"
+        r"\{(?P<body>.*)\}\s*$")
+    #: A constructor. `macro_fork._SIGNATURE` needs a return type in front of the name and so
+    #: matches none of them, which would make every `new Foo(` a **sink** — and a
+    #: `ij.plugin.frame.*` does its whole job in its constructor, so eight row-backing classes
+    #: would have had no arm at all. Named `<init>`, which is what `new Foo(` already resolves to.
+    _CTOR = re.compile(r"^\s*(?:public|protected|private)?\s*(?P<name>[A-Z]\w*)\s*"
+                       r"\((?P<args>[^)]*)\)\s*(?:throws [\w, ]+)?\{")
+    #: `class X extends Y`, for the entry a subclass inherits rather than declares.
+    _EXTENDS = re.compile(r"\bclass\s+(?P<name>\w+)\s+extends\s+(?P<base>[\w.]+)")
+
+    def __init__(self, tree: pathlib.Path = TREE) -> None:
+        self.paths = _classes(tree)
+        self.lines = {c: p.read_text(encoding="utf-8", errors="replace").splitlines()
+                      for c, p in self.paths.items()}
+        self.by_simple: dict[str, list[str]] = collections.defaultdict(list)
+        for c in self.paths:
+            self.by_simple[c.rsplit(".", 1)[1]].append(c)
+        self.spans = {c: self._spans(c, l) for c, l in self.lines.items()}
+        self.own = {c: {s[0] for s in spans} for c, spans in self.spans.items()}
+        #: The nodes the `partial` reading cannot expand: a constructor and a method whose body
+        #: is on its signature line. Both are edge *sources* an earlier draft of this walk simply
+        #: did not have, and the `partial` column exists to price what having them is worth.
+        self.completions = {(c, s[0]) for c, spans in self.spans.items() for s in spans
+                            if s[0] == "<init>" or s[4] is not None}
+        self.base = self._bases()
+        self.mentions = self._mentions()
+        self.edges = self._edges()
+
+    def _bases(self) -> dict[str, str]:
+        """`class -> the in-tree class it extends`, for an entry a subclass inherits."""
+        out: dict[str, str] = {}
+        for klass, lines in self.lines.items():
+            simple = klass.rsplit(".", 1)[1]
+            for line in lines:
+                m = self._EXTENDS.match(line) or self._EXTENDS.search(line)
+                if m and m.group("name") == simple:
+                    base = self._resolve(m.group("base").rsplit(".", 1)[-1])
+                    if base and base != klass:
+                        out[klass] = base
+                    break
+        return out
+
+    def _spans(self, klass: str, lines: list[str]
+               ) -> list[tuple[str, str, int, int, str | None]]:
+        """`(name, params, first line, last line, inline body)` per method occurrence.
+
+        `macro_fork._method_spans` for the ordinary ones, plus two kinds it cannot see: the
+        one-line declarations (its `_signature` needs the line to *end* in `{`) and the
+        constructors (it needs a return type in front of the name). The fifth element is the
+        text between the braces for a one-liner and `None` otherwise, which is what tells
+        `_edges` whether to read the signature line for calls: for a normal span it never does
+        (that is [#190](https://github.com/aseeber/PyFiji/issues/190)'s defect) and for a
+        one-liner the signature line is the whole method.
+        """
+        simple = klass.rsplit(".", 1)[1]
+        # `macro_fork._SIGNATURE` *does* match `public Foo() {` -- by reading `public` as the
+        # return type and `Foo` as the name -- so a constructor already arrives as a span called
+        # by the class's own simple name. Renaming it to `<init>` is what makes `new Foo(` land
+        # on a real node instead of a sink; `_CTOR` below then only has to catch the
+        # package-private ones (`Foo() {`), which have no modifier for that regex to mistake.
+        out: list[tuple[str, str, int, int, str | None]] = [
+            ("<init>" if name == simple else name, args, lo, hi, None)
+            for name, args, lo, hi in mf._method_spans(lines)]
+        taken = {lo for _n, _a, lo, _h, _b in out}
+        for i, line in enumerate(lines, start=1):
+            if i in taken or ";" in line.split("{")[0]:
+                continue
+            one = self._ONE_LINE.match(line.rstrip())
+            if one and one.group("name") not in mf._NOT_A_METHOD:
+                out.append((one.group("name"), one.group("args"), i, i, one.group("body")))
+                taken.add(i)
+                continue
+            ctor = self._CTOR.match(line)
+            if ctor and ctor.group("name") == simple:
+                depth, j = 0, i - 1
+                while j < len(lines):
+                    depth += lines[j].count("{") - lines[j].count("}")
+                    if depth == 0 and j > i - 1:
+                        break
+                    j += 1
+                out.append(("<init>", ctor.group("args"), i, j + 1, None))
+                taken.add(i)
+        return sorted(out, key=lambda s: (s[2], s[0]))
+
+    def entries(self, klass: str) -> list[tuple[str, str]]:
+        """The nodes a click can enter `klass` at.
+
+        Three, in the order the framework runs them, and the middle one is the finding:
+
+        * the class's **constructor**, always, because `IJ.runUserPlugIn` instantiates before
+          it calls anything (`IJ.java:216`) — and a `ij.plugin.frame.*` builds its whole window
+          there;
+        * the entry methods `macro_fork.entry_methods` matches by **signature**, which is
+          [#164](https://github.com/aseeber/PyFiji/issues/164)'s distinction: a plain `PlugIn`
+          with a private `showDialog` helper must not be given an arm the framework never calls;
+        * failing those, the entry it **inherits** — eight `PlugInFrame` subclasses declare no
+          `run` at all, so seeding nothing would have given their rows no arm and made every
+          mechanism read as unreachable for the wrong reason. A filter in the walk becomes a
+          silence in the output, which `docs/agents/measuring.md` forbids by name.
+        """
+        if klass not in self.lines:
+            return []
+        found = [(klass, "<init>")] if "<init>" in self.own[klass] else []
+        exact = sorted(mf.entry_methods(self.lines[klass]))
+        if exact:
+            return found + [(klass, n) for n in exact]
+        own = [n for n in ENTRY_FALLBACK if n in self.own[klass]]
+        if own:
+            return found + [(klass, n) for n in own]
+        base = self.base.get(klass)
+        inherited = [n for n in self.entries(base) if n[1] != "<init>"] if base else []
+        return found + inherited
+
+    # ---- the two graphs
+
+    def _resolve(self, simple: str) -> str | None:
+        found = self.by_simple.get(simple)
+        return sorted(found)[0] if found else None
+
+    def _mentions(self) -> dict[str, set[str]]:
+        """`class -> the classes it names anywhere`. The widest possible reading, on purpose.
+
+        This is the `class` reading's graph, and its job is to be as generous as any scan
+        could be: if even *this* rules pairs out, the ruling would be wrong. It rules out
+        seven of 994.
+        """
+        out: dict[str, set[str]] = {}
+        for c, lines in self.lines.items():
+            hit: set[str] = set()
+            for word in {w for line in lines for w in self._WORD.findall(line)}:
+                for target in self.by_simple.get(word, ()):
+                    if target != c:
+                        hit.add(target)
+            out[c] = hit
+        return out
+
+    def _edges(self) -> dict[tuple[str, str], dict[tuple[tuple[str, str], str | None], int]]:
+        """`(class, method) -> {((target class, target method), guard): line}`.
+
+        The guard is the `kind:literal` test on the row's own argument that is active **at
+        that line**, from `macro_fork`'s vocabulary, or `None` for a call no argument gates.
+        Per statement and not per method, which is the half [#179](
+        https://github.com/aseeber/PyFiji/issues/179) is about; a signature line is never read
+        for calls, which is the half [#190](https://github.com/aseeber/PyFiji/issues/190) is.
+
+        The local-type reading is deliberately loose in one direction: a `Type name` anywhere
+        in the file types `name.method(` everywhere in it, so a shadowed local can invent an
+        edge. An invented edge **widens** reach and this tool's whole finding is that reach is
+        already saturated, so the looseness costs nothing it has not already lost — and
+        `--witness` prints the path, so a wrong hop is visible rather than baked into a count.
+        """
+        out: dict[tuple[str, str], dict[tuple[tuple[str, str], str | None], int]] = \
+            collections.defaultdict(dict)
+        for klass, lines in self.lines.items():
+            params, stored = mf.dispatch_names(lines)
+            types: dict[str, str] = {}
+            for line in lines:
+                for m in self._DECL.finditer(line):
+                    target = self._resolve(m.group(1))
+                    if target:
+                        types.setdefault(m.group(2), target)
+            for name, _params, lo, hi, inline in self.spans[klass]:
+                node = (klass, name)
+                pattern = (mf._arg_test(params.get(name, set()) | stored)
+                           if name in mf._GUARD_OWNERS else None)
+                active: str | None = None
+                mode: tuple[str, int] | None = None
+                depth = 0
+                for k in range(lo - 1, min(hi, len(lines))):
+                    line, lineno = lines[k], k + 1
+                    body = inline if inline is not None and lineno == lo else line
+                    test = pattern.search(body) if pattern else None
+                    if test:
+                        active = f"{test.group('kind')}:{test.group('lit')}"
+                    if lineno != lo or inline is not None:
+                        for target in self._targets(klass, body, types):
+                            out[node].setdefault((target, active), lineno)
+                    depth += line.count("{") - line.count("}")
+                    if test:
+                        # A braced branch lives while its block is open; a braceless one covers
+                        # exactly the next line. `} else if (...) {` nets zero braces and still
+                        # opens a block, so the test is the brace's *presence*, not the net.
+                        mode = ("brace", depth) if "{" in line else ("lines", 1)
+                    elif mode is not None and mode[0] == "brace":
+                        if depth < mode[1]:
+                            active, mode = None, None
+                    elif mode is not None:
+                        mode = ("lines", mode[1] - 1)
+                        if mode[1] <= 0:
+                            active, mode = None, None
+        return dict(out)
+
+    def _targets(self, klass: str, line: str, types: dict[str, str]) -> set[tuple[str, str]]:
+        found: set[tuple[str, str]] = set()
+        for m in self._NEWCALL.finditer(line):
+            target = self._resolve(m.group(1))
+            if target:
+                found.add((target, m.group(2)))
+        for m in self._NEW.finditer(line):
+            target = self._resolve(m.group(1))
+            if target:
+                found.add((target, "<init>"))
+        for m in self._STATIC.finditer(line):
+            target = self._resolve(m.group(1))
+            if target:
+                found.add((target, m.group(2)))
+        for m in self._SELF.finditer(line):
+            if m.group(1) in self.own[klass]:
+                found.add((klass, m.group(1)))
+        for m in self._VARCALL.finditer(line):
+            target = types.get(m.group(1))
+            if target:
+                found.add((target, m.group(2)))
+        return found
+
+    # ---- the walks
+
+    def named_by(self, klass: str, mechanism: str) -> bool:
+        """The sketch's reading: does the row's own class file name the mechanism at all?
+
+        Both halves of a site count — the class's simple name and the method's — because the
+        sketch scanned for a mechanism's *name*, and `IJ.showMessageWithCancel` is named by its
+        method while `new SaveDialog(` is named by its class.
+        """
+        text = "\n".join(self.lines.get(klass, ()))
+        for site, method in SITES[mechanism]:
+            simple = site.rsplit(".", 1)[1]
+            if simple != klass.rsplit(".", 1)[1] and re.search(rf"\b{simple}\b", text):
+                return True
+            if method != "<init>" and re.search(rf"\b{method}\s*\(", text):
+                return True
+        return False
+
+    def class_reach(self, klass: str) -> set[str]:
+        seen, stack = {klass}, [klass]
+        while stack:
+            for nxt in self.mentions.get(stack.pop(), ()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+        return seen
+
+    def walk(self, klass: str, arg: str, *, guards: bool, sealed: bool = False,
+             partial: bool = False
+             ) -> dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]]:
+        """`node -> (distance, previous node, the line the call is on)` from this row's arm.
+
+        A node the walk may **reach but not transit** is recorded and not enqueued, which is how
+        both `sealed` and `partial` are expressed: a boundary is a place the walk stops, not a
+        place it goes blind.
+        """
+        seeds = ([(klass, n) for n in ENTRY_FALLBACK + ("showDialog",)
+                  if n in self.own.get(klass, ())] if partial else self.entries(klass))
+        dist: dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]] = \
+            {s: (0, None, 0) for s in seeds}
+        queue = collections.deque(seeds)
+        while queue:
+            node = queue.popleft()
+            for (target, guard), lineno in self.edges.get(node, {}).items():
+                if target in dist:
+                    continue
+                if guards and not admits(guard, arg):
+                    continue
+                dist[target] = (dist[node][0] + 1, node, lineno)
+                if partial and target in self.completions:
+                    continue
+                if sealed and transcribed(target):
+                    continue
+                queue.append(target)
+        return dist
+
+    def witness(self, klass: str, arg: str, mechanism: str, *, guards: bool = True,
+                sealed: bool = False, partial: bool = False
+                ) -> list[tuple[tuple[str, str], int]] | None:
+        """The shortest call path from this row's arm to a site of `mechanism`, or `None`.
+
+        **A candidate citation, never a verdict.** The path is real — every hop is a call on
+        the line it names — and whether reaching the site *stops the row* is the authored half
+        this tool cannot supply.
+        """
+        dist = self.walk(klass, arg, guards=guards, sealed=sealed, partial=partial)
+        hit = min(((dist[s][0], s) for s in sorted(SITES[mechanism]) if s in dist), default=None)
+        if hit is None:
+            return None
+        out: list[tuple[tuple[str, str], int]] = []
+        node: tuple[str, str] | None = hit[1]
+        while node is not None:
+            _d, prev, lineno = dist[node]
+            out.append((node, lineno))
+            node = prev
+        return list(reversed(out))
+
+    def scc(self) -> list[list[str]]:
+        """The strongly-connected components of the mention graph, largest first."""
+        order: list[str] = []
+        seen: set[str] = set()
+        for start in sorted(self.mentions):
+            if start in seen:
+                continue
+            seen.add(start)
+            stack = [(start, iter(sorted(self.mentions[start])))]
+            while stack:
+                node, walker = stack[-1]
+                for nxt in walker:
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append((nxt, iter(sorted(self.mentions.get(nxt, ())))))
+                        break
+                else:
+                    order.append(stack.pop()[0])
+        back: dict[str, set[str]] = collections.defaultdict(set)
+        for src, targets in self.mentions.items():
+            for target in targets:
+                back[target].add(src)
+        placed: set[str] = set()
+        out: list[list[str]] = []
+        for start in reversed(order):
+            if start in placed:
+                continue
+            group, stack = [], [start]
+            placed.add(start)
+            while stack:
+                node = stack.pop()
+                group.append(node)
+                for nxt in sorted(back.get(node, ())):
+                    if nxt not in placed:
+                        placed.add(nxt)
+                        stack.append(nxt)
+            out.append(sorted(group))
+        return sorted(out, key=len, reverse=True)
+
+
+def _reach(graph: dict[str, set[str]], seed: str) -> set[str]:
+    """Everything `seed` reaches in `graph`. Used on the *reversed* mention graph, for the
+    free control on `SCC_SIZE`; `Tree.class_reach` is the forward half."""
+    seen, stack = {seed}, [seed]
+    while stack:
+        for nxt in graph.get(stack.pop(), ()):
+            if nxt not in seen:
+                seen.add(nxt)
+                stack.append(nxt)
+    return seen
+
+
+def admits(guard: str | None, arg: str) -> bool:
+    """Whether a `kind:literal` guard lets a row with argument `arg` through.
+
+    An unguarded call admits every row. The four kinds are `macro_fork._ARG_TEST_TAIL`'s, and
+    an unknown kind admits — widening, which is the direction that cannot hide a gate.
+    """
+    if guard is None:
+        return True
+    kind, _, literal = guard.partition(":")
+    if kind == "equals":
+        return literal == arg
+    if kind == "equalsIgnoreCase":
+        return literal.lower() == arg.lower()
+    if kind == "startsWith":
+        return arg.startswith(literal)
+    if kind == "contains":
+        return literal in arg
+    return True
+
+
+_TRANSCRIBED: dict[tuple[str, str], bool] = {}
+
+
+def transcribed(node: tuple[str, str]) -> bool:
+    """Has PyFiji built this ij1 method, other than as a refusal?
+
+    `claim_audit.transcribes` is the owner of that question — it indexes the class off the
+    module named after it and excludes a `def` whose whole body is a refusal. Imported lazily
+    because it parses every module under `src/pyfiji`, which the other four readings do not
+    need and `--check` should not pay for when the tree is absent.
+    """
+    if node not in _TRANSCRIBED:
+        import claim_audit as ca
+
+        klass, method = node
+        _TRANSCRIBED[node] = ca.transcribes(klass.rsplit(".", 1)[1],
+                                            None if method == "<init>" else method)
+    return _TRANSCRIBED[node]
+
+
+# --------------------------------------------------------------------------- the population
+
+def rows(effects: pathlib.Path = EFFECTS) -> list[dict[str, str]]:
+    """The 424 rows of the effect reference, every one with a class and an argument.
+
+    The same population `macro_fork` reads, so the two tools' arm readings are comparable, and
+    it needs no PyFiji boot — this tool is a reading of ij1, not of the port.
+    """
+    with effects.open(encoding="utf-8", newline="") as handle:
+        return [row for row in csv.DictReader(handle, delimiter="\t")
+                if not row["label"].startswith("#")]
+
+
+# --------------------------------------------------------------------------- the readings
+
+def calibrate(tree: Tree, population: list[dict[str, str]] | None = None
+              ) -> list[dict[str, str]]:
+    """One line per `(mechanism, reading)`: how many rows reach it, and how many are ruled out.
+
+    The `sealed` reading is computed and **not** pinned by `--check`: it asks what PyFiji has
+    transcribed, so its number moves every time the port lands a module, and a ratchet that
+    fires for someone else's reason teaches a session to re-pin without reading. What is
+    pinned about `sealed` is `SEALED_LOSES` — the shape of its failure, which does not drift.
+    """
+    population = rows() if population is None else population
+    known = {r["klass"] for r in population if r["klass"] in tree.paths}
+    closure = {k: tree.class_reach(k) for k in sorted(known)}
+    out: list[dict[str, str]] = []
+    for mechanism in sorted(SITES):
+        owners = {site for site, _ in SITES[mechanism]}
+        counts: dict[str, int] = {}
+        for reading in READINGS:
+            reaches = 0
+            for row in population:
+                klass, arg = row["klass"], row["arg"]
+                if klass not in tree.paths:
+                    continue
+                if reading == "name":
+                    hit = tree.named_by(klass, mechanism)
+                elif reading == "class":
+                    hit = bool(closure[klass] & owners)
+                else:
+                    hit = tree.witness(klass, arg, mechanism,
+                                       guards=reading != "method",
+                                       sealed=reading == "sealed",
+                                       partial=reading == "partial") is not None
+                reaches += bool(hit)
+            counts[reading] = reaches
+        eligible = sum(1 for r in population if r["klass"] in tree.paths)
+        for reading in READINGS:
+            out.append({"mechanism": mechanism, "reading": reading,
+                        "reaches": str(counts[reading]),
+                        "ruled_out": str(eligible - counts[reading]),
+                        "of_rows": str(eligible)})
+    return out
+
+
+def render(calibration: list[dict[str, str]]) -> str:
+    header = ["mechanism", "reading", "reaches", "ruled_out", "of_rows"]
+    lines = ["\t".join(header)]
+    lines += ["\t".join(row[k] for k in header) for row in calibration]
+    return "\n".join(lines) + "\n"
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load(path: pathlib.Path = ASSET) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle, delimiter="\t"))
+
+
+# --------------------------------------------------------------------------- the reports
+
+def _spell(path: list[tuple[tuple[str, str], int]]) -> str:
+    return " > ".join(f"{klass.rsplit('.', 1)[1]}.{method}"
+                      + (f":{lineno}" if lineno else "")
+                      for (klass, method), lineno in path)
+
+
+def report(calibration: list[dict[str, str]]) -> str:
+    out = ["== mechanism reach: six readings of one question, and none of them is a measurement =="]
+    width = max(len(m) for m in SITES)
+    out.append(f"\n  {'mechanism':{width}}  " + "  ".join(f"{r:>8}" for r in READINGS)
+               + "     (rows ruled out, of %s)" % calibration[0]["of_rows"])
+    per = collections.defaultdict(dict)
+    for row in calibration:
+        per[row["mechanism"]][row["reading"]] = row["ruled_out"]
+    for mechanism in sorted(per):
+        out.append(f"  {mechanism:{width}}  "
+                   + "  ".join(f"{per[mechanism][r]:>8}" for r in READINGS))
+    out.append("\n  a reading that rules nothing out has answered nothing. `class` is the whole "
+               "tree because ij1")
+    out.append(f"  has one strongly-connected component of {SCC_SIZE} classes with "
+               f"{SCC_MEMBER} inside it.")
+    out.append("\n  NOT a verdict, and no query can be one: `ContrastAdjuster` backs three rows, "
+               "#150 read its")
+    out.append("  authored answer as zero, and every reading here reports a path at depth three.")
+    return "\n".join(out)
+
+
+def report_witness(tree: Tree, label: str) -> str:
+    """One row's candidate citation per mechanism, with the hop count in front of each.
+
+    The hop count is printed because it is the only thing that separates a citation from a
+    tautology, and printing it is as far as this tool will go: `Tiff...` reaches
+    `ij.io.SaveDialog` in three hops through `FileSaver.getPath` and the toolbar's macro-tool
+    slots in fourteen through `CurveFitter` and the macro interpreter. A reader can see which
+    is which; **no threshold can**, which is why there is no threshold here. #150's
+    `ContrastAdjuster` sits at three.
+    """
+    matches = [r for r in rows() if r["label"] == label]
+    if not matches:
+        near = sorted(r["label"] for r in rows() if label.strip().lower() in r["label"].lower())
+        return (f"no row labelled {label!r} in the effect reference"
+                + (f"; did you mean {near[:6]}?" if near else ""))
+    row = matches[0]
+    out = [f"== {row['label']!r} -- {row['klass']}({row['arg']!r}), tier {row['tier']} ==",
+           "",
+           "  CANDIDATE CITATIONS, not verdicts. Every hop is a call on the line it names;",
+           "  whether reaching the site stops this row is authored, per row, and this tool",
+           "  cannot supply it. See the module docstring's ContrastAdjuster case for why.",
+           "  The number is hops. Read it: three through the row's own helper is a citation,",
+           "  fourteen through the macro interpreter is the tautology this tool is about."]
+    lost = []
+    for mechanism in sorted(SITES):
+        path = tree.witness(row["klass"], row["arg"], mechanism)
+        if path is None:
+            out.append(f"\n   -   {mechanism}")
+            out.append("       no path on this arm")
+            continue
+        if tree.witness(row["klass"], row["arg"], mechanism, sealed=True) is None:
+            lost.append(mechanism)
+        out.append(f"\n  {len(path) - 1:>2}   {mechanism}")
+        out.append(f"       {_spell(path)}")
+    if lost:
+        out.append(f"\n  the `sealed` reading loses {len(lost)} of these witnesses "
+                   f"({', '.join(sorted(lost))}),")
+        out.append("  because a hop is already transcribed -- and transcribed code can still "
+                   "need the mechanism.")
+        out.append("  That is why sealing is not the answer; the module docstring measures it.")
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------------- the check
+
+def check(quiet: bool = False) -> int:
+    """The calibration, the vocabulary and the two ground truths -- and its refusal to rule."""
+    findings: list[str] = []
+    import command_survey as cs
+
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    for missing in sorted(declared - set(SITES)):
+        findings.append(f"MECHANISM_NAMES declares {missing!r} and SITES gives it no site in ij1, "
+                        f"so this reading is silently blind to it")
+    for orphan in sorted(set(SITES) - declared):
+        findings.append(f"SITES names {orphan!r}, which MECHANISM_NAMES no longer declares -- "
+                        f"the mechanism was paid or renamed; retire the site set with it")
+
+    population = rows()
+    # The label is a key **in this file** -- 424 labels for 424 rows, because it measures a
+    # command and carries its paths as a column -- which is why `by_label` below is safe here
+    # and would not be over `command-inventory.tsv`. [#165](
+    # https://github.com/aseeber/PyFiji/issues/165) is the ticket that found that asymmetry the
+    # hard way and [#192](https://github.com/aseeber/PyFiji/issues/192) owns the sweep; one line
+    # of arithmetic is the whole cost of not repeating it. `Reset... ` and `Reset...` are two
+    # rows on two classes, so the check is not academic.
+    if len({r["label"] for r in population}) != len(population):
+        repeated = sorted(l for l, n in collections.Counter(
+            r["label"] for r in population).items() if n > 1)
+        findings.append(f"the label is not a key in the effect reference any more: {repeated} -- "
+                        f"every join in this tool is on it")
+    if not TREE.exists():
+        if not ASSET.exists():
+            findings.append(f"no tree at {TREE.relative_to(ROOT).as_posix()} and no asset at "
+                            f"{ASSET.relative_to(ROOT).as_posix()}; nothing to check")
+        else:
+            text = ASSET.read_text(encoding="utf-8")
+            if digest(text) != DIGEST:
+                findings.append(f"asset digest {digest(text)} != pinned {DIGEST}")
+            if len(load()) != len(SITES) * len(READINGS):
+                findings.append(f"the calibration has {len(load())} lines, expected "
+                                f"{len(SITES) * len(READINGS)}")
+        if not quiet:
+            _say(findings, rederived=False)
+        return 1 if findings else 0
+
+    tree = Tree()
+
+    # ---- every site is a place the tree really has
+    for mechanism, sites in sorted(SITES.items()):
+        for klass, method in sorted(sites):
+            if klass not in tree.paths:
+                findings.append(f"{mechanism!r}: no class {klass} in the tree")
+            elif method != "<init>" and method not in tree.own[klass]:
+                findings.append(f"{mechanism!r}: {klass} declares no method {method!r}")
+
+    ambiguous = tuple(sorted(k for k, v in tree.by_simple.items() if len(v) > 1))
+    if ambiguous != AMBIGUOUS:
+        findings.append(f"ij1's ambiguous simple names are {ambiguous}, AMBIGUOUS pins "
+                        f"{AMBIGUOUS} -- `_resolve` takes a coin on each, so a new one needs "
+                        f"reading before it is pinned")
+
+    # ---- the blob, which is the whole of why the `class` reading is a tautology
+    components = tree.scc()
+    if not components or len(components[0]) != SCC_SIZE:
+        findings.append(f"the giant strongly-connected component is "
+                        f"{len(components[0]) if components else 0} classes, SCC_SIZE pins "
+                        f"{SCC_SIZE} -- if ij1 has stopped being a blob, re-read the ruling")
+    elif SCC_MEMBER not in components[0]:
+        findings.append(f"{SCC_MEMBER} is no longer in the giant component; the ruling rests on "
+                        f"it being the hub every reading transits")
+    back: dict[str, set[str]] = collections.defaultdict(set)
+    for src, targets in tree.mentions.items():
+        for target in targets:
+            back[target].add(src)
+    control = tree.class_reach(SCC_MEMBER) & _reach(back, SCC_MEMBER)
+    if components and control != set(components[0]):
+        findings.append(f"the free control disagrees with the component walk: "
+                        f"{SCC_MEMBER}'s mutual reachability is {len(control)} classes and the "
+                        f"walk's giant component is {len(components[0])}. They are the same set "
+                        f"by definition, so one of the two walks is wrong -- this control exists "
+                        f"because the first draft of the other one was")
+
+    # ---- the four citations that must keep deriving
+    by_label = {r["label"]: r for r in population}
+    for label, (mechanism, hop) in sorted(DERIVES.items()):
+        row = by_label.get(label)
+        if row is None:
+            findings.append(f"DERIVES names {label!r}, which the effect reference no longer holds")
+            continue
+        path = tree.witness(row["klass"], row["arg"], mechanism)
+        if path is None:
+            findings.append(f"{label!r} no longer reaches {mechanism!r} on its own arm; #150 "
+                            f"cited it by hand and the walk agreed -- read which is wrong now")
+        elif hop not in [node for node, _line in path]:
+            findings.append(f"{label!r} reaches {mechanism!r} without passing "
+                            f"{hop[0]}.{hop[1]}, which is the hop the citation turns on: "
+                            f"{_spell(path)}")
+
+    # ---- and the one that must keep disagreeing
+    for klass, (backs, authored) in sorted(GROUND_TRUTH.items()):
+        mine = [r for r in population if r["klass"] == klass]
+        if len(mine) != backs:
+            findings.append(f"{klass} backs {len(mine)} reference rows, GROUND_TRUTH pins {backs}")
+        reaching = 0
+        for row in mine:
+            dist = tree.walk(row["klass"], row["arg"], guards=True)
+            reaching += any(site in dist for site in QUESTION_SITES)
+        if klass == "ij.plugin.frame.ContrastAdjuster" and reaching == authored:
+            findings.append(f"{klass}: the walk now reproduces #150's authored {authored} of "
+                            f"{backs}. That is the claim this tool rests on failing -- a "
+                            f"reachability reading is not supposed to be able to. Read why "
+                            f"before repinning: it is either a real advance or a lost edge")
+
+    # ---- the sealed reading's failure keeps its shape
+    label, mechanism = SEALED_LOSES
+    row = by_label.get(label)
+    if row is None:
+        findings.append(f"SEALED_LOSES names {label!r}, which the effect reference no longer holds")
+    else:
+        open_path = tree.witness(row["klass"], row["arg"], mechanism)
+        shut = tree.witness(row["klass"], row["arg"], mechanism, sealed=True)
+        if open_path is None or shut is not None:
+            findings.append(f"the `sealed` reading no longer loses {label!r}'s {mechanism!r} "
+                            f"witness, which is the measured reason it is not the answer")
+
+    # ---- the three completions, so `partial` has a documented cause
+    ctors = sum(1 for spans in tree.spans.values() if any(s[0] == "<init>" for s in spans))
+    if ctors != CONSTRUCTORS:
+        findings.append(f"{ctors} classes have a constructor span, CONSTRUCTORS pins "
+                        f"{CONSTRUCTORS}")
+    inline = sum(1 for spans in tree.spans.values() for s in spans
+                 if s[4] is not None and "(" in s[4])
+    if inline != ONE_LINERS:
+        findings.append(f"{inline} one-line method bodies call out, ONE_LINERS pins {ONE_LINERS}")
+    inexact = {r["klass"] for r in population if r["klass"] in tree.lines
+               and not mf.entry_methods(tree.lines[r["klass"]])}
+    if len(inexact) != ENTRY_INEXACT:
+        findings.append(f"{len(inexact)} row-backing classes have no signature-matching entry, "
+                        f"ENTRY_INEXACT pins {ENTRY_INEXACT}: {sorted(inexact)}")
+    from_base = {k for k in inexact if not any(n in tree.own[k] for n in ENTRY_FALLBACK)}
+    if len(from_base) != ENTRY_FROM_BASE:
+        findings.append(f"{len(from_base)} row-backing classes declare no `run` or `setup` at all "
+                        f"and take the inherited entry, ENTRY_FROM_BASE pins {ENTRY_FROM_BASE}: "
+                        f"{sorted(from_base)}")
+    if not all(k.startswith("ij.plugin.frame.") for k in inexact):
+        findings.append(f"a class outside `ij.plugin.frame` now has no signature-matching entry: "
+                        f"{sorted(k for k in inexact if not k.startswith('ij.plugin.frame.'))} -- "
+                        f"the fallback was reasoned about for PlugInFrames only")
+    unseeded = sorted({r["klass"] for r in population
+                       if r["klass"] in tree.lines and not tree.entries(r["klass"])})
+    if unseeded:
+        findings.append(f"{len(unseeded)} row-backing class(es) get no seed at all, so every "
+                        f"mechanism reads as unreachable for them for the wrong reason -- a "
+                        f"filter in the walk has become a silence in the output: {unseeded}")
+
+    # ---- the calibration reproduces
+    calibration = calibrate(tree, population)
+    fresh = render(calibration)
+    by_reading: dict[str, dict[str, int]] = collections.defaultdict(dict)
+    for row in calibration:
+        by_reading[row["reading"]][row["mechanism"]] = int(row["ruled_out"])
+    if set(by_reading.get("class", {}).values()) != {0}:
+        findings.append(f"the `class` reading now rules something out: "
+                        f"{ {m: n for m, n in by_reading['class'].items() if n} } -- the ruling "
+                        f"that there is no transitive half rests on it ruling out nothing")
+    worse = {m for m, n in by_reading.get("partial", {}).items()
+             if n <= by_reading.get("guarded", {}).get(m, 0)}
+    if worse:
+        findings.append(f"the `partial` reading no longer rules out more than `guarded` on "
+                        f"{sorted(worse)} -- the finding is that an *incomplete* walk looks more "
+                        f"discriminating than a complete one, and that is what these two columns "
+                        f"are for")
+    if ASSET.exists():
+        text = ASSET.read_text(encoding="utf-8")
+        if digest(text) != DIGEST:
+            findings.append(f"asset digest {digest(text)} != pinned {DIGEST}; re-run "
+                            f"tools/mechanism_reach.py --write and commit both")
+        if fresh != text:
+            findings.append("re-deriving the calibration does not reproduce the committed asset")
+    else:
+        findings.append(f"no asset at {ASSET.relative_to(ROOT).as_posix()}; run --write")
+
+    if not quiet:
+        _say(findings, rederived=True)
+    return 1 if findings else 0
+
+
+def _say(findings: list[str], *, rederived: bool) -> None:
+    for finding in findings:
+        print(finding)
+    print(f"\n{len(findings)} finding(s)")
+    print("checked the vocabulary, the sites, the blob, the four citations that derive and the "
+          "one that does not,")
+    print("and the calibration's digest." + ("" if rederived else " Re-derivation SKIPPED: no "
+                                             "ij1 source tree."))
+    print("NOT checked, and not checkable by any query: whether a row is *gated*. #150 read "
+          "ContrastAdjuster's")
+    print("three rows as reaching nothing and every reading here reports a path -- the site is "
+          "guarded by state,")
+    print("and a call graph cannot see state. The verdict is authored inside the mechanism's own "
+          "ticket.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--witness", metavar="LABEL",
+                        help="candidate citations for one row of the effect reference")
+    parser.add_argument("--check", action="store_true",
+                        help="vocabulary, sites, the blob, the ground truths, the digest")
+    parser.add_argument("--write", action="store_true", help="re-derive the calibration")
+    args = parser.parse_args(argv)
+
+    if args.check:
+        return check()
+    if not TREE.exists():
+        if args.witness or args.write:
+            print(f"no ij1 source tree at {TREE.relative_to(ROOT).as_posix()}; unpack "
+                  f"build/ij1src/ij154p.tar.gz -- the same tree tools/macro_fork.py --write and "
+                  f"tools/dicom_dictionary.py --write want, and it is untracked on purpose")
+            return 1
+        print(report(load()))
+        return 0
+    tree = Tree()
+    if args.write:
+        text = render(calibrate(tree))
+        ASSET.write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {ASSET.relative_to(ROOT).as_posix()}: "
+              f"{len(SITES)} mechanisms x {len(READINGS)} readings")
+        print(f"digest {digest(text)}")
+        return 0
+    if args.witness:
+        print(report_witness(tree, args.witness))
+        return 0
+    print(report(calibrate(tree)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

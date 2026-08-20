@@ -133,11 +133,20 @@ The candidates' own figures, measured live against the ticket's:
 | the window stack | 84-85 rows in 33 of 72 groups | **15** backlog rows extend `PlugInFrame`/`PlugInDialog` (9 + 6); the 84 is a mention-reading, and a slightly wider regex gives 242 in 59 of 76 |
 
 That last row is the one to keep: **84 and 242 are the same method with two regexes.** A
-mention-reading is not a measurement of anything, which is why the derived reach table — one
-that walks the call graph for the transitive half and carries an *authored* per-row answer for
-the gating half, the way [#148](https://github.com/aseeber/PyFiji/issues/148) authored `kind` —
-is [its own ticket](https://github.com/aseeber/PyFiji/issues/166) rather than a paragraph
-here.
+mention-reading is not a measurement of anything, which is why the derived reach table was made
+[its own ticket](https://github.com/aseeber/PyFiji/issues/166) rather than a paragraph here.
+
+> **#166 answered it, and the answer is that there is no transitive half.** Reachability over ij1
+> is a *constant function* — a class-level closure rules out **0** of 422 rows for every one of
+> the seven mechanisms, a per-method graph rules out 1, and per-statement argument guards rule out
+> 2 — because ij1's 352 classes hold one strongly-connected component of **288** with `ij.IJ`
+> inside it. This row's own 84-against-242 came back on a different mechanism and with better
+> instruments: **18 against 420** for `ij.io.SaveDialog`. What *is* derivable is the **citation**
+> rather than the verdict, and it reproduces four of §3's five hand-written per-arm readings
+> from source alone — `FileSaver.java:73` included, on a row whose class names `SaveDialog`
+> nowhere. `ContrastAdjuster`'s authored **zero** is the fifth and no reading can produce it,
+> because its sites are guarded by *state*. `tools/mechanism_reach.py`,
+> `docs/wayfinder/the-mechanism-reach.md`, ADR 0014's #166 addendum.
 
 ## 6. One silent divergence, found on the way
 
@@ -160,11 +169,14 @@ on the modal box's.
 
 * **It is not a count of what a mechanism is worth.** Seven folder-opening rows outrank one
   `Tiff...`, and #150 chose the `Tiff...`. The queue ranks; the destination decides.
-* **It cannot see a row nobody has transcribed.** 331 of the 363 backlog rows are `NotBuilt`,
-  so their arms have never been read and no table records what they wait on. Every one of them
-  is invisible here, which is exactly why the rows-gated table existed — and why ruling it a
-  sketch leaves a real hole that [#166](https://github.com/aseeber/PyFiji/issues/166), not
-  this reading, fills.
+* **It cannot see a row nobody has transcribed**, and [#166](
+  https://github.com/aseeber/PyFiji/issues/166) measured that **nothing can**. 331 of the 363
+  backlog rows are `NotBuilt`, so their arms have never been read and no table records what they
+  wait on. Every one of them is invisible here, which is exactly why the rows-gated table existed
+  — and #166's answer is that the hole is not a missing query but a per-row judgement: the
+  fraction of it closable by derivation is **none**. What the tool it built contributes is a
+  *candidate citation* per row (`--witness`), so the judgement is cheap where it is made —
+  inside the mechanism's own ticket, which is where this record's landing rule already puts it.
 * **It cannot check that a mechanism ticket honoured the landing rule.** The rule is that one
   row leaves `MECHANISM_GAPS` running; nothing offline can tell a row that left because it
   works from a row that left because its declaration was deleted. The row's own cell assertion
