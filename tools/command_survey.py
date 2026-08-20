@@ -717,10 +717,13 @@ def pane_tier(report):
     # is wrong. It prints here rather than in a document because #141's rule is that a caveat
     # nothing reads drifts, and the tier is what a ticket author reads.
     #
-    # The reference's pass a is a row's first invocation in the JVM and its pass b is the second,
-    # so a row whose observable includes a first-time-only effect differs between the passes for a
-    # reason that is not the specimens. `tools/run_order_tiers.py` is the argument and the census;
-    # this is where the answer lands beside the tier it is about.
+    # Until #185 the reference's pass a was a row's first invocation in the JVM and pass b the
+    # second, so a row with a first-time-only effect differed between the passes for a reason that
+    # was not the specimens. The reference is now two launches, one specimen each, and every pass
+    # is a first invocation -- so that cause is gone and what the ceiling reports instead is any
+    # asymmetry between the two launches, with `run_order_tiers.CAUSES` naming the three things it
+    # can be. The block stays here rather than in a document because #141's rule is that a caveat
+    # nothing reads drifts, and the tier is what a ticket author reads.
     report.note()
     ceiling = None
     try:
@@ -739,10 +742,13 @@ def pane_tier(report):
             report.ok(f"{len(ceiling.unlicensed)} tier(s) not licensed by the specimens and "
                       f"{len(ceiling.contaminated_cell)} clean tier(s) over a contaminated cell, "
                       f"all named")
-        report.note("a tier below reads specimen-dependent because the row's FIRST invocation did "
-                    "something its second could not. Do not commission a purpose-built reference "
-                    "off one without reading #163 -- and do not read it as invariant either, "
-                    "because (specimen b, first invocation) has never been measured.")
+        report.note("a tier below reads specimen-dependent because ONE LAUNCH saw something the "
+                    "other did not, and none of the three causes is the specimens. Do not "
+                    "commission a purpose-built reference off one without reading its cause. The "
+                    "old warning here -- that (specimen b, first invocation) had never been "
+                    "measured -- is discharged: #185 measured it, and of the nine tiers #163 "
+                    "called unlicensed, eight corrected to invariant and the ninth is a coin "
+                    "-- it corrected on one of the two sweeps and not the other.")
         flagged = ceiling.unlicensed + ceiling.contaminated_cell
         # `.get`, not `[...]`: a row that is flagged and *not* in the census is precisely what the
         # finding above reports, and this pane must not die on the condition it exists to name.
@@ -752,9 +758,13 @@ def pane_tier(report):
                 "cell only" if v.licensed else "tier unlicensed") for v in flagged], [26, 30, 18])
         for cause in sorted(set(cause_of.values())):
             report.note(f"  {cause}: {rot.CAUSES.get(cause, 'named by no mechanism')}")
-        report.note("and one invocation order is one reading: a row whose first-invocation effect "
-                    "an EARLIER row had already spent reads invariant here, which is the direction "
-                    "this cannot see (#185).")
+        report.note("and one invocation order is still one reading: a row whose first-invocation "
+                    "effect an EARLIER row had already spent reads invariant here, on both "
+                    "launches. #185's re-take made the order symmetric rather than removing it, "
+                    "so the tier is right and the cell is as understated as it was -- the four "
+                    "`GelAnalyzer` rows are the measured instances: all four timed out instead "
+                    "of returning on one sweep and one of them did on the other, which is a "
+                    "better-labelled unknown and not a fix. cell_reproducibility.py has them.")
 
     # And what ADR 0014 asked for, kept as a *report* because asserting it is asserting
     # something false. `PlugInFilter` does not mean "writes pixels": `setup()`'s returned

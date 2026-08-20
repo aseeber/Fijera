@@ -113,6 +113,29 @@ PLAN_DIR = ROOT / "build" / "rd155"
 #: reference generator to the re-drive, so the name is a contract between the two files.
 PLAN_NAME = "redrive.txt"
 
+#: Rows this table **measured** that the scope query no longer selects, and why. The scope is a
+#: query over `macro-fork.tsv` filtered to `outcome=OK`, so a row whose outcome moves leaves the
+#: scope without anything here being re-driven -- and a measurement must not be deleted because a
+#: derived query stopped asking for it.
+#:
+#: All four are the `GelAnalyzer` family, and [#185](https://github.com/aseeber/PyFiji/issues/185)
+#: is why: its re-take found all four blocking for the full per-command timeout on both specimens,
+#: on a modal `IJ.showMessage` the dismisser cannot see, so their reference outcome moved from `OK`
+#: to `TIMED OUT`. Their cells are identical in both references -- empty -- so nothing about what
+#: they change moved; only the label on the unknown did. Keeping them named rather than dropping
+#: them is the difference between *"this row is out of scope"* and *"this row was never measured"*.
+#:
+#: `check()` asserts each is in the asset and out of the plan, so a row cannot sit here while the
+#: query still wants it, and cannot be quietly dropped from the table either.
+#: One row, and its three siblings are the reason the entry is worth reading. #185 ran the sweep
+#: twice; on the first run all four `GelAnalyzer` rows hit the timeout and on the second only this
+#: one did. `cell_reproducibility.CENSUS` classes the other three as `a modal the dismisser may not
+#: see` -- so whether a row leaves this scope at all is, for that family, a coin. This entry is the
+#: side of the coin the committed reference landed on.
+SCOPE_LEFT = {
+    "Select Next Lane": "TIMED OUT in the re-taken reference; see #185",
+}
+
 #: The two phases, which are two launches by design rather than by convenience — see the module
 #: docstring. `record` writes strings and takes no snapshots; `drive` runs in a fresh JVM so that
 #: each drive pass is its row's *first* invocation there, which is what the reference's own pass a is.
@@ -152,6 +175,39 @@ SCOPE_FAMILIES = frozenset({"checkbox", "checkbox-group"})
 #: branch in `command_effects.js:1311`, which tests `PlugInFrame` where these classes are
 #: `PlugInDialog`s — and the ceiling now prints beside the tier in `command_survey --pane tier`.
 CONTROL_MISSES = {
+    # -------------------------------------------------------------------------------------
+    # #185 MOVED THE REFERENCE UNDER THIS TABLE, AND THAT ACCOUNTS FOR THE NEXT THREE ENTRIES.
+    #
+    # Every verdict here is *relative to a committed cell*, and the drive pass that produced them
+    # was recorded against the one-JVM reference. #185 re-took that reference one specimen per
+    # launch, so three rows changed side without anything in this table being re-driven:
+    #
+    #   `New Hyperstack...` LEFT this dict, and it is the best result either ticket produced. It
+    #   was here because the reference said `specimen-dependent` and this table's own re-drive said
+    #   `invariant`; #163 called that its one measured confirmation and noted nobody had read the
+    #   cell. The re-taken reference now says `invariant` too. Two instruments, two days, two
+    #   techniques, and neither was changed to make them agree -- `tests/test_run_order_tiers.py`
+    #   asserts it, and `run_order_tiers.SETTLED` records it.
+    #
+    #   `Point Tool...` and `Window/Level...` ARRIVED, for the mirror-image reason. Both were
+    #   reproducing while the reference carried a first-invocation artefact that this table's drive
+    #   pass reproduced by accident -- the drive was also a first invocation of its row. With the
+    #   artefact gone from the reference the two cells no longer match, and what differs is the
+    #   term the re-take removed. Neither is a defect in this instrument; both are this table
+    #   being older than the thing it diffs against.
+    # -------------------------------------------------------------------------------------
+    "Point Tool...":
+        "the reference no longer carries the `prefs=` delta this run reproduces. #185's re-take "
+        "made every pass a first invocation, so the reference's two cells agree and the row is "
+        "`invariant`; this table's drive pass was recorded against the old reference, where pass a "
+        "created `.point.size`/`.point.type` and pass b found them already set. The cells differ "
+        "because the reference was corrected, not because this run is wrong -- and re-driving it "
+        "would need a fresh record phase against the new reference.",
+    "Window/Level...":
+        "as `Point Tool...`: the reference's `wins=` term was the `ContrastAdjuster` singleton that "
+        "pass b could not re-open, and #185's `PlugInDialog` branch plus one specimen per launch "
+        "removed it. The row is `invariant` in the reference now and this table still holds the "
+        "old cell's shape.",
     "Brightness/Contrast...":
         "the `dlg=` term alone, gained here. `ContrastAdjuster`'s dialog is opened and disposed "
         "inside one of the dismisser's poll intervals, so whether the daemon sees it is timing — "
@@ -168,10 +224,6 @@ CONTROL_MISSES = {
     "Plot Lanes": "as `Select Next Lane`.",
     "Re-plot Lanes": "as `Select Next Lane`.",
     "Label Peaks": "as `Select Next Lane`.",
-    "New Hyperstack...":
-        "one `wins=` term: the reference's cell has the Channels tool open (`wins=Results|Channels`) "
-        "and this run does not. That window is a singleton frame, so whether a row opens it depends "
-        "on whether something earlier already did.",
     "Image Calculator...":
         "the row moved **nothing** here (`obs_a` is `-`) where the reference's cell shows the front "
         "window becoming `second`. **This reason used to say the reference recorded a full "
@@ -204,6 +256,18 @@ CONTROL_MISSES = {
 #: reference's own a/b asymmetry has its cause; if it does not, the asymmetry is the specimens after
 #: all and this ticket's reading of it is wrong. Either answer is worth one pass, which is why the
 #: set is named here rather than argued in a document.
+#:
+#: **SPENT, AND KEPT AS THE MEASUREMENT THAT LICENSED THE RE-TAKE.** It answered: invocation order
+#: does move the observable, which is what [#163](https://github.com/aseeber/PyFiji/issues/163)
+#: built its screen on and what [#185](https://github.com/aseeber/PyFiji/issues/185) then acted on
+#: by giving each specimen its own launch. A *new* re-drive needs no `again` pass, because the
+#: reference's passes are now first invocations by construction and there is no a/b asymmetry left
+#: to attribute. The four rows stay in the committed table rather than being deleted: the columns
+#: are the evidence for a ruling that has already been taken, and #163's own finding was that a
+#: control which isolates a cause does not supply the corrected reading -- so this cannot be
+#: re-derived from the new reference either. Add rows here only if a *fresh* asymmetry appears.
+#: `stack` is untouched by all of this: it is the seven rows of `the-macro-fork.md` §6 and the one
+#: arm the Recorder cannot supply, which is orthogonal to how many specimens a launch drives.
 AGAIN = ("Point Tool...", "Brightness/Contrast...", "Window/Level...", "Color Balance...")
 
 #: A four-row smoke plan, chosen rather than sliced, so one cheap launch exercises every branch
@@ -641,11 +705,32 @@ def check(quiet: bool = False) -> int:
     cells = effects_by_label()
 
     labels = [r["label"] for r in rows]
-    if labels != [label for label, _ in planned]:
-        missing = sorted(set(label for label, _ in planned) - set(labels))
-        extra = sorted(set(labels) - set(label for label, _ in planned))
+    # `SCOPE_LEFT` is subtracted from the measured side before the comparison, and checked
+    # separately below. A row the query stopped asking for is not the same defect as a row the
+    # table is missing, and folding them together would make the message unreadable in exactly the
+    # case that matters.
+    in_plan = [label for label, _ in planned]
+    for label, why in sorted(SCOPE_LEFT.items()):
+        if label in in_plan:
+            findings.append(f"SCOPE_LEFT names {label!r} and the scope query still selects it; "
+                            f"delete the entry ({why})")
+        # The REASON rather than the bookkeeping: the query filters to `outcome=OK`, so a row that
+        # left it must be a row the reference no longer records as OK. Checking that instead of
+        # `label in labels` also keeps the clause meaningful against a planted table, which is what
+        # the tier-2 tests drive -- a clause that fires on every plant is a clause those tests
+        # cannot isolate anything through.
+        got = cells.get(label)
+        if got is None:
+            findings.append(f"SCOPE_LEFT names {label!r}, which the reference does not hold")
+        elif got["outcome"] == "OK":
+            findings.append(f"SCOPE_LEFT names {label!r} and the reference records it OK, so the "
+                            f"query should be asking for it again; delete the entry ({why})")
+    labels = [label for label in labels if label not in SCOPE_LEFT]
+    if labels != in_plan:
+        missing = sorted(set(in_plan) - set(labels))
+        extra = sorted(set(labels) - set(in_plan))
         findings.append(
-            f"the table is not the scope query, in order: {len(planned)} planned, "
+            f"the table is not the scope query, in order: {len(in_plan)} planned, "
             f"{len(rows)} measured"
             + (f"; unmeasured {missing}" if missing else "")
             + (f"; not in scope {extra}" if extra else ""))

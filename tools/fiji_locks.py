@@ -449,16 +449,34 @@ def is_raw_launch_line(line: str) -> bool:
 # ---------------------------------------------------------------------------------------
 
 def launch(script: pathlib.Path, cwd: pathlib.Path | None = None,
-           timeout_s: float = 1800.0, extra_env: dict[str, str] | None = None) -> int:
+           timeout_s: float = 1800.0, extra_env: dict[str, str] | None = None,
+           out_dir: pathlib.Path | None = None) -> int:
     """Take the `fiji-session` lock, launch Fiji on `script`, release.
 
     The lock is held for the whole launch, so a second `--launch` refuses loudly with the first
     one's pid instead of appending to its table. `PYFIJI_RUN_DIR` names this run's own output
     directory; a script that reads it cannot collide with another run even if the lock is
     somehow lost.
+
+    **THE ENVIRONMENT WAS BUILT AND NEVER PASSED, AND #185 FOUND IT BY NEEDING A SECOND
+    VARIABLE.** `subprocess.run` had no `env=`, so `PYFIJI_RUN_DIR` reached nothing: every
+    instrument launched this way took its own fallback path, and `command_effects.js`'s
+    fallback is the shared `build/cef` that #61 introduced the run directory to retire. The
+    lock is what has been preventing the collision all along; the second of the two defences
+    that file's configuration block names -- *"the per-run directory makes a second run that
+    somehow started harmless"* -- was never armed. `prefs_isolation.py:145` and
+    `launch_forms.py:160` build their own launches and both pass `env=`, which is why the
+    defect was invisible: the one launcher that dropped it is the one nothing cross-checked.
+
+    Fixing it took the resume with it, which is why `out_dir` exists. A sweep too long for one
+    launch resumes by reading its own table back, and a directory keyed on the launching pid
+    gives the second launch a different one -- so the 424-row reference could only ever be
+    finished across launches *because* the run directory was not reaching it. Sharing a
+    directory across launches is now something a caller asks for by name.
     """
     with Lock("fiji-session") as lock:
-        out = run_dir("fiji-session")
+        out = run_dir("fiji-session") if out_dir is None else out_dir
+        out.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ)
         env[RUN_DIR_ENV] = str(out).replace("\\", "/")
         env.update(extra_env or {})
@@ -479,9 +497,19 @@ def launch(script: pathlib.Path, cwd: pathlib.Path | None = None,
         for line in other_fiji():
             print(f"note: {line}", flush=True)
         started = time.monotonic()
-        done = subprocess.run(argv, cwd=str(cwd or REPO), timeout=timeout_s,
+        done = subprocess.run(argv, cwd=str(cwd or REPO), env=env, timeout=timeout_s,
                               capture_output=True, text=True)
         print(f"exit {done.returncode} after {time.monotonic() - started:.1f}s")
+        # The cheapest check that the handover happened at all. An empty run directory means
+        # the launch either wrote nothing or wrote somewhere else -- which is the shape the
+        # missing `env=` had for as long as it lasted, and it was invisible because the
+        # instruments' fallback paths all work. A note rather than a failure: some scripts
+        # legitimately write elsewhere (`recorded_defaults.PLAN_DIR` says why it must).
+        if not any(out.iterdir()):
+            # `--` and not an em dash: this console renders one as U+FFFD, and a message whose
+            # whole job is to alert someone to a broken handover has to be legible.
+            print(f"note: {out} is empty -- this launch wrote nothing to the directory it was "
+                  f"given. If the script names {RUN_DIR_ENV}, the handover failed.")
         if done.stdout.strip():
             print(done.stdout.strip()[-2000:])
         if done.stderr.strip():
@@ -496,11 +524,32 @@ def main(argv=None) -> int:
                     help="every instrument is marked, and no raw launch line survives")
     ap.add_argument("--launch", metavar="SCRIPT", help="run SCRIPT inside Fiji, under the lock")
     ap.add_argument("--cwd", metavar="DIR", help="the launch's working directory")
+    # The environment is the only channel into a launch that survives: the launcher swallows a
+    # `-D` whose value is absolute (`prefs_reference.js` found that), and #185 needs to tell one
+    # launch which specimen it drives. `PYFIJI_RUN_DIR` already goes this way.
+    ap.add_argument("--env", metavar="NAME=VALUE", action="append", default=[],
+                    help="pass an environment variable to the launch; repeatable")
+    ap.add_argument("--timeout", metavar="SECONDS", type=float, default=1800.0,
+                    help="how long to wait for the launch (default 1800); a sweep that "
+                         "outlives it resumes in the next launch")
+    ap.add_argument("--run-dir", metavar="DIR",
+                    help="use DIR as PYFIJI_RUN_DIR instead of build/runs/fiji-session-<pid>; "
+                         "the way a sweep that needs more than one launch resumes")
     args = ap.parse_args(argv)
 
     if args.launch:
+        extra = {}
+        for item in args.env:
+            if "=" not in item:
+                ap.error(f"--env wants NAME=VALUE, got {item!r}")
+            name, value = item.split("=", 1)
+            if not name:
+                ap.error(f"--env wants a name before the `=`, got {item!r}")
+            extra[name] = value
         return launch(pathlib.Path(args.launch),
-                      cwd=pathlib.Path(args.cwd) if args.cwd else None)
+                      cwd=pathlib.Path(args.cwd) if args.cwd else None,
+                      timeout_s=args.timeout, extra_env=extra,
+                      out_dir=pathlib.Path(args.run_dir) if args.run_dir else None)
 
     rows = census()
     if args.census or args.check:

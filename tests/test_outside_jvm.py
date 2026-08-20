@@ -254,39 +254,56 @@ def test_both_disagreements_with_the_authored_ruling_are_pinned():
     mine = {r["label"] for r in oj.build()
             if r["reaches"] == "yes" and r["excluded"] == "no"}
     theirs = set(oj.authored())
-    assert len(mine) == len(theirs) == CROSSES_LIVE
-    assert mine - theirs == {oj.QUERY_FOUND}
+    assert len(mine) == CROSSES_LIVE
+    assert mine - theirs == set(oj.QUERY_FOUND)
+    # The reading-only side is EMPTY since #185, and `tools/outside_jvm.py`'s `FIFTH_DOOR` says
+    # why that is a debt and not a resolution: the authored side is a table of *empty cells*, the
+    # re-take filled this row's, and the only record of the fifth door left with it. The door is
+    # unchanged -- `cacheSampleImages` writes under IJ.getDirectory("imagej")+"samples" and no
+    # regex separates that writer from any other -- so the fact is asserted here directly, since
+    # no table asserts it any more.
     assert theirs - mine == {oj.FIFTH_DOOR}
-    # And the fifth door's reason is a property of filesystem destinations, not of this row:
-    # `Cache Sample Images ` writes under IJ.getDirectory("imagej")+"samples", and no regex
-    # separates that writer from any other.
     assert oj.FIFTH_DOOR not in mine
 
 
 def test_the_query_only_pin_fires_alone(monkeypatch):
     """A row the query finds and the reading has not ruled must be a finding.
 
-    Planted so that only this direction moves: the authored list gains the clipboard row, so
-    `only_query` empties while `only_reading` still holds the fifth door's instance.
+    Planted so only this direction moves: the authored list gains both pinned rows, so
+    `only_query` empties while the reading-only clause stays satisfied at empty.
     """
     monkeypatch.setattr(oj, "authored",
-                        lambda path=oj.EMPTY: [*_authored(), oj.QUERY_FOUND])
+                        lambda path=oj.EMPTY: [*_authored(), *oj.QUERY_FOUND])
     fired = tags()
     assert "query-only" in fired
     assert "reading-only" not in fired
 
 
 def test_the_reading_only_pin_fires_alone(monkeypatch):
-    """And the other direction: the reading losing its fifth-door instance is a finding too.
+    """And the other direction: a row the reading has and the query cannot see is a finding.
 
-    Dropping `Cache Sample Images ` from the authored list empties `only_reading` and leaves
-    `only_query` at the clipboard row, so exactly one clause moves.
+    The clause now pins `only_reading` at **empty**, so the plant adds a row the source scan
+    cannot find rather than removing one. `Quit` is excluded from the query by `excluded()`, which
+    makes it exactly the shape the fifth door was: authored, and invisible here.
     """
-    monkeypatch.setattr(oj, "authored",
-                        lambda path=oj.EMPTY: [a for a in _authored() if a != oj.FIFTH_DOOR])
+    monkeypatch.setattr(oj, "authored", lambda path=oj.EMPTY: [*_authored(), "Quit"])
     fired = tags()
     assert "reading-only" in fired
     assert "query-only" not in fired
+
+
+def test_the_fifth_doors_witness_is_a_row_that_can_leave(monkeypatch):
+    """#185 lost this witness and got it back, so the pin is asserted to be losable.
+
+    The authored side is a table of *empty cells*. On the first of the re-take's two runs
+    `imagej.net` was unreachable, this row's cell filled with a connect failure, and the pin had
+    nothing to sit on -- while the door stayed exactly as ungreppable. Dropping the row from the
+    authored list reproduces that state, and it must read as a finding rather than as the
+    disagreement having been resolved.
+    """
+    monkeypatch.setattr(oj, "authored",
+                        lambda path=oj.EMPTY: [a for a in _authored() if a != oj.FIFTH_DOOR])
+    assert "reading-only" in tags()
 
 
 def test_the_row_the_query_found_is_the_clipboard_reader():
@@ -297,12 +314,17 @@ def test_the_row_the_query_found_is_the_clipboard_reader():
     `noInstrument` names two classes by hand. A populated cell is what an audit trusts.
     """
     crossing = {r["label"]: r for r in oj.build() if r["reaches"] == "yes"}
-    assert oj.QUERY_FOUND in crossing
-    row = crossing[oj.QUERY_FOUND]
-    assert row["klass"] == "ij.plugin.Clipboard"
-    assert row["arg"] == "showsys"
-    assert row["door"] == "clipboard"
-    assert row["outcome"] == "OK"          # not NO INSTRUMENT — which is the whole problem
+    for label in oj.QUERY_FOUND:
+        assert label in crossing
+    # Two of the three are `ij.plugin.Clipboard`'s reader and writer of the same channel, in
+    # opposite directions. The third is `Home`, a `SimpleCommands` row whose whole point is that
+    # its effect leaves the JVM -- and which acquired a clipboard observable because reading the
+    # Windows clipboard lost a race. Same door, three routes to it.
+    pair = [l for l in oj.QUERY_FOUND if crossing[l]["klass"] == "ij.plugin.Clipboard"]
+    assert {crossing[l]["arg"] for l in pair} == {"showsys", "scopy"}
+    # not NO INSTRUMENT for the pair, which is the whole problem: they measure as though the
+    # harness saw everything they did.
+    assert all(crossing[l]["outcome"] == "OK" for l in pair)
     # Its writing sibling crosses too, in the other direction, and that pair is the channel.
     assert "Copy to System" in crossing
     assert crossing["Copy to System"]["arg"] == "scopy"
@@ -320,66 +342,106 @@ def test_the_four_clipboard_rows_that_do_not_cross_use_ij1s_internal_one():
 
 
 # ---------------------------------------------------------------- tier 4: the ratchet
-def test_the_contamination_ratchet_is_live_against_the_committed_reference():
-    """While the wrong cell is committed, the correction stands and the check is green."""
-    row = next(r for r in oj.effects() if r["label"] == oj.CONTAMINATED["label"])
-    assert row["tier"] == oj.CONTAMINATED["recorded_tier"] == "invariant"
-    assert oj.CONTAMINATED["recorded_px"] in row["obs_a"]
-    assert oj.CONTAMINATED["recorded_px"] in row["obs_b"]
-    # The digest appears on both arms and nowhere else in the reference, which is what made it
-    # a reading of the machine rather than of a specimen.
-    hits = sum(1 for r in oj.effects() for k in ("obs_a", "obs_b", "pre_a", "pre_b")
-               if oj.CONTAMINATED["recorded_px"] in r[k])
-    assert hits == 2
+def test_the_correction_landed_and_both_predicted_digests_are_now_measured():
+    """#156 derived two digests by reading source; #185's re-take measures both.
+
+    This test used to assert the *pre-landing* state -- the reference carrying `invariant` and
+    `ef51ed10` on both of `System Clipboard`'s arms, a value that was a reading of the machine
+    rather than of a specimen. The ratchet was written to go red the moment a re-drive proved it,
+    and it did. What is asserted now is the landing: the tier #156 predicted, and each specimen's
+    own crop in the cell of the row that actually writes it.
+    """
+    by = {r["label"]: r for r in oj.effects()}
+    assert by[oj.LANDED["label"]]["tier"] == oj.LANDED["predicted_tier"] == "specimen-dependent"
+    assert oj.LANDED["px_a"] in by[oj.LANDED["writer"]]["after_a"]
+    assert oj.LANDED["px_b"] in by[oj.LANDED["writer"]]["after_b"]
+    # And the row that only *reads* the clipboard carries neither of its own -- it carries
+    # whatever the previous launch left, which is the leak the next test pins.
+    assert oj.LANDED["px_b"] not in by[oj.LANDED["label"]]["after_a"]
 
 
-def test_the_ratchet_tier_clause_fires_when_the_redrive_corrects_the_tier(monkeypatch):
-    """Expected to go red, and this is the assertion that says so out loud.
+def test_the_leak_between_the_two_launches_is_pinned_so_fixing_it_is_a_finding():
+    """`System Clipboard`'s b arm holds launch **a's** crop, and that is the whole defect.
 
-    A ratchet nobody has watched fire is a ratchet that may be checking the wrong thing. The tag
-    matters here rather than the exit code: changing the tier also moves the asset's `tier`
-    column, so an untagged assertion would have been satisfied by the `ondisk` clause alone —
+    The two launches run in sequence and nothing re-establishes the precondition between them, so
+    launch b inherits whatever launch a left on the OS clipboard -- one way only, because a can
+    never see b. Pinned rather than described, so that a precondition which starts normalising the
+    clipboard shows up as a failing clause to retire instead of as a silent improvement.
+    """
+    by = {r["label"]: r for r in oj.effects()}
+    assert oj.LANDED["px_a"] in by[oj.LANDED["label"]]["after_b"]
+    assert oj.LANDED["px_a"] in by[oj.LANDED["writer"]]["after_a"], (
+        "the same digest must be launch a's own write, or it is not a leak from a to b")
+
+
+def test_the_ratchet_tier_clause_fires_if_the_landed_prediction_comes_undone(monkeypatch):
+    """A ratchet nobody has watched fire may be checking the wrong thing.
+
+    The tag matters here rather than the exit code: moving the tier also moves the asset's `tier`
+    column, so an untagged assertion would have been satisfied by the `ondisk` clause alone --
     which is exactly how the mutation pass caught this clause being deletable.
     """
     rows = [dict(r) for r in oj.effects()]
-    fixed = next(r for r in rows if r["label"] == oj.CONTAMINATED["label"])
-    fixed["tier"] = oj.CONTAMINATED["corrected_tier"]
+    broken = next(r for r in rows if r["label"] == oj.LANDED["label"])
+    broken["tier"] = "invariant"
     monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS: rows)
     assert "ratchet-tier" in tags()
 
 
-def test_the_ratchet_cell_clause_fires_on_either_arm(monkeypatch):
-    """Both arms, because A's cell is the contaminated one and B's is the faithful one, so a
-    ratchet watching only `obs_b` would miss the correction that matters."""
-    for side in ("obs_a", "obs_b"):
-        rows = [dict(r) for r in oj._read_tsv(oj.EFFECTS)]
-        fixed = next(r for r in rows if r["label"] == oj.CONTAMINATED["label"])
-        fixed[side] = fixed[side].replace(oj.CONTAMINATED["recorded_px"],
-                                         oj.CONTAMINATED["corrected_px_a"])
-        monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS, _r=rows: _r)
-        assert any(f.startswith(f"ratchet-cell: ") and side in f for f in oj.findings()), side
+@pytest.mark.parametrize("side,tag", [("after_a", "ratchet-writer-a"),
+                                      ("after_b", "ratchet-writer-b")])
+def test_each_writer_clause_fires_on_its_own_arm(monkeypatch, side, tag):
+    """Both arms, separately: each specimen's crop is a different digest and a different claim.
+
+    A single clause over both would be satisfied by either, and #156's whole point was that the
+    two digests are what tells a measurement from a reading of the machine.
+    """
+    rows = [dict(r) for r in oj._read_tsv(oj.EFFECTS)]
+    broken = next(r for r in rows if r["label"] == oj.LANDED["writer"])
+    broken[side] = "wiped"
+    monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS, _r=rows: _r)
+    assert any(f.startswith(tag) for f in oj.findings()), (side, oj.findings())
 
 
-def test_the_ratchet_fires_when_the_row_leaves_the_reference(monkeypatch):
-    """The third way the ratchet can go stale: the label changing, not the value."""
+def test_the_leak_clause_fires_when_the_leak_is_fixed(monkeypatch):
+    """The one clause here that is *meant* to fail one day, and it must say what to do then."""
+    rows = [dict(r) for r in oj._read_tsv(oj.EFFECTS)]
+    fixed = next(r for r in rows if r["label"] == oj.LANDED["label"])
+    fixed["after_b"] = fixed["after_b"].replace(oj.LANDED["px_a"], "normalised")
+    monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS, _r=rows: _r)
+    hits = [f for f in oj.findings() if f.startswith("ratchet-leak")]
+    assert hits, oj.findings()
+    assert "retires" in hits[0], "a clause meant to fail must say what to do when it does"
+
+
+@pytest.mark.parametrize("which", ["label", "writer"])
+def test_the_ratchet_fires_when_either_row_leaves_the_reference(monkeypatch, which):
+    """The other way a ratchet goes stale: the label moving, not the value.
+
+    Both rows now, because the landing spans two of them -- the reader and the writer -- and a
+    guard watching only the reader would go quiet if the writer were renamed.
+    """
     rows = [dict(r) for r in oj._read_tsv(oj.EFFECTS)]
     for r in rows:
-        if r["label"] == oj.CONTAMINATED["label"]:
+        if r["label"] == oj.LANDED[which]:
             r["label"] = "Renamed"
     monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS: rows)
     assert "ratchet" in tags()
 
 
-def test_the_corrected_tier_is_specimen_dependent_and_the_predicted_cell_is_recorded():
-    """The correction has to carry a value, or it is an assertion that something is wrong.
+def test_the_landed_record_keeps_both_derived_values_and_they_still_differ():
+    """The record has to carry values, or it is a story about something that once happened.
 
     `3cbc0a77` is specimen A's 16x16 crop through `getTransferData` and the harness's own
-    `stackDigest`; the same model reproduces B's committed `ef51ed10` exactly, which is the
-    control that makes A's a reading rather than a guess.
+    `stackDigest`, and `ef51ed10` is B's. #156 derived both from source before either was
+    measured, and the re-take measured both. They must stay distinct: one digest for two specimens
+    would mean the crop is not specimen-dependent at all and the whole reading collapses.
     """
-    assert oj.CONTAMINATED["corrected_tier"] == "specimen-dependent"
-    assert oj.CONTAMINATED["corrected_px_a"] == "3cbc0a77"
-    assert oj.CONTAMINATED["corrected_px_a"] != oj.CONTAMINATED["recorded_px"]
+    assert oj.LANDED["predicted_tier"] == "specimen-dependent"
+    assert oj.LANDED["px_a"] == "3cbc0a77"
+    assert oj.LANDED["px_b"] == "ef51ed10"
+    assert oj.LANDED["px_a"] != oj.LANDED["px_b"]
+    assert oj.LANDED["label"] != oj.LANDED["writer"]
 
 
 # ---------------------------------------------------------------- the asset and the CLI

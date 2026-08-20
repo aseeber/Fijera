@@ -51,13 +51,20 @@ AT_RISK = 7
 #: `preview-checkbox`, and every row that has one also builds an ordinary checkbox, so no row
 #: reaches a coinciding family alone. A zero that is *explained* is evidence; the same zero
 #: unexplained is what hid `arg_reach`'s bug for one draft.
+#: **#185's re-take moved three of the six, and only one direction is interesting.**
+#: `not measured` grew by six -- five rows whose outcome became `TIMED OUT` and one whose tier
+#: emptied -- because this census reads the reference's `outcome` and `tier` columns, and a row
+#: with neither is not a measurement of an arm. Those six came out of `one arm of two` (four of
+#: them) and `no fork site` (two), which is why the other three buckets did not move at all.
+#: Nothing about any row's *fork* changed: the same `addCheckbox` sites are in the same places.
+#: What changed is how many rows the reference can still speak for.
 VERDICT_ROWS = {
-    "one arm of two": 174,
+    "one arm of two": 173,
     "needs a reading": 37,
     "no fork site": 140,
     "arms coincide": 0,
     "refused": 54,
-    "not measured": 19,
+    "not measured": 20,
 }
 
 

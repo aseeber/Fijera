@@ -345,7 +345,33 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: with one grep instead of a tool invocation, and a discharge nobody reads is #141's own finding
 #: about a caveat that drifts. 82 KB is the honest price of that, it is written down here, and the
 #: **fifth** crossing should re-ask it with this measurement as the prior rather than re-deriving it.
-TRACKED_BYTES = 19_442_498
+#: **FIFTH CROSSING, AND IT IS THE ONE THE NOTE ABOVE ASKED TO BE RE-ASKED AT.** #185 re-took the
+#: effect reference one specimen per launch, which made the tier a join of two tables rather than a
+#: column one JVM could compute. The growth is almost entirely those two halves:
+#:
+#: | bytes | what |
+#: | --- | --- |
+#: | +470,593 | `docs/wayfinder/command-effects.a.tsv` |
+#: | +489,530 | `docs/wayfinder/command-effects.b.tsv` |
+#: | +44,162 | `command_effects_join.py`, its tests, and the two per-launch env tables |
+#:
+#: So 1.01 MB, of which **960 KB is the raw evidence** and 3.6 percentage points of the 9.1% drift
+#: had already accumulated before this ticket. The question the note above reserved for this
+#: crossing is whether a derived asset should be tracked -- and here the answer inverts, which is
+#: why it is worth writing down. `command-effects.tsv` is now the *derived* file and the two halves
+#: are the evidence; tracking only the derivation would leave the tier unfalsifiable from the
+#: repository, which is the exact defect the reference had when the tier was computed inside a JVM
+#: and its inputs were discarded with the run. `command_effects_join.py --check` re-derives all 424
+#: rows from the two halves offline and compares them to the committed table, and that check is
+#: what the 960 KB buys. #148's 82 KB of duplicated prose bought convenience; this buys
+#: falsifiability, and the two are not the same purchase.
+#:
+#: The halves are not compressible without losing that: `after_all` carries every one of the 44
+#: snapshot fields per row because `afterSide`'s union is a function of *both* launches and neither
+#: knows the other's half. Writing only the changed fields and treating an unchanged field's
+#: after-value as the precondition is unsound in exactly the direction that matters, since the
+#: precondition is what a first-invocation-only effect drifts.
+TRACKED_BYTES = 21_212_093
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

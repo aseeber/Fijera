@@ -38,14 +38,19 @@ SCRIPT = REPO / "tools" / "command_effects.js"
 #: `verdict=one arm of two` and `outcome=OK`; the seven invariant `IJ.setupDialog` rows of
 #: `the-macro-fork.md` §6 are the other half, and two of them (`Reciprocal`, `Abs`) have no
 #: checkbox at all — which is why the union is 92 and not 90.
-CHECKBOX_ROWS = 90
+CHECKBOX_ROWS = 89
 SEVEN = 7
-SCOPE_ROWS = 92
+#: 92 until #185 re-took the effect reference: the scope is a query filtered to `outcome=OK`, and
+#: the four `GelAnalyzer` rows came back `TIMED OUT`, so the query stopped asking for them. They are
+#: still measured and still in the asset -- `recorded_defaults.SCOPE_LEFT` names them, and `check()`
+#: asserts each is in the table and out of the plan. So the asset is 92 rows and the plan is 88, and
+#: the difference is exactly that set.
+SCOPE_ROWS = 91
 
 
 # ---------------------------------------------------------------- tier 1: the assets
 def test_scope_is_the_query_and_not_a_list():
-    """92 rows, and each one is in scope for a reason `macro-fork.tsv` still says out loud."""
+    """Every planned row is in scope for a reason `macro-fork.tsv` still says out loud."""
     rows = mfk.load()
     by_label = {r["label"]: r for r in rows}
     planned = rd.scope()
@@ -64,6 +69,12 @@ def test_scope_is_the_query_and_not_a_list():
         checkbox += in_checkbox
         seven += in_seven
         assert ("stack" in passes) == in_seven, f"{label!r}'s stack pass does not match the seven"
+    # 90 checkbox rows before #185 and 89 now: one `GelAnalyzer` row came back `TIMED OUT`, so
+    # the `outcome == "OK"` clause of the checkbox arm stopped selecting it. Its three siblings
+    # timed out on the re-take's *first* run and returned on the second -- see
+    # `cell_reproducibility.CENSUS` -- so which of the four leaves this scope is a coin, and the
+    # committed reference is one toss of it. The seven `setup-dialog` rows are untouched, which is
+    # what says the movement is the outcome filter and not the family query.
     assert (checkbox, seven) == (CHECKBOX_ROWS, SEVEN)
 
 
@@ -284,17 +295,28 @@ def test_the_same_specimen_twice_is_the_control_that_isolates_run_order():
     assert rd.invocation_order_moves_it(_row()) is None, "no again column means no claim"
 
 
-def test_the_again_set_is_the_rows_whose_reference_cells_look_like_a_pair():
-    """The four carry the control because the reference's own a/b difference is suspect for them.
+def test_the_again_control_predicted_four_corrections_and_got_three_and_a_coin():
+    """The `again` set is spent, and this is the assertion that says it was right.
 
-    Read off `command-effects.tsv` rather than restated: each of the four has an `after_a` term that
-    is absent from `after_b`, and each is tiered `specimen-dependent` on that difference.
+    This test used to read the four rows off `command-effects.tsv` and assert each was tiered
+    `specimen-dependent` on a difference `after_b` did not have -- which is what made the control
+    worth a pass. The control found that invocation order alone moves the observable, #163 built
+    its screen on that, and #185 re-took the reference one specimen per launch.
+
+    **Three of the four are `invariant` now, and the fourth is a coin.** `Color Balance...`
+    corrected on the first of #185's two re-take runs and did not on the second, with nothing
+    changed between them -- the only field its two launches disagree on is `dlg`, and whether a
+    120 ms sweep catches a dialog is not a measurement. So the control's diagnosis holds for all
+    four and the *tier* settled for three; `run_order_tiers.SETTLED` carries those three and
+    `KNOWN` carries the fourth with that reason. Neither table was changed to make any of it so.
     """
     cells = rd.effects_by_label()
-    for label in rd.AGAIN:
-        cell = cells[label]
-        assert cell["tier"] == "specimen-dependent", label
-        assert cell["after_a"] != cell["after_b"], label
+    settled = [l for l in rd.AGAIN if l != "Color Balance..."]
+    for label in settled:
+        assert cells[label]["tier"] == "invariant", label
+        assert cells[label]["after_a"] == cells[label]["after_b"], label
+    assert len(settled) == 3
+    assert cells["Color Balance..."]["tier"] == "specimen-dependent"
     assert set(rd.AGAIN) <= {label for label, _ in rd.scope()}
     for label, passes in rd.scope():
         assert ("again" in passes) == (label in rd.AGAIN), label
@@ -470,9 +492,17 @@ requires_asset = pytest.mark.skipif(not rd.ASSET.exists(),
 
 
 @requires_asset
-def test_the_table_is_the_scope_and_the_check_passes():
+def test_the_table_is_the_scope_less_what_left_it_and_the_check_passes():
+    """The asset is the scope query plus `SCOPE_LEFT`, and the difference is exactly that set.
+
+    Asserted as a set difference rather than by count, because a row silently swapped for another
+    would keep the count and change the table.
+    """
     rows = rd.load()
-    assert [r["label"] for r in rows] == [label for label, _ in rd.scope()]
+    measured = [r["label"] for r in rows]
+    planned = [label for label, _ in rd.scope()]
+    assert [l for l in measured if l not in rd.SCOPE_LEFT] == planned
+    assert set(measured) - set(planned) == set(rd.SCOPE_LEFT)
     assert rd.check(quiet=True) == 0
 
 
@@ -534,9 +564,15 @@ def test_the_seven_carry_the_yes_arm():
 #: which is what the reference records for `Start Animation [\]` too.
 NOT_MEASURED = 1
 
-#: The verdicts, pinned. `diverges` is the headline: 12 rows whose committed cell describes a
-#: behaviour a click does not produce. `the Recorder is silent` is the instrument's own limit and is
-#: the largest bucket, which is worth more to a ticket author than a smaller one would have been.
+#: The verdicts, pinned. `diverges` is the headline: rows whose committed cell describes a behaviour
+#: a click does not produce. `the Recorder is silent` is the instrument's own limit and is the
+#: largest bucket, which is worth more to a ticket author than a smaller one would have been.
+#:
+#: **Unmoved by #185, and that is worth a sentence.** Every verdict here is relative to a committed
+#: cell and this table's drive pass was recorded against the *one-JVM* reference, so a re-take that
+#: corrected nine tiers could easily have moved several of these. It moved none: the rows whose
+#: reference cells changed are not the rows this table measures, except through `CONTROL_MISSES`,
+#: where three verdicts did move and are explained.
 VERDICT_ROWS = {
     "no fork after all": 3,
     "covers the click arm": 28,
@@ -546,12 +582,19 @@ VERDICT_ROWS = {
     "not measured": 1,
 }
 
-#: The control: 51 rows driven with the reference's own options string, 43 reproducing its cell
-#: exactly and 8 missing it — every one named in `recorded_defaults.CONTROL_MISSES` with what
+#: The control: 51 rows driven with the reference's own options string, 42 reproducing its cell
+#: exactly and 9 missing it — every one named in `recorded_defaults.CONTROL_MISSES` with what
 #: differs. A control with no misses would be the stronger result; a control whose misses are
 #: counted but unnamed would be the weaker one, and this is neither.
+#:
+#: **43 until #185, and the net of one hides three movements.** `New Hyperstack...` started
+#: reproducing, which is the best single result either ticket produced: the reference moved to agree
+#: with this table's own re-drive, having disagreed with it before. `Point Tool...` and
+#: `Window/Level...` stopped, for the mirror reason -- the artefact they had reproduced by accident
+#: is gone from the reference. So the control did not get worse; it got *older*, and the constant it
+#: points at says which of the three is which.
 CONTROL_ROWS = 51
-CONTROL_REPRODUCES = 43
+CONTROL_REPRODUCES = 42
 
 # ------------------------------------------------- tier 2b: the checks fire at a planted case
 # **A guard that the committed data never trips cannot be killed by that data.** The mutation pass
@@ -559,15 +602,22 @@ CONTROL_REPRODUCES = 43
 # no hard findings against a healthy table and so removing a test for an illness nobody has changes
 # nothing. Each of these plants the illness. `check` is driven through monkeypatched readers rather
 # than a filesystem fixture, because what is under test is its decision-making and not its IO.
-def _plant(monkeypatch, rows, *, scope=None, macros=None, cells=None, digest=None, misses=None):
+def _plant(monkeypatch, rows, *, scope=None, macros=None, cells=None, digest=None, misses=None,
+           scope_left=None):
     """Point `recorded_defaults.check` at a hand-built table and run it quietly.
 
-    `CONTROL_MISSES` is emptied by default: it names the eight real rows that miss their cell, and a
+    `CONTROL_MISSES` is emptied by default: it names the real rows that miss their cell, and a
     planted table has none of them, so leaving it in place would fire the stale-name guard on every
     case below and every one would pass for the wrong reason. That guard gets its own planted case.
+
+    `SCOPE_LEFT` is emptied for exactly the same reason, and #185 is why it exists: it names the four
+    `GelAnalyzer` rows the scope query stopped asking for when their outcome became `TIMED OUT`. A
+    planted table holds none of them either, so its guard would fire on every case here. It also
+    gets its own planted case.
     """
     labels = [r["label"] for r in rows]
     monkeypatch.setattr(rd, "CONTROL_MISSES", {} if misses is None else misses)
+    monkeypatch.setattr(rd, "SCOPE_LEFT", {} if scope_left is None else scope_left)
     monkeypatch.setattr(rd, "load", lambda path=None: rows)
     monkeypatch.setattr(rd, "scope", lambda: scope if scope is not None
                         else [(label, "record,drive") for label in labels])
@@ -599,6 +649,35 @@ def test_check_passes_a_healthy_planted_table(monkeypatch):
     """The baseline: if this failed, every assertion below would pass for the wrong reason."""
     rows = [_healthy(), _healthy("Mean...", " ")]
     assert _plant(monkeypatch, rows) == 0
+
+
+def test_the_scope_left_guard_fires_in_three_directions(monkeypatch):
+    """A row is exempt from the scope query only for a reason the reference still shows.
+
+    #185 added the exemption and the guard together. Three ways the entry can go stale, and the
+    third is the one that matters: the exemption's whole justification is that the reference no
+    longer records the row `OK`, so an entry whose reason has expired would hold a row out of the
+    query for nothing. Checking the *reason* rather than the bookkeeping is also what lets this
+    clause survive a planted table at all.
+    """
+    rows = [_healthy(), _healthy("Mean...", " ")]
+    timed_out = {r["label"]: {"tier": "invariant", "after_a": "x", "after_b": "x", "obs_a": "x",
+                              "obs_b": "x", "outcome": "TIMED OUT"} for r in rows}
+    one_row = [("Mean...", "record,drive")]
+
+    # Out of the plan and not `OK` in the reference: the exemption holds.
+    assert _plant(monkeypatch, rows, cells=timed_out, scope=one_row,
+                  scope_left={"Median...": "planted"}) == 0
+    # Still in the plan: the query has not stopped asking for it.
+    assert _plant(monkeypatch, rows, cells=timed_out,
+                  scope_left={"Median...": "planted"}) == 1
+    # Named but absent from the reference entirely.
+    assert _plant(monkeypatch, rows, cells=timed_out, scope=one_row,
+                  scope_left={"Nobody's Row": "planted"}) == 1
+    # Out of the plan but `OK` again: the reason has expired and the entry must go.
+    back_to_ok = {**timed_out, "Median...": {**timed_out["Median..."], "outcome": "OK"}}
+    assert _plant(monkeypatch, rows, cells=back_to_ok, scope=one_row,
+                  scope_left={"Median...": "planted"}) == 1
 
 
 def test_check_fails_when_the_table_is_not_the_scope(monkeypatch):

@@ -115,6 +115,19 @@ SOURCE: dict[str, tuple[re.Pattern[str], str]] = {
 #: so the literal walk cannot reach them. Each entry is the instrument's own committed output --
 #: `--check` fails if a named file is missing, and fails if the walk could have found it anyway.
 RENAMED: dict[str, tuple[str, ...]] = {
+    # A DERIVATION rather than a rename, and the only entry here that is. Since
+    # [#185](https://github.com/aseeber/PyFiji/issues/185) `command_effects.js` drives one specimen
+    # per launch and writes `command-effects.a.tsv` or `.b.tsv`; the tables every other reader in
+    # this repo opens -- `command-effects.tsv` and `command-effects-env.tsv` -- are written by
+    # `tools/command_effects_join.py` from those two halves. So no live line of the instrument
+    # spells them and the census dropped both rows, silently, which is the failure this module
+    # exists to prevent.
+    #
+    # The attribution is still `command_effects.js` and still honest: every cell in the joined
+    # table holds a value only a running Fiji produces, which is what `session-cell` asserts. The
+    # joiner adds no measurement -- it computes the union and the tier from what the two launches
+    # recorded and refuses if the three witnesses in either half disagree.
+    "tools/command_effects.js": ("command-effects.tsv", "command-effects-env.tsv"),
     "tools/dragdrop_reference.js": ("dragdrop-install.tsv",),
     "tools/dragdrop_rule.js": ("dragdrop-rule.tsv",),
     "tools/dragdrop_status.js": ("dragdrop-status.tsv",),

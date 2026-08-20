@@ -1,4 +1,4 @@
-"""Which measured tiers are not about the specimens — #163.
+"""Which measured tiers are not about the specimens — #163, re-pointed by #185.
 
 [ADR 0014](../docs/adr/0014-evidence-tiers.md) makes a command's evidence tier **measured**:
 drive the row against two deliberately-disagreeing specimens and ask whether the observable
@@ -6,37 +6,52 @@ differs. `docs/wayfinder/command-effects.tsv` is that measurement, and the tier 
 ticket owes — a `specimen-dependent` row owes a purpose-built reference, an `invariant` one's
 evidence is the reference itself.
 
-**The reference's two passes are not two specimens. They are two specimens and two invocation
-counts.** `command_effects.js` drives pass a then pass b in one JVM, so pass a is a row's *first*
-invocation there and pass b is its *second*. A row whose observable includes a first-time-only
-effect — a singleton dialog opened, a preference key created — therefore differs between the passes
-for a reason that has nothing to do with the specimens, and the tier reads
-`specimen-dependent` off it. [#155](https://github.com/aseeber/PyFiji/issues/155) found that on four
-rows by re-driving specimen a a second time; this module finds it on the whole table without a
-launch, and the census below is the population.
+THE CONFOUND THIS WAS BUILT FOR IS GONE, AND THAT IS WHY THE MODULE STILL EXISTS
+--------------------------------------------------------------------------------
+#163 found it: `command_effects.js` drove pass a then pass b **in one JVM**, so pass a was a row's
+*first* invocation there and pass b its *second*. A row whose observable included a first-time-only
+effect — a singleton dialog opened, a preference key created, a static cache filled — differed
+between the passes for a reason that had nothing to do with the specimens, and ADR 0014 charged the
+row a purpose-built reference on the strength of it. Ten rows read that way.
 
-THE 2x2, AND THE CELL NOBODY HAS MEASURED
-------------------------------------------
-The two axes are the specimen and the invocation count, and three of the four cells exist:
+[#185](https://github.com/aseeber/PyFiji/issues/185) re-took the reference **one specimen per
+launch**, so every pass is now its row's first invocation by construction. **Nine of the ten came
+out licensed**; `SETTLED` names them and `findings()` fires if one comes back. What is left in
+`KNOWN` is one flaky row and one that arrived.
+
+**So this module is no longer a screen for a known confound. It is the standing ceiling:** which
+`specimen-dependent` tiers are not licensed by the specimens, whatever the cause. That job did not
+change and the census did — twice over, because the re-take both retired causes and exposed a new
+one. Two rows were also **re-attributed** on the way: #163 read `Channels Tool...` and
+`Color Picker...` as the singleton dialog and the first re-take run measured them as the dismisser's
+poll, before the second run licensed both. A census corrected by driving it rather than by
+re-reading it.
+
+THE 2x2, AND THE CELL THAT HAS NOW BEEN MEASURED
+-------------------------------------------------
+The two axes were the specimen and the invocation count, and #163 could only fill three cells:
 
                      first invocation      second invocation
     specimen a       `after_a`             `again_after`  (#155, four rows)
     specimen b       ** MISSING **         `after_b`
 
-`after_a` against `after_b` moves along *both* axes, which is the confound. `again_after` against
-`after_b` holds the invocation count still — but at *second*, and a second invocation is a state a
-click on a fresh Fiji never has. **So the control proves the cause and cannot supply the tier**;
-that needs (specimen b, first invocation), which no launch has ever taken.
+`after_a` against `after_b` moved along *both* axes, which was the confound; `again_after` against
+`after_b` held the invocation count still, but at *second*, a state a click on a fresh Fiji never
+has. **So the control proved the cause and could not supply the tier.** #163 therefore refused to
+say what the corrected tier was, and #185 measured the missing cell — `after_b` is now (specimen b,
+first invocation) — which makes that refusal checkable. It was right: of the nine tiers #163 called
+unlicensed, **eight corrected to `invariant`** and one did not -- and the one that did not,
+`Color Balance...`, corrected on the *first* of the re-take's two runs and not on the second, which
+is a stronger result than either verdict alone: the row is a coin toss, not a measurement. A module
+that had guessed the corrected tier would have been wrong about it in both directions.
 
-Hence this module reports that a tier is **not licensed by the specimens** and never that the
-corrected tier is `invariant`. Where both passes ran, `would_agree` does the arithmetic — strike the
-first-invocation terms and see whether the two cells agree — and it is labelled arithmetic on
-contaminated cells, not a measurement. For most of the census not even that is available:
-`would_agree` is `None` where one pass moved nothing at all, because striking a term from a cell the
-command never wrote is a fiction. **The one row with a measured corrected tier is
-`New Hyperstack...`, and the measurement was already committed** in
-`docs/wayfinder/recorded-defaults.tsv`, whose re-drive re-tiers it `invariant` in a JVM where
-nothing had opened the Channels tool. Nobody had read that cell.
+The refusal therefore stands as a rule and not as a phase. This module still reports that a tier is
+**not licensed by the specimens** and never that the corrected tier is `invariant`, because a cause
+named is not a measurement taken. Where both passes moved something, `would_agree` does the
+arithmetic — strike the `a_only` terms and see whether the two cells agree — and it is labelled
+arithmetic on contaminated cells. For much of the census not even that is available: `would_agree`
+is `None` where one pass moved nothing at all, because striking a term from a cell the command never
+wrote is a fiction.
 
 THE FLOOR AND THE CEILING
 --------------------------
@@ -48,7 +63,7 @@ opposite sides, and neither needs a launch.
 
 THE PRECONDITION, HARVESTED FROM THE TABLE, AND THE HARVEST IS ITS OWN ORACLE
 -----------------------------------------------------------------------------
-Telling a first-invocation term from a real effect needs the precondition's value for each field,
+Telling an `a_only` term from a real effect needs the precondition's value for each field,
 per specimen — and the reference does not carry one. It carries something better: two independent
 witnesses of it in every row.
 
@@ -81,13 +96,13 @@ because the union comes from a pass that is not one of the two being read.
 So the test is on the **pass**, not the field: a pass whose whole observable is `-` moved nothing,
 which makes every after-value it reports the precondition's, and nothing it disagrees about is
 evidence about the specimens. Where both passes moved something, every differing term that is not a
-first-invocation one is a real effect difference and the tier stands — which is how `Make Composite`
+`a_only` one is a real effect difference and the tier stands — which is how `Make Composite`
 keeps its tier while its cell carries the Channels singleton. It is also why the filter rows that
 move pixels on one specimen and nothing on the other keep theirs: an inert pass costs a row its
-residual, but with no first-invocation term there is nothing to make the tier unlicensed, and a
+residual, but with no `a_only` term there is nothing to make the tier unlicensed, and a
 filter that is a no-op on one specimen is exactly what ADR 0014 wants the tier to catch. `residual`
-is that set, and a tier is unlicensed when the residual is empty and one differing term is a
-first-invocation one.
+is that set, and a tier is unlicensed when the residual is empty and one differing term is an
+`a_only` one.
 
 WHAT COUNTS AS A FIRST-INVOCATION TERM, AND THE DIRECTION IS THE DISCRIMINATOR
 ------------------------------------------------------------------------------
@@ -97,10 +112,21 @@ construction. That alone is not enough: `Salt and Pepper` and `Swap Quadrants` d
 because pass **b** opened the Log window with an error the 16-bit specimen earned, which is the tier
 working exactly as ADR 0014 intends.
 
-**The direction settles it.** Pass a is the first invocation, so a window, key or dialog present on
-the a side and absent on the b side is a thing the first invocation created and the second one found
-already there. One present on the *b* side cannot be that, whatever it is. `a_side_extra` is that
-test and it is the whole of the discrimination.
+**The direction settles it, and since #185 it settles something else.** `a_side_extra` tests
+whether a window, key or dialog is present on the a side and absent on the b side, and that test is
+unchanged. What changed is what it *licenses*.
+
+Before [#185](https://github.com/aseeber/PyFiji/issues/185) the reference drove both specimens in
+one JVM, so pass a was the row's first invocation and pass b its second: an a-side extra was a thing
+the first invocation created and the second found already there, and that was the whole
+discrimination. **The reference is now two launches, one specimen each, so both passes are first
+invocations and that warrant is gone.** An a-side extra is now simply an *asymmetry between two
+launches*, which is why the field is called `a_only` and not `first_invocation` -- a name that
+asserts a cause the measurement no longer supports is #159's dead pointer with a different spelling.
+
+It still discriminates, because a structural field still cannot carry a pixel, and it still cannot
+fire on `Salt and Pepper` or `Swap Quadrants`, whose extra is on the b side because the 16-bit
+specimen earned an error. But the causes are now three different things, and `CAUSES` names them.
 
 THE THREE MECHANISMS, WHICH ARE NOT ONE
 ----------------------------------------
@@ -147,10 +173,15 @@ of the entry, so a row that changes mechanism is a finding too.
 is `CONTEXT.md`'s hundred-and-first caution and the rule
 [#152](https://github.com/aseeber/PyFiji/issues/152) landed. The one thing worth saying in prose is
 what the census is *not*: it is every row the committed reference can be caught on, and that
-reference covers 424 rows with **one** invocation order. A row whose first-invocation effect was
-already spent by an *earlier* row is invisible here, because both its passes then agree and the tier
-reads `invariant` — that is the direction this module cannot see, and
-[#185](https://github.com/aseeber/PyFiji/issues/185) is where it goes.
+reference covers 424 rows with **one** invocation order, on each of two launches. A row whose
+first-invocation effect was already spent by an *earlier* row is invisible here, because both its
+passes then agree and the tier reads `invariant`. #185's re-take did not close that and was never
+going to: two symmetric launches make the contamination cancel *in the tier*, which is what a tier
+needs, and leave the cell exactly as understated. `recorded_defaults.CONTROL_MISSES`'s four
+`GelAnalyzer` rows are the measured instances, and in the re-take they stopped returning at all —
+all four on one sweep and one of them on the other, with identical cells, 300 s each, and no tier.
+That is a different way of being unmeasured rather than a fix, and
+`tools/cell_reproducibility.py` holds the three whose outcome is a coin.
 
     python tools/run_order_tiers.py            # the report
     python tools/run_order_tiers.py --check    # exit 1 on a census that no longer holds
@@ -184,92 +215,105 @@ STRUCTURAL = frozenset({"wins", "prefs", "dlg"})
 #: The two rows of the reference that are not commands, spelled as `command_survey` spells them.
 CONTROLS = ("<no command>", "<unrecognised command>")
 
-#: The three mechanisms, each with the fix its cause implies. Keyed by a census entry's `cause`.
+#: The one snapshot field whose precondition the harness does not control, so the harvest cannot
+#: cross-check it and must not pretend to.
+#:
+#: `sysclip` digests the **OS clipboard**. `reset()` clears ij1's internal clipboard
+#: (`ImagePlus.resetClipboard()`) and there is nothing it can do about Windows', so the field's
+#: before-value is whatever the desktop last put there -- and on #185's re-take it read two ways for
+#: specimen b: `image:16x16:3cbc0a77`, which launch **a** left via `Edit > Copy to System`, and a
+#: text digest something outside this repository wrote mid-run.
+#:
+#: **The harvest raising on that was correct and is why this constant exists.** #163 built
+#: `precondition()` to refuse rather than pick a winner, and the first thing it refused on the new
+#: reference is the sharpest evidence for #185's own finding: the two launches leak an out-of-JVM
+#: channel into one another, one way, and nothing re-establishes the precondition between them. So
+#: the field is *named* here rather than silently dropped, and the fact it would have asserted is
+#: carried by `tools/cell_reproducibility.py`'s census and by `CAUSES`'s
+#: `a channel outside the JVM` -- both of which hold it as a measurement instead of an assumption.
+UNCONTROLLED = frozenset({"sysclip"})
+
+#: The mechanisms, each with the fix its cause implies. Keyed by a census entry's `cause`.
+#:
+#: **TWO OF THE ORIGINAL THREE ARE RETIRED, AND THAT IS #185's RESULT.** `the singleton dialog`
+#: named eight rows and `the static preference cache` named one; the re-take fixed all nine, so
+#: neither cause has a row and both are gone from here rather than kept as history -- `SETTLED`
+#: below is where the history lives, and it is checked. What remains is the one mechanism that was
+#: never about run order plus the two the re-take exposed by removing the confound that hid them.
 CAUSES = {
-    "the singleton dialog":
-        "`closeEverything` tests `w instanceof PlugInFrame` (command_effects.js:1311) and these "
-        "classes extend `PlugInDialog extends java.awt.Dialog` (PlugInDialog.java:9), so they are "
-        "disposed without ij1's `close()` -- the only writer of `instance = null`. FIX: one "
-        "branch, "
-        "calling the class's own `close()`. Needs no knowledge of any plugin's statics.",
-    "the static preference cache":
-        "`restorePrefs` restores the preference *map* and not ij1's static copies of it "
-        "(command-effects-env.tsv says so). FIX: none that is bounded -- there is no general way "
-        "to reset every plugin's cached copy of a preference.",
     "the dismisser's poll":
         "the dismisser sweeps every 120 ms (command_effects.js:696-701), so a dialog opened and "
-        "closed inside one interval is seen on one pass and not the other. FIX: not a run-order "
-        "problem at all; the `dlg` pseudo-field is a sample, not a state.",
+        "closed inside one interval is seen on one launch and not the other. FIX: not a run-order "
+        "problem at all -- the `dlg` pseudo-field is a sample, not a state, which is what the "
+        "original entry predicted and what the two re-take runs then demonstrated: "
+        "`Color Balance...` corrected on the first run and did not on the second, with nothing "
+        "changed in between.",
+    "a channel outside the JVM":
+        "the two launches run one after the other on one desktop and nothing re-establishes the "
+        "precondition between them, so anything that outlives a JVM carries launch a's leavings "
+        "into launch b -- one way only, because a can never see b. Measured on the OS clipboard: "
+        "launch b's `System Clipboard` opened the image launch a's `Copy to System` had just left, "
+        "and the harvest in this module raised on the same field before any tier was read. FIX: "
+        "the precondition must NORMALISE the channels it cannot clear, which costs another "
+        "re-take. `UNCONTROLLED` above is the interim admission.",
+}
+
+#: What the re-take settled, and this is a **regression guard rather than a memorial**. Each of
+#: these read `specimen-dependent` on a tier the specimens did not license, under the old
+#: one-JVM reference; each reads a licensed tier now. `findings()` fires if one comes back, which
+#: is the only way to notice that the `PlugInDialog` branch or the two-launch structure regressed.
+#: A dict that nothing checks would be decoration, which is the trap #163's own mutation pass
+#: caught in this file once already.
+SETTLED = {
+    "Brightness/Contrast...": "the singleton dialog; now invariant",
+    "Window/Level...": "the singleton dialog; now invariant",
+    "New Hyperstack...": "the singleton dialog; now invariant, and it is the one row whose "
+                         "corrected tier was independently measured first -- "
+                         "`recorded-defaults.tsv` re-tiered it `invariant` and the reference "
+                         "now agrees",
+    "Channels Tool...": "read as the singleton dialog and measured as the dismisser's poll; "
+                        "now invariant",
+    "Color Picker...": "read as the singleton dialog and measured as the dismisser's poll; "
+                       "now invariant",
+    "Threshold...": "the singleton dialog, with `img.thr` as a residual the union re-admitted; "
+                    "now invariant, and its verdict moved twice on the way -- #163 called it "
+                    "unlicensed, the first re-take run called the tier standing, and the second "
+                    "licensed it",
+    "Measure...": "the dismisser's poll did not recur; now invariant",
+    "Point Tool...": "the static preference cache; now invariant, which is the row #163 priced "
+                     "as having no bounded fix and which one specimen per launch fixed anyway",
+    "Make Composite": "the tier always stood; its cell no longer carries the Channels singleton",
 }
 
 #: Every row of the committed reference whose measured tier is not licensed by the specimens, with
 #: the mechanism and what it costs. `stands` marks the row whose tier is *right* and whose cell
-#: nonetheless carries a first-invocation term a transcription would try to reproduce.
+#: nonetheless carries a term a transcription would try to reproduce.
 #:
-#: #155 named the first four, and it named them because its re-drive's scope was 92 of the 424 rows.
-#: The other five sit outside that scope, which is the whole of why the number was four.
+#: **TEN ROWS BEFORE #185's RE-TAKE AND TWO AFTER, AND ONLY ONE OF THE TWO IS AN OLD ONE.** Nine of
+#: the ten came out licensed and are in `SETTLED`, where a regression brings them back. What is left
+#: is one row that is *flaky* rather than wrong, and one that arrived -- an asymmetry between the two
+#: **launches**, which is a confound the old reference could not have had and which the re-take
+#: installed in exchange for the one it removed.
 KNOWN = {
-    "Point Tool...": {
-        "cause": "the static preference cache",
-        "why": "creates `.point.size` and `.point.type` on its first invocation; on the second its "
-               "own statics already hold what the dialog would set, so the delta is empty.",
-        "stands": False,
-    },
-    "Brightness/Contrast...": {
-        "cause": "the singleton dialog",
-        "why": "opens the B&C mode of `ContrastAdjuster`; the second invocation finds "
-               "`instance` set with the same title and returns at `:83-84`.",
-        "stands": False,
-    },
-    "Window/Level...": {
-        "cause": "the singleton dialog",
-        "why": "as `Brightness/Contrast...`, in the W&L mode. It opens at all only because the "
-               "`!getTitle().equals(...)` arm closes the stale B&C instance first (`:78-82`).",
-        "stands": False,
-    },
     "Color Balance...": {
-        "cause": "the singleton dialog",
-        "why": "as `Window/Level...`, in the Color mode -- the third mode of one singleton.",
-        "stands": False,
-    },
-    "Threshold...": {
-        "cause": "the singleton dialog",
-        "why": "`ThresholdAdjuster` is a `PlugInDialog` too, and its cell leaks `img.thr` the same "
-               "way: pass a clears the threshold, pass b never runs, and the union then reads each "
-               "specimen's own precondition. Outside #155's 92-row scope.",
-        "stands": False,
-    },
-    "Channels Tool...": {
-        "cause": "the singleton dialog",
-        "why": "`Channels` guards in its *constructor* (`:54-56`), so a second `new Channels()` "
-               "returns a dialog that is never shown or registered. Outside #155's scope.",
-        "stands": False,
-    },
-    "Color Picker...": {
-        "cause": "the singleton dialog",
-        "why": "`ColorPicker` is a `PlugInDialog`. Outside #155's scope.",
-        "stands": False,
-    },
-    "New Hyperstack...": {
-        "cause": "the singleton dialog",
-        "why": "opens the Channels tool as a side effect, so its `wins` and `dlg` terms are that "
-               "singleton and everything else in the two cells agrees exactly. **The committed "
-               "re-drive already re-tiers this row `invariant`** "
-               "(`docs/wayfinder/recorded-defaults.tsv`), which is the one measured confirmation "
-               "this module has and it was sitting unread.",
-        "stands": False,
-    },
-    "Measure...": {
         "cause": "the dismisser's poll",
-        "why": "both passes threw the same `Macro canceled` and only pass a's "
-               "`JDialog[Choose a Folder]` was caught by the 120 ms sweep. Outside #155's scope.",
+        "why": "the third mode of the `ContrastAdjuster` singleton, and the only row of #163's "
+               "census the re-take did not settle -- because it is not stable enough to settle. "
+               "The first of the two re-take runs licensed it and the second did not, with nothing "
+               "changed between them: the only field the launches disagree on is `dlg`, and "
+               "whether a 120 ms sweep catches a dialog is a coin. So this entry is evidence that "
+               "the poll is a *sample*, which is what the cause said it was.",
         "stands": False,
     },
-    "Make Composite": {
-        "cause": "the singleton dialog",
-        "why": "genuinely specimen-dependent -- the composite conversion moves the display range "
-               "on the 16-bit specimen and not the 8-bit one -- and its cell *also* carries the "
-               "Channels singleton. The tier stands, the cell is dirty. Outside #155's scope.",
+    "System Clipboard": {
+        "cause": "a channel outside the JVM",
+        "why": "launch a found text on the OS clipboard and opened an empty Clipboard window; "
+               "launch b found the 16x16 image launch a's `Copy to System` had left and opened "
+               "it. So the two halves differ by a whole image and the tier stands over a cell "
+               "that is a reading of the desktop. The old reference read `invariant` because both "
+               "passes saw the same stale image -- one wrong tier traded for another, in the "
+               "opposite direction. #156's own row, and `UNCONTROLLED` is the same finding "
+               "arriving through the precondition harvest instead of through a tier.",
         "stands": True,
     },
 }
@@ -320,11 +364,15 @@ def precondition(rows):
                 continue
             if row["obs_" + which] == "-":
                 for key, value in fields(row["after_" + which]).items():
+                    if key in UNCONTROLLED:
+                        continue
                     seen[which][key][value] += 1
                 continue
             for part in _guard(row["obs_" + which]).split("; "):
                 key, _, value = part.partition("=")
-                if key in PSEUDO or key == "prefs" or ">" not in value:
+                if key in PSEUDO or key == "prefs" or key in UNCONTROLLED:
+                    continue
+                if ">" not in value:
                     continue
                 seen[which][key][_unguard(value.partition(">")[0])] += 1
     out = {}
@@ -337,14 +385,19 @@ def precondition(rows):
         # `afterSide` writes the *delta*, and no delta is `-`; `obs` writes the digest pair. Two
         # vocabularies for one field, so this one is spelled rather than harvested.
         out[which]["prefs"] = "-"
+        # Spelled, not harvested, and for a different reason from `prefs`: the harness does not own
+        # the value. `UNCONTROLLED` says which field and why.
+        for key in sorted(UNCONTROLLED):
+            out[which][key] = "<not ours to hold still>"
     return out, {w: {k: sum(c.values()) for k, c in seen[w].items()} for w in ("a", "b")}
 
 
 def a_side_extra(key, va, vb):
     """Does the *first* invocation hold a window, key or dialog the second does not?
 
-    The direction is the discrimination: pass a is the first invocation, so an extra window on the
-    a side is one the first invocation created and the second found already open. An extra on the
+    The direction is the discrimination, and since #185 what it discriminates is an asymmetry
+    between the two *launches* rather than between a first and a second invocation -- see the
+    module docstring. The test is unchanged; its warrant is not. An extra on the
     b side cannot be that -- it is `Salt and Pepper`'s error Log, which the specimen earned.
 
     **The `STRUCTURAL` test is here and nowhere else, on purpose.** It was duplicated in `classify`,
@@ -374,7 +427,7 @@ class Verdict:
     klass: str
     tier: str
     differ: tuple
-    first_invocation: tuple
+    a_only: tuple
     residual: tuple
     #: The differing fields whose value, on the pass that moved nothing, is that specimen's own
     #: precondition. This is the union hole made per-row and legible instead of argued in prose --
@@ -388,10 +441,10 @@ class Verdict:
     def licensed(self):
         """Is the `specimen-dependent` tier licensed by the specimens?
 
-        False when at least one differing term is a first-invocation one and nothing else the two
+        False when at least one differing term is an `a_only` one and nothing else the two
         passes disagree on is evidence about the specimens.
         """
-        return not (self.first_invocation and not self.residual)
+        return not (self.a_only and not self.residual)
 
 
 def classify(row, pre):
@@ -403,7 +456,7 @@ def classify(row, pre):
     # every after-value it reports is the precondition's, and a disagreement it takes part in is the
     # two specimens' own preconditions rather than two effects -- which is the hole the union opens
     # (see the docstring). Where both passes moved something, every differing term that is not a
-    # first-invocation one is a real effect difference and the tier stands.
+    # `a_only` one is a real effect difference and the tier stands.
     inert = row["obs_a"] == "-" or row["obs_b"] == "-"
     rest = () if inert else tuple(k for k in differ if k not in first)
     # The harvested precondition earns its keep here: name the differing fields whose value on the
@@ -442,8 +495,8 @@ class Audit:
 
     @property
     def contaminated_cell(self):
-        """Rows whose tier stands and whose *cell* still carries a first-invocation term."""
-        return tuple(v for v in self.verdicts if v.licensed and v.first_invocation)
+        """Rows whose tier stands and whose *cell* still carries an `a_only` term."""
+        return tuple(v for v in self.verdicts if v.licensed and v.a_only)
 
     @property
     def flagged(self):
@@ -462,15 +515,33 @@ def findings(a):
     """Everything `--check` fails on. Both directions: a new row, and a census entry gone stale."""
     out = []
     flagged = a.flagged
-    for label in sorted(set(flagged) - set(KNOWN)):
+    # `SETTLED` is subtracted here so a regressed row produces ONE finding and the specific one.
+    # Reporting it as a row nobody has named would be false -- it is named, in the dict that says
+    # the re-take licensed it -- and two findings for one condition is what makes a --check report
+    # unreadable.
+    for label in sorted(set(flagged) - set(KNOWN) - set(SETTLED)):
         v = flagged[label]
         out.append(f"NEW UNLICENSED TIER: {label!r} ({v.klass}) is tiered {v.tier} and disagrees "
-                   f"only on {list(v.first_invocation)}, which only a first invocation can make. "
+                   f"only on {list(v.a_only)}, which one launch saw and the other did not. "
                    f"Add it to KNOWN with its cause, or the reference has changed.")
     for label in sorted(set(KNOWN) - set(flagged)):
         out.append(f"DEAD CENSUS ENTRY: KNOWN names {label!r} and the reference no longer reads "
                    f"that way. If the reference was re-taken this is the win -- delete the entry "
                    f"and the sentence that quotes it.")
+    # The regression guard, and the reason `SETTLED` is not a memorial. Each of these was
+    # unlicensed under the one-JVM reference and licensed after #185's re-take. One coming back
+    # means the fix regressed -- the `PlugInDialog` branch reverted, or a launch driving both
+    # specimens again -- and that is a different finding from a row nobody has seen before, so it
+    # gets its own line rather than arriving as a NEW UNLICENSED TIER.
+    for label in sorted(set(SETTLED) & set(flagged)):
+        out.append(f"SETTLED ROW IS BACK: {label!r} was licensed by #185's re-take "
+                   f"({SETTLED[label]}) and reads unlicensed again. The two-launch structure or "
+                   f"the `PlugInDialog` branch has regressed; do not add it to KNOWN without "
+                   f"saying which.")
+    overlap = sorted(set(SETTLED) & set(KNOWN))
+    if overlap:
+        out.append(f"SETTLED AND KNOWN BOTH NAME {overlap}: a row is either settled or a live "
+                   f"census entry and cannot be both.")
     for label in sorted(set(KNOWN) & set(flagged)):
         want, got = KNOWN[label], flagged[label]
         if want["cause"] not in CAUSES:
@@ -489,7 +560,7 @@ def report(a, verbose=False):
           f"{len(a.verdicts)} of them tiered specimen-dependent")
     print(f"  {len(a.unlicensed)} tier(s) not licensed by the specimens")
     print(f"  {len(a.contaminated_cell)} tier(s) that stand over a cell carrying a "
-          f"first-invocation term")
+          f"term only one launch saw")
     print()
     for v in a.unlicensed + a.contaminated_cell:
         known = KNOWN.get(v.label)
@@ -497,7 +568,7 @@ def report(a, verbose=False):
         print(f"  {v.label!r}")
         print(f"      {v.klass}  --  {cause}")
         print(f"      disagrees on {list(v.differ)}")
-        print(f"      first invocation {list(v.first_invocation)}"
+        print(f"      seen only on launch a {list(v.a_only)}"
               f"   residual {list(v.residual)}")
         if v.precondition_terms:
             print(f"      and {list(v.precondition_terms)} differ(s) only because the inert pass "
@@ -522,8 +593,11 @@ def report(a, verbose=False):
         print(f"      {', '.join(repr(r) for r in rows)}")
     print()
     print("what this cannot see: a row whose first-invocation effect an EARLIER row had already")
-    print("spent reads invariant, because both its passes then agree. One invocation order is one")
-    print("reading. #185.")
+    print("spent reads invariant, because both launches then agree. One invocation order is one")
+    print("reading, and #185's re-take made the order symmetric rather than removing it.")
+    print("and what it can no longer tell you: an `a_only` term used to mean a first invocation,")
+    print("because pass a was one. Both launches are first invocations now, so it means an")
+    print("asymmetry between them -- read CAUSES for the three things that can be.")
     if verbose:
         print()
         for which in ("a", "b"):
@@ -541,7 +615,16 @@ def main(argv=None):
     ap.add_argument("--verbose", action="store_true",
                     help="also print the harvested precondition, per specimen")
     args = ap.parse_args(argv)
-    a = audit()
+    try:
+        a = audit()
+    except AssertionError as exc:
+        # The harvest is an oracle, so its refusal is a *result*. A traceback would read as the
+        # tool being broken when what it has found is that the reference is inconsistent.
+        print("REFUSING: the reference's own precondition reads two ways.")
+        print(f"  {exc}")
+        print("Two readings of one field mean the harness did not hold it still. Either name the "
+              "field in UNCONTROLLED with the reason, or find what moved it.")
+        return 1
     bad = findings(a)
     if args.check:
         for line in bad:

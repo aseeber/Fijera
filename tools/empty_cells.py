@@ -29,6 +29,12 @@ telling them apart took reading `SimpleCommands:65-68` against `:109`. So no que
 committed TSVs can produce the `kind` column, and `--check` says so out loud rather than
 letting a green check read as a verified ruling.
 
+#185's re-take filled `Fonts...`' cell, so that particular pair is no longer in the population --
+and the claim is stronger without it. **78 rows share the cell `-` on both specimens and it
+carries five different kinds**, so the ambiguity is the rule rather than an anecdote, and
+`tests/test_empty_cells.py` now *derives* an ambiguous cell instead of naming two rows. A named
+example is one edit from vanishing; the claim was never about those two rows.
+
 WHAT `--check` ASSERTS, AND WHAT IT CANNOT
 ==========================================
 It asserts **presence, vocabulary and population** — three things a query *can* settle:
@@ -99,7 +105,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "46ee4bb547dd716d93ce019228fd3ab2e43c2a8c853956748a55ef238fafef07"
+DIGEST = "c7711f5fd632988a60c5e4b577ba8ac8afc813198a53eb294845a4718d35b868"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -165,6 +171,38 @@ COLUMNS = (
 #: survived are here with what the refutation pass changed noted in `why` where it changed
 #: anything.
 RULINGS: dict[str, tuple[str, str, str, str, str]] = {
+    "Fonts...": (
+        "run-order artefact",
+        "a first invocation differs from a later one",
+        "SimpleCommands.java:64-69; NonBlockingGenericDialog.java:22-31",
+        "#156. The snapshot must wait on work the row spawned — join the started thread, or settle "
+        "until WindowManager's non-image window count stops changing — and then record "
+        "wins=Results>Results|Fonts. The re-driven round must first null ij.plugin.Text's static gd "
+        "(Text.java:13, :24), or the second pass measures the gd.toFront() arm...",
+        "SimpleCommands:68 starts a Thread and returns (the row cost 6 ms and 1 ms), and that thread "
+        "is not named Run$_*, so Macro.getOptions() is null on it and Text.java:49's "
+        "newNonBlockingDialog really puts a window up — after enumerating every system font family "
+        "(Text.java:50). wins is the key that would have moved and it can (Interactive Interpreter... "
+        "records wins=Results>Results|Interactive Interpreter), but the window only... [#148's "
+        "refutation pass moved this from `instrument gap`: Lens B: kind 2 fits and precedes 4. The "
+        "cell the ruling proposes to build ALREADY EXISTS, measured: build/cef/run2-prefsdrift.tsv "
+        "records this row as obs_a='-' and obs_b='wins=Results>Results|Fonts' (2/1 ms) — the exact "
+        "string the discharge asks for, and on...]",
+    ),   # SimpleCommands fonts
+    "Cache Sample Images ": (
+        "instrument gap",
+        "outside the JVM",
+        "URLOpener.java:28-29,152-183 (dir at :156, write at :169-175); PluginInstaller.java:169-186",
+        "#156 â€” this row must join the NO INSTRUMENT population the reference published as 12: "
+        "instrument the sample cache (per-file name, length and digest of "
+        "IJ.getDirectory(\"imagej\")+\"samples\" before and after, plus the getSampleImageNames() list at "
+        ":185-204) and re-drive. Until that exists the OK/`-` cell overstates what was seen...",
+        "cacheSampleImages downloads every File>Open Samples entry and writes each one under "
+        "IJ.getDirectory(\"imagej\")+\"samples\" (:156, :173-175) â€” 5870 ms and 5270 ms of real network "
+        "and disk work. `files` is the only key that could have shown it and it lists just the "
+        "harness's working directory W, not the Fiji install; the per-image counter goes to the "
+        "status bar (:167) and the byte counter to the progress bar...",
+    ),   # URLOpener cache
     "Text Window": (
         "instrument gap",
         "unwatched subsystem",
@@ -183,20 +221,6 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "pass: Lens A. `wins`/`nwin` are fed by nonImageList.add in WindowManager.java:294-301, and "
         "an Editor registers itself there from its CONSTRUCTOR...]",
     ),   # NewPlugin text
-    "Cache Sample Images ": (
-        "instrument gap",
-        "outside the JVM",
-        "URLOpener.java:28-29,152-183 (dir at :156, write at :169-175); PluginInstaller.java:169-186",
-        "#156 — this row must join the NO INSTRUMENT population the reference published as 12: "
-        "instrument the sample cache (per-file name, length and digest of "
-        "IJ.getDirectory(\"imagej\")+\"samples\" before and after, plus the getSampleImageNames() list at "
-        ":185-204) and re-drive. Until that exists the OK/`-` cell overstates what was seen...",
-        "cacheSampleImages downloads every File>Open Samples entry and writes each one under "
-        "IJ.getDirectory(\"imagej\")+\"samples\" (:156, :173-175) — 5870 ms and 5270 ms of real network "
-        "and disk work. `files` is the only key that could have shown it and it lists just the "
-        "harness's working directory W, not the Fiji install; the per-image counter goes to the "
-        "status bar (:167) and the byte counter to the progress bar...",
-    ),   # URLOpener cache
     "Image": (
         "instrument gap",
         "outside the JVM",
@@ -277,18 +301,6 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "watched dlg term would have carried the IJ.error dialog if the folder were missing or "
         "Desktop.open threw; it is empty, so the substantive work happened entirely outside the JVM.",
     ),   # SimpleCommands showdirTemp
-    "Home": (
-        "instrument gap",
-        "outside the JVM",
-        "SimpleCommands.java:55-56, IJ.java:1878-1879, SimpleCommands.java:254-257",
-        "#156 ANSWERED IT AND REFUSED THE CAPTURE: a SecurityManager sees checkExec(cmd=rundll32) and AWTPermission showWindowWithoutWarningBanner, so the JVM's only hook names the door and never the destination, and a process census misses Desktop.open on an already-open folder entirely. This row closes on IJ.getDir(\"home\"); #158 asserts the same "
-        "argument vector in PyFiji's launcher without opening a window. Record the kind in "
-        "tools/empty_cells.py rather than leaving the cell blank.",
-        "\"home\" returns System.getProperty(\"user.home\") (IJ.java:1878-1879), which exists, so "
-        "Desktop.open (:257) opens the user's home folder in Explorer. No watched key spans a child "
-        "process; dlg and log, the two keys the error and debug arms would have moved (:230, :235, "
-        ":239, :262), both stayed put.",
-    ),   # SimpleCommands showdirHome
     "Page Setup...": (
         "instrument gap",
         "unwatched subsystem",
@@ -346,21 +358,6 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "ImagePlus(\"Clipboard\", ip.crop())` at :2910-2911 rebuilds a byte-identical clipboard and the "
         "digest does not move. cut=false, so the fill+Undo.setup block at...",
     ),   # Clipboard copy
-    "Copy to System": (
-        "instrument gap",
-        "outside the JVM",
-        "Clipboard.java:106; Clipboard.java:157-172",
-        "Build the 42nd key: digest "
-        "`Toolkit.getDefaultToolkit().getSystemClipboard().getContents(null)` — the flavor list plus "
-        "imageFlavor width/height/pixels — snapshot it before and after, and re-drive this row on "
-        "both specimens. The key must also separate success from failure, because `catch (Throwable "
-        "t) {}` at :107 swallows...",
-        "The row's whole effect is `clipboard.setContents(this, null)` at :106 — the OS clipboard's "
-        "owner and rendered contents change (on Windows AWT pulls imageFlavor eagerly, running the "
-        "crop at :167 and the flatten at :171) — and the system clipboard is not one of the 41 keys, "
-        "so nothing in-JVM moves; 15 ms on both specimens against 1 ms for `Copy` is the native round "
-        "trip. Indirect corroboration that the work really happens: the...",
-    ),   # Clipboard scopy
     "Paste": (
         "identity arm",
         "wrote back what was there",
@@ -494,24 +491,6 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "Prefs.openDicomsAsFloat is never loaded from preferences at all (Prefs.java:122 — only "
         "Options.java:217 writes it, only DICOM.java:116 reads it); and #155's...",
     ),   # Options dicom
-    "Fonts...": (
-        "run-order artefact",
-        "a first invocation differs from a later one",
-        "SimpleCommands.java:64-69; NonBlockingGenericDialog.java:22-31",
-        "#156. The snapshot must wait on work the row spawned — join the started thread, or settle "
-        "until WindowManager's non-image window count stops changing — and then record "
-        "wins=Results>Results|Fonts. The re-driven round must first null ij.plugin.Text's static gd "
-        "(Text.java:13, :24), or the second pass measures the gd.toFront() arm...",
-        "SimpleCommands:68 starts a Thread and returns (the row cost 6 ms and 1 ms), and that thread "
-        "is not named Run$_*, so Macro.getOptions() is null on it and Text.java:49's "
-        "newNonBlockingDialog really puts a window up — after enumerating every system font family "
-        "(Text.java:50). wins is the key that would have moved and it can (Interactive Interpreter... "
-        "records wins=Results>Results|Interactive Interpreter), but the window only... [#148's "
-        "refutation pass moved this from `instrument gap`: Lens B: kind 2 fits and precedes 4. The "
-        "cell the ruling proposes to build ALREADY EXISTS, measured: build/cef/run2-prefsdrift.tsv "
-        "records this row as obs_a='-' and obs_b='wins=Results>Results|Fonts' (2/1 ms) — the exact "
-        "string the discharge asks for, and on...]",
-    ),   # SimpleCommands fonts
     "Line Width...": (
         "identity arm",
         "wrote back what was there",
@@ -1397,16 +1376,52 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
 
 # ---------------------------------------------------------------- the population, as a query
 
+#: Rows whose cell **stopped being empty**, and whether that was a fix. #185 re-took the effect
+#: reference one specimen per launch and the population went 81 to 78: three cells filled, none
+#: emptied. The pin above was written so that would fail loudly, and it did.
+#:
+#: Kept as a record rather than deleted, and **checked**, because "the cell filled" and "the row
+#: is now measured" are different claims and only one of them is good news. `check()` asserts each
+#: of these is absent from the population and that the reference's cell for it is really non-empty,
+#: so a row cannot quietly come back and a ruling cannot be retired for a row still owed one.
+LEFT = {
+    "Copy to System": (
+        "DISCHARGED. The ruling prescribed a system-clipboard key plus a re-drive on both "
+        "specimens, and the re-take is that re-drive: `sysclip=text:df8a414f>image:16x16:3cbc0a77` "
+        "on launch a and `>ef51ed10` on launch b. The cell was empty because the OS clipboard "
+        "already held what the row was about to write, so the write moved nothing -- an empty cell "
+        "for the wrong reason, which is the shape map #140's fog patch names. #156 derived both "
+        "digests from source before either was measured and both are now measured."
+    ),
+    "Home": (
+        "NOT A FIX, and it is the census's own instance. The cell filled with "
+        "`sysclip=text:404dd7b1>ERR:IllegalStateException`: reading the Windows clipboard lost a "
+        "race with whatever else held it, so a row whose whole point is that its effect leaves the "
+        "JVM acquired an observable that is a reading of the desktop. "
+        "`cell_reproducibility.CENSUS` classes it `a channel outside the JVM` -- the same channel "
+        "as `Copy to System` above, arriving through a different door. The `instrument gap` this "
+        "row's ruling named is untouched."
+    ),
+}
+
 #: The row count `population()` must return. Pinned so a re-run of the effect reference that
 #: emptied a cell, or filled one, fails loudly rather than widening or narrowing the table in
 #: silence — which is exactly the failure `CONTEXT.md`'s ninety-fourth caution describes.
-POPULATION = 81
+POPULATION = 79
 
 #: The population's own split by the reference's `outcome` column. Three numbers rather than one
 #: because they have three different owners: `OK` is #148's, `NO INSTRUMENT` is
 #: [#156](https://github.com/aseeber/PyFiji/issues/156)'s, and `NOT RUN` is the harness's own
 #: exclusion list. A row moving between them is a finding, not a rounding.
-OUTCOMES: dict[str, int] = {"OK": 65, "NO INSTRUMENT": 12, "NOT RUN": 4}
+#: **#185 added a fourth bucket, and it is the interesting one.** The re-take left four rows'
+#: cells exactly as empty as they were and moved their *outcome* from `OK` to `TIMED OUT`: the
+#: `GelAnalyzer` family, whose modal `IJ.showMessage` the dismisser cannot see, so the command
+#: thread blocks for the full per-command timeout and returns having changed nothing. `OK` with an
+#: empty cell claims *the command did nothing*; `TIMED OUT` with an empty cell says *the instrument
+#: could not measure it*, which is a better-labelled unknown rather than a regression -- and ADR
+#: 0014 already named these four rows as its blind spot. They keep no tier, because `TIMED OUT` is
+#: not a measured outcome.
+OUTCOMES: dict[str, int] = {"OK": 63, "NO INSTRUMENT": 11, "NOT RUN": 4, "TIMED OUT": 1}
 
 #: Every ij1-backed leaf the inventory holds. Pinned because `check_every_row_is_measured`'s
 #: claim is *"nothing ij1 backs is unmeasured"*, and that claim is only as good as the
@@ -1586,6 +1601,25 @@ def check(quiet: bool = False) -> int:
     labels = {r["label"] for r in pop}
     for label in sorted(labels - set(RULINGS)):
         findings.append(f"no ruling for {label!r}, whose cell is empty on both specimens")
+    # `LEFT` is where a retired ruling goes, and it is checked in both directions: a row that has
+    # left must really be out of the population and must really have a non-empty cell, or the
+    # retirement is a deletion dressed as a finding.
+    effects_by_label = {r["label"]: r for r in _read_tsv(EFFECTS)}
+    for label, why in sorted(LEFT.items()):
+        if label in labels:
+            findings.append(f"LEFT names {label!r} and it is back in the population; its cell is "
+                            f"empty on both specimens again, so the retirement was wrong")
+        row = effects_by_label.get(label)
+        if row is None:
+            findings.append(f"LEFT names {label!r}, which the reference no longer holds at all")
+        elif row["after_a"] in ("-", "") and row["after_b"] in ("-", ""):
+            findings.append(f"LEFT names {label!r} as having filled and both its cells are empty")
+        if label in RULINGS:
+            findings.append(f"{label!r} is in LEFT and still has a ruling; retire one of them")
+        if not why.startswith(("DISCHARGED", "NOT A FIX")):
+            findings.append(f"LEFT's reason for {label!r} says neither DISCHARGED nor NOT A FIX, "
+                            f"and the whole point of the record is which of the two it was")
+
     for label in sorted(set(RULINGS) - labels):
         findings.append(f"RULINGS names {label!r}, which is not in the population -- either its "
                         f"cell has stopped being empty (delete the ruling and say so) or the "
@@ -1623,8 +1657,8 @@ def check(quiet: bool = False) -> int:
         print(f"\n{len(hard)} finding(s)")
         print("checked presence, vocabulary and population. NOT checked, and not checkable by "
               "any query: whether a kind is *right*.")
-        print("#147 measured why -- `Fonts...` and `Rename...` have identical cells and "
-              "different kinds.")
+        print("#147 measured why -- 78 rows share the cell `-`/`-` and it carries five "
+              "different kinds, so no query over the cell can produce the column.")
     return 1 if hard else 0
 
 
