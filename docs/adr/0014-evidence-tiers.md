@@ -1119,3 +1119,56 @@ dismissed* that dialog once. The same dialog, once caught and once not.
 reasons**, all of them properties of the row rather than of this change:
 `tools/cell_reproducibility.py` names them and holds 18 rows. A build ticket asserting one of those
 cells is asserting a coin flip, and the instrument is what says which cells those are.
+
+## The derived reach table does not exist, and the ranking question is closed (#166)
+
+The #150 addendum above ruled the 38-mechanism table a **sketch** and left
+[#166](https://github.com/aseeber/PyFiji/issues/166) owning *"the derived table that would make the
+ranking a query"*. #166 built six readings of that question and the answer is that **there is no
+such table**: reachability over ij1 is a *constant function*.
+
+**The measurement, in three numbers over the same 422 rows and the same seven mechanisms.** A
+transitive class-level closure rules out **zero** rows for every one of the seven. A per-method call
+graph rules out **one**. The same graph with per-statement guards on the row's own argument rules out
+**two**. The cause is one fact about ij1: 352 classes hold a single strongly-connected component of
+**288** with `ij.IJ` inside it, so the closure of almost any class is almost the whole tree.
+
+**And the reading that appears to discriminate is measuring itself.** An earlier draft of the same
+walk — before it grew constructor spans, one-line method bodies and inherited entry methods — ruled
+out up to 55 rows of 422 and looked like a working instrument. Adding those three took it to two. So:
+
+> **A static walk's apparent discrimination is a measure of its own incompleteness, not of the
+> program's structure.** A reachability table that *does* separate the mechanisms is evidence about
+> the tool.
+
+That is kept as a column (`partial`) rather than a sentence, and asserted as an inequality, so it
+cannot go stale into a claim nobody re-derives. `CONTEXT.md`'s hundred-and-twelfth caution.
+
+**What replaces the table, and it is this record's own existing rule.** The landing rule and *"a
+mechanism's row count is measured inside that mechanism's own ticket before it is quoted anywhere"*
+already say where the gating answer lives. #166 adds only that the answer is **authored** there and
+cannot be derived anywhere — and that its *citation* can be: the `guarded` walk reproduces four of
+#150's five hand-written per-arm citations from source alone, `FileSaver.java:73` among them,
+character for character, on a row whose class names `SaveDialog` nowhere.
+
+**The fifth is why the verdict stays authored.** #150 read `ij.plugin.frame.ContrastAdjuster`'s three
+rows as reaching **zero** modal questions, because both sites are `case APPLY` — a button inside a
+window that has to exist first. Every reading reports a path at three hops, and `Edit ▸ Options ▸
+Reset... `, which genuinely is gated, sits at two. No depth cap separates them, because the site is
+guarded by **state** and a call graph cannot see state. `tools/mechanism_reach.py --check` asserts
+that disagreement, so a future walk that reproduces the zero turns the check red instead of quietly
+looking like progress.
+
+**So the ranking question is closed rather than answered, and the ticket queue is unaffected.** ADR
+0014's ticket unit was never the mechanism; `--pane mechanism`'s queue — mechanisms ranked by the
+rows that are transcribed and refuse *today* — remains the only ranking, its blind spot over the
+`NotBuilt` rows is **not** closable by derivation, and a mechanism ticket still pays for exactly one
+mechanism and still owes one green row. `docs/wayfinder/the-mechanism-reach.md`;
+`tools/mechanism_reach.py --witness "<label>"` is where a mechanism ticket's author starts.
+
+One question graduated rather than closed: the only reading that discriminates is the one that stops
+at PyFiji's own transcription boundary, and it is wrong because a transcribed method can still need
+the mechanism one call further down — `FileSaver.saveAsTiff` is transcribed and
+`FileSaver.getPath` is where `ij.io.SaveDialog` is met.
+[#193](https://github.com/aseeber/PyFiji/issues/193) owns that, and it is a question about the port
+rather than about ij1.

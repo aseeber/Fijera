@@ -3990,3 +3990,52 @@ Three things generalise, and the first is the cheap one.
   wrong over honest cells) for the third time. **When a derived column reads as an absence, check
   the join before believing the absence** — the fifteenth caution says the two absences are
   different facts, and a broken join manufactures the stronger one.
+
+**One hundred and twelfth: a static walk's apparent discrimination is a measure of its own
+incompleteness, not of the program's structure — so a reachability table that separates its subjects
+is evidence about the tool.**
+[#166](https://github.com/aseeber/PyFiji/issues/166). Map #140's 38-mechanism table ranked
+mechanisms by *rows gated*, #150 ruled that a sketch, and #166 was to build the query that would
+replace it. It built six readings of the same question over the same 422 rows and the same seven
+mechanisms, and the answer is that **there is nothing to rank**: a transitive class-level closure
+rules out **zero** rows for every mechanism, a per-method call graph rules out one, and the same
+graph with per-statement guards on the row's own argument rules out two. ij1's 352 classes hold a
+single strongly-connected component of **288** with `ij.IJ` inside it, so the closure of almost any
+class is almost the whole tree.
+
+**The lesson is not that number, it is the one beside it.** An earlier draft of the same walk had no
+constructor spans, no one-line method bodies and no inherited entry methods. It ruled out **up to 55
+rows of 422** and read like a working instrument. Adding those three — 147 constructors, 62 one-line
+bodies with a call in them, and the twelve `ij.plugin.frame.*` classes that declare no `run` — took
+it to **two**. The discrimination was the tool's blindness, measured and mistaken for a property of
+ij1. It is kept as a column (`partial`) and asserted as an inequality against the complete walk, so
+it cannot decay into a sentence nobody re-derives.
+
+Three things generalise past this instrument.
+
+* **The direction of an error decides whether it can be seen, and an incomplete walk fails in the
+  invisible direction.** A missing edge *narrows* reach, and a narrow answer looks like a finding —
+  *"these 55 rows are not gated"* — while a wide one looks like a failure. So the safe-looking
+  choice, "err towards fewer edges", is the one that manufactures results. `macro_fork`'s
+  `_SELF_CALL` docstring argues the opposite trade and is right for its own output; #190 is the
+  case where it was not.
+* **A tool that publishes what it could not resolve is robust to its own blind spots; one that
+  publishes a verdict is not.** Measured on the same three blind spots: `macro-fork.tsv`'s twelve
+  rows on entry-less classes land in `needs a reading`, `no fork site` and `refused` — never in a
+  wrong answer — because its `class-level:` basis is the honest bound and `needs a reading` is a
+  counted column. The same incompleteness that moved a boolean by 53 rows moves a basis by none.
+* **Where a walk stops must be a recorded decision, never an absence.** Twelve row-backing classes
+  declare no entry method the framework's signature matches and **eight** of them declare none at
+  all, inheriting `PlugInFrame.run`; seeding nothing for those made every mechanism read as
+  unreachable *for the wrong reason*, which looks exactly like an answer.
+  `docs/agents/measuring.md`'s rule — a filter in the walk becomes a silence in the output — is the
+  general form, and a boundary is a place the walk *stops*, not a place it goes blind: both barriers
+  in `mechanism_reach` record the node they refuse to expand.
+
+**And the thing that survived is worth the whole reading.** The verdict is not derivable — #150's
+authored **zero** for `ij.plugin.frame.ContrastAdjuster` cannot be reproduced at any granularity,
+because its sites sit behind `case APPLY` and a call graph cannot see state — but the **citation**
+is: the guarded walk reproduces four of #150's five hand-written per-arm citations from source
+alone, `FileSaver.java:73` among them, on a row whose class names `SaveDialog` nowhere. So the split
+#166 asked for was real and the halves were misnamed. **Derive the citation, author the verdict.**
+`docs/wayfinder/the-mechanism-reach.md`, ADR 0014's #166 addendum.
