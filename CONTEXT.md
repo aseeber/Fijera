@@ -3953,10 +3953,18 @@ strongest claim about a row's evidence, *"nobody has ever driven this"* — whil
 measured in the same file and two of the three had moved something. The other twelve took their
 class, argument and interface from the **other row of a label pair**: `Plugins ▸ Utilities ▸
 Search...` from `<popup> > Search...`, `Plugins ▸ New ▸ Plugin` from
-`Help ▸ Examples ▸ Java ▸ Plugin`, ten more like them. Every one was *right*, because both rows of
-all twelve pairs are the same command at two paths. So four fifths of the defect's population
-produced correct output, and the visible fifth was visible only because a popup label happens to
-differ from its command's.
+`Help ▸ Examples ▸ Java ▸ Plugin`, ten more like them. Every one was *right*. So four fifths of the
+defect's population produced correct output, and the visible fifth was visible only because a popup
+label happens to differ from its command's.
+
+**And they are two kinds of right.** Eight are a menu-bar row and its `<popup>` twin, genuinely one
+command at two paths. The other four agree because the *asset* made the same mistake:
+`command-inventory.tsv`'s `entry` is `Menus.getCommands().get(label)`, so
+`Help ▸ Examples ▸ Java ▸ Plugin` — whose action command is the filename `My_Plugin.java` and which
+has no table entry at all — carries `ij.plugin.NewPlugin("plugin")` borrowed off the other row's
+label. Two files, one defect, and the second one's agreement is what made the first one's look
+harmless. It also grows [#169](https://github.com/aseeber/PyFiji/issues/169)'s population from two
+rows to six.
 
 Three things generalise, and the first is the cheap one.
 
