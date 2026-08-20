@@ -1172,3 +1172,45 @@ the mechanism one call further down — `FileSaver.saveAsTiff` is transcribed an
 `FileSaver.getPath` is where `ij.io.SaveDialog` is met.
 [#193](https://github.com/aseeber/PyFiji/issues/193) owns that, and it is a question about the port
 rather than about ij1.
+
+## One mechanism name, two mechanisms — and the one the queue cannot see (#167)
+
+The #150 addendum above set the **landing rule**: a mechanism's row count is the rows that run
+the day it lands, and the gate is authored inside the mechanism's own ticket. #166 then closed
+the ranking question by measuring that no query can derive the gate. Both took the queue's
+*names* for granted. [#167](https://github.com/aseeber/PyFiji/issues/167) is about the names.
+
+**`--pane mechanism`'s *"a modal message box"* covers two classes, and only one of them is a
+mechanism.** `ij.gui.MessageDialog` — a raw modal `java.awt.Dialog` reached through
+`IJ.showMessage`, with no macro escape — is genuinely absent, and is the single row the queue
+counts. `IJ.showMessageWithCancel` is four lines over a `GenericDialog` PyFiji has had since
+#86 (`IJ.java:876-881`), and was **never in the queue at all**: it lived in three modules'
+docstrings as prose. Measured off ij1 under `jjs`, it answers **OK** under macro options with
+nothing shown — `docs/wayfinder/message-box.tsv`.
+
+So the landing rule is unchanged and its input was wrong in two directions at once. The queue
+under-counted by 29 rows' worth of exposure (rows on the 20 classes that call this one) and
+over-counted the mechanism's difficulty to zero minus one `java.awt.Canvas`.
+
+**The evidence-tier consequence is about what counts as a claim.** ADR 0014 has tiers for
+what a *cell* is evidence of, and #145's caution says a refusal is a claim nothing tests until
+a ticket pays it. #167 adds the tier below: **a prose absence is not a claim at all.** `claim_audit` reads every module and audits gaps that name something built; a gap that
+was never entered has nothing to audit, and the row runs. `Find Maxima...` took one arm of an
+unasked question for two tickets while every ratchet read green, and it was found by a hand
+sweep.
+
+Two rules follow, and neither needs a new tier:
+
+* **A mechanism name in `MECHANISM_NAMES` is a claim about a *class*, and a name that spans
+  two classes cannot be ranked.** `tools/mechanism_reach.py`'s `QUESTION_SITES` already holds
+  both sites separately, which is the vocabulary; whether the queue's name splits is
+  [#194](https://github.com/aseeber/PyFiji/issues/194).
+* **Where a refusal fires is a decision of the same kind as what it names.** `add_message`
+  refused a multi-line message at build time for a *height* that, under macro options, is
+  never computed — so the absence was correctly named and incorrectly placed, and it refused
+  all three of ij1's multi-line messages on the arm where ij1 shows nothing. Moved to
+  `layout`, above the measurer.
+
+The population question — how many other rows take an arm of an unasked question in silence —
+is [#195](https://github.com/aseeber/PyFiji/issues/195), and it is the first half of
+`CONTEXT.md`'s hundred-and-thirteenth caution.

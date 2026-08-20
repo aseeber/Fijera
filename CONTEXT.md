@@ -4039,3 +4039,51 @@ is: the guarded walk reproduces four of #150's five hand-written per-arm citatio
 alone, `FileSaver.java:73` among them, on a row whose class names `SaveDialog` nowhere. So the split
 #166 asked for was real and the halves were misnamed. **Derive the citation, author the verdict.**
 `docs/wayfinder/the-mechanism-reach.md`, ADR 0014's #166 addendum.
+
+**One hundred and thirteenth: an absence that never becomes a refusal is invisible to every
+ratchet, and a refusal placed where a value is stored refuses uses that never happen — so
+where an absence *fires* is as much a decision as what it names.**
+[#167](https://github.com/aseeber/PyFiji/issues/167). `IJ.showMessageWithCancel` was named as
+a missing mechanism in **three** modules' docstrings — *"a modal dialog with two buttons
+PyFiji has no equivalent of"* — and in none of them as a `MECHANISM_GAPS` entry. So
+`--pane mechanism` ranked *"a modal message box"* at **one** row, which is a different class
+(`ij.gui.MessageDialog`, via `IJ.showMessage`, and genuinely absent), while **29 of 422** rows
+sat on a class that calls this one. [#145](https://github.com/aseeber/PyFiji/issues/145)'s
+caution — *a refusal is a claim, and until a ticket tries to lift the row nothing tests it* —
+has a case *below* it — **a claim that is
+not even a refusal**, so `claim_audit` has nothing to audit and the queue has nothing to
+count. `Find Maxima...` ran the whole time, silently taking one arm of a question it never
+asked, and that is exactly why nothing noticed.
+
+Measured, the mechanism is four lines over a `GenericDialog` PyFiji has had since #86
+(`IJ.java:876-881`), and the residue is one `java.awt.Canvas`.
+
+**The second half is the sharper rule, and it is why the transcription did not land on the
+first try.** `add_message` refused a message containing a newline, because ij1 builds an
+`ij.gui.MultiLineLabel` for one and its height is not the peer's. True — and the refusal was
+in the wrong place. It fired where the **text is stored**, and the thing missing is a
+**height**; under macro options `showDialog` disposes at `GenericDialog.java:1509-1512`,
+before the buttons and before `layout`, so nothing is ever measured. All three of ij1's
+multi-line messages were therefore refused on the arm where ij1 shows nothing at all. Moved
+to the first line of `layout` — above the measurer, since the component is missing whether or
+not a toolkit is installed — and the same absence now refuses exactly the uses that need it.
+
+Three things generalise.
+
+* **Refuse where the absence bites, not where its input arrives.** A refusal at the input
+  boundary is cheap to write and over-broad by construction: it cannot see which callers
+  will reach the missing part. This is the hundred-and-twelfth caution's *"where a walk stops
+  must be a recorded decision"* on a different surface — where a refusal stops is a decision
+  too, and putting it early is the version that looks safe.
+* **A prose absence and a raised refusal are not the same artefact, and only one of them is
+  measured.** The habit that follows: an absence named in a docstring owes either a raise
+  that cites it or a sentence saying which arm the code takes instead. `maximum_finder` had
+  the sentence and the sentence was wrong about its own reason, which is the failure mode a
+  raise does not have.
+* **A mechanism *name* can cover two mechanisms.** *"A modal message box"* is `MessageDialog`
+  and `showMessageWithCancel`, one absent and one four lines long, and the queue's ranking
+  cannot tell them apart. `tools/mechanism_reach.py` already holds them as two sites of one
+  name, which is the vocabulary the split needs and the reason the split is cheap.
+
+`docs/wayfinder/the-message-box.md`, `docs/wayfinder/message-box.tsv`, ADR 0014's #167
+addendum.

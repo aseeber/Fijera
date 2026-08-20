@@ -41,6 +41,10 @@ from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
 
 REFERENCE = ROOT / "docs" / "wayfinder" / "pfr-reference.tsv"
 TRACE = ROOT / "docs" / "wayfinder" / "pfr-trace.tsv"
+#: `tools/message_box_reference.js`, #167. Its own file rather than a group in the one
+#: above, because it is a different instrument: no Fiji launch, `jjs` with the jar on the
+#: classpath, and one arm of the macro fork by construction.
+MESSAGE_BOX = ROOT / "docs" / "wayfinder" / "message-box.tsv"
 
 
 def _survey():
@@ -671,7 +675,333 @@ def test_dispose_reads_the_fields_a_second_time_and_maximum_finder_needs_both_re
     assert calls == [None]
 
 
-def test_the_prominence_field_always_shows_two_digits_and_the_zero_arm_is_unreachable():
+# ---------------------------------------------------------------------------
+# 3b. the threshold warning — #167
+# ---------------------------------------------------------------------------
+def _message_box_rows():
+    with open(MESSAGE_BOX, newline="", encoding="utf-8") as fh:
+        return {row["case"]: row for row in csv.DictReader(fh, delimiter="\t",
+                                                           quoting=csv.QUOTE_NONE)}
+
+
+def _thresholded_g8():
+    """`specimen("g8")` with a threshold on it, which is what puts the checkbox on the
+    dialog at all (`MaximumFinder.java:136-137`)."""
+    from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+
+    imp = _survey().specimen("g8")
+    imp.set_threshold(100.0, 255.0, NO_LUT_UPDATE)
+    assert imp.is_threshold(), "the checkbox only exists on a thresholded image"
+    assert not imp.is_inverted_lut(), "so `light` alone provokes the warning"
+    return imp
+
+
+def _provoked(imp, options, warning=True, statics=None):
+    """`show_dialog` under macro options, with the warning box counted.
+
+    The box is substituted rather than the dialog, because the subject is *how many times
+    the branch asks* — and a substitute is the only way to see a call that shows nothing.
+    `warning=False` makes it answer Cancel, which is the arm ij1 discards. `statics` sets
+    the remembered parameters after the reset, which is the only way a **widget** state is
+    visible at all: under macro options `get_next_boolean` reads the options string and
+    discards the checkbox, so every box a reset dialog builds starts clear.
+    """
+    from pyfiji.ij1 import macro
+
+    _survey()._reset_maxima_statics()
+    for name, value in (statics or {}).items():
+        setattr(maximum_finder, name, value)
+    asked = []
+    real = IJ.show_message_with_cancel
+    IJ.show_message_with_cancel = lambda title, msg: (asked.append((title, msg))
+                                                      or bool(warning))
+    finder = maximum_finder.MaximumFinder()
+    finder.imp = imp
+    macro.set_options(options)
+    try:
+        flags = finder.show_dialog(imp, "Find Maxima...", None)
+    finally:
+        macro.set_options(None)
+        IJ.show_message_with_cancel = real
+    return finder, flags, asked
+
+
+def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
+    """`docs/wayfinder/message-box.tsv` — ij1 1.54p asked, not read. All six rows.
+
+    The claims in this block are all claims about **ij1**, so they are measured rather than
+    argued: that `showMessageWithCancel` under macro options answers OK and shows nothing;
+    that `getCheckboxes().elementAt(1)` is `Exclude edge maxima`; that `showDialog` on the
+    provoking specimen returns the flags rather than `DONE`; and that clearing
+    `thresholdWarningShown` by reflection and running the call with `previewing` false —
+    the exact state `:179` needs — still does not veto.
+
+    `415` is `DOES_ALL|NO_CHANGES|NO_UNDO` and PyFiji computes the same number from the same
+    three constants, so the flags column compares as an integer rather than as a name.
+    """
+    from pyfiji.ij1 import macro
+
+    ref = _message_box_rows()
+    assert set(ref) == {"box under macro", "checkbox order", "showDialog above light",
+                        "flag cleared, previewing false", "flag set, previewing false",
+                        "showDialog above only"}, sorted(ref)
+    assert {row["arm"] for row in ref.values()} == {"macro"}, (
+        "one arm, and the table says which — #144's rule")
+    assert "isShowing 0 -> 0" in ref["box under macro"]["note"], (
+        "the control that says no window was displayed, and it is not the window *count*")
+
+    # `box under macro`
+    macro.set_options("prominence=10")
+    try:
+        answered = IJ.show_message_with_cancel("Find Maxima",
+                                               maximum_finder.THRESHOLD_WARNING)
+    finally:
+        macro.set_options(None)
+    assert str(answered).lower() == ref["box under macro"]["answer"]
+
+    # `showDialog above light` and `showDialog above only`, both statics read after
+    for case, options in (("showDialog above light",
+                           "prominence=10 above light output=[Single Points]"),
+                          ("showDialog above only",
+                           "prominence=10 above output=[Single Points]")):
+        finder, flags, _ = _provoked(_thresholded_g8(), options)
+        assert str(flags) == ref[case]["answer"], case
+        note = ref[case]["note"]
+        assert (f"thresholdWarningShown={str(finder.threshold_warning_shown).lower()}"
+                in note), case
+        assert (f"useMinThreshold={str(maximum_finder.USE_MIN_THRESHOLD).lower()}"
+                in note), case
+
+    # `checkbox order`
+    finder, _, _ = _provoked(_thresholded_g8(),
+                             "prominence=10 above light output=[Single Points]")
+    assert " | ".join(box.text for box in finder.checkboxes) \
+        == ref["checkbox order"]["answer"]
+
+    # The two `previewing false` rows, driven the way the reference drove them.
+    imp = _thresholded_g8()
+    for case, flag in (("flag cleared, previewing false", False),
+                       ("flag set, previewing false", True)):
+        finder, _, _ = _provoked(imp, "prominence=10 above light output=[Single Points]")
+        gd = GenericDialog("Find Maxima...")
+        gd.add_numeric_field("Prominence >", 10.0, 2, 6, None)
+        for label in ("Strict", "Exclude edge maxima", "Above lower threshold",
+                      "Light background"):
+            gd.add_checkbox(label, True)
+        gd.add_choice("Output type:", maximum_finder.OUTPUT_TYPE_NAMES,
+                      maximum_finder.OUTPUT_TYPE_NAMES[0])
+        finder.threshold_warning_shown = flag
+        finder.previewing = False
+        macro.set_options("prominence=10 above light output=[Single Points]")
+        real = IJ.show_message_with_cancel
+        IJ.show_message_with_cancel = lambda title, msg: True
+        try:
+            answer = finder.dialog_item_changed(gd, None)
+        finally:
+            macro.set_options(None)
+            IJ.show_message_with_cancel = real
+        assert str(answer).lower() == ref[case]["answer"], case
+
+
+def test_the_threshold_warning_is_a_generic_dialog_and_the_macro_arm_answers_it_ok():
+    """`IJ.showMessageWithCancel`, `IJ.java:876-881` — and it is four lines over a dialog.
+
+    Three modules named this as *"a modal dialog with two buttons PyFiji has no equivalent
+    of"*. It is a `GenericDialog`, and the two buttons are its OK and Cancel — the same
+    reading #145 made of `GUI.newNonBlockingDialog`'s else-arm, on a different surface.
+
+    **Both arms of the macro fork, because they answer differently and #144's rule is that
+    a suppressed prompt has been answered on the user's behalf.** Under macro options
+    `show_dialog` disposes and shows nothing (`GenericDialog.java:1509-1512`), so
+    `wasCanceled` is false and the caller is told **OK**; with a window the window decides,
+    and a cancel comes back as False. The title and the one message are asserted too — they
+    are what makes this a transcription of `:877-878` rather than a hook that returns True.
+    """
+    from pyfiji.ij1 import generic_dialog, macro
+
+    macro.set_options("prominence=10")
+    try:
+        assert IJ.show_message_with_cancel(
+            "Find Maxima", maximum_finder.THRESHOLD_WARNING) is True, (
+            "a macro is told OK, and nothing is shown or measured")
+    finally:
+        macro.set_options(None)
+
+    # A *window* needs two things `GenericDialog` still does not have, and neither of them
+    # is a message box: `MultiLineLabel` for the newline, and — once that is past —
+    # `GridBagLayout`'s column-growth pass, which a dialog holding nothing but a message
+    # reaches. Both are named absences of the dialog, and this is the arm that says so.
+    previous = generic_dialog.show_listener
+    generic_dialog.show_listener = lambda gd: None
+    try:
+        with pytest.raises(NotTranscribed, match="MultiLineLabel"):
+            IJ.show_message_with_cancel("Find Maxima", maximum_finder.THRESHOLD_WARNING)
+    finally:
+        generic_dialog.show_listener = previous
+
+    # `:880` is `!wasCanceled()` and not a constant, which needs a dialog that *was*
+    # cancelled — so the dialog is substituted rather than shown. It also pins `:877-878`:
+    # the title, and one `addMessage` and nothing else.
+    seen = []
+    real = generic_dialog.GenericDialog
+
+    class Cancelled(real):
+        def show_dialog(self):
+            seen.append((self.title, self.get_message().text, len(self.cells)))
+            self.was_canceled = True
+
+    generic_dialog.GenericDialog = Cancelled
+    try:
+        assert IJ.show_message_with_cancel(
+            "Find Maxima", maximum_finder.THRESHOLD_WARNING) is False
+    finally:
+        generic_dialog.GenericDialog = real
+    assert seen == [("Find Maxima", maximum_finder.THRESHOLD_WARNING, 1)]
+
+
+def test_the_warning_is_asked_once_per_dialog_because_the_flag_at_82_is_transcribed():
+    """`thresholdWarningShown` (`:82`) is **not** one of the six statics, and #167's point.
+
+    `dialog_item_changed` runs at least twice per dialog — `dispose`'s `finalize_recording`
+    supplies the first call and `show_dialog:151` the second — and the condition is still
+    true at the second one, so without the flag the user is warned twice about one tick.
+    Asserted as a count, because that is the only place the flag is visible: both calls
+    clear `use_min_threshold` either way, so an outcome assertion would pass with `:82`
+    still missing. Which is exactly how it stayed missing.
+    """
+    finder, flags, asked = _provoked(_thresholded_g8(),
+                                     "prominence=10 above light output=[Single Points]")
+    assert len(asked) == 1, f"asked once per dialog, not once per call: {asked}"
+    assert asked[0] == ("Find Maxima", maximum_finder.THRESHOLD_WARNING)
+    assert finder.threshold_warning_shown is True, "`:180`, and it is why there is one call"
+    assert maximum_finder.USE_MIN_THRESHOLD is False, "`:181`"
+    assert flags == finder.SETUP_FLAGS, "the row proceeds — `:179` is not reached"
+
+
+def test_ij1_unticks_exclude_edge_maxima_and_not_the_box_its_own_comment_names():
+    """`:182` is `checkboxes.elementAt(1)`, and index 1 is not the box it says.
+
+    `showDialog` adds Strict (`:134`), Exclude edge maxima (`:135`), Above lower threshold
+    (`:136-137`) and Light background (`:138`) in that order, so the box this branch is
+    complaining about is the **third**. ij1's comment says *"reset 'Above Lower Threshold'
+    checkbox"* and the index unticks *Exclude edge maxima*.
+
+    Transcribed as ij1 wrote it, and asserted by **label** rather than by index so that a
+    future dialog reorder shows up here as the off-by-one moving rather than as a pass.
+    It is also why the flag above is load-bearing: the provoking box survives the warning,
+    so the condition holds again at the second call.
+
+    Both boxes are made to *start* ticked, because otherwise the untick is invisible: the
+    remembered parameters reset to false and a macro never reads a widget anyway. So the
+    two `True`s below are the dialog's own defaults and the one `False` is `:182`.
+    """
+    finder, _, _ = _provoked(_thresholded_g8(),
+                             "prominence=10 above light output=[Single Points]",
+                             statics={"EXCLUDE_ON_EDGES": True, "USE_MIN_THRESHOLD": True})
+    boxes, labels = finder.checkboxes, []
+    assert len(boxes) == 5, "four addCheckbox plus the preview box"
+    for box in boxes:
+        labels.append(box.text)
+    assert labels[:4] == ["Strict", "Exclude edge maxima", "Above lower threshold",
+                          "Light background"], labels
+    assert boxes[1].state is False, "`:182` cleared Exclude edge maxima"
+    assert boxes[2].state is True, (
+        "and left the one its comment names ticked — `use_min_threshold` is false "
+        "underneath it")
+
+
+def test_the_veto_at_179_is_transcribed_and_no_dialog_can_reach_it():
+    """`return false` at `:179` — reproduced, and unreachable in both arms of the fork.
+
+    It needs a **cancel** that arrives while `previewing` is false and the flag is clear.
+    Under macro options the box is a `GenericDialog` that shows nothing and answers OK, so
+    no cancel exists. Outside one, the first call is `finalize_recording`'s and runs with
+    `previewing` still true (`:145` precedes `:147`), and `&& !previewing` discards that
+    answer — so the flag is set before the only call that would act on a cancel.
+
+    Both halves are asserted, and the second is asserted through `show_dialog` rather than
+    through `dialog_item_changed`, because the claim is about the *sequence* and not about
+    the branch. The branch itself is driven directly: it is ij1's code and a transcription
+    that dropped it for looking unreachable would be a filter becoming a silence.
+    """
+    imp = _thresholded_g8()
+
+    # A cancel answered while previewing is discarded — the flag still gets set.
+    finder, flags, asked = _provoked(imp, "prominence=10 above light output=[Single Points]",
+                                     warning=False)
+    assert len(asked) == 1 and finder.threshold_warning_shown is True
+    assert flags == finder.SETUP_FLAGS, "a cancel cannot reach the call that would veto"
+
+    # And driven directly, with the flag clear and previewing false, it does veto.
+    _survey()._reset_maxima_statics()
+    from pyfiji.ij1 import macro
+    real = IJ.show_message_with_cancel
+    IJ.show_message_with_cancel = lambda title, msg: False
+    macro.set_options("prominence=10 above light output=[Single Points]")
+    try:
+        gd = GenericDialog("Find Maxima...")
+        gd.add_numeric_field("Prominence >", 10.0, 2, 6, None)
+        gd.add_checkbox("Strict", False)
+        gd.add_checkbox("Exclude edge maxima", False)
+        gd.add_checkbox("Above lower threshold", False)
+        gd.add_checkbox("Light background", False)
+        gd.add_choice("Output type:", maximum_finder.OUTPUT_TYPE_NAMES,
+                      maximum_finder.OUTPUT_TYPE_NAMES[0])
+        finder = maximum_finder.MaximumFinder()
+        finder.imp = imp
+        finder.thresholded = True
+        finder.checkboxes = gd.checkbox
+        finder.previewing = False
+        assert finder.dialog_item_changed(gd, None) is False, "`:179`"
+        assert finder.threshold_warning_shown is False, "`:180` is after the return"
+    finally:
+        macro.set_options(None)
+        IJ.show_message_with_cancel = real
+
+
+def test_the_provoked_row_runs_and_the_same_tick_without_light_still_refuses():
+    """The row's outcome, both sides of the condition at `:171`.
+
+    With `light` the warning fires, `use_min_threshold` is cleared and the row produces its
+    Maxima image. Without it the tick stands, and `run` reaches `ip.getMinThreshold()` at
+    `:209` and refuses by name — the absence that is still on this module's list. The pair
+    is the point: the warning is what makes a ticked box *runnable*, so a transcription that
+    got the branch wrong would move a working row either way.
+    """
+    from pyfiji.ij1 import image_plus, macro
+
+    survey = _survey()
+    saved = image_plus.show_listener
+    survey.install_show()
+    both = {}
+    try:
+        for options in ("prominence=10 above light output=[Single Points]",
+                        "prominence=10 above output=[Single Points]"):
+            imp = _thresholded_g8()
+            survey._reset_maxima_statics()
+            WindowManager.reset()
+            IJ.get_error_message()
+            macro.set_options(options)
+            WindowManager.set_temp_current_image(imp)
+            outcome = "OK"
+            try:
+                pfr.PlugInFilterRunner(maximum_finder.MaximumFinder(),
+                                       "Find Maxima...", "")
+            except NotTranscribed as exc:
+                outcome = f"REFUSED {exc}"
+            finally:
+                macro.set_options(None)
+                WindowManager.set_temp_current_image(None)
+            produced = WindowManager.current_image
+            both["light" in options] = (outcome,
+                                        None if produced is None or produced is imp
+                                        else produced.title)
+            WindowManager.reset()
+    finally:
+        image_plus.show_listener = saved
+    assert both[True][0] == "OK" and both[True][1] == "g8 Maxima", both
+    assert both[False][0].startswith("REFUSED"), both
+    assert "getMinThreshold" in both[False][0], both
     """`:131` reads `unit` and `:132` then nulls it — in that order.
 
     `Calibration.getValueUnit()` defaults to `"Gray Value"` and `imp.getCalibration()` is
@@ -984,8 +1314,15 @@ def test_the_absence_list_holds_the_preview_thread_and_has_let_the_runner_go():
     """
     assert "and it is unbuilt" not in maximum_finder.__doc__
     assert "Both doors are wired as of" in maximum_finder.__doc__
-    for named in ("PointRoi", "getMinThreshold", "showMessageWithCancel", "ip.invert()"):
-        assert named in maximum_finder.__doc__.split("NOT TRANSCRIBED", 1)[1], named
+    absent = maximum_finder.__doc__.split("NOT TRANSCRIBED", 1)[1]
+    for named in ("PointRoi", "getMinThreshold", "ip.invert()"):
+        assert named in absent, named
+    # **`showMessageWithCancel` came off this list in #167** and the entry that replaced it
+    # has to say so, because the word itself is still in the paragraph — the same trap
+    # `test_add_file_field_has_left_the_absence_list_and_the_others_have_not` names. A
+    # ratchet that only looks for the word would have gone on passing for a year.
+    assert "no longer here" in absent, "the threshold warning is transcribed, not absent"
+    assert "show_message_with_cancel" in absent, "and the reading is pointed at"
     absences = pfr.__doc__.split("NOT TRANSCRIBED", 1)[1]
     for named in ("preview thread", "PARALLELIZE_IMAGES", "Roi.getMask()",
                   "threshold carry", "endPaste", "showTime"):
