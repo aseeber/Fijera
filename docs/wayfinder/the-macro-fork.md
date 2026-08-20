@@ -138,6 +138,11 @@ methods' unguarded edges separate — `PlugInFilterRunner` calls `setup` (`:48`)
 `ExtendedPlugInFilter`, `showDialog` (`:61-63`) unconditionally, which is why 20 of the 24 sites are
 reached by every row their class backs.
 
+**That sentence's `for an ExtendedPlugInFilter` was prose and not code until #164** — see §12. The
+`setup-dialog` figures here are the ones the fix could not touch, and that is the useful thing about
+them: 90, 78, 14 and seven all held, because every one of those 24 sites really is in a method the
+framework calls.
+
 ## 6. Seven rows, named
 
 Of the 78, the rows that are **invariant and ran** are the entire population whose evidence the
@@ -187,7 +192,7 @@ Ten families, each ruled once with a citation rather than per row:
 | family | sites | rows | arms |
 | --- | --- | --- | --- |
 | `setup-dialog` | 24 | 78 | differ |
-| `checkbox` | 245 | 149 | differ |
+| `checkbox` | 245 | 139 | differ |
 | `checkbox-group` | 8 | 15 | differ |
 | `preview-checkbox` | 14 | 39 | coincide (`addCheckbox(label, false, true)`) |
 | `save-dialog` | 25 | 20 | differ |
@@ -199,13 +204,27 @@ Ten families, each ruled once with a citation rather than per row:
 
 | verdict | rows |
 | --- | --- |
-| **one arm of two** | **174** |
-| needs a reading | 37 |
-| no fork site | 140 |
+| **one arm of two** | **158** |
+| needs a reading | 46 |
+| no fork site | 146 |
 | arms coincide | 0 |
 | refused | 54 |
-| not measured | 19 |
+| not measured | 20 |
 | | **424** |
+
+**A row that moves from `one arm of two` to `no fork site` has better evidence than before, not
+worse**, and #164 moved six that way — `FFT`, `Select First Lane`, `Plot Lanes`, `Re-plot Lanes`,
+`Reset` and `Label Peaks`. `no fork site` reads like an absence and is a *decided* answer: the row
+reaches no fork at all, so its invariant cell proves a click outright instead of one arm of a
+choice. The nine that went to `needs a reading` are the other direction — the tool declining to
+speak for a site it had been charging to every row of a class — and neither movement is a row losing
+a measurement. §12 has them one at a time.
+
+**The owner of that table is `tests/test_macro_fork.py`'s `VERDICT_ROWS`, and this copy was wrong
+for two tickets.** It read 174/37/140/0/54/19 until #164 — #185's re-take moved five rows to
+`TIMED OUT` and one to an empty tier and this table did not follow, so it was a third copy of an
+asserted number with nothing asserting it. Read it off `python tools/macro_fork.py`; that is
+`CONTEXT.md`'s hundred-and-first caution and this paragraph is what it costs when ignored.
 
 `arms coincide` is legitimately zero — the one coinciding family is `preview-checkbox` and every
 row that has one also builds an ordinary checkbox — and a zero that is explained is evidence, while
@@ -215,10 +234,15 @@ the same zero unexplained is what hid a bug in `arg_reach` for one draft.
 
 | basis | sites | what it means |
 | --- | --- | --- |
-| `structural` | 585 | in a method the entry protocol always calls |
-| `arg` | 81 | under a guard that admits this row's argument |
-| `class-level` | 27 | in the class, reachability unresolved |
+| `structural` | 504 | in a method the framework calls with none of the row's logic in the way |
+| `arg` | 94 | under a guard that admits this row's argument |
+| `class-level` | 28 | in the class, reachability unresolved |
 | `via` | 125 | behind one hop of `IJ.runPlugIn`/`run`/`doCommand` |
+
+Owned by `macro_fork.BASIS_COUNTS`, which `--check` asserts — 585/81 before #157 and 575/82 before
+#164. `via` is the only one of the four that neither ticket moved: a hand-off's own arg-gate is
+unresolved either way, so a fix to the entry set has to leave it exactly alone, and
+`test_the_unresolved_bound_is_counted_rather_than_implied` says so.
 
 `one arm of two` is claimed only on `structural`, `arg` or an observable witness. A `class-level` or
 `via` site is a **lead**, and a lead lands in `needs a reading`. That distinction is the difference
@@ -423,3 +447,124 @@ either way — all three candidates are `specimen-dependent`.
 * `IJ_Prefs.txt` byte-identical across the probe (`build/IJ_Prefs.144.bak`, md5
   `6b4b5abc…`), and the probe reports `ijPrefs` empty before and after, so the arms are ij1's and
   not this install's.
+
+## 12. The framework calls a signature, not a name (#164)
+
+`_ENTRY_METHODS` was `{"run", "setup", "showDialog"}`, matched by method **name**, and named the
+methods reached with none of a row's own logic in the way. §5 above already carried the qualifier —
+*"and, for an `ExtendedPlugInFilter`, `showDialog`"* — as prose beside code that did not have it.
+`PlugInFilterRunner:48` calls `setup(arg, imp)` on a `PlugInFilter` and `:61-63` calls
+`showDialog(imp, command, this)` behind an `instanceof ExtendedPlugInFilter`. For a plain `PlugIn`
+whose `showDialog()` is a private helper under an argument guard, the name match made every fork
+site inside it structural — reached by every row of the class — which is #144's own complaint
+reproduced by the tool written to answer it.
+
+**`ij.plugin.NewPlugin` is the worked case and it is not marginal.** `run(arg)` calls `showDialog()`
+once, at `:66-67`, under `arg.equals("text+dialog") || type==TABLE`, and `showDialog` builds
+`addCheckbox("Menu Bar", true)` at `:158` — the only literal `true` among the tree's eight that a
+reference row reaches. Eight of the class's nine rows cannot get there. And `arg_reach` **found the
+guard**: it returned `equals:text+dialog -> {showDialog}` the whole time. `_basis` tests
+`structural` first and `structural` is decided per `(class, method)` without consulting the
+argument, so it won.
+
+### Why the fix is a signature and not a per-class interface test
+
+Both readings were measured against each other before one was chosen: over the 155 row-backing
+classes with a source file, asking `implements ExtendedPlugInFilter` transitively and asking for the
+interface's parameter list disagree on **0** classes — for `showDialog` and for `setup` alike, and
+`showDialog` is never overloaded in the tree. So the pick is on grounds other than the answer:
+
+* It is **per method**, so it needs no tree-wide `extends` closure. A closure with a missing link
+  would drop a genuine entry point, which *narrows* reach — the direction that lets a fork hide.
+* The interface is a **proxy** for the signature, not the other way round: a class implementing
+  `ExtendedPlugInFilter` with some other `showDialog` does not compile.
+* It works on a **snippet**. `tests/test_macro_fork.py` plants a bare `showDialog(ImagePlus, String,
+  PlugInFilterRunner)` with no class declaration at all, and the interface test can say nothing
+  about it. That test predates #164 and asserted the right answer for the wrong reason.
+* A per-class `ExtendedPlugInFilter` check would have fixed **one name**. The same collision holds
+  for `setup` on **6 classes over 13 rows** — `ij.plugin.Clipboard` implements `PlugIn` and declares
+  `setup()` as a helper — and `ij.plugin.frame.ThresholdAdjuster` had a **24-method** closure read as
+  structural on it.
+
+`test_the_signature_gate_agrees_with_the_interface_over_the_whole_tree` keeps the proxy checked, and
+`_GUARD_OWNERS` is the half of the change that is *not* the fix: dropping `showDialog` from the
+framework set must not drop it from the guard set, or `ij.plugin.filter.ImageMath` — which is an
+`ExtendedPlugInFilter`, takes the argument in `setup`, stores it with `this.arg = arg` (`:45-46`) and
+dispatches on the field in `showDialog` (`:436-458`) — loses the gate that keeps nineteen rows
+narrow.
+
+### The 23 rows that moved, and none of them gained a claim
+
+| from | to | rows | what it means |
+| --- | --- | --- | --- |
+| `one arm of two` | `needs a reading` | 9 | the tool cannot resolve a site it used to attribute |
+| `one arm of two` | `no fork site` | 6 | **stronger**: no fork at all, so the cell is unconditional |
+| `one arm of two` | `one arm of two` | 3 | basis corrected `structural` to `arg`, evidence unchanged |
+| `refused` | `refused` | 4 | sites dropped; the row never reached its own body either way |
+| `not measured` | `not measured` | 1 | `Select Next Lane`, `TIMED OUT` |
+
+Nine `NewPlugin`, seven `GelAnalyzer`, five `FFT`, one `MacroInstaller` and one `ThresholdAdjuster` —
+the last being the `setup` half, which the ticket's own query could not see. The six that reached
+`no fork site` are the ones worth naming, because **a row leaving `one arm of two` for
+`no fork site` has better evidence than before, not worse**: `FFT`, `Select First Lane`,
+`Plot Lanes`, `Re-plot Lanes`, `Reset` and `Label Peaks` reach no fork site at all now, so their
+invariant cell proves a click outright rather than one arm of a choice.
+
+**Three rows did not move and each is a different answer.** `ij.plugin.Concatenator`'s `showDialog`
+stays structural and is **right** to: `run(String arg)` calls it unguarded at `:46`, and the
+`equals:` beside it comes from `macro = !arg.equals("")` — an assignment the guard pattern reads as
+a test. `ij.plugin.Compiler`'s two rows stay structural and are **wrong** to, for a second defect
+with its own ticket: its `run(String arg)` and `run()` overloads collapse into one span covering
+`:31-322`, and inside it the line `public void showDialog() {` matches `_SELF_CALL` — a
+**declaration** read as an unguarded call. Measured at 537 such edges over 29 classes, moving 2 rows,
+and confirmed by suppressing it: `Compiler`'s `showDialog` leaves the structural set,
+`Concatenator`'s does not.
+
+### The residue is now a reading, because the asset cannot show it
+
+`structural` is decided per `(class, method)` and does not consult the argument, so every row of a
+class agrees on it and **a site is never structural for one row and gated for another**. The overlap
+read off `macro-fork.tsv` alone is **0 attributions, before the fix and after**. That is the whole of
+why this was silent rather than wrong-looking, and it is why `structural_overlap()` takes the tree
+and is printed beside the basis counts:
+
+```
+the residue: 24 attributions over 12 sites in 5 classes
+             {'macro-running': 12, 'checkbox': 5, 'open-dialog': 3, 'get-options': 4}
+```
+
+94 over 24 in 9 before the fix; the four classes that left are the four #164 named. This replaces a
+figure quoted from #157 — *36 attributions over 7 sites in 5 classes, four of them setup-dialog*.
+Four readings of that sentence were tried against the pre-fix table and none reproduces it, the
+nearest being 94/24/9 and 90/22/8 and neither with a `setup-dialog` attribution in it. It is a count
+measured against a table since re-taken twice, which is `the-stale-count.md`'s own failure in this
+file. A reading cannot go stale that way.
+
+### #155 had already measured the answer, and nothing joined the two
+
+All fourteen rows that left `recorded_defaults.scope()` come back **`differs=nothing recorded`** in
+`recorded-defaults.tsv` — the Recorder saw no checkbox at all — against 39 `both`, 2 `a only` and 3
+`neither` among the 77 that stay. The discrimination is *inside one class*: `NewPlugin`'s ninth row,
+`Text Window...`, is the one whose argument reaches `:158`, and it is the one that reads `both`.
+
+That table was committed by #155 and sat three feet from the prediction it refutes for two tickets.
+Worse, the wrong row was in `recorded_defaults.SMOKE` — the four-row plan *chosen* so one cheap
+launch exercises every branch — with a comment naming `NewPlugin:158` by line. `Text Window` and
+`Text Window...` are one ellipsis apart on the menu and opposite sides of a guard, and the smoke plan
+picked the one that cannot reach the site it was picked to exercise. `SCOPE_UNFORKED` now holds every
+entry to the scan *and* that column, so the two cannot disagree quietly again. `CONTEXT.md`'s
+hundred-and-tenth caution is the general form.
+
+### What #164 did not fix
+
+* **`Table... ` reaches `NewPlugin:158` and no basis here can see it.** `type==TABLE` is set by
+  `arg.equals("table")`, no `NewPlugin` row carries `table`, and the menu row that does is filed
+  under `ij.plugin.SimpleCommands` in the reference — it reaches `NewPlugin` through
+  `Executer.java:174`'s label-keyed `IJ.runPlugIn`, which `scan_handoffs` cannot resolve because it
+  keeps only fully-qualified targets and `Executer` is not a row's class. #142's hand-off resolution.
+* **`ij.plugin.frame.ThresholdAdjuster` now has an empty structural set**, because it has no
+  framework entry method at all: it is a `PlugInFrame` subclass whose `run(String arg)` is inherited
+  and empty. Its unconditional path is the **constructor**, and `_SIGNATURE` cannot match one — a
+  constructor has no return type. So the row moved from a claim to an admission (`one arm of two` to
+  `needs a reading`), which is the safe direction and not an answer.
+* **The declaration-as-self-call edge**, above: 537 edges, 29 classes, 2 rows.

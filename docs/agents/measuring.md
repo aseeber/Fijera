@@ -1384,6 +1384,58 @@ line `:117` while its sentence still said *"~40"*. No scanning, so no false posi
 cost is that a ninth site is unchecked until somebody adds a line.
 `docs/wayfinder/the-stale-count.md` is the working.
 
+### A claim about *reachability* has an oracle, and it is the signature (#164)
+
+The section above is about counts. A **reachability** claim — *"every row of this class reaches this
+line"* — has an oracle ij1 hands you for free, and
+[#164](https://github.com/aseeber/PyFiji/issues/164) is what ignoring it cost.
+
+**Whatever the framework calls, it calls a signature and never a name.** `IJ.java:216,244` do
+`((PlugIn)thePlugIn).run(arg)`; `PlugInFilterRunner:48,162` do
+`((PlugInFilter)theFilter).setup(arg, imp)`; `:87,254,266,340,457` do
+`((PlugInFilter)theFilter).run(ip)`; `:61-63` does
+`((ExtendedPlugInFilter)theFilter).showDialog(imp, command, this)` **behind an `instanceof`**. Four
+signatures, three names — and `run` alone carries **19** distinct signatures across the 155 classes
+that back a reference row, only two of them the framework's. `ij.plugin.Concatenator` declares eight.
+
+`macro_fork` matched on the name for two tickets, so a plain `PlugIn` whose `showDialog()` is a
+private helper under an `arg` guard had every fork site inside it read as reached by every row of the
+class. **Three rules follow, in the order they are worth having:**
+
+- **Key the test on the parameter list, not the method name, and not the class's `implements`
+  clause.** All three were measured against each other before one was chosen: the signature and the
+  interface disagree on **0** of 155 classes, for `showDialog` and `setup` alike — so the pick is on
+  soundness and cost. The signature is per *method*, so it needs no tree-wide `extends` closure, and
+  a closure with a missing link would drop a genuine entry point — which **narrows** reach, the
+  direction that lets a fork hide. The interface is a proxy for the signature anyway: a class
+  implementing `ExtendedPlugInFilter` with some other `showDialog` does not compile. If you keep the
+  proxy, keep a test asserting the two agree.
+- **Do the same test on every name, not on the one the ticket named.** `showDialog` was the reported
+  defect; `setup` has it identically on **6 classes over 13 rows** (`ij.plugin.Clipboard` implements
+  `PlugIn` and declares `setup()` as a helper). A per-class `ExtendedPlugInFilter` check would have
+  fixed one and left the other, and `ij.plugin.frame.ThresholdAdjuster` — which has **no** framework
+  entry method at all, its `run` inherited from `PlugInFrame` and empty — had a 24-method closure
+  read as structural.
+- **A per-method reachability answer is uniform across a class's rows, so its residue is invisible in
+  the output.** This is the part worth carrying furthest. `structural` was decided per
+  `(class, method)` and did not consult the argument, so every row of a class agreed on it — meaning
+  a site is *never* structural for one row and gated for another, and the overlap between the two
+  bases reads **0 attributions** off the committed table both before the fix and after. A bound that
+  the artefact cannot express has to be printed by something that holds the source; `--check` pins it
+  only where the tree is present. Ask, of any per-method claim: *would a wrong answer look different
+  in the table?* If not, the check belongs beside the scan and not beside the asset.
+
+**And the thing that actually caught it was a table nobody joined.** #155 had driven all nine
+`NewPlugin` rows through a real Fiji with the Recorder on and committed the answer: the one row whose
+argument reaches the checkbox came back `differs=both`, the other eight came back
+`nothing recorded`. It sat in the repo for two tickets beside the prediction it refutes, because the
+reading lived in a source scan and the measurement in a launch and no clause in either instrument
+mentioned the other. Worse, the wrong row was in `recorded_defaults.SMOKE` — the plan *chosen* so one
+cheap launch exercises every branch — so the hand-picked specimen agreed with the author's model
+instead of sampling the thing. Before writing a reachability claim, **check whether a launch in this
+repo has already answered it**, and if it has, make the join a clause rather than a paragraph.
+`CONTEXT.md`'s hundred-and-tenth caution; `docs/wayfinder/the-macro-fork.md` §12 is the working.
+
 ## Claims about this repository's own numbering
 
 **Before writing a numbered caution in `CONTEXT.md`, run
