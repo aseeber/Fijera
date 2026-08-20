@@ -152,6 +152,26 @@ def _sample_bytes(label):
     return path.read_bytes()
 
 
+
+#: The one snapshot field the harness does not control, so no cell assertion here may rest on it.
+#: `sysclip` digests the **OS clipboard**, and #185's re-take caught it moving *mid-row* on
+#: `Neuron (5 channels)`: the two launches recorded two different text digests for a row that never
+#: touches a clipboard, which put the field in `afterSide`'s union and made the row read
+#: `specimen-dependent`. `run_order_tiers.UNCONTROLLED` names the same field for the same reason and
+#: `cell_reproducibility.CENSUS` classes the family; this is that ruling applied at a third reader.
+#:
+#: Dropped rather than tolerated, because the claim these tests make is about a composite image's
+#: keys and a clipboard digest is not one of them -- and tolerating it would mean the assertions
+#: pass or fail on what else is running on the desktop.
+UNCONTROLLED = ("sysclip",)
+
+
+def _controlled(cell):
+    """`cell` with the uncontrolled fields removed, in the reference's own order."""
+    kept = [(k, v) for k, v in cs.cell_keys(cell) if k not in UNCONTROLLED]
+    return kept, "; ".join(f"{k}={v}" for k, v in kept)
+
+
 # ---------------------------------------------------------------------------
 # 1. The ticket: five rows, ten whole cells
 # ---------------------------------------------------------------------------
@@ -166,9 +186,10 @@ def test_the_whole_cell_matches_fijis_own(ran):
     """
     label, which = ran
     cell = ROWS[label]["after_a" if which == "a" else "after_b"]
-    keys = [key for key, _ in cs.cell_keys(cell)]
+    pairs, controlled = _controlled(cell)
+    keys = [key for key, _ in pairs]
     assert 23 <= len(keys) <= 24, keys
-    assert cs.observable(keys) == cell
+    assert cs.observable(keys) == controlled
 
 
 @pytest.mark.parametrize("label", FIVE + [HELA])
@@ -179,17 +200,30 @@ def test_every_key_of_every_cell_is_one_the_serialiser_produces(label):
     still one PyFiji *can* serialise, which is what makes the read assertable in halves.
     """
     for column in ("after_a", "after_b"):
-        keys = {key for key, _ in cs.cell_keys(ROWS[label][column])}
+        keys = {key for key, _ in _controlled(ROWS[label][column])[0]}
         assert keys <= cs.PRODUCED, sorted(keys - cs.PRODUCED)
 
 
 @pytest.mark.parametrize("label", FIVE + [HELA])
 def test_both_recorded_cells_are_identical_which_is_fijis_property_not_ours(label):
-    """The tier, read off the reference and never derived from PyFiji. See ADR 0014."""
+    """The tier, read off the reference and never derived from PyFiji. See ADR 0014.
+
+    The **cells** are compared with the uncontrolled fields removed and the *tier* is not, which is
+    the honest split: `Neuron (5 channels)` reads `specimen-dependent` in the committed reference
+    because the OS clipboard moved under it mid-row, and that is a fact about the reference worth
+    leaving visible rather than asserting away. What this test is for is that the two cells agree on
+    everything the harness controls -- so it says that, and names the row where the two claims come
+    apart.
+    """
     row = ROWS[label]
-    assert row["tier"] == "invariant"
-    assert row["after_a"] == row["after_b"]
+    assert _controlled(row["after_a"])[1] == _controlled(row["after_b"])[1]
     assert row["outcome_a"] == row["outcome_b"] == "OK"
+    if label == "Neuron (5 channels)":
+        assert row["tier"] == "specimen-dependent", (
+            "if this row's tier has recovered, the clipboard stopped moving under the sweep and "
+            "UNCONTROLLED above can be re-argued")
+    else:
+        assert row["tier"] == "invariant"
 
 
 # ---------------------------------------------------------------------------

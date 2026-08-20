@@ -968,3 +968,146 @@ contamination *symmetric*, which is what a tier needs, and leave the cell as und
 `docs/wayfinder/the-tier-and-the-second-invocation.md` is the findings doc,
 `python tools/run_order_tiers.py --check` the gate, and `CONTEXT.md`'s hundred-and-eighth caution the
 general form.
+
+## What the re-take moved, and the confound it installed in exchange (#185)
+
+#163 ruled the confound structural and left the re-take to
+[#185](https://github.com/aseeber/PyFiji/issues/185). Two launches, 424 rows each, and the diff
+against the old table is the finding — which is what that ruling said it would buy.
+
+### The shape, and the one decision #163 left open
+
+`command_effects.js` takes `PYFIJI_CEF_SPECIMEN=a|b` and drives **one specimen per launch**, so
+every pass is its row's first invocation by construction. It records one half of each row and
+derives nothing; `tools/command_effects_join.py` reads the two halves and writes
+`docs/wayfinder/command-effects.tsv` with the **same 17 columns in the same order and the same
+encoding** the instrument used to write itself. That is not tidiness — it is what makes the diff a
+diff of measurements, and it left every reader in this repo untouched.
+
+Three columns per half carry the measurement: `obs`, `changed`, and `after_all` — the after-value of
+**every** field. `after_all` is not optional: `afterSide`'s union is a function of both launches and
+neither knows the other's half, and taking an unchanged field's after-value to be the precondition
+would be unsound in exactly the direction that matters, because the precondition is what a
+first-invocation-only effect drifts.
+
+**#163 left open whether the JS keeps a copy of the tier logic as a cross-check. Ruled: it does
+not.** The two would compute different strings, since the JS cannot see the union any more. The
+cross-check is a better shape instead — those three columns are three independent readings of one
+snapshot pair, and the joiner refuses on any disagreement, per row per pass. The same idea runs
+across the launches: identical labels in identical order, and agreement on `paths`, `klass`, `arg`
+and `note`, all of which come from the menu walk — so a disagreement means the two JVMs did not see
+the same menu bar, which is a failure a single-launch reference could not have had.
+`command_effects_join.py --check` re-derives all 424 rows from the two committed halves offline, so
+the derived table cannot drift from its evidence. The reference did not have that property when the
+tier was computed inside a JVM and the inputs were discarded with the run.
+
+The `again` pass is spent rather than deleted — it is the measurement that licensed this ruling, and
+#163's own finding was that a control isolating a cause cannot supply the corrected reading, so it
+is not re-derivable from the new reference either. `stack` is untouched. The two controls stay two
+rows and are strictly stronger: each half now comes from a different JVM, which makes them the
+cheapest check that the two launches agreed about the precondition. Both agree.
+
+### The sweep was taken twice, and the second run is the reference
+
+The first run lost three rows to a transient `imagej.net` outage — `Cache Sample Images `, `URL...`
+and `ZIP...` recorded connect failures instead of fetches, and `URL...` is the **one cold network
+cell in the whole reference**, load-bearing for `tests/test_import_url.py`. The network came back, so
+the sweep was taken again and the second run is what is committed. All three rows are `OK` in it.
+
+That was worth doing on its own terms, and it also bought the one comparison the headline diff cannot
+make. **Comparing the new reference to the old moves the design and the run at once** — which is
+#163's confound one level up. Two runs of one design holds the design fixed, so `tools/cell_reproducibility.py`
+now reports what a *run* alone moves: **406 of 424 rows reproduce their observable across two full
+sweeps of specimen a in separate JVMs, and 18 do not.** Each of the 18 carries a class, and the
+classes are properties of what the row reaches rather than readings of its code: the network, a file
+the row wrote, a channel outside the JVM, unseeded pseudo-randomness, the desktop, a modal the
+dismisser may not see, a race in the harness, and one row that does not terminate.
+
+**Subtracting that census is what makes the headline diff attributable.** 26 rows moved between the
+old reference and the new; 11 of them are in the irreproducibility census, so the design moved **15**.
+Without the second run those 11 would have read as consequences of one specimen per launch, and three
+of them — the noise rows, the screen captures — would have been *believed*.
+
+### What moved, and 398 of 424 rows did not
+
+| | rows |
+| --- | --- |
+| identical in tier, both cells and both outcomes | **398** |
+| tier moved | 12 |
+| cell moved, tier held | 14 |
+| a per-pass outcome moved | 1 |
+| of the 26 that moved, attributable to the **design** | **15** |
+
+Every one of the 26 is attributed, and the 15 are what this ticket did.
+
+**#163's census: nine of the ten rows settled, and the tenth is the interesting one.**
+`Point Tool...`, `Brightness/Contrast...`, `Window/Level...`, `New Hyperstack...`, `Measure...`,
+`Threshold...`, `Channels Tool...` and `Color Picker...` all read `invariant` now, and
+`Make Composite`'s tier stood with its cell cleaned — which is exactly what #163 predicted for it.
+`Point Tool...` is worth singling out: #163 priced its mechanism, a plugin's private static copy of
+a preference, as having **no bounded fix**, and one specimen per launch fixed it without knowing
+anything about `PointToolOptions`.
+
+**The tenth did not settle, and it could not have: `Color Balance...` corrected on the first run and
+not on the second, with nothing changed in between.** Its two launches disagree on `dlg` alone, and
+whether a 120 ms sweep catches a dialog is a coin. That is a stronger result than either verdict
+would have been, and it is why #163's refusal to state the corrected tier was right: a module that
+had guessed would have been wrong about this row in *both* directions. The refusal is now a rule in
+`run_order_tiers`' docstring rather than a phase of one ticket.
+
+Two rows were also **re-attributed** on the way: #163 read `Channels Tool...` and `Color Picker...`
+as the singleton dialog, the first re-take run measured them as the dismisser's poll, and the second
+licensed both. A census corrected by driving it rather than by re-reading it.
+
+`New Hyperstack...` is the strongest single check available and it cost nothing to run.
+`docs/wayfinder/recorded-defaults.tsv` had already re-tiered it `invariant` — a different
+instrument, a different day, a JVM where nothing had opened the Channels tool — and #163 noted that
+nobody had read the cell. The re-taken reference now agrees. Neither was changed to make them.
+
+**Two cells that were wrong are now right, and neither was on the census.** `File ▸ New ▸ System
+Clipboard`'s cell was full and held pixels the row did not produce; `Edit ▸ Copy to System`'s was
+empty *because the OS clipboard already held what it was about to write*. Both are #156's rows, and
+#156 derived both digests from source before either was measured — `3cbc0a77` for specimen a and
+`ef51ed10` for b. The re-take measures both. `outside_jvm.py`'s ratchet was written to go red at
+exactly this moment and did; the correction is retired into a `LANDED` record that still checks.
+
+### The confound it installed, and this is the price
+
+**Giving each arm its own process removes every confound the process holds and none that the machine
+holds.** The two launches run in sequence on one desktop and nothing re-establishes the precondition
+between them — `reset()` runs between rows, not between launches — so any channel that outlives a
+JVM carries launch a's leavings into launch b, **one way only**, because a can never see b.
+
+Measured: launch b's `System Clipboard` opened the image launch **a's** `Copy to System` had just
+left. The row now reads `specimen-dependent` for a reason that is neither specimen, where the old
+reference read `invariant` because both passes saw the same stale image. One wrong tier traded for
+another in the opposite direction. `run_order_tiers.CAUSES` names it `a channel outside the JVM`,
+the fix is that the precondition must *normalise* what it cannot clear, and that costs another
+re-take — so it is a ticket.
+
+### What it does not fix, said before anyone quotes the new table
+
+The direction #163 named is untouched, and was never going to be closed by this. A row whose
+first-invocation effect an *earlier* row had already spent does nothing on either launch: its cells
+agree, its tier is honest, and its cell understates what a click does. Two symmetric launches make
+that contamination cancel *in the tier*, which is what a tier needs, and leave the cell exactly as
+understated.
+
+The four `GelAnalyzer` rows are the measured instances, and what happened to them is the clearest
+thing the two runs produced. On the first run **all four stopped returning** — blocking for the full
+300 s per-command timeout on a modal `IJ.showMessage` the dismisser cannot see, with cells identical
+to the old reference's, empty. On the second run only `Select Next Lane` did. So the row's *outcome*
+is a coin while its cell is not, and `TIMED OUT` with an empty cell is a **better-labelled unknown
+rather than a fix**: `OK` claimed the command did nothing, `TIMED OUT` says the instrument could not
+measure it. `cell_reproducibility.CENSUS` holds the three flaky siblings under `a modal the
+dismisser may not see`, `empty_cells.OUTCOMES` carries a `TIMED OUT` bucket for the one that landed
+there, and `recorded_defaults.SCOPE_LEFT` names it as the row the scope query stopped asking for.
+
+`Insert...` is the fifth instance and the one that makes the mechanism legible rather than
+conjectural: its old cell records `dlg=MessageDialog[Stack Inserter]`, so the dismisser *saw and
+dismissed* that dialog once. The same dialog, once caught and once not.
+
+**And the honest general statement is that a cell can be irreproducible for eight different
+reasons**, all of them properties of the row rather than of this change:
+`tools/cell_reproducibility.py` names them and holds 18 rows. A build ticket asserting one of those
+cells is asserting a coin flip, and the instrument is what says which cells those are.

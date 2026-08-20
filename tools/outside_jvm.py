@@ -117,7 +117,7 @@ EMPTY = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 ASSET = ROOT / "docs" / "wayfinder" / "outside-the-jvm.tsv"
 
 #: Pins the asset, so an edit by hand to either the table or a ruling goes red.
-DIGEST = "6f24dd6134ce188e723795ebefb4ef73c42173ac45014a2203099ebfc5ab1ae2"
+DIGEST = "ae9b92c566d584c709fa34e5adde8d8c6fc3732d7dc0ba0857312dd2c5f093d6"
 
 #: The four device doors plus the network, as the regexes `--scan` uses. The fifth door -- a
 #: write outside the harness's working directory -- has no pattern and is declared in the
@@ -131,12 +131,32 @@ DOORS: dict[str, str] = {
     "network": r"openConnection\s*\(|openStream\s*\(|new\s+Socket\s*\(|HttpURLConnection",
 }
 
-#: The row `empty_cells.py` has and this query cannot, because its door is a filesystem
-#: destination rather than an API. Named so the disagreement is measured, not silent.
+#: The row `empty_cells.py` has and this query cannot see, because its door is a filesystem
+#: destination rather than an API: `cacheSampleImages` writes under
+#: `IJ.getDirectory("imagej")+"samples"` (`URLOpener.java:169-175`) and no regex separates that
+#: writer from any other. Named so the disagreement is measured, not silent.
+#:
+#: **THE WITNESS IS FRAGILE, AND #185 SHOWED IT BY LOSING IT.** The authored side of this comparison
+#: is `empty-cells.tsv`, whose population is *cells that are empty on both specimens*. On the first
+#: of #185's two re-take runs `imagej.net` was unreachable, this row's cell filled with a connect
+#: failure, the row left that table, and this pin had nothing to sit on -- while the door itself was
+#: exactly as ungreppable as before. The second run got the cell back and the pin with it. So the
+#: fact does not depend on the row, and the *record* of it does: keep that in mind before treating a
+#: green check here as evidence the fifth door is covered.
 FIFTH_DOOR = "Cache Sample Images "
 
-#: The row this query has and no reader flagged. Named for the same reason, from the other side.
-QUERY_FOUND = "System Clipboard"
+#: The rows this query has and the authored ruling does not, and #185 grew the list from one to
+#: three. All three reach the OS clipboard, and each is here because its cell stopped being empty:
+#: `Copy to System` because the re-take gave it a clipboard it had not already written (its old cell
+#: was empty *because* the clipboard already held what it was about to write); `System Clipboard`
+#: because it reads whatever the previous launch left; and `Home` because `sysclip` came back
+#: `ERR:IllegalStateException` on one run, reading the Windows clipboard having lost a race.
+#:
+#: The entries say the same thing about the comparison itself: one side is a **source scan** over
+#: every candidate row and the other is a table of *empty cells*, so the two populations are not the
+#: same kind of thing and a row crosses between them whenever its cell fills or empties. Pinned by
+#: name in both directions so that movement is a finding.
+QUERY_FOUND = ("Copy to System", "Home", "System Clipboard")
 
 #: Every class under `ij/` in v1.54p that contains one of `DOORS`, with the door and the lines.
 #: Committed rather than scanned; `--scan` re-derives it. A class entering the row set that is
@@ -281,15 +301,33 @@ CANDIDATES = 93
 CROSSES = 16
 CROSSES_LIVE = 14
 
-#: The wrong tier the reference still carries, and the cell that proves it. The ratchet in
-#: `check()` is **expected to go red** when the re-drive lands: at that point the reference
-#: carries the right value and this correction must be retired rather than kept green.
-CONTAMINATED = {
+#: **THE CORRECTION LANDED, AND BOTH DIGESTS #156 DERIVED BY READING SOURCE ARE NOW MEASURED.**
+#: This used to be `CONTAMINATED`, a live claim that the reference carried the wrong tier and a
+#: cell holding the other specimen's pixels, with a ratchet written to go red the moment a re-drive
+#: proved it. [#185](https://github.com/aseeber/PyFiji/issues/185)'s re-take is that re-drive, the
+#: ratchet fired exactly as designed, and the correction is retired into a record of what it
+#: predicted -- kept rather than deleted, because a prediction that came true is the strongest
+#: evidence this module has and deleting it would leave the derivation unwitnessed.
+#:
+#: What #156 got right: the corrected tier is `specimen-dependent`, specimen a's 16x16 crop is
+#: `3cbc0a77`, and specimen b's is `ef51ed10`. All three now measured.
+#:
+#: What it did not predict, and could not have: **which row would carry them.** The digests belong
+#: to `Edit > Copy to System`, whose old cell was empty *because the clipboard already held what it
+#: was about to write*. `File > New > System Clipboard` never had a cell of its own to correct --
+#: it reads whatever is there.
+#:
+#: And the contamination itself is **not** fixed, only moved one launch closer. The old reference
+#: showed `ef51ed10` on both of `System Clipboard`'s arms, left by an earlier run; the re-take shows
+#: `3cbc0a77` on its b arm, left by launch **a** of the same re-take, because the two launches run
+#: in sequence and nothing re-establishes the precondition between them. `run_order_tiers.KNOWN`
+#: owns that row now, under the cause `a channel outside the JVM`.
+LANDED = {
     "label": "System Clipboard",
-    "recorded_tier": "invariant",
-    "recorded_px": "ef51ed10",
-    "corrected_tier": "specimen-dependent",
-    "corrected_px_a": "3cbc0a77",
+    "writer": "Copy to System",
+    "predicted_tier": "specimen-dependent",
+    "px_a": "3cbc0a77",
+    "px_b": "ef51ed10",
 }
 
 COLUMNS = ("label", "paths", "klass", "arg", "outcome", "tier",
@@ -468,28 +506,43 @@ def findings() -> list[str]:
     theirs = set(authored())
     only_query = mine - theirs
     only_reading = theirs - mine
-    if only_query != {QUERY_FOUND}:
+    if only_query != set(QUERY_FOUND):
         bad.append(f"query-only: the query alone has {sorted(only_query)}, "
-                   f"pinned at [{QUERY_FOUND!r}]")
+                   f"pinned at {sorted(QUERY_FOUND)}")
     if only_reading != {FIFTH_DOOR}:
         bad.append(f"reading-only: the reading alone has {sorted(only_reading)}, "
                    f"pinned at [{FIFTH_DOOR!r}]")
 
-    # 5. the ratchet, and it is EXPECTED to go red. While the reference carries the wrong
-    #    tier and the contaminated cell, the correction above is live. When the re-drive
-    #    lands this fails, and the answer is to retire the correction, not to re-pin it.
-    row = next((r for r in effects() if r["label"] == CONTAMINATED["label"]), None)
-    if row is None:
-        bad.append(f"ratchet: no reference row labelled {CONTAMINATED['label']!r}")
+    # 5. the ratchet, now asserting the LANDED state rather than the correction it replaced.
+    #    Four clauses, each a measurement: the tier #156 predicted, both digests it derived, and
+    #    the fact that the contamination persists in a new form. A retired correction that left
+    #    nothing behind would be a check deleted rather than a check earned.
+    by_label = {r["label"]: r for r in effects()}
+    row = by_label.get(LANDED["label"])
+    writer = by_label.get(LANDED["writer"])
+    if row is None or writer is None:
+        bad.append(f"ratchet: the reference is missing {LANDED['label']!r} or "
+                   f"{LANDED['writer']!r}")
     else:
-        if row["tier"] != CONTAMINATED["recorded_tier"]:
-            bad.append(f"ratchet-tier: {CONTAMINATED['label']!r} now reads tier={row['tier']!r}: "
-                       f"the re-drive "
-                       f"has landed, so retire CONTAMINATED rather than re-pinning it")
-        for side in ("obs_a", "obs_b"):
-            if CONTAMINATED["recorded_px"] not in row[side]:
-                bad.append(f"ratchet-cell: {CONTAMINATED['label']!r} {side} no longer carries "
-                           f"{CONTAMINATED['recorded_px']} -- retire CONTAMINATED")
+        if row["tier"] != LANDED["predicted_tier"]:
+            bad.append(f"ratchet-tier: {LANDED['label']!r} reads tier={row['tier']!r} and #156 "
+                       f"predicted {LANDED['predicted_tier']!r}; a prediction that landed has "
+                       f"come undone")
+        if LANDED["px_a"] not in writer["after_a"]:
+            bad.append(f"ratchet-writer-a: {LANDED['writer']!r} after_a no longer carries "
+                       f"{LANDED['px_a']}, which is specimen a's own crop")
+        if LANDED["px_b"] not in writer["after_b"]:
+            bad.append(f"ratchet-writer-b: {LANDED['writer']!r} after_b no longer carries "
+                       f"{LANDED['px_b']}, which is specimen b's own crop")
+        # The leak, asserted so that fixing it is a finding rather than a silent improvement.
+        # `after_b` carrying launch a's crop IS the inter-launch leak; when the precondition
+        # starts normalising the clipboard this clause fails, and the answer then is to retire it
+        # together with run_order_tiers' entry.
+        if LANDED["px_a"] not in row["after_b"]:
+            bad.append(f"ratchet-leak: {LANDED['label']!r} after_b no longer carries "
+                       f"{LANDED['px_a']} -- launch b has stopped inheriting launch a's "
+                       f"clipboard, so the precondition now normalises it and this clause "
+                       f"retires")
 
     # 6. the asset re-derives
     text = render(rows)
@@ -511,7 +564,8 @@ def check(quiet: bool = False) -> int:
               f"{CROSSES} is authored. --check holds the population, the vocabulary and the "
               "two pinned disagreements; it cannot hold a ruling to being right.")
         print(f"    the fifth door -- a write outside the working directory -- is not "
-              f"greppable, so {FIFTH_DOOR!r} is reachable only through empty_cells.py.")
+              f"greppable, so {FIFTH_DOOR!r} is reachable only through empty_cells.py -- and "
+              f"#185 showed that route can vanish, see FIFTH_DOOR.")
         for line in bad:
             print(f"  FAIL  {line}")
         if not bad:

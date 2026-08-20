@@ -1,8 +1,17 @@
-"""A measured tier must be about the specimens, and nine of them are not — #163.
+"""A measured tier must be about the specimens — #163, and what #185's re-take did to the census.
 
 [#163](https://github.com/aseeber/PyFiji/issues/163) asked which of four rows are tiered
 `specimen-dependent` by run order rather than by the specimens. `tools/run_order_tiers.py` is the
-answer and it is bigger than four; this is the gate that runs it.
+answer and it was bigger than four; this is the gate that runs it.
+
+**[#185](https://github.com/aseeber/PyFiji/issues/185) then re-took the reference one specimen per
+launch and the census changed under the tool** — seven of the ten rows came out licensed, three
+survived, two arrived, and two of the survivors were re-attributed to a different mechanism. Two
+things follow for this file. `SETTLED` needs a *planted* test in both directions, because a
+regression guard nothing fires is the decoration #163's own mutation pass caught here once. And two
+populations the reference used to supply — an inert pass, and the union hole that needs one — are
+now empty in the live data, so they moved from tier 1 to tier 2 rather than being deleted: a check
+whose predicate matches nothing has to be planted or it is not a check.
 
 THREE TIERS, AND THE MIDDLE ONE IS WHERE THE INSTRUMENT COULD BE WRONG
 ======================================================================
@@ -78,7 +87,12 @@ def test_every_cause_is_named_with_the_fix_it_implies_and_a_citation(live):
     assert {e["cause"] for e in rot.KNOWN.values()} <= set(rot.CAUSES)
     for name, why in rot.CAUSES.items():
         assert "FIX:" in why, f"{name} names no fix"
-        assert ".js:" in why or ".java:" in why or "env.tsv" in why, f"{name} cites no source"
+        # A cause is either a line you can read or a measurement you can point at. `#185`
+        # added two of the second kind -- the inter-launch clipboard leak and the network -- and
+        # neither has a line number, because neither is a defect in ij1. The rule is that the
+        # cause must be checkable, not that it must be a citation.
+        assert (".js:" in why or ".java:" in why or "env.tsv" in why
+                or "Measured on" in why or "unreachable" in why), f"{name} cites nothing"
         assert [l for l, e in rot.KNOWN.items() if e["cause"] == name], f"{name} holds no row"
 
 
@@ -90,23 +104,35 @@ def test_the_measured_and_the_arithmetic_verdicts_are_the_ones_expected(live):
     *which* rows the arithmetic reaches.
     """
     got = {v.label: v.would_agree for v in live.unlicensed + live.contaminated_cell}
-    assert got["New Hyperstack..."] is True
-    assert got["Measure..."] is True
-    assert got["Make Composite"] is False
-    assert {l for l, a in got.items() if a is None} == {
-        "Point Tool...", "Brightness/Contrast...", "Window/Level...", "Color Balance...",
-        "Threshold...", "Channels Tool...", "Color Picker..."}
+    # The re-take moved every one of these. `System Clipboard` and `URL...` both have two passes
+    # that moved something, so both have an arithmetic answer and both answer False -- striking the
+    # one term only one launch saw leaves a whole image (and a whole failed fetch) behind, which is
+    # what makes their tiers stand. The three `dlg` rows have an inert pass and so have none.
+    assert got["System Clipboard"] is False
+    assert got["Color Balance..."] is True
+    # And NOTHING is `None` any more, which is a result rather than an omission: `None` needs a
+    # pass that moved nothing at all, and after #185 every flagged row has both launches moving
+    # something. The `None` arm is therefore covered by a planted row and not by the reference --
+    # `test_an_inert_pass_carries_no_evidence_and_no_counterfactual`.
+    assert [l for l, a in got.items() if a is None] == []
 
 
-def test_the_precondition_terms_name_the_specimens_own_values(live, rows):
-    """The union hole, per row: `img.thr` differs because neither compared pass wrote it."""
-    by = {v.label: v for v in live.unlicensed}
-    assert "img.thr" in by["Brightness/Contrast..."].precondition_terms
+def test_the_union_hole_is_gone_from_the_reference_and_still_detected(live, rows):
+    """#163's union hole needed an inert pass, and #185's reference has none of those.
+
+    The hole is a field that differs only because the pass which moved nothing reports the
+    precondition it was handed. That needs a pass whose whole observable is `-`, and after the
+    re-take no flagged row has one -- so the live assertion is that the population is **empty**,
+    and the machinery is exercised on a planted row instead. A check whose predicate matches
+    nothing in the data has to be planted or it is not a check, which is this file's tier 2.
+    """
+    for v in live.unlicensed + live.contaminated_cell:
+        assert v.precondition_terms == (), f"{v.label} leaks a precondition term"
     pre, _ = rot.precondition(rows)
-    cell = rot.fields({r["label"]: r for r in rows}["Brightness/Contrast..."]["after_b"])
-    assert cell["img.thr"] == pre["b"]["img.thr"]
-    # `Point Tool...`'s only differing field IS its first-invocation term, so it leaks nothing
-    assert by["Point Tool..."].precondition_terms == ()
+    planted = row(after_a="wins=Results|B&C; img.thr=none",
+                  after_b="wins=Results; img.thr=" + pre["b"]["img.thr"],
+                  obs_a="wins=Results>Results|B&C; img.thr=51-199>none", obs_b="-")
+    assert "img.thr" in rot.classify(planted, pre).precondition_terms
 
 
 def test_the_tier_that_stands_is_the_one_whose_residual_survives(live):
@@ -116,14 +142,22 @@ def test_the_tier_that_stands_is_the_one_whose_residual_survives(live):
     for v in live.contaminated_cell:
         assert v.residual, f"{v.label} stands with an empty residual, which cannot be"
     for v in live.unlicensed:
-        assert not v.residual and v.first_invocation
+        assert not v.residual and v.a_only
 
 
-def test_the_one_measured_corrected_tier_is_committed_and_was_unread():
-    """`New Hyperstack...` is specimen-dependent in the reference and invariant in the re-drive.
+def test_the_reference_now_agrees_with_the_independent_re_drive_it_used_to_contradict():
+    """`New Hyperstack...` was the one row whose corrected tier had been measured in advance.
 
-    The same row, two launches, two tiers, and the specimens never changed — which is the only
-    measured confirmation this module has, and it was sitting in a committed asset.
+    This test used to assert the *disagreement*: the reference said `specimen-dependent` and
+    `recorded-defaults.tsv` -- a different instrument, a different day, a JVM where nothing had
+    opened the Channels tool -- said `invariant`. #163 called that its only measured confirmation
+    and noted nobody had read the cell.
+
+    #185's re-take is what turns it into a prediction that came true. Two instruments now agree on
+    a row where they used to differ, and neither was changed to make them: the reference was
+    re-driven one specimen per launch and moved on its own. That is the strongest single check on
+    the re-take available, it costs one committed asset to run, and it is why this row is in
+    `SETTLED` rather than deleted.
     """
     import csv
     import io
@@ -131,9 +165,10 @@ def test_the_one_measured_corrected_tier_is_committed_and_was_unread():
                  encoding="utf-8", newline="") as handle:
         redrive = {r["label"]: r for r in csv.DictReader(handle, delimiter="\t")}
     reference = {r["label"]: r for r in rot.read_rows()}
-    assert reference["New Hyperstack..."]["tier"] == "specimen-dependent"
     assert redrive["New Hyperstack..."]["tier"] == "invariant"
-    assert "New Hyperstack..." in rot.KNOWN
+    assert reference["New Hyperstack..."]["tier"] == "invariant"
+    assert "New Hyperstack..." in rot.SETTLED
+    assert "New Hyperstack..." not in rot.KNOWN
 
 
 def test_no_unlicensed_tier_claims_a_measured_correction(live):
@@ -144,9 +179,11 @@ def test_no_unlicensed_tier_claims_a_measured_correction(live):
     """
     for v in live.unlicensed + live.contaminated_cell:
         assert v.would_agree in (True, False, None)
-    inert = [v for v in live.unlicensed if v.would_agree is None]
-    assert inert, "no row has an inert pass, so the `None` arm is dead and the claim is untested"
-    assert "never that the\ncorrected tier is `invariant`" in rot.__doc__
+    # The `None` arm has no live instance since #185 -- see the union-hole test above -- so it is
+    # planted rather than read off the reference. What is asserted here is the refusal itself, and
+    # it is asserted on the docstring because that is where a reader meets it. Whitespace is
+    # normalised so a re-wrap of the paragraph cannot silently delete the check.
+    assert "never that the corrected tier is `invariant`" in " ".join(rot.__doc__.split())
 
 
 # ------------------------------------------------------- 2. the predicate works
@@ -161,7 +198,7 @@ def test_no_unlicensed_tier_claims_a_measured_correction(live):
     ("wins=Results|B&C; img.thr=none", "wins=Results; img.thr=61259-62009",
      {"obs_a": "wins=Results>Results|B&C; img.thr=51-199>none"}),
 ])
-def test_a_first_invocation_term_makes_the_tier_unlicensed(cell_a, cell_b, extra):
+def test_a_a_only_term_makes_the_tier_unlicensed(cell_a, cell_b, extra):
     planted = row(after_a=cell_a, after_b=cell_b, obs_a=cell_a, obs_b="-")
     planted.update(extra)
     pre, _ = rot.precondition([planted])
@@ -195,7 +232,7 @@ def test_the_direction_is_the_discrimination():
     assert not rot.a_side_extra("img.thr", "none", "51-199")
 
 
-def test_a_dialog_or_a_key_on_both_passes_is_not_a_first_invocation_term():
+def test_a_dialog_or_a_key_on_both_passes_is_not_a_a_only_term():
     """The second pass must hold *nothing*, not merely something else.
 
     Two different dialogs, or two different preference deltas, is a difference in what the command
@@ -247,12 +284,51 @@ def test_a_new_unlicensed_row_is_a_finding(live):
     assert any("NEW UNLICENSED TIER" in b and "Nobody's Row" in b for b in bad), bad
 
 
+def test_a_settled_row_that_comes_back_is_its_own_finding(live):
+    """`SETTLED` is a regression guard, and a guard nothing fires is decoration.
+
+    #163's own mutation pass caught exactly this shape in this file once: an input that had
+    stopped feeding any verdict. So the seven rows the re-take licensed are planted back into the
+    flagged set one at a time, and the guard must name them -- with its own message, because
+    "a fix regressed" is a different finding from "a row nobody has seen".
+    """
+    for label in rot.SETTLED:
+        planted = rot.classify(row(label=label, after_a="wins=Results|B&C",
+                                   after_b="wins=Results", obs_a="wins=Results>Results|B&C"),
+                               {"a": {}, "b": {}})
+        widened = rot.Audit(live.verdicts + (planted,), live.harvest, live.rows)
+        bad = rot.findings(widened)
+        assert any("SETTLED ROW IS BACK" in b and label in b for b in bad), (label, bad)
+        assert not any("NEW UNLICENSED TIER" in b and label in b for b in bad),             f"{label} must read as a regression, not as an unknown row"
+
+
+def test_settled_and_known_cannot_both_name_a_row(live, monkeypatch):
+    """A row is either settled or a live census entry. Both is a bookkeeping error, so it fires."""
+    settled = dict(rot.SETTLED)
+    settled["Color Balance..."] = "planted"
+    monkeypatch.setattr(rot, "SETTLED", settled)
+    bad = rot.findings(live)
+    assert any("SETTLED AND KNOWN BOTH NAME" in b for b in bad), bad
+
+
+def test_the_settled_rows_are_the_ones_the_re_take_licensed():
+    """Seven of #163's ten, named -- and every one of them must now read a licensed tier."""
+    live = rot.audit()
+    flagged = set(live.flagged)
+    assert len(rot.SETTLED) == 9
+    assert not (set(rot.SETTLED) & flagged), "a settled row is still flagged"
+    assert set(rot.SETTLED) | set(rot.KNOWN) >= {
+        "Point Tool...", "Brightness/Contrast...", "Window/Level...", "Color Balance...",
+        "Threshold...", "Channels Tool...", "Color Picker...", "New Hyperstack...",
+        "Measure...", "Make Composite"}, "a row of #163's census is accounted for nowhere"
+
+
 def test_a_dead_census_entry_is_a_finding(live):
     """And the other direction, which is the one a re-take will fire."""
-    kept = tuple(v for v in live.verdicts if v.label != "Channels Tool...")
+    kept = tuple(v for v in live.verdicts if v.label != "Color Balance...")
     narrowed = rot.Audit(kept, live.harvest, live.rows)
     bad = rot.findings(narrowed)
-    assert any("DEAD CENSUS ENTRY" in b and "Channels Tool..." in b for b in bad), bad
+    assert any("DEAD CENSUS ENTRY" in b and "Color Balance..." in b for b in bad), bad
     assert any("this is the win" in b for b in bad), "a re-take must read as a win, not a failure"
 
 
@@ -263,19 +339,19 @@ def test_a_cause_the_table_does_not_name_is_a_finding(live, monkeypatch):
     branch, and this is the same branch one tool over.
     """
     census = copy.deepcopy(rot.KNOWN)
-    census["Point Tool..."]["cause"] = "gremlins"
+    census["Color Balance..."]["cause"] = "gremlins"
     monkeypatch.setattr(rot, "KNOWN", census)
     bad = rot.findings(live)
-    assert any("UNNAMED CAUSE" in b and "Point Tool..." in b for b in bad), bad
+    assert any("UNNAMED CAUSE" in b and "Color Balance..." in b for b in bad), bad
 
 
 def test_a_verdict_that_moves_is_a_finding(live, monkeypatch):
     """A row that stops standing, or starts, is a change of mechanism and not a detail."""
     census = copy.deepcopy(rot.KNOWN)
-    census["Make Composite"]["stands"] = False
+    census["System Clipboard"]["stands"] = False
     monkeypatch.setattr(rot, "KNOWN", census)
     bad = rot.findings(live)
-    assert any("VERDICT MOVED" in b and "Make Composite" in b for b in bad), bad
+    assert any("VERDICT MOVED" in b and "System Clipboard" in b for b in bad), bad
 
 
 def test_the_report_runs_and_names_what_it_cannot_see(live, capsys):

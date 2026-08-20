@@ -1,0 +1,27 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+Menus.getCommands().size()	917
+menu leaves walked	1069
+ij1-backed rows	436
+distinct labels	422
+quit guard	1 ij1 listener(s) removed, one logging listener added
+preferences restored before every pass	196 keys snapshotted at startup; ij1's *static* caches of preference values are NOT restored, so a row that sets one (Fresh Start sets Prefs.blackBackground) still reaches the pass after it
+window location pinned at	1552,121 (derived by ij1 itself with `image.loc` removed, then frozen)
+specimen a	64x64x17 8-bit  sha256/8=249b9eb4
+specimen b	96x64x16 16-bit  sha256/8=2a05a415
+options string	path=<tmp>/o.tif
+PYFIJI_RUN_DIR as received	F:/PyFiji/build/cef185b -- output in F:/PyFiji/build/cef185b/cef
+this launch's specimen	b (96x64x16 16-bit, sha256/8=2a05a415) -- the other specimen is a second launch, and the tier is the join of the two: tools/command_effects_join.py
+the joined table	docs/wayfinder/command-effects.tsv, written by tools/command_effects_join.py from this half and the other specimen's
+every pass in this table is its row's first invocation in this JVM	which is the whole of #185: the reference this replaces drove a then b in one JVM, so pass b was always a second invocation and nine tiers were readings of the invocation count rather than of the specimens
+window-cascade statics reset per row	yes (ImageWindow xbase/count/xloc/yloc)
+preference keys dropped from the dump	keys under `.recent.command*`, which Fiji's Recent Commands CommandListener writes on every command: 100 per snapshot -- the divisor is 2 snapshots per row and no longer 2 passes times 2 snapshots, because this launch drives one specimen (#185)
+field reads collapsed by redaction	15123 -- counted per read, not per row, and dominated by preference values: `path()` runs over every one of ~200 keys in every snapshot. A `<home>` subpath or a path still absolute after the roots were named loses its tail, because the private names hold `(`, `)`, `[` and spaces and so no punctuation terminator is safe.
+EDT drains that timed out	0 (each cost 3 s rather than the run; an unbounded invokeAndWait in the reset is outside the per-command timeout and stalled a launch after one row)
+window closes that stalled in the reset	0 of 422 rows, each costing 4000 ms and leaving one window dropped from WindowManager rather than closed through ij1, so the row after it starts from a dirtier precondition. Two launches were lost to this before it was bounded; it is intermittent, and every instance so far is a `PlugInDialog`. See closeBounded. None this launch.
+rows in this specimen's half of the reference	422 of 424 (422 labels plus 2 controls), all on specimen b -- the other half is the other launch, and `command_effects_join.py --check` is what asserts the two halves cover the same labels
+rows recorded this launch	422
+rows skipped (already done or not in only.txt)	0
+rows already recorded before this launch	0
+excluded rows	4 of 422: Quit (ends the JVM); Update ImageJ... (rewrites IJ_Prefs.txt, overwrites ij-1.54p.jar, System.exit(0)); Print... (macroRunning bypasses the print dialog, so this door prints without the confirmation a click gets, and its native save dialog is not a java.awt.Window); Reset...  (arms Prefs.resetPreferences, which any exit other than halt(0) turns into deleting ~/.imagej/IJ_Prefs.txt -- and its observable is empty)

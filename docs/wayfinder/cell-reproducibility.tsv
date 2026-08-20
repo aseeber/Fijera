@@ -1,0 +1,425 @@
+label	klass	reproduces	class_of_difference	fields	run_one_digest	run_one_obs
+<no command>	-	yes	-	-	da8371a3af76a6f6	-
+<unrecognised command>	-	yes	-	-	a334d0a3d263f2aa	-
+Image...	ij.plugin.Commands	yes	-	-	d82352d44e5f47c9	-
+Hyperstack...	ij.plugin.HyperStackMaker	yes	-	-	6679de0b3da5a6fe	-
+Text Window	ij.plugin.NewPlugin	yes	-	-	fb14e6689bfff61a	-
+Internal Clipboard	ij.plugin.Clipboard	yes	-	-	82e997597dc38652	-
+System Clipboard	ij.plugin.Clipboard	yes	-	-	d1862c581f9916b1	-
+Open...	ij.plugin.Commands	yes	-	-	fcfd8084bf822a13	-
+Open Next	ij.plugin.NextImageOpener	yes	-	-	c5119994ef332227	-
+AuPbSn 40	ij.plugin.URLOpener	yes	-	-	4267981befc567ea	-
+Bat Cochlea Volume	ij.plugin.URLOpener	yes	-	-	bd22e4a6d2bdbe63	-
+Bat Cochlea Renderings	ij.plugin.URLOpener	yes	-	-	e526914ea3bc95d9	-
+Blobs	ij.plugin.URLOpener	yes	-	-	1eab862f6a9f8559	-
+Boats	ij.plugin.URLOpener	yes	-	-	4334be95bbf310dc	-
+Cardio (RGB DICOM)	ij.plugin.URLOpener	yes	-	-	8c58fa66a8b19da3	-
+Cell Colony	ij.plugin.URLOpener	yes	-	-	b872aa655ab2270c	-
+Clown	ij.plugin.URLOpener	yes	-	-	f2492d8ff3a4d224	-
+Confocal Series	ij.plugin.URLOpener	yes	-	-	65c698a8e14f313d	-
+CT (16-bit DICOM)	ij.plugin.URLOpener	yes	-	-	21ec6695f2445c96	-
+Dot Blot	ij.plugin.URLOpener	yes	-	-	598a5401b3bb6a85	-
+Embryos	ij.plugin.URLOpener	yes	-	-	4a17b919805cc7b3	-
+Fluorescent Cells	ij.plugin.URLOpener	yes	-	-	a0e0040658626392	-
+Fly Brain	ij.plugin.URLOpener	yes	-	-	7e06859a97c1b381	-
+Gel	ij.plugin.URLOpener	yes	-	-	f9d40591a81a0235	-
+HeLa Cells (48-bit RGB)	ij.plugin.URLOpener	yes	-	-	cacb7a118666337b	-
+Image with Overlay	ij.plugin.URLOpener	yes	-	-	6f7d1412ad52c50e	-
+Leaf	ij.plugin.URLOpener	yes	-	-	62aaaeab855c144f	-
+Line Graph	ij.plugin.URLOpener	yes	-	-	8bcde100278c5f46	-
+Mitosis (5D stack)	ij.plugin.URLOpener	yes	-	-	eac51eeaa361477c	-
+MRI Stack	ij.plugin.URLOpener	yes	-	-	4600de2be7733c88	-
+M51 Galaxy (16-bits)	ij.plugin.URLOpener	yes	-	-	d61972406bba1aba	-
+Neuron (5 channels)	ij.plugin.URLOpener	yes	-	-	2566cebf5bd3c3c8	-
+Nile Bend	ij.plugin.URLOpener	yes	-	-	ac48b67ab60ebfbf	-
+Organ of Corti (4D stack)	ij.plugin.URLOpener	yes	-	-	1a5120fabaacba31	-
+Particles	ij.plugin.URLOpener	yes	-	-	fbe695baedba50a4	-
+T1 Head (16-bits)	ij.plugin.URLOpener	yes	-	-	365c04c32f3176fa	-
+T1 Head Renderings	ij.plugin.URLOpener	yes	-	-	3e1357cb21dd3abf	-
+TEM Filter	ij.plugin.URLOpener	yes	-	-	6cb87b862c0e8ea8	-
+Tree Rings	ij.plugin.URLOpener	yes	-	-	20ecad55a65c25f9	-
+Cache Sample Images 	ij.plugin.URLOpener	no	the network	dlg,log,wins	047f210a63bd67da	wins=Results>Results|Log; log=none>Plugin Installer: java.net.ConnectException: Connection timed out: connect \n    http://imagej.net/images/AuPbSn40.jpg \n ; dlg=MessageDialog[Plugin Installer]
+Malaria Sporozoites (9.2MB)	ij.plugin.URLOpener	yes	-	-	8663c2a5a0f9c467	-
+First-instar brain (6.3MB)	ij.plugin.URLOpener	yes	-	-	3602f20031e6da5c	-
+Centipede Drawing (45KB)	ij.plugin.URLOpener	yes	-	-	2fccdd4cb7246905	-
+Centipede Mivart (43KB)	ij.plugin.URLOpener	yes	-	-	efd8397a9cab4bb8	-
+Sintered Alumina (2.6MB)	ij.plugin.URLOpener	yes	-	-	adf463f84f3629c7	-
+Tracks for TrackMate (807K)	ij.plugin.URLOpener	yes	-	-	6f726da056efe7b5	-
+Image Sequence...	ij.plugin.FolderOpener	yes	-	-	e4e7ff74f84864d2	-
+Raw...	ij.plugin.Raw	yes	-	-	edd7e74a8408c76a	-
+LUT... 	ij.plugin.LutLoader	yes	-	-	cd99304b189df7e8	-
+Text Image... 	ij.plugin.TextReader	yes	-	-	4e02caa0a41a4a65	-
+Text File... 	ij.plugin.TextFileReader	yes	-	-	b7dea3a69b344bc3	-
+Results... 	ij.plugin.SimpleCommands	yes	-	-	43a0893c94190f2a	-
+Table... 	ij.plugin.SimpleCommands	yes	-	-	b7dea3a69b344bc3	-
+URL...	ij.plugin.URLOpener	no	the network	front,img.chg,img.dims,img.fi,img.h,img.labels,img.lut,img.n,img.ovl,img.px,img.roi,img.thr,img.title,img.w,img.win,log,nimg,nwin,titles,undo,wins	520b5ac2a4e89f1b	wins=Results>Results|Log; log=none>Open URL: Error loading image \n http://imagej.net/ij/images/clown.gif \n 
+Stack From List...	ij.plugin.ListVirtualStack	yes	-	-	9c7b52e89c4bc685	-
+TIFF Virtual Stack...	ij.plugin.FileInfoVirtualStack	yes	-	-	fcfd8084bf822a13	-
+AVI...	ij.plugin.AVI_Reader	yes	-	-	435aa570cf6e6542	-
+XY Coordinates... 	ij.plugin.XY_Reader	yes	-	-	4e02caa0a41a4a65	-
+Image	ij.plugin.SimpleCommands	yes	-	-	f96aad37352f8996	-
+Plugins	ij.plugin.SimpleCommands	yes	-	-	f96aad37352f8996	-
+Macros	ij.plugin.SimpleCommands	yes	-	-	f96aad37352f8996	-
+LUTs	ij.plugin.SimpleCommands	yes	-	-	f96aad37352f8996	-
+ImageJ	ij.plugin.SimpleCommands	yes	-	-	f96aad37352f8996	-
+temp	ij.plugin.SimpleCommands	yes	-	-	f96aad37352f8996	-
+Home	ij.plugin.SimpleCommands	no	a channel outside the JVM	sysclip	f96aad37352f8996	-
+Close	ij.plugin.Commands	yes	-	-	3eaf044495e7a9c0	-
+Close All	ij.plugin.Commands	yes	-	-	fb1b36abd6dfee4b	-
+Save	ij.plugin.Commands	yes	-	-	4d2cb78479ccd441	-
+Tiff...	ij.plugin.filter.Writer	yes	-	-	65b6e0691b115e47	-
+Gif...	ij.plugin.filter.Writer	yes	-	-	802424b31f2a07be	-
+Jpeg...	ij.plugin.filter.Writer	no	a file this row wrote	same fields, different values	f8c2820c98ffe4d6	titles=second|s.tif>second|o.tif; front=s.tif>o.tif; files=o.tif:224:ff14f723;s.tif:72223:249b9eb4>o.tif:224:ff14f723;o.tif.temp:1953:ecdd7cd3;s.tif:72223:249b9eb4; img.title=s.tif>o.tif; img.chg=1>0; img.fi=<tmp>/s.tif|-><tmp>/o.tif|-
+Text Image...	ij.plugin.filter.Writer	yes	-	-	266d08b4c82cc10e	-
+ZIP...	ij.plugin.filter.Writer	no	a file this row wrote	same fields, different values	d8580861c7699099	titles=second|s.tif>second|o.tif; front=s.tif>o.tif; files=o.tif:224:ff14f723;s.tif:72223:249b9eb4>o.tif:224:ff14f723;o.tif.zip:2330:ea23cedf;s.tif:72223:249b9eb4; img.title=s.tif>o.tif; img.chg=1>0; img.fi=<tmp>/s.tif|-><tmp>/o.tif|-
+Raw Data...	ij.plugin.filter.Writer	yes	-	-	6e2336e99735d143	-
+Image Sequence... 	ij.plugin.StackWriter	yes	-	-	adbb49d281427251	-
+AVI... 	ij.plugin.filter.AVI_Writer	yes	-	-	b909f4039353e40b	-
+BMP...	ij.plugin.filter.Writer	yes	-	-	39442242340cd6ab	-
+PNG...	ij.plugin.filter.Writer	yes	-	-	031eddbb480a7f99	-
+PGM...	ij.plugin.filter.Writer	yes	-	-	71b441ade89983dc	-
+FITS...	ij.plugin.filter.Writer	no	a file this row wrote	same fields, different values	fead147e637d162f	titles=second|s.tif>second|o.tif; front=s.tif>o.tif; files=o.tif:224:ff14f723;s.tif:72223:249b9eb4>o.tif:8864:a6d1a4a6;s.tif:72223:249b9eb4; img.title=s.tif>o.tif; img.chg=1>0; img.fi=<tmp>/s.tif|-><tmp>/o.tif|-
+LUT...	ij.plugin.filter.Writer	yes	-	-	a04b3c8a044008a3	-
+Selection...	ij.plugin.filter.RoiWriter	yes	-	-	df0a62951acbd045	-
+XY Coordinates...	ij.plugin.filter.XYWriter	yes	-	-	e7cf14d212506628	-
+Results...	ij.plugin.MeasurementsWriter	yes	-	-	a56e1c8b75080285	-
+Text...	ij.plugin.TextWriter	yes	-	-	9a2fcd918a506880	-
+Revert	ij.plugin.Commands	yes	-	-	0d9dba736481dd4f	-
+Page Setup...	ij.plugin.filter.Printer	yes	-	-	fb14e6689bfff61a	-
+Print...	ij.plugin.filter.Printer	yes	-	-	7e17c55cae95faae	-
+Quit	ij.plugin.Commands	yes	-	-	7e17c55cae95faae	-
+Undo	ij.plugin.Commands	yes	-	-	79f70ff180fbacee	-
+Cut	ij.plugin.Clipboard	yes	-	-	a1ec25c54b7e02c3	-
+Copy	ij.plugin.Clipboard	yes	-	-	fb14e6689bfff61a	-
+Copy to System	ij.plugin.Clipboard	no	a channel outside the JVM	same fields, different values	27d848de7893ae57	sysclip=text:df8a414f>image:16x16:3cbc0a77
+Paste	ij.plugin.Clipboard	yes	-	-	fb14e6689bfff61a	-
+Paste Control...	ij.plugin.frame.PasteController	yes	-	-	354f372690c6b6b5	-
+Clear	ij.plugin.filter.Filler	yes	-	-	a1ec25c54b7e02c3	-
+Clear Outside	ij.plugin.filter.Filler	yes	-	-	69258fe3fef7b5ba	-
+Fill	ij.plugin.filter.Filler	yes	-	-	91267e6e18b3a059	-
+Draw	ij.plugin.filter.Filler	yes	-	-	93e9eed818a7d292	-
+Invert	ij.plugin.filter.Filters	yes	-	-	c132fd085c737fe6	-
+Select All	ij.plugin.Selection	yes	-	-	b39e77e1e226ceba	-
+Select None	ij.plugin.Selection	yes	-	-	9817813259b3e890	-
+Restore Selection	ij.plugin.Selection	yes	-	-	fb14e6689bfff61a	-
+Fit Spline	ij.plugin.Selection	yes	-	-	580817e66a1fc809	-
+Fit Circle	ij.plugin.Selection	yes	-	-	b050c884eb39f298	-
+Fit Ellipse	ij.plugin.Selection	yes	-	-	e93b2d24763ca70c	-
+Fit Rectangle	ij.plugin.Selection	yes	-	-	da538df36ca06b54	-
+Interpolate	ij.plugin.Selection	yes	-	-	14911f1e4fd03d7a	-
+Convex Hull	ij.plugin.Selection	yes	-	-	da538df36ca06b54	-
+Make Inverse	ij.plugin.Selection	yes	-	-	9ac346c1d3c19805	-
+Create Selection	ij.plugin.Selection	yes	-	-	4e45f21ca606764e	-
+Create Mask	ij.plugin.Selection	yes	-	-	9397d3698b337b14	-
+Properties... 	ij.plugin.Selection	yes	-	-	fb14e6689bfff61a	-
+Scale... 	ij.plugin.RoiScaler	yes	-	-	a09c671fa571c2a1	-
+Rotate...	ij.plugin.Selection	yes	-	-	efdcd59101defa96	-
+Translate... 	ij.plugin.Selection	yes	-	-	fb14e6689bfff61a	-
+Enlarge...	ij.plugin.RoiEnlarger	yes	-	-	c34b81e3e970604c	-
+Make Band...	ij.plugin.Selection	yes	-	-	45dd2a0c1e8772c1	-
+Specify...	ij.plugin.SpecifyROI	yes	-	-	fb14e6689bfff61a	-
+Straighten...	ij.plugin.Straightener	yes	-	-	eec857b8c5d31587	-
+To Bounding Box	ij.plugin.Selection	yes	-	-	1f185a050bbc52d1	-
+Line to Area	ij.plugin.Selection	yes	-	-	b0f4fa8eed9a27a5	-
+Area to Line	ij.plugin.Selection	yes	-	-	405a465c2ee78539	-
+Image to Selection...	ij.plugin.OverlayCommands	yes	-	-	fb14e6689bfff61a	-
+Add to Manager	ij.plugin.Selection	yes	-	-	ed328c71702f0e11	-
+Appearance...	ij.plugin.AppearanceOptions	yes	-	-	bf9a9358e57d5818	-
+Arrow Tool...	ij.plugin.ArrowToolOptions	yes	-	-	86163ef5242ce1a0	-
+Colors...	ij.plugin.Colors	yes	-	-	fb14e6689bfff61a	-
+Compiler...	ij.plugin.Compiler	yes	-	-	d2687ecee7834ed5	-
+Conversions...	ij.plugin.Options	yes	-	-	fb14e6689bfff61a	-
+DICOM...	ij.plugin.Options	yes	-	-	fb14e6689bfff61a	-
+Fonts...	ij.plugin.SimpleCommands	yes	-	-	fb14e6689bfff61a	-
+Input/Output...	ij.plugin.Options	yes	-	-	e4d54a00d6a0a7c7	-
+Line Width...	ij.plugin.Options	yes	-	-	fb14e6689bfff61a	-
+Misc...	ij.plugin.Options	yes	-	-	fb14e6689bfff61a	-
+Plots...	ij.plugin.Profiler	yes	-	-	fb14e6689bfff61a	-
+Point Tool...	ij.plugin.PointToolOptions	yes	-	-	256baed7c98c7f64	-
+Proxy Settings...	ij.plugin.ProxySettings	yes	-	-	439763472bfbab29	-
+Roi Defaults...	ij.gui.RoiDefaultsDialog	yes	-	-	fb14e6689bfff61a	-
+Rounded Rect Tool...	ij.plugin.RectToolOptions	yes	-	-	fb14e6689bfff61a	-
+Startup...	ij.plugin.Startup	yes	-	-	fb14e6689bfff61a	-
+Wand Tool...	ij.plugin.WandToolOptions	yes	-	-	fb14e6689bfff61a	-
+Fresh Start	ij.plugin.Options	yes	-	-	527f7a36ea9d0d84	-
+Reset... 	ij.plugin.Options	yes	-	-	7e17c55cae95faae	-
+8-bit	ij.plugin.Converter	yes	-	-	60c3ca13dfc43075	-
+16-bit	ij.plugin.Converter	yes	-	-	c97a6f4dad2f11b4	-
+32-bit	ij.plugin.Converter	yes	-	-	4970fc236a05615a	-
+8-bit Color	ij.plugin.Converter	yes	-	-	712a64d6083f60d5	-
+RGB Color	ij.plugin.Converter	yes	-	-	f9c41efe374a7568	-
+RGB Stack	ij.plugin.Converter	yes	-	-	712a64d6083f60d5	-
+HSB Stack	ij.plugin.Converter	yes	-	-	712a64d6083f60d5	-
+HSB (32-bit)	ij.plugin.Converter	yes	-	-	712a64d6083f60d5	-
+Lab Stack	ij.plugin.Converter	yes	-	-	712a64d6083f60d5	-
+Brightness/Contrast...	ij.plugin.frame.ContrastAdjuster	yes	-	-	9765d4605778e526	-
+Window/Level...	ij.plugin.frame.ContrastAdjuster	yes	-	-	481b76a754287464	-
+Color Balance...	ij.plugin.frame.ContrastAdjuster	yes	-	-	c90b4cf382f22e74	-
+Threshold...	ij.plugin.frame.ThresholdAdjuster	yes	-	-	ddc250fabca425e2	-
+Color Threshold...	ij.plugin.frame.ColorThresholder	yes	-	-	77bec478eab437da	-
+Size...	ij.plugin.Resizer	yes	-	-	86eba5539d23c09c	-
+Canvas Size...	ij.plugin.CanvasResizer	yes	-	-	0db1109fa494cce6	-
+Line Width... 	ij.plugin.frame.LineWidthAdjuster	yes	-	-	da1fc1c47d5906ed	-
+Coordinates...	ij.plugin.Coordinates	yes	-	-	fb14e6689bfff61a	-
+Show Info...	ij.plugin.ImageInfo	yes	-	-	f2b323e3b85b6d10	-
+Properties...	ij.plugin.filter.ImageProperties	yes	-	-	fb14e6689bfff61a	-
+Split Channels	ij.plugin.ChannelSplitter	yes	-	-	60bb8d7153d36a25	-
+Merge Channels...	ij.plugin.RGBStackMerge	yes	-	-	a9a8851c9977029e	-
+Arrange Channels...	ij.plugin.ChannelArranger	yes	-	-	2a35a3d25468977d	-
+Invert LUTs	ij.plugin.SimpleCommands	yes	-	-	0f16d9def341d074	-
+Channels Tool...	ij.plugin.frame.Channels	yes	-	-	d2617763f5f42247	-
+Stack to RGB	ij.plugin.RGBStackConverter	yes	-	-	add310fe7d700ee1	-
+Make Composite	ij.plugin.CompositeConverter	yes	-	-	41e67fb7928e0ad4	-
+Show LUT	ij.plugin.filter.LutViewer	yes	-	-	99d9f461b8f0dc8f	-
+Display LUTs	ij.plugin.SimpleCommands	yes	-	-	3404cb38e109d4f1	-
+Edit LUT...	ij.plugin.LUT_Editor	yes	-	-	60c3ca13dfc43075	-
+Color Picker...	ij.plugin.frame.ColorPicker	yes	-	-	8450d3d1793e9779	-
+Add Slice	ij.plugin.StackEditor	yes	-	-	3a8e1bf6514c8af9	-
+Delete Slice	ij.plugin.StackEditor	yes	-	-	26f35211aa932027	-
+Next Slice [>]	ij.plugin.Animator	yes	-	-	91bff3c2edc40921	-
+Previous Slice [<]	ij.plugin.Animator	yes	-	-	fb14e6689bfff61a	-
+Set Slice...	ij.plugin.Animator	yes	-	-	fb14e6689bfff61a	-
+Images to Stack	ij.plugin.ImagesToStack	yes	-	-	e00f3fb528e542b5	-
+Stack to Images	ij.plugin.StackEditor	yes	-	-	d7d3cd8f9f510771	-
+Make Montage...	ij.plugin.MontageMaker	yes	-	-	937c1ac2f8e6019a	-
+Reslice [/]...	ij.plugin.Slicer	yes	-	-	9b1d7e8a02446406	-
+Orthogonal Views	ij.plugin.Orthogonal_Views	no	a race in the harness	img.h,img.w	daeeef3c30b7a6bb	nimg=2>4; titles=second|s.tif>second|s.tif|YZ 32|XZ 32; front=s.tif>XZ 32; nwin=2>4; undo=1>0; img.h=64>17; img.n=17>1; img.dims=1,17,1>1,1,1; img.title=s.tif>XZ 32; img.chg=1>0; img.px=d3ad2131>bd4ce6cf; img.labels=b59b3f49>35b210c7; img.roi=0:32,32,16,16>none; img.ovl=1;0:4,4,8,8>1;9:0,0,64,17; img.thr=51-199>none; img.fi=<tmp>/s.tif|->s.tif|-; img.win=1564,137,170,146>1564,283,154,91
+Z Project...	ij.plugin.ZProjector	yes	-	-	4685f338f68a10c8	-
+3D Project...	ij.plugin.Projector	yes	-	-	687305625fe88165	-
+Plot Z-axis Profile	ij.plugin.ZAxisProfiler	yes	-	-	200b7c6bcd421821	-
+Measure Stack...	ij.plugin.SimpleCommands	yes	-	-	16a03c3180808708	-
+Label...	ij.plugin.filter.StackLabeler	yes	-	-	1cd85e764fb431eb	-
+Statistics	ij.plugin.Stack_Statistics	yes	-	-	07f0aa93ccbfb278	-
+Start Animation [\]	ij.plugin.Animator	no	the row does not terminate	same fields, different values	fd064b9f899b6312	img.slice=1>4; img.pos=1,1,1>1,4,1; stopped=animation
+Stop Animation	ij.plugin.Animator	yes	-	-	fb14e6689bfff61a	-
+Animation Options...	ij.plugin.Animator	yes	-	-	3091697343664120	-
+Combine...	ij.plugin.StackCombiner	yes	-	-	dab848d6cee1d3a7	-
+Concatenate...	ij.plugin.Concatenator	yes	-	-	d5d2b18d8029f243	-
+Grouped Z Project...	ij.plugin.GroupedZProjector	yes	-	-	2874d9d3bab7337c	-
+Insert...	ij.plugin.StackInserter	yes	-	-	918ec2fda44ea81c	-
+Magic Montage Tools	ij.plugin.SimpleCommands	yes	-	-	fb14e6689bfff61a	-
+Make Substack...	ij.plugin.SubstackMaker	yes	-	-	cecdad65557b88e0	-
+Montage to Stack...	ij.plugin.StackMaker	yes	-	-	781b82fd64cadae2	-
+Plot XY Profile	ij.plugin.StackPlotter	yes	-	-	1974bfc79c2250b0	-
+Reduce...	ij.plugin.StackReducer	yes	-	-	c2fbf00cc7bf9513	-
+Remove Slice Labels	ij.plugin.SimpleCommands	yes	-	-	45843c2abc56f022	-
+Reverse	ij.plugin.StackReverser	yes	-	-	b78d46e7b01cb50e	-
+Set Label...	ij.plugin.SimpleCommands	yes	-	-	fb14e6689bfff61a	-
+New Hyperstack...	ij.plugin.HyperStackMaker	yes	-	-	6679de0b3da5a6fe	-
+Stack to Hyperstack...	ij.plugin.HyperStackConverter	yes	-	-	79f70ff180fbacee	-
+Hyperstack to Stack	ij.plugin.HyperStackConverter	yes	-	-	fb14e6689bfff61a	-
+Reduce Dimensionality...	ij.plugin.HyperStackReducer	yes	-	-	a88994ca40b7269f	-
+Make Subset...	ij.plugin.SubstackMaker	yes	-	-	cecdad65557b88e0	-
+Crop	ij.plugin.Resizer	yes	-	-	5e49af9e1311bef0	-
+Duplicate...	ij.plugin.Duplicator	yes	-	-	927cbc97026d687b	-
+Rename...	ij.plugin.SimpleCommands	yes	-	-	fb14e6689bfff61a	-
+Scale...	ij.plugin.Scaler	yes	-	-	d98eff7cdaafb5da	-
+Flip Horizontally	ij.plugin.filter.Transformer	yes	-	-	b27adc45f0560e31	-
+Flip Vertically	ij.plugin.filter.Transformer	yes	-	-	4a47ba2876e02a7c	-
+Flip Z	ij.plugin.StackReverser	yes	-	-	b78d46e7b01cb50e	-
+Rotate 90 Degrees Right	ij.plugin.filter.Transformer	yes	-	-	a8ac3fb6178a78ef	-
+Rotate 90 Degrees Left	ij.plugin.filter.Transformer	yes	-	-	25ff655affd0f729	-
+Rotate... 	ij.plugin.filter.Rotator	yes	-	-	9fa5252a0fb726ab	-
+Translate...	ij.plugin.filter.Translator	yes	-	-	25cc736679297efd	-
+Bin...	ij.plugin.Binner	yes	-	-	7be60906f8caf53b	-
+Image to Results	ij.plugin.SimpleCommands	yes	-	-	73e9c33d43612af1	-
+Results to Image	ij.plugin.SimpleCommands	yes	-	-	f2f54e1f9b98ce6e	-
+In [+]	ij.plugin.Zoom	yes	-	-	a36a95a25c6c3478	-
+Out [-]	ij.plugin.Zoom	yes	-	-	cfa95bf546d19fb7	-
+Original Scale	ij.plugin.Zoom	yes	-	-	fb14e6689bfff61a	-
+View 100%	ij.plugin.Zoom	yes	-	-	fb14e6689bfff61a	-
+To Selection	ij.plugin.Zoom	yes	-	-	6ee81db7d4a00074	-
+Scale to Fit	ij.plugin.Zoom	yes	-	-	fb14e6689bfff61a	-
+Set... 	ij.plugin.Zoom	yes	-	-	da87c1a4034367aa	-
+Maximize	ij.plugin.Zoom	yes	-	-	376312a2ea37d9d0	-
+Add Selection...	ij.plugin.OverlayCommands	yes	-	-	24209845e1de86ad	-
+Add Image...	ij.plugin.OverlayCommands	yes	-	-	24209845e1de86ad	-
+Hide Overlay	ij.plugin.OverlayCommands	yes	-	-	fb14e6689bfff61a	-
+Show Overlay	ij.plugin.OverlayCommands	yes	-	-	fb14e6689bfff61a	-
+From ROI Manager	ij.plugin.OverlayCommands	yes	-	-	9230d6022d6ab838	-
+To ROI Manager	ij.plugin.OverlayCommands	yes	-	-	ee0bf65203c30f3c	-
+Remove Overlay	ij.plugin.OverlayCommands	yes	-	-	510f208a873d92ad	-
+Toggle Overlay	ij.plugin.OverlayCommands	yes	-	-	fb14e6689bfff61a	-
+List Elements	ij.plugin.OverlayCommands	yes	-	-	c3ed5d1cc5fcc97c	-
+Flatten	ij.plugin.OverlayCommands	yes	-	-	cf65d0df16fcd523	-
+Labels...	ij.plugin.OverlayLabels	yes	-	-	fb14e6689bfff61a	-
+Measure Overlay	ij.plugin.OverlayCommands	yes	-	-	fb14e6689bfff61a	-
+Overlay Options...	ij.plugin.OverlayCommands	yes	-	-	fb14e6689bfff61a	-
+Invert LUT	ij.plugin.LutLoader	yes	-	-	0f16d9def341d074	-
+Apply LUT	ij.plugin.filter.LutApplier	yes	-	-	e57ccecdc4b19b9f	-
+Fire	ij.plugin.LutLoader	yes	-	-	b9603e67090323c1	-
+Grays	ij.plugin.LutLoader	yes	-	-	60c3ca13dfc43075	-
+Ice	ij.plugin.LutLoader	yes	-	-	793afb28e165c5fa	-
+Spectrum	ij.plugin.LutLoader	yes	-	-	18a638aebc6ab34a	-
+3-3-2 RGB	ij.plugin.LutLoader	yes	-	-	29420619b777cbae	-
+Red	ij.plugin.LutLoader	yes	-	-	05022805b000e6e1	-
+Green	ij.plugin.LutLoader	yes	-	-	3ee6dd45c7a67e4a	-
+Blue	ij.plugin.LutLoader	yes	-	-	5d3348398991b04d	-
+Cyan	ij.plugin.LutLoader	yes	-	-	7965ad62339157aa	-
+Magenta	ij.plugin.LutLoader	yes	-	-	e088f7fad3a1bb7c	-
+Yellow	ij.plugin.LutLoader	yes	-	-	c2216a6742ede45a	-
+Red/Green	ij.plugin.LutLoader	yes	-	-	808a676d2e501160	-
+Smooth	ij.plugin.filter.Filters	yes	-	-	78aaf144d9cee504	-
+Sharpen	ij.plugin.filter.Filters	yes	-	-	487a25a4ed3d8815	-
+Find Edges	ij.plugin.filter.Filters	yes	-	-	14ff2603f6c0801b	-
+Find Maxima...	ij.plugin.filter.MaximumFinder	yes	-	-	fb14e6689bfff61a	-
+Enhance Contrast...	ij.plugin.ContrastEnhancer	yes	-	-	9b0ddea02a2e4189	-
+Add Noise	ij.plugin.filter.Filters	no	unseeded pseudo-randomness	same fields, different values	3ddb66f88c52da4a	img.px=d3ad2131>c3a86501
+Add Specified Noise...	ij.plugin.filter.Filters	no	unseeded pseudo-randomness	same fields, different values	40779c61892cce69	img.px=d3ad2131>346d6072
+Salt and Pepper	ij.plugin.filter.SaltAndPepper	no	unseeded pseudo-randomness	same fields, different values	98aa3b3374379322	img.px=d3ad2131>3db2355b
+Despeckle	ij.plugin.filter.RankFilters	yes	-	-	ee3341ddd92b8134	-
+Remove Outliers...	ij.plugin.filter.RankFilters	yes	-	-	fb14e6689bfff61a	-
+Remove NaNs...	ij.plugin.filter.RankFilters	yes	-	-	fad20660bcce901f	-
+North	ij.plugin.filter.Shadows	yes	-	-	482f061a5914821e	-
+Northeast	ij.plugin.filter.Shadows	yes	-	-	be435b7eba082c0d	-
+East	ij.plugin.filter.Shadows	yes	-	-	1c6dcd49d9486f28	-
+Southeast	ij.plugin.filter.Shadows	yes	-	-	dfb16c56302aad57	-
+South	ij.plugin.filter.Shadows	yes	-	-	1614637392e7019f	-
+Southwest	ij.plugin.filter.Shadows	yes	-	-	3a4817a05c7a351b	-
+West	ij.plugin.filter.Shadows	yes	-	-	7d64e9d7328c6aff	-
+Northwest	ij.plugin.filter.Shadows	yes	-	-	2ec910747049d67b	-
+Shadows Demo	ij.plugin.filter.Shadows	yes	-	-	de1f55bce618950e	-
+Make Binary	ij.plugin.Thresholder	yes	-	-	62044a03899aedfa	-
+Convert to Mask	ij.plugin.Thresholder	yes	-	-	62044a03899aedfa	-
+Erode	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Dilate	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Open	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Close-	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Median	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Outline	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Fill Holes	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Skeletonize	ij.plugin.filter.Binary	yes	-	-	727caf95513dfe76	-
+Distance Map	ij.plugin.filter.EDM	yes	-	-	e352bd7fb37a61c4	-
+Ultimate Points	ij.plugin.filter.EDM	yes	-	-	e352bd7fb37a61c4	-
+Watershed	ij.plugin.filter.EDM	yes	-	-	e352bd7fb37a61c4	-
+Voronoi	ij.plugin.filter.EDM	yes	-	-	e352bd7fb37a61c4	-
+Options...	ij.plugin.filter.Binary	yes	-	-	267bbce9af658d85	-
+Add...	ij.plugin.filter.ImageMath	yes	-	-	a91bfb04ebf0470d	-
+Subtract...	ij.plugin.filter.ImageMath	yes	-	-	33e92d1043617018	-
+Multiply...	ij.plugin.filter.ImageMath	yes	-	-	3edfaebb4cd36723	-
+Divide...	ij.plugin.filter.ImageMath	yes	-	-	71155a2ed953bc63	-
+AND...	ij.plugin.filter.ImageMath	yes	-	-	cbc773942989cfc1	-
+OR...	ij.plugin.filter.ImageMath	yes	-	-	c1092c0553528a23	-
+XOR...	ij.plugin.filter.ImageMath	yes	-	-	66f60d24effc8f5f	-
+Min...	ij.plugin.filter.ImageMath	yes	-	-	fb14e6689bfff61a	-
+Max...	ij.plugin.filter.ImageMath	yes	-	-	fb14e6689bfff61a	-
+Gamma...	ij.plugin.filter.ImageMath	yes	-	-	c20d10e277bb81af	-
+Set...	ij.plugin.filter.ImageMath	yes	-	-	08ea3ac1a1856167	-
+Log	ij.plugin.filter.ImageMath	yes	-	-	412564fae0562597	-
+Exp	ij.plugin.filter.ImageMath	yes	-	-	35dc9391eaaa0c33	-
+Square	ij.plugin.filter.ImageMath	yes	-	-	88ffb2559b9a911d	-
+Square Root	ij.plugin.filter.ImageMath	yes	-	-	4a092202904c17e5	-
+Reciprocal	ij.plugin.filter.ImageMath	yes	-	-	fb14e6689bfff61a	-
+NaN Background	ij.plugin.filter.ImageMath	yes	-	-	c5918932f9540d4f	-
+Abs	ij.plugin.filter.ImageMath	yes	-	-	fb14e6689bfff61a	-
+Macro...	ij.plugin.filter.ImageMath	yes	-	-	9f267ff173b58b9e	-
+FFT	ij.plugin.FFT	yes	-	-	8ea2a80e96051c98	-
+Inverse FFT	ij.plugin.FFT	yes	-	-	873e3b11129a038b	-
+Redisplay Power Spectrum	ij.plugin.FFT	yes	-	-	873e3b11129a038b	-
+FFT Options...	ij.plugin.FFT	yes	-	-	fb14e6689bfff61a	-
+Bandpass Filter...	ij.plugin.filter.FFTFilter	yes	-	-	4592924182f93f6f	-
+Custom Filter...	ij.plugin.filter.FFTCustomFilter	yes	-	-	11ad70285a0306cc	-
+FD Math...	ij.plugin.FFTMath	yes	-	-	e81feaf18946c641	-
+Swap Quadrants	ij.plugin.FFT	yes	-	-	e70dac31f9af6b05	-
+Make Circular Selection...	ij.plugin.CircularRoiMaker	yes	-	-	da52e5b0825b9e00	-
+Convolve...	ij.plugin.filter.Convolver	yes	-	-	f0c1c6f71ab3cc4b	-
+Gaussian Blur...	ij.plugin.filter.GaussianBlur	yes	-	-	0420aaaa34a015c6	-
+Median...	ij.plugin.filter.RankFilters	yes	-	-	8e9022e72f87a790	-
+Mean...	ij.plugin.filter.RankFilters	yes	-	-	d1cc1f8cdfe8af9e	-
+Minimum...	ij.plugin.filter.RankFilters	yes	-	-	ef884b0b45fdde48	-
+Maximum...	ij.plugin.filter.RankFilters	yes	-	-	39953b73817c4f36	-
+Unsharp Mask...	ij.plugin.filter.UnsharpMask	yes	-	-	fa706fe94b326d58	-
+Variance...	ij.plugin.filter.RankFilters	yes	-	-	fad4c69a6817c530	-
+Top Hat...	ij.plugin.filter.RankFilters	yes	-	-	e967db0403515915	-
+Gaussian Blur 3D...	ij.plugin.GaussianBlur3D	yes	-	-	8d0dd6c13766d913	-
+Median 3D...	ij.plugin.Filters3D	yes	-	-	a62fd80acff7268f	-
+Mean 3D...	ij.plugin.Filters3D	yes	-	-	6cb178b9560c33da	-
+Minimum 3D...	ij.plugin.Filters3D	yes	-	-	5aae28a09f9f3b98	-
+Maximum 3D...	ij.plugin.Filters3D	yes	-	-	9a8e3998117e13f8	-
+Variance 3D...	ij.plugin.Filters3D	yes	-	-	6b67b5a5cce31792	-
+Show Circular Masks...	ij.plugin.filter.RankFilters	yes	-	-	1134fb4b9b4d815f	-
+Measure...	ij.plugin.BatchMeasure	yes	-	-	2288f8f80a64edb6	-
+Convert...	ij.plugin.BatchConverter	yes	-	-	1a47e3fae152f51c	-
+Macro... 	ij.plugin.BatchProcessor	yes	-	-	3d285da9989c209d	-
+Virtual Stack...	ij.plugin.BatchProcessor	yes	-	-	dcaa27e7558be5b2	-
+Image Calculator...	ij.plugin.ImageCalculator	yes	-	-	1739c236650dc043	-
+Subtract Background...	ij.plugin.filter.BackgroundSubtracter	yes	-	-	89624fcb4b7e753d	-
+Measure	ij.plugin.filter.Analyzer	yes	-	-	14b6ccf80a1d09c1	-
+Analyze Particles...	ij.plugin.filter.ParticleAnalyzer	yes	-	-	9817813259b3e890	-
+Summarize	ij.plugin.filter.Analyzer	yes	-	-	fac93d38ca13cd4c	-
+Distribution...	ij.plugin.Distribution	yes	-	-	33f9eae78434673c	-
+Label	ij.plugin.filter.Filler	yes	-	-	3796dbfcd1ebafcd	-
+Clear Results	ij.plugin.filter.Analyzer	yes	-	-	2e93af7916db3205	-
+Set Measurements...	ij.plugin.filter.Analyzer	yes	-	-	fb14e6689bfff61a	-
+Set Scale...	ij.plugin.filter.ScaleDialog	yes	-	-	fb14e6689bfff61a	-
+Calibrate...	ij.plugin.filter.Calibrator	yes	-	-	fb14e6689bfff61a	-
+Histogram	ij.plugin.Histogram	yes	-	-	56866360fe786bd5	-
+Plot Profile	ij.plugin.Profiler	yes	-	-	96eb7c875bc2c061	-
+Surface Plot...	ij.plugin.SurfacePlotter	yes	-	-	2e1876e184195894	-
+Select First Lane	ij.plugin.GelAnalyzer	yes	-	-	7b6185743f6a23bb	-
+Select Next Lane	ij.plugin.GelAnalyzer	yes	-	-	8c7ee987f3c143da	-
+Plot Lanes	ij.plugin.GelAnalyzer	no	a modal the dismisser may not see	same fields, different values	8c7ee987f3c143da	-
+Re-plot Lanes	ij.plugin.GelAnalyzer	no	a modal the dismisser may not see	same fields, different values	8c7ee987f3c143da	-
+Reset	ij.plugin.GelAnalyzer	yes	-	-	fb14e6689bfff61a	-
+Label Peaks	ij.plugin.GelAnalyzer	no	a modal the dismisser may not see	same fields, different values	8c7ee987f3c143da	-
+Gel Analyzer Options...	ij.plugin.GelAnalyzer	yes	-	-	5db31b965fc1323d	-
+Save XY Coordinates...	ij.plugin.XYCoordinates	yes	-	-	dd41b363d3a1c91d	-
+Fractal Box Count...	ij.plugin.filter.FractalBoxCounter	yes	-	-	893f460c276343fc	-
+Analyze Line Graph	ij.plugin.filter.LineGraphAnalyzer	yes	-	-	91d1f50d186c51cd	-
+Curve Fitting...	ij.plugin.frame.Fitter	yes	-	-	c43696addb5782d8	-
+ROI Manager...	ij.plugin.frame.RoiManager	yes	-	-	828c9ee4ef9689a4	-
+Scale Bar...	ij.plugin.ScaleBar	yes	-	-	22cae4841b8827ce	-
+Calibration Bar...	ij.plugin.CalibrationBar	yes	-	-	febf201ac8f9988e	-
+Synchronize Windows	ij.plugin.frame.SyncWindows	yes	-	-	a9e3842e30b27a40	-
+Grid...	ij.plugin.Grid	yes	-	-	1f509fb256d41931	-
+Install...	ij.plugin.MacroInstaller	yes	-	-	135ea8d0595195a2	-
+Run...	ij.plugin.Macro_Runner	yes	-	-	fb14e6689bfff61a	-
+Edit...	ij.plugin.Compiler	yes	-	-	135ea8d0595195a2	-
+Startup Macros...	ij.plugin.Commands	yes	-	-	fb14e6689bfff61a	-
+Interactive Interpreter...	ij.plugin.SimpleCommands	yes	-	-	b3a0bad8e089f1a6	-
+Record...	ij.plugin.frame.Recorder	yes	-	-	9044f3c2c0a9ce82	-
+Add Shortcut... 	ij.plugin.Hotkeys	yes	-	-	fb14e6689bfff61a	-
+Add Shortcut by Name... 	ij.plugin.Hotkeys	yes	-	-	7f34bed00416ea54	-
+Remove Shortcut...	ij.plugin.Hotkeys	yes	-	-	fb14e6689bfff61a	-
+List Shortcuts	ij.plugin.CommandLister	yes	-	-	3adb5794d7a8e4a1	-
+List Commands	ij.plugin.Hotkeys	yes	-	-	c7476100d2e3fa8d	-
+*Z Project...	ij.plugin.Hotkeys	yes	-	-	4685f338f68a10c8	-
+*Tile	ij.plugin.Hotkeys	no	a race in the harness	undo	029a7d560eddd7b2	img.win=1564,137,170,146>168,94,170,146
+*PNG...	ij.plugin.Hotkeys	yes	-	-	031eddbb480a7f99	-
+Control Panel...	ij.plugin.ControlPanel	yes	-	-	fb14e6689bfff61a	-
+Find Commands...	ij.plugin.CommandFinder	yes	-	-	734506806bfad8c7	-
+Commands...	ij.plugin.frame.Commands	yes	-	-	c7476100d2e3fa8d	-
+Search...	ij.plugin.SimpleCommands	yes	-	-	fb14e6689bfff61a	-
+Monitor Events...	ij.plugin.EventListener	yes	-	-	153d588da6d65b32	-
+Monitor Memory...	ij.plugin.frame.MemoryMonitor	yes	-	-	54873b77f048dcea	-
+Capture Screen	ij.plugin.ScreenGrabber	no	the desktop	same fields, different values	fab79f28504662f8	nimg=2>3; titles=second|s.tif>second|s.tif|Screenshot; front=s.tif>Screenshot; nwin=2>3; undo=1>0; img.w=64>2560; img.h=64>1440; img.bd=8>24; img.n=17>1; img.dims=1,17,1>1,1,1; img.title=s.tif>Screenshot; img.chg=1>0; img.lut=256:f3a25aa9>direct; img.px=d3ad2131>32339e41; img.labels=b59b3f49>35b210c7; img.roi=0:32,32,16,16>none; img.ovl=1;0:4,4,8,8>none; img.thr=51-199>none; img.fi=<tmp>/s.tif|->none; img.mag=1>0.75; img.win=1564,137,170,146>5,121,1946,1140
+Capture Delayed...	ij.plugin.ScreenGrabber	no	the desktop	rt,rthead,rtn,wins	183bf5f46ef0fbf5	nimg=2>3; titles=second|s.tif>second|s.tif|Screenshot; front=s.tif>Screenshot; nwin=2>3; undo=1>0; img.w=64>2560; img.h=64>1440; img.bd=8>24; img.n=17>1; img.dims=1,17,1>1,1,1; img.title=s.tif>Screenshot; img.chg=1>0; img.lut=256:f3a25aa9>direct; img.px=d3ad2131>18f4e4a0; img.labels=b59b3f49>35b210c7; img.roi=0:32,32,16,16>none; img.ovl=1;0:4,4,8,8>none; img.thr=51-199>none; img.fi=<tmp>/s.tif|->none; img.mag=1>0.75; img.win=1564,137,170,146>5,121,1946,1140
+Capture Image	ij.plugin.ScreenGrabber	yes	-	-	f1f94b6c3d3d8495	-
+ImageJ Properties	ij.plugin.JavaProperties	yes	-	-	58c4668cf0e3b1c0	-
+Threads	ij.plugin.ThreadLister	yes	-	-	b91db40fe09f20da	-
+Benchmark	ij.plugin.Benchmark	yes	-	-	28db369133db7943	-
+Reset...	ij.plugin.SimpleCommands	yes	-	-	fb14e6689bfff61a	-
+Macro	ij.plugin.NewPlugin	yes	-	-	fb14e6689bfff61a	-
+Macro Tool	ij.plugin.NewPlugin	yes	-	-	fb14e6689bfff61a	-
+JavaScript	ij.plugin.NewPlugin	yes	-	-	da1ee8f70055fe6b	-
+Plugin	ij.plugin.NewPlugin	yes	-	-	a89c0774ed880135	-
+Plugin Filter	ij.plugin.NewPlugin	yes	-	-	0c52fb7b86e88cf8	-
+Plugin Frame	ij.plugin.NewPlugin	yes	-	-	ac5ba7b94b2b227a	-
+Plugin Tool	ij.plugin.NewPlugin	yes	-	-	119cec94a1f14b27	-
+Text Window...	ij.plugin.NewPlugin	yes	-	-	b461263853af2092	-
+Install... 	ij.plugin.PluginInstaller	yes	-	-	82a9551efba8808b	-
+Help	ij.plugin.BrowserLauncher	yes	-	-	f96aad37352f8996	-
+Show All	ij.plugin.WindowOrganizer	yes	-	-	79f70ff180fbacee	-
+Main Window [enter]	ij.plugin.WindowOrganizer	yes	-	-	fb14e6689bfff61a	-
+Put Behind [tab]	ij.plugin.Commands	yes	-	-	59a5e2c313fab8ff	-
+Cascade	ij.plugin.WindowOrganizer	yes	-	-	479d6ca7992046f5	-
+Tile	ij.plugin.WindowOrganizer	yes	-	-	4d459d370208f882	-
+ImageJ Website...	ij.plugin.BrowserLauncher	yes	-	-	f96aad37352f8996	-
+Dev. Resources...	ij.plugin.BrowserLauncher	yes	-	-	f96aad37352f8996	-
+Macro Functions...	ij.plugin.BrowserLauncher	yes	-	-	f96aad37352f8996	-
+Open as Panel	ij.plugin.SimpleCommands	yes	-	-	db432d54689caf80	-
+Update ImageJ...	ij.plugin.ImageJ_Updater	yes	-	-	7e17c55cae95faae	-
+Release Notes...	ij.plugin.BrowserLauncher	yes	-	-	f96aad37352f8996	-
+Refresh Menus	ij.plugin.ImageJ_Updater	yes	-	-	fb14e6689bfff61a	-
+About This Submenu...	ij.plugin.SimpleCommands	yes	-	-	fb14e6689bfff61a	-
+About ImageJ...	ij.plugin.AboutBox	yes	-	-	0f27a23e40dd6125	-

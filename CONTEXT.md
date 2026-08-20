@@ -3840,3 +3840,48 @@ over a cell that understates what a click does. One invocation order is one read
 `command_survey --pane tier`, and `docs/wayfinder/the-tier-and-the-second-invocation.md` is the
 working.
 
+**One hundred and ninth: a default that works is indistinguishable from a value that arrived, so a
+handover across a process boundary is not evidence until the receiver says what it received.**
+[#185](https://github.com/aseeber/PyFiji/issues/185). `fiji_locks.launch` built the child
+environment, printed it, and never handed it over — `subprocess.run` was called with no `env=`. So
+`PYFIJI_RUN_DIR` reached no instrument for as long as the variable existed; every Fiji-side sweep
+wrote to the shared `build/cef` path that [#61](https://github.com/aseeber/PyFiji/issues/61)
+introduced the run directory to retire; and #61's *second* defence — the one whose entire purpose
+was to make a lost lock harmless — was never armed, while the instrument's own configuration block
+went on describing it in the present tense. Nothing failed, no table was wrong, and the lock had
+been doing all the work alone. That is the whole difficulty: the fallback is deliberate, dull, and
+works, so a broken handover and a working one produce the same output. The fix is two-sided and
+neither half is the missing `env=`: the receiver echoes what it received into its own env table,
+and the sender checks that the directory it handed over got written to.
+
+Three things generalise, and the third is not about handovers at all — it came from the same two
+lost launches.
+
+* **The canonical path is the least cross-checked one.** Three places in this repo launch Fiji with
+  an environment. The two ad-hoc ones, inside `prefs_isolation.py` and `launch_forms.py`, both pass
+  it correctly; the one that dropped it is the shared wrapper that every docstring,
+  `docs/agents/measuring.md` and map #140's own Notes tell you to use. A convenience wrapper is
+  where a defect survives longest, precisely because its callers stop reading what it does. Where
+  several call sites do the same thing and one of them is the blessed one, audit the blessed one
+  first — the copies get read, the abstraction gets trusted.
+* **A mode selected by the presence of a file never turns itself off.** `command_effects.js` takes a
+  re-drive branch when a plan file exists, and that path sits *outside* the per-run directory, so
+  #155's plan was still there three days later. The first launch of the re-take entered the
+  re-drive, skipped all 92 rows as already driven, halted, and swept nothing — with nothing in the
+  log that reads as wrong. The only reason it was noticed is that a table which should have appeared
+  did not. A mode switch keyed on a file needs the other mode's own arguments to *contradict* it, or
+  the previous ticket keeps voting.
+* **The unbounded call is usually in the callee.** This repo already knew that nothing inside a
+  reset may be unbounded, because a reset runs outside the per-command timeout. What it had not
+  reckoned with is that the unbounded thing need not be yours: closing a window through ij1's own
+  `close()` — which is the correct fix for the singleton problem #163 found — ends in a
+  `synchronized/notify` handshake with the plugin's worker thread, and `Window.dispose()` off the EDT
+  is itself an `invokeAndWait`. One of those blocks, *intermittently*, which is why no amount of
+  reading found it: two launches sat idle until they were killed, with no exception, no timeout, and
+  a log whose last line was a row that had succeeded. The answer is not to understand the callee. It
+  is to call it on a daemon thread with a bounded join, abandon the thread if it does not return,
+  and **record the abandonment with the row and the window it happened on** — which turns a dead
+  launch into a measurement with a named flaw. Name it rather than count it: an abandoned close
+  leaves its singleton uncleared, so the next row starts dirtier, and two launches that stall in
+  different places are asymmetrically contaminated — which is the exact thing one specimen per
+  launch was introduced to remove.

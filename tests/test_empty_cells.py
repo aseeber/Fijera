@@ -36,13 +36,20 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 #: The three counts #148 measured. Spelled here as well as in the module because a ratchet a
 #: test cannot see is a ratchet the suite does not hold — and these are the numbers the findings
 #: doc and ADR 0014's addendum quote.
-POPULATION = 81
-OUTCOMES = {"OK": 65, "NO INSTRUMENT": 12, "NOT RUN": 4}
+#: 81 until #185's re-take filled three cells and emptied none. `empty_cells.LEFT` names the three
+#: with whether each was a fix -- one was, two were not.
+POPULATION = 79
+#: A fourth bucket since #185, and it is the interesting one: four rows kept their empty cell
+#: exactly and moved from `OK` to `TIMED OUT`. `empty_cells.OUTCOMES` carries the reason.
+OUTCOMES = {"OK": 63, "NO INSTRUMENT": 11, "NOT RUN": 4, "TIMED OUT": 1}
 
 #: The headline: nearly half the population is a row where ij1 did real work no watched key can
 #: see. It is the measured answer to *"is a citation plus an asserted-inert argument enough"* —
 #: option (a) would have closed all 39 of these on an absence of evidence.
-INSTRUMENT_GAPS = 39
+#: 39 until #185: two of the three rows that left the population were `instrument gap`, and one of
+#: them (`Copy to System`) left because the gap was *closed* -- the system-clipboard key its ruling
+#: prescribed exists, and the re-drive on both specimens that ruling also asked for is what #185 ran.
+INSTRUMENT_GAPS = 37
 IDENTITY_ARMS = 29
 
 
@@ -75,6 +82,12 @@ def test_the_free_control_holds():
     # because the row moved those keys on the *other* specimen). Two rows, both `ImageMath`, and
     # they are why the agreement above is a fact about the instrument rather than a restatement.
     per_specimen = [r["label"] for r in raw if (r["obs_a"] == "-") != (r["after_a"] == "-")]
+    # `Fonts...` joined the two with #185 and it is a third route to the same shape: its `obs_a`
+    # is empty because launch a's 120 ms sweep did not catch the dialog, while `after_a` carries
+    # `dlg=-` because launch **b** did -- so the field is in the union and the a side prints its
+    # absence. `Min...` and `Max...` get there by moving a key on the other specimen; this row
+    # gets there by a sample. Same property of the instrument, two causes, which is worth more
+    # than the two rows alone.
     assert per_specimen == ["Min...", "Max..."], per_specimen
 
 
@@ -158,7 +171,7 @@ def test_precedence_order_is_the_declared_order():
     assert ec.KINDS.index("identity arm") < ec.KINDS.index("true no-op")
 
 
-def test_the_twelve_no_instrument_rows_are_all_instrument_gaps():
+def test_the_no_instrument_rows_are_all_instrument_gaps():
     """The ruling on #148's first sub-question, asserted where a reader meets it.
 
     They share the vocabulary; their discharge belongs to #156 and #158. If one of them ever
@@ -166,7 +179,11 @@ def test_the_twelve_no_instrument_rows_are_all_instrument_gaps():
     one of the two is wrong.
     """
     flagged = [r["label"] for r in ec.population() if r["outcome"] == "NO INSTRUMENT"]
-    assert len(flagged) == 12
+    # Twelve until #185's re-take: `Home` acquired an observable -- `sysclip` came back
+    # `ERR:IllegalStateException`, because reading the Windows clipboard lost a race -- so its cell
+    # is no longer empty and it left this population. The row's `NO INSTRUMENT` flag is unchanged;
+    # what moved is whether the *cell* is blank, which is what this table selects on.
+    assert len(flagged) == 11
     for label in flagged:
         kind, sub, *_ = ec.RULINGS[label]
         assert kind == "instrument gap", label
@@ -361,19 +378,34 @@ def test_check_says_out_loud_that_it_cannot_verify_a_kind(capsys):
     out = capsys.readouterr().out
     assert "presence, vocabulary and population" in out
     assert "not checkable by any query" in out
-    assert "Fonts..." in out and "Rename..." in out
+    # The caveat must carry its *evidence*, not just its claim. It used to name two rows; #185
+    # filled one of their cells, so it now states the population-wide fact -- one cell, five kinds
+    # -- which is the stronger form and cannot be retired by a single row moving.
+    assert "five" in out and "kinds" in out
 
 
-def test_the_two_rows_with_identical_cells_carry_different_kinds():
-    """The example the rule rests on, asserted rather than quoted.
+def test_rows_with_identical_cells_carry_different_kinds():
+    """The example the rule rests on, asserted rather than quoted, and derived rather than named.
 
-    Both cells are `-` on both specimens; `Fonts...` starts a `Thread` and `Rename...` writes a
-    title onto itself. If a future edit ever made these two agree, the sentence *"no query can
-    produce this column"* would have lost its evidence.
+    Two rows with the same cell and different kinds is the whole evidence for *"no query can
+    produce this column"*. It used to be pinned at `Fonts...` against `Rename...`; #185's re-take
+    filled `Fonts...`' cell and took it out of the population, which would have left the sentence
+    without its example -- so the pair is now **found** rather than named, and the assertion is
+    that the population contains one at all.
+
+    Derived is better here than a fresh pair of names for the reason this test exists: a named pair
+    is one edit from vanishing again, and the claim is about the column and not about two rows.
     """
     cells = {r["label"]: (r["obs_a"], r["obs_b"]) for r in ec.population()}
-    assert cells["Fonts..."] == cells["Rename..."] == ("-", "-")
-    assert ec.RULINGS["Fonts..."][0] != ec.RULINGS["Rename..."][0]
+    groups = collections.defaultdict(set)
+    for label, cell in cells.items():
+        if label in ec.RULINGS:
+            groups[cell].add(ec.RULINGS[label][0])
+    ambiguous = {cell: kinds for cell, kinds in groups.items() if len(kinds) > 1}
+    assert ambiguous, "no cell maps to two kinds, so no query could be wrong about the column"
+    # And the flagship instance is still `-` on both specimens, which is the cell most rows have:
+    # 78 rows share it and it carries five different kinds.
+    assert len(groups[("-", "-")]) >= 2
 
 
 def test_report_names_every_kind_it_counts():

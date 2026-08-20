@@ -3,8 +3,11 @@
 //
 // Run inside Fiji (docs/agents/measuring.md technique 1), through the launcher that holds the
 // `fiji-session` lock -- two of these on one output file produce a table that looks complete
-// (#61), and the lock is what makes the second one refuse instead:
-//   .venv/Scripts/python.exe tools/fiji_locks.py --launch tools/command_effects.js
+// (#61), and the lock is what makes the second one refuse instead. **Twice, once per specimen,
+// and then join** (#185):
+//   python tools/fiji_locks.py --launch tools/command_effects.js --env PYFIJI_CEF_SPECIMEN=a
+//   python tools/fiji_locks.py --launch tools/command_effects.js --env PYFIJI_CEF_SPECIMEN=b
+//   python tools/command_effects_join.py --write
 //
 // Sibling of `command_inventory.js`, which it extends: the inventory says what the
 // rows *are*, this says what they *do*. Every row runs against an 8-bit odd-count
@@ -12,6 +15,33 @@
 // on both is **invariant** — its evidence is this file. One that differs is
 // specimen-dependent and owes a purpose-built reference. That is the whole decision
 // of ADR 0014, and this script is the instrument.
+//
+// ONE SPECIMEN PER LAUNCH, BECAUSE THE COMPARISON MOVED TWO VARIABLES AT ONCE
+// ---------------------------------------------------------------------------
+// Until #185 this script drove specimen a and then specimen b for each row **in one JVM**. So
+// pass a was that row's first invocation there and pass b its second, and a row with any
+// first-invocation-only effect -- a singleton dialog already open, a preference key already
+// created, a static cache already filled -- was tiered on the invocation count rather than on
+// the specimens. #163 screened the committed table and found **nine such tiers plus one
+// contaminated cell**; eight of the nine were one missing branch in `closeEverything`, which is
+// now there. ADR 0014's #163 section carries the ruling and `tools/run_order_tiers.py` is the
+// standing screen.
+//
+// The fix is structural rather than a longer reset, and that is the part worth keeping: with one
+// specimen per launch and an identical row order, **every pass is its row's first invocation by
+// construction**, so no branch and no list of plugin statics is needed for the general case, and
+// whatever contamination an earlier row leaves lands the same way on both launches and cancels
+// in the comparison. It also reaches the two rows no bounded reset could -- `Point Tool...`'s
+// static preference cache and `Image Calculator...`'s four private statics.
+//
+// What it does NOT fix is said out loud in `run_order_tiers.py`'s closing paragraph: a row whose
+// first-invocation effect an *earlier* row had already spent shows nothing on either launch, so
+// its tier is honest and its cell still understates what a click does.
+//
+// So this launch records ONE HALF of every row and derives nothing across the two. The tier, the
+// union and the `after_*` columns are `tools/command_effects_join.py`'s, and the committed
+// `docs/wayfinder/command-effects.tsv` is what it writes -- same 17 columns, same encoding, so
+// every reader in this repo is untouched and the re-take's diff is a diff of measurements.
 //
 // TWO OF THE TICKET'S PREMISES WERE WRONG, AND BOTH MOVE A NUMBER
 // ---------------------------------------------------------------
@@ -242,6 +272,7 @@ var Roi = Java.type("ij.gui.Roi");
 var Overlay = Java.type("ij.gui.Overlay");
 var Toolbar = Java.type("ij.gui.Toolbar");
 var PlugInFrame = Java.type("ij.plugin.frame.PlugInFrame");
+var PlugInDialog = Java.type("ij.plugin.frame.PlugInDialog");
 var TextWindow = Java.type("ij.text.TextWindow");
 var ResultsTable = Java.type("ij.measure.ResultsTable");
 var Analyzer = Java.type("ij.plugin.filter.Analyzer");
@@ -276,14 +307,55 @@ var OUT = (RUN_DIR !== null && String(RUN_DIR).length > 0)
         : REPO + "/build/cef";          // deliberately dull: see OPTIONS below
 var W = OUT + "/w";                     // the working directory, redacted to <tmp>
 var PRIS = OUT + "/pristine";           // written once, never touched by a command
-var TSV = OUT + "/command-effects.tsv";
-var ONLY = OUT + "/only.txt";           // optional: one label per line, a smoke subset
+
+// ONE SPECIMEN PER LAUNCH, AND THAT IS #185's WHOLE CHANGE.
+// This sweep used to drive specimen a and then specimen b for each row, in one JVM. So pass a
+// was the row's FIRST invocation there and pass b its SECOND, and the two passes differed in
+// the specimen *and* in the invocation count -- a comparison of two things at once. #163
+// screened the committed table for what that cost and found nine tiers that are not readings
+// of the specimens at all, plus one contaminated cell; ADR 0014's #163 section carries the
+// ruling. Each specimen now gets its own launch with an identical row order, so **every pass
+// is its row's first invocation by construction**, and cross-row contamination lands the same
+// way on both launches and cancels in the comparison.
+//
+// The variable is required rather than defaulted: a launch that does not say which specimen it
+// drives would write a table nothing can attribute, which is worse than refusing.
+var SPECIMEN = System.getenv("PYFIJI_CEF_SPECIMEN");
+SPECIMEN = (SPECIMEN === null || String(SPECIMEN).length === 0) ? null : String(SPECIMEN);
+if (SPECIMEN !== null && SPECIMEN !== "a" && SPECIMEN !== "b")
+    throw new java.lang.RuntimeException("PYFIJI_CEF_SPECIMEN is '" + SPECIMEN +
+        "'; it must be 'a' or 'b'. A typo must not name a table.");
+
+// One table per specimen, and the join is a Python reader (`tools/command_effects_join.py`).
+// The name carries the specimen because the resume block below keys on the file: two launches
+// sharing one path is #61's failure, and here it would also merge two specimens' rows under
+// one label.
+//
+// SPELLED OUT, NOT COMPOSED, and the census is why. `tools/session_witness.py` attributes a
+// committed table to an instrument by scanning the instrument's source for the table's *name*,
+// so `OUT + "/command-effects." + SPECIMEN + ".tsv"` is invisible to it -- and a committed table
+// no instrument names is one that census cannot classify. It reported exactly that: it found the
+// two env tables, whose names are literals a few hundred lines down, and not these two. The
+// re-drive block spells both of its names for the same reason.
+var TSV = OUT + "/" + (SPECIMEN === "a" ? "command-effects.a.tsv"
+                     : SPECIMEN === "b" ? "command-effects.b.tsv"
+                     : "command-effects.unset.tsv");
+// Optional: one label per line, a smoke subset. `PYFIJI_CEF_ONLY` exists because the run
+// directory is keyed on the launching pid, so there is no path a caller can plant a file at
+// *before* the launch that creates it -- and a subset that cannot be chosen in advance cannot
+// be used to check the harness before spending an hour on a full sweep. #185 used it to prove
+// the two-launch join reproduces the committed table on ten rows first.
+var ONLY_ENV = System.getenv("PYFIJI_CEF_ONLY");
+var ONLY = (ONLY_ENV !== null && String(ONLY_ENV).length > 0)
+         ? String(ONLY_ENV)
+         : OUT + "/only.txt";
 
 var WATCHDOG_MS = 3300000;              // 55 min; a halt here is survivable, see resume
 var CMD_TIMEOUT_MS = 300000;            // 5 min per command: `Cache Sample Images ` downloads
                                        // all 36 samples, so a generous ceiling is cheaper
                                        // than a halt-and-resume on a row that is merely slow
 var SETTLE_MS = 60;                     // after a command, before the snapshot
+var CLOSE_MS = 4000;                    // per window in the reset; see closeBounded
 
 // The one options string every row gets. It must be non-empty, or `Macro.setOptions`
 // removes the thread's entry and `getOptions()` returns null — which is the whole
@@ -529,9 +601,28 @@ function tsv(cols) {
         out.push(String(cols[i]).replace(/[\x00-\x1F\x7F]+/g, " "));
     return out.join("\t");
 }
-var HEADER = ["label", "paths", "klass", "arg", "outcome", "tier",
-              "pre_a", "outcome_a", "ms_a", "after_a", "obs_a",
-              "pre_b", "outcome_b", "ms_b", "after_b", "obs_b", "note"];
+// ONE LAUNCH'S HALF OF A ROW, AND NOTHING DERIVED FROM THE OTHER HALF.
+// The old header carried `tier`, `after_a` and `after_b`, all three of which are functions of
+// *both* specimens -- and no JVM sees both any more. So this launch records and derives
+// nothing: `tools/command_effects_join.py` reads the two tables and writes the 17-column
+// `docs/wayfinder/command-effects.tsv` that every reader in this repo already knows.
+//
+// THREE WITNESSES TO ONE MEASUREMENT, WHICH IS WHAT REPLACES THE SECOND IMPLEMENTATION.
+// #185 asked whether the JS should keep a copy of the tier logic as a cross-check on the
+// Python port. It should not, because the two would compute different strings -- but the join
+// still gets a check, and a better one, because these three columns are three independent
+// readings of one snapshot pair:
+//
+//   obs        what moved, as `field=before>after` -- the human-readable diff, unchanged
+//   changed    the field names, comma-joined -- `compare`'s own list, not parsed from `obs`
+//   after_all  the after-value of EVERY field, in `afterSide`'s encoding
+//
+// The joiner asserts they agree per row per pass, so a bug in the Python parser or in this
+// writer shows as a refusal rather than as a tier. `changed` is spelled out rather than left
+// to be recovered from `obs` because a `prefs` delta contains both `=` and `,` and #163 was
+// bitten by exactly that: `obs` is prose and must not be load-bearing for a parser.
+var HEADER = ["label", "paths", "klass", "arg", "outcome",
+              "pre", "ms", "obs", "changed", "after_all", "note"];
 
 var envRows = [];
 function env(what, value) { envRows.push(tsv([what, value])); }
@@ -1163,6 +1254,31 @@ function afterSide(m, union) {
     return out.length === 0 ? "-" : out.join("; ");
 }
 
+// The after-side over EVERY field, which is what makes a one-specimen launch sufficient.
+//
+// `afterSide`'s union is (what pass a moved) OR (what pass b moved), and since #185 no launch
+// knows the other's half. The fix is not to guess it: each launch writes all 44 fields and the
+// joiner restricts to the union it can now compute from the two `changed` columns. The
+// alternative -- write only the changed fields, and take an unchanged field's after-value to be
+// the precondition -- is unsound in exactly the interesting direction, because the precondition
+// is what a first-invocation-only effect drifts. #163's harvest found two fields on which it
+// already disagrees with itself.
+//
+// `afterSide` and not a second encoder, so the joined table's `after_a` is the same string this
+// instrument has always written, character for character, and the diff #185 asks for is a diff
+// of measurements rather than of formats.
+// A pass that never took a snapshot has no after-side at all, and `afterSide` answers that
+// case by returning `obs` -- which is a sentence, not a field map, and a joiner that parsed it
+// as one would invent fields. So say so in a token the joiner tests for, and let the joiner
+// reproduce `afterSide`'s own answer. No row of the reference this replaces ever hit it; the
+// path exists because `reset` can throw and one such pass must cost a cell rather than a run.
+var NO_SNAPSHOT = "<no snapshot>";
+var ALL_KEYS = KEYS.concat(EXTRA_KEYS);
+function afterAll(m) {
+    if (m.after === undefined) return NO_SNAPSHOT;
+    return afterSide(m, ALL_KEYS);
+}
+
 function inList(arr, v) {
     for (var i = 0; i < arr.length; i++) if (arr[i] === v) return true;
     return false;
@@ -1301,19 +1417,10 @@ function closeEverything() {
     var ws = WindowManager.getAllNonImageWindows();
     if (ws !== null) {
         for (var j = 0; j < ws.length; j++) {
-            var w = ws[j];
-            // TextWindow.close(false) rather than close(): a Results window holding
-            // rows prompts "Save N measurements?" (TextWindow.java:353) and our reset
-            // runs outside IJ.run, so IJ.macroRunning() is false and the guard does
-            // not fire. The dismisser is the backstop; this is the belt.
-            try {
-                if (w instanceof TextWindow) w.close(false);
-                else if (w instanceof PlugInFrame) w.close();
-                else { WindowManager.removeWindow(w); w.dispose(); }
-            } catch (e) {
-                try { WindowManager.removeWindow(w); } catch (e2) {}
-                try { w.dispose(); } catch (e2) {}
-            }
+            // Which branch each window takes, and why the close is bounded at all, is
+            // `closeBounded`'s own header. Nothing here may be unbounded: this runs inside
+            // `reset`, outside the per-command timeout.
+            closeBounded(ws[j]);
         }
     }
     try { Undo.reset(); } catch (e) {}
@@ -1332,6 +1439,85 @@ function closeEverything() {
 var CountDownLatch = Java.type("java.util.concurrent.CountDownLatch");
 var TimeUnit = Java.type("java.util.concurrent.TimeUnit");
 var edtStalls = 0;
+var closeStalls = 0;
+//: Which row's reset each stalled close happened on, and on which window. Named rather than
+//: counted because the two launches must stall the *same way* or the contamination they leave is
+//: asymmetric -- and asymmetric contamination is precisely what one specimen per launch was
+//: supposed to remove. The joiner's env merge prints the two lists side by side when they differ.
+var closeStallList = [];
+
+// CLOSING A WINDOW IS BOUNDED FOR THE SAME REASON `drainEdt` IS, AND #185 PAID TWO LAUNCHES
+// TO LEARN IT. `closeEverything` runs inside `reset`, which is OUTSIDE the per-command timeout,
+// so anything unbounded here stalls the sweep with nothing to end it -- no exception, no
+// timeout, and a log whose last line is a row that succeeded. It happened twice, both times on
+// the reset that had to close a `Channels` dialog left by the row before, and both times the
+// launch sat idle until it was killed.
+//
+// Three things in this call can block indefinitely and none of them is ours: `Window.dispose()`
+// off the EDT is itself an `EventQueue.invokeAndWait`; two of the four `PlugInDialog.close()`
+// overrides do a `synchronized(this) { notify(); }` handshake with the plugin's own thread; and
+// `ColorPicker.close()` notifies every registered `IJEventListener`, which on this install is
+// whatever Fiji has added.
+//
+// It is also **intermittent**, which is why no amount of reading found it: the two unbounded
+// launches both died on the reset that follows `Channels Tool...`, and the first launch with the
+// bound in place sailed past that row and caught `ContrastAdjuster[B&C]` three rows earlier
+// instead. Same class of window, different instance, so the diagnosis is the class.
+//
+// So the close runs on a daemon thread with a bounded join. If it does not return we abandon
+// the thread -- it is a daemon, so it cannot hold the JVM -- take the window out of the
+// manager's list ourselves so the next snapshot does not count it, and **record the stall,
+// with the row and the window, in its own env row**. A stall is then a line in the table
+// instead of a dead launch, which is the difference between a measurement with a named flaw and
+// no measurement at all. And it must be *named* rather than counted, because the window it
+// abandons is left with its singleton uncleared -- so the row after it starts from a dirtier
+// precondition, and if the two launches stall in different places that dirt is asymmetric.
+function closeBounded(w) {
+    var latch = new CountDownLatch(1);
+    var th = new Thread(function () {
+        try {
+            // TextWindow.close(false) rather than close(): a Results window holding rows
+            // prompts "Save N measurements?" (TextWindow.java:353) and our reset runs outside
+            // IJ.run, so IJ.macroRunning() is false and the guard does not fire. The dismisser
+            // is the backstop; this is the belt.
+            if (w instanceof TextWindow) w.close(false);
+            // `PlugInDialog` is the branch this reset did not have, and #163 measured what it
+            // cost: eight of the nine unlicensed tiers. `ContrastAdjuster`, `ThresholdAdjuster`,
+            // `Channels` and `ColorPicker` all extend `PlugInDialog extends java.awt.Dialog`
+            // (PlugInDialog.java:9), not `PlugInFrame`, so they fell through to the `else` and
+            // were `dispose()`d *without* ij1's own `close()` -- the only writer of
+            // `instance = null` (ContrastAdjuster.java:1160-1162, ThresholdAdjuster.java:933-935,
+            // Channels.java:303-305, ColorPicker.java:60-62). The next invocation then took
+            // `instance.toFront(); return;` and the row's second pass measured nothing.
+            //
+            // The base `PlugInDialog.close()` (`:41-45`) does what the `else` already did, so
+            // the win is entirely in those four overrides; and two of them write preferences on
+            // the way out, which is harmless only because `closeEverything` is the first line of
+            // `reset` and `restorePrefs` the third. Reorder those two and this branch starts
+            // writing the precondition it measures.
+            else if (w instanceof PlugInFrame) w.close();
+            else if (w instanceof PlugInDialog) w.close();
+            else { WindowManager.removeWindow(w); w.dispose(); }
+        } catch (e) {
+            try { WindowManager.removeWindow(w); } catch (e2) {}
+            try { w.dispose(); } catch (e2) {}
+        }
+        latch.countDown();
+    }, "cef-close");
+    th.setDaemon(true);
+    th.start();
+    try {
+        if (latch.await(CLOSE_MS, TimeUnit.MILLISECONDS)) return true;
+    } catch (e) {}
+    closeStalls++;
+    var what = "?";
+    try { what = describe(w); } catch (e) {}
+    closeStallList.push(stepLabel + " -> " + what);
+    say("close STALLED after " + CLOSE_MS + " ms on " + what +
+        "; abandoning the thread and dropping the window from WindowManager");
+    try { WindowManager.removeWindow(w); } catch (e) {}
+    return false;
+}
 
 function drainEdt() {
     try {
@@ -1989,6 +2175,17 @@ function doneLabels(path) {
 }
 
 var plan = readPlan();
+// A LEFTOVER PLAN USED TO HIJACK THE LAUNCH SILENTLY, AND #185 SPENT ONE ON IT.
+// `redrive.txt` sits at a fixed path outside the per-run directory, so #155's plan was still
+// there three days later and the first two-launch smoke entered the re-drive branch, skipped all
+// 92 rows as already driven, and halted -- having swept nothing, with nothing in the log that
+// read as wrong. Before the specimen existed the two modes were indistinguishable; now they are
+// not, so say so. Delete or rename the plan when its ticket closes.
+if (plan !== null && SPECIMEN !== null)
+    throw new java.lang.RuntimeException(
+        "PYFIJI_CEF_SPECIMEN=" + SPECIMEN + " asks for a sweep and " + REDRIVE_PLAN +
+        " asks for a re-drive; these are different instruments writing different tables. " +
+        "Rename the plan, or drop the specimen.");
 if (plan !== null) {
     say("re-drive mode, phase " + plan.phase + ": " + plan.rows.length +
         " row(s) planned; the reference walk will not run");
@@ -2222,8 +2419,45 @@ if (plan !== null) {
     Runtime.getRuntime().halt(rdHalted ? 4 : 0);
 }
 
-// Two controls. measuring.md: sample a change with a control, or the reading says
-// nothing — and read the thing you expect to move beside the thing you expect not to.
+if (SPECIMEN === null)
+    throw new java.lang.RuntimeException(
+        "the sweep needs PYFIJI_CEF_SPECIMEN=a or =b -- one specimen per launch is what makes " +
+        "every pass its row's first invocation (#185). Take the launch through " +
+        "`python tools/fiji_locks.py --launch tools/command_effects.js " +
+        "--env PYFIJI_CEF_SPECIMEN=a`.");
+// THE RECEIVER ECHOES WHAT IT RECEIVED, BECAUSE A DEFAULT THAT WORKS LOOKS EXACTLY LIKE A
+// VALUE THAT ARRIVED. `PYFIJI_RUN_DIR` never reached this script for as long as it existed --
+// `fiji_locks.launch` built the environment and passed no `env=` to `subprocess.run` -- and the
+// reason nobody noticed is directly above: the fallback to `build/cef` is deliberate, dull and
+// works. #61's second defence, the per-run directory that was supposed to make a lost lock
+// harmless, was never armed. So the table now says which of the two it used.
+env("PYFIJI_RUN_DIR as received",
+    (RUN_DIR === null || String(RUN_DIR).length === 0)
+        ? "ABSENT -- writing to the shared fallback " + OUT + ", which two runs can collide on"
+        : String(RUN_DIR) + " -- output in " + OUT);
+env("this launch's specimen", SPECIMEN + " (" + SPEC[SPECIMEN].w + "x" + SPEC[SPECIMEN].h +
+    "x" + SPEC[SPECIMEN].n + " " + SPEC[SPECIMEN].bd + "-bit, sha256/8=" +
+    SPEC[SPECIMEN].digest + ") -- the other specimen is a second launch, and the tier is the " +
+    "join of the two: tools/command_effects_join.py");
+// Where the other half goes, said in the table rather than only in this header, because the env
+// table is what a reader of the reference opens. It is NOT what keeps the census honest: making
+// `TSV` a per-specimen literal took `command-effects.tsv` out of this instrument's attribution
+// and `session_witness` dropped the row silently, and the fix is that module's own `RENAMED`
+// hook, where the derivation is recorded as one.
+env("the joined table", "docs/wayfinder/command-effects.tsv, written by " +
+    "tools/command_effects_join.py from this half and the other specimen's");
+env("every pass in this table is its row's first invocation in this JVM",
+    "which is the whole of #185: the reference this replaces drove a then b in one JVM, so " +
+    "pass b was always a second invocation and nine tiers were readings of the invocation " +
+    "count rather than of the specimens");
+say("sweep: specimen " + SPECIMEN + ", one pass per row, writing " + TSV);
+
+// Two controls, and each launch runs each of them ONCE -- so the joined row is still one
+// control measured on two specimens, and its two halves now come from two JVMs. That makes it
+// the cheapest check in the reference that the two launches agree about the precondition,
+// which is a stronger claim than the same row made when both halves shared a JVM.
+// measuring.md: sample a change with a control, or the reading says nothing — and read the
+// thing you expect to move beside the thing you expect not to.
 var CONTROLS = [
     ["<no command>", null,
      "the precondition and nothing else; anything here is drift in the reset"],
@@ -2236,16 +2470,10 @@ for (var c = 0; c < CONTROLS.length; c++) {
     if (done[name] === true) continue;
     if (only !== null && only[name] !== true) continue;
     stepLabel = name;
-    var ca = measureControl("a", CONTROLS[c][1]);
-    var cb = measureControl("b", CONTROLS[c][1]);
-    var cu = unionOf(ca.changed, cb.changed);
-    var cea = afterSide(ca, cu), ceb = afterSide(cb, cu);
+    var cm = measureControl(SPECIMEN, CONTROLS[c][1]);
     writeRow([name, "-", "-", "-", "CONTROL",
-              cea === ceb ? "invariant" : "specimen-dependent",
-              ca.pre, ca.outcome, ca.ms, cea, ca.obs,
-              cb.pre, cb.outcome, cb.ms, ceb, cb.obs,
-              CONTROLS[c][2]]);
-    say("control " + name + ": a=" + ca.obs + "   b=" + cb.obs);
+              cm.pre, cm.ms, cm.obs, cm.changed.join(","), afterAll(cm), CONTROLS[c][2]]);
+    say("control " + name + ": " + SPECIMEN + "=" + cm.obs);
 }
 
 var ran = 0, skipped = 0;
@@ -2258,9 +2486,13 @@ for (var r = 0; r < order.length; r++) {
     stepLabel = label;
     var why = excluded(row.klass, row.arg);
     if (why !== null) {
-        writeRow([label, row.paths.join(" | "), row.klass, row.arg, "NOT RUN", "",
-                  "-", "NOT RUN", 0, "-", "-",
-                  "-", "NOT RUN", 0, "-", "-", "excluded: " + why]);
+        // Both launches write this row identically, from `excluded()` alone and without
+        // running anything, and the joiner asserts they agree. `NO_SNAPSHOT` rather than `-`
+        // because that is what it is -- nothing ran, so there is no after-side -- and it gives
+        // the joiner ONE marker for the two shapes that have none instead of two. The joined
+        // `after_a`/`after_b` then come out `-` the way they always did, from `obs`.
+        writeRow([label, row.paths.join(" | "), row.klass, row.arg, "NOT RUN",
+                  "-", 0, "-", "", NO_SNAPSHOT, "excluded: " + why]);
         say((r + 1) + "/" + order.length + "  " + label + "  NOT RUN (" + why + ")");
         ran++;
         continue;
@@ -2270,42 +2502,22 @@ for (var r = 0; r < order.length; r++) {
     // Per row, not per run: `reset` can throw (a specimen that will not reopen because
     // the previous row left the file locked, say), and one such row must cost a cell
     // rather than the 400 rows after it.
-    var a, b, stop;
+    var m1;
     try {
-        a = measure(label, "a");
+        m1 = measure(label, SPECIMEN);
     } catch (e) {
-        a = resetFailed(e);
-    }
-    stop = a.alive;
-    if (stop) {
-        b = { pre: "-", outcome: "NOT RUN", ms: 0, obs: "-", changed: [], extras: {},
-              pdelta: "", alive: false };
-    } else {
-        try {
-            b = measure(label, "b");
-        } catch (e2) {
-            b = resetFailed(e2);
-        }
+        m1 = resetFailed(e);
     }
 
-    var oa = ni && a.outcome === "OK" ? "NO INSTRUMENT" : a.outcome;
-    var ob = ni && b.outcome === "OK" ? "NO INSTRUMENT" : b.outcome;
-    var combined = worst(oa, ob);
-    var union = unionOf(a.changed, b.changed);
-    var ea = afterSide(a, union), eb = afterSide(b, union);
-    var tier = "";
-    if (measured(oa) && measured(ob))
-        tier = (ea === eb) ? "invariant" : "specimen-dependent";
+    var oc = ni && m1.outcome === "OK" ? "NO INSTRUMENT" : m1.outcome;
 
-    writeRow([label, row.paths.join(" | "), row.klass, row.arg, combined, tier,
-              a.pre, oa, a.ms, ea, a.obs,
-              b.pre, ob, b.ms, eb, b.obs,
+    writeRow([label, row.paths.join(" | "), row.klass, row.arg, oc,
+              m1.pre, m1.ms, m1.obs, m1.changed.join(","), afterAll(m1),
               ni ? "effect outside the JVM: recorded, but the instrument cannot see all of it" : ""]);
     ran++;
-    say((r + 1) + "/" + order.length + "  " + label + "  " + combined +
-        (tier === "" ? "" : "  " + tier) + "  " + a.ms + "/" + b.ms + " ms");
+    say((r + 1) + "/" + order.length + "  " + label + "  " + oc + "  " + m1.ms + " ms");
 
-    if (stop || b.alive) {
+    if (m1.alive) {
         // The command's thread is still running and owns state nothing can take back.
         // The row is on disk, so the next launch resumes past it.
         say("HALTING: " + label + " did not return within " + CMD_TIMEOUT_MS + " ms");
@@ -2320,7 +2532,8 @@ env("window-cascade statics reset per row",
 env("preference keys dropped from the dump",
     "keys under `" + PREFS_SKIP + "*`, which Fiji's Recent Commands CommandListener " +
     "writes on every command: " + Math.round(prefsSkipped / Math.max(1, 2 * (ran + 1))) +
-    " per snapshot");
+    " per snapshot -- the divisor is 2 snapshots per row and no longer 2 passes times " +
+    "2 snapshots, because this launch drives one specimen (#185)");
 env("field reads collapsed by redaction", collapsed +
     " -- counted per read, not per row, and dominated by preference values: `path()` runs " +
     "over every one of ~200 keys in every snapshot. A `<home>` subpath or a path still " +
@@ -2332,8 +2545,20 @@ env("field reads collapsed by redaction", collapsed +
 env("EDT drains that timed out", edtStalls +
     " (each cost 3 s rather than the run; an unbounded invokeAndWait in the reset is " +
     "outside the per-command timeout and stalled a launch after one row)");
-env("rows in the reference", (doneCount + ran) + " of " + (order.length + 2) +
-    " (422 labels plus 2 controls)");
+env("window closes that stalled in the reset", closeStalls +
+    " of " + (ran + doneCount) + " rows, each costing " + CLOSE_MS + " ms and leaving one " +
+    "window dropped from WindowManager rather than closed through ij1, so the row after it " +
+    "starts from a dirtier precondition. Two launches were lost to this before it was bounded; " +
+    "it is intermittent, and every instance so far is a `PlugInDialog`. See closeBounded. " +
+    (closeStallList.length === 0
+        ? "None this launch."
+        : "This launch: " + closeStallList.join(" ; ") +
+          " -- compare against the other specimen's list, because a stall in a different place " +
+          "is asymmetric contamination and that is what two launches were meant to remove."));
+env("rows in this specimen's half of the reference", (doneCount + ran) + " of " +
+    (order.length + 2) + " (" + order.length + " labels plus 2 controls), all on specimen " +
+    SPECIMEN + " -- the other half is the other launch, and `command_effects_join.py --check` " +
+    "is what asserts the two halves cover the same labels");
 env("rows recorded this launch", ran);
 env("rows skipped (already done or not in only.txt)", skipped);
 env("rows already recorded before this launch", doneCount);
@@ -2411,11 +2636,27 @@ try {
     closeEverything();
 } catch (e) { say("final close failed: " + trace(e)); }
 
-var envw = new OutputStreamWriter(new FileOutputStream(OUT + "/command-effects-env.tsv"), "UTF-8");
-envw.write(tsv(["what", "value"]) + "\n");
-if (envRows.length > 0) envw.write(envRows.join("\n") + "\n");
-envw.close();
-say("wrote command-effects-env.tsv");
+// Two LITERAL names, not `"command-effects-env." + SPECIMEN + ".tsv"`. `tools/session_witness.py`
+// finds a table by scanning an instrument for the string it writes, so a composed filename is
+// invisible to that census -- and a committed table no instrument names is a table the witness
+// classification cannot reach. The re-drive block below spells both of its names for the same
+// reason. The committed `command-effects-env.tsv` is the *merge* of these two, written by
+// `tools/command_effects_join.py`, which is also what keeps `command_survey`'s tier pane reading
+// one env table rather than two.
+//
+// Nothing is written when the specimen is unset, because the alternative is a failed launch
+// overwriting a good launch's env table with a table of its own failure.
+if (SPECIMEN !== null) {
+    var envw = new OutputStreamWriter(new FileOutputStream(SPECIMEN === "b"
+        ? OUT + "/command-effects-env.b.tsv"
+        : OUT + "/command-effects-env.a.tsv"), "UTF-8");
+    envw.write(tsv(["what", "value"]) + "\n");
+    if (envRows.length > 0) envw.write(envRows.join("\n") + "\n");
+    envw.close();
+    say("wrote command-effects-env." + SPECIMEN + ".tsv");
+} else {
+    say("no specimen: no env table written");
+}
 
 tsvw.close();
 logw.close();

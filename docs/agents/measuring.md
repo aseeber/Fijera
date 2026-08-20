@@ -1168,6 +1168,53 @@ Three cautions, all of them measured rather than reasoned:
   session's shared singletons; `PYFIJI_RUN_DIR` is another; `WindowManager` is per JVM and never
   was shared. What is left is the desktop, and that is the second lock.
 
+**Three things a launch hands over, and every one of them was assumed rather than read back.**
+[#185](https://github.com/aseeber/PyFiji/issues/185) needed to tell one launch which specimen it
+was driving, which meant passing a second environment variable, which is how all three surfaced.
+They are not about this instrument; they are about the handover.
+
+- **A default that works is indistinguishable from a value that arrived.**
+  `fiji_locks.launch` built the child environment, printed it, and passed no `env=` to
+  `subprocess.run` — so `PYFIJI_RUN_DIR` reached **nothing** for as long as it existed, and every
+  instrument launched that way silently took its own fallback path. `command_effects.js`'s
+  fallback is the shared `build/cef` that #61 introduced the run directory to retire, so #61's
+  *second* defence — *"the per-run directory makes a second run that somehow started
+  harmless"* — was never armed, while the file's own configuration block described it in the
+  present tense. The lock was doing all the work alone. The fix is two-sided and neither half is
+  the code change: **the receiver echoes what it received** into its own env table
+  (`PYFIJI_RUN_DIR as received`), and **the sender checks that the directory it handed over got
+  written to** (`--launch` now says so when it is empty).
+- **The canonical path is the least cross-checked one.** Three places in this repo launch Fiji
+  with an environment. `prefs_isolation.py:145` and `launch_forms.py:160` both pass `env=`
+  correctly; the one that dropped it is `fiji_locks.launch` — the wrapper every docstring, this
+  document and map #140's Notes tell you to use. A convenience wrapper is where a defect hides
+  longest, precisely because its callers stop looking at what it does.
+- **A mode selected by the presence of a file never turns itself off.** `command_effects.js`
+  takes a re-drive branch when `build/rd155/redrive.txt` exists, and that path is outside the run
+  directory, so #155's plan was still sitting there three days later. The first two-launch smoke
+  entered the re-drive, skipped all 92 rows as already driven, halted, and swept nothing — with
+  nothing in the log that reads as wrong. One launch, and the only reason it was noticed is that
+  the table it should have written was missing. A mode switch keyed on a file needs the *other*
+  mode's arguments to contradict it, which is what the refusal there does now.
+
+**And nothing inside a reset may be unbounded, because a reset is outside the per-command
+timeout.** This document already says that about `EventQueue.invokeAndWait`; #185 paid two launches
+to learn that the unbounded call is usually in the **callee**, not in your own code.
+`closeEverything` calls each window's own `close()` so ij1 can clear its singleton — and
+`ContrastAdjuster.close()` ends in a `synchronized(this) { notify(); }` handshake with the
+plugin's own worker thread, `Window.dispose()` off the EDT is itself an `invokeAndWait`, and
+`ColorPicker.close()` notifies whatever `IJEventListener`s this install has registered. One of
+those blocks, intermittently. Twice the launch sat idle until it was killed, with no exception, no
+timeout, and a log whose last line was a row that had *succeeded*.
+
+The fix is not to understand the callee. It is to **call it on a daemon thread with a bounded
+join, abandon the thread if it does not return, and record the abandonment as a number** — which
+turns a dead launch into a measurement with a named flaw. `closeBounded` does that and
+`command-effects-env.tsv` carries the count per launch, so a reader can see whether the two
+launches stalled symmetrically. A stall costs the cleanliness of the *next* row's precondition,
+which is exactly the thing two symmetric launches were supposed to remove, so the count is not a
+footnote.
+
 ## Reference pixels
 
 Three kinds — **widget** (a real ij1 component painted into a `BufferedImage`;
@@ -1366,25 +1413,58 @@ made `--check` red the moment the tool's own test and findings doc quoted a cita
 a total that moves because somebody wrote a sentence is not a finding, and a check that is red for
 that reason gets switched off. `docs/wayfinder/the-numbers-and-their-readers.md` is the working.
 
-## Comparing two arms in one JVM, and why the second arm is a second invocation
+## Comparing two arms in one JVM, and what giving each its own process does not fix
 
 **Give each arm of a comparison its own JVM, or the comparison is partly a reading of the order.**
-This cost `command-effects.tsv` a set of its measured evidence tiers — the live count is
-`tools/run_order_tiers.py`'s — and it is the cheapest mistake in this document to make: `command_effects.js` drives specimen a then specimen b in one launch, so pass
-a is a row's **first** invocation there and pass b is its **second**. A command whose first
-invocation opens a singleton dialog, creates a preference key or fills a static cache therefore
-differs between the passes for a reason that is not the variable under test — and ADR 0014 then reads
-`specimen-dependent` off it and charges the row a purpose-built reference.
-[#163](https://github.com/aseeber/PyFiji/issues/163) measured the population;
-[#185](https://github.com/aseeber/PyFiji/issues/185) re-takes the reference one specimen per launch,
-which makes every pass a first invocation *by construction* and needs to know nothing about any
-plugin. Four rules came out of it and none is specific to this reference:
+This cost `command-effects.tsv` ten of its measured evidence tiers: `command_effects.js` drove
+specimen a then specimen b in one launch, so pass a was a row's **first** invocation there and pass
+b its **second**, and a command whose first invocation opens a singleton dialog, creates a
+preference key or fills a static cache differed between the passes for a reason that was not the
+variable under test — which ADR 0014 then read `specimen-dependent` off and charged the row a
+purpose-built reference for. [#163](https://github.com/aseeber/PyFiji/issues/163) measured the
+population offline; [#185](https://github.com/aseeber/PyFiji/issues/185) **re-took the reference one
+specimen per launch**, which makes every pass a first invocation by construction and needs to know
+nothing about any plugin.
+
+**It worked, and the measurement of how well is the useful part.** 398 of the 424 rows came back
+byte-identical in tier, both cells and both outcomes, and **nine of the ten flagged tiers came out
+licensed** — including the one #163 had priced as having no bounded fix. The tenth did not, and
+could not: it corrected on one of the two sweeps and not on the other, which is why the next rule is
+first.
+
+**And the sweep was taken twice, which is the part worth copying.** Comparing a re-take to the table
+it replaces moves the design *and* the run at once. Two runs of one design is the control for that,
+and it is how `tools/cell_reproducibility.py` can say **406 of 424 rows reproduce their observable
+across two sweeps and 18 do not** — so 11 of the 26 rows that moved between the two references were
+never evidence about the change at all. Take the second run whether or not the first one failed.
+
+**And it installed a confound in exchange, so the headline is narrower than it looks: giving each
+arm its own process removes every confound the process holds and none that the machine holds.** The
+two launches run in sequence on one desktop and nothing re-establishes the precondition between them
+— `reset()` runs between rows, not between launches — so any channel that outlives a JVM carries
+the first launch's leavings into the second, **one way only**. Measured on the OS clipboard: launch
+b's `File > New > System Clipboard` opened the image launch a's `Edit > Copy to System` had just
+left, so the row reads `specimen-dependent` for a reason that is neither specimen, where the old
+reference read `invariant` because both passes saw the same stale image. One wrong tier traded for
+another in the opposite direction. Before splitting a comparison across processes, list what the
+*machine* holds: the clipboard, a download cache, a preferences file, anything a row leaves in a
+shared directory.
+
+Six rules came out of the pair, and none is specific to this reference:
+
+- **A cause named is not a measurement taken, so do not state the corrected value.** #163 reported
+  that nine tiers were **not licensed by the specimens** and refused to say what they should be,
+  because the cell that would settle it had never been measured. #185 measured it: **three of the
+  nine were specimen-dependent after all.** A screen that had done the obvious thing would have
+  re-tiered a third of its own census wrongly. Report the defect, not the correction.
+- **A census is corrected by driving it, not by re-reading it.** Two of the three survivors were
+  attributed to the wrong mechanism — read as a singleton dialog, measured as the dismisser's
+  120 ms poll. The reading was careful and it was wrong, and only the re-drive said so.
 
 - **Read the tier's own provenance before quoting it.** `python tools/run_order_tiers.py` screens all
-  424 rows offline and prints beside the tier in `command_survey.py --pane tier`. A tier in its census
-  is *unlicensed*, which is not the same as wrong: the cell a corrected tier needs — the other
-  specimen on the row's **first** invocation — has never been measured, so do not read one as
-  `invariant` either.
+  424 rows offline and prints beside the tier in `command_survey.py --pane tier`. A tier in its
+  census is *unlicensed*, which is not the same as wrong — and since the re-take the causes are no
+  longer about invocation order at all, so the census names which of the three it is per row.
 - **A control that isolates a cause does not supply the corrected reading.** #155's `again` pass
   drives the same specimen twice and proves the invocation count is the cause. It holds that count at
   *second*, which is a state a click on a fresh install never has. Naming a defect in a measurement

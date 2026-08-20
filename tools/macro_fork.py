@@ -276,7 +276,7 @@ VERDICTS = (
 )
 
 #: SHA-256 of the committed asset, so `--check` is offline. Regenerate with `--write`.
-DIGEST = "0e53d58138232281694dd6d97dc7a78d6485afbc28cae5b5f938207c4545f45a"
+DIGEST = "5b78e0664efc308e09914019b1252fa82bd5035183359f49a156e65ea806249e"
 
 #: The site counts this tree produced, per family. Pinned so a re-fetched or bumped ij1 tree
 #: that has grown a caller fails loudly instead of widening the table in silence — which is
