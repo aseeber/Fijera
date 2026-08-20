@@ -274,11 +274,22 @@ it was the one line in the queue no session could have picked up, since it named
 **And the same join was silently wrong on twelve more rows**, which is the half worth keeping a
 ratchet on. `Plugins ▸ Utilities ▸ Search...`, `Plugins ▸ New ▸ Plugin` and ten like them took
 their `klass`, `arg` and `iface` from the *other* row of a label pair — the inventory holds 32
-labels at more than one path, 42 rows in all, `Sphere` at five of them. It cost nothing because
-both rows of all twelve pairs are the same command at two paths. A thirteenth pair that was not
-would have put a wrong class in the ticket queue with nothing to notice it, so
-`test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing` asserts the classes
-agree rather than asserting the count.
+labels at more than one path, 42 rows in all, `Sphere` at five of them. It cost nothing, and a
+thirteenth pair that was two different commands would have put a wrong class in the ticket queue
+with nothing to notice it — so `test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing`
+asserts the classes agree rather than asserting the count.
+
+**But the twelve are two kinds of inert, and only eight of them are inert for a good reason.**
+Eight are a menu-bar row and its `<popup>` twin — genuinely one command at two paths, so the
+agreement is a fact about Fiji. The other four are `Plugins ▸ New ▸ Plugin` and its three
+siblings, and they agree because the *asset* made the same mistake: `command-inventory.tsv`'s
+`entry` column is `Menus.getCommands().get(label)`, so `Help ▸ Examples ▸ Java ▸ Plugin` — whose
+action command is the filename `My_Plugin.java` and which has no table entry at all — carries
+`ij.plugin.NewPlugin("plugin")` and the props key `new_05 Plugin,...` borrowed off the other row's
+label. Two files, one defect, and the second one's agreement is what made the first one's look
+harmless. That is [#169](https://github.com/aseeber/PyFiji/issues/169), whose population is
+**six** rows rather than the two it names: these four plus the two `Plasma Cloud` rungs it found.
+The split is asserted so the four stop counting as evidence of harmlessness once #169 lands.
 
 **The general form is cheap and this repo can run it anywhere:** a join key is not a key because
 it is unique in the file you tested it on. The label is unique in `command-effects.tsv` — 424

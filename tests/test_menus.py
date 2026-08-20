@@ -3312,6 +3312,17 @@ def test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing(ap
     pair whose two rows are *different* commands would put a wrong class in the ticket queue
     with nothing else to notice it, and would fail here as a disagreement rather than as a
     count — which is why the class comparison is asserted and not just the number.
+
+    **And the twelve are two kinds of inert, which is why the split is asserted too.** Eight are
+    a menu-bar row and its `<popup>` twin — genuinely one command at two paths, so agreement is
+    a fact about Fiji. The other four are `Plugins ▸ New ▸ Plugin` and its three siblings, and
+    they agree for a *worse* reason: `command-inventory.tsv`'s `entry` column is
+    `Menus.getCommands().get(label)`, so `Help ▸ Examples ▸ Java ▸ Plugin` — whose action command
+    is the filename `My_Plugin.java` and which has no table entry at all — was given
+    `ij.plugin.NewPlugin("plugin")` and the props key `new_05 Plugin,...` off the *other* row's
+    label. The second file agreed with the first by committing the same defect, which is
+    [#169](https://github.com/aseeber/PyFiji/issues/169) and not this test's to fix. Asserted so
+    that the four stop being counted as evidence of harmlessness once it is.
     """
     rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
     backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
@@ -3341,6 +3352,13 @@ def test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing(ap
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
         assert command_survey.kind_of(wrong) == command_survey.kind_of(right), path
+
+    twins = [p for p, wrong, _ in collided if wrong["path"].startswith("<popup> > ")]
+    assert len(twins) == 8, twins
+    assert [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")] == [
+        "Plugins > New  > Plugin", "Plugins > New  > Plugin Filter",
+        "Plugins > New  > Plugin Frame", "Plugins > New  > Plugin Tool"], (
+        "these four agree because the inventory made the same mistake — see #169")
 
 
 def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
