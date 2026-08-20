@@ -398,7 +398,7 @@ it can reach `:158` only by *ceasing* to be TABLE, which `:56-59` does when a ma
 `[Text File]`.)
 
 The cause is in `tools/macro_fork.py`, and it is #144's own complaint one indirection deeper.
-`_ENTRY_METHODS` is `{"run", "setup", "showDialog"}`, matched by method **name**: a site in one of
+`_ENTRY_METHODS` was `{"run", "setup", "showDialog"}`, matched by method **name**: a site in one of
 those is `structural`, meaning reached by every row the class backs. That is correct for an
 `ExtendedPlugInFilter`, whose `showDialog` `PlugInFilterRunner:61-63` calls unconditionally. It is
 wrong for a plain `PlugIn` whose `showDialog` is a private helper called under an `arg` guard —
@@ -410,6 +410,22 @@ closure overrides it in `_basis`.
 purpose — the fix moves `macro-fork.tsv`'s basis column and so the scope query this ticket ran,
 and a scope that changes mid-ticket is not a scope. Filed separately, with this table as its
 evidence.
+
+**Fixed by [#164](https://github.com/aseeber/PyFiji/issues/164), and the table above is what
+licensed it.** The framework calls a *signature*, not a name, so `showDialog` earns entry only at
+`showDialog(ImagePlus, String, PlugInFilterRunner)` — `the-macro-fork.md` §12 has the ruling and the
+row-by-row movement. Two things in the paragraphs above were wrong and are worth keeping visible.
+The population, re-derived from the query rather than copied, is **25 rows in 6 classes**, not 24 in
+5: `ij.plugin.MacroInstaller` is the row this list dropped. And the same collision holds for
+**`setup`** — 6 classes over 13 rows, `ij.plugin.Clipboard` among them — which a per-class
+`ExtendedPlugInFilter` test would have left alone; `ij.plugin.frame.ThresholdAdjuster` is the row
+that moved on it, and it is not in either list.
+
+**Fourteen of these rows left `scope()` (91 to 77, nothing joined), and every one of them reads
+`nothing recorded` in the table above.** That column is #155's own measurement, taken before the
+reading was corrected, and `recorded_defaults.SCOPE_UNFORKED` now holds every departure to both — so
+a reading and a launch cannot disagree here quietly again. That the answer sat in this file for two
+tickets is `CONTEXT.md`'s hundred-and-tenth caution.
 
 ## 7. What is owed after this
 
@@ -437,10 +453,13 @@ evidence.
 * **44 rows the Recorder cannot answer.** §3.2 explains most of them and §3.1 the seven, so the
   residue is small and named — but it is 44 rows whose other arm is still unmeasured, and the
   instrument that would reach them is a click, not a macro.
-* **`macro_fork`'s `_ENTRY_METHODS` treats `showDialog` as an entry point by name**, which is right
-  for an `ExtendedPlugInFilter` and wrong for a plain `PlugIn`. 24 rows in 5 classes are attributed
-  a site their own argument may not reach. Filed separately; this table is its evidence, and §6 is
-  the worked case.
+* ~~**`macro_fork`'s `_ENTRY_METHODS` treats `showDialog` as an entry point by name.**~~
+  **Answered by [#164](https://github.com/aseeber/PyFiji/issues/164)**, which made the test the
+  interface's *signature* rather than the name, found the same collision on `setup` (6 classes, 13
+  rows), and re-derived the population as 25 rows in 6 classes rather than the 24 in 5 this file
+  named. 23 rows moved and none gained a claim; six of them left `one arm of two` for
+  `no fork site`, which is stronger evidence and not weaker. `the-macro-fork.md` §12; §6 above is
+  still the worked case, and it is also the evidence that licensed the fix.
 
 ## 8. Verification
 

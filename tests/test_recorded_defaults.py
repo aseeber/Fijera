@@ -38,14 +38,23 @@ SCRIPT = REPO / "tools" / "command_effects.js"
 #: `verdict=one arm of two` and `outcome=OK`; the seven invariant `IJ.setupDialog` rows of
 #: `the-macro-fork.md` §6 are the other half, and two of them (`Reciprocal`, `Abs`) have no
 #: checkbox at all — which is why the union is 92 and not 90.
-CHECKBOX_ROWS = 89
+#: 89 until #164, and the fourteen it lost are the whole of that ticket: `macro_fork` had been
+#: treating a method *named* `showDialog` as one the framework calls, so every `addCheckbox` inside
+#: one was attributed to every row of the class. `recorded_defaults.SCOPE_UNFORKED` names them by
+#: class with the guard each one cannot pass, and `check()` holds every entry to two independent
+#: reasons -- the source scan and #155's own `differs` column.
+CHECKBOX_ROWS = 75
 SEVEN = 7
 #: 92 until #185 re-took the effect reference: the scope is a query filtered to `outcome=OK`, and
 #: the four `GelAnalyzer` rows came back `TIMED OUT`, so the query stopped asking for them. They are
 #: still measured and still in the asset -- `recorded_defaults.SCOPE_LEFT` names them, and `check()`
 #: asserts each is in the table and out of the plan. So the asset is 92 rows and the plan is 88, and
 #: the difference is exactly that set.
-SCOPE_ROWS = 91
+#:
+#: **91 until #164, and 77 now.** Fourteen rows left and **none joined**, which is the half of
+#: #164's brief that says do not widen the scope silently. The asset still holds its 92 measured
+#: rows, so the difference is now `SCOPE_LEFT` (1) plus `SCOPE_UNFORKED` (14).
+SCOPE_ROWS = 77
 
 
 # ---------------------------------------------------------------- tier 1: the assets
@@ -69,12 +78,18 @@ def test_scope_is_the_query_and_not_a_list():
         checkbox += in_checkbox
         seven += in_seven
         assert ("stack" in passes) == in_seven, f"{label!r}'s stack pass does not match the seven"
-    # 90 checkbox rows before #185 and 89 now: one `GelAnalyzer` row came back `TIMED OUT`, so
-    # the `outcome == "OK"` clause of the checkbox arm stopped selecting it. Its three siblings
-    # timed out on the re-take's *first* run and returned on the second -- see
-    # `cell_reproducibility.CENSUS` -- so which of the four leaves this scope is a coin, and the
-    # committed reference is one toss of it. The seven `setup-dialog` rows are untouched, which is
-    # what says the movement is the outcome filter and not the family query.
+    # 90 checkbox rows before #185, 89 after it, and 75 after #164. #185's one was a `GelAnalyzer`
+    # row that came back `TIMED OUT`, so the `outcome == "OK"` clause stopped selecting it; its
+    # three siblings timed out on the re-take's *first* run and returned on the second -- see
+    # `cell_reproducibility.CENSUS` -- so which of the four leaves is a coin and the committed
+    # reference is one toss of it. #164's fourteen are a different kind of departure: their outcome
+    # did not move at all, their *reach* did, and they leave because the checkbox they were charged
+    # with sits behind a guard their argument cannot pass.
+    #
+    # **The seven `setup-dialog` rows are untouched through both**, which is what says neither
+    # movement is the family query drifting: every one of those 24 sites is in a method the
+    # framework really does call, so the fix that took fourteen rows out of the checkbox arm could
+    # not touch this one.
     assert (checkbox, seven) == (CHECKBOX_ROWS, SEVEN)
 
 
@@ -323,18 +338,25 @@ def test_the_again_control_predicted_four_corrections_and_got_three_and_a_coin()
 
 
 def test_the_nine_rows_the_prediction_got_wrong_cannot_reach_the_site():
-    """The offline prediction was nine; the source says two, and the measurement said so first.
+    """The offline prediction was nine; the source says **one**, and the measurement said so first.
 
     `NewPlugin:158` is `addCheckbox("Menu Bar", true)` — the only literal `true` among the tree's
     eight that a reference row reaches. The prediction attributed it to all nine `NewPlugin` rows
-    because `macro_fork._ENTRY_METHODS` treats a method *named* `showDialog` as an entry point,
-    which is right for an `ExtendedPlugInFilter` and wrong for a plain `PlugIn` whose `showDialog`
-    is a helper. `NewPlugin.run` calls it only under `arg.equals("text+dialog") || type==TABLE`,
-    and `type==TABLE` is set by `arg.equals("table")` — so **two** of the nine reach it.
+    because `macro_fork` treated a method *named* `showDialog` as one the framework calls, which is
+    right for an `ExtendedPlugInFilter` and wrong for a plain `PlugIn` whose `showDialog` is a
+    helper. `NewPlugin.run` calls it only under `arg.equals("text+dialog") || type==TABLE`.
 
-    Asserted against the source rather than against the measured table, because the claim is about
-    ij1's control flow: the table is the evidence that the reading is worth making, and this is the
-    reading. A ticket for the `arg_reach` defect carries the row list.
+    **This test said "two of the nine" until #164 and that was one too many.** The reading was
+    right about the source and never checked the arguments: `type==TABLE` is set by
+    `arg.equals("table")`, and *no `NewPlugin` row carries `table`* — the menu row that does,
+    `Table... `, is filed under `ij.plugin.SimpleCommands` in the reference, and reaches `NewPlugin`
+    through `Executer.java:174`'s label-keyed `IJ.runPlugIn`. So one of the nine reaches `:158`, and
+    a tenth row reaches it from outside the class by a hand-off no basis in this tool can see —
+    `scan_handoffs` resolves a *fully-qualified target* and `Executer` is not a row's class. That
+    blind spot is #142's hand-off resolution, named here because this is where it costs something.
+
+    Asserted against the source *and* now against the tool, because the tool agrees: the reading
+    was the evidence that the fix was worth making, and the fix is what makes the two agree.
     """
     path = mfk.TREE / "plugin" / "NewPlugin.java"
     if not path.exists():
@@ -346,11 +368,29 @@ def test_the_nine_rows_the_prediction_got_wrong_cannot_reach_the_site():
     guard = lines[calls[0] - 1]
     assert 'arg.equals("text+dialog")' in guard and "type==TABLE" in guard
 
-    # And the tool still reports it structural, which is the defect this names rather than fixes.
+    # The gate: `showDialog` is not an entry point here, and the guard `arg_reach` always found is
+    # now the only way in. `run` stays one, so the seed narrowed rather than emptied.
+    assert mfk.entry_methods(lines) == frozenset({"run"})
     per_arg, structural = mfk.arg_reach(lines)
-    assert "showDialog" in structural
-    assert any("showDialog" in names for names in per_arg.values()), \
-        "arg_reach finds the guard too — _basis prefers `structural` and loses it"
+    assert "showDialog" not in structural
+    assert per_arg['equals:text+dialog'] >= {"showDialog"}
+
+    # And per row: exactly one of the nine reaches the site, on the `arg` basis, and it is the one
+    # whose argument is the guard's literal. Read off the asset, so this holds with no tree too.
+    rows = [r for r in mfk.load() if r["klass"] == "ij.plugin.NewPlugin"]
+    assert len(rows) == 9
+    reaching = {r["arg"]: r for r in rows if "NewPlugin.showDialog" in r["sites"]}
+    assert set(reaching) == {"text+dialog"}
+    assert all(part.startswith("arg:") for part in reaching["text+dialog"]["sites"].split("|")
+               if "NewPlugin.showDialog" in part)
+    assert "table" not in {r["arg"] for r in rows}, \
+        "a NewPlugin row now carries `table`, so `type==TABLE` reaches showDialog for it too"
+
+    # #155 measured it before the reading was corrected, and this is the row-for-row agreement.
+    driven = {r["label"]: r["differs"] for r in rd.load()}
+    assert driven["Text Window..."] == "both"
+    assert {driven[r["label"]] for r in rows
+            if r["arg"] != "text+dialog"} == {"nothing recorded"}
 
 
 # ---------------------------------------------------------------- tier 3: the two spellings
@@ -501,8 +541,13 @@ def test_the_table_is_the_scope_less_what_left_it_and_the_check_passes():
     rows = rd.load()
     measured = [r["label"] for r in rows]
     planned = [label for label, _ in rd.scope()]
-    assert [l for l in measured if l not in rd.SCOPE_LEFT] == planned
-    assert set(measured) - set(planned) == set(rd.SCOPE_LEFT)
+    unforked = {label for group, _ in rd.SCOPE_UNFORKED.values() for label in group}
+    left = set(rd.SCOPE_LEFT) | unforked
+    assert [l for l in measured if l not in left] == planned
+    assert set(measured) - set(planned) == left
+    # The two departures do not overlap, or one row would be excused twice and a stale entry in
+    # either could hide behind the other.
+    assert not (set(rd.SCOPE_LEFT) & unforked)
     assert rd.check(quiet=True) == 0
 
 
@@ -603,7 +648,7 @@ CONTROL_REPRODUCES = 42
 # nothing. Each of these plants the illness. `check` is driven through monkeypatched readers rather
 # than a filesystem fixture, because what is under test is its decision-making and not its IO.
 def _plant(monkeypatch, rows, *, scope=None, macros=None, cells=None, digest=None, misses=None,
-           scope_left=None):
+           scope_left=None, scope_unforked=None, forks=None):
     """Point `recorded_defaults.check` at a hand-built table and run it quietly.
 
     `CONTROL_MISSES` is emptied by default: it names the real rows that miss their cell, and a
@@ -614,10 +659,18 @@ def _plant(monkeypatch, rows, *, scope=None, macros=None, cells=None, digest=Non
     `GelAnalyzer` rows the scope query stopped asking for when their outcome became `TIMED OUT`. A
     planted table holds none of them either, so its guard would fire on every case here. It also
     gets its own planted case.
+
+    `SCOPE_UNFORKED` is emptied on the same rule, and #164 is why: it names fourteen real rows whose
+    argument cannot reach a checkbox. `forks` stands in for `macro_fork.load()`, which its guard
+    reads for the *reason* — without it a planted case could only ever assert bookkeeping, which is
+    the failure `SCOPE_LEFT`'s own comment describes.
     """
     labels = [r["label"] for r in rows]
     monkeypatch.setattr(rd, "CONTROL_MISSES", {} if misses is None else misses)
     monkeypatch.setattr(rd, "SCOPE_LEFT", {} if scope_left is None else scope_left)
+    monkeypatch.setattr(rd, "SCOPE_UNFORKED", {} if scope_unforked is None else scope_unforked)
+    if forks is not None:
+        monkeypatch.setattr(mfk, "load", lambda path=None: forks)
     monkeypatch.setattr(rd, "load", lambda path=None: rows)
     monkeypatch.setattr(rd, "scope", lambda: scope if scope is not None
                         else [(label, "record,drive") for label in labels])
@@ -678,6 +731,48 @@ def test_the_scope_left_guard_fires_in_three_directions(monkeypatch):
     back_to_ok = {**timed_out, "Median...": {**timed_out["Median..."], "outcome": "OK"}}
     assert _plant(monkeypatch, rows, cells=back_to_ok, scope=one_row,
                   scope_left={"Median...": "planted"}) == 1
+
+
+def _fork(label, klass="ij.plugin.Planted", sites="via:checkbox@Other.helper:1"):
+    """A `macro-fork.tsv` row shaped for `SCOPE_UNFORKED`'s guard, with `sites` as the dial."""
+    return {"label": label, "klass": klass, "arg": "", "outcome": "OK", "tier": "invariant",
+            "families": "checkbox", "sites": sites, "verdict": "needs a reading"}
+
+
+def test_the_scope_unforked_guard_fires_in_four_directions(monkeypatch):
+    """#164's departures, held to two independent reasons — the source scan and #155's launch.
+
+    The point of the constant is that a row cannot sit there on bookkeeping alone. So each clause is
+    planted: still in the plan, absent from the fork table, filed under the wrong class, reaching a
+    checkbox its own argument decides after all, and — the one that matters most — measured by #155
+    as having recorded a checkbox, which is a reading and a launch disagreeing with the launch
+    first. Five directions for four clauses, because the reach clause has a positive and a negative.
+    """
+    rows = [_healthy("Median...", " "), _healthy("Mean...", " ")]
+    one_row = [("Mean...", "record,drive")]
+    entry = {"ij.plugin.Planted": (("Median...",), "planted")}
+    forks = [_fork("Median..."), _fork("Mean...")]
+
+    # Out of the plan, in the fork table, right class, no decided checkbox, `nothing recorded`.
+    named = [{**r, "differs": "nothing recorded"} for r in rows]
+    assert _plant(monkeypatch, named, scope=one_row, forks=forks,
+                  scope_unforked=entry) == 0, "the exemption must hold before it can fail"
+    # Still in the plan: the query has not stopped asking for it.
+    assert _plant(monkeypatch, named, forks=forks, scope_unforked=entry) == 1
+    # Named but absent from macro-fork.tsv entirely.
+    assert _plant(monkeypatch, named, scope=one_row, forks=[_fork("Mean...")],
+                  scope_unforked=entry) == 1
+    # Filed under a class the reference does not back it with.
+    assert _plant(monkeypatch, named, scope=one_row,
+                  forks=[_fork("Median...", klass="ij.plugin.Elsewhere"), _fork("Mean...")],
+                  scope_unforked=entry) == 1
+    # Reaching a checkbox on its own argument after all: `arg:` rather than `via:`.
+    assert _plant(monkeypatch, named, scope=one_row,
+                  forks=[_fork("Median...", sites="arg:checkbox@Planted.showDialog:9"),
+                         _fork("Mean...")],
+                  scope_unforked=entry) == 1
+    # And the strong one: #155 recorded a checkbox for it, so the reading that excused it is wrong.
+    assert _plant(monkeypatch, rows, scope=one_row, forks=forks, scope_unforked=entry) == 1
 
 
 def test_check_fails_when_the_table_is_not_the_scope(monkeypatch):

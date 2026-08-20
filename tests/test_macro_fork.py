@@ -24,6 +24,7 @@ import collections
 import contextlib
 import io
 import pathlib
+import re
 import sys
 
 import pytest
@@ -58,10 +59,16 @@ AT_RISK = 7
 #: them) and `no fork site` (two), which is why the other three buckets did not move at all.
 #: Nothing about any row's *fork* changed: the same `addCheckbox` sites are in the same places.
 #: What changed is how many rows the reference can still speak for.
+#: **#164 moved three more, and no row gained a claim.** `one arm of two` lost 15 -- nine to
+#: `needs a reading`, which is the tool admitting it cannot resolve a site it used to attribute, and
+#: six to `no fork site`, which is *stronger* evidence: those rows reach no fork at all, so their
+#: invariant cell is unconditional rather than one arm of two. `refused` and `not measured` did not
+#: move, because a row that never reached its own body is not evidence about an arm either way --
+#: five of them had a site dropped and kept their verdict.
 VERDICT_ROWS = {
-    "one arm of two": 173,
-    "needs a reading": 37,
-    "no fork site": 140,
+    "one arm of two": 158,
+    "needs a reading": 46,
+    "no fork site": 146,
     "arms coincide": 0,
     "refused": 54,
     "not measured": 20,
@@ -214,6 +221,148 @@ def test_arg_reach_separates_a_branchs_helper_from_the_whole_class():
         "a row whose argument cannot reach the method must be dropped, not called class-level")
     assert mfk._basis("a", "common", per_arg, structural) == "structural"
     assert mfk._basis("a", "nowhere", per_arg, structural) == "class-level"
+
+
+def test_show_dialog_is_an_entry_point_only_at_the_interfaces_own_signature():
+    """#164's gate, planted in both directions, which is the acceptance criterion.
+
+    `PlugInFilterRunner:61-63` calls `showDialog` behind `instanceof ExtendedPlugInFilter`, so the
+    name alone earns nothing. Both snippets declare `showDialog` and call it from `run` under one
+    argument each; the only difference is the **signature**, and it has to be the whole difference —
+    a gate that fired on the class declaration would say nothing about the second snippet, which
+    has no class declaration at all, and a gate that fired on nothing would leave the first one
+    structural. That was the state of this file for two tickets.
+    """
+    def plugin():                                   # a plain PlugIn: showDialog() is a helper
+        return ["public void run(String arg) {",
+                "    if (arg.equals(\"options\"))",
+                "        showDialog();",
+                "    body();",
+                "}",
+                "boolean showDialog() {",
+                "    ticked();",
+                "    return true;",
+                "}",
+                "void ticked() {", "}",
+                "void body() {", "}"]
+
+    def epif():                                     # the interface's own signature, verbatim
+        return ["public int setup(String arg, ImagePlus imp) {",
+                "    return flags;",
+                "}",
+                "public int showDialog(ImagePlus imp, String command, PlugInFilterRunner pfr) {",
+                "    ticked();",
+                "    return flags;",
+                "}",
+                "void ticked() {", "}"]
+
+    assert mfk.entry_methods(plugin()) == frozenset({"run"})
+    per_arg, structural = mfk.arg_reach(plugin())
+    assert structural == {"run", "body"}, "a guarded helper is not reached by every row"
+    assert per_arg["equals:options"] == {"showDialog", "ticked"}
+    assert mfk._basis("options", "ticked", per_arg, structural) == "arg"
+    assert mfk._basis("other", "ticked", per_arg, structural) == "", (
+        "the row whose argument fails the guard must be dropped, which is the whole of #164")
+
+    assert mfk.entry_methods(epif()) == frozenset({"setup", "showDialog"})
+    per_arg, structural = mfk.arg_reach(epif())
+    assert structural == {"setup", "showDialog", "ticked"}, (
+        "an ExtendedPlugInFilter's showDialog is called unconditionally and must stay structural")
+    assert mfk._basis("anything", "ticked", per_arg, structural) == "structural"
+
+
+def test_setup_is_an_entry_point_only_for_a_plug_in_filter():
+    """The same collision on a second name, which a per-class `ExtendedPlugInFilter` check misses.
+
+    `PlugInFilterRunner:48` calls `setup(arg, imp)` on a `PlugInFilter`. `ij.plugin.Clipboard`
+    implements `PlugIn` and declares `setup()` as a private helper, and five more row-backing
+    classes do the same — 6 classes over 13 rows, `ij.plugin.frame.ThresholdAdjuster` among them,
+    and it is the row that moved. So the fix is one rule about signatures rather than one exception
+    for `showDialog`, and this is the case that says why.
+    """
+    lines = ["public void run(String arg) {",
+             "    if (arg.equals(\"copy\"))",
+             "        setup();",
+             "}",
+             "void setup() {",
+             "    helper();",
+             "}",
+             "void helper() {", "}"]
+    assert mfk.entry_methods(lines) == frozenset({"run"}), "setup() takes no String, ImagePlus"
+    per_arg, structural = mfk.arg_reach(lines)
+    assert structural == {"run"}
+    assert per_arg["equals:copy"] == {"setup", "helper"}
+
+    real = mfk.TREE / "plugin" / "Clipboard.java"
+    if real.exists():
+        source = real.read_text(encoding="utf-8", errors="replace").splitlines()
+        assert mfk.entry_methods(source) == frozenset({"run"}), (
+            "ij.plugin.Clipboard implements PlugIn, not PlugInFilter, so its setup() is a helper")
+
+
+def test_the_signature_gate_agrees_with_the_interface_over_the_whole_tree():
+    """The proxy stays checked: `implements ExtendedPlugInFilter` and the signature must agree.
+
+    #164 chose the signature on soundness and cost — per method, no tree-wide `extends` closure, and
+    a closure that missed a link would *narrow* reach, which is the direction that lets a fork hide.
+    It is a defensible choice only while the two answers coincide, and they did on all 155
+    row-backing classes when it was made. This is what says so next time.
+    """
+    if not mfk.TREE.exists():
+        pytest.skip("no ij1 source tree; see docs/agents/measuring.md §2")
+    # `interface` as well as `class`, because `ExtendedPlugInFilter extends PlugInFilter` is the
+    # hop that makes an EPIF a PlugInFilter — and a walk that stopped at `class` would answer
+    # `False` for every `setup` in the tree, which is a green-looking test asserting nothing.
+    declaration = re.compile(
+        r"^[ \t]*(?:public\s+|final\s+|abstract\s+)*(?:class|interface)\s+(?P<name>\w+)"
+        r"(?:\s*<[^>]*>)?"
+        r"(?:\s+extends\s+(?P<ext>[\w.]+(?:\s*<[^>]*>)?))?"
+        r"(?:\s+implements\s+(?P<impl>[\w.,<>\s]+?))?\s*\{")
+    supers: dict[str, list[str]] = {}
+    for path in mfk.TREE.rglob("*.java"):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            found = declaration.match(line)
+            if found and found.group("name") == path.stem:
+                ext, impl = found.group("ext"), found.group("impl") or ""
+                supers[path.stem] = [n.split("<")[0].split(".")[-1].strip()
+                                     for n in ([ext] if ext else []) + impl.split(",")
+                                     if n and n.strip()]
+                break
+
+    def ancestors(name, seen=None):
+        # `seen.add` before the `supers` lookup: a supertype whose own file the walk did not match
+        # is still a supertype. Guarding the add on membership is what made the first draft of this
+        # test answer `PlugInFilter not in ancestors(AVI_Writer)` and fail on a true reading.
+        seen = set() if seen is None else seen
+        if name in seen:
+            return seen
+        seen.add(name)
+        for parent in supers.get(name, ()):
+            ancestors(parent, seen)
+        return seen
+
+    checked = 0
+    for klass in sorted({r["klass"] for r in mfk.load() if r["klass"] != "-"}):
+        path = mfk.TREE / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        names = set(mfk._methods(lines))
+        entries = mfk.entry_methods(lines)
+        inherits = ancestors(klass.rsplit(".", 1)[1])
+        for name, interface in (("showDialog", "ExtendedPlugInFilter"), ("setup", "PlugInFilter")):
+            if name not in names:
+                continue
+            checked += 1
+            assert (name in entries) == (interface in inherits), (
+                f"{klass}.{name}: the signature says entry-point={name in entries} and "
+                f"`implements {interface}` says {interface in inherits} — one of the two readings "
+                f"is now wrong, and macro_fork._FRAMEWORK_SIGNATURES rests on them agreeing")
+    # Exactly 100 (name, class) pairs today: 61 classes declare `showDialog` and 39 declare `setup`.
+    # A floor rather than an equality, because a bumped ij1 adding a class is not a finding — but
+    # shrinkage is, since the assertion inside the loop is the whole test and a loop that stops
+    # running passes silently. That asymmetry is `SITE_COUNTS`' rule pointed at a population.
+    assert checked >= 100, f"only {checked} (name, class) pairs reached the assertion"
 
 
 def test_the_arg_gate_reads_the_dispatch_parameters_own_name():
@@ -596,7 +745,10 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
     made `--check` assert the same four numbers: two copies of a count is how the count in prose
     stops matching the count in code, which is `CONTEXT.md`'s hundred-and-first caution.
     `structural` was 585 and `arg` 81 until #157 read the dispatch variable's name off the
-    signature; the ten `ij.plugin.Commands` rows that moved are the whole of the difference.
+    signature; the ten `ij.plugin.Commands` rows that moved are the whole of the difference. It was
+    575/82 until #164 read the *entry point* off the signature too, and 58 attributions went away
+    entirely rather than changing basis — a site nine `NewPlugin` rows were charged with is now
+    charged to one, which is a table that says less and means it.
     """
     rows = mfk.load()
     basis = collections.Counter()
@@ -606,9 +758,12 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
                 basis[part.split(":", 1)[0]] += 1
     assert set(basis) <= set(mfk.BASES)
     assert dict(basis) == mfk.BASIS_COUNTS == {
-        "structural": 575, "arg": 82, "class-level": 27, "via": 125}, (
+        "structural": 504, "arg": 94, "class-level": 28, "via": 125}, (
         "a zero in `arg` is how the first draft's closure bug stayed invisible, and 585/81 is "
         "what a dispatch gate hardcoded to the name `arg` produced")
+    # `via` is the one basis #164 could not touch, and that is the assertion: a hand-off's own
+    # arg-gate is unresolved either way, so a fix to the *entry* set must leave it exactly alone.
+    assert basis["via"] == 125
     unread = [r for r in rows if r["verdict"] == "needs a reading"]
     assert len(unread) == VERDICT_ROWS["needs a reading"]
     assert all(r["sites"] != "-" for r in unread), (

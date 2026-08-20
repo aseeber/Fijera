@@ -411,9 +411,17 @@ row by row in `docs/wayfinder/the-macro-fork.md` §6 and owed to
 several Fiji launches. Seven.
 
 **So the scheduling assumption this ADR's projection depends on holds.** The invariant tier still
-fans out to agents with no Fiji access, because 174 of the 424 rows record one arm of two and the
+fans out to agents with no Fiji access, because 158 of the 424 rows record one arm of two and the
 arm they record is a real click's — and the exceptions are a named list of seven plus a checkbox
 family whose *rows* are already listed by a query.
+
+This figure read 174 until [#164](https://github.com/aseeber/PyFiji/issues/164) — and 174 was
+already stale by one, because #185's re-take moved a row to `TIMED OUT` and nothing here followed.
+The live count is 158, owned by `VERDICT_ROWS`. **The movement strengthens this paragraph rather than
+weakening it.** Of the 15 rows that left, six reach **no fork site at all**, so their cell proves a
+click outright instead of one arm of two; the other nine landed in `needs a reading`, which is the
+instrument declining to speak for a site it had been charging to every row of a class. The
+exceptions are still a named list of seven plus a query, and neither moved. `the-macro-fork.md` §12.
 
 **And the generalisable rule is about the shape of the instrument, not about macros.** A harness
 that suppresses a prompt has taken the prompt's answer on the user's behalf. Ask, once, **which

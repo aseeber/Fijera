@@ -3885,3 +3885,54 @@ lost launches.
   leaves its singleton uncleared, so the next row starts dirtier, and two launches that stall in
   different places are asymmetrically contaminated — which is the exact thing one specimen per
   launch was introduced to remove.
+
+**One hundred and tenth: a reading and a measurement of the same thing do not compare themselves, so
+a prediction beside its own refutation stays true until something joins them.**
+[#164](https://github.com/aseeber/PyFiji/issues/164). `macro_fork._ENTRY_METHODS` was
+`{"run", "setup", "showDialog"}`, matched by method **name**, and named the methods the framework
+calls with none of a row's own logic in the way. That is right for `run`, right for `setup` on a
+`PlugInFilter`, and right for `showDialog` only on an `ExtendedPlugInFilter` — `PlugInFilterRunner`
+calls the first unconditionally at `:48` and the second behind an `instanceof` at `:61-63`. For a
+plain `PlugIn` whose `showDialog()` is a private helper under an argument guard, the name collision
+made every fork site inside it reached by every row of the class: 24 rows over 6 classes, and
+`ij.plugin.NewPlugin`'s nine rows were charged with an `addCheckbox("Menu Bar", true)` that eight of
+them cannot reach.
+
+**The tool found the guard and threw it away.** `arg_reach` returned
+`equals:text+dialog -> {showDialog}` in its per-argument map the whole time; `_basis` tests
+`structural` first, and `structural` is decided per `(class, method)` without consulting the
+argument, so it won. That is why the defect was silent rather than wrong-looking: **the overlap
+cannot be read off the table at all.** Every row of a class agrees on a structural site, so a site
+is never structural for one row and gated for another, and the residue is 0 attributions when read
+off the committed asset — before the fix and after it. It takes the tree, which is why
+`structural_overlap()` is a reading printed beside the basis counts rather than a column.
+
+Three things generalise.
+
+* **A reading and a measurement in the same repo are not a cross-check until something joins them.**
+  #155 drove all nine `NewPlugin` rows through a real Fiji with the Recorder on. `Text Window...`
+  came back `differs=both` and the other eight came back `differs=nothing recorded` — the answer,
+  row for row, in a committed table, for two tickets, three feet from the prediction it refutes. It
+  was not read because nothing asked it to be: the reading lived in a source scan, the measurement
+  in a launch, and no clause in either instrument mentioned the other. The fix is not to read more
+  carefully. It is `recorded_defaults.SCOPE_UNFORKED`, whose every entry must satisfy the scan *and*
+  that column, so the two can never again disagree quietly. The sixty-ninth caution says a control
+  is only a control if something checks it; this is its sibling — **a corroboration is only a
+  corroboration if something joins it.**
+* **The worked example is the likeliest place for the error.** The wrong row was in
+  `recorded_defaults.SMOKE`, the four-row plan *chosen* so one cheap launch exercises every branch,
+  and its comment cites `NewPlugin:158` by line. `Text Window` and `Text Window...` are one ellipsis
+  apart on the menu and opposite sides of a guard, and the smoke plan picked the one that cannot
+  reach the site it was picked to exercise. A hand-picked specimen carries the author's model of the
+  thing rather than a sample of it, so when the model is wrong the specimen agrees with it.
+* **The framework calls a signature, not a name.** The fix is `_FRAMEWORK_SIGNATURES` and the
+  alternative was a per-class `implements ExtendedPlugInFilter` test. The two were measured against
+  each other before one was chosen — **0 disagreements over 155 row-backing classes**, for
+  `showDialog` and for `setup` — so the choice was made on soundness and cost rather than on the
+  answer: the signature is per method, needs no tree-wide `extends` closure, and cannot be defeated
+  by a missing link in one, which would drop a genuine entry point and *narrow* reach. A test
+  asserts the two still agree, because the interface is a proxy for the signature and a proxy is
+  worth keeping only while it is checked. And the per-class version would have fixed one name: the
+  same collision holds for `setup` on 6 classes over 13 rows, which is how
+  `ij.plugin.frame.ThresholdAdjuster` — a class with **no** framework entry method at all, its `run`
+  inherited from `PlugInFrame` and empty — had a 24-method closure read as structural.

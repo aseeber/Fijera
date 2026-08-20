@@ -136,6 +136,45 @@ SCOPE_LEFT = {
     "Select Next Lane": "TIMED OUT in the re-taken reference; see #185",
 }
 
+#: The fourteen rows [#164](https://github.com/aseeber/PyFiji/issues/164) took out of the scope,
+#: named as **no longer forked** rather than dropped. The scope went 91 to 77 and **nothing joined
+#: it**, which is the half of #164's `recorded_defaults` clause that says do not widen silently.
+#:
+#: Grouped by class because the reason is per class and one citation covers each group -- fourteen
+#: near-identical sentences would be decoration, which is the trap `the-macro-fork.md` §8 names.
+#: `macro_fork._ENTRY_METHODS` used to treat a method *named* `showDialog` as an entry point, so
+#: every `addCheckbox` in one was attributed to every row of the class; the framework calls that
+#: name only on an `ExtendedPlugInFilter` (`PlugInFilterRunner:61-63`) and none of these three
+#: classes is one.
+#:
+#: **#155 had already measured the answer and nobody had read it.** All fourteen come back
+#: `differs=nothing recorded` -- the Recorder saw no checkbox at all -- against 39 `both`, 2
+#: `a only` and 3 `neither` among the 77 that stay. And the discrimination is inside one class:
+#: `NewPlugin`'s ninth row, `Text Window...`, is the one whose argument *does* reach `:158`, and it
+#: is the one that reads `both`. `check()` asserts that column per label, so this record is a live
+#: cross-check between a source reading and a launch rather than a note about one.
+SCOPE_UNFORKED = {
+    "ij.plugin.NewPlugin": (
+        ("Text Window", "Macro", "Macro Tool", "JavaScript",
+         "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool"),
+        'run(arg) reaches showDialog() only under arg.equals("text+dialog") (NewPlugin.java:66-67), '
+        'so these eight cannot reach :158\'s addCheckbox("Menu Bar", true); the ninth row, '
+        '`Text Window...`, can and stays',
+    ),
+    "ij.plugin.GelAnalyzer": (
+        ("Select First Lane", "Plot Lanes", "Re-plot Lanes", "Reset", "Label Peaks"),
+        'run(arg) reaches showDialog() only under arg.equals("options") (GelAnalyzer.java:47-48), '
+        'so these five cannot reach :147-149; `Gel Analyzer Options...` can and stays, and '
+        '`Select Next Lane` is in SCOPE_LEFT above for a different reason',
+    ),
+    "ij.plugin.FFT": (
+        ("FFT",),
+        'run(arg) reaches showDialog() only under arg.equals("options") (FFT.java:51-52), so this '
+        'row cannot reach :497-506; `FFT Options...` can and stays, and the class\'s other three '
+        'rows THREW',
+    ),
+}
+
 #: The two phases, which are two launches by design rather than by convenience — see the module
 #: docstring. `record` writes strings and takes no snapshots; `drive` runs in a fresh JVM so that
 #: each drive pass is its row's *first* invocation there, which is what the reference's own pass a is.
@@ -271,15 +310,24 @@ CONTROL_MISSES = {
 AGAIN = ("Point Tool...", "Brightness/Contrast...", "Window/Level...", "Color Balance...")
 
 #: A four-row smoke plan, chosen rather than sliced, so one cheap launch exercises every branch
-#: the full sweep has before 92 rows are spent on it. `Text Window` is the one row a *reading*
-#: predicts will record a ticked box (`NewPlugin:158`, `addCheckbox("Menu Bar", true)`) and it
-#: also reaches a `SaveDialog`, so it tests the `saveAs(...)`-instead-of-`run(...)` shape;
+#: the full sweep has before the rest of them are spent on it. `Text Window...` is the one row a
+#: *reading* predicts will record a ticked box (`NewPlugin:158`, `addCheckbox("Menu Bar", true)`)
+#: and it also reaches a `SaveDialog`, so it tests the `saveAs(...)`-instead-of-`run(...)` shape;
+#:
+#: **This entry named `Text Window` until #164 and that was the wrong row** — the reading it cites
+#: is `NewPlugin.showDialog`, which `run(arg)` reaches only under `arg.equals("text+dialog")`
+#: (`:66-67`), and `Text Window` is the `text` arm. The two are one ellipsis apart on the menu and
+#: opposite sides of a guard. The measurement had already said so and this comment outranked it:
+#: `Text Window` came back `differs=nothing recorded` while `Text Window...` came back `both`. So a
+#: prediction was carried for two tickets beside the launch that refuted it, which is the
+#: hundred-and-tenth caution — and it is the *smoke* row, the one chosen to exercise the branch it
+#: was wrong about.
 #: `Make Binary` is the class whose `Calculate threshold for each image` box is ticked for a
 #: click and forced false for every macro ([#144](https://github.com/aseeber/PyFiji/issues/144)'s
 #: sharpest fork, named by [#154](https://github.com/aseeber/PyFiji/issues/154) as unmeasured);
 #: `Remove Outliers...` is one of the seven and so exercises the `stack` pass; `Conversions...`
 #: is the dull case, a dialog of `Prefs.*`-defaulted checkboxes and nothing else.
-SMOKE = ("Text Window", "Make Binary", "Remove Outliers...", "Conversions...")
+SMOKE = ("Text Window...", "Make Binary", "Remove Outliers...", "Conversions...")
 
 #: The verdicts, as a partition. `no fork after all` is not a weaker form of `covers the click
 #: arm` — it is a *stronger* one, because the click's arguments turn out to be the string the
@@ -361,6 +409,26 @@ def scope() -> list[tuple[str, str]]:
 
 def _families(row: dict[str, str]) -> set[str]:
     return set(row["families"].split("+")) if row["families"] != "-" else set()
+
+
+def _decided_families(row: dict[str, str]) -> set[str]:
+    """The families a `macro-fork.tsv` row reaches on a basis that names **its own argument**.
+
+    Narrower than `_families` above, which is the union over every site including the `via:` ones.
+    A hand-off is never better than `class-level` (`macro_fork.build` step 2), so a row can keep
+    `checkbox` in its `families` column while reaching no checkbox its argument decides -- which is
+    exactly what the eight `NewPlugin` rows do after #164, and why `SCOPE_UNFORKED`'s clause could
+    not be written against `_families`. Reading it off the `sites` column rather than re-deriving
+    keeps this offline, which is what lets `--check` run with no ij1 tree.
+    """
+    if row["sites"] == "-":
+        return set()
+    out = set()
+    for part in row["sites"].split("|"):
+        basis, _, rest = part.partition(":")
+        if basis in ("structural", "arg"):
+            out.add(rest.split("@", 1)[0])
+    return out
 
 
 def write_plan(phase: str, directory: pathlib.Path | None = None,
@@ -725,7 +793,42 @@ def check(quiet: bool = False) -> int:
         elif got["outcome"] == "OK":
             findings.append(f"SCOPE_LEFT names {label!r} and the reference records it OK, so the "
                             f"query should be asking for it again; delete the entry ({why})")
-    labels = [label for label in labels if label not in SCOPE_LEFT]
+    # `SCOPE_UNFORKED` is the same subtraction for a different reason, and its clauses check the
+    # reason from two independent directions: the source scan (`macro-fork.tsv` gives the row no
+    # site in `SCOPE_FAMILIES`) and #155's own launch (`differs` says the Recorder saw no checkbox).
+    # A row can only sit here if both say so, which is what makes it a cross-check rather than an
+    # exemption list -- and if the fix that put it here is ever wrong, the second clause is what
+    # goes red, because the measurement was taken before the reading was corrected.
+    forks = {r["label"]: r for r in mfk.load()}
+    unforked = {label: (klass, why)
+                for klass, (group, why) in SCOPE_UNFORKED.items() for label in group}
+    for label, (klass, why) in sorted(unforked.items()):
+        if label in in_plan:
+            findings.append(f"SCOPE_UNFORKED names {label!r} and the scope query still selects it; "
+                            f"delete the entry ({why})")
+        fork = forks.get(label)
+        if fork is None:
+            findings.append(f"SCOPE_UNFORKED names {label!r}, which macro-fork.tsv does not hold")
+            continue
+        if fork["klass"] != klass:
+            findings.append(f"SCOPE_UNFORKED files {label!r} under {klass}, and the reference "
+                            f"backs it with {fork['klass']}")
+        reached = _decided_families(fork) & SCOPE_FAMILIES
+        if reached:
+            findings.append(f"SCOPE_UNFORKED names {label!r} and its own argument reaches "
+                            f"{sorted(reached)} after all, so the query should be asking for it "
+                            f"again ({why})")
+        got = next((r for r in rows if r["label"] == label), None)
+        if got is None:
+            findings.append(f"SCOPE_UNFORKED names {label!r}, which the asset does not hold -- the "
+                            f"point of naming it is that its measurement is kept, not dropped")
+        elif got["differs"] != "nothing recorded":
+            findings.append(
+                f"SCOPE_UNFORKED says {label!r} reaches no checkbox and #155 measured "
+                f"differs={got['differs']!r} -- a reading and a launch disagree, and the launch "
+                f"came first; read {why}")
+    labels = [label for label in labels
+              if label not in SCOPE_LEFT and label not in unforked]
     if labels != in_plan:
         missing = sorted(set(in_plan) - set(labels))
         extra = sorted(set(labels) - set(in_plan))

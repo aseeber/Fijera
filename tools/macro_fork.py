@@ -137,10 +137,32 @@ downstream of the ticket that wrote it.
 
 And the reach is decided per **method**, not per statement, so a fork site written directly
 into the dispatch chain is `structural` for every row of the class even where the branch is
-gated. #157 measured that at **36 `(row, site)` attributions over 7 sites in 5 classes** and
-left it to #179, which also owns the guard model's blindness to `a.equals("x") || a.equals("y")`.
-`report()` prints both numbers under the basis table, because a limit nobody reads is the same
-as no limit.
+gated. That residue is `structural_overlap()` — **24 attributions over 12 sites in 5 classes**,
+down from 94 over 24 in 9 before #164 — and it is a *reading* rather than a number, because the
+figure this replaces could not be reproduced from the sentence that carried it. #179 owns what
+is left, along with the guard model's blindness to `a.equals("x") || a.equals("y")`. `report()`
+prints it under the basis table, because a limit nobody reads is the same as no limit.
+
+WHY `showDialog` IS NOT AN ENTRY POINT, AND WHAT THAT COST
+==========================================================
+[#164](https://github.com/aseeber/PyFiji/issues/164): the framework calls a **signature**, not a
+name. `PlugInFilterRunner:61-63` calls `showDialog` behind `instanceof ExtendedPlugInFilter`, and
+`:48` calls `setup` on a `PlugInFilter` — so a plain `PlugIn` whose `showDialog()` is a private
+helper under an `arg` guard, or whose `setup()` is one, had every site in it read as reached by
+every row of the class. `ij.plugin.NewPlugin` is the worked case: `run(arg)` calls `showDialog()`
+only under `arg.equals("text+dialog")` (`:66-67`), so eight of its nine rows cannot reach
+`:158`'s `addCheckbox("Menu Bar", true)` — and `arg_reach` *found* that guard and `_basis` threw
+it away. `_FRAMEWORK_SIGNATURES` is the fix and `_GUARD_OWNERS` is the half that is not the fix:
+dropping `showDialog` from the first must not drop it from the second, or `ij.plugin.filter.ImageMath`
+loses the stored-field gate that keeps nineteen rows narrow.
+
+**23 rows moved and none of them gained a claim.** Nine left `one arm of two` for
+`needs a reading`, which is the tool admitting it cannot resolve a site it used to attribute; six
+left it for `no fork site`, which is *stronger* evidence — those rows reach no fork at all, so
+their invariant cell is unconditional rather than one arm of two. Three kept the verdict with the
+basis corrected `structural` to `arg`, four were already `refused` and one already `not measured`.
+The `setup-dialog` figures did not move at all: 78 of 90, 14 invariant, 7 at risk, all four
+unchanged, because every one of those 24 sites is in a method the framework really does call.
 """
 from __future__ import annotations
 
@@ -276,7 +298,7 @@ VERDICTS = (
 )
 
 #: SHA-256 of the committed asset, so `--check` is offline. Regenerate with `--write`.
-DIGEST = "5b78e0664efc308e09914019b1252fa82bd5035183359f49a156e65ea806249e"
+DIGEST = "cc63d6de1f48bce487ffea28bae9d398ec45704c641b232d69e0c5681280c47b"
 
 #: The site counts this tree produced, per family. Pinned so a re-fetched or bumped ij1 tree
 #: that has grown a caller fails loudly instead of widening the table in silence — which is
@@ -294,7 +316,20 @@ SITE_COUNTS = {
 #: partition of *rows* cannot see that — every one of the ten kept its verdict. Read off the
 #: committed asset, so this clause runs with no ij1 source tree.
 #: `structural` shrinking is the direction the tool wants; it growing means a gate stopped firing.
-BASIS_COUNTS = {"structural": 575, "arg": 82, "class-level": 27, "via": 125}
+BASIS_COUNTS = {"structural": 504, "arg": 94, "class-level": 28, "via": 125}
+
+#: The residue of deciding reach per method rather than per statement, pinned. See
+#: `structural_overlap()` for what it counts and why it cannot be read off the asset. #164 took it
+#: from **94 attributions over 24 sites in 9 classes** to this by fixing the structural *seed*
+#: alone, and the four classes that left are the four it named: `FFT`, `GelAnalyzer`,
+#: `MacroInstaller` and `NewPlugin`.
+#:
+#: What is left is not one thing. `Concatenator`'s is a spurious per-arg entry over a genuinely
+#: unconditional call, so structural is right. `Compiler`'s is a *second* defect with its own
+#: ticket: its `run(String arg)` and `run()` overloads collapse into one span covering `:31-322`,
+#: and inside it the line `public void showDialog() {` matches `_SELF_CALL` — a **declaration**
+#: read as an unguarded call. Measured at 537 such edges over 29 classes, moving 2 rows.
+OVERLAP = {"attributions": 24, "sites": 12, "classes": 5}
 
 COLUMNS = (
     "label", "paths", "klass", "arg", "outcome", "tier",
@@ -393,11 +428,52 @@ def _arg_test(names: set[str]) -> re.Pattern | None:
 #: does not let a fork hide. `--sites` prints the reach so the looseness is inspectable.
 _SELF_CALL = re.compile(r"(?<![\w.])(?P<name>[a-z]\w*)\s*\(")
 
-#: The entry points `Executer` and `PlugInFilterRunner` call unconditionally. A site in one of
-#: these, or in a method reachable from one with no `arg` test in the way, is reached by every
-#: row the class backs — `PlugInFilterRunner:48` calls `setup` and `:61-63` calls `showDialog`
-#: for any `ExtendedPlugInFilter`, both before any of the row's own logic can intervene.
-_ENTRY_METHODS = frozenset({"run", "setup", "showDialog"})
+#: What the framework calls unconditionally, keyed on the **signature** and not on the name. A
+#: site in one of these, or in a method reachable from one with no `arg` test in the way, is
+#: reached by every row the class backs. Four call sites, all of them casts:
+#: `IJ.java:216,244` do `((PlugIn)thePlugIn).run(arg)`; `PlugInFilterRunner:48,162` do
+#: `((PlugInFilter)theFilter).setup(arg, imp)`; `:87,254,266,340,457` do
+#: `((PlugInFilter)theFilter).run(ip)`; and `:61-63` does
+#: `((ExtendedPlugInFilter)theFilter).showDialog(imp, command, this)` — that last one **behind an
+#: `instanceof`**, which is the whole of #164.
+#:
+#: A **name** is not an entry point, and the prose this replaces said so in its own last clause
+#: (*"`:61-63` calls `showDialog` for any `ExtendedPlugInFilter`"*) while the code below it
+#: matched by name. `ij.plugin.NewPlugin` declares `showDialog()` as a private helper its `run`
+#: calls under `arg.equals("text+dialog")` (`:66-67`), and `ij.plugin.Clipboard` declares
+#: `setup()` as one while implementing `PlugIn` and not `PlugInFilter`. Under a name match every
+#: site in either is `structural` — reached by every row of the class — which is #144's own
+#: complaint reproduced by the tool written to answer it.
+#:
+#: The signature is the sounder test **and** the cheaper one, and the two were measured against
+#: each other before this was chosen: over the 155 row-backing classes with a source file, asking
+#: `implements ExtendedPlugInFilter` transitively and asking for this parameter list disagree on
+#: **0** classes, for `showDialog` and for `setup` alike. So the pick is on grounds other than the
+#: answer. It is per *method* rather than per class, so it needs no tree-wide `extends` closure —
+#: and a closure that missed a link would drop a genuine entry point, which **narrows** reach and
+#: is the direction that lets a fork hide. The interface is a proxy for the signature anyway: a
+#: class implementing `ExtendedPlugInFilter` with some other `showDialog` does not compile.
+#: `tests/test_macro_fork.py` asserts the two agree over the real tree, so the proxy stays checked.
+_FRAMEWORK_SIGNATURES: frozenset[tuple[str, tuple[str, ...]]] = frozenset({
+    ("run", ("String",)),                                            # PlugIn.run
+    ("run", ("ImageProcessor",)),                                    # PlugInFilter.run
+    ("setup", ("String", "ImagePlus")),                              # PlugInFilter.setup
+    ("showDialog", ("ImagePlus", "String", "PlugInFilterRunner")),   # ExtendedPlugInFilter
+})
+
+#: The methods a dispatch chain on the row's **own argument** can live in. A different question
+#: from `_FRAMEWORK_SIGNATURES` above, and conflating the two into one `_ENTRY_METHODS` is what
+#: #164 is: dropping `showDialog` from the framework set must not also stop `arg_reach` splitting
+#: its calls, or `ij.plugin.filter.ImageMath` loses the gate `dispatch_names` exists to find —
+#: it takes the argument in `setup`, stores it with `this.arg = arg` (`:45-46`) and dispatches on
+#: the field in `showDialog` (`:436-458`). `ImageMath` **is** an `ExtendedPlugInFilter`, so its
+#: `showDialog` is in both sets; a plain `PlugIn`'s guarded helper is in this one only, which is
+#: exactly the distinction the name match could not draw.
+#:
+#: Matched by name, deliberately: a guard is a fact about the *body*, so an overload that is not
+#: the framework's still dispatches on a field the framework's overload stored. Being wrong here
+#: widens a guard's reach, and `edges` below only ever *narrows* with it.
+_GUARD_OWNERS = frozenset({"run", "setup", "showDialog"})
 
 
 def _class_name(path: pathlib.Path) -> str:
@@ -471,6 +547,38 @@ def _first_string_param(params: str) -> str | None:
     return words[1] if len(words) == 2 and words[0] == "String" else None
 
 
+def _param_types(params: str) -> tuple[str, ...]:
+    """The declared types of a parameter list, in order, for matching `_FRAMEWORK_SIGNATURES`.
+
+    A leading `final` is dropped and a generic argument list is cut, so `final Vector<String> v`
+    is `Vector`. Varargs keep their ellipsis: `ij.plugin.Concatenator`'s `run(ImagePlus... images)`
+    comes back `("ImagePlus...",)` and is **not** `PlugInFilter.run(ImageProcessor)`, which is the
+    point — `run` carries 19 distinct signatures across the 155 row-backing classes and only two
+    of them are the framework's.
+    """
+    out = []
+    for part in params.split(","):
+        words = [w for w in part.strip().split() if w != "final"]
+        if words:
+            out.append(words[0].split("<")[0])
+    return tuple(out)
+
+
+def entry_methods(lines: list[str]) -> frozenset[str]:
+    """The method **names** in `lines` that the framework calls with none of the row's logic between.
+
+    One matching overload makes the name an entry point, because `_methods` collapses overloads
+    onto one span. That is a widening — `ij.plugin.filter.ScaleDialog` declares both
+    `setup(String, ImagePlus)` and a helper `setup()`, and the union span puts the helper's body
+    inside the structural set — and widening is the direction that cannot hide a fork. The
+    opposite case is measured and handled by construction: `ij.plugin.frame.ContrastAdjuster`
+    declares `setup()` and `setup(ImagePlus)`, *neither* the framework's, so `setup` is not an
+    entry point there at all.
+    """
+    return frozenset(name for name, params, _, _ in _method_spans(lines)
+                     if (name, _param_types(params)) in _FRAMEWORK_SIGNATURES)
+
+
 def dispatch_names(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     """What *this* class calls the plugin argument: per entry method, and as a stored-in field.
 
@@ -513,7 +621,9 @@ def dispatch_names(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     return dict(params), stored
 
 
-def arg_reach(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
+def arg_reach(
+    lines: list[str], entries: frozenset[str] | None = None
+) -> tuple[dict[str, set[str]], set[str]]:
     """`arg literal -> the methods that literal can reach`, and the methods every arg reaches.
 
     ij1 dispatches a command's argument as a chain of `else if (arg.equals("x")) doThing();`,
@@ -525,18 +635,26 @@ def arg_reach(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
 
     A site in a method that no arg literal guards is reached by every row the class backs, and
     those methods come back as the second element. That is the `structural` basis: it is what
-    makes the 90 `setup-dialog` rows exact rather than a class-level bound, because every one
-    of the 24 sites is in `setup`, `showDialog` or a method reached from one with no arg test
+    makes the `setup-dialog` rows exact rather than a class-level bound, because every one of the
+    24 sites is in a framework entry method or in a method reached from one with no arg test
     between.
+
+    `entries` is the structural **seed** — the names the framework calls with none of the row's
+    logic in the way — and defaults to `entry_methods(lines)`, the signature test. `build` passes
+    the same thing; a caller who knows better may override it. Note what the default is *not*:
+    it is not the guard-owner set, and #164 is the one bug that distinction was hiding. The
+    default is derived from the snippet rather than fixed, so a planted case gets the right seed
+    from its own signatures and cannot silently inherit a wider one.
     """
     spans = _methods(lines)
     names = set(spans)
+    entries = entry_methods(lines) if entries is None else frozenset(entries)
     params, stored = dispatch_names(lines)
-    # One pattern per entry method, from that method's own parameter plus any field the argument
-    # is stored in. Non-entry methods get none: the loop below already discarded their guards,
-    # since `guarded`/`free` are only written for an owner in `_ENTRY_METHODS`.
+    # One pattern per guard owner, from that method's own parameter plus any field the argument is
+    # stored in. Other methods get none: the loop below already discarded their guards, since
+    # `guarded`/`free` are only written for an owner in `_GUARD_OWNERS`.
     tests = {owner: _arg_test(params.get(owner, set()) | stored)
-             for owner in _ENTRY_METHODS & names}
+             for owner in _GUARD_OWNERS & names}
     calls: dict[str, set[str]] = {name: set() for name in spans}
     guarded: dict[str, set[str]] = collections.defaultdict(set)
     free: set[str] = set()
@@ -554,20 +672,26 @@ def arg_reach(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
                 guard_depth = depth
             called = ({m.group("name") for m in _SELF_CALL.finditer(line)} & names) - {owner}
             calls[owner] |= called
-            if called and owner in _ENTRY_METHODS:
+            if called and owner in _GUARD_OWNERS:
                 (guarded[guard] if guard is not None else free).__ior__(called)
             after = depth + line.count("{") - line.count("}")
             if guard is not None and after <= guard_depth and not test:
                 guard = None
             depth = after
 
-    # An entry method's own edges are split, so the closure must not walk the guarded ones out
-    # of it — the first draft seeded `close` with `run` and followed `calls["run"]`, which
-    # holds every branch's helper, so the structural set swallowed the whole class and the
-    # `arg` basis never fired once in 424 rows. A zero in a column that should not be zero is
-    # the only reason that was visible; `--check` now pins it.
+    # A guard owner's own edges are split, so the closure must not walk the guarded ones out of
+    # it — the first draft seeded `close` with `run` and followed `calls["run"]`, which holds
+    # every branch's helper, so the structural set swallowed the whole class and the `arg` basis
+    # never fired once in 424 rows. A zero in a column that should not be zero is the only reason
+    # that was visible; `--check` now pins it.
+    #
+    # The restriction is keyed on `_GUARD_OWNERS` and not on `entries`, which is the half of #164
+    # that is not the seed: `ij.plugin.NewPlugin`'s `showDialog` stops being an entry point and
+    # stays a guard owner, so the closure that reaches it *through* `run`'s
+    # `equals:text+dialog` branch still cannot walk out of it into some other branch's helper.
+    # Keying on `entries` would have swapped one widening for another.
     def edges(name: str) -> set[str]:
-        return free & calls[name] if name in _ENTRY_METHODS else calls[name]
+        return free & calls[name] if name in _GUARD_OWNERS else calls[name]
 
     def close(seed: set[str]) -> set[str]:
         seen, stack = set(seed), list(seed)
@@ -579,7 +703,7 @@ def arg_reach(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
         return seen
 
     return ({lit: close(items) for lit, items in guarded.items()},
-            close(_ENTRY_METHODS & names))
+            close(entries & names))
 
 
 def scan_sites(tree: pathlib.Path = TREE) -> dict[str, list[tuple[str, int, str]]]:
@@ -695,6 +819,60 @@ def _basis(arg: str, method: str, per_arg: dict[str, set[str]], structural: set[
     if any(method in names for names in per_arg.values()):
         return ""
     return "class-level"
+
+
+def structural_overlap(tree: pathlib.Path = TREE) -> tuple[int, int, int, dict[str, int]]:
+    """`(attributions, sites, classes, families)` where **both** bases hold for one method.
+
+    The residue of deciding reach per method rather than per statement: a site whose method is
+    in the structural closure *and* in some argument's set. `_basis` tests `structural` first and
+    that stays right — with a correct seed a method in both is genuinely called both ways, which
+    `ij.plugin.Concatenator` is the worked case of: `run(String arg)` calls `showDialog()`
+    unguarded at `:46`, and the `equals:` beside it comes from `macro = !arg.equals("")`, an
+    assignment the guard pattern reads as a test. So structural is the true answer there and the
+    per-arg entry is the spurious one.
+
+    **This cannot be read off the committed asset, and that is the whole of why #164's defect was
+    silent.** `structural` is decided per `(class, method)` and does not consult `arg`, so every
+    row of a class agrees on it; a site is never structural for one row and `arg` for another.
+    Measured: the overlap read off `macro-fork.tsv` alone is 0 attributions, before the fix and
+    after it. It takes the tree, so it is printed by `report()` and pinned by `--check` only
+    where the tree is present — the same split the site counts already have.
+
+    It replaces a figure this file used to quote from #157 — *36 attributions over 7 sites in 5
+    classes, four of them setup-dialog*. Four readings of that sentence were tried against the
+    pre-fix table and none reproduces it (the nearest are 94/24/9 and 90/22/8, neither with a
+    `setup-dialog` attribution in it), so it is a count measured against a table since re-taken
+    twice — `docs/wayfinder/the-stale-count.md`'s own failure, in this file. A reading cannot go
+    stale that way.
+    """
+    sites = scan_sites(tree)
+    by_class: dict[str, list[tuple[str, int, str]]] = collections.defaultdict(list)
+    for family, entries in sites.items():
+        for klass, line, method in entries:
+            by_class[klass].append((family, line, method))
+
+    reach = {}
+    for klass in by_class:
+        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
+        reach[klass] = (arg_reach(path.read_text(encoding="utf-8", errors="replace").splitlines())
+                        if path.exists() else ({}, set()))
+
+    attributions = 0
+    keys: set[tuple[str, int]] = set()
+    classes: set[str] = set()
+    families: collections.Counter = collections.Counter()
+    for row in _read_tsv(EFFECTS):
+        per_arg, structural = reach.get(row["klass"], ({}, set()))
+        for family, line, method in by_class.get(row["klass"], ()):
+            if _basis(row["arg"], method, per_arg, structural) != "structural":
+                continue
+            if any(method in names for names in per_arg.values()):
+                attributions += 1
+                keys.add((row["klass"], line))
+                classes.add(row["klass"])
+                families[family] += 1
+    return attributions, len(keys), len(classes), dict(families)
 
 
 def build(
@@ -952,10 +1130,18 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
         pin = BASIS_COUNTS.get(name)
         flag = "" if basis[name] == pin else f"  <-- pinned {pin}"
         out.append(f"  {name:14s} {basis[name]:5d} sites{flag}")
-    out.append("  THE LIMIT: `structural` is decided per METHOD. A site written straight into the")
-    out.append("  dispatch chain is structural for every row of the class even where its branch is")
-    out.append("  gated — 36 attributions over 7 sites in 5 classes, four of them setup-dialog, and")
-    out.append("  a guard line's disjunction keeps only its first literal. Both are #179.")
+    out.append("  THE LIMIT: `structural` is decided per METHOD, not per statement, so a site in a")
+    out.append("  gated branch of a method the framework does call is structural for every row of")
+    out.append("  the class. That residue is a reading and not a memory — `structural_overlap()`,")
+    out.append("  below, and it needs the tree because the asset cannot show it. A guard line's")
+    out.append("  disjunction also keeps only its first literal. Both are #179.")
+    if sites is not None:
+        attributions, keys, klasses, fams = structural_overlap()
+        pin = (OVERLAP["attributions"], OVERLAP["sites"], OVERLAP["classes"])
+        flag = "" if (attributions, keys, klasses) == pin else f"  <-- pinned {pin}"
+        out.append(f"  the residue: {attributions} attributions over {keys} sites in "
+                   f"{klasses} classes{flag}")
+        out.append(f"               {fams}")
 
     setup = [r for r in rows if "setup-dialog" in r["families"].split("+")]
     tiers = collections.Counter(r["tier"] or "(not measured)" for r in setup)
@@ -1132,6 +1318,13 @@ def check(argv_quiet: bool = False) -> int:
                 findings.append(
                     f"{name}: tree has {len(sites[name])} sites, SITE_COUNTS pins "
                     f"{SITE_COUNTS[name]} — read the new ones and rule on them")
+        attributions, keys, klasses, _ = structural_overlap()
+        got = {"attributions": attributions, "sites": keys, "classes": klasses}
+        if got != OVERLAP:
+            findings.append(
+                f"the per-method residue is {got}, OVERLAP pins {OVERLAP} — this is the one bound "
+                f"the asset cannot show, so it is checked here or nowhere; read what moved. "
+                f"Growing means a gated site went back to being structural for the whole class")
         fresh = render(build())
         if fresh != text:
             findings.append("re-deriving from build/ij1src does not reproduce the asset")
