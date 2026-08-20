@@ -3936,3 +3936,49 @@ Three things generalise.
   same collision holds for `setup` on 6 classes over 13 rows, which is how
   `ij.plugin.frame.ThresholdAdjuster` — a class with **no** framework entry method at all, its `run`
   inherited from `PlugInFrame` and empty — had a 24-method closure read as structural.
+
+**One hundred and eleventh: a column is a key in a file, not in a schema — so a join that is sound
+in one of the two tables it joins can be wrong in the other, and the wrongness need not show.**
+[#165](https://github.com/aseeber/PyFiji/issues/165). `command_survey.backlog_rows` joined both of
+its references on the row's **label**. In `command-effects.tsv` the label is a key — 424 labels for
+424 rows, because that file measures a *command* and carries its paths as a column. In
+`command-inventory.tsv` beside it, **32 labels sit at more than one path**, 42 rows in all, `Sphere`
+at five. One function, one key, two files, and the answer was right in one of them.
+
+**It cost three rows visibly and twelve rows invisibly, and the ratio is the lesson.** The visible
+three were the ROI popup: `ImageCanvas.addRoiPopupMenu` writes
+`addPopupItem("Add to Overlay", "Add Selection...")`, so a popup item's label is *not* its command's
+label, and those three looked up nothing at all. They were tiered `(no reference row)` — this pane's
+strongest claim about a row's evidence, *"nobody has ever driven this"* — while their commands sat
+measured in the same file and two of the three had moved something. The other twelve took their
+class, argument and interface from the **other row of a label pair**: `Plugins ▸ Utilities ▸
+Search...` from `<popup> > Search...`, `Plugins ▸ New ▸ Plugin` from
+`Help ▸ Examples ▸ Java ▸ Plugin`, ten more like them. Every one was *right*, because both rows of
+all twelve pairs are the same command at two paths. So four fifths of the defect's population
+produced correct output, and the visible fifth was visible only because a popup label happens to
+differ from its command's.
+
+Three things generalise, and the first is the cheap one.
+
+* **The check is `len(set(keys)) == len(rows)`, per file, per key.** It is one line, it needs no
+  population study, and it would have found this the day the join was written. The population study
+  is what actually found it — by hand, one ticket at a time, after the wrong table had been quoted
+  in a map, a findings document and a test. **The rule was already written down**: the seventy-sixth
+  caution's tail says *"give a subject an index key where it is enumerated and let the label be a
+  column nothing joins on"*, recorded from #110 and #115, and this is the third instance. A
+  documented hazard is not a prevented one — so it now has an assertion (`report_backlog` refuses
+  unless the ROI popup's join is total) instead of a sentence.
+* **The population of a join defect is not the population of its symptoms.** Sizing this one by what
+  looked wrong would have given three rows on one surface and a popup-shaped fix; the join was
+  wrong on fifteen and the surface was a coincidence. Twelve inert instances are not twelve
+  non-instances: they are the ones that will bite when a thirteenth pair turns out to be two
+  different commands, with nothing in the output to say so. Ask what a wrong join *would* produce
+  before deciding it produced nothing.
+* **A queue line that names no class is a queue line nobody can pick up.** The group this fixed was
+  `<roipopup> @ (no reference row)`, three rows with `klass` reading `(not in the inventory)` — the
+  only line in 97 tickets that no session could have taken, because it said neither what to build
+  nor where to look. `BACKLOG_ROWS` did not move and `BACKLOG_GROUPS` went 72 to 71: a group can be
+  wrong without any row being in the wrong place, which is #163's fifth shape (a derived value
+  wrong over honest cells) for the third time. **When a derived column reads as an absence, check
+  the join before believing the absence** — the fifteenth caution says the two absences are
+  different facts, and a broken join manufactures the stronger one.

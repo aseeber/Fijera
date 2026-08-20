@@ -3155,7 +3155,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: `Help @ (not measured)` only `Update ImageJ...`. Two of them are the scope floor and one is
 #: the ruled row, so this number moving by exactly three is the arithmetic of that decision
 #: checked from the group side rather than the row side.
-BACKLOG_GROUPS = 72
+#:
+#: **73 → 72 with [#158](https://github.com/aseeber/PyFiji/issues/158)** and **72 → 71 with
+#: [#165](https://github.com/aseeber/PyFiji/issues/165), which is a fourth way for this number
+#: to move: a group that was never real.** `<roipopup> @ (no reference row)` held three rows
+#: whose command is measured — the reference joined on the row's *label*, and a popup item's
+#: label is not its command's, so `Add to Overlay` looked up nothing while
+#: `Image ▸ Overlay ▸ Add Selection...` sat measured in the same file. `BACKLOG_ROWS` does
+#: **not** move with it, which is the shape of this cause and the only one of the four with
+#: that signature: no row left the backlog, three rows changed tier, and the group they were
+#: keyed under stopped existing.
+BACKLOG_GROUPS = 71
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -3233,6 +3243,104 @@ def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
     # `NO_REFERENCE_ROW` and `NOT_MEASURED` exist to prevent. A group keyed on `""` would read
     # as a submenu called nothing and sort to the top of the queue.
     assert all(submenu and tier for submenu, tier in groups)
+
+
+def test_no_row_in_the_backlog_reads_as_never_measured(app):
+    """[#165](https://github.com/aseeber/PyFiji/issues/165) from the pane's side: after the
+    join moved to the path, `(no reference row)` is empty over the whole backlog.
+
+    **The claim is worth a test of its own because of what the string means.** `(not measured)`
+    is a row the sweep drove and could not tier; `(no reference row)` is *"nobody has ever
+    driven this"*, which is the strongest thing this pane can say about a row's evidence, and
+    `CONTEXT.md`'s fifteenth caution is that the two absences are different facts. Three rows
+    carried it while their command sat measured in the same file.
+
+    **And the residue is named rather than re-derived.** The only two rows Fiji's effect
+    reference genuinely has no line for are `Edit ▸ Options ▸ Memory & Threads...` and
+    `Plugins ▸ Compile and Run...`, and they are not here to be counted: `IJ_Props.txt` gives
+    both `ij.plugin.*` classes and the install retargets them to `sc.fiji.compat`, so
+    [#151](https://github.com/aseeber/PyFiji/issues/151)'s scope floor already delegated them
+    to ADR 0020's plugin arm. Asserted from both ends — absent from the reference, and dropped
+    by the floor — so that an emptiness which arrived for the right reason cannot later be
+    read as the sweep having covered them.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
+    assert [r["path"] for r in backlog
+            if r["tier"] == command_survey.NO_REFERENCE_ROW] == []
+    # `(not measured)` is *not* asserted empty — those four rows were driven and the outcome
+    # column says why, which is a finding about the sweep and not about this join.
+    assert {r["label"] for r in backlog
+            if r["tier"] == command_survey.NOT_MEASURED} == {
+        "Print...", "Quit", "Reset... ", "Select Next Lane"}
+
+    by_path = command_survey.effects_by_path()
+    inventory = {r["path"]: r for r in command_survey.leaves()}
+    for path in ("Edit > Options > Memory & Threads...", "Plugins > Compile and Run..."):
+        assert path not in by_path, path
+        assert inventory[path]["klass"].startswith("sc.fiji.compat."), path
+        assert path not in {r["path"] for r in backlog}, path
+
+    # The three rows the join moved, by name and with the class they were missing. `moved_nothing`
+    # is the independent half: it comes from the reference's own `after_a`/`after_b` cells rather
+    # than from the tier, so it says the join landed on a *measurement* and not just on a row —
+    # and it reproduces #165's own table, where two of the three had moved something and
+    # `ROI Properties... ` had not.
+    moved = {r["label"]: (r["klass"], r["arg"], r["tier"], r["moved_nothing"])
+             for r in backlog if r["path"].startswith("<roipopup> > ")}
+    assert moved["Add to Overlay"] == (
+        "ij.plugin.OverlayCommands", "add", "invariant", False)
+    assert moved["Add to ROI Manager"] == (
+        "ij.plugin.Selection", "add", "invariant", False)
+    assert moved["ROI Properties... "] == (
+        "ij.plugin.Selection", "properties", "invariant", True)
+
+
+def test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing(app):
+    """The other half of [#165](https://github.com/aseeber/PyFiji/issues/165), which cost
+    nothing and is the half worth a ratchet.
+
+    Three rows read `(no reference row)` and were the visible defect. Twelve more took their
+    `klass`, `arg` and `iface` from **the other row of a label pair** —
+    `Plugins ▸ Utilities ▸ Search...` from `<popup> > Search...`, `Plugins ▸ New ▸ Plugin` from
+    `Help ▸ Examples ▸ Java ▸ Plugin`, and ten like them — and every pair is the same command at
+    two paths, so nothing was wrong in the output. A silent defect that happens to be inert.
+
+    So this asserts both halves: that the two joins still disagree on twelve rows (the label is
+    not a key here — the inventory has 32 labels at more than one path) and that all twelve
+    still agree on every column the pane reads. **The second is the finding.** A thirteenth
+    pair whose two rows are *different* commands would put a wrong class in the ticket queue
+    with nothing else to notice it, and would fail here as a disagreement rather than as a
+    count — which is why the class comparison is asserted and not just the number.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
+    leaves = command_survey.leaves()
+    by_label = {r["label"]: r for r in leaves}
+    by_path = {r["path"]: r for r in leaves}
+    assert len(by_path) == len(leaves), "the path is a key; that is why the join moved to it"
+    # 32 labels sit at more than one path and they cost 42 rows, because eight of them sit at
+    # three or more — `Sphere` at five. Both ends, since the label join loses one row per extra
+    # copy and reports the *last* one loaded, and neither number implies the other.
+    repeated = collections.Counter(r["label"] for r in leaves)
+    assert sum(1 for n in repeated.values() if n > 1) == 32
+    assert len(leaves) - len(by_label) == 42
+
+    at_path = command_survey.popup_at_path()
+    # The three rows whose label is in **neither** reference are the visible half of #165 and
+    # are asserted by name one test up. Excluded here rather than folded in, because a lookup
+    # that returns nothing and one that returns the wrong row are the two absences again.
+    missing = {r["path"] for r in backlog if r["label"] not in by_label}
+    assert missing == {"<roipopup> > ROI Properties... ", "<roipopup> > Add to Overlay",
+                       "<roipopup> > Add to ROI Manager"}
+    collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
+                for r in backlog if r["path"] not in missing
+                and by_label[r["label"]]["path"] != at_path.get(r["path"], r["path"])]
+    assert len(collided) == 12, [p for p, _, _ in collided]
+    for path, wrong, right in collided:
+        assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
+            right["klass"], right["arg"], right["iface"]), path
+        assert command_survey.kind_of(wrong) == command_survey.kind_of(right), path
 
 
 def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
@@ -3339,9 +3447,16 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: without a line of transcription being written: two are the scope floor and one is ruled
 #: `NoFaithfulForm`. So a ticket can now disappear because a row turned out not to be this map's
 #: — which is a fourth way this number moves, and the reason to say so beside it.
-TICKETS = 97
+#: **97 → 96 with [#165](https://github.com/aseeber/PyFiji/issues/165), and it is a fifth way:
+#: a ticket nobody could have worked.** The one that went is the submenu ticket
+#: `<roipopup> @ (no reference row)`, and `TICKETS_BY_CLASS` does not move — the three rows in
+#: it gained the classes `ij.plugin.OverlayCommands` and `ij.plugin.Selection`, both of which
+#: already earned a class ticket, so the rows joined work that was already queued. A queue line
+#: reading *"three rows nobody has measured, class unknown"* was the join being wrong, and it
+#: is the only line this queue has ever carried that no session could have picked up.
+TICKETS = 96
 TICKETS_BY_CLASS = 73
-TICKETS_BY_SUBMENU = 24
+TICKETS_BY_SUBMENU = 23
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -3419,12 +3534,21 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # 75 until #154 took two classes out, both of which the `measures` clause was the *only*
     # reason for — neither `Thresholder` nor `LutApplier` spanned two groups; then 73 until
     # [#151](https://github.com/aseeber/PyFiji/issues/151) took three rows out of the backlog
-    # without building any of them. **The gap between the two answers is 31 and has never
-    # moved** — 106/75, 104/73, 101/70 — which is what says the clause is still doing the same
-    # work rather than covering fewer rows, and is the whole reason both ends are asserted.
-    # (This comment said 29 through two tickets. 106 − 75 is 31, and it was 31 then too:
-    # `CONTEXT.md`'s thirty-second caution, in a sentence written to guard against it.)
-    assert len(span_only) == 69
+    # without building any of them.
+    #
+    # **The gap between the two answers is 28, and the sentence here said 31 and "has never
+    # moved" for one ticket after it moved.** 106/75, 104/73, 101/70 are all 31;
+    # [#185](https://github.com/aseeber/PyFiji/issues/185) made it 97/69 and edited the number
+    # below without editing the arithmetic beside it. So this is the *third* time this comment
+    # has carried a stale subtraction — it already confessed to two — and the lesson is not to
+    # write it more carefully but that a difference of two pinned constants should be computed
+    # from them. `CONTEXT.md`'s thirty-second caution, three times in one comment.
+    #
+    # 69 → 68 with [#165](https://github.com/aseeber/PyFiji/issues/165), the same single
+    # submenu ticket `TICKETS` lost, so the gap holds at 28 — which is the claim this pair is
+    # asserted for: the clause is covering the same rows.
+    assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
+    assert len(span_only) == 68
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -3498,9 +3622,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # **The axis the decision actually turned on has not moved at all: residual pairs.** The
     # chosen rule is still 0 and both rivals are still not — 122 and 21. That is the ranking, and
     # it is unchanged for the third time running, which is what this test exists to notice.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (72, 133)
+    #
+    # **[#165](https://github.com/aseeber/PyFiji/issues/165) made the first rival worse, which
+    # is the one direction nothing here had produced before.** 72/133 → 71/135: it loses the
+    # ticket `<roipopup> @ (no reference row)` and *gains* two residual pairs, because a row
+    # with no class cannot couple two groups and those three rows had no class. So the defect
+    # was flattering the losing rival — `ij.plugin.OverlayCommands` now spans four groups
+    # instead of three, and two of the three pairs that adds are new (the third,
+    # `<roipopup> @ invariant` with `Edit > Selection @ invariant`, was already contributed by
+    # `ij.plugin.Selection`, which is why the arithmetic is +2 and not +3). The chosen rule is
+    # still 0 and the ranking is unchanged for the fourth time running.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (71, 135)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (90, 22)
+                 else (r["submenu"], r["tier"])) == (89, 22)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

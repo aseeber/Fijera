@@ -60,15 +60,23 @@ THE POPULATION IS A QUERY, IN THREE PARTS
    which computes 80 and contradicted line 3 of this docstring and the 65+12+4 on this one
    — #152, and it is the only residue of that ticket's fifth claim: the breakdown itself was
    already published by #148 and 77 and 79 are out of circulation.)
-2. **Nothing from the ROI popup**, and that is a correction. `command_survey --pane backlog`
-   reports three `<roipopup>` rows under the tier `(no reference row)` — and all three
-   *have* a reference row. `backlog_rows` joins the reference on **label**, and a popup row's
-   label is not its command's label: `Add to Overlay` is `OverlayCommands("add")`, whose row
-   is `Add Selection...`; `Add to ROI Manager` is `Selection("add")`, whose row is `Add to
-   Manager`. `roi-popup.tsv`'s own `at_path` column is the join, and it resolves **all eight**
-   popup items. Two of the three carry a *non-empty* cell, so they were never candidates here
-   at all; the third, `ROI Properties... `, is `Selection("properties")` and its cell is one
-   of the 81 already.
+2. **Nothing from the ROI popup**, and that is a correction this file made before the tool it
+   was about agreed with it. `command_survey --pane backlog` reported three `<roipopup>` rows
+   under the tier `(no reference row)` — and all three *have* a reference row. `backlog_rows`
+   joined the reference on **label**, and a popup row's label is not its command's label:
+   `Add to Overlay` is `OverlayCommands("add")`, whose row is `Add Selection...`; `Add to ROI
+   Manager` is `Selection("add")`, whose row is `Add to Manager`. `roi-popup.tsv`'s own
+   `at_path` column is the join, and it resolves **all eight** popup items. Two of the three
+   carry a *non-empty* cell, so they were never candidates here at all; the third,
+   `ROI Properties... `, is `Selection("properties")` and its cell is one of the 81 already.
+
+   **Fixed by [#165](https://github.com/aseeber/PyFiji/issues/165)** — `command_survey`
+   joins both references on the path now and redirects the popup through `at_path`, so that
+   tier is empty over the whole backlog. This paragraph's arithmetic is unchanged by it, which
+   is the useful part: `unmeasured()` was already doing the right join, so the two tools
+   agreed on the answer while one of them printed the wrong table. They are still two
+   independent joins on purpose — the point of a witness is that it does not import the thing
+   it witnesses.
 3. **The other two `(no reference row)` rows are install-contributed and already delegated
    out** — `Memory & Threads...` and `Compile and Run...`, both on `sc.fiji.compat`, which
    [#151](https://github.com/aseeber/PyFiji/issues/151) rules out of scope by name.
@@ -1464,9 +1472,17 @@ def popup_join(path: pathlib.Path = POPUP) -> dict[str, str]:
     """Each ROI-popup item's label to the label of the command it sends.
 
     `roi-popup.tsv`'s `at_path` is a full menu path; its leaf is the command's own label. This
-    is the join `command_survey.backlog_rows` does not do — it joins the reference on label
-    alone, so three popup rows whose label differs from their command's report as
+    is the join `command_survey.backlog_rows` did not do — it joined the reference on label
+    alone, so three popup rows whose label differs from their command's reported as
     `(no reference row)` when all three have one.
+    [#165](https://github.com/aseeber/PyFiji/issues/165) fixed that; the two joins stay
+    separate because a witness that imports what it witnesses is not one.
+
+    **The leaf and not the whole path, and that is safe only because of what the caller does
+    with it.** `unmeasured()` asks *is this label in the reference at all*, a membership test
+    against a set of labels — so an ambiguous leaf costs nothing. `command_survey` needs the
+    row itself, so it keys on the full path: the inventory holds `Duplicate...` at two paths,
+    and a leaf join there picks the *image* popup's row over `Image ▸ Duplicate...`.
     """
     return {r["label"]: r["at_path"].split(" > ")[-1]
             for r in _read_tsv(path) if r["kind"] == "item"}

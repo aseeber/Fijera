@@ -385,6 +385,56 @@ def leaves():
             if r["kind"] not in STRUCTURAL]
 
 
+def popup_at_path():
+    """`{<roipopup> path: the menu-bar path the same command sits at}` — the third surface's
+    join onto the other two, and it is a column of the reference rather than a rule.
+
+    **A popup item's label is not its command's label**, and that is the whole of
+    [#165](https://github.com/aseeber/PyFiji/issues/165): `ImageCanvas.addRoiPopupMenu` writes
+    `addPopupItem("Add to Overlay", "Add Selection...")` — the first string is what a user
+    reads and the second is what `Executer` gets — so three of the eight rows send a command
+    under a name no other table here uses. `roi-popup.tsv`'s `at_path` is where that command
+    sits on the menu bar, which is the key both `command-inventory.tsv` and
+    `command-effects.tsv` are indexed by.
+
+    **All eight and not the three**, because the other five agree by coincidence and a join
+    that leans on the coincidence is not a join: `Fit Spline`, `Create Mask`, `Measure`,
+    `Roi Defaults...` and `Duplicate...` have a menu-bar row of the same label, so they
+    resolved correctly while the mechanism was wrong. Four of those five are in the backlog
+    today, and `<roipopup> > Duplicate...` shows what the coincidence is worth: the inventory
+    holds that label at two paths, and a label join picks `<popup> > Duplicate...` — the
+    *image* popup's row, on a surface this one replaces.
+
+    **The reference's own `path` column is the key**, not `f"<roipopup> > {label}"` rebuilt
+    from the label: one spelling of the path, from the file that measured it. A PyFiji label
+    that drifted from Fiji's would then miss this join and fall back — so `report_backlog`
+    asserts the join is total over the surface rather than leaving that quiet.
+    """
+    return {r["path"]: r["at_path"] for r in read_tsv("roi-popup.tsv")
+            if r["kind"] not in STRUCTURAL}
+
+
+def effects_by_path():
+    """`command-effects.tsv` keyed by **path** — every path in a row's `paths` cell.
+
+    The reference measures a *command*, so one row can carry more than one path: 14 do, all
+    of them a menu-bar row and its image-popup twin (`Image ▸ Duplicate... | <popup> >
+    Duplicate...`). Keying on the label instead works only while no two leaves share one, and
+    the inventory has **32 labels at more than one path** — so the label is a key that happens
+    to be unique in one file and is not in the other beside it.
+
+    `-` is dropped rather than keyed, because it is not a path: the two rows carrying it are
+    the sweep's controls, `<no command>` and `<unrecognised command>`, and letting them into
+    a path index would give a separator a tier and put whichever loaded last there.
+    """
+    out = {}
+    for row in effects():
+        for path in row["paths"].split(" | "):
+            if path != "-":
+                out[path] = row
+    return out
+
+
 def reference_leaves():
     """Every leaf Fiji draws, on **all three** surfaces — `reference_rows` without the
     structure.
@@ -1817,9 +1867,13 @@ NOT_MEASURED = "(not measured)"
 SPECIMEN_DEPENDENT = "specimen-dependent"
 
 #: The inventory column values a backlog row falls back to when `command-inventory.tsv` has no
-#: leaf for its label. The eight `<roipopup>` rows are the case: `roi-popup.tsv` carries no
-#: `klass`, `arg` or `iface` because those rows are literal `addPopupItem` calls with nothing
-#: behind them to ask — see `leaves()`. A blank would read as *"asked and got nothing"*.
+#: leaf at the row's path. **Nothing on this tree reaches it**, and that is the state
+#: [#165](https://github.com/aseeber/PyFiji/issues/165) left it in: the eight `<roipopup>` rows
+#: were the case while the join was on the label, and they resolve through `popup_at_path()`
+#: now. What is left for it to catch is a row PyFiji draws at a path Fiji has no leaf for —
+#: which `report_pyfiji`'s *"every row PyFiji shows sits where Fiji shows it"* denies one pane
+#: up, so this is the belt to that pane's braces and a blank would read as *"asked and got
+#: nothing"* rather than as *"no such row"*.
 NO_INVENTORY = "(not in the inventory)"
 
 
@@ -1851,23 +1905,42 @@ def backlog_rows(ours, commands):
     them as `Fiji plugin class` since #72 while this pane counted them as work — one number in
     this tool contradicting another.
 
-    **Derived, and asked only of a row the inventory has**, which is not the same predicate and
-    the difference is three live rows: the `<roipopup>` rows join on label, a popup item's label
-    is not its command's, so `inventory.get` returns `None` for all three. That is
-    [#165](https://github.com/aseeber/PyFiji/issues/165)'s defect and not a scope ruling — a
-    floor spelled *"keep only what the inventory calls ij1's"* would swallow them silently.
+    **Derived, and asked only of a row the inventory has**, which is not the same predicate:
+    a floor spelled *"keep only what the inventory calls ij1's"* would swallow a row the
+    inventory has never heard of silently, and the two absences are `CONTEXT.md`'s fifteenth
+    caution. `tests/test_no_faithful_form.py` holds both directions apart.
+
+    **BOTH REFERENCES ARE JOINED ON THE PATH, WHICH IS WHAT
+    [#165](https://github.com/aseeber/PyFiji/issues/165) CHANGED.** It joined them on the
+    *label*, and a label is a key that is unique in one of these files and not in the other:
+    `command-effects.tsv` has 424 distinct labels for 424 rows, and `command-inventory.tsv`
+    has **32 labels at more than one path**. It cost three live rows, all on the ROI popup,
+    all reading `(no reference row)` — the strongest claim this pane can make about a row's
+    evidence — while their command was measured and two of the three had moved something. It
+    was also silently wrong on **twelve** more: `Plugins ▸ Utilities ▸ Search...` and eleven
+    like it took their `klass`, `arg` and `iface` from the other row of a label pair, which
+    cost nothing only because both rows of all twelve pairs are the same command at two paths.
+    A thirteenth pair that was not would have been a wrong class in the ticket queue with
+    nothing to notice it.
+
+    The popup rows redirect through `popup_at_path()` before the lookup, so the key is where
+    the command sits on the menu bar. That is a **reference** column and not PyFiji's own
+    `command`, which carries the same answer today and is the wrong source for the same reason
+    the argument below comes from the inventory: this pane grades PyFiji.
     """
-    by_label = {r["label"]: r for r in effects()}
-    inventory = {r["label"]: r for r in leaves()}
+    by_path = effects_by_path()
+    inventory = {r["path"]: r for r in leaves()}
+    at_path = popup_at_path()
     rows = []
     for row in ours:
         bucket = classify_row(row, commands)
         if bucket not in BACKLOG:
             continue
-        inv = inventory.get(row["label"])
+        key = at_path.get(row["path"], row["path"])
+        inv = inventory.get(key)
         if inv is not None and kind_of(inv) not in IJ1_KINDS:
             continue
-        eff = by_label.get(row["label"])
+        eff = by_path.get(key)
         tier = NO_REFERENCE_ROW if eff is None else (eff["tier"] or NOT_MEASURED)
         rows.append({
             "path": row["path"],
@@ -1949,6 +2022,22 @@ def report_backlog(report, ours, commands):
     else:
         report.fail(f"{grouped} rows across the groups for a backlog of {len(rows)}",
                     f"{len(keyed ^ from_groups)} row(s) in one and not the other")
+
+    # **The join onto the third surface is total, asserted rather than left to fall back**
+    # ([#165](https://github.com/aseeber/PyFiji/issues/165)). `popup_at_path()` is keyed on
+    # the reference's own path, so a PyFiji label that drifted from Fiji's would miss it and
+    # the row would fall back to its own `<roipopup> > ...` path — which no reference has, so
+    # it would read `(no reference row)`. That is precisely the quiet failure #165 fixed,
+    # arriving by a different door, and it would look like a fact about the sweep.
+    at_path = popup_at_path()
+    unjoined = sorted(r["path"] for r in ours
+                      if r["path"].startswith("<roipopup> > ") and r["path"] not in at_path)
+    if unjoined:
+        report.fail(f"{len(unjoined)} ROI popup row(s) have no `at_path` in roi-popup.tsv",
+                    f"first: {unjoined[0]!r} — a label that drifted reads as an unmeasured row")
+    else:
+        report.ok(f"all {len(at_path)} ROI popup rows join onto the menu bar through "
+                  f"`at_path`, so none of them can read as never measured")
 
     print("\n  groups ranked by rows -- this table is the ticket queue:")
     table([("rows", "cls", "shares", "nothing", "group")], [6, 5, 7, 8, 60])

@@ -91,7 +91,11 @@ The ticket said 65 rows and named a reconciliation to 82. Both hold. What did no
   `Add Selection...` and whose cell is **not empty**; `Add to ROI Manager` is
   `Selection("add")`, row `Add to Manager`, also not empty; `ROI Properties... ` is
   `Selection("properties")`, row `Properties... `, and its cell is one of the 81 already. Filed
-  as [#165](https://github.com/aseeber/PyFiji/issues/165).
+  as [#165](https://github.com/aseeber/PyFiji/issues/165), and **resolved there**: both
+  references are joined on the path now and the popup redirects through `at_path`, so that tier
+  is empty over the whole backlog. This paragraph's arithmetic did not move — which is the part
+  worth noting, because `unmeasured()` had the join right while the pane beside it printed the
+  wrong table, and the two agreed on the answer for two tickets without either saying so.
 * **The other two `(no reference row)` rows are install-contributed and already delegated out** —
   `Memory & Threads...` and `Compile and Run...`, both `sc.fiji.compat`, which
   [#151](https://github.com/aseeber/PyFiji/issues/151) rules out of scope by name.

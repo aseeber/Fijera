@@ -34,7 +34,7 @@ The tier split, and the two names that are not tiers:
 | --- | --- |
 | `invariant` | 210 |
 | `specimen-dependent` | 151 |
-| `(no reference row)` | 5 |
+| `(no reference row)` | 5 — **every one of the five was spurious, see §9** |
 | `(not measured)` | 4 |
 
 Those last two are separate strings on purpose. A row with no reference line was never driven by
@@ -235,3 +235,53 @@ against.
   a group can be seen to be cheaper than its size suggests; it does not resolve one of them.
 - **Whether a per-*gesture* arm is ever a ticket's subject.** §4 names the four that exist and
   shows the instrument cannot key on them. Nothing needs it yet.
+
+## 9. The `(no reference row)` line of §1's table was spurious, all five of it (#165)
+
+From [backlog_rows joins the reference on label, so three popup rows read as having no reference
+row](https://github.com/aseeber/PyFiji/issues/165). §1's tier table has one line nothing backs,
+and it is the line that makes the strongest claim: `(no reference row)` reads as *"nobody has ever
+driven this row"*, against `(not measured)`'s *"driven, and the outcome column says why it could
+not be tiered"*. `CONTEXT.md`'s fifteenth caution is that the two absences are different facts.
+
+**Three of the five were the ROI popup and were never true.** `backlog_rows` joined both
+references on the row's own **label**, and a popup item's label is not its command's label:
+`ImageCanvas.addRoiPopupMenu` writes `addPopupItem("Add to Overlay", "Add Selection...")`, so the
+label a user reads and the command `Executer` receives are two different strings. All three
+commands were measured, and two of the three had moved something —
+`roi-popup.tsv`'s `at_path` column has held the join since #104.
+
+**The other two were the scope floor and left with [#151](https://github.com/aseeber/PyFiji/issues/151).**
+`Edit ▸ Options ▸ Memory & Threads...` and `Plugins ▸ Compile and Run...` are the two rows
+`IJ_Props.txt` gives `ij.plugin.*` classes and the install retargets to `sc.fiji.compat`, so they
+are the plugin arm's and not this map's. The reference genuinely has no line for either, which is
+why they were the honest half of the five — and they are out of the population rather than in it.
+
+So the count is **0**, and `--check` now asserts the ROI popup's join is *total* rather than
+letting a row fall back to a path no reference has. Two figures here move with it and one does not:
+
+| | #141 | #165 |
+| --- | --- | --- |
+| groups | 77 | **71** (73 after #151, 72 after #158) |
+| `(no reference row)` rows | 5 | **0** |
+| backlog rows | 370 | 352 — **unchanged by #165** |
+
+The last line is the shape of this cause and the only one of the five ways `BACKLOG_GROUPS` has
+moved with that signature: **no row left the backlog.** Three rows changed tier and the group they
+were keyed under stopped existing, so a queue line disappeared without any work being done — and
+it was the one line in the queue no session could have picked up, since it named no class.
+
+**And the same join was silently wrong on twelve more rows**, which is the half worth keeping a
+ratchet on. `Plugins ▸ Utilities ▸ Search...`, `Plugins ▸ New ▸ Plugin` and ten like them took
+their `klass`, `arg` and `iface` from the *other* row of a label pair — the inventory holds 32
+labels at more than one path, 42 rows in all, `Sphere` at five of them. It cost nothing because
+both rows of all twelve pairs are the same command at two paths. A thirteenth pair that was not
+would have put a wrong class in the ticket queue with nothing to notice it, so
+`test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing` asserts the classes
+agree rather than asserting the count.
+
+**The general form is cheap and this repo can run it anywhere:** a join key is not a key because
+it is unique in the file you tested it on. The label is unique in `command-effects.tsv` — 424
+labels for 424 rows — and is not in `command-inventory.tsv` beside it, and one function joined
+both on it. `len(set(keys)) == len(rows)` per file per key costs nothing and is what the population
+study above had to be done by hand to find.
