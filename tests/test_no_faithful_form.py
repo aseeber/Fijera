@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+from unittest import mock
 
 import pytest
 
@@ -268,25 +269,77 @@ def test_a_row_the_inventory_calls_fijis_is_outside_the_backlog():
     asked the inventory whose row it is — and PyFiji's registry answered in ij1's name, which
     is the defect `tests/test_fiji_hooks.py` pins.
     """
-    ours = [_row(f"Plugins > {label}", label) for label in THE_RETARGETED_ROWS]
+    # **Fiji's own paths for the two, and #165 is why they are spelled out.** These rows read
+    # `Plugins > Compile and Run...` and `Plugins > Memory & Threads...` here until the join
+    # moved from the label to the path — the second of which is a path Fiji has no row at, and
+    # the floor stopped finding it. It passed on the label because both labels are unique in
+    # the inventory. A synthetic row now has to be at its real path to be graded like one.
+    ours = [_row("Plugins > Compile and Run...", "Compile and Run..."),
+            _row("Edit > Options > Memory & Threads...", "Memory & Threads...")]
     rows = cs.backlog_rows(ours, _refused(*THE_RETARGETED_ROWS))
     assert rows == [], [r["label"] for r in rows]
 
 
 def test_a_row_with_no_inventory_entry_at_all_stays_in_the_backlog():
     """The floor excludes rows the inventory calls Fiji's — **not** rows the inventory has
-    never heard of, and the difference is three live rows.
+    never heard of, and `CONTEXT.md`'s fifteenth caution is that the two absences differ.
 
-    The three `<roipopup>` rows join on label and a popup item's label is not its command's,
-    so the inventory returns nothing for them; that is
-    [#165](https://github.com/aseeber/PyFiji/issues/165)'s defect and not a scope ruling.
-    A floor written as *"keep only what the inventory calls ij1's"* would swallow all three
-    silently and shrink the backlog by the wrong rows — which is the failure this asserts
+    A floor written as *"keep only what the inventory calls ij1's"* would swallow the second
+    kind silently and shrink the backlog by the wrong rows — which is the failure this asserts
     against, because both spellings pass the test above.
+
+    **The subject used to be `<roipopup> > Add to Overlay`**, which was the live instance:
+    the popup row joined on its own label, a popup item's label is not its command's, and all
+    three such rows fell through to `NO_INVENTORY` and a tier of `(no reference row)`. That is
+    [#165](https://github.com/aseeber/PyFiji/issues/165), and it is fixed — so the subject is
+    a row Fiji genuinely has no leaf for, and the popup direction is asserted below.
     """
-    ours = [_row("<roipopup> > Add to Overlay", "Add to Overlay")]
-    rows = cs.backlog_rows(ours, _refused("Add to Overlay"))
+    ours = [_row("Plugins > Nonesuch...", "Nonesuch...")]
+    rows = cs.backlog_rows(ours, _refused("Nonesuch..."))
     assert [r["klass"] for r in rows] == [cs.NO_INVENTORY]
+    assert [r["tier"] for r in rows] == [cs.NO_REFERENCE_ROW]
+
+
+def test_a_popup_row_resolves_through_at_path_and_a_missing_leaf_still_does_not():
+    """[#165](https://github.com/aseeber/PyFiji/issues/165)'s join, in both directions.
+
+    The count is asserted in `tests/test_menus.py`; this is the **direction**, which a count
+    cannot see. A popup row whose own label has no reference row must resolve through
+    `at_path`, and a popup row whose `at_path` leaf is missing too must still report
+    `(no reference row)` — otherwise the fix would be a rule that says *"popup rows are
+    measured"* rather than a join.
+
+    `Add to Overlay` is the sharpest of the three: its own label appears in neither reference,
+    and `Image ▸ Overlay ▸ Add Selection...` appears in both. `Fit Spline` is the coincidence
+    that made the defect survivable — it has a menu-bar row of the same label, so it resolved
+    correctly on the label — and it must now resolve for the right reason, which is checked by
+    taking the join away and watching it stop.
+    """
+    # `command="Add Selection..."` is the row as `pyfiji_rows` builds it — `act.data()` and
+    # not the label, because this is one of the three rows that send a command their label is
+    # not — so the bucket has to be keyed on the command and the join on the path. Two
+    # different keys off one row, which is the shape of the whole defect.
+    ours = [_row("<roipopup> > Add to Overlay", "Add to Overlay", command="Add Selection...")]
+    rows = cs.backlog_rows(ours, _refused("Add Selection..."))
+    assert [(r["klass"], r["arg"], r["tier"]) for r in rows] == [
+        ("ij.plugin.OverlayCommands", "add", "invariant")]
+
+    # The negative arm: a popup row the reference does not carry. `backlog_rows` reads
+    # `roi-popup.tsv` itself, so the row is invented by path rather than by patching the file
+    # — an unknown `<roipopup>` path misses `popup_at_path()` and falls back to itself.
+    ours = [_row("<roipopup> > Invent Me", "Invent Me")]
+    rows = cs.backlog_rows(ours, _refused("Invent Me"))
+    assert [(r["klass"], r["tier"]) for r in rows] == [
+        (cs.NO_INVENTORY, cs.NO_REFERENCE_ROW)]
+
+    # And that the coincidence is not what is carrying the four rows whose label matches:
+    # suppress the join and `Fit Spline` loses its reference row, because `<roipopup> > Fit
+    # Spline` is a path no reference has. That is the assertion the count cannot make.
+    ours = [_row("<roipopup> > Fit Spline", "Fit Spline")]
+    assert [r["tier"] for r in cs.backlog_rows(ours, _refused("Fit Spline"))] == ["invariant"]
+    with mock.patch.object(cs, "popup_at_path", lambda: {}):
+        assert [r["tier"] for r in cs.backlog_rows(ours, _refused("Fit Spline"))] == [
+            cs.NO_REFERENCE_ROW]
 
 
 def test_a_ruled_row_reaches_the_partition_and_no_backlog_group():
