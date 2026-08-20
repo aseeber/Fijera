@@ -1,0 +1,7 @@
+case	arm	answer	note
+box under macro	macro	true	a multi-line message; Window.getWindows 0 -> 1 because a GenericDialog is a Dialog, and isShowing 0 -> 0 because nobody showed it
+checkbox order	macro	Strict | Exclude edge maxima | Above lower threshold | Light background | Preview point selection	elementAt(1) is what :182 unticks, and :182 says it unticks the third
+showDialog above light	macro	415	flags were 415; thresholdWarningShown=true useMinThreshold=false
+flag cleared, previewing false	macro	true	the :179 veto needs a Cancel and a macro cannot give one; thresholdWarningShown=true
+flag set, previewing false	macro	true	no box is built at all; same answer as the row above, which is the point
+showDialog above only	macro	415	thresholdWarningShown=false useMinThreshold=true; the branch never ran

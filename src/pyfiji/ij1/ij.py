@@ -841,6 +841,48 @@ class Ij:
         self.last_error_message = None
         return msg
 
+    def show_message_with_cancel(self, title, msg):
+        """IJ.showMessageWithCancel, IJ.java:876-881 — **and it is a `GenericDialog`**.
+
+            GenericDialog gd = new GenericDialog(title);
+            gd.addMessage(msg);
+            gd.showDialog();
+            return !gd.wasCanceled();
+
+        Four lines, and every one of them is something PyFiji already has. This sat on
+        three modules' absence lists as *"a modal dialog with two buttons PyFiji has no
+        equivalent of"* — `maximum_finder`, `z_projector` and `lut_applier` each say a
+        version of it — and the reading was wrong in the same way #145's was: the thing
+        named as a missing mechanism is `GenericDialog`, whose OK and Cancel buttons are
+        the two buttons in question. `ij.gui.MessageDialog` (`IJ.showMessage`) is a raw
+        modal `java.awt.Dialog` and genuinely has no stand-in here; **this** one is not
+        that class and never was. Found while resolving
+        [#167](https://github.com/aseeber/PyFiji/issues/167).
+
+        **Which answer a macro gives, asked once and recorded here** — #144's rule, and
+        it is ij1's own fork rather than a suppression PyFiji invented. Under macro
+        options `showDialog` calls `dispose()` and returns without showing anything
+        (`GenericDialog.java:1509-1512`), `wasCanceled` is therefore false, and this
+        returns **True**: a scripted caller gets the **OK** answer. So a row whose only
+        gate was this call is not gated at all under a macro, which is the arm every
+        reference in this repo is taken on.
+
+        Outside a macro it needs a window, and that is `GenericDialog.show_dialog`'s own
+        `show_listener` — the same window every other dialog row needs, not a mechanism
+        of its own. A `RuntimeError` from there says so by name.
+
+        `dispose()` runs a listener (`finalize_recording`), so this **cannot** be
+        shortened to "return True under a macro": the dialog is built and disposed
+        because ij1 builds and disposes it, and a caller that had added a listener would
+        see it called.
+        """
+        from pyfiji.ij1 import generic_dialog
+
+        gd = generic_dialog.GenericDialog(title)                      # :877
+        gd.add_message(msg)                                           # :878
+        gd.show_dialog()                                              # :879
+        return not gd.was_canceled                                    # :880
+
     # -- IJ.noImage, IJ.java:742-749 --------------------------------------
     def no_image(self):
         """IJ.noImage, IJ.java:742-748 — `error("No Image", msg)`, with a **title**.

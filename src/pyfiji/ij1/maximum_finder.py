@@ -154,11 +154,11 @@ NOT TRANSCRIBED, each named rather than dropped
     *pair*, where PyFiji's `ImagePlus` carries only `is_threshold()`. The checkbox is
     built (it appears only on a thresholded image, `:136-137`), and asking for it
     refuses.
-  * **The threshold warning** (`:171-183`) — `IJ.showMessageWithCancel`, a modal dialog
-    with two buttons. Its *condition* is transcribed and its effect on
-    `useMinThreshold` reproduced, so an image that would provoke it gets the checkbox
-    cleared without the warning, which is ij1's own outcome once the warning has been
-    shown once.
+  * **The threshold warning** (`:171-183`) is **no longer here** — #167 transcribed it
+    whole, `thresholdWarningShown` and the `return false` included, because
+    `IJ.showMessageWithCancel` turned out to be four lines over a `GenericDialog` and not
+    a mechanism at all. `ij.show_message_with_cancel` holds that reading; what is left of
+    this row's absences is a *window*, which every dialog row shares.
   * **`ip.invert()` for 16-bit, 32-bit and RGB** — the `lightBackground` arm's minima
     search. Only `ByteProcessor`'s `255 - v` is measured; `_inverted_copy` names what
     the other three want and why guessing would be worse.
@@ -188,6 +188,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import plugin_filter
+from .ij import IJ
 from .float_processor import java_float, java_int
 from .shortfall import NotTranscribed as CommandNotTranscribed
 from .polygon_filler import traced_polygon_mask
@@ -200,6 +201,13 @@ HELP_URL = "http://imagej.net/ij/docs/menus/process.html#find-maxima"
 
 #: `ImageProcessor.java` — the sentinel that means "no minimum height".
 NO_THRESHOLD = -808080.0
+
+#: `:174-177`, the three lines `IJ.showMessageWithCancel` is given. Its own quoting of
+#: *"Above Lower Threshold"* is title case and the checkbox it names is labelled
+#: *"Above lower threshold"* (`:137`), which is ij1's and is left alone.
+THRESHOLD_WARNING = ('"Above Lower Threshold" option cannot be used\n'
+                     "when finding minima (image with light background\n"
+                     "or image with dark background and inverting LUT).")
 
 # Output types, MaximumFinder.java:51-61.
 SINGLE_POINTS = 0
@@ -481,6 +489,13 @@ class MaximumFinder:
         self.roi_saved = False          # `:79`
         self.previewing = False         # `:80`
         self.checkboxes = None          # `:81`
+        #: `:82`, and **it is not one of the statics** — the six remembered dialog
+        #: parameters are `private static` (`:47-74`) and are module globals here, while
+        #: this one is a plain instance field and so is an attribute. The difference is the
+        #: whole of its meaning: it does not remember that the user has been warned once
+        #: this *session*, it remembers it once per **dialog**, and `dialog_item_changed`
+        #: runs at least twice per dialog. #167; the field list used to jump `:81` to `:83`.
+        self.threshold_warning_shown = False
         self.message_area = None        # `:83`
         self.n_passes = 0               # `:85`
         # `:88-90`, used by the watershed half alone. Transcribed with it.
@@ -565,6 +580,12 @@ class MaximumFinder:
         """
         from pyfiji.ij1 import generic_dialog, macro
 
+        # `:122`, and it is the line that decides whether this row has a threshold checkbox
+        # at all. A **third** caller of `reset_binary_threshold`, missing until #167: an
+        # image left binary by `Make Binary` or `Convert to Mask` carries a degenerate
+        # `min==max` pair under `NO_LUT_UPDATE`, and without this it reads as thresholded
+        # here and gets an `Above lower threshold` box ij1 does not show.
+        imp.reset_binary_threshold()                                 # :122
         self.thresholded = imp.is_threshold()                        # :123
         options = macro.get_options()                                # :124
         if options is not None and "noise=" in options:              # :125
@@ -606,12 +627,38 @@ class MaximumFinder:
         depending on whether the user is looking at a preview or has pressed OK, and
         `dialogOutputType` is the one that persists to the next click.
 
-        The threshold warning at `:171-183` is a named absence: it needs
-        `IJ.showMessageWithCancel`, a modal dialog with two buttons that PyFiji has no
-        equivalent of, and its effect is to clear the checkbox it is complaining about. The
-        *condition* is transcribed, so an image that would provoke it gets
-        `use_min_threshold` cleared without the warning — which is ij1's own outcome once
-        the warning has been shown once (`thresholdWarningShown`).
+        **The threshold warning at `:171-183` is transcribed whole as of #167**, including
+        the `return false` at `:179`, and the thing that had been named as a missing
+        mechanism was a `GenericDialog` all along — see `IJ.show_message_with_cancel`. What
+        was here before transcribed the *condition* and both writes, skipped
+        `thresholdWarningShown` (`:82`) and defended the gap as *"ij1's own outcome once the
+        warning has been shown once"*. That sentence is true and its reason is wrong, and
+        the reason is the interesting half:
+
+        * **`thresholdWarningShown` is not static.** It is a plain instance field sitting
+          among six `private static` parameters, so it is false again on the next click. It
+          does not mean *"the user has been told this session"*; it means *"not twice in
+          this dialog"* — and `dialog_item_changed` runs **at least twice per dialog**, once
+          from `dispose`'s `finalize_recording` and once from `show_dialog:151`.
+        * **So the `:179` veto is unreachable, in both arms of the macro fork, for two
+          different reasons.** Under macro options the box is a `GenericDialog` that shows
+          nothing and answers OK, so `not ...` is false whatever `previewing` says. Outside
+          one, the first call is always `finalize_recording`'s, which runs with `previewing`
+          still true (`:145` precedes `:147`), and `&& !previewing` **discards** that
+          answer — so by `:151` the flag is set and the box is skipped. A cancel cannot
+          reach the one call that would act on it.
+        * **Which makes the flag load-bearing rather than decorative, and `:182` is why.**
+          `checkboxes.elementAt(1)` is the *second* checkbox added — `Exclude edge maxima`
+          (`:135`) — not `Above lower threshold` (`:137`), which is the third whenever this
+          branch can run at all. ij1's comment at `:182` names the box it does not untick.
+          So the ticked box survives the warning, the condition is still true at `:151`, and
+          only the flag stops a second warning. Under macro options `get_next_boolean` reads
+          the options string rather than the widget (`GenericDialog.java:1347-1351`), so the
+          untick could not have helped there in any case.
+
+        The off-by-one is ij1's and is transcribed as ij1 wrote it. It is visible: after the
+        warning, `Exclude edge maxima` silently clears and `Above lower threshold` stays
+        ticked while `useMinThreshold` is false underneath it.
 
         Returns `not gd.invalid_number`, so a field holding `"abc"` disables OK — this is
         the veto `notify_listeners` walks, and the runner listens after it for that reason.
@@ -635,10 +682,19 @@ class MaximumFinder:
         if USE_MIN_THRESHOLD and (                                    # :171
                 (inverted_lut and not LIGHT_BACKGROUND)
                 or (not inverted_lut and LIGHT_BACKGROUND)):
-            # `:172-179`'s `IJ.showMessageWithCancel` is the named absence above.
+            if not self.threshold_warning_shown:                      # :172
+                if (not IJ.show_message_with_cancel("Find Maxima", THRESHOLD_WARNING)
+                        and not self.previewing):                    # :173-178
+                    # `:179`. ij1's own comment: *"if faulty input is not detected during
+                    # preview, cancel quits"*. Unreachable — see the docstring — and
+                    # transcribed because a branch left out for looking unreachable is the
+                    # filter that becomes a silence.
+                    return False
+            self.threshold_warning_shown = True                      # :180
             USE_MIN_THRESHOLD = False                                # :181
             if self.checkboxes is not None and len(self.checkboxes) > 1:
-                self.checkboxes[1].state = False                     # :182
+                # `:182` unticks `Exclude edge maxima`, not the box it says. ij1's.
+                self.checkboxes[1].state = False
         if not gd.is_preview_active() and self.message_area is not None:  # :184
             self.message_area.text = ""                              # :185
         return not gd.invalid_number                                 # :186

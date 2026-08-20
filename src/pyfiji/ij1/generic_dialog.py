@@ -114,7 +114,11 @@ fills makes the macro branch dead; the preview **thread** — `addDialogListener
 `PlugInFilterRunner` would start (named there); `addToSameRow` (`:1095`) and therefore every
 `c.insets.left` mutation that only it can observe; `MultiLineLabel`, for an
 `addMessage` whose text has a newline (`:794-795`) — a `Canvas` whose height is its own
-line count rather than a peer's; sliders, radio buttons, text areas, checkbox groups,
+line count rather than a peer's, and **an absence of `layout`, not of `add_message`**: the
+text is stored, and the refusal falls where the height is wanted, so a dialog that is built
+and disposed without ever being measured is not refused for a geometry nobody asks for
+(#167, which gave the case three call sites through `IJ.showMessageWithCancel`);
+sliders, radio buttons, text areas, checkbox groups,
 image panels, `addButton` and `addImageChoice`; `enableYesNoCancel`'s
 `No` button (`:1522-1525`); `setEchoChar`; `Prefs.getGuiScale()`'s font derivation
 (`:1555-1559`), which ADR 0001 puts out of reach; and the `Interpreter` fallbacks in `getNextNumber`, `getNextString` and
@@ -1118,12 +1122,16 @@ class GenericDialog:
         `MultiLineLabel` for text containing a newline (`:794-795`) is a named
         absence: it is a `Canvas` that measures its own lines, so its height is not
         the peer's, and no measured dialog has one.
+
+        **The refusal for it is in `layout`, not here, and #167 is why.** It was here, and
+        that made it a *build*-time refusal for a *geometry* absence — so a dialog ij1
+        builds and disposes without ever packing it was refused for a height nobody asks
+        for. Under macro options `show_dialog` returns at `:1509-1512`, before
+        `_add_buttons` and before `layout`, and every one of the three
+        `IJ.showMessageWithCancel` messages in ij1's own source has a newline in it. So the
+        old placement refused all three on the arm where ij1 shows nothing at all. The
+        component is still unbuilt and still named; what moved is where PyFiji notices.
         """
-        if "\n" in text:
-            raise NotTranscribed(
-                "addMessage with a newline builds an ij.gui.MultiLineLabel "
-                "(GenericDialog.java:794-795), a Canvas whose height is its own line "
-                "count rather than the peer's; no measured dialog has one")
         self._gridy += 1                                            # :801
         self.cells.append(Cell(
             "Label", gridx=0, gridy=self._gridy, gridwidth=REMAINDER,  # :804
@@ -1387,6 +1395,19 @@ class GenericDialog:
         built by a test that passed its own measurer, so `Image ▸ Stacks ▸ Z Project...`
         would have raised the `ValueError` below on a real click.
         """
+        # `:794-795`'s named absence, refused where the height is wanted — see
+        # `add_message`, and #167 for why it is not refused where the text is stored. The
+        # test is the same one ij1 makes, on the same string, one step later. **Above the
+        # measurer**, because the component is missing whether or not a toolkit is
+        # installed, and this seam exists to be asserted without one.
+        for cell in self.cells:
+            if cell.kind == "Label" and cell.text and "\n" in cell.text:
+                raise NotTranscribed(
+                    "addMessage with a newline builds an ij.gui.MultiLineLabel "
+                    "(GenericDialog.java:794-795), a Canvas whose height is its own line "
+                    "count rather than the peer's; no measured dialog has one, so this "
+                    "dialog cannot be laid out. Building and disposing it is fine: that is "
+                    "what a macro does.")
         measure = measure or self.measure or (measurer() if measurer else None)
         if measure is None:
             raise ValueError(
