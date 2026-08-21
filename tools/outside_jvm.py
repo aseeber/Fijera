@@ -145,6 +145,29 @@ DOORS: dict[str, str] = {
 #: green check here as evidence the fifth door is covered.
 FIFTH_DOOR = "Cache Sample Images "
 
+#: A SIXTH DOOR, and #172 measured it rather than reading it. `Window > Main Window [enter]`'s whole
+#: effect is `ij.toFront()` (`WindowOrganizer.java:165-169`), and every in-JVM reading of the result
+#: is blind: `KeyboardFocusManager.getActiveWindow()`, `getFocusedWindow()`, per-window
+#: `isActive`/`isFocused`, and the `getWindows()` array's length *and order* all read identically
+#: before and after the call, in both arms of `docs/wayfinder/window-census.order.tsv`
+#: and `.reset.tsv`. The array is creation order, not z-order -- over 22 windows no index permuted.
+#: So a `Window.toFront()` is a request to the **native window manager** whose answer the JVM has no
+#: accessor for, and `empty_cells.py` moved the row from `unwatched channel` to `outside the JVM`.
+#:
+#: It is not a door here, and that is a scope decision rather than an oversight. `toFront` IS a
+#: greppable named API, so a sixth `DOORS` entry is buildable -- but it would admit every ij1 class
+#: that raises a window, and most of those rows have a cell already (`Cascade` and `Tile` move
+#: `img.win`). The population that would gain something is the handful of `Window` rows whose whole
+#: effect is a raise. That is [#204](https://github.com/aseeber/PyFiji/issues/204).
+MAIN_WINDOW = "Main Window [enter]"
+
+#: The rows the authored ruling has and this query's doors cannot reach, each with its own reason
+#: above: the fifth door (a write whose destination is a runtime value) and the sixth (a native
+#: window-manager request). Pinned as a tuple rather than widened into a count, because a count
+#: would let a third one arrive unnoticed -- which is the whole difference between a measured limit
+#: and a cap.
+READING_ONLY = (FIFTH_DOOR, MAIN_WINDOW)
+
 #: The rows this query has and the authored ruling does not, and #185 grew the list from one to
 #: three. All three reach the OS clipboard, and each is here because its cell stopped being empty:
 #: `Copy to System` because the re-take gave it a clipboard it had not already written (its old cell
@@ -509,9 +532,9 @@ def findings() -> list[str]:
     if only_query != set(QUERY_FOUND):
         bad.append(f"query-only: the query alone has {sorted(only_query)}, "
                    f"pinned at {sorted(QUERY_FOUND)}")
-    if only_reading != {FIFTH_DOOR}:
+    if only_reading != set(READING_ONLY):
         bad.append(f"reading-only: the reading alone has {sorted(only_reading)}, "
-                   f"pinned at [{FIFTH_DOOR!r}]")
+                   f"pinned at {sorted(READING_ONLY)}")
 
     # 5. the ratchet, now asserting the LANDED state rather than the correction it replaced.
     #    Four clauses, each a measurement: the tier #156 predicted, both digests it derived, and

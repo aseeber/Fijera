@@ -69,6 +69,10 @@ task-monitor-reference.tsv	session-source	foreign_class:net.imagej.legacy.IJ1Hel
 tiff-descriptions.txt	technique-free	retake	tools/tiff_reference.js
 tiff-reference.tsv	technique-free	retake	tools/tiff_reference.js
 undo-reference.txt	session-cell	combined_version	tools/undo_reference.js
+window-census-env.order.tsv	session-cell	awt_component,combined_version,fiji_banner	tools/window_census.js
+window-census-env.reset.tsv	session-cell	awt_component,combined_version,fiji_banner	tools/window_census.js
+window-census.order.tsv	session-cell	awt_component,fiji_banner	tools/window_census.js
+window-census.reset.tsv	session-cell	awt_component,fiji_banner	tools/window_census.js
 zproject-probes.tsv	session-source	window_manager	tools/zproject_reference.js
 zproject-quirks.tsv	session-source	window_manager	tools/zproject_reference.js
 zproject-reference.tsv	session-source	window_manager	tools/zproject_reference.js

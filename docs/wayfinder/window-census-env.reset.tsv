@@ -1,0 +1,11 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+arm	reset -- every showing unregistered window is disposed before each pass
+options string	path=<tmp>/o.tif
+row order	the `order` column is each label's index in docs/wayfinder/command-effects.tsv, and the labels are driven in it
+at rest, sample 1	unreg=none  wins=none  allwin=3 showing=1  active=ij.ImageJ[(Fiji Is Just) ImageJ] focused=ij.ImageJ[(Fiji Is Just) ImageJ] [0]=ij.ImageJ[(Fiji Is Just) ImageJ] [n]=javax.swing.JFrame[Console]
+at rest, sample 2	unreg=none  wins=none  allwin=3 showing=1  active=ij.ImageJ[(Fiji Is Just) ImageJ] focused=ij.ImageJ[(Fiji Is Just) ImageJ] [0]=ij.ImageJ[(Fiji Is Just) ImageJ] [n]=javax.swing.JFrame[Console]
+at rest, sample 3	unreg=none  wins=none  allwin=3 showing=1  active=ij.ImageJ[(Fiji Is Just) ImageJ] focused=ij.ImageJ[(Fiji Is Just) ImageJ] [0]=ij.ImageJ[(Fiji Is Just) ImageJ] [n]=javax.swing.JFrame[Console]
+specimen	64x64 8-bit, shown and raised; nimg=1  active=ij.gui.ImageWindow[s.tif] focused=ij.gui.ImageWindow[s.tif] [0]=ij.ImageJ[(Fiji Is Just) ImageJ] [n]=ij.gui.ImageWindow[s.tif]
+array length at the end	22 entries, 2 of them showing -- `java.awt.Window.getWindows()` never forgets a disposed window, which is why the term filters on isShowing() rather than carrying isVisible as a field
