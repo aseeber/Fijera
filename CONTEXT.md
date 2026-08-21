@@ -4304,3 +4304,49 @@ Four things generalise, and the first is the inversion.
 `tools/window_census.js`'s header holds the four filters and the measurement behind each;
 `docs/wayfinder/the-window-census.md` is the record of what the ticket asked for and which of its
 premises the measurement moved.
+
+**One hundred and nineteenth: before a reading becomes a column, ask what puts it back — a field
+the precondition does not restore records the walk's history rather than the row's, and its cost
+is counted in the rows downstream, not in the key.**
+[#173](https://github.com/aseeber/PyFiji/issues/173). Nine rows of the effect reference mutate
+image state no watched key reads, and six accessors answer all nine. Five of the six sit on an
+object `reset()` rebuilds every row — the `ImagePlus`, its `StackWindow`, its `ImageCanvas`, its
+`Overlay`. The sixth, `ij.plugin.filter.Analyzer.drawLabels`, is a **private static**, and
+`reset()` restores files, preferences, window positions and windows: **not one of those is a Java
+static.** So `Image — Overlay — Overlay Options...` flips it at row 245 of 424 and it stays
+flipped for the **178 rows after it**. Added to `KEYS` as it stands, the key would read `1` for
+rows 1—244, `1>0` on row 245, and `0` on every row after — a column that changes once,
+mid-table, for a reason that is not the row's. The key costs one line; the reset costs a re-take of
+the whole reference, and only the second number is the price.
+
+**A before/after pair on one row cannot see this, and a row that runs nothing can.** The
+instrument drives a `<no command>` control before the walk and a `<reset only>` sentinel after it,
+and the gap between them is the leak: `1` against `0`, in all four launches. The other five terms
+are asserted *restored* across the same pair, because a leak finding that named the wrong term
+would still be green if the check only looked at the one term it named.
+
+Three things generalise.
+
+* **The reset is the thing to price, not the accessor.** #172's version of this was a population
+  accessor that never forgets; this one is a precondition that never restores. Same symptom — one
+  column, one mid-table step, a reason that is not the row's — and a different repair, because
+  the fix is not a filter on the term but a change to the thing all 424 rows share. Ask what
+  restores a field *before* asking what reads it.
+* **A ruling that prescribes its own instrument fix is stating an untested prediction, and
+  building it is the only test.** `Edit — Selection — Properties...`'s discharge said `img.roi`
+  had to carry name, position, group, stroke, fill and stroke width *before any cell could witness
+  the write*. The widening was built and driven and **the cell is still empty**: every write puts
+  back what the roi already held, so the emptiness was never the instrument's. That reversed the
+  row's `kind` back to `identity arm` — which is where it sat before a refutation pass moved it
+  on the grounds that kind 5 needs the instrument to have been watching. The objection was correct
+  and only a built key could answer it.
+* **Widening an existing key and adding a new one are different costs, and they land in different
+  places.** A new key moves the anchor a committed corpus is parsed with, so it is dear where the
+  parser is. A widening leaves the anchor alone and restates the *value* — 114 cells for
+  `img.roi`, 90 for `img.ovl` — and **none of those 204 is one of the nine rows the widening was
+  for**. The cheap option is paid for by rows it does not help. A widening also inherits a
+  constraint the new key does not: the value must never spell the next key's marker, and a roi's
+  name is user text.
+
+`tools/image_census.js`'s header holds the six terms and the arm each was measured in;
+`docs/wayfinder/the-image-census.md` is the record of the two premises the measurement refused.

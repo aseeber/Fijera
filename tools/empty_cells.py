@@ -113,7 +113,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "a057c2c06e467a7dc33a835db95cb545f800056263def21062712d4f6e9b2952"
+DIGEST = "aee179db21826a22e9dca8570d162114cf497b2ecaeed79202db8b0f88d806ec"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -407,22 +407,37 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "rows immediately above this one in the same submenu both save the precondition's...",
     ),   # Selection restore
     "Properties... ": (
-        "instrument gap",
-        "unwatched channel",
+        "identity arm",
+        "wrote back what was there",
         "RoiProperties.java:102-104, 276-279, 305; Selection.java:68",
-        "Two halves, both needed. (1) Widen the instrument: img.roi must carry name, position, group, "
-        "stroke colour, fill colour and stroke width before any cell can witness :205-283 — #156 "
-        "(note the macro-forced `fillc=\"none\"` at :102-104 *clears* a fill colour on a roi that has "
-        "one, so this is a real divergence hiding under a...",
-        "Every field default is read off the roi itself (:65-101), so under macro options each write "
-        "puts back what was there — `setName(null)` on a null name, `setStrokeColor(null)`, "
-        "`setFillColor(null)` (fillc forced to \"none\" at :102-104, and the roi's fill was already "
-        "null) — while the width write at :276 and the position/group writes at :317/:345 are skipped "
-        "by their unchanged-value guards. Two things the cell cannot say, and... [#148's refutation "
-        "pass moved this from `identity arm`: Refuted on precedence, and the ruling refutes itself: "
-        "kind 5 requires that 'the instrument WAS watching the key that would have moved on other "
-        "input', and the ruling's own why says img.roi 'is type+bounds only ... so even a real change "
-        "of...]",
+        "ANSWERED by #173 and the answer reverses the ruling: the widening was built and the cell "
+        "is STILL empty. `docs/wayfinder/image-census.pristine.a.tsv` and `.b.tsv` drive this row "
+        "with `img.roi` widened to "
+        "class/name/position/group/stroke/fill/strokeWidth/cornerDiameter live, and it moves "
+        "nothing on either specimen. So the emptiness was never the instrument's, and nothing "
+        "here is owed to #202. What a build ticket owes is the OTHER arm, which is now measured "
+        "too: `image-census.armed.*.tsv` dresses the roi first (name, stroke, fill, sw=3, pos=2, "
+        "grp=4, corner=6) and exactly ONE term moves — `fill=0xff0000ff>null`. That is the "
+        "macro-forced `fillc=\"none\"` at :102-104 clearing a real fill colour, measured, and the "
+        "six other dressed terms survive. A port must reproduce that one write and no others.",
+        "Every field default is read off the roi itself (:65-101), so under macro options each "
+        "write puts back what was there — `setName(null)` on a null name, `setStrokeColor(null)`, "
+        "`setFillColor(null)` (fillc forced to \"none\" at :102-104, and the roi's fill was "
+        "already null) — while the width write at :276 and the position/group writes at :317/:345 "
+        "are skipped by their unchanged-value guards. Two things the cell cannot say, and... "
+        "[#148's refutation pass moved this from `identity arm`: Refuted on precedence, and the "
+        "ruling refutes itself: kind 5 requires that 'the instrument WAS watching the key that "
+        "would have moved on other input', and the ruling's own why says img.roi 'is type+bounds "
+        "only ... so even a real change of...] [CORRECTED BY #173: the reclassification back to "
+        "`identity arm` is now a measurement rather than a reading. #148's refutation moved this "
+        "off kind 5 because kind 5 requires that the instrument WAS watching the key that would "
+        "have moved, and `img.roi` was not. #173 built the widened key and drove the row: it "
+        "moves nothing. So kind 5's condition is satisfied the only way it can be -- the key that "
+        "would have moved on other input (measured in the armed arm: `roi`) did not move here. "
+        "Kind 4 is refuted by its own precedence clause, which admits it only when ij1 did real "
+        "work the keys cannot see, and there is no work: `Roi.setFillColor(Color)` also writes "
+        "null into the `strokeColor` FIELD, so even the coupling is invisible against a bare "
+        "roi.]",
     ),   # Selection properties
     "Translate... ": (
         "identity arm",
@@ -457,17 +472,30 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "unwatched channel",
         "OverlayCommands.java:235-241; gui/Roi.java:145,165; tools/command_effects.js:852-861",
-        "#156: sharpen roiStr() rather than add a key — record the roi's class name (and, for "
-        "ImageRoi, its opacity/zeroTransparent/name), or drop the type!=RECTANGLE guard at "
-        "command_effects.js:856 so a mask/pixel digest is always taken. Then re-drive `image-roi` and "
-        "assert img.roi moves. Note this is a distinct discharge from #156's...",
-        "The createImageRoi arm really installs a new ImageRoi holding \"second\"'s 16x16 pixels as the "
-        "image's selection (:235-241), replacing the precondition's plain Roi — but img.roi cannot "
-        "see it. roiStr() records getType()+bounds and only adds a mask digest when the type is NOT "
-        "RECTANGLE, and ImageRoi's constructor calls super(x,y,ip.getWidth(),ip.getHeight()) "
-        "(ImageRoi.java:27-28), which types it RECTANGLE. x,y come from the... [citation corrected by "
-        "the refutation pass: The kind is right but the sub is outside the closed vocabulary: kind 4 "
-        "admits only \"sampling race\", \"unwatched subsystem\", \"unwatched channel\", \"outside the...]",
+        "ANSWERED by #173, and the discharge's own alternative is refuted. `roiStr()` sharpened "
+        "to carry the roi's CLASS is what buys this row a cell — "
+        "`docs/wayfinder/image-census.pristine.a.tsv` reads `0:32,32,16,16/Roi/name=null/...` "
+        "before and `0:32,32,16,16/ImageRoi/name=second/stroke=0xff000000/...` after, on both "
+        "specimens, while `roi0` (today's digest, carried verbatim in the same table) does NOT "
+        "move. Dropping the `type != RECTANGLE` guard at command_effects.js:856 buys NOTHING: "
+        "`Roi(32,32,16,16).getMask()` and `ImageRoi(32,32,ip).getMask()` are both null, so the "
+        "digest would gain no term on either side. Measured from the other direction as well — "
+        "`image-census.armed.*.tsv` sets an `OvalRoi` precondition and `roi0` then DOES move, so "
+        "the guard matters only when the roi being replaced is non-rectangular, which the "
+        "reference's precondition never is. The widening is not gated on #202; it restates "
+        "`img.roi` in 114 committed cells, none of them one of the nine.",
+        "The createImageRoi arm really installs a new ImageRoi holding \"second\"'s 16x16 pixels "
+        "as the image's selection (:235-241), replacing the precondition's plain Roi — but "
+        "img.roi cannot see it. roiStr() records getType()+bounds and only adds a mask digest "
+        "when the type is NOT RECTANGLE, and ImageRoi's constructor calls "
+        "super(x,y,ip.getWidth(),ip.getHeight()) (ImageRoi.java:27-28), which types it RECTANGLE. "
+        "x,y come from the... [citation corrected by the refutation pass: The kind is right but "
+        "the sub is outside the closed vocabulary: kind 4 admits only \"sampling race\", "
+        "\"unwatched subsystem\", \"unwatched channel\", \"outside the...] [MEASURED BY #173: the "
+        "reading holds and the cell now exists. The class term also picks up two things the "
+        "ruling did not predict: the ImageRoi is NAMED after the source image (`name=second`) and "
+        "carries a black strokeColor, neither of which a directly-constructed `ImageRoi` has -- "
+        "so OverlayCommands.java:235-241 sets both, and a port owes them.]",
     ),   # OverlayCommands image-roi
     "Colors...": (
         "identity arm",
@@ -578,15 +606,23 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "unwatched channel",
         "RectToolOptions.java:36-37,60,64; GenericDialog.java:870; "
         "Roi.java:2071-2089,1962-1966,2112-2114; Toolbar.java:1035-1046",
-        "Extend the roi digest to strokeWidth/strokeColor/fillColor/cornerDiameter (instrument ticket "
-        "#156) and re-drive, so this row's real mutation of the specimen becomes visible; and "
-        "separately drive `corner=20` to assert prefs reads (+toolbar.arc.size=20) per "
-        "Toolbar.java:1035-1040 — the one arm of this row the existing 41 keys can...",
-        "The listener fires once via dispose->finalizeRecording and really does mutate the specimen's "
-        "Roi: the slider clamped the roi's own strokeWidth of 0 up to its minimum of 1 "
-        "(GenericDialog.java:870), so :60 takes Roi.setStrokeWidth(1) past the `strokeWidth==0f && "
-        "usingDefaultStroke` early return (Roi.java:2074) and installs a BasicStroke, and :64 sets "
-        "strokeColor from null to yellow (Colors.decode(\"yellow\",null)). img.roi cannot...",
+        "ANSWERED by #173 for the roi half, with one correction. The widened `img.roi` moves on "
+        "both specimens in both arms: `stroke=null>0xffffff00` and `sw=0>1`, exactly the clamp "
+        "and the yellow the ruling predicted (docs/wayfinder/image-census.pristine.a.tsv). The "
+        "correction is `cornerDiameter` — the discharge asks for it as one of four widened terms, "
+        "and it does NOT move, in any of the four launches. `image-census.armed.*.tsv` drives "
+        "this row with `corner=20` in the options string and the EXISTING roi's cornerDiameter "
+        "stays 0: the arc size lands in the `toolbar.arc.size` preference "
+        "(Toolbar.java:1035-1040), which the existing 42 keys already read, and not on the "
+        "selection. So `corner` is the one widened roi term inert across all nine rows, and a "
+        "re-take must not price it as load-bearing.",
+        "The listener fires once via dispose->finalizeRecording and really does mutate the "
+        "specimen's Roi: the slider clamped the roi's own strokeWidth of 0 up to its minimum of 1 "
+        "(GenericDialog.java:870), so :60 takes Roi.setStrokeWidth(1) past the `strokeWidth==0f "
+        "&& usingDefaultStroke` early return (Roi.java:2074) and installs a BasicStroke, and :64 "
+        "sets strokeColor from null to yellow (Colors.decode(\"yellow\",null)). img.roi cannot... "
+        "[MEASURED BY #173: the clamp and the colour are confirmed as cells. `fillColor` stays "
+        "null throughout, so of the four terms the discharge names only two move.]",
     ),   # RectToolOptions
     "Startup...": (
         "identity arm",
@@ -700,15 +736,24 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "identity arm",
         "nothing of the kind to act on",
         "Animator.java:84-86; StackWindow.java:342-345",
-        "Assert the other arm from source: call `swin.setAnimate(true)` (or drive `Start Animation "
-        "[\\]`) first, then `stop`, and assert `running2` is cleared and the slice advance ceases. "
-        "Because no watched key reads `running2` or the play/pause icon, #156 should also add "
-        "`StackWindow.getAnimate()` to the snapshot so the flag is...",
+        "ANSWERED by #173: the other arm is measured, not asserted from source. "
+        "`docs/wayfinder/image-census.armed.a.tsv` calls `swin.setAnimate(true)` before the row "
+        "and `StackWindow.getAnimate()` reads `1>0` — on both specimens. The pristine arm reads "
+        "`0>0` in the same table's `.pristine.*` pair, which is this row's committed cell and why "
+        "it is empty. `img.anim` is therefore a NEW KEY and it is gated on #202's three-launch "
+        "re-take, along with `img.hide` and `img.fit`. One correction to the discharge's framing: "
+        "the 517 ms is not the animation — `ms` is 517-520 in ALL FOUR launches, arm regardless, "
+        "so it is the `IJ.wait(500+1000/animationRate)` and nothing else, and a port that stops "
+        "an animation instantly still owes the wait.",
         "`reset()` builds a fresh `StackWindow` every row (command_effects.js:1337-1344) and the "
-        "precondition never starts an animation, so `running2` is already false: `setAnimate(false)` "
-        "writes false over false at StackWindow.java:345 and the guard at :343 skips the only side "
-        "effect, the play/pause icon. What follows is `IJ.wait(500+1000/animationRate)` — 517 ms "
-        "because the pristine fixture carries `fps=60.0`, read once into the...",
+        "precondition never starts an animation, so `running2` is already false: "
+        "`setAnimate(false)` writes false over false at StackWindow.java:345 and the guard at "
+        ":343 skips the only side effect, the play/pause icon. What follows is "
+        "`IJ.wait(500+1000/animationRate)` — 517 ms because the pristine fixture carries "
+        "`fps=60.0`, read once into the... [MEASURED BY #173: `running2` really is already false, "
+        "and the other arm really does clear it. Note `getAnimate()` returns a third reading and "
+        "not a false when there is no stack window at all, which a key must encode rather than "
+        "collapse.]",
     ),   # Animator stop
     "Magic Montage Tools": (
         "instrument gap",
@@ -800,63 +845,90 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
     "Scale to Fit": (
         "instrument gap",
         "unwatched channel",
-        "Zoom.java:264,269-270; ImageCanvas.java:85,1769; ImageCanvas.java:751-753 (the consumer); "
-        "ImageCanvas.java:781,784-785 (the inert magnification half)",
-        "#156 owns it: add the canvas mode flag (`ImageCanvas.getScaleToFit()`, "
-        "ImageCanvas.java:1772-1773) to the snapshot as a 42nd key and re-drive this row so the "
-        "false>true flip is measured rather than argued. Then cover the second-invocation arm "
-        "(Zoom.java:264-267), which clears the mode and calls `ic.unzoom()` — reachable only...",
+        "Zoom.java:264,269-270; ImageCanvas.java:85,1769; ImageCanvas.java:751-753 (the "
+        "consumer); ImageCanvas.java:781,784-785 (the inert magnification half)",
+        "ANSWERED by #173, both arms. `ImageCanvas.getScaleToFit()` reads `0>1` in "
+        "`docs/wayfinder/image-census.pristine.a.tsv` and `.b.tsv`, so the flip is measured "
+        "rather than argued; and the second-invocation arm (Zoom.java:264-267) reads `1>0` in "
+        "`image-census.armed.*.tsv`, which the discharge called reachable only with the flag "
+        "already set — it is, and setting it directly is how. `img.fit` is a NEW KEY and gated on "
+        "#202. It is not a 42nd key: `sysclip` was the 42nd, added by #156 in the same ticket "
+        "that wrote this discharge, so the count in the sentence above was stale the day it was "
+        "typed. Four new keys are wanted here and `unreg` from #172 is a fifth.",
         "`ic.getScaleToFit()` is false on a fresh canvas (ImageCanvas.java:85, with :109's "
-        "`setScaleToFit(true)` commented out), so the else arm runs and `setScaleToFit(true)` really "
-        "flips the flag false>true — persistent work that survives the row and changes `resizeCanvas` "
-        "behaviour at ImageCanvas.java:751-753, yet no key among the 41 reads it (`img.mag` reads "
-        "only `magnification`). The magnification half genuinely is inert:... [citation corrected by "
-        "the refutation pass: The trace and the kind survive, but the sub is wrong and it is the sub "
-        "a build ticket keys off. What I confirmed: ImageCanvas.java:85 declares `private boolean...]",
+        "`setScaleToFit(true)` commented out), so the else arm runs and `setScaleToFit(true)` "
+        "really flips the flag false>true — persistent work that survives the row and changes "
+        "`resizeCanvas` behaviour at ImageCanvas.java:751-753, yet no key among the 41 reads it "
+        "(`img.mag` reads only `magnification`). The magnification half genuinely is inert:... "
+        "[citation corrected by the refutation pass: The trace and the kind survive, but the sub "
+        "is wrong and it is the sub a build ticket keys off. What I confirmed: "
+        "ImageCanvas.java:85 declares `private boolean...] [MEASURED BY #173: false>true "
+        "confirmed on both specimens, and the reverse confirmed by driving the row against a "
+        "canvas already in the mode.]",
     ),   # Zoom scale
     "Hide Overlay": (
         "instrument gap",
         "unwatched channel",
         "OverlayCommands.java:275-277; ImagePlus.java:3417-3419",
-        "#156: add a 42nd key `img.hide` = imp.getHideOverlay() to KEYS/snapshot() in "
-        "tools/command_effects.js, then re-drive `hide`, `show` and `toggle` — the three rows "
-        "separate only on that key. Assert hide gives img.hide 0->1.",
-        "hide() really flips ImagePlus.hideOverlay from false (reset()'s imp.setOverlay() forced it "
-        "false via ImagePlus.java:3381) to true, and no watched key reads that field: img.ovl is "
-        "ovlStr(), which calls imp.getOverlay() — a getter setHideOverlay never touches "
-        "(ImagePlus.java:3413-3414) — so it still reports \"1;0:4,4,8,8\". The only consequence of the "
-        "write is ic.repaint() at :3420-3421, i.e. what gets painted, which is outside...",
+        "ANSWERED by #173. `imp.getHideOverlay()` reads `0>1` here "
+        "(`docs/wayfinder/image-census.pristine.a.tsv`), and the trio does separate on that key "
+        "alone — across both arms and both specimens no row of the three moves anything else. The "
+        "three cells: hide `0>1` then inert; `Show Overlay` inert then `1>0`; `Toggle Overlay` "
+        "`0>1` then `1>0`, the only one of the three that moves either way. `img.hide` is a NEW "
+        "KEY, gated on #202's re-take.",
+        "hide() really flips ImagePlus.hideOverlay from false (reset()'s imp.setOverlay() forced "
+        "it false via ImagePlus.java:3381) to true, and no watched key reads that field: img.ovl "
+        "is ovlStr(), which calls imp.getOverlay() — a getter setHideOverlay never touches "
+        "(ImagePlus.java:3413-3414) — so it still reports \"1;0:4,4,8,8\". The only consequence "
+        "of the write is ic.repaint() at :3420-3421, i.e. what gets painted, which is outside... "
+        "[MEASURED BY #173: the flip is confirmed and so is `img.ovl`'s blindness to it -- the "
+        "widened overlay digest in the same table does not move on this row either, so the field "
+        "needs its own key and no widening reaches it.]",
     ),   # OverlayCommands hide
     "Show Overlay": (
         "identity arm",
         "wrote back what was there",
         "OverlayCommands.java:282-283; ImagePlus.java:3381,3417-3418; ImageCanvas.java:1521-1523",
-        "Assert the other arm from source: a build ticket must show that with imp.getOverlay()==null "
-        "and a RoiManager holding >1 rois, :284-288 moves roiman/wins/front, and that with "
-        "hideOverlay==true :282 is a real write (which then needs #156's img.hide key to be visible "
-        "at all). No measured cell exists for either arm...",
-        "show()'s only unconditional act is imp.setHideOverlay(false) at :282, and hideOverlay was "
-        "ALREADY false — reset()'s imp.setOverlay(ov) calls setHideOverlay(false) at "
+        "PARTLY ANSWERED by #173, and the part it answers is the one that needed a key. With "
+        "`hideOverlay` set true first, :282 is a real write: `img.hide` reads `1>0` in "
+        "`docs/wayfinder/image-census.armed.a.tsv` and `.b.tsv` — so the arm exists and the key "
+        "is what makes it visible. The pristine arm reads `0>0`, which is this row's committed "
+        "cell. STILL OWED, and #173 did not reach it: the `imp.getOverlay()==null` plus "
+        "RoiManager arm at :284-288, which is the one that would move `roiman`/`wins`/`front` -- "
+        "keys the reference already has, so that arm needs a precondition and not an instrument.",
+        "show()'s only unconditional act is imp.setHideOverlay(false) at :282, and hideOverlay "
+        "was ALREADY false — reset()'s imp.setOverlay(ov) calls setHideOverlay(false) at "
         "ImagePlus.java:3381 — so the value written equals the value already there and even "
-        "ic.repaint() is skipped (ic.getOverlay() is the canvas's own list, null here). The guarded "
-        "branch at :283 that WOULD move watched keys (roiman, wins, front via rm.toFront() and... "
-        "[citation corrected by the refutation pass: The kind survives but the ruling's stated "
-        "mechanism does not, so as written it cannot be defended from the source. It claims \"even "
-        "ic.repaint() is skipped...]",
+        "ic.repaint() is skipped (ic.getOverlay() is the canvas's own list, null here). The "
+        "guarded branch at :283 that WOULD move watched keys (roiman, wins, front via "
+        "rm.toFront() and... [citation corrected by the refutation pass: The kind survives but "
+        "the ruling's stated mechanism does not, so as written it cannot be defended from the "
+        "source. It claims \"even ic.repaint() is skipped...] [MEASURED BY #173 in part: the "
+        "inert write is confirmed (`0>0` in the pristine arm, both specimens) and so is the real "
+        "one (`1>0` armed). The claim about `ic.repaint()` being skipped is still not defended -- "
+        "a repaint is not observable from any accessor this repo has, which is what the "
+        "refutation pass above says.]",
     ),   # OverlayCommands show
     "Toggle Overlay": (
         "instrument gap",
         "unwatched channel",
         "OverlayCommands.java:306; ImagePlus.java:3428-3430",
-        "#156: add `img.hide` = imp.getHideOverlay() and re-drive. Assert toggle gives img.hide 0->1 "
-        "from this precondition, and that a second toggle in the same JVM gives 1->0 — that second "
-        "reading also pins that the flip, not a constant, is what toggle does.",
+        "ANSWERED by #173, and the second reading was taken a better way than the discharge asked "
+        "for. `img.hide` reads `0>1` from this precondition "
+        "(`docs/wayfinder/image-census.pristine.a.tsv`) and `1>0` with the field set true first "
+        "(`image-census.armed.*.tsv`) — so the flip, not a constant, is what toggle does. The "
+        "discharge asked for a SECOND toggle in the same JVM; that would have measured the flip "
+        "and the invocation count at once, which is the confound #185 spent a ticket removing "
+        "from this reference. A precondition gets the same reading with every pass still its "
+        "row's first. `img.hide` is a NEW KEY, gated on #202.",
         "toggleOverlay() takes the getOverlay()!=null arm (:3429) and calls "
         "setHideOverlay(!hideOverlay) = setHideOverlay(true) — a genuine false->true flip, unlike "
         "Show's inert write. No watched key reads hideOverlay: img.ovl digests imp.getOverlay()'s "
-        "size and per-roi type:bounds only, and that list is untouched. The RoiManager else-arm at "
-        ":3431-3441 is unreachable here (overlay non-null), so this row's whole effect lives in a "
-        "field...",
+        "size and per-roi type:bounds only, and that list is untouched. The RoiManager else-arm "
+        "at :3431-3441 is unreachable here (overlay non-null), so this row's whole effect lives "
+        "in a field... [MEASURED BY #173: the flip is confirmed in both directions, and it is the "
+        "ONLY term that moves on this row -- the widened roi and overlay digests hold, so the "
+        "effect really does live in that one field.]",
     ),   # OverlayCommands toggle
     "Labels...": (
         "identity arm",
@@ -890,19 +962,35 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "the fork's other arm",
         "a checkbox read false",
         "RoiProperties.java:245-246; OverlayCommands.java:415",
-        "#156: extend the snapshot so overlay label state is sampled — widen ovlStr() to carry "
-        "getDrawLabels/getDrawNames/getDrawBackgrounds/getLabelColor/getLabelFont, and add a key for "
-        "ij.plugin.filter.Analyzer's drawLabels static (read via staticField, as undoSlot already "
-        "does). Then re-drive `options` and assert both writes...",
+        "ANSWERED by #173 for both writes, and both are unguarded. The pristine arm moves exactly "
+        "two terms on both specimens (`docs/wayfinder/image-census.pristine.a.tsv`): "
+        "`Analyzer.drawLabels` `1>0`, read by reflection because it is a private static with a "
+        "setter and no getter; and the Overlay's own label state `lnb>lnB`, i.e. "
+        "`getDrawBackgrounds()` false>true with "
+        "`getDrawLabels`/`getDrawNames`/`getLabelColor`/`getLabelFont` all holding. With both "
+        "writes pre-applied the row moves NOTHING (`image-census.armed.*.tsv`), which is what "
+        "says they are unguarded. TWO THINGS FOLLOW. (1) `Analyzer.drawLabels` LEAKS PAST "
+        "`reset()` — it is a static, and `reset()`'s `restorePrefs()` restores the in-memory "
+        "`ijPrefs` Properties, not Java statics. All four launches read `1` on a control row "
+        "before the walk and `0` on a sentinel after it, so a `img.drawlab` key would read `0` on "
+        "the 178 rows that follow this one for a reason that is not theirs. #202 must extend "
+        "`reset()` and not only `KEYS`. (2) The `apply=true` arm is STILL unmeasured, and it is "
+        "the one arm of the nine #173 did not reach.",
         "Three real writes land, none of them in the 41 keys. RoiProperties:245 calls "
-        "Analyzer.drawLabels(false), flipping a static whose default is true (Analyzer.java:19); :246 "
-        "calls overlay.drawBackgrounds(true) on the image's live Overlay, whose default is false "
-        "(Overlay.java:17) — and img.ovl's ovlStr() records only size and per-roi type:bounds, never "
-        "the label flags, colour or font; and OverlayCommands:415 replaces the plugin's... [#148's "
-        "refutation pass moved this from `instrument gap`: Precedence is wrong: kind 3 fits and beats "
-        "kind 4. The \"Apply\" checkbox added at RoiProperties.java:166 is read at :237 and, under the "
-        "macro options string \"path=<tmp>/o.tif\", getNextBoolean's macro arm returns false because "
-        "the key \"apply\" is absent — a...]",
+        "Analyzer.drawLabels(false), flipping a static whose default is true (Analyzer.java:19); "
+        ":246 calls overlay.drawBackgrounds(true) on the image's live Overlay, whose default is "
+        "false (Overlay.java:17) — and img.ovl's ovlStr() records only size and per-roi "
+        "type:bounds, never the label flags, colour or font; and OverlayCommands:415 replaces the "
+        "plugin's... [#148's refutation pass moved this from `instrument gap`: Precedence is "
+        "wrong: kind 3 fits and beats kind 4. The \"Apply\" checkbox added at "
+        "RoiProperties.java:166 is read at :237 and, under the macro options string "
+        "\"path=<tmp>/o.tif\", getNextBoolean's macro arm returns false because the key \"apply\" "
+        "is absent — a...] [MEASURED BY #173: the two writes named here are confirmed as cells, "
+        "and the third (OverlayCommands:415) is not reached -- so the `why` is right that three "
+        "writes are described and only two land under this options string. The kind and sub are "
+        "LEFT AS #148 SET THEM: #173's data says nothing about which arm the `apply` checkbox "
+        "chose, and re-opening a precedence call on an argument rather than a measurement is what "
+        "this table exists to refuse. The unmeasured arm has its own ticket.]",
     ),   # OverlayCommands options
     "Find Maxima...": (
         "identity arm",

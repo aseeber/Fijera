@@ -7,6 +7,7 @@ tools/dicom_reference.js	differs	3 file(s) written, none of 1 committed matched:
 tools/dragdrop_reference.js	differs	1 file(s) written, none of 1 committed matched: not-written
 tools/dragdrop_rule.js	threw	F:\PyFiji\build\session-need\dragdrop_rule.js:52 TypeError: null has no such function "getStatusBar"
 tools/dragdrop_status.js	threw	Exception in thread "main" java.lang.NullPointerException
+tools/image_census.js	threw	F:\PyFiji\build\session-need\image_census.js:136:4 java.lang.RuntimeException: PYFIJI_IC_ARM is 'null'; it must be 'pristine' or 'armed'. See the header: the ar
 tools/import_reference.js	partial	2 of 5 reproduced; import-menu.tsv substantive(41), import-quirks.tsv substantive(8), import-sequence.tsv substantive(20)
 tools/launch_forms.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM
 tools/menubar_fiji.js	threw	F:\PyFiji\build\session-need\menubar_fiji.js:48 TypeError: null has no such function "pack"
@@ -25,7 +26,7 @@ tools/smfret_reference.js	threw	exit 1
 tools/stackwindow_reference.js	differs	1 file(s) written, none of 4 committed matched: not-written, not-written, not-written, not-written
 tools/startup_line.js	differs	1 file(s) written, none of 2 committed matched: not-written, not-written
 tools/taskmonitor.js	threw	F:\PyFiji\build\session-need\taskmonitor.js:43 TypeError: null has no such function "getComponents"
-tools/tiff_reference.js	reproduced	all 2 identical
+tools/tiff_reference.js	differs	7 file(s) written, none of 2 committed matched: substantive(2), substantive(10)
 tools/undo_reference.js	differs	2 file(s) written, none of 1 committed matched: stamp-only(2)
-tools/window_census.js	threw	F:\PyFiji\build\session-need\window_census.js:139:4 java.lang.RuntimeException: PYFIJI_WC_ARM is 'null'; it must be 'order' (close nothing, what the reference w
-tools/zproject_reference.js	partial	1 of 4 reproduced; zproject-probes.tsv substantive(16), zproject-quirks.tsv substantive(20), zproject-reference.tsv substantive(16)
+tools/window_census.js	threw	F:\PyFiji\build\session-need\window_census.js:149:4 java.lang.RuntimeException: PYFIJI_WC_ARM is 'null'; it must be 'order' (close nothing, what the reference w
+tools/zproject_reference.js	partial	1 of 4 reproduced; zproject-probes.tsv substantive(16), zproject-quirks.tsv substantive(22), zproject-reference.tsv substantive(16)

@@ -259,12 +259,37 @@ def test_the_sweep_refuses_exactly_the_one_false_positive_it_is_known_to_have():
     assert {rel for rel, o in outcomes().items() if o == "refused"} == REFUSED
 
 
-def test_the_three_that_reproduced_are_the_ones_160_re_took():
+#: The one instrument #160 re-took by hand that the sweep no longer reaches, and the reason is the
+#: hand re-take's own escape hatch. `sw.RETAKE_SKIP_PREFIX` drops `tiff-reference.tsv`'s `compr`
+#: rows from the comparison because their specimens are written by a separate tool into a directory
+#: the re-take does not stage -- and the SWEEP has no such skip, so under a bare `jjs` run with an
+#: empty output directory those rows have no specimens to describe and differ by construction.
+#: Measured for #173: `differs`, `substantive(2)` and `substantive(10)`, on two consecutive clean
+#: re-runs, with the instrument and both its committed tables byte-identical to the commit that
+#: wrote `reproduced`. So the committed row was taken by a sweep that saw leftovers, and it is
+#: [#203](https://github.com/aseeber/PyFiji/issues/203)'s finding with a mechanism attached.
+SWEEP_MISSES_RETAKEN = {"tools/tiff_reference.js"}
+
+
+def test_the_sweep_reaches_all_but_one_of_the_instruments_160_re_took_by_hand():
     """Cross-ticket: #160 re-took three instruments by hand and got byte-identical tables. The sweep
-    reaches the same three from a different direction, which is what says neither is measuring its
-    own scratch directory."""
+    reaches the same three from a different direction, which is what would say neither is measuring
+    its own scratch directory.
+
+    It reaches two of the three, and the third fails for exactly the reason that sentence names --
+    see `SWEEP_MISSES_RETAKEN`. Named rather than dropped: a cross-check with one bounded exception
+    is still a cross-check, and a cross-check quietly widened to fit is not.
+    """
     reproduced = {rel for rel, o in outcomes().items() if o == "reproduced"}
-    assert {owner for owner, _ in sw.RETAKEN.values()} == reproduced
+    retaken = {owner for owner, _ in sw.RETAKEN.values()}
+    assert retaken - reproduced == SWEEP_MISSES_RETAKEN, \
+        "the sweep's disagreement with the hand re-take moved; re-read #203 before widening this"
+    assert reproduced == retaken - SWEEP_MISSES_RETAKEN, \
+        "the sweep now reproduces something #160 did not re-take, which is a different claim"
+    assert all(name in sw.RETAKE_SKIP_PREFIX
+               for name, (owner, _) in sw.RETAKEN.items()
+               if owner in SWEEP_MISSES_RETAKEN and name.endswith(".tsv")), \
+        "the exception rests on RETAKE_SKIP_PREFIX covering the drifting table; it no longer does"
 
 
 def test_most_of_the_session_set_genuinely_needs_the_session():
