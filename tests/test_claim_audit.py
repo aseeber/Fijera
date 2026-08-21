@@ -451,14 +451,22 @@ def test_the_module_labels_include_the_rows_that_refuse():
     assert "Fonts..." in rows                          # a MENU_GAPS row, not a MENU_ROWS one
 
 
-def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path):
+@pytest.mark.parametrize("verb", ["needs", "refuses at"])
+def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, verb):
     """The gate's off switch, and the reason there is no allowlist.
 
     `Fonts...` is in `MECHANISM_GAPS`, so a sentence saying that row needs something stands
     however transcribed that something is — and the day the table stops naming the row, this
     falls silent by itself rather than being edited.
+
+    **Parametrised over both verbs by #171, and that is the whole of its change to `audit`.**
+    This oracle was reachable from `WANT` only: #153 built the row gate while widening the
+    verb and wired it to the verb it widened, so the same sentence spelled *"refuses at"*
+    rather than *"needs"* was judged. One funnel now, differing in one clause — `WANT` still
+    requires a row and `CLAIM` still judges the class alone, which is asserted either side of
+    this by #96's two founding specimens and by the residue test at the end of the file.
     """
-    text = f'"""A note.\n\n`Fonts...` needs `{_GD}` before it can draw.\n"""\n'
+    text = f'"""A note.\n\n`Fonts...` {verb} `{_GD}` before it can draw.\n"""\n'
     planted = _plant(tmp_path, "planted.py", text)
     assert not ca.audit([planted]).findings
 
@@ -607,17 +615,90 @@ def test_a_prose_mechanism_puts_no_junk_in_the_exemption_set():
     assert "SaveDialog" in live and "ij.io.SaveDialog" in live
 
 
-def test_a_class_named_inside_a_prose_mechanism_is_not_exempt_and_that_is_recorded(tmp_path):
-    """The half #153 did **not** fix, asserted so it cannot be discovered twice.
+def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(tmp_path):
+    """#171's ruling, in the two directions the ticket's own specimen has.
 
-    `MECHANISM_GAPS` says *"Opener.openResultsTable and a displayed ResultsTable
-    (SimpleCommands.java:24)"*, so `ResultsTable` is genuinely owed and a sentence saying so
-    is true — and the narrow rule reports it, because nothing can read a class out of prose
-    without guessing. The **row** gate covers it whenever the claim names a row, which is why
-    this is a hole and not a failure. #171 is where the decision behind it lives.
+    This test used to pin the hole and say *"delete the test rather than the fix when this
+    lands"*. It is re-pointed instead, because what landed split the shape in two rather than
+    closing it: `MECHANISM_GAPS` says *"Opener.openResultsTable and a displayed ResultsTable
+    (SimpleCommands.java:24)"*, and the two spellings of that true sentence now answer
+    differently for a reason rather than by accident.
+
+    **Named row: exempt, and the oracle is #153's.** `rows_in_view` finds `Results... ` by its
+    own `label` source and `gapped_rows` carries it. So the ticket's premise — that the cause
+    was the prose — was wrong twice over: the class names inside a sentence are still
+    unreadable, and reading them was never what this specimen needed.
+
+    **Class alone: still a finding, and that is the ruling and not the residue.** Both of #96's
+    founding specimens are that shape, so requiring a row on `CLAIM` would silence the two
+    findings this tool was built for — which is measured in
+    `test_the_two_mechanism_claims_ninety_six_found_are_caught_by_the_rule` above, and this is
+    the other end of the same clause.
     """
     rt = "Results" + "Table"
-    text = f'"""A note.\n\nThe row refuses at `{rt}`.\n"""\n'
-    findings = ca.audit([_plant(tmp_path, "planted.py", text)]).findings
+    named = f'"""A note.\n\n`Results... ` refuses at `{rt}`.\n"""\n'
+    assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
+        "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
+        "an oracle #153 already built, not with a rule that reads prose")
+
+    alone = f'"""A note.\n\nThe row refuses at `{rt}`.\n"""\n'
+    findings = ca.audit([_plant(tmp_path, "alone.py", alone)]).findings
     assert [f.target for f in findings] == [rt], (
-        "if this ever passes empty, #171 has landed — delete the test rather than the fix")
+        "a claim naming only the class is #171's declared residue, not a bug: closing it needs "
+        "either a regex over the rulings or a second field in MENU_GAPS, and both were "
+        "measured and refused in tools/claim_audit.py's docstring")
+    assert rt in ca.owed_by_a_prose_ruling()
+
+
+def test_a_claim_under_its_own_strike_is_exempt_and_the_same_claim_without_one_is_not(tmp_path):
+    """The second guard #153 wired to one verb, and the reason it is not cosmetic.
+
+    `corrected_above` exists because this repo's correction idiom **quotes** the sentence it
+    retires — ADR 0007's struck form is the house style — so a fix written properly *contains*
+    the false claim verbatim, and every one of #153's own four fixes tripped the gate on its
+    own strike. That guard went on `WANT` and not on `CLAIM`, so the identical strike over
+    *"refuses at"* went red for being written correctly. Same cause as the row gate above, same
+    one clause, and #171 took both rather than leaving a reader to join two tickets.
+
+    Both directions off one sentence, so the strike is what is being tested and not the
+    sentence: struck it is exempt, plain it is a finding.
+    """
+    rt = "Results" + "Table"
+    body = f"the row refuses at `{rt}`"
+    struck = f'"""A note.\n\n~~*"{body}"*~~ until #171, which ruled the hole.\n"""\n'
+    assert not ca.audit([_plant(tmp_path, "struck.py", struck)]).findings
+
+    plain = f'"""A note.\n\nToday {body}, and nothing has retired that.\n"""\n'
+    assert [f.target for f in ca.audit([_plant(tmp_path, "plain.py", plain)]).findings] == [rt]
+
+
+def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkeypatch):
+    """`owed_by_a_prose_ruling` is the population #171 turned on, and it must move with the table.
+
+    The hole was priced by **reading** the sixteen prose rulings, which name a dozen classes,
+    and it is two when `transcribes` is asked: everything else those sentences name is either
+    an English word a menu path capitalised (`Folder`, `Show`, `Image`) or a class this project
+    has not transcribed, and neither can reach a finding. That twelve-to-two gap is why the
+    ticket's three shapes were all priced against the wrong number, so this is the one figure
+    the ruling rests on and it is a derivation.
+
+    **The census beside the number**, which is `claim_audit.TRIAGE_ADMITS`' own argument: a
+    bare count says nothing when it moves, and naming the members means a diff shows *which*
+    ruling started owing a transcribed class. `IJ.getDirectory` is in it and is not the prose
+    shape — it is #153's class/arm gap, where the fix is to sharpen the sentence to the arm.
+
+    The planted direction is what makes this a derivation rather than a copy of today's answer.
+    """
+    assert ca.owed_by_a_prose_ruling() == frozenset({"Results" + "Table",
+                                                     "IJ." + "getDirectory"})
+
+    ex = ca._executer()
+    monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",
+                        f"a top-level window for {_GD}, on its own thread (X.java:1)")
+    ca.owed_by_a_prose_ruling.cache_clear()
+    try:
+        assert _GD in ca.owed_by_a_prose_ruling(), (
+            "a ruling that starts naming a transcribed class must join the residue, or this "
+            "figure is a transcription of the day it was measured")
+    finally:
+        ca.owed_by_a_prose_ruling.cache_clear()
