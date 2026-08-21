@@ -1,13 +1,26 @@
-# The 103 rows Fiji's legacy bridge adds
+# The 106 rows Fiji's legacy bridge adds
 
 Findings from [The 103 rows no ij1 mechanism generates, as a measured table that says
 so](https://github.com/aseeber/PyFiji/issues/71), on
-[map #64](https://github.com/aseeber/PyFiji/issues/64).
+[map #64](https://github.com/aseeber/PyFiji/issues/64). **The title's 103 is #71's own
+count and the table holds 106**, re-measured by
+[#170](https://github.com/aseeber/PyFiji/issues/170): three `command:` rows and a
+`Plugins ▸ smFRET` submenu arrived with a jar installed on 2026-08-01, ten hours after the
+walk. Read the live figures off `tools/bridge_rows.py --check`, which owns them; the
+counts in this document are #71's day unless a sentence says otherwise.
 
-**922 leaves become 1024** on the team's install. The rows travel as
-`src/pyfiji/fiji_bridge_rows.tsv`, 139 lines carrying 103 rows, 24 separators and 12
+**923 leaves become 1028** on the team's install. The rows travel as
+`src/pyfiji/fiji_bridge_rows.tsv`, 143 lines carrying 106 rows, 24 separators and 13
 submenu titles; `pyfiji/fiji_bridge.py` reads it and `tools/bridge_rows.py --check` keeps
 it honest in two directions.
+
+**And #170 found what the second direction was missing.** The `command:` half was said to
+have no install-side oracle at all — this document's own *"the `command:` rows are the ones
+with nothing"* — and the sweep behind that claim matched `{[^{}]*}` over nested JSON, so 0
+of its 2421 matches carried a `class` key and its assertion never ran. Read with a parser,
+`META-INF/json/org.scijava.plugin.Plugin` names all 52 `command:` classes and their menu
+paths. That is why three rows sat unreported for three weeks, and it is
+[#199](https://github.com/aseeber/PyFiji/issues/199).
 
 ## The ticket's premise was half wrong, and the half that held is about order
 

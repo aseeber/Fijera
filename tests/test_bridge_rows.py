@@ -1,4 +1,4 @@
-"""The 103 rows Fiji's legacy bridge adds, and the derivation that keeps them honest.
+"""The 106 rows Fiji's legacy bridge adds, and the derivation that keeps them honest.
 
 [The 103 rows no ij1 mechanism generates, as a measured table that says
 so](https://github.com/aseeber/PyFiji/issues/71).
@@ -45,16 +45,22 @@ import test_menus                                                   # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
 
+#: The install's own manifest of SciJava plugins -- one JSON object per plugin, with
+#: the class and its menu path. The second opinion this repo said the `command:` rows
+#: did not have; see
+#: `test_the_52_command_rows_are_named_by_the_installs_own_annotation_index`.
+INDEX = "META-INF/json/org.scijava.plugin.Plugin"
+
 #: Leaves before and after the bridge, on the team's install. 923 is
 #: [#69](https://github.com/aseeber/PyFiji/issues/69)'s number — 501 bare + 36 LUTs + 386
-#: from the jar scan — and 102 is the 103 measured rows less the one ij1 already builds.
+#: from the jar scan — and 105 is the 106 measured rows less the one ij1 already builds.
 #:
 #: **922 until [#105](https://github.com/aseeber/PyFiji/issues/105)**, which is the ticket
 #: for what these two numbers are: the first is a fact about somebody's `plugins/` folder and
 #: the second is a fact about the bridge's own committed TSV. Only one of them can go stale
 #: when a plugin is installed, and `drifted_rows` in `tests/test_menus.py` is which.
 LEAVES_WITH_INSTALL = 923
-BRIDGE_LEAVES = 102
+BRIDGE_LEAVES = 105
 LEAVES_WITH_BRIDGE = LEAVES_WITH_INSTALL + BRIDGE_LEAVES
 
 
@@ -105,8 +111,8 @@ def test_the_committed_table_is_the_measurements_own():
         bridge_rows.TABLE, encoding="utf-8", newline="").read()
 
 
-def test_the_103_split_into_two_refusal_classes_by_the_entrys_shape():
-    """**49 `command:` and 54 `script:`**, which is
+def test_the_106_split_into_two_refusal_classes_by_the_entrys_shape():
+    """**52 `command:` and 54 `script:`**, which is
     [ADR 0018](../docs/adr/0018-refusal-classes.md)'s partition arriving with rows.
 
     The count that needs saying out loud is the one that looks like a discrepancy:
@@ -117,8 +123,8 @@ def test_the_103_split_into_two_refusal_classes_by_the_entrys_shape():
     [#67](https://github.com/aseeber/PyFiji/issues/67) predicted exactly this.
     """
     table = [r for r in fiji_bridge.rows() if r["kind"] == "item"]
-    assert len(table) == 103
-    assert sum(1 for r in table if r["entry"].startswith("command:")) == 49
+    assert len(table) == 106
+    assert sum(1 for r in table if r["entry"].startswith("command:")) == 52
     assert sum(1 for r in table if r["entry"].startswith("script:")) == 54
 
     entries = [r["entry"] for r in reference() if r["entry"].startswith("script:")]
@@ -192,7 +198,7 @@ def test_every_bridge_block_is_a_contiguous_suffix_of_its_submenu():
     mine_paths = {r["parent"] + " > " + r["label"] for r in fiji_bridge.rows()
                   if r["kind"] != "separator" and not r["ij1"]}
     parents = {r["parent"] for r in fiji_bridge.rows() if not r["ij1"]}
-    assert len(parents) == 36, "37 parents, less the one whose only row is ij1's"
+    assert len(parents) == 37, "38 parents, less the one whose only row is ij1's"
     for parent in parents:
         rows = sorted(kids[parent], key=lambda r: int(r["idx"]))
         mine = [i for i, r in enumerate(rows) if r["path"] in mine_paths]
@@ -203,9 +209,9 @@ def test_every_bridge_block_is_a_contiguous_suffix_of_its_submenu():
 
 
 def test_the_order_within_a_block_is_not_derivable_which_is_why_there_is_a_table():
-    """**16 of 20 blocks are in `String.compareTo` order and 4 are not.**
+    """**17 of 21 blocks are in `String.compareTo` order and 4 are not.**
 
-    This is the measurement that decided the ticket. 54 of the 103 rows have their label
+    This is the measurement that decided the ticket. 54 of the 106 rows have their label
     and path derivable from a file in the install (see section 3), so a generator was the
     obvious answer — but four counterexamples kill the ordering rule, and a generator that
     got 54 labels right and put them in the wrong places would be worse than a table,
@@ -218,7 +224,7 @@ def test_the_order_within_a_block_is_not_derivable_which_is_why_there_is_a_table
             blocks[r["path"].rsplit(" > ", 1)[0]].append(r["label"])
     multi = {p: labs for p, labs in blocks.items() if len(labs) > 1}
     unsorted_ = {p for p, labs in multi.items() if labs != sorted(labs)}
-    assert len(multi) == 20
+    assert len(multi) == 21
     assert len(unsorted_) == 4
     assert unsorted_ == {"File > Import", "Edit > Options", "Plugins > Utilities",
                          "Plugins > Sandbox"}
@@ -274,8 +280,8 @@ def test_the_gitattributes_rule_exists():
 # 2. The tree, against the reference — needs the install
 # ===========================================================================
 
-def test_the_bridge_adds_102_leaves_of_its_103_rows():
-    """923 leaves become 1025, and the missing one is the row ij1 already builds.
+def test_the_bridge_adds_105_leaves_of_its_106_rows():
+    """923 leaves become 1028, and the missing one is the row ij1 already builds.
 
     The **added** count is the assertion; the floor it starts from is a fact about this
     desktop's `plugins/` folder, so it carries #105's per-row allowance. That split is the
@@ -484,38 +490,107 @@ def test_the_derivations_label_rule_is_not_installmacros():
     assert bridge_rows.label_of("downsample_.js") == "downsample "
 
 
-def test_the_49_command_rows_are_derivable_from_nothing_in_the_install():
-    """The route map #64 called *"measurably dead"*, on a sweep 100× larger.
+def _annotation_index(root):
+    """`{class: menu path}` for every SciJava plugin the install's own indexes declare.
 
-    The charting session found *"60 index files, 23 plugin entries, `menuPath` on none"*.
-    The whole install holds **131 annotation index files and 2418 entries**, and not one
-    of the 49 classes appears in any of them — so the table is the only source there is
-    for these rows, and that is now measured rather than sampled.
+    `META-INF/json/org.scijava.plugin.Plugin` is a stream of concatenated JSON objects, so
+    it is read with `raw_decode` in a loop rather than `json.load`. Two annotation spellings
+    reach the same place and both are needed: 37 entries carry a flat `menuPath` string and
+    15 carry a `menu` array of `{label, weight, mnemonic, accelerator}` objects — joining
+    those labels with `>` is what `org.scijava.menu` does.
+    """
+    import json
+    import zipfile
+    out = {}
+    for jar in sorted(root.rglob("*.jar")):
+        try:
+            z = zipfile.ZipFile(jar)
+        except Exception:
+            continue
+        with z:
+            if INDEX not in z.namelist():
+                continue
+            raw = z.read(INDEX).decode("utf-8", "replace")
+            decoder, i = json.JSONDecoder(), 0
+            while i < len(raw):
+                while i < len(raw) and raw[i].isspace():
+                    i += 1
+                if i >= len(raw):
+                    break
+                try:
+                    obj, i = decoder.raw_decode(raw, i)
+                except ValueError:
+                    break
+                values = obj.get("values", {})
+                path = values.get("menuPath")
+                if path is None and isinstance(values.get("menu"), list):
+                    path = ">".join(m.get("label", "") for m in values["menu"])
+                if path:
+                    out.setdefault(obj["class"], path)
+    return out
+
+
+def test_the_52_command_rows_are_named_by_the_installs_own_annotation_index():
+    r"""**The sweep that said otherwise could not read a `class` key, and 0 of 2421 did.**
+
+    Map #64 called this route *"measurably dead"* and the test here agreed on a sweep 100×
+    larger: *"131 annotation index files and 2418 entries, and not one of the 49 classes
+    appears in any of them."* Both readings are wrong, and the fault is one character class.
+    A SciJava index entry is `{"class": ..., "values": {...}}` — **nested** — and the sweep
+    matched `\{[^{}]*\}`, which cannot span an inner brace. So every one of its 2421
+    matches was an inner `values` object, none of which has a `"class"` key, and its
+    `assert cm is None or ...` never once evaluated the half that was the claim. It counted
+    files and entries, both large, and neither number was about what it asserted.
+
+    Read with a JSON parser instead, the index names **all 52** classes, and its paths are
+    the menu paths: 43 of 52 match `command-inventory.tsv` character for character and all
+    52 match once runs of whitespace are collapsed — the index writes `Edit >  Options` and
+    ij1's labels carry trailing spaces.
+
+    **This is why a four-row drift sat unseen for three weeks.** The one class of bridge row
+    with no second opinion was the class that changed, and the second opinion existed:
+    `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` declares `Plugins>smFRET>...` in its own index.
+    `bridge_rows.DERIVATION` and ADR 0017 both said no source existed and are corrected;
+    what is *not* built here is a derivation over it, which is
+    [#199](https://github.com/aseeber/PyFiji/issues/199).
     """
     needs_install()
     import re
     import zipfile
     want = {r["entry"][len("command:"):] for r in fiji_bridge.rows()
             if r["entry"].startswith("command:")}
-    assert len(want) == 49
-    files = entries = 0
+    assert len(want) == 52
+
+    # The old sweep, kept as the planted defect: a non-nested brace matcher over nested
+    # objects sees no `class` key at all, so the assertion it carried was unreachable.
+    files = matches = with_class = 0
     for jar in FIJI_APP.rglob("*.jar"):
         try:
             z = zipfile.ZipFile(jar)
         except Exception:
             continue
-        for n in z.namelist():
-            if not n.startswith("META-INF/json/"):
-                continue
-            files += 1
-            text = z.read(n).decode("utf-8", "replace")
-            for m in re.finditer(r"\{[^{}]*\}", text):
-                entries += 1
-                cm = re.search(r'"class"\s*:\s*"([^"]+)"', m.group(0))
-                assert cm is None or cm.group(1) not in want, (
-                    f"{cm.group(1)} is in an annotation index after all — {jar.name}")
-        z.close()
-    assert files > 100 and entries > 2000, (files, entries)
+        with z:
+            for n in z.namelist():
+                if not n.startswith("META-INF/json/"):
+                    continue
+                files += 1
+                text = z.read(n).decode("utf-8", "replace")
+                for m in re.finditer(r"\{[^{}]*\}", text):
+                    matches += 1
+                    with_class += bool(re.search(r'"class"\s*:\s*"', m.group(0)))
+    assert files > 100 and matches > 2000, (files, matches)
+    assert with_class == 0, "the old sweep would have worked, so this test is now the wrong shape"
+
+    # And the same files, parsed.
+    index = _annotation_index(FIJI_APP)
+    assert want <= set(index), sorted(want - set(index))
+    paths = {r["path"]: r["entry"][len("command:"):] for r in reference()
+             if r["entry"].startswith("command:")}
+    assert len(paths) == 52
+    loose = lambda s: re.sub(r"\s+", " ", s.replace(">", " > ")).strip()
+    exact = sum(1 for path, klass in paths.items() if index[klass].replace(">", " > ") == path)
+    assert exact == 43
+    assert all(loose(index[klass]) == loose(path) for path, klass in paths.items())
 
 
 def test_a_txt_file_in_plugins_is_never_a_bridge_row():
@@ -540,7 +615,7 @@ def test_a_txt_file_in_plugins_is_never_a_bridge_row():
 # ===========================================================================
 
 def test_every_bridge_row_answers_a_click():
-    """103 rows, 49 `NotIj1` and 54 `NeedsMechanism`, and **none silent**.
+    """106 rows, 52 `NotIj1` and 54 `NeedsMechanism`, and **none silent**.
 
     The silent-row ratchet in `tools/command_survey.py` is checked in both directions, so
     a bridge row that answered nothing would break it — which is why
@@ -555,7 +630,7 @@ def test_every_bridge_row_answers_a_click():
             continue
         assert executer.answers(r["label"]), f"{r['label']} answers nothing"
         kinds[executer.COMMANDS[r["label"]][0].__name__] += 1
-    assert kinds == {"NotIj1": 49, "NeedsMechanism": 54}
+    assert kinds == {"NotIj1": 52, "NeedsMechanism": 54}
     prefs.reset()
 
 

@@ -47,6 +47,24 @@ adds any other way is outside it, and the count tests say so where they use it:
   * a `macros/` declaration, and `StartupMacros`' own rows;
   * anything a jar installs that is not a `plugins.config` line.
 
+**AND THE THIRD ONE HAS NOW COST THREE WEEKS, SO IT IS NOT A HYPOTHETICAL.**
+[#170](https://github.com/aseeber/PyFiji/issues/170) went to Fiji for six unrelated cells and
+found four rows this tool had reported nothing about: `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` went
+into `plugins/` on 2026-08-01 at 22:01, ten hours after the walk, and `--check --ijpath` was
+green every day since. It carries **no `plugins.config`** — its rows come from
+`META-INF/json/org.scijava.plugin.Plugin`, the SciJava annotation index — so both sides of the
+comparison here are silent about it, which reads exactly like an install that has not moved.
+
+That is worse than the two limits above, because those two produce rows the *measurement* also
+cannot attribute, whereas this one is a manifest of names sitting in the jar unread: the index
+holds one JSON object per plugin with the class and its menu path, and #170 measured that it
+names **all 52** `command:` rows with all 52 paths agreeing once whitespace is collapsed. So the
+third source exists and this tool does not read it. Building that is
+[#199](https://github.com/aseeber/PyFiji/issues/199); the measurement is in
+`tests/test_bridge_rows.py`, and the reason nobody looked is in `tools/bridge_rows.py`'s
+docstring — the sweep that established *"no second opinion"* used a non-nested brace regex over
+nested objects and matched 0 class keys in 2421 tries.
+
 And the live half reads each jar's config through `menus.get_configuration_file`, so a jar
 whose bytes PyFiji cannot read reads here as a **loss**. That is the honest reading — an
 unreadable config is not an absent one — and `lost` is reported separately for it.

@@ -207,11 +207,33 @@ function forName(name) {
 }
 
 var IFACES = [];
+// MOST-SPECIFIC-FIRST, and `classify` below depends on it: it takes the first
+// `isAssignableFrom` match and stops. Two chains interleaved, not one -- measured,
+// `PlugInFilter` is *not* assignable to `PlugIn`, so ij1 has two plugin contracts and
+// this list orders within each.
+//
+// The six names are DERIVED rather than chosen, and `tools/class_census.py` is where
+// that is asserted: `derive_bases` takes the jar types under either root that have a
+// descendant -- exactly these six -- and `--check` fails if this list is not that set
+// in a valid order. So an omission or a misordering is caught offline, in the census,
+// rather than by somebody reading the list.
+//
+// IT READ FIVE NAMES IN THE WRONG ORDER UNTIL #170, and both halves are #152's claim
+// 6. `ij.plugin.frame.PlugInDialog` was absent, so its four subclasses filed as plain
+// `PlugIn` on six menu rows -- it and `PlugInFrame` declare an identical interface
+// list and differ only in extending `java.awt.Dialog`, which
+// `tests/test_class_census.py`'s `test_the_two_frame_base_classes_are_twins_apart_from_their_awt_base`
+// measures out of the jar and `docs/wayfinder/command-inventory.md` explains. And
+// `ij.plugin.tool.PlugInTool` sat *after* `ij.plugin.PlugIn`, which every tool
+// implements, so the fifth entry was unreachable and no row of the 1274 ever carried
+// it. That half was latent: ij1's six tool classes install on the toolbar and back no
+// menu row, so fixing the order moved nothing.
 var IFACE_NAMES = ["ij.plugin.filter.ExtendedPlugInFilter",
                    "ij.plugin.filter.PlugInFilter",
                    "ij.plugin.frame.PlugInFrame",
-                   "ij.plugin.PlugIn",
-                   "ij.plugin.tool.PlugInTool"];   // `.tool.`, not `ij.plugin.`
+                   "ij.plugin.frame.PlugInDialog",
+                   "ij.plugin.tool.PlugInTool",    // `.tool.`, not `ij.plugin.`
+                   "ij.plugin.PlugIn"];
 for (var i = 0; i < IFACE_NAMES.length; i++) {
     var c = forName(IFACE_NAMES[i]);
     if (c === null) say("MISSING BASE TYPE " + IFACE_NAMES[i]);

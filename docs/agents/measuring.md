@@ -1402,6 +1402,37 @@ Three habits, and each was learnt the expensive way.
   committing the same defect. `CONTEXT.md`'s hundred-and-fifteenth caution, ADR 0018's #169
   addendum.
 
+### A sweep that asserts an absence owes a count of what it *read* (#170)
+
+**`assert cm is None or cm.group(1) not in want` is a test that passes hardest when the parse
+fails.** `tests/test_bridge_rows.py` established that 49 SciJava classes appear in no annotation
+index anywhere in the install, over 131 index files and 2418 entries, and every one of those
+numbers was true. The claim was still false: the sweep matched `{[^{}]*}` — a brace group with no
+nested brace — and a SciJava index entry is `{"class": ..., "values": {...}}`, so all 2421
+matches were the inner `values` object, **0 of them carried a `class` key**, and the half of the
+assertion that was the claim never once evaluated. Read with `json.JSONDecoder().raw_decode` in a
+loop, the same files name all 52 classes and their menu paths.
+
+Three habits, and the first one is nearly free.
+
+- **Count the rows your predicate *reached*, not the rows you looped over.** `files > 100 and
+  entries > 2000` looks like a coverage guard and is not one: both numbers grow with the
+  population and neither touches whether the field being tested was ever found. Assert
+  `with_class > 0` beside `entries > 2000` and the defect is a red exit on the first run. The
+  general form: **for every field an assertion reads, assert that field was present somewhere.**
+- **A regex is the wrong tool for a nested format, and the failure is silent by construction.**
+  `[^{}]*` cannot express nesting, so it does not *fail* on nested input — it matches the
+  innermost object and hands you something plausible. JSON, XML and Java generics all have this
+  shape. Use the parser; `raw_decode` in a `while` loop handles a stream of concatenated objects,
+  which is what SciJava writes.
+- **An absence measured once is a claim with a date on it.** *"No second opinion exists for these
+  rows"* licensed `install_drift.py` and ADR 0017 to stop looking, so when three rows arrived
+  through exactly that door on 2026-08-01 nothing reported it for three weeks and the committed
+  table and PyFiji's tree agreed with each other while both disagreed with the install. Where a
+  sweep's answer becomes a reason not to build a check, the sweep is load-bearing: give it a
+  test that fails if its own method stops working. #195 is the general case — a named absence
+  that never raises is invisible to every ratchet.
+
 ## Claims about ij1's shape, and why a count in prose is not one of them
 
 **A number written about ij1 has no oracle inside this repository**, and

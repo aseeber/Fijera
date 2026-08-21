@@ -201,6 +201,19 @@ what the column answers, both frame base classes, and the six rows; the one-line
 (`PlugInDialog` ahead of `PlugIn`) is named there and not made, because it needs a Fiji session to
 regenerate 1274 rows and this ticket has no business moving that reference.
 
+> **Made by [#170](https://github.com/aseeber/PyFiji/issues/170), and the prescription above is
+> half of what it took.** The list is six names now and the reference is regenerated: exactly six
+> `iface` cells moved, all four `PlugInDialog` subclasses file as `PlugInDialog`, and the
+> `PlugInTool` entry is reachable. **What #170 added that this section did not ask for is an
+> oracle.** The vocabulary is *derivable* — a base type is a jar type under one of ij1's two
+> contract roots that something else in the jar is assignable to, which over `ij-1.54p.jar`
+> answers exactly **six names** and nothing else — so `class_census --check` now asserts the
+> generator's list against `derive_bases` in membership and in order. Both of claim 6's halves
+> are a red exit from that check, where both had been found by a person: one by reading the jar,
+> one by a test written to assert the property already held. That is the difference between
+> recording a defect and making it findable, and it is the same shape as §4's `CLAIMS` table one
+> level up.
+
 ## 6. Two findings the ticket did not have
 
 Both came out of the probe whose false-positive rate condemned it, which is worth stating plainly:
@@ -227,7 +240,12 @@ jobs, and a sweep is allowed a human reading 710 lines once.
   history.
 * **The corrected split reconciles, and getting there caught one of its own.** 313 plain `PlugIn`
   + 105 filters + 18 windows = 436, and `command_survey.kind_of` over
-  `command-inventory.tsv` returns exactly 436. It read 427 on the first pass here because the
+  `command-inventory.tsv` returned exactly 436. (**309 + 105 + 18 = 432 since
+  [#169](https://github.com/aseeber/PyFiji/issues/169)**, which made `kind_of` read the key a
+  click sends rather than the row's label; the four rows between the two figures are
+  `Help > Examples > Java` rows carrying `ij.plugin.NewPlugin`'s entry off a shared label. The
+  reconciliation is the claim here and it still holds — read the figure off
+  `command_survey --pane origin`, which owns it.) It read 427 on the first pass here because the
   query said `kind == "item"` and dropped the nine `checkbox:*` leaves — a denominator that looked
   like a disagreement between a document and a tool and was a bug in the question. Worth one line
   because it is the sixth kind of wrong number this ticket produced and the only one that was

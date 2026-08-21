@@ -1,4 +1,15 @@
-"""Fiji's own drop-down and submenu geometry, and PyFiji held to it ([#73]).
+"""RED ON PURPOSE, and [#201](https://github.com/aseeber/PyFiji/issues/201) is why.
+
+Six of the tests below fail on the team install as of
+[#170](https://github.com/aseeber/PyFiji/issues/170), which re-measured
+`command-inventory.tsv` and found four rows a locally-installed jar had added on 2026-08-01.
+The references here were **driven** through a real Fiji menu, so re-taking them holds the
+desktop lock and is its own session: `Plugins` is 48 rows against 47 and 26 px taller, and
+`Plugins > smFRET` is a 116th popup where the driven round reached 115. Nothing about PyFiji
+moved. Left failing rather than skipped, because a silenced reference is how a measurement
+expires unnoticed.
+
+Fiji's own drop-down and submenu geometry, and PyFiji held to it ([#73]).
 
 [#73]: https://github.com/aseeber/PyFiji/issues/73
 

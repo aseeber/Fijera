@@ -141,6 +141,10 @@ Plugins > Labkit	item	Open Current Image With Labkit	command:sc.fiji.labkit.ui.p
 Plugins > Labkit	item	Open Image File With Labkit	command:sc.fiji.labkit.ui.plugin.LabkitImportPlugin	
 Plugins	submenu	Scripting		
 Plugins > Scripting	item	Script Interpreter	command:org.scijava.ui.swing.script.ScriptInterpreterPlugin	
+Plugins	submenu	smFRET		
+Plugins > smFRET	item	smFRET Channel Mapping	command:smFRETChannelMapper	
+Plugins > smFRET	item	smFRET Spot Finder	command:smFRETSpotFinder	
+Plugins > smFRET	item	smFRET Time Traces	command:smFRETAnalyzer	
 Window	separator	-		
 Window	item	Console	command:org.scijava.ui.swing.console.ShowConsole	
 Help	separator	-		
