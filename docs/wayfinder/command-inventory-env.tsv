@@ -1,10 +1,10 @@
 what	value
-base types resolved	5 of 5
+base types resolved	6 of 6
 fiji.version	2.14.0/1.54p
 java.version	1.8.0_322
 macros.path	<fiji>/macros/
 plugins.path	<fiji>/plugins/
-Menus.getCommands().size()	914
+Menus.getCommands().size()	917
 Prefs.props entries (IJ_Props.txt)	378
 Prefs.props labels indexed	373
 getJarFileForMenuEntry probe (Bio-Formats Importer)	<fiji>/plugins/bio-formats_plugins-7.0.0.jar
@@ -14,22 +14,22 @@ top menu 1 Edit	16 items
 top menu 2 Image	24 items
 top menu 3 Process	23 items
 top menu 4 Analyze	31 items
-top menu 5 Plugins	47 items
+top menu 5 Plugins	48 items
 top menu 6 Window	8 items
 top menu 7 Help	18 items
 mbar.getHelpMenu()	Help
 Menus.getPopupMenu()	13 items
-menu leaves	1066
+menu leaves	1069
 recent-file leaves redacted	15
 separator rows	101
-submenus	107
+submenus	108
 leaves with no command-table entry	123
 classes resolved	821
 classes not loadable	2
 getJarFileForMenuEntry non-null	384
 generator props	346
 generator jar	384
-generator scijava	103
+generator scijava	106
 generator ij1-source	89
 generator recent	15
 generator none	44

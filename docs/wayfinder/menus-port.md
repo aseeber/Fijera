@@ -130,7 +130,7 @@ not an omission:
 | ~~`add_luts`~~ | inside `addSubMenu`, `:486` | 36 | built by #70 |
 | ~~`add_open_recent_sub_menu`'s loop~~ | `:415-421` | 15 | built by #70 |
 | ~~`get_examples_menu`'s 85~~ | `:285-378` | 85 + `Autorun` | built by #70 |
-| the legacy bridge | not ij1 | 103 | [#71](https://github.com/aseeber/PyFiji/issues/71) |
+| the legacy bridge | not ij1 | 106 | [#71](https://github.com/aseeber/PyFiji/issues/71), re-measured by [#170](https://github.com/aseeber/PyFiji/issues/170) |
 | the right-click popup | `MacroInstaller`, not `Menus` | 12 | [#72](https://github.com/aseeber/PyFiji/issues/72) |
 
 > **Three of #70's four rows in this table were right and the fourth was not**

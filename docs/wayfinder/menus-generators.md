@@ -161,7 +161,7 @@ comment.
 | --- | --- | --- | --- |
 | `install_jar_plugins` | `Menus.java:652`, last | 383 | [#69](https://github.com/aseeber/PyFiji/issues/69) |
 | `install_macros` | `:657-663`, the **plugins** folder | (32 files) | #69 |
-| the legacy bridge | not ij1 | 103 | [#71](https://github.com/aseeber/PyFiji/issues/71) |
+| the legacy bridge | not ij1 | 106 | [#71](https://github.com/aseeber/PyFiji/issues/71), re-measured by [#170](https://github.com/aseeber/PyFiji/issues/170) |
 | the right-click popup | `MacroInstaller.installPopupMenu`, not `Menus` | 12 | [#72](https://github.com/aseeber/PyFiji/issues/72) |
 
 `installPopupMenu` is reached from the same `MacroInstaller.install` loop this ticket

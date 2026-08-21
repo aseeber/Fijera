@@ -4186,3 +4186,40 @@ Three things generalise, and the first is the one that cost the time.
 
 `docs/agents/measuring.md`'s *What a row sends is not what it is called*, ADR 0018's #169
 addendum, `docs/wayfinder/command-effects.md`'s *Four premises the run moved*.
+**One hundred and sixteenth: a sweep that asserts an absence must also assert that it read
+the field — or a broken parse is indistinguishable from the absence, and passes hardest.**
+[#170](https://github.com/aseeber/PyFiji/issues/170). `tests/test_bridge_rows.py` established
+that 49 SciJava classes appear in no annotation index anywhere in the install, over **131 index
+files and 2418 entries**, and both of those numbers were true. The claim was not: the sweep
+matched `{[^{}]*}`, a brace group with no nested brace, and a SciJava index entry is
+`{"class": ..., "values": {...}}` — so all 2421 matches were the inner `values` object, **0 of
+them carried a `class` key**, and `assert cm is None or cm.group(1) not in want` never once
+evaluated the half that was the claim. Read with `json.JSONDecoder().raw_decode` in a loop, the
+same files name **all 52** of those classes and carry their menu paths, 43 of 52 matching the
+inventory character for character and all 52 once whitespace is collapsed.
+
+Three things generalise, and the third is what it actually cost.
+
+* **For every field an assertion reads, assert that the field was found.** `files > 100 and
+  entries > 2000` reads as a coverage guard and is not one: both figures grow with the
+  population and neither touches whether the tested field was ever present. `with_class > 0`
+  beside them is one line and turns this defect into a red exit on the first run. Sibling of
+  the hundred-and-fourteenth caution's *"an expected value whose subject is not the reference's
+  content"* — there the expectation had the wrong subject, here it had no subject at all.
+* **A regex over a nested format does not fail, it succeeds on the wrong thing.** `[^{}]*`
+  cannot express nesting, so on nested input it matches the innermost object and returns
+  something plausible. Same shape as the sixty-seventh caution's `extends Roi` grep: a pattern
+  that cannot express the structure answers about a different population and says so nowhere.
+* **An absence, once measured, becomes a licence to stop looking — so it is load-bearing and
+  needs a test that fails when its own method does.** *"No second opinion exists for these
+  rows"* is why `install_drift.py` reads `plugins.config` and nothing else, why ADR 0017 wrote
+  *"not derivable live"*, and why a jar that arrived on 2026-08-01 added four menu rows that no
+  check reported for three weeks — PyFiji does not read that index either, so the committed
+  table and PyFiji's tree agreed with each other while both disagreed with the install, which
+  is the exact third state `tools/bridge_rows.py` exists to catch. This is the
+  hundred-and-fourteenth caution's first bullet at one remove: there a comparison's two sides
+  came from one file, here both sides are blind in the same way and the agreement is the
+  symptom.
+
+`docs/agents/measuring.md`'s *A sweep that asserts an absence owes a count of what it read*,
+ADR 0017's #170 correction, `tools/install_drift.py`'s *what this cannot see*.

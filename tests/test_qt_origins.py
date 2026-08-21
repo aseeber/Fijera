@@ -1,4 +1,12 @@
-"""Where Qt actually put a shown menu, held to `_windows_origin`'s answer (#115).
+"""RED ON PURPOSE, and [#201](https://github.com/aseeber/PyFiji/issues/201) is why.
+
+`test_the_reading_expires_loudly_if_the_tree_or_the_monitor_has_moved` fails on the team
+install as of [#170](https://github.com/aseeber/PyFiji/issues/170) — and it fails by doing
+exactly what it is named for. Four rows arrived with a jar on 2026-08-01, so there is a new
+reading for `Plugins > smFRET` and every Plugins submenu below it shifted 26 px. Re-taking
+the reading holds the desktop lock; #201 owns it.
+
+Where Qt actually put a shown menu, held to `_windows_origin`'s answer (#115).
 
 **The hop nothing had read.** `fiji_menubar.dropdown_origin` and `submenu_origin` are measured
 against Windows — 852 submenu origins and two dozen drop-downs of it (#111, #112, #114) — and

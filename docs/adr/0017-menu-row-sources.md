@@ -221,7 +221,10 @@ they are not ij1 data to vendor. [The 105 rows no ij1 mechanism
 generates](https://github.com/aseeber/PyFiji/issues/71) owns that, and this decision
 narrows it to "a table, because there is no mechanism" rather than leaving it open.
 **There are 103 of them, not 105** — the 105 was the charting estimate and #65's
-`generator` column is the measurement.
+`generator` column is the measurement. (**106 since
+[#170](https://github.com/aseeber/PyFiji/issues/170)**, which re-measured the install and found
+three `command:` rows a locally-installed jar had added; read the live figure off
+`tools/bridge_rows.py --check`.)
 
 ## Addendum, #71: read the install harder, and the SciJava rows still need a table
 
@@ -236,6 +239,30 @@ every one resolves to a real file under `plugins/`, `plugins/Scripts/` or a jar'
 directories alone. The `command:` rows are the ones with nothing: **131 annotation index files
 and 2418 entries across the whole install, and not one of the 49 classes in any of them**,
 against this ADR's *"60 index files, 23 plugin entries"*. The route is deader than measured.
+
+> **CORRECTED BY [#170](https://github.com/aseeber/PyFiji/issues/170): the route is alive, and
+> both sweeps were reading nothing.** The bigger sweep matched `{[^{}]*}` — a brace group with
+> no nested brace — and a SciJava index entry is `{"class": ..., "values": {...}}`, so every one
+> of its 2421 matches was an inner `values` object and **0 carried a `class` key at all**. Its
+> assertion was `cm is None or cm.group(1) not in want`, which never once evaluated the second
+> half; the two numbers that made it look thorough, 131 files and 2418 entries, were not about
+> what it claimed. This ADR's own *"`menuPath` on none of them"* is the same reading at a tenth
+> the size.
+>
+> Read with a JSON parser, `META-INF/json/org.scijava.plugin.Plugin` names **all 52**
+> `command:` classes (61 of the install's 548 jars carry one) and carries the menu path in two
+> spellings: a flat `menuPath` string on 37 and a `menu` array of `{label, weight}` objects on
+> 15, joined with `>`. 43 of 52 paths match `command-inventory.tsv` character for character and
+> all 52 match once runs of whitespace are collapsed.
+>
+> **The decision below does not move, and the reason for it does.** *"A table, because there is
+> no mechanism"* becomes *"a table, because the mechanism is a second reference this repo has
+> not built"* — and the order argument in the next paragraph was always the load-bearing half.
+> What the correction costs is a blind spot with a price: three of these rows arrived on
+> 2026-08-01 and no check reported them for three weeks, because a jar with no `plugins.config`
+> is invisible to `install_drift.py` too. [#199](https://github.com/aseeber/PyFiji/issues/199)
+> is the derivation; `tools/bridge_rows.py`'s docstring and `tools/install_drift.py`'s *what
+> this cannot see* carry the same correction where a reader meets them.
 
 **But the rows still come from a committed table, and the reason is order rather than
 derivability.** Of the 20 bridge blocks holding two or more rows, 16 are in `String.compareTo`

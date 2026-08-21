@@ -86,6 +86,7 @@ honestly rather than mysteriously — the jar's release is in the asset's own na
 the pinned claims are *supposed* to go red and the prose gets re-read) or a parse bug.
 """
 import argparse
+import collections
 import io
 import os
 import re
@@ -102,29 +103,42 @@ RELEASE = "1.54p"
 JAR_NAME = f"ij-{RELEASE}.jar"
 ASSET = os.path.join("docs", "wayfinder", f"ij1-{RELEASE}-classes.tsv")
 
-#: ij1's own five base types, in `command_inventory.js`'s `IFACE_NAMES` order. The order is
+#: ij1's two plugin **contracts**, and the roots the base-type vocabulary derives from.
+#: Two authored names rather than six, because the six *are* derivable and these are not:
+#: measured, `ij.plugin.filter.PlugInFilter` is **not** assignable to `ij.plugin.PlugIn` — it
+#: declares no interfaces at all — so ij1 has two contracts, run by two mechanisms,
+#: `Executer`/`IJ.runPlugIn` for one and `PlugInFilterRunner` for the other. That is why
+#: `IFACE_NAMES` is two chains interleaved and not one ladder, which is worth knowing before
+#: reading its order as a taxonomy.
+CONTRACT_ROOTS = ("ij.plugin.PlugIn", "ij.plugin.filter.PlugInFilter")
+
+#: ij1's own six base types, in `command_inventory.js`'s `IFACE_NAMES` order. The order is
 #: load-bearing, because that generator takes the **first** `isAssignableFrom` match and stops:
 #: `ExtendedPlugInFilter` before `PlugInFilter` is what keeps 50 rows from collapsing into 55.
 #:
-#: **Two defects live in this list, and both are #152's claim 6.** `PlugInDialog` is missing
-#: from it, so its four subclasses file as plain `PlugIn` — the column answers a five-name
-#: question truthfully and a reader takes `PlugIn` to mean *"not a frame"*. And the list is
-#: **not** most-specific-first at the end: `PlugInTool` sits *after* `PlugIn`, which every tool
-#: implements, so the fifth entry is unreachable and no row of the 1274 has ever read
-#: `PlugInTool`. That one is latent rather than live — ij1's six tool classes install on the
-#: toolbar and back **no menu row** — which is why it is recorded here and not corrected in a
-#: reference this ticket has no business regenerating. A correct list would read
-#: `Extended, PlugInFilter, PlugInFrame, PlugInDialog, PlugInTool, PlugIn`.
+#: **This is a mirror of the generator's list, and `--check` asserts it against
+#: `derive_bases`** — membership and order both — so it is no longer a place a defect can sit
+#: unseen. It read **five** names in the wrong order until
+#: [#170](https://github.com/aseeber/PyFiji/issues/170), and both halves were #152's claim 6:
+#: `PlugInDialog` was absent, so its four subclasses filed as plain `PlugIn` on six menu rows;
+#: and `PlugInTool` sat *after* `PlugIn`, which every tool implements, so the fifth entry was
+#: unreachable and no row of the 1274 ever read it. The first was live, the second latent —
+#: ij1's six tool classes install on the toolbar and back **no menu row** — and the point
+#: worth carrying is that **neither was found by a check**. One was found by reading and one by
+#: a test written to assert the property held. `derive_bases` is what makes them findable.
 INVENTORY_BASES = (
     "ij.plugin.filter.ExtendedPlugInFilter",
     "ij.plugin.filter.PlugInFilter",
     "ij.plugin.frame.PlugInFrame",
-    "ij.plugin.PlugIn",
+    "ij.plugin.frame.PlugInDialog",
     "ij.plugin.tool.PlugInTool",
+    "ij.plugin.PlugIn",
 )
 
-#: The base class `INVENTORY_BASES` leaves out, and the whole of claim 6.
-MISSING_BASE = "ij.plugin.frame.PlugInDialog"
+#: The second frame base class, and the whole of claim 6's live half. It is named because
+#: four functions and six tests ask about it by name; it was called `MISSING_BASE` until
+#: #170 put it in `INVENTORY_BASES`, and the rename is the record that it is not missing.
+DIALOG_BASE = "ij.plugin.frame.PlugInDialog"
 
 
 # ------------------------------------------------------------------ the class file
@@ -254,22 +268,91 @@ def assignable(hierarchy, klass, base):
     return False
 
 
-def inventory_iface(hierarchy, klass):
-    """What `command-inventory.tsv`'s `iface` column says about `klass`, and why.
+def descendant_counts(hierarchy):
+    """`{type: how many jar types are assignable to it}`, over supers **and** interfaces.
 
-    Returns `(answer, honest)` — the five-name list's first match, and the most specific
-    base type that is actually true of the class including `PlugInDialog`. They differ for
-    exactly the rows of claim 6.
+    One pass per class rather than a pairwise `assignable` sweep — 469 walks instead of 469
+    squared, which is the difference between a check and a check nobody runs.
     """
-    answer = "OTHER"
-    for base in INVENTORY_BASES:
-        if assignable(hierarchy, klass, base):
-            answer = base.rsplit(".", 1)[-1]
-            break
-    honest = answer
-    if assignable(hierarchy, klass, MISSING_BASE):
-        honest = MISSING_BASE.rsplit(".", 1)[-1]
-    return answer, honest
+    counts = collections.Counter()
+    for klass in hierarchy:
+        seen, stack = set(), [klass]
+        while stack:
+            c = stack.pop()
+            if c is None or c in seen:
+                continue
+            seen.add(c)
+            if c != klass:
+                counts[c] += 1
+            entry = hierarchy.get(c)
+            if entry is None:
+                continue                 # outside the jar: java.awt.Frame stops the walk
+            stack.append(entry[0])
+            stack.extend(entry[1])
+    return counts
+
+
+def derive_bases(hierarchy):
+    """The base types `command_inventory.js`'s `IFACE_NAMES` must name, most-specific-first.
+
+    **A base type is a jar type under one of ij1's two contracts that something else in the
+    jar is assignable to.** A type nothing extends or implements is a plugin, not a contract,
+    and that one predicate settles the vocabulary with no threshold and no judgement — over
+    `ij-1.54p.jar` it is exactly six, and the two chains do not meet:
+
+        ij.plugin.PlugIn                          156 descendants
+          ij.plugin.frame.PlugInFrame              11
+          ij.plugin.tool.PlugInTool                 6
+          ij.plugin.frame.PlugInDialog              4
+        ij.plugin.filter.PlugInFilter              39
+          ij.plugin.filter.ExtendedPlugInFilter    12
+
+    Ordered by descendant count ascending, which is **always** a valid most-specific-first
+    order and needs nobody to choose one: a supertype's descendants are a strict superset of
+    any subtype's, so the count alone sorts the partial order. That is the property `classify`
+    depends on — first `isAssignableFrom` match wins — and until
+    [#170](https://github.com/aseeber/PyFiji/issues/170) it was a *reading* of the list rather
+    than a check over the census.
+    """
+    counts = descendant_counts(hierarchy)
+    return tuple(sorted(
+        (t for t in counts
+         if t in hierarchy and any(assignable(hierarchy, t, r) for r in CONTRACT_ROOTS)),
+        key=lambda t: (counts[t], t)))
+
+
+def bases_out_of_order(hierarchy, bases):
+    """The `(earlier, later)` pairs where the earlier name would catch the later one.
+
+    Empty means `bases` is most-specific-first, which is the only property first-match-wins
+    needs. Asserting one canonical spelling instead would **over**-specify: `PlugInFrame`,
+    `PlugInDialog` and `PlugInTool` are mutually unrelated, so several orders are equally
+    correct and the generator's is one of them.
+    """
+    return [(a, b) for i, a in enumerate(bases) for b in bases[i + 1:]
+            if assignable(hierarchy, b, a)]
+
+
+def inventory_iface(hierarchy, klass):
+    """What `command-inventory.tsv`'s `iface` column says about `klass`, and what is true.
+
+    Returns `(says, honest)` — the **authored** list's first match in the authored order, and
+    the **derived** answer: the first of `derive_bases`' names the class is assignable to,
+    where both the names and their order come from the census.
+
+    **The two halves are two computations, and that is the whole point.** They disagreed on
+    exactly claim 6's four classes and they agree on every class now; drop a name from
+    `INVENTORY_BASES`, or move one above a type of its own, and they separate again. Two
+    readings that share a key are not evidence — `CONTEXT.md`'s hundred-and-fifteenth caution
+    — so `says` reads the list and `honest` reads the hierarchy.
+    """
+    def first(bases):
+        for base in bases:
+            if assignable(hierarchy, klass, base):
+                return base.rsplit(".", 1)[-1]
+        return "OTHER"
+
+    return first(INVENTORY_BASES), first(derive_bases(hierarchy))
 
 
 # ------------------------------------------------------------------ the pinned claims
@@ -278,13 +361,22 @@ def _roi_subclasses(h):
 
 
 def _plugindialog_subclasses(h):
-    return len(subclasses(h, MISSING_BASE))
+    return len(subclasses(h, DIALOG_BASE))
 
 
-def _plugindialog_files_as_plugin(h):
-    """How many `PlugInDialog` subclasses the five-name list calls plain `PlugIn`."""
-    return sum(1 for c in subclasses(h, MISSING_BASE)
-               if inventory_iface(h, c)[0] == "PlugIn")
+def _plugindialog_files_as_dialog(h):
+    """How many `PlugInDialog` subclasses the list files **as** `PlugInDialog`.
+
+    Claim 6's live half, inverted by #170 and kept as a count rather than deleted. It read
+    zero until the name went into `INVENTORY_BASES`; asserting the positive is the stronger
+    ratchet, because a broken expression also returns zero.
+    """
+    return sum(1 for c in subclasses(h, DIALOG_BASE)
+               if inventory_iface(h, c)[0] == "PlugInDialog")
+
+
+def _base_types(h):
+    return len(derive_bases(h))
 
 
 def _classes(h):
@@ -334,13 +426,22 @@ CLAIMS = {
                 "ThresholdAdjuster, Channels, ColorPicker, backing six menu rows",
         "sites": ("docs/wayfinder/command-inventory.md",),
     },
-    "plugindialog_filed_as_plugin": {
+    "plugindialog_filed_as_dialog": {
         "value": 4,
-        "of": _plugindialog_files_as_plugin,
-        "pattern": r"all (four|4)[^.]{0,80}plain `?PlugIn",
-        "says": "of those, how many the inventory's five-name list calls plain PlugIn — "
-                "all of them, which is claim 6",
+        "of": _plugindialog_files_as_dialog,
+        "pattern": r"all (four|4)[^.]{0,80}`?PlugInDialog",
+        "says": "of those, how many the inventory's list files as PlugInDialog — all of "
+                "them since #170, and none of them before it, which was claim 6",
         "sites": ("docs/wayfinder/command-inventory.md",),
+    },
+    "base_types": {
+        "value": 6,
+        "of": _base_types,
+        "pattern": r"six (base types|names)",
+        "says": "ij1's plugin base types, derived: the jar types under either contract "
+                "root that something else in the jar is assignable to",
+        "sites": ("docs/wayfinder/command-inventory.md",
+                  "docs/wayfinder/the-stale-count.md"),
     },
     "classes_in_jar": {
         "value": 469,
@@ -371,16 +472,28 @@ def report(hierarchy, out=print):
     out(f"  -> {_roi_subclasses(hierarchy)} subclasses, "
         f"{len(kids.get('ij.gui.Roi', ()))} of them direct\n")
 
-    out("the two frame base classes, which the inventory's `iface` column cannot tell apart:")
-    for base in ("ij.plugin.frame.PlugInFrame", MISSING_BASE):
+    out("the two frame base classes, which the `iface` column has told apart since #170:")
+    for base in ("ij.plugin.frame.PlugInFrame", DIALOG_BASE):
         sup, ifaces = hierarchy[base]
         out(f"  {base}")
         out(f"    extends {sup}, implements {', '.join(ifaces)}")
         subs = sorted(subclasses(hierarchy, base))
         out(f"    {len(subs)} subclasses; `iface` files them as "
             f"{sorted({inventory_iface(hierarchy, c)[0] for c in subs})}")
-    out("  -> identical interface lists, different AWT bases, and only PlugInFrame is in")
-    out("     command_inventory.js's IFACE_NAMES\n")
+    out("  -> identical interface lists, different AWT bases, and both of them in")
+    out("     command_inventory.js's IFACE_NAMES since #170\n")
+
+    counts = descendant_counts(hierarchy)
+    derived = derive_bases(hierarchy)
+    out("the base-type vocabulary, derived rather than authored -- a jar type under one of")
+    out("ij1's two contracts that something else in the jar is assignable to:")
+    for base in derived:
+        out(f"  {base:46} {counts[base]:>4} descendants"
+            f"{'' if base in INVENTORY_BASES else '   <- NOT IN THE GENERATOR LIST'}")
+    bad = bases_out_of_order(hierarchy, INVENTORY_BASES)
+    out(f"  -> {len(derived)} names; the generator's list "
+        f"{'is' if set(derived) == set(INVENTORY_BASES) else 'IS NOT'} that set, and "
+        f"{'is' if not bad else 'IS NOT'} most-specific-first\n")
 
     out("the pinned claims:")
     for name, claim in CLAIMS.items():
@@ -393,6 +506,32 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
     """The two tiers. Returns the finding count."""
     err = err or (lambda s: print(s, file=sys.stderr))
     findings = 0
+
+    # The vocabulary, before the claims. A name missing from `INVENTORY_BASES` makes the
+    # `iface` column answer a narrower question than it reads; a name above a type of its
+    # own makes that name unreachable. Both were #152's claim 6, both were found by a
+    # person rather than by a check, and these two properties are what finds them -- see
+    # `derive_bases`. A failure here is a reason to regenerate the reference, not to edit
+    # a cell: the column is this list's output.
+    derived = derive_bases(hierarchy)
+    missing = sorted(set(derived) - set(INVENTORY_BASES))
+    spurious = sorted(set(INVENTORY_BASES) - set(derived))
+    if missing or spurious:
+        findings += 1
+        err("VOCABULARY: command_inventory.js's IFACE_NAMES is not the census's own set")
+        for t in missing:
+            err(f"  a base type in the jar and not in the list: {t}")
+        for t in spurious:
+            err(f"  in the list and not a base type in the jar: {t}")
+    out_of_order = bases_out_of_order(hierarchy, INVENTORY_BASES)
+    if out_of_order:
+        findings += 1
+        err("ORDER: `classify` takes the first isAssignableFrom match and stops, so an "
+            "earlier name must not catch a later one")
+        for a, b in out_of_order:
+            err(f"  {a} precedes {b} and catches it, so {b} is unreachable")
+    if not (missing or spurious or out_of_order):
+        out(f"the {len(derived)} base types are the census's own, most-specific-first")
 
     for name, claim in CLAIMS.items():
         live = claim["of"](hierarchy)

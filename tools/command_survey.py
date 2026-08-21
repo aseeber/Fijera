@@ -28,7 +28,7 @@ it too, at two strengths, because they need different things:
 
   the subsequence   *every row PyFiji shows is Fiji's, in Fiji's order, separators
                     included* — zero insertions and zero reorderings against the whole
-                    1274-row walk. Needs no install, so it holds on every checkout.
+                    1278-row walk. Needs no install, so it holds on every checkout.
   the ratchet       *every row Fiji shows, PyFiji shows*, bar `MISSING_ROW_RATCHET`
                     named rows. A claim about the machine, so it needs `--ijpath` and
                     says so out loud when it has not got one.
@@ -160,7 +160,7 @@ SILENT_ROW_RATCHET = 0
 #: — `pyfiji.fiji_hooks` has the reading and `docs/wayfinder/seven-rows.md` the argument.
 #:
 #: **Only asserted with `--ijpath`.** Without an install the shortfall is the whole of what
-#: an install contributes — 674 of the 1274 rows — so a bare run prints the number and says
+#: an install contributes — 678 of the 1278 rows — so a bare run prints the number and says
 #: it asserted nothing, which is `measuring.md`'s rule against a filter that becomes a
 #: silence. `tests/test_menus.py` carries the bare number as ADR 0017's tier 1.
 #:
@@ -334,7 +334,7 @@ def pane_counts(report):
 
 # The two structural kinds, and they are not leaves. `separator` arrived with #65,
 # which stopped the walk throwing separators away and made each one a row with an
-# `idx` -- so this filter is what keeps 101 separators out of the 1066-leaf count.
+# `idx` -- so this filter is what keeps 101 separators out of the 1069-leaf count.
 # Enumerate what a leaf is *not* rather than what it is: a new `kind` should show up
 # here as a miscount to be looked at, not be silently swallowed by an allow-list.
 STRUCTURAL = ("submenu", "separator")
@@ -1088,7 +1088,7 @@ def pyfiji_rows():
     """`(leaves, commands)` — the rows every pane but the converse one is over.
 
     `STRUCTURAL` is the same filter `leaves()` applies to the measurement, so the two sides
-    of every count in this file are decided by one tuple. 1066 leaves out of 1274 rows on
+    of every count in this file are decided by one tuple. 1069 leaves out of 1278 rows on
     the team's install — the whole of the measurement as of
     [#76](https://github.com/aseeber/PyFiji/issues/76) — and 519 out of 600 with no install
     at all.
@@ -1170,7 +1170,7 @@ def tree_rows(win):
             # only happens to be total.
             "command": command,
             "accel": act.shortcut().toString(),
-            # `enabled` is `yes` on all 1274 measured rows, so this is a cheap guard rather
+            # `enabled` is `yes` on all 1278 measured rows, so this is a cheap guard rather
             # than a live comparison — but a greyed-out row is a row a user cannot click,
             # and nothing else here would notice one.
             "enabled": "yes" if act.isEnabled() else "no",
@@ -1249,7 +1249,7 @@ def tree_rows(win):
     # **The second surface** (#72). The image canvas's right-click popup is a
     # `java.awt.PopupMenu` hanging off no menu bar, so it is not in
     # `menus.menu_bar().leaves()` and this walk cannot reach it — but the inventory *does*
-    # hold its 12 named rows, under the path `<popup>`, and the Destination's 1066 is 1054
+    # hold its 12 named rows, under the path `<popup>`, and the Destination's 1069 is 1057
     # menu-bar leaves **plus** these. Left out, twelve of the rows this pane grades PyFiji
     # against would be unreachable to it: no label check, no position check, and a silent
     # popup row could never fail the ratchet.
@@ -1440,13 +1440,13 @@ def compare_trees(ref, ours, drifted=()):
     it of a row that is missing would report two faults for one.
 
     **The subsequence property is the strong half and it holds on every checkout.** With no
-    install PyFiji shows 600 of the measurement's 1274 rows, and they are 600 rows *in Fiji's
+    install PyFiji shows 600 of the measurement's 1278 rows, and they are 600 rows *in Fiji's
     order with Fiji's separators between them* — 674 deletions, zero insertions, zero
     replacements. That is assertable without a Fiji, which the 7-row ratchet is not.
 
     `autojunk=False` is load-bearing. `SequenceMatcher`'s heuristic treats any element
     appearing in more than 1% of a sequence longer than 200 as junk to be ignored, and at
-    1274 rows the threshold is 13 — low enough for a repeated separator path to be dropped
+    1278 rows the threshold is 13 — low enough for a repeated separator path to be dropped
     from the alignment silently, which would be a comparison that stopped comparing.
 
     `drifted` is #105's allowance, spelled the same way `pane_pyfiji` spells it: a row the

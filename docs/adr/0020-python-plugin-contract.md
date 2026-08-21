@@ -53,7 +53,9 @@ side.
 **Two premises are simply miscounted, and correcting them removes work rather than
 adding it.** The ticket says *"the inventory's four values"* for `generator`; measured off
 `command-inventory.tsv` there are **seven** leaf generators — `jar` 383, `props` 346,
-`scijava` 103, `ij1-source` 89, `examples` 85, `none` 44, `recent` 15 = 1065 — which is
+`scijava` 103, `ij1-source` 89, `examples` 85, `none` 44, `recent` 15 = 1065 (**384, 106
+and 1069 as re-measured by [#170](https://github.com/aseeber/PyFiji/issues/170)**; the seven
+generators are the claim here and they are unchanged) — which is
 also ADR 0018's own *"the weakest of the seven"*. And `generator` appears in `src/` **only
 in prose**: it is a column of a measurement of Fiji, and PyFiji's own survey rows are
 `{path, label, …}` with no such key. So there is no eighth value to choose.
@@ -885,7 +887,7 @@ before `executer.register_menu_rows()`. Both halves of that position do work no 
   `test_a_plugin_registers_before_register_menu_rows_and_so_is_never_refused` pins both
   directions: with the arm first the factory is `Declared`, and with the entry removed the
   same row takes `NotIj1`.
-- **Running last means the arm cannot perturb a measured order.** `fiji_bridge`'s 103 rows
+- **Running last means the arm cannot perturb a measured order.** `fiji_bridge`'s 106 rows
   and `fiji_hooks`' five are readings of one install on one day; a plugin's rows are nobody's
   measurement. It is also Fiji-shaped by accident: a `.py` reaches Fiji's bar through the
   SciJava script service, which registers after ij1 has finished, which is why those rows sit

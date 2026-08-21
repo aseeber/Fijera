@@ -172,31 +172,63 @@ def test_the_indirect_five_are_why_a_grep_for_extends_roi_would_have_lied(census
 
 def test_subclasses_walks_super_only_and_assignable_walks_interfaces_too(census):
     """The gap claim 6 lives in, stated as an assertion rather than as prose."""
-    assert cc.assignable(census, cc.MISSING_BASE, "ij.plugin.PlugIn")
-    assert cc.MISSING_BASE not in cc.subclasses(census, "ij.plugin.PlugIn")
+    assert cc.assignable(census, cc.DIALOG_BASE, "ij.plugin.PlugIn")
+    assert cc.DIALOG_BASE not in cc.subclasses(census, "ij.plugin.PlugIn")
 
 
 def test_assignable_stops_at_the_edge_of_the_jar(census):
     """`PlugInDialog` extends `java.awt.Dialog`, which is not in the census."""
-    assert cc.assignable(census, cc.MISSING_BASE, "java.awt.Dialog")
-    assert not cc.assignable(census, cc.MISSING_BASE, "java.awt.Frame")
+    assert cc.assignable(census, cc.DIALOG_BASE, "java.awt.Dialog")
+    assert not cc.assignable(census, cc.DIALOG_BASE, "java.awt.Frame")
 
 
 def test_the_two_frame_base_classes_are_twins_apart_from_their_awt_base(census):
     """Why the `iface` column files one of them as a frame and the other as a command."""
-    frame, dialog = census["ij.plugin.frame.PlugInFrame"], census[cc.MISSING_BASE]
+    frame, dialog = census["ij.plugin.frame.PlugInFrame"], census[cc.DIALOG_BASE]
     assert frame[1] == dialog[1]                       # identical interface lists
     assert (frame[0], dialog[0]) == ("java.awt.Frame", "java.awt.Dialog")
 
 
-def test_every_plugindialog_subclass_files_as_plain_plugin(census):
-    """Claim 6, both halves: what the column says and what is true of the class."""
-    subs = cc.subclasses(census, cc.MISSING_BASE)
+def test_every_plugindialog_subclass_files_as_a_dialog_and_both_halves_agree(census):
+    """Claim 6, inverted by [#170](https://github.com/aseeber/PyFiji/issues/170).
+
+    Read `says == "PlugIn"` and `honest == "PlugInDialog"` until the name went into
+    `INVENTORY_BASES`. Kept as the same two-sided assertion rather than reduced to one,
+    because the disagreement is what the fix removed and a test that stopped looking at
+    both halves could not tell it had come back.
+    """
+    subs = cc.subclasses(census, cc.DIALOG_BASE)
     assert len(subs) == 4
     for klass in subs:
         says, honest = cc.inventory_iface(census, klass)
-        assert says == "PlugIn"
+        assert says == "PlugInDialog"
         assert honest == "PlugInDialog"
+
+
+def test_says_and_honest_agree_on_every_class_in_the_jar(census):
+    """The general form, and the reason `inventory_iface` still returns a pair.
+
+    `says` reads the authored list in the authored order; `honest` reads `derive_bases`,
+    where both the names and the order come from the census. Two computations, so their
+    agreement is evidence -- `CONTEXT.md`'s hundred-and-fifteenth caution is that two
+    readings sharing a key are not. Before #170 they disagreed on four classes and the six
+    menu rows those classes back.
+    """
+    disagree = {c: cc.inventory_iface(census, c) for c in census
+                if cc.inventory_iface(census, c)[0] != cc.inventory_iface(census, c)[1]}
+    assert disagree == {}
+
+
+def test_dropping_a_name_from_the_list_separates_the_two_halves_again(census, monkeypatch):
+    """The direction that matters, planted: #152's live defect restored, and detected."""
+    five = tuple(b for b in cc.INVENTORY_BASES if b != cc.DIALOG_BASE)
+    monkeypatch.setattr(cc, "INVENTORY_BASES", five)
+    for klass in cc.subclasses(census, cc.DIALOG_BASE):
+        assert cc.inventory_iface(census, klass) == ("PlugIn", "PlugInDialog")
+    said = []
+    assert cc.check(census, ROOT, out=lambda s: None, err=said.append) >= 1
+    assert any("VOCABULARY" in s for s in said)
+    assert any(cc.DIALOG_BASE in s for s in said)
 
 
 def test_a_plugin_frame_row_is_not_misfiled_so_the_defect_is_the_lists_contents(census):
@@ -205,38 +237,55 @@ def test_a_plugin_frame_row_is_not_misfiled_so_the_defect_is_the_lists_contents(
         assert cc.inventory_iface(census, klass)[0] == "PlugInFrame"
 
 
-def test_plugindialog_is_absent_from_the_inventorys_five_names(census):
-    """If somebody adds it to the generator, this file is where they find out to re-read."""
-    assert cc.MISSING_BASE not in cc.INVENTORY_BASES
-    assert len(cc.INVENTORY_BASES) == 5
+def test_the_generators_list_is_the_censuss_own_six_names(census):
+    """Membership, derived. `PlugInDialog` was absent from it until #170, and is claim 6.
+
+    The list is authored because the generator's is -- it is a mirror, and a JVM is where
+    the real one lives. What is *not* authored any more is the answer it is checked
+    against, which is the whole of what #170 added.
+    """
+    assert cc.DIALOG_BASE in cc.INVENTORY_BASES
+    assert len(cc.INVENTORY_BASES) == 6
+    assert set(cc.derive_bases(census)) == set(cc.INVENTORY_BASES)
 
 
-def test_the_first_four_names_are_most_specific_first(census):
+def test_all_six_names_are_most_specific_first(census):
     """The order is load-bearing: `classify` takes the first match and stops.
 
     `ExtendedPlugInFilter` extends `PlugInFilter`, so the reverse order would file all 50
-    extended rows as plain `PlugInFilter` and lose the distinction 105 rows turn on.
+    extended rows as plain `PlugInFilter` and lose the distinction 105 rows turn on. This
+    ran over the first **four** until #170, because the fifth entry broke it -- see
+    `test_the_fifth_name_was_unreachable_which_was_claim_6_a_second_time`.
     """
-    first_four = cc.INVENTORY_BASES[:4]
-    for i, base in enumerate(first_four):
-        for later in first_four[i + 1:]:
+    assert cc.bases_out_of_order(census, cc.INVENTORY_BASES) == []
+    for i, base in enumerate(cc.INVENTORY_BASES):
+        for later in cc.INVENTORY_BASES[i + 1:]:
             assert not cc.assignable(census, later, base), f"{later} is under {base}"
 
 
-def test_the_fifth_name_is_unreachable_which_is_claim_6_a_second_time(census):
-    """`PlugInTool` sits *after* `PlugIn`, and every tool implements `PlugIn`.
+def test_the_fifth_name_was_unreachable_which_was_claim_6_a_second_time(census):
+    """`PlugInTool` sat *after* `PlugIn`, and every tool implements `PlugIn`.
 
-    Written as the test above and went red, which is how the defect was found: the list is
+    Written as the test above and went red, which is how the defect was found: the list was
     most-specific-first for four entries and not for the fifth. Latent rather than live —
-    ij1's six tool classes install on the toolbar and back no menu row, so no committed row
-    is misfiled by it. Pinned in this direction so that fixing the generator turns it red
-    and somebody re-reads `command-inventory.md`'s section on the column.
+    ij1's six tool classes install on the toolbar and back no menu row -- so #170's fix
+    moved no committed cell, and what it moved is the *reachability*, which is what this
+    asserts now.
+
+    **The old order is replayed rather than described**, because the property is about an
+    ordering and prose cannot go red: with `PlugIn` before `PlugInTool` all six tool classes
+    read `PlugIn`, and `bases_out_of_order` names the one offending pair.
     """
-    assert cc.INVENTORY_BASES[-1] == "ij.plugin.tool.PlugInTool"
+    assert cc.INVENTORY_BASES[-1] == "ij.plugin.PlugIn"
     assert cc.assignable(census, "ij.plugin.tool.PlugInTool", "ij.plugin.PlugIn")
     tools = cc.subclasses(census, "ij.plugin.tool.PlugInTool")
     assert len(tools) == 6
-    assert all(cc.inventory_iface(census, c)[0] == "PlugIn" for c in tools)
+    assert all(cc.inventory_iface(census, c)[0] == "PlugInTool" for c in tools)
+
+    old = ("ij.plugin.filter.ExtendedPlugInFilter", "ij.plugin.filter.PlugInFilter",
+           "ij.plugin.frame.PlugInFrame", "ij.plugin.PlugIn", "ij.plugin.tool.PlugInTool")
+    assert cc.bases_out_of_order(census, old) == [
+        ("ij.plugin.PlugIn", "ij.plugin.tool.PlugInTool")]
 
 
 # ------------------------------------------------------------------ the claim table

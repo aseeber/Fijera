@@ -2572,11 +2572,15 @@ def test_fijis_own_macro_file_declares_the_measured_popup():
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey                                            # noqa: E402
 
-#: The measurement's **menu-bar** rows, structure included: 1261 = 1054 leaves + 107 submenu
+#: The measurement's **menu-bar** rows, structure included: 1265 = 1057 leaves + 108 submenu
 #: titles + 100 separators, the popup's 13 excluded. Every other constant in this file is over
 #: the leaves; this is the one the converse assertion is over at tier 1, where the popup is
 #: ij1's props-built fallback and not comparable.
-MEASURED_BAR_ROWS = 1261
+#:
+#: **1261 = 1054 + 107 + 100 until [#170](https://github.com/aseeber/PyFiji/issues/170)**, and
+#: the four rows between them are one locally-installed jar the walk predates rather than
+#: anything about PyFiji — see `ROWS_WITH_INSTALL` below for which and why nothing saw it.
+MEASURED_BAR_ROWS = 1265
 
 #: Rows of the measurement carrying a `MenuShortcut`. Coincidentally also 57, and **not**
 #: `Menus.getShortcuts()`' 57: that table keys shifted entries at code + 200, and the two sets
@@ -2595,9 +2599,13 @@ MEASURED_ACCELERATORS = 57
 
 #: What PyFiji draws at ADR 0017's tiers 1 and 3, structure included. 600 is
 #: `LEAVES_WITH_TEAM_PREFS` plus 41 submenu titles and 40 separators — the bare tree reaches
-#: 41 of Fiji's 107 submenus because the other 66 are an install's. **1274 as of #76** — 1066
-#: leaves plus all 107 and all 101, the popup's separator among them, which is the whole of
-#: `command-inventory.tsv` and so the same number as the reference.
+#: 41 of Fiji's 108 submenus because the other 67 are an install's. **1278 as of
+#: [#170](https://github.com/aseeber/PyFiji/issues/170)** — 1069 leaves plus all 108 and all
+#: 101, the popup's separator among them, which is the whole of `command-inventory.tsv` and so
+#: the same number as the reference. It was 1274 from #76 until #170's launch found four rows
+#: the walk predates: `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` entered `plugins/` on 2026-08-01 at
+#: 22:01 and registers through the SciJava annotation index rather than a `plugins.config`,
+#: which is the one door `install_drift` cannot see and so the drift nothing reported.
 #: **The third surface's eight rows** (#104) — `ImageCanvas.addRoiPopupMenu`'s literal
 #: `addPopupItem` calls, which `tree_rows` walks off a throwaway image window.
 #:
@@ -2615,7 +2623,7 @@ MEASURED_ACCELERATORS = 57
 ROI_POPUP_LEAVES = 8
 
 BARE_ROWS_WITH_TEAM_PREFS = 600 + ROI_POPUP_LEAVES
-ROWS_WITH_INSTALL = 1274 + ROI_POPUP_LEAVES
+ROWS_WITH_INSTALL = 1278 + ROI_POPUP_LEAVES
 
 #: How many rows a click **runs** — `command_survey.PARTITION`'s `"runs"` bucket — on the
 #: vendored floor with the team's preferences, before #86. A term of its own rather than a

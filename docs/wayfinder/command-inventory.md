@@ -5,21 +5,23 @@ Regenerate with `tools/command_inventory.js` inside Fiji, read back with
 everything below is read off them.
 
 Until now the only figure any document here carried was an aggregate:
-`Menus.getCommands().size()` is **914**, against stock ij1's 416
+`Menus.getCommands().size()` is **917**, against stock ij1's 416
 ([`fiji-vs-imagej1.md`](fiji-vs-imagej1.md)). A count cannot order work. This walks
 the *real* `java.awt.MenuBar`, so a row exists in the reference because it is on
 screen, then asks each backing class which jar it is in and what it implements.
 
 **The whole file is now compared row for row, structure included**
 ([#74](https://github.com/aseeber/PyFiji/issues/74)): `command_survey.compare_trees` diffs all
-**1274** rows of it — the 1066 leaves plus 107 submenu titles and 101 separators — against
+**1278** rows of it — the 1069 leaves plus 108 submenu titles and 101 separators — against
 PyFiji's own walk, in document order. So the columns this document explains are load-bearing in
 a way they were not: `kind` decides a row's identity in that comparison, `accel` and
 `accel_shift` are rebuilt through `QKeySequence` and compared per row, and the **order of the
 lines in the TSV** is itself the assertion about order. See
 [`tree-closed.md`](tree-closed.md).
 
-**And PyFiji now shows all 1274 of them** ([#76](https://github.com/aseeber/PyFiji/issues/76)),
+**And PyFiji now shows all 1278 of them** ([#76](https://github.com/aseeber/PyFiji/issues/76),
+re-measured at 1278 by [#170](https://github.com/aseeber/PyFiji/issues/170) — see *A second
+re-measurement* below),
 so the diff's ratchet is **0** in both directions and every column above is under test on every
 row rather than on all but seven. Two columns did more work than anybody had asked of them
 while that ticket ran: the **empty `jar`** on five rows is what proved
@@ -66,9 +68,9 @@ both — kinds and indices, not only labels.
 | an `ij.*` class in `ij-1.54p.jar` | 405 |
 | an `ij.*` class Fiji reloaded, so its `CodeSource` location is null | 31 |
 | a class in one of 99 Fiji plugin jars | 387 |
-| a SciJava command or a script, registered under a `command:`/`script:` name | 105 |
+| a SciJava command or a script, registered under a `command:`/`script:` name | 108 |
 | nothing in `Menus.getCommands()` | 138 |
-| **total** | **1066** |
+| **total** | **1069** |
 
 ### Which mechanism *made* each row
 
@@ -80,7 +82,7 @@ instance was asked) or **rule** (derived from the command-table value):
 | --- | --- | --- | --- |
 | 384 | `jar` | oracle | `Menus.getJarFileForMenuEntry` (`Menus.java:727`) names the jar whose `plugins.config` installed it |
 | 346 | `props` | oracle | the label is a `Prefs.props` value, so an `IJ_Props.txt` line made it — `props_key` names which |
-| 103 | `scijava` | rule | the command-table value is a `command:`/`script:` name, not a class |
+| 106 | `scijava` | rule | the command-table value is a `command:`/`script:` name, not a class |
 | 89 | `ij1-source` | rule | nothing else claims it, which leaves an `addPlugInItem`/`addSubMenu` call in `Menus.java` |
 | 85 | `examples` | oracle | `getActionCommand()` differs from the label, which only `addExample` does (`:406-411`) |
 | 44 | `none` | rule | no command-table entry and no other signal — see the ladder below |
@@ -95,8 +97,19 @@ walks the user's preferences too, and this file is committed.
 
 **436 rows are backed by an `ij.*` class.** That is the number the goal turns on,
 because transcribing ij1 source is the only method this project has
-([ADR 0008](../adr/0008-command-layer.md)). The other **629** have no ij1 source to
+([ADR 0008](../adr/0008-command-layer.md)). The other **633** have no ij1 source to
 transcribe and are a scope question rather than a ticket.
+
+**Two readings of that sentence now differ by four, and the difference is the point.**
+436 is this table's own arithmetic: 405 + 31, a join on the `entry` column, which is
+`Menus.getCommands().get(label)`. `command_survey.kind_of` asks instead what a *click*
+sends — `getActionCommand()`, not the label — and answers **432**, because four
+`Help ▸ Examples ▸ Java` rows carry `ij.plugin.NewPlugin`'s entry off a label they share
+with `Plugins ▸ New` and are answered by `Editor.openExample` like their 81 siblings
+([#169](https://github.com/aseeber/PyFiji/issues/169)). **Quote 432 from
+`tools/command_survey.py --pane origin`, which owns it, and read 436 here as what a
+label join sees.** Neither is wrong; they answer different questions, and the four rows
+between them are the whole of why the label is not the key.
 
 **Read the jar column alone and you undercount by 31.** Fiji patches ij1 through
 `ij1-patcher` and reloads it, so `getProtectionDomain().getCodeSource()` has a null
@@ -156,17 +169,22 @@ nothing about them is a fidelity target — so `command_inventory.js` writes eac
 `<recent N>` and puts the count in the env table. That was worth a second launch: the
 first run's TSV was clean everywhere else and carried 15 private paths here.
 
-## The leverage: 436 rows sit on 155 classes
+## The leverage: 432 rows sit on 155 classes
+
+Over `kind_of`'s 432 rather than the label join's 436, for the reason above — a row whose
+entry is another row's is not on that class. **These five figures read 117/26%, 175/40%,
+250/57%, 331/75% and 436 until [#169](https://github.com/aseeber/PyFiji/issues/169)**, and
+the class that moved is `ij.plugin.NewPlugin`, 13 rows to 9.
 
 | | |
 | --- | --- |
-| top 5 classes | 117 rows (26%) |
-| top 10 | 175 (40%) |
-| top 20 | 250 (57%) |
-| top 50 | 331 (75%) |
-| all 155 | 436 (100%) |
+| top 5 classes | 117 rows (27%) |
+| top 10 | 171 (40%) |
+| top 20 | 246 (57%) |
+| top 50 | 327 (76%) |
+| all 155 | 432 (100%) |
 
-**329 of the 436 rows sit on a class that backs more than one row.** The heaviest:
+**325 of the 432 rows sit on a class that backs more than one row.** The heaviest:
 
 | rows | class | kind |
 | --- | --- | --- |
@@ -175,33 +193,37 @@ first run's TSV was clean everywhere else and carried 15 private paths here.
 | 20 | `ij.plugin.Selection` | `PlugIn` |
 | 19 | `ij.plugin.filter.ImageMath` | `ExtendedPlugInFilter` |
 | 14 | `ij.plugin.LutLoader` | `PlugIn` |
-| 13 | `ij.plugin.NewPlugin` | `PlugIn` |
 | 13 | `ij.plugin.OverlayCommands` | `PlugIn` |
 | 11 | `ij.plugin.Commands` | `PlugIn` |
 | 11 | `ij.plugin.filter.Writer` | `PlugInFilter` |
 | 10 | `ij.plugin.filter.RankFilters` | `ExtendedPlugInFilter` |
+| 9 | `ij.plugin.NewPlugin` | `PlugIn` |
 
 And one seam sits under a quarter of it:
 
 | | rows | classes |
 | --- | --- | --- |
 | behind `PlugInFilterRunner` (`PlugInFilter` + `ExtendedPlugInFilter`) | **105** | 33 |
-| plain `PlugIn` | 313 | — |
+| plain `PlugIn` | 309 | — |
 | a window rather than a command — `PlugInFrame` 12, `PlugInDialog` **6** | **18** | — |
 
 That last row said *"a `PlugInFrame`, i.e. a window rather than a command | 12"*, and the
-six were inside the 319 ([#152](https://github.com/aseeber/PyFiji/issues/152)). The next
-section is why, and it is a property of the `iface` column rather than of these rows.
+six were inside the 319 ([#152](https://github.com/aseeber/PyFiji/issues/152)); the plain
+figure then read 313 over a 436-row denominator, and 309 over 432 is the same correction
+against #169's. **The 18 is now a reading of the `iface` column and no longer a
+hand-correction of it** — that is
+[#170](https://github.com/aseeber/PyFiji/issues/170), and the next section is what it
+changed.
 
 PyFiji has no `PlugInFilterRunner`. It is one mechanism — the flags, the preview, the
 per-slice loop — and 105 rows across 33 files wait behind it. `ij.plugin.filter.Writer`
 alone is 11 rows and every one of them is a save, which is why two of the team's four
 hand-bound hotkeys point at nothing.
 
-## What `iface` answers, and the frame row it cannot identify
+## What `iface` answers, and the frame row it could not identify
 
-`iface` is **not** "the base type of this class". It is *the first of five names this class is
-assignable to*, and the five are a list in the generator
+`iface` is **not** "the base type of this class". It is *the first of six names this class is
+assignable to*, and the six are a list in the generator
 (`command_inventory.js`'s `IFACE_NAMES`). The order is load-bearing, because `classify` takes
 the first `isAssignableFrom` match and stops — `ExtendedPlugInFilter` ahead of `PlugInFilter`
 is what keeps the 50 extended rows from collapsing into the 55:
@@ -209,23 +231,60 @@ is what keeps the 50 extended rows from collapsing into the 55:
     ij.plugin.filter.ExtendedPlugInFilter
     ij.plugin.filter.PlugInFilter
     ij.plugin.frame.PlugInFrame
+    ij.plugin.frame.PlugInDialog
+    ij.plugin.tool.PlugInTool
     ij.plugin.PlugIn
-    ij.plugin.tool.PlugInTool          <- unreachable: every tool is a PlugIn
 
-**The fifth name can never be reported**, and no row of the 1274 has ever carried it: every
-`PlugInTool` implements `PlugIn`, and `PlugIn` is checked first. So the column's vocabulary is
-four names wide, not five. Nothing is misfiled by it *today* — ij1's six tool classes install
-on the toolbar and back no menu row — but a tool that ever reached the menu would read `PlugIn`
-for the same reason the six rows below do.
+**That is two chains and not one ladder**, which is worth knowing before reading the order as a
+taxonomy: measured, `ij.plugin.filter.PlugInFilter` is *not* assignable to `ij.plugin.PlugIn`
+and declares no interfaces at all. ij1 has **two** plugin contracts, run by two mechanisms —
+`Executer`/`IJ.runPlugIn` takes one and `PlugInFilterRunner` the other — and the list
+interleaves them.
 
-**`ij.plugin.frame.PlugInDialog` is not on that list, and it is a second frame base class.**
-Measured out of `ij-1.54p.jar` by `tools/class_census.py`, the two are twins: `PlugInFrame`
-extends `java.awt.Frame`, `PlugInDialog` extends `java.awt.Dialog`, and they declare an
-**identical** interface list — `ij.plugin.PlugIn`, `WindowListener`, `FocusListener`. So
-`PlugInDialog` is genuinely assignable to `PlugIn`, the list's fourth entry catches it, and
-all four subclasses file as plain `PlugIn`.
+**The six names are derived rather than chosen.** A base type is a jar type under one of those
+two contract roots that something else in the jar is assignable to — a type nothing extends or
+implements is a plugin, not a contract — and over `ij-1.54p.jar` that one predicate answers
+exactly these **six names**, with no threshold and nothing to judge:
 
-`PlugInDialog` has four subclasses in ij1, backing six menu rows:
+| name | descendants in the jar |
+| --- | --- |
+| `ij.plugin.PlugIn` | 156 |
+| `ij.plugin.frame.PlugInFrame` | 11 |
+| `ij.plugin.tool.PlugInTool` | 6 |
+| `ij.plugin.frame.PlugInDialog` | 4 |
+| `ij.plugin.filter.PlugInFilter` | 39 |
+| `ij.plugin.filter.ExtendedPlugInFilter` | 12 |
+
+`tools/class_census.py --check` asserts the generator's list against that set
+(`derive_bases`), in membership **and** in order. An omitted name and a name sitting above a
+type of its own are the two ways this column can answer a narrower question than it reads, and
+both were live here until [#170](https://github.com/aseeber/PyFiji/issues/170). Descendant
+count ascending is always a valid most-specific-first order, so the check compares against a
+derived order rather than an authored one.
+
+**Until #170 the list read five names and both defects were in it**, and they are
+[#152](https://github.com/aseeber/PyFiji/issues/152)'s claim 6:
+
+* **`ij.plugin.frame.PlugInDialog` was absent, and it is a second frame base class.** Measured
+  out of `ij-1.54p.jar` by `tools/class_census.py`, the two are twins: `PlugInFrame` extends
+  `java.awt.Frame`, `PlugInDialog` extends `java.awt.Dialog`, and they declare an **identical**
+  interface list — `ij.plugin.PlugIn`, `WindowListener`, `FocusListener`. So `PlugInDialog` is
+  genuinely assignable to `PlugIn`, the list's fourth entry caught it, and all four subclasses
+  filed as plain `PlugIn` on six menu rows. That was live, and those six cells are what #170
+  moved.
+* **`ij.plugin.tool.PlugInTool` sat *after* `ij.plugin.PlugIn`, which every tool implements**,
+  so the fifth entry was unreachable and no row of the 1274 ever carried it — the column's
+  vocabulary was four names wide rather than five. That one was latent: ij1's six tool classes
+  install on the toolbar and back no menu row, so fixing the order moved no cell. What it moved
+  is whether a tool reaching the menu would ever be filed as one.
+
+**Neither was found by a check.** The first was found by reading the jar, the second by a test
+written to assert the property already held — which is the argument for `derive_bases`, and an
+instance of `CONTEXT.md`'s hundred-and-fifteenth caution: the generator's list and the reader's
+mirror of it were two readings sharing a key, so their agreement said nothing.
+
+`PlugInDialog` has four subclasses in ij1, backing six menu rows, and since #170 the `iface`
+column files all four as `PlugInDialog`:
 
 | class | rows |
 | --- | --- |
@@ -234,11 +293,13 @@ all four subclasses file as plain `PlugIn`.
 | `ij.plugin.frame.Channels` | `Channels Tool...` |
 | `ij.plugin.frame.ColorPicker` | `Color Picker...` |
 
-**The column is not lying, and that is what makes it dangerous.** Every one of those rows
-really is a `PlugIn`; the answer is true and narrower than it reads, and a reader who takes
-`PlugIn` to mean *"not a window"* has over-read a five-name vocabulary as a taxonomy. The same
-trap is live for anything else outside the five: a class assignable to none of them reads
-`OTHER`, which is a fact about the list.
+**The column was not lying, and that is what made it dangerous.** Every one of those rows
+really is a `PlugIn`; the answer was true and narrower than it read, and a reader who took
+`PlugIn` to mean *"not a window"* had over-read a five-name vocabulary as a taxonomy. **The
+trap survives #170 in a narrower form and is worth stating on its own**: a class assignable to
+none of the six reads `OTHER`, which is a fact about the list and not about the class. What
+changed is that the list is now checked against the jar, so `OTHER` means *"under neither of
+ij1's two contracts"* rather than *"under nothing anybody thought to name"*.
 
 **And `super` is not the fix, though it looks like one.** `super` is `getSuperclass()` — one
 level, no walk. Two rows prove it: `Sync Measure 3D` and `Sync Measure 3D...` are frame rows
@@ -248,18 +309,20 @@ its mechanism.
 
 So, per question:
 
-* **"is this row a window?"** — ask `super` **and** `iface`, or ask `class_census.assignable`
-  against both frame base classes, which is the transitive predicate offline.
-* **"which of ij1's five plugin contracts does this class implement?"** — `iface`, as it
-  stands, is exactly that and needs nothing.
+* **"is this row a window?"** — `iface`, since #170: `PlugInFrame` or `PlugInDialog` and
+  nothing else. Before it, the answer was *ask `super` **and** `iface`, or ask
+  `class_census.assignable` against both frame base classes*, which was the transitive
+  predicate offline and is still what `class_census` uses to check the column.
+* **"which of ij1's plugin contracts does this class implement?"** — `iface`, and there are
+  **two** contracts rather than one hierarchy; see the two chains above.
 
-Moving `PlugInDialog` and `PlugInTool` ahead of `PlugIn` in `IFACE_NAMES` is a one-line change
-to the generator and would make the column answer the first question too — the correct order is
-`ExtendedPlugInFilter, PlugInFilter, PlugInFrame, PlugInDialog, PlugInTool, PlugIn`. It is not
-made here because it needs a Fiji session to regenerate all 1274 rows, and this file's job is to
-say what the committed column means. `tools/class_census.py --check` pins the four and the six
-so the correction above cannot quietly go stale the way the claim it fixes did, and
-`tests/test_class_census.py` pins the ordering property that found the second defect.
+**#170 made the one-line change and regenerated the reference**, which is what this section
+used to say was not being done here. It is a Fiji-side run: `tools/fiji_locks.py --launch
+tools/command_inventory.js`, exactly **six** `iface` cells moved, and the reference gained four
+rows that had nothing to do with it — see *A second re-measurement* below.
+`tools/class_census.py --check` pins the four and the six, and now also asserts the list itself
+against `derive_bases`, so an omitted or misordered name is a red exit rather than something a
+reader has to notice.
 
 ## The right-click popup is declared in a macro file, not in `IJ_Props.txt`
 
@@ -356,11 +419,65 @@ Two limits, stated because an unstated one becomes a silence:
 
 - **Only mechanisms with a committed manifest of names.** A loose `plugins/**/*.class` through
   `installUserPlugin` is recorded with an **empty** `jar` column, indistinguishable from ij1's
-  own rows, so there is nothing to diff; `macros/` likewise.
+  own rows, so there is nothing to diff; `macros/` likewise. **And a third door, measured by
+  [#170](https://github.com/aseeber/PyFiji/issues/170): a jar that registers through the
+  SciJava annotation index and carries no `plugins.config` at all.** That one is not a limit of
+  the manifest idea but of which manifests this tool reads — see below.
 - **`startup-line-reference.tsv` still says 843 commands and 913 in the table**, measured in
   the same era and never re-run. Its test compares that asset against itself, so it is green
   and self-consistent — the checksum-table shape `measuring.md` warns about. Named here rather
   than fixed, because it belongs to whichever ticket next re-measures the startup line.
+
+## A second re-measurement, and the drift no check reported (#170)
+
+[#170](https://github.com/aseeber/PyFiji/issues/170) went to Fiji for six `iface` cells and
+came back with **ten** changes. Six were the ones it went for. The other four are a jar:
+`smFRETAnalyzer-1.0.0-SNAPSHOT.jar` entered `plugins/` on **2026-08-01 at 22:01**, ten hours
+after the walk this file's TSVs were taken from, and #170's launch is the first that saw it.
+
+| | was | now |
+| --- | --- | --- |
+| `Menus.getCommands().size()` | 914 | 917 |
+| `Plugins` items | 47 | 48 |
+| menu leaves | 1066 | 1069 |
+| submenus | 107 | 108 |
+| `generator scijava` | 103 | 106 |
+| whole-file rows | 1274 | 1278 |
+| `iface` cells reading `PlugInDialog` | 0 | 6 |
+| `base types resolved` | 5 of 5 | 6 of 6 |
+
+`command-inventory-props.tsv`, `-orphans.tsv` and `-keys.tsv` are **unchanged entirely**, and
+`IJ_Prefs.txt` came back byte-identical (`6b4b5abcf248a090837f2ebe6e7d97be`, 6498 bytes). So
+this is a re-measurement of the same install plus one jar, in the shape #105 established: one
+plugin, four rows, six consequences, nothing else touched.
+
+**The interesting half is that nothing reported it for three weeks, and three separate things
+had to be blind at once.** `install_drift.py --check --ijpath` was green throughout, because it
+reads `plugins.config` lines and this jar has none — it registers through
+`META-INF/json/org.scijava.plugin.Plugin`. `tools/jar_plugins.py` reads the same manifest and
+is blind for the same reason. And PyFiji does not read the SciJava index either, so **both
+sides of every tree comparison were missing the same four rows and agreed with each other** —
+the exact third state `tools/bridge_rows.py` was written to catch, arriving in the one class of
+row that tool said had no second opinion.
+
+**It has one.** The index carries the class *and* its menu path, in two spellings — a flat
+`menuPath` string on 37 entries and a `menu` array of `{label, weight}` objects on 15 — and
+read with a JSON parser it names **all 52** `command:` rows, with 43 of 52 paths matching this
+file character for character and all 52 matching once runs of whitespace are collapsed. The
+sweep that concluded otherwise matched `\{[^{}]*\}`, which cannot span the inner `values`
+object, so **0 of its 2421 matches carried a `class` key** and the assertion it was built
+around never ran. `tests/test_bridge_rows.py`'s
+`test_the_52_command_rows_are_named_by_the_installs_own_annotation_index` pins both directions
+now; the derivation over it is
+[#199](https://github.com/aseeber/PyFiji/issues/199).
+
+**Two references still carry the old walk, and they are red on `main` rather than quietly 
+adjusted**: `docs/wayfinder/menu-geometry-driven.tsv` reads 115 popups against 116 and 
+`Plugins` 47 rows against 48 at 26 px shorter, and `qt-origins` has a new reading for 
+`Plugins ▸ smFRET` with every Plugins submenu below it shifted. Both were taken by 
+**driving** a real Fiji menu, so re-taking them holds the desktop lock and is a session of its 
+own — [#201](https://github.com/aseeber/PyFiji/issues/201), which is also where the question 
+of whether a driven reference should carry #105's drift allowance gets decided.
 
 ## Where PyFiji stands
 
