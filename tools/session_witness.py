@@ -133,6 +133,15 @@ RENAMED: dict[str, tuple[str, ...]] = {
     "tools/dragdrop_status.js": ("dragdrop-status.tsv",),
     "tools/repeat_reference.js": ("repeat-command-fiji.tsv", "repeat-command-env-fiji.tsv"),
     "tools/searchbar.js": ("search-reference.tsv",),
+    # A COMPOSITION rather than a rename, which is the second shape this dict now holds.
+    # `window_census.js` writes `OUT + "/window-census." + ARM + ".tsv"`, so the basename
+    # exists only at run time and no literal the walk can see spells it. Four tables, two
+    # arms: #172 drives the same seven labels closing nothing and then disposing every
+    # showing unregistered window before each pass, and the difference between the two is
+    # the ruling on whether the effect reference's reset may close a Script Editor.
+    "tools/window_census.js": ("window-census.order.tsv", "window-census.reset.tsv",
+                              "window-census-env.order.tsv",
+                              "window-census-env.reset.tsv"),
     "tools/smfret_reference.js": ("smfret-smoke.tsv", "smfret-smoke-env.tsv",
                                   "smfret-verdict.tsv", "smfret-verdict-env.tsv"),
     "tools/startup_line.js": ("startup-line-reference.tsv", "startup-macros.tsv"),

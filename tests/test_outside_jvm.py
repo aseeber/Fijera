@@ -262,8 +262,17 @@ def test_both_disagreements_with_the_authored_ruling_are_pinned():
     # unchanged -- `cacheSampleImages` writes under IJ.getDirectory("imagej")+"samples" and no
     # regex separates that writer from any other -- so the fact is asserted here directly, since
     # no table asserts it any more.
-    assert theirs - mine == {oj.FIFTH_DOOR}
+    #
+    # **Two since #172, and the second is a SIXTH door**: `Main Window [enter]` moved from
+    # `unwatched channel` to `outside the JVM` because every in-JVM reading of
+    # `ij.toFront()`'s result -- focus, activation, and the window array's length and
+    # order -- is identical either side of the call. `toFront` is greppable, so the door is
+    # buildable; #204 prices it and `oj.MAIN_WINDOW` carries the reason. Asserted as the
+    # tuple rather than as a length, because a length would let a third arrive unnoticed.
+    assert theirs - mine == set(oj.READING_ONLY)
+    assert oj.READING_ONLY == (oj.FIFTH_DOOR, oj.MAIN_WINDOW)
     assert oj.FIFTH_DOOR not in mine
+    assert oj.MAIN_WINDOW not in mine
 
 
 def test_the_query_only_pin_fires_alone(monkeypatch):

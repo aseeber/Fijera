@@ -1027,6 +1027,28 @@ function winsStr() {
     return out.join("|");
 }
 
+// #172: `wins` IS THE REGISTRY, AND THIS SNAPSHOT HAS NO TERM FOR A WINDOW THAT NEVER JOINS IT.
+// `getNonImageTitles()` is `nonImageList` (`WindowManager.java:221-231`, filled at `:294-301`).
+// Fiji replaces ij1's editor with a Script Editor that never registers, and `ControlPanel`'s only
+// `WindowManager` call is `setWindow` (`:953`), which writes no list -- so four rows of this table
+// open a real window and record `-`, and a port implementing them as a no-op passes.
+//
+// The term that sees them is `tools/window_census.js`'s `unregStr`: `java.awt.Window.getWindows()`
+// filtered on `isShowing()`, with `WindowManager` used only to take windows *out*, so failing to
+// register is what puts a window IN it. It is measured and committed --
+// `docs/wayfinder/window-census.order.tsv`, `.reset.tsv`, `docs/wayfinder/the-window-census.md` --
+// and it is deliberately NOT a key here, because `KEYS` is the anchor
+// `command_effects_join.py`'s `_decompose` parses every committed `after_all` with and
+// `cell_reproducibility.py`'s census digests this half's `obs`: a 43rd key costs three launches
+// and a re-derived reproducibility census. #202 owns that, and it has the body to paste.
+//
+// Two things #172 measured that a re-take should not have to learn again. `getWindows()` NEVER
+// FORGETS a disposed window, so the filter must be `isShowing()` rather than a carried
+// `isVisible`. And `closeEverything` below cannot reach any of these windows -- it walks
+// `getAllNonImageWindows()` -- which is why `Macro` and `Macro Tool` read another row's editor;
+// extending it is refused, because a disposed Script Editor makes `Startup Macros...` stop
+// opening its file.
+
 function snapshot() {
     var s = {};
     var imp = null;

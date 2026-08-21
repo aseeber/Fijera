@@ -49,7 +49,12 @@ OUTCOMES = {"OK": 63, "NO INSTRUMENT": 11, "NOT RUN": 4, "TIMED OUT": 1}
 #: 39 until #185: two of the three rows that left the population were `instrument gap`, and one of
 #: them (`Copy to System`) left because the gap was *closed* -- the system-clipboard key its ruling
 #: prescribed exists, and the re-drive on both specimens that ruling also asked for is what #185 ran.
-INSTRUMENT_GAPS = 37
+#: 37 until #172, which is the first time a row left this bucket **without** leaving the
+#: population: `Macro Tool` is still empty with the census term live, because `Macro` runs one row
+#: earlier and leaves the shared Script Editor's tab titled the same thing -- so it is a
+#: `run-order artefact`, and closing an instrument gap can reveal which cause was really holding a
+#: cell rather than fill it.
+INSTRUMENT_GAPS = 36
 IDENTITY_ARMS = 29
 
 

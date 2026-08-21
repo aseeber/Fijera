@@ -4259,3 +4259,48 @@ Three things generalise.
 `tools/claim_audit.py`'s *#171* section holds the measurement for each refused shape;
 `docs/wayfinder/the-claim-and-the-row.md` is the record of the ticket that left the guards
 behind.
+
+**One hundred and eighteenth: a term built on a registry measures who registered, not what
+exists — so read the population and use the registry only to exclude, and then declining to
+register is what puts a thing in view rather than what hides it.**
+[#172](https://github.com/aseeber/PyFiji/issues/172). The effect reference's `wins` and `nwin`
+are `WindowManager`'s `nonImageList` and nothing else, so a window that never joins that list is
+invisible to them — and Fiji replaces ij1's editor with a Script Editor that never joins it.
+**Six rows open a real window on a real screen and the reference records `OK` with an empty
+observable**, which is `CONTEXT.md`'s fifteenth caution six times over on one term. The fix is
+not a longer registry: it is `java.awt.Window.getWindows()` filtered on `isShowing()`, with
+`WindowManager` used only to take windows *out*. Over 30 committed rows `wins` reads `none`
+before and after every pass while the new term moves fourteen times.
+
+Four things generalise, and the first is the inversion.
+
+* **The exclusion direction is what makes a census unhideable.** Sourced from the registry, the
+  term answers *"who registered"*; sourced from the population with the registry as an exclusion,
+  it answers *"what is here that nothing else records"*, and the thing that was hiding is now the
+  only thing left. `ij.*` was the exclusion the ticket proposed and it is a guess about who wrote
+  a class standing in for a fact about what is already recorded; the ticket's own sentence — *a
+  window ij1 did not open* — is the predicate, and it is a membership test.
+* **A population accessor may never forget, and then it is not a diff.**
+  `java.awt.Window.getWindows()` keeps a `dispose()`d window for the life of the JVM: on the same
+  seven-row walk, the arm that closes nothing ends at 8 entries and the arm that disposes before
+  every pass ends at **22**, with the showing set down to 2. So a census carrying `isVisible` as a
+  *field* records every disposal for the rest of the run and differs from itself on every row for a
+  reason that is not the row's. The liveness filter is what makes it an observable at all.
+* **A before/after pair cannot tell "never happened" from "happened and was undone", and a
+  sampler can.** Three discharges rested on the reading that `NewPlugin.java:88` constructs an ij1
+  `Editor`, `Editor.java:135` registers it, and the row then undoes it. A daemon reading both
+  registries every 2 ms for the length of every call saw `wins` non-empty on **no row of either
+  arm**: it never happens, because ij1-patcher replaces `createMacro`'s whole body and its `.ijm`
+  arm returns before the constructor. Two hundred samples cost nothing and retired a residue three
+  rulings had been carrying.
+* **A term that closes an instrument gap can leave the artefact underneath it.** With the census
+  live, `Macro Tool` still reads `-` — because `Macro` ran one row earlier and left the shared
+  Script Editor's tab titled the same thing. Closing the gap did not fill the cell, it revealed
+  which cause was really holding it, and the row's `kind` moved from `instrument gap` to
+  `run-order artefact` as a result. Discharging it needs the editor closed between rows, and that
+  is refused: a disposed Script Editor makes `Startup Macros...` stop opening its file, so the
+  reset would put the row before's residue into the row after's cell.
+
+`tools/window_census.js`'s header holds the four filters and the measurement behind each;
+`docs/wayfinder/the-window-census.md` is the record of what the ticket asked for and which of its
+premises the measurement moved.

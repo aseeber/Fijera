@@ -113,7 +113,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "c7711f5fd632988a60c5e4b577ba8ac8afc813198a53eb294845a4718d35b868"
+DIGEST = "a057c2c06e467a7dc33a835db95cb545f800056263def21062712d4f6e9b2952"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -201,12 +201,12 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "URLOpener.java:28-29,152-183 (dir at :156, write at :169-175); PluginInstaller.java:169-186",
-        "#156 â€” this row must join the NO INSTRUMENT population the reference published as 12: "
+        "#156 — this row must join the NO INSTRUMENT population the reference published as 12: "
         "instrument the sample cache (per-file name, length and digest of "
         "IJ.getDirectory(\"imagej\")+\"samples\" before and after, plus the getSampleImageNames() list at "
         ":185-204) and re-drive. Until that exists the OK/`-` cell overstates what was seen...",
         "cacheSampleImages downloads every File>Open Samples entry and writes each one under "
-        "IJ.getDirectory(\"imagej\")+\"samples\" (:156, :173-175) â€” 5870 ms and 5270 ms of real network "
+        "IJ.getDirectory(\"imagej\")+\"samples\" (:156, :173-175) — 5870 ms and 5270 ms of real network "
         "and disk work. `files` is the only key that could have shown it and it lists just the "
         "harness's working directory W, not the Fiji install; the per-image counter goes to the "
         "status bar (:167) and the byte counter to the progress bar...",
@@ -217,17 +217,29 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "ij/plugin/NewPlugin.java:27-32,66-68,71-74,88,99-100; "
         "ij/plugin/frame/Editor.java:133-135,340; ij/WindowManager.java:221-231,294-301; "
         "ij1-patcher-1.2.6.jar...",
-        "#156: add a 42nd key to command_effects.js — a digest of java.awt.Window.getWindows() "
-        "restricted to showing frames whose class is not ij.* (class name + title) — which is exactly "
-        "the by-hand reading fiji-vs-imagej1.md §5 used to catch DefaultLegacyEditor$1 titled "
-        "\"New_.ijm\", then re-drive the three NewPlugin rows against it and...",
+        "#172 BUILT THE TERM, MEASURED THIS ROW AND CORRECTED THE SHAPE ASKED FOR HERE. "
+        "`window_census.js`'s `unregStr` is the term: java.awt.Window.getWindows() filtered on "
+        "isShowing(), with WindowManager used only to take windows OUT, so failing to register "
+        "is what puts a window IN it. Driven in this reference's own row order the cell reads "
+        "`unreg=none>net.imagej.legacy.plugin.DefaultLegacyEditor$1[New_.ijm]` "
+        "(docs/wayfinder/window-census.order.tsv). Two corrections to the spelling above: NOT "
+        "`isVisible` as a field, because getWindows() never forgets a disposed window and an "
+        "unfiltered census grows monotonically (measured: 4 entries to 22 in one launch while "
+        "the showing set fell to 2); and NOT `class is not ij.*`, because the exclusion is "
+        "WindowManager membership, which is what nothing can hide from. It is not a key of "
+        "command_effects.js yet: KEYS is the anchor command_effects_join.py parses every "
+        "after_all with, so it costs three launches. #202 owns that and has the body to paste.",
         "NewPlugin.java:27-32 takes the TEXT_FILE arm (name=\"Untitled.txt\"), :66-68 shows no dialog "
         "is reached because arg is \"text\" and not \"text+dialog\", and :74 builds the buffer. The key "
         "that would have moved is `wins`, which is nothing but WindowManager.getNonImageTitles() over "
         "nonImageList (:221-231, filled at :293-301); in the measured Fiji the ed.create(name,text) "
         "call at NewPlugin.java:100 is the one ij1-patcher's... [citation corrected by the refutation "
         "pass: Lens A. `wins`/`nwin` are fed by nonImageList.add in WindowManager.java:294-301, and "
-        "an Editor registers itself there from its CONSTRUCTOR...]",
+        "an Editor registers itself there from its CONSTRUCTOR...]"
+        "[CORRECTED BY #172: it does not register. ij1-patcher replaces NewPlugin.createMacro's "
+        "body and its .ijm arm returns before the constructor, so Editor.java:135 is never "
+        "reached; a 2 ms sampler over the whole call never saw `wins` non-empty, and the six "
+        "sibling rows whose name is not .ijm after the patcher's .txt rewrite all do register.]",
     ),   # NewPlugin text
     "Image": (
         "instrument gap",
@@ -1130,10 +1142,15 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "unwatched subsystem",
         "ij/plugin/Commands.java:46-47,154-163,167; ij/io/Opener.java:86,139-141; "
         "ij/plugin/frame/Editor.java:135",
-        "#156: the same non-ij1-frame key as the NewPlugin rows, re-driven here so the cell records "
-        "the Script Editor opening StartupMacros.fiji.ijm; and pin that Commands.java:154-159's "
-        ".txt/.ijm branches are unreached on this install by asserting the macros folder holds only "
-        "StartupMacros.fiji.ijm (plus RunAtStartup.ijm), which is...",
+        "#172: measured as `...DefaultLegacyEditor$1[New_.ijm]>...[StartupMacros.fiji.ijm]`, and "
+        "the TITLE CHANGE is the whole cell -- `Text Window` opened that editor 372 rows earlier "
+        "and the reset cannot close it, so this row's before-value is row 4's residue. The "
+        ".txt/.ijm pin this discharge asked for is unnecessary: the measured title is "
+        "StartupMacros.fiji.ijm, which is :161-163 resolving and :154-159 missing, said by a "
+        "launch instead of by a folder listing. And the one thing #172 refused: with the editor "
+        "DISPOSED first this row leaves a dirty untitled buffer instead of opening its file, so "
+        "extending the reset to reach the Script Editor would put row 4's residue into this cell "
+        "rather than removing it. #202 lands the key.",
         "Commands.java:46-47 dispatches to openStartupMacros(); the install's macros folder holds "
         "only StartupMacros.fiji.ijm, so :154-159 both miss and :161-163 resolves the path, and :167 "
         "calls IJ.open. In bare ij1 that lands on Opener.java:139-141 (`new Editor(path); "
@@ -1175,12 +1192,15 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
     ),   # Hotkeys remove
     "Control Panel...": (
         "instrument gap",
-        "unwatched channel",
+        "unwatched subsystem",
         "ControlPanel.java:73-82,715,738,953; WindowManager.java:221-231",
-        "#156 (the NO INSTRUMENT population): add a live-window census term to the snapshot — "
-        "java.awt.Window.getWindows() as class+title+isVisible, independent of WindowManager's "
-        "registry — and re-drive this row so the Control Panel frame becomes a measured cell instead "
-        "of an OK/`-`. Second, record `.Control_Panel.@Main` explicitly...",
+        "#172: measured as `unreg=...>...|javax.swing.JFrame[Control Panel]`, and again on a "
+        "SECOND invocation -- ControlPanel is nobody's singleton (:715 builds a new JFrame per "
+        "call), so this is the only one of the six whose cell is not first-invocation-only, and "
+        "it is why the census is a LIST rather than a set. `sub` corrected from `unwatched "
+        "channel`: the cause is a window no key watches, which is `Text Window`'s cause and not "
+        "a channel. #202 lands the key. The `.Control_Panel.@Main` half of this discharge is "
+        "untouched and still owed.",
         "run() -> load() (:64-66,:73-82) builds the whole menu tree and opens a real Swing window: "
         "`pFrame=new JFrame(title)` (:715) shown by setVisible() (:738). The keys that would have "
         "moved are `wins` and `nwin`, but both read WindowManager's nonImageList "
@@ -1221,10 +1241,17 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "ij/plugin/NewPlugin.java:33-35,66-68,71-74,83-86,88,99-100; "
         "ij/plugin/frame/Editor.java:133-135,340; ij/WindowManager.java:221-231,294-301; "
         "ij1-patcher-1.2.6.jar...",
-        "#156: the same non-ij1-frame key as `Text Window`, re-driven for this row so the cell "
-        "records the Script Editor tab named \"New_.ijm\" instead of nothing; and settle the same "
-        "residue that NewPlugin.java:88 constructs an ij1 Editor whose Editor.java:135 registration "
-        "is not visible in `wins`.",
+        "#172: measured as `...[StartupMacros.fiji.ijm]>...[New_.ijm]` in this reference's own "
+        "row order, so the cell arrives -- and its before-value is row 376's residue, which "
+        "makes it a reading of the walk as much as of the click. The NewPlugin.java:88 residue "
+        "this discharge asked to settle IS SETTLED, and the answer is the opposite of the "
+        "premise: :88 never runs. ij1-patcher replaces NewPlugin.createMacro's whole body, and "
+        "its `.ijm` arm returns before `new Editor(...)`; a 2 ms sampler over every call of both "
+        "arms never saw `wins` non-empty, and the six sibling NewPlugin rows whose name is NOT "
+        ".ijm after the patcher's .txt rewrite all do register -- Script.js, My_Plugin.java, "
+        "Filter_Plugin.java, Plugin_Frame.java, Prototype_Tool.java and Untitled, nine of nine "
+        "explained by one rewritten method body. window_census.py --check holds that join. #202 "
+        "lands the key.",
         "NewPlugin.java:33-35 takes the MACRO arm (name=\"Macro.ijm\"), :66-68 reaches no dialog, "
         ":83-86 adds RUN_BAR and INSTALL_BUTTON, and :100 is the ed.create(name,text) call "
         "ij1-patcher replaces with `if (name.endsWith(\".ijm\") && IJ._hooks.createInEditor(name,text)) "
@@ -1232,24 +1259,40 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "WindowManager.addWindow is the only line that feeds it (WindowManager.java:221-231) — and "
         "Fiji's... [citation corrected by the refutation pass: Lens A, same defect. The ruling says "
         "\"Editor.java:135's WindowManager.addWindow is the only line that feeds it\" and then treats "
-        ":100 as the patched site — but...]",
+        ":100 as the patched site — but...]"
+        "[CORRECTED BY #172: it does not register. ij1-patcher replaces NewPlugin.createMacro's "
+        "body and its .ijm arm returns before the constructor, so Editor.java:135 is never "
+        "reached; a 2 ms sampler over the whole call never saw `wins` non-empty, and the six "
+        "sibling rows whose name is not .ijm after the patcher's .txt rewrite all do register.]",
     ),   # NewPlugin macro
     "Macro Tool": (
-        "instrument gap",
-        "unwatched subsystem",
+        "run-order artefact",
+        "a singleton window already open",
         "ij/plugin/NewPlugin.java:36-38,66-68,71-74,88,89-90,99-100; "
         "ij/plugin/frame/Editor.java:133-135,334-338,340; ij/WindowManager.java:221-231,294-301; "
         "ij1-patcher-1.2.6.jar...",
-        "#156: the same non-ij1-frame key, plus assert the template text actually handed to "
-        "createInEditor equals ij.jar's macros/Circle_Tool.txt so the row's one substantive read is "
-        "pinned; and settle the shared NewPlugin.java:88 / Editor.java:135 residue.",
+        "#172 MEASURED THAT THE TERM DOES NOT DISCHARGE THIS ROW, which is why the kind moved. "
+        "Driven in this reference's own row order with the census live it still reads `-`: "
+        "`Macro` ran at 400 and left the Script Editor's selected tab titled New_.ijm, which is "
+        "what this row's tab is titled too. From a clean precondition it reads `...[*New_.ijm]` "
+        "-- the Script Editor's modified-buffer star, earned by the 615-byte template -- so the "
+        "discrimination exists and is ONE CHARACTER wide. Getting it needs the editor closed "
+        "between rows, and #172 refused that: a disposed Script Editor makes `Startup Macros...` "
+        "stop opening its file. `kind` corrected from `instrument gap` because with the gap "
+        "closed this cell is still empty and the cause that survives is the shared window; the "
+        "template assertion this discharge asked for is still owed and is now the row's only "
+        "route.",
         "NewPlugin.java:36-38 takes the TEMPLATE arm (name=\"Circle_Tool.txt\"), :89-90 reads the "
         "615-byte template out of ij-1.54p.jar's macros/Circle_Tool.txt, and :100 hands it to the "
         "call ij1-patcher replaces — the replacement rewrites \".txt\" to \".ijm\" so createInEditor "
         "fires here too. `wins` would have moved through Editor.java:135, the only feeder of "
         "WindowManager.getNonImageTitles() (:221-231); the Script Editor buffer that got... [citation "
         "corrected by the refutation pass: Lens A, same defect: NewPlugin.java:88 constructs the "
-        "Editor before :100, and Editor.java:133-135 registers it in nonImageList at construction...]",
+        "Editor before :100, and Editor.java:133-135 registers it in nonImageList at construction...]"
+        "[CORRECTED BY #172: it does not register. ij1-patcher replaces NewPlugin.createMacro's "
+        "body and its .ijm arm returns before the constructor, so Editor.java:135 is never "
+        "reached; a 2 ms sampler over the whole call never saw `wins` non-empty, and the six "
+        "sibling rows whose name is not .ijm after the patcher's .txt rewrite all do register.]",
     ),   # NewPlugin macro-tool
     "Help": (
         "instrument gap",
@@ -1270,12 +1313,20 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
     ),   # BrowserLauncher https://docs.openmicroscopy.org/latest/bio-formats/users/index.html
     "Main Window [enter]": (
         "instrument gap",
-        "unwatched channel",
+        "outside the JVM",
         "WindowOrganizer.java:15-16,165-169; ImageJ.java:674-683",
-        "#156: add one focus/z-order term to the snapshot — KeyboardFocusManager.getActiveWindow()'s "
-        "class+title, or the ordering of java.awt.Window.getWindows() — and re-drive; that single "
-        "term also gives Window > Show All, Cascade and Tile cells they currently lack. Also assert "
-        "the null arm from source (:167): with no ImageJ instance...",
+        "#172 REFUSED THE ORDERING KEY THIS DISCHARGE ASKED FOR, BY MEASUREMENT. With the "
+        "specimen genuinely active and the main window genuinely behind it, this row was driven "
+        "twice and `Show All` twice, in both arms, and every one of getActiveWindow(), "
+        "getFocusedWindow(), per-window isVisible/isShowing/isActive/isFocused, the getWindows() "
+        "array's length and its ORDER read identically before and after -- the focus_before and "
+        "focus_after columns of docs/wayfinder/window-census.order.tsv and .reset.tsv. The array "
+        "is CREATION order, not z-order: over 22 windows in one launch no index ever permuted "
+        "and every new window appended at the end. So ij.toFront() is a request to the native "
+        "window manager and no in-JVM accessor reports the answer, which is `sub` = outside the "
+        "JVM, the same category as BrowserLauncher's five rows. The claim that one term also "
+        "gives `Show All`, `Cascade` and `Tile` cells is refuted for Show All in a row of the "
+        "same table.",
         "arg \"imagej\" takes the :15-16 arm straight into showImageJ, whose entire body is "
         "`ij.toFront()` on a non-null IJ.getInstance() (:166-168), and the main window really was "
         "behind the specimen — the precondition ends with `imp.getWindow().toFront()`. The raise is "

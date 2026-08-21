@@ -1,5 +1,5 @@
 instrument	outcome	detail
-tools/command_effects.js	differs	2 file(s) written, none of 2 committed matched: substantive(22), not-written
+tools/command_effects.js	refused	the patched source still names the committed directory
 tools/command_inventory.js	differs	6 file(s) written, none of 5 committed matched: substantive(50), substantive(58), stamp-only(2), substantive(378)
 tools/convert_reference.js	reproduced	all 1 identical
 tools/dialog_position_reference.js	differs	5 file(s) written, none of 4 committed matched: substantive(76), substantive(21), substantive(2), substantive(10)
@@ -27,4 +27,5 @@ tools/startup_line.js	differs	1 file(s) written, none of 2 committed matched: no
 tools/taskmonitor.js	threw	F:\PyFiji\build\session-need\taskmonitor.js:43 TypeError: null has no such function "getComponents"
 tools/tiff_reference.js	reproduced	all 2 identical
 tools/undo_reference.js	differs	2 file(s) written, none of 1 committed matched: stamp-only(2)
+tools/window_census.js	threw	F:\PyFiji\build\session-need\window_census.js:139:4 java.lang.RuntimeException: PYFIJI_WC_ARM is 'null'; it must be 'order' (close nothing, what the reference w
 tools/zproject_reference.js	partial	1 of 4 reproduced; zproject-probes.tsv substantive(16), zproject-quirks.tsv substantive(20), zproject-reference.tsv substantive(16)

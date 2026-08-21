@@ -235,10 +235,28 @@ def test_a_missing_sweep_table_reads_as_nobody_has_measured(monkeypatch, tmp_pat
 # reference: the committed sweep
 # ---------------------------------------------------------------------------------------
 
-def test_the_sweep_refused_nothing():
-    """`refused` means the tool could not guarantee the run was safe, so it is a gap in coverage
-    rather than a reading. The false-refusal bug produced eleven of them."""
-    assert [rel for rel, o in outcomes().items() if o == "refused"] == []
+#: The one instrument `safe_to_run` refuses, and the refusal is a false positive whose fix is
+#: [#203](https://github.com/aseeber/PyFiji/issues/203)'s. `command_effects.js` writes
+#: `env("the joined table", "docs/wayfinder/command-effects.tsv, written by " + ...)` -- a string
+#: it puts INTO its env table, not a path it opens -- and the guard cannot tell those apart.
+#: `repoint` rewrites `/docs/wayfinder/` with a leading slash, so a mention without one survives it
+#: and then trips the guard.
+REFUSED = {"tools/command_effects.js"}
+
+
+def test_the_sweep_refuses_exactly_the_one_false_positive_it_is_known_to_have():
+    """`refused` is a gap in coverage rather than a reading, so the set is named and bounded.
+
+    **It read `== []` until #172, and it was passing on a stale table**: re-running the sweep with a
+    new instrument to census produced `refused` for `command_effects.js` on the version at `HEAD` as
+    well as on the current one, so the committed `differs` row had gone stale and nothing could see
+    it -- `fiji_locks.unmeasured_sessions()` and the tests here assert that every session instrument
+    *appears* in the table and never that its outcome is what the sweep would produce now. That is
+    #170's shape one layer up: an absence licences you to stop looking, a presence licences you to
+    stop re-measuring. #203 owns both halves. Asserting a named exception is what keeps the gap
+    visible; asserting zero on a table nobody re-derives is what hid it.
+    """
+    assert {rel for rel, o in outcomes().items() if o == "refused"} == REFUSED
 
 
 def test_the_three_that_reproduced_are_the_ones_160_re_took():

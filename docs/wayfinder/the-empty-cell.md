@@ -54,6 +54,12 @@ The sub-causes, which is where the discharge actually lives:
 | `identity arm / the guarded write was skipped` | 9 |
 | `instrument gap / unwatched channel` | 9 |
 | `instrument gap / sampling race` | 4 |
+
+**These four are #148's, and three of them moved with
+[#172](https://github.com/aseeber/PyFiji/issues/172)** — read them off `python
+tools/empty_cells.py`, which owns them. `unwatched channel` lost `Control Panel...` to `unwatched
+subsystem` and `Main Window [enter]` to `outside the JVM`, and `unwatched subsystem` lost `Macro
+Tool` out of `instrument gap` altogether. 8 below.
 | `never measured / deliberately excluded` | 4 |
 | `identity arm / nothing of the kind to act on` | 3 |
 | `the fork's other arm / a checkbox read false` · `a dialog default accepted` | 2 · 2 |
@@ -168,6 +174,20 @@ The one cross-check available — asserting the derivable kinds against `recorde
 a row ruled `run-order artefact` must appear in `recorded_defaults.CONTROL_MISSES` — was **weighed
 for #148 and not taken**, on the grounds that a partial mechanical check over the 26 rows #155
 re-drove reads as coverage of all 81. Those 26 cite the measurement in their `why` instead.
+
+> **NARROWED BY [#172](https://github.com/aseeber/PyFiji/issues/172): the 12 `unwatched subsystem`
+> gaps and the 9 `unwatched channel` ones are not two specifications, and one of the 39 was never
+> an instrument gap.** That ticket built the term six of them wait on —
+> `java.awt.Window.getWindows()` filtered on `isShowing()`, with `WindowManager` used only to
+> exclude — and measuring it moved three rows across this table's own vocabulary. `Control
+> Panel...` went from `unwatched channel` to `unwatched subsystem`, because its cause is a window
+> no key watches and that is `Text Window`'s cause. `Main Window [enter]` went to `outside the
+> JVM`: its whole effect is `ij.toFront()`, and every in-JVM focus and ordering term reads
+> identically before and after it, so the channel the sub promised does not exist. `Macro Tool`
+> left `instrument gap` for `run-order artefact` — with the term live it is *still* empty, because
+> `Macro` runs one row earlier and leaves the shared Script Editor's tab titled the same thing. So
+> closing an instrument gap can reveal which cause was really holding a cell rather than filling
+> it. `docs/wayfinder/the-window-census.md`, `CONTEXT.md`'s hundred-and-eighteenth caution.
 
 ## 8. What is owed
 
