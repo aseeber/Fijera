@@ -861,6 +861,35 @@ function resetWindowCascade() {
 // having, because it is what makes the leak a *cost*: any of these statics added to `KEYS` would
 // publish a column that steps once, mid-table, for a reason that is not the row's, and the price
 // is paid in the rows downstream rather than in the key.
+//
+// AND #174 SUPPLIES THE REPAIR THIS PARAGRAPH CALLED "A DIFFERENT MEASUREMENT"
+// ---------------------------------------------------------------------------
+// Seven more rows write a static or a preference key nothing here watches, and five of the ten
+// terms they need leak past `reset()` in the reference's own arm -- 1,034 cells against #173's
+// 178. `tools/options_census.js`'s `restoreStatics()` is the repair as code and its
+// `<reset+restore>` row is the proof: every term back at the control's reading, four launches
+// out of four. Three things a re-take needs from it.
+//
+//   * **`restorePrefs()` above is already half of it.** `Prefs.loadOptions()` is a
+//     package-private no-arg static (`Prefs.java:551`) that re-derives all 41 booleans
+//     `Prefs.saveOptions` packs -- from `ijPrefs`, which is exactly the table this function
+//     restores. So the repair for those 41 is ONE reflective call placed immediately after
+//     `restorePrefs()`, and it cannot drift from the saver because it is the same class's other
+//     half. Call it AFTER, and only after: it reads the restored table.
+//   * **The remainder is thirteen writes and there is no way to shorten it.**
+//     `Prefs.calibrateConversions`, `fullRange16bitInversions` and `openDicomsAsFloat` (three
+//     public statics on `Prefs` that `saveOptions` does not pack), `ImageConverter.doScaling`,
+//     `ColorProcessor`'s three weights, `IJ.debugMode`, `IJ.hideProcessStackDialog`,
+//     `FloatBlitter.divideByZeroValue`, `Analyzer`'s measurements/precision/redirect trio and
+//     `drawLabels`, `Printer`'s seven, `Menus.pluginsPrefs` and `<fiji>/macros/RunAtStartup.ijm`.
+//     Two of them are not field writes: `IJ.setDebugMode` also reverts
+//     `LogStream.redirectSystem`, and the shortcut Vector must be refilled in place because
+//     `Menus.savePreferences` closes over that object -- the same reason `ijPrefs` is mutated
+//     rather than replaced.
+//   * **ij1's own `Functions.restoreSettings()` is NOT the answer, and it is worth knowing why
+//     not.** It is the macro language's `restoreSettings()`, the closest thing to an
+//     authoritative list, and it reaches 7 of the 15 products and 9 of the 41 booleans. It also
+//     never puts back two fields its own `saveSettings()` captures.
 var PREFS_BASE = null;
 var Properties = Java.type("java.util.Properties");
 

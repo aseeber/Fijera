@@ -282,6 +282,22 @@ jar — so a difference is Fiji's doing and nothing else's.
   `"z"`, `"1"`, `"no"`, `"row"`, `"open"` and `"save"` — so most paths trip something.
   Grep them out of the source and test your candidate against all of them; that is what
   made `path=F:/PyFiji/build/cef/w/o.tif` (which trips none) a choice rather than a hope.
+- **A checkbox token at the END of an options string never matches, and a numeric or text
+  field's does.** `GenericDialog.getNextBoolean` asks `isMatch(macroOptions, key + " ")`
+  (`:1340-1354`, the call at `:1350`) and `isMatch` searches for `" key "` with the spaces on
+  both sides (`:1356-1381`), while `Macro.getValue` appends a trailing space itself before
+  looking for `key=` (`Macro.java:115-118`). `IJ.run` passes the string verbatim
+  (`IJ.java:315`), so `"... rotate"` sets nothing and `"... rotate "` sets the box. It is why
+  ij1's own Recorder emits a trailing space, and it costs a launch to find because the row still
+  answers `OK` — it just takes the arm you were trying to leave. **End every options string
+  with a space**, and assert it rather than remembering it: `tests/test_options_census.py` checks
+  all six of that instrument's.
+- **A macro key is the label's first word, lowercased, truncated at a colon**
+  (`Macro.trimKey`, `:159-168`), and an underscore in ij1's own label is load-bearing. `Page
+  Setup`'s two checkboxes are `Print title` and `Print_actual size`, which give `print` and
+  `print_actual`; without the underscore they would share a key and one token would tick both.
+  `addCheckbox` replaces the underscore for the *display* and saves the original for the macro
+  (`:542-570`), so read the label from the source and not from the dialog.
 - **`Prefs.savePreferences()` has exactly two call sites in the whole v1.54p tree** —
   `ImageJ.quit()` (`:864`) and `ij.plugin.ImageJ_Updater` (`:78`). That is what turns
   `halt(0)` from hygiene into a guarantee: with those two unreachable, no command can
@@ -1673,6 +1689,18 @@ is the one to use.
   exempt. Read statics by reflection instead, which is what the question usually is. And if a
   reading needs the file to move, take a copy first: `build/` already holds eighteen
   `IJ_Prefs.*.bak` files from earlier tickets, and restoring the newest is what repaired this.
+
+- **A row that writes a file writes it into the WORKING DIRECTORY under bare `jjs`, and the
+  filename tells you so** ([#174](https://github.com/aseeber/PyFiji/issues/174)). Pre-flighting
+  `tools/options_census.js` on rung 3 before spending four launches on rung 1 was the right move
+  and it left `nullRunAtStartup.ijm` in the repo root. `ij.plugin.Startup` writes
+  `IJ.getDirectory("macros") + "RunAtStartup.ijm"` (`:51`), `getDirectory` answers `null` with no
+  Fiji install behind it, and **Java concatenates a null reference into the string `"null"`** —
+  so the path becomes a bare relative filename and lands wherever the JVM was started. Two rules.
+  A pre-flight of any row that writes is worth a `git status` afterwards, because the litter has a
+  plausible-looking name and no ticket owns it. And the same arithmetic is why a stray
+  `IJ_Prefs.txt` at the repo root would capture every instrument run from there: on this rung
+  `null` is a directory.
 
 - **A mutation pass can take this desktop down, and 128 GB does not save you**
   ([#93](https://github.com/aseeber/PyFiji/issues/93)). Two crashes, same cause: the

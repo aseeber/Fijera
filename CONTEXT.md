@@ -4350,3 +4350,44 @@ Three things generalise.
 
 `tools/image_census.js`'s header holds the six terms and the arm each was measured in;
 `docs/wayfinder/the-image-census.md` is the record of the two premises the measurement refused.
+
+**One hundred and twentieth: before writing a restore, look for the one the subject already has
+— a serialiser usually has a matching loader, and the loader is the restore.**
+[#174](https://github.com/aseeber/PyFiji/issues/174). Seven rows of the effect reference write a
+Java static or a preference key nothing watches, and the hundred-and-nineteenth caution asks what
+puts each one back. For 41 of the fields the answer was already in ij1: `Prefs.saveOptions` packs
+them into two integers and **`Prefs.loadOptions()` unpacks them from the very table `reset()`'s
+`restorePrefs()` already restores.** One reflective call, package-private, no arguments — and
+it cannot drift from the saver, because it is the same class's other half. The alternative was 41
+hand-written field writes, which is 41 chances to miss one and no way to notice.
+
+Three things generalise, and the second is the one that costs a launch to learn.
+
+* **Look for the loader before writing the restore.** A class that can serialise its state can
+  usually rebuild it, and the rebuild is the restore. Grep for the counterpart of whatever you
+  found the writer in, and prefer it even when it does more than you need: the subject's own code
+  cannot fall out of step with the subject.
+* **Then diff the loader against the saver, because they disagree.** `ij.macro.Functions` holds
+  the macro language's own `saveSettings()`/`restoreSettings()` pair — the closest thing to an
+  authoritative list of the statics ij1 thinks a caller must be able to put back — and it
+  reaches **7 of the 15** products these seven rows have and **9 of the 41** booleans. Worse,
+  `saveSettings()` captures two fields, `Prefs.requireControlKey` and `Prefs.pointAutoMeasure`,
+  that `restoreSettings()` never writes back, and one of the two is a field these rows write. A
+  pair is not a proof of coverage: the two halves are two lists, and they have to be diffed.
+* **And prove the restore in the same launch that measured the leak.** The instrument drives a
+  `<no command>` control before the walk, a `<reset only>` sentinel after it — 5 terms of 10
+  leak in the reference's arm and 8 in the other — and then a `<reset+restore>` row, which is
+  the repair applied and re-read. Every term back at the control's reading, four launches out of
+  four. A restore asserted in prose is a prediction; a restore with its own row is a measurement.
+
+**One term refused all of that, and its shape is worth a name of its own: something puts
+`IJ.debugMode` back that is neither the row nor the reset.** It survives one reset and is false by
+the next row's before-value, while `IJ.hideProcessStackDialog` — set by the same method of the
+same row — is not. The only writer in the v1.54p tree is `IJ.setDebugMode`, its three live
+callers are named in the census, and which one ran is not measured and not guessed at. A column
+that steps for a reason no row owns and un-steps for a reason no reset owns is worse than a leak,
+because a leak at least stays put.
+
+`tools/options_census.js`'s header holds the ten terms and the two arms;
+`docs/wayfinder/the-options-census.md` is the record of the digest the ticket proposed and why it
+reaches one row of the seven.
