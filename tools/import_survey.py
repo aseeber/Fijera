@@ -17,8 +17,8 @@ WHAT `--check` ADDS OVER THE TEST SUITE
 the thing you run *while* changing the import, because it prints the whole table side by
 side instead of stopping at the first mismatch. Four panes:
 
-  menu      the 53 rows, ij1's twelve against `IJ_Props.txt` and Fiji's 41 against
-            nothing, so "Fiji injected this row" stays a subtraction
+  menu      ij1's twelve against `IJ_Props.txt`, and Fiji's 41 counted rather than
+            shown, so "Fiji injected this row" stays a subtraction
   filter    eleven filter cases, with the legacy fall-through that is the finding
   labels    the label chain link by link, quoted and with lengths, because a `""`, a
             `None` and a dropped column print identically
@@ -26,6 +26,43 @@ side instead of stopping at the first mismatch. Four panes:
             separates the two ways of reaching seventeen slices
 
 `--pane` limits it. Exit status is 0 when every comparable row agrees.
+
+ONE PREDICATE FOR BUILT-OR-REFUSED, AND THE FLOOR FOR THE ROW COUNT
+==================================================================
+Both halves of `pane_menu` were wrong at once, for different reasons and on different
+dates, and nothing in the suite runs this tool so neither was seen for three weeks
+([#168](https://github.com/aseeber/PyFiji/issues/168)).
+
+The split was hand-rolled here as `COMMANDS[label][0] is not NotBuilt`, so a row refusing
+with `NeedsMechanism` counted as **built** — [#141](https://github.com/aseeber/PyFiji/issues/141)'s
+finding recurring in a second tool. It calls `command_survey.is_built` now, which is not
+housekeeping: `URL...` is answered by that function's **per-arm** rung
+(`url_opener.BUILT_LABELS`, `url_opener` registering 38 labels through two doors), so a
+local class-level predicate agrees on one of these twelve by coincidence rather than by
+asking the right question -- and would call a `url_opener` arm built the day one is
+registered before it is built.
+
+The two expectations it compared against were **progress figures typed into a fidelity
+instrument**, which go stale when the work lands rather than when something breaks:
+`URL...` was built by #56 and never added to them, and #147 moved `Results... ` and
+`Table... ` onto `NeedsMechanism`. So the partition of the twelve is **printed here and
+asserted nowhere** — `CONTEXT.md`'s thirty-second caution, applied to a tool instead of a
+paragraph. What is asserted is what the reference can adjudicate.
+
+`row count` compared the live menu against all 53 and went red at **#68**, on 2026-07-30:
+before it, `menus.submenu_items` read a hand-listed `FIJI_SUBMENU_ITEMS` holding all 53
+rows, and `add_menu_bar` builds the **vendored floor** instead — ij1's twelve (ADR 0017
+§4), with the 41 arriving from an install. So the comparison is against the reference's
+first twelve, and that they are a contiguous prefix is now asserted rather than assumed,
+which is the guard `tests/fiji_rows.py` states and this tool never did.
+
+**The 53-row form was the weaker check, not the stronger one.** `tests/fiji_rows.install`
+replays those 41 rows out of the very file they are then compared against, so 41 of the 53
+comparisons are the reference against itself and only the twelve ever compared PyFiji to
+Fiji. `tests/test_import_sequence.py` owns the replayed form, which is where
+[#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will land; a tool importing a
+helper out of `tests/` would invert the direction those two trees depend in, and the
+replayed form is the weaker check in any case.
 
 THE ONE ROW THAT CANNOT BE REPLAYED, AND WHY IT IS STILL CHECKED
 ==============================================================
@@ -111,12 +148,29 @@ class Report:
 
 def pane_menu(report):
     from pyfiji.ij1 import executer, menus
-    from pyfiji.ij1.executer import NotBuilt
 
-    print("\n== menu: File > Import, 53 rows ==")
+    # The sibling tool's predicate rather than one of ours -- see the module docstring.
+    # Imported here and not at the top because it pulls in numpy and `run_order_tiers`,
+    # and because it reads `sys.argv` for `--ijpath` at import time: an option this tool
+    # does not have, and must not grow one that means something else.
+    import command_survey
+
+    print("\n== menu: File > Import, ij1's twelve of Fiji's 53 ==")
     measured = read_tsv("import-menu.tsv")
+
+    # ij1's twelve carry a props value and can be refused by class; Fiji's 41 carry
+    # none, so nothing in ij1 names them and they are registered against nothing.
+    ij1_rows = [r for r in measured if r["props_value"]]
+    fiji_rows = [r for r in measured if not r["props_value"]]
+
+    # And they are a contiguous *prefix*, which is the whole of why a bare checkout's
+    # twelve are comparable to Fiji's first twelve at all. `tests/fiji_rows.py` calls the
+    # same fact "a guard, not an offset"; this pane compared against 53 without it.
+    report.row("ij1's rows are the first twelve",
+               measured[:len(ij1_rows)] == ij1_rows, True)
+
     want = []
-    for row in measured:
+    for row in ij1_rows:
         if row["kind"] == "separator":
             want.append("-")
         elif row["kind"] == "submenu":
@@ -129,23 +183,36 @@ def pane_menu(report):
         if g != w:
             report.row(f"row {i}", g, w)
     if got == want:
-        print(f"  ok    all {len(want)} rows identical, in order")
+        print(f"  ok    all {len(want)} vendored rows identical, in order")
 
-    # ij1's twelve carry a props value and can be refused by class; Fiji's 41 carry
-    # none, so nothing in ij1 names them and they are registered against nothing.
-    ij1_rows = [r for r in measured if r["props_value"]]
-    fiji_rows = [r for r in measured if not r["props_value"]]
     report.row("rows IJ_Props.txt names", len(ij1_rows), 12)
     report.row("rows only Fiji names", len(fiji_rows), 41)
-    built = [r["label"] for r in ij1_rows if r["label"] in executer.COMMANDS
-             and executer.COMMANDS[r["label"]][0] is not NotBuilt]
-    refused = [r["label"] for r in ij1_rows
-               if executer.COMMANDS.get(r["label"], (None,))[0] is NotBuilt]
-    unregistered = [r["label"] for r in fiji_rows
-                    if r["kind"] == "item" and r["label"] in executer.COMMANDS]
-    report.row("built", built, ["Image Sequence..."])
-    report.row("refused by ij1 class", len(refused), 11)
-    report.row("Fiji rows registered", unregistered, [])
+
+    # How each of the twelve answers a click. `runs` is `is_built`, which asks the class
+    # and then the module's `BUILT_LABELS`; everything else is the refusal's own class
+    # name, so `NeedsMechanism` reads as itself instead of as built.
+    answer = {}
+    for row in ij1_rows:
+        entry = executer.COMMANDS.get(row["label"])
+        if entry is None:
+            answer[row["label"]] = "unregistered"
+        elif command_survey.is_built(entry[0], row["label"]):
+            answer[row["label"]] = "runs"
+        else:
+            answer[row["label"]] = entry[0].__name__
+    kinds = ("runs",) + command_survey.REFUSALS
+    report.row("the twelve, every one answered",
+               sorted(l for l, a in answer.items() if a not in kinds), [])
+    for kind in kinds:
+        labels = [l for l, a in answer.items() if a == kind]
+        if labels:
+            report.note(f"{kind:<15}{len(labels):>3}  "
+                        + " ".join(repr(l) for l in labels))
+    report.note("printed, not asserted: a build ticket moves these and breaks nothing")
+
+    registered = [r["label"] for r in fiji_rows
+                  if r["kind"] == "item" and r["label"] in executer.COMMANDS]
+    report.row("Fiji rows registered", registered, [])
 
 
 def pane_filter(report):

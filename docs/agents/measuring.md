@@ -1338,6 +1338,40 @@ Three things that shaped it, and the first is the one worth carrying to the next
   in a diff. One of the three defects the ticket named lands in that pane and in no gate,
   which the tool says out loud rather than rounding up to a pass.
 
+### Built-versus-refused has one predicate, and progress is not an expected value (#168)
+
+**`command_survey.is_built(factory, label)` is the only test for "does a click on this label
+run something".** Exactly two tools have ever split the registry that way and the second
+hand-rolled it as `COMMANDS[label][0] is not NotBuilt`, so a row refusing with
+`NeedsMechanism` counted as built — [#141](https://github.com/aseeber/PyFiji/issues/141)'s
+finding, fixed in the first tool and left standing in the second for two tickets. The class
+is not enough and has not been since #141: `is_built` asks the class and *then* the module's
+`BUILT_LABELS`, and that second rung is the one that answers for one of `File ▸ Import`'s
+twelve (`URL...`, `url_opener` registering 38 labels through two doors). It agrees with the
+class-level answer today by coincidence — the day an arm is registered before it is built,
+the class-level half calls it built — so a hand-rolled version is not a simpler form of the
+test but a different question with the same answer.
+
+**And do not type a progress figure into an instrument.** Two of that tool's three
+mismatches were `built == ["Image Sequence..."]` and `refused == 11` — correct when #41 wrote
+them, falsified by rows *landing* rather than by anything breaking. The reference is a
+measurement of Fiji, and Fiji has no opinion about how much of PyFiji is built, so those were
+the one claim in the pane that nothing on the other side of the comparison could settle. Ask
+*whose answer is this?* before an expected value goes in; print what a build ticket is
+supposed to move. `CONTEXT.md`'s hundred-and-fourteenth caution, which also carries the
+third mismatch — a comparison against 53 rows where 41 of them were replayed out of the file
+they were compared against, so losing them looked like a regression and was not.
+
+**The reason it stayed red for three weeks is worth its own habit: nothing enumerates the
+instruments.** Measured while resolving #168 — **31** of `tools/*.py` take a `--check`; 28
+answer a bare one and all 28 are green, the other three refusing for a stated reason (a
+required `--ijpath`, a required `--specimens`, an `h5py` the venv has not got); and exactly
+**five** of the 31 had their `--check` driven from the suite (`command_effects_join`,
+`empty_cells`, `launch_forms`, `menutree`, `outside_jvm`), with a sixth test asserting that
+the *string* `--check` occurs in a hook's source, which is not a run. That sweep is a scratch script and not a standing
+check, so when a tool's `--check` matters to a ticket, run it — and if you add one, give it a
+test that runs it, or it can only ever be green on the day somebody types its name.
+
 ## Claims about ij1's shape, and why a count in prose is not one of them
 
 **A number written about ij1 has no oracle inside this repository**, and
