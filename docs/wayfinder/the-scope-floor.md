@@ -232,4 +232,10 @@ process-wide record's coverage is a **suite-order** property, so the fast gate c
   `URL...` — genuinely built — was never added to the expectation. That is
   [#141](https://github.com/aseeber/PyFiji/issues/141)'s finding recurring in a second tool:
   `command_survey.is_built` is the predicate that answers this, and this tool does not call it.
-  Filed separately.
+  Filed separately, and **resolved by [#168](https://github.com/aseeber/PyFiji/issues/168),
+  which found this diagnosis right about two of the three mismatches and wrong about the
+  third**: `row count` compared PyFiji's live menu against Fiji's 53 rows and had been red
+  since **#68**, three weeks earlier, when `add_menu_bar` began building the vendored floor
+  instead of reading a hand-listed table of all 53. Two failures, two causes, and the older
+  one had been red long enough to read as normal. `CONTEXT.md`'s hundred-and-fourteenth
+  caution.

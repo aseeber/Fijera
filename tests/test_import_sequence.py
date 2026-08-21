@@ -149,6 +149,68 @@ def test_the_forty_one_fiji_rows_have_no_props_value_at_all():
     assert sum(row["kind"] == "submenu" for row in injected) == 1
 
 
+def test_the_survey_tools_menu_pane_is_green_and_the_suite_is_what_runs_it(capsys):
+    """`tools/import_survey.py --check --pane menu`, driven from here because nothing did.
+
+    It was red for three weeks and its three mismatches had two different causes
+    ([#168](https://github.com/aseeber/PyFiji/issues/168)). Two were **progress figures
+    typed into a fidelity instrument**, so they went stale as the work landed rather than
+    when anything broke: `URL...` was built by #56 and never added to the expectation, and
+    #147 moved `Results... ` and `Table... ` onto `NeedsMechanism` where a hand-rolled
+    `is not NotBuilt` counted them as built. The third is older — `row count` compared the
+    live menu against Fiji's 53 from **#68** on, the commit where `add_menu_bar` began
+    building the vendored floor instead of reading a hand-listed table of all 53.
+
+    None of that was visible to the suite, because no test ran the tool. This is that
+    test, and it is the `menu` pane only: the other three need the team's folder, and the
+    whole point of this one is that a bare checkout can run it.
+
+    It asserts no count. The tool prints the built/refused partition and asserts none of
+    it either — a build ticket is supposed to move those numbers, and a number a build
+    ticket moves does not belong in a gate.
+    """
+    import import_survey
+
+    assert import_survey.main(["--check", "--pane", "menu"]) == 0
+    out = capsys.readouterr().out
+    assert "all 12 vendored rows identical, in order" in out
+    assert "printed, not asserted" in out
+
+
+def test_the_built_refused_split_has_one_home_and_the_tool_does_not_reimplement_it():
+    """`pane_menu` asks `command_survey.is_built` and names no refusal class itself.
+
+    Read off the **AST** and not the text, because the tool's docstring has to *quote* the
+    predicate it removed in order to explain it — the same reason
+    `docs/agents/issue-tracker.md` spells a damaged byte sequence by codepoint rather than
+    writing it out: a document about a defect must not contain the defect where something
+    sweeping for it can see it.
+
+    The ratchet is on the second tool rather than the first because
+    [#141](https://github.com/aseeber/PyFiji/issues/141) fixed `command_survey` and left
+    this one standing, and because a class-level test only agrees about one of these twelve
+    by coincidence: `URL...` is answered by `is_built`'s per-arm rung, `url_opener` declaring
+    `BUILT_LABELS` because it registers 38 labels through two doors, so the day an arm is
+    registered before it is built the class-level half calls it built.
+    """
+    import ast
+
+    tools = pathlib.Path(__file__).resolve().parent.parent / "tools"
+    source = (tools / "import_survey.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(source))
+              if isinstance(n, ast.FunctionDef) and n.name == "pane_menu")
+    named = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
+    assert not named & {"NotBuilt", "NeedsMechanism", "NotIj1", "NoFaithfulForm"}, (
+        "pane_menu names a refusal class again; the split belongs to "
+        "command_survey.is_built")
+    reached = {ast.unparse(n) for n in ast.walk(fn)
+               if isinstance(n, (ast.Call, ast.Attribute))}
+    assert "command_survey.is_built(entry[0], row['label'])" in reached
+    # And the *vocabulary* has one home too, or a fifth refusal class would be invisible
+    # here while `command_survey` counted it.
+    assert "command_survey.REFUSALS" in reached
+
+
 # ---------------------------------------------------------------------------
 # getFilteredList — the arm that is not an else
 # ---------------------------------------------------------------------------

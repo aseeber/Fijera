@@ -4087,3 +4087,58 @@ Three things generalise.
 
 `docs/wayfinder/the-message-box.md`, `docs/wayfinder/message-box.tsv`, ADR 0014's #167
 addendum.
+
+**One hundred and fourteenth: an assertion whose expected value the work is *supposed* to
+change goes red when the work succeeds — so assert what the reference can adjudicate and
+print the rest.**
+[#168](https://github.com/aseeber/PyFiji/issues/168). `tools/import_survey.py --check` had
+three mismatches and two were **progress figures typed into a fidelity instrument**:
+`built == ["Image Sequence..."]` and `refused == 11`, both true when #41 wrote them and both
+falsified by rows *landing* — `URL...` by #56, and `Results... ` and `Table... ` by #147
+moving them onto `NeedsMechanism`. Nothing broke on either day. A check of that shape has
+the worst failure mode available to a check: it fires on success, so the first reading of a
+red run is *"the expectation is stale again"* — and twice, that reading was right. The
+partition is printed now and asserted nowhere; what is asserted is the twelve rows and
+their order against the measurement, which no build ticket can move.
+
+**The third mismatch had a different cause and a much older date, and that is the half worth
+carrying.** `row count` compared PyFiji's live `File ▸ Import` against Fiji's 53 rows and
+went red at **#68**, three weeks earlier, when `add_menu_bar` began building the vendored
+floor (ADR 0017 §4) instead of reading a hand-listed table that held all 53. The ticket read
+three failures as one cause and named the two recent ones; the oldest had been red long
+enough that its redness *was* the normal state.
+
+Four things generalise.
+
+* **A gate's expected values must be things its reference can adjudicate.** This one's
+  reference is a measurement of Fiji, and Fiji has no opinion about how much of PyFiji is
+  built — so the built/refused split was the one claim in the pane that nothing on the other
+  side of the comparison could settle. That is the test to apply before typing an expected
+  value into an instrument: *whose answer is this?*
+* **A comparison whose two sides come from one file is not a comparison.** The 53-row form
+  looked like the stronger check and was the weaker one: `tests/fiji_rows.install` replays
+  Fiji's 41 rows out of the very file they are then compared against, so 41 of those 53
+  comparisons were the reference against itself and only ij1's twelve — which come from a
+  vendored `IJ_Props.txt` through `addSubMenu`'s own loop — ever compared PyFiji to Fiji.
+  Losing 41 vacuous comparisons and keeping 12 real ones reads as a regression in every
+  count anybody would print.
+* **The class is not the predicate, and one predicate has one home.** `command_survey.is_built`
+  asks the class and *then* the module's `BUILT_LABELS`, which is #141's finding; the second
+  rung is the one that answers for one of these twelve — `URL...`, because `url_opener`
+  registers 38 labels through two doors — and it agrees with the class-level answer today by
+  coincidence: the day a `url_opener` arm is registered before it is built, a hand-rolled
+  class-level half calls it built. A tool that hand-rolls that half is not a simpler version
+  of the test, it is a different question that currently has the same answer. Exactly two tools have ever split
+  the registry this way and both call the one function now.
+* **An instrument is only a check if something runs it** — the sixty-ninth caution one level
+  up, applied to the instruments rather than to their controls. **31** of `tools/*.py` take
+  a `--check`; 28 answer a bare one and all 28 are green today, the other three refusing for
+  a stated reason (a required `--ijpath`, a required `--specimens`, an `h5py` the venv has
+  not got). And of the 31, exactly **five** had their `--check` driven from the suite before
+  this ticket — `command_effects_join`, `empty_cells`, `launch_forms`, `menutree`,
+  `outside_jvm` — while a sixth test asserts the *string* `--check` occurs in a hook's
+  source, which is not a run. The population is derived nowhere, which is how three weeks
+  passed unread. `tests/test_import_sequence.py` runs this one now, and the sweep that
+  produced those figures is a scratch script rather than a standing check.
+
+`docs/agents/measuring.md`'s *Claims about PyFiji's own refusals*.
