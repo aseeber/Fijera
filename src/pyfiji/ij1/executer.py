@@ -1217,6 +1217,17 @@ FIJI_SAMPLE_ROWS = {
 #:   command is a table in the wrong file, and one name per module is what makes that visible
 #:   at a glance instead of once per row.
 #: * `MENU_GAPS` is `label -> mechanism`, and takes no class at all — see `MECHANISM_GAPS`.
+#:   **The value stays one field, ruled by
+#:   [#171](https://github.com/aseeber/PyFiji/issues/171)**, which asked whether it should
+#:   carry a mechanism a tool can read beside the ruling a human reads. Twelve of the
+#:   seventeen entries have no class as their mechanism at all — a modal message box, a
+#:   system property, a non-image top-level window, a *system* `ResultsTable`, an editor
+#:   window, a toolbar's macro-tool slots — so the second half would be empty for most
+#:   rows and, filled, would name the **caller**, which is the class-as-answer #147
+#:   removed. Three of the values are derived from `ij._UNBUILT_ARMS` rather than
+#:   authored, and the value is what `NeedsMechanism` prints, so a pair would split a
+#:   field that has a reader. The measurement for each refused shape is in
+#:   `tools/claim_audit.py`'s docstring.
 #:
 #: **And one name the walk does not read, required of some modules anyway**: a module whose
 #: `MENU_ROWS` holds more than one label must also declare `BUILT_LABELS`, the subset of them a

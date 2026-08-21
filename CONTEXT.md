@@ -4223,3 +4223,39 @@ Three things generalise, and the third is what it actually cost.
 
 `docs/agents/measuring.md`'s *A sweep that asserts an absence owes a count of what it read*,
 ADR 0017's #170 correction, `tools/install_drift.py`'s *what this cannot see*.
+
+**One hundred and seventeenth: a rule with two branches gets its guards added to the branch
+somebody is working in — and a missing guard produces findings, which is the direction that
+looks like the check working.**
+[#171](https://github.com/aseeber/PyFiji/issues/171). `tools/claim_audit.py` gates two verbs:
+`CLAIM` (*"waits on"*, *"refuses at"*) was the original rule, and #153 added `WANT` (*"wants"*,
+*"needs"*) after measuring that the second is how this repo actually writes a refusal. Reading
+that verb's residue by hand bought two guards — exempt a claim standing under its own
+correction, and exempt a claim whose row a live refusal table already carries — and **both
+went on the verb being widened and neither on the verb already there.** So the older branch kept
+judging the two shapes the newer one had learned to excuse, for a ticket, and the ticket that
+found it was chartered to ask a different question entirely: whether `MENU_GAPS` should carry a
+machine-readable mechanism beside its human-readable ruling.
+
+Three things generalise.
+
+* **A missing guard is invisible because it fails toward output.** The hundred-and-sixteenth
+  caution's parse broke and found nothing, and an absence reads as a measurement; this is the
+  same invisibility in the opposite direction — an ungated branch finds *more*, and a check
+  producing findings is what a working check looks like. Neither shape is caught by asking
+  whether the tool ran.
+* **A guard's argument is about the sentence, not about the verb that introduced it.**
+  *"A correction quotes the sentence it retires"* is true of every verb this repo writes a
+  refusal with, because it is a fact about ADR 0007's strike idiom, not about the word before
+  the backtick. When a guard's reason is stated at the level of the rule, the branch it lands on
+  is an accident of who was editing. So the two loops became one over both verbs, and the single
+  clause they still differ in is the one whose argument *is* per verb.
+* **Price the hole before redesigning the artifact.** All three shapes that ticket offered were
+  priced against a hole read off the sixteen prose rulings, which name a dozen classes. Asking
+  `transcribes` says **two**, one of which is a different caution's shape, and **zero** sites in
+  the tree name either — `claim_audit.owed_by_a_prose_ruling()` is the derivation and `report`
+  prints it. A declaration protocol was being weighed against a population nobody had counted.
+
+`tools/claim_audit.py`'s *#171* section holds the measurement for each refused shape;
+`docs/wayfinder/the-claim-and-the-row.md` is the record of the ticket that left the guards
+behind.

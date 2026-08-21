@@ -134,6 +134,15 @@ The other residue is counted and named in `claim_audit`'s docstring: **25 sites 
 class (4), standing under its own correction (3), wrong subject (2), an instance rather than a
 mechanism (1), a wrapped sentence boundary (2).
 
+> **CORRECTED BY [#171](https://github.com/aseeber/PyFiji/issues/171): both guards below went
+> on the verb this ticket widened and neither on the verb already there.** `WANT` got
+> `corrected_above` and the row gate; `CLAIM` — *"waits on"*, *"refuses at"* — got neither, so
+> for a ticket the identical sentence was exempt at one verb and a finding at the other.
+> `audit` is one loop over both now, differing in the single clause whose argument is per verb:
+> `WANT` requires a row, `CLAIM` judges the class alone. That is `CONTEXT.md`'s
+> hundred-and-seventeenth caution, and it is this section and §3 read as a rule rather than as
+> one verb's residue.
+
 ## 7. Two things the tool learned about its own reading
 
 **A `def` that only raises is not a transcription.** `auto_thresholder.get_threshold` exists
@@ -174,3 +183,13 @@ be destroyed.**
 * **The gate is per row, so a claim about a mechanism with no row is invisible.** Six of the
   twenty residue sites are that shape and every one was correct, so nothing is owed today —
   but the population that could hide a defect there is not bounded by anything here.
+
+  > **BOUNDED BY [#171](https://github.com/aseeber/PyFiji/issues/171), and the bound is two.**
+  > That ticket asked whether `MENU_GAPS` should carry a machine-readable mechanism beside its
+  > ruling, and the answer turned on this bullet: of the 28 identifier-shaped tokens inside the
+  > sixteen prose rulings, exactly **two** resolve to something `transcribes` answers yes for,
+  > and **zero** sites in the tree name either. `claim_audit.owed_by_a_prose_ruling()` is the
+  > derivation and `report` prints it even at zero, so the population is bounded by a `len()`
+  > rather than by a sentence. The other 26 are English words a menu path capitalised
+  > (`Folder`, `Show`, `Image`) or classes this project has not transcribed — which is also why
+  > parsing the rulings was refused: all 28 would land in an *exemption* set.

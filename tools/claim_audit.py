@@ -164,6 +164,73 @@ population it counted over, and that is the half nobody writes down.** No rule p
 can read a denominator out of English, and a rule that could would still need to be told
 which set the sentence meant.
 
+#171: THE HOLE WAS NOT IN THE PROSE, AND THE GUARD WAS ON ONE VERB
+=================================================================
+[#171](https://github.com/aseeber/PyFiji/issues/171) asked whether `MENU_GAPS` should carry a
+mechanism a tool can read *beside* the ruling a human reads, because #147 made sixteen of its
+seventeen values sentences and nothing can read a class out of a sentence. It offered three
+shapes and asked for the choice to be argued here. **The answer is a fourth one, and finding
+it took measuring the hole rather than the table.**
+
+**The hole is one class wide.** Of the 28 identifier-shaped tokens inside those sixteen
+rulings, exactly two resolve to something `transcribes` answers yes for — and one of those,
+IJ.getDirectory, is the class/arm gap #153 already ruled on: sharpen the sentence, not the
+rule. So the population is `owed_by_a_prose_ruling()`, and over this tree it is **one** target
+on four rows, with **zero** sites in the tree naming it. A redesign of the declaration protocol
+was being priced against a hole nothing was falling into.
+
+**And the specimen fails for a different reason than the ticket gives.** A sentence of the
+shape *"<row> refuses at <the class its ruling owes>"* was reported, and not because the ruling
+is prose: because #153 wired the row gate to `WANT` and left `CLAIM` — the rule that was
+already here — with neither the row gate nor `corrected_above`. Measured: that sentence's row
+is found by `rows_in_view`'s `label` source and is in `gapped_rows()`, so **the oracle that
+exempts it has existed since #153 and was reachable from one verb only.**
+
+So `audit` is now **one loop over both verbs**, differing in a single clause: `WANT` requires a
+row and `CLAIM` does not. That asymmetry is the one #153 argued for and it stays — both of
+#96's founding specimens name a class and no row, so requiring one on `CLAIM` would silence
+the two findings this tool was built for, which `tests/test_claim_audit.py` measures rather
+than this paragraph asserting. What `CLAIM` gains is the **exemption** half of each guard: a
+claim whose row a live table already carries, and a claim standing under its own correction.
+**Three sites over this tree gain the exemption and all three are true** — `writer.py`'s
+`Tiff...` sentence and two specimen strings in this file's test, which is worth spelling out
+rather than counting: the live population is small because `MECHANISM_GAPS` is small, not
+because the shape is rare.
+
+**The general shape, because it is cheaper than the ticket that found it.** A rule with two
+branches gets its guards added to the branch somebody is working in. #153 widened the verb,
+measured the residue *on the widened verb*, and both guards that residue bought went on that
+verb alone — so the older, narrower branch kept judging the two shapes the newer one had
+learned to excuse, and nothing said so, because a guard that is missing produces findings and
+findings look like the check working.
+
+WHY NOT THE OTHER THREE, AND EACH REFUSAL IS A MEASUREMENT
+----------------------------------------------------------
+**Parse the ruling.** A regex over those sixteen values pulls out 28 tokens. Eight are
+ordinary English words that are **menu-path segments** — File, Folder, Image, Show, Search,
+Script, Text, Editor — and two of those eight are also real ij1 class names, so the noise is
+not distinguishable from the signal by shape. Two more, IJ and SimpleCommands, come out of the
+`(SimpleCommands.java:131-134)` citations that are what make a ruling checkable by a reader.
+All 28 land in an **exemption** set, which is the direction where junk silences a finding —
+`live_mechanisms`' own last-dot-split defect, one layer up and eight times larger. The citation
+that makes a ruling legible to a human is exactly what makes it unparseable, and both halves
+of that sentence were #147's finding.
+
+**Structure `MENU_GAPS` as a pair.** Twelve of the seventeen rulings have no class as their
+mechanism at all: a modal message box (#194), a system property, a non-image top-level window,
+a *system* ResultsTable and its window, an editor window, a toolbar's macro-tool slots. The
+machine-readable half would be empty for most rows and, filled, would name the **caller** —
+IJ.showMessage for the message box — exempting a class PyFiji has wholly transcribed. That is
+the class-as-answer #147 removed, arriving back through a field. Two further reasons it is the
+wrong artifact: three of the values are *derived* from `ij._UNBUILT_ARMS` rather than authored,
+so a second half would be a second authorship of a sentence that has an owner; and the value
+is **user-visible** — `NeedsMechanism` prints it, and `tests/test_menus.py` pins it to a bare
+noun phrase for that reason — so a pair splits a field that has a reader.
+
+**Leave it.** Defensible on population and it answers the question by declining it, with one
+clause available. What it would have kept whole is `report`'s fourth silence, which is the
+residue this ticket does leave: a claim naming only the class, in a file with no rows in view.
+
 WHAT THIS CANNOT SEE, SAID OUT LOUD
 ===================================
 **One of #96's three false statements does not land in the gate**, and it is not a gap that
@@ -380,9 +447,11 @@ class Site:
 class Finding(Site):
     """A sentence the tree contradicts. `module` is the file that makes it false.
 
-    `rows` and `via` are empty for a `CLAIM` finding, where the class alone settles it, and
-    filled for a `WANT` finding, where the row does — so the report can say *which* row and
-    *which* convention identified it, and a reader can disagree with that step on its own.
+    `rows` and `via` are filled whenever `rows_in_view` found a row, which since #171 is
+    both verbs — so the report can say *which* row and *which* convention identified it, and a
+    reader can disagree with that step on its own. They are empty for the shape that is the
+    residue rather than the exception: a claim naming only the class, which `CLAIM` still
+    judges on the class alone and `WANT` does not judge at all.
     """
     target: str
     module: str
@@ -527,14 +596,19 @@ def live_mechanisms() -> set[str]:
     into an *exemption* set — the direction where junk silences a finding rather than raising
     one. A dotted class name has no space and a sentence does, so this needs no parsing.
 
-    It does **not** make the class names inside those sentences exempt, and that is a live
-    hole rather than a limitation: a true *"refuses at ResultsTable"* is still reported (the
-    backticks are dropped here on purpose — with them this paragraph is its own fourth
-    finding, which is the note at `_DEFER` holding again),
-    because `MECHANISM_GAPS`' value is prose and nothing can read a class out of prose
-    without guessing. The row gate covers it for a claim that names a row.
-    [#171](https://github.com/aseeber/PyFiji/issues/171) owns the question, which is whether
-    `MENU_GAPS` should carry a mechanism *and* a sentence rather than a sentence alone.
+    It does **not** make the class names inside those sentences exempt, and
+    [#171](https://github.com/aseeber/PyFiji/issues/171) refused every way of making it: a
+    regex over the values puts eight menu-path words and two citation tokens into an
+    *exemption* set, and a second machine-readable field would be empty for twelve of the
+    seventeen rulings and would name the caller for the rest. The docstring section above
+    holds both measurements. What that ticket found instead is that the exempting oracle was
+    already built and wired to one verb, so `audit` reaches it from both now — a true
+    *"<row> refuses at <the class its ruling owes>"* stands on the **row**, and the class names
+    inside a sentence stay unreadable because that is what they are. The residue is
+    `owed_by_a_prose_ruling()`, which is one target over this tree and is printed by `report`
+    rather than written down here. (ResultsTable is spelled without backticks throughout this
+    file on purpose — with them these paragraphs are their own findings, which is the note at
+    `_DEFER` holding again.)
     """
     # Imported here and not at module scope: the path has to be set up first, and a
     # tool that fails to load because the package does not import is a tool that cannot
@@ -551,6 +625,47 @@ def live_mechanisms() -> set[str]:
             if " " not in mechanism:
                 live.add(mechanism.rsplit(".", 1)[-1])
     return live
+
+
+#: Identifier-shaped, in a `MECHANISM_GAPS` value that is a sentence. Deliberately loose —
+#: it is the regex #171 refused, kept because refusing it is a measurement and a measurement
+#: needs an instrument. Nothing gates on what this matches; `owed_by_a_prose_ruling` filters
+#: it down to what `transcribes` answers for, and that is what the residue is.
+PROSE_IDENT = re.compile(r"\b((?:[a-z][A-Za-z0-9_]*\.)*[A-Z][A-Za-z0-9_]*"
+                         r"(?:\.[a-z][A-Za-z0-9_]*)?)\b")
+
+
+@functools.lru_cache(maxsize=1)
+def owed_by_a_prose_ruling() -> frozenset[str]:
+    """The residue #171 leaves: classes a prose ruling owes and this file cannot see.
+
+    A `MECHANISM_GAPS` value that is a sentence names, somewhere inside it, the thing the row
+    is short of. `live_mechanisms` cannot lift it out — see its own note, and the docstring
+    section above for why every way of lifting it was refused. So a claim naming one of these
+    and **no row** is judged on the class alone and reported, which is the shape #171 chose to
+    leave rather than to guess at.
+
+    **This is the count, not a sentence about the count**, which is #152's own prescription and
+    the reason this function exists at all: the hole was priced at twelve classes by reading the
+    rulings and is one by asking `transcribes`. Everything else those sentences name is either
+    not an ij1 class name (`PROSE_IDENT` will happily return the word `Folder`) or a class this
+    project has not transcribed, and neither can reach a finding.
+
+    `IJ.getDirectory` is the second member and is **not** this shape: it is the class/arm gap
+    #153 ruled on, where the fix is to sharpen the sentence to the arm. It is left in because
+    excluding it would need a rule that reads granularity out of English, which is the same
+    refusal one level down.
+    """
+    owed: set[str] = set()
+    for table in (_executer().MECHANISM_GAPS, _executer().OPEN_SAMPLES_GAPS):
+        for mechanism in table.values():
+            if " " not in mechanism:
+                continue
+            for name in PROSE_IDENT.findall(mechanism):
+                split = _split_target(name)
+                if split is not None and transcribes(*split):
+                    owed.add(name)
+    return frozenset(owed)
 
 
 @functools.lru_cache(maxsize=1)
@@ -786,53 +901,46 @@ def audit(paths: list[pathlib.Path] | None = None) -> Audit:
         checked += 1
 
         flat, owner = _joined(lines)
-        for match in CLAIM.finditer(flat):
-            lineno = owner[match.start()]
-            source = lines[lineno - 1]
-            # ADR 0014 evidence with a date on it. See the docstring's four false
-            # positives, and note the test that keeps prose in the same file swept.
-            if source.lstrip().startswith("|"):
-                continue
-            target = match.group(1)
-            if target in live:
-                continue
-            split = _split_target(target)
-            if split is None:
-                continue
-            cls, method = split
-            if not transcribes(cls, method):
-                continue
-            # Keyword arguments throughout: `Finding` and `Candidate` inherit their first
-            # three fields from `Site`, so positional construction reads correctly and is
-            # wrong — which is what the reintroduction tests caught when the base landed.
-            findings.append(Finding(path=path, lineno=lineno, line=source,
-                                    target=target, module=transcribed_classes()[cls]))
-
-        # The widened verb, gated on the row rather than on the class. Same two filters as
-        # above and then one more, which is the whole of #153's answer: the claim has to
-        # name a row, and a live refusal table has to be silent about that row.
-        for match in WANT.finditer(flat):
-            lineno = owner[match.start()]
-            source = lines[lineno - 1]
-            if source.lstrip().startswith("|"):
-                continue
-            target = match.group(1)
-            if target in live:
-                continue
-            split = _split_target(target)
-            if split is None:
-                continue
-            cls, method = split
-            if not transcribes(cls, method):
-                continue
-            if corrected_above(lines, lineno):
-                continue
-            rows, via = rows_in_view(path, lines, flat, match.start(), match.end(), lineno)
-            if not rows or rows & gapped_rows():
-                continue
-            findings.append(Finding(path=path, lineno=lineno, line=source, target=target,
-                                    module=transcribed_classes()[cls],
-                                    rows=tuple(sorted(rows)), via=via))
+        # **One funnel, and the single clause the two verbs differ in.** They were two loops
+        # until #171, and the difference between them was four clauses rather than one: #153
+        # widened the verb, measured the residue on the widened verb, and put both guards that
+        # residue bought on that verb alone. So the older branch kept judging a claim standing
+        # under its own correction and a claim whose row a live table carries — and a missing
+        # guard produces findings, which is the direction that looks like the check working.
+        # The clause that stays is #153's own precision argument: `WANT` judges nothing it
+        # cannot attach to a row, and `CLAIM` judges the class alone, because both of #96's
+        # founding specimens name a class and no row.
+        for pattern, needs_a_row in ((CLAIM, False), (WANT, True)):
+            for match in pattern.finditer(flat):
+                lineno = owner[match.start()]
+                source = lines[lineno - 1]
+                # ADR 0014 evidence with a date on it. See the docstring's four false
+                # positives, and note the test that keeps prose in the same file swept.
+                if source.lstrip().startswith("|"):
+                    continue
+                target = match.group(1)
+                if target in live:
+                    continue
+                split = _split_target(target)
+                if split is None:
+                    continue
+                cls, method = split
+                if not transcribes(cls, method):
+                    continue
+                if corrected_above(lines, lineno):
+                    continue
+                rows, via = rows_in_view(path, lines, flat, match.start(), match.end(),
+                                         lineno)
+                if rows & gapped_rows():
+                    continue
+                if needs_a_row and not rows:
+                    continue
+                # Keyword arguments throughout: `Finding` and `Candidate` inherit their first
+                # three fields from `Site`, so positional construction reads correctly and is
+                # wrong — which is what the reintroduction tests caught when the base landed.
+                findings.append(Finding(path=path, lineno=lineno, line=source, target=target,
+                                        module=transcribed_classes()[cls],
+                                        rows=tuple(sorted(rows)), via=via))
 
         for n, line in enumerate(lines, 1):
             for idiom, pattern in TRIAGE:
@@ -887,6 +995,15 @@ def report(result: Audit) -> str:
                "ticket and one to\n  a ticket closed this morning look identical to it. "
                "That is the trade, not an oversight —\n  the argument is in this file's "
                "docstring.")
+    # #171's residue, printed rather than written down, and printed even at zero: the whole
+    # ticket turned on this population being measured instead of read off the rulings, where
+    # it looked twelve times larger. Naming the members and not only the count, because the
+    # useful question when it moves is *which* class a ruling started owing.
+    owed = sorted(owed_by_a_prose_ruling())
+    out.append(f"  {len(owed)} class(es) a prose refusal ruling owes and this tool cannot "
+               f"lift out of the\n  sentence, so a claim naming one of them and no row is "
+               f"judged on the class alone:")
+    out.append(f"    {', '.join(owed) if owed else '(none)'}")
 
     if result.unread:
         out.append(f"  {len(result.unread)} file(s) matched a text suffix and would not "
