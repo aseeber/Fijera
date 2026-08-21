@@ -73,14 +73,14 @@ EXPECTED = {
 ALSO_IJ1 = ("Plugins > wrmtrck > Stack Deflicker",)
 
 #: The extensions SciJava's script service turns into a menu row, measured: every one of
-#: the 54 script rows has one of these and **`.txt` never appears** — 9 `.txt` files sit
+#: the 54 script **files** has one of these and **`.txt` never appears** — 9 `.txt` files sit
 #: in `plugins/` and none is a row, because `.txt` is a macro extension to ij1 and not a
 #: scripting language to SciJava.
 SCRIPT_EXTENSIONS = (".py", ".bsh", ".ijm", ".clj", ".js", ".rb", ".java")
 
 #: **The derivation.** A script row's menu path is its file's own path, from one of three
 #: roots, and this is measured rather than transcribed — SciJava's script service is not
-#: ij1 source. Fitted to all 54 rows and exact on every one:
+#: ij1 source. Fitted to all 54 files and exact on every one:
 #:
 #:   * `plugins/Scripts/<A>/<B>/<Name>.ext`  ->  `<A> > <B> > <label>`
 #:   * `plugins/<Dir>/<Name>.ext`            ->  `Plugins > <Dir> > <label>`
@@ -97,9 +97,68 @@ SCRIPT_EXTENSIONS = (".py", ".bsh", ".ijm", ".clj", ".js", ".rb", ".java")
 #:     and `downsample_.js` is `downsample `. ij1's `.trim()` would eat all three, and
 #:     that trailing space is why #69 reported those last two as *"on Fiji's bar nowhere"*.
 #:
-#: And the file's basename must contain `_`: all 54 do, and `plugins/JRuby/imagej.rb` —
+#: And the file's basename must contain `_`: all 54 files do, and `plugins/JRuby/imagej.rb` —
 #: the one non-`.txt` script file that is not a row — does not.
 DERIVATION = """plugins/Scripts/<path>, plugins/<path>, <jar>!/scripts/<path>"""
+
+
+#: **The language census, by FILE, with the row count printed beside it so neither figure can
+#: be quoted as the other** ([#169](https://github.com/aseeber/PyFiji/issues/169)). One file is
+#: one interpreter's work, so a *language* count answers "what mechanisms are owed" and belongs
+#: on files; the row count answers "how many rows a user can click" and belongs on rows. They
+#: differ by exactly two, and only on `.rb`: `Examples/Plasma_Cloud.rb` is the one script file
+#: whose menu label is shared, so `Menus.getCommands()` — keyed by label — hands its entry to
+#: the two `Help ▸ Examples ▸ … ▸ Plasma Cloud` rows as well, which are `addExample` rows and
+#: not the bridge's at all. `ADR 0020:43`'s **16** is already this table's `.py` figure.
+#:
+#: `.ijm` is ij1's own macro interpreter and `.java` is a compiler, so the **foreign engines**
+#: are the other five and total 44 files. Every one of these is asserted by `--check`.
+LANGUAGE_FILES = {
+    ".py": 16, ".bsh": 10, ".ijm": 9, ".js": 7, ".clj": 6, ".rb": 5, ".java": 1,
+}
+LANGUAGE_ROWS = dict(LANGUAGE_FILES, **{".rb": 7})
+#: The two extensions that are not a foreign scripting engine: ij1's own macro interpreter and
+#: a compiler. Named rather than subtracted, because "foreign total" is otherwise a number
+#: whose derivation lives in whoever quoted it.
+NOT_A_FOREIGN_ENGINE = (".ijm", ".java")
+
+
+def extension_of(entry):
+    """The extension of a `script:` entry, lower-cased. `os.path.splitext` and not a `rsplit`,
+    so `Manual_Threshold....js` — which really has four dots — answers `.js`."""
+    return os.path.splitext(entry)[1].lower()
+
+
+def language_census(table, inv=None):
+    """`{extension: (files, rows)}` — the two denominators, side by side.
+
+    **files** is one per distinct `script:` entry in the bridge's own table, which is one per
+    script file in the install; **rows** is one per inventory row whose table entry is that
+    file. `sends` in `tools/command_survey.py` is the reason they can differ: the inventory's
+    `entry` column is a lookup under the row's **label**, and two `addExample` rows share a
+    label with a bridge row.
+    """
+    files = collections.Counter(extension_of(r["entry"]) for r in table
+                                if r["entry"].startswith("script:"))
+    rows_ = collections.Counter(extension_of(r["entry"]) for r in (inv or inventory())
+                                if r["entry"].startswith("script:"))
+    return {e: (files[e], rows_[e]) for e in sorted(set(files) | set(rows_))}
+
+
+def render_census(census):
+    """The census as printed lines, so `--check` and the report say the same thing."""
+    out = ["  language        files  rows"]
+    for ext, (f, r) in sorted(census.items(), key=lambda kv: (-kv[1][0], kv[0])):
+        flag = "" if ext not in NOT_A_FOREIGN_ENGINE else "   (not a foreign engine)"
+        out.append("  %-14s %5d %5d%s" % (ext, f, r, flag))
+    foreign = sum(f for e, (f, _r) in census.items() if e not in NOT_A_FOREIGN_ENGINE)
+    total_f = sum(f for f, _r in census.values())
+    total_r = sum(r for _f, r in census.values())
+    out.append("  %-14s %5d %5d" % ("all", total_f, total_r))
+    out.append("  %d foreign-engine files over %d languages; the %d-row figure is the same "
+               "files counted per menu row" % (foreign, len(census) - len(NOT_A_FOREIGN_ENGINE),
+                                               total_r))
+    return out
 
 
 def inventory():
@@ -295,6 +354,14 @@ def main(argv=None):
     table = rows()
     got = counts(table)
     bad = [f"{k}: {got[k]} against {v}" for k, v in EXPECTED.items() if got[k] != v]
+    census = language_census(table)
+    for ext, (files, rws) in census.items():
+        want = (LANGUAGE_FILES.get(ext), LANGUAGE_ROWS.get(ext))
+        if (files, rws) != want:
+            bad.append(f"{ext}: {files} file(s) over {rws} row(s), "
+                       f"against {want[0]} over {want[1]}")
+    for ext in set(LANGUAGE_FILES) - set(census):
+        bad.append(f"{ext}: no script row has this extension any more")
     if bad:
         print("the measurement no longer holds:")
         for b in bad:
@@ -326,6 +393,7 @@ def main(argv=None):
         print("the committed table is command-inventory.tsv's own, %d rows "
               "(%d leaves); pass --ijpath to run the derivation"
               % (got["rows"], got["leaves"]))
+        print(*render_census(census), sep="\n")
         return 0
 
     if not os.path.isdir(args.ijpath):
@@ -352,6 +420,7 @@ def main(argv=None):
     print("the committed table is command-inventory.tsv's own, %d rows (%d leaves), "
           "and %d of its %d script rows are the install's own files"
           % (got["rows"], got["leaves"], len(want) - len(OUT_OF_REACH), got["script_rows"]))
+    print(*render_census(census), sep="\n")
     return 0
 
 

@@ -276,8 +276,16 @@ ratchet on. `Plugins ▸ Utilities ▸ Search...`, `Plugins ▸ New ▸ Plugin` 
 their `klass`, `arg` and `iface` from the *other* row of a label pair — the inventory holds 32
 labels at more than one path, 42 rows in all, `Sphere` at five of them. It cost nothing, and a
 thirteenth pair that was two different commands would have put a wrong class in the ticket queue
-with nothing to notice it — so `test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing`
+with nothing to notice it — so `test_the_label_join_is_still_wrong_on_twelve_rows_and_now_costs_four`
 asserts the classes agree rather than asserting the count.
+
+**It stopped costing nothing at [#169](https://github.com/aseeber/PyFiji/issues/169), which is
+what that ratchet was for.** `command_survey.kind_of` reads the key a click *sends* now —
+`getActionCommand()`, which for the 85 `Help ▸ Examples` rows is a filename — and `action` is
+the one column the inventory did not copy off the other row's label. So the four still agree
+on `klass`, `arg` and `iface` and no longer agree on whether there is ij1 source behind the
+row. The eight `<popup>` twins still agree on everything, because they really are one command
+at two paths.
 
 **But the twelve are two kinds of inert, and only eight of them are inert for a good reason.**
 Eight are a menu-bar row and its `<popup>` twin — genuinely one command at two paths, so the

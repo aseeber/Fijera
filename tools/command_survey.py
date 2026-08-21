@@ -451,6 +451,46 @@ def reference_leaves():
     return [r for r in reference_rows() if r["kind"] not in STRUCTURAL]
 
 
+def sends(row):
+    """The command a click on this row sends -- `MenuItem.getActionCommand()`, not the label.
+
+    **`ImageJ.actionPerformed` builds its `Executer` from the action command**
+    (`ImageJ.java:358` reads `e.getActionCommand()`, `:383` is `new Executer(cmd, imp)`), and
+    AWT returns the label when nothing set one. Exactly one author sets one:
+    `Menus.addExample` puts the script's *filename* there (`:406-411`), which is why the 85
+    `Help > Examples` rows send `Sphere.js` rather than `Sphere` and why `Editor.openExample`
+    can decide the row on five file extensions. `ui/main_window.py`'s `_build_menus` already
+    does this -- `item.action_command or item.label`, then `act.setData(command)` -- so this is
+    the reference's end of a key PyFiji's widgets have sent since #70.
+
+    **The `entry` column is a lookup under the LABEL, so on six rows it is another row's
+    entry.** `command_inventory.js` records `Menus.getCommands().get(label)`, and six of the 85
+    share a label with a row that has a real table entry
+    ([#169](https://github.com/aseeber/PyFiji/issues/169)):
+
+        Help > Examples > Java > Plugin         My_Plugin.java      ij.plugin.NewPlugin("plugin")
+        Help > Examples > Java > Plugin Filter  Filter_Plugin.java  ij.plugin.NewPlugin("filter")
+        Help > Examples > Java > Plugin Frame   Plugin_Frame.java   ij.plugin.NewPlugin("frame")
+        Help > Examples > Java > Plugin Tool    Prototype_Tool.java ij.plugin.NewPlugin("plugin-tool")
+        Help > Examples > JavaScript > Plasma Cloud  Plasma_Cloud.js    script:Examples/Plasma_Cloud.rb
+        Help > Examples > Java > Plasma Cloud        Plasma_Cloud.java  script:Examples/Plasma_Cloud.rb
+
+    ADR 0018 SS72's *"not one duplicate disagrees on its table entry"* is still true and is a
+    check of the wrong pair: a label has one entry by construction. The pair that disagrees is
+    the label and the **action command**, and 22 of the 32 duplicated labels disagree on it.
+
+    **The column stays a reading and this stays a derivation.** `action` and `label` are both
+    measured and already in the file, so storing `action or label` beside them would be a
+    stored derivation of two columns sitting next to it -- and it would cost a Fiji session to
+    regenerate a 250K asset for a value any reader can compute. One home, imported by the
+    readers that need it, is #168's answer to the same question.
+
+    Tolerates a row with no `action` key: `roi-popup.tsv`'s eight rows carry the command in
+    their own column and never reach this file's provenance panes -- see `leaves`.
+    """
+    return row.get("action") or row["label"]
+
+
 def kind_of(row):
     """Is there ij1 source behind this row?
 
@@ -468,6 +508,15 @@ def kind_of(row):
     and reporting them as "would not load" reads as a measurement failure when it is
     the answer.
     """
+    # **A row that does not send its own label has no entry of its own**, whatever the
+    # `entry` column holds: that cell is `Menus.getCommands().get(label)` and the label is
+    # some other row's. Same answer as the 79 `Help > Examples` siblings whose entry really
+    # is `NONE`, so the tree becomes one population instead of 79 of one kind and 6 of
+    # another -- and `ij.plugin.NewPlugin` stops being credited with four rows it does not
+    # back. See `sends` above. ADR 0014 SS4's tiers are unaffected: what answers all 85 is
+    # `Editor.openExample` off `else_branch`'s fourth rung, which no `klass` column names.
+    if sends(row) != row["label"]:
+        return "no command-table entry"
     entry, klass, origin = row["entry"], row["klass"], row["origin"]
     if entry == "NONE":
         return "no command-table entry"
@@ -479,6 +528,25 @@ def kind_of(row):
 
 
 IJ1_KINDS = ("ij1 class", "ij1 class, reloaded by Fiji")
+
+
+def scope_floor():
+    """The labels with no ij1 source behind them -- map #140's *scope floor*, as a predicate.
+
+    `kind_of` answers it per **row** and this answers it per **label**, which is the join every
+    caller needs and is where the two disagree: `COMMANDS` is keyed by label, so the floor has
+    to be, and 32 labels sit on more than one row.
+
+    **A row that does not send its own label does not get a vote**, which is the whole reason
+    this is a function ([#169](https://github.com/aseeber/PyFiji/issues/169)). Without that
+    guard `Help > Examples > Java > Plugin` -- a row `Editor.openExample` answers -- would put
+    the label `Plugin` on the floor and take `Plugins > New > Plugin` out of the backlog, which
+    is four rows of genuine ij1 work removed by a row that is not about them. Rebuilt inline by
+    two test modules before this existed, so the guard would have had to be got right twice.
+    """
+    return {r["label"] for r in leaves()
+            if sends(r) == r["label"] and kind_of(r) not in IJ1_KINDS}
+
 
 
 def pane_origin(report):

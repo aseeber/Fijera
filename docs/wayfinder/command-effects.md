@@ -69,9 +69,21 @@ that the class cannot be the ticket unit. `SimpleCommands` is 23 invariant again
 **422 labels, not 436 rows.** `Menus.getCommands()` is keyed by *label* and
 `Executer.runCommand` looks the label up in it, so two menu paths sharing a label are one
 command and running it twice measures the same thing twice. 14 labels sit at two paths —
-12 of them the image right-click popup repeating a `Plugins`, `Image` or `Edit` row, plus
+**10** of them the image right-click popup repeating a `Plugins`, `Image` or `Edit` row, plus
 `Plugin`/`Plugin Filter`/`Plugin Frame`/`Plugin Tool` in both `Plugins ▸ New` and
 `Help ▸ Examples ▸ Java`. The `paths` column carries every path, so nothing is lost.
+
+**Corrected by [#169](https://github.com/aseeber/PyFiji/issues/169): the count was 12 and is
+10, and the last four are not one command at two paths.** `Executer` is built from
+`getActionCommand()` (`ImageJ.java:358`, `:383`), and `Menus.addExample` sets that to the
+script's *filename* (`:406-411`) — so `Help ▸ Examples ▸ Java ▸ Plugin` sends
+`My_Plugin.java` and is a different command from `Plugins ▸ New ▸ Plugin`, which sends
+`Plugin`. Those four rows share a *label* and nothing else. The consequence is in this
+table rather than in the prose: the `paths` column of those four rows names a second path
+the run never drove, so four paths read as covered and are not. `Editor.openExample` is what
+answers them, off `Executer.runCommand`'s fourth rung, and no class column names it.
+Filed against [#192](https://github.com/aseeber/PyFiji/issues/192), which asks whether a
+join's key is a key.
 
 **Four rows are irreducible, not one.** Two were found by reading and two by running.
 

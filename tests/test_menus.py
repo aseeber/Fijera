@@ -3223,8 +3223,13 @@ def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
     #
     # Asserting the set rather than a count is what keeps the guard: a difference of two would
     # also be produced by `BACKLOG` and `PARTITION` drifting apart on any other pair of rows.
-    floor = {r["label"] for r in command_survey.leaves()
-             if command_survey.kind_of(r) not in command_survey.IJ1_KINDS}
+    # **One predicate, and it is the tool's** ([#169](https://github.com/aseeber/PyFiji/issues/169)).
+    # This was the formula spelled out here, and spelled out again in
+    # `tests/test_no_faithful_form.py`, and it was missing the guard both times: the floor is
+    # keyed by **label** and 32 labels sit on more than one row, so a row that does not send
+    # its own label must not vote. Without it `Help > Examples > Java > Plugin` puts `Plugin`
+    # on the floor and takes four rows of real ij1 work out of the backlog.
+    floor = command_survey.scope_floor()
     in_buckets = {r["label"] for r in rows
                   if r["kind"] not in command_survey.STRUCTURAL
                   and command_survey.classify_row(r, executer.COMMANDS)
@@ -3243,6 +3248,104 @@ def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
     # `NO_REFERENCE_ROW` and `NOT_MEASURED` exist to prevent. A group keyed on `""` would read
     # as a submenu called nothing and sort to the top of the queue.
     assert all(submenu and tier for submenu, tier in groups)
+
+
+def test_six_rows_carry_an_entry_that_was_read_under_another_rows_label():
+    """[#169](https://github.com/aseeber/PyFiji/issues/169) — the pair ADR 0018 SS72 did not check.
+
+    `command-inventory.tsv`'s `entry` is `Menus.getCommands().get(label)`, and a click sends
+    `getActionCommand()` (`ImageJ.java:358`, `:383`) — the same string for every row but the 85
+    `Menus.addExample` writes a filename into (`:406-411`). Six of those 85 share a label with a
+    row that has a real table entry, so their `entry` cell is another row's target.
+
+    **Four of the six are the ones that matter**, and it is not the pair the ticket named: the
+    two `Plasma Cloud` siblings borrow a `script:` entry PyFiji has delegated to the plugin arm,
+    while `Plugin`, `Plugin Filter`, `Plugin Frame` and `Plugin Tool` borrow
+    `ij.plugin.NewPlugin` — a class this project intends to build, which is a landmine rather
+    than a wrong sentence. Asserted as a **set**, so a new collision is a failure and not a
+    number that quietly grows.
+
+    ADR 0018 SS72's own claim is asserted here too, in both directions: no duplicated label
+    disagrees on its table entry (true by construction — one label, one lookup) and 22 of the 32
+    do disagree on the action command. A check of the second pair is what this file lacked.
+    """
+    items = [r for r in command_survey.leaves() if r["kind"] == "item"]
+    six = {r["path"]: (r["action"], r["entry"]) for r in items
+           if command_survey.sends(r) != r["label"] and r["entry"] != "NONE"}
+    assert six == {
+        "Help > Examples > Java > Plugin":
+            ("My_Plugin.java", 'ij.plugin.NewPlugin("plugin")'),
+        "Help > Examples > Java > Plugin Filter":
+            ("Filter_Plugin.java", 'ij.plugin.NewPlugin("filter")'),
+        "Help > Examples > Java > Plugin Frame":
+            ("Plugin_Frame.java", 'ij.plugin.NewPlugin("frame")'),
+        "Help > Examples > Java > Plugin Tool":
+            ("Prototype_Tool.java", 'ij.plugin.NewPlugin("plugin-tool")'),
+        "Help > Examples > JavaScript > Plasma Cloud":
+            ("Plasma_Cloud.js", "script:Examples/Plasma_Cloud.rb"),
+        "Help > Examples > Java > Plasma Cloud":
+            ("Plasma_Cloud.java", "script:Examples/Plasma_Cloud.rb"),
+    }
+    # None of the six is credited to the class its borrowed entry names, and all 85 read
+    # alike — `Editor.openExample` answers every one of them off the ladder. The population
+    # is `generator == "examples"` and **not the path**: `Help ▸ Examples ▸ Open as Panel` sits
+    # in the same submenu and is an ordinary props row, `ij.plugin.SimpleCommands("opencp")`,
+    # with no action command — so a path prefix would drag a real ij1 row in.
+    examples = [r for r in items if r["generator"] == "examples"]
+    assert len(examples) == 85
+    for row in examples:
+        assert command_survey.kind_of(row) == "no command-table entry", row["path"]
+    backed = collections.Counter(
+        r["klass"] for r in items
+        if command_survey.kind_of(r) in command_survey.IJ1_KINDS)
+    assert backed["ij.plugin.NewPlugin"] == 9, "the nine rows Plugins > New and File > New own"
+
+    # ADR 0018 SS72, both pairs.
+    by_label = collections.defaultdict(list)
+    for row in items:
+        by_label[row["label"]].append(row)
+    dupes = {lab: rs for lab, rs in by_label.items() if len(rs) > 1}
+    assert len(dupes) == 32
+    assert [lab for lab, rs in dupes.items()
+            if len({r["entry"] for r in rs}) > 1] == []
+    assert sum(1 for rs in dupes.values()
+               if len({command_survey.sends(r) for r in rs}) > 1) == 22
+
+
+def test_a_row_that_does_not_send_its_own_label_gets_no_vote_on_the_floor():
+    """The guard inside `scope_floor`, fired in both directions.
+
+    Without it the floor is a label-keyed set built from rows, so one row can speak for a label
+    it is not about — and the four `Help > Examples > Java > Plugin*` rows would evict
+    `Plugins > New > Plugin*` from the backlog. `BACKLOG_ROWS` is the number that would move,
+    which is why the guard lives in the tool and not in this file.
+    """
+    unguarded = {r["label"] for r in command_survey.leaves()
+                 if command_survey.kind_of(r) not in command_survey.IJ1_KINDS}
+    floor = command_survey.scope_floor()
+    assert floor < unguarded
+    # The withdrawn votes are exactly the `Help ▸ Examples` labels — 58 of them over 85 rows,
+    # since the tree repeats a name in five languages — less the one a *voting* row also owns.
+    # A label nothing sends is not a command, so it has no business in a set of commands with
+    # no ij1 source behind them; `Plasma Cloud` stays because `Plugins ▸ Examples ▸ Plasma
+    # Cloud` sends it and is the bridge's.
+    example_labels = {r["label"] for r in command_survey.leaves()
+                      if r["generator"] == "examples"}
+    assert len(example_labels) == 58
+    assert unguarded - floor == example_labels - {"Plasma Cloud"}
+    assert example_labels & floor == {"Plasma Cloud"}
+    # And the four that would have cost the backlog its rows are in the withdrawn set.
+    assert {"Plugin", "Plugin Filter", "Plugin Frame",
+            "Plugin Tool"} <= unguarded - floor
+    # And the labels the guard keeps out really are ij1's on the row that owns them.
+    inventory = {r["path"]: r for r in command_survey.leaves()}
+    for label in ("Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool"):
+        own = inventory[f"Plugins > New  > {label}"]
+        assert command_survey.sends(own) == label
+        assert command_survey.kind_of(own) in command_survey.IJ1_KINDS
+    # And the two rows the floor exists for are still on it.
+    for label in ("Compile and Run...", "Memory & Threads..."):
+        assert label in floor, label
 
 
 def test_no_row_in_the_backlog_reads_as_never_measured(app):
@@ -3296,9 +3399,10 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
         "ij.plugin.Selection", "properties", "invariant", True)
 
 
-def test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing(app):
+def test_the_label_join_is_still_wrong_on_twelve_rows_and_now_costs_four(app):
     """The other half of [#165](https://github.com/aseeber/PyFiji/issues/165), which cost
-    nothing and is the half worth a ratchet.
+    nothing until [#169](https://github.com/aseeber/PyFiji/issues/169) and is the half
+    worth a ratchet.
 
     Three rows read `(no reference row)` and were the visible defect. Twelve more took their
     `klass`, `arg` and `iface` from **the other row of a label pair** —
@@ -3316,13 +3420,20 @@ def test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing(ap
     **And the twelve are two kinds of inert, which is why the split is asserted too.** Eight are
     a menu-bar row and its `<popup>` twin — genuinely one command at two paths, so agreement is
     a fact about Fiji. The other four are `Plugins ▸ New ▸ Plugin` and its three siblings, and
-    they agree for a *worse* reason: `command-inventory.tsv`'s `entry` column is
+    they agreed for a *worse* reason: `command-inventory.tsv`'s `entry` column is
     `Menus.getCommands().get(label)`, so `Help ▸ Examples ▸ Java ▸ Plugin` — whose action command
     is the filename `My_Plugin.java` and which has no table entry at all — was given
     `ij.plugin.NewPlugin("plugin")` and the props key `new_05 Plugin,...` off the *other* row's
-    label. The second file agreed with the first by committing the same defect, which is
-    [#169](https://github.com/aseeber/PyFiji/issues/169) and not this test's to fix. Asserted so
-    that the four stop being counted as evidence of harmlessness once it is.
+    label. The second file agreed with the first by committing the same defect.
+
+    **[#169](https://github.com/aseeber/PyFiji/issues/169) has landed and this is where it
+    shows.** `kind_of` reads the key a click sends now, and `action` is the one column the
+    inventory did *not* copy off the other row's label — so the four still agree on `klass`,
+    `arg` and `iface`, and no longer agree on whether there is ij1 source behind the row. The
+    previous version of this test asserted `kind_of` agreement over all twelve, which is the
+    sentence #165 wrote to be falsified: *"asserted so that the four stop being counted as
+    evidence of harmlessness once it is"*. Eight twins still agree on everything, because
+    they really are one command at two paths.
     """
     rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
     backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
@@ -3351,14 +3462,24 @@ def test_the_label_join_is_still_wrong_on_twelve_rows_and_still_costs_nothing(ap
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
-        assert command_survey.kind_of(wrong) == command_survey.kind_of(right), path
 
     twins = [p for p, wrong, _ in collided if wrong["path"].startswith("<popup> > ")]
     assert len(twins) == 8, twins
-    assert [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")] == [
+    four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
+    assert four == [
         "Plugins > New  > Plugin", "Plugins > New  > Plugin Filter",
         "Plugins > New  > Plugin Frame", "Plugins > New  > Plugin Tool"], (
-        "these four agree because the inventory made the same mistake — see #169")
+        "these four agreed because the inventory made the same mistake — see #169")
+    # The split, asserted both ways. A twin is one command at two paths and agrees on every
+    # column the pane reads; one of the four is an `addExample` row wearing another row's
+    # entry, and `kind_of` is where that now shows.
+    for path, wrong, right in collided:
+        same = command_survey.kind_of(wrong) == command_survey.kind_of(right)
+        assert same == (path in twins), path
+        if not same:
+            assert command_survey.kind_of(wrong) == "no command-table entry"
+            assert command_survey.sends(wrong) != wrong["label"]
+            assert command_survey.sends(right) == right["label"]
 
 
 def test_one_ij1_class_still_spans_more_groups_than_any_other(app):

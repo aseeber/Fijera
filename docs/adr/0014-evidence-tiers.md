@@ -13,7 +13,12 @@ superseded-by:
 [The command inventory](../wayfinder/command-inventory.md) turned an aggregate into a
 structure: **436** of Fiji's 1065 menu leaves are backed by an `ij.*` class and so have
 source to transcribe, sitting on **155** classes, with 329 of those rows on a class that
-backs more than one. That is the first thing here able to order work. It is also the first
+backs more than one. (**432 as of
+[#169](https://github.com/aseeber/PyFiji/issues/169)** — `command_survey.kind_of` reads the
+key a click sends rather than the row's label, and four `Help ▸ Examples ▸ Java` rows had been
+credited to `ij.plugin.NewPlugin` off a shared label. Read it off `--pane origin`, which owns
+it; the projection below is unaffected, since those four are answered by
+`Editor.openExample` off the ladder and were never anybody's transcription ticket.) That is the first thing here able to order work. It is also the first
 thing able to price it, and the price was the problem.
 
 **The arithmetic that started this was wrong, and correcting it is half the decision.**
