@@ -113,7 +113,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "aee179db21826a22e9dca8570d162114cf497b2ecaeed79202db8b0f88d806ec"
+DIGEST = "40fd44aa85521be89e25b89647c57bc556bd7b807ac4cafe33ec787a42fa9e70"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -325,15 +325,25 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "unwatched subsystem",
         "Printer.java:52-62 (the product writes), :63 and GenericDialog.java:1184",
-        "#156: add a page-setup witness to the snapshot — read Printer's seven statics (reflection, "
-        "since they are private) before and after — and re-drive both specimens; the witness must "
-        "also restore them in reset() or drive b will disagree with drive a for the reason the "
-        "recorded strings already show. The port's row is then asserted...",
-        "No watched key exists for this row's product: :52-62 commit seven private statics (scaling, "
-        "drawBorder, center, label, printSelection, rotate, actualSize) that govern File ▸ Print, and "
-        "on drive a `center` genuinely flipped true→false, which #155's recorded strings witness (a: "
-        "\"scale=100 center\", b: \"scale=100\") and reset() does not restore. The only keys this class "
-        "can ever move are `log` (a PrinterException logged at :77)...",
+        "ANSWERED BY #174, and the kind is confirmed rather than moved. "
+        "`docs/wayfinder/options-census.pristine.a.tsv` reads `printer` = `ct=1>0` on this row in "
+        "both specimens, so the row does write and no watched key sees it. The witness is the "
+        "seven statics by reflection (`printerStr` in tools/options_census.js) and reset() must "
+        "write all seven back — `restoreStatics()` is that code and the `<reset+restore>` row is "
+        "the proof rather than the claim. Both arms are measured: the other one sets six of the "
+        "seven and leaves `center` alone, which is the one field...",
+        "No watched key exists for this row's product: :52-62 commit seven private statics "
+        "(scaling, drawBorder, center, label, printSelection, rotate, actualSize) that govern "
+        "File ▸ Print, and on drive a `center` genuinely flipped true→false, which #155's "
+        "recorded strings witness (a: \"scale=100 center\", b: \"scale=100\") and reset() does "
+        "not restore. The only keys this class can ever move are `log` (a PrinterException logged "
+        "at :77)... [MEASURED BY #174: the `center` flip is now read off the private field "
+        "directly rather than inferred from #155's recorded strings, identically in all four "
+        "launches. `printer` leaks past reset(), so a key over it would publish the walk's "
+        "history on the 337 rows after 86. Two details a build wants: `scaling` starts at 100 "
+        "(Printer.java:15) and :55 writes it, `fontSize` is an eighth static this row never "
+        "touches, and the `Print` half of enableYesNoCancel cannot fire under macro options "
+        "because wasOKed() returns `wasOKed || macro` (GenericDialog.java:1183-1185).]",
     ),   # filter.Printer setup
     "Print...": (
         "never measured",
@@ -515,29 +525,45 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "unwatched subsystem",
         "Options.java:186; ImageConverter.java:15,385-388; Prefs.java:603-637",
-        "#156. Add an options-statics term to the snapshot — digest `Prefs.saveOptions(new "
-        "Properties())` (Prefs.java:603-637) plus `ImageConverter.getDoScaling()` and "
-        "`ColorProcessor.getWeightingFactors()` — and re-drive Conversions... on both arms (`scale "
-        "calibrate weighted full` and bare), so the build ticket gets a cell instead of...",
-        "ij1 did real work on the first pass and no key can see it: ImageConverter.doScaling starts "
-        "`true` (ImageConverter.java:15) and Options.java:186 wrote `false`, because every checkbox "
-        "reads false under `path=<tmp>/o.tif`. #155's re-drive is the proof rather than an inference "
-        "— the Recorder captures the checkbox's *pre-macro* state (GenericDialog.java:1344-1346), and "
-        "it read `scale` on pass a and nothing on pass b, i.e. the...",
+        "ANSWERED BY #174, and the digest this discharge asked for is REFUSED: "
+        "`Prefs.saveOptions` does not move on the bare arm at all, because the field that moves "
+        "is `ImageConverter.doScaling` — `conv` reads `scale=1>0` in "
+        "`docs/wayfinder/options-census.pristine.a.tsv`. Two of the four `Prefs` writes are "
+        "outside `saveOptions` too: `calibrateConversions` is commented out of both halves "
+        "(Prefs.java:600,633) and `fullRange16bitInversions` is in neither list. So the witness "
+        "is three terms and not one — `conv`, `prefsx` and `opts`...",
+        "ij1 did real work on the first pass and no key can see it: ImageConverter.doScaling "
+        "starts `true` (ImageConverter.java:15) and Options.java:186 wrote `false`, because every "
+        "checkbox reads false under `path=<tmp>/o.tif`. #155's re-drive is the proof rather than "
+        "an inference — the Recorder captures the checkbox's *pre-macro* state "
+        "(GenericDialog.java:1344-1346), and it read `scale` on pass a and nothing on pass b, "
+        "i.e. the... [MEASURED BY #174: the pre-macro inference is confirmed by reflection, "
+        "`doScaling` 1>0 in all four launches. And the term this discharge names would NOT have "
+        "given the row a cell: `Prefs.saveOptions` is blind to doScaling, to ColorProcessor's "
+        "three weights, to calibrateConversions and to fullRange16bitInversions, which is four of "
+        "this row's five writes. The other arm is driven too: WEIGHTED 0>1 and the weights to "
+        "0.299/0.587/0.114 (Options.java:195). docs/wayfinder/the-options-census.md section 2.]",
     ),   # Options conv
     "DICOM...": (
         "identity arm",
         "wrote back what was there",
         "Options.java:206-221; Prefs.java:122",
-        "Assert the other arm from source — `open ignore fixed rotate flip` in the options string "
-        "must set all five Prefs fields true in the order at :217-221 — since no cell exists for it. "
-        "Because the fields are outside the 41 keys, the ticket must additionally either take the "
-        "options-statics term #156 owns (which would give this row a...",
+        "ANSWERED BY #174, and the other arm is DRIVEN rather than asserted from source: "
+        "`docs/wayfinder/options-census.armed.a.tsv` sends `open ignore fixed rotate flip ` and "
+        "reads ROTATE_YZ, FLIP_XZ, IGNORE_RESCALE_SLOPE and FIXED_DICOM_SCALING all 0>1 in "
+        "`opts`, plus `dcmf=0>1` in `prefsx`. The identity arm is confirmed by measurement: the "
+        "bare arm moves nothing across all ten terms, in both specimens. And the options-statics "
+        "term #156 owned would have given this row four of its five fields...",
         "All five writes at :217-221 are false-over-false, measured two independent ways: the "
-        "pristine fixture map's prefs.options=549601296 and prefs.options2=2 have ROTATE_YZ(1<<24), "
-        "FLIP_XZ(1<<25), IGNORE_RESCALE_SLOPE(1<<11) and FIXED_DICOM_SCALING(1<<13) all clear, and "
-        "Prefs.openDicomsAsFloat is never loaded from preferences at all (Prefs.java:122 — only "
-        "Options.java:217 writes it, only DICOM.java:116 reads it); and #155's...",
+        "pristine fixture map's prefs.options=549601296 and prefs.options2=2 have "
+        "ROTATE_YZ(1<<24), FLIP_XZ(1<<25), IGNORE_RESCALE_SLOPE(1<<11) and "
+        "FIXED_DICOM_SCALING(1<<13) all clear, and Prefs.openDicomsAsFloat is never loaded from "
+        "preferences at all (Prefs.java:122 — only Options.java:217 writes it, only "
+        "DICOM.java:116 reads it); and #155's... [MEASURED BY #174: the two independent "
+        "deductions are confirmed by driving both arms. `openDicomsAsFloat` is one of three "
+        "public statics on `Prefs` that `saveOptions` does not pack, which is why the census "
+        "carries a separate `prefsx` term for it — a digest over saveOptions is not even a "
+        "complete reading of Prefs.]",
     ),   # Options dicom
     "Line Width...": (
         "identity arm",
@@ -557,15 +583,25 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "unwatched subsystem",
         "Options.java:78; Prefs.java:603-637; LogStream.java:105-118",
-        "#156, the same snapshot term Conversions... needs: digest `Prefs.saveOptions(new "
-        "Properties())` and add FloatBlitter.divideByZeroValue, IJ.debugMode and "
-        "IJ.hideProcessStackDialog, then re-drive both arms (bare, and `divide=Infinity run`) so the "
-        "`run` bit has a cell. Note for whoever builds it that the two arms are already...",
+        "ANSWERED BY #174: the bare arm's one moving bit is RUN_SOCKET_LISTENER 1>0, decoded off "
+        "Prefs.java's own constants in `docs/wayfinder/options-census.pristine.a.tsv`, and the "
+        "armed arm sends `divide=0 use hide require move run enhanced reverse non-blocking debug "
+        "` and moves `opts`, `ijx` and `divzero` together. Two cautions for the build, both "
+        "measured: IJ.setDebugMode is not a field write (it calls LogStream.redirectSystem, so "
+        "the restore is the setter), and a checkbox token at the END of an options string never "
+        "matches...",
         "Exactly one of the nine settings actually moved, and it is invisible: the pristine map's "
         "prefs.options=549601296 has RUN_SOCKET_LISTENER (1<<22) set, so Options.java:78 wrote "
-        "Prefs.runSocketListener true-to-false. #155's re-drive proves the flip rather than deducing "
-        "it — the Recorder's pre-macro capture (GenericDialog.java:1344-1346) read `divide=Infinity "
-        "run` on pass a and `divide=Infinity` on pass b, so the box was already...",
+        "Prefs.runSocketListener true-to-false. #155's re-drive proves the flip rather than "
+        "deducing it — the Recorder's pre-macro capture (GenericDialog.java:1344-1346) read "
+        "`divide=Infinity run` on pass a and `divide=Infinity` on pass b, so the box was "
+        "already... [MEASURED BY #174: the RUN_SOCKET_LISTENER flip is read off the field in all "
+        "four launches. The `divide=Infinity` half of this discharge's arm is the IDENTITY arm — "
+        "Infinity is what FloatBlitter.divideByZeroValue already holds, so `divide=0` is what "
+        "moves it. And IJ.debugMode is the one term of ten that something puts back mid-walk "
+        "without being any row or any reset: it survives one reset and is false by the next row's "
+        "before-value while hideProcessStackDialog, set by the same method, is not. "
+        "the-options-census.md section 4 names the three callers and declines to pick one.]",
     ),   # Options misc
     "Plots...": (
         "run-order artefact",
@@ -628,19 +664,29 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "identity arm",
         "the guarded write was skipped",
         "Startup.java:35-39,51; command_effects.js:904-916",
-        "Delete `<fiji>/macros/RunAtStartup.ijm` and re-drive the row: if the cell reads `-` while "
-        "the file reappears at 0 bytes, the gap is proved and #156 owns the instrument — either a "
-        "`files` term over IJ.getDirectory(\"macros\") or a digest of that one path. The same re-drive "
-        "settles this ruling's residual doubt, which is why it is...",
+        "ANSWERED BY #174, by exactly the re-drive this discharge prescribed. "
+        "`docs/wayfinder/options-census.armed.a.tsv` deletes the file and the row writes it back "
+        "at 0 bytes (`startup` reads `->0b`); `docs/wayfinder/options-census.pristine.a.tsv` "
+        "leaves it in place at 0 bytes and the row moves nothing (`0b>0b`). So the gap is proved "
+        "for the absent-file arm and the `identity arm` kind is confirmed for the committed cell, "
+        "and the two were never in conflict. The term is a digest of the ONE path rather than a "
+        "`files` term over IJ.getDirectory(\"macros\"): a whole-directory key is bigger for no "
+        "extra row...",
         "On its first invocation the row wrote a file and the instrument was looking elsewhere: "
-        "getStartupMacro() returned null (Startup.java:43-47 — IJ.openAsString answers \"Error: file "
-        "not found\", IJ.java:2233-2234) while gd.getNextText() returned \"\" "
+        "getStartupMacro() returned null (Startup.java:43-47 — IJ.openAsString answers \"Error: "
+        "file not found\", IJ.java:2233-2234) while gd.getNextText() returned \"\" "
         "(GenericDialog.java:1476-1482, no `text1` key in `path=<tmp>/o.tif`), so :35's "
-        "`!macro.equals(macro2)` passed and :36-38 ran the empty macro through the Interpreter and "
-        "created... [#148's refutation pass moved this from `instrument gap`: Lens B: the ruling's "
-        "own residual doubt resolves against it, so the wrong kind was picked. The file write it "
-        "rests on did NOT happen in the launch that produced the committed cell. "
-        "C:/Utility/Fiji.app/macros/RunAtStartup.ijm is 0 bytes with mtime 2026-07-28...]",
+        "`!macro.equals(macro2)` passed and :36-38 ran the empty macro through the Interpreter "
+        "and created... [#148's refutation pass moved this from `instrument gap`: Lens B: the "
+        "ruling's own residual doubt resolves against it, so the wrong kind was picked. The file "
+        "write it rests on did NOT happen in the launch that produced the committed cell. "
+        "C:/Utility/Fiji.app/macros/RunAtStartup.ijm is 0 bytes with mtime 2026-07-28...] "
+        "[MEASURED BY #174: the residual doubt resolves in this ruling's favour, and it is now a "
+        "reading rather than an mtime. IJ.openAsString returns \"\" for a 0-byte file, not "
+        "\"Error: file not found\", so getStartupMacro() answers \"\" and :35's guard holds; with "
+        "the file deleted the same row writes. Both readings, all four launches. The instrument "
+        "backs the file up before the walk and restores it in a finally, because the armed arm "
+        "deletes a file inside the Fiji install.]",
     ),   # Startup
     "Wand Tool...": (
         "identity arm",
@@ -1070,20 +1116,28 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
     "Set Measurements...": (
         "instrument gap",
         "unwatched subsystem",
-        "Analyzer.java:242-244 (the product write into systemMeasurements), :246 (rt.reset() skipped "
-        "— IJ.java:639-641), :248 (the line that decides: old==new on any arm that re-ticks the "
-        "current...",
-        "#156: add a measurement-options witness to command_effects.js's snapshot — "
-        "Analyzer.getMeasurements(), Analyzer.getPrecision(), Analyzer.isRedirectImage() plus the "
-        "redirect title — and re-drive both specimens; without it a port that implements this row as "
-        "a no-op passes. reset() must also restore...",
-        "This row's product is `systemMeasurements` — a private static that no watched key reads (the "
-        "`measurements` preference is only written by Analyzer.savePreferences at exit, so `prefs` "
-        "cannot see it either), and on drive a it really changed, from AREA|MEAN|MIN_MAX to 0, which "
-        "#155's recorded strings witness directly (a: \"area mean min redirect=None decimal=3\", b: \" "
-        "redirect=None decimal=3\"). The keys that WERE watching —... [citation corrected by the "
-        "refutation pass: Lens A survives: I traced the drive-a path and no watched key moves. :246's "
-        "!IJ.isResultsWindow() is false (IJ.java:639-641 — textPanel!=null because the...]",
+        "Analyzer.java:242-244 (the product write into systemMeasurements), :246 (rt.reset() "
+        "skipped — IJ.java:639-641), :248 (the line that decides: old==new on any arm that "
+        "re-ticks the current...",
+        "ANSWERED BY #174: `meas` in `docs/wayfinder/options-census.pristine.a.tsv` reads "
+        "`m=19/p=3/ri=0/rt=/rtgt=0>m=0/p=3/ri=0/rt=None/rtgt=0`, so TWO fields move on the bare "
+        "arm — systemMeasurements 19>0 and redirectTitle empty>None. isRedirectImage() is "
+        "`redirectTarget != 0` (Analyzer.java:313-315) rather than a question about windows, and "
+        "the armed arm moves it 0>1 with `redirect=second`. reset() must restore all four plus "
+        "drawLabels, which is #173's term on this same class...",
+        "This row's product is `systemMeasurements` — a private static that no watched key reads "
+        "(the `measurements` preference is only written by Analyzer.savePreferences at exit, so "
+        "`prefs` cannot see it either), and on drive a it really changed, from AREA|MEAN|MIN_MAX "
+        "to 0, which #155's recorded strings witness directly (a: \"area mean min redirect=None "
+        "decimal=3\", b: \" redirect=None decimal=3\"). The keys that WERE watching —... "
+        "[citation corrected by the refutation pass: Lens A survives: I traced the drive-a path "
+        "and no watched key moves. :246's !IJ.isResultsWindow() is false (IJ.java:639-641 — "
+        "textPanel!=null because the...] [MEASURED BY #174: the drive-a change is confirmed by "
+        "reflection, and the recorded string this ruling quotes is the IDENTITY arm rather than a "
+        "second reading — AREA+MEAN+MIN_MAX is 19, which is this desktop's own "
+        "systemMeasurements, so :248's old==new holds for `area mean min`. The armed arm adds "
+        "`perimeter` and reads m=19>147, p=3>5. `meas` leaks past reset() and would publish the "
+        "walk's history on the 72 rows after 351.]",
     ),   # filter.Analyzer set
     "Set Scale...": (
         "identity arm",
@@ -1268,15 +1322,27 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "unwatched subsystem",
         "ij/Menus.java:1529-1543 (:1534 decides),1684-1691,603,633; "
         "ij/plugin/Hotkeys.java:89-92,96-105,112-117,121-124",
-        "#156 must widen past its current NO INSTRUMENT population (this row is outcome=OK) and watch "
-        "`Menus.pluginsPrefs` — or, equivalently, the `plugin\\d\\d` keys `Menus.savePreferences` would "
-        "write — so that the deletion of one entry has somewhere to show. With that key in the "
-        "snapshot, both arms become assertable: `removeAll=false`...",
-        "The measuring machine's IJ_Prefs already carries three installed shortcuts (`plugin00..02` = "
-        "`*Z Project...[u]`, `*Tile[J]`, `*PNG...[0]`, per docs/wayfinder/ij-prefs-audit.md:31-33), "
-        "installed at startup by `Menus.installPlugins` (:603,633), so `getShortcuts()` is non-null "
-        "and the `IJ.showMessage(\"No shortcuts found.\")` arm at Hotkeys:90-92 is never taken; the "
-        "\"Remove all 3\" checkbox reads FALSE in macro mode, so one...",
+        "ANSWERED BY #174, and the population question with it: this row is outcome=OK and the "
+        "census drives it directly, so nothing had to widen past NO INSTRUMENT. `shortcuts` in "
+        "`docs/wayfinder/options-census.pristine.a.tsv` reads `n=4>n=3` and the armed arm's "
+        "`remove ` reads `n=4>n=0`, so both arms are measured. The term is `Menus.pluginsPrefs` "
+        "itself and not the plugin keys, because savePreferences only writes them at exit — and "
+        "reset() must refill the Vector IN PLACE, since savePreferences and installPlugins both "
+        "close over that object...",
+        "The measuring machine's IJ_Prefs already carries three installed shortcuts "
+        "(`plugin00..02` = `*Z Project...[u]`, `*Tile[J]`, `*PNG...[0]`, per "
+        "docs/wayfinder/ij-prefs-audit.md:31-33), installed at startup by `Menus.installPlugins` "
+        "(:603,633), so `getShortcuts()` is non-null and the `IJ.showMessage(\"No shortcuts "
+        "found.\")` arm at Hotkeys:90-92 is never taken; the \"Remove all 3\" checkbox reads "
+        "FALSE in macro mode, so one... [CORRECTED BY #174, twice, and both corrections are about "
+        "which entry. There are FOUR installed shortcuts and not three: plugin03 is `h,\"*recent "
+        "commands[9]\",fiji.util.Recent_Commands`, which Fiji installs and stock ij1 does not, "
+        "and the citation above reads three of the four lines ij-prefs-audit.md has (:31-34, not "
+        ":31-33). And the entry removed is NOT the Vector's first: getNextChoice() returns the "
+        "Choice's selected item, java.awt.Choice.select(\"\") is a no-op for an absent item, and "
+        "getShortcuts() sorts CASE_INSENSITIVE_ORDER (Hotkeys.java:182-196) — so index 0 is "
+        "`*PNG...` and plugin02 is what goes. Same count, different entry, and only the measured "
+        "mechanism predicts which.]",
     ),   # Hotkeys remove
     "Control Panel...": (
         "instrument gap",

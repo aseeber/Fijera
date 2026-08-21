@@ -1,0 +1,18 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+arm	pristine -- the precondition as reset() leaves it, so these cells are what the reference would have recorded had the terms been present
+specimen	b (96x64x16 16-bit) -- the other specimen is a separate launch, so every pass is its row's first invocation
+options string	path=<tmp>/o.tif
+terms	opts, prefsx, conv, ijx, divzero, meas, printer, shortcuts, startup, drawlab -- `opts` is the digest #174 proposed, as ij1's own two integers rather than a hash; the nine after it are what the digest cannot reach
+row order	the `order` column is each label's index in command-effects.tsv, and the labels are driven in it
+specimen written	s.tif and o.tif under <tmp>/pristine
+startup macro path	<fiji>/macros/RunAtStartup.ijm
+startup macro backup	backed up, 0 bytes
+baseline opts	549601296/2 -- prefs.options/prefs.options2 as the launch found them
+baseline shortcuts	n=4 -- Menus.pluginsPrefs as installPlugins left it (Menus.java:603,633)
+terms that leak past reset()	opts, conv, meas, printer, shortcuts -- 5 of 10 terms differ from the control, so reset() does not restore them
+restoreStatics()	24 restored, 0 failed
+terms the repair cannot reach	none -- every term is back at the control's reading, so the repair is complete
+startup macro restored	yes
+startup macro final	0b

@@ -15,6 +15,7 @@ tools/menupopup_fiji.js	threw	F:\PyFiji\build\session-need\menupopup_fiji.js:44 
 tools/menutree.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM
 tools/open_dialog_reference.js	differs	3 file(s) written, none of 2 committed matched: substantive(4), substantive(50)
 tools/open_samples_reference.js	differs	2 file(s) written, none of 2 committed matched: not-written, substantive(45)
+tools/options_census.js	threw	F:\PyFiji\build\session-need\options_census.js:135:4 java.lang.IllegalStateException: PYFIJI_OC_ARM must be pristine or armed
 tools/prefs_isolation.js	records-both	#149's own two-technique probe -- its launcher stages its output
 tools/prefs_isolation.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM
 tools/prefs_reference.js	differs	1 file(s) written, none of 1 committed matched: substantive(55)
@@ -26,7 +27,7 @@ tools/smfret_reference.js	threw	exit 1
 tools/stackwindow_reference.js	differs	1 file(s) written, none of 4 committed matched: not-written, not-written, not-written, not-written
 tools/startup_line.js	differs	1 file(s) written, none of 2 committed matched: not-written, not-written
 tools/taskmonitor.js	threw	F:\PyFiji\build\session-need\taskmonitor.js:43 TypeError: null has no such function "getComponents"
-tools/tiff_reference.js	differs	7 file(s) written, none of 2 committed matched: substantive(2), substantive(10)
+tools/tiff_reference.js	reproduced	all 2 identical
 tools/undo_reference.js	differs	2 file(s) written, none of 1 committed matched: stamp-only(2)
 tools/window_census.js	threw	F:\PyFiji\build\session-need\window_census.js:149:4 java.lang.RuntimeException: PYFIJI_WC_ARM is 'null'; it must be 'order' (close nothing, what the reference w
-tools/zproject_reference.js	partial	1 of 4 reproduced; zproject-probes.tsv substantive(16), zproject-quirks.tsv substantive(22), zproject-reference.tsv substantive(16)
+tools/zproject_reference.js	partial	1 of 4 reproduced; zproject-probes.tsv substantive(16), zproject-quirks.tsv substantive(20), zproject-reference.tsv substantive(16)

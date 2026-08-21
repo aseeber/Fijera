@@ -259,26 +259,41 @@ def test_the_sweep_refuses_exactly_the_one_false_positive_it_is_known_to_have():
     assert {rel for rel, o in outcomes().items() if o == "refused"} == REFUSED
 
 
-#: The one instrument #160 re-took by hand that the sweep no longer reaches, and the reason is the
-#: hand re-take's own escape hatch. `sw.RETAKE_SKIP_PREFIX` drops `tiff-reference.tsv`'s `compr`
-#: rows from the comparison because their specimens are written by a separate tool into a directory
-#: the re-take does not stage -- and the SWEEP has no such skip, so under a bare `jjs` run with an
-#: empty output directory those rows have no specimens to describe and differ by construction.
-#: Measured for #173: `differs`, `substantive(2)` and `substantive(10)`, on two consecutive clean
-#: re-runs, with the instrument and both its committed tables byte-identical to the commit that
-#: wrote `reproduced`. So the committed row was taken by a sweep that saw leftovers, and it is
-#: [#203](https://github.com/aseeber/PyFiji/issues/203)'s finding with a mechanism attached.
-SWEEP_MISSES_RETAKEN = {"tools/tiff_reference.js"}
+#: THE INSTRUMENT WHOSE SWEEP VERDICT IS NOT A FUNCTION OF THE TREE, and #174 has the mechanism.
+#:
+#: This was `SWEEP_MISSES_RETAKEN = {"tools/tiff_reference.js"}` and it is now empty, because the
+#: value it pinned drifts. Three readings, three sessions, `tools/tiff_reference.js` and both its
+#: committed tables byte-identical throughout and `git status` clean each time: #160 wrote
+#: `reproduced`, #173 measured `differs` twice consecutively, #174 measures `reproduced` twice
+#: consecutively. So **"two consecutive sweeps agree" is not a stability control for this table**,
+#: which is the thing #173 believed it was.
+#:
+#: The mechanism is `build/tiff-reference/compr/`. `tiff_reference.js:327-366` reads eight
+#: compressed specimens from there, written by `tools/tiff_compressed.py --write`, and records
+#: `MISSING` per specimen when they are absent. `session_witness.repoint` deliberately leaves
+#: `build/` where it is -- its own docstring says a path an instrument names is not necessarily a
+#: path it writes, and moving `build/convert-synth` once took the *inputs* away -- so the sweep
+#: reads whatever scratch happens to be on disk. Populated, the `compr` rows match and the table
+#: reproduces; empty, they read `MISSING` and it differs. `RETAKE_SKIP_PREFIX` exists for the same
+#: absence on the hand-re-take route, which is why #173 found it and read it as the whole cause.
+#:
+#: Pinned as the SET rather than the value, so an instrument acquiring this property is a finding
+#: and this one's flip is not. [#203](https://github.com/aseeber/PyFiji/issues/203) owns the fix,
+#: and the fix is a decision this test must not pre-empt: either the sweep stages the inputs, or
+#: it declares the dependency per instrument.
+SWEEP_SCRATCH_DEPENDENT = {"tools/tiff_reference.js"}
+SWEEP_MISSES_RETAKEN: set[str] = set()
 
 
-def test_the_sweep_reaches_all_but_one_of_the_instruments_160_re_took_by_hand():
+def test_the_sweep_reaches_the_three_instruments_160_re_took_by_hand():
     """Cross-ticket: #160 re-took three instruments by hand and got byte-identical tables. The sweep
     reaches the same three from a different direction, which is what would say neither is measuring
     its own scratch directory.
 
-    It reaches two of the three, and the third fails for exactly the reason that sentence names --
-    see `SWEEP_MISSES_RETAKEN`. Named rather than dropped: a cross-check with one bounded exception
-    is still a cross-check, and a cross-check quietly widened to fit is not.
+    It reaches all three -- and one of the three only reaches when its scratch inputs are there,
+    which is `SWEEP_SCRATCH_DEPENDENT` and is the opposite of the reassurance this test used to
+    read as. A cross-check whose subject depends on gitignored scratch is still a cross-check; it
+    is just not a cross-check about the tree.
     """
     reproduced = {rel for rel, o in outcomes().items() if o == "reproduced"}
     retaken = {owner for owner, _ in sw.RETAKEN.values()}
@@ -286,10 +301,13 @@ def test_the_sweep_reaches_all_but_one_of_the_instruments_160_re_took_by_hand():
         "the sweep's disagreement with the hand re-take moved; re-read #203 before widening this"
     assert reproduced == retaken - SWEEP_MISSES_RETAKEN, \
         "the sweep now reproduces something #160 did not re-take, which is a different claim"
-    assert all(name in sw.RETAKE_SKIP_PREFIX
-               for name, (owner, _) in sw.RETAKEN.items()
-               if owner in SWEEP_MISSES_RETAKEN and name.endswith(".tsv")), \
-        "the exception rests on RETAKE_SKIP_PREFIX covering the drifting table; it no longer does"
+    # The mechanism has to still be live, or the note above is describing a repair that landed.
+    assert SWEEP_SCRATCH_DEPENDENT <= retaken
+    for name, (owner, _) in sw.RETAKEN.items():
+        if owner in SWEEP_SCRATCH_DEPENDENT and name.endswith(".tsv"):
+            assert name in sw.RETAKE_SKIP_PREFIX, \
+                f"{name} no longer has a re-take skip, so the two routes no longer disagree and " \
+                f"#203 may have landed -- re-read SWEEP_SCRATCH_DEPENDENT"
 
 
 def test_most_of_the_session_set_genuinely_needs_the_session():

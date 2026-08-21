@@ -47,6 +47,14 @@ open-dialog-arm.tsv	session-source	ij_instance_read,menus_jar_lookup,on_screen	t
 open-dialog-env.tsv	session-source	ij_instance_read,menus_jar_lookup,on_screen	tools/open_dialog_reference.js
 open-samples-menu.tsv	session-source	menubar,menus_jar_lookup	tools/open_samples_reference.js
 open-samples-quirks.tsv	session-source	menubar,menus_jar_lookup	tools/open_samples_reference.js
+options-census-env.armed.a.tsv	session-cell	combined_version	tools/options_census.js
+options-census-env.armed.b.tsv	session-cell	combined_version	tools/options_census.js
+options-census-env.pristine.a.tsv	session-cell	combined_version	tools/options_census.js
+options-census-env.pristine.b.tsv	session-cell	combined_version	tools/options_census.js
+options-census.armed.a.tsv	session-source	on_screen,toolbar,window_manager	tools/options_census.js
+options-census.armed.b.tsv	session-source	on_screen,toolbar,window_manager	tools/options_census.js
+options-census.pristine.a.tsv	session-source	on_screen,toolbar,window_manager	tools/options_census.js
+options-census.pristine.b.tsv	session-source	on_screen,toolbar,window_manager	tools/options_census.js
 prefs-isolation-env.tsv	outside-the-jvm	no-jvm-wrote-it	tools/prefs_isolation.py
 prefs-isolation.tsv	records-both	ij_instance,not:null_instance	tools/launch_forms.py,tools/prefs_isolation.js,tools/prefs_isolation.py
 prefs-reference.txt	session-cell	combined_version	tools/prefs_reference.js
