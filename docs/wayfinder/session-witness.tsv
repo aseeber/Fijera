@@ -19,6 +19,14 @@ dicom-reference.tsv	session-source	window_manager	tools/dicom_reference.js
 dragdrop-install.tsv	session-cell	combined_version,fiji_banner	tools/dragdrop_reference.js
 dragdrop-rule.tsv	session-cell	combined_version,fiji_banner	tools/dragdrop_rule.js
 dragdrop-status.tsv	session-cell	combined_version,fiji_banner	tools/dragdrop_status.js
+image-census-env.armed.a.tsv	session-cell	combined_version	tools/image_census.js
+image-census-env.armed.b.tsv	session-cell	combined_version	tools/image_census.js
+image-census-env.pristine.a.tsv	session-cell	combined_version	tools/image_census.js
+image-census-env.pristine.b.tsv	session-cell	combined_version	tools/image_census.js
+image-census.armed.a.tsv	session-source	on_screen,toolbar,window_manager	tools/image_census.js
+image-census.armed.b.tsv	session-source	on_screen,toolbar,window_manager	tools/image_census.js
+image-census.pristine.a.tsv	session-source	on_screen,toolbar,window_manager	tools/image_census.js
+image-census.pristine.b.tsv	session-source	on_screen,toolbar,window_manager	tools/image_census.js
 import-filter.tsv	session-source	menubar	tools/import_reference.js
 import-labels.tsv	session-source	menubar	tools/import_reference.js
 import-menu.tsv	session-source	menubar	tools/import_reference.js

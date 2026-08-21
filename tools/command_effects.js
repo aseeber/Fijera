@@ -843,6 +843,24 @@ function resetWindowCascade() {
 // that sets one (`Edit ▸ Options ▸ Fresh Start` sets `blackBackground`) still leaks into
 // the pass after it. Doing better would mean reflecting over every public static on
 // `Prefs`, which is a different measurement.
+//
+// TWO CORRECTIONS TO THE PARAGRAPH ABOVE, BOTH FROM #173, AND THE FIRST IS A WIDENING
+// -----------------------------------------------------------------------------------
+// **The class is not confined to `Prefs`.** `ij.plugin.filter.Analyzer.drawLabels` is a private
+// static, `true` at class init, and `Image ▸ Overlay ▸ Overlay Options...` sets it false at
+// `RoiProperties.java:245`. Nothing here restores it: this table is `Prefs.ijPrefs` and the rest
+// of `reset` is files, windows and window positions. Measured in all four launches of
+// `docs/wayfinder/image-census.*.tsv` — a control row before the walk reads `1`, a `<reset only>`
+// sentinel after it reads `0`. So "every public static on `Prefs`" is the wrong bound on the
+// repair; the bound is every static any row writes, which is not enumerable from `Prefs` at all.
+//
+// **And "the pass after it" went stale at #185.** That sentence was written when one launch drove
+// specimen a then specimen b, so a static leak crossed one pass. A launch now drives ONE
+// specimen, so the leak crosses every remaining ROW of the walk: `Overlay Options...` is row 245
+// of 424 and row 0 is this harness's own control, so 178 rows inherit it. That is a bound worth
+// having, because it is what makes the leak a *cost*: any of these statics added to `KEYS` would
+// publish a column that steps once, mid-table, for a reason that is not the row's, and the price
+// is paid in the rows downstream rather than in the key.
 var PREFS_BASE = null;
 var Properties = Java.type("java.util.Properties");
 
@@ -961,6 +979,31 @@ function hexOfPixels(ip) {
     MD.update(bytesOf(ip.getPixels()));
     return hex8(MD.digest());
 }
+
+// WHAT `roiStr` AND `ovlStr` DO NOT RECORD, AND WHERE THE WIDENED BODIES LIVE
+// --------------------------------------------------------------------------
+// Between them these two miss a roi's name, position, group, stroke colour, fill colour, stroke
+// width, corner diameter and **class**, and an Overlay's label flags, colour and font. Nine rows
+// of `docs/wayfinder/empty-cells.tsv` write exactly those fields and record `-`. #173 measured
+// the widened bodies rather than landing them: `tools/image_census.js`'s `roiWideStr`,
+// `ovlWideStr` and `ovlLabelStr` are the definitions, and
+// `docs/wayfinder/image-census.pristine.a.tsv` is what they read on all nine rows. Three
+// things a re-take needs from that work.
+//
+//   * **The widening is NOT gated on the three-launch re-take that a new key is.** `KEYS` is
+//     unchanged, so `command_effects_join.py`'s anchored parse of `after_all` still holds. What it
+//     does restate is the VALUE of `img.roi` in 114 committed cells and `img.ovl` in 90 --
+//     and none of those 204 is one of the nine rows the widening is for.
+//   * **The value must never spell the next key's marker.** `parse_terms` cuts each value at the
+//     next key's marker and refuses a cell whose earliest and latest cut disagree; `img.roi` is
+//     followed by `img.ovl` and `img.ovl` by `img.thr`. A roi's NAME is user text, so this is not
+//     hypothetical. The census uses `/` between terms and strips `=`, `;` and `/` out of every
+//     free-text term; a re-take that widens these bodies owes the same.
+//   * **Dropping the `type !== Roi.RECTANGLE` guard below buys nothing.** It looks like the cheap
+//     way to give `Image ▸ Selection ▸ Image to Selection...` a cell, and both roi classes in
+//     that row return a null mask, so the digest would gain no term on either side. The roi's
+//     class is what buys it. Refuted in the other direction too: with an `OvalRoi` precondition
+//     the guard does fire and the old digest moves, which is why the census carries `roi0`.
 function stackDigest(imp) {
     var st = imp.getStack();
     MD.reset();

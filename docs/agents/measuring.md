@@ -1658,6 +1658,22 @@ is the one to use.
 
 ## Hazards
 
+- **A bare `jjs` probe can overwrite the real `IJ_Prefs.txt`, and every reference in this repo
+  rests on that file** ([#173](https://github.com/aseeber/PyFiji/issues/173)). `ij.Prefs` resolves
+  its directory from `user.home` and takes no notice of the working directory or of the classpath,
+  so `jjs -cp ij-1.54p.jar` loads whatever it can see — which, with no Fiji install behind it, is
+  almost nothing — and **any call to `Prefs.savePreferences()` then writes that view over the
+  file**. One line in a throwaway probe took this desktop's file from **196 entries to 29**, and
+  the seven tests that went red were spread over five modules, only two of which mention
+  preferences: a projection through the menu chose `AVG` where the reference expects `MAX`,
+  `prefs_isolation.py --compare` reported sixteen mismatches on four keys, and the technique-free
+  re-take stopped reproducing. **Nothing in the failure named the cause.** Three rules. Never call
+  `Prefs.savePreferences`, `Prefs.set*`-then-save, or `IJ.run("Quit")` from a probe — an
+  instrument uses `Runtime.getRuntime().halt(0)` for exactly this reason and a probe is not
+  exempt. Read statics by reflection instead, which is what the question usually is. And if a
+  reading needs the file to move, take a copy first: `build/` already holds eighteen
+  `IJ_Prefs.*.bak` files from earlier tickets, and restoring the newest is what repaired this.
+
 - **A mutation pass can take this desktop down, and 128 GB does not save you**
   ([#93](https://github.com/aseeber/PyFiji/issues/93)). Two crashes, same cause: the
   `new-image` reference contains a deliberate 931 GiB request to make ij1's memory

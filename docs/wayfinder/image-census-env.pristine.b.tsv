@@ -1,0 +1,10 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+arm	pristine -- the precondition as reset() leaves it, so these cells are what the reference would have recorded had the six terms been present
+specimen	b (96x64x16 16-bit) -- the other specimen is a separate launch, so every pass is its row's first invocation
+options string	path=<tmp>/o.tif
+terms	hideovl, drawlabels, ovllab, scalefit, animate, roi, ovl, roi0, ovl0 -- four new keys (hideovl, drawlabels, scalefit, animate), two widenings (roi, ovl), and roi0/ovl0 are TODAY's digests verbatim so the table says whether the widening is what buys the cell
+row order	the `order` column is each label's index in command-effects.tsv, and the labels are driven in it; `Properties... ` carries a trailing space and it is the corpus's own disambiguator against Image > Properties...
+specimen written	s.tif and o.tif under <tmp>/pristine
+reset restored drawlabels	NO -- control read 1 and the post-walk sentinel reads 0, so Analyzer.drawLabels leaks past reset()

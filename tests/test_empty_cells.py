@@ -54,8 +54,16 @@ OUTCOMES = {"OK": 63, "NO INSTRUMENT": 11, "NOT RUN": 4, "TIMED OUT": 1}
 #: earlier and leaves the shared Script Editor's tab titled the same thing -- so it is a
 #: `run-order artefact`, and closing an instrument gap can reveal which cause was really holding a
 #: cell rather than fill it.
-INSTRUMENT_GAPS = 36
-IDENTITY_ARMS = 29
+#: 36 until #173, and this one is the reverse of #172's: `Properties... ` (the `Edit > Selection`
+#: one -- the trailing space is the corpus's disambiguator against `Image > Properties...`) left
+#: because the prescribed widening was BUILT and the cell stayed empty. `img.roi` widened to
+#: class/name/position/group/stroke/fill/strokeWidth/cornerDiameter moves nothing on either
+#: specimen (`docs/wayfinder/image-census.pristine.a.tsv`), so the emptiness was never the
+#: instrument's -- it is an `identity arm`, which is where #148 had it before its refutation pass
+#: moved it here on the grounds that kind 5 needs the instrument to have been watching. Building
+#: the key is the only thing that could settle that, and it settled it the other way.
+INSTRUMENT_GAPS = 35
+IDENTITY_ARMS = 30
 
 
 # ---------------------------------------------------------------- tier 1: the population
