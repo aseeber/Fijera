@@ -1459,7 +1459,7 @@ def register_menu_rows():
         # `script:<a path inside the install>` is `NeedsMechanism`: there is no class at
         # all, and what is owed is an interpreter. **The gap names the language**, taken
         # from the file's own extension, rather than saying "a macro interpreter" for all
-        # 54: they are seven languages, and #70 established that a mechanism refusal names
+        # 54 files: they are seven languages, and #70 established that a mechanism refusal names
         # its source rather than sharing one sentence. The whole relative path goes in the
         # message and that is safe where a jar's would not be — a `script:` entry is
         # already relative to the install, so it carries no home directory into an issue.
@@ -1494,8 +1494,12 @@ def register_menu_rows():
 
 
 #: What a `script:` row is waiting for, by extension. The seven languages Fiji's script
-#: service turns into menu rows, measured across all 54 rows
-#: (`tools/bridge_rows.SCRIPT_EXTENSIONS`). `.ijm` is deliberately worded to match
+#: service turns into menu rows, measured across all 54 script **files**
+#: (`tools/bridge_rows.SCRIPT_EXTENSIONS`, and `bridge_rows.LANGUAGE_FILES` is the census).
+#: **Files and not rows**, and the difference is two: `Menus.getCommands()` is keyed by label
+#: and `Examples/Plasma_Cloud.rb` is the one script file whose label is shared, so the
+#: inventory has 56 rows carrying a `script:` entry over these 54 files
+#: ([#169](https://github.com/aseeber/PyFiji/issues/169)). `.ijm` is deliberately worded to match
 #: `LADDER_GAPS["macro"]`'s mechanism — one interpreter serves both — while the other six
 #: are gaps no rung of `Executer.runCommand` reaches.
 SCRIPT_LANGUAGES = {

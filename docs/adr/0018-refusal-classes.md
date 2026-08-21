@@ -74,6 +74,11 @@ duplicated over 42 rows, and **not one duplicate disagrees on its table entry** 
 `COMMANDS`' existing label key cannot point two rows at different targets. Checked
 because the alternative would have forced a path key on the whole registry.
 
+> **This checked the wrong pair, and the conclusion survives anyway — see the #169 addendum.**
+> A label has one table entry by construction, because the entry *is*
+> `Menus.getCommands().get(label)`. The pair that can disagree is the label and the row's
+> **action command**, and 22 of the 32 do.
+
 ## Decision
 
 **Three refusal classes, keyed off the command-table entry.** The axis is the *promise
@@ -502,3 +507,56 @@ why five of them are not ruled, the fuzzy boundary (`JavaProperties` and `Thread
 state, which is a fidelity question rather than an impossibility), and the attribution for every
 figure that moved. **Read it before adding an entry to `NO_FAITHFUL_FORM`** — this ADR says what
 the class means, that doc says how the one row in it was found and what was ruled out on the way.
+## Addendum, #169: the pair §72 checked, and the four rows it let through
+
+**§72's check is a tautology and its conclusion is still right.** *"Not one duplicate disagrees
+on its table entry"* cannot fail: `command-inventory.tsv`'s `entry` column is
+`Menus.getCommands().get(label)`, so a label has exactly one entry however many rows carry it.
+The pair that can disagree is the label and the **action command** — `MenuItem.getActionCommand()`,
+which `ImageJ.actionPerformed` builds its `Executer` from (`ImageJ.java:358`, `:383`) and which
+`Menus.addExample` alone sets, to the script's *filename* (`:406-411`). **22 of the 32 duplicated
+labels disagree on it**, measured.
+
+The conclusion survives because the disagreement never collides: nothing registers
+`My_Plugin.java`, so a label-keyed `COMMANDS` still cannot point two rows at different targets.
+What it does mean is that a row carrying an action command **does not speak for its label**, and
+two things had been reading it as though it did.
+
+**Six rows wear another row's entry.** Their `entry` cell is a lookup under a label some other
+row owns:
+
+| row | it sends | its `entry` cell |
+| --- | --- | --- |
+| `Help ▸ Examples ▸ Java ▸ Plugin` | `My_Plugin.java` | `ij.plugin.NewPlugin("plugin")` |
+| `Help ▸ Examples ▸ Java ▸ Plugin Filter` | `Filter_Plugin.java` | `ij.plugin.NewPlugin("filter")` |
+| `Help ▸ Examples ▸ Java ▸ Plugin Frame` | `Plugin_Frame.java` | `ij.plugin.NewPlugin("frame")` |
+| `Help ▸ Examples ▸ Java ▸ Plugin Tool` | `Prototype_Tool.java` | `ij.plugin.NewPlugin("plugin-tool")` |
+| `Help ▸ Examples ▸ JavaScript ▸ Plasma Cloud` | `Plasma_Cloud.js` | `script:Examples/Plasma_Cloud.rb` |
+| `Help ▸ Examples ▸ Java ▸ Plasma Cloud` | `Plasma_Cloud.java` | `script:Examples/Plasma_Cloud.rb` |
+
+**The four `NewPlugin` rows are the ones that matter, and not the two the ticket named.** A
+`script:` entry is the plugin arm's (ADR 0020) and refuses either way; `ij.plugin.NewPlugin` is a
+class this project intends to build, so the day it lands, four rows ij1 answers with an editor
+would have run the new-plugin template instead. That is a wrong *action*, not a wrong sentence.
+
+**One predicate, `tools/command_survey.sends`, and it is a derivation rather than a column.**
+`action` and `label` are both measured and already in the inventory, so `action or label` is
+computed where it is read; storing it would be a stored derivation of two columns beside it, and
+would cost a Fiji session to regenerate a 250K asset. `kind_of` answers *"no command-table
+entry"* for any row whose `sends` is not its label — the same answer the other 79
+`Help ▸ Examples` rows already got — so the tree is one population of 85 instead of 79 of one
+kind and 6 of another, and `ij.plugin.NewPlugin` is credited with the **9** rows
+`Plugins ▸ New` and `File ▸ New` own.
+
+**§77's table moves by four and the Destination's arithmetic with it: 436 → 432, 435 → 431.**
+Nothing leaves the surface — all 85 are answered by `Editor.openExample` off
+`Executer.runCommand`'s fourth rung, which `LADDER_GAPS["example"]` names and no `klass` column
+does. Read the live figure off `tools/command_survey.py --pane origin`, which owns it; the three
+figures in §77 above are this ADR's own date and are not being retyped.
+
+**And `NeedsMechanism` needs no change.** `script_gap` reads the entry it was registered from
+and can see no action command — `register_menu_rows` walks a label→entry dict — but nothing is
+owed there: `Plugins ▸ Examples ▸ Plasma Cloud` sends `Plasma Cloud`, so its Ruby sentence is
+true of the file it names, and the two `Help ▸ Examples` siblings send their own filenames and
+take the example rung. The wrong-language sentence the ticket predicted is unreachable from any
+click.

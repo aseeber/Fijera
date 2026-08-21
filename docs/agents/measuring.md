@@ -1372,6 +1372,36 @@ the *string* `--check` occurs in a hook's source, which is not a run. That sweep
 check, so when a tool's `--check` matters to a ticket, run it — and if you add one, give it a
 test that runs it, or it can only ever be green on the day somebody types its name.
 
+### What a row sends is not what it is called, and the widget is the oracle (#169)
+
+**Never ask a menu row's `label` what a click does; ask what the row *sends*.** ij1 builds its
+`Executer` from `ActionEvent.getActionCommand()` (`ImageJ.java:358` reads it, `:383` is
+`new Executer(cmd, imp)`), and AWT returns the label only when nothing set one. Exactly one
+author sets one: `Menus.addExample` puts the script's *filename* there (`:406-411`). So on **85**
+rows the dispatch key is not the label, `ui/main_window.py` has sent the right one since #70
+(`item.action_command or item.label`, then `act.setData(command)`), and
+`tools/command_survey.sends(row)` is the reference's end of it.
+
+Three habits, and each was learnt the expensive way.
+
+- **A `QAction`'s `data()` is the measurement, not its `text()`.** `--pane pyfiji` already reads
+  `act.data()`; anything that walks the tree and reads the label is asking a different question
+  and will not notice. Same rule for `ImageCanvas.addRoiPopupMenu`, where three of eight rows
+  send a command their label is not.
+- **Trigger the widget rather than reasoning about the wire.** `act.trigger()` with
+  `executer.do_command` monkeypatched is two lines and answers *"does this row do anything"*
+  directly. Reading the connection logic instead is how **126** answered-but-inert rows went
+  unnoticed: `executer.answers(cmd)` says yes and `_connect_command` never connected them, and
+  no ratchet in the repo compares those two facts because they live on different sides of the
+  widget. Offscreen (`QT_QPA_PLATFORM=offscreen`) is fine for this — it is a signal question,
+  not a font question.
+- **Where a lookup's key differs from the subject's key, the lookup returns another subject's
+  answer — and that reads as agreement.** `command-inventory.tsv`'s `entry` column is
+  `Menus.getCommands().get(label)`, so six rows carry a target that belongs to a row they share
+  a label with, and a second reference that copies the same key agrees with the first by
+  committing the same defect. `CONTEXT.md`'s hundred-and-fifteenth caution, ADR 0018's #169
+  addendum.
+
 ## Claims about ij1's shape, and why a count in prose is not one of them
 
 **A number written about ij1 has no oracle inside this repository**, and

@@ -129,11 +129,15 @@ never filed as an ij1 exception report.
 **`NoFaithfulForm` is the fourth and the only one whose membership is *authored***
 ([#151](https://github.com/aseeber/PyFiji/issues/151)). The other three are decided by a
 property something can be asked at run time; nothing PyFiji can check distinguishes
-`Help ▸ Update ImageJ...` from the other 435 ij1-backed leaves, so its population is
+`Help ▸ Update ImageJ...` from the other ij1-backed leaves, so its population is
 `executer.NO_FAITHFUL_FORM` — a table an author writes, and therefore the one refusal whose
 population `command_survey --check` asserts in **both** directions. It is also the only
 refusal that **leaves the backlog**: `PARTITION` keeps it and `BACKLOG` does not, so the
-Destination reads *435 to build, 436 to answer*. `report_shortfall` gives it its own two
+Destination reads *431 to build, 432 to answer* — **432 and not 436 since
+[#169](https://github.com/aseeber/PyFiji/issues/169)**, which is a re-reading and not a
+row leaving the surface: four `Help ▸ Examples ▸ Java` rows had been credited to
+`ij.plugin.NewPlugin` off a label they share, and `tools/command_survey.py --pane origin`
+owns the live figure. `report_shortfall` gives it its own two
 sentences, because *"Not built yet"* would promise a ticket that is never coming.
 
 **That sentence was true of eight of the eleven classes bound to that name, and
@@ -4142,3 +4146,43 @@ Four things generalise.
   produced those figures is a scratch script rather than a standing check.
 
 `docs/agents/measuring.md`'s *Claims about PyFiji's own refusals*.
+**One hundred and fifteenth: the key a table is keyed on and the key a click *sends* are two
+keys — and where they differ, a lookup returns another row's answer and it reads as agreement.**
+[#169](https://github.com/aseeber/PyFiji/issues/169). `command-inventory.tsv`'s `entry` column is
+`Menus.getCommands().get(label)`, and what ij1 dispatches on is `getActionCommand()`
+(`ImageJ.java:358` → `:383`). They are the same string for every row but the **85** `Help ▸
+Examples` rows, where `Menus.addExample` sets the action command to the script's *filename*
+(`:406-411`) — and six of those 85 share a label with a row that has a real table entry, so six
+`entry` cells hold another row's target. Four of the six are `Help ▸ Examples ▸ Java ▸ Plugin`
+and its siblings, wearing `ij.plugin.NewPlugin(...)`: a class this project intends to build, so
+the day it lands those four rows would have *run the wrong command* rather than said the wrong
+thing. `ui/main_window.py` has sent the action command since #70 and the reference had not
+caught up.
+
+Three things generalise, and the first is the one that cost the time.
+
+* **Two references agreeing is evidence only if their keys are independent.**
+  [#165](https://github.com/aseeber/PyFiji/issues/165) measured this exact collision, found the
+  twelve rows a label join lands wrong, and concluded it *cost nothing* — because it compared
+  `klass`, `arg` and `iface`, and the second file had taken all three off the first file's
+  label. The second reference agreed with the first by committing the same defect. It also
+  wrote the ratchet that caught it, in the one column the copy did not reach: *"asserted so
+  that the four stop being counted as evidence of harmlessness once it is."*
+* **A check whose two sides are the same lookup cannot fail, and a check that cannot fail reads
+  as a check that passed.** ADR 0018 §72 established that *"not one duplicate disagrees on its
+  table entry"* — true by construction, since the entry **is** the lookup under the label. The
+  pair that can disagree is the label and the action command, and **22 of the 32** duplicated
+  labels do. This is the hundred-and-fourteenth caution's second bullet moved from the file to
+  the key: there, both sides of a comparison came from one file; here, both sides come from one
+  lookup.
+* **A set keyed differently from the rows it is derived from needs the guard inside the
+  derivation.** The scope floor is a set of *labels* built by asking each *row* whether ij1
+  backs it, so a row must not vote on a label it is not about — without that, four
+  `Help ▸ Examples` rows evict `Plugins ▸ New ▸ Plugin` and its siblings from the backlog, which
+  is four rows of real work removed by rows that are not about them. The formula had been
+  spelled out inline in two test modules, so the guard would have had to be got right twice;
+  it is `command_survey.scope_floor()` now. One predicate, one home — the hundred-and-fourteenth
+  caution's third bullet, arriving for the third time.
+
+`docs/agents/measuring.md`'s *What a row sends is not what it is called*, ADR 0018's #169
+addendum, `docs/wayfinder/command-effects.md`'s *Four premises the run moved*.

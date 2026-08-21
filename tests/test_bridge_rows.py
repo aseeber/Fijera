@@ -127,6 +127,45 @@ def test_the_103_split_into_two_refusal_classes_by_the_entrys_shape():
     assert dupes == ["script:Examples/Plasma_Cloud.rb"]
 
 
+def test_the_language_census_counts_files_and_prints_rows_beside_them():
+    """[#169](https://github.com/aseeber/PyFiji/issues/169) — which denominator, and both printed.
+
+    A **language** count answers *"what mechanisms are owed"*, and one file is one interpreter's
+    work, so it counts files: 54, of which 44 want a foreign engine. The **row** count answers
+    *"how many rows a user can click"* and is 56. They differ on `.rb` alone, by two, and the
+    two are the `Help ▸ Examples ▸ … ▸ Plasma Cloud` siblings of the test above — `addExample`
+    rows whose label collides, not bridge rows.
+
+    Both are asserted here and both are printed by `--check`, so neither can be quoted as the
+    other. Map #140's five counts were the file figures with `.rb` read off the rows.
+    """
+    census = bridge_rows.language_census(fiji_bridge.rows(), reference())
+    assert census == {
+        ".py": (16, 16), ".bsh": (10, 10), ".ijm": (9, 9), ".js": (7, 7),
+        ".clj": (6, 6), ".rb": (5, 7), ".java": (1, 1),
+    }
+    files = sum(f for f, _r in census.values())
+    rows_ = sum(r for _f, r in census.values())
+    assert (files, rows_) == (54, 56)
+    foreign = sum(f for e, (f, _r) in census.items()
+                  if e not in bridge_rows.NOT_A_FOREIGN_ENGINE)
+    assert foreign == 44
+
+    # The gap is `.rb` and nothing else, and it is those two rows by name.
+    assert [e for e, (f, r) in census.items() if f != r] == [".rb"]
+    borrowed = [r["path"] for r in reference()
+                if r["entry"] == "script:Examples/Plasma_Cloud.rb"
+                and r["generator"] == "examples"]
+    assert borrowed == ["Help > Examples > JavaScript > Plasma Cloud",
+                        "Help > Examples > Java > Plasma Cloud"]
+
+    # `--check` asserts the same table, so a language arriving on an update site fails the
+    # tool as well as this file rather than only widening a number nobody reads.
+    assert bridge_rows.LANGUAGE_FILES == {e: f for e, (f, _r) in census.items()}
+    assert bridge_rows.LANGUAGE_ROWS == {e: r for e, (_f, r) in census.items()}
+    assert bridge_rows.render_census(census)[-1].startswith("  44 foreign-engine files")
+
+
 def test_every_bridge_block_is_a_contiguous_suffix_of_its_submenu():
     """Why `fiji_bridge.install` may **append** rather than insert at an index.
 
