@@ -408,7 +408,9 @@ var ONLY = (ONLY_ENV !== null && String(ONLY_ENV).length > 0)
 //     is repeated here against ij1's own main window, in the env table.
 //   * **A relative path arrives unresolved.** `new FileOutputStream("x.txt")` reports `x.txt`, not
 //     `<cwd>/x.txt` -- which is exactly the shape #174's `null` directory produces, so
-//     `<relative>` is its own bucket rather than something to resolve away.
+//     `<relative>` was its own bucket in the first draft. It is now a counted COLUMN and the
+//     path is resolved before it is bucketed, because a relative root turned out to break the
+//     bucketing outright -- see `absolutise` below and measuring.md's hazard.
 //
 // AND THE REDACTION IS TIGHTER HERE THAN ANYWHERE ELSE IN THIS FILE, ON PURPOSE
 // ----------------------------------------------------------------------------
@@ -417,7 +419,7 @@ var ONLY = (ONLY_ENV !== null && String(ONLY_ENV).length > 0)
 // the classification is exactly what the collapse destroys -- so it classifies **first**, against
 // the roots ij1 itself names, and only then decides whether the leaf may be spelled. Under
 // `<fiji>`, `<samples>`, `<plugins>`, `<macros>`, `<luts>`, `<prefs>`, `<temp>`, `<repo>`,
-// `<tmp>`, `<harness>` and `<relative>` it may; under `<home>`, `<downloads>`, `<image>`, `<file>`
+// `<tmp>` and `<harness>` it may; under `<home>`, `<downloads>`, `<image>`, `<file>`
 // and `<elsewhere>` the row gets a count and no name. `<image>` and `<file>` are
 // `OpenDialog`'s remembered directories, which is the last thing this person opened.
 var WRITES_ENV = System.getenv("PYFIJI_CEF_WRITES");
