@@ -77,6 +77,8 @@ roi-popup-witness.tsv	session-source	ij_instance_read,menus_jar_lookup,window_ma
 roi-popup.tsv	session-source	ij_instance_read,menus_jar_lookup,window_manager	tools/roi_popup_reference.js
 samples-cache.tsv	session-source	foreign_class:javassist.ClassPool,foreign_class:javassist.CtClass,foreign_class:javassist.CtField,foreign_class:javassist.CtNewMethod,ij_instance_read,menus_jar_lookup,on_screen,toolbar,window_manager	tools/command_effects.js
 search-reference.tsv	session-cell	awt_component,combined_version	tools/searchbar.js
+settle-and-sweep-env.tsv	session-cell	awt_component	tools/command_effects.js
+settle-and-sweep.tsv	session-cell	awt_component	tools/command_effects.js
 slice-quirks.tsv	technique-free	retake	tools/slice_reference.js
 slice-reference.tsv	technique-free	retake	tools/slice_reference.js
 slice-showinfo.txt	technique-free	retake	tools/slice_reference.js

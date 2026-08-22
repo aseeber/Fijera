@@ -287,6 +287,12 @@ jar — so a difference is Fiji's doing and nothing else's.
   button — `setVisible(false)` then `dispose()`, which every ij1 caller reads as a
   cancel. Recording each dialog turns a hang into a measurement:
   `dlg=MessageDialog["About Plugins" Submenu]` is an effect, and it is what the row does.
+  **And post that hide to the EDT, never run it on the sweep thread** — see the hazard
+  below, which is the same example arriving as a defect: the row above is one of the 84
+  that recorded nothing because the daemon had stopped. `Window.dispose()` off the EDT is
+  an `EventQueue.invokeAndWait`, so a sweep that calls it can park itself in the very
+  queue it exists to unblock, and a daemon that runs for the whole launch is an invisible
+  precondition of every row after the one that killed it.
 - **`Executer.run` swallows every Throwable into a TextWindow titled "Exception"**
   (`:74-118`), so a plugin that throws does not throw on *your* thread — the window is
   the finding, and `getTextPanel().getText()` is the readable end of it. Two corollaries.
@@ -1886,6 +1892,48 @@ is the one to use.
   observed shape, and it fits `Install...` being the row: its first statement is an `OpenDialog`.
   What is *measured* is the shape and the blast radius: **one relative root cost fifty rows, and
   the failure named a file that exists.** Take `--run-dir` absolute and the question never arises.
+
+- **A dialog-dismissing daemon is an invisible precondition of every row after it, and
+  ours stopped at row 340 of 424** ([#177](https://github.com/aseeber/PyFiji/issues/177)).
+  `command_effects.js` sweeps `java.awt.Window.getWindows()` every 120 ms and, for a dialog
+  with no button whose label it knows, hid and disposed it **on the sweep thread**. Asked
+  the JVM where that thread went:
+
+  ```
+  state=WAITING   java.lang.Object.wait(Native Method)
+                < java.awt.EventQueue.invokeAndWait(EventQueue.java:1343)
+                < java.awt.Window.doDispose(Window.java:1210)
+                < java.awt.Dialog.doDispose(Dialog.java:1198)
+  ```
+
+  `Window.dispose()` off the EDT **is** an `invokeAndWait`, and on the walk's one Swing
+  `JFileChooser` — `Process ▸ Batch ▸ Measure...`, whose three `javax.swing.JButton`s all
+  answer `getText() == null`, so no label can match and the no-button branch is the right
+  branch — that wait does not come back. It was still there at the end of the launch.
+  Nothing said so. The rows after it record `-` and a plausible `ms`, which is ADR 0014's
+  fifteenth caution one layer up: **an instrument that fails silently is measured as a
+  property of its subjects.** In all five full-walk readings of that reference the last row
+  carrying a `dlg=` term is row 340 itself.
+
+  Three rules. **Post every hide to the EDT** from a sweep, exactly as a synthetic button
+  click already has to be. **Give the daemon a witness** — a thread report, or a count of
+  sweeps in the env table — because an always-on component has no output when it is working
+  and none when it is dead. And **drive a second, unrelated instance of the thing you think
+  is broken**: the row that separated *the sweep* from *the row* was a different message box
+  two hundred rows earlier, timing out in the same arm. `tools/settle_and_sweep.py --check`
+  and `docs/wayfinder/the-settle-and-the-sweep.md` are the measurement.
+
+- **A settle is a condition, not a constant, and a flat sleep was short by 5x**
+  ([#177](https://github.com/aseeber/PyFiji/issues/177)). A row whose work runs on a thread
+  it started is *finished before its effect exists*: `SimpleCommands.showFonts` does
+  `new Thread(...).start()` and returns in 0–3 ms, and its window arrives **179–298 ms**
+  later, against a 60 ms sleep. Wait on a condition instead — the non-image window **count**
+  (a count, so a window whose title ticks does not defeat it), the number of showing
+  `Dialog`s, and the *dismisser's sighting count*, stable for N samples and bounded. That
+  third term is the one nobody guesses: a dismisser destroys a window before any snapshot
+  could see it, so the window count goes up and back down and reads as quiet, while a
+  sighting count only ever rises. Priced on the row that pays for it and not on the row that
+  needs it: a command that spawns nothing settles in 139–144 ms.
 
 - **PowerShell 5.1 splits here-strings passed to native commands** whenever the
   text contains quotes. This has bitten both `gh issue comment --body` and

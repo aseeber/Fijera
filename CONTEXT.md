@@ -4480,3 +4480,41 @@ Three things generalise, and the third is the cheap one.
 
 `tools/write_census.py`'s header holds both queries and the split between asking and writing;
 `docs/wayfinder/the-fifth-door.md` is the record.
+
+**One hundred and twenty-third: an always-on component has no output when it is working and none
+when it is dead, so its failure is measured as a property of whatever ran next.**
+[#177](https://github.com/aseeber/PyFiji/issues/177). The effect reference's dialog dismisser is a
+daemon that sweeps every 120 ms and answers whatever modal box a row puts up; it is what makes 424
+rows drivable at all. At corpus row 340 it meets the walk's one Swing `JFileChooser`, whose three
+buttons all answer `getText() == null`, so no label it knows can match and it takes its no-button
+branch: hide and dispose. `Window.dispose()` off the EDT **is** an
+`EventQueue.invokeAndWait` (`Window.doDispose`, `Window.java:1210`), and that wait never came back.
+The thread was still parked there at the end of the launch, and the **last 84 rows of every launch**
+ran with nothing answering a dialog.
+
+Nothing in the output said so. The rows after it record an empty observable and a plausible `ms`,
+which is ADR 0014's fifteenth caution one layer up — *an empty cell is absence of evidence* said
+about the instrument rather than about a command. What it produced instead was three separate
+puzzles that had been carried as three tickets' worth of reading: a row that times out at 300 s on
+both specimens, a row that takes 73 s and 99 s where it used to take 5, and a row whose box is
+recorded by a nineteen-row smoke run and by no full walk. One dead thread, and the readings differ
+because *whatever else happened to dispose the box* differs.
+
+Three things generalise.
+
+* **A component with no output needs a witness, not a promise.** A count of sweeps in the env
+  table, or a thread report, costs one line and turns *"the dismisser is running"* from an
+  assumption into a column. The same applies to any watchdog, poller, listener or retry loop:
+  ask what it writes down when it is alive, and if the answer is nothing, that is the defect.
+* **Drive a second, unrelated instance of the thing you think is broken.** What separated *the
+  sweep* from *the row* was not more reading about the row — it was driving a different message box
+  two hundred rows earlier and watching it time out in the same arm. A ruling about the row would
+  have had to explain that one too, and it could not.
+* **Keep the defect runnable.** The fix is kept beside the fault behind a flag the reference walk
+  never sets, because a fix whose before-state cannot be re-run is a fix nobody can re-measure —
+  and the before-state here is what every committed cell of that reference was taken with.
+
+`tools/settle_and_sweep.py` holds the two arms and the joins;
+`docs/wayfinder/the-settle-and-the-sweep.md` is the record, including the second, smaller finding
+that shares the shape: a settle that is a **constant** rather than a condition is an instrument
+asserting how long somebody else's thread takes.
