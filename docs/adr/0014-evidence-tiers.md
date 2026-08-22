@@ -407,11 +407,16 @@ correction in it.
 
 **The per-arm pass moved the number this ADR's own arithmetic rests on.** #144's body says 90 rows
 sit on a class holding an `IJ.setupDialog` site, and says in the same breath that 90 is a
-file-level bound. Per arm it is **78**: the twelve that drop out are all `ij.plugin.OverlayCommands`,
-whose site is in `flatten()` and whose other twelve arguments never call it. All twelve are
-invariant, so the invariant count is **14** and not 26. And of those 14, **seven** both ran and are
-invariant — the whole population whose evidence the `DOES_STACKS` question can put in doubt, named
-row by row in `docs/wayfinder/the-macro-fork.md` §6 and owed to
+file-level bound. Per arm it is **76**: twelve of the fourteen that drop out are all
+`ij.plugin.OverlayCommands`, whose site is in `flatten()` and whose other twelve arguments never
+call it, and the other two are `ij.plugin.filter.Transformer`'s `Rotate 90 Degrees Right` and
+`Left`, whose site is in `setup` — a method every row of the class reaches — inside a branch the two
+of them fail ([#179](https://github.com/aseeber/PyFiji/issues/179); the figure read 78 until then).
+All twelve of the first kind are invariant and both of the second are specimen-dependent, so the
+invariant count is **14** and not 26, and it did not move when 78 did. And of those 14,
+**seven** both ran and are invariant — the whole population whose evidence the `DOES_STACKS`
+question can put in doubt, named row by row in `docs/wayfinder/the-macro-fork.md` §6 and
+owed to
 [#155](https://github.com/aseeber/PyFiji/issues/155). #144 feared 204 rows moving back behind
 several Fiji launches. Seven.
 

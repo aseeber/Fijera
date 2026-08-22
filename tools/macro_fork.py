@@ -135,13 +135,12 @@ the `needs a reading` bucket rather than being folded into either verdict. A cou
 implies completeness it does not have is `CONTEXT.md`'s eighty-third caution, and this file is
 downstream of the ticket that wrote it.
 
-And the reach is decided per **method**, not per statement, so a fork site written directly
-into the dispatch chain is `structural` for every row of the class even where the branch is
-gated. That residue is `structural_overlap()` — **24 attributions over 12 sites in 5 classes**,
-down from 94 over 24 in 9 before #164 — and it is a *reading* rather than a number, because the
-figure this replaces could not be reproduced from the sentence that carried it. #179 owns what
-is left, along with the guard model's blindness to `a.equals("x") || a.equals("y")`. `report()`
-prints it under the basis table, because a limit nobody reads is the same as no limit.
+The reach of a site is decided per **statement** since #179, and what is left of the bound it
+used to carry is three sites — `structural_overlap()`, and every one of them is named in
+`OVERLAP`'s own comment. What is *not* fixed is one level in: the guard walk runs inside the
+methods where ij1 dispatches (`_GUARD_OWNERS`), and 23 dispatch tests sit outside them, where a
+statement in a guarded branch still reads as reached by the whole method. `GUARD_SHAPES` counts
+them and `report()` prints both, because a limit nobody reads is the same as no limit.
 
 WHY `showDialog` IS NOT AN ENTRY POINT, AND WHAT THAT COST
 ==========================================================
@@ -155,6 +154,31 @@ only under `arg.equals("text+dialog")` (`:66-67`), so eight of its nine rows can
 it away. `_FRAMEWORK_SIGNATURES` is the fix and `_GUARD_OWNERS` is the half that is not the fix:
 dropping `showDialog` from the first must not drop it from the second, or `ij.plugin.filter.ImageMath`
 loses the stored-field gate that keeps nineteen rows narrow.
+
+WHAT A SITE'S *LINE* SAYS THAT ITS METHOD CANNOT
+================================================
+[#179](https://github.com/aseeber/PyFiji/issues/179): the framework calls a **method**, and ij1
+writes fork sites into the branches *inside* it. `ij.plugin.filter.Transformer.setup:22` is
+`return IJ.setupDialog(imp, DOES_ALL+NO_UNDO)` under
+`if (arg.equals("fliph") || arg.equals("flipv"))`, and `Rotate 90 Degrees Right` and `Left` are
+backed by that class and cannot reach the line. `_basis` therefore asks two questions where it
+used to ask one: what reaches the **method**, and what the guard at the site's own **line**
+admits. **35 attributions over 7 sites in 5 classes went away and 8 changed basis from
+`structural` to `arg`** — the second kind being the half a partition of rows cannot see, which is
+what `BASIS_COUNTS` is for. Two rows changed verdict, both from `one arm of two` to
+`no fork site`, which is the *stronger* answer: `Rotate 90 Degrees Right` and `Left` reach no
+fork at all, so their invariant cells are unconditional. `SETUP_DIALOG_ROWS` is **76**.
+
+The other half of that ticket is why it is one ticket. `pattern.search(line)` kept the **first**
+literal of a guard, so `arg.equals("fliph") || arg.equals("flipv")` read as `equals:fliph` alone.
+While reach came from the method that was invisible — a guard only ever widened a helper's reach,
+and every helper here was reached by some arm. The moment a guard decides a *statement* it
+becomes a false exclusion, and `Flip Vertically` would have read as unable to reach a line ij1
+admits it to. Same for three shapes that are not guards at all and were equally harmless before:
+a negated test, a test on an assignment's right-hand side, and a test passed as an argument.
+`_guard_tests` holds all four readings and `GUARD_SHAPES` holds the population each was measured
+on. **None of those three moves a cell today** — 0 attributions were added — and they are in
+because the population that matters is the lines a site could land on, not the cells that moved.
 
 **23 rows moved and none of them gained a claim.** Nine left `one arm of two` for
 `needs a reading`, which is the tool admitting it cannot resolve a site it used to attribute; six
@@ -173,6 +197,7 @@ import hashlib
 import pathlib
 import re
 import sys
+import typing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
@@ -298,7 +323,7 @@ VERDICTS = (
 )
 
 #: SHA-256 of the committed asset, so `--check` is offline. Regenerate with `--write`.
-DIGEST = "cc63d6de1f48bce487ffea28bae9d398ec45704c641b232d69e0c5681280c47b"
+DIGEST = "91f39e50f80005c55c7b0857605dbbf69cead5a5a8d7f06430dc82c951bab50d"
 
 #: The site counts this tree produced, per family. Pinned so a re-fetched or bumped ij1 tree
 #: that has grown a caller fails loudly instead of widening the table in silence — which is
@@ -316,20 +341,42 @@ SITE_COUNTS = {
 #: partition of *rows* cannot see that — every one of the ten kept its verdict. Read off the
 #: committed asset, so this clause runs with no ij1 source tree.
 #: `structural` shrinking is the direction the tool wants; it growing means a gate stopped firing.
-BASIS_COUNTS = {"structural": 504, "arg": 94, "class-level": 28, "via": 125}
+#: **504/94 until #179 read the guard at a site's LINE rather than at its method.** 35
+#: attributions went away and 8 more changed basis to `arg`, over six classes, and only two rows
+#: changed verdict — which is the whole reason this dict is here and not derived from `VERDICTS`.
+BASIS_COUNTS = {"structural": 461, "arg": 102, "class-level": 28, "via": 125}
 
-#: The residue of deciding reach per method rather than per statement, pinned. See
-#: `structural_overlap()` for what it counts and why it cannot be read off the asset. #164 took it
-#: from **94 attributions over 24 sites in 9 classes** to this by fixing the structural *seed*
-#: alone, and the four classes that left are the four it named: `FFT`, `GelAnalyzer`,
-#: `MacroInstaller` and `NewPlugin`.
+#: Where a site's method is reached both unconditionally and under a guard, pinned. See
+#: `structural_overlap()`. It was **94 attributions over 24 sites in 9 classes** before #164 fixed
+#: the structural seed, 24 over 12 in 5 before #179 read guards per statement, and it is now
+#: three sites — small enough to name, which is the point: every one is explained.
 #:
-#: What is left is not one thing. `Concatenator`'s is a spurious per-arg entry over a genuinely
-#: unconditional call, so structural is right. `Compiler`'s is a *second* defect with its own
-#: ticket: its `run(String arg)` and `run()` overloads collapse into one span covering `:31-322`,
-#: and inside it the line `public void showDialog() {` matches `_SELF_CALL` — a **declaration**
-#: read as an unguarded call. Measured at 537 such edges over 29 classes, moving 2 rows.
-OVERLAP = {"attributions": 24, "sites": 12, "classes": 5}
+#: * `ij.plugin.filter.Printer.print` is genuinely called both ways — unguarded from
+#:   `run(ImageProcessor)` (`:31`), which is the framework's own signature, and again from
+#:   `setup`'s `equals:setup` branch (`:65`). `structural` is the true answer and the per-arg
+#:   entry is redundant rather than wrong.
+#: * `ij.plugin.Compiler.open` and `.showDialog` are
+#:   [#190](https://github.com/aseeber/PyFiji/issues/190): its `run(String arg)` and `run()`
+#:   overloads collapse into one span covering `:31-322`, and
+#:   inside it the line `public void showDialog() {` matches `_SELF_CALL` — a **declaration** read
+#:   as an unguarded call. Measured there at 537 such edges over 29 classes, moving 2 rows.
+#:
+#: `Concatenator`'s entry, which this comment used to name, is gone: its guard came from
+#: `macro = !arg.equals("")`, a negated test on an assignment, and `_guard_tests` now reads
+#: neither shape as a branch condition.
+OVERLAP = {"attributions": 6, "sites": 3, "classes": 2}
+
+#: What the guard reader read and what it refused, over the row-backing classes, pinned. See
+#: `guard_shapes()`. Every decision `_guard_tests` documents is a decision about a shape, and this
+#: is the population each was taken on — a `union for a disjunction` that is exact because two
+#: lines parenthesise their pair expires the day a third line does not.
+#:
+#: `outside_owner` is #179's own residue and the one figure here that is not about a decision: 23
+#: dispatch tests sit in methods that are not guard owners, where this walk computes no guard at
+#: all, so a statement in one of their branches still reads as reached by the whole method.
+GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assignment": 8,
+                "dropped_argument": 1, "dropped_comment": 1, "two_tests_and": 2,
+                "outside_owner": 23}
 
 COLUMNS = (
     "label", "paths", "klass", "arg", "outcome", "tier",
@@ -421,6 +468,137 @@ def _arg_test(names: set[str]) -> re.Pattern | None:
         return None
     alternation = "|".join(sorted(re.escape(n) for n in names))
     return re.compile(r"\b(?:" + alternation + r")" + _ARG_TEST_TAIL)
+
+#: A line whose first non-blank characters open a comment. The whole-line test and **not** a strip
+#: at the first `//`, because 17 lines of this tree carry `//` inside a test's own literal —
+#: `Editor.java:524`'s `code.startsWith("// include ")` and six spellings of
+#: `startsWith("http://")` among them — so a strip would cut a live test in half. The one
+#: commented-out dispatch test in a row-backing class (`ij.plugin.filter.ImageMath:49`) is a whole
+#: line, and `guard_shapes` pins that population so the cheap rule is only used while it holds.
+_LINE_COMMENT = re.compile(r"^\s*//")
+
+#: What a dispatch test may sit to the right of and still be a **branch condition**: the open
+#: parenthesis of an `if`/`while`, or a boolean operator joining it to another term. An allowlist
+#: and not a list of exclusions, because a shape nobody has read then reads as *no guard*, and no
+#: guard leaves the branch open — the widening direction, which cannot hide a fork. Measured over
+#: the 155 row-backing classes: of 287 dispatch tests inside a guard owner, the character to the
+#: left of one — after `_statement_stem` takes off any prefix negation — is an `if`'s paren 258
+#: times, a `|` 11 and a `&` 9. The other nine are the two shapes below plus the one comment.
+#:
+#: Applied to the **first** test on the line and not to each one, which is the difference between
+#: reading a statement and reading a neighbour. `ij.plugin.Macro_Runner:56` is why:
+#: `boolean fullPath = name.startsWith("/") || name.startsWith("\\") || …` is an assignment, and
+#: its second term sits behind a `||` like any conjunct of a real condition. Per test, that line
+#: yields a guard from a statement that gates nothing.
+_CONDITION_CONTEXT = ("(", "&", "|")
+
+
+def _negated(prefix: str) -> bool:
+    """Whether a test at the end of `prefix` sits under a `!`, its own or a group's.
+
+    Three spellings, all of them in this tree: `!arg.equals("")` (`URLOpener:27`),
+    `macro = !arg.equals("")` (`Concatenator:45`), and `!(IJ.isMacro()&&arg.equals("none"))`
+    (`Selection:36`), where the `!` is on a group two terms wide. So the walk keeps a stack of the
+    parentheses still open and asks whether **any** of them was negated, rather than looking at the
+    character next door.
+
+    Negation is not modelled anywhere else in this file, so a negated test states nothing about
+    the row and the branch is left open. That is a widening, and it is the fix to a narrowing:
+    `URLOpener:27`'s guard read as admitting the empty argument *alone* when ij1 admits every
+    argument but it.
+    """
+    stack: list[bool] = []
+    bang = False
+    for ch in prefix:
+        if ch == "!":
+            bang = True
+            continue
+        if ch == "(":
+            stack.append(bang)
+            bang = False
+            continue
+        if ch == ")":
+            if stack:
+                stack.pop()
+            bang = False
+            continue
+        if not ch.isspace():
+            bang = False
+    return bang or any(stack)
+
+
+def _guard_tests(line: str, pattern: re.Pattern | None) -> tuple[str, ...]:
+    """Every `kind:literal` on `line` that gates a branch, as one guard's alternatives.
+
+    **All of them and not the first.** `arg.equals("fliph") || arg.equals("flipv")`
+    (`Transformer:22`) is one guard admitting either, and keeping only `fliph` read
+    `Flip Vertically` as unable to reach a line ij1 admits it to — invisible while a site's basis
+    came from its *method*, and a false exclusion the moment it comes from its line, which is why
+    the two halves of #179 are one ticket.
+
+    **A conjunction is treated the same way, and in this tree that is exact rather than merely
+    safe.** Nine lines hold two tests; the two that also hold an `&&` join the pair inside a
+    parenthesised group — `isTextRoi && (arg.equals("draw") || arg.equals("fill")) && …`,
+    `Filler:24` and `:59` — so admitting either is what ij1 does. No line in the tree joins two
+    tests with a top-level `&&`, which would want admits-*all*; `guard_shapes` pins that at two
+    lines so the decision is re-read if it stops being free. Union either way, because a guard
+    admitting too few **drops** a site, and a dropped site is a fork nobody can see.
+
+    Four readings that are not branch conditions, each dropped rather than believed, and each
+    harmless while the basis was per method:
+
+    * a **negated** test — 4, `_negated` above.
+    * a test on an **assignment's** right-hand side — 8, `Resizer:26`'s
+      `boolean crop = arg.equals("crop");`. The branch is the `if (crop)` further down, on a local
+      this walk does not follow, so the assignment gates nothing at all.
+    * a test passed as an **argument** — 1, `LutLoader:64`'s `showLut(fi, arg.equals(""));`.
+      `showLut` is called unconditionally with a flag, and reading the flag as a gate charged the
+      call to the one row whose argument is empty and dropped it from every other.
+    * a test inside a **comment** — 1, `_LINE_COMMENT` above.
+    """
+    if pattern is None or _LINE_COMMENT.match(line):
+        return ()
+    matches = list(pattern.finditer(line))
+    if not matches:
+        return ()
+    if not _is_condition(line, matches[0].start()):
+        return ()
+    return tuple(f"{m.group('kind')}:{m.group('lit')}" for m in matches
+                 if not _negated(line[:m.start()]))
+
+
+def _statement_stem(line: str, at: int) -> str:
+    """The statement context to the left of a test at `at`, with prefix negation stripped.
+
+    A trailing `!` is not context, it is an operator applied to the test: `ij.plugin.Concatenator:45`'s
+    `macro = !arg.equals("")` is an **assignment** whose right-hand side happens to be negated, and
+    `ij.plugin.Animator:31`'s `… && !arg.equals("options")` is a **condition** whose term happens to
+    be. Stripping it first is what lets `_is_condition` and `guard_shapes` agree about which of the
+    two readings stopped a line — and they must, because one of them is the census that reports the
+    other's decisions.
+    """
+    stem = line[:at].rstrip()
+    while stem.endswith("!"):
+        stem = stem[:-1].rstrip()
+    return stem
+
+
+def _is_condition(line: str, at: int) -> bool:
+    """Whether the test starting at `at` is in a **branch condition** at all.
+
+    `_CONDITION_CONTEXT`, and see its comment for why this is asked of the line's first test only.
+    An empty left context is a condition: ij1 wraps long conditions, and a continuation line
+    beginning with the test carries its operator on the line above.
+    """
+    stem = _statement_stem(line, at)
+    return not stem or stem[-1] in _CONDITION_CONTEXT
+
+
+#: How `_guard_tests` spells a guard with more than one alternative, and how `_admits` reads it
+#: back. Java's own operator, so the guard column reads like the line it came from. Safe as a
+#: separator because no test literal in the tree contains it — `tests/test_macro_fork.py` is where
+#: that is measured rather than assumed.
+_ALTERNATIVE = "||"
 
 #: A call to a method of *this* class: a bare name followed by `(`, not preceded by a `.`.
 #: Deliberately loose — an over-wide edge makes an arg's reach larger, which widens the
@@ -621,10 +799,36 @@ def dispatch_names(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     return dict(params), stored
 
 
-def arg_reach(
+class Reach(typing.NamedTuple):
+    """What one class's source says about which of its rows reach what, at both resolutions.
+
+    `per_arg` and `structural` are per **method**; `guard_at` is per **line**, and a site needs
+    both — which is the whole of [#179](https://github.com/aseeber/PyFiji/issues/179). `_basis`
+    is the only place the two are combined, so a caller cannot get half the answer by accident.
+    """
+
+    #: `guard -> the methods that guard can reach`, closed over self-calls.
+    per_arg: dict[str, set[str]]
+    #: The methods no test on the row's argument gates, closed over self-calls from the framework's
+    #: own entry points.
+    structural: set[str]
+    #: `line number -> the guard active on that line`, for lines inside a guard owner. A line
+    #: absent from this map is gated by nothing, which is what makes a site in an entry method
+    #: `structural` rather than merely un-analysed.
+    guard_at: dict[int, str]
+
+
+#: The answer for a class whose source file is not in the tree: no gate, no structural closure,
+#: no guarded line. Every site on such a class then falls to `class-level`, which is the bound
+#: this table publishes rather than hides.
+_NO_REACH = Reach({}, set(), {})
+
+
+def reach(
     lines: list[str], entries: frozenset[str] | None = None
-) -> tuple[dict[str, set[str]], set[str]]:
-    """`arg literal -> the methods that literal can reach`, and the methods every arg reaches.
+) -> Reach:
+    """`arg literal -> the methods that literal can reach`, the methods every arg reaches, and
+    the guard active at each line.
 
     ij1 dispatches a command's argument as a chain of `else if (arg.equals("x")) doThing();`,
     so the connection between an argument and the code that runs is the **helper name in that
@@ -645,6 +849,13 @@ def arg_reach(
     it is not the guard-owner set, and #164 is the one bug that distinction was hiding. The
     default is derived from the snippet rather than fixed, so a planted case gets the right seed
     from its own signatures and cannot silently inherit a wider one.
+
+    The third element is the statement-level answer, and it is the same walk: while the guard is
+    live, every line it covers is recorded against it. That costs one dict write per line and it
+    is what lets `_basis` refuse a site whose *statement* the row cannot reach even though it
+    reaches the method — `Transformer.setup:22` is inside `setup`, which the framework calls for
+    every row of the class, and inside `if (arg.equals("fliph") || arg.equals("flipv"))`, which
+    two of its four rows fail.
     """
     spans = _methods(lines)
     names = set(spans)
@@ -658,6 +869,7 @@ def arg_reach(
     calls: dict[str, set[str]] = {name: set() for name in spans}
     guarded: dict[str, set[str]] = collections.defaultdict(set)
     free: set[str] = set()
+    guard_at: dict[int, str] = {}
 
     for owner, (lo, hi) in spans.items():
         pattern = tests.get(owner)
@@ -666,14 +878,22 @@ def arg_reach(
         depth = 0
         for k in range(lo, min(hi, len(lines))):
             line = lines[k]
-            test = pattern.search(line) if pattern else None
+            test = _guard_tests(line, pattern)
             if test:
-                guard = f"{test.group('kind')}:{test.group('lit')}"
+                guard = _ALTERNATIVE.join(test)
                 guard_depth = depth
             called = ({m.group("name") for m in _SELF_CALL.finditer(line)} & names) - {owner}
             calls[owner] |= called
             if called and owner in _GUARD_OWNERS:
                 (guarded[guard] if guard is not None else free).__ior__(called)
+            if guard is not None and owner in _GUARD_OWNERS:
+                # One writer per line in this tree: two guard owners' spans can overlap, because
+                # `_methods` unions a name's overloads and a third method can sit between them, but
+                # no line is then live under a guard in both. `tests/test_macro_fork.py` measures
+                # that over the whole tree rather than this branching on it — a collision handler
+                # no specimen exercises is decoration, and `docs/agents/measuring.md` says to
+                # delete it.
+                guard_at[k + 1] = guard
             after = depth + line.count("{") - line.count("}")
             if guard is not None and after <= guard_depth and not test:
                 guard = None
@@ -702,8 +922,22 @@ def arg_reach(
                     stack.append(nxt)
         return seen
 
-    return ({lit: close(items) for lit, items in guarded.items()},
-            close(entries & names))
+    return Reach({lit: close(items) for lit, items in guarded.items()},
+                 close(entries & names), guard_at)
+
+
+def arg_reach(
+    lines: list[str], entries: frozenset[str] | None = None
+) -> tuple[dict[str, set[str]], set[str]]:
+    """`reach`'s **method-level** two thirds, which is what a caller asking about a method wants.
+
+    Kept as its own name because that is the question `tools/mechanism_reach.py` and two other
+    test modules ask, and because the pair is what #157 and #164 moved. A caller asking about a
+    **site** wants `reach` and `_basis`: a method-level answer alone cannot tell a statement in a
+    guarded branch from the branch it is in, which is #179.
+    """
+    found = reach(lines, entries)
+    return found.per_arg, found.structural
 
 
 def scan_sites(tree: pathlib.Path = TREE) -> dict[str, list[tuple[str, int, str]]]:
@@ -788,12 +1022,21 @@ BASES = ("structural", "arg", "class-level", "via")
 
 
 def _admits(guard: str, arg: str) -> bool:
-    """Whether a `kind:literal` guard from `arg_reach` lets a row with argument `arg` through.
+    """Whether a guard from `reach` lets a row with argument `arg` through.
 
     Java semantics, per kind, and nothing looser: `equals` is equality,
     `equalsIgnoreCase` is case-folded equality, `startsWith` is a prefix and `contains` is a
     substring. The empty literal is `equals("")`, which is how ij1 spells *no argument*.
+
+    A guard may hold several alternatives joined by `_ALTERNATIVE`, and then **any** of them
+    admitting is enough — see `_guard_tests` for why that is the reading even where the line
+    spells `&&`.
     """
+    return any(_admits_one(one, arg) for one in guard.split(_ALTERNATIVE))
+
+
+def _admits_one(guard: str, arg: str) -> bool:
+    """One `kind:literal` alternative of a guard."""
     kind, _, literal = guard.partition(":")
     if kind == "equals":
         return arg == literal
@@ -804,13 +1047,16 @@ def _admits(guard: str, arg: str) -> bool:
     return literal in arg
 
 
-def _basis(arg: str, method: str, per_arg: dict[str, set[str]], structural: set[str]) -> str:
-    """Which of `BASES` covers a site in `method`, for a row whose argument is `arg`.
+def _method_basis(arg: str, method: str, per_arg: dict[str, set[str]],
+                  structural: set[str]) -> str:
+    """Which of `BASES` covers **the method** `method`, for a row whose argument is `arg`.
 
-    Returns `""` when this row provably does **not** reach the site — the method is guarded by
-    some other command's argument. That is the case that makes the table per-arm: all 24
+    Returns `""` when this row provably does **not** reach the method — it is guarded by some
+    other command's argument. That is the case that makes the table per-arm: all 24
     `SimpleCommands` rows share a class, and the first draft attributed one branch's checkbox
     to every one of them.
+
+    Half an answer for a **site**, which has a line as well as a method: see `_basis`.
     """
     if method in structural:
         return "structural"
@@ -819,6 +1065,100 @@ def _basis(arg: str, method: str, per_arg: dict[str, set[str]], structural: set[
     if any(method in names for names in per_arg.values()):
         return ""
     return "class-level"
+
+
+def _basis(arg: str, method: str, line: int, r: "Reach") -> str:
+    """Which of `BASES` covers **a site** at `line` in `method`, for the row `arg` backs.
+
+    Two constraints, and #179 is the second one. The method's own reach comes first, unchanged
+    (`_method_basis`); then the guard active at the site's **line** narrows it. A site is
+    therefore `structural` only where nothing gates its statement either — which is the sentence
+    this file's own docstring used to have to disclaim.
+
+    A guard can only ever take reach away here, never add it, and there are two ways it lands:
+
+    * the row's argument fails the guard, so the row does not reach the *statement* even though it
+      reaches the method — 35 attributions over 7 sites in 5 classes, `Rotate 90 Degrees Right`
+      on `Transformer:22` the specimen the ticket was filed on.
+    * the row's argument satisfies it, in which case the site is reached **because of the
+      argument** and its basis is `arg` rather than `structural`. That reclassification is the
+      half a partition of rows cannot see, which is what `BASIS_COUNTS` is for.
+
+    A site under no guard in an entry method stays `structural`, and that is a claim rather than
+    a default: `entry_methods` reads the framework's own **signature**, so the framework reaches
+    the method with none of the row's logic in the way, and a statement in it that no test on the
+    row's argument gates is reached by every row the class backs. `Filler:53` is the worked case —
+    the last `else` of a five-branch chain, structural for all five of the class's rows while
+    `:39`, `:41` and `:48` each belong to one.
+    """
+    basis = _method_basis(arg, method, per_arg=r.per_arg, structural=r.structural)
+    guard = r.guard_at.get(line)
+    if not basis or guard is None:
+        return basis
+    if not _admits(guard, arg):
+        return ""
+    return "arg" if basis == "structural" else basis
+
+
+def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
+    """What the guard reader read, and what it refused to read, over the row-backing classes.
+
+    A census of **lines** rather than of sites, because every decision `_guard_tests` makes is
+    made once for a shape and then applies to whatever site lands on it. Pinning the census is how
+    a decision taken on a measured population gets re-taken when the population changes: `union
+    for a disjunction` is exact because the tree's two `&&` lines parenthesise their pair, and
+    that sentence expires the day a third one appears.
+
+    `outside_owner` is this ticket's own residue and the reason it is counted here. The statement
+    walk runs inside `_GUARD_OWNERS`, where ij1 dispatches; a test on the stored argument inside
+    some *other* method — `ij.plugin.filter.ImageMath.dialogItemChanged:485` is the worked case,
+    three literals on one line — gates statements this file still reads as reached by the whole
+    method. Same shape as the defect #179 fixed, one level further in.
+    """
+    counts: dict[str, int] = dict.fromkeys(
+        ("tests", "guards", "dropped_negated", "dropped_assignment", "dropped_argument",
+         "dropped_comment", "two_tests_and", "outside_owner"), 0)
+    classes = sorted({r["klass"] for r in _read_tsv(EFFECTS) if r["klass"] != "-"})
+    for klass in classes:
+        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        params, stored = dispatch_names(lines)
+        spans = _methods(lines)
+        owner_of: dict[int, str] = {}
+        for owner, (lo, hi) in spans.items():
+            for k in range(lo, min(hi, len(lines))):
+                owner_of.setdefault(k, owner)
+        every = _arg_test(set().union(*params.values(), stored) if params or stored else set())
+        if every is None:
+            continue
+        for k, line in enumerate(lines):
+            found = list(every.finditer(line))
+            if not found:
+                continue
+            if owner_of.get(k) not in _GUARD_OWNERS:
+                counts["outside_owner"] += len(found)
+                continue
+            if _LINE_COMMENT.match(line):
+                counts["tests"] += len(found)
+                counts["dropped_comment"] += len(found)
+                continue
+            counts["tests"] += len(found)
+            live = _guard_tests(line, every)
+            if not _is_condition(line, found[0].start()):
+                # Not a condition at all, so no test on the line is one. An argument and an
+                # assignment are told apart only to say which it was; the counts are what make the
+                # two sentences in `_guard_tests` checkable rather than remembered.
+                stem = _statement_stem(line, found[0].start())
+                counts["dropped_assignment" if stem[-1] == "=" else "dropped_argument"] += len(found)
+                continue
+            counts["dropped_negated"] += len(found) - len(live)
+            if live:
+                counts["guards"] += 1
+            if len(live) > 1 and "&&" in line:
+                counts["two_tests_and"] += 1
+    return counts
 
 
 def structural_overlap(tree: pathlib.Path = TREE) -> tuple[int, int, int, dict[str, int]]:
@@ -852,22 +1192,22 @@ def structural_overlap(tree: pathlib.Path = TREE) -> tuple[int, int, int, dict[s
         for klass, line, method in entries:
             by_class[klass].append((family, line, method))
 
-    reach = {}
+    reaches = {}
     for klass in by_class:
         path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
-        reach[klass] = (arg_reach(path.read_text(encoding="utf-8", errors="replace").splitlines())
-                        if path.exists() else ({}, set()))
+        reaches[klass] = (reach(path.read_text(encoding="utf-8", errors="replace").splitlines())
+                          if path.exists() else _NO_REACH)
 
     attributions = 0
     keys: set[tuple[str, int]] = set()
     classes: set[str] = set()
     families: collections.Counter = collections.Counter()
     for row in _read_tsv(EFFECTS):
-        per_arg, structural = reach.get(row["klass"], ({}, set()))
+        found = reaches.get(row["klass"], _NO_REACH)
         for family, line, method in by_class.get(row["klass"], ()):
-            if _basis(row["arg"], method, per_arg, structural) != "structural":
+            if _basis(row["arg"], method, line, found) != "structural":
                 continue
-            if any(method in names for names in per_arg.values()):
+            if any(method in names for names in found.per_arg.values()):
                 attributions += 1
                 keys.add((row["klass"], line))
                 classes.add(row["klass"])
@@ -898,19 +1238,19 @@ def build(
         for klass, line, method in entries:
             by_class[klass].append((family, klass, line, method))
 
-    reach: dict[str, tuple[dict[str, set[str]], set[str]]] = {}
+    reaches: dict[str, Reach] = {}
     for klass in by_class:
         path = TREE / (klass[len("ij."):].replace(".", "/") + ".java")
-        reach[klass] = (arg_reach(path.read_text(encoding="utf-8", errors="replace").splitlines())
-                        if path.exists() else ({}, set()))
+        reaches[klass] = (reach(path.read_text(encoding="utf-8", errors="replace").splitlines())
+                          if path.exists() else _NO_REACH)
 
     rows = []
     for row in _read_tsv(effects):
         klass, arg = row["klass"], row["arg"]
-        per_arg, structural = reach.get(klass, ({}, set()))
+        found = reaches.get(klass, _NO_REACH)
         reached = []
         for family, owner, line, method in by_class.get(klass, ()):
-            basis = _basis(arg, method, per_arg, structural)
+            basis = _basis(arg, method, line, found)
             if basis:
                 reached.append((family, owner, line, method, basis))
         for target in sorted(handoffs.get(klass, ())):
@@ -1130,18 +1470,26 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
         pin = BASIS_COUNTS.get(name)
         flag = "" if basis[name] == pin else f"  <-- pinned {pin}"
         out.append(f"  {name:14s} {basis[name]:5d} sites{flag}")
-    out.append("  THE LIMIT: `structural` is decided per METHOD, not per statement, so a site in a")
-    out.append("  gated branch of a method the framework does call is structural for every row of")
-    out.append("  the class. That residue is a reading and not a memory — `structural_overlap()`,")
-    out.append("  below, and it needs the tree because the asset cannot show it. A guard line's")
-    out.append("  disjunction also keeps only its first literal. Both are #179.")
+    out.append("  `structural` is decided per STATEMENT since #179: a site in a gated branch of a")
+    out.append("  method the framework does call belongs to that branch's rows, not to the class.")
+    out.append("  What is left is a method reached both ways, and a guard walk that runs only")
+    out.append("  where ij1 dispatches. Neither can be read off the asset, so both are printed")
+    out.append("  here from the tree or nowhere.")
     if sites is not None:
         attributions, keys, klasses, fams = structural_overlap()
         pin = (OVERLAP["attributions"], OVERLAP["sites"], OVERLAP["classes"])
         flag = "" if (attributions, keys, klasses) == pin else f"  <-- pinned {pin}"
-        out.append(f"  the residue: {attributions} attributions over {keys} sites in "
+        out.append(f"  reached both ways: {attributions} attributions over {keys} sites in "
                    f"{klasses} classes{flag}")
         out.append(f"               {fams}")
+        shapes = guard_shapes()
+        bad = {k: v for k, v in shapes.items() if GUARD_SHAPES.get(k) != v}
+        out.append("  the guard reader, by line: " + ", ".join(
+            f"{k}={v}" for k, v in shapes.items())
+            + (f"  <-- pinned {GUARD_SHAPES}" if bad else ""))
+        out.append(f"  THE LIMIT: {shapes['outside_owner']} dispatch tests are in methods that "
+                   f"are not guard owners,")
+        out.append("  where no guard is computed at all — the same shape #179 fixed, one level in.")
 
     setup = [r for r in rows if "setup-dialog" in r["families"].split("+")]
     tiers = collections.Counter(r["tier"] or "(not measured)" for r in setup)
@@ -1322,9 +1670,17 @@ def check(argv_quiet: bool = False) -> int:
         got = {"attributions": attributions, "sites": keys, "classes": klasses}
         if got != OVERLAP:
             findings.append(
-                f"the per-method residue is {got}, OVERLAP pins {OVERLAP} — this is the one bound "
-                f"the asset cannot show, so it is checked here or nowhere; read what moved. "
-                f"Growing means a gated site went back to being structural for the whole class")
+                f"methods reached both ways: {got}, OVERLAP pins {OVERLAP} — this is one of the "
+                f"two bounds the asset cannot show, so it is checked here or nowhere; read what "
+                f"moved. Growing means a gated site went back to being structural for the whole "
+                f"class")
+        shapes = guard_shapes()
+        if shapes != GUARD_SHAPES:
+            findings.append(
+                f"the guard reader's census is {shapes}, GUARD_SHAPES pins {GUARD_SHAPES} — every "
+                f"reading in `_guard_tests` was decided on one of these populations, so read the "
+                f"lines that moved before re-pinning. `two_tests_and` growing means a line may "
+                f"want admits-ALL, which is the one direction that can hide a fork")
         fresh = render(build())
         if fresh != text:
             findings.append("re-deriving from build/ij1src does not reproduce the asset")

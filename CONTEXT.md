@@ -4546,3 +4546,37 @@ measured over two committed tables and no launches.
   an unmeasured objection is the thing this file keeps catching.
 
 `tools/unreset_channel.py` is the reader; `docs/wayfinder/the-unreset-channel.md` is the record.
+
+**One hundred and twenty-fifth: a reading you sharpen makes every input it was allowed to be wrong
+about decisive.** [#179](https://github.com/aseeber/PyFiji/issues/179) fixed a reachability walk
+that decided whether a menu row reaches a fork site by asking which *method* holds it, when ij1
+writes those sites into the branches **inside** the method. Asking the site's own line instead
+dropped 35 wrong attributions and reclassified 8 more, and moved two rows to a stronger verdict
+than they had.
+
+The transferable half is what the sharpening cost. Four line shapes in the same source are not
+branch conditions at all — a negated test, a test on an assignment's right-hand side, a test passed
+as an argument, a test inside a comment — and a fifth reading kept only the first literal of a
+disjunction. **Every one of the five was harmless while the answer came from the method**, because a
+mis-read guard could only ever widen a *helper's* reach and every helper there is reached by some
+argument. Read per statement, each becomes a false **exclusion** — and an exclusion hides exactly
+the thing the instrument is looking for. So a coarse reading is not simply a less precise version of
+a fine one: it is **tolerant of errors in its own inputs**, and refining it converts that tolerance
+into wrong answers. Before sharpening a reading, re-read every input the coarse form was allowed to
+be wrong about.
+
+Two rules fell out and both generalise. Make the accept rule an **allowlist** — a test may sit
+behind an `if`'s parenthesis, a `&&` or a `||` — so a shape nobody has read reads as *no constraint*
+and widens. And **pin the population each reading was decided on**, because *"the union is exact
+because both of the two lines parenthesise their pair"* is true of two lines and expires at the
+third. Ask the rule of the **statement** and not of the neighbouring character, too: the
+second term of an assignment's disjunction sits behind a `||` exactly like a conjunct of a
+real condition.
+
+Note, finally, what the measurement said about all five: **not one of them moved a committed
+cell.** The population that mattered was the lines a site could land on, not the cells that had
+already moved — which is the ninety-third caution's shape pointed at a fix rather than at a claim.
+
+`docs/wayfinder/the-macro-fork.md` §13 is the working, `macro_fork.GUARD_SHAPES` the pinned
+populations, and `docs/agents/measuring.md` carries the two rules beside the hazard that predicted
+the defect.

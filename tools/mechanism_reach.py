@@ -138,11 +138,17 @@ accounting — #163's, #185's and #190's own reason:
 * [#190](https://github.com/aseeber/PyFiji/issues/190) — a method *declaration* matches an
   unguarded self-call. Avoided here by construction: the walk never reads a span's own
   signature line (`ln != lo` below), so a declaration cannot be an edge.
-* [#179](https://github.com/aseeber/PyFiji/issues/179) — the basis is decided per *method*, so a
-  site in a guarded branch reads as structural. Avoided here by construction too: guards are
-  tracked **per statement** on a brace stack, which is what makes `Options ▸ Conversions...`
-  stop reaching `Options.reset`. This tool does not therefore resolve #179 — that ticket owns
-  `macro-fork.tsv`'s pinned figures, and none of them move here.
+* [#179](https://github.com/aseeber/PyFiji/issues/179) — the basis was decided per *method*, so a
+  site in a guarded branch read as structural. Avoided here by construction: guards are tracked
+  **per statement** on a brace stack, which is what makes `Options ▸ Conversions...` stop reaching
+  `Options.reset`. **Closed on 2026-08-22**, and it moved `macro-fork.tsv`'s own figures rather
+  than anything here. One thing it found is worth a reader of *this* file knowing: four line shapes
+  are not branch conditions and were being read as guards — a negated test, an assignment's
+  right-hand side, a test passed as an argument, and a test in a comment. `_edges` below reads its
+  guard with `pattern.search`, so it carries all four, plus the first-literal-of-a-disjunction
+  reading `macro_fork._guard_tests` now fixes. Here they are still harmless in the direction that
+  matters — a guard only narrows a candidate list this tool publishes as saturated — but a query
+  that ever *excluded* on one would want `_guard_tests`.
 
 WHAT `--check` ASSERTS, AND WHAT IT CANNOT
 ===========================================
