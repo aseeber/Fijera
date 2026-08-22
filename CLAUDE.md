@@ -17,3 +17,7 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agent
 ## Measuring Fiji
 
 The fidelity target is a **running** Fiji at `C:\Utility\Fiji.app`, so prefer measuring to reading. Five techniques, three kinds of reference pixel, and the hazards of this desktop — read `docs/agents/measuring.md` before any measuring or capture work.
+
+## Testing the instruments
+
+45 tools take `--check`, and a test asserting a non-zero exit cannot tell one of its clauses from another. Before adding a `check()` clause or changing a tool's derivation, read `docs/agents/testing-instruments.md`; `python tools/check_clauses.py --check` is the ratchet.

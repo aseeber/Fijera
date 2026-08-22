@@ -4580,3 +4580,37 @@ already moved — which is the ninety-third caution's shape pointed at a fix rat
 `docs/wayfinder/the-macro-fork.md` §13 is the working, `macro_fork.GUARD_SHAPES` the pinned
 populations, and `docs/agents/measuring.md` carries the two rules beside the hazard that predicted
 the defect.
+
+**One hundred and twenty-sixth: a proxy can be a ratchet only where one direction of it is a
+proof.** [#180](https://github.com/aseeber/PyFiji/issues/180) had to choose between a mutation
+harness for this repo's own `--check` clauses and something cheaper. Two passes had each found the
+same defect by hand — a test asserting a non-zero exit cannot tell one clause from another, so a
+planted fault trips *a* clause and the suite reports success at catching it — and the honest cost of
+the harness is one full suite run per clause, over 390 clauses.
+
+The cheap substitute is a single question: does the clause's append ever *execute* while the tool's
+own tests run? That is not a restatement of the mutation verdict and it does not have to be. **One
+direction of it is a proof**: a clause that never executes cannot be killed by deleting it, because
+there is no observation for the deletion to change. So the proxy reports *guaranteed* survivors
+rather than suspects, and a gate built on it can never fail a clause that is genuinely tested. The
+other direction is only an argument — a clause could fire into a list a test then ignores — and it
+was measured rather than assumed: against 32 real mutants over the two tools whose score was already
+known, the proxy agreed **32 times out of 32**.
+
+The general form is the part worth keeping. A cheap proxy is usable as a **gate** when its errors
+all fall on the side of passing something it should have failed, because then a red is always real
+and the only cost of the weak direction is coverage. A proxy that merely *correlates* with the
+expensive measurement cannot be a gate at any accuracy, because every red has to be adjudicated by
+hand and a gate whose reds are arguable is one that gets switched off. Ask which direction is a
+proof before asking how accurate it is.
+
+Two smaller rules fell out. **Price a proxy against the expensive thing on a specimen where the
+expensive answer is already known**, and price both directions: the same pass that found 13 real
+survivors in one tool found 17 true negatives in another, and a measurement of only the first would
+have looked identical for a proxy that flags everything. And **a ratchet that fails only upward
+absorbs progress silently** — a count that *falls* is a finding too, or the pin stops being read and
+the debt stops being one.
+
+`tools/check_clauses.py` is the instrument and `docs/agents/testing-instruments.md` the practice,
+including the rules twenty-six untracked mutation harnesses in `build/` had accumulated, two of
+whose cited ancestors are already gone from disk.
