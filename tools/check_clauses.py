@@ -1,0 +1,462 @@
+"""Which `--check` clauses this repo's own tests can tell apart from being deleted (#180).
+
+Eleven tickets' worth of instruments now gate a committed asset with a `check()` that prints a
+list of complaints and exits non-zero. Two mutation passes found the same defect in two different
+tools: **a test that asserts a non-zero exit cannot tell one clause from another**, so a planted
+fault trips *a* clause and the suite reports success at catching it.
+[#156](https://github.com/aseeber/PyFiji/issues/156) found eleven such clauses in
+`tools/outside_jvm.py` (28 mutants, 13 killed); [#157](https://github.com/aseeber/PyFiji/issues/157)
+found one more in `tools/macro_fork.py`, one ticket later, in a clause it had just written.
+
+This is the standing form of that finding, and it is a **proxy** rather than a mutation harness.
+
+WHY A PROXY, AND WHAT IT IS EXACT ABOUT
+---------------------------------------
+The question a mutation pass answers for a check clause is: *delete it, does the suite go red?*
+The question here is cheaper by a factor of the clause count: **does the clause's append ever
+EXECUTE while the tool's own test module runs?**
+
+One direction is a proof rather than an estimate. A clause that never executes cannot be killed
+by deleting it -- there is no observation for the deletion to change. So a never-firing clause is
+a **guaranteed** mutation survivor, and this tool reports guaranteed survivors, not suspects.
+
+The other direction is not a proof: a clause could fire into a `findings()` list that a test then
+ignores. #180 measured that gap and found it empty on the two tools with a known mutation score --
+32 mutants over `outside_jvm.py` (17 clauses, all killed) and `macro_fork.py` (15, 13 survived),
+against which the proxy agreed **32 times out of 32**, naming exactly the 13 survivors and none of
+the 19 kills. It is a gap in the argument all the same, and
+`docs/agents/testing-instruments.md` says so.
+
+WHAT THIS DOES NOT SEE, AND IT IS WHY MUTATION IS STILL A PRACTICE
+-----------------------------------------------------------------
+#157's pass also found five defects that have nothing to do with `check()`: three parameter-parser
+branches no specimen exercised, an exclusion that looked redundant and was not, and a regex word
+boundary. Those live in the tool's *derivation*, where the failure is a wrong answer rather than an
+unaddressable complaint, and **no proxy here would have caught one of the five**. The score is
+14 of 14 on check clauses and 0 of 5 on derivation. So this tool replaces the mutation pass for
+one half of one function and for nothing else; `docs/agents/testing-instruments.md` carries the
+rules the 26 hand-rolled harnesses in `build/` accumulated, because two of the ancestors every one
+of them cites -- `mutate37` and `mutate74` -- are already gone from disk.
+
+THE RATCHET, AND WHY IT IS A DEBT RATHER THAN A GATE
+---------------------------------------------------
+307 of 390 clauses never fire today. An instrument that reports all 307 as failures is a to-do
+list, and a permanently red instrument is one nobody runs -- which is the failure this tool exists
+to prevent. So `CLAUSE_DEBT` pins each tool's count and `check()` goes red only when a count
+**grows**: a new clause landed that no test can tell from deletion. A count that *falls* is a
+finding too, because an unread pin is how a debt stops being one. Read the live figures off the
+report rather than from this paragraph; four tools are at zero, and they are the four built on a
+tagged `findings()` with a test per tag.
+
+    python tools/check_clauses.py                    # the census
+    python tools/check_clauses.py --check            # the ratchet
+    python tools/check_clauses.py --tool macro_fork  # one pair, every clause named
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import pathlib
+import subprocess
+import sys
+import types
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools"
+TESTS = ROOT / "tests"
+
+# The seam a complaint is appended in. `findings()` is #156's design -- the list split out of
+# `check()` so a test can read it -- and `check()` is where the other tools still hold theirs.
+SEAM = ("findings", "check")
+
+# Accumulator names measured across the 45 `--check` tools rather than guessed: `out` (29 tools),
+# `bad` (15) and `findings` (11) are every name a complaint list carries here.
+ACCUM = ("bad", "findings", "out")
+
+# A clause may be legitimately unfireable -- an informational NOTE, or one needing a resource no
+# test has. Mark it in the tool's own source, on the clause's first line or the line above:
+#
+#     findings.append("NOTE no source tree at ...")   # unfireable: a NOTE, not a complaint
+#
+# The reason travels with the clause instead of with a line number, so it cannot drift. This is
+# where #180's "equivalent mutant" goes: recorded with a reason, not pretended to be killed.
+UNFIREABLE = "# unfireable:"
+
+# Never-firing clauses per tool, measured 2026-08-22 by this tool. A count that GROWS is the
+# finding; a count that falls is a pin to lower. The four at zero are the four tools built on a
+# tagged `findings()` with a test per tag, which is the whole of what pays this debt down.
+#
+# **Measured where `build/ij1src` is present.** A clause behind `if TREE.exists()` reads
+# differently without it, and #161 measured that only 3 of 25 Fiji-side instruments reproduce
+# their table off a machine with no Fiji. So a sandbox reading these pins will disagree, and the
+# disagreement is the environment rather than a regression.
+CLAUSE_DEBT = {
+    "caution_numbers": 0,
+    "check_clauses": 0,
+    "empty_cells": 7,
+    "image_census": 40,
+    "macro_fork": 12,
+    "mechanism_reach": 30,
+    "menu_census": 45,
+    "options_census": 58,
+    "outside_jvm": 0,
+    "qt_origins": 2,
+    "recorded_defaults": 9,
+    "run_order_tiers": 0,
+    "settle_and_sweep": 44,
+    "unreset_channel": 18,
+    "window_census": 17,
+    "write_census": 25,
+}
+
+# A red test module makes every clause verdict unsound -- a failure can abort the run before a
+# clause is reached, and #180 hit exactly that: `settle_and_sweep` and `unreset_channel` each read
+# one clause hotter in a worktree missing their `build/` artifacts than in the real tree. So a red
+# module is a finding, and a module red ON PURPOSE is named here rather than skipped, because a
+# silenced reference is how a measurement expires unnoticed.
+RED_ON_PURPOSE = {
+    "qt_origins": "#201: a driven geometry reference predates a jar that entered plugins/",
+}
+
+# Tools with a seam but no `test_<tool>.py` beside them, so no module whose passing could address
+# a clause. Derived by `residue()`; pinned by name so a new one is visible.
+NO_TEST_MODULE = ("cell_reproducibility", "ij_fixture")
+
+# Tools taking `--check` with no `findings()`/`check()` seam at all -- their complaints are inline
+# in `main()`, so there is nothing here to enumerate. Pinned as a count, because the population is
+# the interesting figure and the names move as tools grow a seam.
+INLINE_CHECK = 28
+
+
+class Clause:
+    """One complaint a tool's check seam can append."""
+
+    def __init__(self, tool: str, seam: str, line: int, text: str, unfireable: str = ""):
+        self.tool = tool
+        self.seam = seam
+        self.line = line
+        self.text = text
+        self.unfireable = unfireable
+
+    @property
+    def tag(self) -> str:
+        """The clause's addressable name: the constant text before the first colon, if any."""
+        head = self.text.split(":", 1)[0].strip()
+        return head if head and len(head) <= 32 and "\n" not in head else ""
+
+    def __repr__(self) -> str:
+        return f"<{self.tool}.{self.seam}:{self.line} {self.text[:40]!r}>"
+
+
+def _const_prefix(node: ast.AST) -> str:
+    """The literal text at the front of an appended string -- what a reader could grep for."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        out = []
+        for part in node.values:
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                out.append(part.value)
+            else:
+                break
+        return "".join(out)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _const_prefix(node.left)
+    return ""
+
+
+def _is_append(node: ast.AST) -> bool:
+    return (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+            and isinstance(node.value.func, ast.Attribute)
+            and node.value.func.attr == "append"
+            and isinstance(node.value.func.value, ast.Name)
+            and node.value.func.value.id in ACCUM
+            and len(node.value.args) == 1 and not node.value.keywords)
+
+
+def clauses(tool: str) -> list[Clause]:
+    """Every complaint `tool`'s check seam can append, in source order."""
+    return clauses_in((TOOLS / f"{tool}.py").read_text(encoding="utf-8"), tool)
+
+
+def clauses_in(src: str, tool: str = "<source>") -> list[Clause]:
+    """The same reading, off a string, so a test can plant a clause shape rather than find one."""
+    lines = src.splitlines()
+    found: list[Clause] = []
+    for fn in (n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)):
+        if fn.name not in SEAM:
+            continue
+        for node in ast.walk(fn):
+            if not _is_append(node):
+                continue
+            # The marker sits on the clause's own line, on its last line, or anywhere in the
+            # contiguous comment block above it -- walked rather than probed at a fixed offset,
+            # because a reason worth writing is usually longer than one line.
+            why = ""
+            probes = [node.lineno - 1, node.end_lineno - 1]
+            back = node.lineno - 2
+            while 0 <= back < len(lines) and lines[back].lstrip().startswith("#"):
+                probes.append(back)
+                back -= 1
+            for probe in probes:
+                if 0 <= probe < len(lines) and UNFIREABLE in lines[probe]:
+                    why = lines[probe].split(UNFIREABLE, 1)[1].strip()
+                    break
+            found.append(Clause(tool, fn.name, node.lineno,
+                                _const_prefix(node.value.args[0]).strip(), why))
+    return sorted(found, key=lambda c: c.line)
+
+
+def instrumented(tool: str, sink: str = "_CC_FIRE") -> types.CodeType:
+    """The tool, compiled with every check clause reporting that it ran.
+
+    An AST rewrite rather than `sys.settrace`, because tracing is a line event on every frame of
+    the process: `tests/test_mechanism_reach.py` runs in 73 s and took **981 s** under a tracer,
+    13.4x, which is the difference between a sweep somebody runs and one nobody does. The rewrite
+    wraps the appended expression in a call that records the line and returns it unchanged, so the
+    complaint text, the list and the exit code are all exactly what they were.
+    """
+    path = TOOLS / f"{tool}.py"
+    return rewrite(path.read_text(encoding="utf-8"), str(path), sink)
+
+
+def rewrite(src: str, filename: str = "<source>", sink: str = "_CC_FIRE") -> types.CodeType:
+    """The rewrite itself, off a string, so a test can watch one clause fire and one not."""
+    tree = ast.parse(src, filename=filename)
+    for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+        if fn.name not in SEAM:
+            continue
+        for node in ast.walk(fn):
+            if not _is_append(node):
+                continue
+            node.value.args[0] = ast.Call(
+                func=ast.Name(id=sink, ctx=ast.Load()),
+                args=[ast.Constant(value=node.lineno), node.value.args[0]], keywords=[])
+    ast.fix_missing_locations(tree)
+    return compile(tree, filename, "exec")
+
+
+def _fire_in_process(tool: str, testmod: str) -> tuple[set[int], int]:
+    """Run one test module against an instrumented `tool`. Returns (lines fired, pytest exit).
+
+    The tool is seeded into `sys.modules` before pytest imports it, so the test module's own
+    `import <tool>` gets the instrumented one without the test knowing.
+    """
+    import pytest
+
+    fired_lines: set[int] = set()
+
+    def sink(line, value):
+        fired_lines.add(line)
+        return value
+
+    path = TOOLS / f"{tool}.py"
+    module = types.ModuleType(tool)
+    module.__file__ = str(path)
+    module.__dict__["_CC_FIRE"] = sink
+    sys.path.insert(0, str(TOOLS))
+    # Registered BEFORE the exec, not after: `@dataclass` resolves its own annotations through
+    # `sys.modules[cls.__module__]`, so a module still executing is a module not yet there, and
+    # `tools/run_order_tiers.py` dies on its first `Verdict`.
+    sys.modules[tool] = module
+    exec(instrumented(tool), module.__dict__)
+    code = pytest.main([str(ROOT / testmod), "-q", "--no-header", "-p", "no:cacheprovider"])
+    return fired_lines, int(code)
+
+
+def fired(tool: str) -> tuple[set[int], int]:
+    """(lines that fired, pytest exit) for `tool` against `tests/test_<tool>.py`.
+
+    A subprocess per pair, so one module's import-time state cannot leak into the next and a
+    module that hard-exits cannot take the sweep with it.
+    """
+    out = subprocess.run(
+        [sys.executable, str(pathlib.Path(__file__).resolve()), "--fire", tool],
+        capture_output=True, encoding="utf-8", errors="replace", cwd=str(ROOT))
+    for line in reversed(out.stdout.splitlines()):
+        if line.startswith("{") and "fired" in line:
+            got = json.loads(line)
+            return set(got["fired"]), got["exit"]
+    raise RuntimeError(f"{tool}: no verdict from the child\n{out.stdout[-2000:]}\n"
+                       f"{out.stderr[-2000:]}")
+
+
+def pairs() -> list[str]:
+    """The population: a `--check` tool with a check seam and a test module beside it.
+
+    Derived from the tree rather than listed, so a new instrument joins the sweep by existing.
+    """
+    out = []
+    for path in sorted(TOOLS.glob("*.py")):
+        src = path.read_text(encoding="utf-8")
+        if '"--check"' not in src or not (TESTS / f"test_{path.stem}.py").exists():
+            continue
+        if clauses(path.stem):
+            out.append(path.stem)
+    return out
+
+
+def residue() -> dict[str, list[str]]:
+    """What the sweep does not cover, named rather than implied."""
+    seam, no_test, inline = [], [], []
+    for path in sorted(TOOLS.glob("*.py")):
+        src = path.read_text(encoding="utf-8")
+        if '"--check"' not in src:
+            continue
+        if not clauses(path.stem):
+            inline.append(path.stem)
+            continue
+        seam.append(path.stem)
+        if not (TESTS / f"test_{path.stem}.py").exists():
+            no_test.append(path.stem)
+    return {"seam": seam, "no_test_module": no_test, "inline_check": inline}
+
+
+def census(tools: list[str] | None = None) -> dict[str, dict]:
+    """Per tool: its clauses, which fired, and whether its module was green while they did."""
+    out = {}
+    for tool in tools or pairs():
+        found = clauses(tool)
+        hot, code = fired(tool)
+        out[tool] = {
+            "clauses": found,
+            "fired": sorted(hot),
+            "never": [c for c in found if c.line not in hot and not c.unfireable],
+            "unfireable": [c for c in found if c.unfireable],
+            "exit": code,
+        }
+    return out
+
+
+def findings(seen: dict[str, dict] | None = None) -> list[str]:
+    """Every clause's complaint, tagged, so a test can assert *which* one fired.
+
+    This tool obeys its own finding: each string opens with its tag, and
+    `tests/test_check_clauses.py` plants a fault only one of them catches -- which is why
+    `check_clauses` needs no exemption from its own sweep.
+    """
+    bad: list[str] = []
+    got = residue()
+
+    # 1. the population is derived from the tree, and its two exclusions are pinned by name
+    if tuple(sorted(got["no_test_module"])) != tuple(sorted(NO_TEST_MODULE)):
+        bad.append(f"no-test: tools with a check seam and no test module are "
+                   f"{sorted(got['no_test_module'])}, pinned at {sorted(NO_TEST_MODULE)}")
+    if len(got["inline_check"]) != INLINE_CHECK:
+        bad.append(f"inline: {len(got['inline_check'])} --check tools hold their complaints "
+                   f"inline in main(), pinned at {INLINE_CHECK}")
+    covered = set(pairs())
+    missing = sorted(covered - set(CLAUSE_DEBT))
+    spare = sorted(set(CLAUSE_DEBT) - covered)
+    if missing:
+        bad.append(f"unpinned: swept tools with no debt pinned: {missing}")
+    if spare:
+        bad.append(f"stale-pin: debt pinned for tools no longer swept: {spare}")
+
+    # 2. the ratchet, per tool. A count that FALLS is a pin to lower rather than a pass, because
+    #    an unread pin is how a debt stops being one.
+    seen = census() if seen is None else seen
+    for tool in sorted(seen):
+        want = CLAUSE_DEBT.get(tool)
+        if want is None:
+            continue
+        got_n = len(seen[tool]["never"])
+        if got_n > want:
+            bad.append(f"grew: {tool} has {got_n} clauses no test can tell from deletion, "
+                       f"pinned at {want} -- they are at "
+                       f"{[c.line for c in seen[tool]['never']][:8]}")
+        elif got_n < want:
+            bad.append(f"paid: {tool} is down to {got_n} never-firing clauses from {want}; "
+                       f"lower the pin in CLAUSE_DEBT")
+
+    # 3. a red module makes its own clause verdict unsound, so it is a finding and not a footnote
+    for tool in sorted(seen):
+        if seen[tool]["exit"] == 0 or tool in RED_ON_PURPOSE:
+            continue
+        bad.append(f"red: tests/test_{tool}.py exits {seen[tool]['exit']}, so its clause "
+                   f"verdicts are unsound -- a failure can abort the run before a clause")
+    for tool, why in sorted(RED_ON_PURPOSE.items()):
+        if tool in seen and seen[tool]["exit"] == 0:
+            bad.append(f"green-again: tests/test_{tool}.py passes now, and it is listed as red "
+                       f"on purpose ({why}); drop it from RED_ON_PURPOSE")
+    return bad
+
+
+def report(seen: dict[str, dict] | None = None) -> str:
+    seen = census() if seen is None else seen
+    out = ["CHECK CLAUSES: what this repo's tests can tell from a deletion (#180)", ""]
+    out.append("  A clause whose append never runs during its own tool's tests is a GUARANTEED")
+    out.append("  mutation survivor -- deleting it changes nothing the suite observes.")
+    out.append("")
+    out.append("  %-24s %7s %6s %6s %6s" % ("tool", "clauses", "fire", "never", "pinned"))
+    total = never = 0
+    for tool in sorted(seen, key=lambda t: (-len(seen[t]["never"]), t)):
+        found, nev = seen[tool]["clauses"], seen[tool]["never"]
+        total += len(found)
+        never += len(nev)
+        moved = "" if len(nev) == CLAUSE_DEBT.get(tool) else "  <-- moved"
+        out.append("  %-24s %7d %6d %6d %6s%s"
+                   % (tool, len(found), len(found) - len(nev) - len(seen[tool]["unfireable"]),
+                      len(nev), CLAUSE_DEBT.get(tool, "-"), moved))
+    out.append("  %-24s %7d %6d %6d" % ("", total, total - never, never))
+    out.append("")
+    got = residue()
+    out.append("  NOT SWEPT, and named rather than implied:")
+    out.append("    %d --check tools hold their complaints inline in main(), so there is no seam"
+               % len(got["inline_check"]))
+    out.append("    %s have a seam and no test_<tool>.py beside it"
+               % ", ".join(got["no_test_module"]))
+    out.append("")
+    out.append("  WHAT THIS CANNOT SEE: a clause that fires into a findings() list a test then")
+    out.append("    ignores. #180 measured that gap against 32 real mutants and found it empty --")
+    out.append("    32 agreements out of 32 -- but that is an argument and not a proof.")
+    out.append("  AND: nothing here sees a defect in a tool's DERIVATION. #157's pass found five")
+    out.append("    and this proxy would have caught none of them, so mutation is still a")
+    out.append("    practice; docs/agents/testing-instruments.md is where its rules live.")
+    return "\n".join(out)
+
+
+def check(quiet: bool = False) -> int:
+    seen = census()
+    bad = findings(seen)
+    if not quiet:
+        print(report(seen))
+        print()
+        for line in bad:
+            print(f"  FAIL  {line}")
+        if not bad:
+            print("  ok    population derived, every tool's debt at its pin, every module green")
+    return 1 if bad else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="ratchet on CLAUSE_DEBT")
+    ap.add_argument("--tool", help="one pair, with every clause named")
+    ap.add_argument("--fire", help=argparse.SUPPRESS)      # the child process of fired()
+    args = ap.parse_args(argv)
+
+    if args.fire:
+        hot, code = _fire_in_process(args.fire, f"tests/test_{args.fire}.py")
+        print(json.dumps({"fired": sorted(hot), "exit": code}))
+        return 0
+    if args.tool:
+        seen = census([args.tool])
+        hot = set(seen[args.tool]["fired"])
+        print(report(seen))
+        print()
+        for c in seen[args.tool]["clauses"]:
+            state = ("unfireable" if c.unfireable else
+                     "fires" if c.line in hot else "NEVER FIRES")
+            print("  %s:%-6d %-12s %-16s %s"
+                  % (c.seam, c.line, state, c.tag or "(untagged)", c.text[:42]))
+        return 0
+    if args.check:
+        return check()
+    print(report())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

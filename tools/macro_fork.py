@@ -1685,6 +1685,8 @@ def check(argv_quiet: bool = False) -> int:
         if fresh != text:
             findings.append("re-deriving from build/ij1src does not reproduce the asset")
     else:
+        # unfireable: a NOTE, and `hard` below excludes it from the exit code on purpose. It fires
+        # only where TREE is absent, and every test that reaches check() skips exactly there.
         findings.append(f"NOTE no source tree at {TREE.relative_to(ROOT).as_posix()}; "
                         f"checked the digest and the shape only")
 

@@ -1,0 +1,129 @@
+# How this repo tests its own instruments
+
+`docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
+instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
+nobody measured, and **45 tools here take `--check`**. Two things live here — the standing
+instrument that checks one specific property, and the rules a mutation pass has to obey, which had
+been re-derived by hand twenty-six times before anybody wrote them down.
+
+Decided by [#180](https://github.com/aseeber/PyFiji/issues/180).
+
+## The failure mode, and it is not weak tests
+
+A `check()` prints a list of complaints and exits non-zero. A test that asserts the non-zero exit
+**cannot tell one clause from another**: a planted fault trips *a* clause, and the suite reports
+success at catching it. Both mutation passes that have gone looking found this, in two unrelated
+tools, and neither tool's suite was weak by any other reading — both green, both with per-clause
+intent in their docstrings:
+
+| ticket | tool | first run | what survived |
+| --- | --- | --- | --- |
+| [#156](https://github.com/aseeber/PyFiji/issues/156) | `tools/outside_jvm.py` | 28 mutants, 13 killed | eleven `check()` clauses individually deletable with the suite green; the missing-arm clause **unreachable**, because `build()` raised first; the tier ratchet satisfied by a different clause |
+| [#157](https://github.com/aseeber/PyFiji/issues/157) | `tools/macro_fork.py` | 18 mutants, 11 killed | the new basis clause deletable, because the suite asserts the same numbers *off the asset*; three parameter-parser branches; a regex word boundary |
+
+The fix in both cases was the same and it is the house style now: **make the complaint
+addressable**. Split the list out into `findings()` so a test can read it, open every string with a
+short tag, and give each clause a test that plants a fault **only it** catches, asserting the tag
+rather than the exit code. `tools/outside_jvm.py` and `tests/test_outside_jvm.py` are the worked
+pair; `tags()` there is four lines.
+
+```python
+def tags() -> set[str]:
+    return {f.split(":", 1)[0] for f in oj.findings()}
+
+assert tags() == {"spare"}          # this clause, alone, and no other
+```
+
+## The standing check: `tools/check_clauses.py`
+
+Run it per tool while you work, and let `--check` gate the population:
+
+```
+python tools/check_clauses.py --tool macro_fork   # every clause, named, fires or not
+python tools/check_clauses.py --check            # the ratchet over every pair
+```
+
+It asks one question — **does this clause's append ever execute while the tool's own test module
+runs?** — and one direction of the answer is a proof rather than an estimate: a clause that never
+executes cannot be killed by deleting it, because there is no observation for the deletion to
+change. So it reports guaranteed mutation survivors, not suspects.
+
+**Why a proxy and not the harness.** #180 priced it against real mutants, 32 of them, over the two
+tools whose mutation score was already known: `outside_jvm.py` (17 clauses, all killed) and
+`macro_fork.py` (15 clauses, **13 survived** deletion with all 46 tests green). The proxy agreed
+**32 times out of 32**, naming exactly the 13 survivors and none of the 19 kills. Against the two
+passes' own findings it scores **14 of 14** on check clauses. Cost is one instrumented run per tool
+against one full suite run per clause — for `macro_fork` that is 16 s against 219 s, and the ratio
+grows with the clause count.
+
+Three things about it are worth knowing before trusting a green:
+
+- **It cannot see a clause that fires into a `findings()` list a test then ignores.** That gap was
+  measured and found empty on both known tools, but it is a gap in the argument, not a closed one.
+- **It cannot see a defect in a tool's *derivation*.** #157's pass found five — three parameter
+  parser branches, an exclusion that looked redundant and was not, a regex word boundary — and the
+  proxy would have caught **none** of them. The score is 14 of 14 on `check()` and **0 of 5**
+  everywhere else. That is the whole reason the rest of this file exists.
+- **The pins were measured where `build/ij1src` is present.** A clause behind `if TREE.exists()`
+  reads differently without it.
+
+**An equivalent mutant goes in the source, next to its clause**, so the reason travels with the
+thing rather than with a line number:
+
+```python
+# unfireable: a NOTE, and `hard` below excludes it from the exit code on purpose. It fires
+# only where TREE is absent, and every test that reaches check() skips exactly there.
+findings.append(f"NOTE no source tree at {TREE.relative_to(ROOT).as_posix()}; ...")
+```
+
+**A red test module makes its own clause verdicts unsound** and `check()` says so rather than
+scoring it. #180 hit this: `settle_and_sweep` and `unreset_channel` each read one clause *hotter*
+in a worktree missing their `build/` artifacts than in the real tree, because the clause fired from
+the environment rather than from a test. A module red on purpose is named in `RED_ON_PURPOSE`, and
+when it goes green again *that* is a finding — an exemption nothing revokes outlives its reason.
+
+## Mutation is still a practice, and here are its rules
+
+The proxy covers `check()`. For a tool's derivation — the part that produces the committed cells —
+there is no cheap proxy, and a hand-authored pass is still the only thing that has ever found one
+of those defects. It is a **per-ticket** obligation, not a standing sweep: reach for it when a
+ticket adds or changes a derivation, and say in the resolution what survived.
+
+**Twenty-six of these harnesses sit untracked in `build/mutate*.py`** — 452 KB, across some
+twenty-four tickets — and each generation carries its predecessors' rules forward in a docstring:
+*"Rules carried from mutate15/37/59/74/76/104/108/109."* **Two of the ancestors every one of them
+cites, `mutate37` and `mutate74`, are already gone from disk.** That is why the rules are here and
+not there. A `git clone` carries this file; it carries none of them.
+
+- **Check the baseline is green first.** A red baseline makes every mutant look caught. This is the
+  first rule for a reason — it is also the one that bit #180 in a worktree, from the other side.
+- **A timeout gets its own verdict**, so a hang does not read as slowness, and slowness does not
+  read as a kill.
+- **A no-op mutation is not a survivor, and a collection error is not a verdict.** Both look like
+  data and neither is.
+- **Restore after every mutant, and verify the restore.** A killed run leaves the mutation live on
+  disk, so the next innocent command inherits it — and *a stale mutation reads as a finding*.
+- **Nothing edits a target file while the run is going.** #109's lesson: editing a target test
+  mid-run taints every verdict after it, in the same looks-like-success way.
+- **Prefer the whole suite to a subset.** #41's caution is that a subset scores a mutant as
+  surviving whenever its only witness lives outside it. Where the suite is too slow, say which
+  subset was used, because the subset is part of the score.
+- **Before scoring a mutant that removes a resource guard, ask what the reference asks that guard
+  to refuse.** #93 crashed this desktop twice: the `new-image` reference asks ij1's memory check to
+  refuse 931 GiB, which is a million one-megabyte allocations, and disarming the check meant every
+  small allocation succeeded until Windows died. 128 GB does not save you. Run the bounded probe
+  first and check that it is bounded. `measuring.md`'s Hazards has the full entry.
+- **Record an equivalent mutant with its reason rather than pretending to kill it.** #157 had two,
+  and one of them disproved a claim in the docstring it was defending: reversing a regex
+  alternation cannot change an answer, because `re` backtracks out of a short alternative when the
+  tail fails — so the comment saying the order stopped `arg` shadowing `argument` was wrong.
+
+## What a ticket owes
+
+- Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
+  `python tools/check_clauses.py --tool <tool>` and confirm the clause fires. If your tool's debt
+  is above zero, this is also the cheapest chance to pay some of it down — and the pin comes with
+  you, since a count that falls is a finding.
+- Adding or changing a **derivation**? A mutation pass, by the rules above, and the survivors named
+  in the resolution comment.
+- Either way: `python tools/check_clauses.py --check` before the commit.

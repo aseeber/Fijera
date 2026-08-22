@@ -1,0 +1,236 @@
+"""`tools/check_clauses.py`: the proxy for what a deletion would change (#180).
+
+Every clause of `findings()` has a test here that plants a fault **only that clause catches**, and
+each asserts the clause's *tag* rather than the exit code -- which is the finding this whole tool
+exists to report. A test that asserted `check() != 0` would be satisfied by any clause at all, and
+that is exactly how eleven clauses in `tools/outside_jvm.py` came to be individually deletable with
+the suite green ([#156](https://github.com/aseeber/PyFiji/issues/156)).
+
+The census itself is not exercised here: it runs fifteen pytest subprocesses and takes minutes, so
+`findings()` takes its `seen` mapping as an argument and every ratchet test injects one. The two
+tests that do run the real thing run it against one small pair.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest  # noqa: F401
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import check_clauses as cc                                        # noqa: E402
+
+
+def tags(bad: list[str]) -> set[str]:
+    """The tag of every clause that fired, so a test names the clause and not the exit code."""
+    return {line.split(":", 1)[0] for line in bad}
+
+
+def one(tool: str = "macro_fork", never: int | None = None,
+        exit_code: int = 0) -> dict[str, dict]:
+    """A `seen` mapping with a chosen never-fire count, so a ratchet test needs no subprocess.
+
+    `never` defaults to the tool's own pin, **derived and not typed**: a test that plants one
+    fault and asserts one tag must not also trip `grew` the next time a pin moves, which is
+    exactly what a hardcoded 13 did here the moment `macro_fork` paid one clause down.
+    """
+    if never is None:
+        never = cc.CLAUSE_DEBT[tool]
+    made = [cc.Clause(tool, "check", 1000 + i, f"clause {i}: something") for i in range(never)]
+    return {tool: {"clauses": made, "fired": [], "never": made, "unfireable": [],
+                   "exit": exit_code}}
+
+
+# ---------------------------------------------------------------- reading a clause off source
+
+SPECIMEN = '''
+def check():
+    bad = []
+    if 1:
+        bad.append("plain: a constant string")
+    if 2:
+        bad.append(f"joined: {1 + 1} values behind a tag")
+    if 3:
+        # unfireable: the reason lives here, above the clause
+        bad.append("marked: never reachable in a test")
+    bad.append("continued: a clause whose call "
+               "spans two lines")
+    return bad
+
+
+def helper():
+    bad = []
+    bad.append("outside: not in a seam at all")
+    return bad
+'''
+
+
+def test_a_clause_is_an_append_inside_the_check_seam_and_nowhere_else():
+    """`helper()` appends to the same list name and is not a clause, because ij1's own tools put
+    plenty of list-building outside the seam. Only `findings()`/`check()` gate an asset."""
+    found = cc.clauses_in(SPECIMEN)
+    assert [c.tag for c in found] == ["plain", "joined", "marked", "continued"]
+    assert "outside" not in {c.tag for c in found}
+
+
+def test_the_tag_is_the_constant_text_before_the_colon_even_through_an_f_string():
+    """A tag has to survive interpolation, since most complaints carry a measured number."""
+    by_tag = {c.tag: c for c in cc.clauses_in(SPECIMEN)}
+    assert by_tag["joined"].text == "joined:"          # the constant stops at the substitution
+    assert by_tag["continued"].text.startswith("continued: a clause whose call ")
+
+
+def test_an_unfireable_marker_is_read_off_the_comment_block_above_the_clause():
+    """The reason travels with the clause, not with a line number, so it cannot drift."""
+    by_tag = {c.tag: c for c in cc.clauses_in(SPECIMEN)}
+    assert by_tag["marked"].unfireable == "the reason lives here, above the clause"
+    assert by_tag["plain"].unfireable == ""
+
+
+def test_the_marker_is_read_off_a_multi_line_comment_block_and_not_a_fixed_offset():
+    """`macro_fork`'s own marker needs two comment lines to say why, and a fixed-offset probe
+    would have missed it -- which it did, on the first draft of this tool."""
+    src = SPECIMEN.replace("        # unfireable: the reason lives here, above the clause",
+                           "        # unfireable: the reason needs room\n"
+                           "        # and runs on for a second line")
+    by_tag = {c.tag: c for c in cc.clauses_in(src)}
+    assert by_tag["marked"].unfireable == "the reason needs room"
+
+
+# ---------------------------------------------------------------- the rewrite, end to end
+
+def test_the_rewrite_records_the_clauses_that_ran_and_changes_no_complaint():
+    """The whole proxy rests on this: the instrumented tool must produce byte-identical
+    complaints, or the thing being measured is not the thing that ships."""
+    plain = {}
+    exec(compile(SPECIMEN, "<specimen>", "exec"), plain)
+    seen: list[int] = []
+    hooked = {"_CC_FIRE": lambda line, value: (seen.append(line), value)[1]}
+    exec(cc.rewrite(SPECIMEN, "<specimen>"), hooked)
+    assert hooked["check"]() == plain["check"]()
+    assert len(seen) == 4                            # every clause of the seam, and none outside
+
+
+def test_a_clause_behind_a_false_guard_does_not_fire_and_that_is_the_whole_signal():
+    """The one direction that is a proof: a clause whose append never runs cannot be killed by
+    deleting it, because there is no observation for the deletion to change."""
+    src = SPECIMEN.replace("    if 2:", "    if 0:")
+    seen: list[int] = []
+    hooked = {"_CC_FIRE": lambda line, value: (seen.append(line), value)[1]}
+    exec(cc.rewrite(src, "<specimen>"), hooked)
+    hooked["check"]()
+    lines = {c.tag: c.line for c in cc.clauses_in(src)}
+    assert lines["joined"] not in seen
+    assert lines["plain"] in seen
+
+
+# ---------------------------------------------------------------- the population
+
+def test_the_population_is_derived_from_the_tree_and_not_listed():
+    """A new instrument joins the sweep by existing. `pairs()` is a --check tool with a check
+    seam and a test module beside it; nothing here is typed."""
+    got = cc.pairs()
+    assert "macro_fork" in got and "outside_jvm" in got
+    assert "check_clauses" in got, "this tool must sweep itself"
+    for tool in got:
+        assert (cc.TESTS / f"test_{tool}.py").exists()
+        assert cc.clauses(tool)
+
+
+def test_the_residue_is_named_rather_than_implied():
+    """A sweep that reports a subset owes a count of what it left out -- #170's rule."""
+    got = cc.residue()
+    assert set(got["no_test_module"]) == set(cc.NO_TEST_MODULE)
+    assert len(got["inline_check"]) == cc.INLINE_CHECK
+    assert not set(got["seam"]) & set(got["inline_check"])
+
+
+# ---------------------------------------------------------------- one clause per finding
+
+def test_the_no_test_clause_fires_alone(monkeypatch):
+    monkeypatch.setattr(cc, "NO_TEST_MODULE", ("cell_reproducibility",))
+    assert tags(cc.findings(one())) == {"no-test"}
+
+
+def test_the_inline_clause_fires_alone(monkeypatch):
+    monkeypatch.setattr(cc, "INLINE_CHECK", cc.INLINE_CHECK + 1)
+    fired = cc.findings(one())
+    assert tags(fired) == {"inline"}
+    assert str(cc.INLINE_CHECK) in fired[0], "the finding must name the pin it moved from"
+
+
+def test_the_unpinned_clause_fires_when_a_swept_tool_has_no_debt(monkeypatch):
+    """The direction that matters: a new instrument must not join the sweep silently."""
+    thinner = {k: v for k, v in cc.CLAUSE_DEBT.items() if k != "macro_fork"}
+    monkeypatch.setattr(cc, "CLAUSE_DEBT", thinner)
+    fired = cc.findings({})
+    assert "unpinned" in tags(fired)
+    assert "macro_fork" in " ".join(fired)
+
+
+def test_the_stale_pin_clause_fires_when_a_debt_outlives_its_tool(monkeypatch):
+    monkeypatch.setattr(cc, "CLAUSE_DEBT", dict(cc.CLAUSE_DEBT, no_such_tool=3))
+    assert "stale-pin" in tags(cc.findings({}))
+
+
+def test_the_grew_clause_fires_when_a_tool_gains_an_unaddressable_clause():
+    """The ratchet's whole purpose: 308 clauses are a declared debt, and a 309th is a finding."""
+    fired = cc.findings(one("macro_fork", never=cc.CLAUSE_DEBT["macro_fork"] + 1))
+    assert tags(fired) == {"grew"}
+    assert "1000" in fired[0], "the finding must name where the new clauses are"
+
+
+def test_the_paid_clause_fires_when_a_tool_addresses_one_and_asks_for_a_lower_pin():
+    """A debt that falls is not a pass -- an unread pin is how a debt stops being one."""
+    assert tags(cc.findings(one("macro_fork", never=cc.CLAUSE_DEBT["macro_fork"] - 1))) == {"paid"}
+
+
+def test_the_grew_and_paid_clauses_are_two_pins_and_not_one():
+    """They differ only in the direction of one comparison, so a test that asserted a non-zero
+    exit would be satisfied by either -- #157's finding, in this tool's own check."""
+    pinned = cc.CLAUSE_DEBT["macro_fork"]
+    assert tags(cc.findings(one("macro_fork", never=pinned))) == set()
+    assert tags(cc.findings(one("macro_fork", never=pinned + 1))) == {"grew"}
+    assert tags(cc.findings(one("macro_fork", never=pinned - 1))) == {"paid"}
+
+
+def test_the_red_clause_fires_because_a_failing_module_makes_its_own_verdict_unsound():
+    """Measured, not assumed: `settle_and_sweep` and `unreset_channel` each read one clause
+    hotter in a worktree missing their build/ artifacts than in the real tree, so a red module
+    is a finding rather than a footnote."""
+    fired = cc.findings(one("macro_fork", never=cc.CLAUSE_DEBT["macro_fork"], exit_code=1))
+    assert tags(fired) == {"red"}
+
+
+def test_a_module_red_on_purpose_does_not_fire_the_red_clause():
+    """#201's seven are red deliberately, and silencing them by skipping is how a measurement
+    expires unnoticed. So they are named, and only they are exempt."""
+    seen = one("qt_origins", never=cc.CLAUSE_DEBT["qt_origins"], exit_code=1)
+    assert tags(cc.findings(seen)) == set()
+
+
+def test_the_green_again_clause_fires_when_a_red_on_purpose_module_starts_passing():
+    """The other half of the exemption: an exemption nothing revokes outlives its reason."""
+    seen = one("qt_origins", never=cc.CLAUSE_DEBT["qt_origins"], exit_code=0)
+    assert tags(cc.findings(seen)) == {"green-again"}
+
+
+# ---------------------------------------------------------------- the report, and the real thing
+
+def test_the_report_names_both_things_the_proxy_cannot_see():
+    """A limit stated in the report is a limit a reader meets; one stated only in a docstring is
+    one they do not. Both of #180's are load-bearing: the ignored-findings gap, and the fact that
+    a derivation defect is invisible here."""
+    text = cc.report(one("macro_fork", never=cc.CLAUSE_DEBT["macro_fork"]))
+    assert "32 agreements out of 32" in text
+    assert "DERIVATION" in text
+    assert "GUARANTEED" in text
+
+
+def test_the_sweep_reproduces_a_real_pairs_pinned_count():
+    """One real pair end to end, subprocess and all. `run_order_tiers` is the cheapest of the
+    fifteen and is pinned at zero, so this asserts the instrument agrees with its own pin."""
+    seen = cc.census(["run_order_tiers"])
+    assert seen["run_order_tiers"]["exit"] == 0
+    assert len(seen["run_order_tiers"]["never"]) == cc.CLAUSE_DEBT["run_order_tiers"]
+    assert len(seen["run_order_tiers"]["fired"]) == len(cc.clauses("run_order_tiers"))
