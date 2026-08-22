@@ -35,18 +35,33 @@ import macro_fork as mfk                                          # noqa: E402
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 #: The per-arm answer, and the class-level bound it replaces. 90 rows sit on a class holding an
-#: `IJ.setupDialog` site and **78** reach one with their own argument; the twelve that do not are
-#: all `ij.plugin.OverlayCommands`, whose site is in `flatten()` and whose other twelve arguments
-#: never call it. #144's own body says 90, and says in the same breath that 90 is a file-level
-#: bound awaiting the per-arm pass. This is that pass.
+#: `IJ.setupDialog` site and **76** reach one with their own argument. Twelve of the fourteen that
+#: do not are `ij.plugin.OverlayCommands`, whose site is in `flatten()` and whose other twelve
+#: arguments never call it. #144's own body says 90, and says in the same breath that 90 is a
+#: file-level bound awaiting the per-arm pass. This is that pass.
+#: **The other two, and the 78 this figure read until then, are
+#: [#179](https://github.com/aseeber/PyFiji/issues/179)'s**: the rows that left are
+#: `Rotate 90 Degrees Right` and `Left`, and `ij.plugin.filter.Transformer`'s only
+#: `IJ.setupDialog` site is inside `if (arg.equals("fliph") || arg.equals("flipv"))`, and reach
+#: used to be decided by the site's *method* rather than by its line. `Flip Vertically` stays,
+#: which is the other half of that ticket — a guard kept only its first literal, so fixing the
+#: first defect alone would have taken this to 75 and excluded a row ij1 admits.
 SETUP_DIALOG_BOUND = 90
-SETUP_DIALOG_ROWS = 78
+SETUP_DIALOG_ROWS = 76
 
-#: Of the 78, the rows that are invariant **and** ran — the whole population whose evidence the
+#: Of the 76, the rows that are invariant **and** ran — the whole population whose evidence the
 #: `DOES_STACKS` question can put in doubt. #144 feared "204 rows move back behind several Fiji
 #: launches"; the measured answer is seven, and a scheduling decision wants this number and not
 #: the bound above it.
 AT_RISK = 7
+
+#: What `guard_shapes` must say, mirrored here so a reader of the tests sees the populations the
+#: guard reader's four decisions were taken on. `--check` owns the assertion; this is the copy that
+#: makes `test_the_four_shapes_that_are_not_a_branch_condition_yield_no_guard` a statement about
+#: ij1 rather than about three planted lines.
+GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assignment": 8,
+                "dropped_argument": 1, "dropped_comment": 1, "two_tests_and": 2,
+                "outside_owner": 23}
 
 #: The verdicts, pinned. `arms coincide` is legitimately zero: the only `coincide` family is
 #: `preview-checkbox`, and every row that has one also builds an ordinary checkbox, so no row
@@ -65,10 +80,16 @@ AT_RISK = 7
 #: invariant cell is unconditional rather than one arm of two. `refused` and `not measured` did not
 #: move, because a row that never reached its own body is not evidence about an arm either way --
 #: five of them had a site dropped and kept their verdict.
+#: **#179 moved two rows, and only two, in the direction that says more.** `Rotate 90 Degrees
+#: Right` and `Left` left `one arm of two` for `no fork site`: with the `setup-dialog` site on
+#: `Transformer:22` charged to the branch that holds it, those two reach no fork at all, so their
+#: invariant cells are *unconditional* rather than one arm of two. 35 attributions went away and 8
+#: changed basis for 33 rows, and 31 of the 33 kept their verdict — which is why `BASIS_COUNTS`
+#: exists and why this dict alone cannot be the gate.
 VERDICT_ROWS = {
-    "one arm of two": 158,
+    "one arm of two": 156,
     "needs a reading": 46,
-    "no fork site": 146,
+    "no fork site": 148,
     "arms coincide": 0,
     "refused": 54,
     "not measured": 20,
@@ -104,12 +125,18 @@ def test_macro_fork_check_is_clean():
     assert mfk.check(argv_quiet=True) == 0
 
 
-def test_the_per_arm_answer_is_seventy_eight_and_the_bound_it_replaces_is_ninety():
-    """The ticket's central number, and the twelve rows that separate the two.
+def test_the_per_arm_answer_is_seventy_six_and_the_bound_it_replaces_is_ninety():
+    """The ticket's central number, and the fourteen rows that separate the two.
 
-    Asserted as a *pair*, because either alone is uninformative: 78 with no 90 beside it looks
+    Asserted as a *pair*, because either alone is uninformative: 76 with no 90 beside it looks
     like a measurement of nothing in particular, and 90 alone is the bound #144 was filed to
     replace.
+
+    The fourteen are two different exclusions, and keeping them apart is what says the second one
+    happened. Twelve are `ij.plugin.OverlayCommands`, whose site is in `flatten()` — a **method**
+    no other argument reaches. Two are `ij.plugin.filter.Transformer`, whose site is in `setup`,
+    which every row of the class reaches, inside a **branch** two of them fail; those two are
+    #179's, and they are the only rows here that are not `invariant`.
     """
     rows = mfk.load()
     reached = [r for r in rows if "setup-dialog" in r["families"].split("+")]
@@ -118,10 +145,16 @@ def test_the_per_arm_answer_is_seventy_eight_and_the_bound_it_replaces_is_ninety
     assert len(reached) == SETUP_DIALOG_ROWS
     assert len(on_class) == SETUP_DIALOG_BOUND
     dropped = [r for r in on_class if r not in reached]
-    assert {r["klass"] for r in dropped} == {"ij.plugin.OverlayCommands"}, (
-        f"the twelve rows the arg gate excludes are no longer all OverlayCommands: "
+    by_method = [r for r in dropped if r["klass"] == "ij.plugin.OverlayCommands"]
+    by_branch = [r for r in dropped if r["klass"] == "ij.plugin.filter.Transformer"]
+    assert len(by_method) + len(by_branch) == len(dropped) == 14, (
+        f"the rows the arg gate excludes are no longer OverlayCommands plus Transformer: "
         f"{sorted({r['klass'] for r in dropped})}")
-    assert all(r["tier"] == "invariant" for r in dropped)
+    assert len(by_method) == 12 and all(r["tier"] == "invariant" for r in by_method)
+    assert {r["label"] for r in by_branch} == {"Rotate 90 Degrees Right", "Rotate 90 Degrees Left"}
+    assert all(r["verdict"] == "no fork site" for r in by_branch), (
+        "a row excluded from the only fork site its class holds reaches no fork at all, which is "
+        "a stronger reading of its invariant cell rather than a weaker one")
 
 
 def test_the_population_the_does_stacks_question_can_cost_is_seven_named_rows():
@@ -216,11 +249,300 @@ def test_arg_reach_separates_a_branchs_helper_from_the_whole_class():
     assert structural == {"run", "common", "shared"}
     assert per_arg["equals:a"] == {"only_a", "deeper"}, "a helper's helper must inherit the gate"
     assert per_arg["equals:b"] == {"only_b"}
-    assert mfk._basis("a", "only_a", per_arg, structural) == "arg"
-    assert mfk._basis("b", "only_a", per_arg, structural) == "", (
+    assert mfk._method_basis("a", "only_a", per_arg, structural) == "arg"
+    assert mfk._method_basis("b", "only_a", per_arg, structural) == "", (
         "a row whose argument cannot reach the method must be dropped, not called class-level")
-    assert mfk._basis("a", "common", per_arg, structural) == "structural"
-    assert mfk._basis("a", "nowhere", per_arg, structural) == "class-level"
+    assert mfk._method_basis("a", "common", per_arg, structural) == "structural"
+    assert mfk._method_basis("a", "nowhere", per_arg, structural) == "class-level"
+
+
+def test_a_fork_site_in_a_guarded_branch_of_an_entry_method_belongs_to_that_branch():
+    """#179's first defect, planted: the specimen the committed walk could not see.
+
+    `setup(String, ImagePlus)` is the framework's own signature, so every row of the class reaches
+    the method — and two of the three sites here are inside branches that one argument each
+    admits. A basis read off the method calls all three `structural` and charges every row with
+    every one of them; a basis read off the **line** charges the guarded two to their branch and
+    leaves the third, which no test gates, structural for everybody.
+    """
+    lines = [
+        "public int setup(String arg, ImagePlus imp) {",              # 1
+        "    IJ.register(Filler.class);",                             # 2
+        "    if (arg.equals(\"clear\"))",                             # 3
+        "        return IJ.setupDialog(imp, DOES_ALL);",              # 4  <- guarded by clear
+        "    else if (arg.equals(\"draw\")) {",                       # 5
+        "        gd.addCheckbox(\"only draw\", true);",                # 6  <- guarded by draw
+        "    }",                                                      # 7
+        "    return IJ.setupDialog(imp, DOES_ALL+NO_UNDO);",          # 8  <- gated by nothing
+        "}",                                                          # 9
+    ]
+    r = mfk.reach(lines)
+    assert mfk.entry_methods(lines) == frozenset({"setup"})
+    assert r.structural == {"setup"}
+    assert r.guard_at == {3: "equals:clear", 4: "equals:clear",
+                          5: "equals:draw", 6: "equals:draw", 7: "equals:draw"}, (
+        "the guard must cover the lines of its own branch and stop at the closing brace")
+    assert 8 not in r.guard_at, "the last `else` of a chain is gated by nothing"
+
+    assert mfk._basis("clear", "setup", 4, r) == "arg", (
+        "a site the argument lets the row reach is reached BECAUSE of the argument, so its basis "
+        "is `arg` — the reclassification a partition of rows cannot see")
+    assert mfk._basis("draw", "setup", 4, r) == ""
+    assert mfk._basis("draw", "setup", 6, r) == "arg"
+    assert mfk._basis("clear", "setup", 6, r) == ""
+    for arg in ("clear", "draw", "fill", ""):
+        assert mfk._basis(arg, "setup", 8, r) == "structural", (
+            "a statement in an entry method that no test on the argument gates is reached by "
+            "every row the class backs, which is the claim `structural` makes")
+    # And the method-level answer, unchanged, is what the site-level one is built on: `setup` is
+    # structural whatever the argument, which is exactly why the method alone cannot answer.
+    assert mfk._method_basis("draw", "setup", r.per_arg, r.structural) == "structural"
+
+
+def test_a_guard_line_holding_several_literals_admits_any_of_them():
+    """#179's second defect, planted: `pattern.search` kept the first literal and dropped the rest.
+
+    Invisible while reach was per method — a guard only ever widened a *helper's* reach, and every
+    helper in the tree is reached by some arm — and a false **exclusion** the moment a guard
+    decides a statement. So the two defects are one ticket: fixing the first alone would have read
+    `flipv` as unable to reach a line ij1 admits it to.
+    """
+    pattern = mfk._arg_test({"arg"})
+    assert mfk._guard_tests('if (arg.equals("fliph") || arg.equals("flipv"))', pattern) == (
+        "equals:fliph", "equals:flipv")
+    guard = mfk._ALTERNATIVE.join(("equals:fliph", "equals:flipv"))
+    assert mfk._admits(guard, "fliph") and mfk._admits(guard, "flipv")
+    assert not mfk._admits(guard, "right")
+    # A conjunction on the line is treated the same way, and in this tree that is exact rather
+    # than merely safe: both `&&` lines parenthesise their pair. `ij.plugin.filter.Filler:24`.
+    assert mfk._guard_tests(
+        'if (isTextRoi && (arg.equals("draw") || arg.equals("fill")) && angle!=0.0) {',
+        pattern) == ("equals:draw", "equals:fill")
+    assert mfk.GUARD_SHAPES["two_tests_and"] == 2, (
+        "union is admits-ANY; a line joining two tests with a top-level `&&` would want "
+        "admits-ALL, and the decision to ignore that rests on this population being the two "
+        "parenthesised lines in Filler")
+
+
+def test_the_four_shapes_that_are_not_a_branch_condition_yield_no_guard():
+    """A negation, an assignment, an argument and a comment. Each drops to *no* guard.
+
+    Every one of them was harmless while a site's basis came from its method, and every one is a
+    wrong exclusion once the basis comes from the line — which is why they land in this ticket and
+    not in one of their own. None of the four moves a committed cell today: the fix added **zero**
+    attributions. They are here because the population that matters is the lines a fork site could
+    land on, and `GUARD_SHAPES` counts thirteen of those.
+
+    The direction is the argument for all four. A dropped guard leaves the branch **open**, so a
+    shape nobody has read widens reach — and widening cannot hide a fork, while narrowing can.
+    """
+    pattern = mfk._arg_test({"arg"})
+    assert mfk._guard_tests('if (arg.equals("clear"))', pattern) == ("equals:clear",)
+
+    # 1. negated, three spellings, all of them in ij1. `URLOpener:27` is the sharpest: its guard
+    #    read as admitting the empty argument ALONE where ij1 admits every argument but it.
+    assert mfk._guard_tests('if (!urlOrName.equals(""))',
+                            mfk._arg_test({"urlOrName"})) == ()
+    assert mfk._guard_tests('if (arg!=null && !arg.equals(""))', pattern) == ()
+    assert mfk._guard_tests('if (!(IJ.isMacro()&&arg.equals("none")))', pattern) == (), (
+        "the `!` is on a group two terms wide (`ij.plugin.Selection:36`), so the walk asks "
+        "whether any open parenthesis was negated and not what sits next door")
+    # …while a `!=` inside the condition is not a negation of the test.
+    assert mfk._guard_tests('if (arg!=null && arg.equals("color"))', pattern) == ("equals:color",)
+
+    # 2. an assignment's right-hand side. `ij.plugin.Resizer:26`. The branch is the `if (crop)`
+    #    further down, on a local this walk does not follow, so the assignment gates nothing.
+    assert mfk._guard_tests('boolean crop = arg.equals("crop");', pattern) == ()
+    assert mfk._guard_tests('convertToMask = arg.equals("mask");', pattern) == ()
+
+    # 3. a test passed as an argument. `ij.plugin.LutLoader:64`, and the drop is a widening: the
+    #    call is unconditional, so reading the flag as a gate charged `showLut` to the one row
+    #    whose argument is empty and dropped it from every other.
+    assert mfk._guard_tests('showLut(fi, arg.equals(""));', pattern) == ()
+    lines = ["public void run(String arg) {",
+             "    showLut(fi, arg.equals(\"\"));",
+             "}",
+             "void showLut(FileInfo fi, boolean all) {",
+             "    gd.addCheckbox(\"planted\", true);",
+             "}"]
+    r = mfk.reach(lines)
+    assert r.per_arg == {}, "a flag is not a gate"
+    assert "showLut" in r.structural
+    assert mfk._basis("Fire", "showLut", 5, r) == "structural"
+
+    # 4. a whole-line comment. `ij.plugin.filter.ImageMath:49`. Tested as a whole line and not as
+    #    a strip at the first `//`, because 17 lines of this tree carry `//` inside a test literal.
+    assert mfk._guard_tests('//if (imp!=null && !arg.equals("macro"))', pattern) == ()
+    assert mfk._guard_tests('if (code.startsWith("// include "))',
+                            mfk._arg_test({"code"})) == ("startsWith:// include ",), (
+        "a strip at the first `//` would cut this literal in half; `ij.plugin.frame.Editor:524`")
+
+
+def test_the_accept_rule_is_asked_of_the_statement_and_not_of_the_neighbour():
+    """`ij.plugin.Macro_Runner:56`: an assignment's *second* term sits behind a `||`.
+
+    So the question has to be asked once for the line, from its first test, or a disjunction on an
+    assignment yields a guard from a statement that gates nothing — the same false exclusion as the
+    other four, reached by reading the character next door instead of the statement.
+    """
+    pattern = mfk._arg_test({"name"})
+    assert mfk._guard_tests(
+        'boolean fullPath = name.startsWith("/") || name.startsWith("x") || n==1;',
+        pattern) == (), "the whole line is an assignment, first term and second alike"
+    assert mfk._guard_tests(
+        'if (name.startsWith("/") || name.startsWith("x"))', pattern) == (
+            "startsWith:/", "startsWith:x"), "the same two terms in a condition are a guard"
+
+
+def test_prefix_negation_comes_off_before_the_statement_is_read():
+    """Which of the two readings stopped a line decides where it lands in the census.
+
+    `_statement_stem` strips the `!` because negation is an operator on the test and not a statement
+    context. `Concatenator:45` is then an **assignment** whose right-hand side happens to be
+    negated, and `Animator:31` a **condition** whose term happens to be — and `guard_shapes` counts
+    them under those two different readings. Both are dropped either way; a census that put them
+    both under one heading would make one of `_guard_tests`' four sentences unfalsifiable.
+    """
+    assert mfk._statement_stem('macro = !arg.equals("");', len('macro = !')) == "macro ="
+    assert mfk._statement_stem('if (a && !arg.equals("x"))', len('if (a && !')) == "if (a &&"
+    assert not mfk._is_condition('macro = !arg.equals("");', len('macro = !'))
+    assert mfk._is_condition('if (a && !arg.equals("x"))', len('if (a && !'))
+    # …and a continuation line that begins with the test is a condition: the operator is above it.
+    assert mfk._is_condition('        arg.equals("x")) {', 8)
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_transformer_carries_both_defects_and_is_read_off_the_tree():
+    """The ticket's specimen, off ij1 rather than planted, which is the assertion that counts.
+
+    `Transformer.setup:22` is `return IJ.setupDialog(imp, DOES_ALL+NO_UNDO)` under
+    `if (arg.equals("fliph") || arg.equals("flipv"))`, and the class backs four rows. One line
+    holds both defects: the site is in an entry method (so all four reached it) and its guard has
+    two literals (so a first-literal reading would have dropped `flipv` once the first defect was
+    fixed).
+    """
+    lines = (mfk.TREE / "plugin" / "filter" / "Transformer.java").read_text(
+        encoding="utf-8").splitlines()
+    r = mfk.reach(lines)
+    assert mfk.entry_methods(lines) >= {"setup"}
+    assert "setup" in r.structural
+    assert r.guard_at[22] == "equals:fliph||equals:flipv"
+    assert mfk._basis("fliph", "setup", 22, r) == "arg"
+    assert mfk._basis("flipv", "setup", 22, r) == "arg", (
+        "the second literal of the guard, which is the whole of the ticket's second defect")
+    assert mfk._basis("right", "setup", 22, r) == ""
+    assert mfk._basis("left", "setup", 22, r) == ""
+    rows = {r0["label"]: r0 for r0 in mfk.load()}
+    assert "setup-dialog" in rows["Flip Vertically"]["families"].split("+")
+    assert rows["Rotate 90 Degrees Right"]["families"] == "-"
+    assert rows["Rotate 90 Degrees Right"]["verdict"] == "no fork site"
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_no_line_is_guarded_by_two_owners_at_once():
+    """`Reach.guard_at` is one dict for the whole class, so a line written twice would be decided
+    by dict order. It is not written twice, and this measures that rather than branching on it.
+
+    Not vacuous: `_methods` unions a name's overloads, so five of the 155 row-backing classes DO
+    have two guard-owner spans that overlap — `ContrastAdjuster`'s `run` covers 1030 lines and
+    swallows its own `setup`. What does not happen is a line live under a guard in both, and a
+    collision handler no specimen exercises is decoration (`docs/agents/measuring.md`).
+    """
+    overlapping, conflicts, agree = 0, [], 0
+    classes = sorted({r["klass"] for r in mfk.load() if r["klass"] != "-"})
+    for klass in classes:
+        path = mfk.TREE / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        params, stored = mfk.dispatch_names(lines)
+        spans = mfk._methods(lines)
+        owners = sorted((n, spans[n]) for n in (mfk._GUARD_OWNERS & set(spans)))
+        for i, (_, (lo_a, hi_a)) in enumerate(owners):
+            for _, (lo_b, hi_b) in owners[i + 1:]:
+                if lo_a <= hi_b and lo_b <= hi_a:
+                    overlapping += 1
+        # The walk, per owner, by the same rules `reach` uses. An independent re-derivation: its
+        # union must be exactly what `reach` returned for the whole class.
+        union: dict[int, str] = {}
+        for owner, (lo, hi) in owners:
+            pattern = mfk._arg_test(params.get(owner, set()) | stored)
+            guard, guard_depth, depth = None, 0, 0
+            for k in range(lo, min(hi, len(lines))):
+                test = mfk._guard_tests(lines[k], pattern)
+                if test:
+                    guard, guard_depth = mfk._ALTERNATIVE.join(test), depth
+                if guard is not None:
+                    if union.get(k + 1, guard) != guard:
+                        conflicts.append((klass, k + 1, union[k + 1], guard))
+                    union[k + 1] = guard
+                after = depth + lines[k].count("{") - lines[k].count("}")
+                if guard is not None and after <= guard_depth and not test:
+                    guard = None
+                depth = after
+        assert union == mfk.reach(lines).guard_at, klass
+        agree += 1
+    assert overlapping == 5, f"the collision this test is about has {overlapping} chances, not 5"
+    assert not conflicts, conflicts[:5]
+    assert agree >= 150
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_no_test_literal_in_the_tree_contains_the_alternative_separator():
+    """A guard with several literals is one string joined by `_ALTERNATIVE`, and `_admits` splits
+    it back. That is safe only while no literal contains the separator, and this is where that is
+    measured rather than assumed — over the whole tree and not only the row-backing classes,
+    because `scan_handoffs` can bring any class's line into a row's `sites` cell.
+    """
+    pattern = re.compile(r'\.\s*(?:equals|equalsIgnoreCase|startsWith|contains)\s*\(\s*"([^"]*)"')
+    carrying = [(path.name, m.group(1))
+                for path in mfk.TREE.rglob("*.java")
+                for m in pattern.finditer(path.read_text(encoding="utf-8", errors="replace"))
+                if mfk._ALTERNATIVE in m.group(1)]
+    assert not carrying, carrying[:5]
+
+
+def test_arg_reach_is_reachs_method_level_two_thirds():
+    """The two entry points cannot disagree, because one is the other's first two fields.
+
+    `arg_reach` is kept for the callers that ask about a *method* — `tools/mechanism_reach.py` and
+    two other test modules — and a caller asking about a **site** needs `reach` and `_basis`. This
+    is what says the split is a split and not a fork.
+    """
+    lines = ["public void run(String arg) {",
+             "    if (arg.equals(\"a\"))",
+             "        only_a();",
+             "    common();",
+             "}",
+             "void only_a() {", "}",
+             "void common() {", "}"]
+    r = mfk.reach(lines)
+    assert mfk.arg_reach(lines) == (r.per_arg, r.structural)
+    assert isinstance(r, mfk.Reach) and len(r) == 3
+
+
+def test_check_reports_the_guard_readers_census_moving():
+    """`GUARD_SHAPES`, fired at a fault only `--check` can catch, like `BASIS_COUNTS` before it.
+
+    The four readings in `_guard_tests` are decisions about *shapes*, each taken on a measured
+    population of lines. A population that moves is a decision to re-take — most of all
+    `two_tests_and`, whose growth is the one direction that could want admits-ALL — and nothing
+    in the asset can show it, because a dropped guard leaves no trace in a cell.
+    """
+    if not mfk.TREE.exists():
+        pytest.skip("no ij1 source tree; measuring.md §2")
+    assert mfk.guard_shapes() == mfk.GUARD_SHAPES == GUARD_SHAPES
+    original = dict(mfk.GUARD_SHAPES)
+    try:
+        mfk.GUARD_SHAPES = original | {"two_tests_and": original["two_tests_and"] + 1}
+        assert mfk.check(argv_quiet=True) == 1
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            mfk.check()
+        assert "GUARD_SHAPES pins" in printed.getvalue()
+    finally:
+        mfk.GUARD_SHAPES = original
+    assert mfk.check(argv_quiet=True) == 0
 
 
 def test_show_dialog_is_an_entry_point_only_at_the_interfaces_own_signature():
@@ -260,15 +582,15 @@ def test_show_dialog_is_an_entry_point_only_at_the_interfaces_own_signature():
     per_arg, structural = mfk.arg_reach(plugin())
     assert structural == {"run", "body"}, "a guarded helper is not reached by every row"
     assert per_arg["equals:options"] == {"showDialog", "ticked"}
-    assert mfk._basis("options", "ticked", per_arg, structural) == "arg"
-    assert mfk._basis("other", "ticked", per_arg, structural) == "", (
+    assert mfk._method_basis("options", "ticked", per_arg, structural) == "arg"
+    assert mfk._method_basis("other", "ticked", per_arg, structural) == "", (
         "the row whose argument fails the guard must be dropped, which is the whole of #164")
 
     assert mfk.entry_methods(epif()) == frozenset({"setup", "showDialog"})
     per_arg, structural = mfk.arg_reach(epif())
     assert structural == {"setup", "showDialog", "ticked"}, (
         "an ExtendedPlugInFilter's showDialog is called unconditionally and must stay structural")
-    assert mfk._basis("anything", "ticked", per_arg, structural) == "structural"
+    assert mfk._method_basis("anything", "ticked", per_arg, structural) == "structural"
 
 
 def test_setup_is_an_entry_point_only_for_a_plug_in_filter():
@@ -510,8 +832,8 @@ def test_commands_is_gated_against_the_real_tree():
     assert structural == {"run"}, (
         "run() is the only method no argument gates; the other eight are each in one branch")
     assert per_arg["equals:close-all"] == {"closeAll"}
-    assert mfk._basis("close-all", "closeAll", per_arg, structural) == "arg"
-    assert mfk._basis("save", "closeAll", per_arg, structural) == "", (
+    assert mfk._method_basis("close-all", "closeAll", per_arg, structural) == "arg"
+    assert mfk._method_basis("save", "closeAll", per_arg, structural) == "", (
         "the other nine rows must be dropped from closeAll's site, not called class-level")
 
 
@@ -748,7 +1070,9 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
     signature; the ten `ij.plugin.Commands` rows that moved are the whole of the difference. It was
     575/82 until #164 read the *entry point* off the signature too, and 58 attributions went away
     entirely rather than changing basis — a site nine `NewPlugin` rows were charged with is now
-    charged to one, which is a table that says less and means it.
+    charged to one, which is a table that says less and means it. And 504/94 until #179 read the
+    guard at a site's **line**: 35 more attributions gone and 8 reclassified `structural` to `arg`,
+    which is the movement two rows' worth of verdict change would otherwise have hidden.
     """
     rows = mfk.load()
     basis = collections.Counter()
@@ -758,7 +1082,7 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
                 basis[part.split(":", 1)[0]] += 1
     assert set(basis) <= set(mfk.BASES)
     assert dict(basis) == mfk.BASIS_COUNTS == {
-        "structural": 504, "arg": 94, "class-level": 28, "via": 125}, (
+        "structural": 461, "arg": 102, "class-level": 28, "via": 125}, (
         "a zero in `arg` is how the first draft's closure bug stayed invisible, and 585/81 is "
         "what a dispatch gate hardcoded to the name `arg` produced")
     # `via` is the one basis #164 could not touch, and that is the assertion: a hand-off's own

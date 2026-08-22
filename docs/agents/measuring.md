@@ -1681,6 +1681,22 @@ class. **Three rules follow, in the order they are worth having:**
   the artefact cannot express has to be printed by something that holds the source; `--check` pins it
   only where the tree is present. Ask, of any per-method claim: *would a wrong answer look different
   in the table?* If not, the check belongs beside the scan and not beside the asset.
+- **Then decide reach per statement, and the mis-read guards you were carrying become decisive.**
+  [#179](https://github.com/aseeber/PyFiji/issues/179) closed the residue above by asking what the
+  guard at a site's *line* admits rather than what its method does — 35 attributions gone, 8
+  reclassified, two rows to a stronger verdict. The half worth carrying is what it cost to do
+  safely. Four line shapes in the same tree are not branch conditions at all — a negated test, a
+  test on an assignment's right-hand side, a test passed as an argument, a test in a comment — and
+  every one of them was **harmless** while a site's basis came from its method, because a guard only
+  ever widened a helper's reach. Read per statement, each becomes a false *exclusion*, and an
+  exclusion hides a fork. So: when you sharpen a reading from per-method to per-statement, re-read
+  every input the coarse reading was allowed to be wrong about. Two rules fell out and both are
+  general. Make the accept rule an **allowlist** (a test may sit behind an `if`'s parenthesis, a
+  `&&` or a `||`) so an unread shape reads as *no guard* and widens; and pin the population each
+  decision was taken on (`macro_fork.GUARD_SHAPES`), because *"union is exact because both `&&`
+  lines parenthesise their pair"* is true of two lines and expires at the third. Note what the
+  measurement said about all four: **zero** committed cells moved. The population that mattered was
+  the lines a site could land on, not the cells that had.
 
 **And the thing that actually caught it was a table nobody joined.** #155 had driven all nine
 `NewPlugin` rows through a real Fiji with the Recorder on and committed the answer: the one row whose

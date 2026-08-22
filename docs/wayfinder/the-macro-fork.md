@@ -17,7 +17,7 @@ measured under `jjs` in seconds, `docs/wayfinder/macro-fork-arms.tsv`).
 The three clauses are not equally severe and separating them is the whole of the work. The first
 is free: six of `GenericDialog`'s seven readers pass the widget's own text as the default, so an
 absent key **is** a click on OK. The second is not free and applies to nearly every dialog. The
-third applies to 78 rows and puts **seven** of them in doubt.
+third applies to 76 rows and puts **seven** of them in doubt.
 
 ## 2. Why the fork exists at all
 
@@ -122,13 +122,18 @@ the facility, the row's arm may not reach it; the per-arm pass is the missing in
 | | rows |
 | --- | --- |
 | rows on a class holding an `IJ.setupDialog` site | **90** |
-| rows whose **own argument** reaches one | **78** |
+| rows whose **own argument** reaches one | **76** |
 
-The twelve are all `ij.plugin.OverlayCommands` and all twelve are **invariant**. Its site is in
-`flatten()` (`:327`), reached only by `arg=flatten`; `Hide Overlay`, `Show Overlay`,
-`From ROI Manager`, `To ROI Manager`, `Remove Overlay`, `Toggle Overlay`, `List Elements`,
-`Measure Overlay`, `Overlay Options...`, `Add Selection...`, `Add Image...` and
-`Image to Selection...` never call it. So the invariant `setup-dialog` count is **14**, not 26.
+The fourteen are two different exclusions, and the difference is the whole of §13. **Twelve are
+`ij.plugin.OverlayCommands`** and all twelve are **invariant**: its site is in `flatten()` (`:327`),
+reached only by `arg=flatten`, and `Hide Overlay`, `Show Overlay`, `From ROI Manager`,
+`To ROI Manager`, `Remove Overlay`, `Toggle Overlay`, `List Elements`, `Measure Overlay`,
+`Overlay Options...`, `Add Selection...`, `Add Image...` and `Image to Selection...` never call it —
+a **method** no other argument reaches. **Two are `ij.plugin.filter.Transformer`**,
+`Rotate 90 Degrees Right` and `Left`, whose site is in `setup`, which every row of the class
+reaches, inside a **branch** the two of them fail. So the invariant `setup-dialog` count is **14**,
+not 26, and it did not move when the figure above did — both Transformer rows are
+`specimen-dependent`.
 
 `tools/macro_fork.py`'s `arg_reach` is what draws that line: ij1 dispatches a command's argument as
 a chain of `else if (arg.equals("x")) doThing();`, so the connection between an argument and the
@@ -138,14 +143,15 @@ methods' unguarded edges separate — `PlugInFilterRunner` calls `setup` (`:48`)
 `ExtendedPlugInFilter`, `showDialog` (`:61-63`) unconditionally, which is why 20 of the 24 sites are
 reached by every row their class backs.
 
-**That sentence's `for an ExtendedPlugInFilter` was prose and not code until #164** — see §12. The
-`setup-dialog` figures here are the ones the fix could not touch, and that is the useful thing about
-them: 90, 78, 14 and seven all held, because every one of those 24 sites really is in a method the
-framework calls.
+**That sentence's `for an ExtendedPlugInFilter` was prose and not code until #164** — see §12 —
+**and `in that branch` was prose and not code until #179** — see §13. #164 could not touch any of
+these figures, because every one of the 24 sites really is in a method the framework calls; #179
+moved the second of them from 78, because two of those sites are in a *branch* of such a method.
+90, 14 and seven held through both.
 
 ## 6. Seven rows, named
 
-Of the 78, the rows that are **invariant and ran** are the entire population whose evidence the
+Of the 76, the rows that are **invariant and ran** are the entire population whose evidence the
 `DOES_STACKS` question can put in doubt:
 
 | row | class | does a single-slice specimen settle it? |
@@ -160,7 +166,7 @@ Of the 78, the rows that are **invariant and ran** are the entire population who
 
 **Seven.** #144 feared *"204 rows move back behind several Fiji launches on the one serialised
 resource — inverting the schedule everything else depends on."* The schedule is not inverted. The
-other 64 of the 78 are already specimen-dependent, so they owe a purpose-built reference either
+other 62 of the 76 are already specimen-dependent, so they owe a purpose-built reference either
 way and ADR 0014 never let them lean on the effect reference alone; 16 refused, so they are not
 evidence about any arm.
 
@@ -174,7 +180,7 @@ By itself that is an absence, and `docs/agents/measuring.md` is explicit that a 
 absence needs an asset that could have shown the presence. One row carries that load: `Open Next`
 recorded `dlg=YesNoCancelDialog[(Fiji Is Just) ImageJ]`, because `NextImageOpener`'s
 `YesNoCancelDialog` has no macro escape at all. So the dismisser demonstrably sees a
-`YesNoCancelDialog` when one appears, and it saw none for the 78. **The committed reference already
+`YesNoCancelDialog` when one appears, and it saw none for the 76. **The committed reference already
 contained the measurement that every one of them took the macro arm; what it lacked was the control
 beside it.**
 
@@ -191,7 +197,7 @@ Ten families, each ruled once with a citation rather than per row:
 
 | family | sites | rows | arms |
 | --- | --- | --- | --- |
-| `setup-dialog` | 24 | 78 | differ |
+| `setup-dialog` | 24 | 76 | differ |
 | `checkbox` | 245 | 139 | differ |
 | `checkbox-group` | 8 | 15 | differ |
 | `preview-checkbox` | 14 | 39 | coincide (`addCheckbox(label, false, true)`) |
@@ -199,14 +205,14 @@ Ten families, each ruled once with a citation rather than per row:
 | `open-dialog` | 33 | 27 | differ |
 | `directory-chooser` | 1 | 0 | differ |
 | `yes-no-cancel` | 11 | 22 | differ |
-| `get-options` | 74 | 97 | **unruled** |
-| `macro-running` | 43 | 37 | **unruled** |
+| `get-options` | 74 | 88 | **unruled** |
+| `macro-running` | 43 | 29 | **unruled** |
 
 | verdict | rows |
 | --- | --- |
-| **one arm of two** | **158** |
+| **one arm of two** | **156** |
 | needs a reading | 46 |
-| no fork site | 146 |
+| no fork site | 148 |
 | arms coincide | 0 |
 | refused | 54 |
 | not measured | 20 |
@@ -214,7 +220,9 @@ Ten families, each ruled once with a citation rather than per row:
 
 **A row that moves from `one arm of two` to `no fork site` has better evidence than before, not
 worse**, and #164 moved six that way — `FFT`, `Select First Lane`, `Plot Lanes`, `Re-plot Lanes`,
-`Reset` and `Label Peaks`. `no fork site` reads like an absence and is a *decided* answer: the row
+`Reset` and `Label Peaks` — with #179 adding `Rotate 90 Degrees Right` and `Left`, which is the
+only verdict movement that ticket had at all. `no fork site` reads like an absence and is a
+*decided* answer: the row
 reaches no fork at all, so its invariant cell proves a click outright instead of one arm of a
 choice. The nine that went to `needs a reading` are the other direction — the tool declining to
 speak for a site it had been charging to every row of a class — and neither movement is a row losing
@@ -234,14 +242,14 @@ the same zero unexplained is what hid a bug in `arg_reach` for one draft.
 
 | basis | sites | what it means |
 | --- | --- | --- |
-| `structural` | 504 | in a method the framework calls with none of the row's logic in the way |
-| `arg` | 94 | under a guard that admits this row's argument |
+| `structural` | 461 | in a method the framework calls, on a line no test on the argument gates |
+| `arg` | 102 | under a guard that admits this row's argument |
 | `class-level` | 28 | in the class, reachability unresolved |
 | `via` | 125 | behind one hop of `IJ.runPlugIn`/`run`/`doCommand` |
 
-Owned by `macro_fork.BASIS_COUNTS`, which `--check` asserts — 585/81 before #157 and 575/82 before
-#164. `via` is the only one of the four that neither ticket moved: a hand-off's own arg-gate is
-unresolved either way, so a fix to the entry set has to leave it exactly alone, and
+Owned by `macro_fork.BASIS_COUNTS`, which `--check` asserts — 585/81 before #157, 575/82 before
+#164 and 504/94 before #179. `via` is the only one of the four that no ticket moved: a hand-off's
+own arg-gate is unresolved either way, so a fix to the entry set has to leave it exactly alone, and
 `test_the_unresolved_bound_is_counted_rather_than_implied` says so.
 
 `one arm of two` is claimed only on `structural`, `arg` or an observable witness. A `class-level` or
@@ -357,9 +365,12 @@ off `command` would test a menu label against the `arg` column and admit nothing
 **10 `(class, row)` pairs**, all `ij.plugin.Commands`, over **one** site: `IJ.macroRunning()` at
 `Commands.java:103`, inside `closeAll()`. It becomes `arg:` for `Close All` and drops from the other
 nine. Nothing else in the tree moves — the field rule is why. Every pinned count that could have
-moved did not: the verdict partition is identical row for row, `SETUP_DIALOG_ROWS` is still **78**,
-the bound above it still **90**, and the population at risk still the same **seven** labels, so
-[#155](https://github.com/aseeber/PyFiji/issues/155)'s named row list is untouched.
+moved did not: the verdict partition is identical row for row, `SETUP_DIALOG_ROWS` is still **78**
+*at this point* (§13 takes it to 76), the bound above it still **90**, and the population at risk
+still the same **seven** labels, so
+[#155](https://github.com/aseeber/PyFiji/issues/155)'s named row list is untouched — and it is
+untouched by §13 too, for the same reason: all three rows that moved there are
+`specimen-dependent`.
 
 ### And that is the finding: nothing this check asserted could see it
 
@@ -405,11 +416,13 @@ section exists rather than a green tick:
 
 Second run: **18 mutants, 16 killed, 2 equivalent.**
 
-### What is still over-wide, measured and not fixed here
+### What was still over-wide when #157 landed — fixed by #179, §13
 
-`_basis` decides per **method**, so a site written directly in the entry method's own guarded branch
-is `structural` for every row of the class. **36 `(row, site)` attributions over 7 sites in 5
-classes** are wrong that way, and it is not cosmetic — four of the seven are `setup-dialog`:
+`_basis` decided per **method**, so a site written directly in the entry method's own guarded branch
+was `structural` for every row of the class. **36 `(row, site)` attributions over 7 sites in 5
+classes** were wrong that way, and it was not cosmetic — four of the seven are `setup-dialog`. The
+table below is that reading, and §13 is the fix; the two disagree by exactly one row, because
+`Transformer:22`'s guard has a second literal that a per-line basis alone would still have dropped:
 
 | site | family | attributions |
 | --- | --- | --- |
@@ -426,7 +439,8 @@ is why the naive figure is 75 rather than 76: a guard line holding a *disjunctio
 only the first, so `Flip Vertically` reads as excluded when ij1 admits it. The two have to be fixed
 together, which is why they are one ticket
 ([#179](https://github.com/aseeber/PyFiji/issues/179)) and not this one. `AT_RISK` does not move
-either way — all three candidates are `specimen-dependent`.
+either way — all three candidates are `specimen-dependent`. **All of that held**: §13 is the
+measurement, and 76 is the figure.
 
 ## 11. Verification
 
@@ -435,7 +449,7 @@ either way — all three candidates are `specimen-dependent`.
   probe's own env row. Where a source tree is present it also re-derives and diffs, and pins the
   per-family site counts so an ij1 version that grew a caller fails loudly rather than widening
   the table in silence.
-* `tests/test_macro_fork.py` — **33** tests at three tiers: the assets agree with themselves, the
+* `tests/test_macro_fork.py` — **46** tests at three tiers: the assets agree with themselves, the
   instrument discriminates (the arg gate, the basis ladder and the family ruling each fired at a
   planted case), and the unresolved bound is counted. #157 added **ten**, four of them named by the
   mutation pass above: the dispatch chain planted under two parameter names, the `ImageMath` field
@@ -443,7 +457,14 @@ either way — all three candidates are `specimen-dependent`.
   spelling it differently, `Commands` read off the real tree, the parameter parser per shape,
   `showDialog(String name)`, the word boundary, and `--check`'s basis clause fired at a fault only
   it catches. 23 was this line's previous figure and it was right — the count is *collected*, not
-  `def`-counted, which for this file are now 33 and 27. Read it off the collection either way.
+  `def`-counted. #179 added **ten**: a fork site planted in a guarded branch of a real entry
+  signature, a guard line with two literals, the four shapes that are not a branch condition at
+  all, `Transformer` read off the tree, the guard map's one-writer-per-line precondition measured
+  over 155 classes with the five overlapping spans counted so the zero is not vacuous, the
+  separator's safety over the whole tree, the two entry points agreeing, and `--check`'s
+  `GUARD_SHAPES` clause fired at a fault only it catches, plus the statement-head rule and
+  the order the negation and the statement readings run in. Read it off the collection
+  either way.
 * `IJ_Prefs.txt` byte-identical across the probe (`build/IJ_Prefs.144.bak`, md5
   `6b4b5abc…`), and the probe reports `ijPrefs` empty before and after, so the arms are ij1's and
   not this install's.
@@ -529,11 +550,16 @@ why this was silent rather than wrong-looking, and it is why `structural_overlap
 and is printed beside the basis counts:
 
 ```
-the residue: 24 attributions over 12 sites in 5 classes
-             {'macro-running': 12, 'checkbox': 5, 'open-dialog': 3, 'get-options': 4}
+reached both ways: 6 attributions over 3 sites in 2 classes
+             {'macro-running': 2, 'checkbox': 2, 'open-dialog': 2}
 ```
 
-94 over 24 in 9 before the fix; the four classes that left are the four #164 named. This replaces a
+94 over 24 in 9 before #164's fix, 24 over 12 in 5 after it, and **three sites after #179** — small
+enough that every one is named in `OVERLAP`'s own comment, which is the point of shrinking it. This
+line reads `reached both ways` rather than `the residue` since #179, because that is now all it is:
+`ij.plugin.filter.Printer.print` is genuinely called both unguarded from `run(ImageProcessor)` and
+from `setup`'s `equals:setup` branch, and the other two are #190's declaration-as-self-call. This
+replaces a
 figure quoted from #157 — *36 attributions over 7 sites in 5 classes, four of them setup-dialog*.
 Four readings of that sentence were tried against the pre-fix table and none reproduces it, the
 nearest being 94/24/9 and 90/22/8 and neither with a `setup-dialog` attribution in it. It is a count
@@ -568,3 +594,127 @@ hundred-and-tenth caution is the general form.
   constructor has no return type. So the row moved from a claim to an admission (`one arm of two` to
   `needs a reading`), which is the safe direction and not an answer.
 * **The declaration-as-self-call edge**, above: 537 edges, 29 classes, 2 rows.
+
+## 13. A site's line, not its method (#179)
+
+[#179](https://github.com/aseeber/PyFiji/issues/179): the framework calls a **method**, and ij1
+writes fork sites into the branches *inside* it. `ij.plugin.filter.Transformer.setup:22` is
+`return IJ.setupDialog(imp, DOES_ALL+NO_UNDO)` under
+`if (arg.equals("fliph") || arg.equals("flipv"))`. The class backs four rows and the framework calls
+`setup` for all four, so `_basis` called the site `structural` and charged it to all four —
+`Rotate 90 Degrees Right` and `Left` included, which cannot reach the line.
+
+`_basis` now asks two questions where it asked one: what reaches the **method** (`_method_basis`,
+unchanged) and what the guard at the site's own **line** admits (`Reach.guard_at`, from the same
+walk). A guard can only take reach away, and it lands two ways:
+
+| | attributions |
+| --- | --- |
+| the argument fails the guard, so the row does not reach the **statement** | **35** |
+| the argument satisfies it, so the basis is `arg` and not `structural` | **8** |
+| a false guard opened, so a site the walk used to drop is now reached | **0** |
+
+The second line is the half a partition of rows cannot see: the site is reached *because of* the
+argument, so calling it `structural` was a true answer to the wrong question.
+
+Per class, which is #157's criterion kept:
+
+| class | dropped | reclassified |
+| --- | --- | --- |
+| `ij.plugin.filter.Filler` | 12 | 3 |
+| `ij.plugin.Commands` | 9 | 1 |
+| `ij.plugin.NewPlugin` | 9 | 0 |
+| `ij.plugin.filter.Analyzer` | 3 | 1 |
+| `ij.plugin.filter.Transformer` | 2 | 2 |
+| `ij.plugin.Macro_Runner` | 0 | 1 |
+
+**Two rows changed verdict and both moved to the stronger answer.** `Rotate 90 Degrees Right` and
+`Left` left `one arm of two` for `no fork site`: `Transformer:22` was the only fork site either
+reached, so their invariant cells are *unconditional* rather than one arm of two. 33 rows had an
+attribution move and 31 kept their verdict, which is exactly what `BASIS_COUNTS` exists to catch —
+`structural` 504 → **461**, `arg` 94 → **102**.
+
+`Filler` is the case that shows the claim `structural` still makes. Its `setup` holds **four**
+`IJ.setupDialog` sites: `:39` under `equals:clear`, `:41` under `equals:draw`, `:48` under
+`equals:outside`, and `:53` — the last `else` of the chain — under nothing. Every row of the class
+keeps `:53`; each of three rows keeps one more. No row lost the family.
+
+### Why the disjunction is the same ticket
+
+`pattern.search(line)` kept the **first** literal, so `arg.equals("fliph") || arg.equals("flipv")`
+read as `equals:fliph` alone. While reach came from the method that was invisible: a guard only ever
+widened a *helper's* reach, and every helper here is reached by some arm. The moment a guard decides
+a statement it becomes a false **exclusion**, and `Flip Vertically` would have read as unable to
+reach a line ij1 admits it to — `SETUP_DIALOG_ROWS` 75 instead of 76. `_guard_tests` returns every
+test on the line and `_admits` takes any of them.
+
+**A conjunction is treated the same way, and in this tree that is exact rather than merely safe.**
+Nine lines hold two tests. The two that also hold an `&&` parenthesise the pair —
+`if (isTextRoi && (arg.equals("draw") || arg.equals("fill")) && ((TextRoi)roi).getAngle()!=0.0)`,
+`Filler:24` and `:59` — so admitting either is what ij1 does. No line in the tree joins two tests
+with a top-level `&&`, which is the one shape that would want admits-**all**; `GUARD_SHAPES`
+pins that population at two so the decision is re-read if it stops being free. Union either way,
+because a guard that admits too few **drops** a site, and a dropped site is a fork nobody can see.
+
+### Four shapes that are not a branch condition, and none of them moves a cell
+
+A statement-level basis makes a mis-read guard **decisive**. Each of these was harmless while reach
+came from the method, and each becomes a wrong exclusion the moment it comes from the line, so the
+guard reader drops all four rather than believing them:
+
+| shape | lines | the specimen |
+| --- | --- | --- |
+| negated | 4 | `URLOpener:27`, `if (!urlOrName.equals(""))` |
+| an assignment's right-hand side | 8 | `Resizer:26`, `boolean crop = arg.equals("crop");` |
+| passed as an argument | 1 | `LutLoader:64`, `showLut(fi, arg.equals(""));` |
+| inside a comment | 1 | `ImageMath:49` |
+
+`URLOpener`'s is the sharpest: its guard read as admitting the empty argument **alone**, where ij1
+admits every argument but it. `Resizer`'s branch is the `if (crop)` further down, on a local this
+walk does not follow, so the assignment gates nothing at all. `LutLoader`'s call is unconditional
+and takes the test as a *flag*, so reading it as a gate charged `showLut` to the one row whose
+argument is empty and dropped it from every other.
+
+**The accept rule is asked of the line's first test and not of each one**, which is the difference
+between reading a statement and reading a neighbour. `Macro_Runner:56` is why:
+`boolean fullPath = name.startsWith("/") || name.startsWith("\\") || …` is an assignment, and its
+second term sits behind a `||` exactly like a conjunct of a real condition — so per test, that line
+yields a guard from a statement that gates nothing. Prefix negation comes off before the question is
+asked, which is what puts `Concatenator:45`'s `macro = !arg.equals("")` in the census as an
+assignment and `Animator:31`'s `… && !arg.equals("options")` as a negation.
+
+Negation is read on a **stack of open parentheses**, not on the character next door, because
+`ij.plugin.Selection:36` spells it `if (!(IJ.isMacro()&&arg.equals("none")))` — a `!` on a group two
+terms wide. The comment test is the whole line and **not** a strip at the first `//`, because 17
+lines of this tree carry `//` inside a test's own literal, `Editor.java:524`'s
+`code.startsWith("// include ")` among them.
+
+The rule for what a test may sit behind is an **allowlist** — an `if`'s open parenthesis, a `&&` or
+a `||` — and that direction is the argument for it: a shape nobody has read reads as *no guard*, and
+no guard leaves the branch open. Widening cannot hide a fork; narrowing can.
+
+**None of these four moves a committed cell**, which is the `0` in the table above. They are in
+because the population that matters is the lines a fork site could land on, and `GUARD_SHAPES`
+counts fourteen tests over thirteen of those. One consequence is visible elsewhere:
+`Concatenator`'s entry in the `reached both ways` residue came from `macro = !arg.equals("")`,
+a negated test on an assignment, and it is gone.
+
+### What this leaves open
+
+`GUARD_SHAPES` is the census, and its last key is the residue:
+
+```
+tests=287, guards=265, dropped_negated=4, dropped_assignment=8, dropped_argument=1,
+dropped_comment=1, two_tests_and=2, outside_owner=23
+```
+
+**23 dispatch tests sit in methods that are not guard owners.** The walk computes guards inside
+`run`, `setup` and `showDialog`, where ij1 dispatches; a test on the stored argument anywhere else —
+`ij.plugin.filter.ImageMath.dialogItemChanged:485` is the worked case, three literals on one line —
+gates statements this file still reads as reached by the whole method. That is the same shape #179
+fixed, one level further in, and it is a *reading* rather than a defect with a row behind it: no
+committed cell is known to move.
+
+Also unchanged, and both still open: a hand-off's own arg-gate (`via`, 125 sites, #142), and the
+declaration-as-self-call edge ([#190](https://github.com/aseeber/PyFiji/issues/190)), which is two
+of the three sites in the `reached both ways` residue.

@@ -34,11 +34,17 @@ So, to #166's four questions in its own order:
   `mechanism_reach` reuses `dispatch_names`, `_arg_test` and `_GUARD_OWNERS`, so the two tools
   cannot disagree about what a guard on a row's argument *is*, and does not reuse the walk, which
   is intra-class by construction and therefore cannot see `Writer` reach `FileSaver` — the
-  blindness-through-a-helper failure inside the tool written after it. Both open findings against
-  it ([#179](https://github.com/aseeber/PyFiji/issues/179),
+  blindness-through-a-helper failure inside the tool written after it. Both findings that stood
+  against it ([#179](https://github.com/aseeber/PyFiji/issues/179),
   [#190](https://github.com/aseeber/PyFiji/issues/190)) are avoided here *by construction* rather
   than fixed there, and §6 says what that is worth to `macro_fork` — measured, and the answer is
   "almost nothing", which is a result about `macro_fork`'s honesty rather than about this tool.
+  **#179 has since been fixed there** and the traffic went the other way: it found four line shapes
+  that are not branch conditions — a negated test, an assignment's right-hand side, a test passed as
+  an argument, a test in a comment — and a guard line whose disjunction kept only its first literal.
+  `_edges` here reads its guard with `pattern.search` and so carries all five. They are harmless in
+  this tool's direction, because a guard only narrows a candidate list it publishes as saturated;
+  a query that ever *excluded* on one would want `macro_fork._guard_tests`.
 * **What fraction of the 331-row hole does the tool close?** **None of it, by derivation** — that is
   the finding. The queue's blind spot is not a missing query; it is a per-row judgement, and the
   tool's contribution is to make each judgement cheap by deriving its citation and to stop the next
@@ -175,8 +181,8 @@ classes hold only **five** one-line bodies with a call in them, over two classes
 So the completions matter to a reading whose output is a **boolean per row** and barely at all to one
 whose output is a **basis per row**. That is a fact about the two designs and not about the two
 authors: a tool that publishes what it could not resolve is robust to its own blind spots, and one
-that publishes a verdict is not. Nothing here moves `macro_fork`'s figures, and #179 and #190 remain
-its tickets.
+that publishes a verdict is not. Nothing here moves `macro_fork`'s figures; #179 was closed there
+on 2026-08-22 and #190 remains its ticket.
 
 ## 8. Verification
 

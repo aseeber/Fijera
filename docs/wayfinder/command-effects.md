@@ -337,7 +337,7 @@ is the only row in the tree that reaches one, and it is excluded.
 **none is a "Process Stack?" dialog** — which by itself is an absence, until you notice that
 `Open Next` recorded `dlg=YesNoCancelDialog[(Fiji Is Just) ImageJ]`. `NextImageOpener`'s
 `YesNoCancelDialog` has no macro escape, so the dismisser demonstrably sees one when it appears,
-and it saw none for the 78 rows that reach `IJ.setupDialog`. That is the control which turns *"no
+and it saw none for the 76 rows that reach `IJ.setupDialog`. That is the control which turns *"no
 Process Stack dialog is recorded"* into *"every one of those rows took the macro arm"* — and both
 halves were already committed here, unread, for four tickets.
 
