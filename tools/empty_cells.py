@@ -1723,11 +1723,17 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
 LEFT = {
     "Copy to System": (
         "DISCHARGED. The ruling prescribed a system-clipboard key plus a re-drive on both "
-        "specimens, and the re-take is that re-drive: `sysclip=text:df8a414f>image:16x16:3cbc0a77` "
-        "on launch a and `>ef51ed10` on launch b. The cell was empty because the OS clipboard "
-        "already held what the row was about to write, so the write moved nothing -- an empty cell "
-        "for the wrong reason, which is the shape map #140's fog patch names. #156 derived both "
-        "digests from source before either was measured and both are now measured."
+        "specimens, and the re-take is that re-drive: `sysclip=text:404dd7b1>image:16x16:3cbc0a77` "
+        "on launch a and `text:25f7407c>image:16x16:ef51ed10` on launch b. The cell was empty "
+        "because the OS clipboard already held what the row was about to write, so the write "
+        "moved nothing -- an empty cell for the wrong reason, which is the shape map #140's fog "
+        "patch names. #156 derived both digests from source before either was measured and both "
+        "are now measured. **THE PRE-VALUES ABOVE ARE CORRECTED, AND THE CORRECTION IS ITSELF "
+        "EVIDENCE (#178).** This entry used to quote `text:df8a414f` on launch a and "
+        "`image:16x16:3cbc0a77` on launch b, which are the first of #185's two runs rather than "
+        "the committed one. Both runs agree on the half of the cell the specimen decides and "
+        "disagree on the half the desktop supplies, which is what `tools/unreset_channel.py` is "
+        "about: the pre-value is not a measurement of this row."
     ),
     "Home": (
         "NOT A FIX, and it is the census's own instance. The cell filled with "

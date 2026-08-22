@@ -253,9 +253,18 @@ CAUSES = {
         "precondition between them, so anything that outlives a JVM carries launch a's leavings "
         "into launch b -- one way only, because a can never see b. Measured on the OS clipboard: "
         "launch b's `System Clipboard` opened the image launch a's `Copy to System` had just left, "
-        "and the harvest in this module raised on the same field before any tier was read. FIX: "
-        "the precondition must NORMALISE the channels it cannot clear, which costs another "
-        "re-take. `UNCONTROLLED` above is the interim admission.",
+        "and the harvest in this module raised on the same field before any tier was read. "
+        "FIX: a READER, not a reset -- the value was in `after_all` on every snapshotting row "
+        "of both halves and nothing queried it. `tools/unreset_channel.py` is that reader and "
+        "`docs/wayfinder/the-unreset-channel.md` the record. **#178 REFUTED THE FIX THIS ENTRY "
+        "USED TO GIVE**, which was to have the precondition normalise the channels it cannot "
+        "clear and pay for another re-take: a normalisation is a value you establish and then "
+        "rely on, and this channel was replaced from outside the JVM twice INSIDE a measured "
+        "window, on rows whose classes hold no clipboard door, plus once locked against a read "
+        "by a foreign process. So a launch-start normalisation does not survive to the row, and "
+        "a per-row one writes the operator's clipboard 424 times a launch for one cell -- which "
+        "#156 already put to the human, who refused it. `UNCONTROLLED` above stands, and it is "
+        "the right answer rather than an interim one.",
 }
 
 #: What the re-take settled, and this is a **regression guard rather than a memorial**. Each of

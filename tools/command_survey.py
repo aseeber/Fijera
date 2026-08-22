@@ -2419,8 +2419,14 @@ OBSERVABLE_KEYS = (
 #: `IJ.logs` and which is deliberately left out because the reference caps and folds
 #: it in a shape nothing has needed yet — `rtn`/`rthead`/`rt` (no `ResultsTable`),
 #: `clip` (no clipboard) and `sysclip` — the OS clipboard, which #156 added to the
-#: reference read-only and which no committed row carries yet, so the first cell that
-#: names it will raise here rather than compare 20 fields out of 21 — `fg`/`bg`/`tool`
+#: reference read-only so that the first cell naming it would raise here rather than
+#: compare 20 fields out of 21. **THAT VALVE IS LIVE, AND WAS BEFORE ANYONE LOOKED**:
+#: #185's re-take gave the key to four committed rows — `Neuron (5 channels)`, `Home`,
+#: `Copy to System` and `Start Animation [\]` — so a build ticket meeting any of them
+#: gets the refusal today. #178 measured why producing it would be worse than refusing:
+#: the cell's *input* is the operator's clipboard, so a port that answered the key would
+#: be asserting against the desktop. `tools/unreset_channel.py`; what a build ticket
+#: should assert on those four instead is #188 — `fg`/`bg`/`tool`
 #: (the toolbar's colours are not read anywhere), and `prefs`/`props`/`files`.
 #:
 #: **`img.prop` joined the list in #50**, which is worth saying because it was named

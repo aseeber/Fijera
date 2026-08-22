@@ -1,0 +1,11 @@
+half	row	label	klass	arg	kind	in_changed	from	to	why
+a	1	<no command>	-	-	carry	no		text:404dd7b1	what the launch inherited before it ran a command; no row and no reset can have produced it
+a	65	Home	ij.plugin.SimpleCommands	showdirHome	race	yes	text:404dd7b1	ERR:IllegalStateException	the read threw, so a foreign process had the native clipboard open; a read of a clipboard this JVM owns never opens it
+a	66	Close	ij.plugin.Commands	close	recovered	no	ERR:IllegalStateException	text:404dd7b1	the next read succeeded and returned what stood before the race, so the race cost a reading and not a value
+a	93	Copy to System	ij.plugin.Clipboard	scopy	door	yes	text:404dd7b1	image:16x16:3cbc0a77	the row's own arm reaches the clipboard door, per outside_jvm.ARMS
+a	94	Paste	ij.plugin.Clipboard	paste	reset	no	image:16x16:3cbc0a77	image:null	`sysclip` is not in this row's `changed`, so the move happened between the rows -- in `reset()`, which flushed the ImagePlus the clipboard's transferable renders from
+b	1	<no command>	-	-	carry	no		image:16x16:3cbc0a77	what the launch inherited before it ran a command; no row and no reset can have produced it
+b	32	Neuron (5 channels)	ij.plugin.URLOpener	Rat_Hippocampal_Neuron.zip	unattributable	yes	image:16x16:3cbc0a77	text:25f7407c	the class holds no clipboard door, so the write came from outside anything this row can call
+b	93	Copy to System	ij.plugin.Clipboard	scopy	door	yes	text:25f7407c	image:16x16:ef51ed10	the row's own arm reaches the clipboard door, per outside_jvm.ARMS
+b	94	Paste	ij.plugin.Clipboard	paste	reset	no	image:16x16:ef51ed10	image:null	`sysclip` is not in this row's `changed`, so the move happened between the rows -- in `reset()`, which flushed the ImagePlus the clipboard's transferable renders from
+b	192	Start Animation [\]	ij.plugin.Animator	start	unattributable	yes	image:null	text:74bde607	the class holds no clipboard door, so the write came from outside anything this row can call
