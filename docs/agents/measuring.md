@@ -23,6 +23,26 @@ per-run output directory in `PYFIJI_RUN_DIR`. Use it rather than the launcher di
 *Two locks* below for why, and `--dry-run` on the launcher still prints the java command.
 Property names must be **dotless** — the launcher mangles `-Da.b=1`.
 
+**`IJ.run(cmd, options)` IS NOT WHAT A CLICK DOES, and the difference is one flag that 175 sites
+read** ([#175](https://github.com/aseeber/PyFiji/issues/175)). `IJ.run` sets
+`IJ.macroRunning = true` around the `Executer` and clears it after (`IJ.java:324-327`), so
+`IJ.isMacro()` is **true** for the whole of every row any instrument here drives. A menu click
+goes `ImageJ.actionPerformed` — `new Executer(cmd).start()` — `Executer.run()`
+(`:54-84`), which never touches the flag, so on that path `IJ.isMacro()` is **false**.
+
+Measured, on one row, four launches out of four: `Help ▸ Refresh Menus` parks the startup
+macro set's `AutoRun` program in `MacroInstaller.autoRunPgm` when driven through `Executer` and
+does not when driven through `IJ.run`, because `MacroInstaller.java:112` reads exactly that flag.
+Same label, same options, two states.
+
+`IJ.isMacro()`/`macroRunning()` are read at **175 sites over 71 files** of the pinned tree
+outside `IJ.java`, and **132 of the 424 rows** of `command-effects.tsv` are backed by one of those
+files — an upper bound, since a mention is not a gate. They are not obscure sites:
+`NonBlockingGenericDialog:24,26`, `GUI:161`, `ImageWindow` in six places, `ImagePlus` in nine, so
+this reaches dialogs, windows and positions. **Driving the second arm is one line** —
+`new Executer(label).run()` on a bounded thread — so a row whose class reads the flag can
+have both arms in one launch rather than a caveat.
+
 > **CORRECTION (#160), and it corrects #149's correction as well as the line #149 corrected.**
 > This section used to record
 > `ImageJ-win64.exe -Dfoo=bar -- --allow-multiple --run <script.js>`  <!-- QUOTED-LAUNCH-LINE -->
@@ -569,6 +589,23 @@ because there is no session to wedge. #85 re-ran its reference four times while 
 its specimens. Against a live Fiji that is four launches, and each one is a chance to lose
 the prefs file.
 
+**A rung-3 dry run of a rung-1 instrument is worth its two minutes and it vouches for
+nothing it could not reach** ([#175](https://github.com/aseeber/PyFiji/issues/175)). Four clean
+dry runs of `tools/menu_census.js` caught three real defects before the first launch — a
+double-counted menu, a term that moved for the wrong reason, a restore that missed a mutation
+— and then the first real launch died on line one of a branch none of them had entered,
+because under bare `jjs` there is no `Toolbar` instance, so `toolSlots()` returned null and the
+whole capture was dead code. It died on `arr.clone()`, which **Nashorn does not expose on a Java
+array**; `java.lang.reflect.Array.newInstance` plus `System.arraycopy` is the copy that does not
+depend on how Nashorn maps a method.
+
+The rule is not "dry-run less". It is that a dry run partitions the file into *exercised* and
+*vouched for by nothing*, and the partition is knowable in advance: **anything guarded on a GUI
+singleton** — `Toolbar.getInstance()`, `IJ.getInstance()`, `Menus.getPopupMenu()` —
+**is on the wrong side of it and wants reading rather than running.** A launch spent on a
+`TypeError` in that branch writes a table of zero rows and looks exactly like a launch spent on a
+measurement.
+
 Back up `IJ_Prefs.txt` and verify it anyway — **and this is not merely hygiene, which #89
 found out the hard way.**
 
@@ -767,6 +804,34 @@ a font with **no Fiji and no Java at all**.
 `tools/native_menubar.py` is the worked example, `pyfiji.fiji_menubar` holds what
 it found, and [`fiji-vs-imagej1.md`](../wayfinder/fiji-vs-imagej1.md) §3 carries
 the recipe.
+
+**Read that first sentence narrowly: it is GEOMETRY that Java has nothing to report, not the
+menu** ([#175](https://github.com/aseeber/PyFiji/issues/175)). The bar's whole tree of LABELS is
+ordinary Java — `getMenuCount()`, `getMenu(i)`, `getItemCount()`,
+`getItem(j).getLabel()`, and `instanceof java.awt.Menu` to recurse — and AWT builds the
+native `HMENU` **from** that object, so the native side cannot carry a label the Java side does
+not have. A question about which rows a menu holds therefore needs no Win32, no second pass and
+not the `desktop` lock: it is a read inside the harness's own launch, and
+`tools/menu_census.js` is the worked example. Reaching for `MN_GETHMENU` because "the menu bar is
+native" is spending a technique-4 launch on a technique-1 question.
+
+Two things that cost a dry run to learn, and the second is the general one.
+
+- **`MenuBar.setHelpMenu(m)` ADDS `m` to the bar.** `Menus.addMenuBar` sends `Help` through
+  `setHelpMenu` and everything else through `add` (`Menus.java:859-863`), which reads exactly
+  like a menu `getMenuCount()` will not count — so the defensive walk is `getMenuCount()`
+  *and then* `getHelpMenu()`, and that walk counts `Help` **twice**. The plain walk is complete.
+  Measured in three lines of `jjs` on a bare `MenuBar`: two `add`s plus one `setHelpMenu` gives
+  `getMenuCount() == 3`.
+- **A defensive read that cannot say whether it fired is not defensive.** Keep the second walk,
+  guard it on object identity, and record the number of menus it *added* — 0 today, and 1 on
+  a build of AWT that stopped adding. Then the assumption is a column instead of a comment.
+
+**And a digest over the whole bar is specimen-dependent by construction**, because ij1 writes each
+open image's size into its `Window`-menu label: the same specimen reads `s.tif 68K` on one rung
+and `s.tif 192K` on the other. Exclude the `Window` menu's contents and record their count, the
+way `File ▸ Open Recent`'s fifteen absolute paths are already excluded. A digest looks
+like a digest either way, which is what makes this one quiet.
 
 - **One ctypes binding per DLL per module, never crossed.** `WinDLL` returns a fresh
   object per call, so `argtypes` are **per instance**: `menupopup` declares `GetDC` as

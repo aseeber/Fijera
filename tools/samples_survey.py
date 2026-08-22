@@ -371,7 +371,34 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: knows the other's half. Writing only the changed fields and treating an unchanged field's
 #: after-value as the precondition is unsound in exactly the direction that matters, since the
 #: precondition is what a first-invocation-only effect drifts.
-TRACKED_BYTES = 21_212_093
+#: **RE-MEASURED at 22_303_758 by [#175](https://github.com/aseeber/PyFiji/issues/175), and the
+#: band asks for an attribution rather than a justification, so here it is.** The figure was last
+#: set at `61215ce`, whose tree was 21_317_228; twelve commits later the index is 22_303_758, so
+#: **+986_530 (+4.6%)** and the 5% band fired on the commit that crossed it. Per commit, largest
+#: first — `git ls-tree -r -l <rev>` summed, which is the tense the band's own docstring
+#: argues against for the live figure and the only tense available for a past one:
+#:
+#:   +177_478  8452fc7  #174, the options census: instrument, reader, 8 tables, 29 tests
+#:   +203_370  this     #175, the menu census: instrument, reader, 8 tables, 30 tests
+#:   +141_264  92f4502  #173, the image census
+#:   +128_239  2afcf61  #169's registry exclusion and the out-of-JVM raise
+#:    +99_339  c08cfd4  #163's walk-that-measured-its-own-blindness
+#:    +52_687  5228956  #164's signature reading
+#:   +183_153  the remaining seven commits, none over 51 KB
+#:
+#: **Four of the top five are one shape**: a wayfinder ticket that answers an `instrument gap` by
+#: building a census — a `*_census.js`, a `*_census.py`, four committed tables of measured
+#: cells and a test module. #173, #174 and #175 are 522_112 bytes between them, over half the
+#: growth, and they are consecutive. That is the growth being *structural* rather than
+#: incidental: the map has more of those tickets in it, so the band will fire again at roughly
+#: this cadence, and the question it raises is whether a census's four tables are the right
+#: committed form — not whether any one of them was worth committing. Each is a measurement
+#: nothing else in the tree can re-derive without a Fiji launch, which is the same purchase the
+#: 960 KB below makes and for the same reason.
+#:
+#: What is NOT in this figure: `hel1.tif` and `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` are untracked on
+#: purpose and always have been.
+TRACKED_BYTES = 22_303_758
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

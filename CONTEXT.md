@@ -4391,3 +4391,49 @@ because a leak at least stays put.
 `tools/options_census.js`'s header holds the ten terms and the two arms;
 `docs/wayfinder/the-options-census.md` is the record of the digest the ticket proposed and why it
 reaches one row of the seven.
+
+**One hundred and twenty-first: a restore that writes references undoes assignment and nothing
+else — the object behind the reference may have been mutated in place, and only a residue
+will tell you.** [#175](https://github.com/aseeber/PyFiji/issues/175). Two rows of the effect
+reference rebuild the menu bar and the toolbar, and the hundred-and-twentieth caution's method
+worked: `ij.Menus`' dozen reassigned statics were put back by enumerating the class's own
+non-final static fields by reflection, which cannot go stale the way a hand-written list can. It
+was still wrong twice, in the same session, and both times the `<reset+restore>` row is what said
+so.
+
+* **`Menus.getShortcuts()`.** `MacroInstaller.addShortcut` puts F1-F5 into the table ij1 was
+  holding at the time; `Menus.updateImageJMenus` then swaps in a fresh table. Restoring the
+  static's old *reference* brought the mutated table back with it, and the residue read
+  `shortcuts`.
+* **`Toolbar.menus[i]`.** `Toolbar.resetTools` calls `menus[i].removeAll()` **without nulling
+  `menus[i]`**, so copying the array back returns the same, now empty, `PopupMenu` objects. The
+  residue read `menutool`, and the same line is why a rebuild leaves an orphaned empty popup on a
+  tool that no longer has a menu.
+
+Three things generalise.
+
+* **Assignment and mutation are two leaks and a reference restore answers one of them.** For every
+  static you put back, ask whether anything reaches *through* it: a `Map`, a `Collection`, an
+  array, or an AWT container whose children are the state. Where it does, copy the contents at
+  capture time and refill the object in place. #174 found this once, on
+  `Menus.pluginsPrefs`, **by reading** — `savePreferences` and `installPlugins` close over
+  that Vector. The two above were found by residue, which is the cheaper detector and the one
+  that does not depend on having read the right method.
+* **A residue is only visible if the control, the sentinel and the restore are in the same
+  launch.** Neither of these would have surfaced from a restore asserted in prose, and neither
+  showed up in four clean rung-3 dry runs — the first because the mutation needs the row's
+  own arm, the second because a bare `jjs` has no `Toolbar` instance at all, so the branch that
+  copies the arrays was dead code four dry runs vouched for and never entered. **A dry run
+  exercises the rungs it can reach and silently vouches for nothing else**, so a branch guarded on
+  a GUI singleton wants reading rather than running.
+* **The repair is not a repair until the residue is empty against the CONTROL.** A
+  `<reset+restore>` row that agrees with the sentinel has restored nothing and will pass every
+  per-term equality written against a hand-made table. `tools/menu_census.py`'s check asserts both
+  — residue empty against the control, **and** the restore differing from the sentinel
+  somewhere.
+
+`tools/menu_census.js`'s header holds the fourteen terms and the two run orders;
+`docs/wayfinder/the-menu-census.md` is the record, including the one finding that is not about
+restores at all: `IJ.run` sets `IJ.macroRunning` and `Executer.run()` does not, so
+`Help ▸ Refresh Menus` parks the startup set's AutoRun program on a user's click and not
+on the harness's, and 132 of the 424 corpus rows are backed by a class that reads that flag.

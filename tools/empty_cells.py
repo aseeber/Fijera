@@ -113,7 +113,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "40fd44aa85521be89e25b89647c57bc556bd7b807ac4cafe33ec787a42fa9e70"
+DIGEST = "d0d2ecb7cb8734eb64cf833382b886773ca9c6df9ce8993b8f333906a00c0f29"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -806,18 +806,39 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "unwatched channel",
         "SimpleCommands.java:206-211; MacroInstaller.java:166-183 (the toolbar install, with :179-180 "
         "the only door to `tool` and it is shut); MacroInstaller.java:125-126 with :306-320 (:313...",
-        "#156. Extend the instrument with the three surfaces this arm writes — the toolbar's macro- "
-        "tool slot names and count, the Plugins>Macros item labels, and Menus.getPopupMenu()'s items "
-        "— and record the cell; the source predicts seven new tool slots, a replaced popup menu "
-        "carrying the set's own command list, and tool unchanged at...",
-        "With shift up (:206) the row installs the whole macro set: seven macro tools into the "
-        "toolbar's slots (MacroInstaller:166-176), a wholesale replacement of the image popup menu "
-        "(:122-123, Menus.getPopupMenu().removeAll()), and items plus F1-F5 shortcuts into "
-        "Plugins>Macros (:156-158, addShortcut) — none of those surfaces is among the 41 keys, and "
-        "the toolbar's macro-tool slots are explicitly not watched. tool is watched and is... "
-        "[citation corrected by the refutation pass: The classification survives both lenses; the "
-        "citation and the sub do not. Lens A, checked hard and found nothing: with toolCount=7 "
-        "(MagicMontageTools.txt has...]",
+        "ANSWERED BY #175, with one prediction exact, one confirmed and one HALF RIGHT. "
+        "`docs/wayfinder/menu-census.mr.a.tsv` drives this row from a pristine control and "
+        "reads FIVE surfaces moving, not three: `popup` 13 items — 25, exactly "
+        "MagicMontageTools.txt's own `commands` array (18 labels and 7 separators); `macros` "
+        "12  — 16, because `resetMenu` truncates to MACROS_MENU_COMMANDS=7 first and the five "
+        "Fiji startup-set items below it are LOST as well as nine gained; `shortcuts` 57/1 — "
+        "62/0, so F1-F5 arrive AND the startup set's `j` macro shortcut goes; and `menutool`, "
+        "which no discharge named — the three Fiji startup MENU tools' own popups (20, 19 and "
+        "52 items) are emptied IN PLACE and a 25-item one appears at slot 20. The half-right "
+        "one is `seven new tool slots`: seven tools do go in, but `addMacroTool(name, mi, 0)` "
+        "calls `resetTools()` first (Toolbar.java:1826-1830), so slots 15-20 are OVERWRITTEN "
+        "and only 21 is new — the filled count is n7 — n8, `nExtraTools` stays 0, and the "
+        "toolbar never grows, so `frame` holds at 625x116 and there is no pack(). `tool` is "
+        "confirmed unchanged at `0:rectangle`. Eight terms leak past reset() from index 198, "
+        "which is 225 downstream cells each; `restoreStatics()` in tools/menu_census.js puts "
+        "every one back in all four launches. See `python tools/menu_census.py --rows`.",
+        "With shift up (:206) the row installs the whole macro set: seven macro tools into "
+        "the toolbar's slots (MacroInstaller:166-176), a wholesale replacement of the image "
+        "popup menu (:122-123, Menus.getPopupMenu().removeAll()), and items plus F1-F5 "
+        "shortcuts into Plugins>Macros (:156-158, addShortcut) — none of those surfaces is "
+        "among the 41 keys, and the toolbar's macro-tool slots are explicitly not watched. "
+        "tool is watched and is... [citation corrected by the refutation pass: The "
+        "classification survives both lenses; the citation and the sub do not. Lens A, "
+        "checked hard and found nothing: with toolCount=7 (MagicMontageTools.txt has...] "
+        "[MEASURED BY #175, and the correction is that `resetTools()` makes this a "
+        "REPLACEMENT rather than an addition: the toolbar ends with eight filled slots and "
+        "not fourteen, and `\"More Tools\"` at 22 survives because the loop is `i < "
+        "getNumTools()-1`. Two surfaces the sub did not reach: `Toolbar.menus[i]`, whose "
+        "three startup popups are emptied in place, and `Menus.getMacroShortcuts()`, which "
+        "goes 1 — 0. And the row that would repair four of the five is `Help ▸ Refresh Menus` "
+        "at corpus index 421, which re-installs the startup macro set (Menus.java:1710) 222 "
+        "rows too late — so this row needs the real restore and not the walk's own later "
+        "row.]",
     ),   # SimpleCommands magic
     "Set Label...": (
         "identity arm",
@@ -1557,16 +1578,38 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "unwatched subsystem",
         "ij/plugin/ImageJ_Updater.java:17-19,183-190; ij/Menus.java:1705-1713",
-        "#156: give the snapshot a `menubar` key built from the MN_GETHMENU label-path digest "
-        "tools/menutree.py already reads (#110/#111 built that instrument), and re-drive this row "
-        "diffing it before and after — that also catches Fiji's patched runAfterRefreshMenus() re- "
-        "adding the SciJava rows after Menus.addMenuBar returns. A second...",
-        "ImageJ_Updater.java:17-19 takes the `menus` early return into updateMenus(), which at :189 "
-        "calls Menus.updateImageJMenus(): :1706 drops the jar/macro caches, :1708 rebuilds the entire "
-        "menu bar, :1710 re-installs the startup macro set (writing the toolbar's macro-tool slots), "
-        ":1711 resets the class loader and :1713 reports through IJ.showStatus. That is 3228 ms / "
-        "1377 ms of real work whose every landing place is off the list —...",
-    ),   # ImageJ_Updater menus
+        "ANSWERED BY #175, and the `MN_GETHMENU` read this discharge asked for is NOT NEEDED. "
+        "AWT builds the native HMENU FROM the `java.awt.MenuBar` (Menus.java:859), so the "
+        "native side cannot carry a label the Java side lacks: the label-path digest is a "
+        "walk over getMenuCount()/getMenu(i)/getItem(j).getLabel() inside the harness's own "
+        "launch, with no Win32 and no desktop lock, and `menu_census.py --check` joins it to "
+        "the eight top-level items `tools/native_menubar.py` already measured off the real "
+        "HMENU. The second half of the discharge is CONFIRMED and worse than it reads: "
+        "nothing re-adds the SciJava rows, because ij1-patcher's `runAfterRefreshMenus()` "
+        "iterates `LegacyPostRefreshMenus` plugins and no jar of the 548 in this install "
+        "declares one. So the row is destructive and answers OK — `menubar` 8/108/1144 — "
+        "8/95/1018 (126 leaves and 13 submenus gone), `cmds` 917 — 812 (105 commands gone "
+        "until restart), and `winmenu` 10 — 6, which drops the OPEN IMAGES from the Window "
+        "menu. Two design facts a key must have: record ij1's two counts plus a digest that "
+        "EXCLUDES the Window menu, because ij1 writes each open image's size into that label "
+        "and a whole-bar digest is therefore specimen-dependent by construction (`menubar` "
+        "differs across specimens and `menubarx` does not); and leave this row where it is, "
+        "at index 421 of 424, where its six leaking terms reach two cells.",
+        "ImageJ_Updater.java:17-19 takes the `menus` early return into updateMenus(), which "
+        "at :189 calls Menus.updateImageJMenus(): :1706 drops the jar/macro caches, :1708 "
+        "rebuilds the entire menu bar, :1710 re-installs the startup macro set (writing the "
+        "toolbar's macro-tool slots), :1711 resets the class loader and :1713 reports through "
+        "IJ.showStatus. That is 3228 ms / 1377 ms of real work whose every landing place is "
+        "off the list —... [MEASURED BY #175: the real work is 373-548 ms across four "
+        "launches rather than the 3228 ms / 1377 ms recorded here, and the row opens a MODAL "
+        "box titled `Message` that the committed reference records as `dlg=-` — reported to "
+        "#187 rather than ruled here. Three landing places, all off the list: a NEW MenuBar "
+        "object worn by the frame (`mbgen` gen1 — gen2), `Menus.getCommands()` losing 105 "
+        "entries, and `MacroInstaller.instance`. And one arm the harness cannot drive: "
+        "`IJ.run` sets IJ.macroRunning for the whole command (IJ.java:324-327) while "
+        "`Executer.run()` — what a CLICK uses — does not, so MacroInstaller.java:112 parks "
+        "the startup set's AutoRun program on the click path and not on this one. Driven both "
+        "ways in the same launch, four out of four.]"    ),   # ImageJ_Updater menus
     "About This Submenu...": (
         "run-order artefact",
         "another run of the same instrument recorded a cell",
