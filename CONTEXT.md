@@ -4518,3 +4518,31 @@ Three things generalise.
 `docs/wayfinder/the-settle-and-the-sweep.md` is the record, including the second, smaller finding
 that shares the shape: a settle that is a **constant** rather than a condition is an instrument
 asserting how long somebody else's thread takes.
+
+**One hundred and twenty-fourth: a state you did not set is a precondition, and a witness you own
+is a witness of your own object.** [#178](https://github.com/aseeber/PyFiji/issues/178) asked what
+an instrument owes a channel it cannot reset — the operating system's clipboard, which outlives
+every JVM that touches it. The recorded prescription was to *normalise the channels you cannot
+clear*; the answer is that you cannot, and that you already have what you need. Three parts, all
+measured over two committed tables and no launches.
+
+* **A channel with another writer cannot be normalised, only recorded.** It was replaced from
+  outside the JVM *inside a measured window* twice, on rows whose classes hold no door to it, and a
+  read of it threw once because a foreign process had it open. So a value established at the start
+  of a run is not a value that holds at the row that needs it, and the honest instrument records the
+  channel per row and lets the cell say what it depended on. That is the general form of the
+  previous caution's shape with the polarity reversed: there the always-on component had no witness;
+  here it had one on every row and no **reader**, because the joined table's union is *what a row
+  moved* and the one row that only ever reads a channel is the row that cannot show it.
+* **A read of a resource you own does not reach the resource.** Java hands back the very object that
+  was published, and ij1's renders lazily from an image the harness later closes, so half the
+  readings in the reference said *there is an image and it is null* while the bytes were perfectly
+  good — proved by the next launch, another process, reading them back digest for digest. A witness
+  must name the object that answered it rather than assert a state.
+* **Measure the objection before refusing on it.** The refusal looked like *a save-and-restore would
+  lose formats*; measured, a plain-text clipboard here offers 28 flavours and Java's own flavour map
+  names a native for all 28. The refusal stands on other ground — a human said no, and the read that
+  must come first can throw — but the reason first given for it was wrong, and a refusal resting on
+  an unmeasured objection is the thing this file keeps catching.
+
+`tools/unreset_channel.py` is the reader; `docs/wayfinder/the-unreset-channel.md` is the record.

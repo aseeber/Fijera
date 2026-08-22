@@ -472,6 +472,12 @@ var SETTLE_DEADLINE_MS = 3000;          // ceiling: a row that never quiets cost
 var SETTLE_STABLE = 3;                  // consecutive identical samples that count as quiet
 var SETTLE_INTERVAL_MS = 40;            // between samples; 3 x 40 is the floor, plus drainEdt
 var CLOSE_MS = 4000;                    // per window in the reset; see closeBounded
+var SYSCLIP_TRIES = 3;                  // reads of the OS clipboard before giving up (#178)
+var SYSCLIP_RETRY_MS = 30;              // between them; a foreign process holds it for ms
+// A read of the OS clipboard that lost a race to a foreign process, and one that lost all
+// SYSCLIP_TRIES of them. Counted rather than spelled into the cell, because a cell is a state
+// and a retry is instrument health -- #177's rule, and #178 found the cell that broke it.
+var sysclipRetries = 0, sysclipGaveUp = 0;
 
 // The one options string every row gets. It must be non-empty, or `Macro.setOptions`
 // removes the thread's entry and `getOptions()` returns null — which is the whole
@@ -1591,23 +1597,58 @@ function snapshot() {
     // operating system's, which `reset()` cannot clear -- and #156 measured what that costs:
     // `Edit > Copy to System` writes it (Clipboard.java:106) and `File > New > System
     // Clipboard` reads it back (:116), so one row of the run feeds another through a channel
-    // outside the JVM. Both of that row's cells recorded `img.px=...>ef51ed10` and specimen A's
-    // is specimen B's 16x16 crop at display range 60000..65535 -- so its `invariant` tier is
-    // the contamination and not the row. This key does not make the row reproducible; it makes
-    // the leak VISIBLE, which is what let it survive inside a cell that was full rather than
-    // empty. **It is read-only on purpose**: setting a known image here would clobber whatever
-    // the operator had copied, on every run, on the one Windows desktop. ADR 0014's #156
-    // addendum; `tools/outside_jvm.py` is the population.
+    // outside the JVM. This key does not make the row reproducible; it makes the leak VISIBLE,
+    // which is what let it survive inside a cell that was full rather than empty.
+    // **It is read-only on purpose**: setting a known image here would clobber whatever the
+    // operator had copied, on every run, on the one Windows desktop. ADR 0014's #156 addendum;
+    // `tools/outside_jvm.py` is the population.
     //
-    // Unexercised until the re-drive: no committed row carries this key, so `--compare` cannot
-    // see it yet and the first drive that does will differ from the asset for this reason.
+    // THE SENTENCE THAT USED TO END THAT PARAGRAPH IS RETIRED RATHER THAN DELETED, BECAUSE IT
+    // WAS A PREDICTION AND IT CAME OUT HALF RIGHT. It read: *both of that row's cells recorded
+    // `img.px=...>ef51ed10` and specimen A's is specimen B's crop, so its `invariant` tier is
+    // the contamination and not the row*. #185's re-take carried the two digests #156 had
+    // derived from source, and put them on the row NEXT DOOR: they belong to `Copy to System`,
+    // whose old cell was empty because the clipboard already held what it was about to write.
+    // The reader row never had a cell of its own to correct -- it reads whatever is there.
+    //
+    // AND THE CLAUSE PROMISING THIS KEY WAS UNEXERCISED IS WRONG TWICE OVER (#178). Four
+    // committed rows carry it, and the key was in `after_all` on every snapshotting row of both
+    // halves the whole time -- measured, unread, and enough on its own to settle what the
+    // harness owes a channel it cannot reset. `tools/unreset_channel.py` is the reader;
+    // `docs/wayfinder/unreset-channel.tsv` is the trajectory. Two corrections come from it, and
+    // a third thing is REFUSED with a measurement rather than a preference: the harness must not
+    // normalise this channel, because it was replaced from outside this JVM twice inside a
+    // measured window, so a value established at launch start does not survive to the row.
+    //
+    //   1. A read of a clipboard THIS JVM OWNS never goes near the native one -- SunClipboard
+    //      hands back the very `Transferable` that was set. `ij.plugin.Clipboard` IS that
+    //      transferable, and it renders lazily from the `ImagePlus` that was current when
+    //      `copyToSystem` ran (Clipboard.java:157-173, :103). So one row after the door row,
+    //      `reset()` closes that image, `ImagePlus.flush()` nulls its processor, and the render
+    //      returns null -- for 329 of one committed half's 420 rows. It is not a state of the
+    //      channel: the NEXT launch, a different process, read the published bytes back at its
+    //      control row, digest for digest. So name the object that returned null instead of
+    //      asserting a state.
+    //   2. `getContents` throws `IllegalStateException` while a foreign process has the native
+    //      clipboard open, and that cost one committed cell its value. Retry, bounded, and count
+    //      it in the env table rather than spelling it into the cell.
     s["sysclip"] = g(function () {
-        var t = Toolkit.getDefaultToolkit().getSystemClipboard().getContents(null);
+        var cb = Toolkit.getDefaultToolkit().getSystemClipboard();
+        var t = null;
+        for (var attempt = 1; attempt <= SYSCLIP_TRIES; attempt++) {
+            try { t = cb.getContents(null); break; } catch (e) {
+                sysclipRetries++;
+                if (attempt === SYSCLIP_TRIES) { sysclipGaveUp++; throw e; }
+                try { Thread.sleep(SYSCLIP_RETRY_MS); } catch (e2) {}
+            }
+        }
         if (t === null) return "none";
         var DataFlavor = Java.type("java.awt.datatransfer.DataFlavor");
         if (t.isDataFlavorSupported(DataFlavor.imageFlavor)) {
             var img = t.getTransferData(DataFlavor.imageFlavor);
-            if (img === null) return "image:null";
+            // The class, not a bare `null`: see 1. above. `ij.plugin.Clipboard` here means this
+            // JVM owns the clipboard and the image it renders from has been closed.
+            if (img === null) return "image:null@" + t.getClass().getName();
             var w = img.getWidth(null), h = img.getHeight(null);
             var bi = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
             var gr = bi.createGraphics();
@@ -2052,6 +2093,7 @@ function drainEdt() {
 // three counts and never a title, so `Monitor Memory...`'s ticking window is quiet and a window
 // that appears is not.
 var settleMs = 0, settleSamples = 0, settleDeadlines = 0, settleMaxMs = 0;
+
 function showingDialogCount() {
     var n = 0;
     try {
@@ -3430,6 +3472,13 @@ env("settle: what waiting for quiet cost this launch",
     SETTLE_INTERVAL_MS + " ms` on three counts -- non-image windows, showing dialogs, sightings " +
     "-- and it replaced a flat 60 ms sleep, which was short by a factor of five for a row whose " +
     "work runs on a thread it started (#177).");
+env("OS clipboard reads that lost a race",
+    sysclipRetries + " retried, " + sysclipGaveUp + " gave up after " + SYSCLIP_TRIES +
+    " tries " + SYSCLIP_RETRY_MS + " ms apart. A read throws IllegalStateException only when a " +
+    "FOREIGN process has the native clipboard open, so a non-zero count here is the desktop " +
+    "and not the walk -- and before the retry existed, one such read became a committed cell " +
+    "(#178). A read of a clipboard this JVM already owns never opens the native one, so it " +
+    "cannot contribute.");
 env("EDT drains that timed out", edtStalls +
     " (each cost 3 s rather than the run; an unbounded invokeAndWait in the reset is " +
     "outside the per-command timeout and stalled a launch after one row)");

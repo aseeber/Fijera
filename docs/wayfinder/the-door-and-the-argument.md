@@ -200,12 +200,21 @@ is quoted by would be the defect it is fixing.
 * **The sixth door's population.** A write outside the working directory has no pattern, so
   `Cache Sample Images ` is a standing instance and not a bound. Nothing here says how many more
   rows write somewhere nobody watches.
-* **`showsys`'s corrected cell.** `3cbc0a77` is a prediction from a validated model and is
-  deliberately **not** written into the measured reference; the re-drive owns it.
-* **`sysclip` is unexercised.** No committed row carries the key, so the first drive that does
-  will differ from the asset for that reason, and `command_survey.observable` will raise
-  `Unmeasured` on the first cell that names it — which is the behaviour that stops a port
-  comparing 20 fields out of 21.
+* ~~**`showsys`'s corrected cell.** `3cbc0a77` is a prediction from a validated model and is
+  deliberately **not** written into the measured reference; the re-drive owns it.~~
+  **[#185](https://github.com/aseeber/PyFiji/issues/185)'s re-take is that re-drive and it
+  measured both digests** — on the row next door. They belong to `Edit ▸ Copy to System`,
+  whose old cell was empty *because the clipboard already held what it was about to write*;
+  `showsys` never had a cell of its own to correct, because it reads whatever is there.
+  `tools/outside_jvm.LANDED`.
+* ~~**`sysclip` is unexercised.** No committed row carries the key.~~ **Four do**, and
+  [#178](https://github.com/aseeber/PyFiji/issues/178) found that the key had been on every
+  snapshotting row of both halves the whole time, in `after_all`, where the joined table's
+  union drops it because the union is *what a row moved* — so the one row that only **reads**
+  the channel is the row that cannot show it. The `Unmeasured` raise this bullet describes as
+  future behaviour is therefore live: `Neuron (5 channels)`, `Home`, `Copy to System` and
+  `Start Animation [\]` all carry it. `tools/unreset_channel.py`,
+  `docs/wayfinder/the-unreset-channel.md`.
 * **The depth-one scan is unusable and that was measured too.** Following one helper hop takes the
   population from 93 to **155 of 424** rows, which is #150's *a mention is not a gate* in a third
   place. It is not what the tool uses.

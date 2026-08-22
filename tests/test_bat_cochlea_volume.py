@@ -219,8 +219,10 @@ def test_the_serialiser_answers_twentyeight_of_the_references_fortytwo_keys():
 
     **42 keys since #156, not 41**, and the new one is deliberately unproduced: `sysclip`
     reads the *operating system's* clipboard, which is the channel that let one reference
-    row feed another (ADR 0014's #156 addendum). No committed row carries it yet, so the
-    first cell that names it raises here — which is the property this test exists for.
+    row feed another (ADR 0014's #156 addendum). The clause that used to end this paragraph
+    — that no committed row carries it yet — was already wrong: #185's re-take gave the key
+    to four rows, so the raise this test exists for is live rather than latent, and #178
+    measured why answering the key would be worse than refusing it.
     """
     assert len(cs.OBSERVABLE_KEYS) == 42
     assert len(cs.PRODUCED) == 28

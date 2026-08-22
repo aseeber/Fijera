@@ -1935,6 +1935,27 @@ is the one to use.
   sighting count only ever rises. Priced on the row that pays for it and not on the row that
   needs it: a command that spawns nothing settles in 139–144 ms.
 
+- **A state you did not set is a precondition, and a witness you own is a witness of your
+  own object** ([#178](https://github.com/aseeber/PyFiji/issues/178)). Some channels outlive
+  the JVM and cannot be reset; the Windows clipboard is the standing instance. Three rules,
+  all measured over two committed halves and zero launches:
+  - **Do not normalise a channel you do not own.** It was replaced from outside the JVM
+    *inside a measured window* twice, on rows whose classes hold no clipboard door, and a
+    read of it threw `IllegalStateException` once because a foreign process had it open. A
+    value you establish at launch start is not one you can rely on at row 32. Record the
+    channel per row instead, and let the cell say what it depended on.
+  - **A read of a resource this JVM owns does not go to the resource.**
+    `SunClipboard.getContents` hands back the very `Transferable` that was set, and ij1's is
+    *lazy* — it renders from the `ImagePlus` that was current at copy time
+    (`Clipboard.java:157-173`). Close that image, as any reset does, and the read returns
+    null while the bytes on the clipboard are perfectly good: 426 of 840 readings in the
+    reference, proved wrong by the next launch reading them back in another process. So a
+    witness must name the object that answered it rather than assert a state.
+  - **Measure the objection before you refuse on it.** The reason not to save and restore the
+    operator's clipboard looked like *the restore is lossy* — measured read-only, a
+    plain-text clipboard here offers 28 flavours and Java's `SystemFlavorMap` names a native
+    for all 28. The refusal stands on other ground; the reason first given for it was wrong.
+
 - **PowerShell 5.1 splits here-strings passed to native commands** whenever the
   text contains quotes. This has bitten both `gh issue comment --body` and
   `git commit -m`. Write the text to a file and use `--body-file` / `-F`.
