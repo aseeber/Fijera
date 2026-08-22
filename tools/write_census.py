@@ -842,7 +842,7 @@ def findings() -> list[str]:
     roots = e.get("the roots, derived from IJ.getDirectory's fourteen keys", "")
     used = {b for r in rows for b in buckets_of(r)}
     for b in sorted(used):
-        if b not in roots and b not in ("<relative>", "<elsewhere>"):
+        if b not in roots and b != "<elsewhere>":
             bad.append(f"roots: bucket {b} is used in the table and absent from the roots line")
 
     # 11. the assets are the bytes they were measured as
