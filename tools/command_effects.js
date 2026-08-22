@@ -110,6 +110,17 @@
 // expected: a row whose only effect is a message dialog now records
 // `dlg=MessageDialog"About ImageJ"` instead of timing out.
 //
+// **AND AN ALWAYS-ON DAEMON IS AN INVISIBLE PRECONDITION OF EVERY ROW AFTER IT** (#177).
+// `Window.dispose()` off the EDT is an `invokeAndWait`, so until #177 the sweep thread
+// parked itself in the walk's one Swing `JFileChooser` at corpus row 340 and never swept
+// again — for the remaining **84 rows** of every launch. Nothing said so: the rows after it
+// record `-` and a plausible `ms`, which is ADR 0014's fifteenth caution one layer up, about
+// the instrument rather than about a command. See `hideDialog`, and `tools/settle_and_sweep.py`
+// for the witness. **The committed halves of `command-effects.tsv` were all taken with the
+// defect live, so this file is now AHEAD OF ITS TABLE**; the two fixes are measured on their own
+// rows and the re-take of both halves is its own ticket, the way #163 ruled a cause and left the
+// re-take to #185.
+//
 // **A hang looks exactly like a slow run.** Per-command timeout, flush per row, and
 // **resume**: a launch reads back the rows already in the TSV and skips them, so a
 // watchdog halt costs one row rather than the run. That is what makes the 600 s
@@ -438,7 +449,28 @@ var WATCHDOG_MS = 3300000;              // 55 min; a halt here is survivable, se
 var CMD_TIMEOUT_MS = 300000;            // 5 min per command: `Cache Sample Images ` downloads
                                        // all 36 samples, so a generous ceiling is cheaper
                                        // than a halt-and-resume on a row that is merely slow
-var SETTLE_MS = 60;                     // after a command, before the snapshot
+// THE SETTLE IS A CONDITION NOW, NOT A CONSTANT, AND 60 ms WAS SHORT BY A FACTOR OF FIVE (#177).
+// It used to be `drainEdt(); sleep(SETTLE_MS); drainEdt()` with `SETTLE_MS = 60`. A row whose work
+// runs on a thread it started is finished before its effect exists: `SimpleCommands.showFonts`
+// (`:64-69`) does `new Thread(...).start()` and returns in 1-3 ms, and the window arrives
+// **264, 270 and 298 ms later** on three measured drives (`tools/dismiss_probe.js`). So the
+// reference recorded `-` for `Edit > Options > Fonts...` in four of six runs and its box in two --
+// a coin flip, not a reading.
+//
+// The rule, stated once for the whole harness rather than per row: wait until the three things
+// that can still move have stopped moving -- the non-image window COUNT (a count, so a window
+// whose title ticks does not defeat it), the number of showing `Dialog`s, and the dismisser's
+// sighting count -- for SETTLE_STABLE consecutive samples, bounded by SETTLE_DEADLINE_MS.
+// `drainEdt` is the fourth term and runs every sample, which is what makes this the shape
+// `drainEdt`'s own latch already had.
+//
+// Priced, because it runs on all 424 rows: a quiet row settles in 135-140 ms over 4 samples
+// (measured, `Select None` twice), against 60 ms before -- about +33 s per launch. `Fonts...`
+// settles in 492-510 ms over 6-7 samples and records `dlg=NonBlockingGenericDialog[Fonts]` three
+// times out of three.
+var SETTLE_DEADLINE_MS = 3000;          // ceiling: a row that never quiets costs 3 s, not the run
+var SETTLE_STABLE = 3;                  // consecutive identical samples that count as quiet
+var SETTLE_INTERVAL_MS = 40;            // between samples; 3 x 40 is the floor, plus drainEdt
 var CLOSE_MS = 4000;                    // per window in the reset; see closeBounded
 
 // The one options string every row gets. It must be non-empty, or `Macro.setOptions`
@@ -809,6 +841,40 @@ function describe(w) {
     return cls + "[" + title + "]";
 }
 
+// A SWEEP THREAD MAY NOT CALL `Window.dispose()`, AND THAT COST THE REFERENCE 84 ROWS (#177).
+// `Window.dispose()` off the EDT is an `EventQueue.invokeAndWait` (`Window.doDispose`,
+// `Window.java:1210`) -- so this branch, which exists for a dialog with no button to press,
+// hands the sweep thread to the EDT. Measured: on `Process > Batch > Measure...`'s Swing
+// `JFileChooser` that wait never returns. `tools/dismiss_probe.js` asked the JVM where the
+// thread went and got
+//
+//     state=WAITING  java.lang.Object.wait < java.awt.EventQueue.invokeAndWait(EventQueue:1343)
+//                    < java.awt.Window.doDispose(Window:1210) < java.awt.Dialog.doDispose(:1198)
+//
+// and the thread was still there at the end of the launch. The dismisser is an always-on
+// PRECONDITION of every row after it, so its death is silent and cumulative: the corpus's row
+// 340 is the LAST row that records a `dlg=` sighting in all five full-walk readings of this
+// table, `Select Next Lane` (357) then times out, `Plot Lanes` (360) takes 73 s and 99.5 s, and
+// `About This Submenu...` (421) reads `-` where two 19-row smoke runs record its box four times
+// out of four. So `click` already went through `invokeLater` for exactly the reason this does now.
+//
+// It is not the same fix as finding the button. The chooser's three `javax.swing.JButton`s all
+// answer `getText() == null`, so no label in `CANCEL_ORDER` can match and the no-button branch is
+// the right branch; what was wrong was running it here.
+// The defect is KEPT, reachable from the sweep-check mode alone, because a fix whose before-state
+// cannot be re-run is a fix nobody can re-measure. The reference walk never sets this.
+var HIDE_ON_SWEEP_THREAD = false;
+function hideDialog(w) {
+    if (HIDE_ON_SWEEP_THREAD) {
+        try { w.setVisible(false); } catch (e) {}
+        try { w.dispose(); } catch (e) {}
+        return;
+    }
+    EventQueue.invokeLater(function () {
+        try { w.setVisible(false); } catch (e) {}
+        try { w.dispose(); } catch (e) {}
+    });
+}
 function sweepDialogs() {
     var ws = AwtWindow.getWindows();
     for (var i = 0; i < ws.length; i++) {
@@ -821,19 +887,12 @@ function sweepDialogs() {
         if (!dialogs.contains(desc)) dialogs.add(desc);
         // A native FileDialog has no reachable button; hiding it makes getFile()
         // null, which every ij1 caller treats as a cancel.
-        if (w instanceof FileDialog) {
-            try { w.setVisible(false); } catch (e) {}
-            try { w.dispose(); } catch (e) {}
-            continue;
-        }
+        if (w instanceof FileDialog) { hideDialog(w); continue; }
         var b = null;
         for (var j = 0; j < CANCEL_ORDER.length && b === null; j++)
             b = findButton(w, CANCEL_ORDER[j]);
         if (b !== null) click(b);
-        else {
-            try { w.setVisible(false); } catch (e) {}
-            try { w.dispose(); } catch (e) {}
-        }
+        else hideDialog(w);
     }
 }
 
@@ -1989,6 +2048,45 @@ function drainEdt() {
     } catch (e) {}
 }
 
+// The settle: see SETTLE_DEADLINE_MS above for what it replaced and what it costs. The sample is
+// three counts and never a title, so `Monitor Memory...`'s ticking window is quiet and a window
+// that appears is not.
+var settleMs = 0, settleSamples = 0, settleDeadlines = 0, settleMaxMs = 0;
+function showingDialogCount() {
+    var n = 0;
+    try {
+        var ws = AwtWindow.getWindows();
+        for (var i = 0; i < ws.length; i++) {
+            var s = false;
+            try { s = ws[i].isShowing(); } catch (e) {}
+            if (s && ws[i] instanceof Dialog) n++;
+        }
+    } catch (e) {}
+    return n;
+}
+function settle() {
+    var t0 = System.currentTimeMillis(), last = null, same = 0, samples = 0, why = "stable";
+    while (true) {
+        drainEdt();
+        var s;
+        try {
+            var t = WindowManager.getNonImageTitles();
+            s = (t === null ? 0 : t.length) + "/" + showingDialogCount() + "/" + dialogs.size();
+        } catch (e) { s = "?/" + showingDialogCount() + "/" + dialogs.size(); }
+        samples++;
+        if (s === last) same++; else { same = 0; last = s; }
+        var el = System.currentTimeMillis() - t0;
+        if (same >= SETTLE_STABLE) break;
+        if (el > SETTLE_DEADLINE_MS) { why = "deadline"; settleDeadlines++; break; }
+        try { Thread.sleep(SETTLE_INTERVAL_MS); } catch (e) {}
+    }
+    var took = System.currentTimeMillis() - t0;
+    settleMs += took;
+    settleSamples += samples;
+    if (took > settleMaxMs) settleMaxMs = took;
+    return { ms: took, samples: samples, why: why };
+}
+
 function reset(which) {
     closeEverything();
 
@@ -2135,8 +2233,13 @@ function quiesce() {
 // statement they always were. `|| OPTIONS` and not a `=== undefined` test would be wrong if a
 // caller ever passed `""` -- which no caller may, because an empty string makes
 // `Macro.setOptions` remove the thread's entry (`Macro.java:99-100`) and every dialog show.
-function runCommand(label, options) {
+// `boundMs` is a third parameter for the same reason `options` is a second one: the sweep check
+// (#177) drives rows it EXPECTS to hang, where a hang is the measurement and five minutes of it is
+// only a cost. Every caller on the reference path passes nothing and gets `CMD_TIMEOUT_MS`, so the
+// 424 rows are driven by the same statement they always were.
+function runCommand(label, options, boundMs) {
     if (options === undefined || options === null) options = OPTIONS;
+    if (boundMs === undefined || boundMs === null) boundMs = CMD_TIMEOUT_MS;
     if (options === "")
         throw new java.lang.RuntimeException("empty options would un-suppress every dialog");
     var res = { outcome: "OK", ms: 0, err: null, stopped: null };
@@ -2164,7 +2267,7 @@ function runCommand(label, options) {
     th.setDaemon(true);
     var t0 = System.currentTimeMillis();
     th.start();
-    th.join(CMD_TIMEOUT_MS);
+    th.join(boundMs);
     if (th.isAlive()) {
         res.outcome = "TIMED OUT";
         res.stopped = quiesce();        // a loop ij1 has its own switch for
@@ -2194,9 +2297,7 @@ function measure(label, which, options) {
     // whole of it, which is what makes the thread column an attribution rather than a decoration.
     armWrites();
     var res = runCommand(label, options);
-    drainEdt();
-    try { Thread.sleep(SETTLE_MS); } catch (e) {}
-    drainEdt();
+    settle();
     var wr = drainWrites();
 
     var extras = {};
@@ -2515,6 +2616,220 @@ env("window location pinned at", calibrateWindowLoc() +
 env("specimen a", SPEC.a.w + "x" + SPEC.a.h + "x" + SPEC.a.n + " " + SPEC.a.bd + "-bit  sha256/8=" + SPEC.a.digest);
 env("specimen b", SPEC.b.w + "x" + SPEC.b.h + "x" + SPEC.b.n + " " + SPEC.b.bd + "-bit  sha256/8=" + SPEC.b.digest);
 env("options string", OPTIONS.split(W).join("<tmp>"));
+
+// ---------------------------------------------------------------- #177: the sweep check
+// A THIRD ENTRY, AND IT MEASURES THE INSTRUMENT RATHER THAN A ROW.
+// `PYFIJI_CEF_SWEEPCHECK=1` drives a dozen named rows twice -- once with the sweep thread's hide
+// path as it was (`HIDE_ON_SWEEP_THREAD`) and once as it is -- writes
+// `settle-and-sweep.tsv` plus `settle-and-sweep-env.tsv`, and halts. Not one statement of the
+// reference walk runs, so `command-effects.tsv` gains nothing.
+//
+// It is here rather than in a probe of its own for the reason the re-drive is here: **a probe that
+// copies the dismisser measures a copy.** The scratch probe that found this did copy it, and the
+// copy is exactly what a reader would then have to be asked to trust. These arms call the harness's
+// own `sweepDialogs`, `hideDialog`, `runCommand`, `settle` and `winsStr`.
+//
+// Bounds are short (8-40 s, not 300) because a row that hangs here is the measurement rather than a
+// loss, and every hung row is force-disposed afterwards so the next one starts clean.
+var SWEEPCHECK = System.getenv("PYFIJI_CEF_SWEEPCHECK");
+if (SWEEPCHECK !== null && String(SWEEPCHECK) !== "0" && String(SWEEPCHECK) !== "1")
+    throw new java.lang.RuntimeException(
+        "PYFIJI_CEF_SWEEPCHECK=" + SWEEPCHECK + " is neither 0 nor 1. An unrecognised value must " +
+        "not read as off, because the arm it silences is the one that shows the defect.");
+if (SWEEPCHECK !== null && String(SWEEPCHECK) === "1" && SPECIMEN !== null)
+    throw new java.lang.RuntimeException(
+        "PYFIJI_CEF_SPECIMEN=" + SPECIMEN + " asks for a sweep and PYFIJI_CEF_SWEEPCHECK=1 asks " +
+        "for the sweep check; these are different instruments writing different tables.");
+// The same refusal #185 paid a launch to learn, in the one direction it does not yet cover: this
+// entry sits ABOVE the re-drive's, so a stale plan would be silently ignored rather than obeyed.
+// The path is spelled twice on purpose -- `REDRIVE_PLAN` is declared below this block, and a
+// forward reference would read as deliberate when it was an accident.
+if (SWEEPCHECK !== null && String(SWEEPCHECK) === "1" &&
+    new File(REPO + "/build/rd155/redrive.txt").exists())
+    throw new java.lang.RuntimeException(
+        "PYFIJI_CEF_SWEEPCHECK=1 asks for the sweep check and build/rd155/redrive.txt asks for a " +
+        "re-drive; these are different instruments writing different tables. Rename the plan.");
+if (SWEEPCHECK !== null && String(SWEEPCHECK) === "1") {
+    var SC_TSV = OUT + "/settle-and-sweep.tsv";
+    var SC_ENV = OUT + "/settle-and-sweep-env.tsv";
+    var scw = new OutputStreamWriter(new FileOutputStream(SC_TSV), "UTF-8");
+    var scew = new OutputStreamWriter(new FileOutputStream(SC_ENV), "UTF-8");
+    var SC_HEADER = ["arm", "round", "label", "outcome", "ms", "dlg", "settle_ms",
+                     "settle_samples", "settle_why", "state", "wins_before", "wins_after",
+                     "latency_ms", "note"];
+    scw.write(tsv(SC_HEADER) + "\n");
+    scw.flush();
+    scew.write(tsv(["key", "value"]) + "\n");
+    scew.flush();
+    function senv(k, v) { scew.write(tsv([k, v]) + "\n"); scew.flush(); say("[sc] " + k + ": " + v); }
+
+    // The state triple the settle samples, read once more for the row: it is what makes
+    // "one showing dialog and no sighting" a readable cell rather than an absence.
+    function scState() {
+        var n = 0;
+        try {
+            var t = WindowManager.getNonImageTitles();
+            n = (t === null ? 0 : t.length);
+        } catch (e) {}
+        return n + "/" + showingDialogCount() + "/" + dialogs.size();
+    }
+    function scThread(th, tag) {
+        var st = "?";
+        try { st = String(th.getState()); } catch (e) {}
+        var frames = [];
+        try {
+            var tr = th.getStackTrace();
+            for (var fi = 0; fi < tr.length && frames.length < 6; fi++) {
+                var s = String(tr[fi]);
+                if (s.indexOf("jdk.nashorn") === 0 || s.indexOf("java.lang.invoke") === 0) continue;
+                frames.push(s);
+            }
+        } catch (e) {}
+        senv("thread: " + tag, "state=" + st + "  " + frames.join(" < "));
+    }
+    function scForceDispose() {
+        var ws = AwtWindow.getWindows();
+        for (var fd = 0; fd < ws.length; fd++) {
+            var fw = ws[fd], fs = false;
+            try { fs = fw.isShowing(); } catch (e) {}
+            if (!fs || !(fw instanceof Dialog)) continue;
+            // Always through the EDT here: this runs on the main thread, which is the one thread
+            // that must not be parked, and it is the same argument `hideDialog` now makes.
+            EventQueue.invokeLater((function (ww) {
+                return function () {
+                    try { ww.setVisible(false); } catch (e) {}
+                    try { ww.dispose(); } catch (e) {}
+                };
+            })(fw));
+        }
+        drainEdt();
+    }
+    var scArm = "verbatim", scRound = 0;
+    function scRow(label, boundMs, note, fontsLatency) {
+        scRound++;
+        dialogs.clear();
+        stepLabel = label;
+        var wb = winsStr();
+        var res = runCommand(label, OPTIONS, boundMs);
+        var lat = -1;
+        if (fontsLatency === true) {
+            // `SimpleCommands.showFonts` starts a Thread and returns, so the question this row
+            // asks is not what changed but WHEN: poll at 5 ms until a non-image window appears.
+            var t0l = System.currentTimeMillis(), n0 = 0;
+            try {
+                var t0t = WindowManager.getNonImageTitles();
+                n0 = (t0t === null ? 0 : t0t.length);
+            } catch (e) {}
+            while (System.currentTimeMillis() - t0l < 4000) {
+                var nn = 0;
+                try {
+                    var tt = WindowManager.getNonImageTitles();
+                    nn = (tt === null ? 0 : tt.length);
+                } catch (e) {}
+                if (nn > n0) { lat = System.currentTimeMillis() - t0l; break; }
+                if (dialogs.size() > 0) { lat = System.currentTimeMillis() - t0l; break; }
+                try { Thread.sleep(5); } catch (e) {}
+            }
+        }
+        var st = settle();
+        var dlg = dialogsSeen();
+        scw.write(tsv([scArm, scRound, label, res.outcome, res.ms, dlg.length === 0 ? "-" : dlg,
+                       st.ms, st.samples, st.why, scState(), wb, winsStr(),
+                       lat < 0 ? "-" : lat, note]) + "\n");
+        scw.flush();
+        say("[sc] " + scArm + " " + scRound + " " + label + "  " + res.outcome + "  " + res.ms +
+            " ms  dlg=" + (dlg.length === 0 ? "-" : dlg) + "  settle=" + st.ms + "/" + st.samples);
+        if (res.alive || res.outcome === "TIMED OUT") scForceDispose();
+        return res;
+    }
+
+    senv("mode", "sweep check (#177) -- command-effects.tsv is not written");
+    senv("what the two arms differ in",
+         "hideDialog's no-button branch: arm `verbatim` runs setVisible(false) and dispose() on " +
+         "the sweep thread, which is what every committed half of command-effects.tsv was taken " +
+         "with; arm `fixed` posts both to the EDT. Nothing else changes, and both arms call the " +
+         "harness's own sweepDialogs rather than a copy of it.");
+    senv("settle rule", "stable for " + SETTLE_STABLE + " samples at " + SETTLE_INTERVAL_MS +
+         " ms on non-image window count / showing dialogs / sightings, ceiling " +
+         SETTLE_DEADLINE_MS + " ms; it replaced a flat 60 ms sleep");
+    senv("state triple", "non-image window count / showing java.awt.Dialogs / dismisser sightings, " +
+         "sampled after the settle. `0/1/0` is the defect in one cell: a modal box on screen that " +
+         "nothing has seen.");
+    senv("main window before", String(IJ.getInstance().getBounds()) + " insets " +
+         String(IJ.getInstance().getInsets()) + " warningString=" +
+         String(IJ.getInstance().getWarningString()));
+
+    // ---- arm A: the hide path as every committed half was taken with
+    HIDE_ON_SWEEP_THREAD = true;
+    scThread(dismisser, "verbatim, before the chooser");
+    scRow("About This Submenu...", 8000, "control: the box, before the chooser");
+    scRow("Measure...", 20000, "the walk's one Swing JFileChooser (corpus row 340)");
+    scThread(dismisser, "verbatim, after the chooser -- the parked frame");
+    scRow("About This Submenu...", 8000, "the same box, after the chooser");
+    scRow("Insert...", 8000, "a second box, to show it is the sweep and not the row");
+    scThread(dismisser, "verbatim, at the end of the arm");
+    senv("sweeps under the verbatim arm", "the sweep thread is not coming back, so the fixed arm " +
+         "runs on a second one; a launch has exactly one dismisser and this mode is the only " +
+         "place two exist");
+
+    // ---- arm B: the fix
+    HIDE_ON_SWEEP_THREAD = false;
+    var dismisser2 = new Thread(function () {
+        while (watchOn) {
+            try { sweepDialogs(); } catch (e) {}
+            try { Thread.sleep(120); } catch (e) { return; }
+        }
+    }, "cef-dismisser-2");
+    dismisser2.setDaemon(true);
+    dismisser2.start();
+    scArm = "fixed";
+    scRow("About This Submenu...", 8000, "control: the box, before the chooser");
+    scRow("Measure...", 20000, "the same chooser");
+    scThread(dismisser2, "fixed, after the chooser");
+    scRow("About This Submenu...", 8000, "the same box, after the chooser");
+    scRow("About This Submenu...", 8000, "and again");
+    scRow("Refresh Menus", 40000, "#187's sixth row: #175 measured a box titled Message here");
+    scRow("Select Next Lane", 20000, "#187's four GelAnalyzer rows, with no image open");
+    scRow("Plot Lanes", 20000, "#187, no image open");
+    scRow("Re-plot Lanes", 20000, "#187, no image open");
+    scRow("Label Peaks", 20000, "#187, no image open");
+    closeEverything();
+    scRow("Select None", 8000, "quiet row: what the settle costs a row that spawns nothing");
+    scRow("Select None", 8000, "quiet row again");
+    // The other empty cell. The static is nulled between rounds because two launches make every
+    // row a first invocation and one launch driving it three times does not.
+    for (var fq = 0; fq < 3; fq++) {
+        scRow("Fonts...", 8000, "the row whose window arrives after the command returns", true);
+        scForceDispose();
+        try {
+            var fld = Java.type("ij.plugin.Text").class.getDeclaredField("gd");
+            fld.setAccessible(true);
+            fld.set(null, null);
+        } catch (e) {}
+    }
+    scRow("Insert...", 8000, "regression: a box the verbatim arm caught, still caught");
+    scRow("Brightness/Contrast...", 8000,
+          "regression: a non-modal tool window the verbatim arm caught, still caught");
+    scThread(dismisser2, "fixed, at the end of the arm");
+    senv("main window after", String(IJ.getInstance().getBounds()) + " insets " +
+         String(IJ.getInstance().getInsets()) + " warningString=" +
+         String(IJ.getInstance().getWarningString()));
+    senv("rows driven", scRound + " over 2 arms");
+
+    watchOn = false;
+    try { Thread.sleep(300); } catch (e) {}
+    scw.flush();
+    scw.close();
+    scew.flush();
+    scew.close();
+    // `say` writes to `logw`, so the last line goes out BEFORE the log is closed. The first run of
+    // this mode closed the log and then said so, which threw past the halt and left the JVM up
+    // with 20 good rows on disk -- a tail that loses the process, not the data.
+    say("sweep check written: " + SC_TSV);
+    try { tsvw.flush(); tsvw.close(); } catch (e) {}
+    try { logw.flush(); logw.close(); } catch (e) {}
+    Runtime.getRuntime().halt(0);
+}
 
 // ---------------------------------------------------------------- #155: the re-drive
 // **A branch that never returns**, which is the point: if `redrive.txt` is present this launch
@@ -3107,6 +3422,14 @@ env("field reads collapsed by redaction", collapsed +
 // The env table is rewritten by whichever launch finishes, and a sweep this size takes
 // several. So the cumulative figure is stated outright rather than left to be added up
 // from the two per-launch ones.
+env("settle: what waiting for quiet cost this launch",
+    settleMs + " ms over " + settleSamples + " samples, " +
+    Math.round(settleMs / Math.max(1, ran + doneCount)) + " ms per row on average, worst " +
+    settleMaxMs + " ms, " + settleDeadlines + " row(s) hit the " + SETTLE_DEADLINE_MS +
+    " ms ceiling. The rule is `stable for " + SETTLE_STABLE + " samples at " +
+    SETTLE_INTERVAL_MS + " ms` on three counts -- non-image windows, showing dialogs, sightings " +
+    "-- and it replaced a flat 60 ms sleep, which was short by a factor of five for a row whose " +
+    "work runs on a thread it started (#177).");
 env("EDT drains that timed out", edtStalls +
     " (each cost 3 s rather than the run; an unbounded invokeAndWait in the reset is " +
     "outside the per-command timeout and stalled a launch after one row)");
@@ -3182,9 +3505,7 @@ function measureControl(which, label) {
     dialogs.clear();
     var before = snapshot();
     armWrites();
-    drainEdt();
-    try { Thread.sleep(SETTLE_MS); } catch (e) {}
-    drainEdt();
+    settle();
     var wr = drainWrites();
     var extras = {};
     var dlg = dialogsSeen();

@@ -62,7 +62,11 @@ OUTCOMES = {"OK": 63, "NO INSTRUMENT": 11, "NOT RUN": 4, "TIMED OUT": 1}
 #: instrument's -- it is an `identity arm`, which is where #148 had it before its refutation pass
 #: moved it here on the grounds that kind 5 needs the instrument to have been watching. Building
 #: the key is the only thing that could settle that, and it settled it the other way.
-INSTRUMENT_GAPS = 35
+#: 35 until #177, which moved `Fonts...` BACK here from `run-order artefact`: the pass-b reading
+#: that had moved it out belongs to the two-pass instrument #185 retired, and the live cause is a
+#: 60 ms settle against a window that arrives 170-298 ms after the command returns. So the count
+#: rose by one for a reason that is a measurement of the harness rather than of a row.
+INSTRUMENT_GAPS = 36
 IDENTITY_ARMS = 30
 
 

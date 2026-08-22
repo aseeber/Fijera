@@ -44,6 +44,16 @@ It asserts **presence, vocabulary and population** — three things a query *can
 * the population is the query it claims to be — a 83rd empty cell, or a named row whose cell
   has *stopped* being empty, turns the check red instead of widening the table in silence.
 
+**And a third of this table's evidence has one named defect behind it** — measured by
+[#177](https://github.com/aseeber/PyFiji/issues/177), which found that the harness's dialog
+dismisser parks its sweep thread in `Window.doDispose` at corpus row 340 and never sweeps again, so
+every row after it was measured with nothing answering a modal box. `tools/settle_and_sweep.py`
+owns the count and `--downstream` lists the rows; the number is not spelled here, because a figure
+written in two files is a figure that drifts. Nothing there says a ruling below is wrong — the four
+`GelAnalyzer` rows are the ones to watch, since all four are ruled `sampling race` on a box the
+sweep never answered — but a re-take of the reference is owed those cells, and a ruling discharged
+by it is a ruling that was about the instrument.
+
 It cannot assert that a `kind` is **right**. Every run says so. The one cross-check that was
 available — asserting the derivable kinds against `recorded-defaults.tsv`, so a row ruled
 `run-order artefact` must appear in `recorded_defaults.CONTROL_MISSES` — was weighed for #148
@@ -113,7 +123,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "fbdb1b51b0e6e24ce1afe327a32b7a84933d0d79decb8e05c5a0dca126ed73cc"
+DIGEST = "ec45e348ed72bafd1b35d369e133c95d50281adda36273c64c010775c24178ad"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -152,6 +162,17 @@ SUBS: dict[str, tuple[str, ...]] = {
                            # reads `dlg=MessageDialog["About Plugins" Submenu]` in *both*
                            # `smoke2.tsv` and `smoke3.tsv` at 202/104 ms and 169/189 ms, where the
                            # committed cell is empty at 2155/1083 ms.
+                           #
+                           # **#177 measured both and they went opposite ways, which is what a
+                           # second table can and cannot do.** `Fonts...` left this kind entirely:
+                           # the pass-b reading is an artefact of the two-pass instrument #185
+                           # retired, and the live cause is a 60 ms settle against a 179-298 ms
+                           # window, so it is `instrument gap / sampling race`. `About This
+                           # Submenu...` stayed, and its sub is now exactly right for a reason
+                           # nobody had: the two smoke runs are 19-row subsets that never reach
+                           # corpus row 340, where the dismisser's sweep thread parked itself for
+                           # the rest of every 424-row launch. So a second table told the truth
+                           # about the cell and nothing about the cause, twice.
                            "a first invocation differs from a later one",
                            "another run of the same instrument recorded a cell"),
     "the fork's other arm": ("Process Stack? answered No", "a checkbox read false",
@@ -180,13 +201,32 @@ COLUMNS = (
 #: anything.
 RULINGS: dict[str, tuple[str, str, str, str, str]] = {
     "Fonts...": (
-        "run-order artefact",
-        "a first invocation differs from a later one",
+        # MOVED BACK TO `instrument gap` BY #177, and the kind that was right about the OLD design
+        # is what made it wrong about this one. #148's refutation pass moved this row here from
+        # `instrument gap` because the cell it prescribed already existed in
+        # `build/cef/run2-prefsdrift.tsv` -- on pass b only, which is a run-order reading. That
+        # reading is real and it is an artefact of the single-JVM two-pass design #185 replaced:
+        # the window pass a started is still up when pass b snapshots. One specimen per launch
+        # drives the row once, so nothing about invocation order is left, and what remains is
+        # measured: the command returns in 0-3 ms and its window arrives 179-298 ms later, against
+        # a settle that was a flat 60 ms. `sampling race` is the sub for exactly that.
+        "instrument gap",
+        "sampling race",
         "SimpleCommands.java:64-69; NonBlockingGenericDialog.java:22-31",
         "#156. The snapshot must wait on work the row spawned — join the started thread, or settle "
         "until WindowManager's non-image window count stops changing — and then record "
         "wins=Results>Results|Fonts. The re-driven round must first null ij.plugin.Text's static gd "
-        "(Text.java:13, :24), or the second pass measures the gd.toFront() arm...",
+        "(Text.java:13, :24), or the second pass measures the gd.toFront() arm... [THE FIRST HALF "
+        "IS DONE AND THE SECOND HALF IS RETIRED (#177). The settle is now a condition rather than a "
+        "constant — stable for 3 samples at 40 ms on the non-image window count, the showing-dialog "
+        "count and the sighting count, bounded at 3 s (command_effects.js) — and it catches this "
+        "window in 199-262 ms, three drives of three. Nulling Text.gd is unnecessary under #185's "
+        "two launches: each drives the row once, so the static is null by construction. And the "
+        "prescribed CELL is wrong: `wins` moved in 2 of 6 measured drives, both of them a second "
+        "or third invocation in one JVM, because the dismisser destroys the window while ij1's "
+        "registry can keep the title. The term that arrives 6 of 6 is "
+        "dlg=NonBlockingGenericDialog[Fonts] — the same term its seven tool-window siblings "
+        "already carry. docs/wayfinder/settle-and-sweep.tsv; the re-take is a ticket of its own.]",
         "SimpleCommands:68 starts a Thread and returns (the row cost 6 ms and 1 ms), and that thread "
         "is not named Run$_*, so Macro.getOptions() is null on it and Text.java:49's "
         "newNonBlockingDialog really puts a window up — after enumerating every system font family "
@@ -195,7 +235,11 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "refutation pass moved this from `instrument gap`: Lens B: kind 2 fits and precedes 4. The "
         "cell the ruling proposes to build ALREADY EXISTS, measured: build/cef/run2-prefsdrift.tsv "
         "records this row as obs_a='-' and obs_b='wins=Results>Results|Fonts' (2/1 ms) — the exact "
-        "string the discharge asks for, and on...]",
+        "string the discharge asks for, and on...] [AND #177 MOVED IT BACK, BY MEASURING THE "
+        "LATENCY: the row costs 0-3 ms and its window arrives 179-298 ms later, six drives of six, "
+        "against a 60 ms settle. So the cell was a coin flip and the record shows the flips — 2 of "
+        "the 6 full-walk readings of this reference caught the dialog and 4 recorded '-'. The pass-b "
+        "reading above is a run-order artefact OF THE INSTRUMENT #185 retired, not of the row.]",
     ),   # SimpleCommands fonts
     "Cache Sample Images ": (
         "instrument gap",
@@ -1636,7 +1680,16 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "#156. Re-drive this one row with the dismisser's dlg= term live and commit the cell as "
         "dlg=MessageDialog[\"About Plugins\" Submenu] — the exact value docs/wayfinder/command- "
         "effects.md:315 already claims for this row while the committed cell reads '-'. The term "
-        "demonstrably works elsewhere (Insert... records...",
+        "demonstrably works elsewhere (Insert... records... [THE VALUE IS RIGHT AND THE DISCHARGE "
+        "WOULD HAVE BEEN RIGHT FOR THE WRONG REASON (#177). Measured under the harness's own "
+        "dismisser: 3 drives of 3 record exactly that string, at 102-176 ms. But re-driving THIS "
+        "ROW ALONE records it only because corpus row 340 has not run — Process > Batch > "
+        "Measure..., whose Swing JFileChooser is where the sweep thread parks in "
+        "EventQueue.invokeAndWait inside Window.doDispose (Window.java:1210) and never sweeps "
+        "again. This row is corpus row 423, so it was measured with nothing answering its box, and "
+        "so were the 84 rows after 340 in every launch. hideDialog now posts the hide to the EDT; "
+        "the cell arrives on a re-take of both halves, which is a ticket of its own. "
+        "docs/wayfinder/the-settle-and-the-sweep.md; tools/settle_and_sweep.py --check.]",
         "The whole arm is one IJ.showMessage, whose ij!=null branch builds a modal java.awt.Dialog "
         "and blocks in MessageDialog.java:48's show() until it is dismissed; a MessageDialog is never "
         "registered with WindowManager, and wins/nwin/front read WindowManager only "
@@ -1645,7 +1698,15 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "refutation pass moved this from `instrument gap`: Lens B: a lower kind applies, and the "
         "evidence is in this repo. The dlg= instrument is not missing — it recorded THIS row: "
         "build/cef/smoke2.tsv and build/cef/smoke3.tsv both carry "
-        "obs_a=obs_b=dlg=MessageDialog[\"About Plugins\" Submenu] at 202/104 ms and...]",
+        "obs_a=obs_b=dlg=MessageDialog[\"About Plugins\" Submenu] at 202/104 ms and...] [THE KIND "
+        "AND SUB SURVIVE #177 AND THE MECHANISM IS NOW MEASURED, and it is not a race: the "
+        "dismisser had stopped running 83 rows earlier. Those two smoke runs are 19-row subsets "
+        "that never reach corpus row 340, which is why they have the cell and every 424-row walk "
+        "does not — 5 full-walk readings, and in ALL FIVE the last row carrying a dlg= term is 340 "
+        "itself. `another run of the same instrument recorded a cell` is exactly right, and what "
+        "differs between the runs is which rows ran first. The 2155/1083 ms this ruling reads as "
+        "the modal block is that, released by accident: the same row reads 1114, 1185, 1320, 2164 "
+        "and TIMED OUT across five runs of one design.]",
     ),   # SimpleCommands about
 }
 

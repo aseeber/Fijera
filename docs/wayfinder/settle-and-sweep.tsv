@@ -1,0 +1,21 @@
+arm	round	label	outcome	ms	dlg	settle_ms	settle_samples	settle_why	state	wins_before	wins_after	latency_ms	note
+verbatim	1	About This Submenu...	OK	172	MessageDialog["About Plugins" Submenu]	147	4	stable	0/0/1	none	none	-	control: the box, before the chooser
+verbatim	2	Measure...	THREW	1039	JDialog[Choose a Folder]	154	4	stable	0/0/1	none	none	-	the walk's one Swing JFileChooser (corpus row 340)
+verbatim	3	About This Submenu...	TIMED OUT	13038	-	147	4	stable	0/1/0	none	none	-	the same box, after the chooser
+verbatim	4	Insert...	TIMED OUT	13042	-	149	4	stable	0/1/0	none	none	-	a second box, to show it is the sweep and not the row
+fixed	5	About This Submenu...	OK	176	MessageDialog["About Plugins" Submenu]	144	4	stable	0/0/1	none	none	-	control: the box, before the chooser
+fixed	6	Measure...	THREW	493	JDialog[Choose a Folder]	149	4	stable	0/0/1	none	none	-	the same chooser
+fixed	7	About This Submenu...	OK	132	MessageDialog["About Plugins" Submenu]	145	4	stable	0/0/1	none	none	-	the same box, after the chooser
+fixed	8	About This Submenu...	OK	102	MessageDialog["About Plugins" Submenu]	145	4	stable	0/0/1	none	none	-	and again
+fixed	9	Refresh Menus	OK	379	MessageDialog[Message]	136	4	stable	0/0/1	none	none	-	#187's sixth row: #175 measured a box titled Message here
+fixed	10	Select Next Lane	THREW	55	-	146	4	stable	1/0/0	none	Log	-	#187's four GelAnalyzer rows, with no image open
+fixed	11	Plot Lanes	THREW	1	-	138	4	stable	1/0/0	Log	Log	-	#187, no image open
+fixed	12	Re-plot Lanes	THREW	0	-	140	4	stable	1/0/0	Log	Log	-	#187, no image open
+fixed	13	Label Peaks	THREW	1	-	136	4	stable	1/0/0	Log	Log	-	#187, no image open
+fixed	14	Select None	OK	4	-	144	4	stable	0/0/0	none	none	-	quiet row: what the settle costs a row that spawns nothing
+fixed	15	Select None	OK	2	-	139	4	stable	0/0/0	none	none	-	quiet row again
+fixed	16	Fonts...	OK	2	NonBlockingGenericDialog[Fonts]	199	5	stable	0/0/1	none	none	217	the row whose window arrives after the command returns
+fixed	17	Fonts...	OK	0	NonBlockingGenericDialog[Fonts]	236	5	stable	1/0/1	none	Fonts	179	the row whose window arrives after the command returns
+fixed	18	Fonts...	OK	0	NonBlockingGenericDialog[Fonts]	262	6	stable	1/0/1	Fonts	Fonts	190	the row whose window arrives after the command returns
+fixed	19	Insert...	OK	104	MessageDialog[Stack Inserter]	142	4	stable	1/0/1	Fonts	Fonts	-	regression: a box the verbatim arm caught, still caught
+fixed	20	Brightness/Contrast...	OK	75	ContrastAdjuster[B&C]	144	4	stable	2/0/1	Fonts	Fonts|B&C	-	regression: a non-modal tool window the verbatim arm caught, still caught

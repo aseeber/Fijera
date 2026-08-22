@@ -1,0 +1,14 @@
+key	value
+mode	sweep check (#177) -- command-effects.tsv is not written
+what the two arms differ in	hideDialog's no-button branch: arm `verbatim` runs setVisible(false) and dispose() on the sweep thread, which is what every committed half of command-effects.tsv was taken with; arm `fixed` posts both to the EDT. Nothing else changes, and both arms call the harness's own sweepDialogs rather than a copy of it.
+settle rule	stable for 3 samples at 40 ms on non-image window count / showing dialogs / sightings, ceiling 3000 ms; it replaced a flat 60 ms sleep
+state triple	non-image window count / showing java.awt.Dialogs / dismisser sightings, sampled after the settle. `0/1/0` is the defect in one cell: a modal box on screen that nothing has seen.
+main window before	java.awt.Rectangle[x=1552,y=0,width=625,height=116] insets java.awt.Insets[top=51,left=8,bottom=8,right=8] warningString=null
+thread: verbatim, before the chooser	state=TIMED_WAITING  java.lang.Thread.sleep(Native Method) < java.lang.Thread.run(Thread.java:750)
+thread: verbatim, after the chooser -- the parked frame	state=WAITING  java.lang.Object.wait(Native Method) < java.lang.Object.wait(Object.java:502) < java.awt.EventQueue.invokeAndWait(EventQueue.java:1343) < java.awt.Window.doDispose(Window.java:1210) < java.awt.Dialog.doDispose(Dialog.java:1198) < java.awt.Window.dispose(Window.java:1147)
+thread: verbatim, at the end of the arm	state=WAITING  java.lang.Object.wait(Native Method) < java.lang.Object.wait(Object.java:502) < java.awt.EventQueue.invokeAndWait(EventQueue.java:1343) < java.awt.Window.doDispose(Window.java:1210) < java.awt.Dialog.doDispose(Dialog.java:1198) < java.awt.Window.dispose(Window.java:1147)
+sweeps under the verbatim arm	the sweep thread is not coming back, so the fixed arm runs on a second one; a launch has exactly one dismisser and this mode is the only place two exist
+thread: fixed, after the chooser	state=TIMED_WAITING  java.lang.Thread.sleep(Native Method) < java.lang.Thread.run(Thread.java:750)
+thread: fixed, at the end of the arm	state=TIMED_WAITING  java.lang.Thread.sleep(Native Method) < java.lang.Thread.run(Thread.java:750)
+main window after	java.awt.Rectangle[x=1552,y=0,width=625,height=116] insets java.awt.Insets[top=51,left=8,bottom=8,right=8] warningString=null
+rows driven	20 over 2 arms
