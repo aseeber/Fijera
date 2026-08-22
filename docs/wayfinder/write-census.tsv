@@ -1,0 +1,425 @@
+label	paths	klass	arg	outcome	events	inside_w	outside_w	relative	threads	via	destinations
+<no command>	-	-	-	CONTROL	0	0	0	0	-	-	-
+<unrecognised command>	-	-	-	CONTROL	0	0	0	0	-	-	-
+Image...	File > New > Image...	ij.plugin.Commands	new	OK	0	0	0	0	-	-	-
+Hyperstack...	File > New > Hyperstack...	ij.plugin.HyperStackMaker		OK	0	0	0	0	-	-	-
+Text Window	File > New > Text Window	ij.plugin.NewPlugin	text	OK	0	0	0	0	-	-	-
+Internal Clipboard	File > New > Internal Clipboard	ij.plugin.Clipboard	show	OK	0	0	0	0	-	-	-
+System Clipboard	File > New > System Clipboard	ij.plugin.Clipboard	showsys	THREW	0	0	0	0	-	-	-
+Open...	File > Open...	ij.plugin.Commands	open	OK	0	0	0	0	-	-	-
+Open Next	File > Open Next	ij.plugin.NextImageOpener		OK	0	0	0	0	-	-	-
+AuPbSn 40	File > Open Samples > AuPbSn 40	ij.plugin.URLOpener	AuPbSn40.jpg	OK	0	0	0	0	-	-	-
+Bat Cochlea Volume	File > Open Samples > Bat Cochlea Volume	ij.plugin.URLOpener	bat-cochlea-volume.zip	OK	0	0	0	0	-	-	-
+Bat Cochlea Renderings	File > Open Samples > Bat Cochlea Renderings	ij.plugin.URLOpener	bat-cochlea-renderings.zip	OK	0	0	0	0	-	-	-
+Blobs	File > Open Samples > Blobs	ij.plugin.URLOpener	blobs.gif	OK	0	0	0	0	-	-	-
+Boats	File > Open Samples > Boats	ij.plugin.URLOpener	boats.gif	OK	0	0	0	0	-	-	-
+Cardio (RGB DICOM)	File > Open Samples > Cardio (RGB DICOM)	ij.plugin.URLOpener	cardio.dcm.zip	OK	0	0	0	0	-	-	-
+Cell Colony	File > Open Samples > Cell Colony	ij.plugin.URLOpener	Cell_Colony.jpg	OK	0	0	0	0	-	-	-
+Clown	File > Open Samples > Clown	ij.plugin.URLOpener	clown.jpg	OK	0	0	0	0	-	-	-
+Confocal Series	File > Open Samples > Confocal Series	ij.plugin.URLOpener	confocal-series.zip	OK	0	0	0	0	-	-	-
+CT (16-bit DICOM)	File > Open Samples > CT (16-bit DICOM)	ij.plugin.URLOpener	ct.dcm.zip	OK	0	0	0	0	-	-	-
+Dot Blot	File > Open Samples > Dot Blot	ij.plugin.URLOpener	Dot_Blot.jpg	OK	0	0	0	0	-	-	-
+Embryos	File > Open Samples > Embryos	ij.plugin.URLOpener	embryos.jpg	OK	0	0	0	0	-	-	-
+Fluorescent Cells	File > Open Samples > Fluorescent Cells	ij.plugin.URLOpener	FluorescentCells.zip	OK	0	0	0	0	-	-	-
+Fly Brain	File > Open Samples > Fly Brain	ij.plugin.URLOpener	flybrain.zip	OK	0	0	0	0	-	-	-
+Gel	File > Open Samples > Gel	ij.plugin.URLOpener	gel.gif	OK	0	0	0	0	-	-	-
+HeLa Cells (48-bit RGB)	File > Open Samples > HeLa Cells (48-bit RGB)	ij.plugin.URLOpener	hela-cells.zip	OK	0	0	0	0	-	-	-
+Image with Overlay	File > Open Samples > Image with Overlay	ij.plugin.URLOpener	ImageWithOverlay.zip	OK	0	0	0	0	-	-	-
+Leaf	File > Open Samples > Leaf	ij.plugin.URLOpener	leaf.jpg	OK	0	0	0	0	-	-	-
+Line Graph	File > Open Samples > Line Graph	ij.plugin.URLOpener	LineGraph.jpg	OK	0	0	0	0	-	-	-
+Mitosis (5D stack)	File > Open Samples > Mitosis (5D stack)	ij.plugin.URLOpener	Spindly-GFP.zip	OK	0	0	0	0	-	-	-
+MRI Stack	File > Open Samples > MRI Stack	ij.plugin.URLOpener	mri-stack.zip	OK	0	0	0	0	-	-	-
+M51 Galaxy (16-bits)	File > Open Samples > M51 Galaxy (16-bits)	ij.plugin.URLOpener	m51.zip	OK	0	0	0	0	-	-	-
+Neuron (5 channels)	File > Open Samples > Neuron (5 channels)	ij.plugin.URLOpener	Rat_Hippocampal_Neuron.zip	OK	0	0	0	0	-	-	-
+Nile Bend	File > Open Samples > Nile Bend	ij.plugin.URLOpener	NileBend.jpg	OK	0	0	0	0	-	-	-
+Organ of Corti (4D stack)	File > Open Samples > Organ of Corti (4D stack)	ij.plugin.URLOpener	organ-of-corti.zip	OK	0	0	0	0	-	-	-
+Particles	File > Open Samples > Particles	ij.plugin.URLOpener	particles.gif	OK	0	0	0	0	-	-	-
+T1 Head (16-bits)	File > Open Samples > T1 Head (16-bits)	ij.plugin.URLOpener	t1-head.zip	OK	0	0	0	0	-	-	-
+T1 Head Renderings	File > Open Samples > T1 Head Renderings	ij.plugin.URLOpener	t1-rendering.zip	OK	0	0	0	0	-	-	-
+TEM Filter	File > Open Samples > TEM Filter	ij.plugin.URLOpener	TEM_filter_sample.jpg	OK	0	0	0	0	-	-	-
+Tree Rings	File > Open Samples > Tree Rings	ij.plugin.URLOpener	Tree_Rings.jpg	OK	0	0	0	0	-	-	-
+Cache Sample Images 	File > Open Samples > Cache Sample Images 	ij.plugin.URLOpener	cache	OK	36	0	36	0	Run$_cef	java.io.FileOutputStream=36	<samples>=36:AuPbSn40.jpg,Cell_Colony.jpg,Dot_Blot.jpg,FakeTracks.tif,FluorescentCells.zip,ImageWithOverlay.zip,+30
+Malaria Sporozoites (9.2MB)	File > Open Samples > Malaria Sporozoites (9.2MB)	ij.plugin.URLOpener	http://samples.fiji.sc/_malaria_parasites.tif	OK	0	0	0	0	-	-	-
+First-instar brain (6.3MB)	File > Open Samples > First-instar brain (6.3MB)	ij.plugin.URLOpener	http://samples.fiji.sc/first-instar-brain.zip	OK	0	0	0	0	-	-	-
+Centipede Drawing (45KB)	File > Open Samples > Centipede Drawing (45KB)	ij.plugin.URLOpener	http://imagej.net/media/centipede-drawing.jpg	OK	0	0	0	0	-	-	-
+Centipede Mivart (43KB)	File > Open Samples > Centipede Mivart (43KB)	ij.plugin.URLOpener	http://imagej.net/media/centipede-mivart.png	OK	0	0	0	0	-	-	-
+Sintered Alumina (2.6MB)	File > Open Samples > Sintered Alumina (2.6MB)	ij.plugin.URLOpener	http://fiji.sc/samples/Sintered_Alumina.tif.zip	OK	0	0	0	0	-	-	-
+Tracks for TrackMate (807K)	File > Open Samples > Tracks for TrackMate (807K)	ij.plugin.URLOpener	http://fiji.sc/samples/FakeTracks.tif	OK	0	0	0	0	-	-	-
+Image Sequence...	File > Import > Image Sequence...	ij.plugin.FolderOpener		THREW	0	0	0	0	-	-	-
+Raw...	File > Import > Raw...	ij.plugin.Raw		OK	0	0	0	0	-	-	-
+LUT... 	File > Import > LUT... 	ij.plugin.LutLoader		OK	0	0	0	0	-	-	-
+Text Image... 	File > Import > Text Image... 	ij.plugin.TextReader		OK	0	0	0	0	-	-	-
+Text File... 	File > Import > Text File... 	ij.plugin.TextFileReader		OK	0	0	0	0	-	-	-
+Results... 	File > Import > Results... 	ij.plugin.SimpleCommands	import	OK	0	0	0	0	-	-	-
+Table... 	File > Import > Table... 	ij.plugin.SimpleCommands	table	OK	0	0	0	0	-	-	-
+URL...	File > Import > URL...	ij.plugin.URLOpener		OK	0	0	0	0	-	-	-
+Stack From List...	File > Import > Stack From List...	ij.plugin.ListVirtualStack		THREW	0	0	0	0	-	-	-
+TIFF Virtual Stack...	File > Import > TIFF Virtual Stack...	ij.plugin.FileInfoVirtualStack		OK	0	0	0	0	-	-	-
+AVI...	File > Import > AVI...	ij.plugin.AVI_Reader		OK	0	0	0	0	-	-	-
+XY Coordinates... 	File > Import > XY Coordinates... 	ij.plugin.XY_Reader		OK	0	0	0	0	-	-	-
+Image	File > Show Folder > Image	ij.plugin.SimpleCommands	showdirImage	NO INSTRUMENT	0	0	0	0	-	-	-
+Plugins	File > Show Folder > Plugins	ij.plugin.SimpleCommands	showdirPlugins	NO INSTRUMENT	0	0	0	0	-	-	-
+Macros	File > Show Folder > Macros	ij.plugin.SimpleCommands	showdirMacros	NO INSTRUMENT	0	0	0	0	-	-	-
+LUTs	File > Show Folder > LUTs	ij.plugin.SimpleCommands	showdirLuts	NO INSTRUMENT	0	0	0	0	-	-	-
+ImageJ	File > Show Folder > ImageJ	ij.plugin.SimpleCommands	showdirImageJ	NO INSTRUMENT	0	0	0	0	-	-	-
+temp	File > Show Folder > temp	ij.plugin.SimpleCommands	showdirTemp	NO INSTRUMENT	0	0	0	0	-	-	-
+Home	File > Show Folder > Home	ij.plugin.SimpleCommands	showdirHome	NO INSTRUMENT	0	0	0	0	-	-	-
+Close	File > Close	ij.plugin.Commands	close	OK	0	0	0	0	-	-	-
+Close All	File > Close All	ij.plugin.Commands	close-all	OK	0	0	0	0	-	-	-
+Save	File > Save	ij.plugin.Commands	save	OK	1	1	0	0	Run$_cef	-	-
+Tiff...	File > Save As > Tiff...	ij.plugin.filter.Writer	tiff	OK	1	1	0	0	Run$_cef	-	-
+Gif...	File > Save As > Gif...	ij.plugin.filter.Writer	gif	OK	1	1	0	0	Run$_cef	-	-
+Jpeg...	File > Save As > Jpeg...	ij.plugin.filter.Writer	jpeg	OK	4	4	0	0	Run$_cef	-	-
+Text Image...	File > Save As > Text Image...	ij.plugin.filter.Writer	text	OK	1	1	0	0	Run$_cef	-	-
+ZIP...	File > Save As > ZIP...	ij.plugin.filter.Writer	zip	OK	1	1	0	0	Run$_cef	-	-
+Raw Data...	File > Save As > Raw Data...	ij.plugin.filter.Writer	raw	OK	1	1	0	0	Run$_cef	-	-
+Image Sequence... 	File > Save As > Image Sequence... 	ij.plugin.StackWriter		THREW	0	0	0	0	-	-	-
+AVI... 	File > Save As > AVI... 	ij.plugin.filter.AVI_Writer		OK	52	1	51	0	Run$_cef	java.io.File=17;java.io.RandomAccessFile=17;sun.nio.fs.WindowsChannelFactory=17	<temp>=51:imageio1244064521698410806.tmp,imageio1272261964066653461.tmp,imageio1464545852550055753.tmp,imageio1698321654997157369.tmp,imageio2000634145098949782.tmp,imageio3109227312541961075.tmp,+11
+BMP...	File > Save As > BMP...	ij.plugin.filter.Writer	bmp	OK	1	1	0	0	Run$_cef	-	-
+PNG...	File > Save As > PNG...	ij.plugin.filter.Writer	png	OK	2	2	0	0	Run$_cef	-	-
+PGM...	File > Save As > PGM...	ij.plugin.filter.Writer	pgm	OK	1	1	0	0	Run$_cef	-	-
+FITS...	File > Save As > FITS...	ij.plugin.filter.Writer	fits	OK	10	10	0	0	Run$_cef	-	-
+LUT...	File > Save As > LUT...	ij.plugin.filter.Writer	lut	OK	1	1	0	0	Run$_cef	-	-
+Selection...	File > Save As > Selection...	ij.plugin.filter.RoiWriter		OK	1	1	0	0	Run$_cef	-	-
+XY Coordinates...	File > Save As > XY Coordinates...	ij.plugin.filter.XYWriter		OK	1	1	0	0	Run$_cef	-	-
+Results...	File > Save As > Results...	ij.plugin.MeasurementsWriter		OK	1	1	0	0	Run$_cef	-	-
+Text...	File > Save As > Text...	ij.plugin.TextWriter		THREW	0	0	0	0	-	-	-
+Revert	File > Revert	ij.plugin.Commands	revert	OK	0	0	0	0	-	-	-
+Page Setup...	File > Page Setup...	ij.plugin.filter.Printer	setup	OK	0	0	0	0	-	-	-
+Print...	File > Print...	ij.plugin.filter.Printer	print	NOT RUN	0	0	0	0	-	-	-
+Quit	File > Quit	ij.plugin.Commands	quit	NOT RUN	0	0	0	0	-	-	-
+Undo	Edit > Undo	ij.plugin.Commands	undo	OK	0	0	0	0	-	-	-
+Cut	Edit > Cut	ij.plugin.Clipboard	cut	OK	0	0	0	0	-	-	-
+Copy	Edit > Copy	ij.plugin.Clipboard	copy	OK	0	0	0	0	-	-	-
+Copy to System	Edit > Copy to System	ij.plugin.Clipboard	scopy	OK	6	0	6	0	Run$_cef	java.io.File=2;java.io.RandomAccessFile=2;sun.nio.fs.WindowsChannelFactory=2	<temp>=6:imageio2384012970813854318.tmp,imageio3986766601391339147.tmp
+Paste	Edit > Paste	ij.plugin.Clipboard	paste	OK	0	0	0	0	-	-	-
+Paste Control...	Edit > Paste Control... | <popup> > Paste Control...	ij.plugin.frame.PasteController		OK	0	0	0	0	-	-	-
+Clear	Edit > Clear	ij.plugin.filter.Filler	clear	OK	0	0	0	0	-	-	-
+Clear Outside	Edit > Clear Outside	ij.plugin.filter.Filler	outside	OK	0	0	0	0	-	-	-
+Fill	Edit > Fill	ij.plugin.filter.Filler	fill	OK	0	0	0	0	-	-	-
+Draw	Edit > Draw	ij.plugin.filter.Filler	draw	OK	0	0	0	0	-	-	-
+Invert	Edit > Invert	ij.plugin.filter.Filters	invert	OK	0	0	0	0	-	-	-
+Select All	Edit > Selection > Select All	ij.plugin.Selection	all	OK	0	0	0	0	-	-	-
+Select None	Edit > Selection > Select None	ij.plugin.Selection	none	OK	0	0	0	0	-	-	-
+Restore Selection	Edit > Selection > Restore Selection	ij.plugin.Selection	restore	OK	0	0	0	0	-	-	-
+Fit Spline	Edit > Selection > Fit Spline	ij.plugin.Selection	spline	THREW	0	0	0	0	-	-	-
+Fit Circle	Edit > Selection > Fit Circle	ij.plugin.Selection	circle	OK	0	0	0	0	-	-	-
+Fit Ellipse	Edit > Selection > Fit Ellipse	ij.plugin.Selection	ellipse	OK	0	0	0	0	-	-	-
+Fit Rectangle	Edit > Selection > Fit Rectangle	ij.plugin.Selection	rect	OK	0	0	0	0	-	-	-
+Interpolate	Edit > Selection > Interpolate	ij.plugin.Selection	interpolate	OK	0	0	0	0	-	-	-
+Convex Hull	Edit > Selection > Convex Hull	ij.plugin.Selection	hull	OK	0	0	0	0	-	-	-
+Make Inverse	Edit > Selection > Make Inverse	ij.plugin.Selection	inverse	OK	0	0	0	0	-	-	-
+Create Selection	Edit > Selection > Create Selection	ij.plugin.Selection	from	OK	0	0	0	0	-	-	-
+Create Mask	Edit > Selection > Create Mask	ij.plugin.Selection	mask	OK	0	0	0	0	-	-	-
+Properties... 	Edit > Selection > Properties... 	ij.plugin.Selection	properties	OK	0	0	0	0	-	-	-
+Scale... 	Edit > Selection > Scale... 	ij.plugin.RoiScaler		OK	0	0	0	0	-	-	-
+Rotate...	Edit > Selection > Rotate...	ij.plugin.Selection	rotate	OK	0	0	0	0	-	-	-
+Translate... 	Edit > Selection > Translate... 	ij.plugin.Selection	translate	OK	0	0	0	0	-	-	-
+Enlarge...	Edit > Selection > Enlarge...	ij.plugin.RoiEnlarger		OK	0	0	0	0	-	-	-
+Make Band...	Edit > Selection > Make Band...	ij.plugin.Selection	band	OK	0	0	0	0	-	-	-
+Specify...	Edit > Selection > Specify...	ij.plugin.SpecifyROI		OK	0	0	0	0	-	-	-
+Straighten...	Edit > Selection > Straighten...	ij.plugin.Straightener		THREW	0	0	0	0	-	-	-
+To Bounding Box	Edit > Selection > To Bounding Box	ij.plugin.Selection	tobox	OK	0	0	0	0	-	-	-
+Line to Area	Edit > Selection > Line to Area	ij.plugin.Selection	toarea	THREW	0	0	0	0	-	-	-
+Area to Line	Edit > Selection > Area to Line	ij.plugin.Selection	toline	OK	0	0	0	0	-	-	-
+Image to Selection...	Edit > Selection > Image to Selection...	ij.plugin.OverlayCommands	image-roi	OK	0	0	0	0	-	-	-
+Add to Manager	Edit > Selection > Add to Manager	ij.plugin.Selection	add	OK	0	0	0	0	-	-	-
+Appearance...	Edit > Options > Appearance...	ij.plugin.AppearanceOptions		OK	0	0	0	0	-	-	-
+Arrow Tool...	Edit > Options > Arrow Tool...	ij.plugin.ArrowToolOptions		OK	0	0	0	0	-	-	-
+Colors...	Edit > Options > Colors...	ij.plugin.Colors		OK	0	0	0	0	-	-	-
+Compiler...	Edit > Options > Compiler...	ij.plugin.Compiler	options	OK	0	0	0	0	-	-	-
+Conversions...	Edit > Options > Conversions...	ij.plugin.Options	conv	OK	0	0	0	0	-	-	-
+DICOM...	Edit > Options > DICOM...	ij.plugin.Options	dicom	OK	0	0	0	0	-	-	-
+Fonts...	Edit > Options > Fonts...	ij.plugin.SimpleCommands	fonts	OK	0	0	0	0	-	-	-
+Input/Output...	Edit > Options > Input/Output...	ij.plugin.Options	io	OK	0	0	0	0	-	-	-
+Line Width...	Edit > Options > Line Width...	ij.plugin.Options	line	OK	0	0	0	0	-	-	-
+Misc...	Edit > Options > Misc...	ij.plugin.Options	misc	OK	0	0	0	0	-	-	-
+Plots...	Edit > Options > Plots...	ij.plugin.Profiler	set	OK	0	0	0	0	-	-	-
+Point Tool...	Edit > Options > Point Tool...	ij.plugin.PointToolOptions		OK	0	0	0	0	-	-	-
+Proxy Settings...	Edit > Options > Proxy Settings...	ij.plugin.ProxySettings		OK	0	0	0	0	-	-	-
+Roi Defaults...	Edit > Options > Roi Defaults...	ij.gui.RoiDefaultsDialog		OK	0	0	0	0	-	-	-
+Rounded Rect Tool...	Edit > Options > Rounded Rect Tool...	ij.plugin.RectToolOptions		OK	0	0	0	0	-	-	-
+Startup...	Edit > Options > Startup...	ij.plugin.Startup		OK	0	0	0	0	-	-	-
+Wand Tool...	Edit > Options > Wand Tool...	ij.plugin.WandToolOptions		OK	0	0	0	0	-	-	-
+Fresh Start	Edit > Options > Fresh Start	ij.plugin.Options	fresh-start	OK	0	0	0	0	-	-	-
+Reset... 	Edit > Options > Reset... 	ij.plugin.Options	reset	NOT RUN	0	0	0	0	-	-	-
+8-bit	Image > Type > 8-bit	ij.plugin.Converter	8-bit	OK	0	0	0	0	-	-	-
+16-bit	Image > Type > 16-bit	ij.plugin.Converter	16-bit	OK	0	0	0	0	-	-	-
+32-bit	Image > Type > 32-bit	ij.plugin.Converter	32-bit	OK	0	0	0	0	-	-	-
+8-bit Color	Image > Type > 8-bit Color	ij.plugin.Converter	8-bit Color	THREW	0	0	0	0	-	-	-
+RGB Color	Image > Type > RGB Color	ij.plugin.Converter	RGB Color	OK	0	0	0	0	-	-	-
+RGB Stack	Image > Type > RGB Stack	ij.plugin.Converter	RGB Stack	THREW	0	0	0	0	-	-	-
+HSB Stack	Image > Type > HSB Stack	ij.plugin.Converter	HSB Stack	THREW	0	0	0	0	-	-	-
+HSB (32-bit)	Image > Type > HSB (32-bit)	ij.plugin.Converter	HSB (32-bit)	THREW	0	0	0	0	-	-	-
+Lab Stack	Image > Type > Lab Stack	ij.plugin.Converter	Lab Stack	THREW	0	0	0	0	-	-	-
+Brightness/Contrast...	Image > Adjust > Brightness/Contrast...	ij.plugin.frame.ContrastAdjuster		OK	0	0	0	0	-	-	-
+Window/Level...	Image > Adjust > Window/Level...	ij.plugin.frame.ContrastAdjuster	wl	OK	0	0	0	0	-	-	-
+Color Balance...	Image > Adjust > Color Balance...	ij.plugin.frame.ContrastAdjuster	balance	OK	0	0	0	0	-	-	-
+Threshold...	Image > Adjust > Threshold...	ij.plugin.frame.ThresholdAdjuster		OK	0	0	0	0	-	-	-
+Color Threshold...	Image > Adjust > Color Threshold...	ij.plugin.frame.ColorThresholder		THREW	0	0	0	0	-	-	-
+Size...	Image > Adjust > Size...	ij.plugin.Resizer		OK	0	0	0	0	-	-	-
+Canvas Size...	Image > Adjust > Canvas Size...	ij.plugin.CanvasResizer		OK	0	0	0	0	-	-	-
+Line Width... 	Image > Adjust > Line Width... 	ij.plugin.frame.LineWidthAdjuster		OK	0	0	0	0	-	-	-
+Coordinates...	Image > Adjust > Coordinates...	ij.plugin.Coordinates		OK	0	0	0	0	-	-	-
+Show Info...	Image > Show Info...	ij.plugin.ImageInfo		OK	0	0	0	0	-	-	-
+Properties...	Image > Properties...	ij.plugin.filter.ImageProperties		OK	0	0	0	0	-	-	-
+Split Channels	Image > Color > Split Channels	ij.plugin.ChannelSplitter		THREW	0	0	0	0	-	-	-
+Merge Channels...	Image > Color > Merge Channels...	ij.plugin.RGBStackMerge		THREW	0	0	0	0	-	-	-
+Arrange Channels...	Image > Color > Arrange Channels...	ij.plugin.ChannelArranger		THREW	0	0	0	0	-	-	-
+Invert LUTs	Image > Color > Invert LUTs	ij.plugin.SimpleCommands	invert	OK	0	0	0	0	-	-	-
+Channels Tool...	Image > Color > Channels Tool...	ij.plugin.frame.Channels		OK	0	0	0	0	-	-	-
+Stack to RGB	Image > Color > Stack to RGB	ij.plugin.RGBStackConverter		THREW	0	0	0	0	-	-	-
+Make Composite	Image > Color > Make Composite	ij.plugin.CompositeConverter		OK	0	0	0	0	-	-	-
+Show LUT	Image > Color > Show LUT	ij.plugin.filter.LutViewer		OK	0	0	0	0	-	-	-
+Display LUTs	Image > Color > Display LUTs	ij.plugin.SimpleCommands	display	OK	0	0	0	0	-	-	-
+Edit LUT...	Image > Color > Edit LUT...	ij.plugin.LUT_Editor		OK	0	0	0	0	-	-	-
+Color Picker...	Image > Color > Color Picker...	ij.plugin.frame.ColorPicker		OK	0	0	0	0	-	-	-
+Add Slice	Image > Stacks > Add Slice	ij.plugin.StackEditor	add	OK	0	0	0	0	-	-	-
+Delete Slice	Image > Stacks > Delete Slice	ij.plugin.StackEditor	delete	OK	0	0	0	0	-	-	-
+Next Slice [>]	Image > Stacks > Next Slice [>]	ij.plugin.Animator	next	OK	0	0	0	0	-	-	-
+Previous Slice [<]	Image > Stacks > Previous Slice [<]	ij.plugin.Animator	previous	OK	0	0	0	0	-	-	-
+Set Slice...	Image > Stacks > Set Slice...	ij.plugin.Animator	set	OK	0	0	0	0	-	-	-
+Images to Stack	Image > Stacks > Images to Stack	ij.plugin.ImagesToStack		THREW	0	0	0	0	-	-	-
+Stack to Images	Image > Stacks > Stack to Images	ij.plugin.StackEditor	toimages	OK	0	0	0	0	-	-	-
+Make Montage...	Image > Stacks > Make Montage...	ij.plugin.MontageMaker		OK	0	0	0	0	-	-	-
+Reslice [/]...	Image > Stacks > Reslice [/]...	ij.plugin.Slicer		OK	0	0	0	0	-	-	-
+Orthogonal Views	Image > Stacks > Orthogonal Views	ij.plugin.Orthogonal_Views		OK	0	0	0	0	-	-	-
+Z Project...	Image > Stacks > Z Project...	ij.plugin.ZProjector		OK	0	0	0	0	-	-	-
+3D Project...	Image > Stacks > 3D Project...	ij.plugin.Projector		OK	0	0	0	0	-	-	-
+Plot Z-axis Profile	Image > Stacks > Plot Z-axis Profile	ij.plugin.ZAxisProfiler		OK	0	0	0	0	-	-	-
+Measure Stack...	Image > Stacks > Measure Stack...	ij.plugin.SimpleCommands	measure	OK	0	0	0	0	-	-	-
+Label...	Image > Stacks > Label...	ij.plugin.filter.StackLabeler		OK	0	0	0	0	-	-	-
+Statistics	Image > Stacks > Statistics	ij.plugin.Stack_Statistics		OK	0	0	0	0	-	-	-
+Start Animation [\]	Image > Stacks > Animation  > Start Animation [\]	ij.plugin.Animator	start	TIMED OUT	0	0	0	0	-	-	-
+Stop Animation	Image > Stacks > Animation  > Stop Animation	ij.plugin.Animator	stop	OK	0	0	0	0	-	-	-
+Animation Options...	Image > Stacks > Animation  > Animation Options...	ij.plugin.Animator	options	OK	0	0	0	0	-	-	-
+Combine...	Image > Stacks > Tools  > Combine...	ij.plugin.StackCombiner		OK	0	0	0	0	-	-	-
+Concatenate...	Image > Stacks > Tools  > Concatenate...	ij.plugin.Concatenator		THREW	0	0	0	0	-	-	-
+Grouped Z Project...	Image > Stacks > Tools  > Grouped Z Project...	ij.plugin.GroupedZProjector		OK	0	0	0	0	-	-	-
+Insert...	Image > Stacks > Tools  > Insert...	ij.plugin.StackInserter		OK	0	0	0	0	-	-	-
+Magic Montage Tools	Image > Stacks > Tools  > Magic Montage Tools	ij.plugin.SimpleCommands	magic	OK	0	0	0	0	-	-	-
+Make Substack...	Image > Stacks > Tools  > Make Substack...	ij.plugin.SubstackMaker		THREW	0	0	0	0	-	-	-
+Montage to Stack...	Image > Stacks > Tools  > Montage to Stack...	ij.plugin.StackMaker		THREW	0	0	0	0	-	-	-
+Plot XY Profile	Image > Stacks > Tools  > Plot XY Profile	ij.plugin.StackPlotter		OK	0	0	0	0	-	-	-
+Reduce...	Image > Stacks > Tools  > Reduce...	ij.plugin.StackReducer		OK	0	0	0	0	-	-	-
+Remove Slice Labels	Image > Stacks > Tools  > Remove Slice Labels	ij.plugin.SimpleCommands	remove	OK	0	0	0	0	-	-	-
+Reverse	Image > Stacks > Tools  > Reverse	ij.plugin.StackReverser		OK	0	0	0	0	-	-	-
+Set Label...	Image > Stacks > Tools  > Set Label...	ij.plugin.SimpleCommands	set	OK	0	0	0	0	-	-	-
+New Hyperstack...	Image > Hyperstacks > New Hyperstack...	ij.plugin.HyperStackMaker		OK	0	0	0	0	-	-	-
+Stack to Hyperstack...	Image > Hyperstacks > Stack to Hyperstack...	ij.plugin.HyperStackConverter	stacktohs	OK	0	0	0	0	-	-	-
+Hyperstack to Stack	Image > Hyperstacks > Hyperstack to Stack	ij.plugin.HyperStackConverter	hstostack	OK	0	0	0	0	-	-	-
+Reduce Dimensionality...	Image > Hyperstacks > Reduce Dimensionality...	ij.plugin.HyperStackReducer		THREW	0	0	0	0	-	-	-
+Make Subset...	Image > Hyperstacks > Make Subset...	ij.plugin.SubstackMaker		THREW	0	0	0	0	-	-	-
+Crop	Image > Crop	ij.plugin.Resizer	crop	OK	0	0	0	0	-	-	-
+Duplicate...	Image > Duplicate... | <popup> > Duplicate...	ij.plugin.Duplicator		OK	0	0	0	0	-	-	-
+Rename...	Image > Rename... | <popup> > Rename...	ij.plugin.SimpleCommands	rename	OK	0	0	0	0	-	-	-
+Scale...	Image > Scale...	ij.plugin.Scaler		OK	0	0	0	0	-	-	-
+Flip Horizontally	Image > Transform > Flip Horizontally	ij.plugin.filter.Transformer	fliph	OK	0	0	0	0	-	-	-
+Flip Vertically	Image > Transform > Flip Vertically	ij.plugin.filter.Transformer	flipv	OK	0	0	0	0	-	-	-
+Flip Z	Image > Transform > Flip Z	ij.plugin.StackReverser		OK	0	0	0	0	-	-	-
+Rotate 90 Degrees Right	Image > Transform > Rotate 90 Degrees Right	ij.plugin.filter.Transformer	right	OK	0	0	0	0	-	-	-
+Rotate 90 Degrees Left	Image > Transform > Rotate 90 Degrees Left	ij.plugin.filter.Transformer	left	OK	0	0	0	0	-	-	-
+Rotate... 	Image > Transform > Rotate... 	ij.plugin.filter.Rotator		OK	0	0	0	0	-	-	-
+Translate...	Image > Transform > Translate...	ij.plugin.filter.Translator		OK	0	0	0	0	-	-	-
+Bin...	Image > Transform > Bin...	ij.plugin.Binner		OK	0	0	0	0	-	-	-
+Image to Results	Image > Transform > Image to Results	ij.plugin.SimpleCommands	itor	OK	0	0	0	0	-	-	-
+Results to Image	Image > Transform > Results to Image	ij.plugin.SimpleCommands	rtoi	OK	0	0	0	0	-	-	-
+In [+]	Image > Zoom > In [+]	ij.plugin.Zoom	in	OK	0	0	0	0	-	-	-
+Out [-]	Image > Zoom > Out [-]	ij.plugin.Zoom	out	OK	0	0	0	0	-	-	-
+Original Scale	Image > Zoom > Original Scale | <popup> > Original Scale	ij.plugin.Zoom	orig	OK	0	0	0	0	-	-	-
+View 100%	Image > Zoom > View 100%	ij.plugin.Zoom	100%	OK	0	0	0	0	-	-	-
+To Selection	Image > Zoom > To Selection	ij.plugin.Zoom	to	OK	0	0	0	0	-	-	-
+Scale to Fit	Image > Zoom > Scale to Fit	ij.plugin.Zoom	scale	OK	0	0	0	0	-	-	-
+Set... 	Image > Zoom > Set... 	ij.plugin.Zoom	set	OK	0	0	0	0	-	-	-
+Maximize	Image > Zoom > Maximize	ij.plugin.Zoom	max	OK	0	0	0	0	-	-	-
+Add Selection...	Image > Overlay > Add Selection...	ij.plugin.OverlayCommands	add	OK	0	0	0	0	-	-	-
+Add Image...	Image > Overlay > Add Image...	ij.plugin.OverlayCommands	image	OK	0	0	0	0	-	-	-
+Hide Overlay	Image > Overlay > Hide Overlay	ij.plugin.OverlayCommands	hide	OK	0	0	0	0	-	-	-
+Show Overlay	Image > Overlay > Show Overlay	ij.plugin.OverlayCommands	show	OK	0	0	0	0	-	-	-
+From ROI Manager	Image > Overlay > From ROI Manager	ij.plugin.OverlayCommands	from	THREW	0	0	0	0	-	-	-
+To ROI Manager	Image > Overlay > To ROI Manager	ij.plugin.OverlayCommands	to	OK	0	0	0	0	-	-	-
+Remove Overlay	Image > Overlay > Remove Overlay	ij.plugin.OverlayCommands	remove	OK	0	0	0	0	-	-	-
+Toggle Overlay	Image > Overlay > Toggle Overlay	ij.plugin.OverlayCommands	toggle	OK	0	0	0	0	-	-	-
+List Elements	Image > Overlay > List Elements	ij.plugin.OverlayCommands	list	OK	0	0	0	0	-	-	-
+Flatten	Image > Overlay > Flatten	ij.plugin.OverlayCommands	flatten	OK	0	0	0	0	-	-	-
+Labels...	Image > Overlay > Labels...	ij.plugin.OverlayLabels		OK	0	0	0	0	-	-	-
+Measure Overlay	Image > Overlay > Measure Overlay	ij.plugin.OverlayCommands	measure	OK	0	0	0	0	-	-	-
+Overlay Options...	Image > Overlay > Overlay Options...	ij.plugin.OverlayCommands	options	OK	0	0	0	0	-	-	-
+Invert LUT	Image > Lookup Tables > Invert LUT	ij.plugin.LutLoader	invert	OK	0	0	0	0	-	-	-
+Apply LUT	Image > Lookup Tables > Apply LUT	ij.plugin.filter.LutApplier		OK	0	0	0	0	-	-	-
+Fire	Image > Lookup Tables > Fire	ij.plugin.LutLoader	fire	OK	0	0	0	0	-	-	-
+Grays	Image > Lookup Tables > Grays	ij.plugin.LutLoader	grays	OK	0	0	0	0	-	-	-
+Ice	Image > Lookup Tables > Ice	ij.plugin.LutLoader	ice	OK	0	0	0	0	-	-	-
+Spectrum	Image > Lookup Tables > Spectrum	ij.plugin.LutLoader	spectrum	OK	0	0	0	0	-	-	-
+3-3-2 RGB	Image > Lookup Tables > 3-3-2 RGB	ij.plugin.LutLoader	3-3-2 RGB	OK	0	0	0	0	-	-	-
+Red	Image > Lookup Tables > Red	ij.plugin.LutLoader	red	OK	0	0	0	0	-	-	-
+Green	Image > Lookup Tables > Green	ij.plugin.LutLoader	green	OK	0	0	0	0	-	-	-
+Blue	Image > Lookup Tables > Blue	ij.plugin.LutLoader	blue	OK	0	0	0	0	-	-	-
+Cyan	Image > Lookup Tables > Cyan	ij.plugin.LutLoader	cyan	OK	0	0	0	0	-	-	-
+Magenta	Image > Lookup Tables > Magenta	ij.plugin.LutLoader	magenta	OK	0	0	0	0	-	-	-
+Yellow	Image > Lookup Tables > Yellow	ij.plugin.LutLoader	yellow	OK	0	0	0	0	-	-	-
+Red/Green	Image > Lookup Tables > Red/Green	ij.plugin.LutLoader	redgreen	OK	0	0	0	0	-	-	-
+Smooth	Process > Smooth	ij.plugin.filter.Filters	smooth	OK	0	0	0	0	-	-	-
+Sharpen	Process > Sharpen	ij.plugin.filter.Filters	sharpen	OK	0	0	0	0	-	-	-
+Find Edges	Process > Find Edges	ij.plugin.filter.Filters	edge	OK	0	0	0	0	-	-	-
+Find Maxima...	Process > Find Maxima...	ij.plugin.filter.MaximumFinder		OK	0	0	0	0	-	-	-
+Enhance Contrast...	Process > Enhance Contrast...	ij.plugin.ContrastEnhancer		OK	0	0	0	0	-	-	-
+Add Noise	Process > Noise > Add Noise	ij.plugin.filter.Filters	add	OK	0	0	0	0	-	-	-
+Add Specified Noise...	Process > Noise > Add Specified Noise...	ij.plugin.filter.Filters	noise	OK	0	0	0	0	-	-	-
+Salt and Pepper	Process > Noise > Salt and Pepper	ij.plugin.filter.SaltAndPepper		OK	0	0	0	0	-	-	-
+Despeckle	Process > Noise > Despeckle	ij.plugin.filter.RankFilters	despeckle	OK	0	0	0	0	-	-	-
+Remove Outliers...	Process > Noise > Remove Outliers...	ij.plugin.filter.RankFilters	outliers	OK	0	0	0	0	-	-	-
+Remove NaNs...	Process > Noise > Remove NaNs...	ij.plugin.filter.RankFilters	nan	THREW	0	0	0	0	-	-	-
+North	Process > Shadows > North	ij.plugin.filter.Shadows	north	OK	0	0	0	0	-	-	-
+Northeast	Process > Shadows > Northeast	ij.plugin.filter.Shadows	northeast	OK	0	0	0	0	-	-	-
+East	Process > Shadows > East	ij.plugin.filter.Shadows	east	OK	0	0	0	0	-	-	-
+Southeast	Process > Shadows > Southeast	ij.plugin.filter.Shadows	southeast	OK	0	0	0	0	-	-	-
+South	Process > Shadows > South	ij.plugin.filter.Shadows	south	OK	0	0	0	0	-	-	-
+Southwest	Process > Shadows > Southwest	ij.plugin.filter.Shadows	southwest	OK	0	0	0	0	-	-	-
+West	Process > Shadows > West	ij.plugin.filter.Shadows	west	OK	0	0	0	0	-	-	-
+Northwest	Process > Shadows > Northwest	ij.plugin.filter.Shadows	northwest	OK	0	0	0	0	-	-	-
+Shadows Demo	Process > Shadows > Shadows Demo	ij.plugin.filter.Shadows	demo	THREW	0	0	0	0	-	-	-
+Make Binary	Process > Binary > Make Binary	ij.plugin.Thresholder		OK	0	0	0	0	-	-	-
+Convert to Mask	Process > Binary > Convert to Mask	ij.plugin.Thresholder	mask	OK	0	0	0	0	-	-	-
+Erode	Process > Binary > Erode	ij.plugin.filter.Binary	erode	THREW	0	0	0	0	-	-	-
+Dilate	Process > Binary > Dilate	ij.plugin.filter.Binary	dilate	THREW	0	0	0	0	-	-	-
+Open	Process > Binary > Open	ij.plugin.filter.Binary	open	THREW	0	0	0	0	-	-	-
+Close-	Process > Binary > Close-	ij.plugin.filter.Binary	close	THREW	0	0	0	0	-	-	-
+Median	Process > Binary > Median	ij.plugin.filter.Binary	median	THREW	0	0	0	0	-	-	-
+Outline	Process > Binary > Outline	ij.plugin.filter.Binary	outline	THREW	0	0	0	0	-	-	-
+Fill Holes	Process > Binary > Fill Holes	ij.plugin.filter.Binary	fill	THREW	0	0	0	0	-	-	-
+Skeletonize	Process > Binary > Skeletonize	ij.plugin.filter.Binary	skel	THREW	0	0	0	0	-	-	-
+Distance Map	Process > Binary > Distance Map	ij.plugin.filter.EDM	edm	THREW	0	0	0	0	-	-	-
+Ultimate Points	Process > Binary > Ultimate Points	ij.plugin.filter.EDM	points	THREW	0	0	0	0	-	-	-
+Watershed	Process > Binary > Watershed	ij.plugin.filter.EDM	watershed	THREW	0	0	0	0	-	-	-
+Voronoi	Process > Binary > Voronoi	ij.plugin.filter.EDM	voronoi	THREW	0	0	0	0	-	-	-
+Options...	Process > Binary > Options...	ij.plugin.filter.Binary	options	OK	0	0	0	0	-	-	-
+Add...	Process > Math > Add...	ij.plugin.filter.ImageMath	add	OK	0	0	0	0	-	-	-
+Subtract...	Process > Math > Subtract...	ij.plugin.filter.ImageMath	sub	OK	0	0	0	0	-	-	-
+Multiply...	Process > Math > Multiply...	ij.plugin.filter.ImageMath	mul	OK	0	0	0	0	-	-	-
+Divide...	Process > Math > Divide...	ij.plugin.filter.ImageMath	div	OK	0	0	0	0	-	-	-
+AND...	Process > Math > AND...	ij.plugin.filter.ImageMath	and	OK	0	0	0	0	-	-	-
+OR...	Process > Math > OR...	ij.plugin.filter.ImageMath	or	OK	0	0	0	0	-	-	-
+XOR...	Process > Math > XOR...	ij.plugin.filter.ImageMath	xor	OK	0	0	0	0	-	-	-
+Min...	Process > Math > Min...	ij.plugin.filter.ImageMath	min	OK	0	0	0	0	-	-	-
+Max...	Process > Math > Max...	ij.plugin.filter.ImageMath	max	OK	0	0	0	0	-	-	-
+Gamma...	Process > Math > Gamma...	ij.plugin.filter.ImageMath	gamma	OK	0	0	0	0	-	-	-
+Set...	Process > Math > Set...	ij.plugin.filter.ImageMath	set	OK	0	0	0	0	-	-	-
+Log	Process > Math > Log	ij.plugin.filter.ImageMath	log	OK	0	0	0	0	-	-	-
+Exp	Process > Math > Exp	ij.plugin.filter.ImageMath	exp	OK	0	0	0	0	-	-	-
+Square	Process > Math > Square	ij.plugin.filter.ImageMath	sqr	OK	0	0	0	0	-	-	-
+Square Root	Process > Math > Square Root	ij.plugin.filter.ImageMath	sqrt	OK	0	0	0	0	-	-	-
+Reciprocal	Process > Math > Reciprocal	ij.plugin.filter.ImageMath	reciprocal	OK	0	0	0	0	-	-	-
+NaN Background	Process > Math > NaN Background	ij.plugin.filter.ImageMath	nan	THREW	0	0	0	0	-	-	-
+Abs	Process > Math > Abs	ij.plugin.filter.ImageMath	abs	OK	0	0	0	0	-	-	-
+Macro...	Process > Math > Macro...	ij.plugin.filter.ImageMath	macro	OK	0	0	0	0	-	-	-
+FFT	Process > FFT > FFT	ij.plugin.FFT	fft	OK	0	0	0	0	-	-	-
+Inverse FFT	Process > FFT > Inverse FFT	ij.plugin.FFT	inverse	THREW	0	0	0	0	-	-	-
+Redisplay Power Spectrum	Process > FFT > Redisplay Power Spectrum	ij.plugin.FFT	redisplay	THREW	0	0	0	0	-	-	-
+FFT Options...	Process > FFT > FFT Options...	ij.plugin.FFT	options	OK	0	0	0	0	-	-	-
+Bandpass Filter...	Process > FFT > Bandpass Filter...	ij.plugin.filter.FFTFilter		OK	0	0	0	0	-	-	-
+Custom Filter...	Process > FFT > Custom Filter...	ij.plugin.filter.FFTCustomFilter		THREW	0	0	0	0	-	-	-
+FD Math...	Process > FFT > FD Math...	ij.plugin.FFTMath		OK	0	0	0	0	-	-	-
+Swap Quadrants	Process > FFT > Swap Quadrants	ij.plugin.FFT	swap	OK	0	0	0	0	-	-	-
+Make Circular Selection...	Process > FFT > Make Circular Selection...	ij.plugin.CircularRoiMaker		OK	0	0	0	0	-	-	-
+Convolve...	Process > Filters > Convolve...	ij.plugin.filter.Convolver		OK	0	0	0	0	-	-	-
+Gaussian Blur...	Process > Filters > Gaussian Blur...	ij.plugin.filter.GaussianBlur		OK	0	0	0	0	-	-	-
+Median...	Process > Filters > Median...	ij.plugin.filter.RankFilters	median	OK	0	0	0	0	-	-	-
+Mean...	Process > Filters > Mean...	ij.plugin.filter.RankFilters	mean	OK	0	0	0	0	-	-	-
+Minimum...	Process > Filters > Minimum...	ij.plugin.filter.RankFilters	min	OK	0	0	0	0	-	-	-
+Maximum...	Process > Filters > Maximum...	ij.plugin.filter.RankFilters	max	OK	0	0	0	0	-	-	-
+Unsharp Mask...	Process > Filters > Unsharp Mask...	ij.plugin.filter.UnsharpMask		OK	0	0	0	0	-	-	-
+Variance...	Process > Filters > Variance...	ij.plugin.filter.RankFilters	variance	OK	0	0	0	0	-	-	-
+Top Hat...	Process > Filters > Top Hat...	ij.plugin.filter.RankFilters	tophat	OK	0	0	0	0	-	-	-
+Gaussian Blur 3D...	Process > Filters > Gaussian Blur 3D...	ij.plugin.GaussianBlur3D		OK	0	0	0	0	-	-	-
+Median 3D...	Process > Filters > Median 3D...	ij.plugin.Filters3D	median	OK	0	0	0	0	-	-	-
+Mean 3D...	Process > Filters > Mean 3D...	ij.plugin.Filters3D	mean	OK	0	0	0	0	-	-	-
+Minimum 3D...	Process > Filters > Minimum 3D...	ij.plugin.Filters3D	min	OK	0	0	0	0	-	-	-
+Maximum 3D...	Process > Filters > Maximum 3D...	ij.plugin.Filters3D	max	OK	0	0	0	0	-	-	-
+Variance 3D...	Process > Filters > Variance 3D...	ij.plugin.Filters3D	var	OK	0	0	0	0	-	-	-
+Show Circular Masks...	Process > Filters > Show Circular Masks...	ij.plugin.filter.RankFilters	masks	OK	0	0	0	0	-	-	-
+Measure...	Process > Batch > Measure...	ij.plugin.BatchMeasure		THREW	2	1	1	0	AWT-EventQueue-0	java.io.File=1	<home>=1
+Convert...	Process > Batch > Convert...	ij.plugin.BatchConverter		THREW	0	0	0	0	-	-	-
+Macro... 	Process > Batch > Macro... 	ij.plugin.BatchProcessor		THREW	0	0	0	0	-	-	-
+Virtual Stack...	Process > Batch > Virtual Stack...	ij.plugin.BatchProcessor	stack	THREW	0	0	0	0	-	-	-
+Image Calculator...	Process > Image Calculator...	ij.plugin.ImageCalculator		OK	0	0	0	0	-	-	-
+Subtract Background...	Process > Subtract Background...	ij.plugin.filter.BackgroundSubtracter		OK	0	0	0	0	-	-	-
+Measure	Analyze > Measure	ij.plugin.filter.Analyzer		OK	0	0	0	0	-	-	-
+Analyze Particles...	Analyze > Analyze Particles...	ij.plugin.filter.ParticleAnalyzer		OK	0	0	0	0	-	-	-
+Summarize	Analyze > Summarize	ij.plugin.filter.Analyzer	sum	OK	0	0	0	0	-	-	-
+Distribution...	Analyze > Distribution...	ij.plugin.Distribution		OK	0	0	0	0	-	-	-
+Label	Analyze > Label	ij.plugin.filter.Filler	label	OK	0	0	0	0	-	-	-
+Clear Results	Analyze > Clear Results	ij.plugin.filter.Analyzer	clear	OK	0	0	0	0	-	-	-
+Set Measurements...	Analyze > Set Measurements...	ij.plugin.filter.Analyzer	set	OK	0	0	0	0	-	-	-
+Set Scale...	Analyze > Set Scale...	ij.plugin.filter.ScaleDialog		OK	0	0	0	0	-	-	-
+Calibrate...	Analyze > Calibrate...	ij.plugin.filter.Calibrator		OK	0	0	0	0	-	-	-
+Histogram	Analyze > Histogram	ij.plugin.Histogram		OK	0	0	0	0	-	-	-
+Plot Profile	Analyze > Plot Profile	ij.plugin.Profiler	plot	OK	0	0	0	0	-	-	-
+Surface Plot...	Analyze > Surface Plot...	ij.plugin.SurfacePlotter		OK	0	0	0	0	-	-	-
+Select First Lane	Analyze > Gels > Select First Lane	ij.plugin.GelAnalyzer	first	OK	0	0	0	0	-	-	-
+Select Next Lane	Analyze > Gels > Select Next Lane	ij.plugin.GelAnalyzer	next	OK	0	0	0	0	-	-	-
+Plot Lanes	Analyze > Gels > Plot Lanes	ij.plugin.GelAnalyzer	plot	OK	0	0	0	0	-	-	-
+Re-plot Lanes	Analyze > Gels > Re-plot Lanes	ij.plugin.GelAnalyzer	replot	OK	0	0	0	0	-	-	-
+Reset	Analyze > Gels > Reset	ij.plugin.GelAnalyzer	reset	OK	0	0	0	0	-	-	-
+Label Peaks	Analyze > Gels > Label Peaks	ij.plugin.GelAnalyzer	label	OK	0	0	0	0	-	-	-
+Gel Analyzer Options...	Analyze > Gels > Gel Analyzer Options...	ij.plugin.GelAnalyzer	options	OK	0	0	0	0	-	-	-
+Save XY Coordinates...	Analyze > Tools > Save XY Coordinates...	ij.plugin.XYCoordinates		OK	1	1	0	0	Run$_cef	-	-
+Fractal Box Count...	Analyze > Tools > Fractal Box Count...	ij.plugin.filter.FractalBoxCounter		THREW	0	0	0	0	-	-	-
+Analyze Line Graph	Analyze > Tools > Analyze Line Graph	ij.plugin.filter.LineGraphAnalyzer		OK	0	0	0	0	-	-	-
+Curve Fitting...	Analyze > Tools > Curve Fitting...	ij.plugin.frame.Fitter		OK	0	0	0	0	-	-	-
+ROI Manager...	Analyze > Tools > ROI Manager...	ij.plugin.frame.RoiManager		OK	0	0	0	0	-	-	-
+Scale Bar...	Analyze > Tools > Scale Bar...	ij.plugin.ScaleBar		OK	0	0	0	0	-	-	-
+Calibration Bar...	Analyze > Tools > Calibration Bar...	ij.plugin.CalibrationBar		OK	0	0	0	0	-	-	-
+Synchronize Windows	Analyze > Tools > Synchronize Windows	ij.plugin.frame.SyncWindows		OK	0	0	0	0	-	-	-
+Grid...	Analyze > Tools > Grid...	ij.plugin.Grid		OK	0	0	0	0	-	-	-
+Install...	Plugins > Macros > Install...	ij.plugin.MacroInstaller		THREW	0	0	0	0	-	-	-
+Run...	Plugins > Macros > Run...	ij.plugin.Macro_Runner		OK	0	0	0	0	-	-	-
+Edit...	Plugins > Macros > Edit...	ij.plugin.Compiler	edit	THREW	0	0	0	0	-	-	-
+Startup Macros...	Plugins > Macros > Startup Macros... | <popup> > Startup Macros...	ij.plugin.Commands	startup	OK	0	0	0	0	-	-	-
+Interactive Interpreter...	Plugins > Macros > Interactive Interpreter...	ij.plugin.SimpleCommands	interactive	OK	0	0	0	0	-	-	-
+Record...	Plugins > Macros > Record... | <popup> > Record...	ij.plugin.frame.Recorder		OK	0	0	0	0	-	-	-
+Add Shortcut... 	Plugins > Shortcuts > Add Shortcut... 	ij.plugin.Hotkeys	install	OK	0	0	0	0	-	-	-
+Add Shortcut by Name... 	Plugins > Shortcuts > Add Shortcut by Name... 	ij.plugin.Hotkeys	install2	THREW	0	0	0	0	-	-	-
+Remove Shortcut...	Plugins > Shortcuts > Remove Shortcut...	ij.plugin.Hotkeys	remove	OK	0	0	0	0	-	-	-
+List Shortcuts	Plugins > Shortcuts > List Shortcuts	ij.plugin.CommandLister	shortcuts	OK	0	0	0	0	-	-	-
+List Commands	Plugins > Shortcuts > List Commands	ij.plugin.Hotkeys	list	OK	0	0	0	0	-	-	-
+*Z Project...	Plugins > Shortcuts > *Z Project...	ij.plugin.Hotkeys	Z Project...	OK	0	0	0	0	-	-	-
+*Tile	Plugins > Shortcuts > *Tile	ij.plugin.Hotkeys	Tile	OK	0	0	0	0	-	-	-
+*PNG...	Plugins > Shortcuts > *PNG...	ij.plugin.Hotkeys	PNG...	OK	2	2	0	0	Run$_cef	-	-
+Control Panel...	Plugins > Utilities > Control Panel... | <popup> > Control Panel...	ij.plugin.ControlPanel		OK	0	0	0	0	-	-	-
+Find Commands...	Plugins > Utilities > Find Commands... | <popup> > Find Commands...	ij.plugin.CommandFinder		OK	0	0	0	0	-	-	-
+Commands...	Plugins > Utilities > Commands...	ij.plugin.frame.Commands		OK	0	0	0	0	-	-	-
+Search...	Plugins > Utilities > Search... | <popup> > Search...	ij.plugin.SimpleCommands	search	OK	0	0	0	0	-	-	-
+Monitor Events...	Plugins > Utilities > Monitor Events...	ij.plugin.EventListener		OK	0	0	0	0	-	-	-
+Monitor Memory...	Plugins > Utilities > Monitor Memory... | <popup> > Monitor Memory...	ij.plugin.frame.MemoryMonitor		OK	0	0	0	0	-	-	-
+Capture Screen	Plugins > Utilities > Capture Screen	ij.plugin.ScreenGrabber		OK	0	0	0	0	-	-	-
+Capture Delayed...	Plugins > Utilities > Capture Delayed...	ij.plugin.ScreenGrabber	delay	OK	0	0	0	0	-	-	-
+Capture Image	Plugins > Utilities > Capture Image	ij.plugin.ScreenGrabber	image	OK	0	0	0	0	-	-	-
+ImageJ Properties	Plugins > Utilities > ImageJ Properties	ij.plugin.JavaProperties		OK	0	0	0	0	-	-	-
+Threads	Plugins > Utilities > Threads	ij.plugin.ThreadLister		OK	0	0	0	0	-	-	-
+Benchmark	Plugins > Utilities > Benchmark	ij.plugin.Benchmark		OK	0	0	0	0	-	-	-
+Reset...	Plugins > Utilities > Reset...	ij.plugin.SimpleCommands	reset	OK	0	0	0	0	-	-	-
+Macro	Plugins > New  > Macro	ij.plugin.NewPlugin	macro	OK	0	0	0	0	-	-	-
+Macro Tool	Plugins > New  > Macro Tool	ij.plugin.NewPlugin	macro-tool	OK	0	0	0	0	-	-	-
+JavaScript	Plugins > New  > JavaScript	ij.plugin.NewPlugin	javascript	OK	0	0	0	0	-	-	-
+Plugin	Plugins > New  > Plugin | Help > Examples > Java > Plugin	ij.plugin.NewPlugin	plugin	OK	0	0	0	0	-	-	-
+Plugin Filter	Plugins > New  > Plugin Filter | Help > Examples > Java > Plugin Filter	ij.plugin.NewPlugin	filter	OK	0	0	0	0	-	-	-
+Plugin Frame	Plugins > New  > Plugin Frame | Help > Examples > Java > Plugin Frame	ij.plugin.NewPlugin	frame	OK	0	0	0	0	-	-	-
+Plugin Tool	Plugins > New  > Plugin Tool | Help > Examples > Java > Plugin Tool	ij.plugin.NewPlugin	plugin-tool	OK	0	0	0	0	-	-	-
+Text Window...	Plugins > New  > Text Window...	ij.plugin.NewPlugin	text+dialog	OK	0	0	0	0	-	-	-
+Install... 	Plugins > Install... 	ij.plugin.PluginInstaller		THREW	0	0	0	0	-	-	-
+Help	Plugins > Bio-Formats > Help	ij.plugin.BrowserLauncher	https://docs.openmicroscopy.org/latest/bio-formats/users/index.html	NO INSTRUMENT	0	0	0	0	-	-	-
+Show All	Window > Show All	ij.plugin.WindowOrganizer	show	OK	0	0	0	0	-	-	-
+Main Window [enter]	Window > Main Window [enter]	ij.plugin.WindowOrganizer	imagej	OK	0	0	0	0	-	-	-
+Put Behind [tab]	Window > Put Behind [tab]	ij.plugin.Commands	tab	OK	0	0	0	0	-	-	-
+Cascade	Window > Cascade	ij.plugin.WindowOrganizer	cascade	OK	0	0	0	0	-	-	-
+Tile	Window > Tile	ij.plugin.WindowOrganizer	tile	OK	0	0	0	0	-	-	-
+ImageJ Website...	Help > ImageJ Website...	ij.plugin.BrowserLauncher		NO INSTRUMENT	0	0	0	0	-	-	-
+Dev. Resources...	Help > Dev. Resources...	ij.plugin.BrowserLauncher	http://imagej.net/ij/developer/index.html	NO INSTRUMENT	0	0	0	0	-	-	-
+Macro Functions...	Help > Macro Functions...	ij.plugin.BrowserLauncher	https://wsr.imagej.net/developer/macro/functions.html	NO INSTRUMENT	0	0	0	0	-	-	-
+Open as Panel	Help > Examples > Open as Panel	ij.plugin.SimpleCommands	opencp	OK	0	0	0	0	-	-	-
+Update ImageJ...	Help > Update ImageJ...	ij.plugin.ImageJ_Updater		NOT RUN	0	0	0	0	-	-	-
+Release Notes...	Help > Release Notes...	ij.plugin.BrowserLauncher	https://wsr.imagej.net/notes.html	NO INSTRUMENT	0	0	0	0	-	-	-
+Refresh Menus	Help > Refresh Menus	ij.plugin.ImageJ_Updater	menus	TIMED OUT	0	0	0	0	-	-	-
+About This Submenu...	Help > About Plugins > About This Submenu...	ij.plugin.SimpleCommands	about	TIMED OUT	0	0	0	0	-	-	-
+About ImageJ...	Help > About ImageJ...	ij.plugin.AboutBox		OK	0	0	0	0	-	-	-

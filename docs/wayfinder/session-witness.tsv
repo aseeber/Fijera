@@ -69,12 +69,13 @@ prefs-reference.txt	session-cell	combined_version	tools/prefs_reference.js
 recorded-defaults-env.drive.tsv	session-cell	combined_version	tools/command_effects.js
 recorded-defaults-env.record.tsv	session-cell	combined_version	tools/command_effects.js
 recorded-defaults.tsv	session-cell	awt_component	tools/command_effects.js
-recorded-macros.tsv	session-source	ij_instance_read,menus_jar_lookup,on_screen,toolbar,window_manager	tools/command_effects.js
+recorded-macros.tsv	session-source	foreign_class:javassist.ClassPool,foreign_class:javassist.CtClass,foreign_class:javassist.CtField,foreign_class:javassist.CtNewMethod,ij_instance_read,menus_jar_lookup,on_screen,toolbar,window_manager	tools/command_effects.js
 repeat-command-env-fiji.tsv	session-source	foreign_class:fiji.util.Recent_Commands,ij_instance_read,menus_jar_lookup,window_manager	tools/repeat_reference.js
 repeat-command-fiji.tsv	session-source	foreign_class:fiji.util.Recent_Commands,ij_instance_read,menus_jar_lookup,window_manager	tools/repeat_reference.js
 roi-popup-env.tsv	session-cell	combined_version	tools/roi_popup_reference.js
 roi-popup-witness.tsv	session-source	ij_instance_read,menus_jar_lookup,window_manager	tools/roi_popup_reference.js
 roi-popup.tsv	session-source	ij_instance_read,menus_jar_lookup,window_manager	tools/roi_popup_reference.js
+samples-cache.tsv	session-source	foreign_class:javassist.ClassPool,foreign_class:javassist.CtClass,foreign_class:javassist.CtField,foreign_class:javassist.CtNewMethod,ij_instance_read,menus_jar_lookup,on_screen,toolbar,window_manager	tools/command_effects.js
 search-reference.tsv	session-cell	awt_component,combined_version	tools/searchbar.js
 slice-quirks.tsv	technique-free	retake	tools/slice_reference.js
 slice-reference.tsv	technique-free	retake	tools/slice_reference.js
@@ -97,6 +98,7 @@ window-census-env.order.tsv	session-cell	awt_component,combined_version,fiji_ban
 window-census-env.reset.tsv	session-cell	awt_component,combined_version,fiji_banner	tools/window_census.js
 window-census.order.tsv	session-cell	awt_component,fiji_banner	tools/window_census.js
 window-census.reset.tsv	session-cell	awt_component,fiji_banner	tools/window_census.js
+write-census.tsv	session-source	foreign_class:javassist.ClassPool,foreign_class:javassist.CtClass,foreign_class:javassist.CtField,foreign_class:javassist.CtNewMethod,ij_instance_read,menus_jar_lookup,on_screen,toolbar,window_manager	tools/command_effects.js
 zproject-probes.tsv	session-source	window_manager	tools/zproject_reference.js
 zproject-quirks.tsv	session-source	window_manager	tools/zproject_reference.js
 zproject-reference.tsv	session-source	window_manager	tools/zproject_reference.js

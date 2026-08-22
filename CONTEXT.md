@@ -4437,3 +4437,46 @@ Three things generalise.
 restores at all: `IJ.run` sets `IJ.macroRunning` and `Executer.run()` does not, so
 `Help ▸ Refresh Menus` parks the startup set's AutoRun program on a user's click and not
 on the harness's, and 132 of the 424 corpus rows are backed by a class that reads that flag.
+
+**One hundred and twenty-second: a generalisation drawn from one instance of a category is a claim
+about the category, and the instance you tried first is the one you had a reason to try.**
+[#176](https://github.com/aseeber/PyFiji/issues/176). #156 needed to know where a row's effect
+went, tried a `SecurityManager`, watched `File ▸ Show Folder` go out through
+`checkExec(cmd=rundll32)`, and wrote down that *"the JVM's only hook names the door and never the
+destination"*. Every word of that is true about `checkExec`, which gets a command line because
+that is all a command line is. It is false about `checkWrite`, which is handed a **path** —
+and `checkWrite` is the hook for the one door the same ticket had just declared out of reach. The
+generalisation closed the question for four months and the counter-example was one method along in
+the same class.
+
+**And the same session did it again, one level in, which is why this has a number rather than a
+footnote.** Having established that `checkWrite` names the destination, the census counted its
+events and called the total *writes*. `java.io.File.canWrite()` calls `checkWrite`; so do
+`createTempFile`, `setWritable` and `setReadOnly`. So `Process ▸ Batch ▸ Measure...`
+— thirty lines with no writer in them — recorded three events outside the working
+directory and put no bytes anywhere, because its first statement opens a `DirectoryChooser` and a
+Swing chooser asks `canWrite()` about what it lists. **A gate is not an effect**, and the
+discriminator is not the count but the *caller*: `getClassContext()` is protected on
+`SecurityManager`, so the recorder can name its own caller, and a `java.io.FileOutputStream` frame
+is bytes while a bare `java.io.File` frame is a question.
+
+Three things generalise, and the third is the cheap one.
+
+* **Name the instance in the sentence.** *"`checkExec` names the door and never the destination"*
+  would have cost one word and closed nothing. This repo already has the caution that says a
+  count in prose is unfalsifiable by construction; this is the same shape for a negative
+  result, which is worse, because nobody re-derives a no. Its ordinal is not cited here on
+  purpose: it is one of the four that are defined twice, and a citation of an ambiguous
+  ordinal is a line the renumber job has to resolve.
+* **An oracle placed at a gate over-counts by exactly the queries that gate serves**, and the
+  over-count is invisible in the total. Ask what *else* calls the hook you are reading before
+  reading the count as an effect. The same question applies to a `checkConnect` census (a
+  `getHostAddress` is not a connection) and to any listener that fires on intent.
+* **A negative result deserves the same discharge a positive one gets.** #156's refusal was
+  recorded in three places — the module docstring, `empty-cells.tsv`'s discharge and ADR 0014's
+  addendum — and none of the three carried the *thing that would falsify it*. Where a ticket
+  concludes that something cannot be measured, write down what would have to be true for that to
+  be wrong; here it was one sentence long, *"unless some other check names its argument"*.
+
+`tools/write_census.py`'s header holds both queries and the split between asking and writing;
+`docs/wayfinder/the-fifth-door.md` is the record.

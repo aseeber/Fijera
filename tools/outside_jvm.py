@@ -30,6 +30,29 @@ other writer; what differs is the destination, which is a runtime value. The sta
 observable. `empty_cells.py` has it and this file cannot, and `check()` pins that disagreement by
 name so it is a measured limit and not a silent cap.
 
+**THAT PARAGRAPH IS WRONG AND [#176](https://github.com/aseeber/PyFiji/issues/176) MEASURED IT,
+TWICE. It is kept rather than corrected in place, because a refusal that closed a question for four
+months is worth reading beside what re-opened it.** Both of its sentences are true and neither
+conclusion follows.
+
+  * A destination is a runtime value; **the expression that produces it is not**. `IJ.getDirectory`
+    has fourteen literal keys, and a class holding a writer AND one of them is a greppable
+    conjunction -- 14 classes over the same 352 files, 6 of which back a row, 45 candidate rows
+    narrowing to `Cache Sample Images ` and nothing else. `tools/write_census.py --scan`.
+  * `SecurityManager.checkWrite(String)` **is handed the path**. The refusal above generalised from
+    `checkExec`, which gets a command line because that is all a command line is; ADR 0014's #156
+    addendum states it as *"the JVM's only hook names the door and never the destination"* and
+    the counter-example was one method along in the same class. `CONTEXT.md`'s
+    hundred-and-twenty-second caution is that shape.
+
+`docs/wayfinder/write-census.tsv` is the measured population and it disagrees with the conjunction
+in both directions, exactly as this file's two queries do: `AVI... ` writes 51 times into
+`java.io.tmpdir` through `javax.imageio`, which no scan over `ij/` can see, and
+`Process > Batch > Measure...` reaches `java.io.File.canWrite` outside `W` through the
+`DirectoryChooser` its first line opens **without writing a byte**, which is why a `checkWrite`
+count is a count of gates. `READING_ONLY` below is unchanged: this file's own doors still cannot
+see either row, and that is now a measured statement rather than an assumed one.
+
 THE TWO PASSES, AND WHY BOTH ARE KEPT
 -------------------------------------
 The scan is an **upper bound**: a class containing an exit is not a row reaching it. #150 measured
@@ -135,6 +158,12 @@ DOORS: dict[str, str] = {
 #: destination rather than an API: `cacheSampleImages` writes under
 #: `IJ.getDirectory("imagej")+"samples"` (`URLOpener.java:169-175`) and no regex separates that
 #: writer from any other. Named so the disagreement is measured, not silent.
+#:
+#: **AND `tools/write_census.py` IS THE QUERY THIS COMMENT SAYS CANNOT EXIST (#176).** No regex
+#: separates that writer from any other and one does separate the *destination*: the conjunction of
+#: a writer with a literal `IJ.getDirectory` key finds this row and 44 others, and narrows to this
+#: one. The row is still `READING_ONLY` for this file, because none of the five doors here is a
+#: filesystem one -- which is now the reason rather than the excuse.
 #:
 #: **THE WITNESS IS FRAGILE, AND #185 SHOWED IT BY LOSING IT.** The authored side of this comparison
 #: is `empty-cells.tsv`, whose population is *cells that are empty on both specimens*. On the first
@@ -586,9 +615,10 @@ def check(quiet: bool = False) -> int:
         print("    a `reaches` ruling is a reading of one else-if chain, and 93 -> "
               f"{CROSSES} is authored. --check holds the population, the vocabulary and the "
               "two pinned disagreements; it cannot hold a ruling to being right.")
-        print(f"    the fifth door -- a write outside the working directory -- is not "
-              f"greppable, so {FIFTH_DOOR!r} is reachable only through empty_cells.py -- and "
-              f"#185 showed that route can vanish, see FIFTH_DOOR.")
+        print(f"    the fifth door -- a write outside the working directory -- is not reachable "
+              f"by THESE five doors, so {FIFTH_DOOR!r} is READING_ONLY here; it is not "
+              f"unqueryable, which is what this line used to say. tools/write_census.py has "
+              f"both queries and #176's ruling.")
         for line in bad:
             print(f"  FAIL  {line}")
         if not bad:
