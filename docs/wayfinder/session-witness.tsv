@@ -34,6 +34,14 @@ import-quirks.tsv	session-source	menubar	tools/import_reference.js
 import-sequence.tsv	session-source	menubar	tools/import_reference.js
 launch-forms-env.tsv	outside-the-jvm	no-jvm-wrote-it	tools/launch_forms.py
 launch-forms.tsv	session-cell	ij_instance	tools/launch_forms.py
+menu-census-env.mr.a.tsv	session-cell	combined_version	tools/menu_census.js
+menu-census-env.mr.b.tsv	session-cell	combined_version	tools/menu_census.js
+menu-census-env.rm.a.tsv	session-cell	combined_version	tools/menu_census.js
+menu-census-env.rm.b.tsv	session-cell	combined_version	tools/menu_census.js
+menu-census.mr.a.tsv	session-source	ij_instance_read,menubar,menus_jar_lookup,on_screen,toolbar,window_manager	tools/menu_census.js
+menu-census.mr.b.tsv	session-source	ij_instance_read,menubar,menus_jar_lookup,on_screen,toolbar,window_manager	tools/menu_census.js
+menu-census.rm.a.tsv	session-source	ij_instance_read,menubar,menus_jar_lookup,on_screen,toolbar,window_manager	tools/menu_census.js
+menu-census.rm.b.tsv	session-source	ij_instance_read,menubar,menus_jar_lookup,on_screen,toolbar,window_manager	tools/menu_census.js
 menu-geometry-bar.tsv	session-source	robot	tools/menutree.py
 menu-geometry-driven-bar.tsv	session-source	robot	tools/menutree.py
 menu-geometry-driven-rows.tsv	session-source	robot	tools/menutree.py

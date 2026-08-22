@@ -10,6 +10,7 @@ tools/dragdrop_status.js	threw	Exception in thread "main" java.lang.NullPointerE
 tools/image_census.js	threw	F:\PyFiji\build\session-need\image_census.js:136:4 java.lang.RuntimeException: PYFIJI_IC_ARM is 'null'; it must be 'pristine' or 'armed'. See the header: the ar
 tools/import_reference.js	partial	2 of 5 reproduced; import-menu.tsv substantive(41), import-quirks.tsv substantive(8), import-sequence.tsv substantive(20)
 tools/launch_forms.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM
+tools/menu_census.js	threw	F:\PyFiji\build\session-need\menu_census.js:163:4 java.lang.RuntimeException: PYFIJI_MC_RUN must be rm or mr, got
 tools/menubar_fiji.js	threw	F:\PyFiji\build\session-need\menubar_fiji.js:48 TypeError: null has no such function "pack"
 tools/menupopup_fiji.js	threw	F:\PyFiji\build\session-need\menupopup_fiji.js:44 TypeError: null has no such function "pack"
 tools/menutree.py	not-a-script	not a Nashorn script -- there is nothing to hand a JVM

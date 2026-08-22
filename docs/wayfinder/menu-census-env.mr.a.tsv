@@ -1,0 +1,21 @@
+what	value
+fiji.version	2.14.0/1.54p
+java.version	1.8.0_322
+run order	mr -- Magic Montage first, from a pristine bar, then Refresh Menus onto its three surfaces; this is the order that asks whether the rebuild is the other row's repair
+specimen	a (64x64x17 8-bit) -- the other specimen is a separate launch, so every pass is its row's first invocation
+terms	menubar, menubarx, barlabels, mbgen, cmds, tools, menutool, macros, popup, winmenu, shortcuts, macroinst, tool, frame -- four of them are the surfaces #175 names, `menutool` and `macroinst` are two it does not, and `tool` is the one watched key either row could reach
+menubar read	java.awt.MenuBar walked in Java: getMenuCount() + getHelpMenu(), no Win32 and no second pass. MN_GETHMENU answers geometry, which this row does not ask.
+row order	the `idx` column is each label's index in command-effects.tsv; leak reach downstream of a row is 423 - idx
+specimen written	s.tif and o.tif under <tmp>/pristine
+baseline statics	55 non-final static fields over ij.Menus, ij.plugin.MacroInstaller, captured by reflection; every Map or Collection among them is ALSO copied, because putting a reference back does not undo a mutation to the object behind it
+baseline toolbar	names/icons/tools/menus copied, 3 tool-menu popups held for refill-in-place, nExtraTools=0, ps=609x31
+baseline macros menu	12 MenuItem objects held for refill-in-place
+baseline image popup	13 MenuItem objects held for refill-in-place
+control barlabels	8/108/recent15/d9ed482d -- getMenuCount() then the count of top-level menus getHelpMenu() reached that the first walk did NOT; setHelpMenu adds, so the second figure is 0
+control menubar	8/108/1144/recent15/1e1ee6f8 -- tops/submenus/leaves/recent/digest
+control menubarx	8/108/recent15/d9ed482d -- the same walk with the Window menu's contents replaced by their count; this is the one a key could use, because the whole-bar digest carries each open image's size
+terms that leak past reset()	menubar, menubarx, mbgen, cmds, menutool, winmenu, macroinst -- 7 of 14 terms differ from the control, so reset() does not restore them
+restoreStatics()	68 restored, 9 refilled in place, 0 failed
+terms the repair cannot reach	none -- every term is back at the control's reading, so the repair is complete
+shift arm moved	menubar,menubarx,winmenu -- with shift down the row shows the macro text and installs none of the surfaces
+click arm moved	menubar,menubarx,mbgen,cmds,winmenu,macroinst -- compare `macroinst` with the `first`/`second` row that drove the same label through IJ.run; ARMED here and unarmed there is IJ.java:324 versus Executer.java:54

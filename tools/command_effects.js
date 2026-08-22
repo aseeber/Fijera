@@ -1114,6 +1114,43 @@ function winsStr() {
 // `cell_reproducibility.py`'s census digests this half's `obs`: a 43rd key costs three launches
 // and a re-derived reproducibility census. #202 owns that, and it has the body to paste.
 //
+// #175 ADDS TWO MENU SURFACES AND ONE FACT ABOUT THIS FILE'S OWN DRIVE DOOR.
+//
+// `Help > Refresh Menus` (index 421) and `Image > Stacks > Tools  > Magic Montage Tools` (198)
+// rebuild the menu bar, the toolbar's macro-tool slots, `Plugins > Macros`, the image popup and
+// each menu tool's own popup. `tools/menu_census.js` measures all of it over four launches and
+// `docs/wayfinder/the-menu-census.md` is the record; three things a re-take needs from it.
+//
+//   * **The label read is JAVA, not Win32.** AWT builds the native HMENU from the
+//     `java.awt.MenuBar`, so the whole tree of labels is a walk over
+//     `getMenuCount()`/`getMenu(i)`/`getItem(j).getLabel()` in this very launch -- no second
+//     pass, no desktop lock. Two traps: `setHelpMenu` ADDS, so walking `getHelpMenu()` after the
+//     loop double-counts `Help`; and a whole-bar digest is specimen-dependent, because ij1 writes
+//     each open image's SIZE into its `Window`-menu label. Exclude the `Window` menu's contents
+//     and record their count, exactly as `File > Open Recent`'s fifteen absolute paths already
+//     have to be.
+//   * **`reset()` must put back the CONTENTS and not only the references.** `restoreStatics()` in
+//     the census enumerates every non-final static of `ij.Menus` and `ij.plugin.MacroInstaller`
+//     by reflection and then refills every Map, Collection, `Toolbar` array and menu-tool
+//     `PopupMenu` in place. Both halves are load-bearing and the second was found twice by
+//     residue: `MacroInstaller.addShortcut` mutates the live shortcut table, and
+//     `Toolbar.resetTools` empties `menus[i]` without nulling it. Eight terms leak from index 198
+//     -- 225 downstream cells each, 1,806 in total -- and `Refresh Menus` at 421 would repair
+//     four of them 222 rows too late.
+//   * **`Refresh Menus` is destructive and answers OK.** `Menus.getCommands()` goes 917 to 812
+//     and the bar loses 126 leaves, because ij1-patcher's `runAfterRefreshMenus()` hook has no
+//     implementor in this install. A row that removes 105 commands from the session it is
+//     measuring in is the strongest argument this file has for the key.
+//
+// AND THE ONE THAT IS ABOUT THIS FILE RATHER THAN ABOUT THOSE TWO ROWS. `runBounded` drives every
+// row through `IJ.run`, which sets `IJ.macroRunning` for the duration (`IJ.java:324-327`). A menu
+// click does not: `Executer.run()` (`:54-84`) never touches the flag. `IJ.isMacro()` is read at
+// 175 sites over 71 files of the pinned tree outside `IJ.java`, and 132 of the 424 rows here are
+// backed by one of those files -- an upper bound, since a mention is not a gate (#150), and NOT a
+// claim that 132 cells are wrong. What is measured is one row, both ways, four launches out of
+// four: `Refresh Menus` parks `MacroInstaller.autoRunPgm` through `Executer` and not through
+// `IJ.run`. Driving the second arm is one line, `new Executer(label).run()` on a bounded thread.
+//
 // Two things #172 measured that a re-take should not have to learn again. `getWindows()` NEVER
 // FORGETS a disposed window, so the filter must be `isShowing()` rather than a carried
 // `isVisible`. And `closeEverything` below cannot reach any of these windows -- it walks
