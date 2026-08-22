@@ -10,7 +10,7 @@ and every *"cannot be verified without a running Fiji"* caveat in the documents
 rested on that. **Prefer measuring to reading** — and where a document disagrees
 with a running Fiji, Fiji wins: correct the document in place.
 
-## Six techniques, cheapest one that answers the actual question
+## Seven techniques, cheapest one that answers the actual question
 
 ### 1. Run the real thing
 
@@ -1155,6 +1155,81 @@ Java array or an inner class is awkward — and a package-private static (`Maxim
 `outputTypeNames`) is unreadable as a property and needs `getDeclaredField` +
 `setAccessible`. Both are cheaper than the alternative.
 
+### 7. Ask the JVM, not the source, when the question is *where did that go*
+
+Technique 4 is *ask Windows, not Java*, for a question Java has no accessor for. This is its
+sibling one layer in: a question **ij1's source cannot answer** because the answer is a runtime
+value, and the JVM can, because the JVM is what performed the operation.
+
+[#176](https://github.com/aseeber/PyFiji/issues/176) is the worked case. `tools/outside_jvm.py`
+derives the rows whose effect leaves the JVM from five named APIs and declares a **fifth door out
+of reach**: a write to a file outside the working directory, on the grounds that every writer in
+ij1 greps alike and only the destination differs. True, and the conclusion does not follow twice
+over. The *destination's expression* is greppable — `IJ.getDirectory` has fourteen literal keys
+— and, more to the point, **`SecurityManager.checkWrite(String)` is handed the path**. #156 had
+tried a `SecurityManager` for the *process* door, seen `checkExec(cmd=rundll32)` and generalised
+that *"the JVM's only hook names the door and never the destination"*. `checkExec` gets a command
+line because that is all a command line is. Ask about a file and you get a file.
+
+The shape, and it is now `tools/command_effects.js` under `PYFIJI_CEF_WRITES=1`:
+
+```java
+public class PyFijiWriteRecorder extends SecurityManager {
+    public static final java.util.Vector LOG = new java.util.Vector();
+    public static volatile boolean armed = false;
+    public void checkPermission(java.security.Permission p) { }          // permit everything
+    public void checkPermission(java.security.Permission p, Object c) { }
+    public void checkRead(String f) { }                                  // every jar entry
+    public void checkWrite(String f) { if (armed) LOG.addElement(...); }
+}
+```
+
+**Five things it takes, and four of them are only findable by trying.**
+
+* **The recorder must be a real Java class, and javassist is already on Fiji's classpath.**
+  `Java.extend(java.lang.SecurityManager)` installs and then dies on the first check with
+  `ClassCircularityError: java/lang/invoke/MethodHandle` — an adapter dispatch needs
+  MethodHandle, loading MethodHandle needs a permission check, the check needs the adapter.
+  Warming every override before installing *does* fix that, measured, and it fixes the wrong
+  problem: an adapter puts a **JS call on every permission check the JVM makes, from every
+  thread**, which is a Nashorn re-entrancy hazard and an unbounded per-row cost. `javassist`
+  compiles the class from source at run time because `ij1-patcher` uses it in every launch; `asm`
+  is there too.
+* **`checkPermission` must be overridden in BOTH arities.** The two-argument form's default
+  implementation consults the `AccessControlContext` rather than calling the one-argument form, so
+  leaving it out means the real policy decides — and with a manager installed and no
+  `-Djava.security.policy`, the real policy denies almost everything.
+* **Override `checkRead` too, to nothing.** It is the check the class loader makes on every jar
+  entry; leaving it to the default routes thousands of calls per row through `checkPermission` for
+  a result nobody reads.
+* **The manager is geometrically transparent, and that has to be measured rather than assumed.**
+  Under a `SecurityManager` AWT adds a warning banner to any window whose caller lacks
+  `AWTPermission("showWindowWithoutWarningBanner")` — which is the *other* permission #156 saw
+  — and a banner moves every geometry reference in this repo. With `checkPermission` empty,
+  `checkTopLevelWindow` returns true, `getWarningString()` stays null, and a shown `Frame` measures
+  the same bounds, insets and child bounds either way. The census records ij1's own main window
+  either side of the install so the control is in the committed table rather than in this
+  paragraph.
+* **A gate is not an effect**, and this is the one that changed an answer. `checkWrite` fires
+  whenever something **asks** to write: `java.io.File.canWrite()` asks, and so do
+  `createTempFile`, `setWritable` and `setReadOnly`. `getClassContext()` is *protected* on
+  `SecurityManager`, so the generated subclass can name its own caller and the two separate —
+  a `java.io.FileOutputStream`, a `java.io.RandomAccessFile` or a `sun.nio.fs.*` frame is bytes
+  going to disk, and a bare `java.io.File` frame is that class being asked a question or told to
+  change a path. Measured incidentally: a `RandomAccessFile` opened `"r"` produces **no event at
+  all**, which is an arm ruling arriving as a measurement.
+
+**Attribution is by thread, and it is free.** `runCommand` names the command's thread `Run$_cef`
+and blocks `main` in `th.join` for the whole command, so a write recorded on `main` inside the
+armed window would be the harness's and the check says so. Anything the EDT does on the command's
+behalf is inside the window and correctly the row's.
+
+The general form is worth having beyond writes. The same manager sees `checkConnect(host, port)`,
+`checkExec`, `checkDelete`, `checkPropertyAccess` and `checkExit` — so a question of the form
+*which rows reach X* has a runtime oracle wherever `X` has a `SecurityManager` hook, and it does
+not care what the source looks like. What it cannot see is anything that does not go through the
+Java library: native code, and a child process's own writes.
+
 ## Two locks, and what may run beside what
 
 Two agents can measure at once. What they cannot do is share a **singleton**, and there are
@@ -1783,6 +1858,35 @@ is the one to use.
   bounded before starting anything long; and after any interrupted mutation run, audit
   the anchors (`build/mutate93.py`'s `old` strings) before trusting a single
   measurement, because a stale mutation reads as a finding.
+- **A root given relatively is a prefix nothing absolute matches, and the same bytes then land in
+  two buckets** ([#176](https://github.com/aseeber/PyFiji/issues/176)). The first launch of the
+  write census went through `--run-dir build/wc176`, so the harness's `W` was the *relative* string
+  `build/wc176/cef/w`. Rows that open the `path=` option matched it, because ij1 passes the option
+  through unresolved; `ij.plugin.BatchMeasure`, which resolves its directory before touching it,
+  reported the absolute form and was filed under `<repo>` with the working directory as its leaf.
+  Nothing failed and nothing looked wrong. Two rules: **absolutise a path before comparing it with
+  another path**, on both sides, and take `--run-dir` absolute. Keep the relative *form* if it
+  matters — it is #174's `null`-directory shape — but keep it as a counted column beside
+  the bucket rather than as the bucket.
+
+  **And that was the mild half. The same launch then lost its last fifty rows to the same cause.**
+  At row 372 of 422, `Plugins ▸ Install...` took **305 s** where the committed reference records
+  2,099 ms; its `files` key read `none` where the before-snapshot had two files; and every row
+  after it failed inside `reset()` with `FileNotFoundException: <pristine>/a.tif` — for a file
+  on disk the whole time, 72,223 bytes, still there afterwards. The env table was never written
+  either, because writing it goes to a relative `OUT` too. So **something during that row changed
+  what a relative path resolves to**, and the only relative paths in play were the ones a relative
+  `--run-dir` had created.
+
+  The candidate, named as a candidate because this session did not measure it: a Win32 common
+  dialog opened without `OFN_NOCHANGEDIR` changes the **process** working directory, and Java hands
+  a relative name straight to the OS in `FileInputStream`/`FileOutputStream` while resolving
+  `getAbsolutePath()` against the unchanged `user.dir` property. That would make every relative
+  path in the harness break at once and every absolute one keep working, which is exactly the
+  observed shape, and it fits `Install...` being the row: its first statement is an `OpenDialog`.
+  What is *measured* is the shape and the blast radius: **one relative root cost fifty rows, and
+  the failure named a file that exists.** Take `--run-dir` absolute and the question never arises.
+
 - **PowerShell 5.1 splits here-strings passed to native commands** whenever the
   text contains quotes. This has bitten both `gh issue comment --body` and
   `git commit -m`. Write the text to a file and use `--body-file` / `-F`.

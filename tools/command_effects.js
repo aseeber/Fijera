@@ -350,6 +350,88 @@ var ONLY = (ONLY_ENV !== null && String(ONLY_ENV).length > 0)
          ? String(ONLY_ENV)
          : OUT + "/only.txt";
 
+// THE FIFTH DOOR, AND IT WAS GREPPABLE ALL ALONG (#176)
+// ----------------------------------------------------
+// `tools/outside_jvm.py` derives the population of rows whose effect leaves the JVM from five
+// named APIs -- process, desktop, clipboard, printer, network -- and declares a **fifth door out
+// of reach**: a write to a file outside `W`, on the grounds that *"every writer in ij1 looks like
+// every other writer; what differs is the destination, which is a runtime value"*. That sentence
+// is true about the *writer* and it is what made the whole door look unqueryable. Two answers
+// followed from asking the same question about the *destination* instead, and this block is the
+// second of them.
+//
+// The first is static and costs no launch: a destination is a runtime value, but the **expression
+// that produces it** is not. `IJ.getDirectory(key)` (`IJ.java:1865-1913`) has fourteen literal
+// keys and every one of them names a fixed place; `Prefs.getImageJDir`, `Prefs.getPrefsDir`,
+// `Prefs.getHomeDir`, `Menus.getPlugInsPath` and `Menus.getMacrosPath` are the same thing spelled
+// shorter. So the query is a **conjunction** -- a class that contains a writer *and* one of those
+// accessors -- and over the pinned 1.54p tree it is eight classes. `tools/write_census.py --scan`
+// re-derives it. What makes that worth having rather than clever is where it lands: it finds
+// `ij.plugin.URLOpener`, which is `Cache Sample Images `, which is the standing instance
+// `outside_jvm.py` says no query can see.
+//
+// The second is this: an oracle that does not have to be right about ij1 at all, because it asks
+// the **JVM** what got written. `SecurityManager.checkWrite(String)` is handed the destination,
+// which is the fact #156 measured its way past -- it tried `checkExec`, saw `cmd=rundll32`, and
+// generalised *"the JVM's only hook names the door and never the destination"*. That
+// generalisation is right for the process door and **wrong for this one**: `checkExec` gets a
+// command line because that is all a command line is, and `checkWrite` gets a path.
+//
+// WHAT IT TOOK TO INSTALL ONE, AND BOTH FAILURES ARE THE INTERESTING PART
+// ----------------------------------------------------------------------
+// **A Nashorn adapter cannot be a SecurityManager.** `Java.extend(java.lang.SecurityManager)` with
+// a no-op `checkPermission` installs cleanly and then dies on the first check with
+// `ClassCircularityError: java/lang/invoke/MethodHandle`: an adapter dispatch needs MethodHandle,
+// loading MethodHandle needs a permission check, and the check needs the adapter. Warming every
+// override before installing does fix it -- measured -- but it fixes the wrong problem, because
+// **an adapter puts a JS call on every permission check the JVM makes, from every thread.** Every
+// `System.getProperty`, every `setAccessible`, every class load, concurrently on the EDT and the
+// command thread. That is a re-entrancy hazard in Nashorn and a per-row cost nobody can bound.
+//
+// So the recorder is a **real Java class, compiled at run time by javassist**, which is on Fiji's
+// own classpath because `ij1-patcher` uses it in every launch. `checkPermission` is an empty
+// method, so no policy is consulted and nothing is denied; `checkWrite` and `checkDelete` append
+// one line to a static `Vector`. Nothing on the hot path is JS.
+//
+// FOUR THINGS MEASURED ON RUNG 3 BEFORE THIS COST A LAUNCH
+// -------------------------------------------------------
+//   * `checkWrite` reports the destination for a stream, and `mkdir`, `renameTo` and `delete` all
+//     surface too -- a rename as a write on **both** paths plus a delete on the old one.
+//   * `Thread.currentThread().getName()` inside the check is the attribution. `runCommand` names
+//     the command's thread `Run$_cef` and `main` is blocked in `th.join` for the whole of it, so a
+//     write on `main` during the armed window would be a finding about the harness.
+//   * **The manager is geometrically transparent.** Under a SecurityManager AWT adds a warning
+//     banner to any window whose caller lacks `AWTPermission("showWindowWithoutWarningBanner")`,
+//     and a banner would move every geometry cell in this repo. With `checkPermission` empty,
+//     `checkTopLevelWindow` returns true, `getWarningString()` stays null, and a shown `Frame`
+//     measured the same bounds, the same insets and the same child bounds either way. The control
+//     is repeated here against ij1's own main window, in the env table.
+//   * **A relative path arrives unresolved.** `new FileOutputStream("x.txt")` reports `x.txt`, not
+//     `<cwd>/x.txt` -- which is exactly the shape #174's `null` directory produces, so
+//     `<relative>` is its own bucket rather than something to resolve away.
+//
+// AND THE REDACTION IS TIGHTER HERE THAN ANYWHERE ELSE IN THIS FILE, ON PURPOSE
+// ----------------------------------------------------------------------------
+// `path()` collapses a `<home>` subpath to its root because a leaf under a person's home says
+// everything (see its own header). A write census cannot use `path()` and then classify, because
+// the classification is exactly what the collapse destroys -- so it classifies **first**, against
+// the roots ij1 itself names, and only then decides whether the leaf may be spelled. Under
+// `<fiji>`, `<samples>`, `<plugins>`, `<macros>`, `<luts>`, `<prefs>`, `<temp>`, `<repo>`,
+// `<tmp>`, `<harness>` and `<relative>` it may; under `<home>`, `<downloads>`, `<image>`, `<file>`
+// and `<elsewhere>` the row gets a count and no name. `<image>` and `<file>` are
+// `OpenDialog`'s remembered directories, which is the last thing this person opened.
+var WRITES_ENV = System.getenv("PYFIJI_CEF_WRITES");
+if (WRITES_ENV !== null && String(WRITES_ENV).length > 0
+        && String(WRITES_ENV) !== "0" && String(WRITES_ENV) !== "1")
+    throw new java.lang.RuntimeException("PYFIJI_CEF_WRITES is '" + WRITES_ENV +
+        "'; it must be '0' or '1'. An unrecognised value must not read as off, because the " +
+        "census it silences is the only thing that would have said so.");
+var WRITES = (WRITES_ENV !== null && String(WRITES_ENV) === "1");
+// Spelled out, not composed: `tools/session_witness.py` attributes a committed table to an
+// instrument by scanning for the table's name, and a composed one is invisible to it.
+var WRITES_TSV = OUT + "/write-census.tsv";
+var SAMPLES_TSV = OUT + "/samples-cache.tsv";
+
 var WATCHDOG_MS = 3300000;              // 55 min; a halt here is survivable, see resume
 var CMD_TIMEOUT_MS = 300000;            // 5 min per command: `Cache Sample Images ` downloads
                                        // all 36 samples, so a generous ceiling is cheaper
@@ -1081,6 +1163,253 @@ function filesStr() {
     }
     return out.join(";");
 }
+// ---------------------------------------------------------------- #176: the write recorder
+// ij1's own answer to "where can a file go", which is what makes the root set a reading of
+// `IJ.java:1865-1913` rather than a list somebody thought of. Four of the keys can answer null
+// (`current`, `default`, `image`, `file` all come from an `OpenDialog` static or the current
+// image's `FileInfo`), and a null root is recorded as such rather than skipped: an absent root is
+// a place a write could not have been classified into.
+var DIR_KEYS = ["imagej", "startup", "plugins", "macros", "luts", "preferences", "home",
+                "downloads", "temp", "cwd", "current", "default", "image", "file"];
+var REC = null;                 // the generated java.lang.SecurityManager subclass
+var RECLOG = null;              // its static Vector
+var RECARMED = null;            // its static `armed` field
+var ROOTS = [];                 // [label, prefix, namesMayBeSpelled], longest prefix first
+var recEvents = 0;              // events over the whole launch, armed windows only
+var recRows = 0;
+var writesw = null;
+var samplesw = null;
+
+function slash(s) {
+    return String(s).replace(/\\/g, "/");
+}
+
+// A ROOT GIVEN RELATIVELY IS A PREFIX NOTHING ABSOLUTE MATCHES, and the first launch of this
+// census proved it: `--run-dir build/wc176` made `W` the relative string `build/wc176/cef/w`, so
+// the rows that open the `path=` option matched it and `ij.plugin.BatchMeasure` -- which resolves
+// its directory before touching it -- landed in `<repo>` with the working directory as its leaf.
+// Same bytes, two buckets. So every root is absolutised here and every recorded path is resolved
+// before it is bucketed. The relative *form* is not thrown away: it is counted in its own column,
+// because a bare filename with no directory is #174's `null`-directory shape and the only place it
+// shows up is in how the JVM reported it.
+function absolutise(p) {
+    try { return slash(new File(String(p)).getAbsolutePath()); } catch (e) { return slash(p); }
+}
+
+function isRelative(p) {
+    return !/^([A-Za-z]:|\/\/|\/)/.test(slash(p));
+}
+
+// Longest prefix first, so `<fiji>/samples` beats `<fiji>` and `<prefs>` beats `<home>`. The three
+// harness roots go in front of the derived ones because `W` is inside `OUT` is inside `REPO`, and
+// all three are inside nothing ij1 names.
+function derivedRoots() {
+    var out = [];
+    function add(label, dir, namesOk) {
+        if (dir === null || dir === undefined) return;
+        var d = absolutise(dir).replace(/\/+$/, "");
+        if (d.length < 3) return;
+        for (var i = 0; i < out.length; i++) if (out[i][1] === d) return;
+        out.push([label, d, namesOk]);
+    }
+    add("<tmp>", W, true);
+    add("<harness>", OUT, true);
+    add("<repo>", REPO, true);
+    var ij1 = {};
+    for (var k = 0; k < DIR_KEYS.length; k++) {
+        var got = null;
+        try { got = IJ.getDirectory(DIR_KEYS[k]); } catch (e) { got = null; }
+        ij1[DIR_KEYS[k]] = (got === null) ? null : slash(got).replace(/\/+$/, "");
+    }
+    if (ij1["imagej"] !== null) add("<samples>", ij1["imagej"] + "/samples", true);
+    add("<plugins>", ij1["plugins"], true);
+    add("<macros>", ij1["macros"], true);
+    add("<luts>", ij1["luts"], true);
+    add("<prefs>", ij1["preferences"], true);
+    add("<downloads>", ij1["downloads"], false);
+    add("<image>", ij1["image"], false);
+    add("<file>", ij1["file"], false);
+    add("<current>", ij1["current"], false);
+    add("<default>", ij1["default"], false);
+    add("<fiji>", ij1["imagej"], true);
+    add("<fiji>", ij1["startup"], true);
+    add("<temp>", ij1["temp"], true);
+    add("<cwd>", ij1["cwd"], true);
+    add("<home>", ij1["home"], false);
+    out.sort(function (x, y) { return y[1].length - x[1].length; });
+    ROOTS = out;
+    return out;
+}
+
+// The class is built from source rather than assembled, so what it does is legible in this file.
+// `checkRead` is overridden to an empty method as well as `checkPermission`: it is the check the
+// class loader makes on every jar entry, and leaving it to the default would route thousands of
+// calls per row through `checkPermission` for nothing.
+function installWriteRecorder() {
+    var ClassPool = Java.type("javassist.ClassPool");
+    var CtField = Java.type("javassist.CtField");
+    var CtNewMethod = Java.type("javassist.CtNewMethod");
+    var pool = ClassPool.getDefault();
+    var cc = pool.makeClass("PyFijiWriteRecorder", pool.get("java.lang.SecurityManager"));
+    cc.addField(CtField.make("public static final java.util.Vector LOG = new java.util.Vector();",
+                             cc));
+    cc.addField(CtField.make("public static volatile boolean armed = false;", cc));
+    var METHODS = [
+        "public void checkPermission(java.security.Permission p) { }",
+        "public void checkPermission(java.security.Permission p, Object c) { }",
+        "public void checkRead(String f) { }",
+        "public void checkRead(String f, Object c) { }",
+        // `checkWrite` is the permission gate, not the write: `java.io.File.canWrite()` goes
+        // through it and so do `createTempFile`, `setWritable` and `setReadOnly`. So the caller is
+        // recorded beside the path, because it is what separates a stream opened for writing from
+        // java.io.File being asked a question. Measured on rung 3: a `FileOutputStream` names
+        // itself, `Files.write` names `sun.nio.fs.WindowsChannelFactory`, a `RandomAccessFile`
+        // opened `"rw"` names itself and one opened `"r"` **produces no event at all** -- which
+        // is `AVI_Reader`'s arm ruling arriving as a measurement instead of a reading.
+        "public String via() { Class[] cx = getClassContext();" +
+        " for (int i = 0; i < cx.length; i++) {" +
+        "   String n = cx[i].getName();" +
+        '   if (!n.equals("PyFijiWriteRecorder")) return n; }' +
+        ' return "?"; }',
+        'public void checkWrite(String f) { if (armed) LOG.addElement("w\\t" + ' +
+        'Thread.currentThread().getName() + "\\t" + via() + "\\t" + f); }',
+        'public void checkDelete(String f) { if (armed) LOG.addElement("d\\t" + ' +
+        'Thread.currentThread().getName() + "\\t" + via() + "\\t" + f); }'
+    ];
+    for (var i = 0; i < METHODS.length; i++) cc.addMethod(CtNewMethod.make(METHODS[i], cc));
+    var K = cc.toClass();
+    RECLOG = K.getField("LOG").get(null);
+    RECARMED = K.getField("armed");
+    REC = K.newInstance();
+    System.setSecurityManager(REC);
+    return String(K.getName()) + " extends " + String(K.getSuperclass().getName()) +
+           ", " + METHODS.length + " methods, javassist " +
+           String(Java.type("javassist.CtClass").version);
+}
+
+// The same control as rung 3's, run against ij1's own main window so it costs no new window: if
+// AWT had decided a banner were owed, `getWarningString()` would answer and the bounds would move.
+function windowControl() {
+    try {
+        var ij = IJ.getInstance();
+        if (ij === null) return "no ImageJ instance";
+        var b = ij.getBounds(), i = ij.getInsets();
+        var warn = ij.getWarningString();
+        return b.x + "," + b.y + "," + b.width + "x" + b.height + " insets " +
+               i.top + "," + i.left + "," + i.bottom + "," + i.right +
+               " warningString=" + (warn === null ? "null" : String(warn));
+    } catch (e) { return "ERR:" + excMsg(e); }
+}
+
+function armWrites() {
+    if (!WRITES || RECARMED === null) return;
+    RECLOG.clear();
+    RECARMED.setBoolean(null, true);
+}
+
+// A basename may be spelled only where the bucket allows it, and only after the characters this
+// table uses as separators are gone. Not `path()`: see the block at the top of the file.
+function safeName(name) {
+    return String(name).replace(/[^A-Za-z0-9._+-]+/g, "_");
+}
+
+function bucketOf(p) {
+    var rel = isRelative(p);
+    var t = rel ? absolutise(p) : slash(p);
+    for (var i = 0; i < ROOTS.length; i++) {
+        var pre = ROOTS[i][1];
+        if (t === pre || t.indexOf(pre + "/") === 0)
+            return { bucket: ROOTS[i][0], namesOk: ROOTS[i][2], rel: rel,
+                     leaf: t.substring(Math.min(t.length, pre.length + 1)) };
+    }
+    return { bucket: "<elsewhere>", namesOk: false, rel: rel, leaf: "" };
+}
+
+// One row's writes, bucketed. `<tmp>` is the watched directory, so it is counted and then dropped
+// from the destinations string: what this census is for is everything that is NOT `files`.
+function tally(map, key) { map[key] = (map[key] === undefined ? 0 : map[key]) + 1; }
+
+function tallied(map) {
+    var keys = Object.keys(map).sort();
+    if (keys.length === 0) return "-";
+    var out = [];
+    for (var i = 0; i < keys.length; i++) out.push(keys[i] + "=" + map[keys[i]]);
+    return out.join(";");
+}
+
+function drainWrites() {
+    if (!WRITES || RECARMED === null)
+        return { events: 0, inside: 0, outside: 0, rel: 0, threads: "-", via: "-", dest: "-" };
+    RECARMED.setBoolean(null, false);
+    var n = RECLOG.size();
+    var inside = 0, outside = 0, rel = 0;
+    var threads = {}, vias = {}, byBucket = {};
+    for (var i = 0; i < n; i++) {
+        var parts = String(RECLOG.get(i)).split("\t");
+        if (parts.length < 4) continue;
+        threads[parts[1]] = true;
+        var b = bucketOf(parts[3]);
+        if (b.rel) rel++;
+        if (b.bucket === "<tmp>") { inside++; continue; }
+        outside++;
+        tally(vias, parts[2]);
+        if (byBucket[b.bucket] === undefined) byBucket[b.bucket] = { n: 0, names: {} };
+        byBucket[b.bucket].n++;
+        if (b.namesOk && b.leaf.length > 0) byBucket[b.bucket].names[safeName(b.leaf)] = true;
+    }
+    RECLOG.clear();
+    recEvents += n;
+    var keys = Object.keys(byBucket).sort();
+    var out = [];
+    for (var k = 0; k < keys.length; k++) {
+        var names = Object.keys(byBucket[keys[k]].names).sort();
+        var shown = names.length > 6
+            ? names.slice(0, 6).join(",") + ",+" + (names.length - 6)
+            : names.join(",");
+        out.push(keys[k] + "=" + byBucket[keys[k]].n + (shown.length > 0 ? ":" + shown : ""));
+    }
+    var tn = Object.keys(threads).sort();
+    return { events: n, inside: inside, outside: outside, rel: rel,
+             threads: tn.length === 0 ? "-" : tn.join(","),
+             via: tallied(vias),
+             dest: out.length === 0 ? "-" : out.join(";") };
+}
+
+// The instrument #176 asks for by name: per-file name, length and digest of the sample cache, plus
+// the list `cacheSampleImages` iterates. Three snapshots -- before the walk, straight after the
+// row, and at the end -- so an unchanged pair either side of the row would say the write is
+// idempotent and a changed pair says exactly which file moved.
+function samplesRow(when) {
+    if (!WRITES || samplesw === null) return;
+    var dir = null;
+    try { dir = String(IJ.getDirectory("imagej")) + "samples"; } catch (e) { dir = null; }
+    var names = "-", listed = "-", total = 0, count = 0;
+    if (dir !== null) {
+        var fs = new File(dir).listFiles();
+        if (fs !== null) {
+            var got = [];
+            for (var i = 0; i < fs.length; i++) got.push(String(fs[i].getName()));
+            got.sort();
+            var out = [];
+            for (var j = 0; j < got.length; j++) {
+                var f = new File(dir, got[j]);
+                total += f.length();
+                count++;
+                out.push(safeName(got[j]) + ":" + f.length() + ":" + dfile(f));
+            }
+            names = out.length === 0 ? "-" : out.join(";");
+        }
+    }
+    try {
+        var got2 = Java.type("ij.plugin.URLOpener").getSampleImageNames();
+        var l = [];
+        for (var q = 0; q < got2.length; q++) l.push(safeName(String(got2[q])));
+        listed = l.length === 0 ? "-" : l.join(";");
+    } catch (e) { listed = "ERR:" + excMsg(e); }
+    samplesw.write(tsv([when, count, total, listed, names]) + "\n");
+    samplesw.flush();
+}
+
 function titlesStr() {
     var ids = WindowManager.getIDList();
     if (ids === null) return "none";
@@ -1858,10 +2187,15 @@ function measure(label, which, options) {
     var pre = reset(which);
     dialogs.clear();
     var before = snapshot();
+    // The armed window is the command plus its settle, so a write the EDT makes on the command's
+    // behalf is inside it and one the reset makes is not. `main` is blocked in `th.join` for the
+    // whole of it, which is what makes the thread column an attribution rather than a decoration.
+    armWrites();
     var res = runCommand(label, options);
     drainEdt();
     try { Thread.sleep(SETTLE_MS); } catch (e) {}
     drainEdt();
+    var wr = drainWrites();
 
     var extras = {};
     var exc = exceptionWindow();
@@ -1880,6 +2214,7 @@ function measure(label, which, options) {
     m.outcome = res.outcome;
     m.ms = res.ms;
     m.alive = res.alive;
+    m.writes = wr;
     return m;
 }
 
@@ -2583,6 +2918,77 @@ env("every pass in this table is its row's first invocation in this JVM",
     "count rather than of the specimens");
 say("sweep: specimen " + SPECIMEN + ", one pass per row, writing " + TSV);
 
+// ---------------------------------------------------------------- #176: arm the census
+// After the sweep's own env rows and before the controls, so the `<no command>` control is the
+// first thing the recorder sees: whatever the *precondition* writes is then a measured baseline
+// rather than something to subtract by argument.
+//
+// NOT RESUMABLE, and that is stated rather than worked around. The census table is opened in
+// truncate mode while `TSV` is opened in append, so a halted launch that resumes gets its
+// remaining rows' writes and not the earlier ones. A partial census whose header says nothing
+// about being partial is the failure this whole map keeps finding, so `--check` holds this table
+// to covering every row of the reference and a resumed launch has to be re-run from clean.
+var WRITES_HEADER = ["label", "paths", "klass", "arg", "outcome", "events", "inside_w",
+                     "outside_w", "relative", "threads", "via", "destinations"];
+if (WRITES) {
+    env("PYFIJI_CEF_WRITES", "1 -- a javassist-compiled SecurityManager records every " +
+        "checkWrite and checkDelete of the armed window, per row, bucketed by the roots " +
+        "IJ.getDirectory names. This launch's command-effects table is therefore a THIRD run " +
+        "of #185's design and is the transparency control: compare it against the committed " +
+        "half with tools/cell_reproducibility.py, whose census says 18 of 424 rows do not " +
+        "reproduce without any manager at all.");
+    env("the manager, before installing", windowControl());
+    try {
+        env("the recorder", installWriteRecorder());
+    } catch (e) {
+        env("the recorder", "FAILED: " + trace(e));
+        throw e;                        // a census that silently did not install is the one
+    }                                   // thing worse than no census
+    env("the manager, after installing", windowControl() +
+        "  -- identical to the line above, or AWT has added a warning banner and every " +
+        "geometry reference in this repo is measuring a different window");
+    var rts = derivedRoots();
+    var shown = [];
+    for (var ri = 0; ri < rts.length; ri++)
+        shown.push(rts[ri][0] + (rts[ri][2] ? "" : "*") + "=" + path(rts[ri][1]));
+    env("the roots, derived from IJ.getDirectory's fourteen keys", shown.join(" ") +
+        "  -- longest prefix first; a `*` marks a root whose leaf names are NOT spelled in the " +
+        "table, because they are this person's rather than ij1's");
+    var missing = [];
+    for (var mk = 0; mk < DIR_KEYS.length; mk++) {
+        var probe = null;
+        try { probe = IJ.getDirectory(DIR_KEYS[mk]); } catch (e) { probe = null; }
+        if (probe === null) missing.push(DIR_KEYS[mk]);
+    }
+    env("IJ.getDirectory keys that answered null", missing.length === 0 ? "none" :
+        missing.join(",") + " (" + missing.length + " of " + DIR_KEYS.length + ") -- a write " +
+        "into one of these is classified by the next root that contains it. The count is " +
+        "computed rather than spelled: #176's first launch expected four and got one, and the " +
+        "draft's `all four` reached a committed table before it was noticed.");
+    writesw = new OutputStreamWriter(new FileOutputStream(WRITES_TSV), "UTF-8");
+    writesw.write(tsv(WRITES_HEADER) + "\n");
+    writesw.flush();
+    samplesw = new OutputStreamWriter(new FileOutputStream(SAMPLES_TSV), "UTF-8");
+    samplesw.write(tsv(["when", "files", "bytes", "listed", "cache"]) + "\n");
+    samplesw.flush();
+    samplesRow("before");
+    say("write census armed: " + rts.length + " roots");
+}
+
+function writeCensusRow(label, row, outcome, wr) {
+    if (!WRITES || writesw === null) return;
+    var w = (wr === undefined || wr === null)
+          ? { events: 0, inside: 0, outside: 0, rel: 0, threads: "-", via: "-", dest: "-" } : wr;
+    writesw.write(tsv([label,
+                       row === null ? "-" : row.paths.join(" | "),
+                       row === null ? "-" : row.klass,
+                       row === null ? "-" : row.arg,
+                       outcome, w.events, w.inside, w.outside, w.rel,
+                       w.threads, w.via, w.dest]) + "\n");
+    writesw.flush();
+    recRows++;
+}
+
 // Two controls, and each launch runs each of them ONCE -- so the joined row is still one
 // control measured on two specimens, and its two halves now come from two JVMs. That makes it
 // the cheapest check in the reference that the two launches agree about the precondition,
@@ -2604,6 +3010,7 @@ for (var c = 0; c < CONTROLS.length; c++) {
     var cm = measureControl(SPECIMEN, CONTROLS[c][1]);
     writeRow([name, "-", "-", "-", "CONTROL",
               cm.pre, cm.ms, cm.obs, cm.changed.join(","), afterAll(cm), CONTROLS[c][2]]);
+    writeCensusRow(name, null, "CONTROL", cm.writes);
     say("control " + name + ": " + SPECIMEN + "=" + cm.obs);
 }
 
@@ -2624,6 +3031,7 @@ for (var r = 0; r < order.length; r++) {
         // `after_a`/`after_b` then come out `-` the way they always did, from `obs`.
         writeRow([label, row.paths.join(" | "), row.klass, row.arg, "NOT RUN",
                   "-", 0, "-", "", NO_SNAPSHOT, "excluded: " + why]);
+        writeCensusRow(label, row, "NOT RUN", null);
         say((r + 1) + "/" + order.length + "  " + label + "  NOT RUN (" + why + ")");
         ran++;
         continue;
@@ -2645,6 +3053,12 @@ for (var r = 0; r < order.length; r++) {
     writeRow([label, row.paths.join(" | "), row.klass, row.arg, oc,
               m1.pre, m1.ms, m1.obs, m1.changed.join(","), afterAll(m1),
               ni ? "effect outside the JVM: recorded, but the instrument cannot see all of it" : ""]);
+    writeCensusRow(label, row, oc, m1.writes);
+    // Keyed on class and argument rather than on the label, for `noInstrument`'s reason: the
+    // labels are generic and a set matched by label is a set that silently grows. This is the
+    // one row #176 exists for, so its cache is read straight after it rather than at the end,
+    // where 380 more rows would sit between the write and the reading of it.
+    if (WRITES && row.klass === "ij.plugin.URLOpener" && row.arg === "cache") samplesRow("after");
     ran++;
     say((r + 1) + "/" + order.length + "  " + label + "  " + oc + "  " + m1.ms + " ms");
 
@@ -2658,6 +3072,24 @@ for (var r = 0; r < order.length; r++) {
     }
 }
 
+if (WRITES) {
+    samplesRow("end");
+    env("write census rows", recRows + " of " + (order.length + CONTROLS.length) +
+        " (" + order.length + " labels plus " + CONTROLS.length + " controls)");
+    env("write and delete events recorded", recEvents +
+        " over the armed windows only -- the reset's own preference writes are outside them");
+    env("checkWrite is the permission gate and not the write",
+        "java.io.File.canWrite() goes through it, and so do createTempFile, setWritable and " +
+        "setReadOnly -- so the `via` column carries the first stack frame outside the recorder. " +
+        "A java.io.FileOutputStream, a java.io.RandomAccessFile opened `rw` or a sun.nio.fs.* " +
+        "frame is bytes going to disk; a bare java.io.File frame is that class being asked a " +
+        "question OR told to mkdir/delete/rename, and nothing here separates those two.");
+    env("what the census cannot see", "a write by native code or by a child process, because " +
+        "neither goes through java.io; a write whose destination this launch's roots do not " +
+        "contain lands in <elsewhere> with a count and no name; and a row that writes only " +
+        "SOMETIMES reads here as a row that does not, exactly as tools/cell_reproducibility.py " +
+        "says about every other cell of this table.");
+}
 env("window-cascade statics reset per row",
     resetWindowCascade() ? "yes (ImageWindow xbase/count/xloc/yloc)" : "NO - reflection failed");
 env("preference keys dropped from the dump",
@@ -2747,9 +3179,11 @@ function measureControl(which, label) {
     var pre = reset(which);
     dialogs.clear();
     var before = snapshot();
+    armWrites();
     drainEdt();
     try { Thread.sleep(SETTLE_MS); } catch (e) {}
     drainEdt();
+    var wr = drainWrites();
     var extras = {};
     var dlg = dialogsSeen();
     if (dlg.length > 0) extras["dlg"] = dlg;
@@ -2758,6 +3192,7 @@ function measureControl(which, label) {
     m.outcome = "CONTROL";
     m.ms = 0;
     m.alive = false;
+    m.writes = wr;
     return m;
 }
 
@@ -2790,5 +3225,11 @@ if (SPECIMEN !== null) {
 }
 
 tsvw.close();
+if (writesw !== null) { try { writesw.close(); } catch (e) {} }
+if (samplesw !== null) { try { samplesw.close(); } catch (e) {} }
+// Removed before the halt rather than left to the process exit, so that anything the shutdown
+// path does -- a Fiji shutdown hook, a jar the updater holds open -- runs the way it does on
+// every other launch. `halt(0)` would be permitted either way; that is not the reason.
+if (REC !== null) { try { System.setSecurityManager(null); } catch (e) {} }
 logw.close();
 Runtime.getRuntime().halt(halted ? 4 : 0);

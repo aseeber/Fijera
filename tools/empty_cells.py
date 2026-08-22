@@ -113,7 +113,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "d0d2ecb7cb8734eb64cf833382b886773ca9c6df9ce8993b8f333906a00c0f29"
+DIGEST = "fbdb1b51b0e6e24ce1afe327a32b7a84933d0d79decb8e05c5a0dca126ed73cc"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -201,15 +201,34 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "instrument gap",
         "outside the JVM",
         "URLOpener.java:28-29,152-183 (dir at :156, write at :169-175); PluginInstaller.java:169-186",
-        "#156 — this row must join the NO INSTRUMENT population the reference published as 12: "
-        "instrument the sample cache (per-file name, length and digest of "
-        "IJ.getDirectory(\"imagej\")+\"samples\" before and after, plus the getSampleImageNames() list at "
-        ":185-204) and re-drive. Until that exists the OK/`-` cell overstates what was seen...",
+        "ANSWERED BY #176, AND THE FIFTH DOOR TURNED OUT TO BE GREPPABLE. The instrument asked "
+        "for here is built and committed. `docs/wayfinder/samples-cache.tsv` carries the per-file "
+        "name, length and digest of IJ.getDirectory(\"imagej\")+\"samples\" three times -- before "
+        "the walk, straight after this row, and at the end -- beside getSampleImageNames()'s own "
+        "list at :185-204; `docs/wayfinder/write-census.tsv` records this row making 36 writes "
+        "into <samples> on the command thread, measured by a SecurityManager whose "
+        "checkWrite(String) is handed the destination. THE CELL STAYS EMPTY ON PURPOSE and that "
+        "is the correction to this discharge: the reading is a second table rather than a key, "
+        "because a `samples` term would tier all 424 rows on the state of the install. "
+        "Three things the discharge did not ask for. (1) THE ROW IS NOT ALONE: `AVI... ` writes "
+        "51 times into java.io.tmpdir through javax.imageio, which no scan over ij1 can see, and "
+        "`Measure...` reaches java.io.File.canWrite outside W through the DirectoryChooser its "
+        "first line opens, without writing a byte. (2) A checkWrite COUNT IS A COUNT OF GATES: "
+        "canWrite, createTempFile, setWritable and setReadOnly all go through it, so the "
+        "recorder names its own caller out of getClassContext() and the split is `via`. (3) THE "
+        "DOOR HAS A STATIC QUERY AFTER ALL -- a class holding a writer AND one of "
+        "IJ.getDirectory's fourteen literal keys, 14 classes over 352 files, 45 candidate rows "
+        "narrowing to this one. tools/write_census.py --check owns all of it; "
+        "docs/wayfinder/the-fifth-door.md is the record.",
         "cacheSampleImages downloads every File>Open Samples entry and writes each one under "
-        "IJ.getDirectory(\"imagej\")+\"samples\" (:156, :173-175) — 5870 ms and 5270 ms of real network "
-        "and disk work. `files` is the only key that could have shown it and it lists just the "
-        "harness's working directory W, not the Fiji install; the per-image counter goes to the "
-        "status bar (:167) and the byte counter to the progress bar...",
+        "IJ.getDirectory(\"imagej\")+\"samples\" (:156, :173-175) -- several seconds of real "
+        "network and disk work, and the two figures this sentence used to name were the "
+        "pre-#185 ones, so read `ms` off the reference instead. `files` is the only key that "
+        "could have shown it and it lists just the harness's working directory W, not the Fiji "
+        "install; the per-image counter goes to the status bar (:167) and the byte counter to "
+        "the progress bar. [MEASURED BY #176: 36 files, 66,067,704 bytes, and the write is "
+        "IDEMPOTENT -- every digest agrees before and after -- into a directory neither "
+        "Fiji manifest tracks, which is what licenses driving the row at all.]",
     ),   # URLOpener cache
     "Text Window": (
         "instrument gap",
