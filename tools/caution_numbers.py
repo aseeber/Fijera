@@ -20,11 +20,11 @@ on**:
 
     **The eighty-sixth caution: ...        23 definitions, ordinals 69-91, lowercase
     **Ninety-third: ...                    62 definitions, ordinals 9-68 / 80-83 / 92-99
-    **One hundred and third: ...           28 definitions, ordinals 100-127, spaced not hyphenated
+    **One hundred and third: ...           29 definitions, ordinals 100-128, spaced not hyphenated
 
-That is 113 headings over 109 distinct ordinals, spanning 9 to 127.
+That is 114 headings over 110 distinct ordinals, spanning 9 to 128.
 
-A parser written to the ticket's letter reports 86 of the 113 definitions, spans 9 to 99, and cannot
+A parser written to the ticket's letter reports 86 of the 114 definitions, spans 9 to 99, and cannot
 see the hundredth caution onward — including the two written the week the ticket was read. **That
 is this note's own defect one turn further out**: a hand count goes stale, and so does a
 hand-written *spec* for the thing that replaces it. The ticket is not at fault for it; the third
@@ -306,13 +306,13 @@ CITED_GAPS = {26: 7, 27: 2, 39: 24, 40: 10, 41: 3}
 #: A historical figure is never pinned. *"#142 read 73 and #147 read 80"* names a session and a
 #: reading, and the past does not move.
 CLAIMS: dict[str, dict] = {
-    "definitions": {"value": 113, "of": lambda a: len(a.definitions),
-                    "in_prose": "86 of the 113 definitions",
+    "definitions": {"value": 114, "of": lambda a: len(a.definitions),
+                    "in_prose": "86 of the 114 definitions",
                    "says": "caution headings in CONTEXT.md"},
-    "distinct": {"value": 109, "of": lambda a: len(a.by_ordinal),
-                 "in_prose": "113 headings over 109 distinct ordinals",
+    "distinct": {"value": 110, "of": lambda a: len(a.by_ordinal),
+                 "in_prose": "114 headings over 110 distinct ordinals",
                    "says": "distinct ordinals they define"},
-    "highest": {"value": 127, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 127",
+    "highest": {"value": 128, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 128",
                    "says": "the highest ordinal defined"},
     "frame_the_caution": {"value": 23,
                           "of": lambda a: sum(1 for d in a.definitions if d.spelling.islower()),
@@ -324,9 +324,9 @@ CLAIMS: dict[str, dict] = {
                                        if not d.spelling.islower() and " " not in d.spelling),
                    "in_prose": "62 definitions, ordinals 9-68",
                    "says": "definitions in the bare capitalised `**Nth:` frame"},
-    "frame_spelled": {"value": 28,
+    "frame_spelled": {"value": 29,
                       "of": lambda a: sum(1 for d in a.definitions if " " in d.spelling),
-                      "in_prose": "28 definitions, ordinals 100-127",
+                      "in_prose": "29 definitions, ordinals 100-128",
                    "says": "definitions in the spaced `**One hundred and Nth:` frame"},
     "dangling": {"value": 46, "of": lambda a: sum(len(cs) for cs in a.unresolvable.values()),
                  "in_prose": "cited 46 times across 35 files",
