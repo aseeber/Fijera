@@ -1601,7 +1601,7 @@ Three habits, and the first one is nearly free.
 [#152](https://github.com/aseeber/PyFiji/issues/152) is what that costs: *"ij1 has ~40 `Roi`
 subclasses"* stood in **eight** files for a year. It has eleven. Nothing was red, because nothing
 here evaluates to 11 — the same asymmetry the claim audit above hits for refusals, applied to
-counts (`CONTEXT.md`'s eighty-second caution).
+counts (`CONTEXT.md`'s hundred-and-thirty-first caution).
 
 [`tools/class_census.py`](../../tools/class_census.py) closes it for the class hierarchy:
 

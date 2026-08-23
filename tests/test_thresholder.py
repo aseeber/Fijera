@@ -65,7 +65,7 @@ from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 ROWS = {r["label"]: r for r in cs.effects()}
 
 #: The three rows and the class each label names, which is not the class that does the work
-#: for the third of them — `CONTEXT.md`'s eighty-first caution.
+#: for the third of them — `CONTEXT.md`'s hundred-and-thirtieth caution.
 TRIO = (("Make Binary", thresholder.Thresholder, ""),
         ("Convert to Mask", thresholder.Thresholder, "mask"),
         ("Apply LUT", lut_applier.LutApplier, ""))

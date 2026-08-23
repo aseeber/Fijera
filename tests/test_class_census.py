@@ -3,9 +3,9 @@ https://github.com/aseeber/PyFiji/issues/152).
 
 `tools/class_census.py` exists because two of #152's six wrong claims are claims about **ij1**,
 and nothing inside this repository could ever have been red against them. `CONTEXT.md`'s
-eighty-second caution is the asymmetry: a claim about the fidelity target is not a claim about
-this repository. *"ij1 has ~40 `Roi` subclasses"* therefore stood in eight files for a year. It
-has eleven.
+hundred-and-thirty-first caution is the asymmetry: a claim about the fidelity target is not
+a claim about this repository. *"ij1 has ~40 `Roi` subclasses"* therefore stood in eight files
+for a year. It has eleven.
 
 WHAT THIS FILE IS FOR
 =====================

@@ -132,8 +132,8 @@ WHAT THIS TOOL DOES NOT DECIDE
 `get-options` and `macro-running` are published as families with their sites and **no
 ruling**, because each site is its own reading and there are 74 and 43 of them. Rows land in
 the `needs a reading` bucket rather than being folded into either verdict. A count that
-implies completeness it does not have is `CONTEXT.md`'s eighty-third caution, and this file is
-downstream of the ticket that wrote it.
+implies completeness it does not have is `CONTEXT.md`'s hundred-and-thirty-second caution,
+and this file is downstream of the ticket that wrote it.
 
 The reach of a site is decided per **statement** since #179, and what is left of the bound it
 used to carry is three sites — `structural_overlap()`, and every one of them is named in

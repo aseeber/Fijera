@@ -2662,7 +2662,7 @@ SIMPLE_COMMANDS_ROWS = (len(simple_commands.MENU_ROWS) + len(simple_commands.MEN
 #: term is a sum rather than one `len`. `thresholder` owns the two `Process ▸ Binary` labels and
 #: `lut_applier` owns the `Image ▸ Lookup Tables` one, because a module declares the rows whose
 #: label names *its* class; that the third then hands its work to the first is #146's finding
-#: and not a registration (`CONTEXT.md`'s eighty-first caution).
+#: and not a registration (`CONTEXT.md`'s hundred-and-thirtieth caution).
 #:
 #: Derived for `SIMPLE_COMMANDS_ROWS`' reason. All three go to `runs` and none to
 #: `NeedsMechanism`, so the same term appears in both assertions below — unlike

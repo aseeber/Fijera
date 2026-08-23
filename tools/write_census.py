@@ -407,7 +407,7 @@ CONTROL_AFTER = "the manager, after installing"
 #: list and it is pinned here; the harness now computes the count instead of spelling it, so a later
 #: launch's row will not carry the same sentence. Left rather than hand-corrected: a measured table
 #: is not edited, and a count in prose that outlived its measurement is this repo's own
-#: eighty-second-caution shape arriving in text I wrote.
+#: hundred-and-thirty-second-caution shape arriving in text I wrote.
 NULL_DIR_KEYS = ("image",)
 NULL_KEYS_ROW = "IJ.getDirectory keys that answered null"
 
