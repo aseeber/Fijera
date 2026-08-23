@@ -4659,3 +4659,52 @@ vendored floor the old assertion would have gone on passing.
 
 `docs/wayfinder/the-install-only-row.md` is the working and [ADR 0008](docs/adr/0008-command-layer.md)'s
 fourth declaration the ruling.
+
+**One hundred and twenty-eighth: where a claim carries its own subject, the scan is a check — and
+its precision is then the whole of the work.**
+[#152](https://github.com/aseeber/PyFiji/issues/152) closed the general case: a number written in
+prose about ij1 has no oracle in this repository, 710 disagreements over 132 comment blocks of
+which 2 were real, so *"do not write a count next to a value that can be read"* and no instrument.
+[#182](https://github.com/aseeber/PyFiji/issues/182) is the exception, and what makes it one is not
+that the claim is smaller. `add_plug_in_item(file, "Close", ...)  # :131` says **two things in one
+statement**, and the second decides the first: `Menus.java:131` either contains `"Close"` or it does
+not. Nothing is counted and nothing is read out of prose. So the test for whether a class of claim
+is checkable is not how precise it looks — it is whether the evidence is *inside* it.
+
+**Then the work is precision, and it is all of the work.** The rule above is one line; four gates
+around it are the tool, and every one of them was a measured false positive before it was a gate. A
+compound statement's citation spans its whole body, so reading the body's literals as the header's
+claim invented disagreements by the dozen. Java writes a char in single quotes and escapes its own
+backslash, so `replace("_", " ")` and `endsWith("\\")` both read as citing a silent line. An
+implicit concatenation is one literal and an f-string's pieces are none, so a transcription that
+wraps a long argument had its own line reported as empty. A nested function's statements belong to
+it and not to the function around it, or one citation gets two verdicts against two different
+files. The readings ran 307, then 145, then 102 as the
+four went in, and the last of them is the one worth carrying: **the
+anchor**, the `<Name>.java` a bare `:NNN` counts from, taken from the docstring's first paragraph
+rather than from anywhere in it. That gate did not remove a false positive — it *revealed* a real
+disagreement, because `url_opener.open_url_image` names `Opener.java` thirty lines into its
+docstring and every citation in it was being checked against the wrong file, where the wrong file's
+answers looked like agreement. **Imprecision fails in both directions, and the direction that hides
+a defect is the one you will not notice.**
+
+**A count of wrong claims is not a count of mistakes.** `Menus.addMenuBar` held 88 disagreements and
+**three** slips: the head is right, one line goes missing at the `Show Folder` loop, a second at the
+`IJ.isMacOSX()` branch, and everything downstream inherits the total — because a sequence maintained
+by counting forward from the previous comment cannot recover. So the 88 overstates the mistakes and
+*understates* the exposure: correcting them buys one right file and no defence, and the same drift
+re-forms the next time a row is inserted. The check is worth more than the corrections, which is
+why it is written first.
+
+**And correct a whole unit or none of it.** The oracle sees 13 more disagreements in six other
+files, and none of those functions is *only* the citations the oracle can see — the weaker
+name-based reading finds 50 functions and 113 citations that land elsewhere. A file corrected where
+the check can see and left alone where it cannot is worse than an untouched one, because a reader
+can no longer tell which convention a comment follows. So `line_citations.DRIFT_DEBT` names each
+function and pins its count, red when it grows and red when it falls, and the residue is
+[#217](https://github.com/aseeber/PyFiji/issues/217) rather than a partial pass. A named debt with a
+count on it is a different object from an unfinished job: the count is re-derived every run, so it
+cannot quietly stop being owed.
+
+`docs/wayfinder/the-drifting-citation.md` is the working, and
+`docs/agents/measuring.md`'s *Claims about ij1's shape* now carries the exception beside #152's rule.

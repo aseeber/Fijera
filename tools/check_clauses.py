@@ -40,12 +40,12 @@ of them cites -- `mutate37` and `mutate74` -- are already gone from disk.
 
 THE RATCHET, AND WHY IT IS A DEBT RATHER THAN A GATE
 ---------------------------------------------------
-307 of 390 clauses never fire today. An instrument that reports all 307 as failures is a to-do
+307 of 396 clauses never fire today. An instrument that reports all 307 as failures is a to-do
 list, and a permanently red instrument is one nobody runs -- which is the failure this tool exists
 to prevent. So `CLAUSE_DEBT` pins each tool's count and `check()` goes red only when a count
 **grows**: a new clause landed that no test can tell from deletion. A count that *falls* is a
 finding too, because an unread pin is how a debt stops being one. Read the live figures off the
-report rather than from this paragraph; four tools are at zero, and they are the four built on a
+report rather than from this paragraph; five tools are at zero, and they are the five built on a
 tagged `findings()` with a test per tag.
 
     python tools/check_clauses.py                    # the census
@@ -96,6 +96,7 @@ CLAUSE_DEBT = {
     "check_clauses": 0,
     "empty_cells": 7,
     "image_census": 40,
+    "line_citations": 0,
     "macro_fork": 12,
     "mechanism_reach": 30,
     "menu_census": 45,

@@ -567,8 +567,13 @@ def test_quit_is_the_last_row_of_the_file_menu_and_that_is_why_file_is_not_one_b
 
     source = (pathlib.Path(__file__).resolve().parent.parent
               / "src" / "pyfiji" / "ij1" / "menus.py").read_text(encoding="utf-8")
-    assert (source.index("install_plugins()                                                 # :262")
-            < source.index('add_plug_in_item(file, "Quit"'))
+    # The anchor is the call at `add_menu_bar`'s own indent and NOT its citation: this assertion
+    # used to name `# :262`, and [#182](https://github.com/aseeber/PyFiji/issues/182) moved every
+    # citation in the method. A test that pins a source ordering should not go red because the
+    # comment beside the line was corrected.
+    call = "\n    install_plugins()"
+    assert source.count(call) == 1
+    assert source.index(call) < source.index('add_plug_in_item(file, "Quit"')
     # **Fiji's own File menu does not end in `Quit`** — its legacy bridge appends
     # `Fix Funny Filenames` and `Make Screencast` after it (`generator=scijava`, #71's), and
     # `installJarPlugins` could append there too. So the claim is about the rows *ij1*

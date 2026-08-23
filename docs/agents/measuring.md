@@ -1641,6 +1641,43 @@ line `:117` while its sentence still said *"~40"*. No scanning, so no false posi
 cost is that a ninth site is unchecked until somebody adds a line.
 `docs/wayfinder/the-stale-count.md` is the working.
 
+### The exception, and it is a class of claim rather than a smaller one (#182)
+
+The paragraph above says there is no general check, and there is not. But
+[#182](https://github.com/aseeber/PyFiji/issues/182) found the class of claim about ij1 that
+**carries its own oracle**, and it is worth knowing the test for it:
+
+    add_plug_in_item(file, "Close", 'ij.plugin.Commands("close")', VK_W, False)   # :131
+
+That statement says two things at once, and the second decides the first: `Menus.java:131` either
+contains `"Close"` or it does not. Nothing is counted, nothing is read out of prose, and the answer
+is a substring test. So the test for whether a claim is checkable is not how precise it looks — it
+is whether the evidence sits **inside** the claim.
+
+    python tools/line_citations.py            # the census, per function
+    python tools/line_citations.py --check    # the ratchet
+    python tools/line_citations.py --shifts   # the weaker name oracle, as a histogram
+
+Read the populations off the report. Three things about it worth carrying forward:
+
+- **A count of wrong claims is not a count of mistakes.** `Menus.addMenuBar` held 88 disagreements
+  and three slips — the head right, one line lost at the `Show Folder` loop, a second at the
+  `IJ.isMacOSX()` branch — because a sequence maintained by counting forward from the previous
+  comment cannot recover. Corrections buy one right file; the check is what stops the drift
+  re-forming on the next inserted row, which is why #182 wrote it first.
+- **Precision is the whole of the work, and it fails in both directions.** Four gates around a
+  one-line rule, each of them a measured false positive first: own lines rather than the whole
+  compound statement, java's char quotes and its own escaping, an implicit concatenation as one
+  literal, and the anchor from the docstring's **first paragraph**. That last one *revealed* a
+  disagreement rather than removing one — `url_opener.open_url_image` names `Opener.java` thirty
+  lines into its docstring, so its citations were being checked against the wrong file, where the
+  wrong file's answers read as agreement.
+- **The weaker oracle is a report and never a gate.** Ask instead whether the cited line holds a
+  *call* the statement makes, and the population is several times larger and much looser — `get(`
+  and `add(` are everywhere, so one citation can land on a coincidence forty lines away. Read the
+  per-function histogram, not a row: a constant shift is a function transcribed against another
+  copy of the file, and 0-then-1-then-2 is somebody counting forward.
+
 ### A claim about *reachability* has an oracle, and it is the signature (#164)
 
 The section above is about counts. A **reachability** claim — *"every row of this class reaches this

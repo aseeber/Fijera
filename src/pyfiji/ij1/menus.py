@@ -4,7 +4,7 @@ For nine tickets this file opened with the word SCAFFOLDING and said of its own
 `MENUS` table *"do not cite this table as ij1 behaviour"* and *"porting the real
 mechanism is its own piece of work"*. That sentence was map #64's spine and this is
 the ticket it named: the menu bar is now **built**, by `add_menu_bar` below, out of
-`IJ_Props.txt` and the imperative rows of `Menus.addMenuBar` (`Menus.java:95-283`).
+`IJ_Props.txt` and the imperative rows of `Menus.addMenuBar` (`Menus.java:96-283`).
 Nothing here is a list of what somebody saw on screen.
 
 WHAT THE MECHANISM IS
@@ -1200,7 +1200,7 @@ def props_commands(name):
 
 
 def reset_menu_bar():
-    """`addMenuBar`'s opening block, `Menus.java:99-107`.
+    """`addMenuBar`'s opening block, `Menus.java:100-108`.
 
         nPlugins = nMacros = userPluginsIndex = 0;
         addSorted = installingJars = duplicateCommand = false;
@@ -1422,7 +1422,7 @@ def add_sub_menu(menu, name):
     call sites deciding it.
 
     **The line that does that is the `break`, not `if (count==1)`.** Mutation testing said
-    so: removing the `count==1` guard changes nothing, because the `break` at `:476-477`
+    so: removing the `count==1` guard changes nothing, because the `break` at `:477-478`
     fires before it on the missing-first-key path, and on every other path `Menu.add`
     *moves* rather than copies — so adding the submenu once per row leaves it exactly where
     adding it once did. The guard is defensive in ij1 too. Worth writing down because the
@@ -1432,20 +1432,20 @@ def add_sub_menu(menu, name):
     `name.replace('_', ' ')` is where three of the tree's trailing spaces come from; see
     `submenu_key`.
     """
-    submenu = Menu(name.replace("_", " "))                           # :470
-    key = submenu_key(name)                                          # :469-473
-    for count in range(1, 100):                                      # :474
+    submenu = Menu(name.replace("_", " "))                           # :471
+    key = submenu_key(name)                                          # :469-474
+    for count in range(1, 100):                                      # :475
         from pyfiji.ij1 import prefs
 
-        value = prefs.get_string(f"{key}{(count // 10) % 10}{count % 10}")   # :475
+        value = prefs.get_string(f"{key}{(count // 10) % 10}{count % 10}")   # :476
         if value is None:
-            break                                                    # :476-477
+            break                                                    # :477-478
         if count == 1:
-            menu.add(submenu)                                        # :478-479
+            menu.add(submenu)                                        # :479-480
         if value == "-":
-            submenu.add_separator()                                  # :480-481
+            submenu.add_separator()                                  # :481-482
         else:
-            add_plugin_item(submenu, value)                          # :483
+            add_plugin_item(submenu, value)                          # :484
     if name == "Lookup Tables":                                      # :486
         add_luts(submenu)
     return submenu
@@ -3133,19 +3133,19 @@ def add_plugins_menu():
 
 
 def add_menu_bar():
-    """`Menus.addMenuBar`, `Menus.java:95-283` — every row, in ij1's own order.
+    """`Menus.addMenuBar`, `Menus.java:96-283` — every row, in ij1's own order.
 
     Line for line, so the citations in the body are the whole documentation of *what* is
     here. What the docstring is for is the four things a reader cannot see from the lines.
 
     **The order is the point, and it is not the order of the screen.** `File`'s rows are
-    added at `:112`-`:137` and then `Quit` at `:266-267`, after every other menu and after
-    `installPlugins` — because the comment at `:265` says *"make sure Quit is the last
+    added at `:112`-`:137` and then `Quit` at `:264-265`, after every other menu and after
+    `installPlugins` — because the comment at `:263` says *"make sure Quit is the last
     item in the File menu"* and the plugins pass can append to `File ▸ Import` and
     `File ▸ Save As`. So a port that built the File menu in one block would put `Quit`
     above rows Fiji puts below it.
 
-    **`Analyze ▸ Histogram` is the one platform branch in the whole method** (`:222-227`):
+    **`Analyze ▸ Histogram` is the one platform branch in the whole method** (`:220-224`):
     on macOS the row is added with no accelerator and `Ctrl+H` is registered in the
     shortcut table by hand, everywhere else the row carries it. ADR 0001 pins the Windows
     branch, so `else` is transcribed and the Mac arm is a comment — the same rule
@@ -3163,7 +3163,7 @@ def add_menu_bar():
     every label `executer` knows and the menu does not — and because a test that
     compared `get_commands()` against the tree would otherwise call them a bug.
 
-    Returns the `MenuBar`. `mbar.setFont` (`:270`), `ij.setMenuBar` (`:271-273`) and the
+    Returns the `MenuBar`. `mbar.setFont` (`:269`), `ij.setMenuBar` (`:270-273`) and the
     `error`/`pluginError`/`jarError` accumulation (`:279-282`) are AWT and #69's; the font
     is applied by `ui/main_window` from `menu_font_size`.
     """
@@ -3173,7 +3173,7 @@ def add_menu_bar():
     from pyfiji.ij1 import ij
 
     global _menu_separators
-    reset_menu_bar()                                                 # :99-107
+    reset_menu_bar()                                                 # :100-108
     setup_plugins_and_macros_paths()                                 # :109
 
     file = get_menu("File")                                          # :110
@@ -3188,12 +3188,12 @@ def add_menu_bar():
                      'ij.plugin.URLOpener("cache")', 0, False)        # :116
     add_open_recent_sub_menu(file)                                   # :117
     get_menu("File>Import", True)                                    # :118
-    # `:119-122` — the one submenu `addMenuBar` builds with `new Menu` rather than
+    # `:119-121` — the one submenu `addMenuBar` builds with `new Menu` rather than
     # through `getMenu`, so it is **not** in the `menus` cache and no props family
     # backs it. Its seven rows are `SimpleCommands` at seven arguments.
     show_folder_menu = Menu("Show Folder")                           # :119
     file.add(show_folder_menu)                                       # :121
-    for label, arg in (("Image", "showdirImage"),                    # :123-129
+    for label, arg in (("Image", "showdirImage"),                    # :122-128
                        ("Plugins", "showdirPlugins"),
                        ("Macros", "showdirMacros"),
                        ("LUTs", "showdirLuts"),
@@ -3202,52 +3202,52 @@ def add_menu_bar():
                        ("Home", "showdirHome")):
         add_plug_in_item(show_folder_menu, label,
                          f'ij.plugin.SimpleCommands("{arg}")', 0, False)
-    file.add_separator()                                             # :130
+    file.add_separator()                                             # :129
     add_plug_in_item(file, "Close", 'ij.plugin.Commands("close")',
-                     VK_W, False)                                    # :131
+                     VK_W, False)                                    # :130
     add_plug_in_item(file, "Close All", 'ij.plugin.Commands("close-all")',
-                     VK_W, True)                                     # :132
+                     VK_W, True)                                     # :131
     add_plug_in_item(file, "Save", 'ij.plugin.Commands("save")',
-                     VK_S, False)                                    # :133
-    get_menu("File>Save As", True)                                   # :134
+                     VK_S, False)                                    # :132
+    get_menu("File>Save As", True)                                   # :133
     add_plug_in_item(file, "Revert", 'ij.plugin.Commands("revert")',
-                     VK_R, True)                                     # :135
-    file.add_separator()                                             # :136
+                     VK_R, True)                                     # :134
+    file.add_separator()                                             # :135
     add_plug_in_item(file, "Page Setup...",
-                     'ij.plugin.filter.Printer("setup")', 0, False)   # :137
+                     'ij.plugin.filter.Printer("setup")', 0, False)   # :136
     add_plug_in_item(file, "Print...", 'ij.plugin.filter.Printer("print")',
-                     VK_P, False)                                    # :138
+                     VK_P, False)                                    # :137
 
-    edit = get_menu("Edit")                                          # :140
+    edit = get_menu("Edit")                                          # :139
     add_plug_in_item(edit, "Undo", 'ij.plugin.Commands("undo")',
-                     VK_Z, False)                                    # :141
-    edit.add_separator()                                             # :142
-    add_plug_in_item(edit, "Cut", 'ij.plugin.Clipboard("cut")', VK_X, False)    # :143
-    add_plug_in_item(edit, "Copy", 'ij.plugin.Clipboard("copy")', VK_C, False)  # :144
+                     VK_Z, False)                                    # :140
+    edit.add_separator()                                             # :141
+    add_plug_in_item(edit, "Cut", 'ij.plugin.Clipboard("cut")', VK_X, False)    # :142
+    add_plug_in_item(edit, "Copy", 'ij.plugin.Clipboard("copy")', VK_C, False)  # :143
     add_plug_in_item(edit, "Copy to System", 'ij.plugin.Clipboard("scopy")',
-                     0, False)                                       # :145
+                     0, False)                                       # :144
     add_plug_in_item(edit, "Paste", 'ij.plugin.Clipboard("paste")',
-                     VK_V, False)                                    # :146
+                     VK_V, False)                                    # :145
     add_plug_in_item(edit, "Paste Control...", "ij.plugin.frame.PasteController",
-                     0, False)                                       # :147
-    edit.add_separator()                                             # :148
+                     0, False)                                       # :146
+    edit.add_separator()                                             # :147
     add_plug_in_item(edit, "Clear", 'ij.plugin.filter.Filler("clear")',
-                     0, False)                                       # :149
+                     0, False)                                       # :148
     add_plug_in_item(edit, "Clear Outside", 'ij.plugin.filter.Filler("outside")',
-                     0, False)                                       # :150
+                     0, False)                                       # :149
     add_plug_in_item(edit, "Fill", 'ij.plugin.filter.Filler("fill")',
-                     VK_F, False)                                    # :151
+                     VK_F, False)                                    # :150
     add_plug_in_item(edit, "Draw", 'ij.plugin.filter.Filler("draw")',
-                     VK_D, False)                                    # :152
+                     VK_D, False)                                    # :151
     add_plug_in_item(edit, "Invert", 'ij.plugin.filter.Filters("invert")',
-                     VK_I, True)                                     # :153
-    edit.add_separator()                                             # :154
-    get_menu("Edit>Selection", True)                                 # :155
-    get_menu("Edit>Options", True)                                   # :156
+                     VK_I, True)                                     # :152
+    edit.add_separator()                                             # :153
+    get_menu("Edit>Selection", True)                                 # :154
+    get_menu("Edit>Options", True)                                   # :155
 
-    image = get_menu("Image")                                        # :158
-    image_type = get_menu("Image>Type")                              # :159
-    # `:160-164` and `:166-169` assign **nine named fields** — `gray8Item` through
+    image = get_menu("Image")                                        # :157
+    image_type = get_menu("Image>Type")                              # :158
+    # `:159-163` and `:165-168` assign **nine named fields** — `gray8Item` through
     # `HSB32Item` — and `updateMenus` (`:1234-1290`) is the only reader: it clears all
     # nine and sets one from the current image's type. `_type_items` is those fields, and
     # keeping them is what stops the *tenth* checkbox from being caught up in it. #70's
@@ -3256,61 +3256,61 @@ def add_menu_bar():
     # and be accidentally right.
     for label in ("8-bit", "16-bit", "32-bit", "8-bit Color", "RGB Color"):
         _type_items[label] = add_checkbox_item(
-            image_type, label, f'ij.plugin.Converter("{label}")')      # :160-164
-    # `:165` — `imageType.add(new MenuItem("-"))`, not `addSeparator()`. The tenth row
+            image_type, label, f'ij.plugin.Converter("{label}")')      # :159-163
+    # `:164` — `imageType.add(new MenuItem("-"))`, not `addSeparator()`. The tenth row
     # of `Image ▸ Type`, and #22's finding: the inventory counts nine checkboxes as ten
     # and so loses it, which made this submenu 240 px against Fiji's 269.
-    image_type.add(MenuItem("-"))                                    # :165
+    image_type.add(MenuItem("-"))                                    # :164
     for label in ("RGB Stack", "HSB Stack", "HSB (32-bit)", "Lab Stack"):
         _type_items[label] = add_checkbox_item(
-            image_type, label, f'ij.plugin.Converter("{label}")')      # :166-169
-    image.add(image_type)                                            # :170
-    image.add_separator()                                            # :172
-    get_menu("Image>Adjust", True)                                    # :173
-    add_plug_in_item(image, "Show Info...", "ij.plugin.ImageInfo", VK_I, False)  # :174
+            image_type, label, f'ij.plugin.Converter("{label}")')      # :165-168
+    image.add(image_type)                                            # :169
+    image.add_separator()                                            # :171
+    get_menu("Image>Adjust", True)                                    # :172
+    add_plug_in_item(image, "Show Info...", "ij.plugin.ImageInfo", VK_I, False)  # :173
     add_plug_in_item(image, "Properties...",
-                     "ij.plugin.filter.ImageProperties", VK_P, True)  # :175
-    get_menu("Image>Color", True)                                     # :176
-    get_menu("Image>Stacks", True)                                    # :177
-    get_menu("Image>Stacks>Animation_", True)                         # :178
-    get_menu("Image>Stacks>Tools_", True)                             # :179
-    get_menu("Image>Hyperstacks", True)                               # :180
-    image.add_separator()                                             # :181
-    add_plug_in_item(image, "Crop", 'ij.plugin.Resizer("crop")', VK_X, True)    # :182
-    add_plug_in_item(image, "Duplicate...", "ij.plugin.Duplicator", VK_D, True)  # :183
+                     "ij.plugin.filter.ImageProperties", VK_P, True)  # :174
+    get_menu("Image>Color", True)                                     # :175
+    get_menu("Image>Stacks", True)                                    # :176
+    get_menu("Image>Stacks>Animation_", True)                         # :177
+    get_menu("Image>Stacks>Tools_", True)                             # :178
+    get_menu("Image>Hyperstacks", True)                               # :179
+    image.add_separator()                                             # :180
+    add_plug_in_item(image, "Crop", 'ij.plugin.Resizer("crop")', VK_X, True)    # :181
+    add_plug_in_item(image, "Duplicate...", "ij.plugin.Duplicator", VK_D, True)  # :182
     add_plug_in_item(image, "Rename...", 'ij.plugin.SimpleCommands("rename")',
-                     0, False)                                        # :184
-    add_plug_in_item(image, "Scale...", "ij.plugin.Scaler", VK_E, False)        # :185
-    get_menu("Image>Transform", True)                                 # :186
-    get_menu("Image>Zoom", True)                                      # :187
-    get_menu("Image>Overlay", True)                                   # :188
-    image.add_separator()                                             # :189
-    get_menu("Image>Lookup Tables", True)                             # :190
+                     0, False)                                        # :183
+    add_plug_in_item(image, "Scale...", "ij.plugin.Scaler", VK_E, False)        # :184
+    get_menu("Image>Transform", True)                                 # :185
+    get_menu("Image>Zoom", True)                                      # :186
+    get_menu("Image>Overlay", True)                                   # :187
+    image.add_separator()                                             # :188
+    get_menu("Image>Lookup Tables", True)                             # :189
 
-    process = get_menu("Process")                                     # :192
+    process = get_menu("Process")                                     # :191
     add_plug_in_item(process, "Smooth", 'ij.plugin.filter.Filters("smooth")',
-                     VK_S, True)                                      # :193
+                     VK_S, True)                                      # :192
     add_plug_in_item(process, "Sharpen", 'ij.plugin.filter.Filters("sharpen")',
-                     0, False)                                        # :194
+                     0, False)                                        # :193
     add_plug_in_item(process, "Find Edges", 'ij.plugin.filter.Filters("edge")',
-                     0, False)                                        # :195
+                     0, False)                                        # :194
     add_plug_in_item(process, "Find Maxima...",
-                     "ij.plugin.filter.MaximumFinder", 0, False)      # :196
+                     "ij.plugin.filter.MaximumFinder", 0, False)      # :195
     add_plug_in_item(process, "Enhance Contrast...",
-                     "ij.plugin.ContrastEnhancer", 0, False)          # :197
-    get_menu("Process>Noise", True)                                   # :198
-    get_menu("Process>Shadows", True)                                 # :199
-    get_menu("Process>Binary", True)                                  # :200
-    get_menu("Process>Math", True)                                    # :201
-    get_menu("Process>FFT", True)                                     # :202
-    get_menu("Process>Filters", True)                                 # :203
-    process.add_separator()                                           # :204
-    get_menu("Process>Batch", True)                                   # :205
+                     "ij.plugin.ContrastEnhancer", 0, False)          # :196
+    get_menu("Process>Noise", True)                                   # :197
+    get_menu("Process>Shadows", True)                                 # :198
+    get_menu("Process>Binary", True)                                  # :199
+    get_menu("Process>Math", True)                                    # :200
+    get_menu("Process>FFT", True)                                     # :201
+    get_menu("Process>Filters", True)                                 # :202
+    process.add_separator()                                           # :203
+    get_menu("Process>Batch", True)                                   # :204
     add_plug_in_item(process, "Image Calculator...",
-                     "ij.plugin.ImageCalculator", 0, False)           # :206
+                     "ij.plugin.ImageCalculator", 0, False)           # :205
     add_plug_in_item(process, "Subtract Background...",
-                     "ij.plugin.filter.BackgroundSubtracter", 0, False)   # :207
-    # `:208` — `addItem`, not `addPlugInItem`: **the one row in the whole tree ij1 adds
+                     "ij.plugin.filter.BackgroundSubtracter", 0, False)   # :206
+    # `:207` — `addItem`, not `addPlugInItem`: **the one row in the whole tree ij1 adds
     # without registering a class for it**, which is why the inventory has no command-table
     # entry for this label and why that is not a hole.
     #
@@ -3324,65 +3324,65 @@ def add_menu_bar():
     # that branch: `Plugins ▸ Utilities ▸ Repeat a Recent Command` — a Fiji jar row, added
     # much later and by a different mechanism — does too, and its own class never runs from
     # a click. Two rows, one branch, and only one of them is here.
-    add_item(process, "Repeat Command", VK_R, False)                  # :208
+    add_item(process, "Repeat Command", VK_R, False)                  # :207
 
-    analyze_menu = get_menu("Analyze")                                # :210
+    analyze_menu = get_menu("Analyze")                                # :209
     add_plug_in_item(analyze_menu, "Measure", "ij.plugin.filter.Analyzer",
-                     VK_M, False)                                     # :211
+                     VK_M, False)                                     # :210
     add_plug_in_item(analyze_menu, "Analyze Particles...",
-                     "ij.plugin.filter.ParticleAnalyzer", 0, False)   # :212
+                     "ij.plugin.filter.ParticleAnalyzer", 0, False)   # :211
     add_plug_in_item(analyze_menu, "Summarize",
-                     'ij.plugin.filter.Analyzer("sum")', 0, False)    # :213
+                     'ij.plugin.filter.Analyzer("sum")', 0, False)    # :212
     add_plug_in_item(analyze_menu, "Distribution...",
-                     "ij.plugin.Distribution", 0, False)              # :214
+                     "ij.plugin.Distribution", 0, False)              # :213
     add_plug_in_item(analyze_menu, "Label",
-                     'ij.plugin.filter.Filler("label")', 0, False)    # :215
+                     'ij.plugin.filter.Filler("label")', 0, False)    # :214
     add_plug_in_item(analyze_menu, "Clear Results",
-                     'ij.plugin.filter.Analyzer("clear")', 0, False)  # :216
+                     'ij.plugin.filter.Analyzer("clear")', 0, False)  # :215
     add_plug_in_item(analyze_menu, "Set Measurements...",
-                     'ij.plugin.filter.Analyzer("set")', 0, False)    # :217
-    analyze_menu.add_separator()                                      # :218
+                     'ij.plugin.filter.Analyzer("set")', 0, False)    # :216
+    analyze_menu.add_separator()                                      # :217
     add_plug_in_item(analyze_menu, "Set Scale...",
-                     "ij.plugin.filter.ScaleDialog", 0, False)        # :219
+                     "ij.plugin.filter.ScaleDialog", 0, False)        # :218
     add_plug_in_item(analyze_menu, "Calibrate...",
-                     "ij.plugin.filter.Calibrator", 0, False)         # :220
-    # `:221-226` — the macOS arm adds the row with no accelerator and puts `Ctrl+H` in
-    # the shortcut table by hand. ADR 0001 pins Windows, so this is `:226`'s else.
+                     "ij.plugin.filter.Calibrator", 0, False)         # :219
+    # `:220-224` — the macOS arm adds the row with no accelerator and puts `Ctrl+H` in
+    # the shortcut table by hand. ADR 0001 pins Windows, so this is the `else` arm at `:223-224`.
     add_plug_in_item(analyze_menu, "Histogram", "ij.plugin.Histogram",
-                     VK_H, False)                                     # :226
+                     VK_H, False)                                     # :224
     add_plug_in_item(analyze_menu, "Plot Profile", 'ij.plugin.Profiler("plot")',
-                     VK_K, False)                                     # :227
+                     VK_K, False)                                     # :225
     add_plug_in_item(analyze_menu, "Surface Plot...",
-                     "ij.plugin.SurfacePlotter", 0, False)            # :228
-    get_menu("Analyze>Gels", True)                                    # :229
-    get_menu("Analyze>Tools", True)                                   # :230
+                     "ij.plugin.SurfacePlotter", 0, False)            # :226
+    get_menu("Analyze>Gels", True)                                    # :227
+    get_menu("Analyze>Tools", True)                                   # :228
 
-    # `:232-233` — ij1's own comment: *"the plugins will be added later, after a
+    # `:230-231` — ij1's own comment: *"the plugins will be added later, after a
     # separator"*. So the Plugins menu exists and holds its props-declared shape before
     # `installPlugins` runs, which is what `userPluginsIndex` records.
-    add_plugins_menu()                                                # :233
+    add_plugins_menu()                                                # :231
 
-    window = get_menu("Window")                                       # :235
+    window = get_menu("Window")                                       # :233
     add_plug_in_item(window, "Show All", 'ij.plugin.WindowOrganizer("show")',
-                     VK_CLOSE_BRACKET, False)                         # :236
-    # `:237-238` — the label is computed and the bracket is part of it; see the docstring.
+                     VK_CLOSE_BRACKET, False)                         # :234
+    # `:235-236` — the label is computed and the bracket is part of it; see the docstring.
     key = "enter"                                                     # IJ.isWindows()
     add_plug_in_item(window, f"Main Window [{key}]",
-                     'ij.plugin.WindowOrganizer("imagej")', 0, False)  # :238
+                     'ij.plugin.WindowOrganizer("imagej")', 0, False)  # :236
     add_plug_in_item(window, "Put Behind [tab]", 'ij.plugin.Commands("tab")',
-                     0, False)                                        # :239
+                     0, False)                                        # :237
     add_plug_in_item(window, "Cascade", 'ij.plugin.WindowOrganizer("cascade")',
-                     0, False)                                        # :240
+                     0, False)                                        # :238
     add_plug_in_item(window, "Tile", 'ij.plugin.WindowOrganizer("tile")',
-                     0, False)                                        # :241
-    # `:242` — the trailing separator, with the runtime window list inserted after it.
+                     0, False)                                        # :239
+    # `:240` — the trailing separator, with the runtime window list inserted after it.
     # #27 made it a drawn row; what PyFiji lists there is still open (map #64's fog).
-    window.add_separator()                                            # :242
+    window.add_separator()                                            # :240
 
-    help_menu = get_menu("Help")                                      # :244
+    help_menu = get_menu("Help")                                      # :242
     add_plug_in_item(help_menu, "ImageJ Website...",
-                     "ij.plugin.BrowserLauncher", 0, False)           # :245
-    help_menu.add_separator()                                         # :246
+                     "ij.plugin.BrowserLauncher", 0, False)           # :243
+    help_menu.add_separator()                                         # :244
     # **`IJ.URL2` is `http://imagej.net/ij` (`IJ.java:48`), and this line said
     # `https://wsr.imagej.net` at `IJ.java:99` until
     # [#158](https://github.com/aseeber/PyFiji/issues/158).** Wrong host, wrong scheme, wrong
@@ -3394,38 +3394,38 @@ def add_menu_bar():
     add_plug_in_item(help_menu, "Dev. Resources...",
                      'ij.plugin.BrowserLauncher'
                      f'("{ij.URL2}/developer/index.html")',
-                     0, False)                                        # :247
+                     0, False)                                        # :245
     add_plug_in_item(help_menu, "Macro Functions...",
                      'ij.plugin.BrowserLauncher'
                      '("https://wsr.imagej.net/developer/macro/functions.html")',
-                     0, False)                                        # :248
-    examples_menu = get_examples_menu()                               # :249
+                     0, False)                                        # :246
+    examples_menu = get_examples_menu()                               # :247
     add_plug_in_item(examples_menu, "Open as Panel",
-                     'ij.plugin.SimpleCommands("opencp")', 0, False)   # :250
-    help_menu.add(examples_menu)                                      # :251
-    help_menu.add_separator()                                         # :252
+                     'ij.plugin.SimpleCommands("opencp")', 0, False)   # :248
+    help_menu.add(examples_menu)                                      # :249
+    help_menu.add_separator()                                         # :250
     add_plug_in_item(help_menu, "Update ImageJ...", "ij.plugin.ImageJ_Updater",
-                     0, False)                                        # :253
+                     0, False)                                        # :251
     add_plug_in_item(help_menu, "Release Notes...",
                      'ij.plugin.BrowserLauncher("https://wsr.imagej.net/notes.html")',
-                     0, False)                                        # :254
+                     0, False)                                        # :252
     add_plug_in_item(help_menu, "Refresh Menus",
-                     'ij.plugin.ImageJ_Updater("menus")', 0, False)   # :255
-    help_menu.add_separator()                                         # :256
-    get_menu("Help>About Plugins", True)                              # :257
+                     'ij.plugin.ImageJ_Updater("menus")', 0, False)   # :253
+    help_menu.add_separator()                                         # :254
+    get_menu("Help>About Plugins", True)                              # :255
     add_plug_in_item(help_menu, "About ImageJ...", "ij.plugin.AboutBox",
-                     0, False)                                        # :258
+                     0, False)                                        # :256
 
-    # `:260-263` — `if (applet==null)`, and there is no applet. **`menuSeparators` is
+    # `:258-261` — `if (applet==null)`, and there is no applet. **`menuSeparators` is
     # created here and nowhere else**, which is what turns `addPluginSeparatorIfNeeded`
     # from inert to live for everything below this line.
-    _menu_separators = {}                                             # :261
-    install_plugins()                                                 # :262
+    _menu_separators = {}                                             # :259
+    install_plugins()                                                 # :260
 
-    # `:265-267` — ij1's own comment: *"make sure Quit is the last item in the File
+    # `:263-265` — ij1's own comment: *"make sure Quit is the last item in the File
     # menu"*. See the docstring: this is why File is not built in one block.
-    file.add_separator()                                              # :266
-    add_plug_in_item(file, "Quit", 'ij.plugin.Commands("quit")', 0, False)      # :267
+    file.add_separator()                                              # :264
+    add_plug_in_item(file, "Quit", 'ij.plugin.Commands("quit")', 0, False)      # :265
 
     # `:275-277` — two commands, no rows. Deleted sample images, kept in the table.
     _plugins_table["Lena (68K)"] = 'ij.plugin.URLOpener("lena-std.tif")'
