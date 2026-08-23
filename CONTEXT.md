@@ -4614,3 +4614,48 @@ the debt stops being one.
 `tools/check_clauses.py` is the instrument and `docs/agents/testing-instruments.md` the practice,
 including the rules twenty-six untracked mutation harnesses in `build/` had accumulated, two of
 whose cited ancestors are already gone from disk.
+
+**One hundred and twenty-seventh: where neither direction is a proof, make the population
+authored rather than derived.** [#181](https://github.com/aseeber/PyFiji/issues/181) had to decide
+how a menu row whose entry names an `ij.` class PyFiji owns stops answering `NotBuilt`. The rule
+needs one fact — does this module's command answer *any* argument the command table can hand it —
+and the tree carries a free map to derive it from: 72 of the 85 modules under `ij1/` open their
+docstring by citing the `ij/**/*.java` file they transcribe.
+
+The derived population is **44 rows over 10 classes and 43 of them are wrong.** `ImageMath` backs
+nineteen `Process ▸ Math` rows and answers two; `Writer` backs eleven and answers none. A class is
+not a unit of work — the arm is, which `executer.MECHANISM_GAPS` had said since #95 from the other
+end. So the derivation is not slightly optimistic, it is *inverted*: the case it was built for is
+the only one it gets right.
+
+Then the guard hunt, which is the part that generalises. The obvious derived guard — *only where
+every other row of the class already runs* — reads like a proof and is not: it lets four classes and
+27 rows through, because a class with some rows running and some refusing is exactly what both
+`BrowserLauncher` and `ImageMath` look like from outside. `BUILT_LABELS` does not discriminate
+either; `image_math`'s equals all of its `MENU_ROWS`, its seventeen unbuilt arms being outside
+`MENU_ROWS` entirely. The property that actually separates them is whether the command's argument
+is **data or a selector** — a URL against an opcode — and nothing in the registry can see it.
+
+The general form. The hundred-and-twenty-sixth caution asks which direction of a cheap check is a
+proof. When the answer is *neither*, the question is no longer how accurate the derivation is; it
+is **who authors the population**. A per-module declaration has a blast radius equal to the
+declarations, so a wrong one costs one module's rows and a reader can enumerate the risk by
+grepping for the name. A derivation's blast radius is whatever the tree happens to contain, it
+grows every time somebody adds a file, and nobody who adds one is thinking about the rule. So spend
+the measurement on **what a wrong declaration costs** rather than on how often the derivation would
+be right — and where the two errors are asymmetric, that settles it: refusing when it could run
+costs a row that says why, and running when it should refuse costs a row that lies. ADR 0018 makes
+`NotBuilt` mean *wait for a ticket*, so the second is worse than the thing it replaced.
+
+Two things worth keeping beside it. **Check the half of a declaration that can be checked**, and
+say which half that is: whether the command is total in its argument is a claim, but whether the
+declaration names the declaring module's own class is derivable from the provenance line, and that
+is the failure — a typo, or somebody else's dotted name — that would otherwise retarget rows in
+silence. And **a name that has only ever described one case cannot be told from the property it
+stands for**: `executer.REFUSED_FROM` held the entry each of the loop's answers was read from, every
+one of them a refusal for as long as the loop had no branch that could make a row run, and `tests/`
+had committed the narrower reading. One row falsified it, only when an install is read, and on the
+vendored floor the old assertion would have gone on passing.
+
+`docs/wayfinder/the-install-only-row.md` is the working and [ADR 0008](docs/adr/0008-command-layer.md)'s
+fourth declaration the ruling.

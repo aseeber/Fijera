@@ -2,7 +2,7 @@
 
 [#143](https://github.com/aseeber/PyFiji/issues/143) replaced `executer._register_builtins`'
 23 inline `register(...)` calls and its fifteen-line sorted import block with a walk over
-`pyfiji.ij1` that reads three module-level names — `executer.ROW_DECLARATIONS`. The reason was
+`pyfiji.ij1` that reads the module-level names in `executer.ROW_DECLARATIONS`. The reason was
 merge behaviour, measured with `git log -L`: 27 of `executer.py`'s 45 commits were inside that
 one function and 13 inside that one block, so two tickets each adding a row edited the same two
 hunks and git's three-way merge conflicted on both, every time.
@@ -113,7 +113,7 @@ def test_the_walk_and_the_directory_agree():
 
 
 # ---------------------------------------------------------------------------
-# 2. the two ways a declaration can be wrong
+# 2. the ways a declaration can be wrong
 # ---------------------------------------------------------------------------
 def test_menu_rows_without_a_menu_command_raises():
     """The silent failure the walk would otherwise have: rows discovered, none registered.
@@ -124,7 +124,7 @@ def test_menu_rows_without_a_menu_command_raises():
     stub = types.SimpleNamespace(__name__="pyfiji.ij1.stub",
                                  MENU_ROWS={"Stub...": ""})
     with pytest.raises(executer.MisdeclaredRows, match="MENU_ROWS and no MENU_COMMAND"):
-        executer._register_module(stub, {})
+        executer._register_module(stub, {}, {})
     assert "Stub..." not in executer.COMMANDS, "and it registered nothing on the way out"
 
 
@@ -140,10 +140,10 @@ def test_two_modules_cannot_claim_one_label():
     second = types.SimpleNamespace(__name__="pyfiji.ij1.second",
                                    MENU_ROWS={"Undo": "undo"}, MENU_COMMAND=object)
     claimed: dict[str, str] = {}
-    executer._register_module(first, claimed)
+    executer._register_module(first, claimed, {})
     with pytest.raises(executer.MisdeclaredRows,
                        match=r"pyfiji\.ij1\.second and pyfiji\.ij1\.first"):
-        executer._register_module(second, claimed)
+        executer._register_module(second, claimed, {})
 
 
 def test_a_gap_and_a_row_are_the_same_namespace():
@@ -158,10 +158,131 @@ def test_a_gap_and_a_row_are_the_same_namespace():
                                      MENU_GAPS={"Both...": "a mechanism"},
                                      MENU_ROWS={"Both...": ""}, MENU_COMMAND=object)
         with pytest.raises(executer.MisdeclaredRows, match="both declare"):
-            executer._register_module(both, {})
+            executer._register_module(both, {}, {})
     finally:
         executer.MECHANISM_GAPS.clear()
         executer.MECHANISM_GAPS.update(gaps)
+
+
+def test_menu_any_argument_without_a_menu_command_raises():
+    """The same silent failure as `MENU_ROWS`', in the declaration that names no label.
+
+    A `MENU_ANY_ARGUMENT` with no command to hand the entry to would fill `ANY_ARGUMENT` with
+    `None` and turn every row of that class into a `TypeError` at click time — later, on a
+    worker thread, and nowhere near the module that caused it.
+    """
+    stub = types.SimpleNamespace(__name__="pyfiji.ij1.stub",
+                                 MENU_ANY_ARGUMENT="ij.plugin.Stub")
+    with pytest.raises(executer.MisdeclaredRows,
+                       match="MENU_ANY_ARGUMENT and no MENU_COMMAND"):
+        executer._register_module(stub, {}, {})
+    assert "ij.plugin.Stub" not in executer.ANY_ARGUMENT
+
+
+def test_two_modules_cannot_claim_one_ij1_class():
+    """`_claim`'s rule for the class namespace, and the failure it prevents is worse.
+
+    Two modules claiming one *label* is one row answering the wrong class. Two claiming one
+    dotted name is every install-added row of that class answering the wrong module's command,
+    silently, with the sort order deciding which — and no label anywhere to grep for.
+    """
+    seen = dict(executer.ANY_ARGUMENT)
+    try:
+        first = types.SimpleNamespace(__name__="pyfiji.ij1.first",
+                                      MENU_ANY_ARGUMENT="ij.plugin.Shared", MENU_COMMAND=object)
+        second = types.SimpleNamespace(__name__="pyfiji.ij1.second",
+                                       MENU_ANY_ARGUMENT="ij.plugin.Shared", MENU_COMMAND=object)
+        classes: dict[str, str] = {}
+        executer._register_module(first, {}, classes)
+        with pytest.raises(executer.MisdeclaredRows, match="a class has one owner"):
+            executer._register_module(second, {}, classes)
+    finally:
+        executer.ANY_ARGUMENT.clear()
+        executer.ANY_ARGUMENT.update(seen)
+
+
+def test_every_declared_class_is_the_declaring_modules_own():
+    """The one half of `MENU_ANY_ARGUMENT` that is a proof rather than a claim.
+
+    Whether a command answers *every* argument cannot be derived — #181 measured that no
+    predicate over the registry separates `BrowserLauncher` from `ImageMath`, so the totality
+    is declared. What **can** be checked is that the declaration names the module's own class,
+    and that is the failure mode worth catching: a typo or somebody else's dotted name would
+    retarget rows to a command that never transcribed them, and no label would say so.
+
+    The oracle is the module's own provenance line, whose other half `tests/test_provenance.py`
+    owns.
+    """
+    declared = [(module, module.MENU_ANY_ARGUMENT) for module in executer.command_modules()
+                if getattr(module, "MENU_ANY_ARGUMENT", None) is not None]
+    assert declared, "nothing declares MENU_ANY_ARGUMENT, so this asserts nothing"
+    for module, dotted in declared:
+        path = WALKED / (module.__name__.rsplit(".", 1)[-1] + ".py")
+        doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
+        cited = doc.partition("\n")[0].partition(" — ")[2].split(",")[0].strip()
+        assert cited.endswith(".java"), f"{path.name} cites no ij1 source to check against"
+        assert dotted == cited[: -len(".java")].replace("/", "."), (
+            f"{module.__name__} declares {dotted!r} and transcribes {cited!r}")
+        assert executer.ANY_ARGUMENT[dotted] is module.MENU_COMMAND
+
+
+def test_the_argument_split_is_ij1s_and_the_zero_comparison_is_transcribed():
+    """`split_entry` is `Executer.java:129-137`, including the line that decides nothing.
+
+    `argStart > 0` reads as arbitrary and is not: `== 0` needs the entry to *begin* with `("`
+    and so to name no class, which no command table holds. Transcribed as ij1 spells it, and
+    the case is asserted here so that a later reader tightening it to `>= 0` — or loosening it
+    — is a red test rather than a judgement call. `pyfiji.plugins.parse_entry` is the second
+    caller and gets the same split by construction.
+    """
+    assert executer.split_entry('ij.plugin.Converter("8-bit")') == ("ij.plugin.Converter",
+                                                                    "8-bit")
+    assert executer.split_entry("ij.plugin.Commands") == ("ij.plugin.Commands", "")
+    # No trailing `")`, so no split at all -- the argument is not scanned for.
+    assert executer.split_entry('ij.plugin.X("half') == ('ij.plugin.X("half', "")
+    # `argStart == 0`: the entry names nothing, and ij1 keeps it whole rather than yielding an
+    # empty class name.
+    assert executer.split_entry('("orphan")') == ('("orphan")', "")
+    # An argument holding the delimiter splits at the **last** `("`, because `lastIndexOf` is
+    # what ij1 uses — so `X("a("b")` yields the class `X("a`, which is nothing. Asserted as the
+    # behaviour it is: a port scanning forwards would be *more* useful and less faithful, and
+    # ij1's own tables never contain the case.
+    assert executer.split_entry('ij.plugin.X("a("b")') == ('ij.plugin.X("a', "b")
+
+
+def test_the_any_argument_rule_only_ever_converts_a_not_built_row():
+    """The half of the rule that *is* a proof: it cannot retarget a row anything else answered.
+
+    Four labels the loop answers some other way, each pointed at a class a module declares
+    `MENU_ANY_ARGUMENT` for. If the branch were above any of them in `register_menu_rows` the
+    row would start running instead, and for `NO_FAITHFUL_FORM` that would be PyFiji promising
+    a form it has ruled impossible.
+    """
+    klass = next(iter(executer.ANY_ARGUMENT))
+    table = menus.get_commands()
+    ruled = next(iter(executer.NO_FAITHFUL_FORM))
+    gapped = next(iter(executer.MECHANISM_GAPS))
+    declared = "Undo"
+    before = {label: executer.COMMANDS[label] for label in (ruled, gapped, declared)}
+    original = {label: table[label] for label in (ruled, gapped, declared)}
+    try:
+        for label in original:
+            table[label] = f'{klass}("planted")'
+        executer.register_menu_rows()
+        for label, answer in before.items():
+            assert executer.COMMANDS[label] == answer, (
+                f"{label} was answered by {answer[0].__name__} and the MENU_ANY_ARGUMENT rule "
+                f"took it")
+        # **And the loop really re-read the two it derives**, so branch *order* is what kept
+        # them rather than the guard skipping the row. `declared` is the third case and passes
+        # for the other reason: a label a module claimed is absent from `DERIVED_FROM`, so the
+        # guard skips it before any branch runs, which is the property #151 built.
+        for label in (ruled, gapped):
+            assert executer.DERIVED_FROM[label] == f'{klass}("planted")'
+        assert declared not in executer.DERIVED_FROM
+    finally:
+        table.update(original)
+        executer.register_menu_rows()
 
 
 # ---------------------------------------------------------------------------
@@ -534,3 +655,69 @@ def test_pyfijis_command_table_is_the_measured_menus_entry_for_entry():
     assert absent == ["Bridge (174K)", "Lena (68K)"], absent
     assert {l: (ours, theirs[0]) for l, (ours, theirs) in disagree.items()} == \
         RETARGETED_BY_THE_INSTALL, "an entry PyFiji builds that Fiji's own menu does not carry"
+
+
+# ---------------------------------------------------------------------------
+# 8. the whole population an install can add under an `ij.` class — tier 3
+# ---------------------------------------------------------------------------
+#: ADR 0017 §6's third tier, same constant and spelling as `tests/test_menus.py`'s.
+FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
+
+#: The `ij.` entries this install adds to the command table that the vendored floor has not
+#: got, and the whole of what `MENU_ANY_ARGUMENT` could ever be asked to answer:
+#: five `File ▸ Open Samples` rows and `Plugins ▸ Bio-Formats ▸ Help`
+#: ([#181](https://github.com/aseeber/PyFiji/issues/181)).
+#:
+#: **A count with a reader, which is why it is here and not in prose.** The rule #181 added is
+#: a special case on purpose, and the argument for that is this number being six — so a jar
+#: that grows a seventh has to be looked at rather than absorbed. `docs/wayfinder/
+#: the-install-only-row.md` §6 is the reasoning; this is the ratchet under it.
+INSTALL_ONLY_IJ1_ROWS = 6
+
+
+def test_the_install_adds_six_ij1_rows_and_every_one_of_them_is_answered():
+    """Tier 3: the population the fourth declaration serves, bounded rather than described.
+
+    Two readings of the table in one process, which is what `menus.reset_menu_bar()` plus a
+    `prefs` reset buys — the same pair `conftest.py` runs after every test, used deliberately
+    here. Skips and says why with no install (`tools/fixture.py`'s rule).
+
+    The assertion is not the count alone. Every one of the six must be answered by a **named**
+    mechanism — `executer.FIJI_SAMPLE_ROWS` or `ANY_ARGUMENT` — so a seventh row arriving is a
+    red test naming the row, and not a number that moved.
+    """
+    from pyfiji.ij1 import prefs
+
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6 needs the running "
+                    f"Fiji this project is measured against")
+    try:
+        # **Both sides read a loaded `prefs`, and that is not a formality.** `IJ_Prefs.txt`
+        # carries user-installed hotkeys, which ij1 puts in the command table as
+        # `ij.plugin.Hotkeys` rows — three of them on this machine. A `bare` read taken with
+        # no prefs at all counts those three as the install's doing, which is a difference in
+        # the wrong variable and is how this test first read nine.
+        prefs.reset()
+        prefs.load()
+        menus.reset_menu_bar()
+        bare = dict(menus.get_commands())
+        menus.reset_menu_bar()
+        prefs.reset()
+        prefs.set_home_dir(str(FIJI_APP))
+        prefs.load()
+        with_install = dict(menus.get_commands())
+    finally:
+        prefs.reset()
+        menus.reset_menu_bar()
+    only = {label: entry for label, entry in with_install.items()
+            if label not in bare and entry.startswith("ij.")}
+    assert len(only) == INSTALL_ONLY_IJ1_ROWS, sorted(only)
+    unanswered = [label for label, entry in only.items()
+                  if label not in executer.FIJI_SAMPLE_ROWS
+                  and executer.split_entry(entry)[0] not in executer.ANY_ARGUMENT]
+    assert unanswered == [], (
+        f"{unanswered} name an ij1 class and nothing answers them: either the class's module "
+        f"declares MENU_ANY_ARGUMENT, or the row joins FIJI_SAMPLE_ROWS, or it refuses by name")
+    # And the split of the six is the one the ruling rests on: five are a per-row judgement
+    # about which arm to take, one is a class answering any argument.
+    assert sum(1 for label in only if label in executer.FIJI_SAMPLE_ROWS) == 5

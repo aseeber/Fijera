@@ -122,7 +122,7 @@ the lookup succeeded on. Six modules, two of which already had the tuple:
 | `image_math` | 2 | 2 |
 | `url_opener` | 2 | 2 |
 
-`executer.ROW_DECLARATIONS`' fourth bullet is the contract. It is deliberately **not** in that
+`executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph is the contract. It is deliberately **not** in that
 tuple: `ROW_DECLARATIONS` is what the registration walk reads, and `BUILT_LABELS` changes no
 registration — every label is registered either way, which is ADR 0018's rule that a row says why
 rather than doing nothing.

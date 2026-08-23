@@ -108,14 +108,21 @@ and it is independent of the desktop, the reference and the tier.
 
 ### The decision
 
-**A command module declares its own rows; nothing registers a module.** Three module-level
-names, `executer.ROW_DECLARATIONS`:
+**A command module declares its own rows; nothing registers a module.** The module-level
+names are `executer.ROW_DECLARATIONS`, and the tuple is the census — this list was written as
+*"three"* and a fourth arrived with #181:
 
 * `MENU_ROWS` — `label -> argument`, the rows this module's command answers.
 * `MENU_COMMAND` — the class those labels run. At the end of the module, because it names the
   class.
 * `MENU_GAPS` — `label -> mechanism`, for a row whose own arm is built and which waits on a
   mechanism. `executer.MECHANISM_GAPS` is now **assembled** from these and typed nowhere.
+* `MENU_ANY_ARGUMENT` — a dotted ij1 class name, added by
+  [#181](https://github.com/aseeber/PyFiji/issues/181) and the only one of the four that names
+  no label. It is what a module declares when a row's label *and* argument both belong to an
+  install, so no `MENU_ROWS` entry can exist; the claim it makes is that the module's command
+  answers **every** argument an entry can carry, and `executer.ANY_ARGUMENT` carries the
+  measurement of what deriving it instead would have cost.
 
 `executer.command_modules()` imports every module of `pyfiji.ij1` in name order and
 `_register_command_modules` reads the three names off each. So a ticket adds a **file** and

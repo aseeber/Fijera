@@ -252,7 +252,7 @@ def is_built(factory, label):
     of the map's long tail.
 
     So the second half is drawn on the **module**: every module registering more than one label
-    declares `BUILT_LABELS` (`executer.ROW_DECLARATIONS`' fourth bullet), and this asks it.
+    declares `BUILT_LABELS` (`executer.ROW_DECLARATIONS` names it), and this asks it.
 
     Read off `factory.__module__` rather than passed in, so the tool needs no map of its own —
     but read **here** rather than from `executer`, which could answer the whole question and

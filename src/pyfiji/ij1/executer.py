@@ -110,8 +110,18 @@ from pyfiji.ij1.window_manager import WindowManager
 #: label -> (factory, argument). Populated by `register`; see `_register_builtins`.
 COMMANDS: dict[str, tuple] = {}
 
-#: label -> the command-table entry `register_menu_rows` read to refuse that label, and
-#: **nothing else is in here** ([#151](https://github.com/aseeber/PyFiji/issues/151)).
+#: label -> the command-table entry `register_menu_rows` **derived that label's answer from**,
+#: and nothing else is in here ([#151](https://github.com/aseeber/PyFiji/issues/151)).
+#:
+#: **It was called `REFUSED_FROM` until [#181](https://github.com/aseeber/PyFiji/issues/181),
+#: and the rename is the finding rather than tidying.** Every one of its labels was a refusal
+#: for as long as the loop had no branch that could make a row run, so the old name and the
+#: property it stood for were indistinguishable — and `tests/` had committed the narrower one
+#: (*"every recorded label is a live refusal"*). `ANY_ARGUMENT` adds one row that this loop
+#: registers as a **run**, still off an entry, so the invariant went false while the name went
+#: on being true of 719 of this record's 720 labels — read with the install, where the one
+#: exception exists. It is the map's own caution about a claim that expires quietly, at the
+#: smallest scale there is: one row, and only when an install is read.
 #:
 #: PyFiji keeps two structures where ij1 keeps one. ij1's `Executer` asks
 #: `Menus.getCommands()` at *click* time, so a mechanism that retargets an entry is followed
@@ -121,12 +131,12 @@ COMMANDS: dict[str, tuple] = {}
 #: refused them, and both went on naming ij1's class.
 #:
 #: **This is the smallest thing that makes the registry a function of the table rather than
-#: of when it was read.** Keyed only by the labels *that loop* refused, because those are the
-#: only ones whose answer is derived from an entry: a built row's factory comes from a
+#: of when it was read.** Keyed only by the labels *that loop* answered, because those are the
+#: only ones whose answer is derived from an entry: a declared row's factory comes from a
 #: module's `MENU_ROWS`, and re-deriving it from the table would replace `URLOpener` on every
 #: `File ▸ Open Samples` row that works. So absence from this record is what protects
-#: a built row, and `register_menu_rows`' guard reads it as *"equal, so skip"*.
-REFUSED_FROM: dict[str, str] = {}
+#: a declared row, and `register_menu_rows`' guard reads it as *"equal, so skip"*.
+DERIVED_FROM: dict[str, str] = {}
 
 #: `Executer.previousCommand`, `Executer.java:19` — a private static, and the whole of the
 #: state behind `Process ▸ Repeat Command`.
@@ -1078,6 +1088,40 @@ OPEN_SAMPLES_GAPS: dict[str, str] = {}
 #: it does not empty, it re-forms behind the next one.
 MECHANISM_GAPS: dict[str, str] = {}
 
+#: **EMPTY HERE, AND FILLED BY THE WALK**, exactly as `MECHANISM_GAPS` above is: dotted ij1
+#: class name -> the command that answers it at *any* argument, out of the
+#: `MENU_ANY_ARGUMENT` of the module that transcribes the class.
+#:
+#: **The one row it exists for, and why neither half of it can be a `MENU_ROWS` entry.**
+#: `Plugins ▸ Bio-Formats ▸ Help` is `ij.plugin.BrowserLauncher` at a URL a jar's
+#: `plugins.config` carries, so **both halves belong to an install**: the label, which does
+#: not exist without one, and the argument, which is another project's to change. Declaring
+#: the pair in a module would re-commit
+#: [#158](https://github.com/aseeber/PyFiji/issues/158)'s defect exactly — a URL written out
+#: from a reading, on a row nothing could check, where the argument is *the whole of the
+#: observable* because the row crosses out of the JVM. So the argument comes from the entry,
+#: through `split_entry`, and nothing here writes one.
+#:
+#: **The claim is about the argument and not about the class, which is #95's rule read from
+#: the other end.** `MECHANISM_GAPS` above had to narrow the unit from the class to the *arm*
+#: because `ij.plugin.filter.ImageMath` backs nineteen `Process ▸ Math` rows and answers two;
+#: a declaration keyed on the class is therefore safe only where the class has no arms to
+#: miss. A module may declare it **only** where its command answers every argument an entry
+#: can carry — `BrowserLauncher.openURL` takes a URL where `ImageMath.run` takes an opcode —
+#: and the name is the claim rather than the datum for ADR 0018 §2's reason, the one `NotIj1`
+#: is named for.
+#:
+#: **What a wrong declaration costs is a row that looks built and raises**, which is strictly
+#: worse than `NotBuilt`: ADR 0018 §2 makes `NotBuilt` *"wait for a ticket"*, and #141's
+#: eleven rows reading as running and raising when clicked were the map's first long-tail
+#: ticket. [#181](https://github.com/aseeber/PyFiji/issues/181) measured the population that
+#: would take that damage if this were **derived** from each module's transcription rather
+#: than declared by it: **44 rows over 10 classes, 43 of them arms their own class
+#: deliberately does not transcribe** — 17 `ImageMath` opcodes, 10 `Writer` formats, 7
+#: `Commands` verbs. No predicate over the registry separates the one from the 43, which is
+#: measured in `docs/wayfinder/the-install-only-row.md` and is why this is a declaration.
+ANY_ARGUMENT: dict[str, type] = {}
+
 #: The rows of `File ▸ Open Samples` that **open an image** — #45's whole scope, and by #60
 #: all of them. Every one is `ij.plugin.URLOpener` at a sample name or an absolute URL, and
 #: every one's full observable is asserted against both of Fiji's recorded cells in `tests/`.
@@ -1228,6 +1272,14 @@ FIJI_SAMPLE_ROWS = {
 #:   authored, and the value is what `NeedsMechanism` prints, so a pair would split a
 #:   field that has a reader. The measurement for each refused shape is in
 #:   `tools/claim_audit.py`'s docstring.
+#: * `MENU_ANY_ARGUMENT` is a **dotted ij1 class name**, and the only declaration here that
+#:   names no label at all — see `ANY_ARGUMENT` for the whole of the argument and for what a
+#:   wrong one costs. It is what a module says when a row's label *and* argument both belong
+#:   to an install, so no `MENU_ROWS` entry can exist: the loop resolves the entry's class
+#:   through it and takes the argument out of the entry.
+#:   [#181](https://github.com/aseeber/PyFiji/issues/181) added it for one row and the shape
+#:   is deliberately the narrowest of the three it measured — a module opts in, so the blast
+#:   radius is what the declarations say and not what the transcriptions imply.
 #:
 #: **And one name the walk does not read, required of some modules anyway**: a module whose
 #: `MENU_ROWS` holds more than one label must also declare `BUILT_LABELS`, the subset of them a
@@ -1243,7 +1295,7 @@ FIJI_SAMPLE_ROWS = {
 #: Held as a tuple so that `tests/test_command_registry.py` can walk the whole of `src/pyfiji`
 #: for these names and fail on one declared where the walk does not look. A contract only two
 #: files can spell is a contract that goes stale in the third.
-ROW_DECLARATIONS = ("MENU_ROWS", "MENU_COMMAND", "MENU_GAPS")
+ROW_DECLARATIONS = ("MENU_ROWS", "MENU_COMMAND", "MENU_GAPS", "MENU_ANY_ARGUMENT")
 
 
 class MisdeclaredRows(RuntimeError):
@@ -1301,24 +1353,50 @@ def _claim(claimed, label, module):
     claimed[label] = module.__name__
 
 
-def _register_module(module, claimed):
+def _claim_class(claimed, dotted, module):
+    """`_claim` for a dotted ij1 class name — `MENU_ANY_ARGUMENT`'s one-owner rule.
+
+    A second dictionary rather than a second use of the label one, because the two are
+    different namespaces: a label is menu text a user reads and this is a Java class name.
+    Conflating them would make a collision between the two readable as a collision within
+    one, which is the sentence `_claim` prints.
+    """
+    owner = claimed.get(dotted)
+    if owner is not None:
+        raise MisdeclaredRows(
+            f"{module.__name__} and {owner} both declare MENU_ANY_ARGUMENT = {dotted!r}; "
+            f"a class has one owner")
+    claimed[dotted] = module.__name__
+
+
+def _register_module(module, claimed, classes):
     """Read one module's `ROW_DECLARATIONS` and register what they say.
 
     Gaps first, then rows, which costs nothing: no module declares a label in both, and
     `_claim` is what would catch it if one did.
+
+    `MENU_ANY_ARGUMENT` registers **no row here at all** — it fills `ANY_ARGUMENT` and
+    `register_menu_rows` is where its rows are decided, for `MECHANISM_GAPS`' reason: the
+    labels it answers exist only in a command table an install grew, so they have to go
+    through the same `label in COMMANDS` guard every other entry-derived answer does.
     """
     for label, mechanism in (getattr(module, "MENU_GAPS", None) or {}).items():
         _claim(claimed, label, module)
         MECHANISM_GAPS[label] = mechanism
     rows = getattr(module, "MENU_ROWS", None)
-    if rows is None:
+    dotted = getattr(module, "MENU_ANY_ARGUMENT", None)
+    if rows is None and dotted is None:
         return
     command = getattr(module, "MENU_COMMAND", None)
     if command is None:
+        declared = "MENU_ROWS" if rows is not None else "MENU_ANY_ARGUMENT"
         raise MisdeclaredRows(
-            f"{module.__name__} declares MENU_ROWS and no MENU_COMMAND, so the walk would "
+            f"{module.__name__} declares {declared} and no MENU_COMMAND, so the walk would "
             f"discover its rows and register none of them")
-    for label, argument in rows.items():
+    if dotted is not None:
+        _claim_class(classes, dotted, module)
+        ANY_ARGUMENT[dotted] = command
+    for label, argument in (rows or {}).items():
         _claim(claimed, label, module)
         register(label, command, argument)
 
@@ -1332,8 +1410,9 @@ def _register_command_modules():
     from. `tests/test_command_registry.py` reads this.
     """
     claimed: dict[str, str] = {}
+    classes: dict[str, str] = {}
     for module in command_modules():
-        _register_module(module, claimed)
+        _register_module(module, claimed, classes)
     return claimed
 
 
@@ -1413,6 +1492,33 @@ def _register_builtins():
     register_menu_rows()
 
 
+def split_entry(entry):
+    """`(class name, argument)` for a command-table entry — `Executer.java:129-137`.
+
+    **These nine lines are ij1's, they are in the method this module transcribes, and PyFiji
+    had elided them until [#181](https://github.com/aseeber/PyFiji/issues/181).** ij1 splits
+    at *click* time, inside `runCommand`; PyFiji splits at *registration* time, because
+    `COMMANDS` holds `(factory, argument)` and `Executer.run` above reads the pair rather
+    than the string — the departure this module's own docstring names. So every argument in
+    the registry came out of a module's `MENU_ROWS`, and there was nothing left to parse.
+    One row ends that: `Plugins ▸ Bio-Formats ▸ Help`'s argument exists only in the entry,
+    so the elided lines become live. See `ANY_ARGUMENT`.
+
+    `argStart > 0` is ij1's own and is transcribed as ij1 spells it: `== 0` needs the entry
+    to *begin* with `("` and so to name no class at all, and a mutant relaxing it to `>= 0`
+    survives. `pyfiji.plugins.parse_entry` calls this for the `plugin:` shape, where ADR
+    0020 §3 promises `plugins.config`'s grammar and therefore this split; `menus.py:2130`
+    keeps its own copy on purpose, because there the lines are `Menus.installPlugins`'
+    (`Menus.java:634-637`) building a skip list, not this method's.
+    """
+    if not entry.endswith('")'):                                # Executer.java:130
+        return entry, ""
+    arg_start = entry.rfind('("')                               # :132
+    if arg_start <= 0:                                          # :133
+        return entry, ""
+    return entry[:arg_start], entry[arg_start + 2:-2]           # :134-135
+
+
 def register_menu_rows():
     """Refuse by name every row of the command table PyFiji has not built.
 
@@ -1437,19 +1543,19 @@ def register_menu_rows():
     delegated to the plugin arm — and ADR 0018's #76 addendum, which says those rows *"changed
     a class rather than adding one"*, was true of the tree and false of the registry.
 
-    `REFUSED_FROM` is what closes it: a label this loop refused is re-registered when the entry
-    it was read from changes, and a label anything **else** registered is not in that record at
-    all, so it is still untouchable. One predicate, and it fixes the whole class rather than
-    the two rows — the next mechanism to retarget an entry needs no code here.
+    `DERIVED_FROM` is what closes it: a label whose answer this loop derived from an entry is
+    re-registered when that entry changes, and a label anything **else** registered is not in
+    that record at all, so it is still untouchable. One predicate, and it fixes the whole class
+    rather than the two rows — the next mechanism to retarget an entry needs no code here.
     """
     from pyfiji.ij1 import menus
     for label, entry in menus.get_commands().items():
-        # `REFUSED_FROM.get(label, entry)` defaults to *equal*, which is the built-row case:
+        # `DERIVED_FROM.get(label, entry)` defaults to *equal*, which is the built-row case:
         # a label registered by a module, by `register_open_samples` or by a plugin is absent
-        # from the record and must be left alone. Only a refusal this loop wrote can differ.
-        if label in COMMANDS and REFUSED_FROM.get(label, entry) == entry:
+        # from the record and must be left alone. Only an answer this loop wrote can differ.
+        if label in COMMANDS and DERIVED_FROM.get(label, entry) == entry:
             continue
-        REFUSED_FROM[label] = entry
+        DERIVED_FROM[label] = entry
         # **PyFiji's own ruling comes first, because it is the only branch that is a
         # judgement about the row rather than a reading of its entry.** `NO_FAITHFUL_FORM`
         # holds `Help ▸ Update ImageJ...`, whose entry is an ordinary `ij.plugin.*` name — so
@@ -1500,6 +1606,18 @@ def register_menu_rows():
         if not entry.startswith("ij."):
             register(label, NotIj1,
                      (entry, None if jar is None else os.path.basename(jar)))
+            continue
+        # **The one branch here that makes a row _run_**, and it is last among the `ij.`
+        # answers on purpose: everything above is either PyFiji's own ruling or a label some
+        # module claimed, and this asks only about labels that would otherwise be `NotBuilt`.
+        # So the rule strictly converts refusals, and can neither retarget a built row nor
+        # invent an argument — the argument is the entry's own bytes, which
+        # `tests/test_command_registry.py` already pins against the measured inventory.
+        # See `ANY_ARGUMENT` for what it costs to declare it wrongly.
+        ij1_class, argument = split_entry(entry)
+        command = ANY_ARGUMENT.get(ij1_class)
+        if command is not None:
+            register(label, command, argument)
         else:
             register(label, NotBuilt, entry)
 

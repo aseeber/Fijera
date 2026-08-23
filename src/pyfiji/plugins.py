@@ -111,11 +111,18 @@ def entry(directory, target) -> str:
 def parse_entry(text):
     """`(directory, target, argument)` for a `plugin:` entry, or `None` for any other.
 
-    **The argument split is ij1's own**, not a convenience: `installPlugins` (`:634-637`)
-    and `IJ.runPlugIn` both test `endsWith("\\")")` and then `lastIndexOf("(\\"")`, which
-    is how one class serves nine labels — `Converter("8-bit")` and its eight siblings. §3
-    promises the format is `plugins.config`'s and 383 of this install's jar rows use it,
-    so a plugin gets the same grammar rather than a subset of it.
+    **The argument split is ij1's own**, not a convenience: `Menus.installPlugins`
+    (`:634-637`) and `Executer.runCommand` (`:129-137`) both test `endsWith("\\")")` and then
+    `lastIndexOf("(\\"")`, which is how one class serves nine labels — `Converter("8-bit")`
+    and its eight siblings. §3 promises the format is `plugins.config`'s and 383 of this
+    install's jar rows use it, so a plugin gets the same grammar rather than a subset of it.
+
+    **The second site was cited as `IJ.runPlugIn` and is not**, corrected by
+    [#181](https://github.com/aseeber/PyFiji/issues/181) while transcribing it: both
+    `runPlugIn` overloads (`IJ.java:198`, `:203`) take `arg` already separated, so neither
+    contains the comparison — and the `IJ.java:214` this function used to cite for the
+    substring is `c.newInstance()`. `executer.split_entry` is the real one, and this delegates
+    to it.
 
     Returning `None` for a non-`plugin:` entry is what lets a caller ask *"is this row a
     plugin's?"* of the one table that knows.
@@ -125,17 +132,13 @@ def parse_entry(text):
     directory, sep, target = text[len(ENTRY_PREFIX):].partition("/")
     if not sep:
         return None
-    argument = ""
-    if target.endswith('")'):                                    # Menus.java:634
-        arg_start = target.rfind('("')                           # :635
-        # `> 0` is ij1's, and it is the third line in this family that cannot decide an
-        # answer: `arg_start == 0` needs the target to *begin* with `("`, i.e. to name no
-        # module and no class at all. A mutant relaxing it to `>= 0` survives. Transcribed
-        # as ij1 spells it and named rather than asserted — `CONTEXT.md`'s thirty-ninth
-        # caution, and see `install`'s docstring for the other two.
-        if arg_start > 0:
-            argument = target[arg_start + 2:-2]                  # IJ.java:214
-            target = target[:arg_start]                          # :636-637
+    # `executer.split_entry` is the split, and it stopped being three lines here when
+    # [#181](https://github.com/aseeber/PyFiji/issues/181) gave the registry a row whose
+    # argument is only in its entry. It carries the `arg_start > 0` note with it — ij1's own
+    # comparison, the third line in this family that cannot decide an answer, transcribed as
+    # ij1 spells it rather than asserted (`CONTEXT.md`'s thirty-ninth caution; see
+    # `install`'s docstring for the other two).
+    target, argument = executer.split_entry(target)
     return directory, target, argument
 
 

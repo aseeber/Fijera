@@ -82,13 +82,16 @@ def _marshal_on_the_main_thread():
 #: whatever the previous test left behind.
 _PRISTINE_COMMANDS = dict(executer.COMMANDS)
 
-#: `executer.REFUSED_FROM` as `_register_builtins` left it, and it is restored **with**
+#: `executer.DERIVED_FROM` as `_register_builtins` left it, and it is restored **with**
 #: `_PRISTINE_COMMANDS` because the two are one piece of state
 #: ([#151](https://github.com/aseeber/PyFiji/issues/151)). The record says which table entry
-#: each refusal was read from, so a copy of it that outlived the registry it describes would
-#: claim rows the registry no longer holds — and the invariant *"every recorded label is a
-#: live refusal"* would stop being sayable, which is how this was found.
-_PRISTINE_REFUSED_FROM = dict(executer.REFUSED_FROM)
+#: each of the loop's own answers was derived from, so a copy of it that outlived the registry
+#: it describes would claim rows the registry no longer holds — and the invariant *"every
+#: recorded label is one this loop answered"* would stop being sayable, which is how this was
+#: found. That invariant read *"every recorded label is a live refusal"* until
+#: [#181](https://github.com/aseeber/PyFiji/issues/181) gave the loop a branch that makes a
+#: row run; see `executer.DERIVED_FROM` on why the rename is the finding.
+_PRISTINE_DERIVED_FROM = dict(executer.DERIVED_FROM)
 
 
 @pytest.fixture(autouse=True)
@@ -129,12 +132,12 @@ def _fresh_menu_bar():
     # Samples` rows where there are 37, and 477 registered commands where there are 422.
     executer.COMMANDS.clear()
     executer.COMMANDS.update(_PRISTINE_COMMANDS)
-    # **And the record of what each refusal was read from**, which is #151's addition and the
-    # same argument a fourth time: `REFUSED_FROM` is what lets a second `register_menu_rows`
+    # **And the record of what each of the loop's answers was read from**, #151's addition and the
+    # same argument a fourth time: `DERIVED_FROM` is what lets a second `register_menu_rows`
     # follow an entry a mechanism retargeted, so a copy left pointing at an install's table
     # describes a registry this fixture has just thrown away.
-    executer.REFUSED_FROM.clear()
-    executer.REFUSED_FROM.update(_PRISTINE_REFUSED_FROM)
+    executer.DERIVED_FROM.clear()
+    executer.DERIVED_FROM.update(_PRISTINE_DERIVED_FROM)
 
 
 @pytest.fixture(autouse=True)

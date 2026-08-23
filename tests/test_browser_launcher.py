@@ -65,10 +65,11 @@ def test_the_four_arguments_are_ij1s_own_and_the_inventory_says_so():
     """
     assert MEASURED, "no measured BrowserLauncher rows, so this asserts nothing"
     # **The fifth row is named rather than filtered.** `Plugins ▸ Bio-Formats ▸ Help` is in the
-    # measured inventory because the inventory was taken with an install, and it is not declared
-    # here because its argument belongs to that install — see the module's own docstring and
-    # [#181](https://github.com/aseeber/PyFiji/issues/181). A `!=` that silently dropped it would
-    # be this file quietly agreeing that the class has four rows.
+    # measured inventory because the inventory was taken with an install, and it is not in
+    # `MENU_ROWS` because both halves of it belong to that install — `MENU_ANY_ARGUMENT` is what
+    # answers it, and the two tests below are its own
+    # ([#181](https://github.com/aseeber/PyFiji/issues/181)). A `!=` that silently dropped it
+    # would be this file quietly agreeing that the class has four rows.
     assert len(MEASURED) == 5
     jar_row = {"Help": "https://docs.openmicroscopy.org/latest/bio-formats/users/index.html"}
     assert {k: v for k, v in MEASURED.items() if k in jar_row} == jar_row
@@ -249,3 +250,118 @@ def test_the_parameter_is_named_theurl_which_is_why_157_exists():
     the class that shape is easiest to see on — `run(String theURL)` with one caller per row.
     """
     assert "public void run(String theURL)" in JAVA
+
+
+# ------------------------------- the fifth row: declared by its class, tiers 1 and 3
+
+#: ADR 0017 §6's third tier. Same constant and same spelling as `tests/test_menus.py`'s.
+FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
+
+#: The label the install's `plugins.config` draws, and it is generic on purpose — a row whose
+#: label is `Help` is exactly the shape no module can safely claim by label.
+INSTALL_ROW = "Help"
+
+
+def _jars_own_url():
+    """The URL out of the jar's own `plugins.config`, parsed with nothing of PyFiji's.
+
+    An independent oracle, which is the whole point: `menus.get_commands()` is PyFiji's
+    reading of this file, so asserting the registry against it would be the registry checked
+    against itself. `zipfile` and `str.partition` are the only readers here.
+    """
+    import zipfile
+
+    for jar in sorted((FIJI_APP / "plugins").glob("*.jar")):
+        try:
+            text = zipfile.ZipFile(jar).read("plugins.config").decode("utf-8", "replace")
+        except (KeyError, zipfile.BadZipFile, OSError):
+            continue
+        for line in text.splitlines():
+            if "ij.plugin.BrowserLauncher(" not in line:
+                continue
+            return jar.name, line.partition('BrowserLauncher("')[2].rpartition('")')[0]
+    return None, None
+
+
+def test_the_fifth_rows_url_is_in_no_source_file_because_nothing_may_declare_it():
+    """Tier 1, and it is the assertion that keeps #158 from being re-committed.
+
+    #158's defect was an argument *written out from a reading* on a row nothing could check,
+    and for a row that crosses out of the JVM the argument is the whole of the observable. The
+    install's URL is another project's to change, so the only safe place for it is the entry —
+    and the way to say that as a test is that the string appears nowhere in `src/`. Asserting
+    `"Help" not in MENU_ROWS` would not say it: nothing stops an edit adding the pair somewhere
+    else and passing.
+    """
+    url = MEASURED[INSTALL_ROW]
+    assert url.startswith("https://docs.openmicroscopy.org/"), "the measured row moved"
+    src = pathlib.Path(__file__).resolve().parent.parent / "src"
+    holding = [p.relative_to(src).as_posix() for p in src.rglob("*.py")
+               if url in p.read_text(encoding="utf-8")]
+    assert holding == [], f"{url} is declared in {holding}; it belongs to the install"
+    assert INSTALL_ROW not in browser_launcher.MENU_ROWS
+    assert INSTALL_ROW not in browser_launcher.BUILT_LABELS
+    # And the declaration that answers it instead names the class all five measured rows carry.
+    assert browser_launcher.MENU_ANY_ARGUMENT == "ij.plugin.BrowserLauncher"
+    assert executer.ANY_ARGUMENT[browser_launcher.MENU_ANY_ARGUMENT] is \
+        browser_launcher.MENU_COMMAND
+
+
+def test_the_install_only_row_hands_the_door_the_jars_own_url():
+    """Tier 3: the row runs, and the URL it carries came from the jar rather than from here.
+
+    Skips and says why with no install, which is `tools/fixture.py`'s rule — a green tick that
+    measured nothing is worse than a skip. The registry has to be rebuilt because the label
+    does not exist on the vendored floor at all: `register_menu_rows` is callable more than
+    once for exactly this reason, and `conftest.py` restores what this perturbs.
+    """
+    from pyfiji.ij1 import prefs
+
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — tier 3 of ADR 0017 §6 needs one, and this "
+                    f"row exists only when a jar's plugins.config has been read")
+    jar, url = _jars_own_url()
+    assert url, f"no ij.plugin.BrowserLauncher row in any plugins.config under {FIJI_APP}"
+    prefs.set_home_dir(str(FIJI_APP))
+    prefs.load()
+    executer.register_menu_rows()
+    factory, arg = executer.COMMANDS[INSTALL_ROW]
+    assert factory is browser_launcher.MENU_COMMAND, \
+        f"{INSTALL_ROW} answers {factory.__name__}, so the MENU_ANY_ARGUMENT rule did not fire"
+    assert arg == url, f"registered {arg!r}; {jar} carries {url!r}"
+    # The measured menu agrees, which is the third reading of the same fact and the one that
+    # says PyFiji read the file the way Fiji did.
+    assert MEASURED[INSTALL_ROW] == url
+    # And the survey counts it, which is the ticket's second question answered by the code
+    # that was already there: `is_built`'s `label not in rows` fallthrough covers a row no
+    # module declared, exactly as it covers `register_open_samples`' 36.
+    assert cs.is_built(factory, INSTALL_ROW)
+    executer.run(INSTALL_ROW)
+    handoff, = outside.HANDOFFS
+    assert handoff.door == "process"
+    assert handoff.argv == ("rundll32", "url.dll,FileProtocolHandler", url)
+    assert handoff.cite == "BrowserLauncher.java:95,98-100"
+
+
+def test_the_rule_answers_off_the_entry_so_the_jar_changing_its_url_is_followed():
+    """The other half of taking the argument from the entry, and it needs no install.
+
+    #158's argument was stale because it was *written*. This asserts the opposite property
+    directly: change the entry and the registered argument changes with it, which is what
+    `executer.DERIVED_FROM` exists to make possible and is the reason the record's name had to
+    stop saying `REFUSED`.
+    """
+    from pyfiji.ij1 import menus
+
+    table = menus.get_commands()
+    label, moved = "PyFiji test row \u2014 181", "https://example.invalid/first"
+    try:
+        table[label] = f'ij.plugin.BrowserLauncher("{moved}")'
+        executer.register_menu_rows()
+        assert executer.COMMANDS[label] == (browser_launcher.MENU_COMMAND, moved)
+        table[label] = 'ij.plugin.BrowserLauncher("https://example.invalid/second")'
+        executer.register_menu_rows()
+        assert executer.COMMANDS[label] == (browser_launcher.MENU_COMMAND,
+                                            "https://example.invalid/second")
+    finally:
+        table.pop(label, None)
