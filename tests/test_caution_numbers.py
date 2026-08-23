@@ -402,7 +402,11 @@ def test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with(audit: 
     different cautions everywhere they meet.
     """
     tags = cnum.tag_lines()
-    assert tags, "the tag convention has gone from CONTEXT.md; the caution above describes a file "
+    assert tags, (
+        "no bare ticket tag is left in CONTEXT.md. If that was deliberate the hazard is gone and "
+        "this test should go with it, along with `tag_numbers`, `tag_collisions` and the "
+        "measurement the hundred-and-thirty-sixth caution states — which becomes a historical "
+        "reading rather than a live one. Do not just delete the assertion")
     lines = (REPO / "CONTEXT.md").read_text(encoding="utf-8").split("\n")
     collisions = sorted(set(tags) & set(audit.by_ordinal))
     assert len(collisions) == cnum.CLAIMS["tag_collisions"]["value"]
