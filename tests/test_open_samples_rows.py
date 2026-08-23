@@ -828,7 +828,7 @@ def test_the_48bit_rgb_row_stopped_twice_and_now_opens_through_both_doors(
 #: `opener.TYPE_GRAY16_UNSIGNED` on both sides would compare the module against itself and
 #: pass whatever the number was — which is exactly how `TYPE_GRAY16_UNSIGNED = 1` survived
 #: into a review, when `FileInfo.java:18` says 2 and 1 is `GRAY16_SIGNED`. `CONTEXT.md`'s
-#: twenty-sixth and twenty-eighth cautions, in one place.
+#: twenty-eighth and hundred-and-thirty-fourth cautions, in one place.
 IJ1_FILE_TYPES = {"GRAY8": 0, "GRAY16_SIGNED": 1, "GRAY16_UNSIGNED": 2,
                   "GRAY32_INT": 3, "GRAY32_FLOAT": 4, "COLOR8": 5, "RGB": 6,
                   "RGB_PLANAR": 7, "BITMAP": 8, "ARGB": 9, "BGR": 10,

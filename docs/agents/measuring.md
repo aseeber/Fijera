@@ -1755,19 +1755,31 @@ was already defined — and it is what every future caution performs. The full r
 `python tools/caution_numbers.py`; `--check` runs offline and is also run by
 `tests/test_caution_numbers.py`.
 
-Two rulings travel with it, both from [#159](https://github.com/aseeber/PyFiji/issues/159):
+Three rulings travel with it, the first two from
+[#159](https://github.com/aseeber/PyFiji/issues/159) and the third from
+[#183](https://github.com/aseeber/PyFiji/issues/183):
 
-- **The gaps are reserved, not free.** Ten ordinals inside the span are defined nowhere and five of
-  them are already cited. Numbering a caution into one would retarget those citations onto something
-  they do not describe, and a pointer that resolves to the wrong thing is worse than one that
-  dangles. `--next` is `max + 1` for that reason.
+- **A gap is a dead number.** Seven ordinals inside the span are defined nowhere and none is cited.
+  Nothing is ever numbered into one: doing it retargets whatever cites the gap onto something it
+  does not describe, and a pointer that resolves to the wrong thing is worse than one that dangles.
+  `--next` is `max + 1` for that reason, and #183 paid off five cited gaps without filling any —
+  three of them were cautions whose author had numbered them in prose and never in the heading, and
+  the other two took fresh ordinals while their nine citations were re-pointed by hand.
 - **The pointers are the population that matters, not the definitions.** The numbering has hundreds
   of citations across a hundred and fifty files and more — most of them nowhere near `CONTEXT.md` —
-  and 45 of them name an ordinal the file has never defined, one of them 23 times. Three sessions
+  and 46 of them named an ordinal the file had never defined, one of them 24 times. Three sessions
   had counted the *definitions* and disagreed; none had asked whether a citation resolves. Generalise
   it: wherever something here is identified by a number a human assigns — an ADR, a caution, a
   `# :NNN` line citation — the check worth writing is *does every use resolve to exactly one
   definition*.
+- **A bare `(#N)` beside a caution in `CONTEXT.md` is the *ticket* it came out of, never the
+  caution's own number.** The two identifier spaces share the same range and, measured over the 14
+  numbers where they meet, name a different caution at every one; no ordinal in the file was granted
+  by the same-numbered ticket either. Nine citations read a tag as an ordinal and were caught only
+  because those numbers happened to be undefined. So: cite a caution by the ordinal in its
+  **heading**, never by a number in a parenthesis, and if you write a caution about a number, do not
+  spell an example in the notation you are warning about — `tag_lines` counts it. `CONTEXT.md`'s
+  hundred-and-thirty-sixth caution.
 
 And the pinning rule this tool sharpened, which applies to any `CLAIMS`-style table:
 **pin the figures whose movement is a finding, and print the rest.** Pinning the citation totals

@@ -1,4 +1,4 @@
-# The count was never the finding: a numbering scheme with hundreds of readers and 45 dead pointers
+# The count was never the finding: hundreds of readers, and the 46 pointers that named nothing
 
 Findings from [CONTEXT.md numbers its own cautions and nothing reads the
 numbers](https://github.com/aseeber/PyFiji/issues/159), on map
@@ -69,7 +69,9 @@ it. Nobody had counted the readers, and the readers are where the damage is:
 
 The worst single case is **the thirty-ninth, cited 23 times** — in ADR 0020, eight findings docs,
 four modules, five test files and two tools — and the string `thirty-ninth` does not appear in
-`CONTEXT.md` once. Its citers all agree on what it says (*a line can be redundant in the original
+`CONTEXT.md` once. (24 by the time #181 un-hid a wrapped citation, and the heading says it now:
+[#183](https://github.com/aseeber/PyFiji/issues/183) added the ordinal its author had already used in
+prose, §11.) Its citers all agree on what it says (*a line can be redundant in the original
 and still worth transcribing*), so the caution is real, canonical and **unnumbered**; the number its
 readers use was never assigned to anything. The other four dangle 7, 2, 10 and 3 citations: the
 twenty-sixth, the twenty-seventh, the fortieth and the forty-first.
@@ -92,18 +94,32 @@ be reconstructed from the file: ordinal 39's target sits at `CONTEXT.md:828` and
 `:868`, so any scheme numbering cautions in document order would have to put 39 *before* 27. No
 positional rule produces both.
 
+> **WRONG, AND IT IS #183'S OWN FINDING — §11.**
+> [#183](https://github.com/aseeber/PyFiji/issues/183) measured that `:828` is not where
+> the thirty-ninth's caution sits; it is where the *summary paragraph* restates it, 964
+> lines earlier than the heading. With the real positions, document order recovers three
+> of the five ordinals exactly and 37 of the 46 citations were right all along. The
+> argument above is valid and one of its premises was a text match against a restatement,
+> which is why this ruling stood for two tickets.
+
 Three of the five dangling ordinals do have a trace, and it is the wrong namespace: the unnumbered
 cautions carry a **`(#N)` ticket tag**, and `(#26)`, `(#27)` and `(#41)` sit on the paragraphs those
-citations mean. One site spells the citation that way outright —
+citations mean.
+**Two of the three, measured by #183.** `(#41)` sits on a paragraph about a mutation
+harness, and not one of the three citations of the forty-first means it — one means the
+folder-scan caution the ordinal now numbers and two mean the forty-third. A trace that
+points at the right paragraph twice out of three is not a trace, it is a coincidence with a
+good hit rate. One site spells the citation that way outright —
 `docs/wayfinder/smfret-calls.md:453`'s *"caution #88 raised and #90 sharpened"*. **Two identifier
 namespaces, one word, overlapping in the range that matters.** The tool counts that form and
 refuses to resolve it, because resolving it would mean deciding which namespace the writer meant.
 
 ## 4. The gaps are reserved, not free, and that is what `--next` is for
 
-It is tempting to fill a gap; it must not be done. **Five of the ten are already cited 45 times**, so
+It is tempting to fill a gap; it must not be done. **Five of the ten were cited 46 times**, so
 numbering a caution `twenty-seventh` would retarget two existing citations onto a caution that has
-nothing to do with what they describe. A dangling pointer is loud. One that resolves to the wrong
+nothing to do with what they describe. #183 paid all five off without filling one, and there are
+seven gaps now, none of them cited — §11. A dangling pointer is loud. One that resolves to the wrong
 thing is the defect this repository spends most of its ratchets on.
 
 So `--next` answers with exactly one number, `max + 1`, and the report labels the gaps *reserved*.
@@ -196,15 +212,19 @@ evidence for [#180](https://github.com/aseeber/PyFiji/issues/180), which is stil
 
 ## 9. What is measured and not fixed here
 
-**45 dangling citations in 35 files, and 15 ambiguous ones.** Both are censused rather than
+**45 dangling citations in 35 files, and 15 ambiguous ones** — 46 and 18 when the tool next
+looked, both figures short for reasons the two tickets below found. Both are censused rather than
 repaired, and both need a job of their own: the dangling ones want either five ordinals authored into
 reserved gaps (which retargets nothing only if the target paragraph is identified correctly, and one
 of the five has no identifiable target at all) or 45 sentences reworded. The ambiguous ones are the
 80–83 renumber the note has now owed three times. **What changed is that both jobs are checkable**:
 the tool lists every citation each must revisit, which is what #159 asked the instrument to be for.
 [#183](https://github.com/aseeber/PyFiji/issues/183) and
-[#184](https://github.com/aseeber/PyFiji/issues/184). **#184 is done — §10 — and the dangling
-ordinals are still #183's.**
+[#184](https://github.com/aseeber/PyFiji/issues/184). **Both are done: #184 in §10, #183 in §11.**
+Neither took the option this section offered. #184 gave its four duplicates fresh ordinals rather
+than choosing between them, and #183 filled no reserved gap either — it numbered three cautions
+that were already there and moved two paragraphs onto fresh ordinals. *Five ordinals authored
+into reserved gaps* was on this list for two tickets and was never the answer to any of them.
 
 **The hand count outside the note.** `CONTEXT.md` opened its caution summary with *"Eighty-six
 standing cautions."* — a hand figure the ticket did not look for, in a paragraph that is itself the
@@ -314,3 +334,131 @@ definitions"* and the arithmetic beside it never gave 86 — a two-frame parser 
 whose ordinal is spelled without a space, and there were 85. It is 81 of 115 now and it is pinned
 (`CLAIMS["two_frame"]`), which is the only reason anybody will know if it moves again. The sentence
 it sits in is about the cost of hand counts.
+
+## 11. The dangling citations (#183): 46 pointers, two defects, and a wrong line number under both
+
+`caution_numbers` reported **46 citations of five ordinals `CONTEXT.md` defined nowhere**, in 35
+files. The ticket asked for a decision per ordinal, because the evidence differs per ordinal. It
+does — and it splits 37 to 9, not 5 to 0.
+
+| ordinal | citations | what the citers meant | verdict |
+| --- | --- | --- | --- |
+| 39 | 24 | *transcribe the redundant line, name it redundant, never assert it* | its own paragraph, unnumbered — **numbered** |
+| 40 | 10 | *a condition PyFiji adds needs the same justification as a divergence* | its own paragraph — **numbered** |
+| 41 | 3 | one meant *what is read must be read the way the running Fiji reads it* | its own paragraph — **numbered**; the other two meant the forty-third |
+| 26 | 7 | *a value measured twice can still be measured once* | never this ordinal — the paragraph took 134 |
+| 27 | 2 | *nothing executes a comment* | never this ordinal — the paragraph took 135 |
+
+### The register never skipped 39, 40 or 41; three headings were a word short
+
+Three readings agree and they are independent of each other. **Content**: the claim each of the 37
+citations states is the claim one of three paragraphs makes, and the parser lists exactly three
+bold-open headings between the thirty-eighth caution and the forty-second. **Position**: those three
+sit in document order between them, the property this file has everywhere except #184's
+block. **Date**: `git log -S` puts each paragraph's commit between the thirty-eighth's commit and the
+forty-second's, all inside two days.
+
+And then the fourth reading, which is the one that settles it: **two of the three were cited by
+ordinal in the very commit that wrote them.** The first citation of the thirty-ninth anywhere in the
+tree is in `087a9fe`, the commit that added the paragraph; the first of the forty-first is in
+`5d51fe2`, likewise. The author knew the number, wrote it in prose, and did not put it in the
+heading. So the fix is three words, it moves no citation at all, and `--check` had been reporting
+those 37 as *citations of nothing* for a month when the defect was three definitions of something.
+
+### 26 and 27 were a ticket number read as an ordinal
+
+The paragraphs those nine citations mean are in the early prose, and each carries a bare
+parenthesised ticket number: the one at `:859` is about `POPUP_WIDTH_PAD` and its tag names the
+ticket *"Find the rule behind Windows' popup width pad, which is not one constant"*; the one at
+`:873` is about a style hint that does not exist and its tag names *"Decide whether PyFiji draws the
+separators Qt collapses"*. Both tags are the ticket that produced the caution.
+
+That the two identifier spaces are distinct is measured, not inferred, and there are three
+independent measurements of it:
+
+* **20 numbers carry a tag and 14 of them are also a defined ordinal** — and at none of the 14 does
+  the tag sit inside the paragraph the same-numbered caution occupies. The tag on *the precision
+  regime can change between two lines of one loop body* names 88; the eighty-eighth caution is about
+  an error budget being per sample.
+* **No ordinal was granted by the same-numbered ticket.** For thirteen ordinals that collide with a
+  tag, the commit that introduced the heading was working on other tickets entirely — ordinal 88's
+  commit names 84, 128 and 135; ordinal 108's names 140, 155 and 185.
+* **Neither paragraph could be the twenty-sixth or twenty-seventh by position or by date.** Both sit
+  about a hundred lines *before* the ninth caution, and both were committed on 2026-07-25, a day
+  before the ninth's commit and three days before the twenty-second's and the twenty-eighth's.
+
+So they took 134 and 135 from `--next` and the nine citations were re-pointed. Numbering them 26 and
+27 was the tempting move — nine citations resolve untouched, and the gaps existed for exactly that —
+and it is the hundred-and-thirty-third caution's error one ticket later: **picking a plausible value
+instead of reading the register.** An ordinal records when it was *granted*; inserting one into the
+middle of the sequence makes *26 was granted between 25 and 28* false, and it would have left a
+heading whose ordinal and whose tag were the same number, teaching the next author the exact
+confusion that produced the nine.
+
+Counting was not the alternative either: `:859` is the **81st** bold-open line in the file, not the
+26th, so nothing but the tag can be where *twenty-sixth* came from.
+
+### The two that were neither: an off-by-two nothing but reading could find
+
+`docs/wayfinder/image-popup.md:49` and `src/pyfiji/ij1/menus.py:794` both say *forty-first* and both
+state the **forty-third's** claim in the same sentence — *a props family's grammar belongs to its
+reader* against *a data file's grammar belongs to its reader, and a family may have two*. The
+forty-first is about a folder scan's order and neither sentence mentions one. Both were re-pointed
+to 43, and this is the pair a reader might want to disagree with. Note what it costs: both ordinals
+resolve now, so **no ratchet will ever have an opinion about this pair again** — which is the whole
+argument for reading all 46 rather than substituting by rule. #184 said the same thing about 20.
+
+### The census's five line numbers were all wrong, and one of them changed a ruling
+
+Recorded against measured, over the census's own positions:
+
+| recorded | what is actually there | out by |
+| --- | --- | --- |
+| the tag at `:568` | `:572` | 4 |
+| the tag at `:593` | `:597` | 4 |
+| the tag at `:579` | `:583` | 4 |
+| the tag at `:854` | `:859` (the heading), `:860` (the tag) | 5 |
+| the tag at `:868` | `:873` | 5 |
+| the thirty-ninth's target at `:828` | `:1792` | **964** |
+
+Four are ordinary drift. The fifth is not drift at all: at the commit that wrote the census, `:828`
+held **the summary paragraph** — *"The standing cautions, summarised"* — which restates *a line can
+be redundant in the original and still worth transcribing* in a list of one-liners, while the
+caution itself sat at `:1788`. The census located the claim by searching for its words, and the file
+contains those words twice.
+
+**That wrong line is why this ticket existed in the shape it did.** #159's argument was: the
+thirty-ninth's target is at `:828` and the twenty-seventh's at `:868`, so numbering in document
+order would have to put 39 before 27, therefore *"no positional rule produces both"*, therefore the
+ordinals cannot be recovered from the file, therefore report rather than repair. Valid, and one
+premise was a text match against a restatement. With the true positions, document order recovers
+three of the five exactly and 37 of the 46 citations were correct all along. That is `CONTEXT.md`'s
+hundred-and-thirty-seventh caution, and the eighty-sixth is the other end of it: this restatement
+did not merely repeat its subject, it stood in for it and took an instrument with it.
+
+The tool records no position for anything now — `definitions()` returns them, `tag_lines` derives
+them, and the report prints them live beside each gap.
+
+### `CITED_GAPS` is deleted rather than emptied, and its clause fired five times going out
+
+Same shape as #184's `KNOWN_DUPLICATES`, one ticket later, and for the same reason: a list nobody
+has to edit is how a census stops describing the file, which is what its own dead-entry clause
+exists to catch. The clause reported all five entries as the re-pointing landed — that is the
+ticket's third criterion satisfied out loud — and then went with the dict. `findings()` is **8
+clauses down to 6, all 6 still firing**, `check_clauses`' debt for this tool still 0, its sweep
+total 395 to 393. A citation of an undefined ordinal is now a finding with nothing that can excuse
+it.
+
+Two tests kept their teeth rather than going quiet, which is the same lesson #184 recorded: the
+dangling list is empty *because the job is done*, which reads identically to empty because the query
+broke, so the finding is fired at a planted citation of a dead ordinal. And the tag measurement is
+asserted over all fourteen collisions, because a caution written on a measurement is worth exactly
+what still checks it.
+
+### The repair made the fourteenth collision itself
+
+Numbering the forty-first put an ordinal on a number a tag already names. A citation read off that
+tag used to dangle and be caught; it now resolves, to the folder scan's order rather than to the
+mutation harness the tagged paragraph is about. It buys 37 citations that resolve correctly against
+one that would resolve wrongly if anybody ever wrote it — the right trade, and a trade. Recorded in
+the caution and in `tag_lines`' own docstring rather than tidied away.

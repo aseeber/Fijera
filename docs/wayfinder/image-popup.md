@@ -46,7 +46,7 @@ presumably why `MacroInstaller` was given a different one.
 
 Both assertions now sit in the same test, `test_the_props_popup_family_is_read_by_a_method_of_its_own`,
 because the earlier sentence is the one most likely to be misread. Generalised as
-`CONTEXT.md`'s forty-first caution: **a props family's grammar belongs to its reader, and
+`CONTEXT.md`'s forty-third caution: **a props family's grammar belongs to its reader, and
 `props_rows` is only one of two readers.**
 
 **One props row names a command Fiji has nowhere.** `popup06=Duplicate Image...` — ij1

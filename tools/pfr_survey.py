@@ -678,7 +678,7 @@ def measurer():
     **Raises for a string the reference did not measure** rather than falling back to a
     sum of per-character advances. Java kerns nothing here, so a sum would usually be
     right — and "usually" in a measurer is a value that looks measured, which is the
-    twenty-sixth caution's shape.
+    hundred-and-thirty-fourth caution's shape.
     """
     table = {r["case"]: int(r["calls"]) for r in rows(REFERENCE)
              if r["group"] == "advance"}

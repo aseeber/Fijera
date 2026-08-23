@@ -794,7 +794,7 @@ def _rect_header(*, version=228, stored=None, options=0, subtype=0,
     """A 128-byte header whose shorts and floats **disagree**, so the wrong read shows up.
 
     Same technique the line arm's own test uses: a specimen that agrees with both candidate
-    readings cannot separate them, which is `CONTEXT.md`'s twenty-sixth caution.
+    readings cannot separate them, which is `CONTEXT.md`'s hundred-and-thirty-fourth caution.
     """
     import struct as _struct
 

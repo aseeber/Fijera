@@ -19,12 +19,12 @@ bare `**Nth:`. Measured, the file has a third, and it holds **every caution from
 on**:
 
     **The eighty-sixth caution: ...        23 definitions, ordinals 69-91, lowercase
-    **Ninety-third: ...                    58 definitions, ordinals 9-68 / 92-99
-    **One hundred and third: ...           34 definitions, ordinals 100-133, spaced not hyphenated
+    **Ninety-third: ...                    61 definitions, ordinals 9-68 / 92-99
+    **One hundred and third: ...           38 definitions, ordinals 100-137, spaced not hyphenated
 
-That is 115 headings over 115 distinct ordinals, spanning 9 to 133.
+That is 122 headings over 122 distinct ordinals, spanning 9 to 137.
 
-A parser written to the ticket's letter reports 81 of the 115 definitions, spans 9 to 99, and cannot
+A parser written to the ticket's letter reports 84 of the 122 definitions, spans 9 to 99, and cannot
 see the hundredth caution onward — including the two written the week the ticket was read. **That
 is this note's own defect one turn further out**: a hand count goes stale, and so does a
 hand-written *spec* for the thing that replaces it. The ticket is not at fault for it; the third
@@ -61,21 +61,39 @@ test also plants the pair by hand. A property that held because of how the tree 
 property; this one
 holds because nothing is keyed by spelling, and it would hold over an empty file.
 
-THE NUMBERS HAVE READERS ALL OVER THE TREE, AND 46 OF THEM POINT AT NOTHING
-==========================================================================
+THE NUMBERS HAVE READERS ALL OVER THE TREE, AND NONE OF THEM POINTS AT NOTHING
+=============================================================================
 The count is the smallest thing wrong here. Most of the citations are not in `CONTEXT.md` at all —
 they are in ADRs, wayfinder findings docs, `src/`, `tests/` and `tools/`, across a hundred and
 fifty files and more, which makes the numbering a repo-wide index rather than one file's tidiness.
-The report prints the split and it is deliberately not pinned; see `CLAIMS`. **Five ordinals that
-the file defines nowhere are cited 46 times across 35 files**, and one of them — the
-*thirty-ninth*, cited **24 times** in ADR 0020, eight findings docs, four modules, five test files
-and two tools — is a number the string `thirty-ninth` does not appear anywhere in `CONTEXT.md` to
-define. Its citers all agree on the content (*a line can be redundant in the original and still
-worth transcribing*), so the caution is real, canonical and unnumbered; the number its readers use
-was never assigned. **0 citations resolve to two different cautions each**, and until #184 there
-were 18 — every one of them naming one of four ordinals this file defined twice. The clause that
-reports them stays, because the population it guards is the one that comes back the moment a
-heading takes a number that is already in use.
+The report prints the split and it is deliberately not pinned; see `CLAIMS`. **0 citations name an
+ordinal this file defines nowhere**, and until [#183](https://github.com/aseeber/PyFiji/issues/183)
+there were 46 across 35 files naming five ordinals — the largest of them the *thirty-ninth*, cited
+24 times in ADR 0020, eight findings docs, four modules, five test files and two tools while the
+string `thirty-ninth` did not appear in `CONTEXT.md` once. **0 citations resolve to two different
+cautions each**, and until #184 there were 18 — every one of them naming one of four ordinals this
+file defined twice. Both clauses stay: each guards a population that comes back the moment somebody
+writes a heading or a citation without running this tool first.
+
+**#183's 46 split 37 to 9 and the halves had opposite repairs, which is what to know before trusting
+any dangling-citation list.** Thirty-seven were correct and the *heading* was incomplete: the
+thirty-ninth caution, the fortieth caution and the forty-first caution are three paragraphs sitting
+between the thirty-eighth and the forty-second, committed between those two commits, and two of the
+three were cited by ordinal **in the commit that wrote them** — so the register never skipped those
+numbers, three headings were a word short. (Spelled one at a time: a comma-separated list of three
+under one plural `cautions` is a form `parse_ordinals` reads as the *last two*, and this sentence
+was the tree's only instance of it until it was rewritten — #215's business, and a page about a
+hidden citation form must not contain one.) Numbering them moved no citation at all. The other nine
+had read a bare parenthesised ticket number as an ordinal; the two paragraphs they meant now carry
+the hundred-and-thirty-fourth and the hundred-and-thirty-fifth, from `--next`, and the nine
+citations were re-pointed. A list of citations that resolve to nothing says which ones dangle and
+never whether the fault is in the citation or in the heading.
+
+**And two of the nine were an off-by-two that had nothing to do with tags.** `image-popup.md` and
+`menus.py` both said *forty-first* where their own sentence states the forty-third's claim — *a
+props family's grammar belongs to its reader* — and the forty-first is about a folder scan's order,
+which neither mentions. Both ordinals resolve now, so nothing but reading the sentence could have
+separated them, which is the whole argument for reading all 46 rather than substituting by rule.
 
 **And the 18 was the tool's reach rather than the population, which is worth knowing before
 trusting any of these totals.** #184 read 20: `tools/samples_survey.py:281` puts the two words
@@ -85,34 +103,40 @@ is a citation to `CITATION` and both are one to a reader.
 will move; the two were re-pointed by hand. A census that cannot see a citation form reports it as
 *absent*, which is the direction that does not announce itself.
 
-**And the numbering cannot be recovered by counting.** Ordinal 39's target sits at `CONTEXT.md:828`
-and ordinal 27's at `:868`, so any scheme that numbers cautions in document order would have to put
-39 before 27. No positional rule produces both, which rules out reconstruction from the file and is
-why this tool **reports** the dangling citations rather than repairing them.
+**And all five line numbers the census carried for those targets were wrong, four by drift and one
+because it never pointed at the caution.** Four were four to six lines out, which is what a
+hand-written line number does in a file that grows. The fifth was out by 964: `:828` held the
+*summary* paragraph that restates the thirty-ninth's claim in a list of one-liners, and the caution
+was at `:1788` — the census had found the claim by searching for its words, and the file contains
+those words twice. `definitions()` and `tag_lines` derive every position now, which is
+`CONTEXT.md`'s hundred-and-twenty-eighth caution — where a claim carries its own subject, the scan
+is a check — and the hundred-and-thirty-seventh is the lesson about the restatement.
 
-WHY THE GAPS ARE RESERVED, NOT FREE
-===================================
-Ten ordinals inside the span are defined nowhere, and `git log -S` says none of them ever was —
-they were skipped at authoring time, not deleted. It is tempting to fill them, and it must not be
-done: **five of the ten are already cited**, so numbering a caution `twenty-seventh` would silently
-retarget two existing citations onto a caution that has nothing to do with what they describe. A
-dangling pointer is loud; a pointer that resolves to the wrong thing is the defect this repository
-spends most of its ratchets on. `--next` therefore answers with one number — `max + 1` — and the
-report labels the gaps *reserved*.
+A GAP IS A DEAD NUMBER
+======================
+Seven ordinals inside the span are defined nowhere, `git log -S` says none of them ever was, and
+**none of them is cited**. So the rule is simpler than the *reserved* it replaces: nothing is ever
+numbered into a gap, because `--next` is `max + 1` and never looks for a hole. Two of the seven were
+cited until #183 and the citations were re-pointed rather than the ordinals filled — filling one is
+how a pointer stops dangling and starts resolving to the wrong thing, and this repository spends
+most of its ratchets on that difference. A dangling pointer is loud; a wrong one is not.
 
 WHAT `--check` RATCHETS, IN BOTH DIRECTIONS
 ==========================================
-`KNOWN_GAPS` and `CITED_GAPS` are a census beside a bound, the shape `claim_audit.TRIAGE_ADMITS`
-uses: the state is recorded so a widening shows up in a diff. It fails on a **new** duplicate, gap,
-or unresolvable citation — and equally on a census entry that no longer holds, because a list nobody
-has to edit when the file changes is the defect one level up. Both directions have fired for
+`KNOWN_GAPS` is a census beside a bound, the shape `claim_audit.TRIAGE_ADMITS` uses: the state is
+recorded so a widening shows up in a diff. It fails on a **new** duplicate, gap, or unresolvable
+citation — and equally on a census entry that no longer holds, because a list nobody has to edit
+when the file changes is the defect one level up. Both directions have fired for
 `command_survey.MECHANISM_NAMES` on one commit, which is the precedent.
 
-**There were three, and `KNOWN_DUPLICATES` is gone rather than empty.** #184 renumbered the four
-ordinals it admitted, and emptying it would have left exactly what the sentence above condemns: a
-list nobody has to edit. Deleted, a repeated ordinal is a finding with nothing that can excuse it,
-and the branch that reported a dead entry for it is deleted too rather than left unreachable — it
-fired four times as the renumber landed, which is what a census entry is for on its way out.
+**There were three of these dicts and there is one, because a census is meant to be spendable.**
+#184 renumbered the four ordinals `KNOWN_DUPLICATES` admitted and deleted it rather than emptying
+it; #183 re-pointed or resolved every citation `CITED_GAPS` admitted and deleted that. Emptying
+either would have left exactly what the paragraph above condemns: a list nobody has to edit. Each
+went out through its own dead-entry branch — four findings as the renumber landed, five as the
+re-pointing did, which is what a census entry is for on its way out — and each branch was deleted
+with the dict rather than left unreachable. So a repeated ordinal and a citation of nothing are both
+findings now, with nothing that can excuse either.
 
 FOUR CITATION FORMS, AND ONE OF THEM IS A DIFFERENT NAMESPACE
 =============================================================
@@ -122,10 +146,20 @@ ordinal in digits — `CONTEXT.md's 31st caution`, in `tools/jdk_decoders.py` an
 writes. And one uses no ordinal at all: `docs/wayfinder/smfret-calls.md:453`'s *"caution #88 raised
 and #90 sharpened"*, which names the **ticket** that produced the caution.
 
-That last one is the file's own early convention read back out: the unnumbered cautions carry a
-`(#N)` tag, and `(#26)`, `(#27)` and `(#41)` are tags on three of the five dangling ordinals. Two
-identifier namespaces, one word, overlapping in the range that matters. `cautions #N` is counted
-and named and never resolved, because resolving it would require deciding which namespace it meant.
+That last one is the file's own early convention read back out: an unnumbered caution carries a
+bare parenthesised ticket number, and `tag_lines` derives the population. **20 numbers carry a
+`(#N)` tag and 14 of the 20 are also a defined ordinal, and in not one of the 14 does the tag mean
+the caution the ordinal means.** So the two identifier spaces are not merely adjacent, they overlap
+on fourteen numbers and disagree on every one — which is why `caution #N` is counted and named and
+never resolved here, and why #183 read by hand the 45 citations carried by the thirteen numbers that
+collided *before* it started. Every one meant the numbered caution. `CONTEXT.md`'s
+hundred-and-thirty-sixth: only a hole tells you a reference came out of the wrong space, and a hole
+is not where the risk is.
+
+**The fourteenth collision is #183's own doing, and it is recorded rather than tidied.** Numbering
+the forty-first put an ordinal on a number a tag already names, so a citation read off that tag now
+resolves instead of dangling. It buys 37 citations that resolve correctly for one that would resolve
+wrongly if anybody wrote it, which is the right trade and still a trade.
 
 **The plural is why the conjoined form was invisible, and it is invisible in both directions.** A
 pattern that requires a word boundary after `caution` misses every one of them outright — this
@@ -273,39 +307,33 @@ CITATION_TICKET = re.compile(r"cautions?\s+#(\d{1,4})\b", re.I)
 
 #: Ordinals in the span that are defined nowhere. `git log -S'**Fortieth'` and its siblings say no
 #: definition was ever committed for any of them, so these are skips at authoring time and not
-#: deletions. **Reserved, not free** — see the docstring. The value is why the ordinal is here.
+#: deletions. The value is why the ordinal is here.
+#:
+#: **All seven are uncited, and there were ten.**
+#: [#183](https://github.com/aseeber/PyFiji/issues/183) found that three of them — 39, 40, 41 — were
+#: cautions whose author had numbered them in *prose*, in the same commit, and never in the heading,
+#: so they are defined now and gone from this dict. The other two, 26 and 27, were never those
+#: ordinals: the paragraphs their 9 citations meant carry a `(#26)` and a `(#27)` **ticket** tag,
+#: and they are the hundred-and-thirty-fourth and hundred-and-thirty-fifth cautions now. A gap here
+#: is therefore a dead number and stays one, and `tag_lines` derives the tag's position rather than
+#: this dict recording it — every one of the five line numbers it used to carry had gone stale, four
+#: of them by four to six lines and one by 964.
 KNOWN_GAPS = {
-    17: "never authored; nothing cites it",
-    18: "never authored; nothing cites it",
-    23: "never authored; nothing cites it, though `(#23)` tags a caution at :568",
-    24: "never authored; nothing cites it, though `(#24)` tags a caution at :593",
-    25: "never authored; nothing cites it, though `(#25)` tags a caution at :579",
-    26: "never authored; 7 citations, all meaning :854's *a value measured twice can still be "
-        "measured once*, which carries the tag `(#26)`",
-    27: "never authored; 2 citations, both meaning :868's *nothing executes a comment*, "
-        "tag `(#27)`",
-    39: "never authored; 24 citations in 20 files, all meaning :828's *a line can be redundant in "
-        "the original and still worth transcribing*, which carries no tag at all",
-    40: "never authored; 10 citations, all meaning *a condition PyFiji adds needs the same "
-        "justification as a divergence*, which is in no paragraph of this file",
-    41: "never authored; 3 citations, all meaning *what is read must be read the way the running "
-        "Fiji reads it*",
+    17: "never authored; nothing cites it and no tag names it",
+    18: "never authored; nothing cites it, though `(#18)` tags a caution",
+    23: "never authored; nothing cites it, though `(#23)` tags a caution",
+    24: "never authored; nothing cites it, though `(#24)` tags a caution",
+    25: "never authored; nothing cites it, though `(#25)` tags a caution",
+    26: "never authored; the 7 citations that read its `(#26)` tag as an ordinal name the "
+        "hundred-and-thirty-fourth now, which is the caution they meant (#183)",
+    27: "never authored; the 2 citations that read its `(#27)` tag as an ordinal name the "
+        "hundred-and-thirty-fifth now (#183)",
 }
 
-#: How many citations each dangling ordinal is admitted to have. A new one is a finding; a
-#: disappearing one is a finding too, because it means somebody edited a citation without editing
-#: the census, and the next reader cannot tell whether the population shrank or the walk broke.
-#:
-#: **39 went from 23 to 24 without a citation being written**, which is
-#: [#181](https://github.com/aseeber/PyFiji/issues/181) and is a finding about this tool rather
-#: than about the tree. `CITATION` scans whole file text and its `\s+` crosses a newline, but not
-#: the `#` a continuation line carries — so `plugins.py`'s citation, which had *thirty-ninth* at
-#: the end of one comment line and *caution* at the start of the next, was invisible until an
-#: unrelated rewrite put the two words together. **Four more are hidden the same way today**
-#: (ordinals 12, 14, 28 and 33, in `slice-readers.md`, `image_plus.py`, `new_image_survey.py` and
-#: `run_order_tiers.py`), measured but deliberately not fixed here: widening the pattern moves
-#: four more counts, and the caution census has a ticket of its own.
-CITED_GAPS = {26: 7, 27: 2, 39: 24, 40: 10, 41: 3}
+#: A bare `(#N)` in `CONTEXT.md`, which is the file's early convention for **the ticket a caution
+#: came out of** — never the caution's own number. Not a markdown link: `[#26](…)` is a reference
+#: like any other and is not a tag.
+TICKET_TAG = re.compile(r"\((#\d+(?:,\s*#\d+)*)\)")
 
 #: Every live population figure this file's docstring states, pinned to an expression over the
 #: audit. `class_census.CLAIMS`' shape, and it is here because of the caution this tool serves:
@@ -326,44 +354,48 @@ CITED_GAPS = {26: 7, 27: 2, 39: 24, 40: 10, 41: 3}
 #: A historical figure is never pinned. *"#142 read 73 and #147 read 80"* names a session and a
 #: reading, and the past does not move.
 CLAIMS: dict[str, dict] = {
-    "definitions": {"value": 115, "of": lambda a: len(a.definitions),
-                    "in_prose": "81 of the 115 definitions",
+    "definitions": {"value": 122, "of": lambda a: len(a.definitions),
+                    "in_prose": "84 of the 122 definitions",
                    "says": "caution headings in CONTEXT.md"},
-    "two_frame": {"value": 81,
+    "two_frame": {"value": 84,
                   "of": lambda a: sum(1 for d in a.definitions if " " not in d.spelling),
-                  "in_prose": "81 of the 115 definitions",
+                  "in_prose": "84 of the 122 definitions",
                    "says": "definitions whose ordinal is spelled without a space, which is what a "
                            "parser written to #159's two-frame letter can see"},
-    "distinct": {"value": 115, "of": lambda a: len(a.by_ordinal),
-                 "in_prose": "115 headings over 115 distinct ordinals",
+    "distinct": {"value": 122, "of": lambda a: len(a.by_ordinal),
+                 "in_prose": "122 headings over 122 distinct ordinals",
                    "says": "distinct ordinals they define"},
-    "highest": {"value": 133, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 133",
+    "highest": {"value": 137, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 137",
                    "says": "the highest ordinal defined"},
     "frame_the_caution": {"value": 23,
                           "of": lambda a: sum(1 for d in a.definitions if d.spelling.islower()),
                           "in_prose": "23 definitions, ordinals 69-91",
                    "says": "definitions in the `**The Nth caution:` frame, which is the "
                                   "only lowercase one"},
-    "frame_bare": {"value": 58,
+    "frame_bare": {"value": 61,
                    "of": lambda a: sum(1 for d in a.definitions
                                        if not d.spelling.islower() and " " not in d.spelling),
-                   "in_prose": "58 definitions, ordinals 9-68",
+                   "in_prose": "61 definitions, ordinals 9-68",
                    "says": "definitions in the bare capitalised `**Nth:` frame"},
-    "frame_spelled": {"value": 34,
+    "frame_spelled": {"value": 38,
                       "of": lambda a: sum(1 for d in a.definitions if " " in d.spelling),
-                      "in_prose": "34 definitions, ordinals 100-133",
+                      "in_prose": "38 definitions, ordinals 100-137",
                    "says": "definitions in the spaced `**One hundred and Nth:` frame"},
-    "dangling": {"value": 46, "of": lambda a: sum(len(cs) for cs in a.unresolvable.values()),
-                 "in_prose": "cited 46 times across 35 files",
+    "dangling": {"value": 0, "of": lambda a: sum(len(cs) for cs in a.unresolvable.values()),
+                 "in_prose": "**0 citations name an ordinal this file defines nowhere**",
                    "says": "citations of an ordinal defined nowhere"},
-    "dangling_files": {"value": 35,
-                       "of": lambda a: len({c.path for cs in a.unresolvable.values()
-                                            for c in cs}),
-                       "in_prose": "cited 46 times across 35 files",
-                   "says": "files holding one"},
     "ambiguous": {"value": 0, "of": lambda a: sum(len(cs) for cs in a.ambiguous.values()),
                   "in_prose": "**0 citations resolve to two different cautions each**",
                    "says": "citations of an ordinal defined twice"},
+    "tag_numbers": {"value": 20, "of": lambda a: len(tag_lines()),
+                    "in_prose": "20 numbers carry a `(#N)` tag",
+                   "says": "numbers named by a bare ticket tag in CONTEXT.md, the other "
+                           "identifier space over the same range"},
+    "tag_collisions": {"value": 14,
+                       "of": lambda a: len(set(tag_lines()) & set(a.by_ordinal)),
+                       "in_prose": "14 of the 20 are also a defined ordinal",
+                   "says": "tagged numbers that are also a defined ordinal, where a citation read "
+                           "off the tag resolves to the wrong caution in silence"},
 }
 
 
@@ -471,6 +503,31 @@ def definitions(text: str | None = None) -> tuple[list[Definition], list[tuple[i
     return found, rejected
 
 
+def tag_lines(text: str | None = None) -> dict[int, list[int]]:
+    """Every bare `(#N)` tag in `CONTEXT.md`, by the number it names.
+
+    **Two identifier spaces share this file's numbers, and this is the other one.** Seventeen
+    numbers are tagged here; **eleven of them are also a defined ordinal, and in not one of the
+    eleven do the tag and the ordinal mean the same caution** — `(#88)` sits on *the precision
+    regime can change between two lines of one loop body* while the eighty-eighth caution is about
+    an error budget being per sample. So a tag is a ticket, measured over eleven counterexamples
+    rather than asserted; and the thirteen ordinals that collide with a tag carry 45 citations,
+    every one of which #183 read and every one of which means the numbered caution.
+
+    That is the shape of the hazard the hundred-and-thirty-sixth caution states: nine citations
+    read a tag as an ordinal, and the only reason anybody found out is that those five numbers
+    happened to be **undefined**. Had they collided, the wrong reference would have resolved.
+    """
+    if text is None:
+        text = CONTEXT.read_text(encoding="utf-8")
+    out: dict[int, list[int]] = collections.defaultdict(list)
+    for number, line in enumerate(text.splitlines(), start=1):
+        for m in TICKET_TAG.finditer(line):
+            for named in re.findall(r"#(\d+)", m.group(1)):
+                out[int(named)].append(number)
+    return dict(sorted(out.items()))
+
+
 def _tracked() -> list[str]:
     out = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True,
                          check=True, encoding="utf-8").stdout
@@ -544,21 +601,15 @@ def findings(a: Audit) -> list[str]:
     for ordinal in sorted(set(KNOWN_GAPS) - set(a.gaps)):
         out.append(f"DEAD CENSUS: KNOWN_GAPS still reserves {ordinal}, which is now defined at "
                    f"{', '.join(d.where() for d in a.by_ordinal.get(ordinal, []))}. If that was "
-                   f"deliberate, check what the {CITED_GAPS.get(ordinal, 0)} citation(s) of it "
-                   f"now "
-                   f"resolve to before deleting the entry.")
+                   f"deliberate, check what every citation of it now resolves to before deleting "
+                   f"the entry.")
     for ordinal, cs in a.unresolvable.items():
-        admitted = CITED_GAPS.get(ordinal)
-        if admitted is None:
-            out.append(f"CITATION TO NOTHING: {len(cs)} site(s) cite the {ordinal} caution and "
-                       f"`CONTEXT.md` defines no such ordinal: "
-                       f"{', '.join(c.where() for c in cs[:4])}"
-                       f"{' ...' if len(cs) > 4 else ''}")
-        elif len(cs) != admitted:
-            out.append(f"CITATION COUNT MOVED: {ordinal} is cited {len(cs)} time(s), "
-                       f"CITED_GAPS admits {admitted}. Update the census with what moved.")
-    for ordinal in sorted(set(CITED_GAPS) - set(a.unresolvable)):
-        out.append(f"DEAD CENSUS: CITED_GAPS admits {ordinal}, which nothing cites any more.")
+        out.append(f"CITATION TO NOTHING: {len(cs)} site(s) cite the {ordinal} caution and "
+                   f"`CONTEXT.md` defines no such ordinal: "
+                   f"{', '.join(c.where() for c in cs[:4])}"
+                   f"{' ...' if len(cs) > 4 else ''}. There is no census to admit it into — #183 "
+                   f"paid off the last 46, and nine of them meant a caution the ordinal never "
+                   f"named. Read the sentence, not the number.")
     forward = [c for c in a.citations if c.ordinal > a.span[1]]
     if forward:
         out.append(f"FORWARD CITATION: {len(forward)} site(s) cite an ordinal above the highest "
@@ -579,8 +630,8 @@ def report(a: Audit) -> str:
         f"{len(a.by_ordinal)} distinct ordinals, spanning {lo} to {hi}.",
         f"  {dupes} definition(s) repeat an ordinal; {len(a.gaps)} ordinal(s) in the span are "
         f"defined nowhere.",
-        f"  The next ordinal a caution may take is {a.next_ordinal}. The gaps are RESERVED, not "
-        f"free — {len(CITED_GAPS)} of them are already cited.",
+        f"  The next ordinal a caution may take is {a.next_ordinal}, and a gap is a DEAD number: "
+        f"nothing cites one, and nothing is numbered into one.",
         "",
         f"Citations, over {a.files_read} tracked file(s) that decoded as UTF-8:",
         f"  {len(a.citations)} by ordinal, in {len({c.path for c in a.citations})} file(s) — "
@@ -610,13 +661,20 @@ def report(a: Audit) -> str:
                        f"{ordinal} before moving either, because each one meant one of the two")
 
     if a.gaps:
+        tags = tag_lines()
         out.append("")
-        out.append("Ordinals in the span that nothing defines:")
+        out.append("Ordinals in the span that nothing defines — dead numbers, and the tag beside "
+                   "one is a ticket:")
         for ordinal in a.gaps:
             cited = len(a.unresolvable.get(ordinal, []))
             mark = f"cited {cited}x" if cited else "uncited"
             why = KNOWN_GAPS.get(ordinal, "NOT IN THE CENSUS")
             out.append(f"  {ordinal:4d}  {mark:10s}  {why}")
+            where = tags.get(ordinal)
+            if where:
+                out.append(f"        {' ':10s}  a ticket tag names {ordinal} at "
+                           f"{', '.join(':%d' % w for w in where)}, which is the other identifier "
+                           f"space and not this one")
 
     if a.unresolvable:
         out.append("")
@@ -644,9 +702,9 @@ def report(a: Audit) -> str:
         out.append(f"{len(problems)} finding(s):")
         out.extend("  " + p for p in problems)
     else:
-        out.append(f"No findings: no ordinal is defined twice, every gap and dangling citation is "
-                   f"in the census above with a reason beside it, and the {len(CLAIMS)} figures "
-                   f"this tool's own docstring states all hold.")
+        out.append(f"No findings: no ordinal is defined twice, no citation names an ordinal this "
+                   f"file defines nowhere, every gap is in the census above with a reason beside "
+                   f"it, and the {len(CLAIMS)} figures this tool's own docstring states all hold.")
     return "\n".join(out)
 
 

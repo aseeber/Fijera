@@ -50,7 +50,7 @@ pixel-diffed: `zprojection-dialog-fiji-262x187.png` is a review asset for eyes.
 
 The second exists because the first gives exactly **one** `TextField` and **one**
 `Choice`, and one specimen cannot separate `charWidth('0')*columns + 24` from anything
-else passing through the same point — `CONTEXT.md`'s twenty-sixth caution, where a
+else passing through the same point — `CONTEXT.md`'s hundred-and-thirty-fourth caution, where a
 value measured twice was still measured once. Sweeping columns 1..12 and font sizes
 10..16 settled it: the rule really is `charWidth('0')`-based, because `charWidth('0')`
 runs 6,6,7,7,8,8,9 over those sizes and the width tracks it at every one. A literal 7

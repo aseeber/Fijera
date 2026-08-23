@@ -11,8 +11,8 @@
 // Why more than one specimen per kind: #36 measured the ZProjection dialog as
 // shown, which gives exactly ONE TextField (columns=4) and ONE Choice (6 items).
 // One point cannot separate "columns x charWidth + pad" from anything else that
-// happens to pass through it -- CONTEXT.md's twenty-sixth caution -- so each kind
-// is swept here. Every row is a peer's own answer, not arithmetic of ours.
+// happens to pass through it -- CONTEXT.md's hundred-and-thirty-fourth caution -- so
+// each kind is swept here. Every row is a peer's own answer, not arithmetic of ours.
 //
 // The font is Arial 12, because docs/wayfinder/font-faces.md:143 settles that
 // `Dialog 12` resolves to Arial at 12 px on this JDK.
@@ -77,7 +77,7 @@ function choiceOf(items) {
 // Everything below is measured at 12 px, because ADR 0001 pins gui.scale to 1.0 and
 // GenericDialog takes the ImageJ frame's font. One size cannot tell `+14` from
 // `something that happens to be 14 here`, nor the TextField's `7*columns` from
-// `charWidth('0')*columns` -- CONTEXT.md's twenty-sixth caution, where a value
+// `charWidth('0')*columns` -- CONTEXT.md's hundred-and-thirty-fourth caution, where a value
 // measured twice was still measured once. So sweep the one thing the pads might
 // depend on. `pad` columns are prefW - advance, computed here only so a reader sees
 // the sweep flat; the assertions in tests/ start from the advance.
