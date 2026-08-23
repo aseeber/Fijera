@@ -6,8 +6,8 @@ wanted by more than one ticket in the whole 370-row backlog — the other two be
 `ij1/outside.py` and a mechanism of its own rather than a private helper here.
 [#158](https://github.com/aseeber/PyFiji/issues/158) is both.
 
-FIVE ROWS, AND THE FIFTH IS NOT THIS MAP'S
-==========================================
+FIVE ROWS, AND THE FIFTH HAS NO LABEL A MODULE CAN DECLARE
+==========================================================
 `tools/outside_jvm.py` derives the population and gives this class five rows through one method
 (`:95`). Four are `Menus.addMenuBar`'s own and are here:
 
@@ -17,11 +17,15 @@ FIVE ROWS, AND THE FIFTH IS NOT THIS MAP'S
     Help > Release Notes...     a literal on wsr.imagej.net        Menus.java:252
 
 The fifth is `Plugins > Bio-Formats > Help`, installed from a jar's `plugins.config` and present
-only when an install is read. It stays `NotBuilt`: its argument belongs to the install, so no
-module can declare it, and a rule that runs an `ij.` entry whose class PyFiji owns is a change to
-`executer.register_menu_rows` rather than a row — [#181](https://github.com/aseeber/PyFiji/issues/181).
-`ij.plugin.BrowserLauncher @ all tiers` is that row's own ticket in `--pane tickets --ijpath`, and
-it survives this one.
+only when an install is read. **It runs as of [#181](https://github.com/aseeber/PyFiji/issues/181),
+and not through `MENU_ROWS`**: both halves of that entry belong to the install — the label, which
+does not exist without one, and the URL, which is another project's to change — so what this module
+declares is `MENU_ANY_ARGUMENT` below and the argument comes out of the entry. That is the whole of
+the difference between this class and `ij.plugin.filter.ImageMath`, which backs nineteen rows and
+answers two: `openURL` takes a *URL* where `ImageMath.run` takes an *opcode*, so there is no arm to
+miss. `executer.ANY_ARGUMENT` carries the measurement — deriving the same rule from what each
+module transcribes, rather than from what it declares, would have started 44 rows running, 43 of
+them arms their own class deliberately does not have.
 
 THE ARGUMENT WAS WRONG AND NOTHING COULD SEE IT
 ===============================================
@@ -214,8 +218,25 @@ MENU_ROWS = {
 MENU_COMMAND = BrowserLauncher
 
 #: All four of `MENU_ROWS` — every row this module registers runs. `executer.ROW_DECLARATIONS`'
-#: fourth bullet requires the declaration whether or not it excludes anything, and here it
-#: excludes nothing: the class's remaining gap is a row no module can declare (see the module
-#: docstring) rather than a label registered and refused.
+#: `BUILT_LABELS` paragraph requires the declaration whether or not it excludes anything, and
+#: here it excludes nothing.
+#:
+#: **It says nothing about the fifth row and cannot**, which is what
+#: `command_survey.is_built`'s `label not in rows` fallthrough is for: a label this module
+#: never declared is not this tuple's to vouch for, exactly as the 36
+#: `File ▸ Open Samples` rows `executer.register_open_samples` registers are not
+#: `url_opener.BUILT_LABELS`' — the same shape, one ticket later.
 BUILT_LABELS = ("ImageJ Website...", "Dev. Resources...", "Macro Functions...",
                 "Release Notes...")
+
+#: `executer.ANY_ARGUMENT`'s one entry, and the claim it makes is that **`openURL` answers
+#: every argument an entry can carry**, not merely that this module transcribes the class.
+#:
+#: `openURL` (`:87-125`) takes `theURL` straight to a platform branch and hands it to
+#: `ij1/outside.py`'s process door — there is no table of accepted values to be outside of,
+#: which is why the claim is true here and false for every one of the other nine classes
+#: [#181](https://github.com/aseeber/PyFiji/issues/181) measured. The one gap the class does
+#: have is the macOS arm (`MAC_ARM_GAP` above), and it is a *platform's* gap rather than an
+#: argument's: on a Mac all five rows refuse and on Windows and Linux all five run, so it
+#: divides the rows not at all.
+MENU_ANY_ARGUMENT = "ij.plugin.BrowserLauncher"

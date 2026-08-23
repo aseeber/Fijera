@@ -681,7 +681,7 @@ MENU_ROWS = {
 MENU_COMMAND = Thresholder
 
 #: Both of `MENU_ROWS`, and the declaration is required because there are two
-#: (`executer.ROW_DECLARATIONS`' fourth bullet). They run on a stack, which is what both
+#: (`executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph). They run on a stack, which is what both
 #: specimens are; a click on a **single** image reaches `apply_threshold`'s legacy dialog and
 #: refuses — `Make Binary` only, since `Convert to Mask` clears `show_legacy_dialog` at `:43`.
 #: `is_built` is per label and cannot express *"built except on a one-slice image"*, so that

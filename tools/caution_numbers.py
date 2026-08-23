@@ -20,11 +20,11 @@ on**:
 
     **The eighty-sixth caution: ...        23 definitions, ordinals 69-91, lowercase
     **Ninety-third: ...                    62 definitions, ordinals 9-68 / 80-83 / 92-99
-    **One hundred and third: ...           27 definitions, ordinals 100-126, spaced not hyphenated
+    **One hundred and third: ...           28 definitions, ordinals 100-127, spaced not hyphenated
 
-That is 112 headings over 108 distinct ordinals, spanning 9 to 126.
+That is 113 headings over 109 distinct ordinals, spanning 9 to 127.
 
-A parser written to the ticket's letter reports 86 of the 112 definitions, spans 9 to 99, and cannot
+A parser written to the ticket's letter reports 86 of the 113 definitions, spans 9 to 99, and cannot
 see the hundredth caution onward — including the two written the week the ticket was read. **That
 is this note's own defect one turn further out**: a hand count goes stale, and so does a
 hand-written *spec* for the thing that replaces it. The ticket is not at fault for it; the third
@@ -48,14 +48,14 @@ are grouped by parsed **value**, and the verbatim spelling rides along so the re
 the two eightieths differ in case. Under that design `--ignore-case` would not change a single
 number, which is the property worth having.
 
-THE NUMBERS HAVE READERS ALL OVER THE TREE, AND 45 OF THEM POINT AT NOTHING
+THE NUMBERS HAVE READERS ALL OVER THE TREE, AND 46 OF THEM POINT AT NOTHING
 ==========================================================================
 The count is the smallest thing wrong here. Most of the citations are not in `CONTEXT.md` at all —
 they are in ADRs, wayfinder findings docs, `src/`, `tests/` and `tools/`, across a hundred and
 fifty files and more, which makes the numbering a repo-wide index rather than one file's tidiness.
 The report prints the split and it is deliberately not pinned; see `CLAIMS`. **Five ordinals that
-the file defines nowhere are cited 45 times across 35 files**, and one of them — the
-*thirty-ninth*, cited **23 times** in ADR 0020, eight findings docs, four modules, five test files
+the file defines nowhere are cited 46 times across 35 files**, and one of them — the
+*thirty-ninth*, cited **24 times** in ADR 0020, eight findings docs, four modules, five test files
 and two tools — is a number the string `thirty-ninth` does not appear anywhere in `CONTEXT.md` to
 define. Its citers all agree on the content (*a line can be redundant in the original and still
 worth transcribing*), so the caution is real, canonical and unnumbered; the number its readers use
@@ -264,7 +264,7 @@ KNOWN_GAPS = {
         "measured once*, which carries the tag `(#26)`",
     27: "never authored; 2 citations, both meaning :868's *nothing executes a comment*, "
         "tag `(#27)`",
-    39: "never authored; 23 citations in 20 files, all meaning :828's *a line can be redundant in "
+    39: "never authored; 24 citations in 20 files, all meaning :828's *a line can be redundant in "
         "the original and still worth transcribing*, which carries no tag at all",
     40: "never authored; 10 citations, all meaning *a condition PyFiji adds needs the same "
         "justification as a divergence*, which is in no paragraph of this file",
@@ -275,7 +275,17 @@ KNOWN_GAPS = {
 #: How many citations each dangling ordinal is admitted to have. A new one is a finding; a
 #: disappearing one is a finding too, because it means somebody edited a citation without editing
 #: the census, and the next reader cannot tell whether the population shrank or the walk broke.
-CITED_GAPS = {26: 7, 27: 2, 39: 23, 40: 10, 41: 3}
+#:
+#: **39 went from 23 to 24 without a citation being written**, which is
+#: [#181](https://github.com/aseeber/PyFiji/issues/181) and is a finding about this tool rather
+#: than about the tree. `CITATION` scans whole file text and its `\s+` crosses a newline, but not
+#: the `#` a continuation line carries — so `plugins.py`'s citation, which had *thirty-ninth* at
+#: the end of one comment line and *caution* at the start of the next, was invisible until an
+#: unrelated rewrite put the two words together. **Four more are hidden the same way today**
+#: (ordinals 12, 14, 28 and 33, in `slice-readers.md`, `image_plus.py`, `new_image_survey.py` and
+#: `run_order_tiers.py`), measured but deliberately not fixed here: widening the pattern moves
+#: four more counts, and the caution census has a ticket of its own.
+CITED_GAPS = {26: 7, 27: 2, 39: 24, 40: 10, 41: 3}
 
 #: Every live population figure this file's docstring states, pinned to an expression over the
 #: audit. `class_census.CLAIMS`' shape, and it is here because of the caution this tool serves:
@@ -296,13 +306,13 @@ CITED_GAPS = {26: 7, 27: 2, 39: 23, 40: 10, 41: 3}
 #: A historical figure is never pinned. *"#142 read 73 and #147 read 80"* names a session and a
 #: reading, and the past does not move.
 CLAIMS: dict[str, dict] = {
-    "definitions": {"value": 112, "of": lambda a: len(a.definitions),
-                    "in_prose": "86 of the 112 definitions",
+    "definitions": {"value": 113, "of": lambda a: len(a.definitions),
+                    "in_prose": "86 of the 113 definitions",
                    "says": "caution headings in CONTEXT.md"},
-    "distinct": {"value": 108, "of": lambda a: len(a.by_ordinal),
-                 "in_prose": "112 headings over 108 distinct ordinals",
+    "distinct": {"value": 109, "of": lambda a: len(a.by_ordinal),
+                 "in_prose": "113 headings over 109 distinct ordinals",
                    "says": "distinct ordinals they define"},
-    "highest": {"value": 126, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 126",
+    "highest": {"value": 127, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 127",
                    "says": "the highest ordinal defined"},
     "frame_the_caution": {"value": 23,
                           "of": lambda a: sum(1 for d in a.definitions if d.spelling.islower()),
@@ -314,17 +324,17 @@ CLAIMS: dict[str, dict] = {
                                        if not d.spelling.islower() and " " not in d.spelling),
                    "in_prose": "62 definitions, ordinals 9-68",
                    "says": "definitions in the bare capitalised `**Nth:` frame"},
-    "frame_spelled": {"value": 27,
+    "frame_spelled": {"value": 28,
                       "of": lambda a: sum(1 for d in a.definitions if " " in d.spelling),
-                      "in_prose": "27 definitions, ordinals 100-126",
+                      "in_prose": "28 definitions, ordinals 100-127",
                    "says": "definitions in the spaced `**One hundred and Nth:` frame"},
-    "dangling": {"value": 45, "of": lambda a: sum(len(cs) for cs in a.unresolvable.values()),
-                 "in_prose": "cited 45 times across 35 files",
+    "dangling": {"value": 46, "of": lambda a: sum(len(cs) for cs in a.unresolvable.values()),
+                 "in_prose": "cited 46 times across 35 files",
                    "says": "citations of an ordinal defined nowhere"},
     "dangling_files": {"value": 35,
                        "of": lambda a: len({c.path for cs in a.unresolvable.values()
                                             for c in cs}),
-                       "in_prose": "cited 45 times across 35 files",
+                       "in_prose": "cited 46 times across 35 files",
                    "says": "files holding one"},
     "ambiguous": {"value": 18, "of": lambda a: sum(len(cs) for cs in a.ambiguous.values()),
                   "in_prose": "**18 citations resolve to two different cautions each**",

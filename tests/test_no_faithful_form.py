@@ -458,13 +458,13 @@ def test_a_built_row_is_never_followed_because_it_was_never_read_from_the_table(
     `File ▸ Open Samples`' rows are registered by `register_open_samples` against
     `OPEN_SAMPLES_BUILT`, and a version that re-registered on any entry change would replace
     `URLOpener` with a refusal naming the class — which is exactly what
-    `test_registering_the_menu_rows_twice_changes_nothing` was written to catch. `REFUSED_FROM`
-    holds only the labels *this* loop refused, so a built row is not in it and cannot be
-    followed.
+    `test_registering_the_menu_rows_twice_changes_nothing` was written to catch. `DERIVED_FROM`
+    holds only the labels *this* loop answered, so a row a module declared is not in it and
+    cannot be followed.
     """
     prefs.reset()
     prefs.load()
-    assert "Blobs" not in executer.REFUSED_FROM
+    assert "Blobs" not in executer.DERIVED_FROM
     before = executer.COMMANDS["Blobs"]
     table = menus.get_commands()
     original = table["Blobs"]
@@ -476,21 +476,34 @@ def test_a_built_row_is_never_followed_because_it_was_never_read_from_the_table(
         table["Blobs"] = original
 
 
-def test_every_label_the_loop_refused_records_the_entry_it_read():
-    """`REFUSED_FROM` is the loop's own record and must cover exactly its own rows.
+def test_every_label_the_loop_answered_records_the_entry_it_read():
+    """`DERIVED_FROM` is the loop's own record and must cover exactly its own rows.
 
-    Not a tautology: the four refusal branches are four `register` calls, and one that
-    recorded nothing would leave its rows unfollowable — silently, because the guard would
-    then read as *"already registered"* forever. So the record's keys are asserted against
-    the registry's refusals rather than against a count.
+    Not a tautology: the branches are `register` calls, and one that recorded nothing would
+    leave its rows unfollowable — silently, because the guard would then read as *"already
+    registered"* forever. So the record's keys are asserted against the registry rather than
+    against a count.
+
+    **The assertion is that nothing else got in, not that every entry is a refusal.** It was
+    the narrower claim until [#181](https://github.com/aseeber/PyFiji/issues/181), which gave
+    the loop `ANY_ARGUMENT` — one branch that registers a **run**, still derived from an entry
+    and so still belonging in the record. That row exists only when an install is read, so the
+    old form would have gone on passing here and failed only under `--ijpath`; the fix is to
+    assert the property the record actually has.
     """
     prefs.reset()
     prefs.load()
     executer.register_menu_rows()
-    refused = {label for label, (factory, _arg) in executer.COMMANDS.items()
-               if factory in executer.REFUSALS}
-    # Every recorded label is a live refusal. The converse does not hold and must not be
-    # asserted: `register_open_samples` refuses 20 rows of its own through
-    # `OPEN_SAMPLES_GAPS`, and those are not this loop's to follow.
-    assert set(executer.REFUSED_FROM) <= refused
-    assert executer.REFUSED_FROM[THE_RULED_ROW] == menus.get_commands()[THE_RULED_ROW]
+    table = menus.get_commands()
+    # Every recorded label is one this loop answered off an entry the table still has. The
+    # converse does not hold and must not be asserted: `register_open_samples` refuses 20 rows
+    # of its own through `OPEN_SAMPLES_GAPS`, and those are not this loop's to follow.
+    assert set(executer.DERIVED_FROM) <= set(executer.COMMANDS)
+    assert all(executer.DERIVED_FROM[label] == table[label]
+               for label in executer.DERIVED_FROM)
+    # On the bare tree the record is still all refusals, and saying so is what keeps the
+    # #181 branch from quietly widening: `ANY_ARGUMENT`'s only row needs an install.
+    assert all(factory in executer.REFUSALS
+               for factory, _arg in (executer.COMMANDS[label]
+                                     for label in executer.DERIVED_FROM))
+    assert executer.DERIVED_FROM[THE_RULED_ROW] == table[THE_RULED_ROW]

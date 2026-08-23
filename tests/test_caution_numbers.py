@@ -231,9 +231,17 @@ def test_a_new_dangling_citation_is_a_finding(audit: cnum.Audit):
 
 
 def test_a_citation_count_that_moves_is_a_finding(audit: cnum.Audit):
+    """The expected count is read off `CITED_GAPS`, not typed.
+
+    It was typed as 24 and went stale the day
+    [#181](https://github.com/aseeber/PyFiji/issues/181) un-hid a wrapped citation and the
+    pin became 24 — so this test failed *beside* the tag it exists to check, which is the
+    one failure a ratchet test must not have.
+    """
     planted = cnum.Citation(39, "docs/invented.md", 1, "thirty-ninth", "words")
     problems = cnum.findings(_planted(audit, citations=audit.citations + [planted]))
-    assert any("CITATION COUNT MOVED" in p and "39 is cited 24" in p for p in problems)
+    assert any("CITATION COUNT MOVED" in p and f"39 is cited {cnum.CITED_GAPS[39] + 1}" in p
+               for p in problems)
 
 
 def test_a_dead_census_entry_is_a_finding_too(audit: cnum.Audit):
@@ -241,7 +249,7 @@ def test_a_dead_census_entry_is_a_finding_too(audit: cnum.Audit):
     filled = audit.definitions + [cnum.Definition(39, "Thirty-ninth", 9999)]
     problems = cnum.findings(_planted(audit, definitions=filled))
     assert any("DEAD CENSUS" in p and "KNOWN_GAPS still reserves 39" in p for p in problems)
-    assert any("23 citation(s) of it now" in p for p in problems), (
+    assert any(f"{cnum.CITED_GAPS[39]} citation(s) of it now" in p for p in problems), (
         "filling a reserved ordinal has to warn about what its citations start resolving to")
 
     deduped = [d for d in audit.definitions if not (d.ordinal == 80 and d.spelling.islower())]

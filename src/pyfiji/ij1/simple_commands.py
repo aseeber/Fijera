@@ -866,7 +866,7 @@ MENU_ROWS = {
 
 MENU_COMMAND = SimpleCommands
 
-#: All eight of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' fourth bullet: a module
+#: All eight of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
