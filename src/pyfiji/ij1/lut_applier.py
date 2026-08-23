@@ -15,8 +15,8 @@ They are not quite `Make Binary`'s: the two differ by the missing `undo` term on
 specimens and by `img.thr` on specimen A, and both differences are the *runner*'s rather than
 this file's — see below.
 [#146](https://github.com/aseeber/PyFiji/issues/146) is where that was found, by deriving the
-cells rather than by reading this file, and it is `CONTEXT.md`'s eighty-first caution: *the
-class a menu row names is not necessarily the class that does the work.*
+cells rather than by reading this file, and it is `CONTEXT.md`'s hundred-and-thirtieth
+caution: *the class a menu row names is not necessarily the class that does the work.*
 
 So `:33-102` — 70 of the class's 130 lines — has **zero reference rows out of 424**: the
 display-range gate, the 256- or 65536-entry table, `getDefault16bitRange`, `ip.reset(mask)`,

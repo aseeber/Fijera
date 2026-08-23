@@ -101,11 +101,12 @@ stale as well as under-scoped, and the survey went on reporting rows as working 
 
 `tools/claim_audit.py` could not help. It walks 390 files for a **refusal** claim that names a
 mechanism PyFiji has built — [#145](https://github.com/aseeber/PyFiji/issues/145)'s
-eighty-second caution — and a **count** is not a sentence with a subject it can resolve. So:
+hundred-and-thirty-first caution — and a **count** is not a sentence with a subject it can
+resolve. So:
 
 > **A count printed beside a claim is only coverage if something reads the count.** Nothing audits
-> a number. `CONTEXT.md`'s eighty-third caution, and the sibling of ADR 0014's fifteenth (*an
-> inert entry that looks like coverage*).
+> a number. `CONTEXT.md`'s hundred-and-thirty-second caution, and the sibling of ADR 0014's
+> fifteenth (*an inert entry that looks like coverage*).
 
 ## 4. The fix, and why the declaration is required rather than defaulted
 

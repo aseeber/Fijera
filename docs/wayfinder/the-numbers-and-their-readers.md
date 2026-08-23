@@ -44,10 +44,16 @@ that happened to be there; two definitions spelling their ordinal identically wo
 case-sensitive parser just the same.
 
 So nothing here is keyed by spelling. Every heading is one `Definition`, they are grouped by parsed
-**value**, and the verbatim spelling rides along only so the report can show that the two eightieths
-differ in case. `test_case_is_not_the_axis` folds the case of the entire file in both directions and
-asserts that **no number moves** — which is the property the two hand counts did not have, and it is
-stronger than the case-sensitivity the ticket asked for.
+**value**, and the verbatim spelling rides along only so the report could show that the two
+eightieths differed in case. `test_case_is_not_the_axis` folds the case of the entire file in both
+directions and asserts that **no number moves** — which is the property the two hand counts did not
+have, and it is stronger than the case-sensitivity the ticket asked for.
+
+**§10 renumbered the pair away, and the test now plants it.** After
+[#184](https://github.com/aseeber/PyFiji/issues/184) no ordinal is spelled two ways in `CONTEXT.md`,
+so folding its case would pass over a file that never had such a pair — the property would read as
+held when it was merely untested. The pair is asserted directly instead. A property that holds
+because of how the tree happens to look is not the property.
 
 ## 3. The finding: the numbers have readers all over the tree, and 45 of them point at nothing
 
@@ -125,7 +131,9 @@ is *inside* one in `One hundred and first`.
 `claim_audit.TRIAGE_ADMITS`' shape — so the state is recorded and a widening shows in a diff.
 `--check` fails on a new duplicate, gap, dangling citation or forward citation, **and equally on a
 census entry that no longer holds**, because a list nobody must edit when the file changes is the
-original defect one level up.
+original defect one level up. *(Two of the three are left. The dead-entry clause fired four times
+for `KNOWN_DUPLICATES` the moment the renumber landed, and §10 deleted the census rather than
+emptying it, which is the same distinction one turn further out.)*
 
 The `CLAIMS` ratchet fired on this ticket, against its author: adding the hundred-and-seventh caution
 moved six pinned figures at once — definitions, distinct ordinals, the span, the spaced frame's
@@ -156,11 +164,11 @@ argument against flagging all 4,633 issue references.
 
 > **Pin the figures whose movement is a finding. For the rest, say "read it off the tool" and stop.**
 
-Nine are pinned: the definitions, the distinct ordinals, the span, the three frame counts, and the
-two populations a reader can actually be harmed by — the dangling citations and the ambiguous ones.
-The totals are printed and not pinned. Three of the ambiguous eighteen are in this tool's own files
-and they are **kept**, because the census entry naming the eightieth block is a sentence the renumber
-must revisit too.
+Ten are pinned: the definitions, what a two-frame parser sees of them, the distinct ordinals, the
+span, the three frame counts, and the two populations a reader can actually be harmed by — the
+dangling citations and the ambiguous ones. The totals are printed and not pinned. Three of the
+ambiguous eighteen were in this tool's own files and were **kept**, because a census entry naming
+the eightieth block is a sentence the renumber has to revisit too — which is what §10 did with them.
 
 ## 8. The mutation pass, and the one survivor is genuinely equivalent
 
@@ -195,7 +203,8 @@ of the five has no identifiable target at all) or 45 sentences reworded. The amb
 80–83 renumber the note has now owed three times. **What changed is that both jobs are checkable**:
 the tool lists every citation each must revisit, which is what #159 asked the instrument to be for.
 [#183](https://github.com/aseeber/PyFiji/issues/183) and
-[#184](https://github.com/aseeber/PyFiji/issues/184).
+[#184](https://github.com/aseeber/PyFiji/issues/184). **#184 is done — §10 — and the dangling
+ordinals are still #183's.**
 
 **The hand count outside the note.** `CONTEXT.md` opened its caution summary with *"Eighty-six
 standing cautions."* — a hand figure the ticket did not look for, in a paragraph that is itself the
@@ -208,3 +217,100 @@ second long, not by the hook naming it.
 
 **A citation to an ordinal above the highest defined** is a finding with no instances — a forward
 reference to a caution nobody has written. Planted in the tests so the branch is not dead.
+
+## 10. The renumber (#184): four duplicates, and all four descend from one repair
+
+[#184](https://github.com/aseeber/PyFiji/issues/184). `CONTEXT.md` defined 80 through 83 twice. The
+capitalised `**Eightieth:`-`**Eighty-third:` block is the one that moved, onto 129-132, and **which
+block moves was measured rather than chosen**: `git log` over the file's 150 commits, each revision
+parsed with this tool's own `definitions()`, prints where every duplicate entered.
+
+| commit | ticket | what it did | duplicated after it |
+| --- | --- | --- | --- |
+| `fe19cdc` | #143 | authored the caution as `**Sixty-ninth:` while the highest in use was 91 | 69 |
+| `dbb52f4` | #146 | **repaired** that to `**Eightieth:` — also taken — and appended `**Eighty-first:` | 80, 81 |
+| `1dd63fb` | #145 | appended `**Eighty-second:` | 80, 81, 82 |
+| `df28187` | #141 | appended `**Eighty-third:` | 80, 81, 82, 83 |
+| `4e567ea` | #144 | appended `**Eighty-seventh:` | 80, 81, 82, 83, 87 |
+| `60b69ce` | — | repaired 87 by taking `max + 1`, so `**Ninety-second:` | 80, 81, 82, 83 |
+
+The three appends each read the heading above them and added one. That convention is right for
+exactly as long as the heading above is right, so **one bad repair became four**, and the lowercase
+block at `:2740` — in document order between the seventy-ninth and the eighty-fourth since `9144468`
+— was never the anomaly. The last two rows are the control: the same defect, one week apart, repaired
+once by picking a plausible number and once by reading the register. Only the second ended it.
+`tools/caution_numbers.py --next` is that read, which is why it answers with one number and no list.
+
+### The oracle said 18 and the population is 20
+
+Two citations of ordinal 82 are invisible to `CITATION`, and both are real citations:
+
+* `tools/samples_survey.py:281` puts *eighty-second* at the end of one `#:` line and *caution* at
+  the start of the next, which is the form [#181](https://github.com/aseeber/PyFiji/issues/181)
+  tripped over and [#215](https://github.com/aseeber/PyFiji/issues/215) owns;
+* `tools/write_census.py:410` **hyphenates the join**, so the ordinal and the word are one token —
+  a **third** form, and #215's measured table of four hidden sites is the marker form only. A wider
+  scan over `git ls-files` finds a fourth: `the **Nth** caution`, where the emphasis markers sit
+  between the two words.
+
+*(Neither hidden form is spelled out here, and the fourth is written with a placeholder ordinal, for
+§3's reason: a page about a citation form that contains one makes itself a citation. The two sites
+are named instead — go and read them.)*
+
+Both were re-pointed by hand here; the pattern was **not** widened, because widening moves counts in
+`CITED_GAPS` and `CLAIMS` and that is #215's ticket. The direction this fails in is the bad one: a
+citation form the census cannot see is reported as *absent*, so the oracle for a renumber reads
+complete when it is short.
+
+The scan that found the two is worth its numbers, and they are on #215 as well: **25 hidden citations
+over three forms** — emphasis 11, comment-marker continuation 8, hyphenated join 6 — against the four
+sites #215's own table names. Two of its eight continuation sites use `//` rather than `#`, because
+two of the tools that cite `CONTEXT.md` are JavaScript and the walk reads them. **None of the 25 is a
+dangling ordinal**, so what a widening moves is `CLAIMS`, not `CITED_GAPS`: ordinal 15 alone gains 6.
+And the largest form fails for a different reason than #215's does — `CITATION` wants whitespace
+immediately before the word and `**` is not whitespace, so the markers have to be *peeled* rather
+than joined. One character class does not close all three.
+
+### The split is 12 / 5 / 3, and no rule produces it
+
+Of the 20, **12 meant the capitalised block** and moved, **5 meant the lowercase block** and were
+left where they were, and **3 are sentences about the collision itself** in `caution_numbers.py`,
+which the census rewrite handled rather than a substitution. Each had to be read: the ordinal cannot
+say which of two cautions its writer meant, and the two are unrelated claims.
+
+One citation disagrees with itself, and it is the reason the criterion says *read the sentence*.
+`write_census.py:410` calls a stale count in prose the shape of the caution numbered 82 — and
+**neither** caution numbered 82 is about counts. The lowercase one is about an instrument that
+cannot tell its subject's output from its own input, the capitalised one about a refusal nothing
+tests until a lift. Its sentence is the count-and-coverage caution, #141's, so it went to the
+hundred-and-thirty-second. Named here because that is the one edit in the twenty a reader might want
+to disagree with.
+
+The renumber also let one sentence say what it meant. `CONTEXT.md`'s `checkExec` bullet declined to
+cite its own ordinal *because* it was one of the four defined twice — a citation suppressed by the
+ambiguity, and therefore invisible to a tool that counts citations. It names the
+hundred-and-thirty-second now.
+
+### The block kept its place, so the ordinals are no longer in document order
+
+91, then 129-132, then 92. That is deliberate. An ordinal is an identity and a position is a date:
+those four cautions sit where they were written and carry the numbers that were free when the debt
+was paid. Anything that reads this file by counting headings, or by trusting the last ordinal it
+passed, is wrong here by construction — which is the argument for `--next` from the other end, and
+the reason no ordering check was added.
+
+### `KNOWN_DUPLICATES` is deleted rather than emptied, and that is a clause fewer
+
+An empty census is a list nobody has to edit, which is the defect its own dead-entry clause existed
+to catch. So the dict is gone, the `DEAD CENSUS: KNOWN_DUPLICATES` clause with it, and a repeated
+ordinal is now a finding with nothing that can admit it — `findings()` is 9 clauses down to 8, all 8
+still firing, `check_clauses`' debt for this tool still 0. The dead-entry clause fired four times
+before it was removed, once per ordinal, which is the ticket's own criterion satisfied out loud.
+
+### Found while re-pinning: this file's own hand count
+
+The tool's docstring said *"a parser written to the ticket's letter reports 86 of the 114
+definitions"* and the arithmetic beside it never gave 86 — a two-frame parser sees the definitions
+whose ordinal is spelled without a space, and there were 85. It is 81 of 115 now and it is pinned
+(`CLAIMS["two_frame"]`), which is the only reason anybody will know if it moves again. The sentence
+it sits in is about the cost of hand counts.

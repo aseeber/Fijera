@@ -18,6 +18,14 @@ for the wrong reason and stays green forever.**
 The sharpest test here is `test_case_is_not_the_axis`. The recorded diagnosis for the 73-against-80
 disagreement is case, so the assertion is that folding the case of the whole file changes **no**
 number this tool prints — which is only true because nothing is keyed by an ordinal's spelling.
+
+**[#184](https://github.com/aseeber/PyFiji/issues/184) took the live witness out of the tree**, and
+two tests here say so rather than going quiet. No ordinal is spelled two ways in `CONTEXT.md` any
+more, so folding its case would pass over a file that never had such a pair, and
+`test_case_is_not_the_axis` plants the pair itself now. The ambiguous-citation list is empty because
+the renumber is done,
+which reads identically to it being empty because the query broke, so that test fires the derivation
+at a planted duplicate instead of at the tree.
 """
 from __future__ import annotations
 
@@ -56,7 +64,9 @@ def test_the_censuses_are_alive(audit: cnum.Audit):
     precedent: a paid mechanism could not be quietly kept and a new one could not be quietly
     introduced. Same here, and the direction that matters is the one nobody remembers to check.
     """
-    assert set(audit.duplicates) == set(cnum.KNOWN_DUPLICATES)
+    assert not audit.duplicates, (
+        f"an ordinal is defined twice and there is no census to admit it: "
+        f"{ {o: [d.where() for d in ds] for o, ds in audit.duplicates.items()} }")
     assert set(audit.gaps) == set(cnum.KNOWN_GAPS)
     assert set(audit.unresolvable) == set(cnum.CITED_GAPS)
     for ordinal, admitted in cnum.CITED_GAPS.items():
@@ -119,17 +129,27 @@ def test_the_gaps_are_reserved_and_next_is_the_only_free_ordinal(audit: cnum.Aud
         "a reserved ordinal with no reason beside it")
 
 
-def test_every_ambiguous_citation_names_a_known_duplicate(audit: cnum.Audit):
+def test_nothing_is_ambiguous_and_the_oracle_still_works_when_something_is(audit: cnum.Audit):
     """The renumber job's oracle has to be complete, or it is not an oracle.
 
-    #159 rules renumbering the 80-83 block out of scope and asks this tool to be what tells anybody
-    doing it whether they succeeded. That only holds if every citation the renumber must revisit is
-    on this list — so the list is asserted to be exactly the citations of the duplicated ordinals.
+    #159 ruled renumbering the 80-83 block out of scope and asked this tool to be what tells
+    anybody doing it whether they succeeded; [#184](https://github.com/aseeber/PyFiji/issues/184)
+    did it, so the live answer is **nothing**. The derivation is therefore fired at a planted
+    duplicate instead of at the tree — a list that is empty because the job is done and a list that
+    is empty because the query broke read exactly alike, and this is the difference.
+
+    81 is planted rather than a free ordinal because the point is the *citations*: the 81st still
+    has three, and every one of them has to arrive on the list. #184 read seven there and moved
+    four of them onto the 130th.
     """
-    assert set(audit.ambiguous) <= set(cnum.KNOWN_DUPLICATES)
-    on_the_list = {(c.path, c.line) for cs in audit.ambiguous.values() for c in cs}
-    dupes = set(cnum.KNOWN_DUPLICATES)
-    assert on_the_list == {(c.path, c.line) for c in audit.citations if c.ordinal in dupes}
+    assert not audit.ambiguous, "an ordinal resolves to two cautions again"
+
+    twin = cnum.Definition(81, "Eighty-first", 9999)
+    planted = dataclasses.replace(audit, definitions=audit.definitions + [twin])
+    assert set(planted.ambiguous) == {81}
+    assert {(c.path, c.line) for c in planted.ambiguous[81]} == \
+        {(c.path, c.line) for c in audit.citations if c.ordinal == 81}
+    assert len(planted.ambiguous[81]) == 3, "a planted duplicate must gather every citer, not one"
 
 
 # --------------------------------------------------- 2. the instrument works
@@ -145,8 +165,8 @@ def test_every_ambiguous_citation_names_a_known_duplicate(audit: cnum.Audit):
     ("One hundred and sixth", 106),
     ("hundred-and-sixth", 106),                # the same ordinal, hyphenated, as prose spells it
     ("The sixteenth", 16),                     # the article is peeled by the frame, not the parser
-    ("Eightieth", 80),                         # and its lowercase twin parses to the same value
-    ("eightieth", 80),
+    ("eightieth", 80),                         # the lowercase frame's, and the only one left:
+    ("One hundred and thirty-third", 133),     # #184 renumbered its capitalised twin away
 ])
 def test_the_parser_reads_every_spelling_the_file_uses(phrase: str, expected: int):
     assert cnum.parse_ordinal(phrase) == expected
@@ -252,9 +272,12 @@ def test_a_dead_census_entry_is_a_finding_too(audit: cnum.Audit):
     assert any(f"{cnum.CITED_GAPS[39]} citation(s) of it now" in p for p in problems), (
         "filling a reserved ordinal has to warn about what its citations start resolving to")
 
-    deduped = [d for d in audit.definitions if not (d.ordinal == 80 and d.spelling.islower())]
-    problems = cnum.findings(_planted(audit, definitions=deduped))
-    assert any("DEAD CENSUS" in p and "KNOWN_DUPLICATES still admits 80" in p for p in problems)
+    # There is no third direction to fire here any more. `KNOWN_DUPLICATES` had a dead-entry clause
+    # of its own and #184 deleted the census rather than emptying it, so the clause went with it —
+    # an empty dict would have left a branch that can never fire and a list nobody has to edit.
+    assert not hasattr(cnum, "KNOWN_DUPLICATES"), (
+        "the duplicate census is back; a repeated ordinal is meant to be a finding with nothing "
+        "that can admit it")
 
 
 def test_a_moved_claim_is_a_finding(audit: cnum.Audit, monkeypatch: pytest.MonkeyPatch):
@@ -287,7 +310,16 @@ def test_case_is_not_the_axis(audit: cnum.Audit):
     spelling**, and case was only the spelling difference that happened to be there. Nothing here
     is keyed by spelling, so this holds — and it is the property that makes the count reproducible
     rather than the case-sensitivity the ticket asked for.
+
+    **The witness is planted now, because #184 renumbered the live one out of the file.** No ordinal
+    is spelled two ways in `CONTEXT.md` any more, so folding its case is a weaker test than it was:
+    it would pass over a file with no such pair in it at all. The pair is therefore asserted
+    directly, which is the assertion the tree used to make on this test's behalf.
     """
+    assert cnum.parse_ordinal("Eightieth") == cnum.parse_ordinal("eightieth") == 80
+    two = cnum.definitions("**Eightieth: a heading.**\n**eightieth: another one.**\n")[0]
+    assert [d.ordinal for d in two] == [80, 80], "two spellings, two definitions, one value"
+
     text = (REPO / "CONTEXT.md").read_text(encoding="utf-8")
     for fold in (str.lower, str.upper):
         defs, _rejected = cnum.definitions(fold(text))

@@ -81,8 +81,8 @@ exactly one module here:
                                             IJ.runPlugIn, not by a method)
     converter.py         ij/plugin/Converter.java
     thresholder.py       ij/plugin/Thresholder.java  (the two `Process ▸ Binary` rows, and the
-                                            class `Apply LUT` hands its work to — #146's
-                                            finding, and `CONTEXT.md`'s eighty-first caution.
+                                            class `Apply LUT` hands its work to — #146's finding,
+                                            and `CONTEXT.md`'s hundred-and-thirtieth caution.
                                             `convertStack`, `applyThreshold`'s 8-bit arm and
                                             `applyShortOrFloatThreshold`; the seven arms a
                                             click reaches and a macro does not refuse by name)

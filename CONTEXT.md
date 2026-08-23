@@ -3043,8 +3043,8 @@ specified *"each row carries an `expected` verdict"* for the sibling table witho
 doing two jobs one column apart is the version of this glossary's recurring problem that no
 grilling catches, because nobody re-reads a header they wrote.
 
-**Eightieth: where a table lives is a measurable question, and `git log -L` is the
-instrument.** [#143](https://github.com/aseeber/PyFiji/issues/143).
+**One hundred and twenty-ninth: where a table lives is a measurable question, and
+`git log -L` is the instrument.** [#143](https://github.com/aseeber/PyFiji/issues/143).
 `src/pyfiji/ij1/executer.py` is the most-churned file in `src + tests + tools` at 45 commits, and
 the interesting number was not the 45 but its distribution: `git log -L` put **27** inside
 `_register_builtins` and **13** inside that function's fifteen-line sorted import block, against
@@ -3066,8 +3066,8 @@ is the thirty-second caution again, and moving the comments was what found it, b
 next to its subject is one a reader checks. Generally: a comment about a class's behaviour placed
 in the file that registers it is a copied census with extra steps.
 
-**Eighty-first: the class a menu row names is not necessarily the class that does the work,
-and 121 of the 424 rows sit on one that hands off.**
+**One hundred and thirtieth: the class a menu row names is not necessarily the class that
+does the work, and 121 of the 424 rows sit on one that hands off.**
 [#146](https://github.com/aseeber/PyFiji/issues/146). `Apply LUT` was chosen as a tracer
 bullet on four properties read off `command-inventory.tsv`'s `klass` column — one class, one
 row, a `PlugInFilter` the built runner already serves, and a rich measured cell. Three of the
@@ -3099,8 +3099,8 @@ them, which is why `plugin_filter_runner.py:122-125` records that line as a name
 a cell can be blocked by a data-structure decision three files away from the row it is about,
 and *"zero shared-class edges"* is not the same claim as *"nothing shared."*
 
-**Eighty-second: a refusal is a claim, and until a ticket tries to lift the row nothing tests
-it — three rows waited two tickets each for a mechanism that already existed.**
+**One hundred and thirty-first: a refusal is a claim, and until a ticket tries to lift the
+row nothing tests it — three rows waited two tickets each for a mechanism that already existed.**
 [#145](https://github.com/aseeber/PyFiji/issues/145). `Gaussian Blur...`, `Multiply...` and
 `Divide...` had their arithmetic asserted against thousands of committed reference cells and
 then sat in `executer.MECHANISM_GAPS`, first naming `PlugInFilterRunner` and then, after #106
@@ -3136,8 +3136,8 @@ whole planes where the precondition sets `roi=32,32,16,16`. An empty method is w
 missing one changes the interface, and a cell that matches is not proof that the path to it did.
 `docs/wayfinder/non-blocking-dialogs.md`.
 
-**Eighty-third: a count printed beside a claim is only coverage if something reads the count.
-Nothing audits a number.** [#141](https://github.com/aseeber/PyFiji/issues/141).
+**One hundred and thirty-second: a count printed beside a claim is only coverage if something
+reads the count. Nothing audits a number.** [#141](https://github.com/aseeber/PyFiji/issues/141).
 `tools/command_survey.py`'s `is_built` answered *"does this registration run?"* by asking the
 **class** — `factory.__name__ not in REFUSALS` — and two ij1 classes dispatch on the argument:
 `ij.plugin.Converter` is registered under nine `Image ▸ Type` labels and reaches the pixels on
@@ -3152,14 +3152,14 @@ rule and the wrong application: the count sat in a docstring pointing at a tuple
 in a file the reader of the count never opens, and `Animator` then arrived and did the same thing
 under six more labels without anyone editing the sentence.
 
-The general form is the asymmetry between the two kinds of claim this repository makes.
-`claim_audit --check` walks 390 files and catches a **refusal** claim that names a mechanism
-PyFiji has built — the eighty-second caution's shape. It cannot catch a **count** claim, because a
-count is not a sentence with a subject it can resolve. So the sibling of ADR 0014's fifteenth
-caution (*an inert entry that looks like coverage*) is: a number written down beside the thing it
-qualifies is documentation, not an instrument, and the only fix is to put it in the path something
-executes. `is_built` now takes the label and asks the owning module's `BUILT_LABELS`, every module
-registered under more than one label declares it, and
+The general form is the asymmetry between the two kinds of claim this repository makes. `claim_audit
+--check` walks 390 files and catches a **refusal** claim that names a mechanism PyFiji has built —
+the hundred-and-thirty-first caution's shape. It cannot catch a **count** claim, because a count is
+not a sentence with a subject it can resolve. So the sibling of ADR 0014's fifteenth caution (*an
+inert entry that looks like coverage*) is: a number written down beside the thing it qualifies is
+documentation, not an instrument, and the only fix is to put it in the path something executes.
+`is_built` now takes the label and asks the owning module's `BUILT_LABELS`, every module registered
+under more than one label declares it, and
 `tests/test_command_registry.py::test_every_label_outside_built_labels_refuses_by_name` **clicks**
 every label outside it.
 
@@ -3234,7 +3234,10 @@ it was written to fix.
 > [#138](https://github.com/aseeber/PyFiji/issues/138) block — and it then took `eighty-seventh`,
 > which was **already defined** as *a mechanism measured against one alternative is a fact about
 > the pair*. So the caution above was renumbered to **ninety-second**. Renumbering the
-> eightieth-through-eighty-third block and its cross-references is still its own job.
+> eightieth-through-eighty-third block and its cross-references was
+> [#184](https://github.com/aseeber/PyFiji/issues/184), and it is **done**: the capitalised block
+> is the hundred-and-twenty-ninth through the hundred-and-thirty-second, `--next` chose the
+> numbers, and the hundred-and-thirty-third caution is what the repair cost.
 >
 > **ANSWERED by [#159](https://github.com/aseeber/PyFiji/issues/159), and every count this note
 > used to carry is deleted rather than corrected** — the eighty-sixth caution applied to the note
@@ -3247,9 +3250,11 @@ it was written to fix.
 > Two things the tool will not do, both on purpose. It will not **fill a gap**: five of them are
 > already cited, so numbering a caution into one would retarget those citations onto something they
 > do not describe, and a pointer that resolves to the wrong thing is worse than one that dangles
-> ([#183](https://github.com/aseeber/PyFiji/issues/183)). And it will not do the **renumber**
-> above; what it does is list every citation that resolves to two cautions, which is that job's
-> oracle ([#184](https://github.com/aseeber/PyFiji/issues/184)).
+> ([#183](https://github.com/aseeber/PyFiji/issues/183)). And it did not do the **renumber**
+> above; what it did was list every citation that resolves to two cautions, which was that job's
+> oracle. #184 then read all twenty by hand, because a list of ambiguous citations says which ones
+> are ambiguous and never which caution each meant — and the list was 18, two citation forms short
+> of the population ([#215](https://github.com/aseeber/PyFiji/issues/215)).
 >
 > **The count was never the finding.** Three sessions read this file and got three answers — #142
 > read 73 and #147 read 80 — and the gap between them is a parser lowercasing before matching,
@@ -3642,11 +3647,11 @@ the repository about this failure contained it.
 
 **What *can* have a check is a count with an oracle, and the kind that has none is the kind about
 ij1.** *"ij1 has ~40 `Roi` subclasses"* stood in **eight** files for a year because no expression in
-this repository evaluates to 11 — the eighty-second caution's asymmetry (a claim about the fidelity
-target is not a claim about this repository) applied to numbers instead of refusals. It has 11.
-`tools/class_census.py` reads the jar's own bytes for the hierarchy, in pure Python and with no JVM,
-and its rule is the one shape that survives the 710: **do not scan prose for numbers — pin the
-number, and check the sites you authored for it.** An authored `CLAIMS` table, both directions
+this repository evaluates to 11 — the hundred-and-thirty-first caution's asymmetry (a claim about
+the fidelity target is not a claim about this repository) applied to numbers instead of refusals. It
+has 11. `tools/class_census.py` reads the jar's own bytes for the hierarchy, in pure Python and with
+no JVM, and its rule is the one shape that survives the 710: **do not scan prose for numbers — pin
+the number, and check the sites you authored for it.** An authored `CLAIMS` table, both directions
 asserted, exactly as ADR 0018 §2 did for `NO_FAITHFUL_FORM`. The cost is that a ninth site quoting
 the number is unchecked until somebody adds a line, and the benefit is no false positives at all.
 
@@ -4465,9 +4470,11 @@ Three things generalise, and the third is the cheap one.
 * **Name the instance in the sentence.** *"`checkExec` names the door and never the destination"*
   would have cost one word and closed nothing. This repo already has the caution that says a
   count in prose is unfalsifiable by construction; this is the same shape for a negative
-  result, which is worse, because nobody re-derives a no. Its ordinal is not cited here on
-  purpose: it is one of the four that are defined twice, and a citation of an ambiguous
-  ordinal is a line the renumber job has to resolve.
+  result, which is worse, because nobody re-derives a no. Its ordinal went uncited here while it
+  was one of the four this file defined twice;
+  [#184](https://github.com/aseeber/PyFiji/issues/184) renumbered that block, so it can be
+  named — the hundred-and-thirty-second, *a count printed beside a claim is only coverage if
+  something reads the count*.
 * **An oracle placed at a gate over-counts by exactly the queries that gate serves**, and the
   over-count is invisible in the total. Ask what *else* calls the hook you are reading before
   reading the count as an effect. The same question applies to a `checkConnect` census (a
@@ -4708,3 +4715,42 @@ cannot quietly stop being owed.
 
 `docs/wayfinder/the-drifting-citation.md` is the working, and
 `docs/agents/measuring.md`'s *Claims about ij1's shape* now carries the exception beside #152's rule.
+
+**One hundred and thirty-third: a wrong identifier is repaired by reading the register, not by
+picking another plausible value — and a convention that takes the next value from the last entry
+carries one bad entry into every entry after it.**
+[#184](https://github.com/aseeber/PyFiji/issues/184). This file defined four ordinals twice, and
+`git log` over the 150 commits that touch it says all four descend from one repair.
+[#143](https://github.com/aseeber/PyFiji/issues/143)'s caution was authored as `**Sixty-ninth:`
+while the highest in use was the ninety-first; [#146](https://github.com/aseeber/PyFiji/issues/146)
+found that collision, *repaired* it to `**Eightieth:` — also taken — and appended `**Eighty-first:`;
+[#145](https://github.com/aseeber/PyFiji/issues/145) and
+[#141](https://github.com/aseeber/PyFiji/issues/141) then appended the eighty-second and the
+eighty-third. Each of those three read the heading above it and added one, which is the convention
+and is right only for as long as that heading is right.
+
+**The other repair is the control, and it is the same week.** A fifth collision, on the
+eighty-seventh, was fixed by taking `max + 1` rather than a plausible number, and it is not in this
+block. One file, one defect, two repairs — and only the one that read the register ended it.
+`tools/caution_numbers.py --next` is that read and it is one command, which is the whole reason it
+answers with a single number.
+
+**The repair is the expensive half.** The sixty-ninth was one wrong heading; the eightieth through
+eighty-third were four, and by the time an instrument looked, **20 citations across 13 files**
+pointed at an ordinal that resolved to two different cautions — so each had to be read to say which
+one it meant. **12 meant the newer caution, 5 the older, and 3 were sentences about the collision
+itself**; no rule produces that split, which is why this renumber could not be scripted and the
+reading was the work. The hundred-and-twenty-eighth caution's corollary holds a second time: 20
+wrong pointers, one bad repair.
+
+**And the block kept its place while taking new numbers, so this file's ordinals are no longer in
+document order.** That is deliberate and it is not a defect to tidy. An ordinal is an identity and a
+position is a date: those four cautions sit where they were written, between the ninety-first and
+the ninety-second, and they are numbered 129 through 132 because that is what was free when the
+collision was finally paid. Anything that reads this file by counting headings, or by trusting the
+last one it passed, is wrong here by construction — which is the argument for `--next` restated from
+the other end.
+
+`docs/wayfinder/the-numbers-and-their-readers.md` is the working, and `tools/caution_numbers.py`
+has no `KNOWN_DUPLICATES` any more: after #184 a repeated ordinal is a finding with no census to
+admit it.

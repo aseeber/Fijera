@@ -19,17 +19,23 @@ bare `**Nth:`. Measured, the file has a third, and it holds **every caution from
 on**:
 
     **The eighty-sixth caution: ...        23 definitions, ordinals 69-91, lowercase
-    **Ninety-third: ...                    62 definitions, ordinals 9-68 / 80-83 / 92-99
-    **One hundred and third: ...           29 definitions, ordinals 100-128, spaced not hyphenated
+    **Ninety-third: ...                    58 definitions, ordinals 9-68 / 92-99
+    **One hundred and third: ...           34 definitions, ordinals 100-133, spaced not hyphenated
 
-That is 114 headings over 110 distinct ordinals, spanning 9 to 128.
+That is 115 headings over 115 distinct ordinals, spanning 9 to 133.
 
-A parser written to the ticket's letter reports 86 of the 114 definitions, spans 9 to 99, and cannot
+A parser written to the ticket's letter reports 81 of the 115 definitions, spans 9 to 99, and cannot
 see the hundredth caution onward — including the two written the week the ticket was read. **That
 is this note's own defect one turn further out**: a hand count goes stale, and so does a
 hand-written *spec* for the thing that replaces it. The ticket is not at fault for it; the third
 spelling was authored after the ticket was written, which is exactly the interval a hand figure
 cannot survive.
+
+**And this paragraph carried one of its own.** That figure read *86* from the day it was written and
+the arithmetic beside it never gave 86: the two frames a two-frame parser can see are the ones whose
+ordinal is spelled without a space, and there were 85 of them, not 86. It is pinned now
+(`CLAIMS["two_frame"]`), which is the only reason anybody will ever know if it moves again — a
+sentence about the cost of hand counts is not exempt from being one.
 
 So the frame and the ordinal are parsed separately. One permissive frame regex finds a bold-open
 heading with a colon, and `parse_ordinal` decides whether the words in front of the colon *are* an
@@ -44,9 +50,16 @@ before matching sees `Eightieth` and `eightieth` as one definition rather than t
 lesson underneath is bigger than case. A set **keyed by the ordinal's spelling** collapses any two
 definitions that spell their ordinal identically, and case is only the spelling difference that
 happened to be there. This tool keys nothing by spelling: every heading is one `Definition`, they
-are grouped by parsed **value**, and the verbatim spelling rides along so the report can show that
-the two eightieths differ in case. Under that design `--ignore-case` would not change a single
+are grouped by parsed **value**, and the verbatim spelling rides along so the report could show that
+the two eightieths differed in case. Under that design `--ignore-case` would not change a single
 number, which is the property worth having.
+
+**[#184](https://github.com/aseeber/PyFiji/issues/184) renumbered the pair out of the file, and the
+property is the same one.** No ordinal is spelled two ways here any more, so
+`test_case_is_not_the_axis` now asserts over a file with no live witness in it — which is why that
+test also plants the pair by hand. A property that held because of how the tree looked is not the
+property; this one
+holds because nothing is keyed by spelling, and it would hold over an empty file.
 
 THE NUMBERS HAVE READERS ALL OVER THE TREE, AND 46 OF THEM POINT AT NOTHING
 ==========================================================================
@@ -59,10 +72,18 @@ the file defines nowhere are cited 46 times across 35 files**, and one of them �
 and two tools — is a number the string `thirty-ninth` does not appear anywhere in `CONTEXT.md` to
 define. Its citers all agree on the content (*a line can be redundant in the original and still
 worth transcribing*), so the caution is real, canonical and unnumbered; the number its readers use
-was never assigned. A further **18 citations resolve to two different cautions each**, because they
-name one of the four duplicated ordinals — three of them in this tool's own files, which is right
-rather than noise: the census entry naming the eightieth block is a sentence the renumber must
-revisit too.
+was never assigned. **0 citations resolve to two different cautions each**, and until #184 there
+were 18 — every one of them naming one of four ordinals this file defined twice. The clause that
+reports them stays, because the population it guards is the one that comes back the moment a
+heading takes a number that is already in use.
+
+**And the 18 was the tool's reach rather than the population, which is worth knowing before
+trusting any of these totals.** #184 read 20: `tools/samples_survey.py:281` puts the two words
+either side of a `#:` continuation and `tools/write_census.py:410` hyphenates the join, so neither
+is a citation to `CITATION` and both are one to a reader.
+[#215](https://github.com/aseeber/PyFiji/issues/215) owns the widening and the four other sites it
+will move; the two were re-pointed by hand. A census that cannot see a citation form reports it as
+*absent*, which is the direction that does not announce itself.
 
 **And the numbering cannot be recovered by counting.** Ordinal 39's target sits at `CONTEXT.md:828`
 and ordinal 27's at `:868`, so any scheme that numbers cautions in document order would have to put
@@ -81,12 +102,17 @@ report labels the gaps *reserved*.
 
 WHAT `--check` RATCHETS, IN BOTH DIRECTIONS
 ==========================================
-`KNOWN_DUPLICATES`, `KNOWN_GAPS` and `CITED_GAPS` are a census beside a bound, the shape
-`claim_audit.TRIAGE_ADMITS` uses: the state is recorded so a widening shows up in a diff. It fails
-on a **new** duplicate, gap, or unresolvable citation — and equally on a census entry that no
-longer holds, because a list nobody has to edit when the file changes is the defect one level up.
-Both directions have fired for `command_survey.MECHANISM_NAMES` on one commit, which is the
-precedent.
+`KNOWN_GAPS` and `CITED_GAPS` are a census beside a bound, the shape `claim_audit.TRIAGE_ADMITS`
+uses: the state is recorded so a widening shows up in a diff. It fails on a **new** duplicate, gap,
+or unresolvable citation — and equally on a census entry that no longer holds, because a list nobody
+has to edit when the file changes is the defect one level up. Both directions have fired for
+`command_survey.MECHANISM_NAMES` on one commit, which is the precedent.
+
+**There were three, and `KNOWN_DUPLICATES` is gone rather than empty.** #184 renumbered the four
+ordinals it admitted, and emptying it would have left exactly what the sentence above condemns: a
+list nobody has to edit. Deleted, a repeated ordinal is a finding with nothing that can excuse it,
+and the branch that reported a dead entry for it is deleted too rather than left unreachable — it
+fired four times as the renumber landed, which is what a census entry is for on its way out.
 
 FOUR CITATION FORMS, AND ONE OF THEM IS A DIFFERENT NAMESPACE
 =============================================================
@@ -165,8 +191,9 @@ _VOCABULARY = set(_STANDALONE) | set(_PREFIX) | _IGNORED | {"hundred"}
 def parse_ordinal(phrase: str) -> int | None:
     """`"One hundred and third"` -> 103. `None` when the words are not one ordinal.
 
-    Case-insensitive on purpose: the two spellings of the eightieth caution are told apart by
-    being two `Definition`s at two lines, never by their case. See the docstring above.
+    Case-insensitive on purpose. Two headings that spell one ordinal differently — `Eightieth`
+    against `eightieth`, which this file held until #184 — are told apart by being two
+    `Definition`s at two lines, never by their case. See the docstring above.
     """
     words = [w for w in re.split(r"[\s\-‑–]+", phrase.strip().lower()) if w]
     words = [w for w in words if w not in _IGNORED]
@@ -237,19 +264,12 @@ CITATION_DIGITS = re.compile(r"\b(\d{1,3})(?:st|nd|rd|th)\s+cautions?\b", re.I)
 #: resolved; see the docstring's namespace section.
 CITATION_TICKET = re.compile(r"cautions?\s+#(\d{1,4})\b", re.I)
 
-#: The four ordinals `CONTEXT.md` defines twice, and why each is left alone. The lowercase
-#: `**The eightieth caution:` block at :2735-2834 and the capitalised `**Eightieth:` block at
-#: :3041-3178 are different cautions wearing one number each. Renumbering them is
-#: [#159](https://github.com/aseeber/PyFiji/issues/159)'s declared non-goal and its own job,
-#: because it moves text that 15 citations point at; what changed with this tool is that the job is
-#: now checkable — every one of those citations is listed as ambiguous until it is done.
-KNOWN_DUPLICATES = {
-    80: "the 80-83 renumber the note has promised three times (#184); "
-        "`**The eightieth caution:` against `**Eightieth:`",
-    81: "same block",
-    82: "same block, and the most-cited of the four",
-    83: "same block",
-}
+# There is no `KNOWN_DUPLICATES` here, and its absence is the ratchet.
+# [#184](https://github.com/aseeber/PyFiji/issues/184) renumbered the capitalised
+# `**Eightieth:`-`**Eighty-third:` block onto 129-132 and deleted the census that admitted the four
+# it held, so a repeated ordinal is a finding with nothing left to excuse it. Emptying the dict
+# would have been the opposite: a list nobody has to edit is how a census stops describing the file,
+# which is what its own dead-entry clause existed to catch. See the docstring's ratchet section.
 
 #: Ordinals in the span that are defined nowhere. `git log -S'**Fortieth'` and its siblings say no
 #: definition was ever committed for any of them, so these are skips at authoring time and not
@@ -306,27 +326,32 @@ CITED_GAPS = {26: 7, 27: 2, 39: 24, 40: 10, 41: 3}
 #: A historical figure is never pinned. *"#142 read 73 and #147 read 80"* names a session and a
 #: reading, and the past does not move.
 CLAIMS: dict[str, dict] = {
-    "definitions": {"value": 114, "of": lambda a: len(a.definitions),
-                    "in_prose": "86 of the 114 definitions",
+    "definitions": {"value": 115, "of": lambda a: len(a.definitions),
+                    "in_prose": "81 of the 115 definitions",
                    "says": "caution headings in CONTEXT.md"},
-    "distinct": {"value": 110, "of": lambda a: len(a.by_ordinal),
-                 "in_prose": "114 headings over 110 distinct ordinals",
+    "two_frame": {"value": 81,
+                  "of": lambda a: sum(1 for d in a.definitions if " " not in d.spelling),
+                  "in_prose": "81 of the 115 definitions",
+                   "says": "definitions whose ordinal is spelled without a space, which is what a "
+                           "parser written to #159's two-frame letter can see"},
+    "distinct": {"value": 115, "of": lambda a: len(a.by_ordinal),
+                 "in_prose": "115 headings over 115 distinct ordinals",
                    "says": "distinct ordinals they define"},
-    "highest": {"value": 128, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 128",
+    "highest": {"value": 133, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 133",
                    "says": "the highest ordinal defined"},
     "frame_the_caution": {"value": 23,
                           "of": lambda a: sum(1 for d in a.definitions if d.spelling.islower()),
                           "in_prose": "23 definitions, ordinals 69-91",
                    "says": "definitions in the `**The Nth caution:` frame, which is the "
                                   "only lowercase one"},
-    "frame_bare": {"value": 62,
+    "frame_bare": {"value": 58,
                    "of": lambda a: sum(1 for d in a.definitions
                                        if not d.spelling.islower() and " " not in d.spelling),
-                   "in_prose": "62 definitions, ordinals 9-68",
+                   "in_prose": "58 definitions, ordinals 9-68",
                    "says": "definitions in the bare capitalised `**Nth:` frame"},
-    "frame_spelled": {"value": 29,
+    "frame_spelled": {"value": 34,
                       "of": lambda a: sum(1 for d in a.definitions if " " in d.spelling),
-                      "in_prose": "29 definitions, ordinals 100-128",
+                      "in_prose": "34 definitions, ordinals 100-133",
                    "says": "definitions in the spaced `**One hundred and Nth:` frame"},
     "dangling": {"value": 46, "of": lambda a: sum(len(cs) for cs in a.unresolvable.values()),
                  "in_prose": "cited 46 times across 35 files",
@@ -336,8 +361,8 @@ CLAIMS: dict[str, dict] = {
                                             for c in cs}),
                        "in_prose": "cited 46 times across 35 files",
                    "says": "files holding one"},
-    "ambiguous": {"value": 18, "of": lambda a: sum(len(cs) for cs in a.ambiguous.values()),
-                  "in_prose": "**18 citations resolve to two different cautions each**",
+    "ambiguous": {"value": 0, "of": lambda a: sum(len(cs) for cs in a.ambiguous.values()),
+                  "in_prose": "**0 citations resolve to two different cautions each**",
                    "says": "citations of an ordinal defined twice"},
 }
 
@@ -508,13 +533,10 @@ def findings(a: Audit) -> list[str]:
     """Everything `--check` fails on, in the order a reader wants it."""
     out: list[str] = []
     for ordinal, ds in a.duplicates.items():
-        if ordinal not in KNOWN_DUPLICATES:
-            out.append(f"NEW DUPLICATE: {ordinal} is defined at "
-                       f"{', '.join(d.where() for d in ds)}. One of them wants a free ordinal "
-                       f"({a.next_ordinal} is next), or KNOWN_DUPLICATES wants the reason.")
-    for ordinal in sorted(set(KNOWN_DUPLICATES) - set(a.duplicates)):
-        out.append(f"DEAD CENSUS: KNOWN_DUPLICATES still admits {ordinal}, which is now defined "
-                   f"{len(a.by_ordinal.get(ordinal, []))} time(s). Delete the entry.")
+        out.append(f"NEW DUPLICATE: {ordinal} is defined at "
+                   f"{', '.join(d.where() for d in ds)}. One of them wants a free ordinal "
+                   f"({a.next_ordinal} is next), and there is no census to admit it into — #184 "
+                   f"paid off the last four and the citations cost 20 readings.")
     for ordinal in a.gaps:
         if ordinal not in KNOWN_GAPS:
             out.append(f"NEW GAP: nothing defines {ordinal} and the span covers it. Numbering is "
@@ -581,11 +603,11 @@ def report(a: Audit) -> str:
 
     if a.duplicates:
         out.append("")
-        out.append("Ordinals defined more than once:")
+        out.append("Ordinals defined more than once — there is no census that can admit one:")
         for ordinal, ds in a.duplicates.items():
-            known = KNOWN_DUPLICATES.get(ordinal, "NOT IN THE CENSUS")
             out.append(f"  {ordinal}: " + ", ".join(f"{d.where()} (`{d.spelling}`)" for d in ds))
-            out.append(f"      {known}")
+            out.append(f"      one of them wants {a.next_ordinal}; read every citation of "
+                       f"{ordinal} before moving either, because each one meant one of the two")
 
     if a.gaps:
         out.append("")
@@ -609,7 +631,9 @@ def report(a: Audit) -> str:
         out.append("")
         out.append("Citations of an ordinal this file defines twice — each resolves to two "
                    "different cautions,")
-        out.append("and this list is the renumber job's oracle:")
+        out.append("and this list is a renumber's oracle and not its instructions: it says which "
+                   "citations are")
+        out.append("ambiguous and never which of the two each one meant. #184 read 20 by hand:")
         for ordinal, cs in a.ambiguous.items():
             out.append(f"  the {ordinal} caution — {len(cs)} citation(s): "
                        + ", ".join(c.where() for c in cs))
@@ -620,9 +644,9 @@ def report(a: Audit) -> str:
         out.append(f"{len(problems)} finding(s):")
         out.extend("  " + p for p in problems)
     else:
-        out.append("No findings: every duplicate, gap and dangling citation is in the census "
-                   "above with a reason beside it, and the "
-                   f"{len(CLAIMS)} figures this tool's own docstring states all hold.")
+        out.append(f"No findings: no ordinal is defined twice, every gap and dangling citation is "
+                   f"in the census above with a reason beside it, and the {len(CLAIMS)} figures "
+                   f"this tool's own docstring states all hold.")
     return "\n".join(out)
 
 
