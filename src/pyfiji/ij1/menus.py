@@ -791,7 +791,7 @@ def install_popup_menu() -> PopupMenu:
     takes `Prefs.getString`'s value as the label *whole*, so `popup01=Show Info...` is a row
     called `Show Info...`, and all eleven entries produce rows — ten items and one
     separator. The popup families' shape is right for its own reader. Generalised as
-    `CONTEXT.md`'s forty-first caution, because the same trap is available to any family a
+    `CONTEXT.md`'s forty-third caution, because the same trap is available to any family a
     second method reads.
 
     So this is the one arm of the popup PyFiji can build **whole**, listener and all: a

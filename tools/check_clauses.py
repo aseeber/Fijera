@@ -40,7 +40,7 @@ of them cites -- `mutate37` and `mutate74` -- are already gone from disk.
 
 THE RATCHET, AND WHY IT IS A DEBT RATHER THAN A GATE
 ---------------------------------------------------
-307 of 395 clauses never fire today. An instrument that reports all 307 as failures is a to-do
+307 of 393 clauses never fire today. An instrument that reports all 307 as failures is a to-do
 list, and a permanently red instrument is one nobody runs -- which is the failure this tool exists
 to prevent. So `CLAUSE_DEBT` pins each tool's count and `check()` goes red only when a count
 **grows**: a new clause landed that no test can tell from deletion. A count that *falls* is a

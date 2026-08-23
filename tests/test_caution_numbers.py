@@ -26,6 +26,15 @@ more, so folding its case would pass over a file that never had such a pair, and
 the renumber is done,
 which reads identically to it being empty because the query broke, so that test fires the derivation
 at a planted duplicate instead of at the tree.
+
+**[#183](https://github.com/aseeber/PyFiji/issues/183) took the second one**, and the same rule
+applies: the dangling-citation list is empty because 46 citations were paid off, so
+`test_a_citation_of_a_dead_ordinal_is_a_finding_with_nothing_to_admit_it` plants a citation of a
+dead ordinal rather than trusting an empty list. It also left a *positive* measurement to hold —
+that a bare ticket tag never names the caution its number would — and
+`test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with` asserts it over all fourteen
+numbers where the two identifier spaces meet, because the caution written on that measurement is
+worth exactly what still checks it.
 """
 from __future__ import annotations
 
@@ -67,12 +76,11 @@ def test_the_censuses_are_alive(audit: cnum.Audit):
     assert not audit.duplicates, (
         f"an ordinal is defined twice and there is no census to admit it: "
         f"{ {o: [d.where() for d in ds] for o, ds in audit.duplicates.items()} }")
+    assert not audit.unresolvable, (
+        f"a citation names an ordinal this file defines nowhere and there is no census to admit "
+        f"it: { {o: [c.where() for c in cs] for o, cs in audit.unresolvable.items()} }. #183 paid "
+        f"off 46 and nine of them meant a caution their ordinal never named, so read the sentence")
     assert set(audit.gaps) == set(cnum.KNOWN_GAPS)
-    assert set(audit.unresolvable) == set(cnum.CITED_GAPS)
-    for ordinal, admitted in cnum.CITED_GAPS.items():
-        assert len(audit.unresolvable[ordinal]) == admitted, (
-            f"the {ordinal} caution is cited {len(audit.unresolvable[ordinal])} times and "
-            f"CITED_GAPS admits {admitted}")
 
 
 def test_every_figure_this_tool_writes_down_is_its_own_output(audit: cnum.Audit):
@@ -115,18 +123,19 @@ def test_the_three_frames_account_for_every_definition(audit: cnum.Audit):
         "the highest caution is no longer in the spaced frame — check which frame a new one used")
 
 
-def test_the_gaps_are_reserved_and_next_is_the_only_free_ordinal(audit: cnum.Audit):
-    """`--next` answers with one number, and it is not one of the gaps.
+def test_a_gap_is_a_dead_number_and_next_is_the_only_free_ordinal(audit: cnum.Audit):
+    """`--next` answers with one number, and it is never one of the gaps.
 
-    Five of the ten gaps are cited — `CITED_GAPS` has the counts — so filling one would retarget
-    those citations onto a caution that has nothing to do with what they describe. A dangling
-    pointer is loud; one that resolves to the wrong thing is not.
+    Two of the seven were cited until [#183](https://github.com/aseeber/PyFiji/issues/183), and it
+    re-pointed the citations rather than filling the ordinals: filling one is how a pointer stops
+    dangling and starts resolving to the wrong thing. A dangling pointer is loud; a wrong one is
+    not, which is the hundred-and-thirty-sixth caution.
     """
     assert audit.next_ordinal == audit.span[1] + 1
     assert audit.next_ordinal not in audit.gaps
-    assert set(cnum.CITED_GAPS) <= set(audit.gaps)
+    assert not set(audit.gaps) & set(audit.by_ordinal), "a gap is defined; it is not a gap"
     assert all(cnum.KNOWN_GAPS[g] for g in audit.gaps), (
-        "a reserved ordinal with no reason beside it")
+        "a dead ordinal with no reason beside it")
 
 
 def test_nothing_is_ambiguous_and_the_oracle_still_works_when_something_is(audit: cnum.Audit):
@@ -250,34 +259,37 @@ def test_a_new_dangling_citation_is_a_finding(audit: cnum.Audit):
     assert any("CITATION TO NOTHING" in p and "38" in p for p in problems)
 
 
-def test_a_citation_count_that_moves_is_a_finding(audit: cnum.Audit):
-    """The expected count is read off `CITED_GAPS`, not typed.
+def test_a_citation_of_a_dead_ordinal_is_a_finding_with_nothing_to_admit_it(audit: cnum.Audit):
+    """A citation of a gap is a defect now, and there is no count that can make it acceptable.
 
-    It was typed as 24 and went stale the day
-    [#181](https://github.com/aseeber/PyFiji/issues/181) un-hid a wrapped citation and the
-    pin became 24 — so this test failed *beside* the tag it exists to check, which is the
-    one failure a ratchet test must not have.
+    This test used to read its expected number off `CITED_GAPS` — the census
+    [#183](https://github.com/aseeber/PyFiji/issues/183) deleted. It replaced *what is the admitted
+    count* with *is there one at all*, which is the only question left: filling a gap is how a
+    pointer stops dangling and starts resolving to the wrong caution.
     """
-    planted = cnum.Citation(39, "docs/invented.md", 1, "thirty-ninth", "words")
+    planted = cnum.Citation(26, "docs/invented.md", 1, "twenty-sixth", "words")
     problems = cnum.findings(_planted(audit, citations=audit.citations + [planted]))
-    assert any("CITATION COUNT MOVED" in p and f"39 is cited {cnum.CITED_GAPS[39] + 1}" in p
-               for p in problems)
+    assert any("CITATION TO NOTHING" in p and "the 26 caution" in p for p in problems)
+    assert any("Read the sentence, not the number." in p for p in problems), (
+        "the finding has to say what the repair is, because the number is what misled the citer")
 
 
 def test_a_dead_census_entry_is_a_finding_too(audit: cnum.Audit):
     """The direction a ratchet usually forgets: the file was fixed and the list was not."""
-    filled = audit.definitions + [cnum.Definition(39, "Thirty-ninth", 9999)]
+    filled = audit.definitions + [cnum.Definition(26, "Twenty-sixth", 9999)]
     problems = cnum.findings(_planted(audit, definitions=filled))
-    assert any("DEAD CENSUS" in p and "KNOWN_GAPS still reserves 39" in p for p in problems)
-    assert any(f"{cnum.CITED_GAPS[39]} citation(s) of it now" in p for p in problems), (
-        "filling a reserved ordinal has to warn about what its citations start resolving to")
+    assert any("DEAD CENSUS" in p and "KNOWN_GAPS still reserves 26" in p for p in problems)
+    assert any("check what every citation of it now resolves to" in p for p in problems), (
+        "filling a dead ordinal has to warn about what its citations start resolving to")
 
-    # There is no third direction to fire here any more. `KNOWN_DUPLICATES` had a dead-entry clause
-    # of its own and #184 deleted the census rather than emptying it, so the clause went with it —
-    # an empty dict would have left a branch that can never fire and a list nobody has to edit.
-    assert not hasattr(cnum, "KNOWN_DUPLICATES"), (
-        "the duplicate census is back; a repeated ordinal is meant to be a finding with nothing "
-        "that can admit it")
+    # There is no second or third direction to fire here any more. `KNOWN_DUPLICATES` and
+    # `CITED_GAPS` each had a dead-entry clause, and #184 and #183 deleted the census rather than
+    # emptying it, so each clause went with its dict — an empty dict leaves a branch that can never
+    # fire and a list nobody has to edit, which is the defect one level up.
+    for gone in ("KNOWN_DUPLICATES", "CITED_GAPS"):
+        assert not hasattr(cnum, gone), (
+            f"{gone} is back; a repeated ordinal and a citation of nothing are both meant to be "
+            f"findings with nothing that can admit them")
 
 
 def test_a_moved_claim_is_a_finding(audit: cnum.Audit, monkeypatch: pytest.MonkeyPatch):
@@ -366,12 +378,44 @@ def test_the_files_that_will_not_decode_are_reported_rather_than_dropped(audit: 
 def test_the_ticket_form_is_counted_and_never_resolved(audit: cnum.Audit):
     """`cautions #88` names the ticket that produced a caution, which is the other namespace.
 
-    It is one site, and it is the file's own early convention read back out: the unnumbered
-    cautions carry a `(#N)` tag and three of the five dangling ordinals have one. Resolving it
-    would mean deciding which namespace the writer meant, so the tool counts it and stops.
+    It is one site, and it is the file's own early convention read back out: an unnumbered caution
+    carries a bare parenthesised ticket number, and 14 of the 20 numbers tagged that way are also a
+    defined ordinal. Resolving it would mean deciding which namespace the writer meant, so the tool
+    counts it and stops. `test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with`
+    holds the measurement that says which namespace it is not.
     """
     assert audit.ticket_form
     for path, _line, verbatim in audit.ticket_form:
         assert "#" in verbatim
         assert not any(c.path == path and c.verbatim == verbatim for c in audit.citations)
     assert "name a ticket instead" in cnum.report(audit)
+
+
+def test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with(audit: cnum.Audit):
+    """The measurement the hundred-and-thirty-sixth caution rests on, asserted so it cannot rot.
+
+    Nine citations read a bare tag as an ordinal, and the *only* reason anybody found out is that
+    the five numbers involved happened to be undefined. Fourteen tagged numbers **are** defined, and
+    for every one of them a citation read off the tag would resolve — to the wrong caution, in
+    silence. What makes that a measurement rather than a worry is this: for each of the fourteen,
+    the tag sits outside the paragraph the same-numbered caution occupies, so the two spaces name
+    different cautions everywhere they meet.
+    """
+    tags = cnum.tag_lines()
+    assert tags, "the tag convention has gone from CONTEXT.md; the caution above describes a file "
+    lines = (REPO / "CONTEXT.md").read_text(encoding="utf-8").split("\n")
+    collisions = sorted(set(tags) & set(audit.by_ordinal))
+    assert len(collisions) == cnum.CLAIMS["tag_collisions"]["value"]
+    for ordinal in collisions:
+        for definition in audit.by_ordinal[ordinal]:
+            end = definition.line
+            while end < len(lines) and lines[end - 1].strip():
+                end += 1
+            inside = [t for t in tags[ordinal] if definition.line <= t < end]
+            assert not inside, (
+                f"a tag names {ordinal} at {inside} inside the paragraph defining the "
+                f"{ordinal} caution, so the two spaces agree there — #183 measured "
+                f"that they never do, and the caution is written on that")
+    assert not set(tags) & set(audit.unresolvable), (
+        "a tagged number is cited and undefined again, which is the shape of the nine citations "
+        "#183 paid off")

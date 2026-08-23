@@ -155,7 +155,7 @@ def test_the_text_peers_are_the_advance_plus_their_pad(kind, pad):
     """Every measured `Label`, `Button` and `Checkbox`, against its own rule.
 
     Two peer classes sharing 14 is worth more than one measured twice — which is
-    `CONTEXT.md`'s twenty-sixth caution, where two specimens turned out to be one
+    `CONTEXT.md`'s hundred-and-thirty-fourth caution, where two specimens turned out to be one
     kind of thing.
     """
     sizer = {"Label": gd.label_size, "Button": gd.button_size,

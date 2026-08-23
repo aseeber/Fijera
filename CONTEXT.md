@@ -856,9 +856,9 @@ so they are `sun.awt.resources.awt` strings and a localised JVM would contradict
 one of them. Neither is a measurement that can be re-run for confirmation, and each has
 to say so at the point it is written down.
 
-**And a value measured twice can still be measured once, if both specimens were the same
-kind of thing (#26).** `POPUP_WIDTH_PAD` stood at 36 through four tickets on two
-measurements — Fiji's own popup and an owner-draw probe — and both popups happened to
+**One hundred and thirty-fourth: a value measured twice can still be measured once, if both
+specimens were the same kind of thing (#26).** `POPUP_WIDTH_PAD` stood at 36 through four tickets on
+two measurements — Fiji's own popup and an owner-draw probe — and both popups happened to
 contain a **separator**, which is the thing the pad turns out to depend on. The sample was
 one kind of specimen measured twice rather than two kinds measured once, and nothing about
 the numbers showed it. Two habits follow. When pinning a value, ask what it might depend on
@@ -870,11 +870,11 @@ for a popup that cannot show accelerators, quoted back later as though it had be
 observed. A number's provenance has to travel with it, because in a table of measurements
 one computed row is invisible.
 
-**And nothing executes a comment, so a plausible API name in one is never checked (#27).**
-`Ij1MenuStyle` explained a real Qt behaviour by naming a `SH_Menu_CollapseSeparators`
-style hint that does not exist; the test suite repeated it, an issue was written on it, and
-the wrong mechanism survived two tickets because every claim *around* it was true and
-tested. The behaviour is `QMenu::separatorsCollapsible`, a widget property, which a style
+**One hundred and thirty-fifth: nothing executes a comment, so a plausible API name in one is never
+checked (#27).** `Ij1MenuStyle` explained a real Qt behaviour by naming a
+`SH_Menu_CollapseSeparators` style hint that does not exist; the test suite repeated it, an issue
+was written on it, and the wrong mechanism survived two tickets because every claim *around* it was
+true and tested. The behaviour is `QMenu::separatorsCollapsible`, a widget property, which a style
 could never have reached — so the plan the wrong name implied would have failed outright.
 The habit is cheap: when a comment names a symbol from someone else's API, ask the runtime
 whether it is there (`hasattr(QStyle.StyleHint, ...)` took one line and is now an
@@ -1390,8 +1390,8 @@ nothing reachable from a command raised them; `Image Sequence...` raises both, a
 defect appeared the moment a decision made a reader's refusal travel up through a running
 command. The habit: when a comment says a class is *named after* another that a `catch`
 selects on, the comment is describing an inheritance that ought to exist. Sibling of the
-twenty-seventh caution — nothing executes a comment — with the twist that here the comment
-was accurate about intent and wrong about mechanism.
+hundred-and-thirty-fifth caution — nothing executes a comment — with the twist that here the
+comment was accurate about intent and wrong about mechanism.
 
 **And the mutation *harness* can be the thing that is wrong (#41).** Two rounds over the
 same 34 mutations both scored 27/34 and disagreed about **six** of them — which is the tell,
@@ -1789,7 +1789,7 @@ kept the old behaviour reachable, because someone needed compatibility before yo
 measure the knob's *blast radius*, not only its effect on the case that led you there. Then
 check each binding separately: sharing a C library is not sharing an API.
 
-**A line can be redundant in the original.** Porting `Menus.addMenuBar`
+**Thirty-ninth: a line can be redundant in the original.** Porting `Menus.addMenuBar`
 ([#68](https://github.com/aseeber/PyFiji/issues/68)) produced two mutants that survived
 because the lines they broke *do nothing* — in ij1 as well as here.
 `addSubMenu`'s `if (count==1) menu.add(submenu)` is unreachable on the path it appears to
@@ -1827,7 +1827,7 @@ shape from #70, and it took a survivor to see that too.
 and the two together are why *"which line is load-bearing"* is a question to answer by
 experiment rather than by reading.
 
-**A guard PyFiji adds can kill a guard ij1 has.**
+**Fortieth: a guard PyFiji adds can kill a guard ij1 has.**
 [#70](https://github.com/aseeber/PyFiji/issues/70) wrote `Editor.openExample`'s test as
 *"the command ends in one of five extensions **and** it is a row in the Examples tree"*. The
 second half was PyFiji's own, argued for on the grounds that a plugin row whose command
@@ -1843,7 +1843,7 @@ it no longer implements (the twelfth caution) *while the docstring still cites i
 is that **an `and` PyFiji introduces needs the same justification as a divergence**, because
 it is one — and if a mutant on the ij1 half survives, the PyFiji half is why.
 
-**A folder scan's order may be Fiji's — not ij1's and not the filesystem's.**
+**Forty-first: a folder scan's order may be Fiji's — not ij1's and not the filesystem's.**
 `Menus.getPlugins` does not sort `plugins/`, and `File.list()` on this NTFS volume collates
 case-**insensitively**. Yet Fiji's menu is in `String.compareTo` order, uppercase before
 lowercase, and 4 of the 32 menus that jar rows land in are provably wrong under the
@@ -2149,8 +2149,8 @@ Two corollaries from the same finding. What caught it was the reference column r
 second instance, this time on the *output* side, found by the test that asserts the
 reference's own **shape** rather than by any of the twelve that assert its cells. And a
 committed comment in `url_opener.py` had asserted the opposite (*"a field, as ij1's is"*),
-which is the twenty-seventh caution again: nothing executes a comment, so the wrong mechanism
-survived until a column disagreed with it.
+which is the hundred-and-thirty-fifth caution again: nothing executes a comment, so the wrong
+mechanism survived until a column disagreed with it.
 
 **Fifty-seventh: two stores of one quantity can be read one each by a single command, and a
 port that collapses them agrees with every reading taken alone.**
@@ -3247,10 +3247,13 @@ it was written to fix.
 > a new one of any of them. **Use `--next` before writing a caution.** That single operation is
 > what #142 got wrong, and it is the one every future caution performs.
 >
-> Two things the tool will not do, both on purpose. It will not **fill a gap**: five of them are
-> already cited, so numbering a caution into one would retarget those citations onto something they
-> do not describe, and a pointer that resolves to the wrong thing is worse than one that dangles
-> ([#183](https://github.com/aseeber/PyFiji/issues/183)). And it did not do the **renumber**
+> Two things the tool will not do, both on purpose. It will not **fill a gap** — numbering a
+> caution into one retargets whatever cites it onto something it does not describe, and a pointer
+> that resolves to the wrong thing is worse than one that dangles. **Five gaps were cited and
+> [#183](https://github.com/aseeber/PyFiji/issues/183) paid all five off without filling one**: it
+> gave three of them the headings their author had already numbered in prose, moved the other two
+> onto fresh ordinals from `--next`, and left seven gaps that are dead numbers. And it did not do
+> the **renumber**
 > above; what it did was list every citation that resolves to two cautions, which was that job's
 > oracle. #184 then read all twenty by hand, because a list of ambiguous citations says which ones
 > are ambiguous and never which caution each meant — and the list was 18, two citation forms short
@@ -3261,10 +3264,13 @@ it was written to fix.
 > which sees `Eightieth` and `eightieth` as one definition rather than two. Those two figures
 > survive the deletion above because each names a session and a reading, and the past cannot drift.
 > What #159 measured is one layer out: **the numbers have readers, most of them in other files, and
-> citations of five ordinals this file defines nowhere sit in dozens of them.** The worst is the
+> citations of five ordinals this file defined nowhere sat in dozens of them.** The worst was the
 > *thirty-ninth*, which several modules, tests, findings docs and an ADR all cite and whose ordinal
-> is a string this file does not contain once. A count of the definitions could not have seen any
-> of it. `docs/wayfinder/the-numbers-and-their-readers.md`, and the hundred-and-seventh caution.
+> was a string this file did not contain once. A count of the definitions could not have seen any
+> of it. **PAID OFF BY [#183](https://github.com/aseeber/PyFiji/issues/183)**, which found that 37
+> of the 46 were right and the *heading* was three words short, and that the other nine had read a
+> ticket tag as an ordinal — the hundred-and-thirty-sixth caution.
+> `docs/wayfinder/the-numbers-and-their-readers.md`, and the hundred-and-seventh caution.
 >
 > **And the caution in it is about a hand count of the very thing it was numbering.** A file that
 > numbers its own entries needs a check that reads the numbers, for the same reason
@@ -3794,10 +3800,12 @@ says nothing about whether they resolve.**
 sessions had counted them and each got a different answer, and the argument about *which count is
 right* ran for three tickets. What none of the counts could see is that the numbering is a
 **repo-wide index** — most of its citations are in other files — and that citations of five
-ordinals this file defines nowhere sit in dozens of them. The *thirty-ninth* is cited by modules,
-tests, findings docs and an ADR, and its ordinal is a string this file does not contain once. A
-count audits the **definitions**; the defect was in the **pointers**, one layer out, and the two
-disagree without either being stale.
+ordinals this file defined nowhere sat in dozens of them. The *thirty-ninth* was cited by modules,
+tests, findings docs and an ADR while its ordinal was a string this file did not contain once — the
+heading said *a line can be redundant in the original* and stopped, which
+[#183](https://github.com/aseeber/PyFiji/issues/183) repaired by adding the ordinal its author had
+already used in prose. A count audits the **definitions**; the defect was in the **pointers**, one
+layer out, and the two disagree without either being stale.
 
 Generalise past cautions: wherever something here is identified by a number a human assigns — an
 ADR, a caution, a `# :NNN` line citation — the check worth writing is *does every use resolve to
@@ -4754,3 +4762,98 @@ the other end.
 `docs/wayfinder/the-numbers-and-their-readers.md` is the working, and `tools/caution_numbers.py`
 has no `KNOWN_DUPLICATES` any more: after #184 a repeated ordinal is a finding with no census to
 admit it.
+
+**One hundred and thirty-sixth: where two identifier spaces share a range, only a hole tells you a
+reference was read out of the wrong one.** [#183](https://github.com/aseeber/PyFiji/issues/183).
+Forty-six citations named a caution this file defined nowhere, and the repair split cleanly in two
+because the two halves had nothing in common but the symptom.
+
+**Thirty-seven of them were right and the heading was missing.** The three paragraphs between the
+thirty-eighth caution and the forty-second are the thirty-ninth caution, the fortieth caution and
+the forty-first caution, and three readings agree on it (spelled one at a time because a list of
+three ordinals under one plural `cautions` is a citation form the census cannot see, which is
+[#215](https://github.com/aseeber/PyFiji/issues/215)'s and was in this paragraph's first draft):
+the claim each citation states is the claim each paragraph makes, the
+paragraphs sit between those two ordinals in document order, and `git log -S` puts each one's commit
+between the thirty-eighth's commit and the forty-second's. Two were cited **by the very commit that
+wrote them** — the author knew the number, said it in prose, and never put it in the heading. So the
+register did not skip three ordinals; three headings were incomplete, and 37 citations pointed at
+nothing for a month while `--check` reported them as citations of nothing rather than as three
+cautions missing a word. Numbering them moved no citation at all.
+
+**Nine of them read a ticket number as an ordinal, and that is the general case.** This file's early
+convention tags a caution with the ticket it came out of — a bare parenthesised hash and number,
+sometimes two or three of them at once, which is the first tell that it cannot be an ordinal. **Read
+off `tag_lines`: 20 numbers are tagged that way, 13 of the 20 are also a defined ordinal, and in not
+one of the 13 do the tag and the ordinal mean the same caution.** So the two identifier spaces
+overlap on thirteen numbers and agree on none of them, which is not an inference but thirteen
+counterexamples — and `git log` adds a different kind by showing that no ordinal in the file was
+granted by the same-numbered ticket. The nine citations meant the two tagged paragraphs that now
+carry the hundred-and-thirty-fourth and the hundred-and-thirty-fifth. Both predate the *ninth*
+caution by a day, so 26 and 27 were never theirs by position or by date, and taking those numbers
+would have been the hundred-and-thirty-third's error one ticket later: picking a plausible value
+instead of reading the register. `--next` answered.
+
+**The numbers in the paragraph above are not spelled in their own notation, and that is the rule
+rather than fastidiousness.** A first draft wrote three example tags out, and `tag_lines` counted
+all three: a page about a defect that contains the defect is a false positive for every sweep that
+ever looks. Same rule as `docs/wayfinder/the-numbers-and-their-readers.md`, which declines to spell
+a dangling ordinal, and as the encoding note in `docs/agents/issue-tracker.md`, which names its
+damaged sequences by codepoint.
+
+**The half that matters is the half that did not happen.** Those nine were found because 26 and 27
+are undefined — a citation of nothing is loud. Thirteen ordinals collided with a tag when this
+ticket read them and they carried **45** citations, every one of which was read by hand and every
+one of which means the numbered caution; had any been read off the tag instead it would have
+resolved, to the wrong caution, in silence. The population a hole exposes is not the population at
+risk. So the habit is the sixteenth caution's applied to a namespace: when a document numbers its
+own parts, do not write a second number beside them in the same shape — and where one already is,
+the only check that exists is a reference that resolves to nothing.
+
+**And this repair made the fourteenth collision itself, which is the caution paying out on the
+ticket that wrote it.** A tag names 41, and 41 was one of the three gaps — so a citation read off
+that tag used to dangle and be caught. Numbering the forty-first makes it resolve, to the folder
+scan's order rather than to the mutation harness the tag's paragraph is about. That is the right
+trade, because it buys 37 citations that resolve correctly against one that would resolve wrongly if
+anybody ever wrote it, but it is a trade and not a free repair: the loud case was converted into a
+silent one on purpose, and this sentence is the only thing that will say so.
+
+Two smaller rulings the repair had to make, recorded so the next author does not re-derive them.
+**An ordinal is granted on demand**, which is why two paragraphs out of forty in that early prose
+have one and the rest do not: a claim nobody cites needs no name, and a claim somebody cites needs
+one that resolves. And **a gap is a dead number** — nothing is ever numbered into one, so a citation
+of a gap is a defect rather than a thing to admit. `tools/caution_numbers.py` has no `CITED_GAPS`
+any more: after this ticket a citation of an undefined ordinal is a finding with no census to excuse
+it, the way a repeated ordinal became one after #184.
+`docs/wayfinder/the-numbers-and-their-readers.md` §11 is the working, and the two citations that
+said *forty-first* while their own sentence stated the forty-third's claim are in it — an off-by-two
+nothing but reading could have caught, because both ordinals resolve.
+
+**One hundred and thirty-seventh: find a claim by the structure that defines it, never by the words
+it contains, because every restatement of it matches too — and a scoping decision built on where the
+match landed inherits the error whole.** [#183](https://github.com/aseeber/PyFiji/issues/183).
+#159's census recorded where each dangling ordinal's caution sat, and for the thirty-ninth it
+recorded `:828`. Measured against the commit that wrote it, `:828` held the *summary* paragraph —
+"the standing cautions, summarised", which repeats *a line can be redundant in the original and
+still worth transcribing* in a list of one-line restatements — while the caution itself was at
+`:1788`, nine hundred and sixty lines further on. The search was for the claim's words. Both
+paragraphs contain them. Nothing in the match said which one it was.
+
+**The cost was not the wrong line; it was the ruling built on it.** With the thirty-ninth's target
+at `:828` and the twenty-seventh's at `:868`, any numbering in document order would have had to
+place 39 before 27, and *"no positional rule produces both"* followed — so #159 ruled that the
+ordinals could not be recovered from the file and scoped its own ticket to **reporting** the
+dangling citations rather than repairing them. The argument was valid and one of its premises was a
+text match. With the true positions, document order recovers three of the five ordinals exactly:
+`:1792`, `:1830` and `:1846` sit between the thirty-eighth and the forty-second, in order, and 37 of
+the 46 citations were correct all along. Two tickets and a month were spent on the strength of one
+wrong line number, and the eighty-sixth caution is the other end of it — *the fix for a restatement
+is to delete it, not to correct it* — because this restatement did more than repeat itself. It stood
+in for its own subject and took an instrument with it.
+
+So when something records a **position**, ask what found it. A heading a parser returned is a
+structural answer and carries its own oracle; a line number from a grep for the prose is a reading
+of whichever copy came first, and the file's own habit of restating each caution in a summary block
+guarantees there is another copy. `tools/caution_numbers.py` no longer records a position for
+anything — `definitions()` returns them and `tag_lines` derives them — which is the
+hundred-and-twenty-eighth caution applied to a line number instead of a count.
