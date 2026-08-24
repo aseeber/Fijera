@@ -86,9 +86,18 @@ NOT TRANSCRIBED, each named rather than dropped
   * `IJ.register` (`:187`), which pins a class against ij1's own classloader.
   * `Overlay` projection (`:398-521`) — three methods of ROI bookkeeping, and
     `ImagePlus.overlay` is a list of `Roi` by ADR 0007's own admission.
-  * `IJ.showMessageWithCancel` for an inverting LUT (`:150-153`): the *check* is here
-    and raises, because an inverting-LUT stack takes a path that asks the user first
-    and PyFiji has no message box with a Cancel.
+
+`IJ.showMessageWithCancel` for an inverting LUT (`:150-153`) **was on that list and is
+paid** — [#167](https://github.com/aseeber/PyFiji/issues/167) transcribed the call as
+what it is, four lines over a `GenericDialog`, and
+[#194](https://github.com/aseeber/PyFiji/issues/194) wired this row to it. Under macro
+options the box is built and disposed without being shown and the answer is **OK**
+(`GenericDialog.java:1509-1512`), so the projection proceeds — the arm every reference
+in this repo is taken on, measured as `docs/wayfinder/message-box.tsv`'s `ZProjection box`
+row. Windowed, `lutMessage` carries **two newlines**, so the dialog reaches
+`ij.gui.MultiLineLabel` and `GenericDialog.layout` refuses by name. That is the whole of
+what this row still owes, and it is a geometry absence shared with
+`LutApplier.applyRGBStack` rather than anything of ZProjector's own.
 """
 from __future__ import annotations
 
@@ -122,8 +131,13 @@ FLOAT_TYPE = 2
 #: which are the two that do not follow their constants' names.
 TITLE_PREFIXES = ("AVG_", "MAX_", "MIN_", "SUM_", "STD_", "MED_")
 
-#: :33-36. Shown by `IJ.showMessageWithCancel`, which PyFiji does not have — see
-#: `run2`, which raises rather than assuming the user would have said yes.
+#: :33-36. Shown by `IJ.showMessageWithCancel`, which `ij.IJ` has — see `run2`.
+#: **Three lines and not one.** #194 was raised calling this message single-line and sizing
+#: the ticket on the difference; `message-box.tsv`'s `message newlines` row reads **two**
+#: newlines off `ZProjector.lutMessage` itself, which is what sends the dialog to
+#: `ij.gui.MultiLineLabel` and is the whole of why the windowed arm still refuses. Read off
+#: ij1's own static rather than off this constant, because a transcription that had dropped
+#: a newline would have agreed with itself.
 LUT_MESSAGE = (
     "Stacks with inverting LUTs may not project correctly.\n"
     "To create a standard LUT, invert the stack (Edit/Invert)\n"
@@ -425,10 +439,12 @@ class ZProjector:
         # channel 1's LUT. The two are the same on every plain image and differ on a
         # composite; #52 separated them and corrected this read.
         if imp.color_model.is_inverted():                  # :150-153
-            raise NotTranscribed(
-                "ZProjector.run2's inverting-LUT branch (ZProjector.java:150-153) "
-                "asks IJ.showMessageWithCancel first, and PyFiji has no message "
-                f"box with a Cancel. The message is:\n{LUT_MESSAGE}")
+            # The title is `"ZProjection"` — not the `"Z Project"` this method's
+            # own `IJ.error` uses eight lines up, and not the row's label either. ij1
+            # spells them differently at `:151` and `:145`; copying the wrong one would
+            # be invisible on every arm that does not show the box.
+            if not IJ.show_message_with_cancel("ZProjection", LUT_MESSAGE):  # :151
+                return                                     # :152
 
         self.set_default_bounds()                          # :155
         gd = self.build_control_dialog(self.start_slice, self.stop_slice)

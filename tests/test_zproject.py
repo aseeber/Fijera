@@ -988,21 +988,77 @@ def test_a_float_stacks_average_raises_because_it_is_a_fourth_precision_regime()
         == [8.0, 9.0, 10.0, 11.0]
 
 
-def test_an_inverting_lut_asks_the_user_first_and_pyfiji_says_so():
-    """`:150-153` — `IJ.showMessageWithCancel`, which PyFiji does not have.
+def test_an_inverting_lut_asks_the_user_first_and_both_answers_are_the_rows():
+    """`:150-153` — `IJ.showMessageWithCancel`, and **both sides of its answer**.
 
-    The *check* is transcribed and raises, rather than being dropped: an
-    inverting-LUT stack takes a path that asks before projecting, and assuming yes
-    would be a decision made on the user's behalf.
+    This raised `NotTranscribed` until [#194](https://github.com/aseeber/PyFiji/issues/194).
+    The call is four lines over a `GenericDialog`
+    ([#167](https://github.com/aseeber/PyFiji/issues/167)) and was never a mechanism, so
+    what the check is *worth* is the thing left to test: OK and the projection runs to
+    completion, Cancel and `:152` returns out of `run2` before `setDefaultBounds`. That is
+    a `return`, not a skipped warning, and nothing but a spy can tell the two apart — the
+    warning has no other observable.
+
+    **Driven through the row**, because the arms differ by what the *command* does rather
+    than by what the dialog answers, and the OK arm is asserted on projected pixels so an
+    early return would fail it. `docs/wayfinder/message-box.tsv`'s `ZProjection box` row is
+    the measured half of the same claim; the `ZProjection message label` row beside it is
+    the windowed arm, which is still refused and is asserted in
+    `tests/test_plugin_filter_runner.py` where all three of ij1's messages are compared.
     """
     from pyfiji.ij1 import lut
-    imp = stack()
-    # `:150` reads `getProcessor().isInvertedLut()`, so the palette that decides this
-    # is the **front processor's** and not channel 1's — #52 separated the two, and
-    # this used to assign `imp.luts[0]`.
-    imp.color_model = lut.inverting()
-    with pytest.raises(NotTranscribed, match="showMessageWithCancel"):
-        project("Max Intensity")
+
+    # The control first, on its own stack, because the arm under test replaces the current
+    # image and `:150-153` gates the *warning* and nothing else: an OK has to leave the
+    # pixels exactly where an ordinary LUT leaves them.
+    stack()
+    plain = project("Max Intensity").proj_image.plane().ravel().tolist()
+
+    def inverting_stack():
+        """A fresh one per arm. The OK arm *shows* its projection, and `stack`'s show
+        listener makes that the current image — so a second run would project a
+        single-slice image with an ordinary LUT and never reach `:150` at all."""
+        imp = stack()
+        # `:150` reads `getProcessor().isInvertedLut()`, so the palette that decides
+        # this is the **front processor's** and not channel 1's — #52 separated the two,
+        # and this used to assign `imp.luts[0]`.
+        imp.color_model = lut.inverting()
+        assert imp.color_model.is_inverted(), "the branch under test is reached at all"
+
+    asked = []
+    real = IJ.show_message_with_cancel
+
+    def answer(ok):
+        def spy(title, message):
+            asked.append((title, message))
+            return ok
+        return spy
+
+    inverting_stack()
+    IJ.show_message_with_cancel = answer(True)                  # `:151` false
+    try:
+        projected = project("Max Intensity")
+    finally:
+        IJ.show_message_with_cancel = real
+    assert projected.proj_image is not None, "the row proceeds, which is what OK means"
+    assert projected.proj_image.plane().ravel().tolist() == plain
+
+    inverting_stack()
+    IJ.show_message_with_cancel = answer(False)                 # `:151` true, `:152` returns
+    try:
+        cancelled = project("Max Intensity")
+    finally:
+        IJ.show_message_with_cancel = real
+    assert cancelled.proj_image is None, "`:152` is a return out of run2"
+
+    # The title is ij1's own and is **neither** the row's label nor the `"Z Project"` this
+    # method's `IJ.error` uses eight lines up. Both asks, so a spy that saw one right title
+    # and one wrong one cannot pass.
+    assert asked == [("ZProjection", zp.LUT_MESSAGE)] * 2
+
+    # Two newlines, which is what sends the dialog to `ij.gui.MultiLineLabel` and is the
+    # whole of what this row still owes. #194 was raised calling this message single-line.
+    assert zp.LUT_MESSAGE.count("\n") == 2
 
 
 def test_an_out_of_range_method_falls_back_to_average():
