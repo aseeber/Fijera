@@ -53,6 +53,16 @@ A row that is irreproducible **rarely**. Two runs bound the population from belo
 it from above; a row whose cell moves one run in ten reads as stable here. So a row absent from this
 census is *not* certified stable -- it is merely not caught yet.
 
+**AND A CELL THAT IS WRONG THE SAME WAY EVERY RUN.** This census holds the design fixed and varies
+only the run, so a contamination that is *stable* is invisible to it by construction. #189
+measured one: `Image ▸ Type ▸ 8-bit`'s cell records the unscaled conversion of the 16-bit specimen
+-- a blank white stack -- because `Edit ▸ Options ▸ Conversions...` runs fifteen rows earlier and
+the harness's arm unticks its *Scale when converting* box, writing a `private static` no snapshot
+key records. Both sweeps inherited it identically, so the row reproduces perfectly and is absent
+from here; the two tiers it feeds are unaffected for the same reason. `tools/static_writers.py` is
+the census of that class, and a row whose cell is wrong for a known reason is reachable from
+**both** tools.
+
 WHAT THIS SAYS THAT IT DOES NOT MEAN, AND WHERE THE RULING IS
 ------------------------------------------------------------
 `reproduces = no` means *this row's fingerprint moved*, and the fingerprint is a digest of

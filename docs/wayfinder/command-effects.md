@@ -606,3 +606,34 @@ byte-identical.
 `IJ_Prefs.txt` was backed up before every launch and compared after every one. It survived
 all of them byte-for-byte except the one described above, and that is how the
 `Reset... ` finding was made rather than missed.
+
+## What the resume cost, and it is in the paragraph above (#189)
+
+*"Three launches ended abruptly at rows 167, 130 and 130 ... the sweep ran 292 rows in one launch
+and finished."* That sentence was written as a note about recovery. It is also the record of a
+**precondition change**, and [#189](https://github.com/aseeber/PyFiji/issues/189) found the cell it
+cost.
+
+The last launch of that run began at table row **133** — the env table's *rows already recorded
+before this launch* reads 132, the two controls plus 130 labels — so it never ran
+`Edit ▸ Options ▸ Conversions...` at row 130. That row writes `ImageConverter.doScaling`, a
+`private static` initialised `true` that nothing persists and nothing resets, and the harness's arm
+unticks its *Scale when converting* box. So `Image ▸ Type ▸ 8-bit` at row 145 was measured with the
+flag at its **startup** value in that run and at **false** in the re-take, and its cell for the
+16-bit specimen moved from `e7290977` to `1bffa7ef` with the input digest and the display range
+byte-identical on both sides. The second of those is the digest of 98 304 bytes of `0xFF` — the
+specimen turned blank white.
+
+Two things to take from it, for anyone reading a cell of this table or taking the next one.
+
+**A resumable sweep owes its resume points to its own env table**, beside the row counts. `done[]`
+makes each row's JVM age unknowable from the output alone, and a static written before a break is
+absent after it. Both halves of the current reference record `0` there, which is the only reason
+their cells are one JVM's.
+
+**And the boundary is a free natural experiment, so read it before overwriting it.** 292 rows were
+measured under two values of every static written before the break; ten pixel cells moved between
+the two references; nine are already named by `tools/cell_reproducibility.py`'s census of cells that
+do not reproduce. Residue: one. That subtraction is how the exposure of this whole class of
+contamination became a measurement instead of an estimate — `tools/static_writers.py` is the census,
+`docs/wayfinder/static-writers.tsv` the table, and ADR 0014's #189 section the ruling.

@@ -4952,3 +4952,40 @@ non-determinism from a measurement, look for the place the original removed it, 
 could have and did not, **the measurement is correct and the expectation is wrong**.
 `docs/wayfinder/sampled-cells.tsv` is where each such row's assertion is recorded, and ADR 0014's
 #188 section is the ruling.
+
+**One hundred and forty-second: a sweep that resumes across launches carries a different
+precondition on either side of the break, and no column records where the break was.**
+[#189](https://github.com/aseeber/PyFiji/issues/189). The effect reference's `Image ▸ Type ▸ 8-bit`
+cell moved between two takes with the input digest and the display range byte-identical on both
+sides, and the cause was not in the row. `Edit ▸ Options ▸ Conversions...` writes
+`ImageConverter.doScaling`, a static nothing persists and nothing resets; the replaced reference's
+env table records **132 rows already recorded before this launch**, so the launch that measured
+`8-bit` began fifteen rows *after* the write and carried the JVM default instead. The write and the
+read were in different JVMs. So the value that cell records is a fact about where a sweep happened
+to stop, which is not a property of the row, the specimen, or the run order — the three things the
+table has columns for.
+
+Two rules follow, and the second is the cheerful one. **A resumable sweep needs the resume points in
+its own env table**, because a `done[]` list makes the JVM's age per row unknowable from the output
+alone. And **before overwriting a resumed reference, read the boundary**: it is a natural experiment
+nobody paid for. Here it gave 292 rows measured under two values of every static written before the
+break, and subtracting `cell_reproducibility`'s census of cells that do not reproduce left exactly
+one — which is how the exposure of this whole class of contamination came to be a measurement rather
+than an estimate. `tools/static_writers.py`.
+
+**One hundred and forty-third: "nothing persists it" is not "nothing writes it", and the
+session-scoped setting is the one most likely to be inherited.**
+[#189](https://github.com/aseeber/PyFiji/issues/189), and three committed claims in this repository
+had made the slip in the same field. `ImageConverter`'s `doScaling` has its
+`Prefs.getBoolean` load **commented out** (`ImageConverter.java:14-15`), so it is absent from
+`IJ_Prefs.txt` and PyFiji is right not to read a key for it. From that, two of this repo's own notes
+concluded that nothing assigns it, and a third concluded that `Prefs.calibrateConversions` — whose
+load *and* save are both commented out (`Prefs.java:600`, `:633`) — can never be true at all.
+`Options.java:186-191` assigns both, from the *Scale when converting* and *Calibrate* checkboxes.
+Not persisted, and not never true: **not true at startup**.
+
+The inversion is the part worth keeping. A persisted setting is restored by whatever restores
+preferences — the effect harness's `restorePrefs` puts the whole map back before every row. A
+session-scoped one has **no restorer at all**, precisely because it has no file to be restored from.
+So the property that makes a setting look harmless is the property that makes it outlive the row
+that wrote it. Read *"session-scoped"* as *"nothing will reset this"* and ask who writes it.

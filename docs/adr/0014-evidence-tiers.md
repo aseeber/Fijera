@@ -1509,3 +1509,112 @@ decided only by terms this census proves are a draw *on some other row*, because
 under `Add Noise` says nothing about `img.px` moving under `Smooth`. The risk is carried by the
 cause and a cause is a property of the arm, not of the term — so a per-term watchlist would flag 73%
 of the table and mean nothing.
+
+## What a static a row writes does to a later row's cell, and it is not a column (#189)
+
+`docs/agents/measuring.md` had carried the rule since #163, written before any instance existed: *a
+reference row whose plugin keeps its decision in a private static needs that static as a column, per
+pass.* This ADR already named `ij.plugin.ImageCalculator`'s four (`title1`, `title2`, `operator`,
+`createWindow`) as the case it was written for. #185's re-take produced the first *measured*
+one, and measuring it **refuses the rule's remedy**. `tools/static_writers.py` and
+`docs/wayfinder/static-writers.tsv`.
+
+### The measurement, and it reproduces from the bytes
+
+`Image ▸ Type ▸ 8-bit` on the 16-bit specimen:
+
+| | `img.px` | `img.dmin` | `img.dmax` | input |
+| --- | --- | --- | --- | --- |
+| the replaced reference | `95e1f19c>e7290977` | `60000>0` | `65535>255` | `95e1f19c` |
+| the committed reference | `95e1f19c>1bffa7ef` | `60000>0` | `65535>255` | `95e1f19c` |
+
+Same input, same display range on both sides of the conversion, different output. Every step
+between the two is arithmetic — `buildSpecimenB` is 16 stated formulas, `reset()` edits one pixel,
+`stackDigest` is sha256 over the slices' bytes, and `StackConverter.convertToGray8` reads the
+display range **once** and calls `TypeConverter.convertShortToByte` per slice — so **which value
+of the flag produced which digest is answerable with no Fiji**. `ImageConverter.doScaling` (`:15`,
+`private static`, initialised `true`) is the flag, and the model lands on both committed values:
+
+    doScaling=true   ->  e7290977     the replaced reference
+    doScaling=false  ->  1bffa7ef     the committed one
+
+It lands on the committed *input* digest too, which is the control that licenses the other two: a
+model wrong in a way that cancels reproduces neither. And the committed cell is a **blank white
+stack** — the unscaled arm clamps every value over 255, specimen b has none under 60000, and
+`1bffa7ef` is the digest of 98 304 bytes of `0xFF`.
+
+### The write and the read were in different JVMs
+
+`Edit ▸ Options ▸ Conversions...` is table row 130 and `8-bit` is 145, so the obvious reading is
+*fifteen rows earlier in the same sweep*. It is wrong. The replaced reference's env table records
+**132 rows already recorded before this launch** — the two controls plus 130 labels — so the launch
+that measured `8-bit` began at table row 133, skipped `Conversions...` as done, and carried the JVM
+default. Both halves of the current reference record **0** there, which is what makes their cells
+one JVM's.
+
+So the value a cell records can depend on where a multi-launch sweep happened to break, which is not
+a property of the row, the specimen, or the run order. `CONTEXT.md`'s hundred-and-forty-second
+caution.
+
+### The exposure is one row, and the subtraction is a committed table
+
+That boundary is a natural experiment nobody designed: 292 rows measured under two values of every
+static written before it, same specimen, same precondition, same order. Ten pixel cells moved
+between the references. Nine are already named by `cell_reproducibility`'s census of cells that do
+not reproduce across two sweeps of one specimen — three to ij1's unseeded `Random` (#188), two to
+a desktop capture, the rest likewise. **Residue: one.** None of the nine had to be argued away by
+hand, and the residue's attribution is by construction rather than by elimination, because the
+arithmetic names the flag.
+
+### The population, and why it needs no reachability
+
+#189 asked whether to wait on #164 and #179, which are open against `arg_reach`'s soundness. It does
+not have to: the reference's own `klass` column names the class each row sends to, so the write side
+is a scan of *named* files. Three narrowings, each a count:
+
+| | |
+| --- | --- |
+| checkbox writes to a `static boolean`, over 38 row classes | 113 |
+| of those, the **identity** — the target already defaults to false | 85 |
+| writes that change something | 28 |
+| writes that outlive the row that made them | 13 |
+| covered by the natural experiment | 2 |
+
+A `getNextBoolean` under macro options reads `false` for every box (`GenericDialog.java:1340-1354`),
+and every other `GenericDialog` reader returns the widget's own text — so **checkbox-only is an
+argument and not an omission**. What the scan cannot see is named in the module: one level deep, the
+click arm, Fiji's jars, and a write with no checkbox (`HAND_WRITES`).
+
+### Three refusals
+
+**A column per static: refused.** It costs a third re-take, because a new snapshot key restates
+`after_all` on all 424 rows, and it buys a value a build ticket must not build against. Recording
+`doScaling=false` beside a blank white stack makes the cell legible and leaves it unusable: a
+transcription reproduces what a **click** does, and a click has `true`. This applies to
+`ImageCalculator`'s four as much as to this one — the paragraph above that named them wanted the
+wrong instrument.
+
+**Withholding the cell: refused, for the same reason #188 refused withholding a tier.** The row's
+evidence is not this cell. ADR 0014's own rule is that a `specimen-dependent` row owes a
+purpose-built reference, and `Image ▸ Type ▸ 8-bit` has one: `docs/wayfinder/convert-reference.tsv`,
+23 plane digests from milestone 1, taken at the flag's startup value.
+
+**"Unbounded" was a description of not having counted.** #163 priced resetting the statics as
+unbounded, and that is true of *every plugin's cached copy of a preference*. The set that matters
+is the statics a **driven row** changes, `reset()` already restores one class's by reflection
+(`resetWindowCascade` over `ImageWindow`'s `xbase/count/xloc/yloc`), and the table above is the
+size. So the fix is a reset at the precondition, and it costs a re-take.
+
+**And it must not ride #209's.** The first draft of this paragraph said to bundle the owed
+precondition changes into one drive, which is wrong for this one: #209's re-take *is the
+measurement of what the dismisser fix changed*, and a drive carrying two precondition changes
+cannot attribute a moved cell to either. A reset landing beside it destroys the control it exists
+to be. So it is a drive of its own, after that one, and the cost is stated rather than optimised
+into somebody else's measurement.
+
+### And two rows the ticket named are refuted
+
+#189 read `Plot Profile` and `Analyze Line Graph` as having "moved the same way". They did not
+move at all: both sit in the tail, so the two references measured them under different values of
+the flag, and their cells are byte-identical across it. Neither reads it. The refutation is the
+experiment rather than a reading of the plot code, and it is checked.

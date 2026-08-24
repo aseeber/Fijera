@@ -718,3 +718,36 @@ committed cell is known to move.
 Also unchanged, and both still open: a hand-off's own arg-gate (`via`, 125 sites, #142), and the
 declaration-as-self-call edge ([#190](https://github.com/aseeber/PyFiji/issues/190)), which is two
 of the three sites in the `reached both ways` residue.
+
+## 14. The fork is not row-local, and one unticked box moved another row's cell (#189)
+
+Everything above prices the fork **per row**: `macro-fork.tsv` says which arm each of the 424 cells
+records, and the cost of driving through `IJ.run(label, options)` is that 174 rows are evidence
+about one arm of two. That framing has a hole in it, and #189 measured the hole.
+
+`getNextBoolean` reads the checkbox's state and discards it, answering `isMatch(options, key + "
+")` (`GenericDialog.java:1340-1354`), and no key of `command_effects.js`'s one options string can
+match — so **every checkbox of every dialog in the reference read `false`.** For most rows that is
+exactly the click-on-OK arm this document defends. For a checkbox whose value goes into a
+**static**, it is not: the write outlives the row.
+
+`Edit ▸ Options ▸ Conversions...` is the measured instance. Accepted with every box unticked, it
+runs
+
+    ImageConverter.setDoScaling(gd.getNextBoolean());     // Options.java:186
+    Prefs.calibrateConversions = gd.getNextBoolean();     // :187
+
+and `doScaling` is a `private static` initialised `true` that nothing persists and nothing resets.
+So one row's fork changed **another** row's cell: `Image ▸ Type ▸ 8-bit` on the 16-bit specimen
+records the *unscaled* conversion — a blank white stack — where a click on a fresh Fiji produces
+the scaled one. Both digests are reproducible from the specimen's bytes with no launch, which is
+what makes this a measurement rather than a reading; `tools/static_writers.py` is the census and
+ADR 0014's #189 section the ruling.
+
+**The general form.** The fork's cost is row-local only where the dialog's answer dies with the
+dialog. Where a widget writes a static, the fork's cost is *every row after it in the walk*, and
+`macro-fork.tsv` has no column for that because it is not a property of the row it happens to. The
+population is small and counted — 113 checkbox writes to a static, 85 of them the identity because
+the target already defaults to false, 28 that change something, 13 that outlive their row — and the
+exposure was measured at one cell over a 292-row window. But "one arm of two" understates the fork
+for those 13, and this section is the correction.

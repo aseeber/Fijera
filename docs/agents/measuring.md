@@ -1923,6 +1923,52 @@ on from `title1`, and `title1` is a private static rewritten at the end of every
 a pass. Reflection reaches these (see *Read the source* above); a column costs one line and ends the
 argument.
 
+**AND THE RULE ABOVE IS NOW MEASURED, WHICH REFUSED IT (#189).** The instance arrived with #185's
+re-take: `Image ▸ Type ▸ 8-bit` on the 16-bit specimen records a different pixel digest in the two
+references with the input digest and the display range byte-identical on both sides. The cause is
+`ImageConverter.doScaling`, a `private static` initialised to `true` and written by
+`Edit ▸ Options ▸ Conversions...` — and a column for it is the wrong answer. Six things came out of
+proving that, and `tools/static_writers.py` is the instrument.
+
+- **A conversion is arithmetic, so ask which flag produced which digest instead of re-running.** The
+  specimen is 16 stated formulas in the harness, the precondition edits one pixel, the digest is
+  sha256 over the slices' bytes, and `StackConverter.convertToGray8` reads the display range once
+  and calls `TypeConverter.convertShortToByte` per slice. Rebuilding that in Python lands on
+  **both** committed after-values, one per value of the flag, with **no launch**. And on the
+  committed *input* digest, which is the control that licenses the other two: a model wrong in a way
+  that cancels — a transposed axis — reproduces neither.
+- **A cell that records the harness rather than the program is worse than an empty one.** With the
+  flag false, the unscaled arm clamps every value over 255 and specimen b has none under 60000, so
+  the committed cell is the digest of 98 304 bytes of `0xFF` — the specimen turned blank white. It
+  arrives with evidence attached, and a transcription asked to match it is being asked to reproduce
+  the sweep. `docs/wayfinder/convert-reference.tsv` is what that row is actually built against and
+  always was.
+- - **A resume boundary is a precondition change, and it is invisible in the table.** The obvious
+  story was *fifteen rows earlier in the same sweep*, and it is wrong: the replaced reference's
+  env table records **132 rows already recorded before this launch**, so the launch that measured
+  `8-bit` began after the write and carried the JVM default. The write and the read were in
+  **different JVMs**. A resumable sweep owes its resume points to its own env table; read them
+  before believing any cell downstream of a static.
+- **Read the boundary before overwriting it: it is a free natural experiment.** 292 rows were
+  measured under two values of every static written before the break. Ten pixel cells moved; nine of
+  the ten are already named by `cell_reproducibility`'s census of cells that do not reproduce, and
+  the subtraction is a *committed table* rather than a judgement. Residue: one. That is how the
+  exposure of this whole class of contamination became a measurement.
+- **The write side needs no reachability, so #164 and #179 do not gate it.** The reference's own
+  `klass` column names the class each row sends to, and three narrowings each cost a count: 113
+  checkbox writes to a static, **85 of them the identity** because the target already defaults to
+  false, 28 that change something, 13 that outlive the row. A `getNextBoolean` under macro options
+  reads `false` for every box, and every other `GenericDialog` reader returns the widget's own text
+  — so **checkbox-only is an argument, not an omission.**
+- **Count before pricing a repair as unbounded.** *"There is no general way to reset every plugin's
+  cached copy of a preference"* is true and is a claim about a larger set. The set that matters is
+  the statics a **driven row** changes, `reset()` already restores one class's by reflection
+  (`resetWindowCascade` over `ImageWindow`'s `xbase/count/xloc/yloc`), and the census is the size.
+  It still costs a re-take -- and **not #209's**, because that drive is the controlled
+  measurement of what the dismisser fix changed, and one carrying two precondition changes
+  attributes neither. Bundling owed precondition changes is the obvious economy and it is
+  the wrong one wherever the drive is itself a control.
+
 **One last check on any cell before quoting it as evidence of work done.** `Image Calculator...`'s
 committed cell agrees with `Put Behind [tab]`'s on all 17 shared fields, because both operands
 defaulted to a 16×16 all-zero window and `Add` on zeros is a no-op — so the cell records a *front

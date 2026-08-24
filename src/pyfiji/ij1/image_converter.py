@@ -23,9 +23,17 @@ deleting.** `ImageConverter.java:14-15`:
     private static boolean doScaling = true;
 
 So *Scale when converting* in `Edit ▸ Options ▸ Conversions…` is **session-scoped**
-— it starts true every launch and nothing writes it. A `scale.conversions` key
-read out of `IJ_Prefs.txt` would be reproducing a preference ij1 does not have;
-`CONTEXT.md`'s tenth standing caution is about exactly this class of setting.
+— it starts true every launch and nothing *persists* it. This sentence used to say
+that nothing assigns it either, which is a different claim and a false one:
+`Options.java:186` assigns the static whenever that dialog is accepted, and
+[#189](https://github.com/aseeber/PyFiji/issues/189) measured what follows. The
+effect reference drives `Conversions...` fifteen rows before `Image ▸ Type ▸ 8-bit`
+with every checkbox unticked, so the committed cell for that row is the *unscaled*
+conversion — a blank white stack — and 292 rows of the sweep after it inherited a
+flag no column records. `tools/static_writers.py` is the census and the arithmetic.
+A `scale.conversions` key read out of `IJ_Prefs.txt` would still be reproducing a
+preference ij1 does not have; `CONTEXT.md`'s tenth standing caution is about
+exactly this class of setting.
 
 **A stack never reaches this method's body.** `convertToGray8` delegates and
 returns at `:25-28`:
@@ -106,14 +114,20 @@ class ImageConverter:
 
         if self.type in (GRAY16, GRAY32):
             if prefs.get(prefs.CALIBRATE_CONVERSIONS):
-                # :31-35. `Prefs.calibrateConversions` cannot be true in 1.54p —
-                # both its load and its save are commented out (`Prefs.java:600`,
-                # `:633`) — so this branch is dead in the running application. The
-                # guard is transcribed so the shape of the method survives; the
-                # branch body is not, because nothing can reach it.
+                # :31-35. `Prefs.calibrateConversions` cannot be true AT STARTUP in
+                # 1.54p — both its load and its save are commented out
+                # (`Prefs.java:600`, `:633`). It can still be true *within* a
+                # session: `Options.java:187` assigns it from the *Calibrate* box in
+                # `Edit ▸ Options ▸ Conversions…` and `:190-191` reads it back. So
+                # the branch is reachable in ij1 and this comment used to say it was
+                # dead — #189's finding, one field over from `doScaling`'s. It is
+                # unreachable in PyFiji only because `Conversions...` is not built,
+                # which makes this a shortfall rather than dead code. The guard is
+                # transcribed so the shape of the method survives.
                 raise NotTranscribed(
-                    "ImageConverter.convertAndCalibrate (:34) — unreachable in "
-                    "1.54p, where Prefs.calibrateConversions never loads")
+                    "ImageConverter.convertAndCalibrate (:34) — reachable in 1.54p "
+                    "only after Edit > Options > Conversions sets Calibrate, which "
+                    "PyFiji has not built")
             if self.type == GRAY32:
                 raise NotTranscribed(
                     "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "

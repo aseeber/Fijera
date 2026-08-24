@@ -1,0 +1,817 @@
+"""Which statics a driven row writes and a later row inherits — #189, and no launch was needed.
+
+    python tools/static_writers.py            # the report
+    python tools/static_writers.py --write    # rebuild docs/wayfinder/static-writers.tsv
+    python tools/static_writers.py --check    # the census still holds
+    python tools/static_writers.py --arm      # the arithmetic, both values of the flag
+
+`docs/agents/measuring.md` carries the rule this acts on, written for
+[#163](https://github.com/aseeber/PyFiji/issues/163) before any instance existed: *a reference row
+whose plugin keeps its decision in a private static needs that static as a column, per pass.*
+[#185](https://github.com/aseeber/PyFiji/issues/185)'s re-take produced the instance. This module
+answers what the reference does about it, and **the answer is not a column.**
+
+THE MEASUREMENT, AND IT REPRODUCES FROM THE BYTES
+--------------------------------------------------
+`Image ▸ Type ▸ 8-bit` on the 16-bit specimen records `img.px=95e1f19c>1bffa7ef` in the committed
+reference and `95e1f19c>e7290977` in the one it replaced — same input digest, same display range on
+both sides (`img.dmin=60000>0`, `img.dmax=65535>255`), different output. Every step between the two
+is arithmetic, so **which flag produced which digest is answerable with no Fiji at all**:
+`buildSpecimenB` is 16 stated formulas, `reset()`'s undoable edit is one pixel, `stackDigest` is
+sha256 over the slices' bytes, and `StackConverter.convertToGray8` reads the display range once and
+calls `TypeConverter.convertShortToByte` per slice. `eight_bit()` does that and lands on both
+committed digests exactly:
+
+    doScaling=true   -> e7290977    the reference this one replaced
+    doScaling=false  -> 1bffa7ef    the committed reference
+
+So the cause is `ImageConverter.doScaling` — proved, not read — and the before-value `95e1f19c`
+falls out of the same model, which is what licenses trusting it.
+
+**And the committed cell is a blank white stack.** With `doScaling=false`,
+`convertShortToByte`'s else-arm is `value = px & 0xffff; if (value > 255) value = 255`, and every
+value in specimen b sits at or above 60000. `1bffa7ef` is the digest of 98 304 bytes of `0xFF`,
+which `check()` asserts. A transcription asked to match that cell would be asked to reproduce the
+harness.
+
+THE WRITE AND THE READ WERE IN DIFFERENT JVMs, WHICH IS THE SHARPER FACT
+------------------------------------------------------------------------
+`Edit ▸ Options ▸ Conversions...` is table row 130 and `8-bit` is 145, so the obvious story is *15
+rows earlier in the same sweep*. That is not what happened. `command-effects-env.tsv` at the old
+reference's commit records **132 rows already recorded before this launch** — the two controls plus
+130 labels — so the launch that measured `8-bit` began at table row 133, skipped `Conversions...` as
+already done, and carried the JVM default. The current reference has **0** on both halves, so its
+`Conversions...` and its `8-bit` are in one JVM and the write landed.
+
+**A resume boundary is therefore a silent precondition change**, and the value a cell records
+depends on where a multi-launch sweep happened to break. `resume_boundaries()` reads both numbers
+off the committed env tables rather than restating them, and `findings()` fires if either moves.
+
+THE EXPOSURE IS MEASURED RATHER THAN ARGUED, AND IT IS ONE ROW
+--------------------------------------------------------------
+That boundary is a natural experiment nobody designed. Every static a row at table position <= 132
+wrote was **absent** from the launch that recorded rows 133-424 of the old reference and **present**
+in the current one: 292 rows measured under two different values of the same flags, same specimen,
+same precondition, same order. `experiment()` takes every row whose `img.px` after-value moved
+between the two references, keeps the ones in the tail, and subtracts
+`cell_reproducibility`'s committed census of cells that do not reproduce across two sweeps of one
+specimen. The residue is **one cell**: `8-bit`'s.
+
+The subtraction is a committed table and not a judgement, which is the whole reason this reads as a
+measurement. `Add Noise`, `Add Specified Noise...` and `Salt and Pepper` moved because ij1 does not
+seed its `Random` ([#188](https://github.com/aseeber/PyFiji/issues/188), `sampled_cells`); `Capture
+Screen` and `Capture Delayed...` moved because they digest the desktop. None of the five is
+attributable to a static and none of the five had to be argued away by hand.
+
+**And the attribution of the residue is by construction, not by elimination.** Two writes sit in
+the old reference's already-recorded prefix, `Conversions...`'s and `Page Setup...`'s, and the
+arithmetic above names which one moved the cell.
+
+THE POPULATION, AND WHY IT NEEDS NO REACHABILITY
+-------------------------------------------------
+#189 asked whether to wait on [#164](https://github.com/aseeber/PyFiji/issues/164) and
+[#179](https://github.com/aseeber/PyFiji/issues/179), which are open against `arg_reach`'s
+soundness. It does not have to: the reference's own `klass` column already names the class each row
+sends to, so the write side is a scan of *named* files and not a reachability question. Three
+narrowings, each of them a count:
+
+1. **A checkbox is the only widget whose macro value is not the identity.** `GenericDialog`'s six
+   other readers pass the widget's own text as `Macro.getValue`'s default, so an absent key reads
+   back what the dialog was showing. `getNextBoolean` reads `cb.getState()` and **discards** it
+   (`GenericDialog.java:1340-1354`), and no key of the harness's options string can match — so
+   every checkbox of every dialog in the reference read `false`. `command_effects.js`'s `OPTIONS`
+   header is the authority. That is why this scan is checkbox-only: an argument, not an omission.
+2. **A write only changes something if the static's default is not already false.** The scan reads
+   the field's initialiser out of the tree, and most of the writes are the identity.
+3. **A write only escapes its row if a different row can read it.** A static declared in another
+   class is read from wherever that class is reached; a static declared in the writer's own class
+   is read only inside it, so it escapes exactly when the class holds another driven label.
+
+WHAT THIS SCAN CANNOT SEE, NAMED RATHER THAN LEFT TO BE DISCOVERED
+------------------------------------------------------------------
+* **One level.** A write at the row's own class is found, including `Cls.setX(gd.getNextBoolean())`
+  where the setter is elsewhere. A static a *callee* writes from a dialog of its own is not.
+* **The click arm.** This is a census of what the harness's arm wrote. A click writes whatever the
+  user ticked, so the population is the same and the values are not.
+* **Fiji's jars.** The scan is the pinned ij1 tree; a plugin static is out of reach, and
+  `install_drift` is the tool that knows what is installed.
+* **Reflection, and a write outside a `run`/dialog method.** `Straightener.java:63-68` sets
+  `doScaling` false and back to true around a composite stack conversion, which is a write this
+  scan attributes to no checkbox because there is none — it is listed in `HAND_WRITES` so the
+  reader meets it here rather than believing the census is the whole of the write side.
+* **Which arg reaches the write, where the dispatch is not a chain.** A class whose `run(String
+  arg)` tests `arg.equals("x")` and calls a method gives the write a label; otherwise every label
+  of the class carries it, which over-counts the exposure and never under-counts it.
+
+WHAT THE REFERENCE SHOULD DO, AND IT IS NOT A COLUMN
+-----------------------------------------------------
+**Refused: a column per static.** It costs a third re-take — a new snapshot key restates
+`after_all` on every row — and it buys a value a build ticket must not build against. Recording
+`doScaling=false` beside `img.px=1bffa7ef` makes the cell *legible* and leaves it *unusable*: a
+transcription reproduces what a click does, and a click has `true`. ADR 0014 already names
+`ImageCalculator`'s four statics as needing columns, and they need the same thing this one does.
+
+**The fix is at the precondition, and the count is what makes it bounded.** `reset()` already
+restores one class's statics by reflection — `resetWindowCascade()` over `ImageWindow`'s
+`xbase/count/xloc/yloc` — so the mechanism exists and has a precedent in the same function.
+#163 priced resetting as unbounded, and that was a claim about resetting *every plugin's cached
+copy of a preference*, which is a larger set than this one. This census is the smaller set: the
+statics a **driven row** changes. Read the size off `report()`.
+
+**But it must not ride #209's re-take.** Changing the precondition costs a drive, and bundling the
+owed ones is the obvious economy. It is the wrong one here:
+[#209](https://github.com/aseeber/PyFiji/issues/209)'s re-drive *is* the measurement of what the
+dismisser fix changed, and a drive carrying two precondition changes cannot attribute a moved cell
+to either of them. So this is a drive of its own, after that one, and the cost is stated rather
+than optimised into somebody else's control.
+
+**And for `8-bit` specifically the reference is not the evidence anyway.** ADR 0014's rule is that a
+`specimen-dependent` row owes a purpose-built reference, and `Image ▸ Type ▸ 8-bit` has one:
+`docs/wayfinder/convert-reference.tsv`, 23 plane digests from milestone 1, taken with the flag at
+its startup value. The contaminated cell is not what that row is built against and never was.
+
+TWO COMMITTED CLAIMS THIS FOUND WRONG, AND THEY ARE WHY NOBODY SAW IT
+----------------------------------------------------------------------
+`src/pyfiji/ij1/prefs.py`'s `DO_SCALING` note read *"Never written."* and
+`src/pyfiji/ij1/image_converter.py`'s header read *"nothing writes it"*, both meaning nothing
+*persists* it and both reading as nothing assigns it. `Options.java:186` assigns it, and the
+reference has the measured consequence. Both are corrected in place, and `check()`'s `spelled`
+clause greps for the old wording so the correction cannot be undone quietly.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import hashlib
+import io
+import pathlib
+import re
+import struct
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+WAYFINDER = ROOT / "docs" / "wayfinder"
+EFFECTS = WAYFINDER / "command-effects.tsv"
+ENV_JOINED = WAYFINDER / "command-effects-env.tsv"
+ENV_HALVES = (WAYFINDER / "command-effects-env.a.tsv", WAYFINDER / "command-effects-env.b.tsv")
+CENSUS = WAYFINDER / "cell-reproducibility.tsv"
+ASSET = WAYFINDER / "static-writers.tsv"
+TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p"
+
+#: The commit whose `command-effects.tsv` this reference replaced. It is the other arm of the
+#: natural experiment, and it is named rather than copied into the tree: `git show` is how
+#: `caution_numbers` already reads a committed past state.
+OLD_REF = "82ea8ce"
+
+#: The row of the old reference's env table that says the sweep resumed, and the field both
+#: current halves must read 0 on. A resume boundary is a precondition change nothing else records.
+RESUMED = "rows already recorded before this launch"
+
+COLUMNS = ("writer", "klass", "arg", "target", "site", "default", "wrote",
+           "scope", "readers", "rows_after", "covered", "verdict", "instead")
+
+#: What a write's reach is, in three values. `its own row` is the harmless case and it is the
+#: majority; the other two are what the census is for.
+SCOPES = ("outside its class", "its class's other rows", "its own row")
+
+#: Closed, because a verdict a reader has to interpret is the defect #171 landed on.
+VERDICTS = (
+    "confined to its own row",
+    "measured: a later cell moved",
+    "measured: no later cell moved",
+    "unmeasured",
+)
+
+#: Statics a menu row's class writes with no checkbox in sight, so the checkbox scan cannot find
+#: them. Authored, and the reason it may be authored is that each is a *balanced* write -- set and
+#: restored inside one method -- so it changes nothing a later row can read unless the method
+#: throws between the two. Named here so the census is not mistaken for the whole write side.
+HAND_WRITES = {
+    "ij/plugin/Straightener.java:63-68":
+        "ImageConverter.setDoScaling(false) then (true) around a composite stack conversion. "
+        "`Straighten...` is table row 120 and THREW on both halves before reaching the composite "
+        "branch, so it wrote nothing either way -- but an exception between the two lines would "
+        "leave the flag false for every row after it.",
+    "ij/macro/Functions.java:2960":
+        "restoreSettings() writes ImageConverter.setDoScaling from saveSettings()'s copy. Macro "
+        "language only: no menu row reaches it, and `Functions.java:4779` is the "
+        "setOption(\"ScaleConversions\") writer, also macro-only.",
+}
+
+#: The one row of the reference this census has a measured consequence for, and what a build
+#: ticket reads instead of its cell. Both digests are DERIVED by `eight_bit()`; neither is spelled.
+MEASURED_ROW = "8-bit"
+MEASURED_FIELD = "ImageConverter.doScaling"
+PURPOSE_BUILT = "docs/wayfinder/convert-reference.tsv"
+
+#: The two rows #189 named beside `8-bit` as having "moved the same way". They did not, and the
+#: refutation is the experiment: both cells are byte-identical across a 292-row window in which the
+#: flag differed, so neither reads it. Held here so the refutation is checked and not merely told.
+REFUTED = ("Plot Profile", "Analyze Line Graph")
+
+#: The old wordings, so a correction cannot be quietly undone. Each is a claim this ticket measured
+#: false, and all three are the same conflation: *not persisted* is not *not assigned*, and *not
+#: true at startup* is not *never true*. A pair rather than a dict, because one file carried two.
+SPELLED = (
+    ("src/pyfiji/ij1/prefs.py", "Never written."),
+    ("src/pyfiji/ij1/image_converter.py", "nothing writes it"),
+    ("src/pyfiji/ij1/image_converter.py", "cannot be true in 1.54p"),
+)
+
+#: The specimen `command_effects.js` writes for pass b, as 16 formulas rather than as a file.
+#: `buildSpecimenB` (`command_effects.js`), and the numbers are the reference's own.
+SPEC_B = {"w": 96, "h": 64, "n": 16, "dmin": 60000, "dmax": 65535}
+
+PINS = {"changing": 28, "outliving": 13, "covered": 2, "residue": 1, "identity": 85}
+
+_FIELD = re.compile(
+    r"^[ \t]*(?:public|protected|private)?[ \t]*static[ \t]+(?:final[ \t]+)?"
+    r"(?:volatile[ \t]+)?boolean[ \t]+([A-Za-z_$]\w*)[ \t]*(=[^;]*)?;", re.M)
+_BOOL = re.compile(r"(\w+(?:\.\w+)?)\s*=\s*gd\.getNextBoolean\(\)")
+_SETCALL = re.compile(r"(\w+)\.(set[A-Z]\w*)\s*\(\s*gd\.getNextBoolean\(\)\s*\)")
+_SETTER = re.compile(r"static\s+\w+\s+(set[A-Z]\w*)\s*\([^)]*\)\s*\{([^}]*)\}")
+_METHOD = re.compile(r"^[ \t]{1,2}(?:public|protected|private|void|static|\w)[\w \t<>\[\],$]*?"
+                     r"([A-Za-z_$]\w*)[ \t]*\([^;{)]*\)[ \t]*\{", re.M)
+_DISPATCH = re.compile(r'arg\.equals\("([^"]+)"\)[^;{]*\{?\s*([A-Za-z_$]\w*)\s*\(')
+_ASSIGNED = re.compile(r"(\w+)\s*=")
+_PX = re.compile(r"img\.px=([0-9a-f]+)>([0-9a-f]+)")
+
+
+class Refusal(RuntimeError):
+    """A derivation that cannot be completed, raised rather than papered over with a default."""
+
+
+#: Memo for the three expensive reads: ~600 source files, and two `git show`es. `findings()` runs
+#: the whole derivation twice over -- once for the census and once for the pins -- and a test
+#: module calls it per clause, so without this the suite pays the tree read thirty times. Clear it
+#: with `_CACHE.clear()` if a test needs a re-read; nothing here may be mutated in place.
+_CACHE: dict = {}
+
+
+# ------------------------------------------------------------------ the arithmetic, no launch
+def specimen_b() -> list:
+    """`buildSpecimenB` then `reset()`'s one undoable pixel edit, as `short[]` per slice.
+
+    The formulas are `command_effects.js`'s. `reset()` reads `ip.get(0, 1)` and writes
+    `(was + 1) % 65536` on slice 1, which is index `1 * width + 0` in row-major order.
+    """
+    w, h, n = SPEC_B["w"], SPEC_B["h"], SPEC_B["n"]
+    out = []
+    for z in range(1, n + 1):
+        px = [0] * (w * h)
+        for y in range(h):
+            for x in range(w):
+                px[y * w + x] = (61000 + ((x * 5 + y * 13) % 2000)) if z == 1 \
+                    else (60000 + ((x * 5 + y * 13 + z * 29) % 5536))
+        if z == 2:
+            px[0], px[1] = 65535, 60000
+        out.append(px)
+    out[0][w] = (out[0][w] + 1) % 65536
+    return out
+
+
+def digest_short(slices: list) -> str:
+    """`stackDigest` over a 16-bit stack: sha256 of the big-endian shorts, first four bytes."""
+    md = hashlib.sha256()
+    for px in slices:
+        md.update(struct.pack(">%dH" % len(px), *px))
+    return md.hexdigest()[:8]
+
+
+def digest_byte(slices: list) -> str:
+    md = hashlib.sha256()
+    for px in slices:
+        md.update(bytes(px))
+    return md.hexdigest()[:8]
+
+
+def convert_short_to_byte(slices: list, scaling: bool) -> list:
+    """`TypeConverter.convertShortToByte`, both arms, under `StackConverter`'s one display range.
+
+    `StackConverter.convertToGray8` reads `ip.getMin()/getMax()` ONCE from the current processor
+    and calls `setMinAndMax(min, max)` on every slice before converting it, so one range covers the
+    stack. That is why the reference's `img.dmin=60000` and `img.dmax=65535` are enough.
+    """
+    lo, hi = SPEC_B["dmin"], SPEC_B["dmax"]
+    scale = 256.0 / (hi - lo + 1)
+    out = []
+    for px in slices:
+        if scaling:
+            row = []
+            for v in px:
+                value = v - lo
+                if value < 0:
+                    value = 0
+                value = int(value * scale + 0.5)
+                row.append(255 if value > 255 else value)
+        else:
+            row = [255 if v > 255 else v for v in px]
+        out.append(row)
+    return out
+
+
+def eight_bit() -> dict:
+    """`{"before": d, True: d, False: d, "flat": bool}` for `8-bit` on specimen b, from the bytes.
+
+    The `before` digest is the point of trusting the other two: it is the same model producing a
+    value the reference committed independently, so a model that reproduced only the after-values
+    could be wrong in a way that cancelled.
+    """
+    slices = specimen_b()
+    unscaled = convert_short_to_byte(slices, False)
+    return {
+        "before": digest_short(slices),
+        True: digest_byte(convert_short_to_byte(slices, True)),
+        False: digest_byte(unscaled),
+        "flat": all(v == 255 for px in unscaled for v in px),
+    }
+
+
+# ------------------------------------------------------------------ the tables
+def rows(path: pathlib.Path = EFFECTS) -> list:
+    with io.open(path, encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle, delimiter="\t"))
+
+
+def _git_show(relative: str) -> str:
+    """One committed file at `OLD_REF`. `caution_numbers` already reads a past state this way."""
+    key = "git:" + relative
+    if key not in _CACHE:
+        proc = subprocess.run(["git", "show", OLD_REF + ":" + relative],
+                              cwd=str(ROOT), capture_output=True, encoding="utf-8")
+        if proc.returncode or not proc.stdout:
+            raise Refusal("could not read %s at %s: %s"
+                          % (relative, OLD_REF, (proc.stderr or "")[:200]))
+        _CACHE[key] = proc.stdout
+    return _CACHE[key]
+
+
+def old_rows() -> list:
+    """The replaced reference, out of git. Raises rather than returning an empty experiment."""
+    text = _git_show("docs/wayfinder/command-effects.tsv")
+    return list(csv.DictReader(io.StringIO(text), delimiter="\t"))
+
+
+def env(path: pathlib.Path) -> dict:
+    with io.open(path, encoding="utf-8", newline="") as handle:
+        return {r["what"]: r["value"] for r in csv.DictReader(handle, delimiter="\t")}
+
+
+def old_env() -> dict:
+    text = _git_show("docs/wayfinder/command-effects-env.tsv")
+    return {r["what"]: r["value"] for r in csv.DictReader(io.StringIO(text), delimiter="\t")}
+
+
+def resume_boundaries() -> dict:
+    """`{"old": n, "a": n, "b": n}` -- rows each launch found already recorded.
+
+    The old reference's number is the boundary the experiment turns on and the two halves' must be
+    zero, or the current reference has a resume boundary of its own and its cells are not one JVM's.
+    """
+    out = {"old": int(old_env()[RESUMED])}
+    for half, path in zip("ab", ENV_HALVES):
+        out[half] = int(env(path)[RESUMED])
+    return out
+
+
+def census_labels() -> set:
+    """The labels `cell_reproducibility` records as not reproducing across two sweeps."""
+    with io.open(CENSUS, encoding="utf-8", newline="") as handle:
+        return {r["label"] for r in csv.DictReader(handle, delimiter="\t")
+                if r["reproduces"] == "no"}
+
+
+def experiment() -> dict:
+    """The natural experiment the old reference's resume boundary left behind.
+
+    `tail` is the rows the old reference measured in a JVM that had skipped every row before the
+    boundary; `moved` is those whose pixel after-value differs between the two references; `residue`
+    is what is left once `cell_reproducibility`'s committed census of irreproducible cells is
+    subtracted. The subtraction is a table, which is what makes this a measurement.
+    """
+    if "experiment" in _CACHE:
+        return _CACHE["experiment"]
+    old, new = old_rows(), rows()
+    if [r["label"] for r in old] != [r["label"] for r in new]:
+        raise Refusal("the two references do not hold the same labels in the same order, so the "
+                      "positional comparison the experiment rests on is not available")
+    boundary = resume_boundaries()["old"]
+    moved, tail = [], 0
+    for i, (a, b) in enumerate(zip(old, new)):
+        if i + 1 <= boundary:
+            continue
+        tail += 1
+        for key in ("obs_a", "obs_b"):
+            pa, pb = _PX.search(a[key]), _PX.search(b[key])
+            if pa and pb and pa.group(2) != pb.group(2):
+                moved.append((i + 1, a["label"], key))
+    irreproducible = census_labels()
+    residue = [m for m in moved if m[1] not in irreproducible]
+    _CACHE["experiment"] = {"boundary": boundary, "tail": tail, "moved": moved,
+                            "residue": residue}
+    return _CACHE["experiment"]
+
+
+# ------------------------------------------------------------------ the tree-side scan
+def sources() -> dict:
+    """`{simple class name: text}` over the pinned tree. Raises if the tree is not unpacked."""
+    if "sources" not in _CACHE:
+        if not TREE.is_dir():
+            raise Refusal("no ij1 source tree at %s; unpack build/ij1src/ij154p.tar.gz"
+                          % TREE.relative_to(ROOT).as_posix())
+        _CACHE["sources"] = {p.stem: io.open(p, encoding="utf-8", errors="replace").read()
+                             for p in TREE.rglob("*.java")}
+    return _CACHE["sources"]
+
+
+def boolean_statics(text: dict) -> dict:
+    """`{(class, field): initialiser text}` for every `static boolean` in the tree."""
+    out = {}
+    for name, body in text.items():
+        for match in _FIELD.finditer(body):
+            out[(name, match.group(1))] = (match.group(2) or "").strip().lstrip("=").strip() \
+                or "<none>"
+    return out
+
+
+def _enclosing(body: str, pos: int) -> str | None:
+    found = None
+    for match in _METHOD.finditer(body):
+        if match.start() >= pos:
+            break
+        found = match.group(1)
+    return found
+
+
+def labels_by_class(table: list | None = None) -> dict:
+    """`{fq class: [(table position, label, arg)]}` in table order, from the reference itself."""
+    table = rows() if table is None else table
+    out = collections.defaultdict(list)
+    for i, row in enumerate(table):
+        if row["klass"] not in ("-", ""):
+            out[row["klass"]].append((i + 1, row["label"], row["arg"]))
+    return out
+
+
+def checkbox_writes(table: list | None = None) -> list:
+    """Every write of the harness's unticked checkbox to a `static boolean`, one per site.
+
+    The write side, and the whole of what a scan can be sound about. `changing` is the narrowing
+    that matters -- a write whose target already defaults to `false` changes nothing.
+    """
+    if table is None and "writes" in _CACHE:
+        return _CACHE["writes"]
+    text = sources()
+    statics = boolean_statics(text)
+    out = []
+    for klass, mine in sorted(labels_by_class(table).items()):
+        simple = klass.rsplit(".", 1)[-1]
+        body = text.get(simple)
+        if body is None:
+            continue
+        dispatch = {method: arg for arg, method in _DISPATCH.findall(body)}
+        sites = []
+        for match in _SETCALL.finditer(body):
+            owner, setter = match.group(1), match.group(2)
+            setters = dict(_SETTER.findall(text.get(owner, "")))
+            for field in _ASSIGNED.findall(setters.get(setter, "")):
+                if (owner, field) in statics:
+                    sites.append((owner, field, match.start()))
+        for match in _BOOL.finditer(body):
+            target = match.group(1)
+            owner, field = target.split(".", 1) if "." in target else (simple, target)
+            if (owner, field) in statics:
+                sites.append((owner, field, match.start()))
+        for owner, field, pos in sorted(set(sites)):
+            method = _enclosing(body, pos)
+            arg = dispatch.get(method)
+            writers = [w for w in mine if w[2] == arg] if arg is not None else []
+            out.append({
+                "klass": klass,
+                "owner": owner,
+                "field": field,
+                "target": "%s.%s" % (owner, field),
+                "site": "%s.java:%d" % (simple, body[:pos].count("\n") + 1),
+                "method": method,
+                "arg": arg if arg is not None else "",
+                "default": statics[(owner, field)],
+                "cross": owner != simple,
+                "writers": writers or list(mine),
+                "attributed": bool(writers),
+                "siblings": len(mine),
+                "readers": sum(1 for name, other in text.items()
+                               if name != owner and (owner + "." + field) in other),
+            })
+    if table is None:
+        _CACHE["writes"] = out
+    return out
+
+
+def changing(writes: list | None = None) -> list:
+    """The writes that change something: the static's default is not already false."""
+    writes = checkbox_writes() if writes is None else writes
+    return [w for w in writes if w["default"] not in ("false", "<none>")]
+
+
+def scope_of(write: dict) -> str:
+    if write["cross"]:
+        return "outside its class"
+    return "its class's other rows" if write["siblings"] > 1 else "its own row"
+
+
+# ------------------------------------------------------------------ the asset
+def build() -> list:
+    """One row per changing write, with its reach, its exposure and its verdict."""
+    table = rows()
+    total = len(table)
+    exp = experiment()
+    # The residue decides the verdict and nothing else: whether a cell downstream of a covered
+    # write actually moved. `findings()`'s `residue` clause is what holds it to being one row --
+    # asserting that here would make the clause untestable, which is a clause nothing can tell
+    # from a deletion.
+    residue = {label for _, label, _ in exp["residue"]}
+    out = []
+    for write in changing(checkbox_writes(table)):
+        scope = scope_of(write)
+        position, label, _ = write["writers"][0]
+        covered = position <= exp["boundary"]
+        if scope == "its own row":
+            verdict = "confined to its own row"
+            instead = ("nothing: the write cannot outlive the row that made it, so no later cell "
+                       "reads it")
+        elif not covered:
+            verdict = "unmeasured"
+            instead = ("the row's own purpose-built reference; no committed run has ever "
+                       "disagreed about this flag, so nothing has measured whether a later cell "
+                       "reads it")
+        elif write["target"] == MEASURED_FIELD:
+            verdict = "measured: a later cell moved"
+            instead = PURPOSE_BUILT + ", which was taken at the flag's startup value"
+        else:
+            verdict = "measured: no later cell moved"
+            instead = ("nothing: the two references disagreed about this flag over the tail and "
+                       "no cell there moved that is not already named irreproducible")
+        out.append({
+            "writer": label,
+            "klass": write["klass"],
+            "arg": write["arg"] or "-",
+            "target": write["target"],
+            "site": write["site"],
+            "default": write["default"],
+            "wrote": "false",
+            "scope": scope,
+            "readers": write["readers"],
+            "rows_after": total - position,
+            "covered": "yes" if covered else "no",
+            "verdict": verdict,
+            "instead": instead,
+        })
+    out.sort(key=lambda r: (r["writer"], r["target"]))
+    return out
+
+
+def render(entries: list) -> str:
+    lines = ["\t".join(COLUMNS)]
+    lines.extend("\t".join(str(e[c]) for c in COLUMNS) for e in entries)
+    return "\n".join(lines) + "\n"
+
+
+def committed(path: pathlib.Path = ASSET) -> list:
+    with io.open(path, encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle, delimiter="\t"))
+
+
+def write() -> int:
+    entries = build()
+    io.open(ASSET, "w", encoding="utf-8", newline="\n").write(render(entries))
+    print("wrote %s  (%d writes)" % (ASSET.relative_to(ROOT).as_posix(), len(entries)))
+    return 0
+
+
+# ------------------------------------------------------------------ the corrected claims
+def spelled() -> list:
+    """`[(file, phrase, present)]` -- the state of each corrected wording, not its complaint.
+
+    A predicate rather than a formatter, so the complaint lives in `findings()` where
+    `check_clauses` can enumerate it. A clause in a helper is a clause nothing counts.
+    """
+    out = []
+    for name, phrase in SPELLED:
+        path = ROOT / name
+        if not path.exists():
+            out.append((name, phrase, None))
+            continue
+        out.append((name, phrase,
+                    phrase in io.open(path, encoding="utf-8", errors="replace").read()))
+    return out
+
+
+# ------------------------------------------------------------------ the report
+def counts(entries: list | None = None) -> dict:
+    entries = build() if entries is None else entries
+    writes = checkbox_writes()
+    exp = experiment()
+    return {
+        "writes": len(writes),
+        "identity": len(writes) - len(changing(writes)),
+        "changing": len(entries),
+        "outliving": sum(1 for e in entries if e["scope"] != "its own row"),
+        "covered": sum(1 for e in entries if e["covered"] == "yes"),
+        "tail": exp["tail"],
+        "moved": len(exp["moved"]),
+        "residue": len(exp["residue"]),
+        "classes": len({e["klass"] for e in entries}),
+    }
+
+
+def report() -> str:
+    entries = build()
+    n = counts(entries)
+    arm = eight_bit()
+    bounds = resume_boundaries()
+    out = ["static-writers: %d checkbox writes to a static across the reference's classes; "
+           "%d are the" % (n["writes"], n["identity"]),
+           "identity because the static already defaulted to false. %d change something, over %d "
+           "classes," % (n["changing"], n["classes"]),
+           "and %d of those escape the row that made them." % n["outliving"], ""]
+    out.append("THE MEASUREMENT, from the bytes and with no launch:")
+    out.append("  %-14s -> %s   before-value %s, reproduced from the same model"
+               % ("doScaling=true", arm[True], arm["before"]))
+    out.append("  %-14s -> %s   %s" % ("doScaling=false", arm[False],
+                                       "every pixel clamped to 255" if arm["flat"] else "?"))
+    out.append("")
+    out.append("THE EXPERIMENT nobody designed: the replaced reference resumed after %d rows, so "
+               "its" % bounds["old"])
+    out.append("last launch never ran the writers before that point. %d rows were measured under "
+               "two" % n["tail"])
+    out.append("values of those flags; %d pixel cells moved; %d survives subtracting "
+               "cell_reproducibility's" % (n["moved"], n["residue"]))
+    out.append("census of cells that do not reproduce. Both halves of the current reference read "
+               "%d there," % bounds["a"])
+    out.append("which is what makes their cells one JVM's.")
+    out.append("")
+    for verdict in VERDICTS:
+        mine = [e for e in entries if e["verdict"] == verdict]
+        if not mine:
+            continue
+        out.append("  %s  (%d)" % (verdict, len(mine)))
+        for e in mine:
+            out.append("      %-24s %-34s %-26s +%d rows"
+                       % (e["writer"][:23], e["target"], e["site"], int(e["rows_after"])))
+        out.append("")
+    out.append("A write absent from this census is not certified harmless: the scan is one level "
+               "deep,")
+    out.append("checkbox-only, and blind to Fiji's jars. HAND_WRITES names the writes with no "
+               "checkbox.")
+    return "\n".join(out)
+
+
+def arm_report() -> str:
+    arm = eight_bit()
+    table = {r["label"]: r for r in rows()}
+    committed_after = _PX.search(table[MEASURED_ROW]["obs_b"])
+    out = ["The arithmetic for %r on specimen b, with no Fiji:" % MEASURED_ROW, ""]
+    out.append("  input digest committed by the reference   %s" % committed_after.group(1))
+    out.append("  input digest this model computes          %s" % arm["before"])
+    out.append("")
+    out.append("  doScaling=true   %s" % arm[True])
+    out.append("  doScaling=false  %s" % arm[False])
+    out.append("")
+    out.append("  the committed after-value                 %s" % committed_after.group(2))
+    out.append("  every unscaled pixel clamps to 255        %s" % arm["flat"])
+    return "\n".join(out)
+
+
+def findings(entries: list | None = None) -> list:
+    """Every complaint, tagged before the first colon so a test can address one clause.
+
+    The tags are `asset`, `measured`, `model`, `arm`, `flat`, `boundary`, `resume`, `residue`,
+    `tail`, `refuted`, `vocabulary`, `dead`, `spelled`, `hand-write` and `pin`.
+    """
+    entries = committed() if entries is None else entries
+    bad = []
+    fresh = build()
+
+    if [tuple(e[c] for c in COLUMNS) for e in entries] != \
+            [tuple(str(e[c]) for c in COLUMNS) for e in fresh]:
+        bad.append(f"asset: {ASSET.name} no longer matches what the scan derives. Run --write "
+                   f"and say what moved.")
+
+    arm = eight_bit()
+    table = {r["label"]: r for r in rows()}
+    got = _PX.search(table[MEASURED_ROW]["obs_b"]) if MEASURED_ROW in table else None
+    if got is None:
+        bad.append(f"measured: {MEASURED_ROW!r} no longer carries a pixel term on the b half, so "
+                   f"the arithmetic has nothing to land on")
+    else:
+        if got.group(1) != arm["before"]:
+            bad.append(f"model: the committed input digest is {got.group(1)} and this model "
+                       f"computes {arm['before']}, so the specimen or the precondition has moved "
+                       f"and neither after-value is trustworthy")
+        if got.group(2) != arm[False]:
+            bad.append(f"arm: {MEASURED_ROW!r}'s committed after-value is {got.group(2)} and the "
+                       f"unscaled arm computes {arm[False]}. Either the reference was re-taken or "
+                       f"the conversion changed.")
+        if arm[True] == arm[False]:
+            bad.append(f"arm: both values of the flag compute {arm[True]}, so the arithmetic no "
+                       f"longer discriminates and every claim above rests on it")
+    if not arm["flat"]:
+        bad.append(f"flat: the unscaled arm is no longer uniformly 255, so {MEASURED_ROW!r}'s "
+                   f"committed cell is not the blank stack this module says it is")
+
+    bounds = resume_boundaries()
+    if bounds["old"] <= 0:
+        bad.append(f"boundary: the replaced reference reads {bounds['old']} rows already "
+                   f"recorded, so there is no resume boundary and the experiment has no two arms")
+    for half in "ab":
+        if bounds[half] != 0:
+            bad.append(f"resume: half {half} of the current reference resumed after "
+                       f"{bounds[half]} rows, so its cells are not one JVM's and this census "
+                       f"cannot attribute them")
+
+    exp = experiment()
+    if len(exp["residue"]) != 1 or exp["residue"][0][1] != MEASURED_ROW:
+        bad.append(f"residue: the experiment's residue is {[m[1] for m in exp['residue']]} and "
+                   f"the census is built on it being {MEASURED_ROW!r} alone")
+    if exp["tail"] + exp["boundary"] != len(rows()):
+        bad.append(f"tail: {exp['tail']} rows after the boundary plus {exp['boundary']} before it "
+                   f"is not the reference's {len(rows())}")
+
+    irreproducible = census_labels()
+    for label in REFUTED:
+        if label in irreproducible:
+            continue
+        old = {r["label"]: r for r in old_rows()}
+        if label not in old or label not in table:
+            bad.append(f"refuted: {label!r} is in neither reference, so #189's claim about it "
+                       f"cannot be refuted here")
+        elif old[label]["obs_b"] != table[label]["obs_b"]:
+            bad.append(f"refuted: {label!r}'s b-half cell moved between the two references after "
+                       f"all, so the refutation of #189's claim that it reads the flag is gone")
+
+    for entry in entries:
+        if entry["verdict"] not in VERDICTS:
+            bad.append(f"vocabulary: {entry['writer']!r} carries verdict {entry['verdict']!r}, "
+                       f"which VERDICTS does not name")
+        if entry["scope"] not in SCOPES:
+            bad.append(f"vocabulary: {entry['writer']!r} carries scope {entry['scope']!r}, which "
+                       f"SCOPES does not name")
+    for verdict in VERDICTS:
+        if not any(e["verdict"] == verdict for e in entries):
+            bad.append(f"dead: VERDICTS names {verdict!r} and no write claims it")
+    for scope in SCOPES:
+        if not any(e["scope"] == scope for e in entries):
+            bad.append(f"dead: SCOPES names {scope!r} and no write claims it")
+
+    for name, phrase, present in spelled():
+        if present is None:
+            bad.append(f"spelled: {name} is gone from the tree, so a correction this ticket made "
+                       f"cannot be checked")
+        elif present:
+            bad.append(f"spelled: {name} still says {phrase!r}, which Options.java:186-191's "
+                       f"write sites refute")
+
+    for site in sorted(HAND_WRITES):
+        if not (TREE / site.split(":", 1)[0]).exists():
+            bad.append(f"hand-write: {site} names a file the tree does not hold")
+
+    live = counts(fresh)
+    for name, want in sorted(PINS.items()):
+        if live.get(name) != want:
+            bad.append(f"pin: {name} is {live.get(name)!r} and PINS says {want!r}")
+    return bad
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="rebuild the committed census")
+    parser.add_argument("--check", action="store_true", help="the census still holds")
+    parser.add_argument("--arm", action="store_true",
+                        help="the conversion arithmetic for both values of the flag")
+    args = parser.parse_args(argv)
+
+    if args.write:
+        return write()
+    if args.arm:
+        print(arm_report())
+        return 0
+    if not ASSET.exists():
+        print("REFUSING: no census at %s; run --write" % ASSET.name)
+        return 1
+    if args.check:
+        bad = findings()
+        for line in bad:
+            print("  " + line)
+        n = counts()
+        print("ok %d changing writes, %d escaping their row, %d covered by the experiment, "
+              "residue %d" % (n["changing"], n["outliving"], n["covered"], n["residue"])
+              if not bad else "%d finding(s)" % len(bad))
+        return 1 if bad else 0
+    print(report())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
