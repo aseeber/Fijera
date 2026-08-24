@@ -5067,3 +5067,35 @@ the caller read — so the collision cost nothing, and the join was still wrong.
 their tier was a *miss*: a popup item's label is not its command's label, so the lookup found
 nothing at all. No uniqueness check would ever have said so.
 `docs/wayfinder/the-key-and-the-column.md`.
+
+**One hundred and forty-seventh: a findings document lends its measured asset's authority to
+the prose beside it, and a ticket written from the prose inherits the error without inheriting
+the doubt.**
+[#194](https://github.com/aseeber/PyFiji/issues/194). `docs/wayfinder/the-message-box.md` is
+half a committed table and half an argument, and nothing in the reading distinguishes them.
+Its §5 described `ZProjector.lutMessage` as a *single-line message* beside
+`LutApplier`'s *three lines* — a descriptive aside, in a paragraph whose neighbours were all
+measured. #194 was written from that sentence and made the difference its **shape**: *"one row
+is complete in both arms and one is not"*, and *"that difference should be visible where the
+row's state is recorded"*. There is no difference. `ZProjector.java:33-36` is two newlines over
+three lines, every one of the three `IJ.showMessageWithCancel` messages PyFiji has is
+multi-line, and all three build the same `ij.gui.MultiLineLabel`. A third of the ticket was
+scoped around a fact nobody had measured.
+
+**What makes this its own caution rather than the hundred-and-first again** is where the error
+sat. That one is about numbers in prose going stale; this one is about a *qualitative* claim
+that was never true, sitting inside the document whose job is to be the evidence — so the
+usual defence, *read it off the instrument*, points at a file that did not carry the fact. The
+table had six rows and none of them was about a message's shape.
+
+The fix is #182's amendment applied one surface over: **the claim could have carried its own
+oracle, so it should have.** *Single-line* is `msg.count("\n")`, and the thing it is a proxy
+for — which component `addMessage` builds — is one call: `gd.getMessage().getClass()`
+(`GenericDialog.java:792-796`, `:1651`). Measuring the component rather than counting the
+newlines is what makes the row a claim about ij1's behaviour instead of about a string, and it
+cost no window and no launch. Five rows of `docs/wayfinder/message-box.tsv` are that, and the
+ticket's premise died on the first of them.
+
+So: **before a ticket's scope turns on a distinction, ask which committed cell holds it.** If
+none does, that is the first thing the ticket measures, not a thing it assumes.
+`docs/wayfinder/the-message-box.md` §8.

@@ -56,11 +56,22 @@ the image over rather than sharing it.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import plugin_filter
+from pyfiji.ij1 import color_processor, plugin_filter
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.thresholder import Thresholder
+
+
+#: `:112-115`, with `n` left as a field so the message is one string rather than three.
+#: **The `"\n \n"` is ij1's paragraph spacing** — a newline, a lone space, a
+#: newline — kept verbatim for the same reason `simple_commands`' About text keeps its
+#: own. Three newlines over four lines, and **one would have been enough**: any newline at
+#: all is what sends the dialog to `ij.gui.MultiLineLabel`, which is what
+#: `apply_rgb_stack`'s windowed arm still refuses for.
+RGB_STACK_QUESTION = ("Apply brightness and contrast settings\n"
+                      "to all {n} slices in the stack?\n \n"
+                      "NOTE: There is no Undo for this operation.")
 
 
 class LutApplier:
@@ -70,8 +81,10 @@ class LutApplier:
         self.imp = None                                      # :13
         self.min = 0                                         # :14
         self.max = 0
-        #: `:15`. Written only by `applyRGBStack`'s cancel path, which is refused, and read
-        #: by nothing in the class — ij1 leaves it for a caller that does not exist.
+        #: `:15`. Written only by `applyRGBStack`'s cancel path and read by nothing in the
+        #: class — ij1 leaves it for a caller that does not exist. **Its writer went live
+        #: with [#194](https://github.com/aseeber/PyFiji/issues/194)**, so this stopped being
+        #: state no arm can reach; what it still has is no reader.
         self.canceled = False
 
     def setup(self, arg, imp):
@@ -157,12 +170,16 @@ class LutApplier:
                 "\"The display range must first be updated…\"). A click-only path (the "
                 "guard is `!IJ.isMacro()`), and PyFiji has no modal message box.")
         if imp.image_type == COLOR_RGB:                      # :43-54
+            # **`applyRGBStack` is no longer part of what this refuses**, and #194 is why:
+            # `:45-46`'s branch is built and named below. What is left of `:43-54` is the
+            # single-image arm and the two statements that run after either branch, and
+            # those are the mechanism this still waits on.
             raise NotTranscribed(
-                "LutApplier.apply's COLOR_RGB arm (:43-54) — ip.reset()/setMinAndMax for a "
-                "single image, applyRGBStack for a stack (:109-128, which shows a "
-                "showMessageWithCancel), then ColorProcessor.caSnapshot(false) and "
-                "ContrastAdjuster.update(). Needs the ColorProcessor contrast snapshot and "
-                "the B&C window; see `apply_rgb_stack`.")
+                "LutApplier.apply's COLOR_RGB arm (:43-54) — ip.reset()/Undo.setup/"
+                "setMinAndMax for a single image (:47-50), then "
+                "ColorProcessor.caSnapshot(false) and ContrastAdjuster.update() (:52-53) "
+                "for both arms. Needs the ColorProcessor contrast snapshot and the B&C "
+                "window. The stack branch (:45-46) is `apply_rgb_stack` and is built.")
         raise NotTranscribed(
             f"LutApplier.apply's table (:55-102) — the whole of what this row does to an "
             f"image with no threshold, and no reference row reaches it (ADR 0014's "
@@ -176,30 +193,54 @@ class LutApplier:
             f"min={self.min} max={self.max} depth={depth}")
 
     def apply_rgb_stack(self, imp):
-        """applyRGBStack, `:109-128` — **refused**: a modal question, then a range per slice.
+        """applyRGBStack, `:109-128` — **the question, then a display range per slice.**
 
-        `IJ.showMessageWithCancel("Update Entire Stack?", …)` and, if accepted,
-        `setMinAndMax(min, max)` on every slice but the current one. Two mechanisms: the modal
-        message box and the RGB display-range rule `color_processor.set_min_and_max` has but
-        nothing here calls.
+        Built by [#194](https://github.com/aseeber/PyFiji/issues/194); it refused before
+        that, and **neither half was a mechanism**.
+        [#167](https://github.com/aseeber/PyFiji/issues/167) had already found that
+        `IJ.showMessageWithCancel` is four lines over a `GenericDialog`, and
+        `color_processor.set_min_and_max` is `ColorProcessor.setMinAndMax` transcribed in
+        full — so the old refusal's *"the modal message-box host"* named the wrong one of
+        the two classes `IJ.show_message_with_cancel`'s docstring separates.
 
-        **This refusal used to call the modal box "the map's largest, 263 rows" and
-        [#150](https://github.com/aseeber/PyFiji/issues/150) measured that it is not.** 276
-        backlog rows name the family; 250 of them name only `IJ.error`/`IJ.showMessage`, which
-        `ij.Ij.error` already answers by storing `lastErrorMessage` and logging. Of the 26 that
-        ask a *question*, exactly one — `Edit ▸ Options ▸ Reset... ` — reaches it
-        unconditionally on the row's own click arm. The two refusals here are on *arms* of rows
-        that already run, which is the honest way to count them.
+        **Under macro options the box answers OK and the whole stack is updated**, which is
+        the arm every reference in this repo is taken on and is measured rather than argued:
+        `docs/wayfinder/message-box.tsv`'s `Update Entire Stack? box`. Windowed, the
+        message's three newlines send the dialog to `ij.gui.MultiLineLabel` and
+        `GenericDialog.layout` refuses — the same geometry absence `ZProjector.run2` has,
+        and now the only thing either row owes.
 
-        Named as its own method rather than folded into `apply`'s RGB refusal because the
-        *cancel* path is what writes `self.canceled`, and that field would otherwise look
-        like dead state rather than an unbuilt path's.
+        **Still unreachable from `apply`, and deliberately.** `:52-53` runs
+        `((ColorProcessor)ip).caSnapshot(false)` and `ContrastAdjuster.update()` after this
+        returns, and both are genuinely absent, so the COLOR_RGB arm refuses one statement
+        later than it used to rather than stopping. A method being complete is not its
+        caller being complete; [#147](https://github.com/aseeber/PyFiji/issues/147)'s rule
+        is that those are two deliverables, and this ticket pays one of them.
+
+        Its own method rather than folded into `apply` because the **cancel** path is what
+        writes `self.canceled`, and that field would otherwise look like dead state.
         """
-        raise NotTranscribed(
-            f"LutApplier.applyRGBStack (:109-128) — showMessageWithCancel(\"Update Entire "
-            f"Stack?\") and then one setMinAndMax per slice ({imp.stack_size()} here). "
-            f"Needs the modal message-box host.")
-
+        current = imp.current_slice                          # :110
+        n = imp.stack_size()                                 # :111
+        if not IJ.show_message_with_cancel(                  # :112-115
+                "Update Entire Stack?", RGB_STACK_QUESTION.format(n=n)):
+            self.canceled = True                             # :116
+            return                                           # :117
+        for i in range(1, n + 1):                            # :119
+            if i != current:                                 # :120
+                imp.set_slice(i)                             # :121
+                # `ip = imp.getProcessor(); ip.setMinAndMax(min, max)` (`:122-123`). PyFiji
+                # keeps the range on the image (ADR 0007) and
+                # `color_processor.set_min_and_max` writes the **front plane only** — which
+                # is the property that makes this loop mean anything, and #91 is where it
+                # was established. ij1 re-reads `imp.getProcessor()` each pass because
+                # `setSlice` swapped the pixel array under it; `set_slice` above is the
+                # whole of that here.
+                color_processor.set_min_and_max(imp, self.min, self.max)   # :122-123
+                # `(double)i/n` at `:124` — the one-argument overload, so no `+1`, and the
+                # current slice is skipped, so the bar never reports a fraction for it.
+                IJ.show_progress(i / n)                      # :124
+        imp.set_slice(current)                               # :127
 
 #: `Menus.java`'s `Image ▸ Lookup Tables ▸ Apply LUT`, no argument. Declared here because the
 #: label names this class, even though the work is `thresholder`'s — see the module docstring.
