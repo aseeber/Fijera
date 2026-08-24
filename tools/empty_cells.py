@@ -1763,6 +1763,15 @@ POPULATION = 79
 #: could not measure it*, which is a better-labelled unknown rather than a regression -- and ADR
 #: 0014 already named these four rows as its blind spot. They keep no tier, because `TIMED OUT` is
 #: not a measured outcome.
+#: **CORRECTED BY [#188](https://github.com/aseeber/PyFiji/issues/188), and the arithmetic above is
+#: the correction:** only ONE of the four reads `TIMED OUT` in the committed table. `Plot Lanes`,
+#: `Re-plot Lanes` and `Label Peaks` read `OK`, and #188 recovered why by inverting
+#: `cell_reproducibility`'s digest -- all three timed out on #185's *discarded* first run and
+#: returned on the second, so their outcome is itself a draw. `Select Next Lane` timed out on both.
+#: What that changes for a build ticket: `TIMED OUT` with an empty cell is not *the instrument could
+#: not measure this*; here the empty cell REPRODUCED and the outcome did not, which is why all three
+#: are discharged `nothing until a mechanism lands` in `docs/wayfinder/sampled-cells.tsv` and their
+#: `invariant` tier is a coin through the gate rather than through a term.
 OUTCOMES: dict[str, int] = {"OK": 63, "NO INSTRUMENT": 11, "NOT RUN": 4, "TIMED OUT": 1}
 
 #: Every ij1-backed leaf the inventory holds. Pinned because `check_every_row_is_measured`'s

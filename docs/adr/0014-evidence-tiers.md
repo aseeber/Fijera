@@ -1342,3 +1342,170 @@ Two rules follow, and neither needs a new tier:
 The population question — how many other rows take an arm of an unasked question in silence —
 is [#195](https://github.com/aseeber/PyFiji/issues/195), and it is the first half of
 `CONTEXT.md`'s hundred-and-thirteenth caution.
+
+## What replaces a cell that is a sample, and the unit is the term (#188)
+
+[#186](https://github.com/aseeber/PyFiji/issues/186) closed the question of what one launch hands
+the next. [#188](https://github.com/aseeber/PyFiji/issues/188) is the question one level in: of the
+424 cells this reference carries, **18 cannot be measured twice** —
+[#185](https://github.com/aseeber/PyFiji/issues/185) drove specimen a's full sweep twice in
+separate JVMs and `tools/cell_reproducibility.py` diffed them — and a build ticket transcribing one
+of them is transcribing one draw, while a ticket that skips the cell has no evidence at all. The
+ruling is `tools/sampled_cells.py` and `docs/wayfinder/sampled-cells.tsv`.
+
+### The row is the wrong unit, and that is most of the answer
+
+The census answers one question per row: *did this row's observable reproduce?* A row's observable
+is a dozen terms. Told only *this row is a sample*, a build ticket asserts nothing; told *the term
+`files` is a sample and the other five are states*, it asserts five sixths of the cell.
+
+Naming the terms cost no launch and no new artifact. The census commits `run_one_obs` in full for
+every differing row, `command-effects.a.tsv` holds the second run, and both are the `k=before>after`
+encoding `command_effects_join.parse_terms` already reads — anchored on a key list and proved by
+re-encoding the decomposition twice, cutting at the earliest marker and at the latest. The census's
+`fields` column reads *"same fields, different values"* for **12 of the 18** because it compares the
+`changed` name sets; all 12 have their terms named now, and no cell refused a parse.
+
+### Which side of the term moved, and four of the eighteen reproduce their effect
+
+A term is `before>after`, so a moved term has four shapes and they do not mean the same thing:
+
+| side | what it means |
+| --- | --- |
+| `after` | both runs hold the term and the after-values differ — **the row's effect is a draw** |
+| `precondition` | the after-values are identical and the befores differ — **the effect reproduces** |
+| `appeared` / `vanished` | one run holds the term and the other does not |
+
+**Four of the eighteen reproduce their effect exactly**, and each is a witness of the wrong kind
+rather than a row that cannot be measured:
+
+* `Copy to System` puts the same `image:16x16:3cbc0a77` on the clipboard on both runs. It is in the
+  census because its *before* moved from `text:df8a414f` to `text:404dd7b1` — the previous launch's
+  clipboard, which is exactly what #186 ruled **recorded rather than reset**. So this is
+  `CONTEXT.md`'s hundred-and-thirty-eighth caution one level up: the census compared a delta where
+  the value was what it wanted.
+* the three `GelAnalyzer` rows — `Plot Lanes`, `Re-plot Lanes`, `Label Peaks` — have a
+  byte-identical observable across the two runs. It is empty both times. What moved is the
+  **outcome**: `TIMED OUT` on run one, `OK` on run two. `cell_reproducibility.fingerprint` is a
+  digest of `outcome + obs`, so a moved fingerprint cannot say which member moved, which is the
+  hundred-and-fortieth caution.
+
+Run one's outcome is not committed as a string. It did not need to be: the digest is over
+`outcome + "\x00" + obs`, `obs` **is** committed for a differing row, and the outcome vocabulary has
+six members — so the digest inverts, and it inverts uniquely for all 18. That is how the census's
+own prose about three rows timing out and returning became a derived column, and how
+`Cache Sample Images `'s run-one `TIMED OUT` — 308 s of connect timeouts — got named at all.
+
+### Ten tiers are a coin, seven survive, and one is already withheld
+
+ADR 0014 charges evidence against the tier, and `command_effects_join.join` computes the tier from
+the **after** side: `invariant` iff the two specimens' `after` cells agree over the union of their
+changed names. So a tier is a coin two ways, and both are derivable rather than argued:
+
+1. **A drawn term decides it.** Drop the terms whose after side is a draw and ask whether anything
+   is left that made the two halves disagree.
+2. **The outcome crosses the tier gate.** `TIERED` gates on the outcome, so a row that read
+   `TIMED OUT` on one run and `OK` on the other would have had **no tier at all** had the other draw
+   landed. Four rows crossed: `Cache Sample Images ` and the three `GelAnalyzer` rows.
+
+| | count |
+| --- | --- |
+| tiers a draw could have flipped | **10** |
+| tiers that survive the row's own irreproducibility | **7** |
+| tiers the reference already withholds | 1 |
+
+The discriminating pair is `ZIP...` against `Jpeg...`: same class, same drawn term (`files`), and
+only one is a coin — `ZIP...` is decided by `files` alone while `Jpeg...` differs on five further
+terms and none of them is a draw. A verdict keyed on the class, or on the term's name, would give
+those two the same answer and be wrong about one of them. `Copy to System` is in the seven, and
+**only because the tier reads the after side**: on the whole term it looks at risk and is not.
+
+### The tier is recorded, not withheld
+
+#188 offered withholding the tier for a row in this census and called it the sharpest option and the
+most disruptive. **Refused, on the measurement.** It would erase a tier that survives for 7 of the
+18 and put a third value in a column every reader in this repo branches on, to say something a
+column beside it says better. The reference already withholds a tier — six rows carry the empty
+string, and the rule is the *outcome* rather than the reproducibility — so the third value exists
+and its meaning is taken.
+
+This is #186's remedy at one more level. A channel that cannot be closed is **recorded at the
+reader**; so is a tier that cannot be trusted.
+
+### Five discharges for eight classes
+
+#188 asked how many answers the eight classes need and said finding out was most of the work. It is
+**five**, and the split is not by class — it is by **whose sample it is**. The class names the
+channel the difference came through and is silent on whether the row drew or the instrument did,
+and the discharge follows the owner.
+
+| discharge | rows | what a build ticket asserts |
+| --- | --- | --- |
+| `the argument at the boundary` | 9 | the call and its parameters plus the citation, never the value — #156's ruling, reused verbatim |
+| `the row's other terms` | 3 | every other term of the cell, excluding the named one **by name** |
+| `the after-value` | 1 | the after side, because it reproduces; the census flagged the precondition |
+| `nothing until a mechanism lands` | 4 | nothing, and the mechanism ticket is named |
+| `the cell, and it is already corroborated` | 1 | the whole cell as committed, and the test that reproduces it |
+
+`a channel outside the JVM` is the class that proves the split is needed: it holds `Copy to System`,
+whose effect reproduces, and `Home`, which **never touches the clipboard at all** — the *harness's*
+probe of it threw `IllegalStateException` on one of the two runs. Same class, same term, opposite
+discharges.
+
+The corroborated row is `URL...`, and it is the surprise. The network decides *whether* that row
+runs — run one opened nothing, so 21 terms appeared or vanished at once — and not what it produces.
+`img.px=f4413661` and `img.lut=256:fbb5900f` were computed inside a running Fiji from its own
+download, and `tests/test_import_url.py` reproduces both from the bytes: a second computation of a
+deterministic function, not a second reading of one draw. What a ticket may not assert about that
+row is that it succeeds.
+
+### Seeding is refused because ij1 already seeds where it wants to
+
+#188 named three candidates for making a row reproducible instead of ruling on it. Two are answered
+from the pinned tree with no launch.
+
+**Seed the `Random`: no, and a port that did would be unfaithful.**
+`ImageProcessor.setRandomSeed` has two callers in the 1.54p tree — `ij/macro/Functions.java`, inside
+`random("seed", n)`, and `ij/plugin/Benchmark.java:41-43`, which seeds `12345`, creates its 16-bit
+noise image, and clears the seed again. **`Benchmark` is a row of this reference, it reads
+`invariant`, and it is absent from the census**: a row whose pixels are pseudo-random and whose cell
+reproduces, because ij1 seeded it. ij1 does not seed the three `Noise` rows. `noise()` also clears
+the seed after one use, so it could not cover a stack even through the macro fork — which is the arm
+ADR 0014's #144 addendum ruled the reference does not measure — and `SaltAndPepper` has no seed path
+at all, its `Random` being a field initialiser. So the irreproducibility is ij1's own design and the
+discharge is the faithful answer rather than a workaround. (A bare grep for `setRandomSeed` reads a
+third file: `ij/measure/Minimizer.java` declares a method of its own by that name. The derivation
+asks for the qualified call and the false positive is named rather than silently dropped.)
+
+**Normalise the clipboard: already refused twice, and now measured unnecessary.** #156 put it to the
+human and the human refused; #178 measured it unreliable. And `Copy to System`'s after side
+reproduces while `Home`'s difference is the probe, so there is nothing left for a normalisation to
+buy.
+
+The third — draining the window-focus race before the snapshot — is a harness change nothing here
+can measure offline. It is left open and it is not on the critical path: `Orthogonal Views`' tier
+survives, on `titles`.
+
+### The ratchet is a literal grep, and the whole design is which literals
+
+A cell's value is a literal — an 8-hex digest — so the check that fires when a build ticket asserts
+one is a grep. Every drawn value is 32 literals and grepping for them hits 957 lines, because
+`249b9eb4` is the specimen, `ff14f723` is `o.tif` and `e3b0c442` is the digest of the empty string.
+Subtracting every value that is somewhere a state leaves 19 and **two live hits** — and both are
+`URL...`'s, in the two files that corroborate it. A check that flagged the best assertion in its own
+subject matter is a check that gets switched off, which `claim_audit`'s docstring already priced.
+
+So the population is the drawn values of the rows discharged `the argument at the boundary`
+**only**: **15 literals, 0 hits today**. It caught one file on its first run —
+`tests/test_sampled_cells.py`, which had spelled a digest to prove the population was
+right. The fix was to derive the value from the census rather than type it, and the
+exemption nobody added is the point.
+
+### What this does not do
+
+Bound the census from above. Two runs bound it from below and nothing bounds it from above, and the
+obvious tightening is **refused by measurement**: 116 of the 158 specimen-dependent rows have a tier
+decided only by terms this census proves are a draw *on some other row*, because `img.px` moving
+under `Add Noise` says nothing about `img.px` moving under `Smooth`. The risk is carried by the
+cause and a cause is a property of the arm, not of the term — so a per-term watchlist would flag 73%
+of the table and mean nothing.

@@ -51,7 +51,23 @@ WHAT IT CANNOT SEE
 ------------------
 A row that is irreproducible **rarely**. Two runs bound the population from below and nothing bounds
 it from above; a row whose cell moves one run in ten reads as stable here. So a row absent from this
-census is *not* certified stable — it is merely not caught yet.
+census is *not* certified stable -- it is merely not caught yet.
+
+WHAT THIS SAYS THAT IT DOES NOT MEAN, AND WHERE THE RULING IS
+------------------------------------------------------------
+`reproduces = no` means *this row's fingerprint moved*, and the fingerprint is a digest of
+`outcome + obs`. [#188](https://github.com/aseeber/PyFiji/issues/188) split it and **four of the 18
+have a cell that reproduced**: `Copy to System`'s after-value is byte-identical across the two runs
+and only its precondition moved, and the three `GelAnalyzer` rows' observable is identical -- empty
+-- while their *outcome* moved. Nothing here is wrong; the reading the column invites is, which is
+`CONTEXT.md`'s hundred-and-fortieth caution.
+
+So a build ticket does not read this table. It reads `tools/sampled_cells.py` and
+`docs/wayfinder/sampled-cells.tsv`, which name each row's moved **terms** and which side of
+`before>after` moved, recover run one's outcome by inverting the digest above, say whether a draw
+could have flipped the row's tier, and give each row one of five discharges saying what to assert
+instead. The `fields` column here reads *"same fields, different values"* for 12 of the 18; all 12
+have their terms named there.
 """
 from __future__ import annotations
 
