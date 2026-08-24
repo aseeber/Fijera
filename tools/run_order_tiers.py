@@ -183,6 +183,17 @@ all four on one sweep and one of them on the other, with identical cells, 300 s 
 That is a different way of being unmeasured rather than a fix, and
 `tools/cell_reproducibility.py` holds the three whose outcome is a coin.
 
+**AND A TIER IS NOT THE ONLY THING A STATIC CAN GET WRONG.** This module is a ceiling on the
+*tier*: it fires where a comparison of two cells does not license the verdict.
+[#189](https://github.com/aseeber/PyFiji/issues/189) measured a case where the tier is fine and
+the **cell** is not. `Edit ▸ Options ▸ Conversions...` runs fifteen rows before `Image ▸ Type ▸
+8-bit`, and the harness's arm unticks its *Scale when converting* box -- writing
+`ImageConverter.doScaling`, a `private static` nothing persists and nothing resets. Both halves
+inherit it, so the difference cancels in the comparison and the tier stands correctly over a cell
+that records the *unscaled* conversion of the 16-bit specimen. `the static preference cache` was
+retired from `CAUSES` because it had no row left; the mechanism it named is alive one level down,
+and `tools/static_writers.py` is where it lives now.
+
     python tools/run_order_tiers.py            # the report
     python tools/run_order_tiers.py --check    # exit 1 on a census that no longer holds
     python tools/run_order_tiers.py --verbose  # the harvested precondition, per specimen

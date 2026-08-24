@@ -1315,11 +1315,15 @@ USE_INVERTING_LUT = Key(
 DO_SCALING = Key(
     "scale.conversions", True,
     note="Load commented out at ImageConverter.java:14; line 15 hard-codes true. "
-         "Never written. Reading `scale.conversions` out of IJ_Prefs.txt would "
-         "reproduce a preference ij1 does not have, which is why the key is "
-         "absent from the team's file. Edit > Options > Conversions still offers "
-         "it, and setDoScaling is still public and still called from macros. "
-         "Measured back as ImageConverter.getDoScaling: true.",
+         "Never PERSISTED, which this note used to spell as never written -- and "
+         "#189 measured the difference. Options.java:186 assigns the static every "
+         "time Edit > Options > Conversions is accepted, so the value is "
+         "session-scoped rather than fixed, and a sweep that drives that row "
+         "leaves it changed for every row after: the effect reference's `8-bit` "
+         "cell is the measured consequence (tools/static_writers.py). Reading "
+         "`scale.conversions` out of IJ_Prefs.txt would still reproduce a "
+         "preference ij1 does not have, which is why the key is absent from the "
+         "team's file. Measured back as ImageConverter.getDoScaling: true.",
 )
 
 CALIBRATE_CONVERSIONS = Key(

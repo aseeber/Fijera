@@ -2,7 +2,7 @@
 
 `docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
 instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
-nobody measured, and **49 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th and [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, and it was stale both times before the ticket that added it noticed. Two things live here — the standing
+nobody measured, and **50 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th and [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, and it was stale every time before the ticket that added it noticed. Two things live here — the standing
 instrument that checks one specific property, and the rules a mutation pass has to obey, which had
 been re-derived by hand twenty-six times before anybody wrote them down.
 

@@ -108,6 +108,7 @@ CLAUSE_DEBT = {
     "run_order_tiers": 0,
     "sampled_cells": 0,
     "settle_and_sweep": 44,
+    "static_writers": 0,
     "unreset_channel": 18,
     "window_census": 17,
     "write_census": 25,

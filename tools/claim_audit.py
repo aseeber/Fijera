@@ -413,15 +413,24 @@ TRIAGE = (
 #: its gap, so spelling the idiom and then a real ticket number on one line would make the
 #: census a candidate of the very idiom it is a census of. A page about a pattern must not
 #: spell one -- which #183 tripped over twice in one session.
+#:
+#: **Third exercise, and the two new candidates are a REFUSAL to defer rather than a
+#: deferral.** #189 raised the same idiom twice -- once in `tools/static_writers.py`'s header
+#: and once in ADR 0014 -- in a sentence whose point is that the work does *not* wait: the
+#: census's write side needs no reachability, so the two tickets open against `arg_reach`'s
+#: soundness do not gate it. The idiom fires on a sentence that says the opposite of what the
+#: idiom means, which is the limit of a substring rule and is exactly why this census admits
+#: candidates instead of failing on them. Both name their ticket, so both are as resolvable
+#: as this idiom ever gets.
 TRIAGE_ADMITS = {
     _DEFER: 33,
-    "waits on #N": 8,
+    "waits on #N": 10,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 53
+TRIAGE_CEILING = 55
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.
