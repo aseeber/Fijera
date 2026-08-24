@@ -5012,3 +5012,26 @@ question — is anything else reaching the same site? — and not a discharge. T
 is the one that found this: name what the site is reached **by**, path by path, rather than
 asking what the table does when one path goes away. `docs/wayfinder/the-macro-fork.md` §15,
 [#225](https://github.com/aseeber/PyFiji/issues/225).
+
+**One hundred and forty-fifth: a decision *not* to change something is only as durable as the
+number it was taken on, so pin the counterfactual.**
+[#191](https://github.com/aseeber/PyFiji/issues/191) declined to make a constructor a framework
+entry point in `tools/macro_fork.py`, and the reason was a measurement rather than a principle: the
+constructor genuinely *is* the framework's unconditional call for the twelve row-backing classes
+that declare no entry method, and seeding the reach closure there would move `structural` 459 to
+473 and `class-level` 28 to 14 — fourteen attributions, all on one row, every one of them false.
+The tool would read as more resolved and be less correct.
+
+Written as a comment, that reason expires in silence: the day the closure is fixed the fourteen go
+to zero and the comment still says *no*. So the number is a pin — `CTOR_SEED_PRICE`, from
+`ctor_seed_price()` — and `--check` fails **in both directions**, growth and zero alike. Zero is
+the interesting one, because nothing else in this repo would ever say *the change you declined is
+now free*. [#226](https://github.com/aseeber/PyFiji/issues/226) is the ticket that will trip it.
+
+The general shape is that this repository already pins what it *did* — `BASIS_COUNTS`, `OVERLAP`,
+`SITE_COUNTS`, `GUARD_SHAPES` are all ratchets on a change that landed — and pins nothing about
+what it decided against, which is the larger set. A rejected alternative whose price is measured is
+cheap to hold and it holds the reasoning, not the conclusion. Where a ticket says *"we are not
+doing this, because it would cost X"*, X belongs in a pin. The hundred-and-forty-fourth caution is
+the companion and the two are one rule from two sides: a zero is not a discharge, and a price is
+not a permanent one. `docs/wayfinder/the-macro-fork.md` §16, `docs/agents/measuring.md`.

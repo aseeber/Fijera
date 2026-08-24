@@ -597,11 +597,18 @@ hundred-and-tenth caution is the general form.
   under `ij.plugin.SimpleCommands` in the reference — it reaches `NewPlugin` through
   `Executer.java:174`'s label-keyed `IJ.runPlugIn`, which `scan_handoffs` cannot resolve because it
   keeps only fully-qualified targets and `Executer` is not a row's class. #142's hand-off resolution.
-* **`ij.plugin.frame.ThresholdAdjuster` now has an empty structural set**, because it has no
+* ~~**`ij.plugin.frame.ThresholdAdjuster` now has an empty structural set**, because it has no
   framework entry method at all: it is a `PlugInFrame` subclass whose `run(String arg)` is inherited
   and empty. Its unconditional path is the **constructor**, and `_SIGNATURE` cannot match one — a
   constructor has no return type. So the row moved from a claim to an admission (`one arm of two` to
-  `needs a reading`), which is the safe direction and not an answer.
+  `needs a reading`), which is the safe direction and not an answer.~~
+  **Ruled by [#191](https://github.com/aseeber/PyFiji/issues/191), §16, and two clauses of that are
+  wrong.** `_SIGNATURE` matches a constructor already — 309 of them, in 138 of the tree's 352 files
+  — because the modifier group is optional and `public` reads as the return type; and the class is
+  one of **twelve** rather than one, over **two** superclasses rather than one. The constructor
+  stays out of the structural seed: seeding there moves `class-level` 28 to 14 and every one of the
+  fourteen is false, on the one row `ROI Manager...`. `needs a reading` is the resting state and
+  `CTOR_SEED_PRICE` is the pin that says when it stops being.
 * **The declaration-as-self-call edge**, above: 537 edges, 29 classes, 2 rows. Closed by
   #190; §15 records what it moved and what it did not.
 
@@ -893,3 +900,119 @@ to `if (gd!=null && gd.wasCanceled())` and has nothing to do with the argument. 
 `else` to attach to the arg-test `if` gives **9 regions, 6 calling out, over 6 classes**. The
 first reading was mine and it was wrong in the direction that flatters the finding, which is the
 reading to distrust.
+
+## 16. A constructor is already a span, and the closure is what makes it a bad seed (#191)
+
+[#191](https://github.com/aseeber/PyFiji/issues/191): twelve of the 155 row-backing classes
+declare no framework entry method at all, so `entry_methods` comes back empty and the whole
+structural set is empty with it. Every one is an `ij.plugin.frame` class whose `run(String arg)` is
+inherited and empty, and the framework's unconditional call for them is the **constructor**. The
+ticket asked whether the constructor becomes an entry point. It does not — and each of the three
+findings that decide it corrects something the ticket, or this file, believed.
+
+### The premise was wrong: `_SIGNATURE` already matches a constructor
+
+The ticket costed the change as *"`_SIGNATURE` needs a second alternative (name equal to the
+class's simple name, no return type)"*, on the ground that a constructor has no return type. The
+modifier group in `_SIGNATURE` is **optional**, so the engine reads `public` as the return type and
+the class name as the method name, and `public RoiManager() {` matches today.
+
+| | |
+| --- | --- |
+| constructor spans `_SIGNATURE` already matches, whole tree | **309** in 138 of 352 files |
+| of those, in row-backing classes | 32 in 20 classes |
+| constructors it does miss, having no access modifier at all | 17 in 12 files |
+| of those, in the twelve | **0** |
+| sites the committed asset attributes to a constructor (`Class.Class:line`) | **0** |
+
+So the change is one line in `entry_methods`, not a regex alternative, and the cost the ticket
+priced — `_enclosing` attributing a site to a constructor, moving the `sites` column's method names
+— is **already paid**: `_enclosing` names constructors now, and no site in this tree is in one.
+Being a *span* and being an *entry point* are separate decisions, and only the second was ever open.
+
+### The twelve are derived, and there are two superclasses rather than one
+
+`no_entry_classes()` is the query — a row-backing class for which `entry_methods()` is empty — so a
+thirteenth arrives as a failing check rather than as a silent omission from a table. Reading it
+rather than listing it immediately corrected the ticket's own sentence, which named one superclass:
+
+| superclass | classes | its `run(String)` | body |
+| --- | --- | --- | --- |
+| `PlugInFrame` | 9 | `:27` | empty |
+| `PlugInDialog` | 3 | `:29` | empty |
+
+`ij.plugin.frame.Channels`, `ColorPicker` and `ThresholdAdjuster` extend `PlugInDialog`, not
+`PlugInFrame`. And the emptiness is a **reading** now (`empty_inherited_runs`) rather than an
+assertion: twelve rows' verdicts rest on it, which `docs/agents/measuring.md` says makes it the kind
+of claim to make the output of something. Both bodies are empty today and the reading is what will
+notice when a bumped tree gives either one a statement.
+
+### The price, measured across the whole table
+
+| | `structural` | `arg` | `class-level` | rows whose verdict moves |
+| --- | --- | --- | --- | --- |
+| as committed | 459 | 103 | 28 | — |
+| constructor as an entry point | **473** | 103 | **14** | **1** |
+
+Every one of the fourteen is on one row, `ROI Manager...`, and every one is false: `delete`, `open`,
+`saveOne`, `saveMultiple`, `multiMeasure`, `multiCrop`, `removePositions` and `scale` are button
+handlers, and the row clicks a menu item and gets a window. The other eleven classes gain nothing at
+all, and no class that already *has* a framework entry method gains anything either — the
+constructor's closure is inside the structural set already or adds nothing to it.
+
+Note the direction. `class-level` falling from 28 to 14 makes the tool read as **more resolved**
+while being less correct, which is the one move this table exists to refuse: `class-level` is an
+admission, and trading an admission for a false claim is exactly what #164 fixed in the other
+direction. `ctor_seed_price()` is that figure and `CTOR_SEED_PRICE` pins it.
+
+### The cause is one edge, and cutting the other two moves nothing
+
+`ij.plugin.frame.RoiManager.runCommand(String cmd)` is a **second dispatcher** with
+`run(String arg)`'s exact shape — `if (cmd.equals("add"))`, `else if (cmd.equals("add & draw"))`,
+on down the class's whole macro API. `setOverlay:2913` calls it with the literal `"show all"`, and
+`_GUARD_OWNERS` is `{run, setup, showDialog}`, so no guard is computed inside `runCommand` and every
+branch's helper is a **free** edge. Three candidate causes sit on that funnel and only one carries
+it:
+
+| what is cut | fork-site methods the constructor reaches |
+| --- | --- |
+| nothing, as committed | **8** |
+| the inherited-name collision at `showWindow:132` | 8 |
+| the overload collapse, [#225](https://github.com/aseeber/PyFiji/issues/225) | 6 |
+| `runCommand`'s outgoing edges | **0** |
+
+The middle two are the two edges of the shortest path. `add("Center", scrollPane)` is
+`java.awt.Container.add(String, Component)` and not this class's `add(Roi, int)` — a name
+collision with an inherited method, which `_self_calls` cannot see. And `add`'s union span
+swallows `addRoi:424`, where the `updateShowAll()` on that path actually lives, which is the
+collapse #225 owns.
+
+**The collision alone measures zero**, because the shortest path is not the only path: cut
+`showWindow -> add` and `showWindow -> addPopupMenu -> add` carries it instead. That is
+`CONTEXT.md`'s hundred-and-forty-fourth caution reproduced in a second class and a second pair, one
+ticket after it was written on a single specimen — and it was not looked for. The caution's
+population was one; it is two.
+
+So the constructor seed is takeable the day `ctor_seed_price()` reaches zero, and
+[#226](https://github.com/aseeber/PyFiji/issues/226) owns getting it there. The pin is the point:
+#191 declined a change **on a number**, and a decision not to change something is only as durable
+as the reason for it, so the number is a ratchet rather than a paragraph — `CONTEXT.md`'s
+hundred-and-forty-fifth caution.
+
+### What the four rows claim meanwhile, and why there is no fifth basis
+
+Four of the twelve hold a fork site — `RoiManager`, `ThresholdAdjuster`, `Recorder`, `Fitter` —
+carrying **21 `class-level` attributions and 3 `via`**, and no `structural` or `arg` at all. All
+four rows are `needs a reading`; seven of the remaining eight are `no fork site` and
+`ij.plugin.frame.ColorThresholder` is `refused`. **`needs a reading` is the resting state, decided
+rather than left over**, and it is deliberately weaker than the truth: for these four the true
+answer is *reaches no site at all*, and proving that needs the same sound closure the constructor
+seed is waiting on. An admission that is weaker than the truth is the safe direction; a claim that
+is stronger is not.
+
+The ticket also asked whether an AWT listener wants a **fifth basis** — *reached only by a later
+user action*. It does not, for two reasons and the first is measured. Each of the twelve classes
+backs **exactly one row**, so a per-method answer uniform across a class's rows carries no per-row
+information whatever, which is #164's own finding about what a table cannot show. And computing it
+would need the closure to be sound: a `listener` basis derived from this walk would encode
+`runCommand`'s free edges as an answer, and the point of `class-level` is that it does not.

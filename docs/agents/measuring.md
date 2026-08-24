@@ -1792,6 +1792,46 @@ When a fix measures nothing, enumerate what still reaches the site path by path 
 harmless. `CONTEXT.md`'s hundred-and-forty-fourth caution; `docs/wayfinder/the-macro-fork.md` §15
 is the working; [#225](https://github.com/aseeber/PyFiji/issues/225) owns the pair.
 
+### Pin the road you did not take (#191)
+
+The section above is about a fix that measured nothing. Its companion is a fix that was measured and
+then **declined**, which is the commoner case and the one this repo had no instrument for.
+
+[#191](https://github.com/aseeber/PyFiji/issues/191) asked whether a Java **constructor** should be
+a framework entry point in `tools/macro_fork.py`. It should, on the argument: twelve row-backing
+classes declare no entry method at all, their inherited `run(String)` is empty, and the
+constructor is the only thing the framework calls. Measured, it moves `structural` 459 to 473 and
+`class-level` 28 to 14 — fourteen attributions, all on one row, and every one of them a button
+handler that a click on the menu row does not run. So it was declined. Three things generalise.
+
+- **Check the premise before pricing the fix, because a wrong premise prices the wrong thing.** The
+  ticket costed a regex alternative and a moved column, on the ground that `_SIGNATURE` cannot match
+  a constructor. It matches 309 of them, in 138 of the tree's 352 files: the modifier group is
+  optional, so `public` is read as the return type. The real change was one line in `entry_methods`
+  and the column does not move at all. A ticket's own costing is a claim like any other.
+- **Derive the population and the superclass falls out wrong.** The twelve are now
+  `no_entry_classes()` — a class for which `entry_methods()` is empty — rather than a list, so a
+  thirteenth is a red check. Reading it corrected the ticket in the same breath: there are **two**
+  superclasses, not one, because three of the twelve extend `PlugInDialog`. And the claim every one
+  of those twelve verdicts rests on — *the inherited `run` is empty* — is a reading now
+  (`empty_inherited_runs`) rather than a sentence about one file.
+- **Pin the counterfactual, or the reason expires in silence.** This is the new instrument and it is
+  four lines: `ctor_seed_price()` measures what the declined change *would* move, `CTOR_SEED_PRICE`
+  pins it, and `--check` fails in **both** directions. Zero is the interesting one — the signal that
+  the objection has been fixed elsewhere and the change is now free — and nothing else in this repo
+  would ever have said so. A rejected alternative with a measured price is cheap to hold, and what
+  it holds is the reasoning rather than the conclusion. `CONTEXT.md`'s hundred-and-forty-fifth
+  caution.
+
+**And the caution above got a second specimen without being looked for.** Three candidate causes sat
+on the funnel from `RoiManager`'s constructor to its button handlers, and cutting the most obvious
+of them — a self-call to `add(String, Component)` that is really the inherited `Container.add` —
+moves **nothing**, because a second path through `addPopupMenu` carries it instead. Cutting the
+one that matters, the `runCommand` dispatcher's free edges, takes it from eight fork-site methods
+to zero. That is the hundred-and-forty-fourth caution reproduced in a different class and a
+different pair, one ticket after it was written on a single specimen. A caution measured on a
+population of one is worth trusting a little more once the second arrives by accident.
+
 ## Claims about this repository's own numbering
 
 **Before writing a numbered caution in `CONTEXT.md`, run

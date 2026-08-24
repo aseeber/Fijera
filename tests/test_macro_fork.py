@@ -1282,3 +1282,277 @@ def test_every_differing_family_states_both_arms_in_a_readers_words(family):
     assert mfk._REFERENCE_ARM[family].strip()
     assert mfk._CLICK_ARM[family].strip()
     assert mfk._REFERENCE_ARM[family] != mfk._CLICK_ARM[family]
+
+
+def test_a_constructor_is_already_a_span_and_is_still_not_an_entry_point():
+    """The premise [#191](https://github.com/aseeber/PyFiji/issues/191) was written on, tested.
+
+    The ticket says `_SIGNATURE` *"cannot match one — a constructor has no return type"*. It can:
+    the modifier group is optional, so the engine reads `public` as the return type and the class
+    name as the method name. What a constructor is not is an **entry point**, and the two are
+    separate decisions — which is the distinction the ticket's own costing collapsed.
+
+    The one shape that genuinely is invisible is a constructor with no access modifier, because
+    then there is no word in front of the name at all. Both directions are here so a future
+    `_SIGNATURE` alternative cannot be added on the strength of the wrong premise.
+    """
+    assert mfk._signature("    public RoiManager() {").group("name") == "RoiManager"
+    assert mfk._signature("    private Foo(int a) {").group("name") == "Foo"
+    assert mfk._signature("    protected Foo() throws IOException {").group("name") == "Foo"
+    assert mfk._signature("\tRoiManager() {") is None, (
+        "a modifier-less constructor is the one shape with no word for the return type to eat")
+
+    lines = [
+        "public class Gui extends PlugInFrame {",
+        "    public Gui() {",
+        "        showWindow();",
+        "    }",
+        "    void showWindow() {",
+        "    }",
+        "}",
+    ]
+    assert "Gui" in mfk._methods(lines), "the constructor is a span"
+    assert mfk.entry_methods(lines) == frozenset(), "and it is not an entry point"
+    assert mfk._enclosing(lines, 2) == ("Gui", 2), "so `_enclosing` names it already"
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_classes_with_no_framework_entry_method_are_derived_not_listed():
+    """#191's first acceptance criterion: a thirteenth is a red check, not a silent omission.
+
+    The query is one line and it is the tool's, so this asserts the shape of what it returns
+    rather than a list of names. Two facts the ticket got wrong are asserted the right way round:
+    the superclass count is **two** and not one — nine of the twelve extend `PlugInFrame`, three
+    extend `PlugInDialog` — and the twelve are the twelve `needs a reading`/`no fork site`/
+    `refused` rows rather than a hand-kept table.
+    """
+    found = mfk.no_entry_classes()
+    assert len(found) == mfk.NO_ENTRY["classes"] == 12
+    assert all(k.startswith("ij.plugin.frame.") for k in found), sorted(found)
+    supers = collections.Counter(found.values())
+    assert dict(supers) == {"PlugInFrame": 9, "PlugInDialog": 3}, dict(supers)
+    assert len(supers) == mfk.NO_ENTRY["supers"]
+
+    rows = [r for r in mfk.load() if r["klass"] in found]
+    assert len(rows) == mfk.NO_ENTRY["rows"] == 12
+    assert {r["klass"] for r in rows} == set(found), (
+        "each of the twelve backs exactly one row, which is why a fifth basis for them would "
+        "carry no per-row information at all")
+    with_a_site = {r["klass"] for r in rows if r["sites"] != "-"}
+    assert len(with_a_site) == mfk.NO_ENTRY["with_a_site"] == 4
+    assert {r["verdict"] for r in rows if r["klass"] in with_a_site} == {"needs a reading"}, (
+        "#191's third decision: `needs a reading` is the resting state for these four, and it is "
+        "deliberately weaker than the truth, which is that the row reaches no site at all")
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_inherited_run_is_read_from_the_tree_rather_than_asserted():
+    """#191's fourth decision: *"`PlugInFrame.run(String arg)` is `{}`"* was a reading of one file.
+
+    Every one of the twelve rows' verdicts rests on it, so it is the output of something now.
+    Both superclasses are checked, because the reading is what found that there are two.
+    """
+    runs = mfk.empty_inherited_runs()
+    assert set(runs) == set(mfk.no_entry_classes().values())
+    assert runs["PlugInFrame"] == (27, True)
+    assert runs["PlugInDialog"] == (29, True)
+
+    body = (mfk.TREE / "plugin/frame/PlugInFrame.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()[27:28]
+    assert [ln.strip() for ln in body] == ["}"], (
+        "the emptiness is one line of source, and this is the line")
+
+
+def test_the_constructor_seed_is_declined_because_of_the_closure_and_not_the_seed():
+    """#191's first decision, planted: the shape that makes seeding at the constructor wrong.
+
+    `Gui`'s constructor is the framework's unconditional call, so seeding the closure there is
+    right in principle. What it costs is the closure: `showWindow` calls `runCommand("show all")`
+    with a **literal**, and `runCommand` is a second dispatcher with `run(String arg)`'s exact
+    shape that `_GUARD_OWNERS` does not hold — so no guard is computed inside it and every
+    branch's helper is a free edge. The checkbox in `delete` is then charged to a row that clicks
+    a menu item and gets a window.
+
+    `ij.plugin.frame.RoiManager` is this specimen at scale and `ctor_seed_price` is its size.
+    """
+    lines = [
+        "public class Gui extends PlugInFrame {",
+        "    public Gui() {",
+        "        showWindow();",
+        "    }",
+        "    void showWindow() {",
+        "        runCommand(\"show all\");",
+        "    }",
+        "    public boolean runCommand(String cmd) {",
+        "        if (cmd.equals(\"show all\")) {",
+        "            showAll();",
+        "        } else if (cmd.equals(\"delete\")) {",
+        "            delete();",
+        "        }",
+        "        return true;",
+        "    }",
+        "    void showAll() {",
+        "    }",
+        "    void delete() {",
+        "        gd.addCheckbox(\"Delete all\", false);",
+        "    }",
+        "}",
+    ]
+    site = 19
+    bare = mfk.reach(lines)
+    assert bare.structural == set(), "no framework entry method, so nothing is structural today"
+    assert mfk._basis("", "delete", site, bare) == "class-level"
+
+    seeded = mfk.reach(lines, frozenset({"Gui"}))
+    assert {"Gui", "showWindow", "runCommand", "delete", "showAll"} <= seeded.structural
+    assert mfk._basis("", "delete", site, seeded) == "structural", (
+        "which is the false claim #191 declined: the literal at the call site says only "
+        "`show all`, so a row cannot reach `delete` at all")
+    assert seeded.guard_at == {}, (
+        "and the cause is one line: `runCommand` is not in `_GUARD_OWNERS`, so its two branches "
+        "are not read as guards and both helpers are free edges")
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_price_of_the_constructor_seed_is_pinned_so_the_reason_can_expire():
+    """#191 declined a change on a number, so the number is a ratchet — caution 145.
+
+    The whole price falls on one row. Asserting *which* row and *which* methods is the half a
+    count cannot carry: every one of the fourteen is a button handler, so a reader can see that
+    the change would make the table look more resolved and be less correct.
+    """
+    price = mfk.ctor_seed_price()
+    assert price == mfk.CTOR_SEED_PRICE == {"attributions": 14, "rows": 1, "classes": 1}
+    moved = [r["label"] for r in mfk.load() if r["klass"] == "ij.plugin.frame.RoiManager"]
+    assert moved == ["ROI Manager..."], moved
+
+    lines = (mfk.TREE / "plugin/frame/RoiManager.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    entries = mfk.entry_methods(lines)
+    assert entries == frozenset()
+    seeded = mfk.reach(lines, frozenset({"RoiManager"}))
+    handlers = {"delete", "open", "saveOne", "saveMultiple", "multiMeasure", "multiCrop",
+                "removePositions", "scale"}
+    assert handlers <= seeded.structural
+
+    spans = mfk._methods(lines)
+    names = set(spans)
+    edges = {}
+    for owner, (lo, hi) in spans.items():
+        out = set()
+        for k in range(lo, min(hi, len(lines))):
+            out |= (mfk._self_calls(lines[k]) & names) - {owner}
+        edges[owner] = out
+
+    def from_ctor(cut: frozenset[str]) -> set[str]:
+        seen, stack = {"RoiManager"}, ["RoiManager"]
+        while stack:
+            here = stack.pop()
+            for nxt in edges[here] if here not in cut else ():
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+        return seen
+
+    holds = {method for entries in mfk.scan_sites().values()
+             for klass, _, method in entries if klass == "ij.plugin.frame.RoiManager"}
+    assert handlers <= holds and "runCommand" not in holds
+    assert holds & from_ctor(frozenset()) == handlers
+    assert holds & from_ctor(frozenset({"runCommand"})) == set(), (
+        "one edge carries all of it: cutting `runCommand`'s outgoing edges takes the "
+        "constructor's reach from 8 fork-site methods to 0, where undoing the overload collapse "
+        "takes it to 6 and dropping the inherited-name collision at `showWindow:132` takes it "
+        "to 8 -- that is, moves nothing at all (#226)")
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_a_thirteenth_class_with_no_entry_method():
+    """#191's clause, fired at a fault only it catches — `docs/agents/testing-instruments.md`.
+
+    A clause whose only witness is the exit code cannot be told from deletion, and
+    `tools/check_clauses.py --tool macro_fork` is what says so. The green side is
+    `test_macro_fork_check_is_clean`; this side plants the fault and reads the complaint.
+    """
+    original = dict(mfk.NO_ENTRY)
+    try:
+        mfk.NO_ENTRY = original | {"classes": original["classes"] + 1}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "NO_ENTRY pins" in printed.getvalue()
+    finally:
+        mfk.NO_ENTRY = original
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_an_inherited_run_that_has_stopped_being_empty():
+    """The clause that guards the reading twelve verdicts rest on, fired.
+
+    Planted by making the reading itself answer differently, because no pin can plant this one:
+    the fault it exists for is a bumped ij1 tree giving `PlugInFrame.run` a body.
+    """
+    original = mfk.empty_inherited_runs
+    try:
+        mfk.empty_inherited_runs = lambda *a, **k: {"PlugInFrame": (27, False)}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "its body is not empty" in printed.getvalue()
+    finally:
+        mfk.empty_inherited_runs = original
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_the_constructor_seeds_price_reaching_zero():
+    """The counterfactual pin, fired in the direction that matters — caution 145.
+
+    The interesting failure is the price falling to **zero**, because that is the signal that the
+    seed is takeable and nothing else in the repo would say so. Planted that way round on purpose.
+    """
+    original = dict(mfk.CTOR_SEED_PRICE)
+    try:
+        mfk.CTOR_SEED_PRICE = {"attributions": 0, "rows": 0, "classes": 0}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "CTOR_SEED_PRICE pins" in printed.getvalue()
+    finally:
+        mfk.CTOR_SEED_PRICE = original
+
+
+def test_the_superclass_reading_is_the_files_own_class_and_not_the_first_extends():
+    """#191's mutation survivor, planted: an outer class that extends nothing.
+
+    Dropping the `name == the file's stem` check survives the whole suite against this tree,
+    because every class the reading runs on declares an `extends` of its own and Java puts the
+    outer declaration first. The case it would get wrong is here instead of being hoped about.
+    """
+    lines = [
+        "public class Outer implements PlugIn {",
+        "    class Inner extends PlugInFrame {",
+        "    }",
+        "}",
+    ]
+    assert mfk._superclass(lines, "Outer") == "", (
+        "an outer class that extends nothing must not answer with its inner class's superclass")
+    assert mfk._superclass(lines, "Inner") == "PlugInFrame"
+    assert mfk._superclass(["public class Roi extends ij.gui.Shape {"], "Roi") == "Shape", (
+        "a qualified superclass comes back as its simple name")
+
+
+def test_the_empty_body_reading_answers_false_when_there_is_a_body():
+    """#191's other mutation survivor: `return True` passed every test in the module.
+
+    No superclass in this tree has a non-empty `run(String)`, so the reading's `False` answer has
+    no witness in the real tree at all and one is planted. The off-by-one is asserted from the
+    other side: the span's last line is the closing brace and must not count as a statement.
+    """
+    empty = ["void run(String arg) {", "}"]
+    assert mfk._method_spans(empty)[0] == ("run", "String arg", 1, 2)
+    assert mfk._empty_body(empty, 1, 2) is True
+
+    blank = ["void run(String arg) {", "   ", "\t", "}"]
+    assert mfk._empty_body(blank, 1, 4) is True, "whitespace is not a statement"
+
+    full = ["void run(String arg) {", "    IJ.log(arg);", "}"]
+    assert mfk._empty_body(full, 1, 3) is False
