@@ -1931,6 +1931,55 @@ ticket and a half. **Diff a cell against the cheapest row that could have produc
 agree, the cell is evidence of the cheap thing.
 `docs/wayfinder/the-tier-and-the-second-invocation.md` is the working.
 
+### A cell that cannot be measured twice: rule at the term, not at the row (#188)
+
+`tools/cell_reproducibility.py` names the 18 cells of `command-effects.tsv` that moved between two
+sweeps of one specimen. `tools/sampled_cells.py` is what a build ticket reads next, and six rules
+came out of building it.
+
+**Rule at the grain the reader asserts at.** A row-level exclusion is one a build ticket cannot act
+on: told *this row is a sample* it asserts nothing, told *the term `files` is a sample and the other
+five are states* it asserts five sixths of the cell. Nine of the 18 have exactly one drawn term.
+
+**Split the term before naming the mover.** Every observable term is `before>after`. Four of the 18
+reproduce their **effect** and are in the census for something else — `Copy to System` puts the same
+image on the clipboard both runs and moved only its precondition, and three `GelAnalyzer` rows have
+a byte-identical (empty) observable and moved only their *outcome*. So ask which side moved, and if
+it is the before, the row is not the problem.
+
+**A fingerprint over a tuple cannot say which member moved — and inverts when a member's domain is
+small.** The census digests `outcome + "\x00" + obs`; `obs` is committed in full for a differing row
+and the outcome vocabulary has six members, so run one's outcome comes back out of the committed
+digest with no re-run, uniquely for all 18. `CONTEXT.md`'s hundred-and-fortieth caution.
+
+**The tier reads the after side, so ask what a draw could have flipped rather than which rows are
+irreproducible.** `command_effects_join.join` compares the two halves' `after` cells over the union
+of their changed names. Drop the drawn terms and see whether anything is left that made them
+disagree: 10 of the 18 tiers are a coin, 7 survive, 1 was already withheld. The pair that settles
+it is `ZIP...` against `Jpeg...` — same class, same drawn term, opposite verdicts — so a screen
+keyed on the class or on the term's name is wrong about one of them. And a row's tier is also a coin
+when its **outcome** crossed `TIERED`, which is four more rows and not a term question at all.
+
+**Ask whose sample it is. The channel does not tell you.** `a channel outside the JVM` holds
+`Copy to System`, whose effect reproduces, and `Home`, which never touches the clipboard — the
+*harness's* probe of it threw `IllegalStateException` on one run. Same class, same term, opposite
+discharges. Eight classes need five discharges, and the split is by owner.
+
+**Before removing a non-determinism from a measurement, look for where the original removed it.**
+`ImageProcessor.setRandomSeed` exists and `ij/plugin/Benchmark.java:41-43` uses it, which is why
+`Benchmark` reads `invariant` and is absent from the census. ij1 does not seed the three `Noise`
+rows, so seeding them would make the port diverge and the reference agree — the divergence
+introduced *by* the fix. `CONTEXT.md`'s hundred-and-forty-first caution.
+
+**A ratchet over recorded values must subtract the values that are also states, and it must exempt
+nothing.** Grepping the tree for all 32 drawn values hits 957 lines, because the specimen's own
+pixel digest is one of them. Subtracting every value the reference carries as a state on some other
+row leaves 19 — and the two live hits are both legitimate, so the population narrows again to the
+rows whose discharge is *the argument at the boundary*: 15 literals, 0 hits. It caught
+`tests/test_sampled_cells.py` on the first run, which had spelled a digest to prove the population
+was right; the fix was to derive the value from the census instead of typing it, and **not** to add
+an exemption. `python tools/sampled_cells.py --literals` prints both halves.
+
 ## Environment
 
 **The fixture:** `PYFIJI_FIXTURE_DIR` or `fixture.local` — see Redaction above and

@@ -4908,3 +4908,47 @@ at the reader**, where the value is in the table and a difference is therefore a
 the record lives follows the channel's grain: per row for one a row can write, once per launch for
 one only a launch can leave. `tools/interlaunch.py` is the enumeration and
 `docs/wayfinder/interlaunch.tsv` the table.
+**One hundred and fortieth: a fingerprint over a tuple cannot say which member moved.**
+[#188](https://github.com/aseeber/PyFiji/issues/188). `cell_reproducibility` asks whether a cell of
+the effect reference can be measured twice, and answers it by digesting `outcome + "\x00" + obs` per
+row and diffing two sweeps of one specimen. 406 rows agreed and 18 did not, and the 18 were read as
+*cells that are a sample*. **Four of them are not.** Three `GelAnalyzer` rows have a byte-identical
+observable across the two runs — empty both times — and moved their `outcome` from `TIMED OUT` to
+`OK`; `Copy to System` has a byte-identical *after*-value and moved its precondition. So the digest
+was right about the tuple and wrong about every reading anybody took off it, and the reading it
+invited was the one a build ticket needs.
+
+The recovery is the useful half. A fingerprint is not opaque when a member's **domain is small**:
+`obs` is committed in full for every differing row and the outcome vocabulary has six members, so
+six candidate digests recover run one's outcome exactly — uniquely for all 18 — with no re-run and
+no new artifact. That is how the census's own prose about three rows *"timing out on the first run
+and returning on the second"* became a derived column, and how a fourth row's unrecorded
+`TIMED OUT` was found at all.
+
+So digest the members separately, or keep one member's domain small enough to invert. And when a
+composite witness moves, never name the mover until you have asked which member did — the
+hundred-and-thirty-eighth caution is the same family one step earlier, where the witness could not
+answer at all.
+
+**One hundred and forty-first: where the original could have removed a non-determinism and did not,
+the non-determinism is the specification.**
+[#188](https://github.com/aseeber/PyFiji/issues/188). Three rows fill pixels from a `Random` nothing
+seeds, so their cells are one draw, and the obvious repair is to seed it and re-take. ij1 has the
+hook: `ImageProcessor.setRandomSeed`. **And ij1 uses it** — `ij/plugin/Benchmark.java:41-43` seeds
+`12345`, creates its 16-bit noise image, and clears the seed again, which is why `Benchmark` is a
+row of the effect reference, reads `invariant`, and is absent from the irreproducibility census at
+all. A row with pseudo-random pixels whose cell reproduces exists, and it reproduces because ij1
+asked for it.
+
+ij1 does not ask for it on `Add Noise`, `Add Specified Noise...` or `Salt and Pepper`. So a port
+that seeded those rows would agree with a reference it had changed the meaning of, and disagree
+with the program it is transcribing — the divergence would be *introduced by the fix*. What the
+reference owes such a row is not a better value but a different assertion: the call and its
+arguments, which is what [#156](https://github.com/aseeber/PyFiji/issues/156) already ruled for an
+effect that leaves the JVM.
+
+The general form cuts both ways and the second way is the one that costs. Before removing a
+non-determinism from a measurement, look for the place the original removed it, and if the original
+could have and did not, **the measurement is correct and the expectation is wrong**.
+`docs/wayfinder/sampled-cells.tsv` is where each such row's assertion is recorded, and ADR 0014's
+#188 section is the ruling.
