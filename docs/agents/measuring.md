@@ -1746,6 +1746,52 @@ instead of sampling the thing. Before writing a reachability claim, **check whet
 repo has already answered it**, and if it has, make the join a clause rather than a paragraph.
 `CONTEXT.md`'s hundred-and-tenth caution; `docs/wayfinder/the-macro-fork.md` §12 is the working.
 
+### A fix that measures nothing has not been priced yet (#190)
+
+The section above ends on a fix that measured **zero** committed cells moved, and treats that as a
+fact about the population. [#190](https://github.com/aseeber/PyFiji/issues/190) found the case
+where the same zero means the opposite, and it is worth reading the two together.
+
+`macro_fork` read a method **declaration** as an unguarded call to itself, because `_SELF_CALL`
+sees the same shape in `showDialog();` and in `public void showDialog() {`. 537 such edges over 29
+of the 155 row-backing classes, every one the name its own line declares — and the fix moved
+**two** attributions and no row's verdict at all. Three things generalise from it.
+
+- **Restate an over-wide rule at the scope it was argued at, don't drop it.** `_SELF_CALL`'s
+  comment argued its own looseness was safe because an extra edge *widens* an argument's reach,
+  and widening cannot hide a fork. That is sound, and it is an argument about a method **body**.
+  On a signature line the same looseness runs backwards: the spurious edge is unguarded, and an
+  unguarded edge is how a site a row cannot reach becomes a site charged to every row of its
+  class. Before trusting a *this error is in the safe direction* comment, ask what unit it is true
+  of and whether the code applies it to a smaller one.
+- **Prefer a predicate over a subtraction, and make the census the licence.** The fix skips the
+  whole signature line rather than removing the declared name from it, which is safe on grounds
+  Java gives — a signature cannot contain a call, and the pattern demands the line *end* in
+  `{` —
+  and the measurement that licenses it is that all 7477 signature lines in the tree hold no second
+  lowercase name. That same census is why the narrower fix is an **equivalent** mutant: a mutation
+  pass names it as a survivor and it survives because the language says so. A survivor a
+  measurement explains is a note, not a gap. Name the residue in the same breath: a one-line body
+  (`void f() { g(); }`) is not a signature match, so it keeps its own name as an edge — 258 in the
+  tree, 62 calling out, none of them reaching a site.
+- **Price the deeper fix before taking the shallow one, and record that you did.** The ticket
+  asked for three candidates and demanded the expensive one be priced first. Not collapsing a
+  name's overloads is 544 swallowed methods and 11 814 lines of excess span, and over the whole
+  table it lands on the *same* answer as skipping declarations — 459/103 either way, the same two
+  cells, `guard_at` identical at 800 in all four models. It is a real defect and it is not this
+  one, which is a sentence a fix can only earn by measuring.
+
+**And the finding that matters most is about the zero itself.** Two defects then reached
+`ij.plugin.Compiler.open` by different paths — the terminal `else` of an argument chain, and the
+overload collapse. Each removed alone moves nothing: `structural` 459, `arg` 103, the overlap
+unchanged. Both removed together move two attributions and empty the overlap of everything not
+genuinely called both ways. So the one-defect-per-commit discipline this file recommends elsewhere
+is right about **attribution** and cannot be used for **pricing**: measured singly, two masking
+defects each score zero, and a programme that discharges a defect on that basis discharges both.
+When a fix measures nothing, enumerate what still reaches the site path by path before calling it
+harmless. `CONTEXT.md`'s hundred-and-forty-fourth caution; `docs/wayfinder/the-macro-fork.md` §15
+is the working; [#225](https://github.com/aseeber/PyFiji/issues/225) owns the pair.
+
 ## Claims about this repository's own numbering
 
 **Before writing a numbered caution in `CONTEXT.md`, run

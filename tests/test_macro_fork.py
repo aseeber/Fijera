@@ -622,6 +622,163 @@ def test_setup_is_an_entry_point_only_for_a_plug_in_filter():
             "ij.plugin.Clipboard implements PlugIn, not PlugInFilter, so its setup() is a helper")
 
 
+def test_a_declaration_calls_nothing_and_a_one_line_body_still_calls():
+    """[#190](https://github.com/aseeber/PyFiji/issues/190)'s predicate, fired in both directions.
+
+    `_SELF_CALL` cannot tell a call from a declaration — in `showDialog();` and in
+    `public void showDialog() {` alike the name is preceded by a space rather than a dot. The
+    predicate that separates them is `_signature`, and the reason it is safe is a fact about Java
+    rather than a heuristic: a method signature cannot contain a call, and `_signature` demands the
+    line *end* in `{` and hold no `;`.
+
+    The third case is the residue and it is asserted rather than described: a one-line body is not
+    a `_signature` match, so it keeps both of its edges — the real call, and its own name read as
+    a call to itself. `tools/mechanism_reach.py` counts 258 such declarations in the tree with 62
+    calling out, and none of them reaches a fork site.
+    """
+    assert mfk._self_calls("        showDialog();") == {"showDialog"}
+    assert mfk._self_calls("    public void showDialog() {") == set()
+    assert mfk._self_calls("    void showDialog(ImagePlus imp, String cmd) {") == set()
+    # the residue: `f` is the declaration and `g` the call, and only the second is a real edge
+    assert mfk._self_calls("    void f() { g(); }") == {"f", "g"}
+    # a dotted call is somebody else's method and was never in scope
+    assert mfk._self_calls("        ed.open(dir, name);") == set()
+
+
+def test_every_declaration_edge_in_the_tree_is_the_line_s_own_name():
+    """The shape claim behind `_self_calls`: 537 edges over 29 classes, all one mistake.
+
+    The fix is one predicate rather than a list of exceptions **because the defect has exactly one
+    shape** — and that is a measurement, not a reading. Over the 155 row-backing classes every
+    self-call found on a signature line is the name that line declares; not one is some other
+    method's name appearing in a parameter list or a `throws` clause. Were the split otherwise,
+    skipping the whole line would be dropping real edges to catch spurious ones.
+
+    The same census over the **whole** tree is what makes a narrower fix — drop only the declared
+    name and keep the rest of the line — an *equivalent* mutant rather than a weaker one: 7477
+    signature lines, none holding a second lowercase name. A mutation pass names it as a survivor,
+    and it survives because Java says so, so it is recorded here instead of chased.
+    """
+    if not mfk.TREE.exists():
+        pytest.skip("no ij1 source tree; see docs/agents/measuring.md §2")
+    klasses = sorted({r["klass"] for r in mfk._read_tsv(mfk.EFFECTS) if r["klass"] != "-"})
+    edges = 0
+    classes = set()
+    foreign = []
+    for klass in klasses:
+        path = mfk.TREE / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        names = set(mfk._methods(lines))
+        for owner, (lo, hi) in mfk._methods(lines).items():
+            for k in range(lo, min(hi, len(lines))):
+                found = mfk._signature(lines[k])
+                if not found:
+                    continue
+                spurious = ({m.group("name") for m in mfk._SELF_CALL.finditer(lines[k])}
+                            & names) - {owner}
+                edges += len(spurious)
+                if spurious:
+                    classes.add(klass)
+                foreign += [(klass, k + 1, n) for n in spurious if n != found.group("name")]
+    assert not foreign, f"a signature line holds a name it does not declare: {foreign[:5]}"
+    everywhere = [(path.name, k + 1, sorted(other))
+                  for path in mfk.TREE.rglob("*.java")
+                  for k, line in enumerate(
+                      path.read_text(encoding="utf-8", errors="replace").splitlines())
+                  for found in [mfk._signature(line)] if found
+                  for other in [{m.group("name") for m in mfk._SELF_CALL.finditer(line)}
+                                - {found.group("name")}] if other]
+    assert not everywhere, (
+        f"a signature line outside the row-backing classes holds a second name, so dropping only "
+        f"the declared one is no longer equivalent: {everywhere[:5]}")
+    # And the closures those edges used to widen, so `_methods`' own price comparison has a
+    # baseline that cannot drift: 862 before the fix, 812 after, over the same 155 classes. The
+    # two counterfactuals it quotes beside this -- 803 per signature, 802 with both -- are prose
+    # until #225 derives them, and they are prose about a fix this commit did not make.
+    reachable = sum(len(mfk.reach(
+        (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).read_text(
+            encoding="utf-8", errors="replace").splitlines()).structural)
+        for k in klasses
+        if (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).exists())
+    assert reachable == 812, (
+        f"summed |structural| is {reachable}, and `_methods`' docstring prices the overload "
+        f"collapse against 812. Re-read that paragraph before repinning it")
+    assert (edges, len(classes)) == (537, 29), (
+        f"the declaration-edge census moved: {edges} edges over {len(classes)} classes. "
+        f"It is not a ratchet on the fix -- `_self_calls` already removes all of them -- but on "
+        f"the claim that the defect has one shape, which is why the fix is one predicate")
+
+
+def test_the_pair_that_discriminates_the_declaration_edge():
+    """`Compiler` loses the edge and `Concatenator` keeps it, both against the real tree.
+
+    A suppression that removed every edge would pass any one-sided test, so the pair is the whole
+    assertion. `ij.plugin.Compiler` declares `run(String arg)` at `:31` and `run()` at `:318`, so
+    `_methods` unions them into `:31-322` and `public void showDialog() {` at `:268` falls inside
+    it — a declaration read as an unguarded call, which put a site gated by `equals:options` back
+    into the structural set. `ij.plugin.Concatenator` calls `showDialog()` for real and unguarded
+    at `:46`, so it must keep exactly what `Compiler` loses.
+    """
+    if not mfk.TREE.exists():
+        pytest.skip("no ij1 source tree; see docs/agents/measuring.md §2")
+    compiler = (mfk.TREE / "plugin" / "Compiler.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    _per_arg, structural = mfk.arg_reach(compiler)
+    assert "showDialog" not in structural, (
+        "Compiler.showDialog is reached only under equals:options")
+    assert {"edit", "accept"}.isdisjoint(structural), (
+        "the same union span holds two more declarations, and they go with it")
+    assert mfk.reach(compiler).per_arg["equals:options"] >= {"showDialog"}, (
+        "the site does not vanish -- it moves to the argument that reaches it")
+
+    concat = (mfk.TREE / "plugin" / "Concatenator.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    assert "showDialog" in mfk.arg_reach(concat)[1], (
+        "Concatenator.run(String) calls showDialog() unguarded at :46, so it is genuinely "
+        "structural and a fix that took this too would be narrowing, which hides a fork")
+
+
+def test_the_two_remaining_overlap_entries_mask_each_other():
+    """Why `OVERLAP` is 2 and not 0, and why the two causes cannot be measured one at a time.
+
+    `structural_overlap` names `ij.plugin.filter.Printer.print`, which is genuinely called both
+    ways, and `ij.plugin.Compiler.open`, which is not. `open` survives on **two** unguarded paths
+    and each is a different open defect: the terminal `else` of an argument chain, which no guard
+    expresses (`run:36` falls through to `compileAndRun`, which calls `open` at `:52`), and the
+    overload collapse, which puts `edit()`'s body — and its own call to `open` at `:45` — inside
+    `run`'s union span. Planted here rather than measured, because the point is the *shape*: with
+    either path alone the answer is still `structural`, so a programme that removes one defect per
+    commit measures zero for both and could rule each harmless.
+    """
+    helper = ["void helper() {", "    new OpenDialog(msg, dir, name);", "}"]
+    chain = ["public void run(String arg) {",
+             "    if (arg.equals(\"edit\"))",
+             "        edit();",
+             "    else",
+             "        helper();",
+             "}"]
+    swallowed = ["void edit() {", "    helper();", "}"]
+    tail = ["public void run() {", "    helper();", "}"]
+
+    both = chain + swallowed + helper + tail
+    assert "helper" in mfk.arg_reach(both)[1], "today's answer, and it is wrong"
+    # the collapse alone: no terminal else, but `edit()` still sits inside `run`'s union span
+    guarded_chain = ["public void run(String arg) {",
+                     "    if (arg.equals(\"edit\"))",
+                     "        edit();",
+                     "}"]
+    assert "helper" in mfk.arg_reach(guarded_chain + swallowed + helper + tail)[1], (
+        "removing the else leaves the collapse, and the collapse alone still says structural")
+    # the else alone: one `run`, so no union span, and `edit` is out of reach of the free set
+    assert "helper" in mfk.arg_reach(chain + swallowed + helper)[1], (
+        "removing the collapse leaves the else, and the else alone still says structural")
+    # neither
+    assert "helper" not in mfk.arg_reach(guarded_chain + swallowed + helper)[1], (
+        "with both gone the helper is reached only under equals:edit, which is the true answer")
+
+
 def test_the_signature_gate_agrees_with_the_interface_over_the_whole_tree():
     """The proxy stays checked: `implements ExtendedPlugInFilter` and the signature must agree.
 
@@ -1073,6 +1230,12 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
     charged to one, which is a table that says less and means it. And 504/94 until #179 read the
     guard at a site's **line**: 35 more attributions gone and 8 reclassified `structural` to `arg`,
     which is the movement two rows' worth of verdict change would otherwise have hidden.
+
+    461/102 until [#190](https://github.com/aseeber/PyFiji/issues/190) stopped reading a method
+    **declaration** as a call to itself. Two attributions, one class, and **no row changed
+    verdict** — so this assertion is the only one in the repo that saw the fix, which is what the
+    docstring above means by *counted rather than implied*. The other 535 of the 537 spurious
+    edges changed nothing at all, because a spurious edge only shows where it lands on a site.
     """
     rows = mfk.load()
     basis = collections.Counter()
@@ -1082,7 +1245,7 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
                 basis[part.split(":", 1)[0]] += 1
     assert set(basis) <= set(mfk.BASES)
     assert dict(basis) == mfk.BASIS_COUNTS == {
-        "structural": 461, "arg": 102, "class-level": 28, "via": 125}, (
+        "structural": 459, "arg": 103, "class-level": 28, "via": 125}, (
         "a zero in `arg` is how the first draft's closure bug stayed invisible, and 585/81 is "
         "what a dispatch gate hardcoded to the name `arg` produced")
     # `via` is the one basis #164 could not touch, and that is the assertion: a hand-off's own

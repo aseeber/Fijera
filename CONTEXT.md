@@ -4989,3 +4989,26 @@ preferences — the effect harness's `restorePrefs` puts the whole map back befo
 session-scoped one has **no restorer at all**, precisely because it has no file to be restored from.
 So the property that makes a setting look harmless is the property that makes it outlive the row
 that wrote it. Read *"session-scoped"* as *"nothing will reset this"* and ask who writes it.
+
+**One hundred and forty-fourth: a zero from a one-defect-at-a-time measurement is not evidence
+that the defect is harmless — two defects reaching the same place by different paths each measure
+zero.** [#190](https://github.com/aseeber/PyFiji/issues/190), and the rule it dents is one this
+repository leans on hard. #163, #185 and #190 each refused to bundle a second fix into a commit,
+because a moved cell has to be attributable to one cause; #189 refused to let a needed reset ride
+#209's drive for the same reason. That discipline is right and it stays. What #190 found is that
+its *converse* does not hold.
+
+`tools/macro_fork.py` charged `ij.plugin.Compiler.open`'s `open-dialog` site to every row of the
+class. Two separate defects put it there: the terminal `else` of an argument dispatch chain, which
+is guarded by the negation of the literals above it and no guard in that file can spell a negation,
+and the collapse of a name's overloads onto one span, which walks `edit()`'s body as if it were
+`run`'s. Measured one at a time, **each moves nothing at all** — `structural` 459, `arg` 103, the
+overlap unchanged, for either fix alone. Together they move two attributions and leave the overlap
+holding only the entry that is genuinely called both ways. A programme that prices a defect by what
+removing it moves would have ruled each of these two harmless, in turn, on a correct measurement.
+
+So the reading to distrust is a *zero*, not a number. When a fix measures nothing, that is a
+question — is anything else reaching the same site? — and not a discharge. The cheap check
+is the one that found this: name what the site is reached **by**, path by path, rather than
+asking what the table does when one path goes away. `docs/wayfinder/the-macro-fork.md` §15,
+[#225](https://github.com/aseeber/PyFiji/issues/225).

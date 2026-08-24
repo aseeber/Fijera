@@ -323,7 +323,7 @@ VERDICTS = (
 )
 
 #: SHA-256 of the committed asset, so `--check` is offline. Regenerate with `--write`.
-DIGEST = "91f39e50f80005c55c7b0857605dbbf69cead5a5a8d7f06430dc82c951bab50d"
+DIGEST = "98f005f16f80df482cd406013de83be972f3c05a3197451a16ec2115a802b0ab"
 
 #: The site counts this tree produced, per family. Pinned so a re-fetched or bumped ij1 tree
 #: that has grown a caller fails loudly instead of widening the table in silence — which is
@@ -344,27 +344,38 @@ SITE_COUNTS = {
 #: **504/94 until #179 read the guard at a site's LINE rather than at its method.** 35
 #: attributions went away and 8 more changed basis to `arg`, over six classes, and only two rows
 #: changed verdict — which is the whole reason this dict is here and not derived from `VERDICTS`.
-BASIS_COUNTS = {"structural": 461, "arg": 102, "class-level": 28, "via": 125}
+#: **461/102 until #190 stopped reading a declaration as a call** (`_self_calls`). Two
+#: attributions went away over one class and **no row changed verdict**, so this dict is the only
+#: ratchet in the repo that saw the fix at all: `Compiler...`'s `checkbox@showDialog:273` went
+#: from `structural` to `arg`, which is the same site on stronger evidence, and `Edit...` lost it
+#: outright, which is the site it never reached. 537 edges went with them and 535 changed nothing,
+#: because a spurious edge only shows up where it lands on a fork site.
+BASIS_COUNTS = {"structural": 459, "arg": 103, "class-level": 28, "via": 125}
 
 #: Where a site's method is reached both unconditionally and under a guard, pinned. See
 #: `structural_overlap()`. It was **94 attributions over 24 sites in 9 classes** before #164 fixed
-#: the structural seed, 24 over 12 in 5 before #179 read guards per statement, and it is now
-#: three sites — small enough to name, which is the point: every one is explained.
+#: the structural seed, 24 over 12 in 5 before #179 read guards per statement, three sites before
+#: #190 stopped reading a declaration as a call, and it is now **two** — small enough to name,
+#: which is the point: every one is explained, and each remaining one is a *different* open
+#: defect rather than this one's residue.
 #:
 #: * `ij.plugin.filter.Printer.print` is genuinely called both ways — unguarded from
 #:   `run(ImageProcessor)` (`:31`), which is the framework's own signature, and again from
 #:   `setup`'s `equals:setup` branch (`:65`). `structural` is the true answer and the per-arg
 #:   entry is redundant rather than wrong.
-#: * `ij.plugin.Compiler.open` and `.showDialog` are
-#:   [#190](https://github.com/aseeber/PyFiji/issues/190): its `run(String arg)` and `run()`
-#:   overloads collapse into one span covering `:31-322`, and
-#:   inside it the line `public void showDialog() {` matches `_SELF_CALL` — a **declaration** read
-#:   as an unguarded call. Measured there at 537 such edges over 29 classes, moving 2 rows.
+#: * `ij.plugin.Compiler.open` is **the `else` of an argument dispatch chain**, and it is
+#:   [#225](https://github.com/aseeber/PyFiji/issues/225) rather than
+#:   [#190](https://github.com/aseeber/PyFiji/issues/190). `run(String arg)` tests `edit` and
+#:   `options` and then falls to a bare `else` that calls `compileAndRun(arg)` (`:40`), which
+#:   calls `open` (`:52`). No `arg.equals` gates either line, so both read as reached by every row
+#:   — while the branch is in truth guarded by the *negation* of the two literals above it.
+#:   `Compiler.showDialog`, which this comment used to name beside it, is gone: that one **was**
+#:   #190, and `_self_calls` removed it.
 #:
-#: `Concatenator`'s entry, which this comment used to name, is gone: its guard came from
+#: `Concatenator`'s entry, which this comment named before that, is gone too: its guard came from
 #: `macro = !arg.equals("")`, a negated test on an assignment, and `_guard_tests` now reads
 #: neither shape as a branch condition.
-OVERLAP = {"attributions": 6, "sites": 3, "classes": 2}
+OVERLAP = {"attributions": 4, "sites": 2, "classes": 2}
 
 #: What the guard reader read and what it refused, over the row-backing classes, pinned. See
 #: `guard_shapes()`. Every decision `_guard_tests` documents is a decision about a shape, and this
@@ -432,6 +443,17 @@ _HANDOFF = re.compile(
 #: `dispatch_names`, and spliced in by `_arg_test`. Hardcoding it as `arg` is what #157 was filed
 #: on: `ij.plugin.Commands` is `run(String cmd)` (`Commands.java:17`), so the class read as
 #: having no gate at all and all eight of its methods as reached by all ten of its rows.
+#:
+#: **Nor is the *context*, and [#190](https://github.com/aseeber/PyFiji/issues/190) asked whether it
+#: has to be — the answer is that #179 already made it so, and the counts are `GUARD_SHAPES`.**
+#: #190 raised `macro = !arg.equals("")` (`Concatenator:44`) as a spurious guard, on the ground
+#: that a spurious guard *narrows*. It is not one any more: `_guard_tests` refuses four line
+#: shapes that are not branch conditions, and the census says how often — **4** negated, **8**
+#: on an assignment's right-hand side, **1** passed as an argument and **1** in a comment, 14
+#: lines over the row-backing classes. This pattern stays context-free deliberately, because the
+#: accept rule lives in `_is_condition` as an **allowlist**: an unread shape then reads as *no
+#: guard* and widens, which is the direction that cannot hide a fork. Deciding it here would
+#: make it a denylist.
 _ARG_TEST_TAIL = (r'\s*\.\s*(?P<kind>equals|equalsIgnoreCase|startsWith|contains)'
                   r'\s*\(\s*"(?P<lit>[^"]*)"')
 
@@ -601,10 +623,39 @@ def _is_condition(line: str, at: int) -> bool:
 _ALTERNATIVE = "||"
 
 #: A call to a method of *this* class: a bare name followed by `(`, not preceded by a `.`.
-#: Deliberately loose — an over-wide edge makes an arg's reach larger, which widens the
-#: `one arm of two` bucket rather than shrinking it, so the error is in the direction that
-#: does not let a fork hide. `--sites` prints the reach so the looseness is inspectable.
+#: Deliberately loose **inside a method body** — an over-wide edge there makes an arg's reach
+#: larger, which widens the `one arm of two` bucket rather than shrinking it, so the error is in
+#: the direction that does not let a fork hide. `--sites` prints the reach so the looseness is
+#: inspectable.
+#:
+#: That argument is about a *body* and it was written as if it were about a line, which is
+#: [#190](https://github.com/aseeber/PyFiji/issues/190): applied to a **declaration** the same
+#: looseness narrows, because an edge out of `void showDialog() {` reads as a call from whatever
+#: span the line falls in, and a spurious *unguarded* edge is what puts a gated site back in the
+#: structural set. So the rule is restated rather than dropped, and `_self_calls` is where the
+#: restatement lives.
 _SELF_CALL = re.compile(r"(?<![\w.])(?P<name>[a-z]\w*)\s*\(")
+
+
+def _self_calls(line: str) -> set[str]:
+    """The methods of this class `line` calls, with a **declaration** calling nothing.
+
+    `_SELF_CALL` cannot tell `showDialog();` from `public void showDialog() {`: in both the name
+    is preceded by a space rather than a dot. Over the 155 row-backing classes that misreading
+    is **537 edges in 29 classes, every one of them a declaration read as a call to itself** —
+    not one is some other name appearing on a signature line, which is what makes the shape a
+    single one and this predicate the whole of the fix.
+
+    Skipping the line is safe on its own terms and not a heuristic: a Java method signature
+    cannot contain a call, and `_signature` requires the line to *end* in `{` and hold no `;`,
+    so a one-line body (`void f() { g(); }`) is not matched here and keeps both of its edges.
+    That leaves the one-liner's own name still reading as a call to itself — the residue this
+    predicate does not clear, 258 such declarations in the tree of which 62 hold a call
+    (`tools/mechanism_reach.py`'s `ONE_LINERS`), and none of them reaches a fork site.
+    """
+    if _signature(line):
+        return set()
+    return {m.group("name") for m in _SELF_CALL.finditer(line)}
 
 #: What the framework calls unconditionally, keyed on the **signature** and not on the name. A
 #: site in one of these, or in a method reachable from one with no `arg` test in the way, is
@@ -706,6 +757,23 @@ def _methods(lines: list[str]) -> dict[str, tuple[int, int]]:
     errs towards a larger reach. A method whose signature wraps across lines is missed and its
     sites then attribute to the enclosing name, so `_enclosing` and this agree by construction:
     both anchor on `_SIGNATURE`.
+
+    **What the union costs is now measured rather than assumed**, because
+    [#190](https://github.com/aseeber/PyFiji/issues/190) was asked to price not doing it before
+    taking a cheaper fix. Over the 155 row-backing classes the unions swallow **544** whole methods
+    of some other name in **28** classes and gain **11 814** lines over their own bodies — and a
+    walk keyed on one span per *signature* instead lands on the identical table: `structural` 459,
+    `arg` 103, the same two rows moved, and `guard_at` identical at 800, because a guard closes on
+    brace depth before a union span leaves the method that set it. So the collapse is 59
+    method-memberships of extra reach against 50 for the declaration edge alone, and **not one of
+    the extra nine reaches a fork site**.
+
+    It is load-bearing in two places, both of them asserted rather than argued: `entry_methods`
+    relies on one matching overload making the whole name an entry point
+    (`ij.plugin.filter.ScaleDialog` declares `setup(String, ImagePlus)` and a helper `setup()`),
+    and `reach`'s one-writer-per-line note for `guard_at` is a fact about these unions overlapping.
+    Undoing it is [#225](https://github.com/aseeber/PyFiji/issues/225), where it is half of a pair
+    that cannot be measured one at a time.
     """
     spans: dict[str, tuple[int, int]] = {}
     for name, _, lo, hi in _method_spans(lines):
@@ -882,7 +950,7 @@ def reach(
             if test:
                 guard = _ALTERNATIVE.join(test)
                 guard_depth = depth
-            called = ({m.group("name") for m in _SELF_CALL.finditer(line)} & names) - {owner}
+            called = (_self_calls(line) & names) - {owner}
             calls[owner] |= called
             if called and owner in _GUARD_OWNERS:
                 (guarded[guard] if guard is not None else free).__ior__(called)

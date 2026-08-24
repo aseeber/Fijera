@@ -242,15 +242,21 @@ the same zero unexplained is what hid a bug in `arg_reach` for one draft.
 
 | basis | sites | what it means |
 | --- | --- | --- |
-| `structural` | 461 | in a method the framework calls, on a line no test on the argument gates |
-| `arg` | 102 | under a guard that admits this row's argument |
+| `structural` | 459 | in a method the framework calls, on a line no test on the argument gates |
+| `arg` | 103 | under a guard that admits this row's argument |
 | `class-level` | 28 | in the class, reachability unresolved |
 | `via` | 125 | behind one hop of `IJ.runPlugIn`/`run`/`doCommand` |
 
 Owned by `macro_fork.BASIS_COUNTS`, which `--check` asserts — 585/81 before #157, 575/82 before
-#164 and 504/94 before #179. `via` is the only one of the four that no ticket moved: a hand-off's
-own arg-gate is unresolved either way, so a fix to the entry set has to leave it exactly alone, and
-`test_the_unresolved_bound_is_counted_rather_than_implied` says so.
+#164, 504/94 before #179 and 461/102 before #190. `via` is the only one of the four that no ticket
+moved: a hand-off's own arg-gate is unresolved either way, so a fix to the entry set has to leave
+it exactly alone, and `test_the_unresolved_bound_is_counted_rather_than_implied` says so.
+
+**#190 is the only one of those four that moved no row's verdict at all**, so the verdict table
+above is unchanged by it and this basis table is the whole of its trace. That is not a small
+finding about a small fix: it is what the basis table is *for*. A census of rows cannot see a site
+whose evidence got stronger while its bucket stayed put, and 537 spurious edges came out of the
+walk to move exactly two attributions.
 
 `one arm of two` is claimed only on `structural`, `arg` or an observable witness. A `class-level` or
 `via` site is a **lead**, and a lead lands in `needs a reading`. That distinction is the difference
@@ -534,12 +540,13 @@ invariant cell proves a click outright rather than one arm of a choice.
 **Three rows did not move and each is a different answer.** `ij.plugin.Concatenator`'s `showDialog`
 stays structural and is **right** to: `run(String arg)` calls it unguarded at `:46`, and the
 `equals:` beside it comes from `macro = !arg.equals("")` — an assignment the guard pattern reads as
-a test. `ij.plugin.Compiler`'s two rows stay structural and are **wrong** to, for a second defect
+a test. `ij.plugin.Compiler`'s two rows stayed structural and were **wrong** to, for a second
+defect
 with its own ticket: its `run(String arg)` and `run()` overloads collapse into one span covering
 `:31-322`, and inside it the line `public void showDialog() {` matches `_SELF_CALL` — a
 **declaration** read as an unguarded call. Measured at 537 such edges over 29 classes, moving 2 rows,
 and confirmed by suppressing it: `Compiler`'s `showDialog` leaves the structural set,
-`Concatenator`'s does not.
+`Concatenator`'s does not. **Closed by #190** — the suppression is `_self_calls` and §15 has it.
 
 ### The residue is now a reading, because the asset cannot show it
 
@@ -550,15 +557,17 @@ why this was silent rather than wrong-looking, and it is why `structural_overlap
 and is printed beside the basis counts:
 
 ```
-reached both ways: 6 attributions over 3 sites in 2 classes
-             {'macro-running': 2, 'checkbox': 2, 'open-dialog': 2}
+reached both ways: 4 attributions over 2 sites in 2 classes {'macro-running': 2, 'open-dialog': 2}
 ```
 
-94 over 24 in 9 before #164's fix, 24 over 12 in 5 after it, and **three sites after #179** — small
-enough that every one is named in `OVERLAP`'s own comment, which is the point of shrinking it. This
-line reads `reached both ways` rather than `the residue` since #179, because that is now all it is:
-`ij.plugin.filter.Printer.print` is genuinely called both unguarded from `run(ImageProcessor)` and
-from `setup`'s `equals:setup` branch, and the other two are #190's declaration-as-self-call. This
+94 over 24 in 9 before #164's fix, 24 over 12 in 5 after it, three sites after #179 and **two
+after
+#190** — small enough that every one is named in `OVERLAP`'s own comment, which is the point of
+shrinking it. This line reads `reached both ways` rather than `the residue` since #179, because
+that is now all it is: `ij.plugin.filter.Printer.print` is genuinely called both unguarded from
+`run(ImageProcessor)` and from `setup`'s `equals:setup` branch, and `ij.plugin.Compiler.open` is a
+*pair* of open defects that mask each other ([#225](https://github.com/aseeber/PyFiji/issues/225),
+§15). The `checkbox` attribution that used to sit beside them was #190's and is gone. This
 replaces a
 figure quoted from #157 — *36 attributions over 7 sites in 5 classes, four of them setup-dialog*.
 Four readings of that sentence were tried against the pre-fix table and none reproduces it, the
@@ -593,7 +602,8 @@ hundred-and-tenth caution is the general form.
   and empty. Its unconditional path is the **constructor**, and `_SIGNATURE` cannot match one — a
   constructor has no return type. So the row moved from a claim to an admission (`one arm of two` to
   `needs a reading`), which is the safe direction and not an answer.
-* **The declaration-as-self-call edge**, above: 537 edges, 29 classes, 2 rows.
+* **The declaration-as-self-call edge**, above: 537 edges, 29 classes, 2 rows. Closed by
+  #190; §15 records what it moved and what it did not.
 
 ## 13. A site's line, not its method (#179)
 
@@ -715,9 +725,10 @@ gates statements this file still reads as reached by the whole method. That is t
 fixed, one level further in, and it is a *reading* rather than a defect with a row behind it: no
 committed cell is known to move.
 
-Also unchanged, and both still open: a hand-off's own arg-gate (`via`, 125 sites, #142), and the
-declaration-as-self-call edge ([#190](https://github.com/aseeber/PyFiji/issues/190)), which is two
-of the three sites in the `reached both ways` residue.
+Also unchanged: a hand-off's own arg-gate (`via`, 125 sites, #142), still open. The
+declaration-as-self-call edge ([#190](https://github.com/aseeber/PyFiji/issues/190)) was the
+second item here and is closed — §15 — and what it left behind is one site reached by two
+*other* defects that each measure zero alone ([#225](https://github.com/aseeber/PyFiji/issues/225)).
 
 ## 14. The fork is not row-local, and one unticked box moved another row's cell (#189)
 
@@ -751,3 +762,134 @@ population is small and counted — 113 checkbox writes to a static, 85 of them 
 the target already defaults to false, 28 that change something, 13 that outlive their row — and the
 exposure was measured at one cell over a 292-row window. But "one arm of two" understates the fork
 for those 13, and this section is the correction.
+
+## 15. A declaration is not a call, and two defects that mask each other (#190)
+
+[#190](https://github.com/aseeber/PyFiji/issues/190). `_SELF_CALL` is
+`(?<![\w.])(?P<name>[a-z]\w*)\s*\(` and cannot tell `showDialog();` from `public void showDialog()
+{` — in both the name is preceded by a space rather than a dot. Where that line falls inside some
+*other* method's span, the declaration reads as an unguarded call from that method, and an
+unguarded edge is what puts a gated site back into the structural set. That is the one direction
+the looseness was argued to be safe in.
+
+### The looseness rule was about a body and was written as if it were about a line
+
+`_SELF_CALL`'s own comment made the case for being over-wide: an extra edge makes an argument's
+reach *larger*, which widens `one arm of two` rather than shrinking it, so the error cannot hide a
+fork. **That argument is sound and it is about a method body.** Applied to a signature line the
+same looseness runs backwards: the spurious edge is `free` rather than `guarded`, and a `free`
+edge is how a site the row cannot reach becomes a site charged to every row of the class. The rule
+is restated rather than dropped, and `_self_calls` is where the restatement lives.
+
+### The defect has exactly one shape, and that is why the fix is one predicate
+
+| | |
+| --- | --- |
+| declaration edges over the 155 row-backing classes | **537** in **29** classes |
+| of those, the name the line itself declares | **537** |
+| signature lines in the whole tree | 7477 |
+| holding a second lowercase name | **0** |
+
+Every one is a declaration read as a call *to itself*. Not one is another method's name arriving
+in a parameter list or a `throws` clause, in the row-backing classes or anywhere else in ij1. So
+the predicate can skip the whole line instead of subtracting a name, and skipping is safe on
+grounds Java gives rather than on a count: a method signature cannot contain a call, and
+`_signature` requires the line to *end* in `{` and hold no `;`.
+
+The 7477/0 row does more than confirm the 537. A narrower fix — drop only the declared name, keep
+the rest of the line — is behaviourally identical over the whole tree, so a mutation pass names it
+as a survivor. It survives because the language says so, which is why it is recorded as an
+equivalent mutant rather than chased.
+
+**The residue this does not clear, named because it is not zero.** A method whose whole body is on
+its signature line is not a `_signature` match at all (that pattern needs the line to *end* in
+`{`), so `void f() { g(); }` keeps both edges — `g`, which is real, and `f`, which is the same
+mistake one line smaller. `tools/mechanism_reach.py` counts 258 such declarations in the tree, 62
+of them calling out, and `macro_fork` has no span for any of them, so none reaches a fork site.
+
+### What it moved, which is two cells and no row
+
+| | before | after |
+| --- | --- | --- |
+| `structural` attributions | 461 | **459** |
+| `arg` attributions | 102 | **103** |
+| `OVERLAP` | 6 over 3 sites | **4 over 2 sites** |
+| rows changing verdict | — | **0** |
+
+Both cells are `ij.plugin.Compiler`, whose `run(String arg)` at `:31` and `run()` at `:318`
+collapse into one span covering `:31-322`, with `public void showDialog() {` at `:268` inside it:
+
+* `Compiler...` (`arg=options`) had `structural:checkbox@Compiler.showDialog:273` and now has
+  `arg:checkbox@…` — **the same site on stronger evidence**, because `equals:options` is what
+  reaches it.
+* `Edit...` (`arg=edit`) **loses the site outright**. It never reached `showDialog`.
+
+`ij.plugin.Concatenator` is the control and it must not move: its `run(String arg)` calls
+`showDialog()` unguarded at `:46`, so `showDialog` is genuinely structural there. A suppression
+that took both would be narrowing, and narrowing is the direction that hides a fork.
+`test_the_pair_that_discriminates_the_declaration_edge` is the pair, against the real tree.
+
+**537 edges came out of the walk and 535 changed nothing**, because a spurious edge only shows
+where it lands on a fork site. `BASIS_COUNTS` is the only ratchet in the repo that saw this fix at
+all — `VERDICT_ROWS`, `SITE_COUNTS` and `GUARD_SHAPES` are all unmoved — which is the case for
+counting attributions and not just rows, made once more by a ticket that could not have been seen
+any other way.
+
+### Not collapsing overloads is a real defect and it is not this one
+
+The ticket asked whether the fix is to skip signature lines, to stop collapsing overloads, or
+both, and told the answer to price the second first. Priced:
+
+| model | `structural` | `arg` | `class-level` | rows moved |
+| --- | --- | --- | --- | --- |
+| as committed before #190 | 461 | 102 | 28 | — |
+| skip signature lines | **459** | **103** | 28 | 2 |
+| one span per signature, collapse kept out | **459** | **103** | 28 | 2 |
+| both | **459** | **103** | 28 | 2 |
+
+**All three land on the same table.** They differ only in the size of the closures underneath it:
+summed over the 155 classes, `|structural|` is 862 as committed, 812 skipping declarations, 803
+per signature and 802 with both — so not collapsing removes 59 method-memberships where skipping
+declarations removes 50, and **not one of the extra nine reaches a fork site**. `guard_at` is
+identical at 800 in all four, which is worth saying plainly: the collapse does not corrupt the
+statement-level answer, because a guard closes on brace depth before the union span leaves the
+method that set it. #179's mechanism is what protects #190's.
+
+So the collapse stays, for now, and the reason is that it is 544 swallowed methods and 11 814
+lines of extra span with no measured consequence — a fix wanting its own reading, not a drive-by.
+It has one, and it is [#225](https://github.com/aseeber/PyFiji/issues/225), for a reason that is
+more interesting than the collapse.
+
+### Two defects that mask each other, and what that does to one-defect-per-commit
+
+`OVERLAP` is two entries after this. `ij.plugin.filter.Printer.print` is genuinely called both
+ways and is right. `ij.plugin.Compiler.open` is not, and it survives on **two** unguarded paths at
+once:
+
+* the **terminal `else`** of the argument chain — `run:36` falls through to `compileAndRun`, which
+  calls `open` at `:52`, and the branch is guarded by the negation of `edit` and `options`, which
+  no guard in this file can spell;
+* the **collapse** — `edit()`'s body sits inside `run`'s union span, and it calls `open` at `:45`.
+
+| model | `structural` | `arg` | `OVERLAP` |
+| --- | --- | --- | --- |
+| as committed | 459 | 103 | 4 / 2 sites |
+| no collapse | 459 | 103 | 4 / 2 |
+| no terminal-`else` edge | 459 | 103 | 4 / 2 |
+| **both** | **457** | **104** | **2 / 1 site** |
+
+**Each alone measures exactly zero.** That is not a fact about `Compiler`; it is a hole in the
+discipline #163, #185 and #190 all rest on. Removing one defect per commit is right because it
+keeps a moved cell attributable to one cause — but where two defects reach the same site by
+different paths, measuring them one at a time returns zero for both, and a programme that prices a
+defect by what removing it moves would rule each of them harmless in turn. **A zero from a
+one-at-a-time measurement is not evidence that a defect is harmless.** `CONTEXT.md`'s
+hundred-and-forty-fourth caution, and #225 owns the pair.
+
+The probe that found this over-counted first, and the correction belongs here. Letting an `else`
+inherit the literals of any argument test above it in the method gave 11 edges over 10 classes and
+moved 20 attributions — 19 of them `ij.plugin.filter.ImageMath`'s `else` at `:464`, which attaches
+to `if (gd!=null && gd.wasCanceled())` and has nothing to do with the argument. Requiring the
+`else` to attach to the arg-test `if` gives **9 regions, 6 calling out, over 6 classes**. The
+first reading was mine and it was wrong in the direction that flatters the finding, which is the
+reading to distrust.
