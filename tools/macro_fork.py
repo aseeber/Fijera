@@ -389,6 +389,41 @@ GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assi
                 "dropped_argument": 1, "dropped_comment": 1, "two_tests_and": 2,
                 "outside_owner": 23}
 
+#: The row-backing classes the framework reaches with **no entry method at all**, pinned. See
+#: `no_entry_classes()`. Made visible by [#164](https://github.com/aseeber/PyFiji/issues/164),
+#: which turned the entry test from a name match into a signature match, and ruled by
+#: [#191](https://github.com/aseeber/PyFiji/issues/191). Every one is an `ij.plugin.frame` class
+#: whose `run(String arg)` is inherited and empty, so its unconditional path is the
+#: **constructor** — and `supers` is **2** rather than 1, which is the figure a derived reading
+#: earns: nine of the twelve extend `PlugInFrame` and three extend `PlugInDialog`, and #191's own
+#: ticket named only the first. A thirteenth class, or a superclass whose inherited `run` stops
+#: being empty, is a finding rather than a silent widening.
+NO_ENTRY = {"classes": 12, "rows": 12, "supers": 2, "with_a_site": 4}
+
+#: What making the constructor a framework entry point **would** move, pinned. See
+#: `ctor_seed_price()`. This is the price of the road
+#: [#191](https://github.com/aseeber/PyFiji/issues/191) did not take, and it is pinned rather
+#: than written down because a decision not to change something is only as durable as the reason
+#: for it — `CONTEXT.md`'s hundred-and-forty-fifth caution.
+#:
+#: The constructor **is** the framework's unconditional call for those twelve, so seeding the
+#: structural closure there would be right if the closure were sound. It is not: the whole price
+#: falls on one row, `ROI Manager...`, whose 14 `class-level` attributions would become
+#: `structural` claims — `delete`, `open`, `saveOne`, `saveMultiple`, `multiMeasure`,
+#: `multiCrop`, `removePositions` and `scale`, every one of them a button handler that a click on
+#: the menu row does not run. The tool would read as *more* resolved (`class-level` 28 to 14) and
+#: be less correct, which is the one direction this table exists to refuse.
+#:
+#: **The cause is one edge and it is measured**: `RoiManager.runCommand(String cmd)` is a second
+#: dispatcher with `run(String arg)`'s exact shape, `setOverlay:2913` calls it with the literal
+#: `"show all"`, and `_GUARD_OWNERS` does not hold it — so every branch's helper is a free edge.
+#: Cutting `runCommand`'s edges alone takes the constructor's reach from 8 fork-site methods to
+#: **0**; undoing the overload collapse alone takes it to 6, and the inherited-name collision at
+#: `showWindow:132` (`add("Center", scrollPane)` is `Container.add`, not this class's `add`) takes
+#: it to 8 — that is, moves nothing. So when this pin reaches zero the seed is takeable, and until
+#: then it is not: [#226](https://github.com/aseeber/PyFiji/issues/226).
+CTOR_SEED_PRICE = {"attributions": 14, "rows": 1, "classes": 1}
+
 COLUMNS = (
     "label", "paths", "klass", "arg", "outcome", "tier",
     "families", "sites", "reference_arm", "click_arm", "stack1", "dlg", "wrote", "verdict",
@@ -408,6 +443,16 @@ COLUMNS = (
 #: exponentially: the first draft of this tool did not finish in two minutes. `_signature`
 #: pre-filters on the cheap facts (ends in `{`, contains `(`), which is what keeps the scan
 #: linear.
+#:
+#: **It already matches a constructor, which is the opposite of what
+#: [#191](https://github.com/aseeber/PyFiji/issues/191)'s ticket assumed.** The modifier group is
+#: optional, so `public RoiManager() {` is read with `public` as the return type and `RoiManager`
+#: as the name: **309** of this tree's constructors are spans, in 138 of its 352 files and 32 of
+#: them in 20 row-backing classes. What a constructor is *not* is an **entry point**, and that is
+#: `entry_methods` below — a different decision, taken separately, and the one #191 actually
+#: turned on. Only a constructor with no access modifier is invisible here, because then there is
+#: no word in front of the name for the return type to eat: 17 occurrences in 12 files, none of
+#: them in the twelve classes `no_entry_classes` names.
 _SIGNATURE = re.compile(
     r"^\s*(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?(?:synchronized\s+)?"
     r"(?:[\w<>\[\].,]+ )+(?P<name>\w+)\s*\((?P<args>[^)]*)\)\s*(?:throws [\w, ]+)?\{\s*$"
@@ -716,6 +761,10 @@ def _enclosing(lines: list[str], index: int) -> tuple[str, int]:
     inner class and right for all 24 `setup-dialog` sites — checked by eye against the list
     `--sites` prints. The name is used only to report *which* method holds a site; no verdict
     is computed from it, so a miss shows up as a `?` in a column rather than as a wrong arm.
+
+    A **constructor** is one of the names this can return, since `_SIGNATURE` matches one — which
+    is worth saying because #191 expected the opposite. No site in this tree is in one (0 of the
+    committed asset's `sites` cells name `Class.Class`), so the column has never shown it.
     """
     for j in range(index, -1, -1):
         m = _signature(lines[j])
@@ -820,6 +869,15 @@ def entry_methods(lines: list[str]) -> frozenset[str]:
     opposite case is measured and handled by construction: `ij.plugin.frame.ContrastAdjuster`
     declares `setup()` and `setup(ImagePlus)`, *neither* the framework's, so `setup` is not an
     entry point there at all.
+
+    **The constructor is deliberately not in this set, and #191 priced the alternative rather
+    than arguing it.** Twelve row-backing classes declare no entry method at all — see
+    `no_entry_classes` — and for those the framework's unconditional call *is* the constructor,
+    so this is the honest place to put it. Adding it moves `structural` 459 to 473 and
+    `class-level` 28 to 14, all of it on the one row `ROI Manager...`, and every one of the 14 is
+    false: they are button handlers reached through a second dispatcher the walk cannot see. The
+    figure is `ctor_seed_price()` and the reason is `CTOR_SEED_PRICE`, which is a pin so that the
+    day the reason expires the check fails instead of the comment going stale.
     """
     return frozenset(name for name, params, _, _ in _method_spans(lines)
                      if (name, _param_types(params)) in _FRAMEWORK_SIGNATURES)
@@ -1283,6 +1341,144 @@ def structural_overlap(tree: pathlib.Path = TREE) -> tuple[int, int, int, dict[s
     return attributions, len(keys), len(classes), dict(families)
 
 
+#: A class declaration naming a superclass, for the one question `no_entry_classes` asks of it:
+#: *whose empty `run` is this class inheriting?* Only the file's own top-level class is wanted, so
+#: the caller matches `name` against the file stem and an inner class never answers.
+_CLASS_DECL = re.compile(r"^\s*(?:public\s+|final\s+|abstract\s+)*class\s+(?P<name>\w+)"
+                         r"(?:\s*<[^>]*>)?\s+extends\s+(?P<super>[\w.]+)")
+
+
+def _superclass(lines: list[str], simple: str) -> str:
+    """The simple name of class `simple`'s declared superclass, or `""` where it declares none.
+
+    Keyed on the file's **own** top-level class and not on the first `extends` in the file: an
+    outer class that extends nothing would otherwise answer with an inner class's superclass. No
+    class in this tree does that, and #191's mutation pass named the check as a survivor for
+    exactly that reason — so it is a function with a planted case rather than a line in a loop.
+    """
+    for line in lines:
+        m = _CLASS_DECL.match(line)
+        if m and m.group("name") == simple:
+            return m.group("super").rsplit(".", 1)[-1]
+    return ""
+
+
+def _empty_body(lines: list[str], lo: int, hi: int) -> bool:
+    """Whether the method spanning `lo..hi` — 1-based, as `_method_spans` gives them — is `{}`.
+
+    The first line of a span is the signature and the last is the closing brace, so the body is
+    `lines[lo:hi - 1]`. Its own function because #191's mutation pass killed the off-by-one here
+    and **survived `return True`**: the reading needed a case where the answer is `False`, and no
+    superclass in this tree gives one, so the false case is planted.
+    """
+    return not any(line.strip() for line in lines[lo:hi - 1])
+
+
+def no_entry_classes(effects: pathlib.Path = EFFECTS,
+                     tree: pathlib.Path = TREE) -> dict[str, str]:
+    """Row-backing class -> the superclass it inherits an entry method from, for the classes that
+    declare none.
+
+    The query is one line — a class for which `entry_methods()` is empty — and it is
+    a **derived** reading rather than a list, which is the whole of what
+    [#191](https://github.com/aseeber/PyFiji/issues/191) asked for here: a thirteenth such class
+    arrives as a failing check instead of as a silent omission from a table.
+
+    The framework instantiates the class and calls `run(String)`; where the class declares no
+    entry method at all, that `run` is the superclass's and the class's unconditional path is its
+    **constructor**. So the superclass is the other half of the answer and is returned with it —
+    `empty_inherited_runs` is what then reads whether the inherited body is in fact empty, rather
+    than this file asserting that it is.
+    """
+    out: dict[str, str] = {}
+    for klass in sorted({r["klass"] for r in _read_tsv(effects) if r["klass"] != "-"}):
+        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            # unfired on this tree, and kept rather than deleted: `_NO_REACH`'s docstring models
+            # a row-backing class whose source file is absent, and `build` and
+            # `structural_overlap` both continue past one. A reading that raised where those two
+            # continue would crash `--check` instead of reporting. #191's mutation pass named
+            # this as a survivor and this comment is the reason, per
+            # `docs/agents/testing-instruments.md`.
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if entry_methods(lines):
+            continue
+        out[klass] = _superclass(lines, path.stem)
+    return out
+
+
+def empty_inherited_runs(effects: pathlib.Path = EFFECTS,
+                         tree: pathlib.Path = TREE) -> dict[str, tuple[int, bool]]:
+    """Superclass simple name -> `(the line its `run(String)` opens on, whether the body is empty)`.
+
+    One entry per superclass `no_entry_classes` names, `(0, False)` where the class declares no
+    `run(String)` at all. **A reading, because the claim it replaces was an assertion**: #191's
+    own body says *"`PlugInFrame.run(String arg)` is `{}`"*, and every one of the twelve rows'
+    verdicts rests on that being true — which `docs/agents/measuring.md` says to make the output
+    of something. It is true, at `PlugInFrame:27` and at `PlugInDialog:29`, and the reading is
+    what will notice if a bumped tree gives either one a body.
+    """
+    out: dict[str, tuple[int, bool]] = {}
+    for name in sorted(set(no_entry_classes(effects, tree).values())):
+        found = (0, False)
+        for path in sorted(tree.rglob(name + ".java")):
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            for method, params, lo, hi in _method_spans(lines):
+                if (method, _param_types(params)) != ("run", ("String",)):
+                    continue
+                found = (lo, _empty_body(lines, lo, hi))
+        out[name] = found
+    return out
+
+
+def ctor_seed_price(effects: pathlib.Path = EFFECTS,
+                    tree: pathlib.Path = TREE) -> dict[str, int]:
+    """`{attributions, rows, classes}` that would move if the **constructor** were an entry point.
+
+    A counterfactual, and it is here because #191 declined the change *on this number*. The seed
+    itself is one line — `entry_methods(lines) | {the class's own simple name}` — and the
+    constructor is genuinely the framework's unconditional call for the twelve classes
+    `no_entry_classes` names, so what makes the change wrong is not the seed but the closure out
+    of it. `CTOR_SEED_PRICE` records what that closure costs, `--check` holds it, and the day it
+    reaches zero the seed is takeable without an argument.
+
+    Only the class's own sites are counted. A `via:` attribution comes from the hand-off join and
+    not from any basis, so it cannot move; and a site whose basis is already `structural` cannot
+    gain from a second seed, which is why the whole price falls on classes that have none.
+    """
+    sites = scan_sites(tree)
+    by_class: dict[str, list[tuple[str, int, str]]] = collections.defaultdict(list)
+    for family, entries in sites.items():
+        for klass, line, method in entries:
+            by_class[klass].append((family, line, method))
+
+    now: dict[str, Reach] = {}
+    seeded: dict[str, Reach] = {}
+    for klass in by_class:
+        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            now[klass] = seeded[klass] = _NO_REACH
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        entries = entry_methods(lines)
+        now[klass] = reach(lines, entries)
+        seeded[klass] = reach(lines, entries | (frozenset({path.stem}) & set(_methods(lines))))
+
+    attributions = 0
+    rows: set[str] = set()
+    classes: set[str] = set()
+    for row in _read_tsv(effects):
+        klass, arg = row["klass"], row["arg"]
+        for family, line, method in by_class.get(klass, ()):
+            if _basis(arg, method, line, now[klass]) == _basis(arg, method, line, seeded[klass]):
+                continue
+            attributions += 1
+            rows.add(row["label"])
+            classes.add(klass)
+    return {"attributions": attributions, "rows": len(rows), "classes": len(classes)}
+
+
 def build(
     effects: pathlib.Path = EFFECTS, tree: pathlib.Path = TREE
 ) -> list[dict[str, str]]:
@@ -1742,6 +1938,33 @@ def check(argv_quiet: bool = False) -> int:
                 f"two bounds the asset cannot show, so it is checked here or nowhere; read what "
                 f"moved. Growing means a gated site went back to being structural for the whole "
                 f"class")
+        no_entry = no_entry_classes()
+        seen = {klass for entries in sites.values() for klass, _, _ in entries}
+        got = {"classes": len(no_entry),
+               "rows": sum(r["klass"] in no_entry for r in effects),
+               "supers": len(set(no_entry.values())),
+               "with_a_site": len(seen & set(no_entry))}
+        if got != NO_ENTRY:
+            findings.append(
+                f"row-backing classes with no framework entry method: {got}, NO_ENTRY pins "
+                f"{NO_ENTRY} — the framework's unconditional path for these is the constructor, "
+                f"and #191 ruled it out of the structural seed on a measured price. A new one "
+                f"needs that ruling read, not inherited")
+        for name, (at, empty) in sorted(empty_inherited_runs().items()):
+            if empty:
+                continue
+            where = f"at :{at}" if at else "nowhere in this tree"
+            findings.append(
+                f"{name}.run(String) is {where} and its body is not empty, so the classes that "
+                f"inherit it do have an unconditional path through it and every verdict resting "
+                f"on #191's reading is out of date")
+        price = ctor_seed_price()
+        if price != CTOR_SEED_PRICE:
+            findings.append(
+                f"seeding the closure at the constructor would now move {price}, "
+                f"CTOR_SEED_PRICE pins {CTOR_SEED_PRICE} — read what moved. Reaching zero is the "
+                f"signal that the seed is takeable (#226); growing means another class has a "
+                f"dispatcher this walk cannot see")
         shapes = guard_shapes()
         if shapes != GUARD_SHAPES:
             findings.append(
