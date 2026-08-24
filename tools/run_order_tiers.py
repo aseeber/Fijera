@@ -231,6 +231,13 @@ CONTROLS = ("<no command>", "<unrecognised command>")
 #: the field is *named* here rather than silently dropped, and the fact it would have asserted is
 #: carried by `tools/cell_reproducibility.py`'s census and by `CAUSES`'s
 #: `a channel outside the JVM` -- both of which hold it as a measurement instead of an assumption.
+#:
+#: **A population of one, and #186 measured that it is the whole population.** This set was
+#: authored: one field, named because the harvest raised on it. `tools/interlaunch.py` derives it
+#: instead -- 45 witnessed fields at each launch's control row, 13 differing, 12 of them predicted
+#: or cited to the specimen and the thirteenth this one -- and asserts the two agree, so neither
+#: may drift alone. Five other channels outlive a JVM and every one of them fails a conjunct a
+#: hazard needs; the table is `docs/wayfinder/interlaunch.tsv`.
 UNCONTROLLED = frozenset({"sysclip"})
 
 #: The mechanisms, each with the fix its cause implies. Keyed by a census entry's `cause`.
@@ -264,7 +271,18 @@ CAUSES = {
         "by a foreign process. So a launch-start normalisation does not survive to the row, and "
         "a per-row one writes the operator's clipboard 424 times a launch for one cell -- which "
         "#156 already put to the human, who refused it. `UNCONTROLLED` above stands, and it is "
-        "the right answer rather than an interim one.",
+        "the right answer rather than an interim one. **#186 THEN ENUMERATED THE REST OF THIS "
+        "CAUSE'S POPULATION AND IT IS EMPTY**: six channels outlive a JVM here and a channel can "
+        "only move a cell if it survives, can be NAMED by the next launch, is written by a ROW, "
+        "and actually DIFFERED between the launches. The clipboard is the only one that does all "
+        "four. The sample cache is at a fixed point before the walk, the temp files cannot be "
+        "named, the instance stub and the run directory are written by the launcher and the "
+        "harness rather than by a row, and `IJ_Prefs.txt` is closed at the writer -- "
+        "`Prefs.savePreferences()` has two call sites in the tree and every row reaching one is "
+        "`excluded()`. So the general answer is not a reset either: a channel is made harmless by "
+        "being closed at the writer or recorded at the reader, and where the record lives follows "
+        "the channel's grain -- per row for one a row can write, once per launch for one only a "
+        "launch can leave. `tools/interlaunch.py`.",
 }
 
 #: What the re-take settled, and this is a **regression guard rather than a memorial**. Each of

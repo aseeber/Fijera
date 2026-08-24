@@ -1065,6 +1065,33 @@ function restorePrefs() {
     }
 }
 
+// THE BASELINE'S VALUE AND NOT ONLY ITS SIZE -- #186.
+// `IJ_Prefs.txt` outlives a JVM, has a stable name, and is the file this launch's whole
+// precondition is a delta from: `restorePrefs()` puts the snapshot back before every row,
+// and the `prefs` column reports the DELTA (see the writer at the `pdelta` branch). A delta
+// cannot witness the baseline it is a delta from, so two launches whose files differed by a
+// value would both read `prefs=-` at their control row and agree. The env row recorded
+// `196 keys snapshotted at startup` -- a COUNT, which two different files of the same size
+// satisfy equally.
+//
+// One digest fixes that for free, because `command_effects_join.join_env` already renders a
+// disagreement between the halves as `a: X | b: Y`: the joined env table becomes the differ
+// for this channel without anything new having to read it. Nothing normalises the file and
+// nothing needs to -- `Prefs.savePreferences()` has two call sites in the whole 1.54p tree
+// and `excluded()` already refuses both rows -- but a guarantee that rests on an exclusion
+// list should be a measurement rather than an argument. `tools/interlaunch.py` is the reader.
+function prefsDigest(p) {
+    if (p === null) return "none";
+    var names = [];
+    var e = p.propertyNames();
+    while (e.hasMoreElements()) names.push(String(e.nextElement()));
+    names.sort();
+    var parts = [];
+    for (var i = 0; i < names.length; i++)
+        parts.push(names[i] + "=" + p.getProperty(names[i]));
+    return dstr(parts.join("\n"));
+}
+
 // The other half: the cascade's *origin* is `Prefs.getLocation(ImageWindow.LOC_KEY)`,
 // which every closing window overwrites. Calibrated once from ij1's own arithmetic
 // rather than picked, because `Prefs.getLocation` rejects a point on a screen the
@@ -2649,7 +2676,8 @@ writeSpecimens();
 PREFS_BASE = snapshotPrefs();
 env("preferences restored before every pass",
     (PREFS_BASE === null ? "NO - reflection failed"
-                         : PREFS_BASE.size() + " keys snapshotted at startup") +
+                         : PREFS_BASE.size() + " keys snapshotted at startup, sha256/8=" +
+                           prefsDigest(PREFS_BASE)) +
     "; ij1's *static* caches of preference values are NOT restored, so a row that sets " +
     "one (Fresh Start sets Prefs.blackBackground) still reaches the pass after it");
 env("window location pinned at", calibrateWindowLoc() +
