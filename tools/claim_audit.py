@@ -399,15 +399,29 @@ TRIAGE = (
 #: one, which is a sibling decision ticket being fed evidence and is the shape this repository
 #: wants. So the bound moves and the reason is here — which is the whole point of keeping the
 #: census beside the number, and the first time it has been exercised.
+#:
+#: **The `waits on #N` idiom went 7 -> 8, and the ticket that moved it is**
+#: **[#186](https://github.com/aseeber/PyFiji/issues/186).** `tools/interlaunch.py`'s ruling
+#: on `IJ_Prefs.txt` rests on a baseline digest the harness now records and no committed
+#: table carries yet, because filling it needs a drive and
+#: [#209](https://github.com/aseeber/PyFiji/issues/209) already owns one. The ticket is
+#: named in the sentence, so the deferral is as resolvable as this idiom's ever are; what
+#: the tool cannot do is read that ticket's state. Second exercise of the census, and the
+#: advice above still does not apply to a pattern whose regex already requires the number.
+#:
+#: **This note is written across two lines on purpose.** The pattern forbids a newline inside
+#: its gap, so spelling the idiom and then a real ticket number on one line would make the
+#: census a candidate of the very idiom it is a census of. A page about a pattern must not
+#: spell one -- which #183 tripped over twice in one session.
 TRIAGE_ADMITS = {
     _DEFER: 33,
-    "waits on #N": 7,
+    "waits on #N": 8,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 52
+TRIAGE_CEILING = 53
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

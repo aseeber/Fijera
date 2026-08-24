@@ -1,0 +1,857 @@
+"""What one launch hands the next (#186), derived rather than listed. Zero launches.
+
+    .venv/Scripts/python.exe tools/interlaunch.py            # the report
+    .venv/Scripts/python.exe tools/interlaunch.py --check     # the ratchets
+    .venv/Scripts/python.exe tools/interlaunch.py --diff      # both preconditions, field by field
+    .venv/Scripts/python.exe tools/interlaunch.py --probe     # what is still on this machine
+    .venv/Scripts/python.exe tools/interlaunch.py --write     # re-derive the asset
+
+THE QUESTION
+------------
+[#185](https://github.com/aseeber/PyFiji/issues/185) gave each specimen its own launch, which
+removed the intra-JVM confound [#163](https://github.com/aseeber/PyFiji/issues/163) found and
+installed an inter-launch one in its place: `reset()` re-establishes the precondition between
+rows and nothing re-establishes it between launches, so anything that outlives a JVM carries
+launch a's leavings into launch b -- one way only, because a can never see b.
+[#186](https://github.com/aseeber/PyFiji/issues/186) asked which channels those are and what the
+precondition owes each. `tools/unreset_channel.py` answered it for one key and said so in its own
+last paragraph; this module is the population that paragraph pointed at.
+
+THE ANSWER, AND THE FLOOR IS THE REFERENCE ITSELF
+-------------------------------------------------
+**The two halves already contain the two launches' whole preconditions, at row 1, before either
+ran a command.** Diffing them is the measurement, it costs no launch, and it is where this module
+starts:
+
+    45 witnessed fields, 13 differ, 12 of the 13 are the specimen, and the thirteenth is
+    `sysclip`.
+
+Seven of the twelve are not asserted to be the specimen, they are **predicted from it**: the env
+table records `specimen a  64x64x17 8-bit  sha256/8=249b9eb4`, and that line alone fixes `img.w`,
+`img.n`, `img.bd`, `img.dims`, `img.dmax`, `clip`'s bit depth and `files`' digest in both halves.
+`img.h` is the control that makes those seven worth having -- it is predicted too, the specimens
+agree on it, and it is therefore absent from the diff. The remaining five are digests and
+statistics of the specimen's own pixels, and each carries the line of `buildSpecimenA`/`B` that
+decides it.
+
+So **within the witness the leak population is one, and it is the key #178 already ruled**. That
+is the floor. The ceiling is everything the witness cannot see, and the two disagree -- which is
+the same shape `outside_jvm.py` ends on and the same argument `write_census.py` makes for keeping
+both halves of a question.
+
+THE WITNESS'S REACH IS THE LIMIT, AND IT FAILS IN TWO SHAPES
+------------------------------------------------------------
+A control-row diff can only find a channel the witness records **absolutely**. Two of the 45
+fields are not recorded that way, and both failures are structural rather than unlucky:
+
+  * **`prefs` is a delta.** `restorePrefs()` puts the startup snapshot back before every row and
+    the column reports what moved since (`command_effects.js`, the `pdelta` branch), so it reads
+    `-` at both control rows *by construction*. **A delta cannot witness the baseline it is a
+    delta from.** Two launches whose `IJ_Prefs.txt` differed by a value would agree here.
+  * **`props` is a count.** `props=378` in both halves; two different property sets of the same
+    size read as identical.
+
+The env table had the same shape one level up: it recorded `196 keys snapshotted at startup` -- a
+count, again. #186 added the digest beside it (`prefsDigest`, `command_effects.js`), and that costs
+nothing new to read because `command_effects_join.join_env` already renders a disagreement between
+the halves as `a: X | b: Y`. **The joined env table is the differ for launch-level facts and the
+preferences baseline simply was not one of them.**
+
+THE PREDICATE IS SHORT BY TWO CLAUSES
+-------------------------------------
+#186 states the predicate as *"survives a JVM and a row can write it"*. Measured against the six
+channels below it selects three things that cannot move a cell, so it wants two more conjuncts:
+
+    survives   the value is still there when the next JVM starts
+    named      the next launch can NAME it -- a stable path, a singleton, a well-known key
+    written    a row of the walk can write it, as opposed to the harness or the launcher
+    differed   the two launches actually saw different values
+
+`named` is the one nobody writes down. `javax.imageio` leaves 17 temp files per `AVI... ` and each
+is a fresh `File.createTempFile` name: **even a survivor cannot be read, because nothing in the
+next launch can name it.** That is a disk leak and not a channel, and it is the second reason the
+row is out -- the first being that none of the recorded names is on this machine now.
+
+`differed` is the one that decides a *tier*. A channel both launches inherit unchanged from before
+either started is symmetric, and a symmetric channel cancels in the comparison the tier is. The
+single-instance stub and the sample cache are both in that position, for different reasons.
+
+THE SIX CHANNELS, AND ONLY ONE IS A HAZARD
+------------------------------------------
+| channel | survives | named | written | differed | verdict |
+| --- | --- | --- | --- | --- | --- |
+| the OS clipboard | yes | yes | yes | **yes** | the hazard; #178 owns it |
+| the sample cache | yes | yes | yes | no | at a fixed point |
+| `java.io.tmpdir` | no | **no** | yes | -- | not a channel, twice over |
+| the instance stub | yes | yes | **no** | no | the launcher's, and symmetric |
+| `IJ_Prefs.txt` | yes | yes | **no** | no | closed at the writer |
+| the shared run dir | yes | yes | **no** | no | the harness's, and recorded |
+
+**The sample cache has a fixed point, and the row's own write is the normalisation.**
+`docs/wayfinder/samples-cache.tsv` snapshots the directory three times -- before the walk, straight
+after the row, and at the end -- and all three are byte-identical across 36 files and 66,067,704
+bytes. The `before` snapshot is the load-bearing one: the cache was already complete *before any
+row ran*, so `Cache Sample Images `'s empty observable and its `invariant` tier are readings of a
+warm cache rather than of a download. It writes all 36 files anyway (36 `FileOutputStream` events
+in `write-census.tsv`, and their mtimes move), so the channel is idempotent in **content** and not
+in metadata -- a survival test by timestamp would call this a leak and be wrong. The launch at risk
+is the *first* one on a cold machine, where the row downloads 66 MB and its cell is a different
+cell; that launch is named here rather than prevented, because preventing it would mean the
+harness shipping a cache.
+
+**`IJ_Prefs.txt` is closed at the writer, which is a stronger guarantee than a witness.**
+`Prefs.savePreferences()` -- the only thing that writes the file -- has exactly two call sites in
+the whole 1.54p tree (`ij/ImageJ.java`, `ij/plugin/ImageJ_Updater.java`) and
+`Prefs.resetPreferences()` one (`ij/plugin/Options.java`). Every row that reaches one is already
+`excluded()`: `Quit`, `Update ImageJ...` and `Reset... ` are `NOT RUN` in both halves, and the exit
+is `Runtime.getRuntime().halt(0)`, which no shutdown hook and no quit path survives. `check()`
+derives the call sites from the tree and asserts each one's row is excluded, so **un-excluding a
+row opens this channel and goes red in the same commit**.
+
+**The stub is a channel the harness does not own.** `%TEMP%\\ImageJ-<user>-<n>.stub` is a
+serialized RMI reference to `net.imagej.legacy.SingleInstance$ImageJInstance`; every launch tries
+to hand its arguments to whatever it points at, which is #160's connect error and #162's
+measurement that an interactive Fiji never registers one. Two things make it symmetric rather than
+safe: it is written by the launcher and not by any row, and the file on this desktop **predates
+both halves**, so both launches read the same one. What guards the case where it would matter --
+two `--run` launches, one live -- is the `fiji-session` pid lock, not this module.
+
+**The harness's own inter-launch channel is the specimen, and it is the model for the rest.**
+#185's two halves shared one run directory, so `pristine/a.tif`, `b.tif` and `o.tif` were written
+by launch a and *reused* by launch b: `writeSpecimens()` skips a specimen file that already exists
+and digests what it found instead. That is a channel carrying the variable under test, and it is
+harmless for one reason only -- **the value it carries is recorded**, in both env tables, and the
+two agree. `W` is the counter-example inside the same directory: `reset()` deletes and repopulates
+it before every row, so a file one row wrote is never another's input, and the control rows agree
+on `o.tif:224:ff14f723` byte for byte.
+
+WHAT THE PRECONDITION OWES A CHANNEL
+------------------------------------
+Not a reset. #178 measured why for the clipboard -- the value does not hold still long enough to
+be relied on -- and the general form is that there are **two** ways to make an inter-launch channel
+harmless and a reset is neither of them:
+
+    closed at the writer     nothing the walk drives can write it (IJ_Prefs.txt)
+    recorded at the reader   the value is in the table, so a difference is a finding
+                             (the specimens, the clipboard)
+
+Both are cheap and neither touches the operator's machine, which is the thing #156's refusal was
+about. **Where the record lives follows the channel's grain**: a channel a *row* can write is
+recorded per row (`sysclip`, in `after_all`); one only a *launch* can leave is recorded once per
+launch (the specimen digests and now the preferences baseline, in the env table). Putting a
+launch-level value in `reset()` would run it 424 times to learn one fact.
+
+WHETHER THIS COSTS A THIRD RE-TAKE
+----------------------------------
+No, and that is derived rather than hoped: the only thing #186 changed in the harness is one env
+row's text, and no cell reads the env table. The committed halves therefore stand. The two rows
+whose cells *are* readings of a channel keep them -- see the next section -- and the re-drive they
+are waiting on is [#209](https://github.com/aseeber/PyFiji/issues/209)'s, which will fill the
+baseline digest for free.
+
+WHAT IS NOT FIXED, AND IT IS NOT FIXABLE HERE
+---------------------------------------------
+#186's second acceptance criterion asks that `System Clipboard` and `Copy to System` both carry a
+cell that is *a reading of the specimens*. **They cannot, and the reason is a decision already
+made.** `System Clipboard` has no input the harness chose; the only way to give it one is to write
+a known value to the operator's clipboard, which #156 put to the human and the human refused, and
+which #178 then measured as unreliable even if it were allowed. So the cell stays a reading of the
+desktop, the tier stays `specimen-dependent`, and `run_order_tiers.KNOWN` is where a reader meets
+that -- with `UNCONTROLLED` now a **measured** population of one rather than an assumed one, which
+is this module's contribution to that ratchet. What a build ticket should assert on the four rows
+carrying the key instead is [#188](https://github.com/aseeber/PyFiji/issues/188).
+
+`Copy to System`'s cell is already a reading of the specimens on both arms -- `3cbc0a77` and
+`ef51ed10`, both predicted from source by #156 before either was measured -- and #186's own table
+records its launch-b pre-value as launch a's crop. **The committed half says `text:25f7407c`
+there**, which is one of the three foreign writes `unreset_channel` names: the crop is what launch
+b inherited at *row 1*, and by row 93 a foreign process had replaced it. The ticket's table
+described the carry and labelled it the door row.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import pathlib
+import re
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import run_order_tiers  # noqa: E402  -- the module whose UNCONTROLLED this one derives
+
+ROOT = HERE.parent
+WAYFINDER = ROOT / "docs" / "wayfinder"
+ASSET = WAYFINDER / "interlaunch.tsv"
+HARNESS = HERE / "command_effects.js"
+TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+
+#: The install whose samples directory is one of the channels, and the run directory #185's two
+#: halves shared. Both are absent on a machine with no Fiji, and every clause reading them says so
+#: rather than passing over it -- #161 measured that only 3 of 25 Fiji-side instruments reproduce
+#: their table without the install.
+FIJI = pathlib.Path("C:/Utility/Fiji.app")
+SAMPLES_DIR = FIJI / "samples"
+RUN_DIR = ROOT / "build" / "cef185b" / "cef"
+
+#: `%TEMP%` as this process sees it, which is the same directory `java.io.tmpdir` names.
+TEMP = pathlib.Path(tempfile.gettempdir())
+STUB_GLOB = "ImageJ-*.stub"
+
+#: The control row of each half: `<no command>`, whose `after_all` is the precondition and nothing
+#: else. Selected **by label** rather than by index, because the row after it is also a control and
+#: its snapshot is taken *after* a command ran -- a mutation pass moved the index by one and
+#: nothing noticed, since the two rows happen to differ on the same field set.
+CONTROL_LABEL = "<no command>"
+
+#: The four conjuncts a channel must satisfy to be able to move a cell. #186 stated the first and
+#: the third; the second and the fourth are this module's, and each is a measurement below.
+CONJUNCTS = ("survives", "named", "written", "differed")
+
+#: The one channel that satisfies all four. Pinned so that a fifth conjunct failing -- or a new
+#: channel passing -- is a finding rather than a longer table.
+HAZARDS = ("clipboard",)
+
+#: The witnessed field each hazard moves. Asserted equal to `run_order_tiers.UNCONTROLLED`, whose
+#: population of one was authored; this is the derivation that earns it.
+HAZARD_KEYS = ("sysclip",)
+
+#: The specimen line each half's env table carries, as a pattern. `64x64x17 8-bit  sha256/8=...`.
+SPECIMEN_LINE = re.compile(r"^(\d+)x(\d+)x(\d+)\s+(\d+)-bit\s+sha256/8=([0-9a-f]{8})")
+
+#: `Prefs.savePreferences()` and `Prefs.resetPreferences()` call sites, and the row each one is
+#: reachable from. Derived by `prefs_writers()` from the pinned tree; the map from site to row is
+#: the authored half, exactly as `outside_jvm.ARMS` narrows a scan.
+#:
+#: The rows are named by the label the reference uses, trailing space included where ij1 has one.
+PREFS_WRITERS = {
+    "ij/ImageJ.java": "Quit",
+    "ij/plugin/ImageJ_Updater.java": "Update ImageJ...",
+    "ij/plugin/Options.java": "Reset... ",
+}
+
+#: The witness `prefsDigest` installs, asserted present in the harness rather than assumed: the
+#: whole ruling on `IJ_Prefs.txt` rests on the baseline being recorded from now on.
+BASELINE_WITNESS = "prefsDigest(PREFS_BASE)"
+
+#: `writeSpecimens()`'s skip. The specimens are the variable under test and launch b reused launch
+#: a's files, so the line that makes that safe -- digesting what it found -- is pinned by text.
+SKIP_LINE = "if (new File(p.file).exists()) { p.digest = dfile(new File(p.file)); continue; }"
+
+#: What the machine still holds, measured 2026-08-23 with every launch in the reference long dead.
+#: `samples` is the survival of a channel; `temp` is the survival of one that is not a channel, and
+#: 0 is the claim rather than a tidiness figure.
+PROBED = {"samples_files": 36, "samples_bytes": 66067704, "temp_present": 0}
+
+COLUMNS = ("channel", "what", "named_by", "writer", "witness", "survives", "named", "written",
+           "differed", "verdict", "how")
+
+
+# ---------------------------------------------------------------- the halves
+def half(name: str, base: pathlib.Path | None = None) -> list[dict[str, str]]:
+    path = (base or WAYFINDER) / ("command-effects.%s.tsv" % name)
+    with path.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def fields(cell: str) -> dict[str, str]:
+    """An `after_all` cell as `{field: value}`. `afterSide` over every field, so nothing is
+    missing because it did not move -- which is the whole reason a control row can be diffed."""
+    out: dict[str, str] = {}
+    for part in cell.split("; "):
+        key, sep, value = part.partition("=")
+        if sep:
+            out[key.strip()] = value
+    return out
+
+
+def control_row(name: str, base: pathlib.Path | None = None) -> dict[str, str]:
+    """The `<no command>` row of one half, found by its label and asserted unique."""
+    rows = [r for r in half(name, base) if r["label"] == CONTROL_LABEL]
+    if len(rows) != 1:
+        raise ValueError("half %s has %d rows labelled %r; the precondition is whichever one of "
+                         "them ran no command, so there must be exactly one"
+                         % (name, len(rows), CONTROL_LABEL))
+    row = rows[0]
+    # Both control rows read `outcome=CONTROL`, so the outcome cannot tell them apart. What can is
+    # that this one moved nothing: the other control sends an unrecognised command, which opens the
+    # Log window and throws, and its snapshot is therefore taken after something happened.
+    if row["outcome"] != "CONTROL" or row["obs"] not in ("", "-") or row["changed"]:
+        raise ValueError("half %s's %r row reads outcome=%r obs=%r changed=%r; a row that moved "
+                         "something is not a precondition"
+                         % (name, CONTROL_LABEL, row["outcome"], row["obs"], row["changed"]))
+    return row
+
+
+def precondition(name: str, base: pathlib.Path | None = None) -> dict[str, str]:
+    """One launch's precondition: the control row's `after_all`, before any command ran."""
+    return fields(control_row(name, base)["after_all"])
+
+
+def control_diff(base: pathlib.Path | None = None) -> dict[str, tuple[str, str]]:
+    """Every field on which the two launches' preconditions disagree. 13 of 45."""
+    a, b = precondition("a", base), precondition("b", base)
+    return {k: (a.get(k, ""), b.get(k, "")) for k in sorted(set(a) | set(b))
+            if a.get(k) != b.get(k)}
+
+
+def env(name: str, base: pathlib.Path | None = None) -> dict[str, str]:
+    path = (base or WAYFINDER) / ("command-effects-env.%s.tsv" % name)
+    with path.open(encoding="utf-8", newline="") as fh:
+        return {r["what"]: r["value"] for r in csv.DictReader(fh, delimiter="\t")}
+
+
+def specimen(name: str, base: pathlib.Path | None = None) -> dict[str, object]:
+    """The specimen this launch drove, off its own env table's one line about it."""
+    row = env(name, base)["specimen %s" % name]
+    m = SPECIMEN_LINE.match(row)
+    if m is None:
+        raise ValueError("env table's %r line is not a specimen: %r" % (name, row))
+    w, h, n, bd, digest = m.groups()
+    return {"w": int(w), "h": int(h), "n": int(n), "bd": int(bd), "digest": digest}
+
+
+def predictions(name: str, base: pathlib.Path | None = None) -> dict[str, str]:
+    """The control-row values the env table's specimen line alone fixes, exactly.
+
+    Six of them, five in the diff. `img.h` is the sixth and is the control: it is predicted the
+    same way, the specimens agree on it, and so it must be ABSENT from the diff. A prediction that
+    only ever lands on fields that differ cannot tell a derivation from a coincidence.
+    """
+    s = specimen(name, base)
+    bd, n = int(s["bd"]), int(s["n"])
+    return {
+        "img.w": str(s["w"]),
+        "img.h": str(s["h"]),
+        "img.n": str(n),
+        "img.bd": str(bd),
+        "img.dims": "1,%d,1" % n,
+        "img.dmax": str(2 ** bd - 1),
+    }
+
+
+def predicted(name: str, base: pathlib.Path | None = None) -> dict[str, tuple[str, str, bool]]:
+    """Each prediction against the control row: (expected, actual, holds).
+
+    Eight fields: the six exact ones, plus two the specimen line fixes only in part -- the 16x16
+    crop carries the specimen's bit depth and nothing else of it, and `files` carries the specimen
+    file's own digest because `reset()` copies `SPEC[which].file` to `W/s.tif`.
+    """
+    got = precondition(name, base)
+    s = specimen(name, base)
+    out: dict[str, tuple[str, str, bool]] = {}
+    for key, want in predictions(name, base).items():
+        actual = got.get(key, "")
+        out[key] = (want, actual, actual == want)
+    clip, prefix = got.get("clip", ""), "16x16:%d:" % int(s["bd"])
+    out["clip"] = (prefix + "...", clip, clip.startswith(prefix))
+    files, suffix = got.get("files", ""), ":%s" % s["digest"]
+    out["files"] = ("s.tif:*" + suffix, files, "s.tif:" in files and files.endswith(suffix))
+    return out
+
+
+#: One ruling per field the two preconditions disagree on: what makes it differ, and the thing
+#: that decides. `predicted` means the env table's specimen line alone fixes the value and
+#: `check()` asserts the equality; `source` means it is a digest or a statistic of the specimen's
+#: own pixels, with the line that produces it. `channel` is the answer to #186.
+RULING = {
+    "img.w": ("the specimen, predicted", "64 against 96, off the env table's specimen line"),
+    "img.n": ("the specimen, predicted", "17 slices against 16"),
+    "img.bd": ("the specimen, predicted", "8-bit against 16-bit"),
+    "img.dims": ("the specimen, predicted", "`1,n,1` for the specimen's own slice count"),
+    "img.dmax": ("the specimen, predicted", "2**bd - 1: 255 against 65535"),
+    "clip": ("the specimen, predicted", "the 16x16 crop carries the specimen's bit depth"),
+    "files": ("the specimen, predicted",
+              "`reset()` copies SPEC[which].file to W/s.tif, so the digest is the env table's"),
+    "img.px": ("the specimen, from source",
+               "the pixels themselves -- buildSpecimenA fills 8-bit ramps, buildSpecimenB fills "
+               "61000..62999 on slice 1"),
+    "img.labels": ("the specimen, from source", "slice labels A1..A17 against B1..B16"),
+    "img.thr": ("the specimen, from source",
+                "the threshold is set from the specimen's own value range: 51-199 against "
+                "61259-62009"),
+    "img.dmin": ("the specimen, from source",
+                 "buildSpecimenB calls setDisplayRange(60000, 65535); specimen a's floor is 0"),
+    "img.win": ("the specimen, from source",
+                "the window's size follows the image's through ij1's own initial magnification, "
+                "which this repo does not re-implement"),
+    "sysclip": ("a channel", "the OS clipboard -- the one field neither specimen explains, and "
+                             "#178's whole subject (tools/unreset_channel.py)"),
+}
+
+
+# ---------------------------------------------------------------- the machine
+def probe() -> dict[str, object]:
+    """What is still on this machine. Every JVM in the reference is dead, so a file that is here
+    outlived one -- which is the survival test, and it costs nothing."""
+    out: dict[str, object] = {}
+    if SAMPLES_DIR.is_dir():
+        files = sorted(p for p in SAMPLES_DIR.iterdir() if p.is_file())
+        out["samples_files"] = len(files)
+        out["samples_bytes"] = sum(p.stat().st_size for p in files)
+    out["temp_names"] = temp_names()
+    out["temp_present"] = sorted(n for n in temp_names() if (TEMP / n).exists())
+    out["stubs"] = sorted(p.name for p in TEMP.glob(STUB_GLOB))
+    return out
+
+
+def temp_names() -> list[str]:
+    """The temp files the write census recorded by name, out of its own `destinations` column.
+
+    The census truncates a long list, so this is the six `AVI... ` names and the two
+    `Copy to System` names rather than all 19 -- named files are what a survival test needs and a
+    count would not do."""
+    path = WAYFINDER / "write-census.tsv"
+    names: list[str] = []
+    with path.open(encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            cell = row["destinations"]
+            if not cell.startswith("<temp>="):
+                continue
+            body = cell.split(":", 1)[1]
+            names += [n for n in body.split(",") if n.endswith(".tmp")]
+    return sorted(set(names))
+
+
+def samples_snapshots() -> list[dict[str, str]]:
+    path = WAYFINDER / "samples-cache.tsv"
+    with path.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def cache_is_terminal() -> tuple[bool, str]:
+    """Whether the sample cache was already at its fixed point before the walk.
+
+    Three snapshots -- before the walk, straight after the row, at the end -- and if all three
+    agree on every file's name, length and digest then the row's write returned the directory to
+    the value it already had. That is what makes the channel symmetric between launches: not luck,
+    a fixed point.
+    """
+    rows = samples_snapshots()
+    when = {r["when"]: r for r in rows}
+    if set(when) != {"before", "after", "end"}:
+        return False, "samples-cache.tsv has snapshots %s, not before/after/end" % sorted(when)
+    keys = ("files", "bytes", "cache")
+    first = tuple(when["before"][k] for k in keys)
+    for stage in ("after", "end"):
+        if tuple(when[stage][k] for k in keys) != first:
+            return False, "the %r snapshot differs from `before`" % stage
+    return True, "all three snapshots identical: %s files, %s bytes" % (
+        when["before"]["files"], when["before"]["bytes"])
+
+
+def prefs_writers() -> dict[str, list[int]]:
+    """Every call site of the two methods that write `IJ_Prefs.txt`, out of the pinned tree.
+
+    `Prefs.savePreferences()` writes the file and `Prefs.resetPreferences()` arms its deletion.
+    Derived rather than listed, so a third call site appearing in a future ij1 is a finding.
+    """
+    out: dict[str, list[int]] = {}
+    if not TREE.exists():
+        return out
+    pattern = re.compile(r"Prefs\s*\.\s*(?:save|reset)Preferences\s*\(\s*\)")
+    for path in sorted(TREE.rglob("*.java")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        hits = [i for i, line in enumerate(text.splitlines(), 1) if pattern.search(line)]
+        if hits:
+            rel = "ij/" + path.relative_to(TREE).as_posix()
+            out[rel] = hits
+    return out
+
+
+def excluded_rows(base: pathlib.Path | None = None) -> set[str]:
+    """The labels the reference refused to drive, off both halves rather than off the env prose."""
+    out: set[str] = set()
+    for name in ("a", "b"):
+        out |= {r["label"] for r in half(name, base) if r["outcome"] == "NOT RUN"}
+    return out
+
+
+def specimens_agree(base: pathlib.Path | None = None) -> tuple[bool, str]:
+    """Whether the two halves' env tables record the same specimen digests.
+
+    They shared a run directory, so launch b did not rebuild the specimens -- `writeSpecimens()`
+    skipped both files and digested what launch a had left. This equality is the entire reason
+    that reuse is harmless, and it is why the whole ruling is *record the value* rather than
+    *prevent the sharing*.
+    """
+    a, b = env("a", base), env("b", base)
+    rows = ["specimen a", "specimen b"]
+    bad = [r for r in rows if a.get(r) != b.get(r)]
+    if bad:
+        return False, "the halves' env tables disagree on %s" % bad
+    return True, "; ".join("%s = %s" % (r, a[r]) for r in rows)
+
+
+# ---------------------------------------------------------------- the channels
+def channels() -> list[dict[str, str]]:
+    """One row per channel that could carry a value from one launch into the next.
+
+    The conjuncts are measured where a measurement exists and cited where the deciding fact is a
+    line of source. The verdict is *derived* from the conjuncts -- a channel is a hazard exactly
+    when it fails none of them -- so a row cannot be talked out of being one.
+    """
+    diff = control_diff()
+    terminal, terminal_how = cache_is_terminal()
+    agree, agree_how = specimens_agree()
+    got = probe()
+    writers = prefs_writers()
+    excluded = excluded_rows()
+    unexcluded = sorted(row for path, row in PREFS_WRITERS.items()
+                        if path in writers and row not in excluded)
+
+    rows = [
+        {
+            "channel": "clipboard",
+            "what": "the Windows system clipboard",
+            "named_by": "the one system clipboard; there is nothing to name",
+            "writer": "a row: Edit > Copy to System reaches the clipboard door",
+            "witness": "absolute: `sysclip`, on every snapshotting row of both halves",
+            "survives": "yes", "named": "yes", "written": "yes",
+            "differed": "yes" if "sysclip" in diff else "no",
+            "how": "the control rows read %s against %s, before either launch ran a command"
+                   % (diff.get("sysclip", ("-", "-"))[0], diff.get("sysclip", ("-", "-"))[1]),
+        },
+        {
+            "channel": "samples",
+            "what": 'IJ.getDirectory("imagej")+samples, written by Cache Sample Images ',
+            "named_by": "URLOpener.getSampleImageNames(), a fixed list of 36",
+            "writer": "a row: 36 FileOutputStream events in write-census.tsv",
+            "witness": "none: the `files` key lists W and nothing else",
+            "survives": "yes", "named": "yes", "written": "yes",
+            "differed": "no" if terminal else "yes",
+            "how": "%s -- and the `before` snapshot is taken before the walk, so the row's own "
+                   "write returns the directory to the value it already had. Content idempotent, "
+                   "mtime not. %s" % (terminal_how, _live_samples(got)),
+        },
+        {
+            "channel": "temp",
+            "what": "java.io.tmpdir: imageio*.tmp left by AVI...  and Copy to System",
+            "named_by": "nothing -- File.createTempFile picks a fresh name per call",
+            "writer": "a row, through javax.imageio rather than through ij1",
+            "witness": "none",
+            "survives": "no", "named": "no", "written": "yes",
+            "differed": "n/a",
+            "how": "%d of the %d names the census records are on this machine now; and a survivor "
+                   "could not be read anyway, because nothing in the next launch can name it"
+                   % (len(got.get("temp_present", [])), len(got.get("temp_names", []))),
+        },
+        {
+            "channel": "stub",
+            "what": "%TEMP%/ImageJ-<user>-<n>.stub, an RMI reference to "
+                    "net.imagej.legacy.SingleInstance$ImageJInstance",
+            "named_by": "the launcher, from the user name and a counter",
+            "writer": "the launcher, not a row",
+            "witness": "none",
+            "survives": "yes", "named": "yes", "written": "no",
+            "differed": "no",
+            "how": "%s; every launch tries to hand its arguments to whatever it points at (#160's "
+                   "connect error, #162's measurement that an interactive Fiji registers none), "
+                   "and the file predates both halves, so both read the same one. The pair that "
+                   "would matter is serialised by the fiji-session pid lock. %s"
+                   % (_live_stub(got), _stub_age(got)),
+        },
+        {
+            "channel": "prefs",
+            "what": "IJ_Prefs.txt, the file the whole precondition is a delta from",
+            "named_by": "Prefs.getPrefsDir(), which a working directory can choose (#149)",
+            "writer": "no row: Prefs.savePreferences has two call sites and "
+                      "Prefs.resetPreferences one, and every row reaching them is excluded",
+            "witness": "delta only (`prefs` reports what moved), plus a count in the env table -- "
+                       "and a digest beside it since #186",
+            "survives": "yes", "named": "yes", "written": "no",
+            "differed": "no",
+            "how": "%s; the rows are %s and all of them are NOT RUN in both halves%s; the exit is "
+                   "halt(0), which no quit path survives"
+                   % (_live_writers(writers), sorted(PREFS_WRITERS.values()),
+                      "" if not unexcluded else " EXCEPT %s" % unexcluded),
+        },
+        {
+            "channel": "rundir",
+            "what": "the run directory #185's two halves shared: pristine/{a,b,o}.tif and the log",
+            "named_by": "PYFIJI_RUN_DIR, the same value in both env tables",
+            "writer": "the harness, not a row: writeSpecimens() skips a file that exists",
+            "witness": "absolute, in the env table: each specimen's dimensions and digest",
+            "survives": "yes", "named": "yes", "written": "no",
+            "differed": "no" if agree else "yes",
+            "how": "%s. W is the counter-example in the same directory: reset() deletes and "
+                   "repopulates it before every row, and the control rows agree on "
+                   "o.tif:224:ff14f723" % agree_how,
+        },
+    ]
+    for row in rows:
+        hazard = all(row[c] == "yes" for c in CONJUNCTS)
+        row["verdict"] = ("HAZARD" if hazard else "not a hazard: fails " +
+                          ", ".join(c for c in CONJUNCTS if row[c] not in ("yes",)))
+    return rows
+
+
+def _live_samples(got: dict[str, object]) -> str:
+    if "samples_files" not in got:
+        return "the install is absent, so the survival half is not measured here"
+    return ("%s files and %s bytes are on disk now, with every JVM that wrote them dead"
+            % (got["samples_files"], got["samples_bytes"]))
+
+
+def _live_stub(got: dict[str, object]) -> str:
+    stubs = got.get("stubs") or []
+    return "%d stub(s) in %%TEMP%% now" % len(stubs) if stubs else "no stub in %TEMP% now"
+
+
+def _stub_age(got: dict[str, object]) -> str:
+    stubs = got.get("stubs") or []
+    table = RUN_DIR / "command-effects-env.a.tsv"
+    if not stubs or not table.exists():
+        return ""
+    newest = max((TEMP / n).stat().st_mtime for n in stubs)
+    return ("the newest stub is %s the a-half's env table"
+            % ("OLDER than" if newest < table.stat().st_mtime else "NEWER than"))
+
+
+def hazards() -> list[str]:
+    return [r["channel"] for r in channels() if r["verdict"] == "HAZARD"]
+
+
+# ---------------------------------------------------------------- the asset
+def table() -> list[dict[str, str]]:
+    return [{c: r[c] for c in COLUMNS} for r in channels()]
+
+
+def write() -> pathlib.Path:
+    with ASSET.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(COLUMNS), delimiter="\t", lineterminator="\n")
+        w.writeheader()
+        for row in table():
+            w.writerow(row)
+    return ASSET
+
+
+def committed() -> list[dict[str, str]]:
+    with ASSET.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+# ---------------------------------------------------------------- the ratchets
+def findings() -> list[str]:
+    """Every clause's complaint, tagged, so a test can assert *which* one fired.
+
+    `docs/agents/testing-instruments.md`: a test asserting a non-zero exit cannot tell one clause
+    from another, so each string opens with its own tag and each tag has a test that plants a
+    fault only it catches.
+    """
+    bad: list[str] = []
+
+    # 1. the floor: the diff itself, and a ruling for every field in it
+    diff = control_diff()
+    if set(diff) != set(RULING):
+        unruled = sorted(set(diff) - set(RULING))
+        spare = sorted(set(RULING) - set(diff))
+        if unruled:
+            bad.append(f"unruled: the two preconditions now differ on {unruled}, which RULING "
+                       f"does not explain -- a field entering this diff is a channel until "
+                       f"something says otherwise")
+        if spare:
+            bad.append(f"spare: RULING explains {spare}, on which the preconditions now agree; "
+                       f"a ruling whose field stopped differing is a claim about nothing")
+    channel_fields = sorted(k for k, (kind, _) in RULING.items() if kind == "a channel")
+    if channel_fields != sorted(HAZARD_KEYS):
+        bad.append(f"keys: RULING calls {channel_fields} a channel and HAZARD_KEYS pins "
+                   f"{sorted(HAZARD_KEYS)}")
+
+    # 2. the seven predictions, plus `img.h` as the control that keeps them honest
+    for name in ("a", "b"):
+        for key, (want, actual, holds) in sorted(predicted(name).items()):
+            if not holds:
+                bad.append(f"predicted: half {name}'s {key} reads {actual!r} and the env table's "
+                           f"specimen line predicts {want!r}, so this field is no longer a "
+                           f"reading of the specimen")
+    if "img.h" in diff:
+        bad.append("control: `img.h` is predicted from the specimen line and the specimens agree "
+                   "on it, so it must be absent from the diff; it is in it")
+
+    # 3. the derived verdicts
+    got = hazards()
+    if got != list(HAZARDS):
+        bad.append(f"hazards: {got} fail none of the four conjuncts and HAZARDS pins "
+                   f"{list(HAZARDS)}")
+    for row in channels():
+        for c in CONJUNCTS:
+            if row[c] not in ("yes", "no", "n/a"):
+                bad.append(f"conjunct: {row['channel']!r} reads {c}={row[c]!r}, outside the "
+                           f"vocabulary")
+
+    # 4. the cross-module contract: `UNCONTROLLED` was authored, this derives it
+    if set(run_order_tiers.UNCONTROLLED) != set(HAZARD_KEYS):
+        bad.append(f"uncontrolled: run_order_tiers.UNCONTROLLED is "
+                   f"{sorted(run_order_tiers.UNCONTROLLED)} and the derived hazard keys are "
+                   f"{sorted(HAZARD_KEYS)}; one of the two is wrong and neither may drift alone")
+
+    # 5. the sample cache's fixed point, which is what makes it symmetric
+    terminal, how = cache_is_terminal()
+    if not terminal:
+        bad.append(f"terminal: the sample cache is no longer at a fixed point -- {how}. Cache "
+                   f"Sample Images 's empty observable and invariant tier were readings of a "
+                   f"warm cache, so both need re-measuring")
+
+    # 6. the preferences channel, closed at the writer and asserted so
+    writers = prefs_writers()
+    if not TREE.exists():
+        # unfireable: a NOTE, and `hard` below keeps it out of the exit code. Every test that
+        # reaches findings() runs where the tree is present, which is where the clause matters.
+        bad.append(f"NOTE no ij1 source at {TREE.relative_to(ROOT).as_posix()}; the preferences "
+                   f"writers are not derived on this machine")
+    else:
+        if set(writers) != set(PREFS_WRITERS):
+            bad.append(f"writers: the tree's Prefs.save/resetPreferences call sites are "
+                       f"{sorted(writers)} and PREFS_WRITERS names {sorted(PREFS_WRITERS)}")
+        excluded = excluded_rows()
+        for path, row in sorted(PREFS_WRITERS.items()):
+            if path in writers and row not in excluded:
+                bad.append(f"not-excluded: {row!r} reaches {path}, which writes IJ_Prefs.txt, and "
+                           f"the reference no longer excludes it -- the preferences channel is "
+                           f"open and this module's ruling on it is void")
+    if BASELINE_WITNESS not in HARNESS.read_text(encoding="utf-8"):
+        bad.append(f"baseline: {HARNESS.name} no longer records the preferences baseline's value "
+                   f"({BASELINE_WITNESS} is gone), so the env table is back to a count and the "
+                   f"channel is unwitnessed again")
+    if SKIP_LINE not in HARNESS.read_text(encoding="utf-8"):
+        bad.append(f"skip: {HARNESS.name} no longer digests a specimen file it found rather than "
+                   f"rebuilding it, so the run directory's reuse is no longer recorded")
+
+    # 7. the machine, where it is here to be asked
+    if SAMPLES_DIR.is_dir():
+        live = probe()
+        for key in ("samples_files", "samples_bytes"):
+            if live[key] != PROBED[key]:
+                bad.append(f"samples: the install holds {key}={live[key]} and the census "
+                           f"recorded {PROBED[key]}; the channel's fixed point moved")
+    else:
+        # unfireable: a NOTE. #161 measured that a Fiji-side reading without the install is not a
+        # reading, so the absence is stated rather than passed over.
+        bad.append(f"NOTE no install at {FIJI}; the samples channel's survival is not measured")
+    present = probe()["temp_present"]
+    if present:
+        bad.append(f"temp: {present} survived every JVM that wrote them, so the temp channel's "
+                   f"first conjunct is wrong; it still fails `named`, and that is now the only "
+                   f"reason it is out")
+
+    # 8. the asset is the derivation
+    if ASSET.exists():
+        if committed() != table():
+            bad.append(f"asset: {ASSET.name} is not what this module derives; re-run --write")
+    else:
+        bad.append(f"asset: {ASSET.name} is missing")
+
+    return bad
+
+
+def hard(bad: list[str]) -> list[str]:
+    """The complaints that fail the run. A NOTE states a limit of this machine, not a defect."""
+    return [b for b in bad if not b.startswith("NOTE ")]
+
+
+# ---------------------------------------------------------------- the report
+def report() -> str:
+    out = ["== what one launch hands the next (#186) ==", ""]
+    diff = control_diff()
+    a = precondition("a")
+    out.append("  the floor: the two preconditions, at row 1, before either ran a command")
+    out.append("    %d witnessed fields, %d differ, %d of them the specimen and %d a channel"
+               % (len(a), len(diff),
+                  sum(1 for k in diff if RULING.get(k, ("", ""))[0] != "a channel"),
+                  sum(1 for k in diff if RULING.get(k, ("", ""))[0] == "a channel")))
+    for key, (va, vb) in diff.items():
+        kind, why = RULING.get(key, ("UNRULED", "nothing explains this field"))
+        out.append("    %-12s %-22s %-22s %s" % (key, va[:22], vb[:22], kind))
+    out.append("")
+    out.append("  the predictions the env table's specimen line alone makes")
+    for name in ("a", "b"):
+        for key, (want, actual, holds) in sorted(predicted(name).items()):
+            out.append("    half %s  %-10s %-14s %s %s"
+                       % (name, key, want, "==" if holds else "!=", actual[:26]))
+    out.append("")
+    out.append("  the ceiling: the channels, and the four conjuncts a hazard needs")
+    out.append("    %-10s %-9s %-6s %-8s %-9s %s"
+               % ("channel", *CONJUNCTS, "verdict"))
+    for row in channels():
+        out.append("    %-10s %-9s %-6s %-8s %-9s %s"
+                   % (row["channel"], row["survives"], row["named"], row["written"],
+                      row["differed"], row["verdict"]))
+    out.append("")
+    out.append("  what the precondition owes each")
+    for row in channels():
+        out.append("    %-10s %s" % (row["channel"], row["how"]))
+    return "\n".join(out)
+
+
+def diff_text() -> str:
+    out = []
+    a, b = precondition("a"), precondition("b")
+    for key in sorted(set(a) | set(b)):
+        same = a.get(key) == b.get(key)
+        out.append("  %s %-12s a=%-28s b=%s"
+                   % (" " if same else "*", key, (a.get(key) or "")[:28], (b.get(key) or "")[:28]))
+    return "\n".join(out)
+
+
+def probe_text() -> str:
+    got = probe()
+    out = ["== what is still on this machine, every reference JVM dead =="]
+    out.append("  samples   %s" % _live_samples(got))
+    out.append("  temp      %d of %d recorded names present: %s"
+               % (len(got["temp_present"]), len(got["temp_names"]), got["temp_present"] or "none"))
+    out.append("  stubs     %s  %s" % (got["stubs"] or "none", _stub_age(got)))
+    out.append("  prefs     %s" % _live_writers(prefs_writers()))
+    return "\n".join(out)
+
+
+def _live_writers(writers: dict[str, list[int]]) -> str:
+    if not writers:
+        return "the ij1 source tree is absent, so the call sites are not derived here"
+    return ", ".join("%s:%s" % (p, ",".join(str(n) for n in ls)) for p, ls in sorted(
+        writers.items()))
+
+
+def check(quiet: bool = False) -> int:
+    bad = findings()
+    if not quiet:
+        print(report())
+        print()
+        for line in bad:
+            print("  %s  %s" % ("note" if line.startswith("NOTE ") else "FAIL", line))
+        if not hard(bad):
+            print("  ok    one hazard, ruled; the other five fail a conjunct and say which")
+    return 1 if hard(bad) else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="the ratchets")
+    ap.add_argument("--diff", action="store_true", help="the two preconditions, field by field")
+    ap.add_argument("--probe", action="store_true", help="what is still on this machine")
+    ap.add_argument("--write", action="store_true", help="re-derive the asset")
+    args = ap.parse_args(argv)
+
+    if args.diff:
+        print(diff_text())
+        return 0
+    if args.probe:
+        print(probe_text())
+        return 0
+    if args.write:
+        path = write()
+        print("wrote %s (%d channels)" % (path.relative_to(ROOT).as_posix(), len(table())))
+        return 0
+    if args.check:
+        return check()
+    print(report())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(HERE))
+    raise SystemExit(main())

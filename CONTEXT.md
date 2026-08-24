@@ -4857,3 +4857,54 @@ of whichever copy came first, and the file's own habit of restating each caution
 guarantees there is another copy. `tools/caution_numbers.py` no longer records a position for
 anything — `definitions()` returns them and `tag_lines` derives them — which is the
 hundred-and-twenty-eighth caution applied to a line number instead of a count.
+
+**One hundred and thirty-eighth: a witness that records a change cannot witness the state it
+changed from.** [#186](https://github.com/aseeber/PyFiji/issues/186). The effect reference records
+the OS clipboard as a **value** and the preferences file as a **delta**, and that one difference
+decided which of two channels could be measured at all. `sysclip` sits in `after_all` on every
+snapshotting row, so the two launches' control rows read `text:404dd7b1` against
+`image:16x16:3cbc0a77` and the leak between them is visible at row 1, before either launch had run
+a command. `prefs` reports what moved since the startup snapshot, so it reads `-` at both control
+rows — and it would read `-` however far apart the two `IJ_Prefs.txt` files were, because the
+snapshot it is a delta from is the thing under question. **A delta is a witness of its own
+subtraction.**
+
+The same defect has a weaker form: a witness that records a **size**. `props=378` in both halves,
+and two different property sets of the same size read as identical. The env table carried the shape
+one level up — `196 keys snapshotted at startup`, a count — which is why this ticket's whole change
+to the harness is a digest beside that count, and why it cost nothing to read: `join_env` already
+renders a disagreement between the halves as `a: X | b: Y`, so the joined env table was already the
+differ for launch-level facts and this fact simply was not one of them.
+
+The hundred-and-twenty-third caution is the neighbouring shape and the two are worth keeping apart.
+There, a component's failure had no output of its own; here the output exists, is recorded on every
+row of both halves, and still cannot answer the question, because of what it is an output *of*. So
+ask of every witness whether it records a value or a change in one — and if a change, name the
+thing it is a change from and say how *that* is recorded.
+
+**One hundred and thirty-ninth: a channel needs a name the other end can say, so a survivor nothing
+can name is a leak and not a channel.**
+[#186](https://github.com/aseeber/PyFiji/issues/186). *Survives a JVM and a row can write it* looks
+like the whole predicate for a value one launch can hand the next, and measured against six
+channels it selects three that cannot move a cell. `File ▸ Save As ▸ AVI... ` leaves seventeen
+`imageio*.tmp` files outside the working directory through `javax.imageio`, and every one of them is
+a fresh `File.createTempFile` name: even a survivor could not be read, because nothing in the next
+launch can say which file it was. That row is out for two independent reasons — none of the recorded
+names is on the machine now, and the names are unrepeatable — and it matters which reason, because
+only one of them could ever change.
+
+The fourth clause is the one that decides a *tier*: did the two launches actually see different
+values? A channel both of them inherit unchanged from before either started is symmetric, and a
+symmetric channel cancels in the comparison a tier is. The single-instance stub is in that position
+because it predates both launches and no row writes it; the sample cache is in it for a better
+reason — the directory has a **fixed point**, so `Cache Sample Images `'s own write returns it to
+the value it already held, which is why that row's empty observable and its `invariant` tier are
+readings of a warm cache rather than of a download. A survival test by timestamp would have called
+that a leak: the content is identical every drive and the mtimes move every time.
+
+And the answer to a channel the precondition cannot reset is not a reset. There are two ways to make
+one harmless — **closed at the writer**, where nothing the walk drives can write it, or **recorded
+at the reader**, where the value is in the table and a difference is therefore a finding — and where
+the record lives follows the channel's grain: per row for one a row can write, once per launch for
+one only a launch can leave. `tools/interlaunch.py` is the enumeration and
+`docs/wayfinder/interlaunch.tsv` the table.

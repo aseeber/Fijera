@@ -1824,6 +1824,65 @@ another in the opposite direction. Before splitting a comparison across processe
 *machine* holds: the clipboard, a download cache, a preferences file, anything a row leaves in a
 shared directory.
 
+**An inter-launch leak is worse than an intra-JVM one, and the reason is the asymmetry.** A
+confound the process holds lands on both arms and partly cancels in the comparison; a confound the
+machine holds does not, because launch b always sees launch a's leavings and launch a can never see
+launch b's. So the direction is fixed by construction and nothing about it averages out.
+
+**[#186](https://github.com/aseeber/PyFiji/issues/186) enumerated that list, and the predicate is
+short by two clauses.** *"Survives a JVM and a row can write it"* selects three things that cannot
+move a cell. Four conjuncts are what a hazard needs, and the last two are the ones nobody writes
+down:
+
+    survives   the value is still there when the next JVM starts
+    named      the NEXT launch can name it -- a stable path, a singleton, a well-known key
+    written    a ROW of the walk writes it, rather than the harness or the launcher
+    differed   the two launches actually saw different values
+
+`named` is why `javax.imageio`'s temp files are a disk leak and not a channel: each is a fresh
+`File.createTempFile` name, so even a survivor cannot be read, because nothing in the next launch
+can name it. `differed` is the one that decides a *tier* -- a channel both launches inherit
+unchanged from before either started is symmetric, and a symmetric channel cancels. Six channels on
+this desktop and one hazard: `python tools/interlaunch.py`, `docs/wayfinder/interlaunch.tsv`.
+
+**The cheapest enumeration is the reference itself.** Each launch's control row records its whole
+precondition *before any command ran*, so **diffing the two control rows is the measurement** and
+it costs no launch: 45 witnessed fields, 13 differing, 12 of them predicted from or cited to the
+specimen, and the thirteenth the clipboard. Five of the twelve are predicted from the env table's
+one line about the specimen rather than asserted, and `img.h` is the control that keeps the
+prediction honest -- predicted the same way, agreed on by both specimens, and therefore absent from
+the diff. Do that before designing an instrument for the question.
+
+**A witness that records a delta cannot witness the baseline it is a delta from, and one that
+records a count cannot witness a value.** Both failures are in this harness and both are
+structural, not unlucky: `prefs` reports what moved since the startup snapshot, so it reads `-` at
+both control rows however much the two `IJ_Prefs.txt` files differed, and `props=378` is a count
+two different property sets of the same size satisfy. The env table had the same shape one level
+up -- `196 keys snapshotted at startup` -- and #186's whole harness change is a digest beside that
+count, which `command_effects_join.join_env` then renders as `a: X | b: Y` for free, because the
+joined env table is already the differ for launch-level facts. **Ask of every witness whether it
+records a value or a change in one.**
+
+**The answer to a channel you cannot reset is not a reset.** There are two ways to make one
+harmless. **Closed at the writer**: nothing the walk drives can write it -- which is what
+`Prefs.savePreferences()` having two call sites in the whole tree, and both of their rows being
+`excluded()`, buys for the preferences file. **Recorded at the reader**: the value is in the table,
+so a difference is a finding rather than a surprise -- which is what makes the two launches sharing
+one `pristine/` directory harmless, since `writeSpecimens()` digests the specimen file it found and
+both env tables carry the digest. #178 measured why a normalisation is neither. And **where the
+record lives follows the channel's grain**: a channel a *row* can write is recorded per row, one
+only a *launch* can leave is recorded once per launch. Putting a launch-level value in `reset()`
+runs it 424 times to learn one fact.
+
+**A survival test by timestamp is wrong about a channel with a fixed point.**
+`File > Open Samples > Cache Sample Images ` rewrites all 36 sample files on every drive and writes
+identical content every time, so the directory has a fixed point and the row's own write *is* the
+normalisation. That is why its empty observable and its `invariant` tier are readings of a warm
+cache rather than of a download, and it is measured rather than argued: the snapshot
+`docs/wayfinder/samples-cache.tsv` takes **before the walk** already equals the one it takes at the
+end. Compare content; a moved mtime is not a leak. The launch at risk is the first one on a cold
+machine, and it is named rather than prevented.
+
 Six rules came out of the pair, and none is specific to this reference:
 
 - **A cause named is not a measurement taken, so do not state the corrected value.** #163 reported

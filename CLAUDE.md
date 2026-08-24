@@ -20,4 +20,4 @@ The fidelity target is a **running** Fiji at `C:\Utility\Fiji.app`, so prefer me
 
 ## Testing the instruments
 
-47 tools take `--check` (read the count off `python tools/check_clauses.py`, which partitions them; this sentence said 45 while the tree held 46), and a test asserting a non-zero exit cannot tell one of its clauses from another. Before adding a `check()` clause or changing a tool's derivation, read `docs/agents/testing-instruments.md`; `python tools/check_clauses.py --check` is the ratchet.
+48 tools take `--check` (read the count off `python tools/check_clauses.py`, which partitions them; this sentence said 45 while the tree held 46, and 47 while it held 48), and a test asserting a non-zero exit cannot tell one of its clauses from another. Before adding a `check()` clause or changing a tool's derivation, read `docs/agents/testing-instruments.md`; `python tools/check_clauses.py --check` is the ratchet.

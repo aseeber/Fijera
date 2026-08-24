@@ -1102,6 +1102,9 @@ reference read `invariant` because both passes saw the same stale image. One wro
 another in the opposite direction. `run_order_tiers.CAUSES` names it `a channel outside the JVM`,
 the fix is that the precondition must *normalise* what it cannot clear, and that costs another
 re-take — so it is a ticket.
+**BOTH HALVES OF THAT SENTENCE ARE WRONG AND THE #186 SECTION BELOW MEASURES IT.** A normalisation
+does not survive to the row (#178) and there is no re-take to pay for: the population
+of channels that can move a cell is **one**, and it is this one.
 
 ### What it does not fix, said before anyone quotes the new table
 
@@ -1129,6 +1132,121 @@ dismissed* that dialog once. The same dialog, once caught and once not.
 reasons**, all of them properties of the row rather than of this change:
 `tools/cell_reproducibility.py` names them and holds 18 rows. A build ticket asserting one of those
 cells is asserting a coin flip, and the instrument is what says which cells those are.
+
+## What outlives a JVM, enumerated, and the fix is not a reset (#186)
+
+[#186](https://github.com/aseeber/PyFiji/issues/186) is the ticket the section above hands off to,
+and it answers a narrower question than the one it was given. The prescription there — *the
+precondition must normalise what it cannot clear, and that costs another re-take* — is **wrong on
+both halves**, and the second half is wrong for a reason that has nothing to do with the first.
+[#178](https://github.com/aseeber/PyFiji/issues/178) had already refuted the normalisation for the
+clipboard by measuring what four launches did to one key. What #186 adds is the population, and it
+is smaller than the prescription assumed.
+
+### The floor is the reference itself, and it costs no launch
+
+Each launch's control row — `<no command>`, row 1 — records its whole precondition **before any
+command ran**. So the two halves already contain both preconditions and diffing them is the
+measurement:
+
+| | |
+| --- | --- |
+| witnessed fields per control row | 45 |
+| fields on which the two launches disagree | **13** |
+| explained by the specimen | 12 |
+| explained by a channel | **1**, `sysclip` |
+
+Five of the twelve are not asserted to be the specimen, they are **predicted** from the env table's
+one line about it: `specimen a  64x64x17 8-bit  sha256/8=249b9eb4` alone fixes `img.w`, `img.n`,
+`img.bd`, `img.dims` and `img.dmax`, and two more partially — the 16×16 crop carries the specimen's
+bit depth, and `files` carries the specimen file's own digest because `reset()` copies
+`SPEC[which].file` to `W/s.tif`. `img.h` is the control that makes those predictions worth having:
+predicted the same way, agreed on by both specimens, and therefore **absent from the diff**. The
+remaining five are digests and statistics of the specimen's own pixels and each carries the line of
+`buildSpecimenA`/`B` that produces it.
+
+So within the witness the leak population is **one**, and it is the key #178 already ruled.
+
+### The predicate is short by two clauses
+
+The ticket states it as *"survives a JVM and a row can write it"*. Measured against the six
+channels this desktop has, that selects three things which cannot move a cell. Four conjuncts:
+
+    survives   the value is still there when the next JVM starts
+    named      the NEXT launch can name it — a stable path, a singleton, a well-known key
+    written    a ROW of the walk writes it, rather than the harness or the launcher
+    differed   the two launches actually saw different values
+
+`named` is the one nobody writes down, and it is what keeps `javax.imageio`'s temp files out: each
+is a fresh `File.createTempFile` name, so **even a survivor could not be read**. `differed` is the
+one that decides a *tier*, because a channel both launches inherit unchanged from before either
+started is symmetric and cancels in the comparison.
+
+| channel | survives | named | written | differed | |
+| --- | --- | --- | --- | --- | --- |
+| the OS clipboard | yes | yes | yes | **yes** | the hazard; #178 owns it |
+| the sample cache | yes | yes | yes | no | at a fixed point |
+| `java.io.tmpdir` | no | **no** | yes | — | not a channel, twice over |
+| the instance stub | yes | yes | **no** | no | the launcher's, and symmetric |
+| `IJ_Prefs.txt` | yes | yes | **no** | no | closed at the writer |
+| the shared run directory | yes | yes | **no** | no | the harness's, and recorded |
+
+`tools/interlaunch.py` derives that table and `docs/wayfinder/interlaunch.tsv` is it. Three of the
+verdicts are worth stating here because each one is a measurement rather than an argument:
+
+- **The sample cache has a fixed point and the row's own write is the normalisation.**
+  `docs/wayfinder/samples-cache.tsv` snapshots the directory three times and all three are
+  identical across 36 files and 66,067,704 bytes — and the first is taken *before the walk*. So
+  `Cache Sample Images `'s empty observable and its `invariant` tier are readings of a **warm
+  cache**, not of a download. It rewrites all 36 files anyway, so the channel is idempotent in
+  content and not in metadata: a survival test by timestamp would call this a leak and be wrong.
+  The launch at risk is the first one on a cold machine, and it is named rather than prevented.
+- **`IJ_Prefs.txt` is closed at the writer, which is stronger than any witness.**
+  `Prefs.savePreferences()` has exactly two call sites in the whole 1.54p tree and
+  `Prefs.resetPreferences()` one; every row reaching them — `Quit`, `Update ImageJ...`, `Reset... `
+  — is already `excluded()`, and the exit is `Runtime.getRuntime().halt(0)`, which no quit path
+  survives. `interlaunch.findings()` derives the call sites from the tree and asserts each one's row
+  is excluded, so **un-excluding a row opens the channel and goes red in the same commit**.
+- **The harness's own inter-launch channel is the specimen, and it is the model for the rest.** The
+  two halves shared one run directory, so `writeSpecimens()` skipped both specimen files and
+  digested what the other launch had left. That channel carries the variable under test and is
+  harmless for exactly one reason: **the value it carries is recorded**, in both env tables, and
+  they agree.
+
+### Two remedies, and a reset is neither
+
+    closed at the writer     nothing the walk drives can write it
+    recorded at the reader   the value is in the table, so a difference is a finding
+
+**And where the record lives follows the channel's grain.** A channel a *row* can write is recorded
+per row — `sysclip`, in `after_all`, which is what let #178 read the whole trajectory afterwards. A
+channel only a *launch* can leave is recorded once per launch, in the env table, which
+`command_effects_join.join_env` already renders as `a: X | b: Y` when the halves disagree. Putting a
+launch-level value in `reset()` would run it 424 times to learn one fact.
+
+That gap was real and it was one line wide. The env table recorded `196 keys snapshotted at startup`
+— a **count**, which two different files of the same size satisfy equally — so #186's whole change
+to the harness is `prefsDigest`, a digest of the baseline beside that count. The generalisation is
+`CONTEXT.md`'s hundred-and-thirty-eighth caution: *a witness that records a change cannot witness
+the state it changed from*, and `prefs` is the instance — it reports what moved since the snapshot,
+so it reads `-` at both control rows however far apart the two files were.
+
+### No third re-take, and one acceptance criterion cannot be met
+
+**No.** The only thing #186 changed in the harness is one env row's text, and no cell reads the env
+table, so the committed halves stand. The digest fills itself on the next drive, which is
+[#209](https://github.com/aseeber/PyFiji/issues/209)'s and was already owed.
+
+And #186 asked for something that cannot be had: that `System Clipboard` and `Copy to System` both
+carry a cell that is *a reading of the specimens*. `Copy to System`'s already is — `3cbc0a77` and
+`ef51ed10`, both predicted from source by #156 before either was measured. `System Clipboard`'s
+cannot be, because the row has no input the harness chose and the only way to give it one is to
+write a known value to the operator's clipboard, which #156 put to the human and the human refused.
+So the cell stays a reading of the desktop, the tier stays `specimen-dependent`, and
+`run_order_tiers.KNOWN` is where a reader meets that — with `UNCONTROLLED` now a **derived**
+population of one rather than an authored one, asserted equal to `interlaunch.HAZARD_KEYS` so
+neither can drift alone. What a build ticket should assert on the four rows carrying the key is
+[#188](https://github.com/aseeber/PyFiji/issues/188).
 
 ## The derived reach table does not exist, and the ranking question is closed (#166)
 
