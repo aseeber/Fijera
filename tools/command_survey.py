@@ -435,6 +435,27 @@ def effects_by_path():
     return out
 
 
+def paths_by_label(rows):
+    """`{label: every path that label sits at}` — a *tuple*, because 36 labels sit at more
+    than one.
+
+    Not `{r["label"]: r for r in rows}`, which is what this was until
+    [#192](https://github.com/aseeber/PyFiji/issues/192). Over `reference_leaves()` the label
+    collides on **36 keys covering 83 rows**, and unlike `pane_tier`'s `iface_of` — whose ten
+    duplicates all agree on the column it reads — every one of the 36 disagrees on `path`, which
+    is the only column this map was ever read for. So the old form told a misplaced row to move to
+    whichever of Fiji's paths loaded last, and it was harmless only because nothing is misplaced
+    today: unexercised rather than safe, which is `CONTEXT.md`'s hundred-and-forty-sixth caution.
+
+    Answering with all of them is the honest shape: *"Fiji has this label here, and here"* is a
+    true sentence about a label at two paths, and picking one of the two is not.
+    """
+    out = {}
+    for row in rows:
+        out.setdefault(row["label"], []).append(row["path"])
+    return {label: tuple(paths) for label, paths in out.items()}
+
+
 def reference_leaves():
     """Every leaf Fiji draws, on **all three** surfaces — `reference_rows` without the
     structure.
@@ -784,6 +805,13 @@ def pane_tier(report):
     by_label = {r["label"]: r for r in rows}
     cmds = [r for r in rows if r["label"] not in CONTROLS]
     ij1 = [r for r in leaves() if kind_of(r) in IJ1_KINDS]
+    # **A non-unique key, kept on purpose**, and the only one left in the tree after
+    # [#192](https://github.com/aseeber/PyFiji/issues/192). The label collides on 10 keys over
+    # 20 of these rows — and all 10 agree on `iface` and on `klass`, because a command has one
+    # interface however many paths it sits at, which is the question this map asks. So the
+    # duplicates agreeing IS the answer rather than a near miss. `tools/join_keys.py` pins both
+    # halves: that the 10 still collide, and that all 10 still agree. Contrast `paths_by_label`
+    # above, where every collision disagreed on the column that was read.
     iface_of = {r["label"]: r["iface"] for r in ij1}
 
     print(f"  {len(cmds)} commands measured against both specimens")
@@ -1748,7 +1776,7 @@ def pane_pyfiji(report):
     ref = reference_leaves()
     ref_paths = {r["path"] for r in ref}
     ref_labels = {r["label"] for r in ref}
-    by_label = {r["label"]: r for r in ref}
+    fiji_at = paths_by_label(ref)
 
     print(f"  PyFiji shows {len(ours)} leaves; Fiji shows {len(ref)}")
 
@@ -1785,8 +1813,8 @@ def pane_pyfiji(report):
 
     if misplaced:
         report.fail(f"{len(misplaced)} row(s) whose label Fiji has at a different path")
-        table([(r["path"], "Fiji: " + by_label[r["label"]]["path"]) for r in misplaced],
-              [44, 50])
+        table([(r["path"], "Fiji: " + " | ".join(fiji_at[r["label"]]))
+               for r in misplaced], [44, 50])
     else:
         report.ok("every row PyFiji shows sits where Fiji shows it")
 
