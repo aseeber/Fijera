@@ -151,6 +151,20 @@ from menupopup import (DROPDOWN_DONE, DROPDOWN_MARKER, MENUITEMINFOW,  # noqa: E
 from pyfiji import fiji_menubar                                     # noqa: E402
 from pyfiji.ij1 import menus                                        # noqa: E402
 
+#: `tools/check_sweep.py` reads this (#196). **`--check` is two instruments in one
+#: command and only one of them is a gate.** The origin sweeps need no Qt, no install
+#: and no launch, and report 0 disagreements over 852 origins; `--origins` runs that
+#: half alone and exits 0. The other half is `report_check`, PyFiji's built popups
+#: against Fiji's measured ones — 111 popups against PyFiji's 49, 36 width and 27
+#: row disagreements — and every one of those is map #140's backlog rather than a
+#: defect here. So this command is red until the backlog empties, and saying so is
+#: the point: **it stays red rather than being narrowed to exit 0**, because a
+#: silenced comparison is how a measurement expires unnoticed, which is that map's
+#: own hundred-and-sixteenth caution and the reason its seven `#201` tests fail
+#: rather than skip. Whether the verdict should narrow to the popups PyFiji claims
+#: to have finished is [#229](https://github.com/aseeber/PyFiji/issues/229).
+BARE_CHECK = "reading: report_check tracks map #140's backlog; --origins is the gate half"
+
 INVENTORY = "docs/wayfinder/command-inventory.tsv"
 GEOMETRY = "docs/wayfinder/menu-geometry.tsv"
 ROWS = "docs/wayfinder/menu-geometry-rows.tsv"
