@@ -60,6 +60,14 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from smfret_reference import _canonicalise                     # noqa: E402  the one rule
 
+#: `tools/check_sweep.py` reads this (#196). **Two preconditions and neither is a
+#: defect**: `--check` needs `--specimens`, and `import h5py` above fails under
+#: `.venv`, which has not got one — the smFRET port runs on the system
+#: interpreter, and that is a standing fact about this box rather than something to
+#: fix. A `ModuleNotFoundError` reaching a sweep unannounced is indistinguishable
+#: from a broken import, which is what this line is for.
+BARE_CHECK = "needs: --specimens <dir>, on an interpreter with h5py (not .venv)"
+
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 TABLE = OUT / "hdf5-writer.tsv"
 TABLE_ENV = OUT / "hdf5-writer-env.tsv"

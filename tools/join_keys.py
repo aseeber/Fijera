@@ -1,6 +1,6 @@
 """Which of this repo's joins key on a column that is actually a key (#192).
 
-A tool here builds a lookup out of a committed table 88 times, and the shape is nearly always
+A tool here builds a lookup out of a committed table 89 times, and the shape is nearly always
 the same: `{r["label"]: r for r in <table>}`. A duplicate key in that shape does not raise and does
 not warn -- **the dict keeps whichever row loaded last** and the join quietly answers with another
 row's cells. [#165](https://github.com/aseeber/PyFiji/issues/165) found one:
@@ -14,7 +14,7 @@ WHAT THE POPULATION IS, AND IT IS FOUR TIMES THE TICKET'S FIGURE
 ---------------------------------------------------------------
 #192 called the population *"23 sites of the shape `{r["<column>"]: ... for r in <table>}` across
 15 tools"*, greppable and bounded. Derived by walking the AST instead of grepping the text, the
-same shape is **88 sites in 28 files**, and they collapse to **64 groups** once sites that differ
+same shape is **89 sites in 29 files**, and they collapse to **65 groups** once sites that differ
 only by line are joined -- a group being one `(tool, function, key columns, iterable, row filter)`.
 The four-fold difference is what a one-line grep cannot see: a comprehension whose `{` and whose
 `for` are on different lines, and the `for row in rows: d[row["x"]] = row` spelling of the same
@@ -253,9 +253,9 @@ NOT_A_KEY = (
 # in either direction -- a join that disappeared was either fixed or renamed, and the second one
 # takes its resolution with it.
 POPULATION = {
-    "sites": 88,
-    "groups": 64,
-    "files": 28,
+    "sites": 89,
+    "groups": 65,
+    "files": 29,
     "accumulators": 5,
     "measured": 60,
     "tables": 61,
@@ -265,6 +265,10 @@ POPULATION = {
 KEYED = (
     Keyed('cell_reproducibility', 'read', ('label',), "csv.DictReader(handle, delimiter='\\t')",
           '', 'asset:command-effects.a.tsv'),
+    Keyed('check_sweep', 'findings', ('tool',), 'rows', '', 'run',
+          "the sweep's own live output, not committed -- and unique by construction: one ",
+          "row per path out of `population()`, which is a sorted glob. A committed table ",
+          "here would be the staleness that instrument exists to prevent (#196)"),
     Keyed('command_survey', 'backlog_rows', ('path',), 'leaves()', '', 'leaves'),
     Keyed('command_survey', 'pane_tier', ('label',), 'ij1', '', 'leaves|ij1kind',
           "kept: `iface_of` asks what a command's interface is, and a command has one ",

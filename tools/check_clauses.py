@@ -45,8 +45,11 @@ list, and a permanently red instrument is one nobody runs -- which is the failur
 to prevent. So `CLAUSE_DEBT` pins each tool's count and `check()` goes red only when a count
 **grows**: a new clause landed that no test can tell from deletion. A count that *falls* is a
 finding too, because an unread pin is how a debt stops being one. Read the live figures off the
-report rather than from this paragraph; five tools are at zero, and they are the five built on a
-tagged `findings()` with a test per tag.
+report rather than from this paragraph; **this sentence said `five tools are at zero` while
+`CLAUSE_DEBT` held nine of them and #196 found it adding the tenth**, which is the same clause
+of the same caution the header above already carries about the population count. The tools at
+zero are the ones built on a tagged `findings()` with a test per tag, and that is a property
+rather than a number: `[t for t, d in CLAUSE_DEBT.items() if d == 0]`.
 
     python tools/check_clauses.py                    # the census
     python tools/check_clauses.py --check            # the ratchet
@@ -61,6 +64,13 @@ import pathlib
 import subprocess
 import sys
 import types
+
+#: `tools/check_sweep.py` reads this (#196). Green, and it costs about six minutes:
+#: one instrumented child process per swept tool, which is the trade this file's own
+#: header prices against a full suite run per clause. That is 77% of the whole sweep,
+#: so it is opt-in there rather than skipped — `--slow` runs it, and without
+#: `--slow` the row says *not run*, which is an omission and not a pass.
+BARE_CHECK = "slow: ~360 s, one instrumented run per swept tool; 77% of the sweep"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
@@ -94,6 +104,7 @@ UNFIREABLE = "# unfireable:"
 CLAUSE_DEBT = {
     "caution_numbers": 0,
     "check_clauses": 0,
+    "check_sweep": 0,
     "empty_cells": 7,
     "image_census": 40,
     "interlaunch": 0,
