@@ -2,7 +2,7 @@
 
 `docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
 instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
-nobody measured, and **50 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th and [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, and it was stale every time before the ticket that added it noticed. Two things live here — the standing
+nobody measured, and **51 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th and [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, and it was stale every time before the ticket that added it noticed. Two things live here — the standing
 instrument that checks one specific property, and the rules a mutation pass has to obey, which had
 been re-derived by hand twenty-six times before anybody wrote them down.
 
@@ -126,4 +126,10 @@ not there. A `git clone` carries this file; it carries none of them.
   you, since a count that falls is a finding.
 - Adding or changing a **derivation**? A mutation pass, by the rules above, and the survivors named
   in the resolution comment.
+- Building a lookup keyed on a column of a committed table -- `{r["label"]: r for r in rows}` and
+  its eight other spellings? **The column has to be a key in that file under that row filter**, and
+  it is not enough for the duplicates to be harmless today: `python tools/join_keys.py --check`
+  derives the population from the AST, so a new join fails the ratchet until somebody says which
+  table it keys over. [#192](https://github.com/aseeber/PyFiji/issues/192) found 88 of them where
+  the ticket had costed 23, and two keying on a column that is not a key.
 - Either way: `python tools/check_clauses.py --check` before the commit.

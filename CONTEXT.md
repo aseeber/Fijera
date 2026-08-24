@@ -5035,3 +5035,35 @@ cheap to hold and it holds the reasoning, not the conclusion. Where a ticket say
 doing this, because it would cost X"*, X belongs in a pin. The hundred-and-forty-fourth caution is
 the companion and the two are one rule from two sides: a zero is not a discharge, and a price is
 not a permanent one. `docs/wayfinder/the-macro-fork.md` §16, `docs/agents/measuring.md`.
+
+**One hundred and forty-sixth: a lookup keyed on a column that is not a key does no harm for one of
+three reasons, and only the first of them survives an edit — so record the reason, because the
+count cannot tell them apart.**
+[#192](https://github.com/aseeber/PyFiji/issues/192). `{r["label"]: r for r in rows}` keeps
+whichever row loaded last, silently. Of the 88 such builds in `tools/`, two keyed on a column that
+is not a key, and **both were doing zero harm** the day they were measured:
+
+* `command_survey.pane_tier`'s `iface_of` collides on 10 labels over 20 rows, and **all 10 agree**
+  on `iface` and `klass`, the columns it reads. A command has one interface however many paths it
+  sits at, so the duplicates agreeing *is* the answer. Safe, and safe permanently.
+* `command_survey.pane_pyfiji`'s `by_label` collided on 36 labels over 83 rows, and **not one of
+  the 36 agreed** on `path`, the only column it was read for. It was harmless because the branch
+  that reads it fires once per *misplaced* PyFiji row and nothing is misplaced. Unexercised, not
+  safe — wrong the first day the branch runs.
+* `menupopup.drive_fiji_dropdowns` keys on a `menu` that is unique **only because the comprehension
+  runs before two `rows.extend(...)` calls**. Three lines further down, two keys collide, and the
+  table that round writes proves it. Correct, and correct by position rather than by argument.
+
+Uniqueness is a property of `(file, column, row filter)` — the hundred-and-eleventh caution — and
+the third case is why it wants a fourth term: *where in the function the build runs*. None of the
+three is visible in a count of the harm, so `tools/join_keys.py` pins **both halves** of the one it
+kept: that the keys still collide, and that the colliding rows still agree on what the caller reads.
+A collision that stops colliding is a finding, the same way an exemption nothing revokes outlives
+its reason.
+
+And the boundary, which the same ticket measured: **a unique key is necessary and not sufficient.**
+#165's own collision, over `leaves()`, has 32 colliding labels whose rows agree on all three columns
+the caller read — so the collision cost nothing, and the join was still wrong. What cost three rows
+their tier was a *miss*: a popup item's label is not its command's label, so the lookup found
+nothing at all. No uniqueness check would ever have said so.
+`docs/wayfinder/the-key-and-the-column.md`.

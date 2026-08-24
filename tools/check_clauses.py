@@ -97,6 +97,7 @@ CLAUSE_DEBT = {
     "empty_cells": 7,
     "image_census": 40,
     "interlaunch": 0,
+    "join_keys": 0,
     "line_citations": 0,
     "macro_fork": 12,
     "mechanism_reach": 30,
