@@ -4147,16 +4147,34 @@ Four things generalise.
   class-level half calls it built. A tool that hand-rolls that half is not a simpler version
   of the test, it is a different question that currently has the same answer. Exactly two tools have ever split
   the registry this way and both call the one function now.
+  **A THIRD INSTANCE, and it is the harder half of the same rule** —
+  [#198](https://github.com/aseeber/PyFiji/issues/198). There the predicate had exactly one
+  home and the defect was still the same shape: `executer.answers` was *written* because
+  `label in COMMANDS` had become the wrong question, the survey's ratchet was moved to it, and
+  `ui/main_window._connect_command` — the other reader, and the one a user actually clicks
+  — was not. **126 rows were enabled, labelled and inert** while `--pane pyfiji` reported
+  zero silent rows and was right to, because the two facts sat on either side of a `QAction`
+  and nothing compared them. So the rule needs its second clause: **one home is necessary and
+  not sufficient — when a predicate's *question* changes, the obligation is to its callers,
+  and the list of callers is not visible from the predicate.** The general form of the check is
+  to put the two facts in one row: `tree_rows` now carries `registered` and `connected` side by
+  side, and `command_survey.inert_rows` is the comparison.
 * **An instrument is only a check if something runs it** — the sixty-ninth caution one level
-  up, applied to the instruments rather than to their controls. **31** of `tools/*.py` take
-  a `--check`; 28 answer a bare one and all 28 are green today, the other three refusing for
-  a stated reason (a required `--ijpath`, a required `--specimens`, an `h5py` the venv has
-  not got). And of the 31, exactly **five** had their `--check` driven from the suite before
-  this ticket — `command_effects_join`, `empty_cells`, `launch_forms`, `menutree`,
-  `outside_jvm` — while a sixth test asserts the *string* `--check` occurs in a hook's
-  source, which is not a run. The population is derived nowhere, which is how three weeks
-  passed unread. `tests/test_import_sequence.py` runs this one now, and the sweep that
-  produced those figures is a scratch script rather than a standing check.
+  up, applied to the instruments rather than to their controls. **The population is derived
+  nowhere**, which is how three weeks passed unread, and the sweep that produced this bullet's
+  figures was a scratch script rather than a standing check.
+  **PAID BY [#196](https://github.com/aseeber/PyFiji/issues/196), and every figure in the
+  sentence this bullet used to end with was wrong by then.** It said 31 tools take `--check`
+  and 28 answer a bare one; derived, it is **52**, and running every one found what the count
+  could not: `menutree --check` **exits 1**, and it was invisible because the only thing
+  invoking that command monkeypatches its derivation before asserting exit 0. Read the
+  population off `python tools/check_sweep.py`, which derives it and runs it; what a tool that
+  cannot answer a bare `--check` declares is `BARE_CHECK`, beside the tool. The other half of
+  the old sentence — *"exactly five had their `--check` driven from the suite"* — was wrong
+  in both directions: `line_citations` was a sixth, `import_survey`'s is driven with a narrowed
+  `--pane`, and `menutree`'s is stubbed. **A `--check` driven with its derivation stubbed is
+  not a green `--check`**, which is a fourth shape beside
+  `docs/agents/testing-instruments.md`'s three.
 
 `docs/agents/measuring.md`'s *Claims about PyFiji's own refusals*.
 **One hundred and fifteenth: the key a table is keyed on and the key a click *sends* are two

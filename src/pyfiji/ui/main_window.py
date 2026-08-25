@@ -709,11 +709,35 @@ class MainWindow(QWidget):
         """Point a menu row at `ij1.executer`, which owns the label -> command map.
 
         The UI holds no command identity of its own — it passes the label through,
-        exactly as `Executer` does. A row with no registered command is a no-op, as
-        ij1's is (`executer.Executer.run`), which matters because `ij1/menus.py` is a
-        hand-written table with many rows nothing backs yet.
+        exactly as `Executer` does. A row nothing answers is a no-op, as ij1's is
+        (`executer.Executer.run`), which matters because `ij1/menus.py` is a hand-written
+        table with many rows nothing backs yet.
+
+        **The predicate is `executer.answers`, and it was `label in COMMANDS` until
+        [#198](https://github.com/aseeber/PyFiji/issues/198).** That was the right question
+        while every answerable row had a table entry;
+        [#70](https://github.com/aseeber/PyFiji/issues/70)'s four generators made it the
+        wrong one. `answers` exists precisely because 137 rows are answered by `else_branch`
+        and are in no table, and its own docstring says the survey's silent-row ratchet
+        asked `label in COMMANDS` and had to stop. **The survey moved; this wire did not**,
+        so 126 rows were enabled, labelled and silent — the shape
+        [#15](https://github.com/aseeber/PyFiji/issues/15) called worse than a row that is
+        not there, because each one has a refusal already worded and waiting in
+        `LADDER_GAPS` and no user had ever seen one. Third recurrence of one predicate in
+        two homes on this map (#141, #168).
+
+        `answers` and not a second predicate, which is the ticket's own instruction: the
+        two facts must not be able to drift again, and the only way to promise that is for
+        there to be one of them.
+
+        **`Autorun Examples` stays unconnected and is not a gap.** `answers` says no, and it
+        is right: a `CheckboxMenuItem` sends an `ItemEvent`, so ij1 answers that row in
+        `ImageJ.itemStateChanged`'s own first arm and never in `actionPerformed`. `_fill`
+        wires it to `imagej.item_state_changed` through `toggled`, which is a different
+        signal for a different event, and `imagej.is_item_state_only` is the one name both
+        this file and `tools/command_survey.py` ask so the exemption cannot be two lists.
         """
-        if label not in executer.COMMANDS:
+        if not executer.answers(label):
             return
         act.triggered.connect(lambda _checked=False, l=label: self._run(l))
 

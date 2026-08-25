@@ -69,8 +69,8 @@ import sys
 
 import pytest
 
-from pyfiji.ij1 import (browser_launcher, executer, filters3d, lut_applier, menus, prefs,
-                        simple_commands, thresholder)
+from pyfiji.ij1 import (browser_launcher, executer, filters3d, imagej, lut_applier,
+                        menus, prefs, simple_commands, thresholder)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2800,6 +2800,187 @@ def test_every_row_fijis_bar_has_pyfiji_builds_bar_all_of_them(app):
         [r["path"] for r in rows
          if command_survey.classify_row(r, executer.COMMANDS) == "silent"])
     assert counted["the popup installer's"] == 12, "the macro file's popup, graded"
+
+
+# ======================================================================================
+# THE OTHER SIDE OF THE QAction ([#198])
+#
+# `executer.answers(cmd)` is what the command layer says a click produces. Whether the row is
+# *wired* is a different fact, on the far side of the widget, and until #198 nothing in this
+# repo compared them: `_connect_command` asked `label in COMMANDS`, which #70's four generators
+# had made the wrong question, and **126** rows were enabled, labelled and inert while
+# `--pane pyfiji` reported zero silent rows and was right to.
+#
+# `docs/agents/measuring.md`: *trigger the widget rather than reasoning about the wire.*
+# ======================================================================================
+
+def _synthetic(**kw):
+    """One `tree_rows`-shaped row, so a clause can be driven without a window."""
+    base = {"path": "Image > Adjust > Planted", "label": "Planted", "kind": "item",
+            "command": "Planted", "accel": "", "enabled": "yes",
+            "registered": True, "connected": True}
+    return {**base, **kw}
+
+
+def test_no_row_whose_command_answers_is_left_unconnected(app):
+    """**The wiring invariant, over a real window at the install tier.**
+
+    The population is every leaf whose command `executer.answers`; the claim is that
+    triggering it reaches one of `command_survey.TRIGGER_SINKS`. Driven against the tier where
+    the defect was largest — `Image ▸ Lookup Tables`' 36 rows and `Plugins ▸ Macros`' 4
+    exist only with an install, and the bare tree would have shown 101 of the 141 rather than
+    all of them.
+
+    No budget, deliberately, and it is the opposite call from `SILENT_ROW_RATCHET`'s: that one
+    is a plan whose number comes down as rows are built, and this is an invariant no ticket
+    could legitimately add to.
+    """
+    rows, _kind = built_window(home=FIJI_APP, prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    leaves = [r for r in rows if r["kind"] not in command_survey.STRUCTURAL]
+    assert command_survey.inert_rows(leaves) == []
+
+    # And the population is not empty, which is the half a green tick cannot show: an
+    # `answers` that started returning False everywhere would satisfy the line above.
+    answering = [r for r in leaves if r["registered"]]
+    assert len(answering) > 1000, f"only {len(answering)} rows answer at all"
+    assert all(r["connected"] or imagej.is_item_state_only(r["command"] or r["label"])
+               for r in answering)
+
+
+def test_the_wiring_ratchet_fires_on_the_predicate_this_ticket_replaced(app, monkeypatch):
+    """**The check that the check fires**, with #198's own defect planted.
+
+    `_connect_command`'s predicate is put back to `label in COMMANDS` — the question it
+    asked from #70 until #198 — and the ratchet has to see it. Planted on the *predicate*
+    rather than on a row, because a planted row proves only that a list comprehension filters:
+    what has to be caught is the wrong question, which is what was actually there.
+
+    At the bare tier, so this stays cheap; the count is the ladder's 85 `Help ▸ Examples`
+    rows plus the prefs fixture's 15 `File ▸ Open Recent` and `Process ▸ Repeat Command`.
+    """
+    from pyfiji.ui import main_window
+
+    def old_predicate(self, act, label):
+        if label not in executer.COMMANDS:
+            return
+        act.triggered.connect(lambda _checked=False, l=label: self._run(l))
+
+    monkeypatch.setattr(main_window.MainWindow, "_connect_command", old_predicate)
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    leaves = [r for r in rows if r["kind"] not in command_survey.STRUCTURAL]
+    inert = command_survey.inert_rows(leaves)
+    assert len(inert) == 101, sorted(r["path"] for r in inert)[:10]
+
+    # Every one of them is a ladder row or the repeat row: nothing with a table entry went
+    # inert, which is what says the old predicate was *narrow* rather than broken.
+    for row in inert:
+        assert row["command"] not in executer.COMMANDS or executer.is_repeat(row["command"]), \
+            row["path"]
+
+
+def test_the_inert_table_prints_the_redacted_path_and_never_the_command(capsys):
+    """**The clause leaked six recent paths the first time it fired**, on the run that was
+    proving it works, and this is the pin.
+
+    A `File ▸ Open Recent` row's `command` *is* the absolute path of a file a teammate
+    opened; `_tree_rows` redacts the `label` and the `path` to `<recent N>` and cannot redact
+    the command, because the command is what a click sends. The first draft of `report_inert`
+    printed `r["command"] or r["label"]`.
+
+    **`tools/redaction_sweep.py` could not have caught this**: its surface is `git ls-files`,
+    and a leak that exists only in a failure message is committed nowhere. So the pin is here,
+    over the render rather than over the tree.
+    """
+    # **Not a `C:\\Users\\...` path**, deliberately: `tools/redaction_sweep.py` sweeps
+    # every tracked file for exactly that shape, so a realistic-looking literal here
+    # would be a hit in the file testing the redaction. A drive letter and a folder are
+    # all this needs — what is being asserted is that `command` is not printed at all.
+    leaked = r"D:\imaging\run 12\slide 3.tif"
+    rows = [_synthetic(path="File > Open Recent > <recent 1>", label="<recent 1>",
+                       command=leaked, connected=False)]
+    report = command_survey.Report()
+    command_survey.report_inert(report, rows)
+    out = capsys.readouterr().out
+    assert report.failures == 1
+    assert "<recent 1>" in out
+    assert leaked not in out and "imaging" not in out and "slide 3" not in out
+
+
+def test_the_item_state_only_row_is_exempt_and_the_exemption_is_load_bearing(capsys):
+    """`Autorun Examples` is wired to `toggled`, not `triggered`, because a
+    `CheckboxMenuItem` sends an `ItemEvent` — so it is `connected is False` and is not a
+    gap. One name for the exemption (`imagej.is_item_state_only`), asked here and by
+    `tree_rows`' `registered`, so the two readings of that row cannot drift apart.
+
+    **Load-bearing rather than decorative**: without it the ratchet is red on a correct tree,
+    which is the false positive that gets a ratchet turned off.
+    """
+    row = _synthetic(path="Help > Examples > Autorun Examples", label="Autorun Examples",
+                     command="Autorun Examples", connected=False)
+    assert imagej.is_item_state_only("Autorun Examples")
+    assert command_survey.inert_rows([row]) == []
+    assert command_survey.inert_rows([_synthetic(connected=False)]) != [], (
+        "and any other row in the same state is a finding, so the exemption is the name "
+        "and not the state")
+
+
+def test_the_trigger_oracle_covers_every_wire_ui_makes():
+    """`TRIGGER_SINKS` is complete, asserted against `ui/main_window.py` itself.
+
+    The oracle is *"triggering this row reached one of two methods"*, and it is only sound
+    while those two are where every `triggered.connect` in `ui/` lands. A third destination
+    would make a correctly-wired row read as **inert** — a false positive, which is how a
+    ratchet gets turned off rather than fixed. So the count is pinned: three connect sites,
+    two sinks.
+
+    Two of the three connect **unconditionally** (the image popup's and the ROI popup's), which
+    is why neither popup surface could ever have had this defect and why #198's 126 were all on
+    the bar.
+    """
+    source = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ui"
+              / "main_window.py").read_text(encoding="utf-8")
+    sites = [ln for ln in source.splitlines() if "triggered.connect" in ln]
+    assert len(sites) == 3, sites
+    for sink in command_survey.TRIGGER_SINKS:
+        assert f"self.{sink}(" in source, sink
+    assert source.count("self._run_popup_row(") == 2, "the two popups, wired unconditionally"
+
+
+def test_repeat_command_is_answered_by_the_click_constructor_and_is_not_an_exception(app):
+    """The third thing [#198](https://github.com/aseeber/PyFiji/issues/198) asked, and the
+    answer is **no exception**.
+
+    `LADDER_GAPS["repeat"]` is reachable only through `set_as_repeat_command`, so connecting
+    the row could have lit a sentence no gesture can produce. It does not: `Executer.start`'s
+    `:37-38` swaps the label for the previous one *before* `runCommand`, so a click
+    re-dispatches whatever ran last and the ladder's repeat rung is never reached from the bar.
+    [#113](https://github.com/aseeber/PyFiji/issues/113) ruled this and #198 is where a user
+    could first see it.
+
+    **An empty slot does nothing at all, and that is ij1's own measured answer** —
+    `Executer.run`'s `:55-56` returns before the listeners, before the recorder and before any
+    lookup, which `docs/wayfinder/repeat-command-fiji.tsv`'s case `A_fresh` records. So the
+    first click of a session is silent on purpose and is not a gap this ratchet should see.
+    """
+    executer.set_as_repeat_command(None)
+    assert executer.answers("Repeat Command"), "`is_repeat` is the first rung of `answers`"
+
+    # **`start`, not `__init__`** — the swap is the *threaded* constructor's (`:37-44`), which
+    # is what a click uses and what `IJ.run` does not. The thread is joined so the answer is
+    # this call's rather than the next assertion's.
+    ex = executer.Executer("Repeat Command")
+    ex.start().join(timeout=10)
+    assert ex.command is None, "`:38` with an empty slot"
+    assert ex.run() is None, "`:55-56` — and before the listeners, which is case A_fresh"
+
+    executer.set_as_repeat_command("Invert LUT")
+    again = executer.Executer("Repeat Command")
+    again.start().join(timeout=10)
+    assert again.command == "Invert LUT", (
+        "`:38` — the click re-dispatches the previous LABEL through the ordinary table, so "
+        "`LADDER_GAPS['repeat']` is never reached from the bar")
+    assert again.repeating_command is True, "`:40`"
+    executer.set_as_repeat_command(None)
 
 
 def test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap(app):
