@@ -1550,13 +1550,27 @@ Three habits, and each was learnt the expensive way.
   `act.data()`; anything that walks the tree and reads the label is asking a different question
   and will not notice. Same rule for `ImageCanvas.addRoiPopupMenu`, where three of eight rows
   send a command their label is not.
-- **Trigger the widget rather than reasoning about the wire.** `act.trigger()` with
-  `executer.do_command` monkeypatched is two lines and answers *"does this row do anything"*
-  directly. Reading the connection logic instead is how **126** answered-but-inert rows went
-  unnoticed: `executer.answers(cmd)` says yes and `_connect_command` never connected them, and
-  no ratchet in the repo compares those two facts because they live on different sides of the
-  widget. Offscreen (`QT_QPA_PLATFORM=offscreen`) is fine for this — it is a signal question,
-  not a font question.
+- **Trigger the widget rather than reasoning about the wire.** `act.trigger()` against a
+  patched sink is two lines and answers *"does this row do anything"* directly. Reading the
+  connection logic instead is how **126** answered-but-inert rows went unnoticed:
+  `executer.answers(cmd)` says yes and `_connect_command` never connected them, and no ratchet
+  in the repo compared those two facts because they live on different sides of the widget.
+  Offscreen (`QT_QPA_PLATFORM=offscreen`) is fine for this — it is a signal question, not a
+  font question. **[#198](https://github.com/aseeber/PyFiji/issues/198) made it standing**, and
+  three things about that are worth copying:
+  - **The two facts became one row's two columns.** `command_survey.tree_rows` carries
+    `registered` (the command layer) beside `connected` (the widget), and
+    `inert_rows` is the comparison. Two facts nothing compares are two facts that will drift.
+  - **The sink is derived from the wiring, not guessed.** `command_survey.TRIGGER_SINKS` names
+    the two methods every `triggered.connect` in `ui/main_window.py` lands in, and a test pins
+    the count of connect sites at three — because a fourth destination would make a
+    correctly-wired row read as *inert*, and a false positive is how a ratchet gets turned off
+    rather than fixed.
+  - **A trigger has side effects, so put the widget back.** `trigger()` on a checkable action
+    flips its state and emits `toggled`, which for `Autorun Examples` writes
+    `Prefs.autoRunExamples`; `_reaches_a_sink` sets it back, which emits again with the original
+    value. A survey that left the nine `Image ▸ Type` rows ticked differently from the user's
+    tree would be an instrument reporting on itself.
 - **Where a lookup's key differs from the subject's key, the lookup returns another subject's
   answer — and that reads as agreement.** `command-inventory.tsv`'s `entry` column is
   `Menus.getCommands().get(label)`, so six rows carry a target that belongs to a row they share
