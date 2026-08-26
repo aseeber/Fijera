@@ -364,8 +364,14 @@ def test_undo_restores_the_calibration_a_conversion_replaced():
     comes back with the type anyway. A mutation that deletes the whole restore
     therefore passes an end-to-end round trip; the line exists for ij1's *calibrated*
     conversions (`ImageConverter.convertAndCalibrate`, reached through
-    `Prefs.calibrateConversions`), which are not built. So this replaces the
-    calibration the way such a conversion would, and asserts the slot puts it back.
+    `Prefs.calibrateConversions`). **Those ARE built as of
+    [#224](https://github.com/aseeber/PyFiji/issues/224)**, and this test stays driven
+    directly all the same: `convert_and_calibrate` installs a calibration on an image that
+    had none as often as it replaces one, and the arm it can reach is uncalibrated 16-bit
+    by construction. Driving it end to end would exercise the restore only incidentally,
+    where this replaces the calibration the way such a conversion does and asserts the slot
+    puts it back. The sentence is corrected rather than deleted because "which are not
+    built" was the whole justification and is now false.
     """
     imp = gray16(np.zeros((4, 4), np.uint16))
     imp.calibration = Calibration(pixel_width=0.325, unit="um", bit_depth=16)

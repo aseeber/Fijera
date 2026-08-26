@@ -442,6 +442,11 @@ def test_every_label_outside_built_labels_refuses_by_name():
     open a dialog, start ij1's animation loop the way `Start Animation [\\]` does, or reach the
     network the way `Cache Sample Images ` does. The built complement is asserted by each
     module's own ticket, against measured cells.
+
+    **The pin is 17 and was 11**, because [#224](https://github.com/aseeber/PyFiji/issues/224)
+    added `ij1/options.py` with one of its seven labels built. It rises whenever a module
+    arrives holding more arms than a ticket builds, which is the normal shape here — and it
+    is a pin rather than a `> 0` precisely so that arriving is a decision somebody wrote down.
     """
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.shortfall import NotTranscribed
@@ -449,7 +454,7 @@ def test_every_label_outside_built_labels_refuses_by_name():
 
     refusing = [(m.__name__, label) for m in _multi_label_modules()
                 for label in m.MENU_ROWS if label not in m.BUILT_LABELS]
-    assert len(refusing) == 11, f"the per-arm backlog moved: {sorted(refusing)}"
+    assert len(refusing) == 17, f"the per-arm backlog moved: {sorted(refusing)}"
     for name, label in refusing:
         imp = ImagePlus.from_array("s", np.zeros((3, 8, 8), np.uint8))
         WindowManager.set_current_image(imp)

@@ -70,7 +70,7 @@ import sys
 import pytest
 
 from pyfiji.ij1 import (browser_launcher, executer, filters3d, imagej, lut_applier,
-                        menus, prefs, simple_commands, thresholder)
+                        menus, options, prefs, simple_commands, thresholder)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2639,13 +2639,20 @@ RUNNING_ROWS = 51
 
 #: Rows whose class is registered, transcribed and dispatching on the argument, and whose own
 #: branch raises — the tenth bucket [#141](https://github.com/aseeber/PyFiji/issues/141) added to
-#: `command_survey.PARTITION`. Seven `Image ▸ Type` labels on `ij.plugin.Converter` and four
-#: `Image ▸ Stacks` ones on `ij.plugin.Animator`.
+#: `command_survey.PARTITION`. Seven `Image ▸ Type` labels on `ij.plugin.Converter`, four
+#: `Image ▸ Stacks` ones on `ij.plugin.Animator`, and six `Edit ▸ Options` ones on
+#: `ij.plugin.Options` as of [#224](https://github.com/aseeber/PyFiji/issues/224).
+#:
+#: **Eleven became seventeen by a class arriving rather than by an arm breaking**, which is the
+#: direction this number is expected to move in and the reason it is a literal: #224 transcribed
+#: `ij.plugin.Options` and built one of its seven labels, so six rows crossed from `NotBuilt`
+#: into this bucket on the same commit that took the seventh onto `runs`. A ticket that later
+#: builds `Input/Output...` moves one back the other way and has to come here and say so.
 #:
 #: A literal here for `SILENT_ROW_RATCHET`'s reason, and a derivation beside it at the assertion:
 #: read off the declarations alone it would be a tautology, and the whole point is that a ticket
-#: which builds one of the eleven — or adds a twelfth — has to come here and say so.
-UNBUILT_ARMS = 11
+#: which builds one of the seventeen — or adds an eighteenth — has to come here and say so.
+UNBUILT_ARMS = 17
 
 #: Every row `ij.plugin.SimpleCommands` backs — the whole of
 #: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
@@ -3212,9 +3219,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # it serves eleven more. Unlike `SIMPLE_COMMANDS_ROWS` this subtraction adds four running
     # rows and leaves nothing on `NeedsMechanism` — the class's fifth row is a jar's and needs a
     # registry rule rather than a mechanism.
+    # **`- len(options.MENU_ROWS)` as of [#224](https://github.com/aseeber/PyFiji/issues/224)**,
+    # and it is the first subtraction here that is mostly a *move into the tenth bucket*: seven
+    # rows leave `NotBuilt`, one onto `runs` and six onto `UNBUILT_ARM`. `SIMPLE_COMMANDS_ROWS`
+    # split 4/20 the same way but into `NeedsMechanism`, which is a different promise — that
+    # bucket says *wait for a mechanism* and this one says *wait for a ticket on this class*.
+    # The class was transcribed for one row's sake: `Edit ▸ Options ▸ Conversions...` is the
+    # only thing in ij1's user interface that can set `Prefs.calibrateConversions`, and a
+    # branch of `Image ▸ Type ▸ 8-bit` was unreachable without it.
     assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
                                   - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS
                                   - len(browser_launcher.MENU_ROWS)
+                                  - len(options.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -3237,6 +3253,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                + len(simple_commands.BUILT_LABELS)
                                + THRESHOLDER_ROWS
                                + len(browser_launcher.BUILT_LABELS)
+                               # **`MENU_ROWS` and not `BUILT_LABELS`, unlike the four terms
+                               # above it**, and the asymmetry is `- UNBUILT_ARMS`' doing
+                               # rather than a slip: that term corrects for rows whose class
+                               # `is_built` credits and whose own arm raises, so a class
+                               # arriving with unbuilt arms has to be credited in full here
+                               # or the correction subtracts them twice. `converter` and
+                               # `animator` reached the same arithmetic by predating the
+                               # correction; #224's class is the first to arrive after it.
+                               + len(options.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -3245,23 +3270,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
         "first PlugInFilter row here rather than a PlugIn, and Gaussian Blur..., "
         "Multiply... and Divide... as of #145, which came off the mechanism bucket "
         "rather than off NotBuilt; Make Binary, Convert to Mask and Apply LUT as of #154, "
-        "which are three rows and one observable; every other running row predates them "
-        "— less #141's eleven, which never ran and were counted")
+        "which are three rows and one observable; Edit > Options > Conversions... as of "
+        "#224, which is one row of seven and the other six join the tenth bucket; "
+        "every other running row predates them "
+        "— less #141's eleven, now seventeen, which never ran and were counted")
     # **The tenth bucket, and asserted three ways because one would be a tautology.** The
     # count, the two classes by name, and the number derived from the declarations themselves.
     #
     # The derivation is what says `classify_row` plumbs `BUILT_LABELS` through to the *rows*
     # rather than merely reading it: eleven labels have to be eleven rows, and a label backing
     # two rows or none would break the equality while leaving both sides individually right.
-    # The names are what makes a third class arriving a deliberate edit — `Converter` and
-    # `Animator` are the only two ij1 classes PyFiji has transcribed that dispatch a menu
-    # argument into an unbuilt branch, and a fourth `BUILT_LABELS` shrinking is a finding.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 11
+    # The names are what makes a fourth class arriving a deliberate edit — `Converter`,
+    # `Animator` and, since #224, `Options` are the only three ij1 classes PyFiji has
+    # transcribed that dispatch a menu argument into an unbuilt branch, and a `BUILT_LABELS`
+    # shrinking is a finding.
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 17
     per_module = {m.__name__.rsplit(".", 1)[-1]:
                   len(m.MENU_ROWS) - len(m.BUILT_LABELS)
                   for m in executer.command_modules()
                   if len(getattr(m, "MENU_ROWS", None) or {}) > 1}
-    assert {k: v for k, v in per_module.items() if v} == {"animator": 4, "converter": 7}
+    assert {k: v for k, v in per_module.items() if v} == {"animator": 4, "converter": 7,
+                                                         "options": 6}
     assert sum(per_module.values()) == UNBUILT_ARMS
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
@@ -3385,7 +3414,15 @@ BACKLOG_GROUPS = 71
 #: draws, measured for the first time from the backlog's side: a class ticket takes its own rows
 #: out of `NotBuilt` and leaves most of them refusing, and a mechanism ticket takes rows out of
 #: the backlog across every class that was queued behind it.
-BACKLOG_ROWS = 352
+#:
+#: **352 → 351 with [#224](https://github.com/aseeber/PyFiji/issues/224), and one is the
+#: smallest drop this constant has recorded against a ticket that added a whole class.** Seven
+#: `Edit ▸ Options` rows left `NotBuilt` and **six of them stayed in the backlog**, because a
+#: refused row is still unbuilt — the ninety-fourth caution, arriving from the direction that
+#: makes it concrete. The `--pane tickets` line for `ij.plugin.Options` shrinks from seven rows
+#: to six rather than disappearing, which is exactly what #147 said to expect and not what a
+#: reader of *"the class is transcribed"* would predict.
+BACKLOG_ROWS = 351
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
