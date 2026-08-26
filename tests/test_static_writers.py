@@ -44,8 +44,14 @@ import static_writers as sw                                       # noqa: E402
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 #: The figures the ruling, the ADR and the resolution comment all quote.
-CHANGING = 28
-OUTLIVING = 13
+#:
+#: **28 -> 26 and 13 -> 11 by [#223](https://github.com/aseeber/PyFiji/issues/223)**, and the two
+#: that left were never writes: `Thresholder.java:183-184` assigns to method-locals shadowing the
+#: statics of the same name. Both had been among the eleven the census called `unmeasured`, so a
+#: sixth of that population was an artefact of the scan and not a gap in the evidence. These pins
+#: went DOWN, which a census is least likely to notice on its own.
+CHANGING = 26
+OUTLIVING = 11
 COVERED = 2
 RESIDUE = 1
 IDENTITY = 85
@@ -223,8 +229,13 @@ def test_most_of_the_checkbox_writes_are_the_identity():
 def test_the_scope_split_is_by_where_the_static_is_declared(entries):
     by_target = {e["target"]: e for e in entries}
     assert by_target["ImageConverter.doScaling"]["scope"] == "outside its class"
-    assert by_target["Thresholder.fill1"]["scope"] == "its class's other rows"
+    assert by_target["GelAnalyzer.invertPeaks"]["scope"] == "its class's other rows"
     assert by_target["Scaler.newWindow"]["scope"] == "its own row"
+    # **`Thresholder.fill1` used to stand for the middle case and is no longer in the census at
+    # all** — #223 found that `Thresholder.java:183` assigns to a method-local shadowing the
+    # static, so the row recorded a write that does not happen. Replaced rather than deleted, so
+    # the three-way split keeps a witness each.
+    assert "Thresholder.fill1" not in by_target
 
 
 def test_every_site_points_at_a_line_that_holds_the_write(entries):
@@ -492,3 +503,114 @@ def test_the_two_halves_are_what_the_resume_reading_comes_from(monkeypatch):
     monkeypatch.setattr(sw, "env", stub)
     assert sw.resume_boundaries()["a"] == 0
     assert set(seen) == set(sw.ENV_HALVES)
+
+
+# ------------------------------------------------------------------ #223's clauses
+# Each plants a fault only its own clause catches, per docs/agents/testing-instruments.md.
+
+def test_a_measured_write_that_gains_a_namer_is_a_finding(monkeypatch):
+    """The `bound` clause, and it guards the argument that licenses `AUTHORED`.
+
+    Six verdicts are authored rather than derived, and the licence is that the obvious
+    derivation -- which later rows' classes NAME the field -- scores **zero** for both writes
+    this census has measured, including the one that moved a cell 292 rows on. If that stops
+    being true the licence weakens and somebody should re-open the question instead of
+    inheriting the answer, so the control is asserted rather than told.
+    """
+    fresh = sw.build()
+    for entry in fresh:
+        if entry["verdict"].startswith("measured:"):
+            entry["named_by"] = 3
+            break
+    monkeypatch.setattr(sw, "build", lambda: fresh)
+    assert tags() == {"bound", "asset"}
+
+
+def test_a_shadowed_site_the_pin_does_not_name_is_a_finding(monkeypatch):
+    """The `shadow` clause. An exclusion nothing counts is how a scan quietly narrows, and this
+    one removed two rows that had been in the census for two tickets."""
+    monkeypatch.setattr(sw, "SHADOWED", ("Thresholder.java:183",))
+    assert "shadow" in tags()
+
+
+def test_the_shadow_check_removes_exactly_the_two_writes_that_do_not_happen():
+    """And the other direction: the check must still FIRE. A regex that stopped matching would
+    put both rows back and every count would move with them, which the pins would catch -- but
+    not as a shadow finding, which is the one that says why."""
+    body = sw.sources()["Thresholder"]
+    for line in (183, 184):
+        pos = sw._site_offset(body, {"site": "Thresholder.java:%d" % line})
+        field = "fill1" if line == 183 else "fill2"
+        assert sw._shadowed(body, field, pos), line
+    # The static exists, so this is shadowing and not a missing field.
+    assert ("Thresholder", "fill1") in sw.boolean_statics(sw.sources())
+    assert "Thresholder.fill1" not in {e["target"] for e in sw.build()}
+
+
+def test_an_authored_entry_with_no_write_to_land_on_is_a_finding(monkeypatch):
+    """One half of the `authored` clause: an entry that no longer matches a write is a claim
+    nothing checks."""
+    monkeypatch.setattr(sw, "AUTHORED", dict(sw.AUTHORED,
+                                             **{"Nowhere.field": ("no later reader", "-", "x")}))
+    assert "authored" in tags()
+
+
+def test_an_escaping_write_nothing_has_ruled_is_a_finding(monkeypatch):
+    """The other half, and the one that matters: a NEW write outside the experiment's prefix with
+    no ruling. That is precisely the state `unmeasured` used to hide -- a verdict that named the
+    evidence and said nothing about the write -- so it has to be a red rather than a default.
+    """
+    thinner = {k: v for k, v in sw.AUTHORED.items() if k != "Prefs.intelByteOrder"}
+    monkeypatch.setattr(sw, "AUTHORED", thinner)
+    assert "authored" in tags()
+    # And the placeholder is legal but loud, so nothing ships a quiet wrong answer.
+    row = [e for e in sw.build() if e["target"] == "Prefs.intelByteOrder"][0]
+    assert row["verdict"] in sw.VERDICTS
+    assert "NOTHING HAS RULED THIS" in row["instead"]
+
+
+def test_a_prefs_verdict_whose_writer_records_no_prefs_term_is_a_finding(monkeypatch):
+    """The `prefs` clause -- the half `escapes_to_prefs` cannot assume.
+
+    The source reading says the flag is folded into a `Prefs.set`; only the committed cell says
+    the reference actually recorded it. Without this the verdict would rest on the reading alone,
+    which is the shape this repository distrusts.
+    """
+    table = [dict(r) for r in sw.rows()]
+    for row in table:
+        if row["label"] == "Gel Analyzer Options...":
+            row["after_a"] = row["after_b"] = "-"
+    monkeypatch.setattr(sw, "rows", lambda path=sw.EFFECTS: table)
+    assert "prefs" in tags()
+
+
+def test_the_prefs_escape_is_the_three_gel_fields_and_not_the_method_that_merely_sets_one():
+    """`escapes_to_prefs` traces the FIELD to the value, not the method to `Prefs.set`.
+
+    The weaker test caught `Prefs.intelByteOrder` too, because `Options.io()` sets an unrelated
+    `options.ext` in the same method and the writer's cell carries a `prefs` term for it -- both
+    halves would have looked like corroboration for a claim that is false.
+    """
+    escaping = {w["target"] for w in sw.changing(sw.checkbox_writes()) if sw.escapes_to_prefs(w)}
+    assert escaping == {"GelAnalyzer.invertPeaks", "GelAnalyzer.labelWithPercentages",
+                        "GelAnalyzer.uncalibratedOD"}
+    assert "Prefs.intelByteOrder" not in escaping
+
+
+def test_a_holds_value_outside_the_vocabulary_is_a_finding(monkeypatch):
+    """The `vocabulary` clause, extended to the second axis. `HOLDS` exists because nine of the
+    eleven verdicts #223 reviewed stated a property of the application where only a property of
+    this sweep had been shown."""
+    # `committed`, not `build` -- the vocabulary clauses read the COMMITTED table, which is the
+    # surface a hand edit to the .tsv would land on and the one worth guarding.
+    entries = [dict(e) for e in sw.committed()]
+    entries[0]["holds"] = "whenever"
+    assert "vocabulary" in tags(entries)
+
+
+def test_every_verdict_and_every_holds_value_is_claimed_by_some_write(entries):
+    """A vocabulary value nothing claims is one nobody can tell from a deletion -- the `dead`
+    clause's question, asked of the new values too."""
+    assert {e["verdict"] for e in entries} == set(sw.VERDICTS)
+    assert {e["holds"] for e in entries} <= set(sw.HOLDS)
+    assert "unmeasured" not in {e["verdict"] for e in entries}

@@ -86,6 +86,45 @@ narrowings, each of them a count:
 3. **A write only escapes its row if a different row can read it.** A static declared in another
    class is read from wherever that class is reached; a static declared in the writer's own class
    is read only inside it, so it escapes exactly when the class holds another driven label.
+   **"Another driven label" means another label in THIS reference**, which #223 made explicit as
+   the `holds` column: fifteen writes are confined because their class has one row in this sweep,
+   not because ij1 makes them so.
+
+`unmeasured` NAMED THE EVIDENCE AND SAID NOTHING ABOUT THE WRITE
+----------------------------------------------------------------
+Eleven of the escaping writes carried that one word, and
+[#223](https://github.com/aseeber/PyFiji/issues/223) asked what each of them actually owes. Four
+things came back, and three of them changed the census rather than only its wording.
+
+**Two of the eleven were not writes.** `Thresholder.java:183-184` assigns to method-*locals*
+declared at `:166-167`, which shadow the private statics of the same name; the compiled class has
+one `putstatic` in `<clinit>` and no `getstatic` anywhere. So a sixth of the population was an
+artefact of this scan, and `changing` went 28 -> 26 — **down**, which is the direction a census is
+least likely to notice on its own. `_LOCAL` and `SHADOWED` are the fix and its pin.
+
+**Three more were already measured, in the writer's own cell.** `GelAnalyzer.java:160-162` folds
+its three flags into one `options` integer and `:165` does `Prefs.set("gel.options", options)`, so
+the value lands in the preferences table — which the reference records. Row 363's own cell reads
+`prefs=(+.gel.options=0)`, and the `0` *is* the three flags. `escapes_to_prefs` derives that, and
+the clause beside it holds the reading to the committed cell rather than to the source alone.
+
+**And the obvious derivation for the rest is refuted by this census's own control.** The bounded
+question #223 proposed — which later rows' classes *name* the field — returns **zero** for
+`ImageConverter.doScaling`, the write proved above to have moved a cell 292 rows downstream, and
+zero for `Printer.center` as well. `doScaling` is a `private static` read through `getDoScaling()`:
+no file names it, so no scan for the name can find its readers. A bound that scores both known
+answers as unreachable is not a bound, and shipping it would have replaced `unmeasured` with
+something worse — a derived-*looking* claim that is false. The six remaining verdicts are
+therefore authored, in `AUTHORED`, with the control asserted by `findings()`'s `bound` clause so
+the licence for authoring them cannot rot quietly.
+
+**The second axis is `HOLDS`, and it is the finding that generalises.** Nine of the eleven
+verdicts, reviewed adversarially, stated a property of *the application* where only a property of
+*this sweep* had been shown: a different menu order or a different specimen flips them. Only
+`HyperStackConverter.splitRGB` is closed under any row set, because its one reader is a
+re-invocation of the writer's own command. That distinction had no column, so it could not be
+seen — including for the fifteen `confined to its own row` rows, whose scope is decided by how
+many labels the class happens to have *in this reference*.
 
 WHAT THIS SCAN CANNOT SEE, NAMED RATHER THAN LEFT TO BE DISCOVERED
 ------------------------------------------------------------------
@@ -170,19 +209,84 @@ OLD_REF = "82ea8ce"
 RESUMED = "rows already recorded before this launch"
 
 COLUMNS = ("writer", "klass", "arg", "target", "site", "default", "wrote",
-           "scope", "readers", "rows_after", "covered", "verdict", "instead")
+           "scope", "named_by", "rows_after", "covered", "verdict", "holds", "instead")
 
 #: What a write's reach is, in three values. `its own row` is the harmless case and it is the
 #: majority; the other two are what the census is for.
 SCOPES = ("outside its class", "its class's other rows", "its own row")
 
 #: Closed, because a verdict a reader has to interpret is the defect #171 landed on.
+#:
+#: **`unmeasured` split into three by [#223](https://github.com/aseeber/PyFiji/issues/223)**, and
+#: the split is the ticket's whole answer: *unmeasured* named the state of the evidence and said
+#: nothing about the write, so eleven rows carried one word for four different situations. What
+#: replaced it says which.
 VERDICTS = (
     "confined to its own row",
     "measured: a later cell moved",
     "measured: no later cell moved",
-    "unmeasured",
+    "recorded in the writer's own cell",
+    "no later reader",
+    "read by a later row, no term can carry it",
 )
+
+#: **How strong a verdict is**, and it is a separate axis on purpose. Nine of the eleven verdicts
+#: #223 reviewed stated a property of *the application* where only a property of *this sweep* had
+#: been shown -- a different row order, or a different specimen, would flip them. Folding that
+#: into `VERDICTS` would have doubled it; naming it here keeps both closed and lets a reader see
+#: at a glance which claims survive the reference being re-taken.
+HOLDS = ("the application", "this sweep's order", "this sweep's specimen", "-")
+
+#: The six writes whose verdict is **authored**, with the reason it may be, keyed by target. The
+#: licence is `HAND_WRITES`': each is a reading a scan cannot do, and the alternative is a scan
+#: that would be unsound in the direction that matters.
+#:
+#: **The scan cannot do it, and the census's own control is the proof.** The obvious derivation --
+#: which later rows' classes *name* the field -- returns **zero** for `ImageConverter.doScaling`,
+#: the one write this census records as having moved a cell 292 rows downstream. `doScaling` is a
+#: `private static` read through `getDoScaling()`, so no file names it and no scan for the name
+#: can see its readers; `Printer.center`, the other measured write, also scores zero. A bound
+#: that scores both known answers as unreachable is not a bound, and shipping it as a verdict
+#: would have retired `unmeasured` for something worse: a derived-looking claim that is false.
+#: `named_by` is kept as a column so the reading is visible and so is its zero.
+AUTHORED = {
+    "HyperStackConverter.splitRGB": (
+        "no later reader", "the application",
+        "the only reader is convertStackToHS (HyperStackConverter.java:164), entered only from "
+        "run(\"stacktohs\") -- the writer's OWN command -- so the reader set is closed under any "
+        "row set, not merely under this one. convertHSToStack (:296) never names it."),
+    "Resizer.constrain": (
+        "no later reader", "this sweep's order",
+        "the one later Resizer row is Crop, whose arg takes Resizer.java:69-74 and skips every "
+        "read (:80, :98, :128, :134, and :138's explicit `!crop && constrain`). The field is "
+        "private static and no other class names Resizer's fields, so depth 2 adds nothing. "
+        "Order-bounded: a second non-crop Resizer row after :158 would reopen it."),
+    "Resizer.averageWhenDownsizing": (
+        "read by a later row, no term can carry it", "this sweep's specimen",
+        "TWO later rows reach a read, which is what the one-level scan misses. Crop (depth 1) "
+        "falls into Resizer.java:152-153's StackProcessor.resize, and Scale... at row 214 "
+        "(depth 2) does `new Resizer().setAverageWhenDownsizing(...)` at Scaler.java:161-163 "
+        "into zScale, which reads the static at :294/:321/:357. Nothing moves because neither "
+        "row downsizes on this specimen -- give the sweep a smaller target and it would."),
+    "Prefs.intelByteOrder": (
+        "read by a later row, no term can carry it", "this sweep's order",
+        "the write is a real flip: Prefs.java:94 defaults it TRUE. Row 396 reads it at depth 1 "
+        "(JavaProperties.java:111) into the Properties window, whose text the reference records "
+        "only as a title in `wins`. TiffEncoder.java:27 and FileSaver.java:494/531 make `files` "
+        "able to carry it, and no row in this order writes a TIFF after row 132 -- so this is "
+        "unrecorded by the row order, not un-recordable."),
+    "PlotWindow.interpolate": (
+        "no later reader", "this sweep's specimen",
+        "row 355 Plot Profile reaches ProfilePlot.java:185's "
+        "`ip.setInterpolate(PlotWindow.interpolate)` at depth 2, and it would move img.px -- but "
+        "only for a LINE roi, and the sweep's single precondition carries a rectangle. That row "
+        "is already tiered specimen-dependent, which is the same fact from the other side."),
+    "Prefs.showAllSliceOnly": (
+        "no later reader", "this sweep's order",
+        "every read (ImagePlus.java:3259, ImageCanvas.java:331 and :1664, PointRoi.java:224) "
+        "gates overlay painting rather than recorded state, and no row after 368 reaches one. "
+        "Order-bounded and prep-bounded both: the reads are live in the application."),
+}
 
 #: Statics a menu row's class writes with no checkbox in sight, so the checkbox scan cannot find
 #: them. Authored, and the reason it may be authored is that each is a *balanced* write -- set and
@@ -224,7 +328,13 @@ SPELLED = (
 #: `buildSpecimenB` (`command_effects.js`), and the numbers are the reference's own.
 SPEC_B = {"w": 96, "h": 64, "n": 16, "dmin": 60000, "dmax": 65535}
 
-PINS = {"changing": 28, "outliving": 13, "covered": 2, "residue": 1, "identity": 85}
+#: **`changing` 28 -> 26 and `outliving` 13 -> 11 by
+#: [#223](https://github.com/aseeber/PyFiji/issues/223)**, and the two rows that left were never
+#: writes: `Thresholder.java:183-184` assigns to method-*locals* that shadow the statics of the
+#: same name (`_LOCAL`, `SHADOWED`). Both were among the eleven this census called `unmeasured`,
+#: so a sixth of that population was an artefact of the scan rather than a gap in the evidence.
+#: The pins move DOWN here, which is the direction a census is least likely to notice.
+PINS = {"changing": 26, "outliving": 11, "covered": 2, "residue": 1, "identity": 85}
 
 _FIELD = re.compile(
     r"^[ \t]*(?:public|protected|private)?[ \t]*static[ \t]+(?:final[ \t]+)?"
@@ -236,6 +346,27 @@ _METHOD = re.compile(r"^[ \t]{1,2}(?:public|protected|private|void|static|\w)[\w
                      r"([A-Za-z_$]\w*)[ \t]*\([^;{)]*\)[ \t]*\{", re.M)
 _DISPATCH = re.compile(r'arg\.equals\("([^"]+)"\)[^;{]*\{?\s*([A-Za-z_$]\w*)\s*\(')
 _ASSIGNED = re.compile(r"(\w+)\s*=")
+
+#: A newline, so a count of them can be written inside an f-string chain without escaping.
+_NL = chr(10)
+
+#: `Prefs.set(KEY, VAR)` -- the second argument is what `escapes_to_prefs` traces back to the
+#: field. A literal second argument (a number, a string) cannot carry a flag and does not match.
+_PREFS_SET = re.compile(r"Prefs\.set\s*\([^,]+,\s*([A-Za-z_$]\w*)\s*\)")
+
+#: A **method-local declaration** of a name, which shadows a static of the same name for the rest
+#: of the method. `(?:boolean|int|double|String)\s+NAME\s*[=;]` -- a type in front of the name is
+#: what separates a declaration from an assignment, and it is the whole of the check.
+#:
+#: **This exists because the scan had two false positives and nothing could see them**
+#: ([#223](https://github.com/aseeber/PyFiji/issues/223)). `Thresholder.java:23-24` declares
+#: `private static boolean fill1/fill2`, and `:166-167` declares method-*local* `boolean fill1`
+#: and `boolean fill2` inside `applyThreshold`; the assignment the census recorded at `:183-184`
+#: binds to the locals. Confirmed in the shipped bytecode: the only instruction touching either
+#: field in the whole class is a `putstatic` in `<clinit>`, and there is no `getstatic` anywhere.
+#: So the census carried two rows for writes that do not happen, and both were among the eleven
+#: it called `unmeasured` -- an unmeasured write that is not a write at all.
+_LOCAL = r"\b(?:boolean|int|long|double|float|String)\s+%s\s*[=;]"
 _PX = re.compile(r"img\.px=([0-9a-f]+)>([0-9a-f]+)")
 
 
@@ -436,6 +567,61 @@ def boolean_statics(text: dict) -> dict:
     return out
 
 
+def _method_start(body: str, pos: int) -> int:
+    """Where the method containing `pos` opens, by **brace depth** rather than by regex.
+
+    `_METHOD` cannot be reused here and that is worth a sentence, because reusing it is the
+    obvious thing to do and it silently does not work: over `Thresholder.java` it matches 23
+    "methods", four of which are called `f` -- they are `if (` and `for (` lines that satisfy its
+    shape. `_enclosing` tolerates that, since a wrong method name only mis-attributes a dispatch
+    argument. A shadow window built on it is **wrong in the dangerous direction**: the nearest
+    bogus match before `Thresholder.java:183` is at `:174`, so the window opens after the local
+    declaration at `:166` and the shadowing becomes invisible. That is exactly how the two false
+    positives survived, and it is why this walks braces instead.
+
+    Depth 1 is the class body, so the last 1 -> 2 transition before `pos` is the method's `{`.
+    Returns 0 where the file is not shaped that way, which widens the window rather than
+    narrowing it -- the safe direction for a check whose population is pinned.
+    """
+    depth = 0
+    start = 0
+    for i, ch in enumerate(body):
+        if i >= pos:
+            break
+        if ch == "{":
+            depth += 1
+            if depth == 2:
+                start = i
+        elif ch == "}":
+            depth -= 1
+    return start
+
+
+def _shadowed(body: str, field: str, pos: int) -> bool:
+    """Whether a method-local declaration of `field` precedes `pos` inside the same method.
+
+    The window is the enclosing method, and a declaration carrying `static` is the field itself
+    rather than a local -- both halves are load-bearing. Without the window, the field's own
+    declaration would read as shadowing every assignment in the class; without the `static` test,
+    it would do so inside the method too.
+
+    `findings()`'s `shadow` clause pins the population, so a third site arriving -- or one of
+    these two ceasing to be shadowed -- is a finding rather than a silent exclusion.
+    """
+    window = body[_method_start(body, pos):pos]
+    for match in re.finditer(_LOCAL % re.escape(field), window):
+        line_start = window.rfind("\n", 0, match.start()) + 1
+        if "static" not in window[line_start:match.start()]:
+            return True
+    return False
+
+
+#: The writes the shadow check removes, by site. Pinned rather than merely excluded, because an
+#: exclusion nothing counts is how a scan quietly narrows: if a third one appears, or one of
+#: these two stops being shadowed, `findings()` says so.
+SHADOWED = ("Thresholder.java:183", "Thresholder.java:184")
+
+
 def _enclosing(body: str, pos: int) -> str | None:
     found = None
     for match in _METHOD.finditer(body):
@@ -482,8 +668,14 @@ def checkbox_writes(table: list | None = None) -> list:
         for match in _BOOL.finditer(body):
             target = match.group(1)
             owner, field = target.split(".", 1) if "." in target else (simple, target)
-            if (owner, field) in statics:
-                sites.append((owner, field, match.start()))
+            if (owner, field) not in statics:
+                continue
+            # **A bare name may be a local, and then this is not a write to the static.** Only
+            # an unqualified target can be shadowed: `Prefs.intelByteOrder = ...` names the
+            # owner and cannot bind to anything else. See `_LOCAL`.
+            if "." not in target and _shadowed(body, field, match.start()):
+                continue
+            sites.append((owner, field, match.start()))
         for owner, field, pos in sorted(set(sites)):
             method = _enclosing(body, pos)
             arg = dispatch.get(method)
@@ -501,8 +693,14 @@ def checkbox_writes(table: list | None = None) -> list:
                 "writers": writers or list(mine),
                 "attributed": bool(writers),
                 "siblings": len(mine),
-                "readers": sum(1 for name, other in text.items()
-                               if name != owner and (owner + "." + field) in other),
+                # **A count of files that NAME `Owner.field`, and that is all it is.** It was
+                # called `readers`, which claimed more than it can deliver: it is 0 for both of
+                # this census's measured writes, including the one that moved a cell. A private
+                # static read through a getter has no namer at all. Kept because a non-zero value
+                # is a genuine lower bound on where to look, and renamed so it stops reading as
+                # an answer. See `AUTHORED`.
+                "named_by": sum(1 for name, other in text.items()
+                                if name != owner and (owner + "." + field) in other),
             })
     if table is None:
         _CACHE["writes"] = out
@@ -513,6 +711,58 @@ def changing(writes: list | None = None) -> list:
     """The writes that change something: the static's default is not already false."""
     writes = checkbox_writes() if writes is None else writes
     return [w for w in writes if w["default"] not in ("false", "<none>")]
+
+
+def escapes_to_prefs(write: dict) -> bool:
+    """Whether the writing method also hands the value to the preferences table.
+
+    `GelAnalyzer.java:156-158` writes three statics, `:160-162` fold them into one `options`
+    integer and `:165` does `Prefs.set(OPTIONS, options)`. The value is then in `ijPrefs`, which
+    the reference records as its `prefs` term -- so the write is **recorded in the writer's own
+    row's cell**, and calling it `unmeasured` was wrong about all three.
+
+    **The field has to reach the value, and "the method calls `Prefs.set`" is not that test.**
+    The first version asked only the weaker question and it caught `Prefs.intelByteOrder` too --
+    `Options.io()` does `Prefs.set("options.ext", extension)`, an unrelated preference in the
+    same method, and the writer's cell carries a `prefs` term for it. Both halves would have
+    looked like corroboration. So the test is two-step: find `Prefs.set(KEY, VAR)` in the method,
+    then require a line naming BOTH the field and `VAR` -- which is `if (invertPeaks) options |=
+    INVERT;` and nothing in `io()`.
+    """
+    body = sources().get(write["klass"].rsplit(".", 1)[-1])
+    if body is None:
+        return False
+    start = _method_start(body, _site_offset(body, write))
+    window = body[start:_method_end(body, start)]
+    for match in _PREFS_SET.finditer(window):
+        var = match.group(1)
+        for line in window.split("\n"):
+            if write["field"] in line and re.search(r"\b%s\b" % re.escape(var), line) \
+                    and "Prefs.set(" not in line:
+                return True
+    return False
+
+
+def _method_end(body: str, start: int) -> int:
+    """Where the method opened at `start` closes, by brace depth. `_method_start`'s other half."""
+    depth = 0
+    for i in range(start, len(body)):
+        if body[i] == "{":
+            depth += 1
+        elif body[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(body)
+
+
+def _site_offset(body: str, write: dict) -> int:
+    """The character offset of the write's recorded line, so the method window can be found."""
+    line = int(write["site"].rsplit(":", 1)[-1])
+    out = 0
+    for _ in range(line - 1):
+        out = body.find("\n", out) + 1
+    return out
 
 
 def scope_of(write: dict) -> str:
@@ -539,18 +789,38 @@ def build() -> list:
         covered = position <= exp["boundary"]
         if scope == "its own row":
             verdict = "confined to its own row"
+            # **`this sweep's order`, not `the application`.** `scope_of` says "its own row" when
+            # the class holds one label -- and it counts labels *in this reference*. A menu that
+            # gave the class a second row would move fifteen of these without a line of ij1
+            # changing. #223's whole finding is that this distinction was invisible.
+            holds = "this sweep's order"
             instead = ("nothing: the write cannot outlive the row that made it, so no later cell "
                        "reads it")
+        elif escapes_to_prefs(write):
+            verdict = "recorded in the writer's own cell"
+            holds = "the application"
+            instead = ("nothing: the flag is folded into a preference the writer's own row "
+                       "already records in its `prefs` term, so the value is committed and no "
+                       "later row is needed to expose it")
         elif not covered:
-            verdict = "unmeasured"
-            instead = ("the row's own purpose-built reference; no committed run has ever "
-                       "disagreed about this flag, so nothing has measured whether a later cell "
-                       "reads it")
+            # **`get`, not `[...]`, and the fallback is the alarm.** A new escaping write outside
+            # the experiment's prefix needs a human ruling; crashing here would be loud but would
+            # take `--check` down with it, so the row ships with the least-committal legal verdict
+            # and an `instead` that says it is unruled. `findings()`'s `authored` clause is what
+            # turns that into a red.
+            verdict, holds, instead = AUTHORED.get(
+                write["target"],
+                ("no later reader", "-",
+                 "NOTHING HAS RULED THIS: the write escapes its row and sits outside the "
+                 "experiment's prefix, and AUTHORED does not name it. The verdict beside it is a "
+                 "placeholder, not a finding."))
         elif write["target"] == MEASURED_FIELD:
             verdict = "measured: a later cell moved"
+            holds = "this sweep's order"
             instead = PURPOSE_BUILT + ", which was taken at the flag's startup value"
         else:
             verdict = "measured: no later cell moved"
+            holds = "this sweep's order"
             instead = ("nothing: the two references disagreed about this flag over the tail and "
                        "no cell there moved that is not already named irreproducible")
         out.append({
@@ -562,10 +832,11 @@ def build() -> list:
             "default": write["default"],
             "wrote": "false",
             "scope": scope,
-            "readers": write["readers"],
+            "named_by": write["named_by"],
             "rows_after": total - position,
             "covered": "yes" if covered else "no",
             "verdict": verdict,
+            "holds": holds,
             "instead": instead,
         })
     out.sort(key=lambda r: (r["writer"], r["target"]))
@@ -776,6 +1047,64 @@ def findings(entries: list | None = None) -> list:
     for site in sorted(HAND_WRITES):
         if not (TREE / site.split(":", 1)[0]).exists():
             bad.append(f"hand-write: {site} names a file the tree does not hold")
+
+    for entry in entries:
+        if entry["holds"] not in HOLDS:
+            bad.append(f"vocabulary: {entry['writer']!r} carries holds {entry['holds']!r}, which "
+                       f"HOLDS does not name")
+
+    # -- #223's clauses ---------------------------------------------------------------------
+    # **The control that refutes the scan-as-bound**, asserted rather than told. If either
+    # measured write ever gains a namer, the argument in `AUTHORED` for authoring six verdicts
+    # weakens and somebody should re-open the question rather than inherit the answer.
+    for entry in fresh:
+        if entry["verdict"].startswith("measured:") and int(entry["named_by"]) != 0:
+            bad.append(f"bound: {entry['target']} is measured AND named by "
+                       f"{entry['named_by']} file(s), so a scan for the name is no longer "
+                       f"refuted by this census's own control and AUTHORED owes a re-reading")
+
+    shadowed = []
+    statics = boolean_statics(sources())
+    for klass, mine in sorted(labels_by_class().items()):
+        simple = klass.rsplit(".", 1)[-1]
+        body = sources().get(simple)
+        if body is None:
+            continue
+        for match in _BOOL.finditer(body):
+            target = match.group(1)
+            # **Only a site the check actually REMOVES belongs here.** Most shadowed targets are
+            # plain locals that were never statics, so the scan would have skipped them anyway;
+            # counting those made the clause fire with 18 sites and say nothing. The population
+            # is sites where a static of that name exists AND a local shadows it -- the ones
+            # where the census would otherwise have carried a write that does not happen.
+            if "." in target or (simple, target) not in statics:
+                continue
+            if _shadowed(body, target, match.start()):
+                shadowed.append("%s.java:%d" % (klass.rsplit(".", 1)[-1],
+                                                body[:match.start()].count(_NL) + 1))
+    if tuple(sorted(shadowed)) != tuple(sorted(SHADOWED)):
+        bad.append(f"shadow: the local-shadowing check removes {sorted(shadowed)} and SHADOWED "
+                   f"pins {sorted(SHADOWED)}. An exclusion nothing counts is how a scan narrows.")
+
+    unruled = sorted(e["target"] for e in fresh if "NOTHING HAS RULED THIS" in e["instead"])
+    if unruled:
+        bad.append(f"authored: {unruled} escape their row, sit outside the experiment's prefix, "
+                   f"and AUTHORED does not rule them. A write nothing has ruled is the state "
+                   f"`unmeasured` used to hide.")
+    if set(AUTHORED) - {e["target"] for e in fresh}:
+        bad.append(f"authored: AUTHORED names {sorted(set(AUTHORED) - {e['target'] for e in fresh})}"
+                   f", which the census no longer holds")
+
+    # The half `escapes_to_prefs` cannot assume: that the writer's own row really records a
+    # `prefs` term. Without this the verdict would rest on a source reading alone.
+    table = {r["label"]: r for r in rows()}
+    for entry in fresh:
+        if entry["verdict"] != "recorded in the writer's own cell":
+            continue
+        row = table.get(entry["writer"])
+        if row is None or "prefs=" not in (row["after_a"] + row["after_b"]):
+            bad.append(f"prefs: {entry['writer']!r} is said to record {entry['target']} in its "
+                       f"own cell, and that cell carries no prefs term")
 
     live = counts(fresh)
     for name, want in sorted(PINS.items()):
