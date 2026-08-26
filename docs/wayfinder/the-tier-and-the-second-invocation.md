@@ -614,10 +614,19 @@ those 11 would have read as consequences of one specimen per launch — and the 
 screen captures among them would have been *believed*, because they carry pixel digests and pixel
 digests are what this project trusts most.
 
-**The census is a floor and says so.** Two runs bound the population from below and nothing bounds
-it from above: a row whose cell moves one run in ten reads as stable here. A row absent from it is
+**The census is a floor and says so.** Two runs bound the population from below: a row whose cell
+moves one run in ten reads as stable here. A row absent from it is
 not certified stable, only not caught yet — which is the same shape as §13's admission and needs
 saying in the same breath.
+
+**And something bounds it from above now, which this paragraph said nothing did.**
+[#220](https://github.com/aseeber/PyFiji/issues/220) built the ceiling: eight per-cause
+candidate populations, each derived from a committed table or from the pinned tree, each
+narrowed by a predicate over the arm. `tools/cause_bounds.py`. Four of the eight keep exactly
+the rows this census caught and nothing more, and the whole in-scope answer to *what two runs
+missed* is three rows -- two of which were already sitting measured, in
+`docs/wayfinder/unreset-channel.tsv` and in this reference's own `TIMED OUT` column. So the
+floor and the ceiling are close, and what stood between them was a join rather than a sweep.
 
 **And the committed evidence is a digest, deliberately.** The first run's table is 470 KB and its
 only job is to answer one question per row, so what is committed is that answer — a fingerprint per

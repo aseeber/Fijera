@@ -134,14 +134,29 @@ row runs, not what it produces, and its discharge is `the cell, and it is alread
 
 WHAT THIS DOES NOT DO
 =====================
-Bound the census from above. Two runs bound it from below and nothing bounds it from above, and the
-obvious tightening is refused **by measurement**: most of the specimen-dependent rows have a tier
-decided only by terms this census proves are a draw *on some other row*, because `img.px` moving
-under `Add Noise` says nothing about `img.px` moving under `Smooth`. The risk is carried by the
-cause and a cause is a property of the arm, not of the term, so a per-term watchlist would flag
-most of the table and mean nothing. `loose_screen()` is the figure and the report prints it -- this
-paragraph does not name it, which is the hundred-and-first caution applied to the one number the
-argument turns on.
+Bound the census from above, and the obvious tightening is refused **by measurement**: most of the
+specimen-dependent rows have a tier decided only by terms this census proves are a draw *on some
+other row*, because `img.px` moving under `Add Noise` says nothing about `img.px` moving under
+`Smooth`. The risk is carried by the cause and a cause is a property of the arm, not of the term,
+so a per-term watchlist would flag most of the table and mean nothing. `loose_screen()` is the
+figure and the report prints it -- this paragraph does not name it, which is the
+hundred-and-first caution applied to the one number the argument turns on.
+
+**`tools/cause_bounds.py` DOES bound it, and it is the sentence above taken at its word rather
+than a contradiction of it.** [#220](https://github.com/aseeber/PyFiji/issues/220) built the
+per-cause screen this paragraph says a per-term one cannot be: eight candidate populations, each
+derived from a committed table or from the pinned tree, each narrowed by a predicate over the
+**arm**. `loose_screen()`'s refusal is why that is the only shape that could have worked.
+
+Two of its findings reach this file rather than only that one. **The ceiling is low**: four of the
+eight predicates keep exactly the rows the census caught and nothing more, so most of the 18 are
+not a sample of a larger population -- they are close to the population. And the discharge
+vocabulary was **not** extended to cover the rows the predicates keep and two runs missed. #220
+weighed that and refused it: a discharge says *what to assert instead*, every one of the five is
+grounded in something the two runs measured about that row, and an unwitnessed row has no such
+thing. `cause-bounds.tsv`'s `missed_labels` column is where those rows are named, and a build
+ticket reading a cell of one of them is told it is **unwitnessed** rather than handed a discharge
+that would be a reading dressed as a measurement.
 """
 from __future__ import annotations
 

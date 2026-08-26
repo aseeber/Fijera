@@ -1503,7 +1503,7 @@ exemption nobody added is the point.
 
 ### What this does not do
 
-Bound the census from above. Two runs bound it from below and nothing bounds it from above, and the
+Bound the census from above. Two runs bound it from below, and the
 obvious tightening is **refused by measurement**: 116 of the 158 specimen-dependent rows have a tier
 decided only by terms this census proves are a draw *on some other row*, because `img.px` moving
 under `Add Noise` says nothing about `img.px` moving under `Smooth`. The risk is carried by the
@@ -1584,6 +1584,66 @@ A `getNextBoolean` under macro options reads `false` for every box (`GenericDial
 and every other `GenericDialog` reader returns the widget's own text — so **checkbox-only is an
 argument and not an omission**. What the scan cannot see is named in the module: one level deep, the
 click arm, Fiji's jars, and a write with no checkbox (`HAND_WRITES`).
+
+### Something bounds it from above, and the ceiling is three rows (#220)
+
+[#220](https://github.com/aseeber/PyFiji/issues/220) took the paragraph above at its word.
+A per-*term* watchlist is refused there because the risk is carried by the **cause** and a cause
+is a property of the arm; so the ceiling is eight per-cause screens, one for each of
+`cell_reproducibility.CLASSES`. `tools/cause_bounds.py` and `docs/wayfinder/cause-bounds.tsv`:
+each cause's candidate population derived from a committed table or from the pinned tree, a
+predicate narrowing it to the rows that can reach the cause, and what that leaves once the
+census's 18 are subtracted.
+
+**Four of the eight predicates keep exactly the rows two runs already caught and nothing more.**
+Read the figures off the tool; what a ticket needs from this section is the shape. The whole
+in-scope answer to *what two runs missed* is **three rows** -- `Stack to Images`,
+`Select Next Lane` and `Neuron (5 channels)` -- and **two of the three needed no measurement at
+all**. `docs/wayfinder/unreset-channel.tsv` has held one since #178, in half **b**, which is where
+a census comparing two runs of specimen *a* cannot look; the other is the reference's own second
+`TIMED OUT` row. The gap between the floor and the ceiling was never mostly unknown rows. It was
+one unmade join.
+
+**Two of the four tables #220 named measure something the cause only shares a word with**, and
+that is the transferable finding. `the desktop` in the census is
+`java.awt.Robot.createScreenCapture` and in `outside-the-jvm.tsv` it is `java.awt.Desktop.open` --
+starting a file browser. Neither row the census caught under that cause appears among the 24 rows
+the ticket sized it at. `a channel outside the JVM` is the mirror: the seven `door=clipboard` rows
+are the rows that can *write* the channel, and the rows at risk *from* it are every row the
+harness probes, because `sysclip` is in the snapshot map. Sizing a cause off a column that shares
+its noun is how a population comes out two orders of magnitude wrong in **both** directions at
+once.
+
+**And the narrowing that was already committed scores both known answers `no`.**
+`outside-the-jvm.tsv`'s `reaches` column is the obvious step-2 predicate for `the network`, and
+both rows the census measured under that cause read `reaches=no`. Neither reading is wrong:
+`outside_jvm` greps five named APIs *inside the row's own class*, and `URLOpener`'s network exit
+is one call out, in `ij.io.Opener.openURL`. So the column is sound about the door it names and is
+not that question's predicate. This is #223's finding one week on, on an unrelated census and an
+unrelated table, which makes it the general shape rather than one tool's slip: **before shipping
+a bound, run it against the answers you already have.** Both tickets found theirs that way, and
+in both the bound would have looked derived and been false.
+
+The real predicate for that cause is one call out and one table over: `Opener.openURL` calls
+`openCachedImage` *before* it opens a URL, and `docs/wayfinder/samples-cache.tsv` reads that cache
+back complete before the walk began. Every sample row short-circuits; the two that cannot are
+`Cache Sample Images `, which downloads with no cache check, and `URL...`, whose dialog default is
+`clown.gif` while the cache holds `clown.jpg`. Those are the two.
+
+**One predicate is weak and the module says so before anybody quotes it.** The writer screen was
+found *from* its three known rows rather than checked against them, and it returns exactly those
+three. #220's own looser predicate keeps 18 of the same 19 candidates, so what is actually known
+there is a bracket -- 0 to 15 -- and the tool publishes the tight end while printing the loose one
+under `--loose`. A predicate fitted to its control is worth less than one that survived it.
+
+**`DISCHARGES` was NOT extended, and that was the decision #220 held.** Giving each surviving
+candidate a discharge was the middle of the three options the ticket costed. It is refused: a
+discharge says *what to assert instead*, and all five are grounded in something the two runs
+measured about that row. An unwitnessed row has no such thing, so a sixth value would be a reading
+wearing a measurement's column. The rows are named in `cause-bounds.tsv`'s `missed_labels`
+instead, and a build ticket transcribing one is told the cell is **unwitnessed** rather than that
+it is a sample. A third sweep was refused too, and by the arithmetic above: it would re-measure a
+population the predicates have already excluded.
 
 ### Three refusals
 
