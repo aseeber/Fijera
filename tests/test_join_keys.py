@@ -7,7 +7,7 @@ holds, because each of them is a place a green run could be lying:
 THE POPULATION IS DERIVED, SO THE TESTS ASSERT THE DERIVATION AND NOT THE COUNT
 ==============================================================================
 The ticket costed the population as *"23 sites across 15 tools"*, greppable. Walked as an AST it is
-**89 sites in 29 files**, 65 groups, because a grep cannot see a comprehension whose `{` and whose
+**90 sites in 29 files**, 65 groups, because a grep cannot see a comprehension whose `{` and whose
 `for` are on different lines nor the `for r in T: d[r["k"]] = r` spelling. So the tests plant each
 shape and each near-shape in source text -- `test_the_shapes_are_read_and_the_counter_is_not` is
 where the exclusion lives -- rather than trusting a number this file would then have to retype.
@@ -195,16 +195,18 @@ def test_the_filter_is_part_of_the_sites_identity():
 
 
 def test_the_population_is_four_times_the_tickets_figure():
-    """#192 said 23 sites across 15 tools. Derived, it is 89 across 29, in 65 groups.
+    """#192 said 23 sites across 15 tools. Derived, it is 90 across 29, in 65 groups.
 
-    88/28/64 when #192 resolved, and 89/29/65 since
-    [#196](https://github.com/aseeber/PyFiji/issues/196) added `tools/check_sweep.py`, whose
-    `findings` keys its rows by tool. Moved rather than loosened: the pin firing on a *new*
-    join is what the ratchet is, and #192's own resolution says a count that moves is the
-    finding in either direction.
+    88/28/64 when #192 resolved, 89/29/65 since
+    [#196](https://github.com/aseeber/PyFiji/issues/196) added `tools/check_sweep.py`, and
+    90/29/65 since [#223](https://github.com/aseeber/PyFiji/issues/223) added a second
+    `{label: row}` over `command-effects.tsv` inside `static_writers.findings` -- the same table
+    on the same key as the site already declared, which is why `groups` did not move. Moved
+    rather than loosened: the pin firing on a *new* join is what the ratchet is, and #192's own
+    resolution says a count that moves is the finding in either direction.
     """
     found = jk.sites()
-    assert len(found) == 89
+    assert len(found) == 90
     assert len({s.tool for s in found}) == 29
     assert len(jk.groups(found)) == 65
     assert len(jk.accumulators()) == 5
@@ -365,10 +367,17 @@ def _site(tool="planted", func="f", cols=("label",), source="rows", where=""):
 
 
 def test_the_population_pin_fires_in_both_directions(monkeypatch):
-    monkeypatch.setitem(jk.POPULATION, "sites", 88)
-    assert tags() == {"population"}
-    monkeypatch.setitem(jk.POPULATION, "sites", 90)
-    assert tags() == {"population"}
+    """Both directions, spelled relative to the live figure rather than as two literals.
+
+    The two literals were 88 and 90, one either side of the pin -- and when #223 moved the pin
+    to 90, the second half silently stopped testing anything: it set the pin to the true value
+    and asserted a finding that could not fire. A test that passes for the wrong reason is worse
+    than one that fails, so the offsets are computed.
+    """
+    live = jk.POPULATION["sites"]
+    for delta in (-1, +1):
+        monkeypatch.setitem(jk.POPULATION, "sites", live + delta)
+        assert tags() == {"population"}, delta
 
 
 def test_an_unresolved_join_fires_its_own_clause(derived_pins):
@@ -466,7 +475,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "89 sites in 29 file(s), 65 groups" in out
+    assert "90 sites in 29 file(s), 65 groups" in out
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
