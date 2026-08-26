@@ -91,6 +91,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import difflib
 import hashlib
 import os
@@ -1166,7 +1167,71 @@ def pyfiji_tree():
     return _PYFIJI
 
 
+#: The two methods every `triggered.connect` in `ui/main_window.py` lands in — the sink
+#: `_triggering` installs. There are exactly **three** connect sites and they target these two:
+#: `_connect_command`'s, which is conditional and is where
+#: [#198](https://github.com/aseeber/PyFiji/issues/198)'s 126 inert rows came from, and the two
+#: popups', which connect *unconditionally* and so cannot be inert by construction.
+#: `tests/test_menus.py` asserts the three, because a fourth destination would make this oracle
+#: silently incomplete: a row wired somewhere else would read as inert, and a false positive is
+#: how a ratchet gets turned off.
+TRIGGER_SINKS = ("_run", "_run_popup_row")
+
+
+@contextlib.contextmanager
+def _triggering(win):
+    """Every `QAction` trigger inside this block lands in a list instead of running a command.
+
+    **The measurement [#198](https://github.com/aseeber/PyFiji/issues/198) is built on**, and
+    `docs/agents/measuring.md`'s *trigger the widget rather than reasoning about the wire*:
+    `executer.answers(cmd)` and `_connect_command` are two facts on either side of a `QAction`,
+    and nothing in this repo compared them until 126 rows were enabled, labelled and silent.
+    They are one row's two columns now.
+
+    Patched on the **class** rather than the instance, because `triggered.connect` closed over
+    `self` at build time and a per-instance attribute would not be what the bound method
+    resolves to. Restored in a `finally`, so a walk that raises does not leave a window whose
+    rows do nothing — which would be this ticket's own defect, installed by its instrument.
+    """
+    cls = type(win)
+    fired = []
+    saved = {name: getattr(cls, name) for name in TRIGGER_SINKS}
+    for name in TRIGGER_SINKS:
+        setattr(cls, name, lambda self, *a, _n=name, **k: fired.append(_n))
+    try:
+        yield fired
+    finally:
+        for name, method in saved.items():
+            setattr(cls, name, method)
+
+
+def _reaches_a_sink(act, fired):
+    """Did triggering this row reach one of `TRIGGER_SINKS`?
+
+    A **checkable** action is put back. `trigger()` on one flips its state and emits `toggled`,
+    which for `Autorun Examples` writes `Prefs.autoRunExamples`; setting it back emits again with
+    the original value, so the net effect on the preference is nil. The nine `Image ▸ Type`
+    rows would otherwise leave this walk's tree ticked differently from the one a user sees.
+    """
+    was = act.isChecked()
+    before = len(fired)
+    act.trigger()
+    if act.isCheckable():
+        act.setChecked(was)
+    return len(fired) > before
+
+
 def tree_rows(win):
+    """`(rows, popup_kind)` — every row `win` draws, in document order, **triggered**.
+
+    A thin wrapper so the walk below can be written straight-line while every trigger inside it
+    is caught. `_tree_rows` is the walk; this is the sink around it.
+    """
+    with _triggering(win) as fired:
+        return _tree_rows(win, fired)
+
+
+def _tree_rows(win, fired):
     """`(rows, popup_kind)` — every row `win` draws, in document order.
 
     Structure included, which is #74's whole change here: a submenu title is a row with
@@ -1203,6 +1268,14 @@ def tree_rows(win):
             # and nothing else here would notice one.
             "enabled": "yes" if act.isEnabled() else "no",
             "registered": registered,
+            # **The other side of the `QAction`** — and the whole of
+            # [#198](https://github.com/aseeber/PyFiji/issues/198). `registered` is what the
+            # *command layer* answers; this is what the *widget* does. They were two facts
+            # nothing compared, and 126 rows sat between them: `answers` said yes,
+            # `_connect_command` asked `label in COMMANDS` and connected nothing, and every
+            # ratchet in this file read only the first. `None` for a separator, which has
+            # nothing to trigger.
+            "connected": None if act.isSeparator() else _reaches_a_sink(act, fired),
         })
 
     def kind_of(act):
@@ -1767,6 +1840,68 @@ def report_ruled_rows(report, ours, commands):
                     f"classifies as NoFaithfulForm, so the ruling is about nothing")
 
 
+def inert_rows(ours):
+    """Rows whose command answers and whose trigger reaches nothing — the whole of #198.
+
+    `silent` in `pane_pyfiji` is a claim about the **command layer**: `executer.answers` said
+    no. This is a claim about the **widget**: the command layer said yes and triggering the row
+    reached neither of `TRIGGER_SINKS`. The two live on either side of a `QAction` and nothing
+    here compared them, so **126** rows were enabled, labelled and inert while this pane
+    reported zero silent rows and was right to.
+
+    **`imagej.is_item_state_only` is the one exemption and it is a different *event* rather
+    than a hole.** `Autorun Examples` is a `CheckboxMenuItem`, so ij1 answers it in
+    `ImageJ.itemStateChanged`'s first arm and never in `actionPerformed`; `ui/main_window`
+    wires it through `toggled`, which is not the signal this walk triggers. `tree_rows` already
+    folds the same name into `registered`, so the two readings of that row cannot drift apart.
+
+    Its own function so a test can drive it over synthetic rows — the `findings()` seam
+    `docs/agents/testing-instruments.md` prescribes, and here it earns its keep twice, because
+    `report_inert` below has a defect of its own that only a test over a *recent* row can see.
+    """
+    from pyfiji.ij1 import imagej
+
+    return [r for r in ours
+            if r["registered"] and r["connected"] is False
+            and not imagej.is_item_state_only(r["command"] or r["label"])]
+
+
+def report_inert(report, ours):
+    """The wiring invariant, reported. **No literal, and that is the opposite call from
+    `SILENT_ROW_RATCHET`'s.**
+
+    That one is a *plan* with a number that comes down as rows are built, so a ticket adding a
+    silent row has to come to it and say so. This one is an **invariant**: a row whose command
+    answers must be connected, at every ADR 0017 tier and on every day, and there is no ticket
+    that could legitimately add one. A budget would only be somewhere for the next recurrence to
+    hide — and this is the third recurrence of one predicate living in two homes
+    ([#141](https://github.com/aseeber/PyFiji/issues/141),
+    [#168](https://github.com/aseeber/PyFiji/issues/168), and
+    [#198](https://github.com/aseeber/PyFiji/issues/198)).
+
+    **The table prints `path` and nothing else, and this clause got that wrong once.** A row's
+    `command` is what a click *sends*, and for the fifteen `File ▸ Open Recent` rows that is
+    the absolute path of a file a teammate opened — which is why `_tree_rows` redacts the
+    *label* to `<recent N>`, and why the redaction has to survive into every **failure message**
+    and not only into the census. Printing `command` here put six real paths on this console the
+    first time the clause fired, on the very run that was proving the clause works.
+    `tools/redaction_sweep.py` could never have caught it: its surface is `git ls-files`, and a
+    leak that exists only in a failure message is committed nowhere.
+    """
+    inert = inert_rows(ours)
+    if inert:
+        report.fail(f"{len(inert)} row(s) answer at the command layer and do nothing when "
+                    f"clicked — enabled, labelled and inert, which #15 called worse than a "
+                    f"row that is not there")
+        table([(r["path"],) for r in inert[:20]], [70])
+        if len(inert) > 20:
+            report.note(f"... and {len(inert) - 20} more")
+    else:
+        report.ok(f"every one of the {len([r for r in ours if r['registered']])} rows whose "
+                  f"command answers is wired: triggering it reaches "
+                  f"{' or '.join(TRIGGER_SINKS)}")
+
+
 def pane_pyfiji(report):
     print("\n== pyfiji: our menu bar against Fiji's ==")
     ours, commands = pyfiji_rows()
@@ -1908,6 +2043,8 @@ def pane_pyfiji(report):
         report.fail(f"{len(silent)} silent rows against a ratchet of "
                     f"{SILENT_ROW_RATCHET} — good news, and the ratchet has to come down "
                     f"with it or it stops being one")
+
+    report_inert(report, ours)
 
     # **The other direction and the partition** — #74's two, and both are over the *whole*
     # walk rather than over the leaves, which is why they take `pyfiji_tree()` and not `ours`.

@@ -96,6 +96,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import menutree                                                     # noqa: E402
 from pyfiji import fiji_menubar                                     # noqa: E402
 
+#: `tools/check_sweep.py` reads this (#196). `--check` re-takes the tree off a real
+#: install and diffs, so a bare one prints its own message and returns 2 rather than
+#: going through argparse — a third spelling of *"this check needs an install"*
+#: beside `install_drift`'s argparse exit and `jar_plugins`' `ap.error`. Three
+#: spellings, one statement, and none of them was legible to a sweep until this line.
+BARE_CHECK = "needs: --ijpath <install>"
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = REPO / "docs" / "wayfinder"
 ROWS = WAYFINDER / "qt-menu-origins.tsv"

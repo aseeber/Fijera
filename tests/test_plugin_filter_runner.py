@@ -727,7 +727,7 @@ def _provoked(imp, options, warning=True, statics=None):
 
 
 def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
-    """`docs/wayfinder/message-box.tsv` — ij1 1.54p asked, not read. All six rows.
+    """`docs/wayfinder/message-box.tsv` — ij1 1.54p asked, not read. All eleven rows.
 
     The claims in this block are all claims about **ij1**, so they are measured rather than
     argued: that `showMessageWithCancel` under macro options answers OK and shows nothing;
@@ -738,17 +738,66 @@ def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
 
     `415` is `DOES_ALL|NO_CHANGES|NO_UNDO` and PyFiji computes the same number from the same
     three constants, so the flags column compares as an integer rather than as a name.
+
+    **The last five rows are [#194](https://github.com/aseeber/PyFiji/issues/194)'s**, and
+    they are a different kind of claim: not what a call answers but **which component its
+    message builds**. `addMessage` picks `ij.gui.MultiLineLabel` over `java.awt.Label` on
+    `text.indexOf('{NL}')>=0` alone (`GenericDialog.java:792-796`) and `getMessage()` (`:1651`)
+    hands the choice back, so the windowed arm is answerable with no window. PyFiji's
+    equivalent answer is a `NotTranscribed` out of `GenericDialog.layout` naming that class
+    — the same absence, said the only way PyFiji can say it. All three sites read the same,
+    which is the point: the two rows #194 paid owe exactly what the row #167 paid owes.
     """
     from pyfiji.ij1 import macro
 
     ref = _message_box_rows()
     assert set(ref) == {"box under macro", "checkbox order", "showDialog above light",
                         "flag cleared, previewing false", "flag set, previewing false",
-                        "showDialog above only"}, sorted(ref)
+                        "showDialog above only",
+                        "Find Maxima message label", "ZProjection message label",
+                        "ZProjection box", "Update Entire Stack? message label",
+                        "Update Entire Stack? box"}, sorted(ref)
     assert {row["arm"] for row in ref.values()} == {"macro"}, (
         "one arm, and the table says which — #144's rule")
     assert "isShowing 0 -> 0" in ref["box under macro"]["note"], (
         "the control that says no window was displayed, and it is not the window *count*")
+
+    # #194's five. The three `message label` rows first, because they are one claim.
+    from pyfiji.ij1 import generic_dialog, lut_applier, z_projector
+
+    messages = {"Find Maxima": maximum_finder.THRESHOLD_WARNING,
+                "ZProjection": z_projector.LUT_MESSAGE,
+                "Update Entire Stack?": lut_applier.RGB_STACK_QUESTION.format(n=17)}
+    for title, message in messages.items():
+        case = ref[f"{title} message label"]
+        assert case["answer"] == "ij.gui.MultiLineLabel", title
+        # The count is in the note, and it is the fact #194 and the #167 findings doc both
+        # had wrong for `ZProjection`: they called `lutMessage` single-line. Asserted off
+        # PyFiji's own copy of the string, so a dropped newline here is a red test rather
+        # than a quieter agreement between a transcription and itself.
+        assert f"{message.count(chr(10))} newlines" in case["note"], title
+        assert "isShowing" not in case["note"], "a label row measures no window"
+
+        # PyFiji's answer to `ij.gui.MultiLineLabel` is the refusal that names it. Above
+        # the measurer and out of `layout`, which is where #167 moved it.
+        previous = generic_dialog.show_listener
+        generic_dialog.show_listener = lambda gd: None
+        try:
+            with pytest.raises(NotTranscribed, match="MultiLineLabel"):
+                IJ.show_message_with_cancel(title, message)
+        finally:
+            generic_dialog.show_listener = previous
+
+    # And the two `box` rows: the macro arm answers OK at both new sites, as it does at the
+    # one `box under macro` already measured.
+    for title in ("ZProjection", "Update Entire Stack?"):
+        assert ref[f"{title} box"]["answer"] == "true", title
+        assert "isShowing 0 -> 0" in ref[f"{title} box"]["note"], title
+        macro.set_options("prominence=10")
+        try:
+            assert IJ.show_message_with_cancel(title, messages[title]) is True, title
+        finally:
+            macro.set_options(None)
 
     # `box under macro`
     macro.set_options("prominence=10")
@@ -801,6 +850,79 @@ def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
             macro.set_options(None)
             IJ.show_message_with_cancel = real
         assert str(answer).lower() == ref[case]["answer"], case
+
+
+def _refusal_texts():
+    """Every string a `raise NotTranscribed(...)` in `pyfiji.ij1` can produce.
+
+    The **raised** strings only, by AST, and not the docstrings around them: a module is
+    supposed to go on explaining what `IJ.showMessageWithCancel` was and why it stopped
+    being a mechanism. A refusal is the thing that must not still name it. `JoinedStr`
+    parts that are expressions (`{n}`, `{self.min}`) contribute nothing and are skipped,
+    which is safe here because the name being searched for is never interpolated.
+    """
+    import ast
+
+    root = Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij1"
+    out = {}
+    for path in sorted(root.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call)):
+                continue
+            name = node.exc.func
+            if getattr(name, "id", getattr(name, "attr", None)) != "NotTranscribed":
+                continue
+            parts = []
+            for arg in node.exc.args:
+                for piece in (arg.values if isinstance(arg, ast.JoinedStr) else [arg]):
+                    if isinstance(piece, ast.Constant) and isinstance(piece.value, str):
+                        parts.append(piece.value)
+            out[f"{path.name}:{node.lineno}"] = "".join(parts)
+    return out
+
+
+def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
+    """`IJ.showMessageWithCancel` is built, so **nothing may refuse for it** — #194.
+
+    The retirement half of `command_survey.MECHANISM_NAMES`' own rule, one layer down: that
+    table goes red when a *mechanism* is paid and its vocabulary is left behind, and this
+    goes red when a *call* is paid and a refusal is left behind. Three modules named this
+    one as an absence — `maximum_finder`, `z_projector`, `lut_applier`. #167 paid the first,
+    #194 the other two, and each of the three was a separate ticket's worth of reading
+    before anybody noticed the three were one fact.
+
+    **Two names, and the second is the control.** `MessageDialog` is `IJ.showMessage`'s raw
+    modal `java.awt.Dialog`, genuinely absent, and it is what `SimpleCommands`' one queued
+    row waits on — so a test that just banned the phrase *"message box"* would have banned
+    a true statement. The pair is what makes the ban mean *"transcribed"* rather than
+    *"about dialogs"*.
+
+    Asserted over the raised strings, so the modules can and do go on explaining the
+    history in prose.
+    """
+    # **Both surfaces a refusal can live on**, because they are authored separately: the
+    # `raise` sites are per-arm, and `MECHANISM_GAPS` is per-row and is filled from each
+    # module's own `MENU_GAPS` at registration. A ban on one of them is half a ban.
+    refusals = dict(_refusal_texts())
+    assert refusals, "the AST walk found nothing, which would make this vacuous"
+    gaps = {**executer.MECHANISM_GAPS, **executer.OPEN_SAMPLES_GAPS}
+    assert gaps, "and neither is the row-level table"
+    refusals.update({f"MECHANISM_GAPS[{label!r}]": text
+                     for label, text in gaps.items()})
+
+    named = {where: text for where, text in refusals.items()
+             if "showMessageWithCancel" in text}
+    assert named == {}, (
+        "`ij.IJ.show_message_with_cancel` is transcribed; these refuse for it anyway")
+
+    # The control: the class that *is* absent is still named by a live refusal, so the
+    # assertion above is about what PyFiji has rather than about the word "dialog". It
+    # lives on the row-level surface, which is why that surface is read here at all.
+    assert any("IJ.showMessage (" in text for text in refusals.values()), (
+        "no refusal names the modal box that really is missing — either it was paid, in "
+        "which case `command_survey.MECHANISM_NAMES` should have gone red too, or this "
+        "control has stopped controlling anything")
 
 
 def test_the_threshold_warning_is_a_generic_dialog_and_the_macro_arm_answers_it_ok():
